@@ -800,6 +800,56 @@ def run_curator(prod_id: int) -> dict:
     return summary
 
 
+def _shot_inputs(prod_id: int, shots: list) -> list:
+    """The Editor's ShotInput for each ProductionShot row, in the same order."""
+    from backend.services.swarm.agents.editor import ShotInput
+    shot_inputs = []
+    for s in shots:
+        # Resolve the shot's cast once: LoRAs stack from every cast Subject,
+        # and the speaking Subject (whose voice_id drives the VO) is drawn
+        # from that SAME cast — one casting decision yields both a consistent
+        # face and a consistent voice.
+        cast = [pss.subject for pss in s.shot_subjects]
+        lora_paths = [c.lora_path for c in cast if c.lora_path]
+
+        char_cast = [c for c in cast if c.kind == "character"]
+        speaker = None
+        if s.character_name:
+            # The named speaker, in the shot or not: a voice-over narrator is
+            # cast in the production but rarely appears in the shot.
+            speaker = (next((c for c in char_cast if c.name == s.character_name), None)
+                       or _production_character(prod_id, s.character_name))
+        if speaker is None:
+            speaker = char_cast[0] if char_cast else None
+        if speaker is None and s.character_name:
+            # Back-compat: shot wasn't explicitly cast — fall back to a
+            # library-wide lookup by the screenwriter's character name.
+            speaker = Subject.query.filter_by(name=s.character_name, kind="character").first()
+        voice_id = speaker.voice_id if speaker else None
+        if speaker is not None and s.voice_subject_id != speaker.id:
+            # Stamp who speaks this shot (the previously-dead FK) so the
+            # choice is traceable and reusable downstream.
+            s.voice_subject_id = speaker.id
+
+        shot_inputs.append(ShotInput(
+            shot_number=s.shot_number,
+            storyboard_image_path=s.storyboard_image_path or "",
+            image_prompt=s.description,
+            duration_seconds=s.duration_seconds,
+            dialogue_text=s.dialogue_text,
+            lora_paths=lora_paths,
+            voice_id=voice_id,
+            scene_number=s.scene_number,
+            scene_mood=s.scene_mood,
+            character_name=(speaker.name if speaker else s.character_name),
+            ref_image_paths=list((speaker.ref_image_paths if speaker else None) or []),
+            character_description=(speaker.description if speaker else None),
+            speaker_on_camera=bool(s.character_name and speaker is not None
+                                   and any(c.id == speaker.id for c in char_cast)),
+        ))
+    return shot_inputs
+
+
 def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
     with _agent_run(prod_id, agent_name="editor", expected_stage="rendering", next_agent=None) as ctx:
         if ctx is None:
@@ -874,58 +924,38 @@ def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
         backend_url = f"{backend_base_url()}/api"
         ve_client = VideoEditorComposeClient(backend_url)
 
+        shot_inputs = _shot_inputs(prod_id, shots)
+
+        # Lip sync and kept clips belong to per-shot renders; a scene-window
+        # model speaks its own lines and renders whole windows.
+        talking = None
+        reuse = {}
+        shot_ids = [s.id for s in shots]
+        voices_available = audio_foundry is not None
+        if scene_renderer is None:
+            from backend.services.film_render_plan import kept_shot_renders
+            from backend.services.film_talking_shots import (
+                TALKING_MODEL, TalkingShotGenerator, lip_sync_on, lip_sync_problem,
+            )
+            if lip_sync_on(settings):
+                problem = lip_sync_problem(settings, resolved)
+                if problem:
+                    ctx.fail(problem)
+                    return
+                talking = TalkingShotGenerator(settings)
+                vram_estimate_mb = max(vram_estimate_mb, admission_vram_mb(TALKING_MODEL, default=14000))
+            reuse = kept_shot_renders(settings, shot_ids, shot_inputs, resolved, voices_available)
+
         editor = Editor(
             i2v=i2v,
             audio_foundry=audio_foundry,
             ffmpeg=ffmpeg,
             video_editor=ve_client,
             scene_renderer=scene_renderer,
+            talking=talking,
+            reuse=reuse,
         )
 
-        from backend.services.swarm.agents.editor import ShotInput
-        shot_inputs = []
-        for s in shots:
-            # Resolve the shot's cast once: LoRAs stack from every cast Subject,
-            # and the speaking Subject (whose voice_id drives the VO) is drawn
-            # from that SAME cast — one casting decision yields both a consistent
-            # face and a consistent voice.
-            cast = [pss.subject for pss in s.shot_subjects]
-            lora_paths = [c.lora_path for c in cast if c.lora_path]
-
-            char_cast = [c for c in cast if c.kind == "character"]
-            speaker = None
-            if s.character_name:
-                # The named speaker, in the shot or not: a voice-over narrator is
-                # cast in the production but rarely appears in the shot.
-                speaker = (next((c for c in char_cast if c.name == s.character_name), None)
-                           or _production_character(prod_id, s.character_name))
-            if speaker is None:
-                speaker = char_cast[0] if char_cast else None
-            if speaker is None and s.character_name:
-                # Back-compat: shot wasn't explicitly cast — fall back to a
-                # library-wide lookup by the screenwriter's character name.
-                speaker = Subject.query.filter_by(name=s.character_name, kind="character").first()
-            voice_id = speaker.voice_id if speaker else None
-            if speaker is not None and s.voice_subject_id != speaker.id:
-                # Stamp who speaks this shot (the previously-dead FK) so the
-                # choice is traceable and reusable downstream.
-                s.voice_subject_id = speaker.id
-
-            shot_inputs.append(ShotInput(
-                shot_number=s.shot_number,
-                storyboard_image_path=s.storyboard_image_path or "",
-                image_prompt=s.description,
-                duration_seconds=s.duration_seconds,
-                dialogue_text=s.dialogue_text,
-                lora_paths=lora_paths,
-                voice_id=voice_id,
-                scene_number=s.scene_number,
-                scene_mood=s.scene_mood,
-                character_name=(speaker.name if speaker else s.character_name),
-                ref_image_paths=list((speaker.ref_image_paths if speaker else None) or []),
-                character_description=(speaker.description if speaker else None),
-            ))
-            
         # The film, its clips and its timeline are registered as documents by
         # path, so they live under the data folder, not a temp folder that a
         # reboot empties. Each render gets its own folder; earlier cuts stay.
@@ -985,6 +1015,9 @@ def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
                 for i, shot in enumerate(shots):
                     if i < len(res.clip_paths):
                         shot.video_clip_path = res.clip_paths[i]
+                    if (reuse.get(Editor._shot_key(shot_inputs[i])) or {}).get("voiceover"):
+                        # The line was not spoken again; its record stands.
+                        continue
                     # Which voice spoke the line, so a fallback shows in the
                     # production view instead of only in a log.
                     record = voice_records[i] if i < len(voice_records) else None
@@ -1005,6 +1038,17 @@ def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
                     register_production_output(
                         production=ctx.production, file_path=res.mlt_path, category="timeline",
                     )
+
+                if scene_renderer is None:
+                    # What each clip was rendered from, so a revised production
+                    # renders only the shots that changed.
+                    from backend.services.film_render_plan import SHOT_RENDERS_KEY, shot_render_records
+                    db.session.refresh(ctx.production, ["settings_json"])
+                    kept_settings = dict(ctx.production.settings_json or {})
+                    kept_settings[SHOT_RENDERS_KEY] = shot_render_records(
+                        settings, shot_ids, shot_inputs, resolved,
+                        res.clip_paths, res.voiceover_paths, voices_available)
+                    ctx.production.settings_json = kept_settings
 
                 db.session.commit()
                 progress.complete_process(

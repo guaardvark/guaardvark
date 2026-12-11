@@ -20,6 +20,7 @@ import { getProjects } from '../../api/projectService';
 import ScheduleRequestButton from '../jobs/ScheduleRequestButton';
 import { useUiTranslation } from '../../i18n';
 import VideoLoraPanel, { loraChoicePayload, offeredFor } from '../videogen/VideoLoraPanel';
+import LipSyncSwitch, { TALKING_MODEL_ID, lipSyncBlock } from './LipSyncSwitch';
 import {
   SCRIPT_TEMPLATES,
   getTemplate,
@@ -48,6 +49,7 @@ const CreateProductionDialog = ({ open, onClose, onCreated }) => {
   const [modelRows, setModelRows] = useState([]);
   const [activeI2v, setActiveI2v] = useState('');
   const [loras, setLoras] = useState({ adapters: [], text_encoder: '' });
+  const [lipSync, setLipSync] = useState(false);
   // Frame shape for the storyboard stills and clips; empty sends nothing, so the backend default (16:9) applies.
   const [aspectRatio, setAspectRatio] = useState('');
   // A starting script (scriptTemplates.js). While the script is the template's
@@ -117,12 +119,18 @@ const CreateProductionDialog = ({ open, onClose, onCreated }) => {
   // The model the clips render with: the chosen one, else the one the backend resolves.
   const clipModels = useMemo(() => [videoModel || activeI2v].filter(Boolean), [videoModel, activeI2v]);
 
+  // Lip sync is sent only while its model is installed and fits this production.
+  const lipSyncUsable = lipSync
+    && Boolean(modelRows.find((m) => m.id === TALKING_MODEL_ID)?.is_ready)
+    && !lipSyncBlock(t, modelRows, clipModels[0], aspectRatio);
+
   // What Create sends now and a scheduled production sends later.
   const productionPayload = () => {
     const settings = {
       ...(videoModel ? { video_model: videoModel } : {}),
       ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}),
       ...loraChoicePayload(loras, offeredFor(modelRows, clipModels)),
+      ...(lipSyncUsable ? { lip_sync: true } : {}),
     };
     return {
       name,
@@ -151,6 +159,7 @@ const CreateProductionDialog = ({ open, onClose, onCreated }) => {
       setVideoModel('');
       setAspectRatio('');
       setLoras({ adapters: [], text_encoder: '' });
+      setLipSync(false);
       resetTemplate();
     } catch (err) {
       setError(err.message || t('filmCrew.create.failed'));
@@ -230,6 +239,14 @@ const CreateProductionDialog = ({ open, onClose, onCreated }) => {
               <MenuItem value="1:1">{t('filmCrew.create.frameSquare')}</MenuItem>
             </Select>
           </FormControl>
+          <LipSyncSwitch
+            on={lipSync}
+            onChange={setLipSync}
+            rows={modelRows}
+            onInstalled={loadVideoModels}
+            videoModel={clipModels[0]}
+            aspectRatio={aspectRatio}
+          />
           <Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
               <Typography variant="body2" sx={{ color: 'text.secondary' }}>

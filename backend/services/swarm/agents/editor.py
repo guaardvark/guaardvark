@@ -39,6 +39,17 @@ class LipsyncGenerator(Protocol):
         ...
 
 
+class TalkingGenerator(Protocol):
+    """Renders a shot whose character speaks on camera from its still and the
+    line's voiceover, lips in time with the words (film_talking_shots)."""
+    def talking_clip(
+        self, *, image_path: str, prompt: str, voice_path: str, duration_seconds: float,
+        output_path: str, character_name: str | None = None, line: str | None = None,
+        adapters: list | None = None, like_clip: str | None = None,
+    ) -> str:
+        ...
+
+
 class FFmpegRunner(Protocol) :
     def concat_with_audio(
         self, *, video_clips: list[str], voiceovers: list[str | None],
@@ -84,6 +95,9 @@ class ShotInput:
     character_name: str | None = None
     ref_image_paths: list[str] = field(default_factory=list)
     character_description: str | None = None
+    # The speaker is one of the characters drawn in this shot, so a talking
+    # generator may move their lips; False for a narrator or an off-screen voice.
+    speaker_on_camera: bool = False
 
 
 @dataclass
@@ -113,6 +127,8 @@ class Editor:
         lipsync: LipsyncGenerator | None = None,
         scene_renderer: SceneGenerator | None = None,
         max_scene_seconds: float = 15.0,
+        talking: TalkingGenerator | None = None,
+        reuse: dict[tuple, dict] | None = None,
     ):
         self.i2v = i2v
         self.audio_foundry = audio_foundry
@@ -124,6 +140,12 @@ class Editor:
         # together; the per-shot I2V + TTS path is not used for them.
         self.scene_renderer = scene_renderer
         self.max_scene_seconds = max_scene_seconds
+        # When set, a shot with a spoken line whose speaker is on camera is
+        # rendered by it from the line's voiceover instead of by ``i2v``.
+        self.talking = talking
+        # (scene, shot) -> {"clip": path, "voiceover": path | None} for shots
+        # whose earlier render still stands; they are not rendered again.
+        self.reuse = dict(reuse or {})
         # (scene, shot) -> which voice spoke the line; filled by _render_voiceover.
         self._voice_records: dict[tuple, dict] = {}
 
@@ -184,15 +206,24 @@ class Editor:
             logger.info(f"Starting parallel render for production {production_id}")
             with ThreadPoolExecutor(max_workers=3) as executor:
                 def render_one_shot(shot: ShotInput) -> tuple[str, str | None]:
-                    clip = self._render_clip(shot, clips_dir)
                     shot_voice = shot.voice_id or default_voice
-                    vo = self._render_voiceover(shot, audio_dir, shot_voice)
-                    
-                    from backend.config import FILM_CREW_LIPSYNC_ENABLED
-                    if FILM_CREW_LIPSYNC_ENABLED and self.lipsync and vo:
-                        synced = str(clips_dir / f"shot_{shot.shot_number}_synced.mp4")
-                        clip = self.lipsync.lipsync(video_path=clip, audio_path=vo, output_path=synced)
-                    
+                    kept = self._kept(shot)
+                    if kept:
+                        clip = kept["clip"]
+                        vo = kept.get("voiceover") or self._render_voiceover(shot, audio_dir, shot_voice)
+                    elif self._talks(shot):
+                        vo = self._render_voiceover(shot, audio_dir, shot_voice)
+                        clip = (self._render_talking_clip(shot, vo, clips_dir) if vo
+                                else self._render_clip(shot, clips_dir))
+                    else:
+                        clip = self._render_clip(shot, clips_dir)
+                        vo = self._render_voiceover(shot, audio_dir, shot_voice)
+
+                        from backend.config import FILM_CREW_LIPSYNC_ENABLED
+                        if FILM_CREW_LIPSYNC_ENABLED and self.lipsync and vo:
+                            synced = str(clips_dir / f"shot_{shot.shot_number}_synced.mp4")
+                            clip = self.lipsync.lipsync(video_path=clip, audio_path=vo, output_path=synced)
+
                     self._emit_progress(production_id, shot.shot_number, clip)
                     return clip, vo
 
@@ -204,18 +235,41 @@ class Editor:
             # between clips stays on the card (the Audio Foundry sidecar owns
             # it), and on 16 GB the next clip was refused for want of memory.
             # A line does not depend on its clip; lip-sync joins them after.
-            for shot in shots:
-                clip_paths.append(self._render_clip(shot, clips_dir))
+            # A talking shot needs its line first, so it waits for the lines
+            # and renders last, once the voice model is off the card.
+            waiting: list[int] = []
+            for i, shot in enumerate(shots):
+                kept = self._kept(shot)
+                if kept:
+                    clip_paths.append(kept["clip"])
+                elif self._talks(shot):
+                    clip_paths.append(None)
+                    waiting.append(i)
+                    continue
+                else:
+                    clip_paths.append(self._render_clip(shot, clips_dir))
                 self._emit_progress(production_id, shot.shot_number, clip_paths[-1])
 
             from backend.config import FILM_CREW_LIPSYNC_ENABLED
             for i, shot in enumerate(shots):
                 shot_voice = shot.voice_id or default_voice
-                vo_path = self._render_voiceover(shot, audio_dir, shot_voice)
-                if FILM_CREW_LIPSYNC_ENABLED and self.lipsync and vo_path:
+                kept = self._kept(shot)
+                vo_path = (kept or {}).get("voiceover") or self._render_voiceover(shot, audio_dir, shot_voice)
+                if FILM_CREW_LIPSYNC_ENABLED and self.lipsync and vo_path and clip_paths[i] and not kept:
                     synced_path = str(clips_dir / f"shot_{shot.shot_number}_synced.mp4")
                     clip_paths[i] = self.lipsync.lipsync(video_path=clip_paths[i], audio_path=vo_path, output_path=synced_path)
                 voiceover_paths.append(vo_path)
+
+            if waiting:
+                self._free_voice_model()
+                like = next((p for i, p in enumerate(clip_paths) if p and i not in waiting), None)
+                for i in waiting:
+                    shot = shots[i]
+                    clip_paths[i] = (
+                        self._render_talking_clip(shot, voiceover_paths[i], clips_dir, like_clip=like)
+                        if voiceover_paths[i] else self._render_clip(shot, clips_dir)
+                    )
+                    self._emit_progress(production_id, shot.shot_number, clip_paths[i])
 
         # Phase 1.3: Per-scene music. Skipped entirely when AudioFoundry is
         # unavailable — the production still renders, just video-only.
@@ -372,6 +426,41 @@ class Editor:
     @staticmethod
     def _shot_key(shot: ShotInput) -> tuple:
         return (shot.scene_number or 1, shot.shot_number)
+
+    def _kept(self, shot: ShotInput) -> dict | None:
+        """The shot's earlier render when it still stands, else None."""
+        kept = self.reuse.get(self._shot_key(shot))
+        return kept if kept and kept.get("clip") else None
+
+    def _talks(self, shot: ShotInput) -> bool:
+        """Whether this shot renders as a talking shot: lip sync is on, the
+        line can be voiced, and its speaker is in the picture."""
+        return bool(self.talking is not None and self.audio_foundry is not None
+                    and shot.dialogue_text and shot.speaker_on_camera)
+
+    def _render_talking_clip(self, shot: ShotInput, voice_path: str, clips_dir: Path,
+                             like_clip: str | None = None) -> str:
+        clip_path = str(clips_dir / f"shot_{shot.scene_number or 1}_{shot.shot_number}.mp4")
+        return self.talking.talking_clip(
+            image_path=shot.storyboard_image_path,
+            prompt=shot.image_prompt,
+            voice_path=voice_path,
+            duration_seconds=shot.duration_seconds,
+            output_path=clip_path,
+            character_name=shot.character_name,
+            line=shot.dialogue_text,
+            like_clip=like_clip,
+        )
+
+    def _free_voice_model(self) -> None:
+        """Ask Audio Foundry to unload its voice model before the talking
+        shots render; on a 16 GB card the two do not fit together."""
+        evict = getattr(self.audio_foundry, "evict", None)
+        if callable(evict):
+            try:
+                evict("voice")
+            except Exception as e:  # noqa: BLE001 - the render's own VRAM check still applies
+                logger.warning("Could not unload the voice model before the talking shots: %s", e)
 
     def _render_voiceover(self, shot: ShotInput, audio_dir: Path, voice: str) -> str | None:
         """The line's voiceover path, or None. Records which voice spoke it

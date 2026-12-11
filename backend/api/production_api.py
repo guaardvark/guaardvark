@@ -86,8 +86,27 @@ def _shot_to_dict(shot):
         "storyboard_image_path": shot.storyboard_image_path,
         "storyboard_image_url": image_url,
         "video_clip_path": shot.video_clip_path,
+        "character_name": shot.character_name,
+        "dialogue_text": shot.dialogue_text,
         "regen_count": shot.regen_count,
     }
+
+
+def _store_lip_sync(settings: dict, asked: dict) -> str | None:
+    """Switch talking lip sync on or off in ``settings`` as ``asked`` says.
+    Returns why it cannot be switched on, or None."""
+    from backend.services.film_talking_shots import LIP_SYNC_KEY, lip_sync_problem
+    if LIP_SYNC_KEY not in asked:
+        return None
+    if not asked.get(LIP_SYNC_KEY):
+        settings.pop(LIP_SYNC_KEY, None)
+        return None
+    from backend.services.film_render_plan import film_video_model
+    problem = lip_sync_problem(settings, film_video_model(settings))
+    if problem:
+        return problem
+    settings[LIP_SYNC_KEY] = True
+    return None
 
 
 @bp.post("")
@@ -117,7 +136,7 @@ def create():
             return jsonify({"error": f"aspect_ratio must be one of {list(FILM_ASPECT_RATIOS)}"}), 400
 
     from backend.services.film_render_plan import store_video_choices
-    choice_problem = store_video_choices(settings, settings)
+    choice_problem = store_video_choices(settings, settings) or _store_lip_sync(settings, settings)
     if choice_problem:
         return jsonify({"error": choice_problem}), 400
 
@@ -227,7 +246,73 @@ def render_plan(prod_id):
         return jsonify({"error": "not_found"}), 404
     shots = (ProductionShot.query.filter_by(production_id=prod_id)
              .order_by(ProductionShot.scene_number, ProductionShot.shot_number).all())
-    return jsonify(film_render_plan(p.settings_json, shots))
+    plan = film_render_plan(p.settings_json, shots)
+    if plan.get("unit") == "shot" and plan.get("model"):
+        # Clips an earlier render left standing, and shots that render talking.
+        from backend.services.film_render_plan import kept_shot_renders, shot_talks
+        from backend.services.film_talking_shots import TALKING_MODEL
+        from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+        from backend.tasks.production_swarm_tasks import _shot_inputs
+        inputs = _shot_inputs(prod_id, shots)
+        db.session.rollback()  # _shot_inputs stamps the speaker on each row; a read keeps nothing
+        kept = kept_shot_renders(p.settings_json, [s.id for s in shots], inputs, plan["model"])
+        talking = [i for i in inputs
+                   if shot_talks(i, p.settings_json) and (i.scene_number or 1, i.shot_number) not in kept]
+        plan["kept"] = len(kept)
+        plan["talking"] = len(talking)
+        if talking:
+            plan["talking_model_name"] = (VIDEO_MODEL_REGISTRY.get(TALKING_MODEL) or {}).get("name") or TALKING_MODEL
+        if kept or talking:
+            # The measured time is for every shot on the clip model.
+            plan["estimate"] = None
+    return jsonify(plan)
+
+
+@bp.post("/<int:prod_id>/revise")
+def revise_production(prod_id):
+    """Reopen a finished production, or one whose render failed, at the
+    storyboard gate. Its clips are kept: approving again renders only the
+    shots whose still, prompt, model, LoRAs or lip sync changed since."""
+    p = db.session.get(Production, prod_id)
+    if p is None:
+        return jsonify({"error": "not_found"}), 404
+    stopped = (p.status or "").startswith(("failed", "cancelled"))
+    if not (p.current_stage == "complete" or (p.current_stage == "rendering" and stopped)):
+        return jsonify({"error": f"production is at stage '{p.current_stage}'; revise a finished one "
+                                 "or one whose render failed"}), 409
+    p.current_stage = "awaiting_approval"
+    p.status = "awaiting_approval"
+    p.error_blob = None
+    db.session.commit()
+    ProductionService(db.session).stamp_stage(prod_id, "awaiting_approval")
+    return get_production(prod_id)
+
+
+@bp.post("/<int:prod_id>/render-settings")
+def update_render_settings(prod_id):
+    """Change what the clips render with, before the render starts.
+
+    Body (all optional): {video_adapters: [{id, strength?}], video_text_encoder: id,
+    lip_sync: bool}
+    """
+    p = db.session.get(Production, prod_id)
+    if p is None:
+        return jsonify({"error": "not_found"}), 404
+    if p.current_stage in ("rendering", "complete"):
+        return jsonify({"error": f"production is at stage '{p.current_stage}'; revise it first"}), 409
+    body = request.get_json(silent=True) or {}
+    from backend.services.film_render_plan import store_video_choices
+    db.session.refresh(p, ["settings_json"])
+    settings = dict(p.settings_json or {})
+    problem = None
+    if "video_adapters" in body or "video_text_encoder" in body:
+        problem = store_video_choices(settings, body)
+    problem = problem or _store_lip_sync(settings, body)
+    if problem:
+        return jsonify({"error": problem}), 400
+    p.settings_json = settings
+    db.session.commit()
+    return get_production(prod_id)
 
 
 def _final_video(p):

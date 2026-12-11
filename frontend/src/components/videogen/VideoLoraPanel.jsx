@@ -16,16 +16,19 @@ const infoSx = { fontSize: 15, color: "text.secondary", verticalAlign: "middle",
  * Installed LoRA and user text encoder rows from GET /batch-video/models,
  * reloaded when a video model is installed or removed. `enabled` false
  * loads nothing (the page already has the rows).
- * @returns {{ rows: Array<object>, reload: function }}
+ * `activeI2v` is the image-to-video model a page gets when it names none.
+ * @returns {{ rows: Array<object>, activeI2v: string, reload: function }}
  */
 export function useVideoModelRows(enabled = true) {
   const [rows, setRows] = useState([]);
+  const [activeI2v, setActiveI2v] = useState("");
   const reload = useCallback(async () => {
     if (!enabled) return;
     try {
       const res = await fetch("/api/batch-video/models");
       const data = res.ok ? await res.json() : null;
       setRows(data?.data?.models || []);
+      setActiveI2v(data?.data?.active_i2v || "");
     } catch {
       setRows([]);
     }
@@ -34,7 +37,7 @@ export function useVideoModelRows(enabled = true) {
     reload();
   }, [reload]);
   useModelsChanged("video", reload);
-  return { rows, reload };
+  return { rows, activeI2v, reload };
 }
 
 /**
