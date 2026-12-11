@@ -1620,12 +1620,23 @@ def _detected_total_vram_mb() -> int:
         return 0
 
 
+def _detected_total_ram_gb() -> float:
+    """Total system RAM in GB, 0 when it cannot be read."""
+    try:
+        import psutil
+        return round(psutil.virtual_memory().total / 1024 ** 3, 1)
+    except Exception:
+        return 0.0
+
+
 @batch_video_bp.route("/models", methods=["GET"])
 def list_video_models():
     """List all video models and their installation status."""
     try:
         models = []
         total_vram_mb = _detected_total_vram_mb()
+        total_ram_gb = _detected_total_ram_gb()
+        from backend.services.video_model_registry import lower_ram_variant_suggested
         active_t2v, _ = resolve_active_video_model("t2v", comfyui_down_ok=True)
         active_i2v, _ = resolve_active_video_model("i2v", comfyui_down_ok=True)
         from backend.services.comfyui_version import comfyui_version, offered
@@ -1693,12 +1704,19 @@ def list_video_models():
                 "replaces": info.get("replaces"),
                 "encoder_swap": info.get("type") in TEXT_ENCODER_SWAP_TYPES,
                 "lora_stack": info.get("type") in LORA_STACK_TYPES,
+                # A lower-RAM variant sits beside its entry; it is suggested when
+                # this machine has less RAM than that entry needs (#534).
+                "min_system_ram_gb": info.get("min_system_ram_gb"),
+                "lower_ram_variant_of": info.get("lower_ram_variant_of"),
+                "suggested_for_ram": lower_ram_variant_suggested(model_id, total_ram_gb),
+                "measured": info.get("measured"),
             })
         return success_response({
             "models": models, "active_t2v": active_t2v, "active_i2v": active_i2v,
             # This machine's card, 0 when unread; the page names it in the
             # warning on a model the card is under.
             "total_vram_mb": total_vram_mb,
+            "total_ram_gb": total_ram_gb,
         })
     except Exception as e:
         logger.error(f"Error listing video models: {e}")
