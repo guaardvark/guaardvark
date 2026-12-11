@@ -1802,6 +1802,8 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
                 where = f"{node} (node {payload.get('node_id')})" if node else "a node"
                 first = text.splitlines()[0].strip() if text else etype or "no message"
                 if "OutOfMemory" in etype or is_cuda_oom(RuntimeError(text)):
+                    # ComfyUI's own figures (allocated, requested, free) say whose memory ran out.
+                    logger.warning("ComfyUI out of memory in %s: %s", where, " | ".join(text.split("\n")[:8])[:900])
                     return RenderFailure(RenderErrorKind.OOM, f"ComfyUI ran out of GPU memory in {where}: {first}")
                 return RenderFailure(RenderErrorKind.NODE_ERROR, f"ComfyUI failed in {where}: {first}")
         return None
@@ -2148,7 +2150,43 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
         return {"frames": frames, "window": window, "pinned": sorted(pinned, key=lambda p: p["frame"]),
                 "start": str(start)}, None
 
+    @staticmethod
+    def _card_holders() -> str:
+        """Who holds the card right now, for the log line of an out-of-memory
+        render: "pid 123 python 3200 MiB, ...". Empty when it cannot be read."""
+        try:
+            out = subprocess.run(
+                ["nvidia-smi", "--query-compute-apps=pid,process_name,used_memory", "--format=csv,noheader,nounits"],
+                capture_output=True, text=True, timeout=10).stdout
+        except (OSError, subprocess.SubprocessError):
+            return ""
+        rows = [[part.strip() for part in line.split(",")] for line in out.splitlines() if line.strip()]
+        return ", ".join(f"pid {r[0]} {os.path.basename(r[1])} {r[2]} MiB" for r in rows if len(r) >= 3)
+
     def generate_video(self, request: VideoGenerationRequest) -> VideoGenerationResult:
+        """Render one request. A model that declares ``oom_retries`` is queued
+        again when ComfyUI ends its render with out of memory (ComfyUI unloads
+        what it held when that happens); the log names who was on the card each time."""
+        result = self._generate_video_once(request)
+        if result.success or result.error_kind != RenderErrorKind.OOM.value:
+            return result
+        limits = render_limits.limits_for(request.model, self._model_family(request.model))
+        retries = int(limits.get("oom_retries") or 0)
+        wait_s = float(limits.get("oom_retry_wait_s") or 0)
+        for attempt in range(1, retries + 1):
+            logger.warning(
+                "%s ran out of GPU memory; on the card: %s. Trying again in %.0f s (%d of %d).",
+                request.model, self._card_holders() or "unknown", wait_s, attempt, retries)
+            time.sleep(wait_s)
+            result = self._generate_video_once(request)
+            if result.success or result.error_kind != RenderErrorKind.OOM.value:
+                return result
+        if retries:
+            logger.warning("%s still out of GPU memory after %d more tries; on the card: %s.",
+                           request.model, retries, self._card_holders() or "unknown")
+        return result
+
+    def _generate_video_once(self, request: VideoGenerationRequest) -> VideoGenerationResult:
         # Re-check live connection if the cached flag says unavailable.
         # ComfyUI may have been started on-demand by the router since init.
         if not self.service_available:

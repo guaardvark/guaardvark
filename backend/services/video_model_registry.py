@@ -3897,11 +3897,21 @@ FAMILY_SPECS = {
                 "enforce_min_steps": True, "attention": "pytorch"},
     # Wan 2.2 S2V, as the work-script graph that rendered music video 16 ran it:
     # cfg 6, text encoder on the default device, plain VAEDecode.
+    # oom_retries: on 2026-12-11 the first three renders after a ComfyUI start
+    # each ended in 7-15 s with out of memory (6.8-7.7 GiB allocated by torch,
+    # about 30 MiB free on a 15.56 GiB card that nvidia-smi showed under 4.3 GB
+    # used beforehand), and the fourth request, seconds later, ran. Three
+    # retries cover that run of failures. The cause is not known: a fresh
+    # ComfyUI on an empty card rendered the same request three times running,
+    # and it also rendered with another process taking 2.5-3 GB before the
+    # load, while the text encoder was staged, and during sampling. A good
+    # render holds 11.8 GB in ComfyUI (text encoder staged, 8.2 GB of the UNet
+    # loaded, the rest offloaded).
     "wan_s2v": {"dimension_alignment": 16, "max_pixel_area": 832 * 480, "min_vram_gb": 16, "frame_rule": "4n+1",
                 "lora_slot": None, "audio_out": False, "guidance": 6.0,
                 "frame_snap": "up", "min_frames": 5, "frames_when_unset": 77, "negative_prompt": True,
                 "enforce_min_steps": True, "cfg_when_unset": 6.0, "attention": "pytorch",
-                "vae_decode_whole_clip": True},
+                "vae_decode_whole_clip": True, "oom_retries": 3, "oom_retry_wait_s": 10},
     "pan2": {"dimension_alignment": 32, "max_pixel_area": 1248 * 704, "min_vram_gb": 16, "frame_rule": "4n+1",
              "lora_slot": None, "audio_out": False, "guidance": 2.5,
              "frame_snap": "down", "min_frames": 25, "frames_when_unset": 121, "negative_prompt": True,
@@ -3946,12 +3956,16 @@ FAMILY_SPECS = {
 #   vae_decode_whole_clip  decode the clip in one temporal piece, tiling only in
 #                       space; for a VAE that decodes causally, where a temporal
 #                       tile seam shows as a brightness step (Wan, measured above)
+#   oom_retries         times a render that ComfyUI ends with out of memory is
+#                       queued again, oom_retry_wait_s apart, before it fails;
+#                       for a model whose load leaves so little spare that a
+#                       passing allocation by another process ends it
 # An entry may declare any of these to override its family.
 RENDER_LIMIT_KEYS = (
     "frame_snap", "min_frames", "frames_when_unset", "enforce_min_steps", "cfg_when_unset",
     "cfg_range", "negative_prompt", "text_encoder_cpu_max_vram_mb", "attention",
     "negative_when_unset", "prompt_styles_withheld", "output_alignment",
-    "vae_decode_whole_clip",
+    "vae_decode_whole_clip", "oom_retries", "oom_retry_wait_s",
 )
 
 

@@ -184,6 +184,35 @@ def _image_lora_problem(settings: dict, picks, cut: dict | None = None) -> str |
     return refusal or choices.problem(rows, families)
 
 
+def _store_lip_sync_settings(settings: dict, asked: dict) -> str | None:
+    """Store the pasted lyrics (``lyrics``) and the "Check lip sync" switch
+    (``lip_sync_check``) ``asked`` names. Returns why one cannot be used, or None."""
+    if "lyrics" in asked:
+        lyrics = asked.get("lyrics")
+        if lyrics in (None, ""):
+            settings.pop("lyrics", None)
+        elif not isinstance(lyrics, str):
+            return "lyrics must be text"
+        else:
+            from backend.services.music_video_lyrics import MAX_LYRICS_CHARS
+            if len(lyrics) > MAX_LYRICS_CHARS:
+                return f"lyrics can be at most {MAX_LYRICS_CHARS} characters"
+            if lyrics.strip():
+                settings["lyrics"] = lyrics.strip()
+            else:
+                settings.pop("lyrics", None)
+    if "lip_sync_check" in asked:
+        if asked.get("lip_sync_check"):
+            from backend.services import lip_sync_score
+            reason = lip_sync_score.unavailable_reason()
+            if reason:
+                return reason
+            settings["lip_sync_check"] = True
+        else:
+            settings.pop("lip_sync_check", None)
+    return None
+
+
 def _cut_history() -> dict:
     """{render key: [elapsed_s of every cut finished on this box]}."""
     now = time.monotonic()
@@ -386,9 +415,11 @@ def _mv_dict(mv: MusicVideo) -> dict:
     out["use_lora_consistency"] = s.get("use_lora_consistency", False)
     out["keyframe_model"] = s.get("keyframe_model", "flux-schnell")
     out["i2v_model"] = _shown_i2v_model(s)
-    for key in ("video_adapters", "video_text_encoder", "image_loras"):
+    for key in ("video_adapters", "video_text_encoder", "image_loras", "lyrics", "lip_sync_check"):
         if s.get(key):
             out[key] = s[key]
+    if (s.get("sung_words") or {}).get("lyrics_match") is not None:
+        out["lyrics_match"] = s["sung_words"]["lyrics_match"]
     if s.get("performance_enabled"):
         out["performance_enabled"] = True
         out["performance_model"] = _clip_models(s)[-1]
@@ -463,7 +494,14 @@ def keyframe_models():
     """The keyframe models, whether each is installed here, and the one a new
     project opens on: the first installed one, in the order they are listed."""
     rows = keyframe_model_rows()
-    return jsonify({"success": True, "models": rows, "default": default_keyframe_model(rows)})
+    try:
+        from backend.services import lip_sync_score
+        lip_sync_block = lip_sync_score.unavailable_reason()
+    except Exception as e:  # noqa: BLE001 - the keyframe list is what the page came for
+        lip_sync_block = str(e)
+    return jsonify({"success": True, "models": rows, "default": default_keyframe_model(rows),
+                    # Why "Check lip sync" cannot be switched on here, or null.
+                    "lip_sync_check_unavailable": lip_sync_block})
 
 @bp.post("")
 def create():
@@ -517,7 +555,8 @@ def create():
         return jsonify({"error": resolve_err}), 400
     settings["i2v_model"] = picked
     choice_problem = (_store_video_choices(settings, settings)
-                      or _image_lora_problem(settings, settings.get("image_loras")))
+                      or _image_lora_problem(settings, settings.get("image_loras"))
+                      or _store_lip_sync_settings(settings, dict(settings)))
     if choice_problem:
         return jsonify({"error": choice_problem}), 400
     from backend.services import image_lora_choices
@@ -797,7 +836,8 @@ def update_plan(mv_id):
 
     Body: { "prompts": { "<index>": "new visual prompt text", ... }, "style_prompt"?: "...",
             "video_adapters"?: [{"id", "strength"?}], "video_text_encoder"?: "<id>",
-            "image_loras"?: [{"id", "strength"?}] }
+            "image_loras"?: [{"id", "strength"?}], "lyrics"?: "<pasted lyrics>",
+            "lip_sync_check"?: bool }
     Only allowed while the video is parked at awaiting_approval (before any GPU work).
     The edited prompts will be used when generation starts.
     """
@@ -845,6 +885,18 @@ def update_plan(mv_id):
         choice_problem = _store_video_choices(s, body)
         if choice_problem:
             return jsonify({"error": choice_problem}), 400
+        mv.settings_json = s
+
+    # Pasted lyrics re-time the sung words already heard on the stem; the
+    # switch decides whether the next singing renders are corrected by their score.
+    if "lyrics" in body or "lip_sync_check" in body:
+        s = dict(mv.settings_json or {})
+        setting_problem = _store_lip_sync_settings(s, body)
+        if setting_problem:
+            return jsonify({"error": setting_problem}), 400
+        if "lyrics" in body and s.get("sung_words"):
+            from backend.services import music_video_lyrics
+            s["sung_words"] = music_video_lyrics.with_lyrics(s["sung_words"], s.get("lyrics"))
         mv.settings_json = s
 
     # The image LoRAs of the keyframes. Cuts that follow the video's list lose

@@ -276,10 +276,104 @@ def _fast_profile(model: str, s: dict) -> Optional[str]:
     return perf.FAST_PROFILE
 
 
-def _singing_request(mv: MusicVideo, s: dict, clip: dict, shot_prompt: str) -> dict:
+def _lip_sync_check_on(s: dict) -> bool:
+    """Whether this video corrects and re-renders singing cuts by their lip-sync
+    score ("Check lip sync"). Off unless the video's settings say so; the score
+    itself is recorded either way."""
+    return bool((s or {}).get("lip_sync_check"))
+
+
+def _singing_postroll_s(s: dict, spare: bool = False) -> float:
+    """Footage rendered after a singing cut. ``spare`` asks for enough to move
+    a late mouth back into place (lip_sync_score): the lip-sync check's second
+    and third renders of a cut use it, its first render is the usual one."""
+    postroll = float(s.get("performance_postroll_s") or 0.3)
+    if spare:
+        from backend.services.lip_sync_score import CHECK_POSTROLL_S
+        postroll = max(postroll, CHECK_POSTROLL_S)
+    return postroll
+
+
+def _score_singing_render(s: dict, req_kwargs: dict, clip_path, slot_s: float) -> Optional[dict]:
+    """The lip-sync verdict for one render of a singing cut against the vocal
+    slice it was given, or None when no score can be made. Never raises."""
+    try:
+        from backend.services import lip_sync_score
+        guide = (req_kwargs.get("guides") or [{}])[0]
+        fps = float(req_kwargs.get("fps") or 16)
+        seek = float(guide.get("seek_s") or 0.0)
+        trim = float(req_kwargs.get("_trim_s") or 0.0)
+        raw_s = float(req_kwargs.get("duration_frames") or 0) / fps
+        spans = []
+        for word in (s.get("sung_words") or {}).get("words") or []:
+            try:
+                a, b = float(word[0]) - seek, float(word[1]) - seek
+            except (TypeError, ValueError, IndexError):
+                continue
+            if b > 0 and a < raw_s:
+                spans.append([a, b])
+        score = lip_sync_score.measure(str(clip_path), guide.get("path"), seek, spans or None)
+        # One frame is kept back so a corrected trim never asks for a frame the render lacks.
+        return lip_sync_score.judge(
+            score, early_margin_s=trim, late_margin_s=max(0.0, raw_s - trim - float(slot_s) - 1.0 / fps))
+    except Exception as e:  # noqa: BLE001 - a check never fails a rendered cut
+        log.warning("music video: lip-sync score unavailable for %s: %s", clip_path, e)
+        return None
+
+
+def _render_singing_cut(s: dict, req_kwargs: dict, render, slot_s: float, chosen_seed,
+                        with_spare=None, on_try=None) -> tuple:
+    """Render a singing cut and score its lip sync:
+    ``(request, clip path, record, trim_s)``, the trim being the pre-roll the
+    conform cuts away plus the record's correction.
+
+    ``render(kwargs)`` renders one try and returns ``(request, path)``. The
+    first try is the request as it stands. With the lip-sync check off it is
+    the only one and the record is only kept. With the check on, a try that
+    neither follows the voice nor can be moved into place within its spare
+    footage is rendered again with another seed and the longer post-roll
+    ``with_spare()`` gives the request, up to lip_sync_score.MAX_TRIES, and
+    the best try is the one returned."""
+    from backend.services import lip_sync_score
+    check = _lip_sync_check_on(s)
+    tries = lip_sync_score.MAX_TRIES if check else 1
+    best = None
+    for attempt in range(tries):
+        kwargs = dict(req_kwargs)
+        if attempt:
+            if with_spare:
+                kwargs.update(with_spare())
+            # The first try keeps the seed it was given, or none; each later one names its own.
+            kwargs["seed"] = (int(chosen_seed) + attempt if chosen_seed is not None
+                              else int.from_bytes(os.urandom(4), "big") & 0x7FFFFFFF)
+        if on_try:
+            on_try(attempt + 1, tries)
+        req, path = render(kwargs)
+        record = _score_singing_render(s, kwargs, path, slot_s)
+        if record is not None:
+            record["checked"] = check
+            if kwargs.get("seed") is not None:
+                record["seed"] = kwargs["seed"]
+            log.info("music video singing cut, try %d of %d: %s", attempt + 1, tries, lip_sync_score.describe(record))
+        if best is None or lip_sync_score.better(record, best[2]):
+            best = (req, path, record, float(kwargs.get("_trim_s") or 0.0))
+        if not check or lip_sync_score.passes(record):
+            break
+    req, path, record, trim_s = best
+    if record is not None:
+        record["tries"] = attempt + 1
+        if check:
+            trim_s = max(0.0, trim_s + float(record.get("correction_s") or 0.0))
+        else:
+            record.pop("correction_s", None)
+    return req, path, record, trim_s
+
+
+def _singing_request(mv: MusicVideo, s: dict, clip: dict, shot_prompt: str, spare: bool = False) -> dict:
     """The request fields that make a cut sing: the S2V model, its voice slice
     of the vocal stem, the singer prompt, and the pre-roll the conform cuts
-    away (``_trim_s``, not a request field)."""
+    away (``_trim_s``, not a request field). ``spare`` renders more footage
+    after the cut (_singing_postroll_s)."""
     from backend.services import music_video_performance as perf
     from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
     model = s.get("performance_model") or perf.PERFORMANCE_MODEL
@@ -288,7 +382,7 @@ def _singing_request(mv: MusicVideo, s: dict, clip: dict, shot_prompt: str) -> d
     a, b, frames, trim = perf.cut_audio_window(
         float(clip["start"]), float(clip["end"]),
         preroll_s=float(s.get("performance_preroll_s") or 0.5),
-        postroll_s=float(s.get("performance_postroll_s") or 0.3),
+        postroll_s=_singing_postroll_s(s, spare),
         fps=fps, max_frames=_singer_max_frames(s, entry),
     )
     # A continuous take reads the voice one whole pass at a time.
@@ -349,8 +443,12 @@ def _clip_dir(mv_id: int) -> Path:
 
 
 def _song_lyrics(mv: MusicVideo) -> str:
-    """The lyrics stored on the song's Document (ACE-Step and MiniMax Music 3
-    write them), line breaks kept; "" when there are none."""
+    """The song's lyrics, line breaks kept: the ones pasted on the video, else
+    those stored on the song's Document (ACE-Step and MiniMax Music 3 write
+    them); "" when there are none."""
+    pasted = str((mv.settings_json or {}).get("lyrics") or "").strip()
+    if pasted:
+        return pasted
     if not mv.song_document_id:
         return ""
     try:
@@ -832,6 +930,8 @@ def _mark_singing_cuts(mv: MusicVideo, s: dict, song: str, plan: list, stage_job
         from backend.services import music_video_lyrics as mv_lyrics
         stage_job.step("stems", message="Listening to the words")
         sung = mv_lyrics.transcribe(stem["path"], spans)
+        # Lyrics the person pasted are the words; what was heard times them.
+        sung = mv_lyrics.with_lyrics(sung, s.get("lyrics"))
         if sung and sung["words"]:
             marked = mv_lyrics.with_sung_words(marked, sung["words"])
             note = f"{note}\n{mv_lyrics.NOTE}" if note else mv_lyrics.NOTE
@@ -1629,7 +1729,6 @@ def _generate_one_clip(mv: MusicVideo, clip: dict):
             from backend.services import video_adapter_choices
             req_kwargs.update(video_adapter_choices.effective(
                 s, req_kwargs["model"], clip.get(video_adapter_choices.ADAPTERS_KEY)))
-            req = VideoGenerationRequest(**{k: v for k, v in req_kwargs.items() if not k.startswith("_")})
             vg = get_video_generator()
             if not getattr(vg, "service_available", True):
                 try:
@@ -1638,14 +1737,31 @@ def _generate_one_clip(mv: MusicVideo, clip: dict):
                     vg.service_available = False
             if not getattr(vg, "service_available", True):
                 raise RuntimeError(_comfyui_unavailable("music-video i2v clip render"))
-            result = vg.generate_video(req)
-            if not result.success or not result.video_path:
-                from backend.services.job_types import RenderErrorKind, render_failed
-                raise RuntimeError(render_failed(
-                    f"{i2v_model} i2v", result.error_kind or (RenderErrorKind.OUTPUT_MISSING if result.success else None), result.error))
-            wan_abs = resolve_generated_video_path(result, out_dir)
-            if not wan_abs.exists():
-                raise RuntimeError(f"WAN output not found at resolved path: {wan_abs}")
+
+            def _render(kwargs: dict) -> tuple:
+                request = VideoGenerationRequest(**{k: v for k, v in kwargs.items() if not k.startswith("_")})
+                result = vg.generate_video(request)
+                if not result.success or not result.video_path:
+                    from backend.services.job_types import RenderErrorKind, render_failed
+                    raise RuntimeError(render_failed(
+                        f"{i2v_model} i2v", result.error_kind or (RenderErrorKind.OUTPUT_MISSING if result.success else None), result.error))
+                rendered = resolve_generated_video_path(result, out_dir)
+                if not rendered.exists():
+                    raise RuntimeError(f"WAN output not found at resolved path: {rendered}")
+                return request, rendered
+
+            lip_sync = None
+            if singing:
+                def _on_try(number: int, of: int) -> None:
+                    if number > 1:
+                        progress.update_process(
+                            process_id, 35,
+                            f"Clip {idx + 1}/{clip_count}: lips off the voice, rendering again (try {number} of {of})…")
+                req, wan_abs, lip_sync, singing_trim_s = _render_singing_cut(
+                    s, req_kwargs, _render, base_slot_s, chosen_seed,
+                    with_spare=lambda: _singing_request(mv, s, clip, clip_prompt, spare=True), on_try=_on_try)
+            else:
+                req, wan_abs = _render(req_kwargs)
 
         _substage("conform")
         progress.update_process(process_id, 85, f"Clip {idx + 1}/{clip_count}: conforming duration…")
@@ -1660,7 +1776,9 @@ def _generate_one_clip(mv: MusicVideo, clip: dict):
             fill_clip_to_duration(
                 str(wan_abs), fill_target_s, final_path,
                 fps=out_fps, width=s["width"], height=s["height"],
-                method="forward", max_stretch=1.0, trim_start_s=req_kwargs["_trim_s"],
+                # The pre-roll of the render that was kept, moved by the
+                # lip-sync check's correction so the mouth lands on the voice.
+                method="forward", max_stretch=1.0, trim_start_s=singing_trim_s,
             )
         else:
             fill_clip_to_duration(
@@ -1692,6 +1810,10 @@ def _generate_one_clip(mv: MusicVideo, clip: dict):
                     c["source"] = f"{i2v_model} (vocal stem)"
                 else:
                     c.pop("source", None)
+                if lip_sync is not None:
+                    c["lip_sync"] = lip_sync
+                else:
+                    c.pop("lip_sync", None)
                 c.pop("deferred_since", None)
                 break
         mv.clips = clips

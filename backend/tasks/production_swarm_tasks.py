@@ -1104,9 +1104,19 @@ def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
                     from backend.services.film_render_plan import SHOT_RENDERS_KEY, shot_render_records
                     db.session.refresh(ctx.production, ["settings_json"])
                     kept_settings = dict(ctx.production.settings_json or {})
-                    kept_settings[SHOT_RENDERS_KEY] = shot_render_records(
+                    records = shot_render_records(
                         settings, shot_ids, shot_inputs, resolved,
                         res.clip_paths, res.voiceover_paths, voices_available)
+                    # Each talking shot's lip-sync record; a kept clip keeps the one it had.
+                    scored = getattr(talking, "lip_sync_records", None) or {}
+                    earlier = kept_settings.get(SHOT_RENDERS_KEY) or {}
+                    for shot_id, entry in records.items():
+                        lip_sync = scored.get(entry.get("clip")) or (
+                            (earlier.get(shot_id) or {}).get("lip_sync")
+                            if (earlier.get(shot_id) or {}).get("clip") == entry.get("clip") else None)
+                        if lip_sync:
+                            entry["lip_sync"] = lip_sync
+                    kept_settings[SHOT_RENDERS_KEY] = records
                     ctx.production.settings_json = kept_settings
 
                 db.session.commit()

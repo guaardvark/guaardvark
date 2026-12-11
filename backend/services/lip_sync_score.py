@@ -1,0 +1,250 @@
+"""Whether the mouth in a singing or talking clip moves with the voice it was given.
+
+Wan 2.2 S2V's mouth timing depends on the seed: with the same still, voice and
+settings one seed renders the mouth in step and another about a second late.
+So each such clip is measured after it renders. The mouth's opening per frame
+(inner-lip gap over face width, InsightFace 2d106 landmarks) is correlated
+with the voice's loudness per frame, at no shift and at every shift within
+MAX_SHIFT_S; the best shift says how far the mouth runs behind or ahead.
+
+InsightFace lives in ComfyUI's environment, so the measuring runs there
+(lip_sync_worker.py) on the CPU, as likeness_score does. No score is given
+when that environment or the antelopev2 pack is missing, or while
+Commercial-safe models refuses the pack's license; the render is unaffected.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import subprocess
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+logger = logging.getLogger(__name__)
+
+FPS = 16
+# The widest shift searched. The largest offset measured was 1.06 s (below).
+MAX_SHIFT_S = 1.2
+TIMEOUT_S = 180
+
+# Measured 2026-12-11 on music video 21 and controlled renders of its cut 10
+# (Wan 2.2 S2V, Lightning, 832x480, 61 frames, one keyframe, one 3.9 s vocal
+# slice). The numbers are Pearson r of mouth opening against voice loudness
+# at 16 fps.
+#   In step (seed 1234, three renders, and a spoken calibration line):
+#     r at no shift 0.66, 0.70, 0.70, 0.77; best shift within 0.25 s, gaining
+#     0.04-0.05 over no shift.
+#   A second late (seed 777, three renders): r at no shift 0.33, 0.33, 0.46;
+#     best r 0.86, 0.86, 0.91 at 1.06 s, gaining 0.45-0.53.
+#   The finished video, which its owner judged "not very good at all": 4 of 20
+#     singing cuts reached 0.6 at no shift.
+# MIN_R: a clip follows its voice from this r up.
+MIN_R = 0.6
+# MIN_GAIN: a best shift is believed only when it beats no shift by this much;
+# the in-step renders' small gains are the measure's own wobble.
+MIN_GAIN = 0.25
+# The mouth counts as open from this opening up. On the renders above the mean
+# opening was 0.055-0.093 on quiet frames and 0.125-0.155 on loud ones.
+OPEN_GAP = 0.10
+# Fewer face frames than this share and the clip is not judged.
+MIN_FACE_SHARE = 0.5
+
+# Spare footage after the cut on the check's second and third renders, in
+# place of the 0.3 s a singing cut renders with. Of the nine cuts of music video 21
+# whose mouth followed the voice at some shift (best r from 0.6), four ran
+# 0.75-1.0 s late and the controlled seed-777 renders 1.06 s late; none ran
+# more than 0.31 s early, which the 0.5 s pre-roll already covers. The first
+# render keeps the usual length, so a seed that is in step costs nothing more
+# (61 frames 82 s, 73 frames 100 s on a 16 GB card, Lightning); the frame count
+# is part of what a seed renders, so the same seed is not the same take at
+# another length (seed 777: 1.0 s late at 61 frames, in step at 73).
+CHECK_POSTROLL_S = 1.1
+# Renders of one cut before the best is kept. Unmeasured: how many seeds it
+# takes is what the first checked videos will show.
+MAX_TRIES = 3
+
+IN_SYNC = "in_sync"
+CORRECTABLE = "correctable"
+OFFSET = "offset"
+LOW = "low"
+UNREADABLE = "no_face"
+# Best first, for choosing among several renders of one cut.
+_RANK = {IN_SYNC: 3, CORRECTABLE: 2, OFFSET: 1, LOW: 0, UNREADABLE: 0}
+
+_WORKER = Path(__file__).with_name("lip_sync_worker.py")
+_PACK = "pulid-antelopev2"
+
+
+def _model_root() -> Optional[str]:
+    from backend.services.video_model_registry import (
+        VIDEO_MODEL_REGISTRY, commercial_block_reason, resolve_entry_dir,
+    )
+    entry = VIDEO_MODEL_REGISTRY.get(_PACK)
+    if not entry or commercial_block_reason(_PACK):
+        return None
+    folder = resolve_entry_dir(entry)
+    from backend.utils.model_file_integrity import file_complete
+    weights = [folder / name for name in ("scrfd_10g_bnkps.onnx", "2d106det.onnx")]
+    if not all(w.is_file() and file_complete(w) for w in weights):
+        return None
+    # FaceAnalysis reads <root>/models/antelopev2.
+    return str(folder.parent.parent)
+
+
+def unavailable_reason() -> Optional[str]:
+    """Why no lip-sync score can be made on this machine, in a sentence for
+    the person, or None when it can."""
+    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY, commercial_block_reason
+    name = (VIDEO_MODEL_REGISTRY.get(_PACK) or {}).get("name") or _PACK
+    blocked = commercial_block_reason(_PACK)
+    if blocked:
+        return f"The lip-sync check reads faces with {name}. {blocked}"
+    if _model_root() is None:
+        return (f"The lip-sync check reads faces with {name}, which is not installed. "
+                "Install it from Manage Video Models.")
+    return None
+
+
+def correlate(openings: List[Optional[float]], voice: List[Optional[float]], pad: int,
+              fps: int = FPS, word_frames: Optional[List[bool]] = None) -> Optional[Dict[str, Any]]:
+    """The score for one clip from the worker's two series, or None when there
+    is nothing to score. ``voice[pad + i]`` is the loudness while frame ``i``
+    shows. ``offset_s`` is how far the mouth runs behind the voice (negative:
+    ahead). ``word_frames`` marks the frames inside a sung word, when known."""
+    import numpy as np
+
+    o = np.array([np.nan if v is None else float(v) for v in openings], dtype=float)
+    v = np.array([np.nan if x is None else float(x) for x in voice], dtype=float)
+    n = len(o)
+    if n == 0:
+        return None
+    faces = int((~np.isnan(o)).sum())
+    out: Dict[str, Any] = {"frames": n, "face_frames": faces, "fps": fps}
+    if faces:
+        seen = o[~np.isnan(o)]
+        out["mean_open"] = round(float(seen.mean()), 3)
+        out["open_share"] = round(float((seen >= OPEN_GAP).mean()), 2)
+        if word_frames and len(word_frames) == n:
+            on_words = o[np.array(word_frames, dtype=bool) & ~np.isnan(o)]
+            if len(on_words):
+                out["open_on_words"] = round(float((on_words >= OPEN_GAP).mean()), 2)
+
+    def r_at(k: int) -> Optional[float]:
+        lo = pad - k
+        if lo < 0 or lo + n > len(v):
+            return None
+        b = v[lo:lo + n]
+        ok = ~np.isnan(o) & ~np.isnan(b)
+        if ok.sum() < 8 or np.std(o[ok]) == 0 or np.std(b[ok]) == 0:
+            return None
+        return float(np.corrcoef(o[ok], b[ok])[0, 1])
+
+    reach = min(pad, int(round(MAX_SHIFT_S * fps)))
+    found = {k: r_at(k) for k in range(-reach, reach + 1)}
+    found = {k: r for k, r in found.items() if r is not None}
+    if 0 not in found:
+        return out
+    best = max(found, key=lambda k: found[k])
+    out.update(r=round(found[0], 2), best_r=round(found[best], 2), offset_s=round(best / float(fps), 3))
+    return out
+
+
+def measure(clip_path: str, voice_path: str, voice_seek_s: float = 0.0,
+            word_spans: Optional[List[List[float]]] = None) -> Optional[Dict[str, Any]]:
+    """Score ``clip_path`` against the voice it was rendered to. ``voice_seek_s``
+    is where the clip's first frame sits in ``voice_path``; ``word_spans`` are
+    the sung words' ``[start_s, end_s]`` on the clip's own clock. None when no
+    score can be made (unavailable_reason, or the measuring failed)."""
+    root = _model_root()
+    if root is None:
+        return None
+    from backend.services.comfyui_update_service import comfyui_python
+    pad = int(round(MAX_SHIFT_S * FPS))
+    job = {"root": root, "clip": os.path.abspath(clip_path), "voice": os.path.abspath(voice_path),
+           "voice_seek_s": float(voice_seek_s or 0.0), "fps": FPS, "pad_frames": pad}
+    try:
+        done = subprocess.run(
+            [str(comfyui_python()), "-I", str(_WORKER)], input=json.dumps(job),
+            capture_output=True, text=True, timeout=TIMEOUT_S, check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as e:
+        logger.warning("lip sync: measuring did not finish: %s", e)
+        return None
+    if done.returncode != 0:
+        logger.warning("lip sync: measuring failed: %s", done.stderr.strip()[-500:])
+        return None
+    try:
+        series = json.loads(done.stdout)
+    except ValueError:
+        logger.warning("lip sync: unreadable measuring output: %s", done.stdout[-300:])
+        return None
+    frames = len(series.get("openings") or [])
+    word_frames = None
+    if word_spans:
+        word_frames = [any(a <= (i + 0.5) / FPS < b for a, b in word_spans) for i in range(frames)]
+    return correlate(series.get("openings") or [], series.get("voice") or [], pad, FPS, word_frames)
+
+
+def judge(score: Optional[Dict[str, Any]], early_margin_s: float = 0.0,
+          late_margin_s: float = 0.0) -> Optional[Dict[str, Any]]:
+    """``score`` with its verdict: ``state`` and, for a clip whose offset fits
+    the spare footage (``early_margin_s`` before the cut, ``late_margin_s``
+    after it), the ``correction_s`` to add to the trim. None for no score."""
+    if not score:
+        return None
+    out = dict(score)
+    frames, faces = int(score.get("frames") or 0), int(score.get("face_frames") or 0)
+    r, best, offset = score.get("r"), score.get("best_r"), score.get("offset_s")
+    if not frames or faces < MIN_FACE_SHARE * frames:
+        out["state"] = UNREADABLE
+    elif r is None or best is None:
+        out["state"] = LOW
+    elif best >= MIN_R and best - r >= MIN_GAIN:
+        # A believed offset comes first: a late clip can still reach MIN_R at
+        # no shift (a 2.3 s cut of the seed-777 render: 0.62 as cut, 0.90 at
+        # 0.875 s; 0.87 once trimmed by its offset).
+        if -float(early_margin_s) <= float(offset) <= float(late_margin_s):
+            out["state"] = CORRECTABLE
+            out["correction_s"] = float(offset)
+        else:
+            out["state"] = OFFSET
+    elif r >= MIN_R:
+        out["state"] = IN_SYNC
+    else:
+        out["state"] = LOW
+    return out
+
+
+def passes(verdict: Optional[Dict[str, Any]]) -> bool:
+    """True when a render needs no other try: it follows the voice as it is or
+    once corrected, or it could not be judged at all."""
+    return not verdict or verdict.get("state") in (IN_SYNC, CORRECTABLE, UNREADABLE)
+
+
+def better(a: Optional[Dict[str, Any]], b: Optional[Dict[str, Any]]) -> bool:
+    """Whether verdict ``a`` is a better render than ``b``."""
+    if b is None:
+        return True
+    if a is None:
+        return False
+    ka = (_RANK.get(a.get("state"), 0), a.get("best_r") if a.get("state") == CORRECTABLE else a.get("r") or -1)
+    kb = (_RANK.get(b.get("state"), 0), b.get("best_r") if b.get("state") == CORRECTABLE else b.get("r") or -1)
+    return ka > kb
+
+
+def describe(record: Optional[Dict[str, Any]]) -> str:
+    """One plain line for a log or a tool's answer."""
+    if not record:
+        return ""
+    state = record.get("state")
+    if state == IN_SYNC:
+        return f"lip sync in step (r {record.get('r')})"
+    if state == CORRECTABLE:
+        return f"lip sync {abs(record.get('offset_s') or 0):.2f} s off, fits the spare footage (r {record.get('best_r')} once moved)"
+    if state == OFFSET:
+        return f"lip sync {abs(record.get('offset_s') or 0):.2f} s off, more than the spare footage (r {record.get('r')})"
+    if state == UNREADABLE:
+        return "lip sync not judged: no face in most frames"
+    return f"lip sync weak (r {record.get('r')}, best {record.get('best_r')})"

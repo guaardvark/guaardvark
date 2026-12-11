@@ -124,7 +124,16 @@ def _image_lora_fields(production, shots: list) -> None:
 def _store_lip_sync(settings: dict, asked: dict) -> str | None:
     """Switch talking lip sync on or off in ``settings`` as ``asked`` says.
     Returns why it cannot be switched on, or None."""
-    from backend.services.film_talking_shots import LIP_SYNC_KEY, lip_sync_problem
+    from backend.services.film_talking_shots import LIP_SYNC_CHECK_KEY, LIP_SYNC_KEY, lip_sync_problem
+    if LIP_SYNC_CHECK_KEY in asked:
+        if asked.get(LIP_SYNC_CHECK_KEY):
+            from backend.services import lip_sync_score
+            reason = lip_sync_score.unavailable_reason()
+            if reason:
+                return reason
+            settings[LIP_SYNC_CHECK_KEY] = True
+        else:
+            settings.pop(LIP_SYNC_CHECK_KEY, None)
     if LIP_SYNC_KEY not in asked:
         return None
     if not asked.get(LIP_SYNC_KEY):
@@ -240,6 +249,12 @@ def get_production(prod_id):
     if p is None:
         return jsonify({"error": "not_found"}), 404
     shots = [_shot_to_dict(s) for s in sorted(p.shots, key=lambda s: (s.scene_number or 0, s.shot_number or 0))]
+    # The lip-sync record of each talking shot's last render.
+    rendered = (p.settings_json or {}).get("shot_renders") or {}
+    for row in shots:
+        lip_sync = (rendered.get(str(row["id"])) or {}).get("lip_sync")
+        if lip_sync:
+            row["lip_sync"] = lip_sync
     if p.current_stage in ("storyboard_gen", "awaiting_approval"):
         _image_lora_fields(p, shots)
     return jsonify({
@@ -325,7 +340,7 @@ def update_render_settings(prod_id):
     """Change what the clips render with, before the render starts.
 
     Body (all optional): {video_adapters: [{id, strength?}], video_text_encoder: id,
-    lip_sync: bool, shot_video_adapters: {<shot id>: [{id, strength?}] | null},
+    lip_sync: bool, lip_sync_check: bool, shot_video_adapters: {<shot id>: [{id, strength?}] | null},
     image_loras: [{id, strength?}], shot_image_loras: {<shot id>: [{id, strength?}] | null}}
     A shot's own list replaces the production's LoRAs on that shot; null removes it.
     Image LoRAs ride on the storyboard stills; a still already drawn is marked
