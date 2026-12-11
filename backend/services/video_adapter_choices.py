@@ -50,6 +50,58 @@ def clean_adapters(value: Any) -> list:
     return out
 
 
+def _registry_id(ref: str, kind: str) -> str:
+    """The registry id a person's ``ref`` names: an id as written, else the
+    one entry of ``kind`` ("lora" or "encoder") with that name, case ignored.
+    Anything else is returned as written, for ``problem`` to refuse by name."""
+    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+    if ref in VIDEO_MODEL_REGISTRY:
+        return ref
+    named = [mid for mid, entry in VIDEO_MODEL_REGISTRY.items()
+             if entry.get("type") == kind and str(entry.get("name") or "").strip().lower() == ref.lower()]
+    return named[0] if len(named) == 1 else ref
+
+
+def adapters_from_refs(refs: Any) -> list:
+    """``[{"id", "strength"?}]`` from what a chat, CLI or MCP request wrote: a
+    list, or one comma-separated string, of LoRA ids or names, each optionally
+    followed by ``:strength`` ("user-film-grain:0.5"). Raises ValueError with a
+    sentence for the person when an entry cannot be read."""
+    if refs in (None, "", [], ()):
+        return []
+    if isinstance(refs, str):
+        refs = [part for part in refs.split(",")]
+    if not isinstance(refs, (list, tuple)):
+        raise ValueError("loras must be a list of LoRA ids or names")
+    rows = []
+    for raw in refs:
+        if isinstance(raw, dict):
+            rows.append({**raw, "id": _registry_id(str(raw.get("id") or "").strip(), "lora")})
+            continue
+        text = str(raw or "").strip()
+        if not text:
+            continue
+        strength = None
+        head, sep, tail = text.rpartition(":")
+        if sep:
+            try:
+                strength = float(tail)
+                text = head.strip()
+            except ValueError:
+                strength = None
+        row = {"id": _registry_id(text, "lora")}
+        if strength is not None:
+            row["strength"] = strength
+        rows.append(row)
+    return clean_adapters(rows)
+
+
+def encoder_from_ref(ref: Any) -> str:
+    """The text encoder id a request's ``ref`` (an id or a name) names, or ""."""
+    text = str(ref or "").strip()
+    return _registry_id(text, "encoder") if text else ""
+
+
 def _applies(entry: dict, model: str) -> bool:
     return entry.get("adapter") is not False and model in (entry.get("applies_to") or [])
 
