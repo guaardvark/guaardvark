@@ -142,8 +142,14 @@ def render_character_still(
     hold_gpu: bool = False,
     image_model: str | None = None,
     should_stop: Callable[[], bool] | None = None,
+    extra_loras: Sequence[dict] | None = None,
 ) -> StillResult:
     """Render one identity-locked still. Never raises — returns StillResult.
+
+    ``extra_loras`` (``{"path", "strength"}`` each) are LoRAs the person picked
+    besides the cast (image_lora_choices): they load after the cast's, each at
+    its own strength, and never count as cast. With no cast they alone decide
+    the model the still renders on, by their sidecars.
 
     ``apply_subject_loras=False`` still routes by subject/LoRA family but loads
     no adapters (Cast base sheet / explorative regen).
@@ -231,6 +237,18 @@ def render_character_still(
     if not final_prompt:
         return StillResult(success=False, error="Empty prompt after sanitize", metadata={"source": source})
 
+    # The cast's strength is worked out from the cast alone; the picked LoRAs
+    # join the stack afterwards with their own.
+    cast_count = len(paths)
+    extra_scales: dict[str, float] = {}
+    for row in extra_loras or []:
+        extra_path = str((row or {}).get("path") or "").strip()
+        if not extra_path or extra_path in paths:
+            continue
+        paths.append(extra_path)
+        if row.get("strength") is not None:
+            extra_scales[extra_path] = float(row["strength"])
+
     route: dict[str, Any] = {
         "family": "zimage",
         "inference_engine": "offline",
@@ -300,7 +318,7 @@ def render_character_still(
     if lora_strength is None:
         # A strength the caller set is used as given; the default is shared out
         # when several LoRAs stack.
-        strength = stacked_lora_strength(strength_model, strength, len(paths))
+        strength = stacked_lora_strength(strength_model, strength, cast_count)
 
     from backend.services.image_render_limits import resolve_canvas, strict_limits_enabled
     strict = strict_limits_enabled()
@@ -337,6 +355,7 @@ def render_character_still(
         "base_model_id": route.get("base_model_id"),
         "loras": paths,
         "lora_strength": strength,
+        **({"lora_strengths": dict(extra_scales)} if extra_scales else {}),
         "lock_prefix": lock,
         "include_bible": include_bible,
     }
@@ -367,6 +386,7 @@ def render_character_still(
                 enhance_hands=False,
                 loras=list(paths) if paths else None,
                 lora_scale=strength,
+                lora_scales=extra_scales or None,
                 keep_pipeline_loaded=keep_pipeline,
                 should_stop=should_stop,
             ))
@@ -418,7 +438,7 @@ def render_character_still(
         extra = {"cfg": g}
         if strict:
             w, h, _ = resolve_canvas(w, h, model_tag)
-        gen = ComfyUIImageGenerator(lora_strength=strength)
+        gen = ComfyUIImageGenerator(lora_strength=strength, lora_strengths=extra_scales or None)
         if seed is None:
             # A fixed fallback seed returned the same picture for every repeat of a prompt.
             seed = random.randint(1, 2 ** 31 - 1)
