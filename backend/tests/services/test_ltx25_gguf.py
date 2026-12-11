@@ -76,3 +76,31 @@ def test_int8_graph_is_unchanged():
     assert not _nodes(wf, "UnetLoaderGGUF") and not _nodes(wf, "CLIPLoaderGGUF")
     (unet,) = _nodes(wf, "UNETLoader")
     assert unet["inputs"]["unet_name"] == "ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors"
+
+
+def test_gguf_is_suggested_only_below_the_int8_ram_need():
+    need = reg.VIDEO_MODEL_REGISTRY[INT8]["min_system_ram_gb"]
+    assert reg.lower_ram_variant_suggested(GGUF, need - 4)
+    assert not reg.lower_ram_variant_suggested(GGUF, need)
+    assert not reg.lower_ram_variant_suggested(GGUF, 0)  # RAM unknown: no suggestion
+    assert not reg.lower_ram_variant_suggested(INT8, need - 4)
+
+
+def test_model_listing_carries_the_suggestion_and_the_measurement(monkeypatch):
+    from flask import Flask
+    from backend.api import batch_video_generation_api as api
+
+    monkeypatch.setattr(api, "_detected_total_vram_mb", lambda: 24 * 1024)
+    monkeypatch.setattr(api, "_detected_total_ram_gb", lambda: 27.3)
+    # Offer every entry, whatever ComfyUI version this machine runs.
+    monkeypatch.setattr("backend.services.comfyui_version.offered", lambda model_id, ver: True)
+    app = Flask(__name__)
+    app.register_blueprint(api.batch_video_bp)
+    data = app.test_client().get("/api/batch-video/models").get_json()["data"]
+    rows = {m["id"]: m for m in data["models"]}
+    assert data["total_ram_gb"] == 27.3
+    assert rows[GGUF]["suggested_for_ram"] is True
+    assert rows[GGUF]["lower_ram_variant_of"] == INT8
+    assert rows[GGUF]["measured"]["seconds"] == 104
+    assert rows[INT8]["suggested_for_ram"] is False
+    assert rows[INT8]["min_system_ram_gb"] > 27.3

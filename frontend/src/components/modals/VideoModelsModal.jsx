@@ -89,6 +89,7 @@ const VideoModelsModal = ({ open, onClose, showMessage, highlightModelId }) => {
   // This machine's card total (MB, 0 when unread) and the model whose Install
   // was clicked although the card is under its floor.
   const [totalVramMb, setTotalVramMb] = useState(0);
+  const [totalRamGb, setTotalRamGb] = useState(0);
   const [belowCardTarget, setBelowCardTarget] = useState(null);
 
   // The parent passes a fresh `showMessage` closure on every render. Keep it in a
@@ -107,6 +108,7 @@ const VideoModelsModal = ({ open, onClose, showMessage, highlightModelId }) => {
       if (res.data.success) {
         setModels(res.data.data.models);
         setTotalVramMb(res.data.data.total_vram_mb || 0);
+        setTotalRamGb(res.data.data.total_ram_gb || 0);
       } else {
         setError(translate("models.videoModels.failedToLoad"));
       }
@@ -227,6 +229,19 @@ const VideoModelsModal = ({ open, onClose, showMessage, highlightModelId }) => {
     // model runs on); vram_mb is what a render typically books, shown beside it.
     const floorGb = model.min_vram_gb || 0;
     const typicalGb = model.vram_mb > 0 ? Math.round(model.vram_mb / 1024) : 0;
+    // An entry with a lower-RAM variant says so when this machine is below its
+    // RAM need; the variant, listed right after it, is marked as the suggestion.
+    const shortOnRam = !!model.min_system_ram_gb && totalRamGb > 0 && totalRamGb < model.min_system_ram_gb;
+    const m = model.measured;
+    const measuredLine = m && m.width && m.height && m.frames && m.seconds
+      ? t("models.videoModels.measured", {
+          date: m.date, card: m.card || t("models.videoModels.measuredCardGb", { gb: m.card_vram_gb }),
+          width: m.width, height: m.height, frames: m.frames, seconds: m.seconds,
+        }) + (m.ram_available_low_mb && m.system_ram_gb
+          ? " " + t("models.videoModels.measuredRamLow", {
+              gb: (m.ram_available_low_mb / 1024).toFixed(1), total: m.system_ram_gb })
+          : "")
+      : null;
     return (
       <ListItem
         key={model.id}
@@ -283,6 +298,22 @@ const VideoModelsModal = ({ open, onClose, showMessage, highlightModelId }) => {
                   />
                 )
               )}
+              {model.suggested_for_ram && (
+                <Chip
+                  label={t("models.videoModels.suggestedForRam")}
+                  title={t("models.videoModels.suggestedForRamHelp", { gb: totalRamGb })}
+                  size="small"
+                  color="success"
+                />
+              )}
+              {shortOnRam && (
+                <Chip
+                  label={t("models.videoModels.ramNeed", { gb: model.min_system_ram_gb, have: totalRamGb })}
+                  size="small"
+                  color="warning"
+                  variant="outlined"
+                />
+              )}
               {model.license?.name && (
                 <Chip
                   label={model.license.name}
@@ -292,6 +323,11 @@ const VideoModelsModal = ({ open, onClose, showMessage, highlightModelId }) => {
                   title={model.license.note || ""}
                   sx={{ height: 20, fontSize: "0.65rem" }}
                 />
+              )}
+              {measuredLine && (
+                <Typography variant="caption" sx={{ color: "text.secondary", flexBasis: "100%" }}>
+                  {measuredLine}
+                </Typography>
               )}
             </Box>
           }

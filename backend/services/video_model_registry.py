@@ -2611,6 +2611,11 @@ VIDEO_MODEL_REGISTRY = {
         ],
         "size_gb": 20.03,
         "vram_mb": 14000,
+        # System RAM below which the GGUF entry (ltx25-distilled-gguf) is
+        # suggested instead. Inferred, not measured on a machine of this size:
+        # with 28 GB RAM and ComfyUI limited to 22 GB the first int8 run was
+        # killed by the memory cgroup at 22.9 GB (2026-12-03).
+        "min_system_ram_gb": 32,
         # The model samples an audio latent alongside the video. Decoding it is
         # wired (audio_out=True mixes it into the clip) but stays off until one
         # render has been listened to: distilled LTX audio quality is unmeasured.
@@ -4665,6 +4670,18 @@ def classify_hf_download_error(exc: BaseException, *, repo_id: str | None = None
         f"Gated on Hugging Face — open {url} and click "
         "'Agree and access repository' with the account your HF_TOKEN belongs to."
     )
+
+
+def lower_ram_variant_suggested(model_id: str, total_ram_gb: float) -> bool:
+    """True when ``model_id`` is the lower-RAM variant of an entry this machine
+    has too little system RAM for (``min_system_ram_gb`` of that entry).
+
+    Unknown RAM (0) suggests nothing: the entries stay side by side unmarked.
+    """
+    entry = VIDEO_MODEL_REGISTRY.get(model_id) or {}
+    base = VIDEO_MODEL_REGISTRY.get(entry.get("lower_ram_variant_of") or "") or {}
+    need = base.get("min_system_ram_gb")
+    return bool(need and total_ram_gb and total_ram_gb < need)
 
 
 def ltx_comfyui_map() -> dict:
