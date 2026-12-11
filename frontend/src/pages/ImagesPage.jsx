@@ -26,6 +26,7 @@ import { MEDIA_TABS, MEDIA_LIBRARY_TAB, mediaTabIndexForPath } from '../constant
 import { useAppStore } from '../stores/useAppStore';
 import { NAV_CHROME } from '../config/navCatalog';
 import { useUiTranslation } from '../i18n';
+import { spacing } from '../theme/tokens';
 
 // Lazy, so three.js loads only when the 3D tab opens.
 const ImageTo3DPage = lazyWithReload(() => import('./ImageTo3DPage'));
@@ -34,6 +35,10 @@ const WINDOWS_STATE_ENDPOINT = '/api/state/images-windows';
 const LIBRARY_REFRESH_EVENTS = ['images-updated'];
 // A new key: the Thumbnails view is new, so the Media page opens in it once.
 const VIEW_KEY = 'mediaDesktopView.v2';
+
+// A generator tab scrolls by itself and sits in from the edges as far as a
+// standard page does, so a board is in the same place on every card page.
+const TAB_BODY_SX = { flexGrow: 1, overflow: 'auto', display: 'flex', flexDirection: 'column', p: spacing.sectionGap };
 
 const ImagesPage = () => {
   const { t } = useUiTranslation();
@@ -98,33 +103,33 @@ const ImagesPage = () => {
 
       {/* Image Gen Tab */}
       {activeTabPath === '/batch-images' && (
-        <Box sx={{ flexGrow: 1, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 2, p: 1 }}>
+        <Box sx={TAB_BODY_SX}>
           <BatchImageGeneratorPage embedded />
         </Box>
       )}
 
       {activeTabPath === '/image-edit' && (
-        <Box sx={{ flexGrow: 1, overflow: 'auto', display: 'flex', flexDirection: 'column' }}>
+        <Box sx={TAB_BODY_SX}>
           <ImageEditPage />
         </Box>
       )}
 
       {/* Infographic Tab */}
       {activeTabPath === '/infographic' && (
-        <Box sx={{ flexGrow: 1, overflow: 'auto', display: 'flex', flexDirection: 'column' }}>
+        <Box sx={TAB_BODY_SX}>
           <InfographicGenerator />
         </Box>
       )}
 
       {/* Video Gen Tab */}
       {activeTabPath === '/video' && (
-        <Box sx={{ flexGrow: 1, overflow: 'auto', display: 'flex', flexDirection: 'column' }}>
+        <Box sx={TAB_BODY_SX}>
           <VideoGeneratorPage embedded />
         </Box>
       )}
 
       {activeTabPath === '/upscaling' && (
-        <Box sx={{ flexGrow: 1, overflow: 'auto', display: 'flex', flexDirection: 'column' }}>
+        <Box sx={TAB_BODY_SX}>
           <UpscalingPage embedded />
         </Box>
       )}

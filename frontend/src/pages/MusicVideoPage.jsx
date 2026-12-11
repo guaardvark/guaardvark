@@ -24,7 +24,7 @@ import {
   ListItem,
   ListItemText,
 } from "@mui/material";
-import MusicVideoIcon from "@mui/icons-material/MusicVideo";
+import PageLayout from "../components/layout/PageLayout";
 import UploadFileIcon from "@mui/icons-material/UploadFile";
 import AddPhotoAlternateIcon from "@mui/icons-material/AddPhotoAlternate";
 import CloseIcon from "@mui/icons-material/Close";
@@ -1804,16 +1804,7 @@ const MusicVideoPage = () => {
   const cardBodySx = { p: 0.5, "& > .MuiPaper-outlined": { border: "none", backgroundColor: "transparent", backgroundImage: "none" } };
 
   return (
-    <Box sx={{ p: 3, height: "100%", overflow: "auto" }}>
-      <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", mb: 2 }}>
-        <MusicVideoIcon fontSize="large" />
-        <Box>
-          <Typography variant="h5">{t("musicVideo.page.title")}</Typography>
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            {t("musicVideo.page.subtitle")}
-          </Typography>
-        </Box>
-      </Stack>
+    <PageLayout title={t("musicVideo.page.title")} subtitle={t("musicVideo.page.subtitle")}>
 
       {/* Three cards on the shared board: start a video, the videos made, and the one that is open. */}
       <CardWorkspace
@@ -1826,7 +1817,6 @@ const MusicVideoPage = () => {
             body: (
               <Box sx={cardBodySx}>
           <Paper variant="outlined" sx={{ p: 2 }}>
-            <Typography variant="subtitle1" sx={{ mb: 1.5 }}>{t("musicVideo.create.title")}</Typography>
             {videoEditorDisabled && (
               <Typography variant="caption" sx={{ color: "warning.main", display: "block", mb: 1 }}>
                 {t("musicVideo.create.enableVideoEditor")}
@@ -2174,8 +2164,7 @@ const MusicVideoPage = () => {
             body: (
               <Box sx={cardBodySx}>
           <Paper variant="outlined" sx={{ p: 2 }}>
-            <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-              <Typography variant="subtitle1">{t("musicVideo.list.title")}</Typography>
+            <Stack direction="row" sx={{ justifyContent: "flex-end", alignItems: "center", mb: finishedCount > 0 ? 1 : 0 }}>
               {finishedCount > 0 && (
                 <Link
                   component="button" type="button" variant="caption" underline="hover" onClick={handleClearFinished}
@@ -2761,7 +2750,7 @@ const MusicVideoPage = () => {
           showMessage={(msg, severity) => { if (severity === "error") setError(msg); }}
         />
       </React.Suspense>
-    </Box>
+    </PageLayout>
   );
 };
 

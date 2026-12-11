@@ -2,13 +2,9 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { formatUiError } from "../utils/uiError";
 import { dispatchWarning } from "../api/taskQueue";
 import {
-  Box,
-  Typography,
   Button,
   Tabs,
   Tab,
-  AppBar,
-  Toolbar,
   Container
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
@@ -32,6 +28,10 @@ import {
 import { useUiTranslation } from '../i18n';
 import { CardWorkspace } from '../components/board';
 import GpuGateBanner from '../components/common/GpuGateBanner';
+import PageLayout from '../components/layout/PageLayout';
+
+// Tabs short enough for the page header's one line.
+const HEADER_TABS_SX = { minHeight: 32, '& .MuiTab-root': { minHeight: 32, py: 0, textTransform: 'none' } };
 
 const FilmCrewPage = () => {
   const { t } = useUiTranslation();
@@ -219,34 +219,30 @@ const FilmCrewPage = () => {
   };
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh', bgcolor: 'background.default' }}>
-      <AppBar position="static" color="default" elevation={1}>
-        <Toolbar variant="dense">
-          <Typography variant="h6" sx={{ flexGrow: 1, display: 'flex', alignItems: 'center' }}>
-            <MovieFilterIcon sx={{ mr: 1 }} /> {t('filmCrew.page.title')}
-          </Typography>
-          <Tabs value={tab} onChange={(_, v) => setTab(v)}>
-            <Tab label={t('filmCrew.page.productionsTab')} icon={<MovieFilterIcon />} iconPosition="start" />
-            <Tab label={t('filmCrew.page.castLibraryTab')} icon={<GroupIcon />} iconPosition="start" />
+    <PageLayout
+      title={t('filmCrew.page.title')}
+      actions={
+        <>
+          <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={HEADER_TABS_SX}>
+            <Tab label={t('filmCrew.page.productionsTab')} icon={<MovieFilterIcon fontSize="small" />} iconPosition="start" />
+            <Tab label={t('filmCrew.page.castLibraryTab')} icon={<GroupIcon fontSize="small" />} iconPosition="start" />
           </Tabs>
-          <Box sx={{ ml: 2 }}>
-            <Button 
-              variant="contained" 
-              startIcon={<AddIcon />} 
-              onClick={() => setCreateDialogOpen(true)}
-              size="small"
-            >
-              {t('filmCrew.page.newProduction')}
-            </Button>
-          </Box>
-        </Toolbar>
-      </AppBar>
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => setCreateDialogOpen(true)}
+            size="small"
+          >
+            {t('filmCrew.page.newProduction')}
+          </Button>
+        </>
+      }
+    >
       <GpuGateBanner needsGpu="filmCrew" />
 
-      <Box sx={{ flexGrow: 1, display: 'flex', overflow: 'hidden' }}>
         {tab === 0 ? (
           // Two cards on the shared board: the productions, and the one that is open.
-          <Box sx={{ flex: '1 1 0', minWidth: 0, overflowY: 'auto', p: 0.5 }}>
+          <>
             <CardWorkspace
               boardKey="film-crew"
               cards={[
@@ -293,20 +289,19 @@ const FilmCrewPage = () => {
                 },
               ]}
             />
-          </Box>
+          </>
         ) : (
           <Container maxWidth="lg" sx={{ py: 3 }}>
             <CastLibraryView />
           </Container>
         )}
-      </Box>
 
       <CreateProductionDialog 
         open={createDialogOpen}
         onClose={() => setCreateDialogOpen(false)}
         onCreated={handleCreateProduction}
       />
-    </Box>
+    </PageLayout>
   );
 };
 

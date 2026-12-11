@@ -1729,7 +1729,7 @@ const AudioFoundryPage = () => {
       }
     >
       <ResetSettingsButton onReset={resetSettings} disabled={loading} />
-      <Box sx={{ mt: 2, px: 2 }}>
+      <Box>
         <DashboardStrip>
           <DashboardTile
             label={t("audio.page.plugin")}
