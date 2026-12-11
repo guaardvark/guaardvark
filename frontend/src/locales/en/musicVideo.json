@@ -82,7 +82,12 @@
     "singsCoverage": "The vocal is heard through {{pct}}% of this cut. Click to switch between singing and plain.",
     "singsAria": "Singing shot for cut {{index}}",
     "videoLoras": "Video LoRAs: {{names}}",
-    "imageLoras": "Keyframe image LoRAs: {{names}}"
+    "imageLoras": "Keyframe image LoRAs: {{names}}",
+    "lyrics": "Lyrics",
+    "lyricsSave": "Save lyrics",
+    "lyricsMatch": "{{pct}}% of the pasted words were found in the singing; they now time the cuts.",
+    "lyricsNoMatch": "The pasted lyrics did not match what is sung closely enough, so the heard words are still used.",
+    "lyricsSaved": "Lyrics saved. They take effect once the song has been listened to."
   },
   "versions": {
     "loadFailed": "Could not load versions",
@@ -216,7 +221,9 @@
     "whoSings": "Who sings",
     "whoSingsAuto": "Read from the photo",
     "whoSingsWoman": "A woman",
-    "whoSingsMan": "A man"
+    "whoSingsMan": "A man",
+    "lyrics": "Lyrics (optional)",
+    "lyricsPlaceholder": "Paste the song's lyrics. The words heard in the vocal give them their timing, so each singing cut knows its words."
   },
   "list": {
     "title": "Your music videos",

@@ -37,6 +37,7 @@ import { Link as RouterLink, useSearchParams } from "react-router-dom";
 import lazyWithReload from "../utils/lazyWithReload";
 import VideoLoraPanel, { loraChoicePayload, offeredFor, useVideoModelRows } from "../components/videogen/VideoLoraPanel";
 import ShotLoraButton from "../components/videogen/ShotLoraButton";
+import { lipSyncChip } from "../utils/lipSync";
 import ImageLoraPanel, {
   ShotImageLoraButton,
   imageLoraPayload,
@@ -157,6 +158,7 @@ function PlanViewer({ detail, busy, models = [], videoModelRows, imageLoraRows, 
       sings: clip.kind === "performance",
       videoAdapters: Array.isArray(clip.video_adapters) ? clip.video_adapters : null,
       imageLoras: Array.isArray(clip.image_loras) ? clip.image_loras : null,
+      lipSync: clip.kind === "performance" ? lipSyncChip(clip.lip_sync) : null,
       vocalCoverage: typeof clip.vocal_coverage === "number" ? clip.vocal_coverage : null,
     };
   });
@@ -169,6 +171,11 @@ function PlanViewer({ detail, busy, models = [], videoModelRows, imageLoraRows, 
     () => [detail.i2v_model, detail.performance_enabled ? detail.performance_model : null].filter(Boolean),
     [detail.i2v_model, detail.performance_enabled, detail.performance_model],
   );
+  // The pasted lyrics as typed here, until saved.
+  const [lyricsEdit, setLyricsEdit] = useState(detail.lyrics || "");
+  useEffect(() => {
+    setLyricsEdit(detail.lyrics || "");
+  }, [detail.id, detail.lyrics]);
   // What this video's keyframes render on, for the image LoRA panel.
   const [stillFamilies, setStillFamilies] = useState({ families: [], reason: null });
   useEffect(() => {
@@ -552,6 +559,51 @@ function PlanViewer({ detail, busy, models = [], videoModelRows, imageLoraRows, 
           {t("musicVideo.plan.videoLoras", { names: loraNames.join(", ") })}
         </Typography>
       )}
+      {isEditable && canSing && (
+        <Box sx={{ mb: 1.5 }}>
+          <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+            <input
+              type="checkbox"
+              id={`lip-sync-check-${detail.id}`}
+              checked={Boolean(detail.lip_sync_check)}
+              disabled={busy}
+              onChange={(e) => onSavePlan({ lip_sync_check: e.target.checked }, null, { quiet: true })}
+            />
+            <label htmlFor={`lip-sync-check-${detail.id}`} style={{ fontSize: "0.875rem" }}>
+              {t("videoGenerator.lipSync.check")}
+            </label>
+          </Stack>
+          <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
+            {t("videoGenerator.lipSync.checkHint")}
+          </Typography>
+          <TextField
+            label={t("musicVideo.plan.lyrics")}
+            size="small" fullWidth multiline minRows={2} maxRows={8}
+            placeholder={t("musicVideo.create.lyricsPlaceholder")}
+            value={lyricsEdit}
+            disabled={busy}
+            onChange={(e) => setLyricsEdit(e.target.value)}
+            sx={{ mt: 1 }}
+          />
+          <Stack direction="row" spacing={1} sx={{ alignItems: "center", mt: 0.5 }}>
+            <Button
+              size="small"
+              variant="outlined"
+              disabled={busy || lyricsEdit.trim() === (detail.lyrics || "")}
+              onClick={() => onSavePlan({ lyrics: lyricsEdit.trim() }, null, { quiet: true })}
+            >
+              {t("musicVideo.plan.lyricsSave")}
+            </Button>
+            {detail.lyrics && (
+              <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                {detail.lyrics_match != null
+                  ? t("musicVideo.plan.lyricsMatch", { pct: Math.round(detail.lyrics_match * 100) })
+                  : t("musicVideo.plan.lyricsNoMatch")}
+              </Typography>
+            )}
+          </Stack>
+        </Box>
+      )}
       {isEditable ? (
         <ImageLoraPanel
           families={stillFamilies.families}
@@ -715,6 +767,11 @@ function PlanViewer({ detail, busy, models = [], videoModelRows, imageLoraRows, 
                       {t("musicVideo.plan.energy", { energy: (row.energy || 0).toFixed(2) })}
                     </Typography>
                     <Box sx={{ flex: 1 }} />
+                    {row.lipSync && (
+                      <Tooltip title={row.lipSync.tooltip}>
+                        <Chip size="small" variant="outlined" color={row.lipSync.color} label={row.lipSync.label} />
+                      </Tooltip>
+                    )}
                     {canSing && (
                       <Tooltip title={
                         row.vocalCoverage === null
@@ -1174,6 +1231,12 @@ const MusicVideoPage = () => {
   const [name, setName] = useState("");
   const [stylePrompt, setStylePrompt] = useState("");
   const [userTreatment, setUserTreatment] = useState("");  // pasted or edited full story/treatment
+  // Pasted lyrics: the known words, timed by what is heard in the vocal.
+  const [lyrics, setLyrics] = useState("");
+  // "Check lip sync": correct or re-render singing cuts by their lip-sync score.
+  const [lipSyncCheck, setLipSyncCheck] = useState(false);
+  // Why the check cannot run on this machine (its face model is missing), or null.
+  const [lipSyncBlock, setLipSyncBlock] = useState(null);
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -1520,6 +1583,7 @@ const MusicVideoPage = () => {
         if (!alive || !Array.isArray(data?.models)) return;
         const fallback = data.default || DEFAULT_KEYFRAME_MODEL;
         setKeyframeRows(data.models);
+        setLipSyncBlock(data.lip_sync_check_unavailable || null);
         setDefaultKeyframe(fallback);
         // A restored pick stands while its model is installed (or its state is
         // unknown); one that is no longer installed gives way to the default.
@@ -1654,7 +1718,9 @@ const MusicVideoPage = () => {
       if (singerOn) {
         if (!singerModel?.ready) throw new Error(t("musicVideo.create.singerNeedsInstall"));
         settings.performance_enabled = true;
+        if (lipSyncCheck && !lipSyncBlock) settings.lip_sync_check = true;
       }
+      if (lyrics.trim()) settings.lyrics = lyrics.trim();
       Object.assign(settings, loraChoicePayload(loraChoice, offeredFor(videoModelRows, clipModels)));
       const stillLoras = photos.length ? [] : imageLoraPayload(imageLoras, imageLoraRows, stillFamilies.families);
       if (stillLoras.length) settings.image_loras = stillLoras;
@@ -1676,6 +1742,7 @@ const MusicVideoPage = () => {
       setName("");
       setStylePrompt("");
       setUserTreatment("");
+      setLyrics("");
       setFile(null);
       setPhotos([]);
       setSingerPronoun("");
@@ -1963,6 +2030,13 @@ const MusicVideoPage = () => {
                 value={userTreatment}
                 onChange={(e) => setUserTreatment(e.target.value)}
               />
+              <TextField
+                label={t("musicVideo.create.lyrics")}
+                size="small" fullWidth multiline minRows={2} maxRows={8}
+                placeholder={t("musicVideo.create.lyricsPlaceholder")}
+                value={lyrics}
+                onChange={(e) => setLyrics(e.target.value)}
+              />
               <Button
                 component="label" variant="outlined" startIcon={<UploadFileIcon />}
                 sx={{ justifyContent: "flex-start" }}
@@ -2153,6 +2227,25 @@ const MusicVideoPage = () => {
                       <Typography variant="caption" sx={{ color: "text.secondary", pl: 2.5, display: "block" }}>
                         {t("musicVideo.create.singerHint")}
                       </Typography>
+                      {singerOn && (
+                        <>
+                          <Stack direction="row" spacing={1} sx={{ alignItems: "center", pl: 2.5, mt: 0.5 }}>
+                            <input
+                              type="checkbox"
+                              checked={lipSyncCheck && !lipSyncBlock}
+                              disabled={Boolean(lipSyncBlock)}
+                              onChange={(e) => setLipSyncCheck(e.target.checked)}
+                              id="lip-sync-check"
+                            />
+                            <label htmlFor="lip-sync-check" style={{ fontSize: "0.875rem", color: "rgba(255,255,255,0.7)" }}>
+                              {t("videoGenerator.lipSync.check")}
+                            </label>
+                          </Stack>
+                          <Typography variant="caption" sx={{ color: "text.secondary", pl: 5, display: "block" }}>
+                            {lipSyncBlock || t("videoGenerator.lipSync.checkHint")}
+                          </Typography>
+                        </>
+                      )}
                     </>
                   )}
 

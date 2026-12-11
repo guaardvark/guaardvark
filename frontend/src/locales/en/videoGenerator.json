@@ -350,5 +350,17 @@
     "adaptersHint": "LoRAs you added in Manage models. Off until you turn one on. The box after a LoRA sets its strength; leave it empty for the LoRA's own.",
     "strengthHint": "Strength of {{name}}: above 0, up to {{max}}. Empty uses the LoRA's own.",
     "strengthLabel": "Strength of {{name}}"
+  },
+  "lipSync": {
+    "inSync": "Lips in step",
+    "corrected": "Lips moved {{offset}} s into step",
+    "off": "Lips {{offset}} s off",
+    "weak": "Lips do not follow the voice",
+    "noFace": "Lips not judged: no face",
+    "late": "late",
+    "early": "early",
+    "numbers": "Match with the voice {{r}} as rendered, {{best}} at its best, {{offset}} s {{side}}. Mouth open in {{open}}% of frames. Renders: {{tries}}.",
+    "check": "Check lip sync",
+    "checkHint": "After each singing or talking clip renders, its lips are measured against the voice. With this on, a clip that runs early or late is moved into step when its spare footage allows, and rendered again with another seed (up to 3 renders) when it does not. Off, the score is only shown."
   }
 }

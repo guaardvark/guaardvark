@@ -26,6 +26,7 @@ import RenderConfirmDialog from './RenderConfirmDialog';
 import ShotLoraButton from '../videogen/ShotLoraButton';
 import { ShotImageLoraButton, useImageLoraRows } from '../images/ImageLoraPanel';
 import { stillFamiliesOf } from './RenderSettings';
+import { lipSyncChip } from '../../utils/lipSync';
 import { useVideoModelRows } from '../videogen/VideoLoraPanel';
 import { updateRenderSettings } from '../../api/productionService';
 
@@ -235,6 +236,17 @@ const StoryboardGrid = ({ currentStage, shots, onRegenerate, onApproveAll, isApp
                       onChange={(next) => saveShotImageLoras(shot.id, next)}
                     />
                   </Box>
+                )}
+                {lipSyncChip(shot.lip_sync) && (
+                  <Tooltip title={lipSyncChip(shot.lip_sync).tooltip}>
+                    <Chip
+                      size="small"
+                      variant="outlined"
+                      color={lipSyncChip(shot.lip_sync).color}
+                      label={lipSyncChip(shot.lip_sync).label}
+                      sx={{ mt: 1 }}
+                    />
+                  </Tooltip>
                 )}
                 {shot.image_loras_stale && (
                   <Typography variant="caption" sx={{ color: 'warning.main', display: 'block', mt: 1 }}>

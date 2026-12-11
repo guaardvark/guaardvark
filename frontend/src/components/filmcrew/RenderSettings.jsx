@@ -6,6 +6,7 @@ import React, { useMemo, useState } from 'react';
 import { Alert, Box, Typography } from '@mui/material';
 import VideoLoraPanel, { useVideoModelRows } from '../videogen/VideoLoraPanel';
 import LipSyncSwitch from './LipSyncSwitch';
+import { SettingChip } from '../settings/ui';
 import ImageLoraPanel, { useImageLoraRows } from '../images/ImageLoraPanel';
 import { updateRenderSettings } from '../../api/productionService';
 import { formatUiError } from '../../utils/uiError';
@@ -82,6 +83,21 @@ const RenderSettings = ({ production, onSaved }) => {
         aspectRatio={settings.aspect_ratio}
         disabled={saving}
       />
+      {settings.lip_sync && (
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+          <Box>
+            <SettingChip
+              label={t('videoGenerator.lipSync.check')}
+              on={Boolean(settings.lip_sync_check)}
+              disabled={saving}
+              onToggle={(next) => save({ lip_sync_check: next })}
+            />
+          </Box>
+          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+            {t('videoGenerator.lipSync.checkHint')}
+          </Typography>
+        </Box>
+      )}
     </Box>
   );
 };
