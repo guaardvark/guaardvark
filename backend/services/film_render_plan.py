@@ -122,6 +122,83 @@ def store_shot_adapters(settings: dict, asked: dict, shot_ids: set) -> str | Non
     return None
 
 
+# settings_json key: shot id -> that shot's own image LoRAs for its storyboard
+# still ([{"id", "strength"?}]). A shot without an entry uses the production's.
+SHOT_IMAGE_LORAS_KEY = "shot_image_loras"
+# settings_json key: shot id -> the image LoRAs its storyboard was drawn with
+# ([[id, strength], ...]), so a later change shows as a still to draw again.
+SHOT_STORYBOARD_LORAS_KEY = "shot_storyboard_loras"
+
+
+def shot_still_family(lora_paths: list) -> str:
+    """The LoRA family a shot's storyboard still renders on: its cast LoRAs'
+    base, else Z-Image, which draws an uncast shot."""
+    from backend.services import image_lora_choices as choices
+    return (choices.cast_family(lora_paths=lora_paths) if lora_paths else None) or "zimage"
+
+
+def shot_image_loras(settings: dict | None, shot_id) -> list:
+    """The image LoRA picks for one shot: its own list, else the production's."""
+    from backend.services import image_lora_choices as choices
+    own = ((settings or {}).get(SHOT_IMAGE_LORAS_KEY) or {}).get(str(shot_id))
+    return choices.effective(settings, own if isinstance(own, list) else None)
+
+
+def library_still_families() -> list:
+    """Families a production's stills may render on before its shots are cast:
+    Z-Image, and the base of every trained Cast Library member."""
+    from backend.models import Subject
+    from backend.services import image_lora_choices as choices
+    families = ["zimage"]
+    for subject in Subject.query.filter(Subject.lora_path.isnot(None)).all():
+        family = choices.cast_family([subject])
+        if family and family not in families:
+            families.append(family)
+    return families
+
+
+def store_image_loras(settings: dict, asked: dict, shot_families: dict) -> str | None:
+    """Check and store the production's image LoRAs (``image_loras``) and the
+    per-shot lists (``shot_image_loras``: {shot id: list, or None for the
+    production's}) that ``asked`` names. ``shot_families`` maps each shot id
+    (str) to the family its still renders on; empty before the shots exist.
+    Returns why a pick cannot be used, or None."""
+    from backend.services import image_lora_choices as choices
+    key = choices.IMAGE_LORAS_KEY
+    if asked.get(key) or settings.get(key):
+        families = list(dict.fromkeys(shot_families.values())) or library_still_families()
+        picks = asked.get(key, settings.get(key))
+        problem = choices.problem(picks, families)
+        if problem:
+            return problem
+        choices.store(settings, picks)
+    elif key in asked:
+        settings.pop(key, None)
+    per_shot = asked.get(SHOT_IMAGE_LORAS_KEY)
+    if per_shot is None:
+        return None
+    if not isinstance(per_shot, dict):
+        return f"{SHOT_IMAGE_LORAS_KEY} must map shot ids to LoRA lists"
+    found = settings.get(SHOT_IMAGE_LORAS_KEY)
+    kept = {str(k): v for k, v in found.items() if isinstance(v, list)} if isinstance(found, dict) else {}
+    for raw_id, picks in per_shot.items():
+        shot_id = str(raw_id)
+        if shot_id not in shot_families:
+            return f"shot {shot_id} is not in this production"
+        if picks is None:
+            kept.pop(shot_id, None)
+            continue
+        problem = choices.problem(picks, [shot_families[shot_id]])
+        if problem:
+            return problem
+        kept[shot_id] = choices.clean(picks)
+    if kept:
+        settings[SHOT_IMAGE_LORAS_KEY] = kept
+    else:
+        settings.pop(SHOT_IMAGE_LORAS_KEY, None)
+    return None
+
+
 # settings_json key: shot id -> {"hash", "voice", "clip", "voiceover"} as of the
 # last finished render, so a revised production renders only what changed.
 SHOT_RENDERS_KEY = "shot_renders"

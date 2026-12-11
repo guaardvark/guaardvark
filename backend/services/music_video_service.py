@@ -364,7 +364,9 @@ def compute_bar_cut_plan(
 KEYFRAME_MODELS = (
     {"id": "moss-image", "image_model": "moss-image", "renders": "stills"},
     {"id": "zimage-turbo", "image_model": "zimage-turbo"},
-    {"id": "flux-schnell", "video_model": "flux-schnell"},
+    # "loras": False: the schnell graph has no LoRA loader, so image LoRAs are
+    # refused for it (image_lora_choices.keyframe_model_refusal).
+    {"id": "flux-schnell", "video_model": "flux-schnell", "loras": False},
     {"id": "flux-dev-lora", "video_model": "flux-dev"},
     {"id": "sdxl"},
     {"id": "sdxl-lora"},
@@ -591,6 +593,11 @@ def clip_input_hash(clip: dict, settings: dict | None, fallback_prompt: str | No
             payload["singer_pronoun"] = s.get("singer_pronoun")
         if s.get("performance_long_takes"):
             payload["long_takes"] = True
+    # Only when image LoRAs are picked for this cut's keyframe, so every other
+    # clip keeps its digest.
+    image_loras = clip.get("image_loras") if isinstance(clip.get("image_loras"), list) else s.get("image_loras")
+    if image_loras:
+        payload["image_loras"] = [[row.get("id"), row.get("strength")] for row in image_loras if isinstance(row, dict)]
     # Only when a LoRA or text encoder reaches this cut's model, so every other
     # clip keeps its digest and a singer-only LoRA leaves the visual cuts alone.
     video_choice = clip_video_choice(clip, s)

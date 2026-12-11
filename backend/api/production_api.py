@@ -92,6 +92,34 @@ def _shot_to_dict(shot):
     }
 
 
+def _shot_still_families(production) -> dict:
+    """Shot id (str) -> the LoRA family its storyboard still renders on."""
+    from backend.services.film_render_plan import shot_still_family
+    from backend.tasks.production_swarm_tasks import _shot_loras_and_prompt
+    return {str(shot.id): shot_still_family(_shot_loras_and_prompt(shot)[0]) for shot in production.shots}
+
+
+def _image_lora_fields(production, shots: list) -> None:
+    """Add to each shot dict the family its still renders on and whether the
+    image LoRAs picked for it differ from the ones its storyboard was drawn
+    with. Only for a production that has, or has had, image LoRAs."""
+    from backend.services import image_lora_choices as choices
+    from backend.services.film_render_plan import (
+        SHOT_IMAGE_LORAS_KEY, SHOT_STORYBOARD_LORAS_KEY, shot_image_loras,
+    )
+    settings = production.settings_json or {}
+    families = _shot_still_families(production)
+    for row in shots:
+        row["still_family"] = families.get(str(row["id"]))
+    if not any(settings.get(k) for k in (choices.IMAGE_LORAS_KEY, SHOT_IMAGE_LORAS_KEY, SHOT_STORYBOARD_LORAS_KEY)):
+        return
+    drawn = settings.get(SHOT_STORYBOARD_LORAS_KEY) or {}
+    for row in shots:
+        now = choices.signature(shot_image_loras(settings, row["id"]), row["still_family"])
+        was = [list(x) for x in (drawn.get(str(row["id"])) or [])]
+        row["image_loras_stale"] = bool(row.get("storyboard_image_path")) and [list(x) for x in now] != was
+
+
 def _store_lip_sync(settings: dict, asked: dict) -> str | None:
     """Switch talking lip sync on or off in ``settings`` as ``asked`` says.
     Returns why it cannot be switched on, or None."""
@@ -135,8 +163,9 @@ def create():
         if aspect_ratio not in FILM_ASPECT_RATIOS:
             return jsonify({"error": f"aspect_ratio must be one of {list(FILM_ASPECT_RATIOS)}"}), 400
 
-    from backend.services.film_render_plan import store_video_choices
-    choice_problem = store_video_choices(settings, settings) or _store_lip_sync(settings, settings)
+    from backend.services.film_render_plan import store_image_loras, store_video_choices
+    choice_problem = (store_video_choices(settings, settings) or _store_lip_sync(settings, settings)
+                      or store_image_loras(settings, {"image_loras": settings.get("image_loras")}, {}))
     if choice_problem:
         return jsonify({"error": choice_problem}), 400
 
@@ -210,6 +239,8 @@ def get_production(prod_id):
     if p is None:
         return jsonify({"error": "not_found"}), 404
     shots = [_shot_to_dict(s) for s in sorted(p.shots, key=lambda s: (s.scene_number or 0, s.shot_number or 0))]
+    if p.current_stage in ("storyboard_gen", "awaiting_approval"):
+        _image_lora_fields(p, shots)
     return jsonify({
         "id": p.id, "name": p.name,
         "status": p.status, "current_stage": p.current_stage,
@@ -293,8 +324,11 @@ def update_render_settings(prod_id):
     """Change what the clips render with, before the render starts.
 
     Body (all optional): {video_adapters: [{id, strength?}], video_text_encoder: id,
-    lip_sync: bool, shot_video_adapters: {<shot id>: [{id, strength?}] | null}}
+    lip_sync: bool, shot_video_adapters: {<shot id>: [{id, strength?}] | null},
+    image_loras: [{id, strength?}], shot_image_loras: {<shot id>: [{id, strength?}] | null}}
     A shot's own list replaces the production's LoRAs on that shot; null removes it.
+    Image LoRAs ride on the storyboard stills; a still already drawn is marked
+    (image_loras_stale) until it is regenerated.
     """
     p = db.session.get(Production, prod_id)
     if p is None:
@@ -309,6 +343,11 @@ def update_render_settings(prod_id):
     if "video_adapters" in body or "video_text_encoder" in body:
         problem = store_video_choices(settings, body)
     problem = problem or _store_lip_sync(settings, body)
+    if not problem and ("image_loras" in body or "shot_image_loras" in body):
+        from backend.services.film_render_plan import store_image_loras
+        problem = store_image_loras(
+            settings, {k: body[k] for k in ("image_loras", "shot_image_loras") if k in body},
+            _shot_still_families(p))
     if not problem and "shot_video_adapters" in body:
         from backend.services.film_render_plan import store_shot_adapters
         problem = store_shot_adapters(settings, body["shot_video_adapters"], {str(s.id) for s in p.shots})

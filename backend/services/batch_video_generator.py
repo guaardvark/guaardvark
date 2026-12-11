@@ -1181,8 +1181,12 @@ class BatchVideoGenerator:
                                  lora_strength: float = 0.25,
                                  keep_warm: bool = False,
                                  training_resolution: Optional[int] = None,
-                                 require_cast: bool = False) -> Optional[str]:
+                                 require_cast: bool = False,
+                                 image_loras: Optional[list] = None) -> Optional[str]:
         """Cinematic mode: render a keyframe still, then free VRAM for I2V.
+
+        ``image_loras`` (``[{"id", "strength"?}]``) are the person's own image
+        LoRAs for the still (image_lora_choices); they load beside the cast's.
 
         Character LoRAs bake identity into THIS still (Wan/Cog cannot apply them).
         Prefer subject_ids so identity core + train base match Cast generate.
@@ -1208,7 +1212,19 @@ class BatchVideoGenerator:
             sids = [int(x) for x in (subject_ids or []) if str(x).strip()]
             lora_list = list(loras or [])
             has_cast = bool(sids or lora_list)
-            if has_cast:
+            extras = []
+            if image_loras:
+                from backend.services import image_lora_choices
+                families, refusal = image_lora_choices.request_families(
+                    keyframe_model or "flux-schnell", sids, lora_list, default_family=None)
+                if refusal:
+                    raise RuntimeError(refusal)
+                family = families[0] if families else None
+                extras, lora_err = image_lora_choices.resolved(image_loras, family)
+                if lora_err:
+                    raise RuntimeError(lora_err)
+                prompt = image_lora_choices.with_trigger_words(prompt, image_loras, family)
+            if has_cast or extras:
                 from backend.services.character_still_pipeline import render_character_still
                 # Raw scene prompt — pipeline applies identity core when subjects resolve.
                 still_res = render_character_still(
@@ -1221,8 +1237,11 @@ class BatchVideoGenerator:
                     height=h,
                     seed=int(seed),
                     output_path=out_path,
-                    lora_strength=lora_strength,
+                    # The cast's strength, when there is a cast; a still with
+                    # only the person's LoRAs loads each at its own.
+                    lora_strength=lora_strength if has_cast else None,
                     keep_pipeline=keep_warm,
+                    extra_loras=extras or None,
                 )
                 if not still_res.success:
                     logger.error(
@@ -1231,7 +1250,7 @@ class BatchVideoGenerator:
                         (still_res.metadata or {}).get("lock_prefix"),
                         (still_res.metadata or {}).get("family"),
                     )
-                    if require_cast:
+                    if require_cast or extras:
                         raise RuntimeError(
                             still_res.error or "Cast keyframe still failed — refusing T2V fallback"
                         )
@@ -1624,6 +1643,7 @@ class BatchVideoGenerator:
                                         out_path=still_path,
                                         seed=(batch_request.seed if batch_request.seed is not None else 1000),
                                         keyframe_model=(batch_request.metadata or {}).get("keyframe_model"),
+                                        image_loras=(batch_request.metadata or {}).get("image_loras") or None,
                                         loras=(cast_lora_paths or None),
                                         subject_ids=_cast_ids or None,
                                         lora_strength=cast_lora_strength,
@@ -1785,6 +1805,7 @@ class BatchVideoGenerator:
                                 out_path=str(Path(batch_dir) / f"keyframe_{_it.id}.png"),
                                 seed=(batch_request.seed if batch_request.seed is not None else 1000),
                                 keyframe_model=(batch_request.metadata or {}).get("keyframe_model"),
+                                image_loras=(batch_request.metadata or {}).get("image_loras") or None,
                                 loras=(cast_lora_paths or None),
                                 subject_ids=_cast_ids or None,
                                 lora_strength=cast_lora_strength,

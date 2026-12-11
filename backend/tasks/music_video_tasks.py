@@ -481,6 +481,32 @@ def _keyframe_cast_context(
     return lora_paths, subject_ids, (base_prompt or "").strip()
 
 
+def _keyframe_image_loras(s: dict, cut: dict | None, kf_loras: list, prompt: str) -> tuple[list, str]:
+    """The image LoRAs the person picked for this keyframe (the cut's own list,
+    else the video's), resolved for the family the still renders on: the
+    cast's base when ``kf_loras`` holds cast LoRAs, else the keyframe model's.
+
+    Returns ``([{"path", "strength"}], prompt)``, the prompt with the LoRAs'
+    trigger words it lacked. Raises ValueError with a sentence for the person
+    when a pick cannot be used; with nothing picked returns ``([], prompt)``."""
+    from backend.services import image_lora_choices as choices
+    own = (cut or {}).get(choices.IMAGE_LORAS_KEY)
+    picks = choices.effective(s, own if isinstance(own, list) else None)
+    if not picks or mv_photos.source_photos(s):
+        return [], prompt
+    if kf_loras:
+        family = choices.cast_family(lora_paths=kf_loras)
+    else:
+        refusal = choices.keyframe_model_refusal(s.get("keyframe_model"))
+        if refusal:
+            raise ValueError(refusal)
+        family = choices.model_lora_family(s.get("keyframe_model"))
+    extras, err = choices.resolved(picks, family)
+    if err:
+        raise ValueError(err)
+    return extras, choices.with_trigger_words(prompt, picks, family)
+
+
 def _keyframe_loras_and_prompt(mv: MusicVideo, s: dict, base_prompt: str) -> tuple[list[str], str]:
     """Compat wrapper: paths + raw scene prompt (lock applied in render_character_still)."""
     paths, _sids, prompt = _keyframe_cast_context(mv, s, base_prompt)
@@ -1468,12 +1494,13 @@ def _generate_one_clip(mv: MusicVideo, clip: dict):
                 kf_loras, kf_sids, kf_prompt = _keyframe_cast_context(mv, s, clip_prompt, cut=clip)
                 kf_prompt = perf_keyframe_prompt(kf_prompt, clip, s)
                 kf_lora_strength = _keyframe_lora_strength(s)
+                kf_extras, kf_prompt = _keyframe_image_loras(s, clip, kf_loras, kf_prompt)
                 if mv_photos.source_photos(s):
                     img = mv_photos.keyframe(
                         s, clip, clip_prompt, still_path, seed=still_seed,
                         width=s["still_width"], height=s["still_height"],
                     )
-                elif kf_loras or _zimage_keyframes(s):
+                elif kf_loras or kf_extras or _zimage_keyframes(s):
                     from backend.services.character_still_pipeline import render_character_still
                     still = render_character_still(
                         kf_prompt,
@@ -1488,6 +1515,7 @@ def _generate_one_clip(mv: MusicVideo, clip: dict):
                         output_path=still_path,
                         lora_strength=s.get("keyframe_lora_strength"),  # unset: shared out when stacked
                         keep_pipeline=False,
+                        extra_loras=kf_extras or None,
                     )
                     if not still.success:
                         raise RuntimeError(still.error or "music-video keyframe still failed")
@@ -1923,12 +1951,16 @@ def run_storyboard_generator(mv_id: int, force: bool = False):
                 try:
                     kf_loras, kf_sids, kf_prompt = _keyframe_cast_context(mv, s, prompt, cut=c)
                     kf_prompt = perf_keyframe_prompt(kf_prompt, c, s)
+                    try:
+                        kf_extras, kf_prompt = _keyframe_image_loras(s, c, kf_loras, kf_prompt)
+                    except ValueError as e:
+                        raise RuntimeError(str(e)) from e
                     if mv_photos.source_photos(s):
                         mv_photos.keyframe(
                             s, c, prompt, still_path, seed=2000 + idx,
                             width=s.get("still_width", 1024), height=s.get("still_height", 576),
                         )
-                    elif kf_loras or _zimage_keyframes(s):
+                    elif kf_loras or kf_extras or _zimage_keyframes(s):
                         from backend.services.character_still_pipeline import render_character_still
                         still = render_character_still(
                             kf_prompt,
@@ -1943,6 +1975,7 @@ def run_storyboard_generator(mv_id: int, force: bool = False):
                             output_path=still_path,
                             lora_strength=s.get("keyframe_lora_strength"),  # unset: shared out when stacked
                             keep_pipeline=True,
+                            extra_loras=kf_extras or None,
                         )
                         if not still.success:
                             raise RuntimeError(still.error or "storyboard still failed")
