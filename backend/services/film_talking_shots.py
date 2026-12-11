@@ -11,7 +11,9 @@ then starts on the clip's first frame, where the film's mix lays it.
 """
 from __future__ import annotations
 
+import logging
 import math
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -19,7 +21,12 @@ from typing import Optional
 
 from backend.services.music_video_performance import FAST_PROFILE, PERFORMANCE_MODEL
 
+logger = logging.getLogger(__name__)
+
 LIP_SYNC_KEY = "lip_sync"
+# "Check lip sync": correct or re-render a talking shot by its lip-sync score
+# (lip_sync_score). Off unless set; the score is recorded either way.
+LIP_SYNC_CHECK_KEY = "lip_sync_check"
 TALKING_MODEL = PERFORMANCE_MODEL
 PREROLL_S = 0.5
 TAIL_S = 0.3
@@ -81,10 +88,11 @@ def talking_prompt(shot_prompt: str, line: str = "", name: Optional[str] = None)
             f"spoken word exactly in time with the voice, with the small head and eye movements of natural speech.")
 
 
-def talking_frames(voice_s: float, shot_s: float, *, fps: int, max_frames: int) -> int:
+def talking_frames(voice_s: float, shot_s: float, *, fps: int, max_frames: int, spare_s: float = 0.0) -> int:
     """The 4n+1 frame count that covers the pre-roll, then the longer of the
-    line (with a short tail) and the shot, capped at ``max_frames``."""
-    seconds = PREROLL_S + max(float(voice_s or 0) + TAIL_S, float(shot_s or 0))
+    line (with a short tail) and the shot, then ``spare_s`` of footage the
+    lip-sync check may trim into, capped at ``max_frames``."""
+    seconds = PREROLL_S + max(float(voice_s or 0) + TAIL_S, float(shot_s or 0)) + float(spare_s or 0)
     frames = 1 + 4 * math.ceil((seconds * fps - 1) / 4)
     return max(17, min(frames, max_frames - (max_frames - 1) % 4))
 
@@ -117,6 +125,8 @@ class TalkingShotGenerator:
         self.entry = VIDEO_MODEL_REGISTRY.get(model) or {}
         self.fps = int(self.entry.get("native_fps") or 16)
         self.canvas = clip_canvas(self.settings)
+        # Output path -> the lip-sync record of the clip written there.
+        self.lip_sync_records: dict = {}
 
     def _max_frames(self) -> int:
         single = int(self.entry.get("max_frames") or 81)
@@ -148,47 +158,86 @@ class TalkingShotGenerator:
 
         if self.canvas is None:
             raise RuntimeError(lip_sync_problem(self.settings) or "lip sync cannot render this frame shape")
+        from backend.services import lip_sync_score
+
+        check = bool(self.settings.get(LIP_SYNC_CHECK_KEY))
         out = Path(output_path)
         out.parent.mkdir(parents=True, exist_ok=True)
-        frames = talking_frames(probe_duration(voice_path), duration_seconds, fps=self.fps,
-                                max_frames=self._max_frames())
-        # A continuous take reads the voice one whole pass at a time.
-        voice_frames = frames
-        if frames > int(self.entry.get("max_frames") or 81):
-            voice_frames = -(-frames // S2V_PASS_AUDIO_FRAMES) * S2V_PASS_AUDIO_FRAMES
-        voice_s = voice_frames / float(self.fps) + 0.1
+        line_s = probe_duration(voice_path)
         guide = str(out.with_name(f"{out.stem}_voice.wav"))
         delay_ms = int(PREROLL_S * 1000)
-        _ffmpeg(["-i", voice_path, "-af", f"adelay={delay_ms}:all=1,apad", "-t", f"{voice_s:.3f}",
-                 "-ac", "1", "-acodec", "pcm_s16le", guide])
-
         profile = self._speed_profile()
-        req = VideoGenerationRequest(
-            model=self.model,
-            prompt=talking_prompt(prompt, line or "", character_name),
-            negative_prompt=TALKING_NEGATIVE,
-            duration_frames=frames,
-            fps=self.fps,
-            width=self.canvas[0],
-            height=self.canvas[1],
-            num_inference_steps=int(self.entry.get("default_steps") or 20),
-            speed_profile=profile,
-            enhance_prompt=False,
-            output_dir=out.parent,
-            guides=[{"kind": "audio", "path": guide, "frame_idx": 0, "seek_s": 0.0, "duration_s": voice_s}],
-            metadata={"image_path": image_path, "source": "film_crew"},
-            **video_adapter_choices.effective(self.settings, self.model, adapters),
-        )
-        result = get_video_generator().generate_video(req)
-        if not result.success or not result.video_path:
-            raise RuntimeError(render_failed(
-                "Talking shot", result.error_kind or (RenderErrorKind.OUTPUT_MISSING if result.success else None),
-                result.error))
-        rendered = resolve_generated_video_path(result, out.parent)
+        choice = video_adapter_choices.effective(self.settings, self.model, adapters)
+        best = None
+        tries = lip_sync_score.MAX_TRIES if check else 1
+        for attempt in range(tries):
+            # The first try is the usual render. A later one names its seed and
+            # renders spare footage, so a late mouth can be trimmed into place.
+            seed = (int.from_bytes(os.urandom(4), "big") & 0x7FFFFFFF) if attempt else None
+            frames = talking_frames(line_s, duration_seconds, fps=self.fps, max_frames=self._max_frames(),
+                                    spare_s=lip_sync_score.CHECK_POSTROLL_S if attempt else 0.0)
+            # A continuous take reads the voice one whole pass at a time.
+            voice_frames = frames
+            if frames > int(self.entry.get("max_frames") or 81):
+                voice_frames = -(-frames // S2V_PASS_AUDIO_FRAMES) * S2V_PASS_AUDIO_FRAMES
+            voice_s = voice_frames / float(self.fps) + 0.1
+            _ffmpeg(["-i", voice_path, "-af", f"adelay={delay_ms}:all=1,apad", "-t", f"{voice_s:.3f}",
+                     "-ac", "1", "-acodec", "pcm_s16le", guide])
+            # A late mouth may be trimmed into place only while the clip still covers the line.
+            late_margin_s = max(0.0, frames / float(self.fps) - PREROLL_S - (line_s + TAIL_S) - 1.0 / self.fps)
+            req = VideoGenerationRequest(
+                model=self.model,
+                prompt=talking_prompt(prompt, line or "", character_name),
+                negative_prompt=TALKING_NEGATIVE,
+                duration_frames=frames,
+                fps=self.fps,
+                width=self.canvas[0],
+                height=self.canvas[1],
+                num_inference_steps=int(self.entry.get("default_steps") or 20),
+                speed_profile=profile,
+                seed=seed,
+                enhance_prompt=False,
+                output_dir=out.parent,
+                guides=[{"kind": "audio", "path": guide, "frame_idx": 0, "seek_s": 0.0, "duration_s": voice_s}],
+                metadata={"image_path": image_path, "source": "film_crew"},
+                **choice,
+            )
+            result = get_video_generator().generate_video(req)
+            if not result.success or not result.video_path:
+                raise RuntimeError(render_failed(
+                    "Talking shot", result.error_kind or (RenderErrorKind.OUTPUT_MISSING if result.success else None),
+                    result.error))
+            rendered = resolve_generated_video_path(result, out.parent)
+            record = None
+            try:
+                record = lip_sync_score.judge(
+                    lip_sync_score.measure(str(rendered), guide, 0.0),
+                    early_margin_s=PREROLL_S, late_margin_s=late_margin_s)
+            except Exception as e:  # noqa: BLE001 - a check never fails a rendered shot
+                logger.warning("talking shot: lip-sync score unavailable for %s: %s", rendered, e)
+            if record is not None:
+                record["checked"] = check
+                if seed is not None:
+                    record["seed"] = seed
+                logger.info("talking shot %s, try %d of %d: %s", out.name, attempt + 1, tries,
+                            lip_sync_score.describe(record))
+            if best is None or lip_sync_score.better(record, best[1]):
+                best = (rendered, record)
+            if not check or lip_sync_score.passes(record):
+                break
+        rendered, record = best
+        correction_s = 0.0
+        if record is not None:
+            record["tries"] = attempt + 1
+            if check:
+                correction_s = float(record.get("correction_s") or 0.0)
+            else:
+                record.pop("correction_s", None)
+            self.lip_sync_records[str(out)] = record
         size, want = _video_size(str(rendered)), (_video_size(like_clip) if like_clip else None)
         scale = ["-vf", f"scale={want[0]}:{want[1]}"] if want and size and want != size else []
         trimmed = out.with_name(f"{out.stem}_trimmed.mp4")
-        _ffmpeg(["-ss", f"{PREROLL_S:.3f}", "-i", str(rendered), *scale, "-an",
+        _ffmpeg(["-ss", f"{max(0.0, PREROLL_S + correction_s):.3f}", "-i", str(rendered), *scale, "-an",
                  "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "17", str(trimmed)])
         shutil.move(str(trimmed), str(out))
         return str(out)
