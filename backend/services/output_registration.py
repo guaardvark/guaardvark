@@ -353,6 +353,7 @@ def register_file(
     file_type: Optional[str] = None,
     file_metadata: Optional[dict] = None,
     scope: Optional[dict] = None,
+    dated_on_collision: bool = False,
 ) -> Optional[DBDocument]:
     """
     Register a generated file in the database so DocumentsPage can see it.
@@ -366,6 +367,8 @@ def register_file(
         file_metadata: Optional JSON metadata dict.
         scope: The chat the file was made for: ``chat_session_id`` and ``project_id``. Defaults to the
             running tool call's context. Recorded only while the page store is on (_output_scope).
+        dated_on_collision: When a sibling already holds ``filename``, add today's date
+            ("Name (2026-12-11).wav") before the usual " (2)" rule. Songs use this.
 
     Returns:
         The created Document record, or None on failure.
@@ -451,6 +454,9 @@ def register_file(
     # refused insert is tried once more.
     from sqlalchemy.exc import IntegrityError
     from backend.utils.filename_resolver import resolve_filename
+    if dated_on_collision and DBDocument.query.filter_by(folder_id=folder_id, filename=filename).first():
+        stem, suffix = os.path.splitext(filename)
+        filename = f"{stem} ({datetime.now():%Y-%m-%d}){suffix}"
     for attempt in (1, 2):
         doc = DBDocument(
             filename=resolve_filename(folder_id, filename, db.session, DBDocument),

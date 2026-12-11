@@ -223,7 +223,7 @@
     "addSection": "Add a section:",
     "songTitle": "Title",
     "songTitlePlaceholder": "Optional",
-    "songTitleHelp": "Names a scheduled song. The song file keeps its own name.",
+    "songTitleHelp": "Names the song in the library. Without a title, it is named after its first sung line.",
     "writeLyrics": "Write lyrics",
     "writeAgain": "Write again",
     "finishLyrics": "Finish my lyrics",

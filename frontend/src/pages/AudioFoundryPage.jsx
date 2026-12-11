@@ -618,8 +618,8 @@ const AudioFoundryPage = () => {
   // may replace it; words someone typed are never replaced.
   const recipeSkeleton = useRef(null);
   const lyricsInput = useRef(null);
-  // The song's name. Shown here and used for a scheduled song's name; the
-  // song request has no title, so the file keeps its own name.
+  // The song's name. Sent with the song request, so the library files the
+  // song under it, and used for a scheduled song's name.
   const [songTitle, setSongTitle] = useState("");
   const [writing, setWriting] = useState(false);
   // The last Write lyrics: {mode, lyrics, style, title, skeleton, styleFilled}
@@ -1588,6 +1588,8 @@ const AudioFoundryPage = () => {
       if (!instrumental && musicLyrics.trim()) payload.lyrics = musicLyrics.trim();
       payload.model = musicModel;
     }
+    // The library names the song after it; without one, after its first sung line.
+    if (songTitle.trim()) payload.title = songTitle.trim().slice(0, 200);
     return payload;
   };
 

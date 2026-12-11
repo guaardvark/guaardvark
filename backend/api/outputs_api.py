@@ -40,6 +40,10 @@ def register_output():
         subfolder_name(optional): creates/uses a subfolder under folder_name
         file_type     (optional): extension like ".wav"; auto-detected if omitted
         file_metadata (optional): arbitrary dict stored as JSON on the row
+        name_as       (optional): "song" names a song without ``filename`` from
+                      ``title``, its lyrics and its caption (song_names), with the
+                      date added when a sibling holds that name
+        title         (optional): the song's typed title, for ``name_as: "song"``
 
     Returns the created/existing Document row as JSON.
     """
@@ -87,14 +91,26 @@ def register_output():
     if folder_name == "Audio":
         file_metadata = with_key_fields(file_metadata, physical)
 
+    filename = payload.get("filename")
+    as_song = payload.get("name_as") == "song" and not filename
+    if as_song:
+        from backend.services.song_names import song_display_name
+        meta = file_metadata if isinstance(file_metadata, dict) else {}
+        title = (payload.get("title") or "").strip() or None
+        filename = song_display_name(title, meta.get("lyrics"),
+                                     meta.get("style_prompt") or meta.get("caption"), physical.suffix)
+        if title:
+            file_metadata = {**meta, "title": title}
+
     try:
         doc = register_file(
             physical_path=physical_path,
             folder_name=folder_name,
-            filename=payload.get("filename"),
+            filename=filename,
             subfolder_name=payload.get("subfolder_name"),
             file_type=payload.get("file_type"),
             file_metadata=file_metadata,
+            dated_on_collision=as_song,
         )
     except Exception as e:
         logger.exception("register_file failed for %s", physical_path)

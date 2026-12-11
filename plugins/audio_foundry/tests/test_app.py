@@ -184,6 +184,31 @@ def test_spoken_output_is_filed_under_voice_with_its_words(tmp_path, monkeypatch
 
     app_module._finalize(result, Intent.FX, {"prompt": "rain"})
     assert calls[-1]["subfolder"] is None and calls[-1]["filename"] is None
+    assert calls[-1]["name_as_song"] is False
+
+
+def test_a_song_is_named_by_the_backend_with_its_typed_title(tmp_path, monkeypatch):
+    import service.app as app_module
+    from backends.base import GenerationResult
+    from service.dispatcher import Intent
+
+    calls = []
+    monkeypatch.setattr(app_module, "register_output", lambda result, **kw: calls.append(kw) or {"id": 9})
+    song = tmp_path / "3f2a9c.wav"
+    song.write_bytes(b"RIFFmock")
+    result = GenerationResult(path=song, duration_s=30.0, sample_rate=48000, meta={"lyrics": "[verse]\nHi"})
+
+    app_module._finalize(result, Intent.MUSIC, {"style_prompt": "folk", "title": "Harbour Lights"})
+    assert calls[-1]["filename"] is None
+    assert calls[-1]["name_as_song"] is True
+    assert calls[-1]["song_title"] == "Harbour Lights"
+
+
+def test_the_music_request_takes_a_title():
+    from service.app import MusicRequest
+
+    req = MusicRequest(style_prompt="folk", title="Harbour Lights")
+    assert req.model_dump(exclude_none=True)["title"] == "Harbour Lights"
 
 
 def test_voice_backend_writes_into_the_voice_subfolder(monkeypatch):
