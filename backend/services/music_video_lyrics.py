@@ -128,7 +128,8 @@ def align_lyrics(heard: list, lyrics: Optional[str]) -> Optional[dict]:
     or too few of them were heard (MIN_LYRICS_MATCH). A pasted word that was
     heard takes that word's time; a run that was misheard shares the misheard
     run's time evenly; a word that falls in a silent gap is timed only when
-    the gap fits it. Heard words the lyrics do not have are dropped."""
+    the gap fits it. Heard words the lyrics do not have stay as heard: lyrics
+    are often pasted with a chorus written once and sung three times."""
     import difflib
 
     known = lyric_words(lyrics)
@@ -158,6 +159,8 @@ def align_lyrics(heard: list, lyrics: Optional[str]) -> Optional[dict]:
             out.extend([round(timed[i1 + k][0], 2), round(timed[i1 + k][1], 2), known[j1 + k]] for k in range(j2 - j1))
         elif tag == "replace":
             out.extend(spread(known[j1:j2], timed[i1][0], timed[i2 - 1][1]))
+        elif tag == "delete":
+            out.extend([round(w[0], 2), round(w[1], 2), w[2]] for w in timed[i1:i2])
         elif tag == "insert":
             before = timed[i1 - 1][1] if i1 > 0 else None
             after = timed[i1][0] if i1 < len(timed) else None
@@ -166,6 +169,7 @@ def align_lyrics(heard: list, lyrics: Optional[str]) -> Optional[dict]:
             per_word = (after - before) / (j2 - j1)
             if _GAP_WORD_S[0] <= per_word <= _GAP_WORD_S[1]:
                 out.extend(spread(known[j1:j2], before, after))
+    out.sort(key=lambda w: w[0])
     return {"words": out, "match": round(match, 2)}
 
 
