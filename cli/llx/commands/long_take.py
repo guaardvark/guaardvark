@@ -6,7 +6,7 @@ from llx import output
 from llx.client import LlxError, get_client
 from llx.global_opts import get_global_json, get_global_server
 from llx.theme import make_console
-from llx.video_loras import ENCODER_HELP, LORA_HELP, lora_settings
+from llx.video_loras import ENCODER_HELP, IMAGE_LORA_HELP, LORA_HELP, lora_settings
 
 console = make_console()
 long_take_app = typer.Typer(help="Long takes: one unbroken camera move of up to a minute", no_args_is_help=True)
@@ -115,6 +115,7 @@ def long_take_make(
     render: bool = typer.Option(False, "--render", help="Make the keyframes and render without stopping at the plan"),
     lora: list[str] = typer.Option(None, "--lora", help=LORA_HELP),
     text_encoder: str = typer.Option(None, "--text-encoder", help=ENCODER_HELP),
+    image_lora: list[str] = typer.Option(None, "--image-lora", help=IMAGE_LORA_HELP),
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
     json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
@@ -123,7 +124,7 @@ def long_take_make(
         raise typer.BadParameter(f"speed must be one of {', '.join(SPEEDS)}")
     body = {"brief": brief, "duration_s": seconds, "style": look, "start_image": opens_on, "end_image": ends_on,
             "settings": {"speed_profile": SPEEDS[speed], "aspect_ratio": shape, "size": size,
-                         **lora_settings(lora, text_encoder)}, "run_through": render}
+                         **lora_settings(lora, text_encoder, image_lora)}, "run_through": render}
     _run(json_out, lambda: _client(server).post("/api/long-shot", json={k: v for k, v in body.items() if v is not None}))
     if not (json_out or get_global_json() or output.is_pipe()):
         console.print("[llx.dim]The plan is being written. Read it with: guaardvark long-take status <take>[/llx.dim]")

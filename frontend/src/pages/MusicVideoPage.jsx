@@ -37,6 +37,12 @@ import { Link as RouterLink, useSearchParams } from "react-router-dom";
 import lazyWithReload from "../utils/lazyWithReload";
 import VideoLoraPanel, { loraChoicePayload, offeredFor, useVideoModelRows } from "../components/videogen/VideoLoraPanel";
 import ShotLoraButton from "../components/videogen/ShotLoraButton";
+import ImageLoraPanel, {
+  ShotImageLoraButton,
+  imageLoraPayload,
+  useImageLoraRows,
+  useKeyframeLoraFamilies,
+} from "../components/images/ImageLoraPanel";
 
 import { uploadFile } from "../api/documentService";
 import {
@@ -62,6 +68,7 @@ import {
   updateMusicVideo,
   duplicateMusicVideo,
   reviseMusicVideo,
+  getMusicVideoImageLoraFamilies,
   editMusicVideoCut,
   listMusicVideoRevisions,
   saveMusicVideoRevision,
@@ -128,7 +135,7 @@ const SINGER_MODEL_ID = "wan22-s2v-14b";
 // Photos of one person a video can star (music_video_photos.MAX_PHOTOS).
 const MAX_PHOTOS = 3;
 
-function PlanViewer({ detail, busy, models = [], videoModelRows, onSavePlan, onRegeneratePlan, onGenerateStoryboards, onRegenStoryboard, onEditCut, onDirtyChange, onRegisterFlush, comfyReady = true, comfyDisabled = false, comfyInfo = null, gpuBlocked = false }) {
+function PlanViewer({ detail, busy, models = [], videoModelRows, imageLoraRows, onSavePlan, onRegeneratePlan, onGenerateStoryboards, onRegenStoryboard, onEditCut, onDirtyChange, onRegisterFlush, comfyReady = true, comfyDisabled = false, comfyInfo = null, gpuBlocked = false }) {
   const { t } = useUiTranslation();
   const cutPlan = detail.cut_plan || [];
   const clips = detail.clips || [];
@@ -149,6 +156,7 @@ function PlanViewer({ detail, busy, models = [], videoModelRows, onSavePlan, onR
       seed: Number.isInteger(clip.seed) ? clip.seed : null,
       sings: clip.kind === "performance",
       videoAdapters: Array.isArray(clip.video_adapters) ? clip.video_adapters : null,
+      imageLoras: Array.isArray(clip.image_loras) ? clip.image_loras : null,
       vocalCoverage: typeof clip.vocal_coverage === "number" ? clip.vocal_coverage : null,
     };
   });
@@ -161,6 +169,17 @@ function PlanViewer({ detail, busy, models = [], videoModelRows, onSavePlan, onR
     () => [detail.i2v_model, detail.performance_enabled ? detail.performance_model : null].filter(Boolean),
     [detail.i2v_model, detail.performance_enabled, detail.performance_model],
   );
+  // What this video's keyframes render on, for the image LoRA panel.
+  const [stillFamilies, setStillFamilies] = useState({ families: [], reason: null });
+  useEffect(() => {
+    if (!isEditable) return undefined;
+    let current = true;
+    getMusicVideoImageLoraFamilies(detail.id)
+      .then((data) => { if (current) setStillFamilies({ families: data.families || [], reason: data.reason || null }); })
+      .catch(() => {});
+    return () => { current = false; };
+  }, [detail.id, isEditable, detail.keyframe_model]);
+  const imageLoraNames = (detail.image_loras || []).map((a) => (imageLoraRows || []).find((m) => m.id === a.id)?.name || a.id);
   const visualModels = useMemo(() => [detail.i2v_model].filter(Boolean), [detail.i2v_model]);
   const singerModels = useMemo(() => [detail.performance_model].filter(Boolean), [detail.performance_model]);
   const loraChoice = useMemo(
@@ -533,6 +552,22 @@ function PlanViewer({ detail, busy, models = [], videoModelRows, onSavePlan, onR
           {t("musicVideo.plan.videoLoras", { names: loraNames.join(", ") })}
         </Typography>
       )}
+      {isEditable ? (
+        <ImageLoraPanel
+          families={stillFamilies.families}
+          reason={stillFamilies.reason}
+          rows={imageLoraRows}
+          value={detail.image_loras || []}
+          disabled={busy}
+          title={t("imagesBatch.keyframeLoras.title")}
+          onChange={(next) => onSavePlan({ image_loras: next }, null, { quiet: true })}
+          sx={{ mb: 1.5 }}
+        />
+      ) : imageLoraNames.length > 0 && (
+        <Typography variant="caption" sx={{ display: "block", color: "text.secondary", mb: 1 }}>
+          {t("musicVideo.plan.imageLoras", { names: imageLoraNames.join(", ") })}
+        </Typography>
+      )}
 
       {/* Treatment / Story editor (user can paste full short story here, or edit the AI-generated one).
           This is treated as the screenplay. Per-cut prompts should advance this story. */}
@@ -699,6 +734,15 @@ function PlanViewer({ detail, busy, models = [], videoModelRows, onSavePlan, onR
                           aria-label={t("musicVideo.plan.singsAria", { index: row.index })}
                         />
                       </Tooltip>
+                    )}
+                    {onEditCut && isEditable && (
+                      <ShotImageLoraButton
+                        families={stillFamilies.families}
+                        rows={imageLoraRows}
+                        value={row.imageLoras}
+                        disabled={busy}
+                        onChange={(next) => onEditCut(row.index, { image_loras: next })}
+                      />
                     )}
                     {onEditCut && isEditable && (
                       <ShotLoraButton
@@ -1442,6 +1486,16 @@ const MusicVideoPage = () => {
       .catch(() => {});
   }, []);
   useEffect(() => { refreshSinger(); }, [refreshSinger]);
+  // Image LoRAs for the next video's keyframes, offered for the family they
+  // render on: the cast's base when a cast is picked, else the keyframe model's.
+  const imageLoraRows = useImageLoraRows();
+  const [imageLoras, setImageLoras] = useState([]);
+  const castPicked = useLoraConsistency && selectedSubjectIds.length > 0;
+  const stillFamilies = useKeyframeLoraFamilies({
+    keyframeModel: castPicked ? "from-lora" : keyframeModel,
+    subjectIds: castPicked ? selectedSubjectIds : [],
+    enabled: photos.length === 0,
+  });
   // The models the next video's cuts render with: the clip model, and the singer's.
   const clipModels = useMemo(
     () => [i2vModel, singerOn ? SINGER_MODEL_ID : null].filter(Boolean),
@@ -1602,6 +1656,8 @@ const MusicVideoPage = () => {
         settings.performance_enabled = true;
       }
       Object.assign(settings, loraChoicePayload(loraChoice, offeredFor(videoModelRows, clipModels)));
+      const stillLoras = photos.length ? [] : imageLoraPayload(imageLoras, imageLoraRows, stillFamilies.families);
+      if (stillLoras.length) settings.image_loras = stillLoras;
       if (photos.length) settings.source_photos = photos.map((ph) => ph.name);
       if (singerPronoun) settings.singer_pronoun = singerPronoun;
       if (useLoraConsistency && selectedSubjectIds.length > 0) {
@@ -1624,6 +1680,7 @@ const MusicVideoPage = () => {
       setPhotos([]);
       setSingerPronoun("");
       setLoraChoice({ adapters: [], text_encoder: "" });
+      setImageLoras([]);
       // The cast belongs to that video; the other settings stay for the next one.
       setUseLoraConsistency(false);
       setSelectedSubjectIds([]);
@@ -2178,6 +2235,17 @@ const MusicVideoPage = () => {
                     title={t("videoGenerator.loras.title")}
                     sx={{ mt: 1 }}
                   />
+                  {photos.length === 0 && (
+                    <ImageLoraPanel
+                      families={stillFamilies.families}
+                      reason={stillFamilies.reason}
+                      rows={imageLoraRows}
+                      value={imageLoras}
+                      onChange={setImageLoras}
+                      title={t("imagesBatch.keyframeLoras.title")}
+                      sx={{ mt: 1 }}
+                    />
+                  )}
 
                   {useLoraConsistency || keyframeModelOptions.length <= 1 ? (
                     <Alert severity="info" sx={{ mt: 1 }}>
@@ -2527,6 +2595,7 @@ const MusicVideoPage = () => {
                   gpuBlocked={gpuBusy}
                   models={models}
                   videoModelRows={videoModelRows}
+                  imageLoraRows={imageLoraRows}
                   comfyReady={comfyReady}
                   comfyDisabled={comfyDisabled}
                   comfyInfo={comfyInfo}

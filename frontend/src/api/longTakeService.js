@@ -34,7 +34,7 @@ export const createLongTake = async ({ brief, durationS, style, speedProfile, ke
       subject_ids: subjectIds || [],
       aspect_ratio: aspectRatio || undefined,
       size: size || undefined,
-      // {video_adapters?, video_text_encoder?} (VideoLoraPanel's loraChoicePayload)
+      // {video_adapters?, video_text_encoder?, image_loras?}
       ...(loras || {}),
     },
   })).data;
@@ -42,7 +42,7 @@ export const createLongTake = async ({ brief, durationS, style, speedProfile, ke
 // patch: { brief?, motion?, camera?, look?, keyframes?: [{index, frame?, source?, image?}],
 //          segments?: [{index, motion}],
 //          settings?: {speed_profile?, keyframe_model?, subject_ids?, nest_zoom?, nest_anchor?: [x, y], shift_step?, size?,
-//                      video_adapters?: [{id, strength?}], video_text_encoder?} }
+//                      video_adapters?: [{id, strength?}], video_text_encoder?, image_loras?: [{id, strength?}]} }
 export const patchLongTakePlan = async (id, patch) => (await axios.patch(`${BASE}/${id}/plan`, patch)).data;
 
 // Deletes the take and its folder on disk.

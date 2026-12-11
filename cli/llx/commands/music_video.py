@@ -8,7 +8,7 @@ from llx import output
 from llx.client import LlxError, get_client
 from llx.global_opts import get_global_json, get_global_server
 from llx.theme import make_console
-from llx.video_loras import ENCODER_HELP, LORA_HELP, lora_settings
+from llx.video_loras import ENCODER_HELP, IMAGE_LORA_HELP, LORA_HELP, lora_settings
 
 console = make_console()
 music_video_app = typer.Typer(help="Music video plans (approve/render stays in Studio)", no_args_is_help=True)
@@ -86,6 +86,7 @@ def music_video_create(
     model: str = typer.Option(None, "--model", "-m", help="I2V model id (default: active video model)"),
     lora: list[str] = typer.Option(None, "--lora", help=LORA_HELP),
     text_encoder: str = typer.Option(None, "--text-encoder", help=ENCODER_HELP),
+    image_lora: list[str] = typer.Option(None, "--image-lora", help=IMAGE_LORA_HELP),
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
     json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
@@ -102,7 +103,7 @@ def music_video_create(
             "song_document_id": song_id,
             "style_prompt": style.strip(),
         }
-        settings = lora_settings(lora, text_encoder)
+        settings = lora_settings(lora, text_encoder, image_lora)
         if (model or "").strip():
             settings["i2v_model"] = model.strip()
         if settings:

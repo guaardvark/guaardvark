@@ -292,9 +292,30 @@ def _subject_ids(data) -> List[int]:
     return ids
 
 
+def _keyframe_image_loras(data) -> list:
+    """The image LoRAs a request picked for its keyframe still (metadata
+    ``image_loras``), checked against the family that still renders on."""
+    meta = data.get("metadata") if isinstance(data.get("metadata"), dict) else {}
+    picks = meta.get("image_loras")
+    if not picks:
+        return []
+    from backend.services import image_lora_choices as choices
+    try:
+        rows = choices.clean(picks)
+    except ValueError as e:
+        raise _BadField(str(e)) from None
+    families, refusal = choices.request_families(
+        meta.get("keyframe_model") or "flux-schnell", _subject_ids(data), default_family=None)
+    problem = refusal or choices.problem(rows, families)
+    if problem:
+        raise _BadField(problem)
+    return rows
+
+
 def _render_params(data, model_id: str) -> dict:
     """The render settings every generate route reads the same way."""
     clip = _clip_params(data, model_id)
+    image_loras = _keyframe_image_loras(data)
     return {
         "model": model_id,
         "duration_frames": clip["duration_frames"],
@@ -333,7 +354,8 @@ def _render_params(data, model_id: str) -> dict:
         "ui_config": data.get("ui_config"),
         "director_guidance": data.get("director_guidance") or None,
         "metadata": {
-            **(data.get("metadata") or {}),
+            **{k: v for k, v in (data.get("metadata") or {}).items() if k != "image_loras"},
+            **({"image_loras": image_loras} if image_loras else {}),
             "upscale": str(data.get("upscale", "false")).lower() == "true",
             "teacache_threshold": _optional_positive_float(data, "teacache_threshold"),
             "feta_weight": _optional_positive_float(data, "feta_weight"),

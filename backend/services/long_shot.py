@@ -694,6 +694,23 @@ def _store_video_choices(settings: Dict[str, Any], asked: Dict[str, Any]) -> boo
     return before != [settings.get(k) for k in keys]
 
 
+def _store_image_loras(settings: Dict[str, Any], asked: Dict[str, Any]) -> bool:
+    """Check the image LoRAs ``asked`` names for the take's keyframe model
+    (image_lora_choices) and keep them in ``settings``. True when the stored
+    choice changed."""
+    from backend.services import image_lora_choices as choices
+    key = choices.IMAGE_LORAS_KEY
+    if key not in asked:
+        return False
+    family = choices.model_lora_family(settings.get("keyframe_model") or KEYFRAME_MODEL)
+    problem = choices.problem(asked.get(key), [family])
+    if problem:
+        raise LongShotError(problem)
+    before = settings.get(key)
+    choices.store(settings, asked.get(key))
+    return before != settings.get(key)
+
+
 def create(brief: str, duration_s: float, *, style: Optional[str] = None,
            start_image: Optional[str] = None, end_image: Optional[str] = None,
            settings: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -717,6 +734,7 @@ def create(brief: str, duration_s: float, *, style: Optional[str] = None,
             else (s["width"], s["height"])
     s["subject_ids"] = _subject_ids(s["subject_ids"])
     _store_video_choices(s, given)
+    _store_image_loras(s, given)
     s["nest_zoom"] = _nest_zoom(s["nest_zoom"])
     s["nest_anchor"] = _nest_anchor(s["nest_anchor"])
     if s["shift_step"] is not None:
@@ -1049,7 +1067,8 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
     (quick, draft or full). A changed keyframe
     goes back to pending with the segments on both sides of it; a changed
     stretch note sends only its own segment back; a changed motion, camera,
-    look, speed, size, LoRA or text encoder sends every segment back; a changed keyframe model or cast
+    look, speed, size, video LoRA or text encoder sends every segment back; changed image LoRAs send
+    back every keyframe the keyframe model draws; a changed keyframe model or cast
     sends back every keyframe that is not a supplied picture; a changed zoom
     or travel point sends back every nested keyframe. The brief is what the
     next plan is made from and changes nothing else."""
@@ -1086,12 +1105,27 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
         ids = _subject_ids(asked["subject_ids"]) if "subject_ids" in asked else list(p["settings"].get("subject_ids") or [])
         if model != p["settings"].get("keyframe_model") or ids != list(p["settings"].get("subject_ids") or []):
             check_keyframe_choice(model, ids)
+            if "image_loras" not in asked and p["settings"].get("image_loras"):
+                # The take's image LoRAs must fit the model its keyframes move to.
+                from backend.services import image_lora_choices
+                misfit = image_lora_choices.problem(
+                    p["settings"]["image_loras"], [image_lora_choices.model_lora_family(model)])
+                if misfit:
+                    raise LongShotError(f"{misfit} Take it off this take first.")
             p["settings"].update(keyframe_model=model, subject_ids=ids)
             for i, k in enumerate(plan["keyframes"]):
                 if k["source"] != "file":
                     if k["status"] == "done":
                         k["status"] = "stale"
                     stale_kf.add(i)
+    if _store_image_loras(p["settings"], asked):
+        # Every keyframe the keyframe model draws is drawn again; supplied
+        # pictures and nested ones (painted around their neighbour) are not its.
+        for i, k in enumerate(plan["keyframes"]):
+            if k["source"] not in ("file", "nest"):
+                if k["status"] == "done":
+                    k["status"] = "stale"
+                stale_kf.add(i)
     if "nest_zoom" in asked or "nest_anchor" in asked:
         zoom = _nest_zoom(asked["nest_zoom"]) if "nest_zoom" in asked else p["settings"].get("nest_zoom")
         anchor = _nest_anchor(asked["nest_anchor"]) if "nest_anchor" in asked else p["settings"].get("nest_anchor")
@@ -1401,12 +1435,21 @@ def _render_still(p: Dict[str, Any], prompt: str, out: str, seed: int) -> str:
     s = p["settings"]
     w, h = _keyframe_canvas(s)
     ids = list(s.get("subject_ids") or [])
+    extras = []
+    if s.get("image_loras"):
+        from backend.services import image_lora_choices
+        family = image_lora_choices.model_lora_family(s["keyframe_model"])
+        extras, lora_err = image_lora_choices.resolved(s["image_loras"], family)
+        if lora_err:
+            raise LongShotError(lora_err)
+        prompt = image_lora_choices.with_trigger_words(prompt, s["image_loras"], family)
     with _still_session(p, "still"):
-        if ids:
+        if ids or extras:
             from backend.services.character_still_pipeline import render_character_still
             still = render_character_still(
-                prompt, subject_ids=ids, image_model=s["keyframe_model"], source="video",
+                prompt, subject_ids=ids or None, image_model=s["keyframe_model"], source="video",
                 width=w, height=h, seed=seed, output_path=out, keep_pipeline=False,
+                extra_loras=extras or None,
             )
         else:
             from backend.services.stills_pipeline import run_stills_pipeline

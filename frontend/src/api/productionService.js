@@ -71,7 +71,9 @@ export const reviseProduction = async (productionId) => {
   return response.data;
 };
 
-// data: { video_adapters?: [{id, strength?}], video_text_encoder?, lip_sync?: bool }
+// data: { video_adapters?: [{id, strength?}], video_text_encoder?, lip_sync?: bool,
+//         shot_video_adapters?: {shotId: list|null}, image_loras?: [{id, strength?}],
+//         shot_image_loras?: {shotId: list|null} }
 export const updateRenderSettings = async (productionId, data) => {
   const response = await axios.post(`${API_BASE}/production/${productionId}/render-settings`, data);
   return response.data;

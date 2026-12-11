@@ -6,11 +6,15 @@ LORA_HELP = ("Video LoRA id for the animated clips, optionally id:strength (repe
 ENCODER_HELP = "Text encoder id you added in Manage Video Models, used in place of the model's own"
 
 
-def lora_settings(loras, text_encoder) -> dict:
-    """Settings keys for the picked LoRAs and text encoder; empty when none was given.
+IMAGE_LORA_HELP = ("Image LoRA id for the keyframe and storyboard stills, optionally id:strength "
+                   "(repeat for more). Ids are listed in Manage Image Models; the server refuses one "
+                   "that is not installed or not made for the model the stills render on.")
 
-    Each LoRA is ``id`` or ``id:strength``. A strength that is not a number is
-    left in the id, so the server names the entry it could not find."""
+
+def _picks(loras) -> list:
+    """``[{"id", "strength"?}]`` from ``id`` or ``id:strength`` entries. A
+    strength that is not a number is left in the id, so the server names the
+    entry it could not find."""
     picked = []
     for raw in loras or []:
         text = (raw or "").strip()
@@ -21,9 +25,17 @@ def lora_settings(loras, text_encoder) -> dict:
             picked.append({"id": head.strip(), "strength": float(tail)} if sep else {"id": text})
         except ValueError:
             picked.append({"id": text})
+    return picked
+
+
+def lora_settings(loras, text_encoder, image_loras=None) -> dict:
+    """Settings keys for the picked video LoRAs, text encoder and image LoRAs;
+    empty when none was given."""
     settings = {}
-    if picked:
-        settings["video_adapters"] = picked
+    if _picks(loras):
+        settings["video_adapters"] = _picks(loras)
     if (text_encoder or "").strip():
         settings["video_text_encoder"] = text_encoder.strip()
+    if _picks(image_loras):
+        settings["image_loras"] = _picks(image_loras)
     return settings

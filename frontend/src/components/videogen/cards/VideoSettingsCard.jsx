@@ -126,6 +126,7 @@ function VideoSettingsCard({
   anyModelReady,
   applicableAdapters,
   applicableEncoders,
+  keyframeImageLoras,
   aspectRatio,
   audioGuide,
   availableModels,
@@ -332,6 +333,7 @@ function VideoSettingsCard({
                   </Select>
                 </FormControl>
               )}
+              {keyframeImageLoras && <Box sx={{ mt: 1 }}>{keyframeImageLoras}</Box>}
             </Collapse>
             {/* Cast: only when a character is trained; its help on the label. */}
             {castSubjects.length > 0 && (

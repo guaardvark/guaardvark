@@ -97,6 +97,7 @@ import { uploadDroppedMedia } from "../components/videoeditor/useExternalDrop";
 import { formatUiError } from "../utils/uiError";
 import { handleResponse } from "../api/apiClient";
 import TextInputDialog from "../components/common/TextInputDialog";
+import ImageLoraPanel, { imageLoraPayload, useImageLoraRows, useKeyframeLoraFamilies } from "../components/images/ImageLoraPanel";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import VerticalIcon from "@mui/icons-material/StayCurrentPortrait";
 import lazyWithReload from "../utils/lazyWithReload";
@@ -922,6 +923,32 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     () => applicableAdapterModels(adapterModels, model, modelCaps?.speed_profiles),
     [adapterModels, model, modelCaps],
   );
+  // Image LoRAs for the keyframe still, offered for the family it renders on:
+  // the cast's base when a cast is picked, else the keyframe model's.
+  const [imageLoras, setImageLoras] = useState([]);
+  const imageLoraRows = useImageLoraRows();
+  const keyframeActive = cinematicKeyframe || selectedSubjectIds.length > 0;
+  const stillFamilies = useKeyframeLoraFamilies({
+    keyframeModel: selectedSubjectIds.length > 0 ? "from-lora" : keyframeModel,
+    subjectIds: selectedSubjectIds,
+    enabled: keyframeActive,
+  });
+  const keyframeImageLoras = useMemo(
+    () => imageLoraPayload(imageLoras, imageLoraRows, stillFamilies.families),
+    [imageLoras, imageLoraRows, stillFamilies.families],
+  );
+  // Memoized: the settings card is, and a new element on every keystroke in
+  // the prompt box would draw it again each time.
+  const keyframeImageLoraPanel = useMemo(() => (
+    <ImageLoraPanel
+      families={stillFamilies.families}
+      reason={stillFamilies.reason}
+      rows={imageLoraRows}
+      value={imageLoras}
+      onChange={setImageLoras}
+      title={t("imagesBatch.keyframeLoras.title")}
+    />
+  ), [stillFamilies, imageLoraRows, imageLoras, t]);
   const applicableEncoders = useMemo(
     () => applicableEncoderModels(encoderModels, model),
     [encoderModels, model],
@@ -1128,11 +1155,12 @@ const VideoGeneratorPage = ({ embedded = false }) => {
           ? {
               keyframe_model:
                 selectedSubjectIds.length > 0 ? "from-lora" : keyframeModel,
+              ...(keyframeImageLoras.length ? { image_loras: keyframeImageLoras } : {}),
             }
           : {}),
       },
     };
-  }, [qualityPreset, durationPreset, motionPreset, model, advancedParams, videoDimensions, lowVramMode, qualityTier, promptStyle, cinematicKeyframe, directorGuidance, fetaEnabled, fetaWeight, selectedSubjectIds, keyframeModel, postUpscale, highConsistencyMode, modelMeta, modelCaps, activeSpeedProfile, activeProfileSpec, stepsTyped, applicableAdapters, applicableEncoders]);
+  }, [keyframeImageLoras, qualityPreset, durationPreset, motionPreset, model, advancedParams, videoDimensions, lowVramMode, qualityTier, promptStyle, cinematicKeyframe, directorGuidance, fetaEnabled, fetaWeight, selectedSubjectIds, keyframeModel, postUpscale, highConsistencyMode, modelMeta, modelCaps, activeSpeedProfile, activeProfileSpec, stepsTyped, applicableAdapters, applicableEncoders]);
 
   // Low VRAM clamps frames, resolution and steps on CogVideoX and Wan only
   // (computedParams above); on other models the switch leaves the steps alone.
@@ -2312,6 +2340,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   anyModelReady={anyModelReady}
                   applicableAdapters={applicableAdapters}
                   applicableEncoders={applicableEncoders}
+                  keyframeImageLoras={keyframeImageLoraPanel}
                   aspectRatio={aspectRatio}
                   audioGuide={audioGuide}
                   availableModels={availableModels}

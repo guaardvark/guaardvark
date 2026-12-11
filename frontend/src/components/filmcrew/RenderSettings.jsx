@@ -6,9 +6,19 @@ import React, { useMemo, useState } from 'react';
 import { Alert, Box, Typography } from '@mui/material';
 import VideoLoraPanel, { useVideoModelRows } from '../videogen/VideoLoraPanel';
 import LipSyncSwitch from './LipSyncSwitch';
+import ImageLoraPanel, { useImageLoraRows } from '../images/ImageLoraPanel';
 import { updateRenderSettings } from '../../api/productionService';
 import { formatUiError } from '../../utils/uiError';
 import { useUiTranslation } from '../../i18n';
+
+/** The LoRA families of these shots' storyboard stills, as the panel takes them. */
+export function stillFamiliesOf(shots) {
+  const seen = new Map();
+  (shots || []).forEach((shot) => {
+    if (shot.still_family) seen.set(shot.still_family, shot.still_family_label || shot.still_family);
+  });
+  return [...seen].map(([id, label]) => ({ id, label }));
+}
 
 const RenderSettings = ({ production, onSaved }) => {
   const { t } = useUiTranslation();
@@ -22,6 +32,10 @@ const RenderSettings = ({ production, onSaved }) => {
     () => ({ adapters: settings.video_adapters || [], text_encoder: settings.video_text_encoder || '' }),
     [settings.video_adapters, settings.video_text_encoder],
   );
+
+  // The families this production's storyboard stills render on, shot by shot.
+  const imageLoraRows = useImageLoraRows();
+  const stillFamilies = useMemo(() => stillFamiliesOf(production.shots), [production.shots]);
 
   const save = async (body) => {
     setSaving(true);
@@ -51,6 +65,14 @@ const RenderSettings = ({ production, onSaved }) => {
           })}
         />
       )}
+      <ImageLoraPanel
+        families={stillFamilies}
+        rows={imageLoraRows}
+        value={settings.image_loras || []}
+        disabled={saving}
+        title={t('imagesBatch.keyframeLoras.title')}
+        onChange={(next) => save({ image_loras: next })}
+      />
       <LipSyncSwitch
         on={Boolean(settings.lip_sync)}
         onChange={(next) => save({ lip_sync: next })}

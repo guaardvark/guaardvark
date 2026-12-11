@@ -21,6 +21,7 @@ import ScheduleRequestButton from '../jobs/ScheduleRequestButton';
 import { useUiTranslation } from '../../i18n';
 import VideoLoraPanel, { loraChoicePayload, offeredFor } from '../videogen/VideoLoraPanel';
 import LipSyncSwitch, { TALKING_MODEL_ID, lipSyncBlock } from './LipSyncSwitch';
+import ImageLoraPanel, { imageLoraPayload, useImageLoraRows, useKeyframeLoraFamilies } from '../images/ImageLoraPanel';
 import {
   SCRIPT_TEMPLATES,
   getTemplate,
@@ -50,6 +51,12 @@ const CreateProductionDialog = ({ open, onClose, onCreated }) => {
   const [activeI2v, setActiveI2v] = useState('');
   const [loras, setLoras] = useState({ adapters: [], text_encoder: '' });
   const [lipSync, setLipSync] = useState(false);
+  // Image LoRAs for the storyboard stills. A production is not cast yet, so
+  // any family a still may render on is offered; each LoRA rides on the
+  // stills of its own family.
+  const [imageLoras, setImageLoras] = useState([]);
+  const imageLoraRows = useImageLoraRows(open);
+  const stillFamilies = useKeyframeLoraFamilies({ library: true, enabled: open });
   // Frame shape for the storyboard stills and clips; empty sends nothing, so the backend default (16:9) applies.
   const [aspectRatio, setAspectRatio] = useState('');
   // A starting script (scriptTemplates.js). While the script is the template's
@@ -132,6 +139,8 @@ const CreateProductionDialog = ({ open, onClose, onCreated }) => {
       ...loraChoicePayload(loras, offeredFor(modelRows, clipModels)),
       ...(lipSyncUsable ? { lip_sync: true } : {}),
     };
+    const stillLoras = imageLoraPayload(imageLoras, imageLoraRows, stillFamilies.families);
+    if (stillLoras.length) settings.image_loras = stillLoras;
     return {
       name,
       script_text: scriptText,
@@ -160,6 +169,7 @@ const CreateProductionDialog = ({ open, onClose, onCreated }) => {
       setAspectRatio('');
       setLoras({ adapters: [], text_encoder: '' });
       setLipSync(false);
+      setImageLoras([]);
       resetTemplate();
     } catch (err) {
       setError(err.message || t('filmCrew.create.failed'));
@@ -239,6 +249,14 @@ const CreateProductionDialog = ({ open, onClose, onCreated }) => {
               <MenuItem value="1:1">{t('filmCrew.create.frameSquare')}</MenuItem>
             </Select>
           </FormControl>
+          <ImageLoraPanel
+            families={stillFamilies.families}
+            reason={stillFamilies.reason}
+            rows={imageLoraRows}
+            value={imageLoras}
+            onChange={setImageLoras}
+            title={t('imagesBatch.keyframeLoras.title')}
+          />
           <LipSyncSwitch
             on={lipSync}
             onChange={setLipSync}

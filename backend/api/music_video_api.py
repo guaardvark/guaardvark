@@ -144,6 +144,46 @@ def _store_video_choices(settings: dict, asked: dict) -> str | None:
     return None
 
 
+def _still_families(settings: dict, cut: dict | None = None) -> tuple[list, str | None]:
+    """(LoRA families the video's keyframes render on, None), or ([], why its
+    keyframes take no image LoRAs). The cast's base when the video has a cast,
+    else its keyframe model's family."""
+    from backend.services import image_lora_choices as choices
+    if settings.get("source_photos"):
+        return [], ("This video draws its keyframes from the photos it stars, "
+                    "so image LoRAs are not used on it.")
+    ids = settings.get("subject_ids") or []
+    if cut is not None and isinstance(cut.get("subject_ids"), list):
+        ids = cut["subject_ids"]
+    explicit = [p for key in ("loras", "lora_paths") for p in (settings.get(key) or []) if isinstance(p, str)]
+    if settings.get("use_lora_consistency") and (ids or explicit):
+        from backend.models import Subject
+        subjects = [sub for sub in (db.session.get(Subject, int(i)) for i in ids) if sub is not None]
+        family = choices.cast_family(subjects, explicit)
+        if family:
+            return [family], None
+    from backend.services.music_video_service import default_keyframe_model
+    model = settings.get("keyframe_model") or default_keyframe_model()
+    refusal = choices.keyframe_model_refusal(model)
+    if refusal:
+        return [], refusal
+    family = choices.model_lora_family(model)
+    return ([family] if family else []), None
+
+
+def _image_lora_problem(settings: dict, picks, cut: dict | None = None) -> str | None:
+    """Why ``picks`` cannot be the image LoRAs of this video's keyframes, or None."""
+    from backend.services import image_lora_choices as choices
+    try:
+        rows = choices.clean(picks)
+    except ValueError as e:
+        return str(e)
+    if not rows:
+        return None
+    families, refusal = _still_families(settings, cut)
+    return refusal or choices.problem(rows, families)
+
+
 def _cut_history() -> dict:
     """{render key: [elapsed_s of every cut finished on this box]}."""
     now = time.monotonic()
@@ -346,7 +386,7 @@ def _mv_dict(mv: MusicVideo) -> dict:
     out["use_lora_consistency"] = s.get("use_lora_consistency", False)
     out["keyframe_model"] = s.get("keyframe_model", "flux-schnell")
     out["i2v_model"] = _shown_i2v_model(s)
-    for key in ("video_adapters", "video_text_encoder"):
+    for key in ("video_adapters", "video_text_encoder", "image_loras"):
         if s.get(key):
             out[key] = s[key]
     if s.get("performance_enabled"):
@@ -476,9 +516,12 @@ def create():
     if resolve_err:
         return jsonify({"error": resolve_err}), 400
     settings["i2v_model"] = picked
-    choice_problem = _store_video_choices(settings, settings)
+    choice_problem = (_store_video_choices(settings, settings)
+                      or _image_lora_problem(settings, settings.get("image_loras")))
     if choice_problem:
         return jsonify({"error": choice_problem}), 400
+    from backend.services import image_lora_choices
+    image_lora_choices.store(settings, settings.get("image_loras"))
 
     if project_id in ("", None):
         project_id = None
@@ -753,7 +796,8 @@ def update_plan(mv_id):
     """Accept operator edits to the per-cut prompts (and optionally global style).
 
     Body: { "prompts": { "<index>": "new visual prompt text", ... }, "style_prompt"?: "...",
-            "video_adapters"?: [{"id", "strength"?}], "video_text_encoder"?: "<id>" }
+            "video_adapters"?: [{"id", "strength"?}], "video_text_encoder"?: "<id>",
+            "image_loras"?: [{"id", "strength"?}] }
     Only allowed while the video is parked at awaiting_approval (before any GPU work).
     The edited prompts will be used when generation starts.
     """
@@ -801,6 +845,26 @@ def update_plan(mv_id):
         choice_problem = _store_video_choices(s, body)
         if choice_problem:
             return jsonify({"error": choice_problem}), 400
+        mv.settings_json = s
+
+    # The image LoRAs of the keyframes. Cuts that follow the video's list lose
+    # their storyboard, which is drawn again with the new list.
+    if "image_loras" in body:
+        from backend.services import image_lora_choices
+        s = dict(mv.settings_json or {})
+        choice_problem = _image_lora_problem(s, body.get("image_loras"))
+        if choice_problem:
+            return jsonify({"error": choice_problem}), 400
+        before = s.get(image_lora_choices.IMAGE_LORAS_KEY) or []
+        image_lora_choices.store(s, body.get("image_loras"))
+        if before != (s.get(image_lora_choices.IMAGE_LORAS_KEY) or []):
+            import copy
+            clips = copy.deepcopy(mv.clips or [])
+            for c in clips:
+                if not isinstance(c.get("image_loras"), list) and c.get("storyboard_path"):
+                    c["storyboard_path"] = None
+                    c.pop("storyboard_variation", None)
+            mv.clips = clips
         mv.settings_json = s
 
     # Support editing the treatment / story directly (user pasted or refined the creative treatment)
@@ -1123,6 +1187,8 @@ def regen_mv_storyboard(mv_id, idx):
     kf_lora_strength = _keyframe_lora_strength(s)
     try:
         kf_loras, kf_sids, kf_prompt = _keyframe_cast_context(mv, s, prompt, cut=target)
+        from backend.tasks.music_video_tasks import _image_lora_still_size, _keyframe_image_loras
+        kf_extras, kf_prompt = _keyframe_image_loras(s, target, kf_loras, kf_prompt)
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
 
@@ -1141,7 +1207,7 @@ def regen_mv_storyboard(mv_id, idx):
                     s, target, prompt, still_path, seed=3000 + int(idx) + variation,
                     width=s.get("still_width", 1024), height=s.get("still_height", 576),
                 )
-            elif kf_loras or _zimage_keyframes(s):
+            elif kf_loras or kf_extras or _zimage_keyframes(s):
                 from backend.services.character_still_pipeline import render_character_still
                 still = render_character_still(
                     kf_prompt,
@@ -1149,12 +1215,13 @@ def regen_mv_storyboard(mv_id, idx):
                     lora_paths=kf_loras or None,
                     include_bible=True,
                     source="musicvideo",
-                    width=s.get("still_width", 1024),
-                    height=s.get("still_height", 576),
+                    **{"width": s.get("still_width", 1024), "height": s.get("still_height", 576),
+                       **_image_lora_still_size(mv, s, kf_loras, kf_extras)},
                     seed=3000 + int(idx) + variation,
                     output_path=still_path,
                     lora_strength=s.get("keyframe_lora_strength"),  # unset: shared out when stacked
                     keep_pipeline=False,
+                    extra_loras=kf_extras or None,
                 )
                 if not still.success:
                     raise RuntimeError(still.error or "storyboard regen failed")
@@ -1505,6 +1572,21 @@ def duplicate_music_video(mv_id):
     return jsonify({**_mv_dict(new), **dispatch, "duplicated_from": src.id}), 201
 
 
+@bp.get("/<int:mv_id>/image-lora-families")
+def image_lora_families(mv_id):
+    """The image-LoRA families this video's keyframes render on:
+    ``{"families": [{"id", "label"}], "reason": why none, or null}``."""
+    from backend.services import image_lora_choices
+    mv = db.session.get(MusicVideo, mv_id)
+    if mv is None:
+        return jsonify({"error": "not_found"}), 404
+    families, reason = _still_families(mv.settings_json or {})
+    return jsonify({
+        "families": [{"id": f, "label": image_lora_choices.family_label(f)} for f in families],
+        "reason": reason,
+    })
+
+
 @bp.post("/<int:mv_id>/revise")
 def revise_music_video(mv_id):
     """Reopen a finished, failed or cancelled video for editing at the approval gate.
@@ -1586,6 +1668,9 @@ def edit_cut(mv_id, idx):
 
     ``video_adapters`` gives this cut its own video LoRAs ([{id, strength?}]; an
     empty list renders it with none; null goes back to the video's own).
+
+    ``image_loras`` gives this cut's keyframe its own image LoRAs the same way;
+    a change clears the cut's storyboard so it is drawn again.
 
     At the approval gate: changes the plan (a changed prompt clears that cut's
     storyboard). While generating, a changed prompt/seed sends just this cut
@@ -1672,6 +1757,25 @@ def edit_cut(mv_id, idx):
                 cut.pop("video_adapters", None)
             else:
                 cut["video_adapters"] = new_adapters
+            changed_render = True
+
+    if "image_loras" in body:
+        from backend.services import image_lora_choices
+        raw = body.get("image_loras")
+        if raw is None:
+            new_image_loras = None
+        else:
+            problem = _image_lora_problem(mv.settings_json or {}, raw, cut)
+            if problem:
+                return jsonify({"error": problem}), 400
+            new_image_loras = image_lora_choices.clean(raw)
+        if new_image_loras != cut.get("image_loras"):
+            if new_image_loras is None:
+                cut.pop("image_loras", None)
+            else:
+                cut["image_loras"] = new_image_loras
+            cut["storyboard_path"] = None
+            cut.pop("storyboard_variation", None)
             changed_render = True
 
     if "kind" in body:

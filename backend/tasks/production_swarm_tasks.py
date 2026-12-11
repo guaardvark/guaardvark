@@ -655,6 +655,45 @@ def _shot_identity_subjects(shot) -> list:
     return locked
 
 
+def _shot_image_loras(settings: dict | None, shot, lora_paths: list, prompt: str) -> tuple[list, list, str]:
+    """The image LoRAs picked for a shot's storyboard still, resolved for the
+    family it renders on: ``(extra_loras, signature, prompt)``, the prompt with
+    the LoRAs' trigger words it lacked. Raises RuntimeError with a sentence for
+    the person when a pick cannot load; ``([], [], prompt)`` with nothing picked."""
+    from backend.services import image_lora_choices as choices
+    from backend.services.film_render_plan import shot_image_loras, shot_still_family
+    picks = shot_image_loras(settings, shot.id)
+    if not picks:
+        return [], [], prompt
+    family = shot_still_family(lora_paths)
+    extras, err = choices.resolved(picks, family)
+    if err:
+        raise RuntimeError(err)
+    return extras, choices.signature(picks, family), choices.with_trigger_words(prompt, picks, family)
+
+
+def _record_storyboard_loras(production, drawn: dict) -> None:
+    """Remember which image LoRAs each storyboard in ``drawn`` (shot id ->
+    signature) was drawn with. Writes nothing for a production that has never
+    had any, so its settings stay as they were."""
+    from backend.services.film_render_plan import SHOT_STORYBOARD_LORAS_KEY
+    db.session.refresh(production, ["settings_json"])
+    settings = dict(production.settings_json or {})
+    recorded = dict(settings.get(SHOT_STORYBOARD_LORAS_KEY) or {})
+    if not recorded and not any(drawn.values()):
+        return
+    for shot_id, signature in drawn.items():
+        if signature:
+            recorded[str(shot_id)] = signature
+        else:
+            recorded.pop(str(shot_id), None)
+    if recorded:
+        settings[SHOT_STORYBOARD_LORAS_KEY] = recorded
+    else:
+        settings.pop(SHOT_STORYBOARD_LORAS_KEY, None)
+    production.settings_json = settings
+
+
 def _still_canvas(production) -> dict:
     """width/height for a storyboard still in the production's frame shape;
     empty, so the stills model keeps its default, when none is set."""
@@ -735,9 +774,12 @@ def run_storyboard_artist(prod_id: int, image_generator=None):
             cross_process=True,
         ):
             kept_pipeline = False
+            still_settings = dict(ctx.production.settings_json or {})
+            drawn_with = {}
             try:
                 for i, shot in enumerate(shots):
                     lora_paths, prompt = _shot_loras_and_prompt(shot)
+                    extras, drawn_with[shot.id], prompt = _shot_image_loras(still_settings, shot, lora_paths, prompt)
                     output_path = _storyboard_path(
                         prod_id,
                         shot.scene_number or 1,
@@ -753,6 +795,7 @@ def run_storyboard_artist(prod_id: int, image_generator=None):
                             source="filmcrew",
                             output_path=output_path,
                             keep_pipeline=True,
+                            extra_loras=extras or None,
                             **_still_canvas(ctx.production),
                         )
                         if not still.success:
@@ -769,6 +812,7 @@ def run_storyboard_artist(prod_id: int, image_generator=None):
                 if kept_pipeline:
                     _unload_still_pipeline()
 
+            _record_storyboard_loras(ctx.production, drawn_with)
             db.session.commit()
 
 
@@ -1087,6 +1131,9 @@ def regen_storyboard_shot(shot_id: int, prompt_override: str | None = None, imag
 
     lora_paths, base_prompt = _shot_loras_and_prompt(shot)
     prompt = prompt_override if prompt_override else base_prompt
+    production = db.session.get(Production, shot.production_id)
+    extras, drawn_with, prompt = _shot_image_loras(
+        dict(production.settings_json or {}) if image_generator is None else None, shot, lora_paths, prompt)
     output_path = _storyboard_path(
         shot.production_id,
         shot.scene_number or 1,
@@ -1121,11 +1168,13 @@ def regen_storyboard_shot(shot_id: int, prompt_override: str | None = None, imag
                 source="filmcrew",
                 output_path=output_path,
                 keep_pipeline=False,
+                extra_loras=extras or None,
                 **_still_canvas(db.session.get(Production, shot.production_id)),
             )
             if not still.success:
                 raise RuntimeError(still.error or "storyboard regen failed")
             shot.storyboard_image_path = still.image_path
+            _record_storyboard_loras(production, {shot.id: drawn_with})
         db.session.commit()
 
 def run_regen_shot_plan(shot_id: int, feedback: str, llm=None):
