@@ -1613,6 +1613,7 @@ def _render_clip(*, model: str, prompt: str, frames: int, pinned: List[Dict[str,
     )
     from backend.services.gpu_resource_policy import gpu_session_when_free
     from backend.services.job_types import JobKind
+    from backend.services import video_adapter_choices
     from backend.services.video_model_registry import admission_vram_mb
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -1626,6 +1627,7 @@ def _render_clip(*, model: str, prompt: str, frames: int, pinned: List[Dict[str,
         interpolation_multiplier=interpolation, output_dir=out_dir,
         metadata={"image_path": pinned[0]["path"], "item_id": f"{owner}_{label}",
                   "comfy_owner": job_owner("long_shot", owner)},
+        **video_adapter_choices.effective(settings, model),
     )
     if on_phase:
         on_phase("gpu_wait")

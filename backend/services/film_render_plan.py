@@ -32,6 +32,7 @@ def film_clip_generator(model: str, settings: dict | None):
         model=model,
         fps=int(model_capabilities(model).get("native_fps") or 24),
         canvas=shape["clip"] if shape else None,
+        settings=settings,
     )
 
 

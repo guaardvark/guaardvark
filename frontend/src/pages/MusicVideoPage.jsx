@@ -127,7 +127,7 @@ const SINGER_MODEL_ID = "wan22-s2v-14b";
 // Photos of one person a video can star (music_video_photos.MAX_PHOTOS).
 const MAX_PHOTOS = 3;
 
-function PlanViewer({ detail, busy, models = [], onSavePlan, onRegeneratePlan, onGenerateStoryboards, onRegenStoryboard, onEditCut, onDirtyChange, onRegisterFlush, comfyReady = true, comfyDisabled = false, comfyInfo = null, gpuBlocked = false }) {
+function PlanViewer({ detail, busy, models = [], videoModelRows, onSavePlan, onRegeneratePlan, onGenerateStoryboards, onRegenStoryboard, onEditCut, onDirtyChange, onRegisterFlush, comfyReady = true, comfyDisabled = false, comfyInfo = null, gpuBlocked = false }) {
   const { t } = useUiTranslation();
   const cutPlan = detail.cut_plan || [];
   const clips = detail.clips || [];
@@ -153,6 +153,17 @@ function PlanViewer({ detail, busy, models = [], onSavePlan, onRegeneratePlan, o
   // Singer on camera: cuts can be switched between singing and plain only
   // when the video was analysed with it (the vocal stem exists).
   const canSing = !!(detail.performance_enabled && detail.vocal_stem);
+
+  // The models this video's cuts render with, for the LoRA panel.
+  const clipModels = useMemo(
+    () => [detail.i2v_model, detail.performance_enabled ? detail.performance_model : null].filter(Boolean),
+    [detail.i2v_model, detail.performance_enabled, detail.performance_model],
+  );
+  const loraChoice = useMemo(
+    () => ({ adapters: detail.video_adapters || [], text_encoder: detail.video_text_encoder || "" }),
+    [detail.video_adapters, detail.video_text_encoder],
+  );
+  const loraNames = (detail.video_adapters || []).map((a) => (videoModelRows || []).find((m) => m.id === a.id)?.name || a.id);
 
   const totalDuration = rows.length ? Math.max(...rows.map((r) => r.end || 0)) : 0;
   // Sections in song order (a label can come back, e.g. verse → drop → verse).
@@ -498,6 +509,26 @@ function PlanViewer({ detail, busy, models = [], onSavePlan, onRegeneratePlan, o
           <Chip size="small" variant="outlined" color="primary" label={`I2V: ${detail.i2v_model}`} />
         )}
       </Stack>
+
+      {isEditable ? (
+        <VideoLoraPanel
+          models={clipModels}
+          rows={videoModelRows}
+          value={loraChoice}
+          disabled={busy}
+          title={t("videoGenerator.loras.title")}
+          onChange={(next) => onSavePlan(
+            { video_adapters: next.adapters || [], video_text_encoder: next.text_encoder || "" },
+            null,
+            { quiet: true },
+          )}
+          sx={{ mb: 1.5 }}
+        />
+      ) : loraNames.length > 0 && (
+        <Typography variant="caption" sx={{ display: "block", color: "text.secondary", mb: 1 }}>
+          {t("musicVideo.plan.videoLoras", { names: loraNames.join(", ") })}
+        </Typography>
+      )}
 
       {/* Treatment / Story editor (user can paste full short story here, or edit the AI-generated one).
           This is treated as the screenplay. Per-cut prompts should advance this story. */}
@@ -2482,6 +2513,7 @@ const MusicVideoPage = () => {
                   onRegisterFlush={registerPlanFlush}
                   gpuBlocked={gpuBusy}
                   models={models}
+                  videoModelRows={videoModelRows}
                   comfyReady={comfyReady}
                   comfyDisabled={comfyDisabled}
                   comfyInfo={comfyInfo}

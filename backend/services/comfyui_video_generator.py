@@ -1075,6 +1075,12 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
         profile, profile_err = self._resolve_wan_profile(request, model_key)
         if profile_err:
             return None, profile_err
+        extra_loras, adapter_err = self._resolve_adapters(request, model_key)
+        if adapter_err:
+            return None, adapter_err
+        te_file, te_err = resolve_text_encoder(model_key, request.text_encoder)
+        if te_err:
+            return None, te_err
         try:
             voice = self._prepare_guide_audio(
                 audio[0]["path"], float(audio[0].get("seek_s") or 0), float(audio[0].get("duration_s") or 0))
@@ -1108,6 +1114,8 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
             lora_file=(profile or {}).get("lora_file"),
             lora_strength=float((profile or {}).get("strength") or 1.0),
             speed_profile=(profile or {}).get("id"),
+            extra_loras=extra_loras,
+            text_encoder=te_file,
         )
         return workflow, None
 
@@ -3165,8 +3173,11 @@ class MiniMaxH3SceneGenerator:
     """
 
     def __init__(self, model: str = "minimax-h3-int8", fps: int = 24, style: str = "cinematic",
-                 language: str = "English", prefer_references: bool = True):
+                 language: str = "English", prefer_references: bool = True, settings: Optional[dict] = None):
         self.model = model
+        # The production's settings: its LoRAs and text encoder are read per
+        # window, for whichever build renders it (video_adapter_choices).
+        self.settings = settings or {}
         self.fps = fps
         self.style = style
         self.language = language
@@ -3188,6 +3199,7 @@ class MiniMaxH3SceneGenerator:
     def render_scene(self, *, shots, first_frame: str, last_frame: Optional[str], output_path: str,
                      duration_seconds: float, scene_mood: Optional[str] = None) -> str:
         from backend.services import h3_prompt_compiler as h3
+        from backend.services import video_adapter_choices
         from backend.services.video_model_registry import tier_defaults_for
 
         refs: list[str] = []
@@ -3247,6 +3259,7 @@ class MiniMaxH3SceneGenerator:
             h3_intent=h3.intent_to_dict(intent),
             language=self.language,
             metadata={"source": "film_crew", "scene_mood": scene_mood or ""},
+            **video_adapter_choices.effective(self.settings, model),
         )
         gen = get_video_generator()
         result = gen.generate_video(req)
@@ -3270,9 +3283,11 @@ class Wan22I2VGenerator:
     """
 
     def __init__(self, model: str = "wan22-5b", fps: int | None = None,
-                 canvas: tuple[int, int] | None = None):
+                 canvas: tuple[int, int] | None = None, settings: Optional[dict] = None):
         from backend.services.video_model_registry import model_capabilities
         self.model = model
+        # The production's settings, for its video LoRAs and text encoder.
+        self.settings = settings or {}
         caps = model_capabilities(model)
         self.fps = int(fps if fps is not None else (caps.get("native_fps") or 24))
         # (width, height) for every clip; None keeps the request's default.
@@ -3294,6 +3309,7 @@ class Wan22I2VGenerator:
         self, *, image_path: str, prompt: str, loras: list[str],
         duration_seconds: float, output_path: str,
     ) -> str:
+        from backend.services import video_adapter_choices
         frames = self.clip_frames(duration_seconds)
         out_dir = Path(output_path).parent
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -3310,6 +3326,7 @@ class Wan22I2VGenerator:
             # image-model LoRA, so generate_video leaves it out and logs that.
             lora_name=(loras[0] if loras else None),
             metadata={"image_path": image_path},
+            **video_adapter_choices.effective(self.settings, self.model),
         )
         result = gen.generate_video(req)
         if not result.success or not result.video_path:

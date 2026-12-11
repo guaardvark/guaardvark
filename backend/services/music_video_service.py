@@ -591,8 +591,32 @@ def clip_input_hash(clip: dict, settings: dict | None, fallback_prompt: str | No
             payload["singer_pronoun"] = s.get("singer_pronoun")
         if s.get("performance_long_takes"):
             payload["long_takes"] = True
+    # Only when a LoRA or text encoder reaches this cut's model, so every other
+    # clip keeps its digest and a singer-only LoRA leaves the visual cuts alone.
+    video_choice = clip_video_choice(clip, s)
+    if video_choice:
+        payload["video_choice"] = video_choice
     raw = _json.dumps(payload, sort_keys=True, default=str)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+
+def clip_video_choice(clip: dict, settings: dict | None) -> dict:
+    """The LoRAs and text encoder a cut renders with (video_adapter_choices),
+    for the model that cut uses: the singer model for a singing cut, the
+    video's clip model otherwise. A video whose settings name no clip model
+    counts every pick."""
+    from backend.services import video_adapter_choices as choices
+    s = settings or {}
+    if not (s.get(choices.ADAPTERS_KEY) or s.get(choices.ENCODER_KEY)):
+        return {}
+    if clip.get("kind") == "performance":
+        from backend.services.music_video_performance import PERFORMANCE_MODEL
+        model = s.get("performance_model") or PERFORMANCE_MODEL
+    else:
+        model = s.get("i2v_model")
+    if not model:
+        return {k: s[k] for k in (choices.ADAPTERS_KEY, choices.ENCODER_KEY) if s.get(k)}
+    return choices.effective(s, model)
 
 
 def clip_is_stale(clip: dict, settings: dict | None, fallback_prompt: str | None = None) -> bool:

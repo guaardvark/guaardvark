@@ -752,7 +752,8 @@ def reassemble(mv_id):
 def update_plan(mv_id):
     """Accept operator edits to the per-cut prompts (and optionally global style).
 
-    Body: { "prompts": { "<index>": "new visual prompt text", ... }, "style_prompt"?: "..." }
+    Body: { "prompts": { "<index>": "new visual prompt text", ... }, "style_prompt"?: "...",
+            "video_adapters"?: [{"id", "strength"?}], "video_text_encoder"?: "<id>" }
     Only allowed while the video is parked at awaiting_approval (before any GPU work).
     The edited prompts will be used when generation starts.
     """
@@ -792,6 +793,15 @@ def update_plan(mv_id):
                     pass
 
     updated = svc.update_clip_prompts(mv_id, prompt_updates)
+
+    # The LoRAs and text encoder for the clips; cuts whose model they reach
+    # go stale by their input hash and render again on approval.
+    if "video_adapters" in body or "video_text_encoder" in body:
+        s = dict(mv.settings_json or {})
+        choice_problem = _store_video_choices(s, body)
+        if choice_problem:
+            return jsonify({"error": choice_problem}), 400
+        mv.settings_json = s
 
     # Support editing the treatment / story directly (user pasted or refined the creative treatment)
     if "treatment" in body and isinstance(body["treatment"], str):

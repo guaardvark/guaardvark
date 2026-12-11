@@ -841,7 +841,7 @@ def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
         from backend.services.film_render_plan import film_clip_generator, renders_scene_windows
         if renders_scene_windows(caps):
             from backend.services.comfyui_video_generator import MiniMaxH3SceneGenerator
-            scene_renderer = MiniMaxH3SceneGenerator(model=resolved)
+            scene_renderer = MiniMaxH3SceneGenerator(model=resolved, settings=settings)
 
         if i2v is None:
             # Animate each LoRA-consistent storyboard frame into a clip. Identity
