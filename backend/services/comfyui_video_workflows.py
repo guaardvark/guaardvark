@@ -1645,6 +1645,36 @@ class ComfyUIVideoWorkflowMixin:
             "vae": cfg.get("vae") or "ltx-2.5-video-vae-bf16.safetensors",
             "audio_vae": cfg.get("audio_vae") or "ltx-2.5-audio-vae-bf16.safetensors",
             "upscale_model": cfg.get("upscale_model") or "ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors",
+            "loader": cfg.get("loader") or "safetensors",
+        }
+
+    @staticmethod
+    def _ltx25_model_loaders(files: dict, clip_device: str) -> dict:
+        """Nodes 1 (transformer) and 2 (Gemma 4 encoder) of the LTX-2.5 graphs.
+
+        GGUF entries load through ComfyUI-GGUF: UnetLoaderGGUF and
+        CLIPLoaderGGUF (type ltxv, no device input). The encoder GGUF loads only
+        with Guaardvark's ComfyUI-GGUF patch (architecture gemma4, #534).
+        """
+        if files.get("loader") == "gguf":
+            return {
+                "1": {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": files["unet"]}},
+                "2": {"class_type": "CLIPLoaderGGUF",
+                      "inputs": {"clip_name": files["clip"], "type": "ltxv"}},
+            }
+        return {
+            "1": {
+                "class_type": "UNETLoader",
+                "inputs": {"unet_name": files["unet"], "weight_dtype": "default"},
+            },
+            "2": {
+                "class_type": "CLIPLoader",
+                "inputs": {
+                    "clip_name": files["clip"],
+                    "type": "ltxv",
+                    "device": clip_device,
+                },
+            },
         }
 
     @staticmethod
@@ -1701,18 +1731,7 @@ class ComfyUIVideoWorkflowMixin:
         _ = num_inference_steps
 
         workflow = {
-            "1": {
-                "class_type": "UNETLoader",
-                "inputs": {"unet_name": files["unet"], "weight_dtype": "default"},
-            },
-            "2": {
-                "class_type": "CLIPLoader",
-                "inputs": {
-                    "clip_name": files["clip"],
-                    "type": "ltxv",
-                    "device": clip_device,
-                },
-            },
+            **self._ltx25_model_loaders(files, clip_device),
             "3": {"class_type": "VAELoader", "inputs": {"vae_name": files["vae"]}},
             "4": {"class_type": "LTXVAudioVAELoader", "inputs": {"ckpt_name": files["audio_vae"]}},
             "5": {
@@ -1887,18 +1906,7 @@ class ComfyUIVideoWorkflowMixin:
         _ = num_inference_steps
 
         workflow = {
-            "1": {
-                "class_type": "UNETLoader",
-                "inputs": {"unet_name": files["unet"], "weight_dtype": "default"},
-            },
-            "2": {
-                "class_type": "CLIPLoader",
-                "inputs": {
-                    "clip_name": files["clip"],
-                    "type": "ltxv",
-                    "device": clip_device,
-                },
-            },
+            **self._ltx25_model_loaders(files, clip_device),
             "3": {"class_type": "VAELoader", "inputs": {"vae_name": files["vae"]}},
             "4": {"class_type": "LTXVAudioVAELoader", "inputs": {"ckpt_name": files["audio_vae"]}},
             "5": {
