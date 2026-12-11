@@ -1576,13 +1576,16 @@ def split_sung_cuts(mv_id):
 @bp.post("/<int:mv_id>/cut/<int:idx>")
 def edit_cut(mv_id, idx):
     """Edit one cut: {prompt?, seed? (int|null), locked? (bool), subject_ids? (list|null),
-    kind? ("performance"|"visual")}.
+    video_adapters? (list|null), kind? ("performance"|"visual")}.
 
     ``kind`` makes a cut a singing cut or a plain one, in a video with Singer
     on camera; a change clears the storyboard so the framing is drawn again.
 
     ``subject_ids`` names the Cast subjects this cut's keyframe carries (null goes
     back to the video's own list).
+
+    ``video_adapters`` gives this cut its own video LoRAs ([{id, strength?}]; an
+    empty list renders it with none; null goes back to the video's own).
 
     At the approval gate: changes the plan (a changed prompt clears that cut's
     storyboard). While generating, a changed prompt/seed sends just this cut
@@ -1652,6 +1655,23 @@ def edit_cut(mv_id, idx):
                 cut["subject_ids"] = new_ids
             cut["storyboard_path"] = None
             cut.pop("storyboard_variation", None)
+            changed_render = True
+
+    if "video_adapters" in body:
+        from backend.services import video_adapter_choices as choices
+        raw = body.get("video_adapters")
+        if raw is None:
+            new_adapters = None
+        else:
+            problem = choices.problem(raw, None, _clip_models(mv.settings_json or {}))
+            if problem:
+                return jsonify({"error": problem}), 400
+            new_adapters = choices.clean_adapters(raw)
+        if new_adapters != cut.get("video_adapters"):
+            if new_adapters is None:
+                cut.pop("video_adapters", None)
+            else:
+                cut["video_adapters"] = new_adapters
             changed_render = True
 
     if "kind" in body:

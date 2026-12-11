@@ -19,6 +19,8 @@ logger = logging.getLogger(__name__)
 
 
 class I2VGenerator(Protocol):
+    """``adapters`` (a shot's own video LoRAs) is passed only for a shot that
+    has them, so a generator without video LoRAs need not accept it."""
     def i2v_from_image(
         self, *, image_path: str, prompt: str, loras: list[str],
         duration_seconds: float, output_path: str,
@@ -98,6 +100,9 @@ class ShotInput:
     # The speaker is one of the characters drawn in this shot, so a talking
     # generator may move their lips; False for a narrator or an off-screen voice.
     speaker_on_camera: bool = False
+    # This shot's own video LoRAs ([{"id", "strength"?}]); None renders it
+    # with the production's.
+    video_adapters: list | None = None
 
 
 @dataclass
@@ -421,6 +426,7 @@ class Editor:
             loras=shot.lora_paths,
             duration_seconds=shot.duration_seconds,
             output_path=clip_path,
+            **({"adapters": shot.video_adapters} if shot.video_adapters is not None else {}),
         )
 
     @staticmethod
@@ -449,6 +455,7 @@ class Editor:
             output_path=clip_path,
             character_name=shot.character_name,
             line=shot.dialogue_text,
+            adapters=shot.video_adapters,
             like_clip=like_clip,
         )
 

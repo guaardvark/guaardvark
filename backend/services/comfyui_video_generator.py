@@ -3307,8 +3307,9 @@ class Wan22I2VGenerator:
 
     def i2v_from_image(
         self, *, image_path: str, prompt: str, loras: list[str],
-        duration_seconds: float, output_path: str,
+        duration_seconds: float, output_path: str, adapters: Optional[list] = None,
     ) -> str:
+        """``adapters`` is the shot's own video LoRA list (None: the production's)."""
         from backend.services import video_adapter_choices
         frames = self.clip_frames(duration_seconds)
         out_dir = Path(output_path).parent
@@ -3326,7 +3327,7 @@ class Wan22I2VGenerator:
             # image-model LoRA, so generate_video leaves it out and logs that.
             lora_name=(loras[0] if loras else None),
             metadata={"image_path": image_path},
-            **video_adapter_choices.effective(self.settings, self.model),
+            **video_adapter_choices.effective(self.settings, self.model, adapters),
         )
         result = gen.generate_video(req)
         if not result.success or not result.video_path:

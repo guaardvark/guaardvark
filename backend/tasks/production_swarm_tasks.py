@@ -800,9 +800,12 @@ def run_curator(prod_id: int) -> dict:
     return summary
 
 
-def _shot_inputs(prod_id: int, shots: list) -> list:
-    """The Editor's ShotInput for each ProductionShot row, in the same order."""
+def _shot_inputs(prod_id: int, shots: list, settings: dict | None = None) -> list:
+    """The Editor's ShotInput for each ProductionShot row, in the same order.
+    ``settings`` is the production's, for each shot's own video LoRAs."""
+    from backend.services.film_render_plan import shot_adapter_overrides
     from backend.services.swarm.agents.editor import ShotInput
+    own_adapters = shot_adapter_overrides(settings)
     shot_inputs = []
     for s in shots:
         # Resolve the shot's cast once: LoRAs stack from every cast Subject,
@@ -846,6 +849,7 @@ def _shot_inputs(prod_id: int, shots: list) -> list:
             character_description=(speaker.description if speaker else None),
             speaker_on_camera=bool(s.character_name and speaker is not None
                                    and any(c.id == speaker.id for c in char_cast)),
+            video_adapters=own_adapters.get(str(s.id)),
         ))
     return shot_inputs
 
@@ -924,7 +928,8 @@ def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
         backend_url = f"{backend_base_url()}/api"
         ve_client = VideoEditorComposeClient(backend_url)
 
-        shot_inputs = _shot_inputs(prod_id, shots)
+        # A scene window holds several shots, so it takes the production's LoRAs only.
+        shot_inputs = _shot_inputs(prod_id, shots, settings if scene_renderer is None else None)
 
         # Lip sync and kept clips belong to per-shot renders; a scene-window
         # model speaks its own lines and renders whole windows.

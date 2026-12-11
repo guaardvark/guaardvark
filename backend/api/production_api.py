@@ -253,7 +253,7 @@ def render_plan(prod_id):
         from backend.services.film_talking_shots import TALKING_MODEL
         from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
         from backend.tasks.production_swarm_tasks import _shot_inputs
-        inputs = _shot_inputs(prod_id, shots)
+        inputs = _shot_inputs(prod_id, shots, p.settings_json)
         db.session.rollback()  # _shot_inputs stamps the speaker on each row; a read keeps nothing
         kept = kept_shot_renders(p.settings_json, [s.id for s in shots], inputs, plan["model"])
         talking = [i for i in inputs
@@ -293,7 +293,8 @@ def update_render_settings(prod_id):
     """Change what the clips render with, before the render starts.
 
     Body (all optional): {video_adapters: [{id, strength?}], video_text_encoder: id,
-    lip_sync: bool}
+    lip_sync: bool, shot_video_adapters: {<shot id>: [{id, strength?}] | null}}
+    A shot's own list replaces the production's LoRAs on that shot; null removes it.
     """
     p = db.session.get(Production, prod_id)
     if p is None:
@@ -308,6 +309,9 @@ def update_render_settings(prod_id):
     if "video_adapters" in body or "video_text_encoder" in body:
         problem = store_video_choices(settings, body)
     problem = problem or _store_lip_sync(settings, body)
+    if not problem and "shot_video_adapters" in body:
+        from backend.services.film_render_plan import store_shot_adapters
+        problem = store_shot_adapters(settings, body["shot_video_adapters"], {str(s.id) for s in p.shots})
     if problem:
         return jsonify({"error": problem}), 400
     p.settings_json = settings

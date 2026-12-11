@@ -36,6 +36,7 @@ import HistoryIcon from "@mui/icons-material/History";
 import { Link as RouterLink, useSearchParams } from "react-router-dom";
 import lazyWithReload from "../utils/lazyWithReload";
 import VideoLoraPanel, { loraChoicePayload, offeredFor, useVideoModelRows } from "../components/videogen/VideoLoraPanel";
+import ShotLoraButton from "../components/videogen/ShotLoraButton";
 
 import { uploadFile } from "../api/documentService";
 import {
@@ -147,6 +148,7 @@ function PlanViewer({ detail, busy, models = [], videoModelRows, onSavePlan, onR
       locked: !!clip.locked,
       seed: Number.isInteger(clip.seed) ? clip.seed : null,
       sings: clip.kind === "performance",
+      videoAdapters: Array.isArray(clip.video_adapters) ? clip.video_adapters : null,
       vocalCoverage: typeof clip.vocal_coverage === "number" ? clip.vocal_coverage : null,
     };
   });
@@ -159,6 +161,8 @@ function PlanViewer({ detail, busy, models = [], videoModelRows, onSavePlan, onR
     () => [detail.i2v_model, detail.performance_enabled ? detail.performance_model : null].filter(Boolean),
     [detail.i2v_model, detail.performance_enabled, detail.performance_model],
   );
+  const visualModels = useMemo(() => [detail.i2v_model].filter(Boolean), [detail.i2v_model]);
+  const singerModels = useMemo(() => [detail.performance_model].filter(Boolean), [detail.performance_model]);
   const loraChoice = useMemo(
     () => ({ adapters: detail.video_adapters || [], text_encoder: detail.video_text_encoder || "" }),
     [detail.video_adapters, detail.video_text_encoder],
@@ -695,6 +699,15 @@ function PlanViewer({ detail, busy, models = [], videoModelRows, onSavePlan, onR
                           aria-label={t("musicVideo.plan.singsAria", { index: row.index })}
                         />
                       </Tooltip>
+                    )}
+                    {onEditCut && isEditable && (
+                      <ShotLoraButton
+                        models={row.sings && detail.performance_model ? singerModels : visualModels}
+                        rows={videoModelRows}
+                        value={row.videoAdapters}
+                        disabled={busy}
+                        onChange={(next) => onEditCut(row.index, { video_adapters: next })}
+                      />
                     )}
                     {onEditCut && isEditable && (
                       <>

@@ -81,6 +81,47 @@ def store_video_choices(settings: dict, asked: dict) -> str | None:
     return None
 
 
+# settings_json key: shot id -> that shot's own video LoRAs ([{"id", "strength"?}]).
+# A shot without an entry renders with the production's.
+SHOT_ADAPTERS_KEY = "shot_video_adapters"
+
+
+def shot_adapter_overrides(settings: dict | None) -> dict:
+    """Shot id (str) -> its own LoRA list, for a production rendered per shot
+    by a generator that takes video LoRAs."""
+    if legacy_film_engine():
+        return {}
+    found = (settings or {}).get(SHOT_ADAPTERS_KEY)
+    return {str(k): v for k, v in found.items() if isinstance(v, list)} if isinstance(found, dict) else {}
+
+
+def store_shot_adapters(settings: dict, asked: dict, shot_ids: set) -> str | None:
+    """Merge ``asked`` ({shot id: LoRA list, or None for the production's})
+    into ``settings``. Returns why an entry cannot be used, or None."""
+    from backend.services import video_adapter_choices as choices
+    from backend.services.film_talking_shots import TALKING_MODEL, lip_sync_on
+    if not isinstance(asked, dict):
+        return f"{SHOT_ADAPTERS_KEY} must map shot ids to LoRA lists"
+    models = film_clip_models(settings) + ([TALKING_MODEL] if lip_sync_on(settings) else [])
+    kept = dict(shot_adapter_overrides(settings))
+    for raw_id, picks in asked.items():
+        shot_id = str(raw_id)
+        if shot_id not in shot_ids:
+            return f"shot {shot_id} is not in this production"
+        if picks is None:
+            kept.pop(shot_id, None)
+            continue
+        problem = choices.problem(picks, None, models)
+        if problem:
+            return problem
+        kept[shot_id] = choices.clean_adapters(picks)
+    if kept:
+        settings[SHOT_ADAPTERS_KEY] = kept
+    else:
+        settings.pop(SHOT_ADAPTERS_KEY, None)
+    return None
+
+
 # settings_json key: shot id -> {"hash", "voice", "clip", "voiceover"} as of the
 # last finished render, so a revised production renders only what changed.
 SHOT_RENDERS_KEY = "shot_renders"
@@ -116,7 +157,7 @@ def shot_render_hash(shot, settings: dict | None, model: str, talks: bool) -> st
         "storyboard": _file_signature(shot.storyboard_image_path),
         "model": clip_model,
         "aspect": (settings or {}).get("aspect_ratio"),
-        "choice": choices.effective(settings, clip_model),
+        "choice": choices.effective(settings, clip_model, shot.video_adapters),
     }
     if talks:
         payload["talks"] = [shot.dialogue_text, shot.voice_id, shot.character_name]

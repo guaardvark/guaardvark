@@ -214,6 +214,8 @@ const ProductionDetail = ({
             onApproveAll={onApproveStoryboard}
             isApproving={approving}
             productionId={production.id}
+            settings={production.settings_json}
+            onProductionChanged={onProductionChanged}
           />
         </Paper>
       )}

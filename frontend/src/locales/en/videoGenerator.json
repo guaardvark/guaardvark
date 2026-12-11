@@ -340,6 +340,12 @@
   "loras": {
     "title": "LoRAs and text encoder",
     "none": "No LoRA is installed for {{models}}. Add one from a Hugging Face link in Manage Video Models.",
-    "appliesTo": "Applies to {{models}}"
+    "appliesTo": "Applies to {{models}}",
+    "shotInherit": "LoRAs: as the video",
+    "shotOwn_one": "LoRAs: {{count}} of its own",
+    "shotOwn_other": "LoRAs: {{count}} of its own",
+    "shotOwn_zero": "LoRAs: none on this one",
+    "shotHint": "Turn a LoRA on to give this one its own list in place of the video's. With its own list and nothing on, it renders with no LoRA.",
+    "shotReset": "Use the video's LoRAs"
   }
 }
