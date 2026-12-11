@@ -507,6 +507,24 @@ def _keyframe_image_loras(s: dict, cut: dict | None, kf_loras: list, prompt: str
     return extras, choices.with_trigger_words(prompt, picks, family)
 
 
+def _image_lora_still_size(mv: MusicVideo, s: dict, kf_loras: list, kf_extras: list) -> dict:
+    """``{"width", "height"}`` for a keyframe that goes through the still
+    pipeline only because image LoRAs were picked for an Images-page keyframe
+    model: the canvas _render_stills_keyframe draws it at without them. Empty
+    for every other keyframe, which keeps the size its branch passes."""
+    model = stills_keyframe_model(s.get("keyframe_model"))
+    if not kf_extras or kf_loras or not model:
+        return {}
+    from backend.services.image_render_limits import resolve_canvas
+    raw = mv.settings_json or {}
+    width, height, _ = resolve_canvas(
+        int(raw.get("still_width") or DEFAULT_STILL_WIDTH),
+        int(raw.get("still_height") or DEFAULT_STILL_HEIGHT),
+        model,
+    )
+    return {"width": width, "height": height}
+
+
 def _keyframe_loras_and_prompt(mv: MusicVideo, s: dict, base_prompt: str) -> tuple[list[str], str]:
     """Compat wrapper: paths + raw scene prompt (lock applied in render_character_still)."""
     paths, _sids, prompt = _keyframe_cast_context(mv, s, base_prompt)
@@ -1508,8 +1526,8 @@ def _generate_one_clip(mv: MusicVideo, clip: dict):
                         lora_paths=kf_loras or None,
                         include_bible=True,
                         source="musicvideo",
-                        width=s["still_width"],
-                        height=s["still_height"],
+                        **{"width": s["still_width"], "height": s["still_height"],
+                           **_image_lora_still_size(mv, s, kf_loras, kf_extras)},
                         steps=kf_steps if kf_loras else s.get("keyframe_steps"),
                         seed=still_seed,
                         output_path=still_path,
@@ -1968,8 +1986,8 @@ def run_storyboard_generator(mv_id: int, force: bool = False):
                             lora_paths=kf_loras or None,
                             include_bible=True,
                             source="musicvideo",
-                            width=s.get("still_width", 1024),
-                            height=s.get("still_height", 576),
+                            **{"width": s.get("still_width", 1024), "height": s.get("still_height", 576),
+                               **_image_lora_still_size(mv, s, kf_loras, kf_extras)},
                             steps=(s.get("keyframe_steps") or 20) if kf_loras else s.get("keyframe_steps"),
                             seed=2000 + idx,
                             output_path=still_path,

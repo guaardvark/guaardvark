@@ -1187,7 +1187,7 @@ def regen_mv_storyboard(mv_id, idx):
     kf_lora_strength = _keyframe_lora_strength(s)
     try:
         kf_loras, kf_sids, kf_prompt = _keyframe_cast_context(mv, s, prompt, cut=target)
-        from backend.tasks.music_video_tasks import _keyframe_image_loras
+        from backend.tasks.music_video_tasks import _image_lora_still_size, _keyframe_image_loras
         kf_extras, kf_prompt = _keyframe_image_loras(s, target, kf_loras, kf_prompt)
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
@@ -1215,8 +1215,8 @@ def regen_mv_storyboard(mv_id, idx):
                     lora_paths=kf_loras or None,
                     include_bible=True,
                     source="musicvideo",
-                    width=s.get("still_width", 1024),
-                    height=s.get("still_height", 576),
+                    **{"width": s.get("still_width", 1024), "height": s.get("still_height", 576),
+                       **_image_lora_still_size(mv, s, kf_loras, kf_extras)},
                     seed=3000 + int(idx) + variation,
                     output_path=still_path,
                     lora_strength=s.get("keyframe_lora_strength"),  # unset: shared out when stacked
