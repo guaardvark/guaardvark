@@ -2672,15 +2672,25 @@ VIDEO_MODEL_REGISTRY = {
         "size_gb": 15.09,
         "vram_mb": 14000,
         "audio_out": True,
-        # ComfyUI directly (not through Guaardvark's graph): elix3r's one-stage
-        # smoke graph, distilled sigmas, euler_ancestral, cfg 1, with audio.
-        # Barking and a spoken line clearly audible, audio mean -17.6 dB.
+        # Through Guaardvark's two-stage graph, text-to-video with audio, ComfyUI
+        # 0.48.0 with the ComfyUI-GGUF patch: 161 frames at 16 fps (10 s),
+        # interpolated x2 to 32 fps, 48 kHz audio. Seconds are the batch from
+        # start to end, loading included. Picture and sound right; slight smearing
+        # in one movement.
         "measured": {
-            "date": "2026-12-09", "card": "RX 7900 XTX", "card_vram_gb": 24,
-            "system_ram_gb": 28, "width": 768, "height": 512, "frames": 121,
-            "seconds": 104, "ram_available_low_mb": 17600,
-            "note": "one-stage graph in ComfyUI 0.46 directly, first run including loading",
+            "date": "2026-12-11", "card": "RX 7900 XTX", "card_vram_gb": 24,
+            "system_ram_gb": 28, "width": 768, "height": 512, "frames": 161,
+            "seconds": 125, "ram_available_low_mb": 16800,
+            "note": "two-stage graph through Guaardvark, first run including loading",
         },
+        # ComfyUI directly: elix3r's one-stage smoke graph, euler_ancestral, cfg 1,
+        # with audio; barking and a spoken line clearly audible.
+        "measured_more": [
+            {"date": "2026-12-09", "card": "RX 7900 XTX", "card_vram_gb": 24,
+             "system_ram_gb": 28, "width": 768, "height": 512, "frames": 121,
+             "seconds": 104, "ram_available_low_mb": 17600,
+             "note": "one-stage graph in ComfyUI 0.46 directly"},
+        ],
         "type": "ltx",
         "dimension_alignment": 32,
         "output_alignment": 64,

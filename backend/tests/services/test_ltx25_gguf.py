@@ -101,6 +101,6 @@ def test_model_listing_carries_the_suggestion_and_the_measurement(monkeypatch):
     assert data["total_ram_gb"] == 27.3
     assert rows[GGUF]["suggested_for_ram"] is True
     assert rows[GGUF]["lower_ram_variant_of"] == INT8
-    assert rows[GGUF]["measured"]["seconds"] == 104
+    assert rows[GGUF]["measured"]["seconds"] == 125
     assert rows[INT8]["suggested_for_ram"] is False
     assert rows[INT8]["min_system_ram_gb"] > 27.3
