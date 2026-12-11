@@ -95,3 +95,90 @@ def with_sung_words(plan: list, words: list) -> list:
 
 def full_text(words: list) -> str:
     return " ".join(str(w[2]) for w in words or [] if len(w) > 2)
+
+
+# Lyrics the person pasted are the known words; what Whisper heard gives their
+# times. The two are matched word by word after folding case and punctuation.
+MAX_LYRICS_CHARS = 20000
+# Below this share of pasted words found in what was heard, the lyrics are
+# taken to be for another song and the heard words stand. Unmeasured on real
+# pairs yet: half is where a wrong song's common words ("the", "you") stop.
+MIN_LYRICS_MATCH = 0.5
+# A pasted word nobody heard is given a time only when the gap it falls in
+# leaves it between these many seconds; otherwise its time is not guessed.
+_GAP_WORD_S = (0.08, 1.5)
+
+
+def _fold(word: str) -> str:
+    return "".join(ch for ch in str(word).lower() if ch.isalnum())
+
+
+def lyric_words(lyrics: Optional[str]) -> list:
+    """The sung words of pasted lyrics, in order: section tags and stage notes
+    dropped (music_video_performance.lyric_lines), punctuation kept on the word."""
+    from backend.services.music_video_performance import lyric_lines
+    return [w for line in lyric_lines(lyrics) for w in line.split() if _fold(w)]
+
+
+def align_lyrics(heard: list, lyrics: Optional[str]) -> Optional[dict]:
+    """Pasted lyrics timed by the words Whisper heard on the vocal stem.
+
+    Returns ``{"words": [[start_s, end_s, word], ...], "match": share of the
+    pasted words found in what was heard}``, or None when there are no lyrics
+    or too few of them were heard (MIN_LYRICS_MATCH). A pasted word that was
+    heard takes that word's time; a run that was misheard shares the misheard
+    run's time evenly; a word that falls in a silent gap is timed only when
+    the gap fits it. Heard words the lyrics do not have are dropped."""
+    import difflib
+
+    known = lyric_words(lyrics)
+    timed = []
+    for item in heard or []:
+        try:
+            timed.append((float(item[0]), float(item[1]), str(item[2])))
+        except (TypeError, ValueError, IndexError):
+            continue
+    if not known or not timed:
+        return None
+    a = [_fold(w[2]) for w in timed]
+    b = [_fold(w) for w in known]
+    matcher = difflib.SequenceMatcher(a=a, b=b, autojunk=False)
+    matched = sum(block.size for block in matcher.get_matching_blocks())
+    match = matched / float(len(b))
+    if match < MIN_LYRICS_MATCH:
+        return None
+
+    def spread(words: list, start: float, end: float) -> list:
+        step = (end - start) / len(words)
+        return [[round(start + i * step, 2), round(start + (i + 1) * step, 2), w] for i, w in enumerate(words)]
+
+    out = []
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag == "equal":
+            out.extend([round(timed[i1 + k][0], 2), round(timed[i1 + k][1], 2), known[j1 + k]] for k in range(j2 - j1))
+        elif tag == "replace":
+            out.extend(spread(known[j1:j2], timed[i1][0], timed[i2 - 1][1]))
+        elif tag == "insert":
+            before = timed[i1 - 1][1] if i1 > 0 else None
+            after = timed[i1][0] if i1 < len(timed) else None
+            if before is None or after is None:
+                continue
+            per_word = (after - before) / (j2 - j1)
+            if _GAP_WORD_S[0] <= per_word <= _GAP_WORD_S[1]:
+                out.extend(spread(known[j1:j2], before, after))
+    return {"words": out, "match": round(match, 2)}
+
+
+def with_lyrics(sung: Optional[dict], lyrics: Optional[str]) -> Optional[dict]:
+    """``sung`` (what transcribe returned, or an earlier result of this) with
+    its words replaced by the pasted lyrics' timing when they align. The heard
+    words are kept under ``heard`` so other lyrics, or none, can be applied later."""
+    if not sung:
+        return sung
+    heard = sung.get("heard") or sung.get("words") or []
+    out = {k: v for k, v in sung.items() if k not in ("lyrics_match", "heard")}
+    out["words"] = heard
+    aligned = align_lyrics(heard, lyrics) if (lyrics or "").strip() else None
+    if aligned:
+        out.update(words=aligned["words"], heard=heard, lyrics_match=aligned["match"])
+    return out
