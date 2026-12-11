@@ -160,6 +160,12 @@ class LongTakeTool(BaseTool):
                          "comma-separated, each optionally followed by :strength. A LoRA must be installed "
                          "and made for the take's video model; one that is not is refused."),
         ),
+        "image_loras": ToolParameter(
+            name="image_loras", type="string", required=False,
+            description=("Optional image LoRAs for the keyframe pictures (a style, for instance): ids or "
+                         "names from Manage Image Models, comma-separated, each optionally followed by "
+                         ":strength. Refused when one is not installed or not made for the keyframe model."),
+        ),
         "text_encoder": ToolParameter(
             name="text_encoder", type="string", required=False,
             description=("Optional text encoder the person added in Manage Video Models (id or name), used "
@@ -175,29 +181,31 @@ class LongTakeTool(BaseTool):
     def execute(self, brief: str = "", seconds=30, look: Optional[str] = None, opens_on: Optional[str] = None,
                 ends_on: Optional[str] = None, speed: Optional[str] = "lightning", size: Optional[str] = None,
                 shape: Optional[str] = "16:9", review=None, loras: Optional[str] = None,
-                text_encoder: Optional[str] = None, **kwargs) -> ToolResult:
+                text_encoder: Optional[str] = None, image_loras: Optional[str] = None, **kwargs) -> ToolResult:
         if is_mcp_transport(self):
             # The take, the planner model and the render queue belong to the backend process.
             arguments = {"brief": brief, "seconds": seconds, "look": look, "opens_on": opens_on,
                          "ends_on": ends_on, "speed": speed, "size": size, "shape": shape, "review": review,
-                         "loras": loras, "text_encoder": text_encoder}
+                         "loras": loras, "text_encoder": text_encoder, "image_loras": image_loras}
             return run_tool_in_backend(self.name, {k: v for k, v in arguments.items() if v is not None})
         try:
             return self._start(brief, seconds, look, opens_on, ends_on, speed, size, shape,
-                               _flag(review) is not False, loras, text_encoder)
+                               _flag(review) is not False, loras, text_encoder, image_loras)
         except Exception as e:  # noqa: BLE001
             logger.exception("generate_long_take failed")
             return ToolResult(success=False, error=str(e))
 
     def _start(self, brief, seconds, look, opens_on, ends_on, speed, size, shape, review: bool,
-               loras=None, text_encoder=None) -> ToolResult:
+               loras=None, text_encoder=None, image_loras=None) -> ToolResult:
         from backend.api.long_shot_api import _resolve_image
         from backend.services import long_shot
         from backend.services import video_adapter_choices as choices
 
         try:
+            from backend.services import image_lora_choices
             picked = {choices.ADAPTERS_KEY: choices.adapters_from_refs(loras),
-                      choices.ENCODER_KEY: choices.encoder_from_ref(text_encoder)}
+                      choices.ENCODER_KEY: choices.encoder_from_ref(text_encoder),
+                      image_lora_choices.IMAGE_LORAS_KEY: image_lora_choices.from_refs(image_loras)}
         except ValueError as e:
             return ToolResult(success=False, error=str(e))
         picked = {k: v for k, v in picked.items() if v}
