@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Dialog,
   DialogTitle,
@@ -19,6 +19,7 @@ import {
 import { getProjects } from '../../api/projectService';
 import ScheduleRequestButton from '../jobs/ScheduleRequestButton';
 import { useUiTranslation } from '../../i18n';
+import VideoLoraPanel, { loraChoicePayload, offeredFor } from '../videogen/VideoLoraPanel';
 import {
   SCRIPT_TEMPLATES,
   getTemplate,
@@ -42,6 +43,11 @@ const CreateProductionDialog = ({ open, onClose, onCreated }) => {
   // choice says what it changes (scene windows with spoken lines).
   const [videoModels, setVideoModels] = useState([]);
   const [videoModel, setVideoModel] = useState('');
+  // Every model row, for the LoRA panel, and the model the backend picks
+  // when the dialog names none.
+  const [modelRows, setModelRows] = useState([]);
+  const [activeI2v, setActiveI2v] = useState('');
+  const [loras, setLoras] = useState({ adapters: [], text_encoder: '' });
   // Frame shape for the storyboard stills and clips; empty sends nothing, so the backend default (16:9) applies.
   const [aspectRatio, setAspectRatio] = useState('');
   // A starting script (scriptTemplates.js). While the script is the template's
@@ -93,8 +99,11 @@ const CreateProductionDialog = ({ open, onClose, onCreated }) => {
         (m) => m.capabilities && (m.capabilities.supports_i2v || (m.capabilities.modes || []).includes('ref2v'))
       );
       setVideoModels(rows);
+      setModelRows(data?.data?.models || []);
+      setActiveI2v(data?.data?.active_i2v || '');
     } catch (e) {
       setVideoModels([]);
+      setModelRows([]);
     }
   };
 
@@ -105,11 +114,15 @@ const CreateProductionDialog = ({ open, onClose, onCreated }) => {
     }
   };
 
+  // The model the clips render with: the chosen one, else the one the backend resolves.
+  const clipModels = useMemo(() => [videoModel || activeI2v].filter(Boolean), [videoModel, activeI2v]);
+
   // What Create sends now and a scheduled production sends later.
   const productionPayload = () => {
     const settings = {
       ...(videoModel ? { video_model: videoModel } : {}),
       ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}),
+      ...loraChoicePayload(loras, offeredFor(modelRows, clipModels)),
     };
     return {
       name,
@@ -137,6 +150,7 @@ const CreateProductionDialog = ({ open, onClose, onCreated }) => {
       setProjectId(null);
       setVideoModel('');
       setAspectRatio('');
+      setLoras({ adapters: [], text_encoder: '' });
       resetTemplate();
     } catch (err) {
       setError(err.message || t('filmCrew.create.failed'));
@@ -194,6 +208,15 @@ const CreateProductionDialog = ({ open, onClose, onCreated }) => {
                 ))}
               </Select>
             </FormControl>
+          )}
+          {clipModels.length > 0 && (
+            <VideoLoraPanel
+              models={clipModels}
+              rows={modelRows}
+              value={loras}
+              onChange={setLoras}
+              title={t('videoGenerator.loras.title')}
+            />
           )}
           <FormControl fullWidth size="small">
             <InputLabel>{t('filmCrew.create.frame')}</InputLabel>

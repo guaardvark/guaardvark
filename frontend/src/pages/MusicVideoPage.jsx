@@ -35,6 +35,7 @@ import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import HistoryIcon from "@mui/icons-material/History";
 import { Link as RouterLink, useSearchParams } from "react-router-dom";
 import lazyWithReload from "../utils/lazyWithReload";
+import VideoLoraPanel, { loraChoicePayload, offeredFor, useVideoModelRows } from "../components/videogen/VideoLoraPanel";
 
 import { uploadFile } from "../api/documentService";
 import {
@@ -1347,6 +1348,9 @@ const MusicVideoPage = () => {
     },
   };
   const [i2vModelRows, setI2vModelRows] = useState(null);
+  // LoRAs and text encoder added to the clips of the next video.
+  const [loraChoice, setLoraChoice] = useState({ adapters: [], text_encoder: "" });
+  const { rows: videoModelRows } = useVideoModelRows();
   // Singer on camera: off unless switched on; its model row decides whether
   // the switch offers an Install first.
   const [singerOn, setSingerOn] = useState(false);
@@ -1394,6 +1398,11 @@ const MusicVideoPage = () => {
       .catch(() => {});
   }, []);
   useEffect(() => { refreshSinger(); }, [refreshSinger]);
+  // The models the next video's cuts render with: the clip model, and the singer's.
+  const clipModels = useMemo(
+    () => [i2vModel, singerOn ? SINGER_MODEL_ID : null].filter(Boolean),
+    [i2vModel, singerOn],
+  );
   const i2vModelOptions = i2vModelRows
     ? Object.fromEntries(Object.entries(i2vModelRows).map(([id, m]) => [id, {
       label: m.ready ? m.name : t("musicVideo.create.notInstalledName", { name: m.name }),
@@ -1548,6 +1557,7 @@ const MusicVideoPage = () => {
         if (!singerModel?.ready) throw new Error(t("musicVideo.create.singerNeedsInstall"));
         settings.performance_enabled = true;
       }
+      Object.assign(settings, loraChoicePayload(loraChoice, offeredFor(videoModelRows, clipModels)));
       if (photos.length) settings.source_photos = photos.map((ph) => ph.name);
       if (singerPronoun) settings.singer_pronoun = singerPronoun;
       if (useLoraConsistency && selectedSubjectIds.length > 0) {
@@ -1569,6 +1579,7 @@ const MusicVideoPage = () => {
       setFile(null);
       setPhotos([]);
       setSingerPronoun("");
+      setLoraChoice({ adapters: [], text_encoder: "" });
       // The cast belongs to that video; the other settings stay for the next one.
       setUseLoraConsistency(false);
       setSelectedSubjectIds([]);
@@ -2114,6 +2125,15 @@ const MusicVideoPage = () => {
                       </MenuItem>
                     ))}
                   </TextField>
+
+                  <VideoLoraPanel
+                    models={clipModels}
+                    rows={videoModelRows}
+                    value={loraChoice}
+                    onChange={setLoraChoice}
+                    title={t("videoGenerator.loras.title")}
+                    sx={{ mt: 1 }}
+                  />
 
                   {useLoraConsistency || keyframeModelOptions.length <= 1 ? (
                     <Alert severity="info" sx={{ mt: 1 }}>

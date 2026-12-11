@@ -336,5 +336,10 @@
     "inUse": "This recording is the audio to perform.",
     "use": "Use this recording",
     "guideName": "Spoken line ({{voice}})"
+  },
+  "loras": {
+    "title": "LoRAs and text encoder",
+    "none": "No LoRA is installed for {{models}}. Add one from a Hugging Face link in Manage Video Models.",
+    "appliesTo": "Applies to {{models}}"
   }
 }

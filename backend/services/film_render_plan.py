@@ -35,6 +35,51 @@ def film_clip_generator(model: str, settings: dict | None):
     )
 
 
+def film_video_model(settings: dict | None) -> str | None:
+    """The video model a production's clips render with, or None when none can
+    be named. A stopped ComfyUI does not count against a model."""
+    from backend.services.video_model_registry import resolve_active_video_model
+    explicit = str((settings or {}).get("video_model") or "").strip() or None
+    model, err = resolve_active_video_model("i2v", explicit, surface="film-crew", comfyui_down_ok=True)
+    return None if err else model
+
+
+def film_clip_models(settings: dict | None) -> list:
+    """Every video model a production's clips may render with: its own, and a
+    scene-window model's reference build."""
+    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY, model_capabilities
+    model = film_video_model(settings)
+    if not model:
+        return []
+    models = [model]
+    caps = model_capabilities(model)
+    if renders_scene_windows(caps):
+        family = (VIDEO_MODEL_REGISTRY.get(model) or {}).get("type")
+        models += [
+            mid for mid, entry in VIDEO_MODEL_REGISTRY.items()
+            if mid != model and entry.get("type") == family and "ref2v" in model_capabilities(mid).get("modes", [])
+        ]
+    return models
+
+
+def store_video_choices(settings: dict, asked: dict) -> str | None:
+    """Check the LoRAs and text encoder ``asked`` names against the
+    production's video models and write them into ``settings``. Returns why
+    they cannot be used, or None."""
+    from backend.services import video_adapter_choices as choices
+    keys = (choices.ADAPTERS_KEY, choices.ENCODER_KEY)
+    if not any(asked.get(k) or settings.get(k) for k in keys):
+        for k in keys:
+            settings.pop(k, None)
+        return None
+    adapters, encoder = (asked.get(k, settings.get(k)) for k in keys)
+    problem = choices.problem(adapters, encoder, film_clip_models(settings))
+    if problem:
+        return problem
+    choices.store(settings, adapters, encoder)
+    return None
+
+
 def renders_scene_windows(caps: dict) -> bool:
     """True for a model that renders each scene as one clip with its own sound."""
     return bool(caps.get("audio_out") and (caps.get("supports_i2v") or "ref2v" in caps.get("modes", [])))

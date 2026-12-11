@@ -116,6 +116,11 @@ def create():
         if aspect_ratio not in FILM_ASPECT_RATIOS:
             return jsonify({"error": f"aspect_ratio must be one of {list(FILM_ASPECT_RATIOS)}"}), 400
 
+    from backend.services.film_render_plan import store_video_choices
+    choice_problem = store_video_choices(settings, settings)
+    if choice_problem:
+        return jsonify({"error": choice_problem}), 400
+
     svc = ProductionService(db.session)
     p = svc.create(name=name, script_text=script_text, project_id=project_id, settings=settings)
 
