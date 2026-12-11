@@ -51,6 +51,7 @@ from backend.services.user_video_models import (
     remove_user_model,
     is_user_model_id,
     parse_hf_url,
+    DEFAULT_ADAPTER_STRENGTH,
 )
 from backend.services.user_model_families import DuplicateUserModel, hf_inspect_url
 
@@ -1605,6 +1606,9 @@ def list_video_models():
                 # adapter False marks one no picker may offer.
                 "applies_to": info.get("applies_to", []),
                 "adapter": info.get("adapter"),
+                # The strength a LoRA renders at when a request names none.
+                "strength": (float(info.get("strength") or DEFAULT_ADAPTER_STRENGTH)
+                             if info.get("type") == "lora" else None),
                 "active": model_id in {active_t2v, active_i2v} and bool(model_id),
                 "user": bool(info.get("user")) or is_user_model_id(model_id),
                 "like": info.get("like"),

@@ -190,6 +190,8 @@ const ADVANCED_DEFAULTS = {
   adapters: [],
   // null: each picked LoRA at its own catalog strength. A number overrides them all.
   adapter_strength: null,
+  // A strength typed for one picked LoRA, by id; it wins over adapter_strength.
+  adapter_strengths: {},
   // User text encoder id ("" = the one the model ships with).
   text_encoder: "",
   // Typed seed; blank gives every clip a new random seed.
@@ -1093,9 +1095,10 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       lora_strength: advancedParams.lora_strength ?? undefined,
       adapters: (advancedParams.adapters || [])
         .filter((id) => applicableAdapters.some((a) => a.id === id))
-        .map((id) => (advancedParams.adapter_strength != null
-          ? { id, strength: advancedParams.adapter_strength }
-          : { id })),
+        .map((id) => {
+          const strength = advancedParams.adapter_strengths?.[id] ?? advancedParams.adapter_strength;
+          return strength != null ? { id, strength } : { id };
+        }),
       text_encoder: applicableEncoders.some((e) => e.id === advancedParams.text_encoder)
         ? advancedParams.text_encoder
         : undefined,

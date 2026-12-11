@@ -800,6 +800,17 @@ def run_curator(prod_id: int) -> dict:
     return summary
 
 
+def _speaker_on_camera(named: str | None, speaker, characters: list) -> bool:
+    """Whether the line's speaker is in the picture: the named speaker is one
+    of the shot's characters, or the line names nobody and the shot holds
+    exactly one character. A named speaker outside the shot is a voice-over."""
+    if speaker is None:
+        return False
+    if named:
+        return any(c.id == speaker.id for c in characters)
+    return len(characters) == 1
+
+
 def _shot_inputs(prod_id: int, shots: list, settings: dict | None = None) -> list:
     """The Editor's ShotInput for each ProductionShot row, in the same order.
     ``settings`` is the production's, for each shot's own video LoRAs."""
@@ -847,8 +858,7 @@ def _shot_inputs(prod_id: int, shots: list, settings: dict | None = None) -> lis
             character_name=(speaker.name if speaker else s.character_name),
             ref_image_paths=list((speaker.ref_image_paths if speaker else None) or []),
             character_description=(speaker.description if speaker else None),
-            speaker_on_camera=bool(s.character_name and speaker is not None
-                                   and any(c.id == speaker.id for c in char_cast)),
+            speaker_on_camera=_speaker_on_camera(s.character_name, speaker, char_cast),
             video_adapters=own_adapters.get(str(s.id)),
         ))
     return shot_inputs
