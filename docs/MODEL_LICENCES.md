@@ -4,7 +4,7 @@
 
 Guaardvark's own code is MIT-licensed. The models it installs are not part of
 that: each one comes under its publisher's license, and some of those rule out
-paid work. This page lists the 183 models and model files Guaardvark can
+paid work. This page lists the 185 models and model files Guaardvark can
 install, the license each one is under (34 licenses in all) and whether
 that license allows commercial use.
 
@@ -20,7 +20,7 @@ A model you add yourself from Hugging Face is not listed here. Guaardvark reads
 the license tag on its model card, and treats a missing or custom tag as "Not
 confirmed".
 
-Of the 183 rows, 112 allow commercial use, 49 allow it with conditions, 18 do not, and 4 are not confirmed.
+Of the 185 rows, 112 allow commercial use, 51 allow it with conditions, 18 do not, and 4 are not confirmed.
 
 ## Video
 
@@ -42,6 +42,8 @@ Of the 183 rows, 112 allow commercial use, 49 allow it with conditions, 18 do no
 | LTX-2.3 Video VAE | [LTX-2 Community License](https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2) | Yes, with conditions: free only for organisations under US$10,000,000 annual revenue; at or above that a paid license from Lightricks is required. | Paid and client work is allowed only while you meet the condition shown. |
 | LTX-2.3 Audio VAE | [LTX-2 Community License](https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2) | Yes, with conditions: free only for organisations under US$10,000,000 annual revenue; at or above that a paid license from Lightricks is required. | Paid and client work is allowed only while you meet the condition shown. |
 | LTX-2.5 Distilled Int8 (16GB) | [LTX-2.x Community License](https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x) | Yes, with conditions: organisations with US$10,000,000 or more annual revenue need a paid license from Lightricks; below that the model's watermark and provenance features must stay on. | Paid and client work is allowed only while you meet the condition shown. |
+| LTX-2.5 Distilled GGUF Q4\_K\_M (less RAM) | [LTX-2.x Community License](https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x) | Yes, with conditions: organisations with US$10,000,000 or more annual revenue need a paid license from Lightricks; below that the model's watermark and provenance features must stay on. | Paid and client work is allowed only while you meet the condition shown. |
+| Gemma 4 12B + proj (GGUF Q4\_K\_M) — LTX-2.5 text encoder | [LTX-2.x Community License](https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x) | Yes, with conditions: organisations with US$10,000,000 or more annual revenue need a paid license from Lightricks; below that the model's watermark and provenance features must stay on. | Paid and client work is allowed only while you meet the condition shown. |
 | Gemma 4 12B + proj (Int8) — LTX-2.5 text encoder | [LTX-2.x Community License](https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x) | Yes, with conditions: organisations with US$10,000,000 or more annual revenue need a paid license from Lightricks; below that the model's watermark and provenance features must stay on. | Paid and client work is allowed only while you meet the condition shown. |
 | LTX-2.5 Video VAE (DiffVAE) | [LTX-2.x Community License](https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x) | Yes, with conditions: organisations with US$10,000,000 or more annual revenue need a paid license from Lightricks; below that the model's watermark and provenance features must stay on. | Paid and client work is allowed only while you meet the condition shown. |
 | LTX-2.5 Audio VAE | [LTX-2.x Community License](https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x) | Yes, with conditions: organisations with US$10,000,000 or more annual revenue need a paid license from Lightricks; below that the model's watermark and provenance features must stay on. | Paid and client work is allowed only while you meet the condition shown. |
