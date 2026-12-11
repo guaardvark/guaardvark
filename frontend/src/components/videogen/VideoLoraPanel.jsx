@@ -120,8 +120,9 @@ const StrengthField = ({ adapter, value, onChange, disabled }) => {
  * @param {function} [tooltipFor]   row -> tooltip text
  * @param {object} [strengths]      id -> strength typed for it (absent: the LoRA's own)
  * @param {function} [onStrength]   called with (id, number | null)
+ * @param {string} [hint]           text on the info mark, in place of the video LoRA hint
  */
-export const VideoAdapterChips = ({ adapters, selected, onToggle, tooltipFor, strengths, onStrength, disabled = false }) => {
+export const VideoAdapterChips = ({ adapters, selected, onToggle, tooltipFor, strengths, onStrength, hint, disabled = false }) => {
   const { t } = useUiTranslation();
   if (!adapters?.length) return null;
   return (
@@ -151,7 +152,7 @@ export const VideoAdapterChips = ({ adapters, selected, onToggle, tooltipFor, st
           </Box>
         );
       })}
-      <Tooltip title={t(onStrength ? "videoGenerator.loras.adaptersHint" : "videoGenerator.clip.adaptersHint")} arrow>
+      <Tooltip title={hint || t(onStrength ? "videoGenerator.loras.adaptersHint" : "videoGenerator.clip.adaptersHint")} arrow>
         <InfoOutlined sx={infoSx} />
       </Tooltip>
     </Line>

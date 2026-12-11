@@ -111,6 +111,7 @@ def _image_lora_fields(production, shots: list) -> None:
     families = _shot_still_families(production)
     for row in shots:
         row["still_family"] = families.get(str(row["id"]))
+        row["still_family_label"] = choices.family_label(row["still_family"])
     if not any(settings.get(k) for k in (choices.IMAGE_LORAS_KEY, SHOT_IMAGE_LORAS_KEY, SHOT_STORYBOARD_LORAS_KEY)):
         return
     drawn = settings.get(SHOT_STORYBOARD_LORAS_KEY) or {}

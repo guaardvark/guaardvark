@@ -41,6 +41,7 @@ import ConfirmPopover from "../components/common/ConfirmPopover";
 import MediaPickerDialog from "../components/common/MediaPickerDialog";
 import LongTakeFilmstrip from "../components/longtake/LongTakeFilmstrip";
 import VideoLoraPanel, { loraChoicePayload, offeredFor, useVideoModelRows } from "../components/videogen/VideoLoraPanel";
+import ImageLoraPanel, { imageLoraPayload, useImageLoraRows, useKeyframeLoraFamilies } from "../components/images/ImageLoraPanel";
 import useContextMenu from "../hooks/useContextMenu";
 import {
   createLongTake,
@@ -226,6 +227,9 @@ const LongTakePage = () => {
   const [segmentModel, setSegmentModel] = useState("");
   const [newLoras, setNewLoras] = useState({ adapters: [], text_encoder: "" });
   const { rows: videoModelRows } = useVideoModelRows();
+  // Image LoRAs a new take adds to its keyframe pictures.
+  const [newImageLoras, setNewImageLoras] = useState([]);
+  const imageLoraRows = useImageLoraRows();
   // Image models and Cast Library members a take's keyframes can render with.
   const [keyframeModels, setKeyframeModels] = useState([]);
   const [cast, setCast] = useState([]);
@@ -371,7 +375,12 @@ const LongTakePage = () => {
       startImage: startPicture ? String(startPicture.id) : null, endImage: endPicture ? String(endPicture.id) : null,
       aspectRatio: newRatio,
       size: formSize,
-      loras: loraChoicePayload(newLoras, offeredFor(videoModelRows, [segmentModel])),
+      loras: {
+        ...loraChoicePayload(newLoras, offeredFor(videoModelRows, [segmentModel])),
+        ...(imageLoraPayload(newImageLoras, imageLoraRows, stillFamilies.families).length
+          ? { image_loras: imageLoraPayload(newImageLoras, imageLoraRows, stillFamilies.families) }
+          : {}),
+      },
     }));
     if (data?.id) {
       openTake(data.id);
@@ -471,6 +480,8 @@ const LongTakePage = () => {
   };
 
   const keyframeModel = take ? take.settings?.keyframe_model || "" : newModel;
+  // The family the take's keyframe model draws on; a cast's LoRAs are for that model too.
+  const stillFamilies = useKeyframeLoraFamilies({ keyframeModel, enabled: Boolean(keyframeModel) });
   const castIds = useMemo(() => (take ? take.settings?.subject_ids || [] : newCast), [take, newCast]);
   // The models every member in `ids` has a LoRA for; null when no member is chosen.
   const sharedModels = useCallback((ids) => {
@@ -657,6 +668,21 @@ const LongTakePage = () => {
     />
   );
 
+  const imageLoraPanel = (
+    <ImageLoraPanel
+      families={stillFamilies.families}
+      reason={stillFamilies.reason}
+      rows={imageLoraRows}
+      value={take ? take.settings?.image_loras || [] : newImageLoras}
+      disabled={locked}
+      title={t("imagesBatch.keyframeLoras.title")}
+      onChange={(next) => {
+        if (take) apply(() => patchLongTakePlan(take.id, { settings: { image_loras: next } }));
+        else setNewImageLoras(next);
+      }}
+    />
+  );
+
   // A take keeps its model even when that model is no longer installed.
   const modelRows = keyframeModel && !keyframeModels.some((m) => m.id === keyframeModel)
     ? [{ id: keyframeModel, label: keyframeModel }, ...keyframeModels]
@@ -828,6 +854,7 @@ const LongTakePage = () => {
                 </FormControl>
               )}
               {keyframeChoice}
+              {imageLoraPanel}
               {speedSwitch}
               {loraPanel}
               {formEstimate && (
@@ -987,6 +1014,7 @@ const LongTakePage = () => {
                 )}
 
                 {plan && keyframeChoice}
+                {plan && imageLoraPanel}
                 {plan && speedSwitch}
                 {plan && loraPanel}
 

@@ -1572,6 +1572,21 @@ def duplicate_music_video(mv_id):
     return jsonify({**_mv_dict(new), **dispatch, "duplicated_from": src.id}), 201
 
 
+@bp.get("/<int:mv_id>/image-lora-families")
+def image_lora_families(mv_id):
+    """The image-LoRA families this video's keyframes render on:
+    ``{"families": [{"id", "label"}], "reason": why none, or null}``."""
+    from backend.services import image_lora_choices
+    mv = db.session.get(MusicVideo, mv_id)
+    if mv is None:
+        return jsonify({"error": "not_found"}), 404
+    families, reason = _still_families(mv.settings_json or {})
+    return jsonify({
+        "families": [{"id": f, "label": image_lora_choices.family_label(f)} for f in families],
+        "reason": reason,
+    })
+
+
 @bp.post("/<int:mv_id>/revise")
 def revise_music_video(mv_id):
     """Reopen a finished, failed or cancelled video for editing at the approval gate.

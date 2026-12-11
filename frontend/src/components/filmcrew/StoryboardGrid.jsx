@@ -24,6 +24,8 @@ import { useUiTranslation, translate } from '../../i18n';
 import ScheduleRequestButton from '../jobs/ScheduleRequestButton';
 import RenderConfirmDialog from './RenderConfirmDialog';
 import ShotLoraButton from '../videogen/ShotLoraButton';
+import { ShotImageLoraButton, useImageLoraRows } from '../images/ImageLoraPanel';
+import { stillFamiliesOf } from './RenderSettings';
 import { useVideoModelRows } from '../videogen/VideoLoraPanel';
 import { updateRenderSettings } from '../../api/productionService';
 
@@ -65,6 +67,7 @@ const StoryboardGrid = ({ currentStage, shots, onRegenerate, onApproveAll, isApp
   const shotModels = useMemo(() => [clipModel].filter(Boolean), [clipModel]);
   const perShotLoras = currentStage === 'awaiting_approval'
     && Boolean(clipModel) && !modelRows.find((m) => m.id === clipModel)?.capabilities?.audio_out;
+  const imageLoraRows = useImageLoraRows(currentStage === 'awaiting_approval');
   const [savingLoras, setSavingLoras] = useState(false);
   const [shotLoraError, setShotLoraError] = useState(null);
   const saveShotLoras = async (shotId, next) => {
@@ -72,6 +75,17 @@ const StoryboardGrid = ({ currentStage, shots, onRegenerate, onApproveAll, isApp
     setShotLoraError(null);
     try {
       onProductionChanged?.(await updateRenderSettings(productionId, { shot_video_adapters: { [shotId]: next } }));
+    } catch (err) {
+      setShotLoraError(formatUiError(err?.response?.data?.error) || t('filmCrew.render.saveFailed'));
+    } finally {
+      setSavingLoras(false);
+    }
+  };
+  const saveShotImageLoras = async (shotId, next) => {
+    setSavingLoras(true);
+    setShotLoraError(null);
+    try {
+      onProductionChanged?.(await updateRenderSettings(productionId, { shot_image_loras: { [shotId]: next } }));
     } catch (err) {
       setShotLoraError(formatUiError(err?.response?.data?.error) || t('filmCrew.render.saveFailed'));
     } finally {
@@ -211,6 +225,22 @@ const StoryboardGrid = ({ currentStage, shots, onRegenerate, onApproveAll, isApp
                 }}>
                   {shot.description}
                 </Typography>
+                {currentStage === 'awaiting_approval' && (
+                  <Box sx={{ mt: 1 }}>
+                    <ShotImageLoraButton
+                      families={stillFamiliesOf([shot])}
+                      rows={imageLoraRows}
+                      value={settings?.shot_image_loras?.[shot.id] ?? null}
+                      disabled={savingLoras}
+                      onChange={(next) => saveShotImageLoras(shot.id, next)}
+                    />
+                  </Box>
+                )}
+                {shot.image_loras_stale && (
+                  <Typography variant="caption" sx={{ color: 'warning.main', display: 'block', mt: 1 }}>
+                    {t('imagesBatch.keyframeLoras.stale')}
+                  </Typography>
+                )}
                 {perShotLoras && (
                   <Box sx={{ mt: 1 }}>
                     <ShotLoraButton
