@@ -191,6 +191,34 @@ export function mergeReported(reported, stored, minimized) {
     });
 }
 
+
+/**
+ * `next` with the stored item kept for every card the gesture left where it was
+ * shown. A board can show a card somewhere other than its stored place (pulled
+ * up to stay on screen); a gesture on another card must not write that back.
+ * Returns `stored` itself when no card changed.
+ * @param {Array} next    the layout after the gesture (see mergeReported)
+ * @param {Array} shown   the layout the board was showing when it began
+ * @param {Array} stored  the stored layout before the gesture
+ */
+export function keepUntouched(next, shown, stored) {
+  const shownById = new Map(shown.map((item) => [item.i, item]));
+  const storedById = new Map(stored.map((item) => [item.i, item]));
+  let changed = next.length !== stored.length;
+  const out = next.map((item, idx) => {
+    const was = storedById.get(item.i);
+    const at = shownById.get(item.i);
+    // A minimized card's height is not the grid's to report; it keeps the stored one.
+    if (was && at && item.x === at.x && item.y === at.y && item.w === at.w && (item.h === at.h || item.h === was.h)) {
+      if (stored[idx] !== was) changed = true;
+      return was;
+    }
+    changed = true;
+    return item;
+  });
+  return changed ? out : stored;
+}
+
 /**
  * How a board of card-sized cells behaves at the current width. The grid has a
  * fixed column count and a responsive pixel width, so on a narrow board every
@@ -330,13 +358,16 @@ export function layoutBottom(items) {
 /**
  * A layout kept inside `rows` rows: a card taller than the board is cut to it,
  * and one reaching below the last row moves up until it ends there. Cards may
- * then cover each other, which beats one sitting off the screen.
+ * then cover each other, which beats one sitting off the screen. A minimized
+ * card is placed by its bar (`barH` rows), so a bar stays where it was put
+ * however tall the card it opens to.
  */
-export function clampToRows(layout, rows) {
+export function clampToRows(layout, rows, minimized, barH = 1) {
   let changed = false;
   const out = layout.map((item) => {
     const h = Math.min(item.h, rows);
-    const y = Math.max(0, Math.min(item.y, rows - h));
+    const drawn = minimized?.[item.i] ? Math.min(barH, h) : h;
+    const y = Math.max(0, Math.min(item.y, rows - drawn));
     if (h === item.h && y === item.y) return item;
     changed = true;
     return { ...item, h, y };

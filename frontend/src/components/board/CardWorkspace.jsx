@@ -13,7 +13,7 @@ import CardBoard, { TILED } from "./CardBoard";
 // The Dashboard's gaps between cards and around the board; the bar slot stays
 // TILED's, which fits the card frame's title bar.
 const SPACING = { marginScale: 1, paddingScale: 1, barPx: TILED.barPx };
-import { barRows, clampToRows, fitRows, layoutBottom, narrowReflow, repackRows } from "./boardGeometry";
+import { barRows, clampToRows, fitRows, keepUntouched, layoutBottom, narrowReflow, repackRows } from "./boardGeometry";
 import { loadBoardState, saveBoardState } from "./boardState";
 import { CardFrameContext, useCardTabs } from "./useCardTabs";
 import { layoutShortcutLabel, useLayoutShortcuts } from "./useLayoutShortcuts";
@@ -210,7 +210,8 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
       if (!loaded.current) return;
       saveBoardState(`board/${boardKey}`, {
         version,
-        layout: next.layout ?? layoutRef.current,
+        // Saved in the order the cards are stacked, so they are drawn that way again.
+        layout: stacking.inOrder(next.layout ?? layoutRef.current),
         cardColors: next.colors ?? colorsRef.current,
         minimizedCards: next.minimized ?? minimizedRef.current,
         hiddenCards: next.hidden ?? hiddenRef.current,
@@ -219,7 +220,7 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
         lastSaved: new Date().toISOString(),
       }).catch((err) => console.warn(`${boardKey}: arrangement not saved:`, err));
     },
-    [boardKey, version],
+    [boardKey, version, stacking],
   );
   saveRef.current = save;
 
@@ -232,14 +233,19 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
   };
   const margin = CARD_MARGIN_PX * SPACING.marginScale;
   const padding = CONTAINER_PADDING_PX * SPACING.paddingScale;
+  const barPx = SPACING.barPx + 2 * cardInset;
+  // The shortest card is taken from the page's own arrangement, so resizing
+  // one card small never tips the whole board into scrolling.
+  const shortestRows = Math.min(...defaults.map((item) => item.h));
+  const wideFit = fitRows(availHeight, boardRows, padding, margin, MIN_FITTED_CARD_PX / shortestRows);
+  const wideBarRows = barRows(wideFit?.rowHeight ?? gridSettings.ROW_HEIGHT_PX, wideFit?.marginY ?? margin, barPx);
   const shown = useMemo(() => {
     const visible = layout.filter((item) => !hidden[item.i] && !cardTabs.tabbed.has(item.i));
-    if (!reflow.isNarrow) return clampToRows(visible, boardRows);
+    if (!reflow.isNarrow) return clampToRows(visible, boardRows, minimized, wideBarRows);
     // A minimized card keeps a bar's worth of rows. The board draws that bar
     // in the rows it is fitted to, which are shorter than the grid's own, so
     // the count is taken again from the fitted rows until the two agree;
     // otherwise the bar is drawn taller than its slot and covers the next card.
-    const barPx = SPACING.barPx + 2 * cardInset;
     const packed = (rows) =>
       repackRows(
         visible.map((item) => (minimized[item.i] ? { ...item, h: rows } : item)),
@@ -257,14 +263,11 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
       out = packed(rows);
     }
     return out;
-  }, [reflow.isNarrow, reflow.cardsPerRow, layout, hidden, cardTabs.tabbed, minimized, boardRows, gridSettings.ROW_HEIGHT_PX, margin, padding, availHeight, COLS_COUNT, cardInset]);
-  // The shortest card is taken from the page's own arrangement, so resizing
-  // one card small never tips the whole board into scrolling. The stacked
-  // view fits too, when its rows would still be usable.
-  const shortestRows = Math.min(...defaults.map((item) => item.h));
-  const boardFit = reflow.isNarrow
-    ? fitRows(availHeight, layoutBottom(shown), padding, margin)
-    : fitRows(availHeight, boardRows, padding, margin, MIN_FITTED_CARD_PX / shortestRows);
+  }, [reflow.isNarrow, reflow.cardsPerRow, layout, hidden, cardTabs.tabbed, minimized, boardRows, wideBarRows, gridSettings.ROW_HEIGHT_PX, margin, padding, barPx, availHeight, COLS_COUNT]);
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
+  // The stacked view fits too, when its rows would still be usable.
+  const boardFit = reflow.isNarrow ? fitRows(availHeight, layoutBottom(shown), padding, margin) : wideFit;
   const fittedGrid = useMemo(
     () => (boardFit ? { ...gridSettings, ROW_HEIGHT_PX: boardFit.rowHeight } : gridSettings),
     [gridSettings, boardFit?.rowHeight],
@@ -280,7 +283,10 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
     if (!settled) return;
     // The board only reports the cards it shows; hidden ones keep their place.
     const reportedIds = new Set(settled.map((item) => item.i));
-    const next = [...settled, ...layoutRef.current.filter((item) => !reportedIds.has(item.i))];
+    const merged = [...settled, ...layoutRef.current.filter((item) => !reportedIds.has(item.i))];
+    const next = keepUntouched(merged, shownRef.current, layoutRef.current);
+    // A press on a bar that moved nothing is not a change to keep.
+    if (next === layoutRef.current) return;
     setLayout(next);
     save({ layout: next });
   };

@@ -135,6 +135,7 @@ const CardBoard = ({
 
   // The grid resets its items' inline styles; put the stacking order back.
   useEffect(() => {
+    stacking.lift?.(shown.filter((item) => minimized?.[item.i]).map((item) => item.i));
     stacking.reapply();
   });
 
