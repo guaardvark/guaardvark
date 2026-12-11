@@ -3,7 +3,7 @@
 // and Long Take use the panel, which also loads the model list.
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Box, FormControl, InputLabel, MenuItem, Select, Tooltip, Typography } from "@mui/material";
+import { Box, FormControl, InputLabel, MenuItem, Select, TextField, Tooltip, Typography } from "@mui/material";
 import { InfoOutlined } from "@mui/icons-material";
 import { SettingChip, Line } from "../settings/ui";
 import { applicableAdapters, applicableEncoders } from "../../utils/videoAdapters";
@@ -64,21 +64,71 @@ export function offeredFor(rows, models) {
   return { adapters: [...adapters.values()], encoders: [...texts.values()], names: (id) => byId[id]?.name || id };
 }
 
+// video_adapter_choices.clean_adapters accepts a strength above 0 and at most 2.
+const STRENGTH_MAX = 2;
+
 /**
- * One toggle chip per LoRA, on one wrapping line with the hint mark.
+ * The strength of one picked LoRA. Empty means the LoRA's own strength, which
+ * the field shows as its placeholder; a number typed here replaces it.
+ */
+const StrengthField = ({ adapter, value, onChange, disabled }) => {
+  const { t } = useUiTranslation();
+  const [draft, setDraft] = useState(value == null ? "" : String(value));
+  useEffect(() => {
+    setDraft(value == null ? "" : String(value));
+  }, [value]);
+  const number = Number(draft);
+  const valid = draft.trim() === "" || (Number.isFinite(number) && number > 0 && number <= STRENGTH_MAX);
+  const commit = () => {
+    if (!valid) {
+      setDraft(value == null ? "" : String(value));
+      return;
+    }
+    const next = draft.trim() === "" ? null : number;
+    if (next !== (value ?? null)) onChange(next);
+  };
+  return (
+    <TextField
+      size="small"
+      type="number"
+      value={draft}
+      error={!valid}
+      disabled={disabled}
+      placeholder={adapter.strength != null ? String(adapter.strength) : ""}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => { if (e.key === "Enter") e.target.blur(); }}
+      title={t("videoGenerator.loras.strengthHint", { name: adapter.name, max: STRENGTH_MAX })}
+      sx={{ width: 76, "& .MuiInputBase-root": { height: 28, fontSize: "0.78rem" } }}
+      slotProps={{
+        htmlInput: {
+          min: 0.05, max: STRENGTH_MAX, step: 0.05,
+          "aria-label": t("videoGenerator.loras.strengthLabel", { name: adapter.name }),
+          style: { padding: "2px 8px" },
+        },
+      }}
+    />
+  );
+};
+
+/**
+ * One toggle chip per LoRA, on one wrapping line with the hint mark. With
+ * `onStrength`, a LoRA that is on is followed by its strength field.
  * @param {Array<object>} adapters  rows to offer
  * @param {Array<string>} selected  ids that are on
  * @param {function} onToggle       called with (id, nextOn)
  * @param {function} [tooltipFor]   row -> tooltip text
+ * @param {object} [strengths]      id -> strength typed for it (absent: the LoRA's own)
+ * @param {function} [onStrength]   called with (id, number | null)
  */
-export const VideoAdapterChips = ({ adapters, selected, onToggle, tooltipFor, disabled = false }) => {
+export const VideoAdapterChips = ({ adapters, selected, onToggle, tooltipFor, strengths, onStrength, disabled = false }) => {
   const { t } = useUiTranslation();
   if (!adapters?.length) return null;
   return (
     <Line>
       {adapters.map((a) => {
         const on = (selected || []).includes(a.id);
-        return (
+        const chip = (
           <SettingChip
             key={a.id}
             label={a.name}
@@ -88,8 +138,20 @@ export const VideoAdapterChips = ({ adapters, selected, onToggle, tooltipFor, di
             onToggle={() => onToggle(a.id, !on)}
           />
         );
+        if (!on || !onStrength) return chip;
+        return (
+          <Box key={a.id} sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+            {chip}
+            <StrengthField
+              adapter={a}
+              value={strengths?.[a.id] ?? null}
+              disabled={disabled}
+              onChange={(next) => onStrength(a.id, next)}
+            />
+          </Box>
+        );
       })}
-      <Tooltip title={t("videoGenerator.clip.adaptersHint")} arrow>
+      <Tooltip title={t(onStrength ? "videoGenerator.loras.adaptersHint" : "videoGenerator.clip.adaptersHint")} arrow>
         <InfoOutlined sx={infoSx} />
       </Tooltip>
     </Line>
@@ -158,6 +220,13 @@ const VideoLoraPanel = ({ models, value, onChange, rows, encoder = true, title, 
     const cur = value?.adapters || [];
     onChange({ ...value, adapters: on ? [...cur, { id }] : cur.filter((a) => a.id !== id) });
   };
+  const strengths = Object.fromEntries((value?.adapters || []).map((a) => [a.id, a.strength ?? null]));
+  const setStrength = (id, strength) => {
+    onChange({
+      ...value,
+      adapters: (value?.adapters || []).map((a) => (a.id !== id ? a : strength == null ? { id } : { id, strength })),
+    });
+  };
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1, minWidth: 0, ...sx }} data-testid="video-lora-panel">
       {title && (
@@ -170,6 +239,8 @@ const VideoLoraPanel = ({ models, value, onChange, rows, encoder = true, title, 
           adapters={offered.adapters}
           selected={selected}
           onToggle={toggle}
+          strengths={strengths}
+          onStrength={setStrength}
           disabled={disabled}
           tooltipFor={several ? (a) => t("videoGenerator.loras.appliesTo", { models: a.forModels.map(offered.names).join(", ") }) : undefined}
         />

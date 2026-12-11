@@ -424,6 +424,15 @@ function VideoSettingsCard({
               return { ...prev, adapters: on ? [...cur, id] : cur.filter((x) => x !== id) };
             });
           }}
+          strengths={advancedParams.adapter_strengths}
+          onStrength={(id, strength) => {
+            setAdvancedParams((prev) => {
+              const next = { ...(prev.adapter_strengths || {}) };
+              if (strength == null) delete next[id];
+              else next[id] = strength;
+              return { ...prev, adapter_strengths: next };
+            });
+          }}
         />
         {qualityChipOptions.length > 0 && (
           <ChipRow

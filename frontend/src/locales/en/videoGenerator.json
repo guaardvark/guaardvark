@@ -346,6 +346,9 @@
     "shotOwn_other": "LoRAs: {{count}} of its own",
     "shotOwn_zero": "LoRAs: none on this one",
     "shotHint": "Turn a LoRA on to give this one its own list in place of the video's. With its own list and nothing on, it renders with no LoRA.",
-    "shotReset": "Use the video's LoRAs"
+    "shotReset": "Use the video's LoRAs",
+    "adaptersHint": "LoRAs you added in Manage models. Off until you turn one on. The box after a LoRA sets its strength; leave it empty for the LoRA's own.",
+    "strengthHint": "Strength of {{name}}: above 0, up to {{max}}. Empty uses the LoRA's own.",
+    "strengthLabel": "Strength of {{name}}"
   }
 }
