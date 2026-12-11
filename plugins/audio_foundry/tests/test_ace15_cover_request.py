@@ -62,6 +62,21 @@ def test_a_cover_gets_the_recordings_path_and_length(library):
     assert req.cover_strength == 0.3
 
 
+def test_a_song_saved_as_mp3_can_be_covered(library):
+    # The Music tab can save a song as MP3 (#529); a cover reads its length from it.
+    if "MP3" not in sf.available_formats():
+        pytest.skip("this libsndfile cannot write MP3")
+    rec = library["uploads"] / "Audio" / "song.mp3"
+    rec.parent.mkdir(parents=True, exist_ok=True)
+    sf.write(str(rec), np.zeros((int(6.0 * 44100), 2), dtype="float32"), 44100, format="MP3")
+    r = client.post("/generate/music", json=_cover(rec))
+
+    assert r.status_code == 200
+    req = library["seen"][-1]
+    assert req.cover_path == str(rec.resolve())
+    assert req.duration_s == pytest.approx(6.0, abs=0.1)
+
+
 def test_a_cover_is_for_ace_step_15_only(library):
     rec = _wav(library["uploads"] / "Audio" / "take.wav", 2)
     for model in (None, "ace-step"):

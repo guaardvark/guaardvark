@@ -30,6 +30,8 @@ import {
   Autocomplete,
   Tooltip,
   InputAdornment,
+  ToggleButton,
+  ToggleButtonGroup,
 } from "@mui/material";
 import {
   RecordVoiceOver as VoiceIcon,
@@ -442,6 +444,8 @@ const SETTING_DEFAULTS = {
   musicArrange: false,
   // MiniMax Music 3's limit; null is the model's maximum.
   music3Limit: null,
+  // The song file ACE-Step writes: "wav" or "mp3". MiniMax writes FLAC either way.
+  musicFormat: "wav",
   voiceBackend: "auto",
   voiceId: DEFAULT_VOICE,
   voiceEmotion: DEFAULT_VOICE_EMOTION,
@@ -603,6 +607,7 @@ const AudioFoundryPage = () => {
   // On: ACE-Step's planner rewrites the song (Advanced). Off: the text and the
   // fields below go straight to the model.
   const [musicArrange, setMusicArrange] = useState(opening.musicArrange);
+  const [musicFormat, setMusicFormat] = useState(opening.musicFormat === "mp3" ? "mp3" : "wav");
   const [directFields, setDirectFields] = useState({ ...DIRECT_DEFAULTS });
   // Who set each 1.5 field: "you" or "polisher". Editing the text clears only
   // the polisher's values; yours stay.
@@ -648,7 +653,7 @@ const AudioFoundryPage = () => {
     SAVED_SETTINGS_PAGE,
     {
       activeTab, duration, fxDuration, fxModel, musicModel, musicInstrumental, musicArrange, music3Limit,
-      voiceBackend, voiceId, voiceEmotion, voiceTurbo, voiceDelivery,
+      musicFormat, voiceBackend, voiceId, voiceEmotion, voiceTurbo, voiceDelivery,
     },
     catalogChecked,
   );
@@ -664,6 +669,7 @@ const AudioFoundryPage = () => {
     setMusicInstrumental(SETTING_DEFAULTS.musicInstrumental);
     setMusicArrange(SETTING_DEFAULTS.musicArrange);
     setMusic3Limit(SETTING_DEFAULTS.music3Limit);
+    setMusicFormat(SETTING_DEFAULTS.musicFormat);
     setVoiceBackend(SETTING_DEFAULTS.voiceBackend);
     setVoiceId(SETTING_DEFAULTS.voiceId);
     setVoiceEmotion(SETTING_DEFAULTS.voiceEmotion);
@@ -1565,6 +1571,8 @@ const AudioFoundryPage = () => {
       style_prompt: stylePrompt,
       duration_s: musicModel === MUSIC3_ID ? music3Seconds : duration,
       instrumental_only: instrumental,
+      // MiniMax writes FLAC whatever is asked; ACE-Step writes the choice.
+      ...(musicModel !== MUSIC3_ID && musicFormat === "mp3" ? { output_format: "mp3" } : {}),
     };
     if (isAce15) {
       payload.model = "ace-step-1.5";
@@ -2474,6 +2482,25 @@ const AudioFoundryPage = () => {
                                   }}
                                   sx={{ color: "#2196f3" }}
                                 />
+                              </Box>
+                            )}
+                            {musicModel !== MUSIC3_ID && (
+                              <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                                <Typography variant="caption" sx={{ fontWeight: "bold" }}>{t("audio.music.fileFormat")}</Typography>
+                                <ToggleButtonGroup
+                                  size="small"
+                                  exclusive
+                                  value={musicFormat}
+                                  onChange={(e, v) => { if (v) setMusicFormat(v); }}
+                                  aria-label={t("audio.music.fileFormat")}
+                                >
+                                  <Tooltip title={t("audio.music.formatWavHelp")}>
+                                    <ToggleButton value="wav" sx={{ py: 0.25, px: 1.25 }}>WAV</ToggleButton>
+                                  </Tooltip>
+                                  <Tooltip title={t("audio.music.formatMp3Help")}>
+                                    <ToggleButton value="mp3" sx={{ py: 0.25, px: 1.25 }}>MP3</ToggleButton>
+                                  </Tooltip>
+                                </ToggleButtonGroup>
                               </Box>
                             )}
                             {direct && (
