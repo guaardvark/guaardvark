@@ -5,7 +5,7 @@
   "plugins": [
     {
       "name": "guaardvark",
-      "version": "3.9.0",
+      "version": "3.10.0",
       "description": "Local image, video, music-video and Film Crew generation, voice and music, upscaling, LoRA training, Hugging Face model onboarding, agent swarms, local knowledge, code intelligence and supervised outreach, driven from Grok Build through the guaardvark MCP server.",
       "category": "productivity",
       "author": { "name": "Guaardvark" },
@@ -13,7 +13,7 @@
       "source": {
         "source": "url",
         "url": "https://github.com/guaardvark/guaardvark-plugin.git",
-        "sha": "a9d88f0c2158bec8cdc2bcfaaedb0668d89c2629"
+        "sha": "af4072a1d01c2f0e2160be9f04e6fa4831d1fbd6"
       },
       "keywords": ["guaardvark"],
       "domains": ["guaardvark.com"]
