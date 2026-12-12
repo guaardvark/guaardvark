@@ -783,7 +783,8 @@ def plan_character(subject_id: int):
             scene=shot.get("scene") or "",
             image_prompt=shot.get("image_prompt") or "",
             placeholder=bool(shot.get("placeholder", False)),
-            status="pending",
+            # Planned, not queued: nothing renders until Generate (#530).
+            status="planned",
             approved=False,
         )
         db.session.add(row)
@@ -803,23 +804,31 @@ def plan_character(subject_id: int):
 def dispatch_generate_samples(subject_id: int):
     """Dispatch the character.generate_samples Celery task.
 
-    The task re-runs generate_character_sheet, persists a fresh plan, then
-    runs the FLUX image loop under gpu_exclusive.  Call /plan first if you
-    want to inspect (and possibly edit) the shot plan before committing GPU
-    time, or call this endpoint directly to do both in one task.
+    The task renders the shots /plan stored (status=planned); without them it
+    re-runs generate_character_sheet and persists a fresh plan first, then runs
+    the image loop under gpu_exclusive.  Call /plan first if you want to inspect
+    (and possibly edit) the shot plan before committing GPU time, or call this
+    endpoint directly to do both in one task.
     """
     s = db.session.get(Subject, subject_id)
     if s is None:
         return jsonify({"error": "not_found"}), 404
-
-    from backend.celery_app import celery
-    from backend.utils.unified_progress_system import get_unified_progress, ProcessType
 
     body = request.get_json(silent=True) or {}
     use_lora = bool(body.get("use_trained_lora", False))
     # APPEND by default: a new batch stacks onto the user's curated (approved)
     # samples instead of wiping them. Pass append=false to start a clean slate.
     append = bool(body.get("append", True))
+
+    # The model that draws the sheet is checked before the job starts, so a base
+    # that is not installed is refused once instead of failing every shot (#530).
+    from backend.tasks.character_generation_tasks import sheet_model_problem
+    problem = sheet_model_problem(s, use_lora)
+    if problem:
+        return jsonify({"error": "sheet_model_missing", "message": problem}), 409
+
+    from backend.celery_app import celery
+    from backend.utils.unified_progress_system import get_unified_progress, ProcessType
 
     progress = get_unified_progress()
     job_id = progress.create_process(
@@ -1148,6 +1157,16 @@ def approve_samples(subject_id: int):
         .filter(SubjectSample.id.in_(sample_ids))
         .all()
     )
+    if approved_flag:
+        # A shot without an image has nothing to train on; refused here too so an
+        # older page cannot approve one (#530).
+        empty = [r.id for r in rows if r.status != "done" or not r.image_path]
+        if empty:
+            return jsonify({
+                "error": "sample_has_no_image",
+                "message": "Only a sample with an image can be approved.",
+                "sample_ids": empty,
+            }), 409
     for row in rows:
         row.approved = approved_flag
     db.session.commit()

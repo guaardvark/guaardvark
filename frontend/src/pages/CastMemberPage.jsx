@@ -107,8 +107,12 @@ const trainingSettingsFromSubject = (subject) => {
   };
 };
 
-// A sample is "in flight" while its image is still being produced.
+// A sample is "in flight" while its image is still being produced. Planned
+// shots are not: nothing renders them until Generate.
 const isPending = (s) => s.status === 'pending' || s.status === 'generating';
+
+// Only a sample with an image can be approved (the API refuses the rest too).
+const hasImage = (s) => s.status === 'done' && !!s.image_url;
 
 // Generate Character sheet only: promoted samples already live on Training Data.
 const isOnGenerateSheet = (s) => !s.promoted_to_training;
@@ -124,7 +128,8 @@ const StatusChip = ({ status }) => {
     : status === 'failed' ? 'error'
     : status === 'cancelled' ? 'default'
     : status === 'generating' ? 'warning' : 'default';
-  return <Chip size="small" label={status} color={color} />;
+  const label = status === 'planned' ? translate('cast.generate.planned') : status;
+  return <Chip size="small" label={label} color={color} />;
 };
 
 /** Training-lifecycle chip for a generated sample (approved / training / trained). */
@@ -620,7 +625,8 @@ const CastMemberPage = () => {
       startPolling();
     } catch (e) {
       setGenerateActive(false);
-      setError(formatUiError(e.response?.data?.error) || t('cast.errors.generateFailed'));
+      setError(e.response?.data?.message || formatUiError(e.response?.data?.error)
+        || t('cast.errors.generateFailed'));
     } finally {
       setBusy(false);
     }
@@ -1211,6 +1217,11 @@ const CastMemberPage = () => {
                   color={approvedCount > 0 ? 'success' : 'default'} variant="outlined" />
           </Box>
 
+          {!subject.lora_path && subject.base_model_name && (
+            <Typography variant="body2" sx={{ display: 'block', mb: 0.5 }}>
+              {t('cast.generate.drawnWithBase', { model: subject.base_model_name })}
+            </Typography>
+          )}
           <Typography variant="caption" sx={{ color: "text.secondary", display: 'block', mb: 2 }}>
             {subject.lora_path ? (
               subject.base_model_name ? (
@@ -1297,6 +1308,7 @@ const CastMemberPage = () => {
                       <Box sx={{ height: 160, display: 'flex', alignItems: 'center', justifyContent: 'center',
                                  bgcolor: 'action.hover' }}>
                         {s.status === 'generating' ? <CircularProgress size={22} />
+                          : s.status === 'planned' ? <Typography variant="caption" sx={{ color: "text.secondary" }}>{t('cast.generate.planned')}</Typography>
                           : s.status === 'pending' ? <Typography variant="caption" sx={{ color: "text.secondary" }}>{t('cast.generate.queued')}</Typography>
                           : s.status === 'failed' ? <Typography variant="caption" color="error">{t('cast.generate.failedSample')}</Typography>
                           : <Typography variant="caption" sx={{ color: "text.secondary" }}>{s.status}</Typography>}
@@ -1316,11 +1328,15 @@ const CastMemberPage = () => {
                       )}
                     </CardContent>
                     <CardActions sx={{ pt: 0, justifyContent: 'space-between' }}>
-                      <Tooltip title={s.approved ? t('cast.generate.approvedTooltip') : t('cast.generate.approveTooltip')}>
-                        <IconButton size="small" color={s.approved ? 'success' : 'default'}
-                                    onClick={() => toggleApprove(s)} aria-label={t('cast.generate.toggleApprovalAria')}>
-                          {s.approved ? <CheckCircleIcon fontSize="small" /> : <RadioButtonUncheckedIcon fontSize="small" />}
-                        </IconButton>
+                      <Tooltip title={s.approved ? t('cast.generate.approvedTooltip')
+                        : hasImage(s) ? t('cast.generate.approveTooltip') : t('cast.generate.approveNeedsImage')}>
+                        <span>
+                          <IconButton size="small" color={s.approved ? 'success' : 'default'}
+                                      disabled={!s.approved && !hasImage(s)}
+                                      onClick={() => toggleApprove(s)} aria-label={t('cast.generate.toggleApprovalAria')}>
+                            {s.approved ? <CheckCircleIcon fontSize="small" /> : <RadioButtonUncheckedIcon fontSize="small" />}
+                          </IconButton>
+                        </span>
                       </Tooltip>
                       <Box>
                         {s.approved && s.status === 'done' && (
@@ -1367,6 +1383,7 @@ const CastMemberPage = () => {
                     {
                       label: sampleMenu.payload.sample.approved ? t('cast.generate.unapprove') : t('cast.generate.approve'),
                       onClick: () => toggleApprove(sampleMenu.payload.sample),
+                      disabled: !sampleMenu.payload.sample.approved && !hasImage(sampleMenu.payload.sample),
                     },
                     sampleMenu.payload.sample.approved && sampleMenu.payload.sample.status === 'done' && {
                       label: t('imageTo3d.makeFromSample'),
@@ -1597,6 +1614,7 @@ const CastMemberPage = () => {
               </Button>
               <Button size="small" startIcon={sheetSamples[lightboxIdx].approved ? <CheckCircleIcon /> : <RadioButtonUncheckedIcon />}
                       onClick={() => toggleApprove(sheetSamples[lightboxIdx])}
+                      disabled={!sheetSamples[lightboxIdx].approved && !hasImage(sheetSamples[lightboxIdx])}
                       color={sheetSamples[lightboxIdx].approved ? 'success' : 'inherit'}>
                 {sheetSamples[lightboxIdx].approved ? t('cast.lightbox.approved') : t('cast.generate.approve')}
               </Button>

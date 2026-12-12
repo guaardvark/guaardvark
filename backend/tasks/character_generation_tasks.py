@@ -155,6 +155,22 @@ def _resolve_cast_still_route(subject, lora_paths: list[str] | None = None) -> d
     }
 
 
+def sheet_model_problem(subject, use_lora: bool = False) -> str | None:
+    """Why the model that would draw this subject's sheet cannot render here, in
+    the sentence a render would fail with, or None when it can.
+
+    Checked before a Generate job starts, so a train base that is not installed
+    is refused once instead of failing every planned shot. Only the offline
+    engine is checked: ComfyUI routes report missing files themselves.
+    """
+    loras = [subject.lora_path] if use_lora and subject.lora_path else []
+    route = _resolve_cast_still_route(subject, loras)
+    if route.get("engine") != "offline" or not route.get("model_key"):
+        return None
+    from backend.services.offline_image_generator import get_image_generator
+    return get_image_generator().missing_model_message(route["model_key"])
+
+
 def _render_cast_still(
     *,
     route: dict,
@@ -331,36 +347,15 @@ def _verify_angle_relabel_regen(
 
 # ── task implementations (plain functions for testability) ─────────────────────
 
-def generate_samples(subject_id: int, job_id: str | None = None, use_lora: bool = False,
-                     append: bool = True) -> dict:
-    """Plan + generate a batch of reference-sheet samples for a Subject.
+def _plan_new_batch(subject_id: int, subject, job_id: str | None, use_lora: bool,
+                    append: bool) -> dict | None:
+    """Plan a fresh batch and insert its rows (status=pending).
 
-    Flow:
-      1. Load the Subject row; validate it exists.
-      2. Call generate_character_sheet() (LLM-only, GPU-free).
-      3. Persist bible + trigger_word onto the Subject.
-      4. Delete any existing SubjectSample rows (idempotent re-plan).
-      5. Insert one SubjectSample per shot (status=pending).
-      6. Loop shots under gpu_exclusive, generating each image via FLUX.
-      7. Update each row status→done/failed + image_path.
-
-    Mirror of run_storyboard_artist: same gate, same commit pattern, same
-    error surface (raises on ComfyUI unavailability so the Celery task retries
-    or marks itself failed — no silent rot).
-
-    job_id (optional): unified progress process id from dispatch. When present we
-    drive updates so the job appears in unified queue / Activity / sockets for
-    long batch runs of many cast items.
+    Returns the error dict generate_samples returns when planning fails, else None.
     """
     from backend.models import db, Subject, SubjectSample
     from backend.services.character_generator_service import generate_character_sheet
-    from backend.services.job_types import JobKind
     from backend.services.plugin_bridge import PluginUnavailable, ensure_plugins_for_stage
-
-    subject = db.session.get(Subject, subject_id)
-    if subject is None:
-        log.error("generate_samples: Subject %s not found", subject_id)
-        return {"error": "subject_not_found"}
 
     # --- 0. Bring up Ollama for planning (job_critical bypasses user-disable) -
     try:
@@ -519,14 +514,66 @@ def generate_samples(subject_id: int, job_id: str | None = None, use_lora: bool 
             except Exception:
                 pass
         return {"error": f"db_commit_failed: {commit_err}"}
+    return None
+
+
+def generate_samples(subject_id: int, job_id: str | None = None, use_lora: bool = False,
+                     append: bool = True) -> dict:
+    """Plan + generate a batch of reference-sheet samples for a Subject.
+
+    Flow:
+      1. Load the Subject row; validate it exists. Shots "Plan reference sheet"
+         stored (status=planned) skip steps 2-5 and are rendered as planned.
+      2. Call generate_character_sheet() (LLM-only, GPU-free).
+      3. Persist bible + trigger_word onto the Subject.
+      4. Delete any existing SubjectSample rows (idempotent re-plan).
+      5. Insert one SubjectSample per shot (status=pending).
+      6. Loop shots under gpu_exclusive, generating each image via FLUX.
+      7. Update each row status→done/failed + image_path.
+
+    Mirror of run_storyboard_artist: same gate, same commit pattern, same
+    error surface (raises on ComfyUI unavailability so the Celery task retries
+    or marks itself failed — no silent rot).
+
+    job_id (optional): unified progress process id from dispatch. When present we
+    drive updates so the job appears in unified queue / Activity / sockets for
+    long batch runs of many cast items.
+    """
+    from backend.models import db, Subject, SubjectSample
+    from backend.services.job_types import JobKind
+    from backend.services.plugin_bridge import PluginUnavailable, ensure_plugins_for_stage
+
+    subject = db.session.get(Subject, subject_id)
+    if subject is None:
+        log.error("generate_samples: Subject %s not found", subject_id)
+        return {"error": "subject_not_found"}
+
+    # Shots "Plan reference sheet" stored are rendered as planned: planning again
+    # would replace the plan the person just looked at (#530).
+    planned = SubjectSample.query.filter_by(subject_id=subject_id, status="planned").all()
+    if planned:
+        for row in planned:
+            row.status = "pending"
+        db.session.commit()
+        log.info("Character Generator: rendering %d planned shots for subject %s",
+                 len(planned), subject_id)
+    else:
+        failed = _plan_new_batch(subject_id, subject, job_id, use_lora, append)
+        if failed is not None:
+            return failed
+    subject = db.session.get(Subject, subject_id)
+    if subject is None:
+        log.error("generate_samples: Subject %s not found (may have been deleted)", subject_id)
+        return {"error": "subject_not_found"}
+
     # This batch = ONLY the rows we just created (status=pending), now with PKs.
     # In append mode the kept approved samples are status=done and are deliberately
     # excluded here so the loop never re-renders (and overwrites) the user's keepers.
     sample_rows = SubjectSample.query.filter_by(
         subject_id=subject_id, status="pending"
     ).order_by(SubjectSample.index).all()
-    log.info("Character Generator: %s %d new SubjectSample rows for subject %s (base_index=%d)",
-             "appended" if append else "inserted", len(sample_rows), subject_id, base_index)
+    log.info("Character Generator: %d SubjectSample rows to render for subject %s",
+             len(sample_rows), subject_id)
 
     loras_for_gen = []
     if use_lora and subject.lora_path:
