@@ -993,6 +993,12 @@ const CastMemberPage = () => {
           <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>
             {t('cast.trainingData.intro')}
           </Typography>
+          {/* Said before a run, not only after it: the sheet's approved samples train too (#532). */}
+          {!training && refCount > 0 && approvedCount > 0 && (
+            <Typography variant="body2" sx={{ mb: 1 }}>
+              {t('cast.trainingData.approvedWillTrain', { count: approvedCount })}
+            </Typography>
+          )}
 
           {/* Prominent display of last-trained count and amend status */}
           <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 1.5 }}>
@@ -1238,6 +1244,13 @@ const CastMemberPage = () => {
             </Alert>
           )}
           <SmokeIdentityNotice subject={subject} />
+
+          {/* Approving is what puts a sample into the next LoRA training run (#532). */}
+          {total > 0 && (
+            <Typography variant="body2" sx={{ mb: 1 }}>
+              {t('cast.generate.approveJoinsTraining')}
+            </Typography>
+          )}
 
           {/* Progress + honest status — so a planned-but-not-generated sheet doesn't
               read as "stuck", and a real render shows how far along it is. */}
