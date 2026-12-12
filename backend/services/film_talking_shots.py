@@ -204,6 +204,13 @@ class TalkingShotGenerator:
             )
             result = get_video_generator().generate_video(req)
             if not result.success or not result.video_path:
+                stopped = result.error_kind in (RenderErrorKind.CANCELLED, RenderErrorKind.INTERRUPTED)
+                if best is not None and not stopped:
+                    # A later try that fails keeps the best so far rather than losing the shot.
+                    logger.warning("talking shot %s: try %d of %d did not render, keeping the best so far: %s",
+                                   out.name, attempt + 1, tries, result.error)
+                    attempt -= 1
+                    break
                 raise RuntimeError(render_failed(
                     "Talking shot", result.error_kind or (RenderErrorKind.OUTPUT_MISSING if result.success else None),
                     result.error))

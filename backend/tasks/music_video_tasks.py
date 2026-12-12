@@ -321,8 +321,22 @@ def _score_singing_render(s: dict, req_kwargs: dict, clip_path, slot_s: float) -
         return None
 
 
+def _interrupted(e: Exception) -> bool:
+    """Whether a render failure is a cancel or an interrupt, not a fault. An
+    interrupt arrives as a CANCELLED render failure; older ComfyUI paths put
+    the event name in the text."""
+    from backend.services.job_types import RenderErrorKind
+    return (isinstance(e, CutCancelled)
+            or _render_kind(e) in (RenderErrorKind.CANCELLED, RenderErrorKind.INTERRUPTED)
+            or "execution_interrupted" in str(e).lower())
+
+
+class CutCancelled(RuntimeError):
+    """The music video was cancelled while a cut was between renders."""
+
+
 def _render_singing_cut(s: dict, req_kwargs: dict, render, slot_s: float, chosen_seed,
-                        with_spare=None, on_try=None) -> tuple:
+                        with_spare=None, on_try=None, cancelled=None) -> tuple:
     """Render a singing cut and score its lip sync:
     ``(request, clip path, record, trim_s)``, the trim being the pre-roll the
     conform cuts away plus the record's correction.
@@ -333,14 +347,21 @@ def _render_singing_cut(s: dict, req_kwargs: dict, render, slot_s: float, chosen
     neither follows the voice nor can be moved into place within its spare
     footage is rendered again with another seed and the longer post-roll
     ``with_spare()`` gives the request, up to lip_sync_score.MAX_TRIES, and
-    the best try is the one returned."""
+    the best try is the one returned. A later try that fails to render keeps
+    the best so far rather than losing the cut. ``cancelled()`` is asked
+    before each later try; True raises CutCancelled. The renders not kept
+    are deleted."""
     from backend.services import lip_sync_score
     check = _lip_sync_check_on(s)
     tries = lip_sync_score.MAX_TRIES if check else 1
     best = None
+    made = []
+    retry_error = None
     for attempt in range(tries):
         kwargs = dict(req_kwargs)
         if attempt:
+            if cancelled and cancelled():
+                raise CutCancelled("cancelled between lip-sync tries")
             if with_spare:
                 kwargs.update(with_spare())
             # The first try keeps the seed it was given, or none; each later one names its own.
@@ -348,7 +369,16 @@ def _render_singing_cut(s: dict, req_kwargs: dict, render, slot_s: float, chosen
                               else int.from_bytes(os.urandom(4), "big") & 0x7FFFFFFF)
         if on_try:
             on_try(attempt + 1, tries)
-        req, path = render(kwargs)
+        try:
+            req, path = render(kwargs)
+        except Exception as e:  # noqa: BLE001 - judged below
+            if best is None or _interrupted(e):
+                raise
+            retry_error = str(e)[:300]
+            log.warning("music video singing cut: try %d of %d did not render, keeping the best so far: %s",
+                        attempt + 1, tries, e)
+            break
+        made.append(path)
         record = _score_singing_render(s, kwargs, path, slot_s)
         if record is not None:
             record["checked"] = check
@@ -360,12 +390,24 @@ def _render_singing_cut(s: dict, req_kwargs: dict, render, slot_s: float, chosen
         if not check or lip_sync_score.passes(record):
             break
     req, path, record, trim_s = best
+    if record is None and check:
+        # Asked for and not made: say so on the cut instead of looking like a pass.
+        record = {"state": lip_sync_score.NOT_SCORED, "checked": True,
+                  "reason": lip_sync_score.unavailable_reason() or "the lip-sync measurement did not finish"}
     if record is not None:
-        record["tries"] = attempt + 1
+        record["tries"] = len(made)
+        if retry_error:
+            record["retry_error"] = retry_error
         if check:
             trim_s = max(0.0, trim_s + float(record.get("correction_s") or 0.0))
         else:
             record.pop("correction_s", None)
+    for other in made:
+        if str(other) != str(path):
+            try:
+                os.unlink(other)
+            except OSError:
+                pass
     return req, path, record, trim_s
 
 
@@ -1352,11 +1394,7 @@ def run_clip_generator(mv_id: int):
         return
     except Exception as e:  # noqa: BLE001
         err = str(e)
-        from backend.services.job_types import RenderErrorKind
-        # An interrupt arrives as a CANCELLED render failure; older ComfyUI
-        # paths put the event name in the text.
-        if (_render_kind(e) in (RenderErrorKind.CANCELLED, RenderErrorKind.INTERRUPTED)
-                or "execution_interrupted" in err.lower()):
+        if _interrupted(e):
             # The cancel is committed by the web process while this clip renders.
             db.session.refresh(mv)
             if (mv.status or "").startswith("cancelled"):
@@ -1439,16 +1477,46 @@ def _referenced_clip_paths(mv: MusicVideo) -> set:
     return paths
 
 
-def _cut_quality(s: dict, video_path, req, keyframe_path) -> tuple:
+# A conformed cut may run this much short of its slot before it is held. Only
+# short counts: the assembler plays at most the slot, so extra footage is
+# never seen, while a short cut leaves a gap under the music. Measured
+# 2026-12-11 on the 402 conformed cuts of ten music videos on disk: none ran
+# short by more than a frame (one video's cuts ran up to 3 frames long).
+CONFORM_TOLERANCE_FRAMES = 2
+# The assembled video may run this much short of the song before the stage
+# fails. The seven finished videos measured the same day (60 s to 180 s) were
+# all within 0.01 s of their plan's end.
+FINAL_TOLERANCE_S = 0.5
+
+
+def _conform_flag(final_path, slot_s, fps: float) -> Optional[dict]:
+    """A flag when the conformed cut (the file the video is assembled from) is
+    missing, unreadable or shorter than its slot; None when it fits."""
+    if not final_path or slot_s is None:
+        return None
+    if not os.path.exists(final_path) or os.path.getsize(final_path) == 0:
+        return {"code": "unreadable", "message": "the conformed cut was not written"}
+    length = probe_duration(final_path)
+    if not length:
+        return {"code": "unreadable", "message": "the conformed cut could not be read"}
+    if float(slot_s) - float(length) > CONFORM_TOLERANCE_FRAMES / max(1.0, float(fps or 24)):
+        return {"code": "wrong_frame_count",
+                "message": f"the conformed cut runs {float(length):.2f} s in a {float(slot_s):.2f} s slot"}
+    return None
+
+
+def _cut_quality(s: dict, video_path, req, keyframe_path, final_path=None, slot_s=None) -> tuple:
     """(quality record, review state) for a rendered cut, as a Video Gen clip gets.
 
     Checks the model's own output (``video_path``, before the fill re-times it),
-    against the size and length ``req`` resolved to. The keyframe colour match
+    against the size and length ``req`` resolved to, and the conformed cut
+    (``final_path``) against its slot. The keyframe colour match
     runs when the cut animates a keyframe; the vision review only when the music
     video asks for it (settings ``high_consistency``), since it is a model pass
     per cut. A flag holds the cut for review (video_consistency_metrics
     QUALITY_FLAG_OUTCOME): the video is not assembled until a person approves
-    or re-renders it. Never raises.
+    or re-renders it. A check that could not run leaves a record saying so
+    (``checked`` False), not an empty one that reads as a pass. Never raises.
     """
     from backend.services.batch_video_generator import BatchVideoGenerator, clip_quality_record
     from backend.services.video_consistency_metrics import review_hold
@@ -1465,7 +1533,16 @@ def _cut_quality(s: dict, video_path, req, keyframe_path) -> tuple:
         )
     except Exception as e:  # noqa: BLE001 — a check must never fail a rendered cut
         log.warning("music-video cut quality check failed for %s: %s", video_path, e)
-        return None, None
+        quality = {"checked": False, "error": str(e)[:200], "flagged": False, "flag_reasons": [], "flags": []}
+    try:
+        flag = _conform_flag(final_path, slot_s, s.get("fps"))
+    except Exception as e:  # noqa: BLE001
+        log.warning("music-video cut: conformed file check failed for %s: %s", final_path, e)
+        flag = None
+    if flag:
+        quality["flags"] = list(quality.get("flags") or []) + [flag]
+        quality["flag_reasons"] = list(quality.get("flag_reasons") or []) + [flag["code"]]
+        quality["flagged"] = True
     return quality, review_hold(quality)
 
 
@@ -1503,12 +1580,22 @@ def _generate_one_clip(mv: MusicVideo, clip: dict):
     clip_started = time.time()
     # Hash of the inputs as they are NOW (raw settings, not defaults), recorded on
     # the finished clip so a later edit can tell which clips went stale.
+    # A singing cut records the words it was rendered to, so words re-timed
+    # later by pasted lyrics show the cut as changed.
+    sung_text = None
+    if clip.get("kind") == "performance" and ((mv.settings_json or {}).get("sung_words") or {}).get("words"):
+        from backend.services.music_video_service import sung_text_for
+        sung_text = sung_text_for(clip, mv.settings_json)
+        clip = {**clip, "sung_text": sung_text}
     render_hash = clip_input_hash(clip, mv.settings_json or {}, mv.style_prompt)
     # Per-cut seed (set from the plan editor); the historical default otherwise.
     # A seed the person set also fixes the animation; without one the i2v seed
     # stays random, so rendering a cut again gives a new take.
     chosen_seed = int(clip["seed"]) if isinstance(clip.get("seed"), int) else None
     still_seed = chosen_seed if chosen_seed is not None else 1000 + idx
+    # A held cut sent back to render is asked for another take: with a set seed
+    # the same request would give the same clip, so each re-render moves it on.
+    video_seed = chosen_seed + int(clip.get("rerenders") or 0) if chosen_seed is not None else None
 
     def _substage(name: str) -> None:
         _set_progress(mv.id, "generating", clip_index=idx, substage=name, clip_started_at=clip_started)
@@ -1536,9 +1623,12 @@ def _generate_one_clip(mv: MusicVideo, clip: dict):
     # The *filled output clip file* is always produced at exactly the full timeline slot length so that
     # the MLT assembly (source_out + timeline slots) matches the actual media duration on disk. This
     # contract is required for audio sync and to prevent timing drift or underruns in the .mlt.
+    # A suggestion the fill cannot stretch to the slot would end on a held
+    # frame, so one shorter than slot / max_stretch falls back to the default.
     suggested = clip.get("duration_seconds")
-    max_src = base_slot_s * float(s.get("max_stretch", 2.0))
-    if suggested and 0.5 < float(suggested) <= max_src:
+    stretch = max(1.0, float(s.get("max_stretch", 2.0)))
+    max_src = base_slot_s * stretch
+    if suggested and max(0.5, base_slot_s / stretch) <= float(suggested) <= max_src:
         motion_len_s = float(suggested)
     else:
         # P1: default to a mild stretch target (1.3x) so the final motion after fill
@@ -1721,8 +1811,8 @@ def _generate_one_clip(mv: MusicVideo, clip: dict):
                 if s.get("i2v_steps"):
                     req_kwargs["num_inference_steps"] = int(s["i2v_steps"])
                 req_kwargs["speed_profile"] = _fast_profile(i2v_model, s)
-            if chosen_seed is not None:
-                req_kwargs["seed"] = chosen_seed
+            if video_seed is not None:
+                req_kwargs["seed"] = video_seed
             # The person's LoRAs (the cut's own list when it has one) and text
             # encoder for the model this cut renders on; a speed profile's own
             # LoRAs are added by the engine besides.
@@ -1757,9 +1847,13 @@ def _generate_one_clip(mv: MusicVideo, clip: dict):
                         progress.update_process(
                             process_id, 35,
                             f"Clip {idx + 1}/{clip_count}: lips off the voice, rendering again (try {number} of {of})…")
+                def _cancelled() -> bool:
+                    db.session.refresh(mv)
+                    return (mv.status or "").startswith("cancelled")
                 req, wan_abs, lip_sync, singing_trim_s = _render_singing_cut(
-                    s, req_kwargs, _render, base_slot_s, chosen_seed,
-                    with_spare=lambda: _singing_request(mv, s, clip, clip_prompt, spare=True), on_try=_on_try)
+                    s, req_kwargs, _render, base_slot_s, video_seed,
+                    with_spare=lambda: _singing_request(mv, s, clip, clip_prompt, spare=True), on_try=_on_try,
+                    cancelled=_cancelled)
             else:
                 req, wan_abs = _render(req_kwargs)
 
@@ -1789,7 +1883,7 @@ def _generate_one_clip(mv: MusicVideo, clip: dict):
 
         _substage("quality")
         progress.update_process(process_id, 92, f"Clip {idx + 1}/{clip_count}: checking quality…")
-        quality, review = _cut_quality(s, wan_abs, req, img)
+        quality, review = _cut_quality(s, wan_abs, req, img, final_path=final_path, slot_s=fill_target_s)
 
         # Persist cursor. DEEP copy then reassign: a shallow list copy shares the
         # dict objects with the stored attribute, so mutating-then-reassigning leaves
@@ -1810,6 +1904,8 @@ def _generate_one_clip(mv: MusicVideo, clip: dict):
                     c["source"] = f"{i2v_model} (vocal stem)"
                 else:
                     c.pop("source", None)
+                if sung_text is not None:
+                    c["sung_text"] = sung_text
                 if lip_sync is not None:
                     c["lip_sync"] = lip_sync
                 else:
@@ -1856,6 +1952,29 @@ def run_assembler(mv_id: int):
         stage_job.done("Music video ready")
 
 
+def _check_final_video(path, song_duration) -> None:
+    """Fail the stage when the assembled file is not the whole video: no
+    picture, no sound, or shorter than the song. Skipped when the editor did
+    not say where it rendered."""
+    if not path or not os.path.exists(path):
+        return
+    import subprocess
+    try:
+        kinds = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(path)],
+            capture_output=True, text=True, timeout=60, check=False).stdout.split()
+    except (OSError, subprocess.TimeoutExpired) as e:
+        log.warning("music video: could not read the assembled file %s: %s", path, e)
+        return
+    for kind, name in (("video", "picture"), ("audio", "sound")):
+        if kind not in kinds:
+            raise RuntimeError(f"the assembled video has no {name}; assemble again")
+    length = probe_duration(str(path))
+    if song_duration and length and float(song_duration) - float(length) > FINAL_TOLERANCE_S:
+        raise RuntimeError(
+            f"the assembled video runs {float(length):.1f} s of a {float(song_duration):.1f} s song; assemble again")
+
+
 def _assemble(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
     """run_assembler's body (inside the stage guard), reporting each step."""
     from backend.services.plugin_bridge import ensure_plugins_for_stage
@@ -1863,13 +1982,21 @@ def _assemble(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
     ensure_plugins_for_stage("music-video", "assembling")
 
     held = {c.get("index") for c in held_cuts(mv.clips)}
+    wanted = [c for c in (mv.clips or []) if c.get("status") != "cancelled"]
     clips = [
-        c for c in (mv.clips or [])
+        c for c in wanted
         if c.get("status") == "done" and c.get("clip_path") and os.path.exists(c["clip_path"])
         and c.get("index") not in held
     ]
     if not clips:
         raise RuntimeError("no completed clips to assemble")
+    # A cut left out would be a blank stretch under the music in a video
+    # reported as complete.
+    absent = sorted(c.get("index") for c in wanted if c not in clips)
+    if absent:
+        raise RuntimeError(
+            f"cuts {absent} have no rendered clip to assemble (held for review, not rendered, or the file is gone); "
+            "approve or render them, then assemble again")
 
     s = _settings(mv)
     arrangement_clips = []
@@ -1939,6 +2066,8 @@ def _assemble(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
         log.warning("music_video %s: the editor did not register its render; registered %s here (doc %s)",
                     mv_id, rendered, doc.id)
         mv.output_document_id = doc.id
+
+    _check_final_video(result.get("rendered_mp4"), song_duration)
 
     # Convenience copy: put a nicely-named .mlt next to the music_video's clips/
     # so the user can easily find and open "the shotcut file" for this project

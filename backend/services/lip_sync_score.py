@@ -70,6 +70,10 @@ CORRECTABLE = "correctable"
 OFFSET = "offset"
 LOW = "low"
 UNREADABLE = "no_face"
+# The check was asked for and no score could be made (record carries "reason").
+NOT_SCORED = "not_scored"
+# States a person may want rendered again: the mouth does not follow the voice.
+OFF_VOICE = (OFFSET, LOW)
 # Best first, for choosing among several renders of one cut.
 _RANK = {IN_SYNC: 3, CORRECTABLE: 2, OFFSET: 1, LOW: 0, UNREADABLE: 0}
 
@@ -247,4 +251,6 @@ def describe(record: Optional[Dict[str, Any]]) -> str:
         return f"lip sync {abs(record.get('offset_s') or 0):.2f} s off, more than the spare footage (r {record.get('r')})"
     if state == UNREADABLE:
         return "lip sync not judged: no face in most frames"
+    if state == NOT_SCORED:
+        return f"lip sync not scored: {record.get('reason') or 'no measurement'}"
     return f"lip sync weak (r {record.get('r')}, best {record.get('best_r')})"

@@ -63,10 +63,43 @@ def _shown_i2v_model(s: dict) -> str:
     )
 
 
+_fast_steps_cache: dict = {}
+
+
+def _fast_steps(model: str, s: dict) -> int | None:
+    """The steps a cut on ``model`` renders at when the video renders fast and
+    the model's Lightning LoRAs are installed (music_video_tasks._fast_profile);
+    None when it renders at its standard steps. Asked once a minute per model:
+    the estimate reads it for every finished cut on the box."""
+    import time as _time
+    from backend.services import music_video_performance as perf
+    if perf.render_speed(s) != "fast":
+        return None
+    at, steps = _fast_steps_cache.get(model, (0.0, None))
+    if _time.time() - at > 60:
+        steps = None
+        try:
+            from backend.services.video_model_registry import speed_profile_for
+            prof = speed_profile_for(model, perf.FAST_PROFILE)
+            if prof and prof.get("lora_installed") and prof.get("steps"):
+                steps = int(prof["steps"])
+        except Exception as e:  # noqa: BLE001 - an estimate never breaks the video's record
+            log.debug("music video estimate: fast profile of %s unavailable: %s", model, e)
+        _fast_steps_cache[model] = (_time.time(), steps)
+    return steps
+
+
 def _render_key(s: dict) -> tuple:
-    """What one cut's wall-clock depends on: model, steps (None: the default)
-    and i2v size."""
+    """What one cut's wall-clock depends on: model, steps (None: the default;
+    the Lightning steps on a fast video) and i2v size."""
     from backend.tasks.music_video_tasks import DEFAULT_I2V_WIDTH, DEFAULT_I2V_HEIGHT
+    fast = _fast_steps(_shown_i2v_model(s), s)
+    if fast:
+        try:
+            return (_shown_i2v_model(s), fast, int(s.get("i2v_width") or DEFAULT_I2V_WIDTH),
+                    int(s.get("i2v_height") or DEFAULT_I2V_HEIGHT))
+        except (TypeError, ValueError):
+            return (_shown_i2v_model(s), fast, DEFAULT_I2V_WIDTH, DEFAULT_I2V_HEIGHT)
     try:
         steps = int(s["i2v_steps"]) if s.get("i2v_steps") else None
         width = int(s.get("i2v_width") or DEFAULT_I2V_WIDTH)
@@ -83,9 +116,10 @@ def _sings(clip: dict, s: dict) -> bool:
 def _singing_render_key(s: dict) -> tuple:
     """What one singing cut's wall-clock depends on (music_video_performance)."""
     from backend.services.music_video_performance import PERFORMANCE_DEFAULTS as d
+    model = s.get("performance_model") or d["performance_model"]
     try:
-        return (s.get("performance_model") or d["performance_model"],
-                int(s.get("performance_steps") or d["performance_steps"]),
+        return (model,
+                _fast_steps(model, s) or int(s.get("performance_steps") or d["performance_steps"]),
                 int(s.get("performance_width") or d["performance_width"]),
                 int(s.get("performance_height") or d["performance_height"]))
     except (TypeError, ValueError):
@@ -708,9 +742,16 @@ def approve(mv_id):
 # A flagged cut waits for a person (video_consistency_metrics.QUALITY_FLAG_OUTCOME):
 # keep it, or render it again. Nothing re-renders on its own.
 
-def _held_cut(mv_id: int, idx: int):
+def _off_voice(cut: dict) -> bool:
+    """A rendered singing cut whose mouth the lip-sync score found off the voice."""
+    from backend.services.lip_sync_score import OFF_VOICE
+    return cut.get("status") == "done" and (cut.get("lip_sync") or {}).get("state") in OFF_VOICE
+
+
+def _held_cut(mv_id: int, idx: int, off_voice_too: bool = False):
     """(music video, a copy of its clips, the held cut, None), or Nones and an
-    error response when there is no such held cut."""
+    error response when there is no such held cut. ``off_voice_too`` also
+    accepts a rendered cut whose lip sync is off the voice."""
     import copy
     from backend.services.video_consistency_metrics import NEEDS_REVIEW
     mv = db.session.get(MusicVideo, mv_id)
@@ -720,7 +761,8 @@ def _held_cut(mv_id: int, idx: int):
     cut = next((c for c in clips if c.get("index") == idx), None)
     if cut is None:
         return None, None, None, (jsonify({"error": f"cut {idx} not found"}), 404)
-    if (cut.get("review") or {}).get("state") != NEEDS_REVIEW:
+    held = cut.get("status") == "done" and (cut.get("review") or {}).get("state") == NEEDS_REVIEW
+    if not (held or (off_voice_too and _off_voice(cut))):
         return None, None, None, (jsonify({"error": f"cut {idx} is not held for review"}), 409)
     return mv, clips, cut, None
 
@@ -777,19 +819,39 @@ def approve_held_cut(mv_id, idx):
 
 @bp.post("/<int:mv_id>/cut/<int:idx>/rerender")
 def rerender_held_cut(mv_id, idx):
-    """Render a held cut again; the new render is checked like the first."""
-    mv, clips, cut, err = _held_cut(mv_id, idx)
+    """Render a held cut again, or a singing cut whose lip sync is off the
+    voice; the new render is checked like the first and takes another seed.
+
+    While the video renders, the cut joins the queue. On a finished video the
+    one cut is rendered and the video assembled again; the earlier render
+    stays in the library and in the version saved here."""
+    mv, clips, cut, err = _held_cut(mv_id, idx, off_voice_too=True)
     if err:
         return err
-    if mv.current_stage != "generating":
-        return jsonify({"error": f"music_video is at stage '{mv.current_stage}', not generating"}), 409
-    was_idle = _generator_idle(mv)
+    finished = mv.current_stage == "complete" and not _is_busy(mv)
+    if mv.current_stage != "generating" and not finished:
+        return jsonify({"error": f"music_video is at stage '{mv.current_stage}', not generating or complete"}), 409
+    if (mv.status or "").startswith("failed"):
+        return jsonify({"error": "this video's render failed; use Edit & Re-render Changes to pick it up again"}), 409
+    if finished:
+        blocked = _assembly_blocked("render the cut again")
+        if blocked:
+            return blocked
+        _save_revision(mv, reason="rerender", label=f"Before re-rendering cut {idx}")
+    was_idle = finished or _generator_idle(mv)
     cut.update({
         "status": "pending", "clip_path": None, "quality": None, "review": None,
         "rerenders": int(cut.get("rerenders") or 0) + 1,
     })
+    cut.pop("lip_sync", None)
     mv.clips = clips
+    if finished:
+        mv.current_stage = "generating"
+        mv.status = "generating"
+        mv.error_blob = None
     db.session.commit()
+    if finished:
+        MusicVideoService(db.session).stamp_stage(mv_id, "generating")
     dispatch = _continue_generation(mv, was_idle)
     db.session.refresh(mv)
     return jsonify({**_mv_dict(mv), **dispatch})
@@ -1034,6 +1096,9 @@ def replan(mv_id):
     for c in clips:
         c["clip_path"] = None
         c["status"] = "pending"
+        # The checks described the render that is gone.
+        for stale in ("quality", "review", "lip_sync"):
+            c.pop(stale, None)
         # Keep storyboard_path if present (for the storyboard-first review flow)
     mv.clips = clips
 
