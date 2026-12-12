@@ -900,6 +900,13 @@ def inbound_refusal() -> Optional[Tuple[str, str]]:
         return None
     origin = request_origin()
     needed = origin_needs(origin)
+    if needed == OFF and origin:
+        from backend.utils import auth_guard
+
+        # A tailnet device handed to loopback by a userspace tailscaled: it
+        # comes from the tailnet, which needs Internet.
+        if auth_guard.loopback_request_forwarded():
+            needed = INTERNET
     if allows(mode, needed):
         return None
     logger.info("network access: refused %s from %s (mode %s)", _request_path(), origin, mode)

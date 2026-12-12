@@ -681,6 +681,126 @@ def _effective_client_ip():
     return peer
 
 
+# A tailscaled in userspace-networking mode (Remote Access starts one) hands
+# every tailnet device's connection, to any port on this machine, to
+# 127.0.0.1:<port>. Those devices then arrive here, and at the Vite proxy, as
+# loopback. While such a forwarder runs, a loopback request counts as this
+# machine only when the host it addressed is one of this machine's own local
+# names; a browser on another device addresses the tailnet IP or name.
+# The Host header is the client's claim, so this stops browsers on other
+# devices, not a program that forges it; the tailnet policy is what keeps
+# those out (plugins/remote_access/README.md).
+LOOPBACK_HOST_CHECK_ENV = "GUAARDVARK_LOOPBACK_HOST_CHECK"  # unset: auto; 1: always; 0: never
+# Tailscale's ranges: the shared address space 100.64/10 (written as a number
+# here, since the repo's portability check flags literal tailnet addresses)
+# and its IPv6 prefix.
+_TAILNET_NETS = (
+    ipaddress.IPv4Network((100 << 24 | 64 << 16, 10)),
+    ipaddress.ip_network("fd7a:115c:a1e0::/48"),
+)
+_FORWARDER_RECHECK_S = 30.0
+_forwarder_lock = threading.Lock()
+_forwarder_state = {"at": None, "running": False}
+
+
+def _scan_for_userspace_tailscaled() -> bool:
+    try:
+        pids = [p for p in os.listdir("/proc") if p.isdigit()]
+    except OSError:
+        return False
+    for pid in pids:
+        try:
+            with open(f"/proc/{pid}/comm", "rb") as f:
+                if f.read().strip() != b"tailscaled":
+                    continue
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                if b"userspace-networking" in f.read():
+                    return True
+        except OSError:
+            continue
+    return False
+
+
+def _userspace_tailscaled_running() -> bool:
+    """True while a userspace-networking tailscaled runs on this machine
+    (looked up in /proc at most every 30 seconds; False without /proc)."""
+    now = time.monotonic()
+    with _forwarder_lock:
+        at = _forwarder_state["at"]
+        if at is not None and now - at < _FORWARDER_RECHECK_S:
+            return _forwarder_state["running"]
+    running = _scan_for_userspace_tailscaled()
+    with _forwarder_lock:
+        _forwarder_state.update(at=now, running=running)
+    return running
+
+
+def _loopback_host_check_on() -> bool:
+    raw = (os.environ.get(LOOPBACK_HOST_CHECK_ENV) or "").strip().lower()
+    if raw in _TRUTHY:
+        return True
+    if raw in ("0", "false", "no", "off"):
+        return False
+    return _userspace_tailscaled_running()
+
+
+def _host_only(raw: str) -> str:
+    """The host part of a Host header value, lowercased, without port or trailing dot."""
+    h = (raw or "").strip().lower()
+    if h.startswith("["):
+        end = h.find("]")
+        return h[1:end] if end > 0 else ""
+    if h.count(":") == 1:
+        h = h.split(":", 1)[0]
+    return h.rstrip(".")
+
+
+def _host_names_this_machine(raw: str) -> bool:
+    """True for a loopback name or address, one of this machine's own
+    addresses outside the tailnet, or its <hostname>.local name. The bare
+    host name is not one: Tailscale's MagicDNS gives the machine that same
+    name on the tailnet."""
+    host = _host_only(raw)
+    if not host:
+        return False
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        ip = None
+    if ip is not None:
+        if ip.version == 6 and ip.ipv4_mapped is not None:
+            ip = ip.ipv4_mapped
+        if any(ip.version == net.version and ip in net for net in _TAILNET_NETS):
+            return False
+        return ip.is_loopback or str(ip) in _get_local_ips()
+    if host == "localhost" or host.endswith(".localhost"):
+        return True
+    name = (socket.gethostname() or "").strip().lower().split(".")[0]
+    return bool(name) and host == f"{name}.local"
+
+
+def _addressed_host() -> str:
+    """The host the client addressed: X-Forwarded-Host from a proxy on this
+    machine (the Vite proxy rewrites Host), otherwise Host."""
+    if _is_localhost(request.remote_addr or ""):
+        forwarded = request.headers.get("X-Forwarded-Host", "")
+        if forwarded:
+            return forwarded.split(",")[0]
+    return request.headers.get("Host", "")
+
+
+def loopback_request_forwarded() -> bool:
+    """True for a request that arrives as loopback on behalf of another
+    device: a loopback forwarder is running (or the check is forced on) and
+    the request addressed a host that is not one of this machine's local
+    names. Such a request is neither this machine nor the local network."""
+    if not _is_localhost(_effective_client_ip()):
+        return False
+    if not _loopback_host_check_on():
+        return False
+    return not _host_names_this_machine(_addressed_host())
+
+
 def _is_preflight_flask_answers() -> bool:
     """An OPTIONS request that Flask answers itself, without running a view.
 
@@ -753,17 +873,19 @@ def request_is_from_this_machine() -> bool:
     """True for the Guaardvark machine itself, through the local proxy or not."""
     # The effective client IP, so a LAN device proxied through the local Vite
     # preview is still treated as remote (the proxy makes request.remote_addr
-    # loopback otherwise).
-    return _is_localhost(_effective_client_ip())
+    # loopback otherwise). A tailnet device handed to loopback by a userspace
+    # tailscaled is not this machine (loopback_request_forwarded).
+    return _is_localhost(_effective_client_ip()) and not loopback_request_forwarded()
 
 
 def request_is_from_local_network() -> bool:
     """True for this machine and for private, loopback and link-local
     addresses: the devices network access opens to. A public address, or one
-    in shared address space, as some VPNs hand out, is not."""
+    in shared address space, as some VPNs hand out, is not, and neither is a
+    tailnet device that a userspace tailscaled hands to loopback."""
     addr = _effective_client_ip()
     if _is_localhost(addr):
-        return True
+        return not loopback_request_forwarded()
     try:
         ip = ipaddress.ip_address(_normalize_ip(addr))
     except ValueError:

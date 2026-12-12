@@ -26,6 +26,25 @@ logger = logging.getLogger("gvremote")
 _FLUSH_SECONDS = 30
 
 
+async def _listen_for_page(runner: web.AppRunner, admin: Admin, cfg: config.Config) -> None:
+    """Opens the page's own door on the first of cfg.page_hosts that can be bound (config.PAGE_HOSTS
+    says why). With none, the page stays on 127.0.0.1, which a userspace tailscaled reaches."""
+    for host in cfg.page_hosts:
+        if host == "127.0.0.1":
+            break
+        site = web.TCPSite(runner, host, cfg.admin_port)
+        try:
+            await site.start()
+        except OSError as e:
+            await site.stop()
+            logger.warning("page: cannot listen on %s port %s (%s)", host, cfg.admin_port, e)
+            continue
+        admin.page_host = host
+        return
+    logger.warning("page: listening on 127.0.0.1 only; a tailnet device can reach it while Tailscale "
+                   "runs in userspace networking")
+
+
 async def serve(cfg: config.Config) -> None:
     config.ensure_data_dir(cfg)
     store = Store(cfg.state_file)
@@ -50,9 +69,10 @@ async def serve(cfg: config.Config) -> None:
     admin_runner = web.AppRunner(admin.app(), access_log=None)
     await admin_runner.setup()
     await web.TCPSite(admin_runner, "127.0.0.1", cfg.admin_port).start()
+    await _listen_for_page(admin_runner, admin, cfg)
     runners = [proxy_runner, admin_runner]
-    logger.info("phone proxy: https on 0.0.0.0:%s (%s), http on 127.0.0.1:%s; page on http://127.0.0.1:%s/",
-                cfg.proxy_port, "on" if admin.fingerprint else "off", cfg.loopback_port, cfg.admin_port)
+    logger.info("phone proxy: https on 0.0.0.0:%s (%s), http on 127.0.0.1:%s; page on %s",
+                cfg.proxy_port, "on" if admin.fingerprint else "off", cfg.loopback_port, admin.page_url)
 
     loop = asyncio.get_running_loop()
 
