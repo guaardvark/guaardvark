@@ -451,6 +451,8 @@ jobs:
             backend/tests/services/test_image_prompt_sanitize.py \
             backend/tests/services/test_media_model_registry.py \
             backend/tests/services/test_facexlib_shared_folder.py \
+            backend/tests/services/test_comfyui_gguf_patch.py \
+            backend/tests/services/test_ltx25_gguf.py \
             backend/tests/services/test_pulid_backend_packages.py \
             backend/tests/test_search_result_scores.py \
             backend/tests/test_knowledge_tools_same_name.py \

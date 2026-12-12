@@ -289,6 +289,19 @@ export const MODEL_OPTIONS = {
     supportsI2V: true,
     dimensionAlignment: 32,
   },
+  "ltx25-distilled-gguf": {
+    label: "LTX-2.5 Distilled GGUF Q4_K_M (less RAM)",
+    get description() { return translate("options.videoPresets.models.ltx25Gguf.description"); },
+    type: "ltx",
+    nativeFps: 16,
+    maxFrames: 161,
+    resolution: [768, 512],
+    defaultSteps: 8,
+    minSteps: 8,
+    supportsT2V: true,
+    supportsI2V: false,
+    dimensionAlignment: 32,
+  },
   // MiniMax H3: three precision rungs of one contract. The registry entry is
   // the source of truth for limits (backend/services/video_model_registry.py);
   // the page reads speed profiles, style embeddings, duration tiers and the

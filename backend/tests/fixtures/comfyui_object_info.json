@@ -21,6 +21,13 @@
      "ConditioningCombine"
     ],
     "comfyui_version": "0.46.0"
+   },
+   {
+    "captured": "2026-12-11",
+    "classes": [
+     "CLIPLoaderGGUF"
+    ],
+    "comfyui_version": "0.48.0"
    }
   ]
  },
@@ -5467,6 +5474,68 @@
     "CONDITIONING"
    ],
    "python_module": "nodes"
+  },
+  "CLIPLoaderGGUF": {
+   "input": {
+    "required": {
+     "clip_name": [
+      []
+     ],
+     "type": [
+      [
+       "stable_diffusion",
+       "stable_cascade",
+       "sd3",
+       "stable_audio",
+       "mochi",
+       "ltxv",
+       "pixart",
+       "cosmos",
+       "lumina2",
+       "wan",
+       "hidream",
+       "chroma",
+       "ace",
+       "omnigen2",
+       "qwen_image",
+       "hunyuan_image",
+       "flux2",
+       "ovis",
+       "longcat_image",
+       "cogvideox",
+       "lens",
+       "pixeldit",
+       "ideogram4",
+       "boogu",
+       "krea2",
+       "joyimage",
+       "mage",
+       "minimax",
+       "yue2",
+       "flux3",
+       "moss_image",
+       "fibo2",
+       "pan2"
+      ]
+     ]
+    }
+   },
+   "input_order": {
+    "required": [
+     "clip_name",
+     "type"
+    ]
+   },
+   "output": [
+    "CLIP"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "CLIP"
+   ],
+   "python_module": "custom_nodes.ComfyUI-GGUF"
   }
  }
 }

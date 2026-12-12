@@ -2611,6 +2611,11 @@ VIDEO_MODEL_REGISTRY = {
         ],
         "size_gb": 20.03,
         "vram_mb": 14000,
+        # System RAM below which the GGUF entry (ltx25-distilled-gguf) is
+        # suggested instead. Inferred, not measured on a machine of this size:
+        # with 28 GB RAM and ComfyUI limited to 22 GB the first int8 run was
+        # killed by the memory cgroup at 22.9 GB (2026-12-03).
+        "min_system_ram_gb": 32,
         # The model samples an audio latent alongside the video. Decoding it is
         # wired (audio_out=True mixes it into the clip) but stays off until one
         # render has been listened to: distilled LTX audio quality is unmeasured.
@@ -2625,6 +2630,95 @@ VIDEO_MODEL_REGISTRY = {
         "max_frames": 161,
         "default_steps": 8,
         "min_steps": 8,
+    },
+    # ── LTX-2.5 GGUF Q4_K_M — the same model for machines with less system RAM ──
+    # The int8 pair is about 37 GB of files; on an RX 7900 XTX with 28 GB RAM
+    # (ComfyUI limited to 22 GB) its first run was killed by the memory cgroup
+    # at 22.9 GB (2026-12-03). The GGUF pair is about 23.5 GB and loads through
+    # ComfyUI-GGUF (UnetLoaderGGUF + CLIPLoaderGGUF type ltxv); the Gemma 4
+    # encoder needs the custom_nodes.patches/ComfyUI-GGUF.patch. VAEs and the
+    # upscaler are the int8 entry's companions, so nothing is stored twice.
+    "ltx25-distilled-gguf": {
+        "license": LTX2X_LICENSE,
+        "name": "LTX-2.5 Distilled GGUF Q4_K_M (less RAM)",
+        "description": "The same LTX-2.5 distilled 22B as the int8 entry, quantized "
+                       "to GGUF Q4_K_M for machines with less system RAM. T2V with "
+                       "audio. The Gemma 4 encoder is gated: accept "
+                       "elix3r/gemma4-12b-with-proj-ltx-2.5-GGUF and Lightricks/LTX-2.5 "
+                       "on Hugging Face and log in first. Needs ComfyUI-GGUF with "
+                       "Guaardvark's patch.",
+        "hf_repo": "realrebelai/LTX-2.5_GGUFs",
+        "local_subdir": "diffusion_models",
+        "files": [
+            {
+                "src": "LTX-2.5-Distilled-Q4_K_M.gguf",
+                "dst": "LTX-2.5-Distilled-Q4_K_M.gguf",
+                "revision": "112436f97aaf99ce13ecb7b7eca7e2f6c128d3ec",
+                "sha256": "41504b7ad8cc97bdaeef1513e1e42d333879dfed48eabcfdc3cbd680134012ba",
+            },
+        ],
+        "requires": [
+            "ltx25-gemma4-gguf",
+            "ltx25-vae",
+            "ltx25-audio-vae",
+            "ltx25-spatial-upscaler",
+        ],
+        "loader": "gguf",
+        # Listed beside the int8 entry and suggested in its place when the
+        # machine has less system RAM than the int8 entry needs.
+        "lower_ram_variant_of": "ltx25-distilled-int8",
+        # Text-to-video only for now: image-to-video with these loaders is untested.
+        "modes": ["t2v"],
+        "size_gb": 15.09,
+        "vram_mb": 14000,
+        "audio_out": True,
+        # Through Guaardvark's two-stage graph, text-to-video with audio, ComfyUI
+        # 0.48.0 with the ComfyUI-GGUF patch: 161 frames at 16 fps (10 s),
+        # interpolated x2 to 32 fps, 48 kHz audio. Seconds are the batch from
+        # start to end, loading included. Picture and sound right; slight smearing
+        # in one movement.
+        "measured": {
+            "date": "2026-12-11", "card": "RX 7900 XTX", "card_vram_gb": 24,
+            "system_ram_gb": 28, "width": 768, "height": 512, "frames": 161,
+            "seconds": 125, "ram_available_low_mb": 16800,
+            "note": "two-stage graph through Guaardvark, first run including loading",
+        },
+        # ComfyUI directly: elix3r's one-stage smoke graph, euler_ancestral, cfg 1,
+        # with audio; barking and a spoken line clearly audible.
+        "measured_more": [
+            {"date": "2026-12-09", "card": "RX 7900 XTX", "card_vram_gb": 24,
+             "system_ram_gb": 28, "width": 768, "height": 512, "frames": 121,
+             "seconds": 104, "ram_available_low_mb": 17600,
+             "note": "one-stage graph in ComfyUI 0.46 directly"},
+        ],
+        "type": "ltx",
+        "dimension_alignment": 32,
+        "output_alignment": 64,
+        "native_fps": 16,
+        "max_frames": 161,
+        "default_steps": 8,
+        "min_steps": 8,
+    },
+    "ltx25-gemma4-gguf": {
+        "license": LTX2X_LICENSE,
+        "name": "Gemma 4 12B + proj (GGUF Q4_K_M) — LTX-2.5 text encoder",
+        "description": "Text encoder for LTX-2.5 GGUF, projections baked in. Gated: "
+                       "accept elix3r/gemma4-12b-with-proj-ltx-2.5-GGUF on Hugging Face "
+                       "and log in first. Loads with CLIPLoaderGGUF only after "
+                       "Guaardvark's ComfyUI-GGUF patch (architecture gemma4).",
+        "hf_repo": "elix3r/gemma4-12b-with-proj-ltx-2.5-GGUF",
+        "local_subdir": "text_encoders",
+        "files": [
+            {
+                "src": "gemma4-12b-with-proj-ltx-2.5-Q4_K_M.gguf",
+                "dst": "gemma4-12b-with-proj-ltx-2.5-Q4_K_M.gguf",
+                "revision": "2a18e836d286eb0570ec9f013c3591eb8c614d57",
+                "sha256": "add54057106a531383711accfaf17e341e234cbe953fdafbc6cd6b309fb5e356",
+            },
+        ],
+        "size_gb": 8.41,
+        "vram_mb": 0,
+        "type": "encoder",
     },
     "ltx25-gemma4-int8": {
         "license": LTX2X_LICENSE,
@@ -4602,6 +4696,18 @@ def classify_hf_download_error(exc: BaseException, *, repo_id: str | None = None
     )
 
 
+def lower_ram_variant_suggested(model_id: str, total_ram_gb: float) -> bool:
+    """True when ``model_id`` is the lower-RAM variant of an entry this machine
+    has too little system RAM for (``min_system_ram_gb`` of that entry).
+
+    Unknown RAM (0) suggests nothing: the entries stay side by side unmarked.
+    """
+    entry = VIDEO_MODEL_REGISTRY.get(model_id) or {}
+    base = VIDEO_MODEL_REGISTRY.get(entry.get("lower_ram_variant_of") or "") or {}
+    need = base.get("min_system_ram_gb")
+    return bool(need and total_ram_gb and total_ram_gb < need)
+
+
 def ltx_comfyui_map() -> dict:
     """Build the ComfyUI LTX loader map from the registry (never raises).
 
@@ -4641,6 +4747,8 @@ def ltx_comfyui_map() -> dict:
                 "vae": vae,
                 "audio_vae": audio_vae,
             }
+            if entry.get("loader") == "gguf":
+                mapped["loader"] = "gguf"
             if is_ltx25_model(mid):
                 mapped["upscale_model"] = upscale_model
             else:
