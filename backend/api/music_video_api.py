@@ -482,6 +482,10 @@ def _mv_dict(mv: MusicVideo) -> dict:
     # The UI (PlanViewer) can show a warning badge so the operator knows the arc is not fully active.
     if isinstance(s, dict) and s.get("director_diagnostics"):
         out["director_diagnostics"] = s.get("director_diagnostics")
+    # The subjects and places the Director fixed for the whole video, and how
+    # many of its batches the continuity review corrected.
+    if isinstance(s, dict) and isinstance(s.get("continuity"), dict):
+        out["continuity"] = s["continuity"]
     if s.get("source_photos"):
         out["source_photos"] = [n for n in s.get("source_photos") if mv_photos.resolve(n)]
         out["photo_person"] = s.get("photo_person")

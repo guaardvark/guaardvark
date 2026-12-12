@@ -1242,6 +1242,13 @@ def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
             ss = dict(mv.settings_json or {})
             ss["director_diagnostics"] = result.get("director_diagnostics")
             mv.settings_json = ss
+        # The subjects and places the Director fixed for the whole video.
+        ss = dict(mv.settings_json or {})
+        if result.get("continuity"):
+            ss["continuity"] = result["continuity"]
+        else:
+            ss.pop("continuity", None)
+        mv.settings_json = ss
     else:
         prompts = [mv.style_prompt] * len(plan)
 
@@ -1296,6 +1303,10 @@ def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
             "transition_to_next": sp.get("transition_to_next"),
             "filter_preset": sp.get("filter_preset"),
         }
+        # Who and where the cut shows, as ids of the continuity sheet.
+        for key in ("subject", "location", "face"):
+            if sp.get(key) or sp.get(key) is False:
+                clip[key] = sp[key]
         if "vocal_coverage" in c:
             clip["vocal_coverage"] = c["vocal_coverage"]
         if c.get("kind"):

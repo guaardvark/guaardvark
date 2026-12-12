@@ -989,12 +989,19 @@ class MusicVideoService(PipelineService):
 
         import copy
         clips = copy.deepcopy(mv.clips or [])
+        shot_plans = {sp.get("index"): sp for sp in (res.get("shots") or []) if isinstance(sp, dict)}
         for c in clips:
             idx = c.get("index")
             if c.get("locked"):
                 continue  # a locked cut keeps the person's prompt and storyboard
             if isinstance(idx, int) and idx < len(prompts):
                 c["prompt"] = prompts[idx]
+                # Who and where the cut shows, as ids of the new continuity sheet.
+                for key in ("subject", "location", "face"):
+                    c.pop(key, None)
+                    value = shot_plans.get(idx, {}).get(key)
+                    if value or value is False:
+                        c[key] = value
                 # P0 stale-storyboard fix: when the Director prompt for a cut changes,
                 # clear any previously generated storyboard still so the next "Generate
                 # Storyboards" or per-cut regen will pick up the new unique prompt.
@@ -1014,6 +1021,10 @@ class MusicVideoService(PipelineService):
         # Store diagnostics if the (guarded) Director run produced any (fallback etc.).
         if isinstance(res, dict) and res.get("director_diagnostics"):
             s["director_diagnostics"] = res.get("director_diagnostics")
+        if isinstance(res, dict) and res.get("continuity"):
+            s["continuity"] = res["continuity"]
+        else:
+            s.pop("continuity", None)
         mv.settings_json = s
         mv.clips = clips
         self.s.commit()

@@ -702,6 +702,34 @@ function PlanViewer({ detail, busy, models = [], videoModelRows, imageLoraRows, 
         </Box>
       )}
 
+      {/* The subjects and places the Director fixed for the whole video; their
+          wording is part of every cut prompt that shows them. */}
+      {detail.continuity?.sheet && (
+        <Box sx={{ mb: 1.5, p: 1.25, borderRadius: 1, border: 1, borderColor: "divider" }} data-testid="continuity-sheet">
+          <Typography variant="caption" sx={{ fontWeight: 600, display: "block", mb: 0.5 }}>
+            {t("musicVideo.plan.continuity")}
+          </Typography>
+          {(detail.continuity.sheet.subjects || []).map((row) => (
+            <Typography key={row.id} variant="body2" sx={{ fontSize: "0.875rem", lineHeight: 1.4 }}>
+              {t("musicVideo.plan.continuitySubject", { id: row.id })}{" "}
+              {[row.look, row.wardrobe && t("musicVideo.plan.continuityWearing", { wardrobe: row.wardrobe })].filter(Boolean).join(", ")}
+            </Typography>
+          ))}
+          {(detail.continuity.sheet.locations || []).map((row) => (
+            <Typography key={row.id} variant="body2" sx={{ fontSize: "0.875rem", lineHeight: 1.4 }}>
+              {t("musicVideo.plan.continuityPlace", { id: row.id })}{" "}
+              {[row.look, row.time_of_day].filter(Boolean).join(", ")}
+            </Typography>
+          ))}
+          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+            {t("musicVideo.plan.continuityHint", {
+              reviewed: detail.continuity.reviewed_batches ?? 0,
+              batches: detail.continuity.batches ?? 0,
+            })}
+          </Typography>
+        </Box>
+      )}
+
       {/* Thin energy / mood arc bar (timeline style, fixed small height like a progress bar).
           Segments are colored by energy intensity. Thin and unobtrusive. */}
       {rows.length > 0 && (
