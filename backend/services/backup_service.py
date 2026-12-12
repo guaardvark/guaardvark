@@ -76,6 +76,17 @@ GLOBAL_IGNORE_PATTERNS = [
     '.requirements_installed', '.custom_nodes_installed',
 ]
 
+# Plugin folders a code release leaves behind, relative to the repo root: what an
+# Install writes into the checkout (a tool fetched from upstream, downloaded
+# programs) and a plugin's own runtime state, which holds the machine's keys
+# and network identity. A release unpacked elsewhere must not carry those, and
+# each plugin re-creates its folder there. On 2026-12-07 these two took a code
+# release from 19 MB to 65 MB.
+CODE_RELEASE_SKIP_PATHS = (
+    "plugins/remote_access/data",
+    "plugins/lora_trainer/ai-toolkit",
+)
+
 # Same as GLOBAL_IGNORE_PATTERNS but WITHOUT database file exclusions (*.db, *.sqlite, *.sqlite3)
 # Used when copying data directories.
 # pg_restore runs in one transaction, so a run stopped by either limit changes nothing.
@@ -1781,6 +1792,9 @@ def create_code_release(name: str | None = None) -> str:
                                         for name in names:
                                             if name in ['datasets', 'processed', 'raw_transcripts', 'output', 'batch_input']:
                                                 ignored.add(name)
+                                    rel_parent = Path(dirname).resolve().relative_to(project_root.resolve())
+                                    ignored |= {name for name in names
+                                                if (rel_parent / name).as_posix() in CODE_RELEASE_SKIP_PATHS}
                                     return ignored | _external_symlinks(dirname, names, project_root)
 
                                 ignored = set(shutil.ignore_patterns(

@@ -17,6 +17,9 @@ vi.mock("../../../api/pluginsService", () => ({
   stopPlugin: (...args) => stopPlugin(...args),
 }));
 vi.mock("../TaskQueueIndicator", () => ({ default: () => null }));
+vi.mock("../../../contexts/StatusContext", () => ({
+  useStatus: () => ({ activeModel: null, isLoadingModel: false, modelError: null }),
+}));
 vi.mock("../../../stores/useAppStore", () => ({
   useAppStore: (select) => select({ sidebarExpanded: false, navChrome: "software" }),
 }));
@@ -68,10 +71,11 @@ describe("ProgressFooterBar", () => {
     resetModelDownloads();
   });
 
-  it("stays hidden with nothing in flight and seeds video batches on connect", async () => {
-    const { container } = renderBar();
+  it("shows only the status line with nothing in flight and seeds video batches on connect", async () => {
+    renderBar();
     await act(async () => {});
-    expect(container).toBeEmptyDOMElement();
+    expect(screen.getByTestId("status-bar")).toHaveTextContent("Ready");
+    expect(screen.queryByTestId("footer-jobs")).not.toBeInTheDocument();
     expect(listActiveJobs).toHaveBeenCalledWith({ kinds: ["video_gen"], limit: 50 });
   });
 

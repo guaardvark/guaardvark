@@ -8,6 +8,7 @@ from llx import output
 from llx.client import LlxError, get_client
 from llx.global_opts import get_global_json, get_global_server
 from llx.theme import make_console
+from llx.video_loras import ENCODER_HELP, IMAGE_LORA_HELP, LORA_HELP, lora_settings
 
 console = make_console()
 film_crew_app = typer.Typer(help="Film Crew productions (render stays in Studio)", no_args_is_help=True)
@@ -67,6 +68,10 @@ def film_crew_create(
     file: str = typer.Option(None, "--file", help="Path to a screenplay file"),
     name: str = typer.Option(None, "--name", "-n", help="Production name (default: first line)"),
     model: str = typer.Option(None, "--model", "-m", help="Scene / I2V model id (default: active video model)"),
+    lora: list[str] = typer.Option(None, "--lora", help=LORA_HELP),
+    text_encoder: str = typer.Option(None, "--text-encoder", help=ENCODER_HELP),
+    image_lora: list[str] = typer.Option(None, "--image-lora", help=IMAGE_LORA_HELP),
+    lip_sync: bool = typer.Option(False, "--lip-sync", help="Render shots whose character speaks on camera with lips in time with the line"),
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
     json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
@@ -78,8 +83,13 @@ def film_crew_create(
         first = next((ln.strip() for ln in script_text.splitlines() if ln.strip()), "Film Crew")
         title = (name or "").strip() or first[:80]
         body = {"name": title, "script_text": script_text, "project_id": None}
+        settings = lora_settings(lora, text_encoder, image_lora)
         if (model or "").strip():
-            body["settings"] = {"video_model": model.strip()}
+            settings["video_model"] = model.strip()
+        if lip_sync:
+            settings["lip_sync"] = True
+        if settings:
+            body["settings"] = settings
         data = _client(server).post("/api/production", json=body)
         result = _unwrap(data)
         if json_out or output.is_pipe():

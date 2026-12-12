@@ -350,6 +350,72 @@ def _resolve_project(ref) -> tuple[int | None, str | None]:
     return row.id, None
 
 
+_LORAS_PARAMETER = ToolParameter(
+    name="loras",
+    type="string",
+    description=(
+        "Optional video LoRAs added to the animated clips: ids or names from Manage Video Models, "
+        "comma-separated, each optionally followed by :strength (\"user-film-grain:0.5\"). A LoRA "
+        "must be installed and made for the video model; one that is not is refused. Without a "
+        "strength it renders at its own."
+    ),
+    required=False,
+)
+_TEXT_ENCODER_PARAMETER = ToolParameter(
+    name="text_encoder",
+    type="string",
+    description=(
+        "Optional text encoder the person added in Manage Video Models (id or name) to use in "
+        "place of the one the video model ships with. Refused when it is not for that model."
+    ),
+    required=False,
+)
+
+
+_IMAGE_LORAS_PARAMETER = ToolParameter(
+    name="image_loras",
+    type="string",
+    description=(
+        "Optional image LoRAs for the keyframe and storyboard stills (a style, for instance): ids "
+        "or names from Manage Image Models, comma-separated, each optionally followed by "
+        ":strength. They load beside any Cast LoRAs. A LoRA must be installed and made for the "
+        "model the stills render on (the cast's base, else the keyframe model); one that is not "
+        "is refused."
+    ),
+    required=False,
+)
+
+
+def _asked_image_loras(image_loras) -> tuple[list, str | None]:
+    """(the image LoRAs asked for, None), or ([], why the request cannot be read)."""
+    from backend.services import image_lora_choices
+    try:
+        return image_lora_choices.from_refs(image_loras), None
+    except ValueError as e:
+        return [], str(e)
+
+
+def _asked_video_choices(loras, text_encoder) -> tuple[dict, str | None]:
+    """({video_adapters, video_text_encoder} holding what was asked, None), or
+    ({}, why the request cannot be read)."""
+    from backend.services import video_adapter_choices as choices
+    asked = {}
+    try:
+        adapters = choices.adapters_from_refs(loras)
+    except ValueError as e:
+        return {}, str(e)
+    if adapters:
+        asked[choices.ADAPTERS_KEY] = adapters
+    encoder = choices.encoder_from_ref(text_encoder)
+    if encoder:
+        asked[choices.ENCODER_KEY] = encoder
+    return asked, None
+
+
+def _flag(value) -> bool:
+    return value is True or str(value or "").strip().lower() in ("true", "1", "yes", "on")
+
+
 class MusicVideoTool(BaseTool):
     """Start a beat-synced music-video plan. Does not approve or render clips."""
 
@@ -405,17 +471,23 @@ class MusicVideoTool(BaseTool):
             ),
             required=False,
         ),
+        "loras": _LORAS_PARAMETER,
+        "text_encoder": _TEXT_ENCODER_PARAMETER,
+        "image_loras": _IMAGE_LORAS_PARAMETER,
     }
 
     def execute(self, song: str, style_prompt: str, name: str | None = None,
-                i2v_model: str | None = None, project: str | None = None, **kwargs) -> ToolResult:
+                i2v_model: str | None = None, project: str | None = None,
+                loras: str | None = None, text_encoder: str | None = None,
+                image_loras: str | None = None, **kwargs) -> ToolResult:
         style_prompt = (style_prompt or "").strip()
         if not style_prompt:
             return ToolResult(success=False, error="style_prompt is required")
         if is_mcp_transport(self):
             # Document rows, the Director and Celery dispatch belong to the backend process.
             arguments = {"song": song, "style_prompt": style_prompt, "name": name,
-                         "i2v_model": i2v_model, "project": project}
+                         "i2v_model": i2v_model, "project": project,
+                         "loras": loras, "text_encoder": text_encoder, "image_loras": image_loras}
             return run_tool_in_backend(self.name, {k: v for k, v in arguments.items() if v is not None})
         try:
             from backend.models import db
@@ -446,6 +518,20 @@ class MusicVideoTool(BaseTool):
             if resolve_err:
                 return ToolResult(success=False, error=resolve_err)
             settings["i2v_model"] = picked
+            asked, asked_err = _asked_video_choices(loras, text_encoder)
+            if not asked_err and asked:
+                from backend.api.music_video_api import _store_video_choices
+                asked_err = _store_video_choices(settings, asked)
+            if not asked_err:
+                still_loras, asked_err = _asked_image_loras(image_loras)
+                if not asked_err and still_loras:
+                    from backend.api.music_video_api import _image_lora_problem
+                    from backend.services import image_lora_choices
+                    asked_err = _image_lora_problem(settings, still_loras)
+                    if not asked_err:
+                        image_lora_choices.store(settings, still_loras)
+            if asked_err:
+                return ToolResult(success=False, error=asked_err)
 
             project_id, project_err = _resolve_project(project)
             if project_err:
@@ -488,6 +574,9 @@ class MusicVideoTool(BaseTool):
                     "stage": mv.current_stage,
                     "studio_url": studio,
                     "i2v_model": settings.get("i2v_model"),
+                    "video_adapters": settings.get("video_adapters") or [],
+                    "video_text_encoder": settings.get("video_text_encoder"),
+                    "image_loras": settings.get("image_loras") or [],
                     "approved": False,
                     "analysis_started": started,
                     "dispatch_error": dispatch_err,
@@ -544,15 +633,31 @@ class FilmCrewTool(BaseTool):
                         "Default: 16:9.",
             required=False,
         ),
+        "loras": _LORAS_PARAMETER,
+        "text_encoder": _TEXT_ENCODER_PARAMETER,
+        "image_loras": _IMAGE_LORAS_PARAMETER,
+        "lip_sync": ToolParameter(
+            name="lip_sync",
+            type="bool",
+            description=(
+                "true: a shot whose character speaks on camera is rendered with the talking model, "
+                "lips in time with the voice line. Off by default. Refused when that model is not "
+                "installed, for a video model that speaks the lines itself, and for frame shapes "
+                "other than 16:9."
+            ),
+            required=False,
+        ),
     }
 
     def execute(self, script_text: str, name: str | None = None,
                 video_model: str | None = None, aspect_ratio: str | None = None,
-                **kwargs) -> ToolResult:
+                loras: str | None = None, text_encoder: str | None = None, lip_sync=None,
+                image_loras: str | None = None, **kwargs) -> ToolResult:
         if is_mcp_transport(self):
             # The production row, model resolution and screenwriter dispatch belong to the backend process.
             arguments = {"script_text": script_text, "name": name, "video_model": video_model,
-                         "aspect_ratio": aspect_ratio}
+                         "aspect_ratio": aspect_ratio, "loras": loras, "text_encoder": text_encoder,
+                         "lip_sync": lip_sync, "image_loras": image_loras}
             return run_tool_in_backend(self.name, {k: v for k, v in arguments.items() if v is not None})
         script_text, script_err = _script_body(script_text, mcp=is_mcp_caller(self))
         if script_err:
@@ -584,6 +689,20 @@ class FilmCrewTool(BaseTool):
             if resolve_err:
                 return ToolResult(success=False, error=resolve_err)
             settings["video_model"] = picked
+            asked, asked_err = _asked_video_choices(loras, text_encoder)
+            if not asked_err and asked:
+                from backend.services.film_render_plan import store_video_choices
+                asked_err = store_video_choices(settings, asked)
+            if not asked_err and _flag(lip_sync):
+                from backend.api.production_api import _store_lip_sync
+                asked_err = _store_lip_sync(settings, {"lip_sync": True})
+            if not asked_err:
+                still_loras, asked_err = _asked_image_loras(image_loras)
+                if not asked_err and still_loras:
+                    from backend.services.film_render_plan import store_image_loras
+                    asked_err = store_image_loras(settings, {"image_loras": still_loras}, {})
+            if asked_err:
+                return ToolResult(success=False, error=asked_err)
             comfyui_note = _comfyui_note(picked)
 
             first = next((ln.strip() for ln in script_text.splitlines() if ln.strip()), "Film Crew")
@@ -620,6 +739,10 @@ class FilmCrewTool(BaseTool):
                     "stage": prod.current_stage,
                     "studio_url": studio,
                     "video_model": picked,
+                    "video_adapters": settings.get("video_adapters") or [],
+                    "video_text_encoder": settings.get("video_text_encoder"),
+                    "lip_sync": bool(settings.get("lip_sync")),
+                    "image_loras": settings.get("image_loras") or [],
                     "rendered": False,
                     "screenwriter_started": started,
                     "dispatch_error": dispatch_err,
