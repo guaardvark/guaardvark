@@ -17,6 +17,7 @@ import {
 } from "@mui/material";
 import BatchLibraryGrid from "../BatchLibraryGrid";
 import QualityFlagsPill from "../QualityFlagsPill";
+import LipSyncPill from "../LipSyncPill";
 import VlmReviewPill from "../VlmReviewPill";
 import ColourMatchPill from "../ColourMatchPill";
 import KeyframeMatchPill from "../KeyframeMatchPill";
@@ -362,6 +363,7 @@ function OpenBatch({
                   <KeyframeMatchPill quality={res.metadata?.quality} />
                   <ColourMatchPill quality={res.metadata?.quality} />
                   <QualityFlagsPill quality={res.metadata?.quality} />
+                  <LipSyncPill record={res.metadata?.lip_sync} />
                   <Box sx={{ flex: 1 }} />
                   {videoUrl && (
                     <ToolIcon title={t("videoGenerator.menu.play")} onClick={() => openResultPlayer(res, idx, videoUrl)}>

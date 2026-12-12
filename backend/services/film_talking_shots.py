@@ -17,7 +17,7 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 from backend.services.music_video_performance import FAST_PROFILE, PERFORMANCE_MODEL
 
@@ -118,13 +118,17 @@ def _video_size(path: str) -> Optional[tuple]:
 class TalkingShotGenerator:
     """Renders one talking shot (the Editor's TalkingGenerator protocol)."""
 
-    def __init__(self, settings: Optional[dict] = None, model: str = TALKING_MODEL):
+    def __init__(self, settings: Optional[dict] = None, model: str = TALKING_MODEL,
+                 metadata: Optional[dict] = None):
+        """``metadata`` goes on every render request (a batch's ids, so its
+        progress and cancel reach the render)."""
         from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
         self.model = model
         self.settings = dict(settings or {})
         self.entry = VIDEO_MODEL_REGISTRY.get(model) or {}
         self.fps = int(self.entry.get("native_fps") or 16)
         self.canvas = clip_canvas(self.settings)
+        self.metadata = dict(metadata or {})
         # Output path -> the lip-sync record of the clip written there.
         self.lip_sync_records: dict = {}
 
@@ -132,6 +136,11 @@ class TalkingShotGenerator:
         single = int(self.entry.get("max_frames") or 81)
         spec = self.entry.get("long_take") or {}
         return max(single, int(spec.get("max_frames") or single)) if spec.get("extend") else single
+
+    def max_voice_s(self) -> float:
+        """The longest voice a clip can cover, after the pre-roll and the tail."""
+        frames = self._max_frames()
+        return (frames - (frames - 1) % 4) / float(self.fps) - PREROLL_S - TAIL_S
 
     def _speed_profile(self) -> Optional[str]:
         """Lightning when its LoRA is installed, as a new music video's singer
@@ -142,12 +151,19 @@ class TalkingShotGenerator:
 
     def talking_clip(self, *, image_path: str, prompt: str, voice_path: str, duration_seconds: float,
                      output_path: str, character_name: Optional[str] = None, line: Optional[str] = None,
-                     adapters: Optional[list] = None, like_clip: Optional[str] = None) -> str:
+                     adapters: Optional[list] = None, like_clip: Optional[str] = None,
+                     seed: Optional[int] = None, with_voice: bool = False, work_dir: Optional[str] = None,
+                     cancelled: Optional[Callable[[], bool]] = None) -> str:
         """Render the shot speaking ``voice_path`` and write it to ``output_path``.
 
         ``adapters`` is the shot's own LoRA list (None: the production's).
         ``like_clip`` is a clip of the same film; the result is scaled to its
-        size when the two differ, so the cut joins without a resize."""
+        size when the two differ, so the cut joins without a resize.
+        ``seed`` is the first render's seed (None: random). ``with_voice`` lays
+        the voice on the clip; without it the clip is silent, for a mix that
+        lays the line itself. ``work_dir`` takes the renders and the padded
+        voice (default: beside the clip). ``cancelled`` is asked before each
+        further render of a checked shot."""
         from backend.services import video_adapter_choices
         from backend.services.comfyui_video_generator import (
             VideoGenerationRequest, get_video_generator, resolve_generated_video_path,
@@ -164,7 +180,9 @@ class TalkingShotGenerator:
         out = Path(output_path)
         out.parent.mkdir(parents=True, exist_ok=True)
         line_s = probe_duration(voice_path)
-        guide = str(out.with_name(f"{out.stem}_voice.wav"))
+        work = Path(work_dir) if work_dir else out.parent
+        work.mkdir(parents=True, exist_ok=True)
+        guide = str(work / f"{out.stem}_voice.wav")
         delay_ms = int(PREROLL_S * 1000)
         profile = self._speed_profile()
         choice = video_adapter_choices.effective(self.settings, self.model, adapters)
@@ -173,7 +191,9 @@ class TalkingShotGenerator:
         for attempt in range(tries):
             # The first try is the usual render. A later one names its seed and
             # renders spare footage, so a late mouth can be trimmed into place.
-            seed = (int.from_bytes(os.urandom(4), "big") & 0x7FFFFFFF) if attempt else None
+            if attempt and cancelled is not None and cancelled():
+                raise RuntimeError(render_failed("Talking shot", RenderErrorKind.CANCELLED, None))
+            try_seed = (int.from_bytes(os.urandom(4), "big") & 0x7FFFFFFF) if attempt else seed
             frames = talking_frames(line_s, duration_seconds, fps=self.fps, max_frames=self._max_frames(),
                                     spare_s=lip_sync_score.CHECK_POSTROLL_S if attempt else 0.0)
             # A continuous take reads the voice one whole pass at a time.
@@ -195,11 +215,11 @@ class TalkingShotGenerator:
                 height=self.canvas[1],
                 num_inference_steps=int(self.entry.get("default_steps") or 20),
                 speed_profile=profile,
-                seed=seed,
+                seed=try_seed,
                 enhance_prompt=False,
-                output_dir=out.parent,
+                output_dir=work,
                 guides=[{"kind": "audio", "path": guide, "frame_idx": 0, "seek_s": 0.0, "duration_s": voice_s}],
-                metadata={"image_path": image_path, "source": "film_crew"},
+                metadata={"source": "film_crew", **self.metadata, "image_path": image_path},
                 **choice,
             )
             result = get_video_generator().generate_video(req)
@@ -214,7 +234,7 @@ class TalkingShotGenerator:
                 raise RuntimeError(render_failed(
                     "Talking shot", result.error_kind or (RenderErrorKind.OUTPUT_MISSING if result.success else None),
                     result.error))
-            rendered = resolve_generated_video_path(result, out.parent)
+            rendered = resolve_generated_video_path(result, work)
             record = None
             try:
                 record = lip_sync_score.judge(
@@ -224,8 +244,8 @@ class TalkingShotGenerator:
                 logger.warning("talking shot: lip-sync score unavailable for %s: %s", rendered, e)
             if record is not None:
                 record["checked"] = check
-                if seed is not None:
-                    record["seed"] = seed
+                if try_seed is not None:
+                    record["seed"] = try_seed
                 logger.info("talking shot %s, try %d of %d: %s", out.name, attempt + 1, tries,
                             lip_sync_score.describe(record))
             if best is None or lip_sync_score.better(record, best[1]):
@@ -244,7 +264,10 @@ class TalkingShotGenerator:
         size, want = _video_size(str(rendered)), (_video_size(like_clip) if like_clip else None)
         scale = ["-vf", f"scale={want[0]}:{want[1]}"] if want and size and want != size else []
         trimmed = out.with_name(f"{out.stem}_trimmed.mp4")
-        _ffmpeg(["-ss", f"{max(0.0, PREROLL_S + correction_s):.3f}", "-i", str(rendered), *scale, "-an",
-                 "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "17", str(trimmed)])
+        # The voice starts on the trimmed clip's first frame and ends with the picture.
+        sound = (["-i", voice_path, "-map", "0:v:0", "-map", "1:a:0", "-af", "apad", "-shortest",
+                  "-c:a", "aac", "-b:a", "192k"] if with_voice else ["-an"])
+        _ffmpeg(["-ss", f"{max(0.0, PREROLL_S + correction_s):.3f}", "-i", str(rendered), *sound[:2], *scale,
+                 *sound[2:], "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "17", str(trimmed)])
         shutil.move(str(trimmed), str(out))
         return str(out)

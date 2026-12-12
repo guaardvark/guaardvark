@@ -143,6 +143,11 @@ ITEM_METADATA_KEYS = ("ref_images", "ref_videos", "ref_audios")
 # clip graph reads from each clip's request metadata. An item's own value wins.
 BATCH_RENDER_OPTIONS = ("upscale", "teacache_threshold", "feta_weight", "steps_explicit")
 
+# Batch metadata flag: each clip is a start image speaking its voice guide,
+# rendered by the talking model (film_talking_shots). Also the key of the
+# lip-sync record on each result's metadata.
+LIP_SYNC_OPTION = "lip_sync"
+
 
 def _finished_results(raw_results, item_ids, batch_dir) -> List["BatchVideoResult"]:
     """Successful results from a batch's saved metadata whose clip file still
@@ -1161,6 +1166,56 @@ class BatchVideoGenerator:
         result.metadata["render_attempts"] = attempts
         return result
 
+    def _render_lip_sync_item(self, item, batch_request, meta: Dict, batch_dir: Path,
+                              cancel_event) -> BatchVideoResult:
+        """One clip whose lips follow the item's voice guide, rendered as Film
+        Crew renders a talking shot (film_talking_shots): the voice is laid on
+        the clip and its lip-sync record goes on the result. Raises when the
+        clip cannot be rendered."""
+        from backend.services import film_talking_shots as talking
+        from backend.services import lip_sync_score
+        from backend.services import video_adapter_choices
+
+        voice = next((g.get("path") for g in (item.guides or [])
+                      if isinstance(g, dict) and g.get("kind") == "audio" and g.get("path")), None)
+        if not item.image_path or not voice:
+            raise RuntimeError("Lip sync needs a start image and a voice clip.")
+        batch_meta = batch_request.metadata or {}
+        generator = talking.TalkingShotGenerator(
+            {talking.LIP_SYNC_CHECK_KEY: bool(batch_meta.get(talking.LIP_SYNC_CHECK_KEY)),
+             video_adapter_choices.ENCODER_KEY: batch_request.text_encoder},
+            metadata={k: meta[k] for k in ("item_id", "batch_id", "comfy_owner", "batch_controlled") if k in meta},
+        )
+        item_dir = Path(batch_dir) / item.id
+        out = item_dir / "videos" / f"lip_sync_{item.id[:8]}.mp4"
+        work = item_dir / "lip_sync_work"
+        seed = batch_request.seed
+        if seed is None:
+            seed = int.from_bytes(os.urandom(4), "big") & 0x7FFFFFFF
+        try:
+            generator.talking_clip(
+                image_path=item.image_path, prompt=item.prompt or "", voice_path=voice, duration_seconds=0.0,
+                output_path=str(out), adapters=list(batch_request.adapters or []), seed=seed, with_voice=True,
+                work_dir=str(work), cancelled=(cancel_event.is_set if cancel_event is not None else None),
+            )
+        finally:
+            # The renders the clip was cut from, and the ones a check passed over.
+            shutil.rmtree(work, ignore_errors=True)
+        record = generator.lip_sync_records.get(str(out))
+        thumb = item_dir / "thumbnails" / f"{out.stem}_thumb.jpg"
+        result_meta = {k: v for k, v in meta.items() if k in ("source", "image_path", "item_id", "batch_id",
+                                                              "caption", "caption_empty")}
+        result_meta["seed"] = (record or {}).get("seed", seed)
+        result_meta[LIP_SYNC_OPTION] = record or {
+            "state": lip_sync_score.NOT_SCORED, "checked": bool(batch_meta.get(talking.LIP_SYNC_CHECK_KEY)),
+            "reason": "the lip-sync score could not be made for this clip"}
+        rel = str(out.relative_to(batch_dir))
+        return BatchVideoResult(
+            item_id=item.id, success=True, video_path=rel, frame_paths=[rel],
+            thumbnail_path=str(thumb.relative_to(batch_dir)) if self._extract_thumbnail(out, thumb) else None,
+            metadata=result_meta,
+        )
+
     @staticmethod
     def _to_i2v_model(model: Optional[str]) -> str:
         """The model that animates the cinematic keyframe.
@@ -1690,6 +1745,11 @@ class BatchVideoGenerator:
                                 logger.info("I2V auto-caption for %s: %s", item.id, item.prompt[:120])
 
                         self._set_stage(status, "generate", current_item=item.id)
+                        if batch_meta.get(LIP_SYNC_OPTION):
+                            br = self._render_lip_sync_item(item, batch_request, meta, batch_dir, cancel_event)
+                            self._set_stage(status, "post", current_item=item.id, save=False)
+                            self._attach_quality_metrics(br, video_path=str(batch_dir / br.video_path))
+                            return (br, 1, 0, False)
                         gen_request = VideoGenerationRequest(
                             prompt=item.prompt or "",
                             negative_prompt=batch_request.negative_prompt,

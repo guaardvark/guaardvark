@@ -35,8 +35,11 @@ export function lipSyncBlock(t, rows, videoModel, aspectRatio) {
  * @param {function} [onInstalled]   reload the rows after the install dialog closes
  * @param {string} [videoModel]      the model the production's clips render with
  * @param {string} [aspectRatio]     the production's frame shape ("" = 16:9)
+ * @param {string} [hintKey]         locale key of the line under the switch; it is given {{model}}
  */
-const LipSyncSwitch = ({ on, onChange, rows, onInstalled, videoModel, aspectRatio, disabled = false }) => {
+const LipSyncSwitch = ({
+  on, onChange, rows, onInstalled, videoModel, aspectRatio, disabled = false, hintKey = 'filmCrew.render.lipSyncHint',
+}) => {
   const { t } = useUiTranslation();
   const [modelsOpen, setModelsOpen] = useState(false);
   const talking = (rows || []).find((m) => m.id === TALKING_MODEL_ID);
@@ -63,7 +66,7 @@ const LipSyncSwitch = ({ on, onChange, rows, onInstalled, videoModel, aspectRati
         )}
       </Box>
       <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-        {blocked || t('filmCrew.render.lipSyncHint', { model: talking.name })}
+        {blocked || t(hintKey, { model: talking.name })}
       </Typography>
       {modelsOpen && (
         <React.Suspense fallback={null}>

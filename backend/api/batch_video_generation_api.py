@@ -486,6 +486,53 @@ def _last_frames(data, model_id: str):
     return frames, None
 
 
+def _lip_sync_asked(data) -> bool:
+    return str(data.get("lip_sync", "false")).lower() == "true"
+
+
+def _lip_sync_model(image_paths, guides):
+    """(the talking model, None) for a lip-sync request whose every start
+    image has a voice the model can cover, else (None, why)."""
+    from backend.services import film_talking_shots as talking
+    from backend.services.music_video_service import probe_duration
+
+    problem = talking.lip_sync_problem({})
+    if problem:
+        return None, problem
+    longest = talking.TalkingShotGenerator().max_voice_s()
+    for i in range(len(image_paths)):
+        per_item = guides[i] if i < len(guides) and isinstance(guides[i], list) else []
+        voice = next((g.get("path") for g in per_item
+                      if isinstance(g, dict) and g.get("kind") == "audio" and g.get("path")), None)
+        if not voice:
+            return None, "Lip sync needs a voice clip: pick, speak or upload one."
+        if not str(voice).lower().endswith(_REF_EXTENSIONS["audio"]):
+            return None, f"The voice clip is not an audio file: {Path(voice).name}."
+        try:
+            seconds = float(probe_duration(voice) or 0)
+        except Exception:  # noqa: BLE001 - an unreadable file is refused below
+            seconds = 0.0
+        if seconds <= 0:
+            return None, f"The voice clip could not be read: {Path(voice).name}."
+        if seconds > longest:
+            return None, (f"Lip sync covers up to {longest:.0f} s of voice in one clip; "
+                          f"{Path(voice).name} runs {seconds:.0f} s.")
+    return talking.TALKING_MODEL, None
+
+
+def _lip_sync_fields(data) -> dict:
+    """The request fields a lip-sync clip reads. Its size, length, steps and
+    speed are the talking model's own, so the page's clip settings are left out."""
+    kept = {k: data[k] for k in ("prompt", "seed", "adapters", "text_encoder", "ui_config") if k in data}
+    meta = data.get("metadata") if isinstance(data.get("metadata"), dict) else {}
+    kept["metadata"] = {
+        **({"display_name": meta["display_name"]} if meta.get("display_name") else {}),
+        "lip_sync": True,
+        "lip_sync_check": str(data.get("lip_sync_check", "false")).lower() == "true",
+    }
+    return kept
+
+
 @batch_video_bp.route("/generate/text", methods=["POST"])
 def generate_text_to_video_batch():
     """
@@ -582,12 +629,19 @@ def generate_image_to_video_batch():
         if guide_err:
             return _failure_response(guide_err)
 
-        model_id, resolve_err = _resolve_request_model(data, "i2v")
-        if resolve_err:
-            return _failure_response(resolve_err)
-        last_frame_paths, frame_err = _last_frames(data, model_id)
-        if frame_err:
-            return _failure_response(frame_err)
+        last_frame_paths = []
+        if _lip_sync_asked(data):
+            model_id, voice_err = _lip_sync_model(image_paths, guides)
+            if voice_err:
+                return _failure_response(voice_err)
+            data = _lip_sync_fields(data)
+        else:
+            model_id, resolve_err = _resolve_request_model(data, "i2v")
+            if resolve_err:
+                return _failure_response(resolve_err)
+            last_frame_paths, frame_err = _last_frames(data, model_id)
+            if frame_err:
+                return _failure_response(frame_err)
         ready, preflight_err = prepare_video_model(
             model_id, interpolation=_int_field(data, "interpolation_multiplier", 2))
         if not ready:

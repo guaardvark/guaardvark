@@ -44,6 +44,7 @@ import {
 import { comfyUiLink } from "../../../utils/comfyUiLink";
 import VideoGenEffectiveSettings from "../VideoGenEffectiveSettings";
 import SpeakLineDialog from "../SpeakLineDialog";
+import LipSyncSwitch from "../../filmcrew/LipSyncSwitch";
 import { VideoAdapterChips, VideoTextEncoderSelect } from "../VideoLoraPanel";
 import { Trans } from "../../../i18n";
 import { stripGlyph, composeCardSx } from "../videoGenPage";
@@ -157,13 +158,18 @@ function VideoSettingsCard({
   isUploadingAudioGuide,
   keyframeModel,
   keyframeModelOptions,
+  lipSync,
+  lipSyncActive,
+  lipSyncCheck,
   lowVramClampApplies,
   lowVramMode,
   model,
   modelCaps,
   modelMeta,
+  modelRows,
   motionPreset,
   offeredStyles,
+  onModelsChanged,
   postUpscale,
   profileSteps,
   promptControls,
@@ -184,6 +190,8 @@ function VideoSettingsCard({
   setHighConsistencyMode,
   setHighlightModelId,
   setKeyframeModel,
+  setLipSync,
+  setLipSyncCheck,
   setLowVramMode,
   setModel,
   setMotionPreset,
@@ -238,6 +246,55 @@ function VideoSettingsCard({
       label: glyph ? stripGlyph(preset.label) : preset.label,
       tooltip: preset.description,
     }));
+
+  // The voice a clip performs: an audio-in model's guide, or the voice of a lip-sync clip.
+  const audioPicker = (
+    <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
+      <FormControl size="small" fullWidth>
+        <InputLabel>{t("videoGenerator.finish.audioToPerform")}</InputLabel>
+        <Select
+          value={audioGuide?.path || ""}
+          onChange={(e) => {
+            if (audioGuide?.spoken && e.target.value === audioGuide.path) return;
+            const clip = voiceClips.find((c) => c.path === e.target.value);
+            setAudioGuide(clip ? { path: clip.path, name: clip.filename } : null);
+          }}
+          label={t("videoGenerator.finish.audioToPerform")}
+        >
+          <MenuItem value="">{t("videoGenerator.common.none")}</MenuItem>
+          {voiceClips.map((c) => (
+            <MenuItem key={c.id || c.path} value={c.path}>{c.filename}</MenuItem>
+          ))}
+          {audioGuide?.spoken && (
+            <MenuItem value={audioGuide.path}>{audioGuide.name}</MenuItem>
+          )}
+        </Select>
+      </FormControl>
+      <ActionButton tooltip={t("videoGenerator.speakLine.openTooltip")} onClick={() => setSpeakLineOpen(true)}>
+        {t("videoGenerator.speakLine.open")}
+      </ActionButton>
+      <ActionButton component="label" loading={isUploadingAudioGuide}>
+        {t("videoGenerator.finish.upload")}
+        <input
+          type="file"
+          accept="audio/*"
+          hidden
+          onChange={(e) => {
+            handleAudioGuideUpload(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+      </ActionButton>
+      <SpeakLineDialog
+        open={speakLineOpen}
+        onClose={() => setSpeakLineOpen(false)}
+        clipSeconds={!lipSyncActive && computedParams?.duration_frames && computedParams?.fps
+          ? computedParams.duration_frames / computedParams.fps : null}
+        guide={audioGuide}
+        onSpoken={setAudioGuide}
+      />
+    </Box>
+  );
 
   return (
     <Box sx={{ ...composeCardSx(controlsDisabled), gap: 2, p: 1.5 }}>
@@ -303,6 +360,31 @@ function VideoSettingsCard({
             </>
           )}
         </Line>
+        {inputMode === "image" && (
+          <>
+            <LipSyncSwitch
+              on={lipSync}
+              onChange={setLipSync}
+              rows={modelRows}
+              videoModel={model}
+              onInstalled={onModelsChanged}
+              hintKey="videoGenerator.lipSync.pageHint"
+            />
+            {lipSyncActive && (
+              <>
+                {audioPicker}
+                <Line>
+                  <SettingChip
+                    label={t("videoGenerator.lipSync.check")}
+                    on={lipSyncCheck}
+                    tooltip={t("videoGenerator.lipSync.checkHint")}
+                    onToggle={setLipSyncCheck}
+                  />
+                </Line>
+              </>
+            )}
+          </>
+        )}
         {inputMode !== "references" && (
           <>
             {storyboardMode && (
@@ -560,53 +642,7 @@ function VideoSettingsCard({
             />
           )}
         </Line>
-        {modelCaps?.audio_in && inputMode !== "references" && (
-          <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
-            <FormControl size="small" fullWidth>
-              <InputLabel>{t("videoGenerator.finish.audioToPerform")}</InputLabel>
-              <Select
-                value={audioGuide?.path || ""}
-                onChange={(e) => {
-                  if (audioGuide?.spoken && e.target.value === audioGuide.path) return;
-                  const clip = voiceClips.find((c) => c.path === e.target.value);
-                  setAudioGuide(clip ? { path: clip.path, name: clip.filename } : null);
-                }}
-                label={t("videoGenerator.finish.audioToPerform")}
-              >
-                <MenuItem value="">{t("videoGenerator.common.none")}</MenuItem>
-                {voiceClips.map((c) => (
-                  <MenuItem key={c.id || c.path} value={c.path}>{c.filename}</MenuItem>
-                ))}
-                {audioGuide?.spoken && (
-                  <MenuItem value={audioGuide.path}>{audioGuide.name}</MenuItem>
-                )}
-              </Select>
-            </FormControl>
-            <ActionButton tooltip={t("videoGenerator.speakLine.openTooltip")} onClick={() => setSpeakLineOpen(true)}>
-              {t("videoGenerator.speakLine.open")}
-            </ActionButton>
-            <ActionButton component="label" loading={isUploadingAudioGuide}>
-              {t("videoGenerator.finish.upload")}
-              <input
-                type="file"
-                accept="audio/*"
-                hidden
-                onChange={(e) => {
-                  handleAudioGuideUpload(e.target.files?.[0]);
-                  e.target.value = "";
-                }}
-              />
-            </ActionButton>
-            <SpeakLineDialog
-              open={speakLineOpen}
-              onClose={() => setSpeakLineOpen(false)}
-              clipSeconds={computedParams?.duration_frames && computedParams?.fps
-                ? computedParams.duration_frames / computedParams.fps : null}
-              guide={audioGuide}
-              onSpoken={setAudioGuide}
-            />
-          </Box>
-        )}
+        {modelCaps?.audio_in && !lipSyncActive && inputMode !== "references" && audioPicker}
         <Line>
           <Tooltip
             arrow
