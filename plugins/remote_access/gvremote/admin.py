@@ -1,12 +1,18 @@
 """The page and API for the person sitting at the machine.
 
-Listens on 127.0.0.1 only. A request is served only when it comes straight from
+Listens on loopback only. A request is served only when it comes straight from
 this machine: the peer is loopback, the Host header names localhost, and no
 proxy has forwarded it. That is what keeps the pairing QR code at the machine;
 the phone proxy and `tailscale serve` never route here. Calls that change or
 reveal anything also need the admin secret, which only this page (and the
 Guaardvark backend on this machine) can read, so another site open in the
 machine's browser cannot make them.
+
+The page itself is served on its own loopback address (config.PAGE_HOSTS), not
+127.0.0.1: tailscaled in userspace networking hands any tailnet device's
+connection to 127.0.0.1:<port>, peer loopback and Host whatever the device
+wrote, so neither check above can tell it from this machine there. On
+127.0.0.1 this service answers /health and sends GET / to the page.
 
 The page shows Guaardvark's Network Access and what it leaves open; Install,
 and the Tailscale actions that talk to Tailscale's servers, are refused with
@@ -41,11 +47,16 @@ _NEEDS_INTERNET = {"start": "start Tailscale", "login": "sign in to Tailscale",
                    "serve-on": "publish this machine on Tailscale", "logout": "sign out of Tailscale"}
 
 
-def at_this_machine(peer: Optional[str], host: Optional[str], headers, port: int) -> bool:
+def _url_host(host: str) -> str:
+    return f"[{host}]" if ":" in host else host
+
+
+def at_this_machine(peer: Optional[str], host: Optional[str], headers, port: int, page_host: str = "127.0.0.1") -> bool:
     """True only for a request made on this machine, directly to this service."""
     if not netinfo.is_loopback(peer):
         return False
-    if (host or "").lower() not in (f"127.0.0.1:{port}", f"localhost:{port}", f"[::1]:{port}"):
+    names = {"127.0.0.1", "localhost", "[::1]", _url_host(page_host)}
+    if (host or "").lower() not in {f"{n}:{port}" for n in names}:
         return False
     return not any(h in headers for h in _FORWARDED)
 
@@ -57,6 +68,8 @@ class Admin:
         self.ts = tailscale
         self.proxy = proxy
         self.secret = config.admin_secret(cfg)
+        # The loopback address the page and its API answer on (server._listen_for_page sets it).
+        self.page_host = "127.0.0.1"
         # Progress of Install or Update: kind is which, lines what it said.
         self._install: dict = {"state": "idle", "kind": "install", "lines": []}
         self._code: Optional[str] = None
@@ -86,11 +99,24 @@ class Admin:
         r.add_post("/admin/phones/{phone_id}/allow-code", self.allow_code)
         return app
 
+    @property
+    def page_url(self) -> str:
+        return f"http://{_url_host(self.page_host)}:{self.cfg.admin_port}/"
+
     @web.middleware
     async def _gate(self, request: web.Request, handler):
-        peer = (request.transport.get_extra_info("peername") or ("",))[0] if request.transport else ""
-        if not at_this_machine(peer, request.headers.get("Host"), request.headers, self.cfg.admin_port):
+        transport = request.transport
+        peer = (transport.get_extra_info("peername") or ("",))[0] if transport else ""
+        if not at_this_machine(peer, request.headers.get("Host"), request.headers, self.cfg.admin_port,
+                               self.page_host):
             return web.json_response({"error": AT_MACHINE_ONLY, "code": "at_machine_only"}, status=403)
+        door = netinfo.normalize((transport.get_extra_info("sockname") or ("",))[0] if transport else "")
+        if request.path != "/health" and door != netinfo.normalize(self.page_host):
+            # The 127.0.0.1 door, which a userspace tailscaled also reaches: no page, no secret.
+            if request.method == "GET" and request.path == "/":
+                raise web.HTTPFound(self.page_url, headers={"Cache-Control": "no-store"})
+            return web.json_response({"error": AT_MACHINE_ONLY, "code": "at_machine_only",
+                                      "page_url": self.page_url}, status=403)
         if request.path.startswith("/admin/"):
             given = request.headers.get(SECRET_HEADER, "")
             if not hmac.compare_digest(given.encode("utf-8"), self.secret.encode("utf-8")):
@@ -102,7 +128,7 @@ class Admin:
     # ── reads ────────────────────────────────────────────────────────────────
 
     async def health(self, request: web.Request) -> web.Response:
-        return web.json_response({"status": "ok", "service": "remote_access"})
+        return web.json_response({"status": "ok", "service": "remote_access", "page_url": self.page_url})
 
     async def page(self, request: web.Request) -> web.Response:
         html = _PAGE.read_text(encoding="utf-8").replace("__ADMIN_SECRET__", self.secret)

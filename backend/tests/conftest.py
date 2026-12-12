@@ -261,3 +261,15 @@ def _rife_installed_for_render_tests(request, monkeypatch):
     except Exception:
         return
     monkeypatch.setattr(video_model_registry, "interpolation_refusal", lambda multiplier: None)
+
+
+@pytest.fixture(autouse=True)
+def _loopback_host_check_off(monkeypatch):
+    """Run every test with the loopback Host check off unless it switches it on.
+
+    By default the check follows whether a userspace tailscaled runs on the
+    machine running the suite; pinned off, results do not depend on that.
+    Tests of the check set GUAARDVARK_LOOPBACK_HOST_CHECK themselves
+    (backend/tests/unit/test_loopback_host_check.py).
+    """
+    monkeypatch.setenv("GUAARDVARK_LOOPBACK_HOST_CHECK", "0")

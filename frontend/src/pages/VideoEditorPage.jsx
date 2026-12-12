@@ -167,9 +167,10 @@ const VideoEditorPage = () => {
   // lower) fill the room under the project bar, so every card is on screen.
   const [boardBox, setBoardBox] = useState(null);
   const boardHeight = useAvailableHeight(boardBox);
+  const boardRows = Math.max(layoutBottom(DEFAULT_VE_LAYOUT), layoutBottom(layout));
   const boardFit = fitRows(
     boardHeight - 2 * BOARD_BOX_PAD_PX,
-    Math.max(layoutBottom(DEFAULT_VE_LAYOUT), layoutBottom(layout)),
+    boardRows,
     gridSettings.CONTAINER_PADDING_PX * TILED.paddingScale,
     gridSettings.CARD_MARGIN_PX * TILED.marginScale,
   );
@@ -1007,6 +1008,8 @@ const VideoEditorPage = () => {
           width={gridWidth}
           grid={fittedGrid}
           spacing={TILED}
+          // A card dragged below the last row would add rows, and every card would shrink to fit them.
+          maxRows={boardFit ? boardRows : undefined}
           layout={layout}
           minimized={minimizedCards}
           stacking={stacking}

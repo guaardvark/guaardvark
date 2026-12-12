@@ -25,7 +25,7 @@ export const DRAG_CANCEL = "button, input, textarea, select, option, .non-dragga
  * Editor) instead of floating apart: near-zero gaps, and a bar slot that holds
  * the whole card frame's title bar.
  */
-export const TILED = { marginScale: 1 / 20, paddingScale: 1 / 10, barPx: 48 };
+export const TILED = { marginScale: 1 / 20, paddingScale: 1 / 10, barPx: CARD_BAR_PX + 8 };
 
 /**
  * @param {React.RefObject} containerRef  from useBoardWidth (not used with fitWidth)
@@ -135,6 +135,7 @@ const CardBoard = ({
 
   // The grid resets its items' inline styles; put the stacking order back.
   useEffect(() => {
+    stacking.lift?.(shown.filter((item) => minimized?.[item.i]).map((item) => item.i));
     stacking.reapply();
   });
 

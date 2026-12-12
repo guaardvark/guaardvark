@@ -25,7 +25,14 @@ import { toHexColor } from "../../utils/colorHex";
 import { useNavigate } from "react-router-dom";
 import useContextMenu from "../../hooks/useContextMenu";
 import EntityContextMenu from "../common/EntityContextMenu";
+import { useCardFrame } from "../board/useCardTabs";
+import { CARD_BAR_PX } from "../board/boardGeometry";
 import { useUiTranslation } from "../../i18n";
+
+// A body behind a tab fills the card and scrolls on its own.
+const TAB_PANEL_SX = { display: "flex", flexDirection: "column", flex: 1, minHeight: 0, height: "100%" };
+// Every tab stays mounted, so one that polls or holds a draft keeps going.
+const tabPanelSx = (shown) => ({ ...TAB_PANEL_SX, display: shown ? "flex" : "none" });
 
 // Page each dashboard card's title opens.
 const CARD_ROUTES = {
@@ -98,6 +105,11 @@ const DashboardCardWrapper = React.forwardRef(
     const routerNavigate = useNavigate();
     const clickState = useRef({ timeout: null, lastTime: 0, count: 0 });
     const menu = useContextMenu();
+    const tabMenu = useContextMenu();
+    // How the board shows this card: with other cards behind tabs of its own,
+    // or as the body of another card's tab (bare: no frame or bar).
+    const frame = useCardFrame();
+    const tabs = frame?.tabs;
     // Destructure known react-grid-layout props AND custom props
     // to prevent them from being spread onto the Paper component.
     const {
@@ -258,6 +270,7 @@ const DashboardCardWrapper = React.forwardRef(
         onCardColorChange && { label: t("dashboard.cardWrapper.changeColour"), onClick: openPicker },
         onCardColorChange && cardColor && { label: t("dashboard.cardWrapper.resetColour"), onClick: () => onCardColorChange(null) },
         onHideCard && { label: t("dashboard.cardWrapper.hideCard"), onClick: onHideCard },
+        ...(frame?.extraActions || []).map((action, idx) => (idx === 0 ? { ...action, dividerBefore: true } : action)),
         ...own.map((action, idx) => (idx === 0 ? { ...action, dividerBefore: true } : action)),
       ];
     };
@@ -265,7 +278,7 @@ const DashboardCardWrapper = React.forwardRef(
     // Conditionally render content based on isMinimized
     const cardContent = isMinimized && !keepMounted ? null : onCardColor(
       <>
-        {!isMinimized && <Divider sx={{ mb: 0.5 }} />}
+        {!isMinimized && <Divider sx={{ mb: 0.25 }} />}
         <Box
           sx={{
             flexGrow: 1,
@@ -278,10 +291,28 @@ const DashboardCardWrapper = React.forwardRef(
             color: getOppositeColor, // Use opposite color for better contrast
           }}
         >
-          {children}
+          {tabs ? (
+            <>
+              <Box hidden={frame.activeTab !== tabs[0].id} sx={tabPanelSx(frame.activeTab === tabs[0].id)}>
+                {children}
+              </Box>
+              {frame.panels.map((panel) => (
+                <Box key={panel.id} hidden={frame.activeTab !== panel.id} sx={tabPanelSx(frame.activeTab === panel.id)}>
+                  {panel.body}
+                </Box>
+              ))}
+            </>
+          ) : (
+            children
+          )}
         </Box>
       </>
     );
+
+    // Inside another card's tab the body is all there is.
+    if (frame?.bare) {
+      return <Box sx={TAB_PANEL_SX}>{children}</Box>;
+    }
 
     return (
       <>
@@ -332,8 +363,8 @@ const DashboardCardWrapper = React.forwardRef(
               justifyContent: "space-between",
               alignItems: "center",
               px: 1,
-              mb: isMinimized ? 0 : 1,
-              minHeight: "40px", // Ensure consistent header height
+              mb: isMinimized ? 0 : 0.25,
+              minHeight: `${CARD_BAR_PX}px`,
               cursor: "grab",
               userSelect: "none", // Prevent text selection on double-click
               outline: "none", // Remove focus outline
@@ -422,8 +453,59 @@ const DashboardCardWrapper = React.forwardRef(
               </Typography>
             )}
 
+            {/* Cards behind tabs: the tabs are the title. */}
+            {!onRename && tabs && (
+              <Box role="tablist" sx={{ display: "flex", alignItems: "center", gap: 0.25, minWidth: 0, overflowX: "auto", scrollbarWidth: "none" }}>
+                {tabs.map((tab) => {
+                  const selected = tab.id === frame.activeTab;
+                  return (
+                    <Box
+                      key={tab.id}
+                      component="button"
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      className="non-draggable"
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        frame.selectTab(tab.id);
+                        if (isMinimized) onToggleMinimize?.();
+                      }}
+                      onContextMenu={(e) => {
+                        e.stopPropagation();
+                        tabMenu.open(e, tab.id);
+                      }}
+                      sx={{
+                        flexShrink: 0,
+                        maxWidth: 160,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                        font: "inherit",
+                        fontSize: "0.7rem",
+                        fontWeight: selected ? 600 : 400,
+                        color: getOppositeColor,
+                        opacity: selected ? 1 : 0.6,
+                        background: "none",
+                        border: 0,
+                        borderBottom: "2px solid",
+                        borderColor: selected ? "primary.main" : "transparent",
+                        px: 0.75,
+                        py: 0.25,
+                        cursor: "pointer",
+                        "&:hover": { opacity: 1 },
+                      }}
+                    >
+                      {tab.label}
+                    </Box>
+                  );
+                })}
+              </Box>
+            )}
+
             {/* Otherwise a plain title; the card's page is in its right-click menu. */}
-            {!onRename && (
+            {!onRename && !tabs && (
               <Typography
                 variant="h6"
                 component="span"
@@ -545,6 +627,13 @@ const DashboardCardWrapper = React.forwardRef(
               anchorPosition={menu.anchorPosition}
               onClose={menu.close}
               actions={menu.isOpen ? buildMenuActions() : []}
+            />
+          )}
+          {tabs && (
+            <EntityContextMenu
+              anchorPosition={tabMenu.anchorPosition}
+              onClose={tabMenu.close}
+              actions={tabMenu.isOpen ? frame.tabActions(tabMenu.payload) : []}
             />
           )}
         </Paper>

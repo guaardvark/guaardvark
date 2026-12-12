@@ -186,6 +186,7 @@ def list_all():
                     # Aspect ratios a take is offered at, with the video sizes of each ("full", "draft", "quick").
                     "canvases": long_shot.canvases(),
                     "default_keyframe_model": long_shot.KEYFRAME_MODEL,
+                    "segment_model": long_shot.SEGMENT_MODEL,
                     "keyframe_models": choices["models"], "cast": choices["cast"]})
 
 

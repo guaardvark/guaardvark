@@ -24,7 +24,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from typing import Any
+from typing import Any, Optional
 
 log = logging.getLogger(__name__)
 
@@ -301,6 +301,241 @@ def _cut_brief(
     return out
 
 
+# --------------------------------------------------------------------------- continuity
+# The video's fixed cast and places, decided once before any shot is written.
+# Each shot names its subject and location by id; the sheet's wording is added
+# to the shot's picture prompt by continuity_suffix, so every keyframe of the
+# same person or place is described in the same words.
+SHEET_MAX_SUBJECTS = 3
+SHEET_MAX_LOCATIONS = 4
+_SHEET_TEXT_MAX_CHARS = 220
+# How many of the shots written so far a later batch is shown.
+PREVIOUS_SHOTS_SHOWN = 4
+
+_SHEET_SYSTEM = """You are the production designer of a music video. Before any shot is written you fix who and
+what the video shows, so every shot can show the same people in the same clothes in the same places.
+
+Answer with JSON only:
+{"subjects": [{"id": "S1", "look": "<who the camera sees: age, build, face, hair, under 20 words>",
+               "wardrobe": "<what they wear in this video, under 12 words>"}],
+ "locations": [{"id": "L1", "look": "<the place and the things in it that will be seen again, under 18 words>",
+                "time_of_day": "<like dusk, night, overcast noon>"}],
+ "palette": "<the colors that recur, under 10 words>"}
+
+Rules:
+- At most 3 subjects and at most 4 locations. Fewer is better: one or two people and two or three places make a
+  video that holds together. A video with no people has an empty subjects list.
+- Visual words only, as an image generator needs them. No names, no backstory, no plot.
+- "look" holds only what stays the same in every shot: no expression, emotion, pose or action.
+- When the guidance says a person's face is already fixed by a photo or an identity system, leave "look" empty
+  for that subject and write only the wardrobe.
+- Keep every person, creature, vehicle and object a supplied story names.
+- Do not mention music, the song or lyrics."""
+
+_REVIEW_SYSTEM = """You are the script supervisor of a music video. You are given the CONTINUITY SHEET (the video's
+fixed subjects and places) and a list of SHOTS. Each shot names its subject and its location by sheet id. The
+system adds the sheet's own description of that subject and place to the picture, so a shot's prompt must not
+describe them a second, different way. Correct the shots:
+
+1. A prompt that gives a sheet subject another face, hair, age, build or clothing than the sheet: take those words
+   out. Keep the pose, action, framing, camera and light.
+2. A prompt that shows some other person or place where the sheet's subject or location was meant: set the right
+   id and rewrite the prompt to match.
+3. A shot whose "subject" or "location" is missing or is not an id on the sheet: set it. "subject" is null for a
+   shot with no person in it. "face" is false only for a close-up of hands, feet, clothing or an object; it is true for
+   every other shot, wide shots and shots from behind included.
+4. Time of day and weather stay as the sheet gives them for that location.
+5. Keep each shot's own framing and action; never make two shots alike. Keep every index. Keep each prompt under
+   25 words, visual words only, no names.
+
+Answer with JSON only:
+{"shots": [{"index": <int>, "subject": "<id or null>", "location": "<id>", "face": <true or false>, "prompt": "..."}]}"""
+
+
+def _sheet_text(value: Any) -> str:
+    text = " ".join(str(value or "").split()).strip(" ,.;")
+    if len(text) > _SHEET_TEXT_MAX_CHARS:
+        text = text[:_SHEET_TEXT_MAX_CHARS].rsplit(" ", 1)[0]
+    return text
+
+
+def clean_continuity_sheet(data: Any) -> Optional[dict]:
+    """A model's sheet as ``{"subjects": [{id, look, wardrobe}], "locations":
+    [{id, look, time_of_day}], "palette"}`` with ids S1.. and L1.. in the order
+    given, or None when it names no usable subject or location."""
+    if not isinstance(data, dict):
+        return None
+    subjects, locations = [], []
+    for row in (data.get("subjects") if isinstance(data.get("subjects"), list) else [])[:SHEET_MAX_SUBJECTS]:
+        if not isinstance(row, dict):
+            continue
+        look, wardrobe = _sheet_text(row.get("look")), _sheet_text(row.get("wardrobe"))
+        if look or wardrobe:
+            subjects.append({"id": f"S{len(subjects) + 1}", "look": look, "wardrobe": wardrobe})
+    for row in (data.get("locations") if isinstance(data.get("locations"), list) else [])[:SHEET_MAX_LOCATIONS]:
+        if not isinstance(row, dict):
+            continue
+        look = _sheet_text(row.get("look"))
+        if look:
+            locations.append({"id": f"L{len(locations) + 1}", "look": look,
+                              "time_of_day": _sheet_text(row.get("time_of_day"))})
+    if not subjects and not locations:
+        return None
+    return {"subjects": subjects, "locations": locations, "palette": _sheet_text(data.get("palette"))}
+
+
+def _shot_ids(value: Any, known: set) -> list[str]:
+    """The sheet ids a shot field names (one id, or a list of them), known ones only."""
+    raw = value if isinstance(value, (list, tuple)) else [value]
+    out = []
+    for item in raw:
+        text = str(item or "").strip().upper()
+        if text in known and text not in out:
+            out.append(text)
+    return out
+
+
+def _face_in_frame(value: Any) -> bool:
+    """A shot's ``face`` field; a shot that does not say shows the face."""
+    if isinstance(value, str):
+        return value.strip().lower() not in ("false", "no", "0", "none", "null")
+    return value is None or bool(value)
+
+
+def continuity_suffix(sheet: Optional[dict], subject: Any, location: Any, face: Any = True) -> str:
+    """The sheet's wording for a shot's subject(s) and location, as the comma
+    phrase added to that shot's picture prompt; "" when the shot names none.
+
+    A shot whose ``face`` is false (hands, feet, clothing, an object) gets the
+    wardrobe without the look. Measured 2026-12-12 on MOSS-Image, 1280x768: "close
+    up on the coat fabric" with the face and hair words appended rendered a
+    medium shot of the woman; with the wardrobe words alone it stayed a detail
+    shot in the same coat, dress and boots."""
+    if not sheet:
+        return ""
+    subjects = {r["id"]: r for r in sheet.get("subjects") or []}
+    locations = {r["id"]: r for r in sheet.get("locations") or []}
+    parts = []
+    for sid in _shot_ids(subject, set(subjects))[:2]:
+        row = subjects[sid]
+        wearing = f"wearing {row['wardrobe']}" if row.get("wardrobe") else ""
+        look = row.get("look") if _face_in_frame(face) else ""
+        parts.append(", ".join(x for x in (look, wearing) if x))
+    for lid in _shot_ids(location, set(locations))[:1]:
+        row = locations[lid]
+        parts.append(", ".join(x for x in (row.get("look"), row.get("time_of_day")) if x))
+    return ", ".join(x for x in parts if x)
+
+
+def _sheet_block(sheet: Optional[dict]) -> str:
+    """The sheet as the Director reads it, with what each shot must do with it."""
+    if not sheet:
+        return ""
+    return (
+        "\n\nCONTINUITY SHEET (the video's fixed subjects and places; the system adds each one's description to "
+        f"the picture of every shot that names it):\n{json.dumps(sheet)}\n"
+        'Every shot carries "subject": the sheet id of who it shows (null when no person is in the shot), '
+        '"location": the sheet id of where it is, and "face": false when the subject\'s face is not in the '
+        "picture (ONLY a close-up of hands, feet, clothing or an object); true for every other shot, wide shots and "
+        "shots from behind included. "
+        "Do NOT describe a sheet subject's face, hair, age, build or "
+        "clothes in shots[].prompt, and do not describe the place again: write what happens in THIS shot, the "
+        "pose and action, the framing, the camera and the light. Stay with one location for a run of shots "
+        "before moving to the next."
+    )
+
+
+def _previous_shots_block(shots: list[dict]) -> str:
+    """The last shots already written, so a later batch continues from them."""
+    recent = [s for s in shots if isinstance(s, dict) and s.get("prompt")][-PREVIOUS_SHOTS_SHOWN:]
+    if not recent:
+        return ""
+    rows = [{k: s.get(k) for k in ("index", "subject", "location", "face", "prompt") if s.get(k) is not None}
+            for s in recent]
+    return ("\n\nPREVIOUS SHOTS (already written, the cuts just before these; continue from them and do not "
+            f"repeat their framing):\n{json.dumps(rows)}")
+
+
+def _json_chat(*, ollama, model: str, system: str, user: str, num_predict: int, num_ctx: int | None,
+               temperature: float) -> Any:
+    """One JSON-mode chat for a continuity step; the parsed answer, or None."""
+    from backend.utils.ollama_resource_manager import think_payload
+    resp = ollama.chat(
+        model=model, format="json",
+        messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+        options={"temperature": temperature, "num_ctx": num_ctx or 8192, "num_predict": num_predict},
+        **think_payload(model),
+    )
+    try:
+        return json.loads(resp["message"]["content"])
+    except (ValueError, TypeError, KeyError):
+        return None
+
+
+def _plan_continuity_sheet(*, ollama, model: str, style_prompt: str, mode_instruction: str, guidance_block: str,
+                           treatment_block: str, num_ctx: int | None) -> Optional[dict]:
+    """Ask for the sheet. None on any failure; the Director then plans without one."""
+    user = (f"STYLE: {style_prompt}\n\n{mode_instruction}{guidance_block}{treatment_block}\n\n"
+            "TASK: Fix this video's subjects, locations and palette as the JSON described.")
+    try:
+        return clean_continuity_sheet(_json_chat(
+            ollama=ollama, model=model, system=_SHEET_SYSTEM, user=user, num_predict=1024, num_ctx=num_ctx,
+            temperature=0.6))
+    except Exception as e:  # noqa: BLE001 - the sheet is an addition; planning goes on without it
+        log.info("director continuity sheet unavailable (%s)", e)
+        return None
+
+
+def _review_batch(*, ollama, model: str, sheet: dict, shots: list[dict], previous: list[dict],
+                  style_prompt: str, num_ctx: int | None) -> Optional[list[dict]]:
+    """One script-supervisor pass over a batch of shots against the sheet.
+
+    Returns the shots with corrected ``subject``, ``location`` and ``prompt``
+    (the editing fields are the draft's), or None when the review is unusable:
+    a shot missing, an empty prompt, a prompt that is only the style, or more
+    repeated prompts than the draft had. The draft then stands."""
+    rows = [{"index": s.get("index"), "subject": s.get("subject"), "location": s.get("location"),
+             "face": _face_in_frame(s.get("face")), "prompt": s.get("prompt")} for s in shots]
+    user = (f"CONTINUITY SHEET:\n{json.dumps(sheet)}{_previous_shots_block(previous)}\n\n"
+            f"SHOTS ({len(rows)}):\n{json.dumps(rows)}\n\nReturn every shot, corrected where the rules ask for it.")
+    try:
+        data = _json_chat(ollama=ollama, model=model, system=_REVIEW_SYSTEM, user=user,
+                          num_predict=min(3072, 120 * len(rows) + 512), num_ctx=num_ctx, temperature=0.3)
+    except Exception as e:  # noqa: BLE001 - a review never fails the plan
+        log.info("director continuity review unavailable (%s)", e)
+        return None
+    fixed = data.get("shots") if isinstance(data, dict) else data
+    if not isinstance(fixed, list):
+        return None
+    by_index = {}
+    for row in fixed:
+        if isinstance(row, dict):
+            try:
+                by_index[int(row.get("index"))] = row
+            except (TypeError, ValueError):
+                continue
+    subject_ids = {r["id"] for r in sheet.get("subjects") or []}
+    location_ids = {r["id"] for r in sheet.get("locations") or []}
+    out = []
+    for draft in shots:
+        row = by_index.get(draft.get("index"))
+        prompt = " ".join(str((row or {}).get("prompt") or "").split())
+        if not prompt or _is_mostly_style(prompt, style_prompt):
+            return None
+        subject = _shot_ids(row.get("subject"), subject_ids)
+        location = _shot_ids(row.get("location"), location_ids)
+        out.append({**draft, "prompt": prompt,
+                    "face": _face_in_frame(row.get("face", draft.get("face"))),
+                    "subject": subject if subject or row.get("subject") is None else draft.get("subject"),
+                    "location": location[0] if location else draft.get("location")})
+
+    def _repeats(items: list[dict]) -> int:
+        texts = [" ".join(str(i.get("prompt") or "").lower().split()) for i in items]
+        return len(texts) - len(set(texts))
+
+    return out if _repeats(out) <= _repeats(shots) else None
+
+
 def _director_options(batch_len: int, *, rich: bool, sampling: dict | None = None,
                       num_ctx_override: int | None = None) -> dict:
     """Single source of truth for the Ollama sampling/window options per Director call.
@@ -418,12 +653,13 @@ def generate_scene_prompts(
 def _build_rich_user(
     style_prompt: str, cuts_json: str, b: int, n_total: int,
     mode_instruction: str, guidance_block: str, treatment_block: str, story_block: str = "",
+    sheet_block: str = "",
 ) -> str:
     """The full TASK prompt: treatment + distinct per-cut shots for the first batch."""
     return (
         f"STYLE: {style_prompt}\n\n"
         f"CUTS ({b} of {n_total} total):\n{cuts_json}\n\n"
-        f"{mode_instruction}{guidance_block}{treatment_block}{story_block}\n\n"
+        f"{mode_instruction}{guidance_block}{treatment_block}{sheet_block}{story_block}\n\n"
         "TASK:\n"
         "1. Produce (or lightly refine) the top-level 'treatment' field using the provided user treatment as the main source. This field can contain the full dreamlike story and artistic directives. The treatment covers the WHOLE video, not just these cuts.\n"
         "2. For the 'shots' array: Create **one completely unique visual prompt for each individual cut** in the CUTS list above.\n"
@@ -442,10 +678,15 @@ def _build_rich_user(
 def _build_shots_only_user(
     style_prompt: str, cuts_json: str, b: int, n_total: int,
     mode_instruction: str, guidance_block: str, treatment_block: str,
-    treatment_context: str | None, story_block: str = "",
+    treatment_context: str | None, story_block: str = "", sheet_block: str = "", previous_block: str = "",
 ) -> str:
     """The lean TASK prompt: distinct per-cut shots only, fed the already-written treatment
-    as read-only continuity context. Used for every batch after the first and for recovery."""
+    as read-only continuity context. Used for every batch after the first and for recovery.
+
+    ``sheet_block`` and ``previous_block`` add the continuity sheet and the shots just before these."""
+    shot_shape = '{"index": <the cut index from the CUTS list>, "prompt": "pure visual for that cut ..."'
+    if sheet_block:
+        shot_shape += ', "subject": "<sheet id or null>", "location": "<sheet id>", "face": <true or false>'
     tctx = ""
     if treatment_context and treatment_context.strip():
         tctx = (
@@ -456,9 +697,9 @@ def _build_shots_only_user(
     return (
         f"STYLE: {style_prompt}\n\n"
         f"CUTS ({b} of {n_total} total):\n{cuts_json}\n\n"
-        f"{mode_instruction}{guidance_block}{treatment_block}{tctx}{story_block}\n\n"
+        f"{mode_instruction}{guidance_block}{treatment_block}{tctx}{sheet_block}{previous_block}{story_block}\n\n"
         "TASK: Return ONLY this exact JSON shape (one entry per cut). Use the EXACT 'index' value from each CUTS entry above — DO NOT renumber from zero:\n"
-        '{"shots": [{"index": <the cut index from the CUTS list>, "prompt": "pure visual for that cut ..."}, ...]}\n'
+        f'{{"shots": [{shot_shape}}}, ...]}}\n'
         "CRITICAL: Every shots[].prompt MUST be visually DISTINCT from all others AND MUST NOT BE A COPY (or near-copy) OF THE STYLE TEXT. "
         "The STYLE is the global look and will be appended by the system; your shots[].prompt is ONLY the varying subject/framing/lighting/motion/atmosphere specific to THIS cut's energy and place in the arc. "
         "Vary framing, angle, density, motion implication, lighting, and color according to the mode instruction, the cut's energy, and its position in the arc/treatment. "
@@ -519,8 +760,13 @@ def _generate_shots_for_batch(
     num_ctx: int | None = None,
     song_s: float | None = None,
     story_beats: list[str] | None = None,
+    sheet: Optional[dict] = None,
+    previous_shots: Optional[list] = None,
 ) -> dict:
     """Generate per-shot prompts for ONE batch of cuts.
+
+    ``sheet`` is the video's continuity sheet (each shot then names its subject and location);
+    ``previous_shots`` are the shots already written, the last of which a later batch is shown.
 
     Returns ``{"prompts": {global_index: prompt}, "shots": [...], "treatment": str|None,
     "raw_head": str|None}``. Never raises — on any failure returns empty maps so the caller's
@@ -537,13 +783,15 @@ def _generate_shots_for_batch(
         cut_subset, max_stretch=max_stretch, fill_method=fill_method, song_s=song_s, story_beats=story_beats,
     ))
     story_block = _batch_story_block(cut_subset, song_s or 0.0, story_beats or [])
+    sheet_block = _sheet_block(sheet)
+    previous_block = _previous_shots_block(previous_shots or [])
     try:
         if rich:
             system = _SYSTEM
-            user = _build_rich_user(style_prompt, cuts_json, b, n_total, mode_instruction, guidance_block, treatment_block, story_block)
+            user = _build_rich_user(style_prompt, cuts_json, b, n_total, mode_instruction, guidance_block, treatment_block, story_block, sheet_block)
         else:
             system = _SHOTS_ONLY_SYSTEM
-            user = _build_shots_only_user(style_prompt, cuts_json, b, n_total, mode_instruction, guidance_block, treatment_block, treatment_context, story_block)
+            user = _build_shots_only_user(style_prompt, cuts_json, b, n_total, mode_instruction, guidance_block, treatment_block, treatment_context, story_block, sheet_block, previous_block)
         data, content = _director_chat(ollama=ollama, model=model, system=system, user=user, batch_len=b, rich=rich, sampling=sampling, num_ctx=num_ctx)
         prompts_map = data.get("prompts", {}) or {}
         treatment = data.get("treatment")
@@ -552,7 +800,7 @@ def _generate_shots_for_batch(
         # Recovery: nothing parsed — try once more with the lean shots-only contract.
         if not prompts_map:
             try:
-                rec_user = _build_shots_only_user(style_prompt, cuts_json, b, n_total, mode_instruction, guidance_block, treatment_block, treatment_context, story_block)
+                rec_user = _build_shots_only_user(style_prompt, cuts_json, b, n_total, mode_instruction, guidance_block, treatment_block, treatment_context, story_block, sheet_block, previous_block)
                 data2, _ = _director_chat(ollama=ollama, model=model, system=_SHOTS_ONLY_SYSTEM, user=rec_user, batch_len=b, rich=False, sampling=sampling, num_ctx=num_ctx)
                 if data2.get("prompts"):
                     prompts_map = data2.get("prompts", {})
@@ -661,6 +909,14 @@ def _generate_storyline_and_prompts(
             model, n, len(batches), DIRECTOR_BATCH_SIZE, bool(user_treatment),
         )
 
+        sheet = _plan_continuity_sheet(
+            ollama=ollama, model=model, style_prompt=style_prompt, mode_instruction=mode_instruction,
+            guidance_block=guidance_block, treatment_block=treatment_block, num_ctx=_director_num_ctx)
+        subject_ids = {r["id"] for r in (sheet or {}).get("subjects") or []}
+        location_ids = {r["id"] for r in (sheet or {}).get("locations") or []}
+        reviewed_batches = 0
+        log.info("director continuity sheet: %s", json.dumps(sheet) if sheet else "none (planning without one)")
+
         prompts_map: dict[int, str] = {}
         merged_shots: list = []
         treatment: str | None = None
@@ -685,13 +941,30 @@ def _generate_storyline_and_prompts(
                 num_ctx=_director_num_ctx,
                 song_s=song_s,
                 story_beats=story_beats,
+                sheet=sheet,
+                previous_shots=merged_shots,
             )
             if bi == 0 and res.get("treatment"):
                 treatment = res.get("treatment")
             batch_prompts = res.get("prompts") or {}
             if batch_prompts:
+                batch_shots = [s for s in (res.get("shots") or []) if isinstance(s, dict)]
+                if sheet and batch_shots:
+                    for shot in batch_shots:
+                        shot["subject"] = _shot_ids(shot.get("subject"), subject_ids)
+                        shot["location"] = (_shot_ids(shot.get("location"), location_ids) or [None])[0]
+                        shot["face"] = _face_in_frame(shot.get("face"))
+                    reviewed = _review_batch(
+                        ollama=ollama, model=model, sheet=sheet, shots=batch_shots, previous=merged_shots,
+                        style_prompt=style_prompt, num_ctx=_director_num_ctx)
+                    if reviewed is None:
+                        log.info("director continuity review unusable for batch %d; keeping its draft shots", bi)
+                    else:
+                        reviewed_batches += 1
+                        batch_shots = reviewed
+                        batch_prompts = {**batch_prompts, **{s["index"]: s["prompt"] for s in reviewed}}
                 prompts_map.update(batch_prompts)
-                merged_shots.extend(res.get("shots") or [])
+                merged_shots.extend(batch_shots)
             else:
                 failed_batches += 1
                 if res.get("raw_head"):
@@ -724,6 +997,7 @@ def _generate_storyline_and_prompts(
                 },
             }
 
+        shot_by_index = {s.get("index"): s for s in merged_shots}
         out: list[str] = []
         for c in cut_plan:
             scene = prompts_map.get(c["index"])
@@ -731,6 +1005,12 @@ def _generate_storyline_and_prompts(
             # per-shot prompt, treat it as empty variation so we don't do "style, style" on combine.
             if scene and _is_mostly_style(scene, style_prompt):
                 scene = None
+            if scene and sheet:
+                # The sheet's own words for who and where, the same in every shot that names them.
+                shot = shot_by_index.get(c["index"]) or {}
+                same = continuity_suffix(sheet, shot.get("subject"), shot.get("location"), shot.get("face"))
+                if same:
+                    scene = f"{scene.rstrip(', .')}, {same}"
             out.append(f"{scene}, {style_prompt}" if scene else style_prompt)
 
         # P0 guard (per approved story-arc plan): guarantee distinctness + energy responsiveness
@@ -750,6 +1030,8 @@ def _generate_storyline_and_prompts(
                      len(treatment), treatment[:300])
 
         result = {"prompts": out, "treatment": treatment, "shots": merged_shots}
+        if sheet:
+            result["continuity"] = {"sheet": sheet, "reviewed_batches": reviewed_batches, "batches": len(batches)}
         # Partial failure: some batches degraded to energy cues; surface it for the UI/diagnostics
         # so a half-mechanical result is visible rather than silently passing as a clean run.
         if failed_batches:
@@ -870,6 +1152,10 @@ def _parse_full_director_output(content: str, n: int) -> dict:
                         "transition_to_next": item.get("transition_to_next"),
                         "filter_preset": item.get("filter_preset"),
                     }
+                    # Continuity sheet ids, when the Director was given a sheet.
+                    for key in ("subject", "location", "face"):
+                        if item.get(key) is not None:
+                            shot_plan[key] = item.get(key)
                     result["shots"].append(shot_plan)
 
     # Final legacy fallback (covers bare list at top level etc.)

@@ -131,7 +131,8 @@
       "space": "Space",
       "enter": "Enter",
       "esc": "Esc",
-      "delete": "Delete"
+      "delete": "Delete",
+      "alt": "Alt"
     },
     "showShortcuts": "Show this keyboard shortcuts reference",
     "toggleFloatingChat": "Toggle the floating chat panel",
@@ -152,7 +153,8 @@
     "undo": "Undo the last timeline change",
     "removeOverlay": "Remove the selected text overlay",
     "title": "Keyboard shortcuts",
-    "close": "Close shortcuts"
+    "close": "Close shortcuts",
+    "switchLayout": "Switch the page's card layout, in Layout menu order"
   },
   "loading": {
     "remaining": "~{{seconds}}s remaining",

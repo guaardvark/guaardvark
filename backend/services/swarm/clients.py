@@ -190,6 +190,13 @@ class AudioFoundryClient:
         self._voice_records[written] = build_voice_record(voice, voice_id, meta)
         return written
 
+    def evict(self, intent: str) -> bool:
+        """Unload the plugin's model for ``intent`` ("voice", "music", "fx")
+        to free the card. True when one was unloaded."""
+        resp = requests.post(f"{self.base_url}/evict/{intent}", timeout=30)
+        resp.raise_for_status()
+        return bool(resp.json().get("unloaded"))
+
     def voice_record(self, output_path: str) -> dict | None:
         """Which voice spoke the line written to ``output_path``, and any fallback."""
         return self._voice_records.get(output_path)

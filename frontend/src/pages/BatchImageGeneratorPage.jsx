@@ -61,6 +61,7 @@ import {
   stripCopyCounter,
   syncSamplingControls,
 } from '../utils/batchImageSettings';
+import { imageLorasFor, usableImageLoras } from "../utils/imageLoras";
 import lazyWithReload from '../utils/lazyWithReload';
 import { withTriggerWords } from '../utils/loraTriggerWords';
 import {
@@ -385,7 +386,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
         setAutoRouterModels(Array.isArray(data.data.auto_models) ? data.data.auto_models : []);
         setUnavailableModels(data.data.unavailable_models || []);
         // A LoRA or encoder Commercial-safe models refuses is not offered; Manage models says why.
-        setUserAdapters((data.data.adapters || []).filter((a) => a.is_downloaded && !a.commercial_blocked));
+        setUserAdapters(usableImageLoras(data.data.adapters));
         setNotInstalledAdapterCount((data.data.adapters || []).filter((a) => !a.is_downloaded).length);
         setUserEncoders((data.data.encoders || []).filter((e) => e.is_downloaded && !e.commercial_blocked));
       }
@@ -441,7 +442,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   const controlsFamily = modelFamily(controlsModel);
   const loraFamily = loraFamilyFor(params.model, autoModel);
   const applicableAdapters = useMemo(
-    () => userAdapters.filter((a) => (a.applies_to || []).includes(loraFamily)),
+    () => imageLorasFor(userAdapters, loraFamily),
     [userAdapters, loraFamily],
   );
   // Installed text encoders for the selected model's family, grouped by slot.

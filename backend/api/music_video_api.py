@@ -63,10 +63,43 @@ def _shown_i2v_model(s: dict) -> str:
     )
 
 
+_fast_steps_cache: dict = {}
+
+
+def _fast_steps(model: str, s: dict) -> int | None:
+    """The steps a cut on ``model`` renders at when the video renders fast and
+    the model's Lightning LoRAs are installed (music_video_tasks._fast_profile);
+    None when it renders at its standard steps. Asked once a minute per model:
+    the estimate reads it for every finished cut on the box."""
+    import time as _time
+    from backend.services import music_video_performance as perf
+    if perf.render_speed(s) != "fast":
+        return None
+    at, steps = _fast_steps_cache.get(model, (0.0, None))
+    if _time.time() - at > 60:
+        steps = None
+        try:
+            from backend.services.video_model_registry import speed_profile_for
+            prof = speed_profile_for(model, perf.FAST_PROFILE)
+            if prof and prof.get("lora_installed") and prof.get("steps"):
+                steps = int(prof["steps"])
+        except Exception as e:  # noqa: BLE001 - an estimate never breaks the video's record
+            log.debug("music video estimate: fast profile of %s unavailable: %s", model, e)
+        _fast_steps_cache[model] = (_time.time(), steps)
+    return steps
+
+
 def _render_key(s: dict) -> tuple:
-    """What one cut's wall-clock depends on: model, steps (None: the default)
-    and i2v size."""
+    """What one cut's wall-clock depends on: model, steps (None: the default;
+    the Lightning steps on a fast video) and i2v size."""
     from backend.tasks.music_video_tasks import DEFAULT_I2V_WIDTH, DEFAULT_I2V_HEIGHT
+    fast = _fast_steps(_shown_i2v_model(s), s)
+    if fast:
+        try:
+            return (_shown_i2v_model(s), fast, int(s.get("i2v_width") or DEFAULT_I2V_WIDTH),
+                    int(s.get("i2v_height") or DEFAULT_I2V_HEIGHT))
+        except (TypeError, ValueError):
+            return (_shown_i2v_model(s), fast, DEFAULT_I2V_WIDTH, DEFAULT_I2V_HEIGHT)
     try:
         steps = int(s["i2v_steps"]) if s.get("i2v_steps") else None
         width = int(s.get("i2v_width") or DEFAULT_I2V_WIDTH)
@@ -83,9 +116,10 @@ def _sings(clip: dict, s: dict) -> bool:
 def _singing_render_key(s: dict) -> tuple:
     """What one singing cut's wall-clock depends on (music_video_performance)."""
     from backend.services.music_video_performance import PERFORMANCE_DEFAULTS as d
+    model = s.get("performance_model") or d["performance_model"]
     try:
-        return (s.get("performance_model") or d["performance_model"],
-                int(s.get("performance_steps") or d["performance_steps"]),
+        return (model,
+                _fast_steps(model, s) or int(s.get("performance_steps") or d["performance_steps"]),
                 int(s.get("performance_width") or d["performance_width"]),
                 int(s.get("performance_height") or d["performance_height"]))
     except (TypeError, ValueError):
@@ -118,6 +152,98 @@ def _singer_install_problem(settings: dict) -> str | None:
         name = VIDEO_MODEL_REGISTRY[model].get("name") or model
         return (f"Singer on camera needs {name}. Install it from Manage Video Models "
                 "(Install on the Music Video page does the same), then try again.")
+    return None
+
+
+def _clip_models(settings: dict) -> list:
+    """The video models a music video's cuts render with."""
+    from backend.services.music_video_performance import PERFORMANCE_MODEL
+    models = [_shown_i2v_model(settings)]
+    if settings.get("performance_enabled"):
+        models.append(settings.get("performance_model") or PERFORMANCE_MODEL)
+    return models
+
+
+def _store_video_choices(settings: dict, asked: dict) -> str | None:
+    """Check the LoRAs and text encoder ``asked`` names against the video's
+    models and write them into ``settings``. Returns why they cannot be used,
+    or None."""
+    from backend.services import video_adapter_choices as choices
+    adapters = asked.get(choices.ADAPTERS_KEY, settings.get(choices.ADAPTERS_KEY))
+    encoder = asked.get(choices.ENCODER_KEY, settings.get(choices.ENCODER_KEY))
+    problem = choices.problem(adapters, encoder, _clip_models(settings))
+    if problem:
+        return problem
+    choices.store(settings, adapters, encoder)
+    return None
+
+
+def _still_families(settings: dict, cut: dict | None = None) -> tuple[list, str | None]:
+    """(LoRA families the video's keyframes render on, None), or ([], why its
+    keyframes take no image LoRAs). The cast's base when the video has a cast,
+    else its keyframe model's family."""
+    from backend.services import image_lora_choices as choices
+    if settings.get("source_photos"):
+        return [], ("This video draws its keyframes from the photos it stars, "
+                    "so image LoRAs are not used on it.")
+    ids = settings.get("subject_ids") or []
+    if cut is not None and isinstance(cut.get("subject_ids"), list):
+        ids = cut["subject_ids"]
+    explicit = [p for key in ("loras", "lora_paths") for p in (settings.get(key) or []) if isinstance(p, str)]
+    if settings.get("use_lora_consistency") and (ids or explicit):
+        from backend.models import Subject
+        subjects = [sub for sub in (db.session.get(Subject, int(i)) for i in ids) if sub is not None]
+        family = choices.cast_family(subjects, explicit)
+        if family:
+            return [family], None
+    from backend.services.music_video_service import default_keyframe_model
+    model = settings.get("keyframe_model") or default_keyframe_model()
+    refusal = choices.keyframe_model_refusal(model)
+    if refusal:
+        return [], refusal
+    family = choices.model_lora_family(model)
+    return ([family] if family else []), None
+
+
+def _image_lora_problem(settings: dict, picks, cut: dict | None = None) -> str | None:
+    """Why ``picks`` cannot be the image LoRAs of this video's keyframes, or None."""
+    from backend.services import image_lora_choices as choices
+    try:
+        rows = choices.clean(picks)
+    except ValueError as e:
+        return str(e)
+    if not rows:
+        return None
+    families, refusal = _still_families(settings, cut)
+    return refusal or choices.problem(rows, families)
+
+
+def _store_lip_sync_settings(settings: dict, asked: dict) -> str | None:
+    """Store the pasted lyrics (``lyrics``) and the "Check lip sync" switch
+    (``lip_sync_check``) ``asked`` names. Returns why one cannot be used, or None."""
+    if "lyrics" in asked:
+        lyrics = asked.get("lyrics")
+        if lyrics in (None, ""):
+            settings.pop("lyrics", None)
+        elif not isinstance(lyrics, str):
+            return "lyrics must be text"
+        else:
+            from backend.services.music_video_lyrics import MAX_LYRICS_CHARS
+            if len(lyrics) > MAX_LYRICS_CHARS:
+                return f"lyrics can be at most {MAX_LYRICS_CHARS} characters"
+            if lyrics.strip():
+                settings["lyrics"] = lyrics.strip()
+            else:
+                settings.pop("lyrics", None)
+    if "lip_sync_check" in asked:
+        if asked.get("lip_sync_check"):
+            from backend.services import lip_sync_score
+            reason = lip_sync_score.unavailable_reason()
+            if reason:
+                return reason
+            settings["lip_sync_check"] = True
+        else:
+            settings.pop("lip_sync_check", None)
     return None
 
 
@@ -323,8 +449,14 @@ def _mv_dict(mv: MusicVideo) -> dict:
     out["use_lora_consistency"] = s.get("use_lora_consistency", False)
     out["keyframe_model"] = s.get("keyframe_model", "flux-schnell")
     out["i2v_model"] = _shown_i2v_model(s)
+    for key in ("video_adapters", "video_text_encoder", "image_loras", "lyrics", "lip_sync_check"):
+        if s.get(key):
+            out[key] = s[key]
+    if (s.get("sung_words") or {}).get("lyrics_match") is not None:
+        out["lyrics_match"] = s["sung_words"]["lyrics_match"]
     if s.get("performance_enabled"):
         out["performance_enabled"] = True
+        out["performance_model"] = _clip_models(s)[-1]
         out["performance_share"] = s.get("performance_share") or "some"
         out["vocal_stem"] = bool((s.get("vocal_stem") or {}).get("path"))
         out["singing_cuts"] = sum(1 for c in clips if c.get("kind") == "performance")
@@ -350,6 +482,10 @@ def _mv_dict(mv: MusicVideo) -> dict:
     # The UI (PlanViewer) can show a warning badge so the operator knows the arc is not fully active.
     if isinstance(s, dict) and s.get("director_diagnostics"):
         out["director_diagnostics"] = s.get("director_diagnostics")
+    # The subjects and places the Director fixed for the whole video, and how
+    # many of its batches the continuity review corrected.
+    if isinstance(s, dict) and isinstance(s.get("continuity"), dict):
+        out["continuity"] = s["continuity"]
     if s.get("source_photos"):
         out["source_photos"] = [n for n in s.get("source_photos") if mv_photos.resolve(n)]
         out["photo_person"] = s.get("photo_person")
@@ -396,7 +532,14 @@ def keyframe_models():
     """The keyframe models, whether each is installed here, and the one a new
     project opens on: the first installed one, in the order they are listed."""
     rows = keyframe_model_rows()
-    return jsonify({"success": True, "models": rows, "default": default_keyframe_model(rows)})
+    try:
+        from backend.services import lip_sync_score
+        lip_sync_block = lip_sync_score.unavailable_reason()
+    except Exception as e:  # noqa: BLE001 - the keyframe list is what the page came for
+        lip_sync_block = str(e)
+    return jsonify({"success": True, "models": rows, "default": default_keyframe_model(rows),
+                    # Why "Check lip sync" cannot be switched on here, or null.
+                    "lip_sync_check_unavailable": lip_sync_block})
 
 @bp.post("")
 def create():
@@ -449,6 +592,13 @@ def create():
     if resolve_err:
         return jsonify({"error": resolve_err}), 400
     settings["i2v_model"] = picked
+    choice_problem = (_store_video_choices(settings, settings)
+                      or _image_lora_problem(settings, settings.get("image_loras"))
+                      or _store_lip_sync_settings(settings, dict(settings)))
+    if choice_problem:
+        return jsonify({"error": choice_problem}), 400
+    from backend.services import image_lora_choices
+    image_lora_choices.store(settings, settings.get("image_loras"))
 
     if project_id in ("", None):
         project_id = None
@@ -596,9 +746,16 @@ def approve(mv_id):
 # A flagged cut waits for a person (video_consistency_metrics.QUALITY_FLAG_OUTCOME):
 # keep it, or render it again. Nothing re-renders on its own.
 
-def _held_cut(mv_id: int, idx: int):
+def _off_voice(cut: dict) -> bool:
+    """A rendered singing cut whose mouth the lip-sync score found off the voice."""
+    from backend.services.lip_sync_score import OFF_VOICE
+    return cut.get("status") == "done" and (cut.get("lip_sync") or {}).get("state") in OFF_VOICE
+
+
+def _held_cut(mv_id: int, idx: int, off_voice_too: bool = False):
     """(music video, a copy of its clips, the held cut, None), or Nones and an
-    error response when there is no such held cut."""
+    error response when there is no such held cut. ``off_voice_too`` also
+    accepts a rendered cut whose lip sync is off the voice."""
     import copy
     from backend.services.video_consistency_metrics import NEEDS_REVIEW
     mv = db.session.get(MusicVideo, mv_id)
@@ -608,7 +765,8 @@ def _held_cut(mv_id: int, idx: int):
     cut = next((c for c in clips if c.get("index") == idx), None)
     if cut is None:
         return None, None, None, (jsonify({"error": f"cut {idx} not found"}), 404)
-    if (cut.get("review") or {}).get("state") != NEEDS_REVIEW:
+    held = cut.get("status") == "done" and (cut.get("review") or {}).get("state") == NEEDS_REVIEW
+    if not (held or (off_voice_too and _off_voice(cut))):
         return None, None, None, (jsonify({"error": f"cut {idx} is not held for review"}), 409)
     return mv, clips, cut, None
 
@@ -665,19 +823,39 @@ def approve_held_cut(mv_id, idx):
 
 @bp.post("/<int:mv_id>/cut/<int:idx>/rerender")
 def rerender_held_cut(mv_id, idx):
-    """Render a held cut again; the new render is checked like the first."""
-    mv, clips, cut, err = _held_cut(mv_id, idx)
+    """Render a held cut again, or a singing cut whose lip sync is off the
+    voice; the new render is checked like the first and takes another seed.
+
+    While the video renders, the cut joins the queue. On a finished video the
+    one cut is rendered and the video assembled again; the earlier render
+    stays in the library and in the version saved here."""
+    mv, clips, cut, err = _held_cut(mv_id, idx, off_voice_too=True)
     if err:
         return err
-    if mv.current_stage != "generating":
-        return jsonify({"error": f"music_video is at stage '{mv.current_stage}', not generating"}), 409
-    was_idle = _generator_idle(mv)
+    finished = mv.current_stage == "complete" and not _is_busy(mv)
+    if mv.current_stage != "generating" and not finished:
+        return jsonify({"error": f"music_video is at stage '{mv.current_stage}', not generating or complete"}), 409
+    if (mv.status or "").startswith("failed"):
+        return jsonify({"error": "this video's render failed; use Edit & Re-render Changes to pick it up again"}), 409
+    if finished:
+        blocked = _assembly_blocked("render the cut again")
+        if blocked:
+            return blocked
+        _save_revision(mv, reason="rerender", label=f"Before re-rendering cut {idx}")
+    was_idle = finished or _generator_idle(mv)
     cut.update({
         "status": "pending", "clip_path": None, "quality": None, "review": None,
         "rerenders": int(cut.get("rerenders") or 0) + 1,
     })
+    cut.pop("lip_sync", None)
     mv.clips = clips
+    if finished:
+        mv.current_stage = "generating"
+        mv.status = "generating"
+        mv.error_blob = None
     db.session.commit()
+    if finished:
+        MusicVideoService(db.session).stamp_stage(mv_id, "generating")
     dispatch = _continue_generation(mv, was_idle)
     db.session.refresh(mv)
     return jsonify({**_mv_dict(mv), **dispatch})
@@ -722,7 +900,10 @@ def reassemble(mv_id):
 def update_plan(mv_id):
     """Accept operator edits to the per-cut prompts (and optionally global style).
 
-    Body: { "prompts": { "<index>": "new visual prompt text", ... }, "style_prompt"?: "..." }
+    Body: { "prompts": { "<index>": "new visual prompt text", ... }, "style_prompt"?: "...",
+            "video_adapters"?: [{"id", "strength"?}], "video_text_encoder"?: "<id>",
+            "image_loras"?: [{"id", "strength"?}], "lyrics"?: "<pasted lyrics>",
+            "lip_sync_check"?: bool }
     Only allowed while the video is parked at awaiting_approval (before any GPU work).
     The edited prompts will be used when generation starts.
     """
@@ -762,6 +943,47 @@ def update_plan(mv_id):
                     pass
 
     updated = svc.update_clip_prompts(mv_id, prompt_updates)
+
+    # The LoRAs and text encoder for the clips; cuts whose model they reach
+    # go stale by their input hash and render again on approval.
+    if "video_adapters" in body or "video_text_encoder" in body:
+        s = dict(mv.settings_json or {})
+        choice_problem = _store_video_choices(s, body)
+        if choice_problem:
+            return jsonify({"error": choice_problem}), 400
+        mv.settings_json = s
+
+    # Pasted lyrics re-time the sung words already heard on the stem; the
+    # switch decides whether the next singing renders are corrected by their score.
+    if "lyrics" in body or "lip_sync_check" in body:
+        s = dict(mv.settings_json or {})
+        setting_problem = _store_lip_sync_settings(s, body)
+        if setting_problem:
+            return jsonify({"error": setting_problem}), 400
+        if "lyrics" in body and s.get("sung_words"):
+            from backend.services import music_video_lyrics
+            s["sung_words"] = music_video_lyrics.with_lyrics(s["sung_words"], s.get("lyrics"))
+        mv.settings_json = s
+
+    # The image LoRAs of the keyframes. Cuts that follow the video's list lose
+    # their storyboard, which is drawn again with the new list.
+    if "image_loras" in body:
+        from backend.services import image_lora_choices
+        s = dict(mv.settings_json or {})
+        choice_problem = _image_lora_problem(s, body.get("image_loras"))
+        if choice_problem:
+            return jsonify({"error": choice_problem}), 400
+        before = s.get(image_lora_choices.IMAGE_LORAS_KEY) or []
+        image_lora_choices.store(s, body.get("image_loras"))
+        if before != (s.get(image_lora_choices.IMAGE_LORAS_KEY) or []):
+            import copy
+            clips = copy.deepcopy(mv.clips or [])
+            for c in clips:
+                if not isinstance(c.get("image_loras"), list) and c.get("storyboard_path"):
+                    c["storyboard_path"] = None
+                    c.pop("storyboard_variation", None)
+            mv.clips = clips
+        mv.settings_json = s
 
     # Support editing the treatment / story directly (user pasted or refined the creative treatment)
     if "treatment" in body and isinstance(body["treatment"], str):
@@ -878,6 +1100,9 @@ def replan(mv_id):
     for c in clips:
         c["clip_path"] = None
         c["status"] = "pending"
+        # The checks described the render that is gone.
+        for stale in ("quality", "review", "lip_sync"):
+            c.pop(stale, None)
         # Keep storyboard_path if present (for the storyboard-first review flow)
     mv.clips = clips
 
@@ -1083,6 +1308,8 @@ def regen_mv_storyboard(mv_id, idx):
     kf_lora_strength = _keyframe_lora_strength(s)
     try:
         kf_loras, kf_sids, kf_prompt = _keyframe_cast_context(mv, s, prompt, cut=target)
+        from backend.tasks.music_video_tasks import _image_lora_still_size, _keyframe_image_loras
+        kf_extras, kf_prompt = _keyframe_image_loras(s, target, kf_loras, kf_prompt)
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
 
@@ -1101,7 +1328,7 @@ def regen_mv_storyboard(mv_id, idx):
                     s, target, prompt, still_path, seed=3000 + int(idx) + variation,
                     width=s.get("still_width", 1024), height=s.get("still_height", 576),
                 )
-            elif kf_loras or _zimage_keyframes(s):
+            elif kf_loras or kf_extras or _zimage_keyframes(s):
                 from backend.services.character_still_pipeline import render_character_still
                 still = render_character_still(
                     kf_prompt,
@@ -1109,12 +1336,13 @@ def regen_mv_storyboard(mv_id, idx):
                     lora_paths=kf_loras or None,
                     include_bible=True,
                     source="musicvideo",
-                    width=s.get("still_width", 1024),
-                    height=s.get("still_height", 576),
+                    **{"width": s.get("still_width", 1024), "height": s.get("still_height", 576),
+                       **_image_lora_still_size(mv, s, kf_loras, kf_extras)},
                     seed=3000 + int(idx) + variation,
                     output_path=still_path,
                     lora_strength=s.get("keyframe_lora_strength"),  # unset: shared out when stacked
                     keep_pipeline=False,
+                    extra_loras=kf_extras or None,
                 )
                 if not still.success:
                     raise RuntimeError(still.error or "storyboard regen failed")
@@ -1465,6 +1693,21 @@ def duplicate_music_video(mv_id):
     return jsonify({**_mv_dict(new), **dispatch, "duplicated_from": src.id}), 201
 
 
+@bp.get("/<int:mv_id>/image-lora-families")
+def image_lora_families(mv_id):
+    """The image-LoRA families this video's keyframes render on:
+    ``{"families": [{"id", "label"}], "reason": why none, or null}``."""
+    from backend.services import image_lora_choices
+    mv = db.session.get(MusicVideo, mv_id)
+    if mv is None:
+        return jsonify({"error": "not_found"}), 404
+    families, reason = _still_families(mv.settings_json or {})
+    return jsonify({
+        "families": [{"id": f, "label": image_lora_choices.family_label(f)} for f in families],
+        "reason": reason,
+    })
+
+
 @bp.post("/<int:mv_id>/revise")
 def revise_music_video(mv_id):
     """Reopen a finished, failed or cancelled video for editing at the approval gate.
@@ -1536,13 +1779,19 @@ def split_sung_cuts(mv_id):
 @bp.post("/<int:mv_id>/cut/<int:idx>")
 def edit_cut(mv_id, idx):
     """Edit one cut: {prompt?, seed? (int|null), locked? (bool), subject_ids? (list|null),
-    kind? ("performance"|"visual")}.
+    video_adapters? (list|null), kind? ("performance"|"visual")}.
 
     ``kind`` makes a cut a singing cut or a plain one, in a video with Singer
     on camera; a change clears the storyboard so the framing is drawn again.
 
     ``subject_ids`` names the Cast subjects this cut's keyframe carries (null goes
     back to the video's own list).
+
+    ``video_adapters`` gives this cut its own video LoRAs ([{id, strength?}]; an
+    empty list renders it with none; null goes back to the video's own).
+
+    ``image_loras`` gives this cut's keyframe its own image LoRAs the same way;
+    a change clears the cut's storyboard so it is drawn again.
 
     At the approval gate: changes the plan (a changed prompt clears that cut's
     storyboard). While generating, a changed prompt/seed sends just this cut
@@ -1610,6 +1859,42 @@ def edit_cut(mv_id, idx):
                 cut.pop("subject_ids", None)
             else:
                 cut["subject_ids"] = new_ids
+            cut["storyboard_path"] = None
+            cut.pop("storyboard_variation", None)
+            changed_render = True
+
+    if "video_adapters" in body:
+        from backend.services import video_adapter_choices as choices
+        raw = body.get("video_adapters")
+        if raw is None:
+            new_adapters = None
+        else:
+            problem = choices.problem(raw, None, _clip_models(mv.settings_json or {}))
+            if problem:
+                return jsonify({"error": problem}), 400
+            new_adapters = choices.clean_adapters(raw)
+        if new_adapters != cut.get("video_adapters"):
+            if new_adapters is None:
+                cut.pop("video_adapters", None)
+            else:
+                cut["video_adapters"] = new_adapters
+            changed_render = True
+
+    if "image_loras" in body:
+        from backend.services import image_lora_choices
+        raw = body.get("image_loras")
+        if raw is None:
+            new_image_loras = None
+        else:
+            problem = _image_lora_problem(mv.settings_json or {}, raw, cut)
+            if problem:
+                return jsonify({"error": problem}), 400
+            new_image_loras = image_lora_choices.clean(raw)
+        if new_image_loras != cut.get("image_loras"):
+            if new_image_loras is None:
+                cut.pop("image_loras", None)
+            else:
+                cut["image_loras"] = new_image_loras
             cut["storyboard_path"] = None
             cut.pop("storyboard_variation", None)
             changed_render = True
