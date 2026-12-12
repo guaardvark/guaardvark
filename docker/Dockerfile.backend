@@ -129,6 +129,10 @@ RUN if [ "$SCREEN_AGENT" = "1" ]; then \
 ENV MIOPEN_USER_DB_PATH=/root/.cache/miopen-db
 
 ENV GUAARDVARK_ROOT=/app
+# The Celery workers start from the `celery` script, which keeps /app on sys.path only
+# while it loads the app; later imports of the `plugins` package (the LoRA trainer)
+# then fail with "No module named 'plugins'". start.sh sets the same for a source install.
+ENV PYTHONPATH=/app
 ENV FLASK_APP=backend.app
 ENV PYTHONUNBUFFERED=1
 

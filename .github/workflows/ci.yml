@@ -432,6 +432,7 @@ jobs:
             backend/tests/test_audio_foundry_rocm_builds.py \
             backend/tests/test_install_pytorch_rocm.py \
             backend/tests/test_docker_miopen_find_db.py \
+            backend/tests/test_docker_pythonpath.py \
             backend/tests/services/test_flux3_klein.py \
             backend/tests/test_social_outreach/test_reject_stops_post.py \
             backend/tests/test_social_outreach/test_posters_ask_before_submit.py \
