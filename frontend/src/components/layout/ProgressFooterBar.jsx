@@ -22,6 +22,7 @@ import {
 } from './progressFooterModel';
 import { useUiTranslation } from '../../i18n';
 import ScheduledFooterChip from './ScheduledFooterChip';
+import { useStatus } from '../../contexts/StatusContext';
 import useNightShift, { scheduledCount } from '../../hooks/useNightShift';
 
 const VIDEO_SEED_REFRESH_MS = 30000;
@@ -113,6 +114,7 @@ const ProgressFooterBar = () => {
     const { t, language } = useUiTranslation();
     const theme = useTheme();
     const { activeProcesses, unifiedJobs, connectionState } = useUnifiedProgress();
+    const { activeModel, isLoadingModel, modelError } = useStatus();
 
     const [videoSeedWanted, setVideoSeedWanted] = useState(false);
     const seed = useVideoJobSeed(connectionState, videoSeedWanted);
@@ -215,10 +217,13 @@ const ProgressFooterBar = () => {
     const drawerWidth = navChromeWidth(navChrome, sidebarExpanded);
 
     if (!view && !lingering) {
-        // Nothing in flight: the bar shows only when jobs are scheduled for later.
-        if (!scheduled) return null;
+        // Nothing in flight: the bar stays as the status line, saying whether
+        // this page is connected, which chat model is loaded, and the queue.
+        const connected = connectionState === 'connected';
+        const model = !isLoadingModel && !modelError && activeModel ? activeModel : null;
         return (
             <Box
+                data-testid="status-bar"
                 sx={{
                     position: 'fixed',
                     bottom: 0,
@@ -230,11 +235,43 @@ const ProgressFooterBar = () => {
                     borderTop: `1px solid ${theme.palette.divider}`,
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'flex-end',
+                    gap: 1,
                     px: 2,
                 }}
             >
-                <ScheduledFooterChip count={scheduled} />
+                <Box
+                    aria-hidden
+                    sx={{
+                        width: 7,
+                        height: 7,
+                        borderRadius: '50%',
+                        flexShrink: 0,
+                        backgroundColor: connected ? 'success.main' : 'warning.main',
+                    }}
+                />
+                <Typography variant="caption" sx={{ fontSize: '0.7rem', color: 'text.secondary', whiteSpace: 'nowrap' }}>
+                    {connected ? t('layout.statusBar.ready') : t('layout.statusBar.connecting')}
+                </Typography>
+                {model && (
+                    <>
+                        <Divider orientation="vertical" flexItem sx={{ height: 14, alignSelf: 'center' }} />
+                        <Typography
+                            variant="caption"
+                            title={t('layout.statusBar.modelTitle')}
+                            sx={{ fontSize: '0.7rem', color: 'text.secondary', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}
+                        >
+                            {t('layout.statusBar.model', { model })}
+                        </Typography>
+                    </>
+                )}
+                <Box sx={{ flex: 1 }} />
+                {scheduled > 0 && (
+                    <>
+                        <ScheduledFooterChip count={scheduled} />
+                        <Divider orientation="vertical" flexItem sx={{ height: 14, alignSelf: 'center' }} />
+                    </>
+                )}
+                <TaskQueueIndicator compact={true} />
             </Box>
         );
     }

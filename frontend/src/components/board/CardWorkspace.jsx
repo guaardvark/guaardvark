@@ -13,8 +13,11 @@ import CardBoard, { TILED } from "./CardBoard";
 // The Dashboard's gaps between cards and around the board; the bar slot stays
 // TILED's, which fits the card frame's title bar.
 const SPACING = { marginScale: 1, paddingScale: 1, barPx: TILED.barPx };
-import { barRows, clampToRows, fitRows, layoutBottom, narrowReflow, repackRows } from "./boardGeometry";
+import { barRows, clampToRows, fitRows, keepUntouched, layoutBottom, narrowReflow, repackRows } from "./boardGeometry";
 import { loadBoardState, saveBoardState } from "./boardState";
+import { CardFrameContext, useCardTabs } from "./useCardTabs";
+import { layoutShortcutLabel, useLayoutShortcuts } from "./useLayoutShortcuts";
+import TextInputDialog from "../common/TextInputDialog";
 import { useAvailableHeight, useBoardGestures, useCardStacking, useMeasuredWidth } from "./useBoard";
 import DashboardCardWrapper from "../dashboard/DashboardCardWrapper";
 import EntityContextMenu from "../common/EntityContextMenu";
@@ -142,6 +145,11 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
   const [minimized, setMinimized] = useState({});
   const [colors, setColors] = useState({});
   const [hidden, setHidden] = useState({});
+  // Arrangements the person saved under a name: places, minimized, hidden and tabbed cards.
+  const [savedLayouts, setSavedLayouts] = useState([]);
+  const [namingLayout, setNamingLayout] = useState(false);
+  const savedLayoutsRef = useRef(savedLayouts);
+  savedLayoutsRef.current = savedLayouts;
   const loaded = useRef(false);
   const stacking = useCardStacking();
   const menu = useContextMenu();
@@ -154,6 +162,16 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
   colorsRef.current = colors;
   const hiddenRef = useRef(hidden);
   hiddenRef.current = hidden;
+  const tabGroupsRef = useRef({});
+  // The save below, for the tab changes made before it is defined.
+  const saveRef = useRef(() => {});
+  const cardTabs = useCardTabs(
+    cards.map((card) => card.id),
+    (id) => cards.find((card) => card.id === id)?.title || id,
+    (tabGroups) => saveRef.current({ tabGroups }),
+  );
+  tabGroupsRef.current = cardTabs.groups;
+  const loadTabs = cardTabs.load;
   const gestures = useBoardGestures(
     useCallback(() => layoutRef.current, []),
     useCallback(() => minimizedRef.current, []),
@@ -167,6 +185,10 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
         setLayout(workspaceLayout(defaults, saved, version));
         // Colours belong to a card, not to an arrangement, so they outlive a new version.
         if (saved?.cardColors) setColors(saved.cardColors);
+        // Like colours, which cards share a card is the person's, whatever the arrangement.
+        if (saved?.tabGroups) loadTabs(saved.tabGroups);
+        // Saved layouts name their cards, so they outlive a new version too.
+        if (Array.isArray(saved?.savedLayouts)) setSavedLayouts(saved.savedLayouts);
         if (saved?.version === version) {
           if (saved.minimizedCards) setMinimized(saved.minimizedCards);
           if (saved.hiddenCards) setHidden(saved.hiddenCards);
@@ -180,7 +202,7 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
     return () => {
       cancelled = true;
     };
-  }, [boardKey, version, defaults]);
+  }, [boardKey, version, defaults, loadTabs]);
 
   const save = useCallback(
     (next = {}) => {
@@ -188,15 +210,19 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
       if (!loaded.current) return;
       saveBoardState(`board/${boardKey}`, {
         version,
-        layout: next.layout ?? layoutRef.current,
+        // Saved in the order the cards are stacked, so they are drawn that way again.
+        layout: stacking.inOrder(next.layout ?? layoutRef.current),
         cardColors: next.colors ?? colorsRef.current,
         minimizedCards: next.minimized ?? minimizedRef.current,
         hiddenCards: next.hidden ?? hiddenRef.current,
+        tabGroups: next.tabGroups ?? tabGroupsRef.current,
+        savedLayouts: next.savedLayouts ?? savedLayoutsRef.current,
         lastSaved: new Date().toISOString(),
       }).catch((err) => console.warn(`${boardKey}: arrangement not saved:`, err));
     },
-    [boardKey, version],
+    [boardKey, version, stacking],
   );
+  saveRef.current = save;
 
   // On a narrow page the cards are shown stacked at a readable width instead of
   // shrinking; that view is derived and nothing done in it is kept.
@@ -207,14 +233,19 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
   };
   const margin = CARD_MARGIN_PX * SPACING.marginScale;
   const padding = CONTAINER_PADDING_PX * SPACING.paddingScale;
+  const barPx = SPACING.barPx + 2 * cardInset;
+  // The shortest card is taken from the page's own arrangement, so resizing
+  // one card small never tips the whole board into scrolling.
+  const shortestRows = Math.min(...defaults.map((item) => item.h));
+  const wideFit = fitRows(availHeight, boardRows, padding, margin, MIN_FITTED_CARD_PX / shortestRows);
+  const wideBarRows = barRows(wideFit?.rowHeight ?? gridSettings.ROW_HEIGHT_PX, wideFit?.marginY ?? margin, barPx);
   const shown = useMemo(() => {
-    const visible = layout.filter((item) => !hidden[item.i]);
-    if (!reflow.isNarrow) return clampToRows(visible, boardRows);
+    const visible = layout.filter((item) => !hidden[item.i] && !cardTabs.tabbed.has(item.i));
+    if (!reflow.isNarrow) return clampToRows(visible, boardRows, minimized, wideBarRows);
     // A minimized card keeps a bar's worth of rows. The board draws that bar
     // in the rows it is fitted to, which are shorter than the grid's own, so
     // the count is taken again from the fitted rows until the two agree;
     // otherwise the bar is drawn taller than its slot and covers the next card.
-    const barPx = SPACING.barPx + 2 * cardInset;
     const packed = (rows) =>
       repackRows(
         visible.map((item) => (minimized[item.i] ? { ...item, h: rows } : item)),
@@ -232,14 +263,11 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
       out = packed(rows);
     }
     return out;
-  }, [reflow.isNarrow, reflow.cardsPerRow, layout, hidden, minimized, boardRows, gridSettings.ROW_HEIGHT_PX, margin, padding, availHeight, COLS_COUNT, cardInset]);
-  // The shortest card is taken from the page's own arrangement, so resizing
-  // one card small never tips the whole board into scrolling. The stacked
-  // view fits too, when its rows would still be usable.
-  const shortestRows = Math.min(...defaults.map((item) => item.h));
-  const boardFit = reflow.isNarrow
-    ? fitRows(availHeight, layoutBottom(shown), padding, margin)
-    : fitRows(availHeight, boardRows, padding, margin, MIN_FITTED_CARD_PX / shortestRows);
+  }, [reflow.isNarrow, reflow.cardsPerRow, layout, hidden, cardTabs.tabbed, minimized, boardRows, wideBarRows, gridSettings.ROW_HEIGHT_PX, margin, padding, barPx, availHeight, COLS_COUNT]);
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
+  // The stacked view fits too, when its rows would still be usable.
+  const boardFit = reflow.isNarrow ? fitRows(availHeight, layoutBottom(shown), padding, margin) : wideFit;
   const fittedGrid = useMemo(
     () => (boardFit ? { ...gridSettings, ROW_HEIGHT_PX: boardFit.rowHeight } : gridSettings),
     [gridSettings, boardFit?.rowHeight],
@@ -255,7 +283,10 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
     if (!settled) return;
     // The board only reports the cards it shows; hidden ones keep their place.
     const reportedIds = new Set(settled.map((item) => item.i));
-    const next = [...settled, ...layoutRef.current.filter((item) => !reportedIds.has(item.i))];
+    const merged = [...settled, ...layoutRef.current.filter((item) => !reportedIds.has(item.i))];
+    const next = keepUntouched(merged, shownRef.current, layoutRef.current);
+    // A press on a bar that moved nothing is not a change to keep.
+    if (next === layoutRef.current) return;
     setLayout(next);
     save({ layout: next });
   };
@@ -279,8 +310,9 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
     setMinimized({});
     setColors({});
     setHidden({});
+    cardTabs.load({});
     stacking.reset();
-    save({ layout: defaults, minimized: {}, colors: {}, hidden: {} });
+    save({ layout: defaults, minimized: {}, colors: {}, hidden: {}, tabGroups: {} });
   };
 
   // A ready-made arrangement: every card shown and open, each in the preset's place.
@@ -292,6 +324,43 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
     setHidden({});
     stacking.reset();
     save({ layout: next, minimized: {}, hidden: {} });
+  };
+
+  const known = new Set(defaults.map((item) => item.i));
+  const onlyKnown = (map) => Object.fromEntries(Object.entries(map || {}).filter(([id]) => known.has(id)));
+
+  const saveCurrentLayout = (label) => {
+    const entry = {
+      id: `saved-${Date.now()}`,
+      label,
+      layout: Object.fromEntries(layoutRef.current.map(({ i, x, y, w, h }) => [i, { x, y, w, h }])),
+      minimized: minimizedRef.current,
+      hidden: hiddenRef.current,
+      tabGroups: tabGroupsRef.current,
+    };
+    const next = [...savedLayoutsRef.current, entry];
+    setSavedLayouts(next);
+    save({ savedLayouts: next });
+  };
+
+  // A saved layout as it was, for the cards the page still has.
+  const applySavedLayout = (entry) => {
+    const next = defaults.map((item) => ({ ...item, ...(entry.layout?.[item.i] || {}) }));
+    const nextMinimized = onlyKnown(entry.minimized);
+    const nextHidden = onlyKnown(entry.hidden);
+    setLayout(next);
+    setMinimized(nextMinimized);
+    setHidden(nextHidden);
+    cardTabs.load(entry.tabGroups || {});
+    tabGroupsRef.current = entry.tabGroups || {};
+    stacking.reset();
+    save({ layout: next, minimized: nextMinimized, hidden: nextHidden, tabGroups: tabGroupsRef.current });
+  };
+
+  const removeSavedLayout = (id) => {
+    const next = savedLayoutsRef.current.filter((entry) => entry.id !== id);
+    setSavedLayouts(next);
+    save({ savedLayouts: next });
   };
 
   const hideCard = (cardId) => {
@@ -312,11 +381,24 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
 
   // The same items on a card's bar and on the empty board: tiled cards can leave no board to right-click.
   const offered = presets || standardPresets(defaults, COLS_COUNT, t, boardRows);
+  // Every layout the page offers, in menu order; the first nine have shortcuts.
+  const layoutChoices = [
+    ...offered.map((preset) => ({ label: preset.label, apply: () => applyPreset(preset) })),
+    ...savedLayouts.map((entry) => ({ label: entry.label, apply: () => applySavedLayout(entry) })),
+  ];
+  useLayoutShortcuts(layoutChoices.map((choice) => choice.apply));
   const boardActions = () => [
-    ...offered.map((preset) => ({
-      label: t("layout.board.useLayout", { name: preset.label }),
-      onClick: () => applyPreset(preset),
+    ...layoutChoices.map((choice, idx) => ({
+      label: t("layout.board.useLayout", { name: choice.label }),
+      hint: layoutShortcutLabel(idx),
+      onClick: choice.apply,
+      dividerBefore: idx === offered.length && idx > 0,
     })),
+    { label: t("layout.board.saveLayout"), onClick: () => setNamingLayout(true), dividerBefore: true },
+    savedLayouts.length > 0 && {
+      label: t("layout.board.removeSavedLayout"),
+      children: savedLayouts.map((entry) => ({ label: entry.label, onClick: () => removeSavedLayout(entry.id) })),
+    },
     { label: t("layout.board.resetLayout"), onClick: resetLayout },
     ...hiddenIds.map((id, idx) => ({
       label: t("dashboard.menu.showCard", { card: byId.get(id).title }),
@@ -349,7 +431,9 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
         onResizeStop={(reported) => onUserLayoutChange(reported, false)}
         renderCard={(item, isMinimized) => {
           const card = byId.get(item.i);
+          const onBoard = shown.map((placed) => placed.i);
           return (
+            <CardFrameContext.Provider value={cardTabs.frameFor(item.i, onBoard, (id) => byId.get(id)?.body)}>
             <DashboardCardWrapper
               id={`${boardKey}-${item.i}`}
               title={card.title}
@@ -365,6 +449,7 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
             >
               {card.body}
             </DashboardCardWrapper>
+            </CardFrameContext.Provider>
           );
         }}
       />
@@ -384,6 +469,18 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
           </Badge>,
           headerSlot,
         )}
+      <TextInputDialog
+        open={namingLayout}
+        title={t("layout.board.saveLayoutTitle")}
+        label={t("layout.board.layoutName")}
+        initialValue={t("layout.board.defaultLayoutName", { n: savedLayouts.length + 1 })}
+        submitLabel={t("layout.board.saveLayoutButton")}
+        onSubmit={(name) => {
+          setNamingLayout(false);
+          saveCurrentLayout(name);
+        }}
+        onClose={() => setNamingLayout(false)}
+      />
       <EntityContextMenu
         anchorPosition={menu.anchorPosition}
         onClose={menu.close}

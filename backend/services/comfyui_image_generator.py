@@ -720,8 +720,11 @@ class ComfyUIImageGenerator:
                  flux_dev_unet: str | None = None, qwen21_unet: str | None = None,
                  flux_dev_t5: str | None = None, text_encoders: dict | None = None,
                  moss_unet: str | None = None, flux3_unet: str | None = None,
-                 ideogram4_unet: str | None = None, sdxl_model: str | None = None):
+                 ideogram4_unet: str | None = None, sdxl_model: str | None = None,
+                 lora_strengths: dict | None = None):
         self.comfy_url = (comfy_url or _COMFY_URL).rstrip("/")
+        # A strength of its own for some LoRAs, by file name; the rest load at lora_strength.
+        self.lora_strengths = {Path(str(k)).name: float(v) for k, v in (lora_strengths or {}).items()}
         # The catalog key an SDXL LoRA render was asked for (sdxl_diffusers_folder).
         self.sdxl_model = sdxl_model
         self.lora_strength = lora_strength
@@ -750,6 +753,11 @@ class ComfyUIImageGenerator:
             self.flux_clip = self.user_text_encoders["clip_l"]
 
     # ── connectivity ──────────────────────────────────────────────────
+    def _lora_strength_for(self, name: str) -> float:
+        """The strength one LoRA loads at: its own when the caller gave one for
+        its file, else the generator's."""
+        return self.lora_strengths.get(Path(str(name)).name, self.lora_strength)
+
     def _available(self) -> bool:
         try:
             return requests.get(self.comfy_url, timeout=3).status_code == 200
@@ -1010,7 +1018,7 @@ class ComfyUIImageGenerator:
                 nid = f"lora_{i}"
                 wf[nid] = {
                     "class_type": "LoraLoaderModelOnly",
-                    "inputs": {"model": model_src, "lora_name": name, "strength_model": self.lora_strength},
+                    "inputs": {"model": model_src, "lora_name": name, "strength_model": self._lora_strength_for(name)},
                 }
                 model_src = [nid, 0]
             # FluxGuidance owns "guidance" (user slider). KSampler cfg stays 1.0
@@ -1091,7 +1099,7 @@ class ComfyUIImageGenerator:
                 nid = f"lora_{i}"
                 wf[nid] = {
                     "class_type": "LoraLoaderModelOnly",
-                    "inputs": {"model": model_src, "lora_name": name, "strength_model": self.lora_strength},
+                    "inputs": {"model": model_src, "lora_name": name, "strength_model": self._lora_strength_for(name)},
                 }
                 model_src = [nid, 0]
             wf["sampling"] = {
@@ -1204,8 +1212,8 @@ class ComfyUIImageGenerator:
                 "class_type": "LoraLoader",
                 "inputs": {
                     "lora_name": name,
-                    "strength_model": self.lora_strength,
-                    "strength_clip": self.lora_strength,
+                    "strength_model": self._lora_strength_for(name),
+                    "strength_clip": self._lora_strength_for(name),
                     "model": model_src,
                     "clip": clip_src,
                 },
@@ -1702,7 +1710,7 @@ class ComfyUIImageGenerator:
             nid = f"lora_{i}"
             loras[nid] = {
                 "class_type": "LoraLoaderModelOnly",
-                "inputs": {"model": model_src, "lora_name": name, "strength_model": self.lora_strength},
+                "inputs": {"model": model_src, "lora_name": name, "strength_model": self._lora_strength_for(name)},
             }
             model_src = [nid, 0]
         return {
@@ -1878,7 +1886,7 @@ class ComfyUIImageGenerator:
             nid = f"lora_{i}"
             loras[nid] = {
                 "class_type": "LoraLoaderModelOnly",
-                "inputs": {"model": model_src, "lora_name": name, "strength_model": self.lora_strength},
+                "inputs": {"model": model_src, "lora_name": name, "strength_model": self._lora_strength_for(name)},
             }
             model_src = [nid, 0]
         late_cfg, late_start, late_end = IDEO4_LATE_CFG

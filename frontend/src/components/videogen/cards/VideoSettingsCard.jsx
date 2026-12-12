@@ -44,6 +44,8 @@ import {
 import { comfyUiLink } from "../../../utils/comfyUiLink";
 import VideoGenEffectiveSettings from "../VideoGenEffectiveSettings";
 import SpeakLineDialog from "../SpeakLineDialog";
+import LipSyncSwitch from "../../filmcrew/LipSyncSwitch";
+import { VideoAdapterChips, VideoTextEncoderSelect } from "../VideoLoraPanel";
 import { Trans } from "../../../i18n";
 import { stripGlyph, composeCardSx } from "../videoGenPage";
 import { useUiTranslation } from "../../../i18n";
@@ -125,6 +127,7 @@ function VideoSettingsCard({
   anyModelReady,
   applicableAdapters,
   applicableEncoders,
+  keyframeImageLoras,
   aspectRatio,
   audioGuide,
   availableModels,
@@ -155,13 +158,18 @@ function VideoSettingsCard({
   isUploadingAudioGuide,
   keyframeModel,
   keyframeModelOptions,
+  lipSync,
+  lipSyncActive,
+  lipSyncCheck,
   lowVramClampApplies,
   lowVramMode,
   model,
   modelCaps,
   modelMeta,
+  modelRows,
   motionPreset,
   offeredStyles,
+  onModelsChanged,
   postUpscale,
   profileSteps,
   promptControls,
@@ -182,6 +190,8 @@ function VideoSettingsCard({
   setHighConsistencyMode,
   setHighlightModelId,
   setKeyframeModel,
+  setLipSync,
+  setLipSyncCheck,
   setLowVramMode,
   setModel,
   setMotionPreset,
@@ -236,6 +246,55 @@ function VideoSettingsCard({
       label: glyph ? stripGlyph(preset.label) : preset.label,
       tooltip: preset.description,
     }));
+
+  // The voice a clip performs: an audio-in model's guide, or the voice of a lip-sync clip.
+  const audioPicker = (
+    <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
+      <FormControl size="small" fullWidth>
+        <InputLabel>{t("videoGenerator.finish.audioToPerform")}</InputLabel>
+        <Select
+          value={audioGuide?.path || ""}
+          onChange={(e) => {
+            if (audioGuide?.spoken && e.target.value === audioGuide.path) return;
+            const clip = voiceClips.find((c) => c.path === e.target.value);
+            setAudioGuide(clip ? { path: clip.path, name: clip.filename } : null);
+          }}
+          label={t("videoGenerator.finish.audioToPerform")}
+        >
+          <MenuItem value="">{t("videoGenerator.common.none")}</MenuItem>
+          {voiceClips.map((c) => (
+            <MenuItem key={c.id || c.path} value={c.path}>{c.filename}</MenuItem>
+          ))}
+          {audioGuide?.spoken && (
+            <MenuItem value={audioGuide.path}>{audioGuide.name}</MenuItem>
+          )}
+        </Select>
+      </FormControl>
+      <ActionButton tooltip={t("videoGenerator.speakLine.openTooltip")} onClick={() => setSpeakLineOpen(true)}>
+        {t("videoGenerator.speakLine.open")}
+      </ActionButton>
+      <ActionButton component="label" loading={isUploadingAudioGuide}>
+        {t("videoGenerator.finish.upload")}
+        <input
+          type="file"
+          accept="audio/*"
+          hidden
+          onChange={(e) => {
+            handleAudioGuideUpload(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+      </ActionButton>
+      <SpeakLineDialog
+        open={speakLineOpen}
+        onClose={() => setSpeakLineOpen(false)}
+        clipSeconds={!lipSyncActive && computedParams?.duration_frames && computedParams?.fps
+          ? computedParams.duration_frames / computedParams.fps : null}
+        guide={audioGuide}
+        onSpoken={setAudioGuide}
+      />
+    </Box>
+  );
 
   return (
     <Box sx={{ ...composeCardSx(controlsDisabled), gap: 2, p: 1.5 }}>
@@ -301,6 +360,31 @@ function VideoSettingsCard({
             </>
           )}
         </Line>
+        {inputMode === "image" && (
+          <>
+            <LipSyncSwitch
+              on={lipSync}
+              onChange={setLipSync}
+              rows={modelRows}
+              videoModel={model}
+              onInstalled={onModelsChanged}
+              hintKey="videoGenerator.lipSync.pageHint"
+            />
+            {lipSyncActive && (
+              <>
+                {audioPicker}
+                <Line>
+                  <SettingChip
+                    label={t("videoGenerator.lipSync.check")}
+                    on={lipSyncCheck}
+                    tooltip={t("videoGenerator.lipSync.checkHint")}
+                    onToggle={setLipSyncCheck}
+                  />
+                </Line>
+              </>
+            )}
+          </>
+        )}
         {inputMode !== "references" && (
           <>
             {storyboardMode && (
@@ -331,6 +415,7 @@ function VideoSettingsCard({
                   </Select>
                 </FormControl>
               )}
+              {keyframeImageLoras && <Box sx={{ mt: 1 }}>{keyframeImageLoras}</Box>}
             </Collapse>
             {/* Cast: only when a character is trained; its help on the label. */}
             {castSubjects.length > 0 && (
@@ -414,29 +499,25 @@ function VideoSettingsCard({
         <CommercialBlockNote row={meta} sx={{ mt: -0.5 }} />
         <CommercialBlockChip row={meta} sx={{ alignSelf: "flex-start" }} />
         {anyModelReady === false && <Hint sx={{ color: "warning.main" }}>{t("videoGenerator.clip.noModel")}</Hint>}
-        {applicableAdapters.length > 0 && (
-          <Line>
-            {applicableAdapters.map((a) => {
-              const on = (advancedParams.adapters || []).includes(a.id);
-              return (
-                <SettingChip
-                  key={a.id}
-                  label={a.name}
-                  on={on}
-                  onToggle={() => {
-                    setAdvancedParams((prev) => {
-                      const cur = prev.adapters || [];
-                      return { ...prev, adapters: on ? cur.filter((id) => id !== a.id) : [...cur, a.id] };
-                    });
-                  }}
-                />
-              );
-            })}
-            <Tooltip title={t("videoGenerator.clip.adaptersHint")} arrow>
-              <InfoOutlined sx={{ ...infoSx, ml: 0 }} />
-            </Tooltip>
-          </Line>
-        )}
+        <VideoAdapterChips
+          adapters={applicableAdapters}
+          selected={advancedParams.adapters || []}
+          onToggle={(id, on) => {
+            setAdvancedParams((prev) => {
+              const cur = prev.adapters || [];
+              return { ...prev, adapters: on ? [...cur, id] : cur.filter((x) => x !== id) };
+            });
+          }}
+          strengths={advancedParams.adapter_strengths}
+          onStrength={(id, strength) => {
+            setAdvancedParams((prev) => {
+              const next = { ...(prev.adapter_strengths || {}) };
+              if (strength == null) delete next[id];
+              else next[id] = strength;
+              return { ...prev, adapter_strengths: next };
+            });
+          }}
+        />
         {qualityChipOptions.length > 0 && (
           <ChipRow
             label={t("videoGenerator.clip.steps")}
@@ -561,53 +642,7 @@ function VideoSettingsCard({
             />
           )}
         </Line>
-        {modelCaps?.audio_in && inputMode !== "references" && (
-          <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
-            <FormControl size="small" fullWidth>
-              <InputLabel>{t("videoGenerator.finish.audioToPerform")}</InputLabel>
-              <Select
-                value={audioGuide?.path || ""}
-                onChange={(e) => {
-                  if (audioGuide?.spoken && e.target.value === audioGuide.path) return;
-                  const clip = voiceClips.find((c) => c.path === e.target.value);
-                  setAudioGuide(clip ? { path: clip.path, name: clip.filename } : null);
-                }}
-                label={t("videoGenerator.finish.audioToPerform")}
-              >
-                <MenuItem value="">{t("videoGenerator.common.none")}</MenuItem>
-                {voiceClips.map((c) => (
-                  <MenuItem key={c.id || c.path} value={c.path}>{c.filename}</MenuItem>
-                ))}
-                {audioGuide?.spoken && (
-                  <MenuItem value={audioGuide.path}>{audioGuide.name}</MenuItem>
-                )}
-              </Select>
-            </FormControl>
-            <ActionButton tooltip={t("videoGenerator.speakLine.openTooltip")} onClick={() => setSpeakLineOpen(true)}>
-              {t("videoGenerator.speakLine.open")}
-            </ActionButton>
-            <ActionButton component="label" loading={isUploadingAudioGuide}>
-              {t("videoGenerator.finish.upload")}
-              <input
-                type="file"
-                accept="audio/*"
-                hidden
-                onChange={(e) => {
-                  handleAudioGuideUpload(e.target.files?.[0]);
-                  e.target.value = "";
-                }}
-              />
-            </ActionButton>
-            <SpeakLineDialog
-              open={speakLineOpen}
-              onClose={() => setSpeakLineOpen(false)}
-              clipSeconds={computedParams?.duration_frames && computedParams?.fps
-                ? computedParams.duration_frames / computedParams.fps : null}
-              guide={audioGuide}
-              onSpoken={setAudioGuide}
-            />
-          </Box>
-        )}
+        {modelCaps?.audio_in && !lipSyncActive && inputMode !== "references" && audioPicker}
         <Line>
           <Tooltip
             arrow
@@ -727,28 +762,11 @@ function VideoSettingsCard({
                   </Select>
                 </FormControl>
               )}
-              {applicableEncoders.length > 0 && (
-                <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-                  <FormControl size="small" fullWidth>
-                    <InputLabel>{t("videoGenerator.clip.textEncoder")}</InputLabel>
-                    <Select
-                      value={applicableEncoders.some((e) => e.id === advancedParams.text_encoder) ? advancedParams.text_encoder : ""}
-                      label={t("videoGenerator.clip.textEncoder")}
-                      onChange={(e) => setAdvancedParams((prev) => ({ ...prev, text_encoder: e.target.value }))}
-                    >
-                      <MenuItem value="">{t("videoGenerator.clip.shippedEncoder")}</MenuItem>
-                      {applicableEncoders.map((e) => (
-                        <MenuItem key={e.id} value={e.id}>
-                          {e.name}
-                        </MenuItem>
-                      ))}
-                    </Select>
-                  </FormControl>
-                  <Tooltip title={t("videoGenerator.clip.encodersHint")} arrow>
-                    <InfoOutlined fontSize="small" sx={{ color: "text.secondary", flexShrink: 0 }} />
-                  </Tooltip>
-                </Box>
-              )}
+              <VideoTextEncoderSelect
+                encoders={applicableEncoders}
+                value={advancedParams.text_encoder}
+                onChange={(id) => setAdvancedParams((prev) => ({ ...prev, text_encoder: id }))}
+              />
             </Box>
           </Collapse>
         </Box>

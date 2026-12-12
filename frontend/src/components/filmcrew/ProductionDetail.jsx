@@ -8,11 +8,13 @@ import {
   Alert,
   Button,
   Stack,
+  Tooltip,
 } from '@mui/material';
 import StageProgress from './StageProgress';
 import CastingPanel from './CastingPanel';
 import StoryboardGrid from './StoryboardGrid';
 import VoiceFallbackNotice from './VoiceFallbackNotice';
+import RenderSettings from './RenderSettings';
 import ShareExportButton from '../share/ShareExportButton';
 import { useUiTranslation, uiLocale } from '../../i18n';
 
@@ -28,8 +30,11 @@ const ProductionDetail = ({
   onApproveStoryboard,
   onRetry,
   onDelete,
+  onRevise,
+  onProductionChanged,
   retrying,
   deleting,
+  revising,
 }) => {
   const { t } = useUiTranslation();
   if (loading) {
@@ -59,6 +64,9 @@ const ProductionDetail = ({
   }
 
   const isFailed = Boolean(production.status?.startsWith('failed'));
+  // A finished film, or a render that failed or was cancelled, can go back to the storyboard gate.
+  const canRevise = production.current_stage === 'complete'
+    || (production.current_stage === 'rendering' && (isFailed || Boolean(production.status?.startsWith('cancelled'))));
   const errText =
     production.error_blob?.error
     || production.error_blob?.message
@@ -82,6 +90,15 @@ const ProductionDetail = ({
           </Typography>
         </Box>
         <Stack direction="row" spacing={1}>
+          {canRevise && onRevise && (
+            <Tooltip title={t('filmCrew.detail.reviseTooltip')}>
+              <span>
+                <Button size="small" variant="outlined" disabled={revising} onClick={() => onRevise(production.id)}>
+                  {revising ? t('filmCrew.detail.revising') : t('filmCrew.detail.revise')}
+                </Button>
+              </span>
+            </Tooltip>
+          )}
           <Button
             size="small"
             variant="outlined"
@@ -182,6 +199,12 @@ const ProductionDetail = ({
         </Paper>
       )}
 
+      {production.current_stage === 'awaiting_approval' && !isFailed && (
+        <Paper sx={{ p: 2, mb: 3 }}>
+          <RenderSettings production={production} onSaved={onProductionChanged} />
+        </Paper>
+      )}
+
       {['storyboard_gen', 'awaiting_approval', 'rendering', 'complete'].includes(production.current_stage) && (
         <Paper sx={{ p: 2, mb: 3 }}>
           <StoryboardGrid
@@ -191,6 +214,8 @@ const ProductionDetail = ({
             onApproveAll={onApproveStoryboard}
             isApproving={approving}
             productionId={production.id}
+            settings={production.settings_json}
+            onProductionChanged={onProductionChanged}
           />
         </Paper>
       )}

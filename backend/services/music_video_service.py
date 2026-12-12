@@ -364,7 +364,9 @@ def compute_bar_cut_plan(
 KEYFRAME_MODELS = (
     {"id": "moss-image", "image_model": "moss-image", "renders": "stills"},
     {"id": "zimage-turbo", "image_model": "zimage-turbo"},
-    {"id": "flux-schnell", "video_model": "flux-schnell"},
+    # "loras": False: the schnell graph has no LoRA loader, so image LoRAs are
+    # refused for it (image_lora_choices.keyframe_model_refusal).
+    {"id": "flux-schnell", "video_model": "flux-schnell", "loras": False},
     {"id": "flux-dev-lora", "video_model": "flux-dev"},
     {"id": "sdxl"},
     {"id": "sdxl-lora"},
@@ -591,8 +593,47 @@ def clip_input_hash(clip: dict, settings: dict | None, fallback_prompt: str | No
             payload["singer_pronoun"] = s.get("singer_pronoun")
         if s.get("performance_long_takes"):
             payload["long_takes"] = True
+        # Pasted lyrics re-time the sung words the singer prompt quotes. Only
+        # for a clip rendered since its words were recorded (``sung_text``),
+        # so clips rendered before that keep their digest.
+        if "sung_text" in clip:
+            payload["words"] = sung_text_for(clip, s)
+    # Only when image LoRAs are picked for this cut's keyframe, so every other
+    # clip keeps its digest.
+    image_loras = clip.get("image_loras") if isinstance(clip.get("image_loras"), list) else s.get("image_loras")
+    if image_loras:
+        payload["image_loras"] = [[row.get("id"), row.get("strength")] for row in image_loras if isinstance(row, dict)]
+    # Only when a LoRA or text encoder reaches this cut's model, so every other
+    # clip keeps its digest and a singer-only LoRA leaves the visual cuts alone.
+    video_choice = clip_video_choice(clip, s)
+    if video_choice:
+        payload["video_choice"] = video_choice
     raw = _json.dumps(payload, sort_keys=True, default=str)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+
+def clip_video_choice(clip: dict, settings: dict | None) -> dict:
+    """The LoRAs and text encoder a cut renders with (video_adapter_choices),
+    for the model that cut uses: the singer model for a singing cut, the
+    video's clip model otherwise. A cut's own ``video_adapters`` replaces the
+    video's LoRA list. A video whose settings name no clip model counts every
+    pick."""
+    from backend.services import video_adapter_choices as choices
+    s = settings or {}
+    override = clip.get(choices.ADAPTERS_KEY)
+    if not (s.get(choices.ADAPTERS_KEY) or s.get(choices.ENCODER_KEY) or override):
+        return {}
+    if clip.get("kind") == "performance":
+        from backend.services.music_video_performance import PERFORMANCE_MODEL
+        model = s.get("performance_model") or PERFORMANCE_MODEL
+    else:
+        model = s.get("i2v_model")
+    if not model:
+        picked = {k: s[k] for k in (choices.ADAPTERS_KEY, choices.ENCODER_KEY) if s.get(k)}
+        if override is not None:
+            picked[choices.ADAPTERS_KEY] = override
+        return {k: v for k, v in picked.items() if v}
+    return choices.effective(s, model, override)
 
 
 def clip_is_stale(clip: dict, settings: dict | None, fallback_prompt: str | None = None) -> bool:
@@ -613,6 +654,16 @@ def clip_needs_render(clip: dict, settings: dict | None, fallback_prompt: str | 
     exists = exists or _os.path.exists
     on_disk = bool(clip.get("clip_path")) and exists(clip["clip_path"])
     return not (clip.get("status") == "done" and on_disk) or clip_is_stale(clip, settings, fallback_prompt)
+
+
+def sung_text_for(clip: dict, settings: dict | None) -> str:
+    """The heard words inside a cut, as the singer prompt quotes them; "" when
+    the song's words were not heard."""
+    words = ((settings or {}).get("sung_words") or {}).get("words")
+    if not words:
+        return ""
+    from backend.services.music_video_lyrics import words_between
+    return words_between(words, float(clip.get("start") or 0.0), float(clip.get("end") or 0.0))
 
 
 def clip_file_name(idx: int, render_hash: str) -> str:
@@ -938,12 +989,19 @@ class MusicVideoService(PipelineService):
 
         import copy
         clips = copy.deepcopy(mv.clips or [])
+        shot_plans = {sp.get("index"): sp for sp in (res.get("shots") or []) if isinstance(sp, dict)}
         for c in clips:
             idx = c.get("index")
             if c.get("locked"):
                 continue  # a locked cut keeps the person's prompt and storyboard
             if isinstance(idx, int) and idx < len(prompts):
                 c["prompt"] = prompts[idx]
+                # Who and where the cut shows, as ids of the new continuity sheet.
+                for key in ("subject", "location", "face"):
+                    c.pop(key, None)
+                    value = shot_plans.get(idx, {}).get(key)
+                    if value or value is False:
+                        c[key] = value
                 # P0 stale-storyboard fix: when the Director prompt for a cut changes,
                 # clear any previously generated storyboard still so the next "Generate
                 # Storyboards" or per-cut regen will pick up the new unique prompt.
@@ -963,6 +1021,10 @@ class MusicVideoService(PipelineService):
         # Store diagnostics if the (guarded) Director run produced any (fallback etc.).
         if isinstance(res, dict) and res.get("director_diagnostics"):
             s["director_diagnostics"] = res.get("director_diagnostics")
+        if isinstance(res, dict) and res.get("continuity"):
+            s["continuity"] = res["continuity"]
+        else:
+            s.pop("continuity", None)
         mv.settings_json = s
         mv.clips = clips
         self.s.commit()

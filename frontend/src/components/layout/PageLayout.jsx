@@ -10,6 +10,7 @@ import {
   ToggleButtonGroup,
   Chip,
   IconButton,
+  Tooltip,
   useTheme,
 } from "@mui/material";
 import ViewModuleIcon from "@mui/icons-material/ViewModule";
@@ -46,6 +47,7 @@ function accentForPath(accents, pathname) {
  * PageLayout — wraps all pages with consistent chrome.
  *
  * @param {string}  title        — Page title (rendered in header)
+ * @param {string}  subtitle     — One line on what the page is for, shown on hovering the title
  * @param {string}  variant      — "standard" | "fullscreen" | "grid"
  * @param {ReactNode} actions    — Right-side header action buttons
  * @param {{ mode: string, onToggle: function }} viewToggle — Card/table view toggle
@@ -58,6 +60,7 @@ function accentForPath(accents, pathname) {
  */
 const PageLayout = ({
   title,
+  subtitle,
   variant = "standard",
   actions,
   viewToggle,
@@ -161,17 +164,19 @@ const PageLayout = ({
                   "&:not(:empty) ~ .page-title": { display: "none" },
                 }}
               />
-              <Typography
-                className="page-title"
-                variant={typoTokens.pageTitle.variant}
-                sx={{
-                  fontWeight: typoTokens.pageTitle.fontWeight,
-                  fontSize: typoTokens.pageTitle.fontSize,
-                  color: accentColor || "text.primary",
-                }}
-              >
-                {title}
-              </Typography>
+              <Tooltip title={subtitle || ""} placement="bottom-start" enterDelay={400}>
+                <Typography
+                  className="page-title"
+                  variant={typoTokens.pageTitle.variant}
+                  sx={{
+                    fontWeight: typoTokens.pageTitle.fontWeight,
+                    fontSize: typoTokens.pageTitle.fontSize,
+                    color: accentColor || "text.primary",
+                  }}
+                >
+                  {title}
+                </Typography>
+              </Tooltip>
             </Box>
 
             <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>

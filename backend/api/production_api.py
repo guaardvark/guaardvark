@@ -86,8 +86,65 @@ def _shot_to_dict(shot):
         "storyboard_image_path": shot.storyboard_image_path,
         "storyboard_image_url": image_url,
         "video_clip_path": shot.video_clip_path,
+        "character_name": shot.character_name,
+        "dialogue_text": shot.dialogue_text,
         "regen_count": shot.regen_count,
     }
+
+
+def _shot_still_families(production) -> dict:
+    """Shot id (str) -> the LoRA family its storyboard still renders on."""
+    from backend.services.film_render_plan import shot_still_family
+    from backend.tasks.production_swarm_tasks import _shot_loras_and_prompt
+    return {str(shot.id): shot_still_family(_shot_loras_and_prompt(shot)[0]) for shot in production.shots}
+
+
+def _image_lora_fields(production, shots: list) -> None:
+    """Add to each shot dict the family its still renders on and whether the
+    image LoRAs picked for it differ from the ones its storyboard was drawn
+    with. Only for a production that has, or has had, image LoRAs."""
+    from backend.services import image_lora_choices as choices
+    from backend.services.film_render_plan import (
+        SHOT_IMAGE_LORAS_KEY, SHOT_STORYBOARD_LORAS_KEY, shot_image_loras,
+    )
+    settings = production.settings_json or {}
+    families = _shot_still_families(production)
+    for row in shots:
+        row["still_family"] = families.get(str(row["id"]))
+        row["still_family_label"] = choices.family_label(row["still_family"])
+    if not any(settings.get(k) for k in (choices.IMAGE_LORAS_KEY, SHOT_IMAGE_LORAS_KEY, SHOT_STORYBOARD_LORAS_KEY)):
+        return
+    drawn = settings.get(SHOT_STORYBOARD_LORAS_KEY) or {}
+    for row in shots:
+        now = choices.signature(shot_image_loras(settings, row["id"]), row["still_family"])
+        was = [list(x) for x in (drawn.get(str(row["id"])) or [])]
+        row["image_loras_stale"] = bool(row.get("storyboard_image_path")) and [list(x) for x in now] != was
+
+
+def _store_lip_sync(settings: dict, asked: dict) -> str | None:
+    """Switch talking lip sync on or off in ``settings`` as ``asked`` says.
+    Returns why it cannot be switched on, or None."""
+    from backend.services.film_talking_shots import LIP_SYNC_CHECK_KEY, LIP_SYNC_KEY, lip_sync_problem
+    if LIP_SYNC_CHECK_KEY in asked:
+        if asked.get(LIP_SYNC_CHECK_KEY):
+            from backend.services import lip_sync_score
+            reason = lip_sync_score.unavailable_reason()
+            if reason:
+                return reason
+            settings[LIP_SYNC_CHECK_KEY] = True
+        else:
+            settings.pop(LIP_SYNC_CHECK_KEY, None)
+    if LIP_SYNC_KEY not in asked:
+        return None
+    if not asked.get(LIP_SYNC_KEY):
+        settings.pop(LIP_SYNC_KEY, None)
+        return None
+    from backend.services.film_render_plan import film_video_model
+    problem = lip_sync_problem(settings, film_video_model(settings))
+    if problem:
+        return problem
+    settings[LIP_SYNC_KEY] = True
+    return None
 
 
 @bp.post("")
@@ -115,6 +172,12 @@ def create():
         from backend.services.production_service import FILM_ASPECT_RATIOS
         if aspect_ratio not in FILM_ASPECT_RATIOS:
             return jsonify({"error": f"aspect_ratio must be one of {list(FILM_ASPECT_RATIOS)}"}), 400
+
+    from backend.services.film_render_plan import store_image_loras, store_video_choices
+    choice_problem = (store_video_choices(settings, settings) or _store_lip_sync(settings, settings)
+                      or store_image_loras(settings, {"image_loras": settings.get("image_loras")}, {}))
+    if choice_problem:
+        return jsonify({"error": choice_problem}), 400
 
     svc = ProductionService(db.session)
     p = svc.create(name=name, script_text=script_text, project_id=project_id, settings=settings)
@@ -186,6 +249,14 @@ def get_production(prod_id):
     if p is None:
         return jsonify({"error": "not_found"}), 404
     shots = [_shot_to_dict(s) for s in sorted(p.shots, key=lambda s: (s.scene_number or 0, s.shot_number or 0))]
+    # The lip-sync record of each talking shot's last render.
+    rendered = (p.settings_json or {}).get("shot_renders") or {}
+    for row in shots:
+        lip_sync = (rendered.get(str(row["id"])) or {}).get("lip_sync")
+        if lip_sync:
+            row["lip_sync"] = lip_sync
+    if p.current_stage in ("storyboard_gen", "awaiting_approval"):
+        _image_lora_fields(p, shots)
     return jsonify({
         "id": p.id, "name": p.name,
         "status": p.status, "current_stage": p.current_stage,
@@ -222,7 +293,85 @@ def render_plan(prod_id):
         return jsonify({"error": "not_found"}), 404
     shots = (ProductionShot.query.filter_by(production_id=prod_id)
              .order_by(ProductionShot.scene_number, ProductionShot.shot_number).all())
-    return jsonify(film_render_plan(p.settings_json, shots))
+    plan = film_render_plan(p.settings_json, shots)
+    if plan.get("unit") == "shot" and plan.get("model"):
+        # Clips an earlier render left standing, and shots that render talking.
+        from backend.services.film_render_plan import kept_shot_renders, shot_talks
+        from backend.services.film_talking_shots import TALKING_MODEL
+        from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+        from backend.tasks.production_swarm_tasks import _shot_inputs
+        inputs = _shot_inputs(prod_id, shots, p.settings_json)
+        db.session.rollback()  # _shot_inputs stamps the speaker on each row; a read keeps nothing
+        kept = kept_shot_renders(p.settings_json, [s.id for s in shots], inputs, plan["model"])
+        talking = [i for i in inputs
+                   if shot_talks(i, p.settings_json) and (i.scene_number or 1, i.shot_number) not in kept]
+        plan["kept"] = len(kept)
+        plan["talking"] = len(talking)
+        if talking:
+            plan["talking_model_name"] = (VIDEO_MODEL_REGISTRY.get(TALKING_MODEL) or {}).get("name") or TALKING_MODEL
+        if kept or talking:
+            # The measured time is for every shot on the clip model.
+            plan["estimate"] = None
+    return jsonify(plan)
+
+
+@bp.post("/<int:prod_id>/revise")
+def revise_production(prod_id):
+    """Reopen a finished production, or one whose render failed, at the
+    storyboard gate. Its clips are kept: approving again renders only the
+    shots whose still, prompt, model, LoRAs or lip sync changed since."""
+    p = db.session.get(Production, prod_id)
+    if p is None:
+        return jsonify({"error": "not_found"}), 404
+    stopped = (p.status or "").startswith(("failed", "cancelled"))
+    if not (p.current_stage == "complete" or (p.current_stage == "rendering" and stopped)):
+        return jsonify({"error": f"production is at stage '{p.current_stage}'; revise a finished one "
+                                 "or one whose render failed"}), 409
+    p.current_stage = "awaiting_approval"
+    p.status = "awaiting_approval"
+    p.error_blob = None
+    db.session.commit()
+    ProductionService(db.session).stamp_stage(prod_id, "awaiting_approval")
+    return get_production(prod_id)
+
+
+@bp.post("/<int:prod_id>/render-settings")
+def update_render_settings(prod_id):
+    """Change what the clips render with, before the render starts.
+
+    Body (all optional): {video_adapters: [{id, strength?}], video_text_encoder: id,
+    lip_sync: bool, lip_sync_check: bool, shot_video_adapters: {<shot id>: [{id, strength?}] | null},
+    image_loras: [{id, strength?}], shot_image_loras: {<shot id>: [{id, strength?}] | null}}
+    A shot's own list replaces the production's LoRAs on that shot; null removes it.
+    Image LoRAs ride on the storyboard stills; a still already drawn is marked
+    (image_loras_stale) until it is regenerated.
+    """
+    p = db.session.get(Production, prod_id)
+    if p is None:
+        return jsonify({"error": "not_found"}), 404
+    if p.current_stage in ("rendering", "complete"):
+        return jsonify({"error": f"production is at stage '{p.current_stage}'; revise it first"}), 409
+    body = request.get_json(silent=True) or {}
+    from backend.services.film_render_plan import store_video_choices
+    db.session.refresh(p, ["settings_json"])
+    settings = dict(p.settings_json or {})
+    problem = None
+    if "video_adapters" in body or "video_text_encoder" in body:
+        problem = store_video_choices(settings, body)
+    problem = problem or _store_lip_sync(settings, body)
+    if not problem and ("image_loras" in body or "shot_image_loras" in body):
+        from backend.services.film_render_plan import store_image_loras
+        problem = store_image_loras(
+            settings, {k: body[k] for k in ("image_loras", "shot_image_loras") if k in body},
+            _shot_still_families(p))
+    if not problem and "shot_video_adapters" in body:
+        from backend.services.film_render_plan import store_shot_adapters
+        problem = store_shot_adapters(settings, body["shot_video_adapters"], {str(s.id) for s in p.shots})
+    if problem:
+        return jsonify({"error": problem}), 400
+    p.settings_json = settings
+    db.session.commit()
+    return get_production(prod_id)
 
 
 def _final_video(p):
