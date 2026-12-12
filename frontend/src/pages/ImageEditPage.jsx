@@ -1057,7 +1057,7 @@ const ImageEditPage = () => {
   const cardBodySx = { p: 1, "& > .MuiPaper-outlined": { border: "none", backgroundColor: "transparent", backgroundImage: "none", p: 0.5 } };
 
   return (
-    <Box sx={{ p: 2, display: "flex", flexDirection: "column", gap: 2 }}>
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
       <ResetSettingsButton onReset={resetSettings} />
       <GpuGateBanner needsGpu="imageEdit" />
       {capsError && <Alert severity="error">{t("imageEdit.capabilitiesFailed", { message: capsError })}</Alert>}
@@ -1274,7 +1274,6 @@ const ImageEditPage = () => {
 
             {mode !== "background" && (
               <Paper variant="outlined" sx={{ p: 2, display: "flex", flexDirection: "column", gap: 2 }}>
-                <Typography variant="subtitle2">{t("imageEdit.settings.title")}</Typography>
                 {mode === "identity" && (
                   <>
                     {!restage && (
@@ -1484,7 +1483,6 @@ const ImageEditPage = () => {
             body: (
               <Box sx={cardBodySx}>
           <Paper variant="outlined" sx={{ p: 2, display: "flex", flexDirection: "column", gap: 1.5, minHeight: 320 }}>
-            <Typography variant="subtitle2">{t("imageEdit.result.title")}</Typography>
             <EditQueue runs={runs} onCancel={cancel} onRetry={retry} onAdjust={loadRun}
               onDelete={(r) => removeRun(r).catch((err) => setError(err.message))} onClear={clearUnfinished} t={t} />
             {scene && (

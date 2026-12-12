@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { formatUiError } from "../../utils/uiError";
 import {
   Grid,
@@ -23,6 +23,12 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import { useUiTranslation, translate } from '../../i18n';
 import ScheduleRequestButton from '../jobs/ScheduleRequestButton';
 import RenderConfirmDialog from './RenderConfirmDialog';
+import ShotLoraButton from '../videogen/ShotLoraButton';
+import { ShotImageLoraButton, useImageLoraRows } from '../images/ImageLoraPanel';
+import { stillFamiliesOf } from './RenderSettings';
+import { lipSyncChip } from '../../utils/lipSync';
+import { useVideoModelRows } from '../videogen/VideoLoraPanel';
+import { updateRenderSettings } from '../../api/productionService';
 
 const escapeXml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -54,8 +60,39 @@ const curatorLine = (advice) => {
 const isCuratorFlagged = (shot) =>
   shot.curator_advice?.verdict === 'flag' && !(shot.approved && shot.approved_by === 'person');
 
-const StoryboardGrid = ({ currentStage, shots, onRegenerate, onApproveAll, isApproving, productionId }) => {
+const StoryboardGrid = ({ currentStage, shots, onRegenerate, onApproveAll, isApproving, productionId, settings, onProductionChanged }) => {
   const { t } = useUiTranslation();
+  // Each shot's own video LoRAs, for a model that renders shot by shot.
+  const { rows: modelRows, activeI2v } = useVideoModelRows(currentStage === 'awaiting_approval');
+  const clipModel = settings?.video_model || activeI2v;
+  const shotModels = useMemo(() => [clipModel].filter(Boolean), [clipModel]);
+  const perShotLoras = currentStage === 'awaiting_approval'
+    && Boolean(clipModel) && !modelRows.find((m) => m.id === clipModel)?.capabilities?.audio_out;
+  const imageLoraRows = useImageLoraRows(currentStage === 'awaiting_approval');
+  const [savingLoras, setSavingLoras] = useState(false);
+  const [shotLoraError, setShotLoraError] = useState(null);
+  const saveShotLoras = async (shotId, next) => {
+    setSavingLoras(true);
+    setShotLoraError(null);
+    try {
+      onProductionChanged?.(await updateRenderSettings(productionId, { shot_video_adapters: { [shotId]: next } }));
+    } catch (err) {
+      setShotLoraError(formatUiError(err?.response?.data?.error) || t('filmCrew.render.saveFailed'));
+    } finally {
+      setSavingLoras(false);
+    }
+  };
+  const saveShotImageLoras = async (shotId, next) => {
+    setSavingLoras(true);
+    setShotLoraError(null);
+    try {
+      onProductionChanged?.(await updateRenderSettings(productionId, { shot_image_loras: { [shotId]: next } }));
+    } catch (err) {
+      setShotLoraError(formatUiError(err?.response?.data?.error) || t('filmCrew.render.saveFailed'));
+    } finally {
+      setSavingLoras(false);
+    }
+  };
   const [regenShot, setRegenShot] = useState(null);
   const [promptOverride, setPromptOverride] = useState('');
   const [loading, setLoading] = useState(false);
@@ -136,6 +173,9 @@ const StoryboardGrid = ({ currentStage, shots, onRegenerate, onApproveAll, isApp
           </Box>
         )}
       </Box>
+      {shotLoraError && (
+        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setShotLoraError(null)}>{shotLoraError}</Alert>
+      )}
       <Grid container spacing={2}>
         {shots.map((shot) => (
           <Grid key={shot.id} size={{ xs: 12, sm: 6, md: 4 }}>
@@ -186,6 +226,44 @@ const StoryboardGrid = ({ currentStage, shots, onRegenerate, onApproveAll, isApp
                 }}>
                   {shot.description}
                 </Typography>
+                {currentStage === 'awaiting_approval' && (
+                  <Box sx={{ mt: 1 }}>
+                    <ShotImageLoraButton
+                      families={stillFamiliesOf([shot])}
+                      rows={imageLoraRows}
+                      value={settings?.shot_image_loras?.[shot.id] ?? null}
+                      disabled={savingLoras}
+                      onChange={(next) => saveShotImageLoras(shot.id, next)}
+                    />
+                  </Box>
+                )}
+                {lipSyncChip(shot.lip_sync) && (
+                  <Tooltip title={lipSyncChip(shot.lip_sync).tooltip}>
+                    <Chip
+                      size="small"
+                      variant="outlined"
+                      color={lipSyncChip(shot.lip_sync).color}
+                      label={lipSyncChip(shot.lip_sync).label}
+                      sx={{ mt: 1 }}
+                    />
+                  </Tooltip>
+                )}
+                {shot.image_loras_stale && (
+                  <Typography variant="caption" sx={{ color: 'warning.main', display: 'block', mt: 1 }}>
+                    {t('imagesBatch.keyframeLoras.stale')}
+                  </Typography>
+                )}
+                {perShotLoras && (
+                  <Box sx={{ mt: 1 }}>
+                    <ShotLoraButton
+                      models={shotModels}
+                      rows={modelRows}
+                      value={settings?.shot_video_adapters?.[shot.id] ?? null}
+                      disabled={savingLoras}
+                      onChange={(next) => saveShotLoras(shot.id, next)}
+                    />
+                  </Box>
+                )}
                 {shot.curator_advice?.verdict && (
                   <Typography
                     variant="caption"

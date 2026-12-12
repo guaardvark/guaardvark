@@ -34,6 +34,8 @@ const shortcutGroups = () => {
         { keys: [ctrl, shift, "C"], desc: translate("layoutCommon.shortcuts.toggleFloatingChat") },
         // VoiceSessionProvider (contexts/VoiceSessionContext.jsx)
         { keys: [ctrl, shift, translate("layoutCommon.shortcuts.keys.space")], desc: translate("layoutCommon.shortcuts.voiceMic") },
+        // useLayoutShortcuts (components/board/useLayoutShortcuts.js)
+        { keys: [translate("layoutCommon.shortcuts.keys.alt"), shift, "1–9"], desc: translate("layoutCommon.shortcuts.switchLayout") },
       ],
     },
     {

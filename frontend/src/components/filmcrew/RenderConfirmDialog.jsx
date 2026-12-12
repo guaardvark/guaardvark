@@ -48,8 +48,20 @@ const planFacts = (plan, shotCount) => {
       : translate('filmCrew.renderConfirm.clipsShot', { clips }),
   }];
   if (!plan) return facts;
+  if (plan.kept > 0) {
+    facts.push({
+      label: translate('filmCrew.renderConfirm.kept'),
+      value: translate('filmCrew.renderConfirm.keptValue', { kept: plan.kept, clips }),
+    });
+  }
   if (plan.model_name) {
     facts.push({ label: translate('filmCrew.renderConfirm.model'), value: plan.model_name });
+  }
+  if (plan.talking > 0) {
+    facts.push({
+      label: translate('filmCrew.renderConfirm.talking'),
+      value: translate('filmCrew.renderConfirm.talkingValue', { count: plan.talking, model: plan.talking_model_name }),
+    });
   }
   if (plan.speed_profile === 'standard') {
     facts.push({
@@ -101,7 +113,8 @@ const RenderConfirmDialog = ({ open, productionId, shotCount, flaggedShots = [],
   }, [open, productionId]);
 
   const flagged = flaggedShots.length > 0;
-  const count = plan?.clips ?? shotCount;
+  // Clips an earlier render left standing are not rendered again.
+  const count = (plan?.clips ?? shotCount) - (plan?.kept || 0);
 
   return (
     <ConfirmActionDialog

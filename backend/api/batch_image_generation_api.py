@@ -1022,6 +1022,32 @@ def _high_res_ok_pixels(meta) -> int | None:
     return int(high["max_pixels"]) if _VRAM_GB[0] >= high["min_vram_gb"] - 0.5 else None
 
 
+@batch_image_bp.route("/keyframe-lora-families", methods=["GET"])
+def keyframe_lora_families():
+    """The image-LoRA families a keyframe or storyboard still renders on, for
+    the pages that offer image LoRAs for stills.
+
+    Query: ``keyframe_model`` (the page's keyframe model; "from-lora" for the
+    cast's own), ``subject_ids`` (comma-separated Cast ids), ``library=1`` (a
+    Film Crew production not yet cast: Z-Image and every trained member's base).
+    Answers ``{"families": [{"id", "label"}], "reason": why none, or null}``."""
+    from backend.services import image_lora_choices as choices
+    try:
+        if request.args.get("library"):
+            from backend.services.film_render_plan import library_still_families
+            families, reason = library_still_families(), None
+        else:
+            ids = [x for x in (request.args.get("subject_ids") or "").split(",") if x.strip().isdigit()]
+            families, reason = choices.request_families(request.args.get("keyframe_model"), ids)
+    except Exception as e:  # noqa: BLE001
+        logger.error("keyframe LoRA families: %s", e)
+        return error_response(str(e), 500)
+    return success_response({
+        "families": [{"id": f, "label": choices.family_label(f)} for f in families],
+        "reason": reason,
+    })
+
+
 @batch_image_bp.route("/models", methods=["GET"])
 def list_models():
     """List all available models and their installation status."""
