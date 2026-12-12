@@ -172,7 +172,7 @@ const CreateProductionDialog = ({ open, onClose, onCreated }) => {
       setImageLoras([]);
       resetTemplate();
     } catch (err) {
-      setError(err.message || t('filmCrew.create.failed'));
+      setError(err.response?.data?.error || err.message || t('filmCrew.create.failed'));
     } finally {
       setLoading(false);
     }

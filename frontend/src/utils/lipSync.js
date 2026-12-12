@@ -2,6 +2,9 @@
 // the Music Video cut list and the Film Crew storyboard.
 import { translate } from "../i18n";
 
+/** Whether a record says the mouth is off the voice, so the clip can be rendered again for it. */
+export const lipSyncOffVoice = (record) => record?.state === "offset" || record?.state === "low";
+
 /**
  * The chip for one record: its label, MUI color and the tooltip with the
  * numbers behind it, or null when the clip has no record.
@@ -21,6 +24,8 @@ export function lipSyncChip(record) {
   });
   const corrected = record.checked && record.correction_s != null && Number(record.correction_s) !== 0;
   switch (record.state) {
+    case "not_scored":
+      return { label: translate("videoGenerator.lipSync.notScored"), color: "default", tooltip: record.reason || "" };
     case "in_sync":
       return { label: translate("videoGenerator.lipSync.inSync"), color: "success", tooltip: numbers };
     case "correctable":

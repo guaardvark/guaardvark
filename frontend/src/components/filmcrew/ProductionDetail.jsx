@@ -64,9 +64,9 @@ const ProductionDetail = ({
   }
 
   const isFailed = Boolean(production.status?.startsWith('failed'));
-  // A finished film, or a render that failed, can go back to the storyboard gate.
+  // A finished film, or a render that failed or was cancelled, can go back to the storyboard gate.
   const canRevise = production.current_stage === 'complete'
-    || (production.current_stage === 'rendering' && isFailed);
+    || (production.current_stage === 'rendering' && (isFailed || Boolean(production.status?.startsWith('cancelled'))));
   const errText =
     production.error_blob?.error
     || production.error_blob?.message
