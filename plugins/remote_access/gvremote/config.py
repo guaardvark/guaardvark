@@ -12,6 +12,10 @@ ROOT = Path(__file__).resolve().parent.parent
 # `tailscale serve` hands requests over. 8212: the at-the-machine page.
 PROXY_PORT = 8211
 ADMIN_PORT = 8212
+# Where the page and its API listen. tailscaled in userspace-networking mode hands a tailnet device's
+# connection to any port to 127.0.0.1:<port>, so the page lives on a loopback address it does not use:
+# the first of these that can be bound. 127.0.0.1:<admin port> then answers /health and points at the page.
+PAGE_HOSTS = ("127.0.0.2", "::1")
 LOOPBACK_PORT = 8213
 BACKEND_URL = "http://127.0.0.1:5000"
 
@@ -27,6 +31,8 @@ class Config:
     guaardvark_root: Path | None
     # False starts no home-network listener: phones then connect through Tailscale alone.
     lan: bool
+    # Loopback addresses to try for the page, in order (GUAARDVARK_REMOTE_PAGE_HOST names one).
+    page_hosts: tuple[str, ...] = PAGE_HOSTS
 
     @property
     def bin_dir(self) -> Path:
@@ -56,6 +62,7 @@ def load(environ=None) -> Config:
         backend_url=(env.get("GUAARDVARK_REMOTE_BACKEND_URL") or BACKEND_URL).rstrip("/"),
         guaardvark_root=Path(root) if root else None,
         lan=(env.get("GUAARDVARK_REMOTE_LAN") or "1").strip().lower() not in ("0", "false", "no", "off"),
+        page_hosts=tuple(h for h in [(env.get("GUAARDVARK_REMOTE_PAGE_HOST") or "").strip()] if h) or PAGE_HOSTS,
     )
 
 

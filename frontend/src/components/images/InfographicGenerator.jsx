@@ -533,7 +533,7 @@ const InfographicGenerator = () => {
       : quantity > 1 ? t('images.infographic.generateCount', { count: quantity }) : t('images.shared.generate');
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', p: 1 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column' }}>
       <ResetSettingsButton onReset={resetSettings} disabled={queuing} />
 
       <PageStatus>

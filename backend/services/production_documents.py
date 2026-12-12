@@ -72,8 +72,18 @@ def register_production_output(
 
     # Registration only: nothing queues indexing for a render, so the row
     # must not say INDEXING.
+    # A production rendered again writes the same file names into a new render
+    # folder; the folder's name tells the later documents apart.
+    filename = p.name
+    taken = {row.filename for row in Document.query.filter_by(folder_id=leaf.id).all()}
+    attempt = 1
+    while filename in taken:
+        suffix = p.parent.name if attempt == 1 else f"{p.parent.name} {attempt}"
+        filename = f"{p.stem} ({suffix}){p.suffix}"
+        attempt += 1
+
     doc = Document(
-        filename=p.name,
+        filename=filename,
         path=str(p),
         folder_id=leaf.id,
         size=size,

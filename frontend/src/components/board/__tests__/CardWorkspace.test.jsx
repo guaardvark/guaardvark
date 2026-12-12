@@ -137,7 +137,7 @@ describe("CardWorkspace", () => {
       expect(screen.queryByText("queue body")).not.toBeInTheDocument();
     });
     fireEvent.click(button);
-    expect(screen.getByRole("menuitem", { name: "Layout: Tiles" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /^Layout: Tiles/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("menuitem", { name: "Show Queue" }));
     expect(screen.getByText("queue body")).toBeInTheDocument();
     expect(posts.at(-1).body.hiddenCards).toEqual({});

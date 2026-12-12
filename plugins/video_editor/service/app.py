@@ -187,6 +187,12 @@ class VisionScanBody(BaseModel):
     clip_paths: list[str] = Field(..., min_length=1)
 
 
+# Callers wait 1800 s for an arrangement (the music-video assembler); the
+# render is given just under that, so a long song is not cut off at melt's
+# 600 s default while its caller is still waiting.
+ARRANGEMENT_RENDER_TIMEOUT_S = 1740.0
+
+
 class ComposeArrangementBody(BaseModel):
     """Multi-clip render path used by VideoEditorPage after Plan completes."""
     model_config = ConfigDict(protected_namespaces=())
@@ -736,6 +742,7 @@ def shotcut_compose_arrangement(body: ComposeArrangementBody) -> dict[str, Any]:
                 mlt_path, mp4_path, melt_path=melt_path,
                 vcodec=_runtime.get("melt", {}).get("default_vcodec", "libx264"),
                 acodec=_runtime.get("melt", {}).get("default_acodec", "aac"),
+                timeout_s=ARRANGEMENT_RENDER_TIMEOUT_S,
             )
         except MeltNotFound as e:
             raise HTTPException(status_code=500, detail=f"melt unavailable: {e}") from e

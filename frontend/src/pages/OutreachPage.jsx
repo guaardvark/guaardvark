@@ -32,6 +32,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import PageLayout from "../components/layout/PageLayout";
 import CloseIcon from "@mui/icons-material/Close";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import SendIcon from "@mui/icons-material/Send";
@@ -1055,18 +1056,10 @@ const OutreachPage = () => {
   );
 
   return (
-    // Bounded scroll container. The previous `minHeight: calc(100vh - 64px)`
-    // expanded the page taller than its parent (App's main content is
-    // `overflow: hidden`), so anything past the fold was clipped — user had
-    // to zoom out to see the History panel. The 15s polling tick also caused
-    // visible "jumps" because state updates that resized child paper heights
-    // pushed the whole page up; with overflow:auto here, scroll position is
-    // preserved across renders.
-    <Box sx={{ p: 2, height: "100%", overflowY: "auto" }}>
+    <PageLayout title={t("outreach.header.title")}>
       {/* Status bar: the two switches, and how much has gone out. */}
       <Paper sx={{ px: 1.5, py: 1, mb: 1.5 }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
-          <Typography variant="h6">{t("outreach.header.title")}</Typography>
           {status ? (
             <Chip
               size="small"
@@ -2207,7 +2200,7 @@ const OutreachPage = () => {
           </Button>
         </DialogActions>
       </Dialog>
-    </Box>
+    </PageLayout>
   );
 };
 

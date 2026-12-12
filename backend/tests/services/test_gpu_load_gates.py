@@ -152,6 +152,7 @@ def test_run_storyboard_artist_uses_gpu_gate(monkeypatch):
         class production:
             id = 555
             name = "SB Prod"
+            settings_json = None
 
     from contextlib import contextmanager
 
@@ -162,6 +163,7 @@ def test_run_storyboard_artist_uses_gpu_gate(monkeypatch):
     monkeypatch.setattr(pst, "_agent_run", _fake_agent_run)
 
     class _Shot:
+        id = 1
         scene_number = 1
         shot_number = 1
         description = "a shot"
@@ -184,6 +186,8 @@ def test_run_storyboard_artist_uses_gpu_gate(monkeypatch):
     # Fake `db` so db.session.commit() doesn't require a Flask app context.
     class _FakeSession:
         def commit(self):
+            pass
+        def refresh(self, obj, attrs=None):
             pass
     monkeypatch.setattr(pst, "db", type("DB", (), {"session": _FakeSession()})())
     monkeypatch.setattr(pst, "_storyboard_path", lambda *a, **k: "/tmp/sb.png")

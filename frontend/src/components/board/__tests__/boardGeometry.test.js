@@ -6,6 +6,7 @@ import {
   compactPreset,
   fitRows,
   gridLayout,
+  keepUntouched,
   mergeReported,
   narrowReflow,
   nextMode,
@@ -182,6 +183,32 @@ describe("fitting a board to the screen", () => {
     expect(kept[1]).toMatchObject({ y: 0, h: 86 });
     expect(kept[2]).toBe(layout[2]);
     expect(clampToRows([layout[2]], 86)).toEqual([layout[2]]);
+  });
+
+  it("leaves a minimized card's bar where it was put, low on the board", () => {
+    const layout = [
+      { i: "open", x: 0, y: 71, w: 60, h: 32 },
+      { i: "bar", x: 60, y: 71, w: 60, h: 32 },
+      { i: "last", x: 120, y: 83, w: 55, h: 32 },
+    ];
+    const kept = clampToRows(layout, 84, { bar: true, last: true }, 3);
+    // The open card is pulled up to end on the last row; the bars only need their own rows.
+    expect(kept[0]).toMatchObject({ y: 52, h: 32 });
+    expect(kept[1]).toBe(layout[1]);
+    expect(kept[2]).toMatchObject({ y: 81, h: 32 });
+  });
+
+  it("keeps the stored place of every card a gesture did not move", () => {
+    const stored = [
+      { i: "a", x: 0, y: 0, w: 60, h: 52 },
+      { i: "low", x: 0, y: 71, w: 60, h: 32 },
+    ];
+    // "low" is shown pulled up; pressing a bar reports what is shown.
+    const shown = [stored[0], { ...stored[1], y: 52 }];
+    expect(keepUntouched(shown.map((item) => ({ ...item })), shown, stored)).toBe(stored);
+    const moved = keepUntouched([{ ...stored[0], x: 10 }, { ...shown[1] }], shown, stored);
+    expect(moved[0]).toMatchObject({ i: "a", x: 10 });
+    expect(moved[1]).toBe(stored[1]);
   });
 
   it("re-packs a narrow board as cards that stay free, minimized ones keeping the height they open to", () => {

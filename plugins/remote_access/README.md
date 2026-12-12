@@ -21,7 +21,7 @@ plugins/remote_access/
     phone_safe_writes.txt every other write route of the backend, reviewed as safe for a phone
     phone_safe_reads.txt  the read routes that were looked at; the audit names one that is not listed
     route_audit.py        compares the lists with the routes and live events a running Guaardvark has
-    admin.py, page.html   port 8212, 127.0.0.1 only: the page with the QR code, phones and Tailscale steps
+    admin.py, page.html   port 8212 on loopback only: the page with the QR code, phones and Tailscale steps
     store.py              pairing codes (memory) and phones: token digests and the code switch (data/state.json)
     tailscale.py          tailscaled in userspace with its own state and socket; sign-in link; serve
     install.py            downloads and verifies Tailscale's static programs from pkgs.tailscale.com
@@ -47,9 +47,17 @@ The page's Install step downloads Tailscale; pairing on the home network works w
 ## What it opens
 
 - Port 8211, HTTPS, on the home network: the phones' door. A phone must present the token it got at pairing; the certificate is made on this machine and pinned by the phone from the QR code.
-- Port 8212, 127.0.0.1 only: the page with the QR code. Other devices cannot open it.
+- Port 8212 on loopback only: the page with the QR code, at http://127.0.0.2:8212/ (http://[::1]:8212/ where 127.0.0.2 cannot be bound). On 127.0.0.1:8212 the service answers only `/health` and sends a browser on to the page. Other devices cannot open it.
 - Port 8213, 127.0.0.1 only: where Tailscale hands over requests that arrive on the machine's tailnet name.
 - Nothing is opened to the internet, and the phone never holds the machine's API key.
+
+### Tailscale reaches every port on 127.0.0.1
+
+tailscaled runs in userspace networking (no root, no network interface), and in that mode it hands any tailnet device's connection to any port of this machine to `127.0.0.1:<port>`: the backend (5000), the web UI (5173) and 8213 answer devices on the tailnet, not only the published ts.net name. Measured with Tailscale 1.106.3: connections to the machine's tailnet IPv4 and IPv6 addresses both arrive at 127.0.0.1, and a listener only on 127.0.0.2 or ::1 is not reached. So:
+
+- The page and its secret live on 127.0.0.2 (or ::1), which tailscaled does not reach.
+- While a userspace tailscaled runs, the backend counts a request from 127.0.0.1 as this machine only when it addressed one of the machine's local names (localhost, a loopback or own LAN address, `<hostname>.local`). A browser on another device addresses the tailnet IP or name, and is then neither this machine nor the local network; it needs Network Access set to Internet, and the key where the key is set. `GUAARDVARK_LOOPBACK_HOST_CHECK`: unset follows tailscaled, `1` always, `0` never. The Host header is the client's own claim, so this stops browsers, not a program on a tailnet device that forges it.
+- To keep tailnet devices to the phone door alone, limit them to port 443 of this machine in the tailnet policy (Tailscale admin console, Access controls), for example a grant with `"dst": ["<this machine>"]` and `"ip": ["tcp:443"]` for the phones. `tailscale serve` answers on 443, so paired phones keep working and every other port is closed to them. Other machines that reach this one over Tailscale (another Guaardvark syncing through the Interconnector, SSH) need their own grant.
 
 ## Network Access
 
@@ -68,11 +76,11 @@ Requests passed to the backend carry the phone's address in `X-Forwarded-For` (w
 ## Running it by hand
 
 ```
-bash plugins/remote_access/scripts/start.sh    # then open http://127.0.0.1:8212/
+bash plugins/remote_access/scripts/start.sh    # then open http://127.0.0.2:8212/ (127.0.0.1:8212 sends you there)
 bash plugins/remote_access/scripts/stop.sh
 ```
 
-The scripts use the install they sit in: its Python environment, its `.env` (the machine key) and its backend port. `GUAARDVARK_REMOTE_PROXY_PORT`, `GUAARDVARK_REMOTE_ADMIN_PORT` and `GUAARDVARK_REMOTE_LOOPBACK_PORT` move the three ports (set them for the backend too, which reads the admin port), `GUAARDVARK_REMOTE_DATA` moves the data folder, and `GUAARDVARK_REMOTE_LAN=0` starts no home-network listener, for Tailscale-only use.
+The scripts use the install they sit in: its Python environment, its `.env` (the machine key) and its backend port. `GUAARDVARK_REMOTE_PROXY_PORT`, `GUAARDVARK_REMOTE_ADMIN_PORT` and `GUAARDVARK_REMOTE_LOOPBACK_PORT` move the three ports (set them for the backend too, which reads the admin port), `GUAARDVARK_REMOTE_PAGE_HOST` names the loopback address for the page, `GUAARDVARK_REMOTE_DATA` moves the data folder, and `GUAARDVARK_REMOTE_LAN=0` starts no home-network listener, for Tailscale-only use.
 
 ## Tests
 

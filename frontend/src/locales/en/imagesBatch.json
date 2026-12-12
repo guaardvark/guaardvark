@@ -366,5 +366,19 @@
     "tags": "Adds the {{style}} style’s words after each prompt, and nothing else. To rewrite a prompt, use the wand by the prompt.",
     "prose": "Adds one sentence asking for the {{style}} look after each prompt, and nothing else. To rewrite a prompt, use the wand by the prompt.",
     "proseRealistic": "Realistic adds nothing on this model: each prompt is sent as written. To rewrite one, use the wand by the prompt."
+  },
+  "keyframeLoras": {
+    "title": "Image LoRAs for keyframes",
+    "hint": "Image LoRAs you added in Manage Image Models, for the {{families}} stills. They load beside any Cast LoRAs. The box after a LoRA sets its strength; leave it empty for the LoRA's own.",
+    "none": "No image LoRA is installed for {{families}} stills. Add one from a Hugging Face link in Manage Image Models.",
+    "unknown": "Pick a keyframe model to see the image LoRAs that fit it.",
+    "triggerWords": "Added in front of each keyframe prompt: {{words}}",
+    "shotInherit": "Image LoRAs: as the video",
+    "shotOwn_one": "Image LoRAs: {{count}} of its own",
+    "shotOwn_other": "Image LoRAs: {{count}} of its own",
+    "shotOwn_zero": "Image LoRAs: none on this one",
+    "shotHint": "Turn a LoRA on to give this still its own list in place of the video's. With its own list and nothing on, it is drawn with no image LoRA.",
+    "shotReset": "Use the video's image LoRAs",
+    "stale": "Drawn with other image LoRAs. Regenerate this shot to redraw it."
   }
 }

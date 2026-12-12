@@ -18,6 +18,7 @@ import {
   LinearProgress,
 } from "@mui/material";
 import QualityFlagsPill from "../QualityFlagsPill";
+import LipSyncPill from "../LipSyncPill";
 import VlmReviewPill from "../VlmReviewPill";
 import ColourMatchPill from "../ColourMatchPill";
 import KeyframeMatchPill from "../KeyframeMatchPill";
@@ -446,6 +447,7 @@ function VideoQueueCard({
                       <KeyframeMatchPill quality={res.metadata?.quality} />
                       <ColourMatchPill quality={res.metadata?.quality} />
                       <QualityFlagsPill quality={res.metadata?.quality} />
+                      <LipSyncPill record={res.metadata?.lip_sync} />
                     </Stack>
                     {!res.success && <RenderFailureNote failure={res.failure} error={res.error} />}
                     {!res.success && ["pending", "queued", "running"].includes(batchStatus?.status) && (

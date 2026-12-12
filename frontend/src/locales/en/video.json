@@ -70,7 +70,8 @@
     "held": "{{count}} held for review; the video is assembled once each is approved or re-rendered",
     "cut": "Cut #{{index}}",
     "noProblems": "no problems found",
-    "heldUntilApproved": "It is not used in the video until you approve it."
+    "heldUntilApproved": "It is not used in the video until you approve it.",
+    "notChecked": "not checked: the quality check could not run"
   },
   "effective": {
     "title": "Effective settings",

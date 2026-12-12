@@ -24,7 +24,7 @@ import {
   ListItem,
   ListItemText,
 } from "@mui/material";
-import MusicVideoIcon from "@mui/icons-material/MusicVideo";
+import PageLayout from "../components/layout/PageLayout";
 import UploadFileIcon from "@mui/icons-material/UploadFile";
 import AddPhotoAlternateIcon from "@mui/icons-material/AddPhotoAlternate";
 import CloseIcon from "@mui/icons-material/Close";
@@ -35,6 +35,15 @@ import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import HistoryIcon from "@mui/icons-material/History";
 import { Link as RouterLink, useSearchParams } from "react-router-dom";
 import lazyWithReload from "../utils/lazyWithReload";
+import VideoLoraPanel, { loraChoicePayload, offeredFor, useVideoModelRows } from "../components/videogen/VideoLoraPanel";
+import ShotLoraButton from "../components/videogen/ShotLoraButton";
+import { lipSyncChip } from "../utils/lipSync";
+import ImageLoraPanel, {
+  ShotImageLoraButton,
+  imageLoraPayload,
+  useImageLoraRows,
+  useKeyframeLoraFamilies,
+} from "../components/images/ImageLoraPanel";
 
 import { uploadFile } from "../api/documentService";
 import {
@@ -60,6 +69,7 @@ import {
   updateMusicVideo,
   duplicateMusicVideo,
   reviseMusicVideo,
+  getMusicVideoImageLoraFamilies,
   editMusicVideoCut,
   listMusicVideoRevisions,
   saveMusicVideoRevision,
@@ -126,7 +136,7 @@ const SINGER_MODEL_ID = "wan22-s2v-14b";
 // Photos of one person a video can star (music_video_photos.MAX_PHOTOS).
 const MAX_PHOTOS = 3;
 
-function PlanViewer({ detail, busy, models = [], onSavePlan, onRegeneratePlan, onGenerateStoryboards, onRegenStoryboard, onEditCut, onDirtyChange, onRegisterFlush, comfyReady = true, comfyDisabled = false, comfyInfo = null, gpuBlocked = false }) {
+function PlanViewer({ detail, busy, models = [], videoModelRows, imageLoraRows, onSavePlan, onRegeneratePlan, onGenerateStoryboards, onRegenStoryboard, onEditCut, onDirtyChange, onRegisterFlush, comfyReady = true, comfyDisabled = false, comfyInfo = null, gpuBlocked = false }) {
   const { t } = useUiTranslation();
   const cutPlan = detail.cut_plan || [];
   const clips = detail.clips || [];
@@ -146,12 +156,44 @@ function PlanViewer({ detail, busy, models = [], onSavePlan, onRegeneratePlan, o
       locked: !!clip.locked,
       seed: Number.isInteger(clip.seed) ? clip.seed : null,
       sings: clip.kind === "performance",
+      videoAdapters: Array.isArray(clip.video_adapters) ? clip.video_adapters : null,
+      imageLoras: Array.isArray(clip.image_loras) ? clip.image_loras : null,
+      lipSync: clip.kind === "performance" ? lipSyncChip(clip.lip_sync) : null,
       vocalCoverage: typeof clip.vocal_coverage === "number" ? clip.vocal_coverage : null,
     };
   });
   // Singer on camera: cuts can be switched between singing and plain only
   // when the video was analysed with it (the vocal stem exists).
   const canSing = !!(detail.performance_enabled && detail.vocal_stem);
+
+  // The models this video's cuts render with, for the LoRA panel.
+  const clipModels = useMemo(
+    () => [detail.i2v_model, detail.performance_enabled ? detail.performance_model : null].filter(Boolean),
+    [detail.i2v_model, detail.performance_enabled, detail.performance_model],
+  );
+  // The pasted lyrics as typed here, until saved.
+  const [lyricsEdit, setLyricsEdit] = useState(detail.lyrics || "");
+  useEffect(() => {
+    setLyricsEdit(detail.lyrics || "");
+  }, [detail.id, detail.lyrics]);
+  // What this video's keyframes render on, for the image LoRA panel.
+  const [stillFamilies, setStillFamilies] = useState({ families: [], reason: null });
+  useEffect(() => {
+    if (!isEditable) return undefined;
+    let current = true;
+    getMusicVideoImageLoraFamilies(detail.id)
+      .then((data) => { if (current) setStillFamilies({ families: data.families || [], reason: data.reason || null }); })
+      .catch(() => {});
+    return () => { current = false; };
+  }, [detail.id, isEditable, detail.keyframe_model]);
+  const imageLoraNames = (detail.image_loras || []).map((a) => (imageLoraRows || []).find((m) => m.id === a.id)?.name || a.id);
+  const visualModels = useMemo(() => [detail.i2v_model].filter(Boolean), [detail.i2v_model]);
+  const singerModels = useMemo(() => [detail.performance_model].filter(Boolean), [detail.performance_model]);
+  const loraChoice = useMemo(
+    () => ({ adapters: detail.video_adapters || [], text_encoder: detail.video_text_encoder || "" }),
+    [detail.video_adapters, detail.video_text_encoder],
+  );
+  const loraNames = (detail.video_adapters || []).map((a) => (videoModelRows || []).find((m) => m.id === a.id)?.name || a.id);
 
   const totalDuration = rows.length ? Math.max(...rows.map((r) => r.end || 0)) : 0;
   // Sections in song order (a label can come back, e.g. verse → drop → verse).
@@ -498,6 +540,87 @@ function PlanViewer({ detail, busy, models = [], onSavePlan, onRegeneratePlan, o
         )}
       </Stack>
 
+      {isEditable ? (
+        <VideoLoraPanel
+          models={clipModels}
+          rows={videoModelRows}
+          value={loraChoice}
+          disabled={busy}
+          title={t("videoGenerator.loras.title")}
+          onChange={(next) => onSavePlan(
+            { video_adapters: next.adapters || [], video_text_encoder: next.text_encoder || "" },
+            null,
+            { quiet: true },
+          )}
+          sx={{ mb: 1.5 }}
+        />
+      ) : loraNames.length > 0 && (
+        <Typography variant="caption" sx={{ display: "block", color: "text.secondary", mb: 1 }}>
+          {t("musicVideo.plan.videoLoras", { names: loraNames.join(", ") })}
+        </Typography>
+      )}
+      {isEditable && canSing && (
+        <Box sx={{ mb: 1.5 }}>
+          <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+            <input
+              type="checkbox"
+              id={`lip-sync-check-${detail.id}`}
+              checked={Boolean(detail.lip_sync_check)}
+              disabled={busy}
+              onChange={(e) => onSavePlan({ lip_sync_check: e.target.checked }, null, { quiet: true })}
+            />
+            <label htmlFor={`lip-sync-check-${detail.id}`} style={{ fontSize: "0.875rem" }}>
+              {t("videoGenerator.lipSync.check")}
+            </label>
+          </Stack>
+          <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
+            {t("videoGenerator.lipSync.checkHint")}
+          </Typography>
+          <TextField
+            label={t("musicVideo.plan.lyrics")}
+            size="small" fullWidth multiline minRows={2} maxRows={8}
+            placeholder={t("musicVideo.create.lyricsPlaceholder")}
+            value={lyricsEdit}
+            disabled={busy}
+            onChange={(e) => setLyricsEdit(e.target.value)}
+            sx={{ mt: 1 }}
+          />
+          <Stack direction="row" spacing={1} sx={{ alignItems: "center", mt: 0.5 }}>
+            <Button
+              size="small"
+              variant="outlined"
+              disabled={busy || lyricsEdit.trim() === (detail.lyrics || "")}
+              onClick={() => onSavePlan({ lyrics: lyricsEdit.trim() }, null, { quiet: true })}
+            >
+              {t("musicVideo.plan.lyricsSave")}
+            </Button>
+            {detail.lyrics && (
+              <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                {detail.lyrics_match != null
+                  ? t("musicVideo.plan.lyricsMatch", { pct: Math.round(detail.lyrics_match * 100) })
+                  : t("musicVideo.plan.lyricsNoMatch")}
+              </Typography>
+            )}
+          </Stack>
+        </Box>
+      )}
+      {isEditable ? (
+        <ImageLoraPanel
+          families={stillFamilies.families}
+          reason={stillFamilies.reason}
+          rows={imageLoraRows}
+          value={detail.image_loras || []}
+          disabled={busy}
+          title={t("imagesBatch.keyframeLoras.title")}
+          onChange={(next) => onSavePlan({ image_loras: next }, null, { quiet: true })}
+          sx={{ mb: 1.5 }}
+        />
+      ) : imageLoraNames.length > 0 && (
+        <Typography variant="caption" sx={{ display: "block", color: "text.secondary", mb: 1 }}>
+          {t("musicVideo.plan.imageLoras", { names: imageLoraNames.join(", ") })}
+        </Typography>
+      )}
+
       {/* Treatment / Story editor (user can paste full short story here, or edit the AI-generated one).
           This is treated as the screenplay. Per-cut prompts should advance this story. */}
       <Box sx={{ mb: 1.5 }}>
@@ -579,6 +702,34 @@ function PlanViewer({ detail, busy, models = [], onSavePlan, onRegeneratePlan, o
         </Box>
       )}
 
+      {/* The subjects and places the Director fixed for the whole video; their
+          wording is part of every cut prompt that shows them. */}
+      {detail.continuity?.sheet && (
+        <Box sx={{ mb: 1.5, p: 1.25, borderRadius: 1, border: 1, borderColor: "divider" }} data-testid="continuity-sheet">
+          <Typography variant="caption" sx={{ fontWeight: 600, display: "block", mb: 0.5 }}>
+            {t("musicVideo.plan.continuity")}
+          </Typography>
+          {(detail.continuity.sheet.subjects || []).map((row) => (
+            <Typography key={row.id} variant="body2" sx={{ fontSize: "0.875rem", lineHeight: 1.4 }}>
+              {t("musicVideo.plan.continuitySubject", { id: row.id })}{" "}
+              {[row.look, row.wardrobe && t("musicVideo.plan.continuityWearing", { wardrobe: row.wardrobe })].filter(Boolean).join(", ")}
+            </Typography>
+          ))}
+          {(detail.continuity.sheet.locations || []).map((row) => (
+            <Typography key={row.id} variant="body2" sx={{ fontSize: "0.875rem", lineHeight: 1.4 }}>
+              {t("musicVideo.plan.continuityPlace", { id: row.id })}{" "}
+              {[row.look, row.time_of_day].filter(Boolean).join(", ")}
+            </Typography>
+          ))}
+          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+            {t("musicVideo.plan.continuityHint", {
+              reviewed: detail.continuity.reviewed_batches ?? 0,
+              batches: detail.continuity.batches ?? 0,
+            })}
+          </Typography>
+        </Box>
+      )}
+
       {/* Thin energy / mood arc bar (timeline style, fixed small height like a progress bar).
           Segments are colored by energy intensity. Thin and unobtrusive. */}
       {rows.length > 0 && (
@@ -644,6 +795,11 @@ function PlanViewer({ detail, busy, models = [], onSavePlan, onRegeneratePlan, o
                       {t("musicVideo.plan.energy", { energy: (row.energy || 0).toFixed(2) })}
                     </Typography>
                     <Box sx={{ flex: 1 }} />
+                    {row.lipSync && (
+                      <Tooltip title={row.lipSync.tooltip}>
+                        <Chip size="small" variant="outlined" color={row.lipSync.color} label={row.lipSync.label} />
+                      </Tooltip>
+                    )}
                     {canSing && (
                       <Tooltip title={
                         row.vocalCoverage === null
@@ -663,6 +819,24 @@ function PlanViewer({ detail, busy, models = [], onSavePlan, onRegeneratePlan, o
                           aria-label={t("musicVideo.plan.singsAria", { index: row.index })}
                         />
                       </Tooltip>
+                    )}
+                    {onEditCut && isEditable && (
+                      <ShotImageLoraButton
+                        families={stillFamilies.families}
+                        rows={imageLoraRows}
+                        value={row.imageLoras}
+                        disabled={busy}
+                        onChange={(next) => onEditCut(row.index, { image_loras: next })}
+                      />
+                    )}
+                    {onEditCut && isEditable && (
+                      <ShotLoraButton
+                        models={row.sings && detail.performance_model ? singerModels : visualModels}
+                        rows={videoModelRows}
+                        value={row.videoAdapters}
+                        disabled={busy}
+                        onChange={(next) => onEditCut(row.index, { video_adapters: next })}
+                      />
                     )}
                     {onEditCut && isEditable && (
                       <>
@@ -1085,6 +1259,12 @@ const MusicVideoPage = () => {
   const [name, setName] = useState("");
   const [stylePrompt, setStylePrompt] = useState("");
   const [userTreatment, setUserTreatment] = useState("");  // pasted or edited full story/treatment
+  // Pasted lyrics: the known words, timed by what is heard in the vocal.
+  const [lyrics, setLyrics] = useState("");
+  // "Check lip sync": correct or re-render singing cuts by their lip-sync score.
+  const [lipSyncCheck, setLipSyncCheck] = useState(false);
+  // Why the check cannot run on this machine (its face model is missing), or null.
+  const [lipSyncBlock, setLipSyncBlock] = useState(null);
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -1347,6 +1527,9 @@ const MusicVideoPage = () => {
     },
   };
   const [i2vModelRows, setI2vModelRows] = useState(null);
+  // LoRAs and text encoder added to the clips of the next video.
+  const [loraChoice, setLoraChoice] = useState({ adapters: [], text_encoder: "" });
+  const { rows: videoModelRows } = useVideoModelRows();
   // Singer on camera: off unless switched on; its model row decides whether
   // the switch offers an Install first.
   const [singerOn, setSingerOn] = useState(false);
@@ -1394,6 +1577,21 @@ const MusicVideoPage = () => {
       .catch(() => {});
   }, []);
   useEffect(() => { refreshSinger(); }, [refreshSinger]);
+  // Image LoRAs for the next video's keyframes, offered for the family they
+  // render on: the cast's base when a cast is picked, else the keyframe model's.
+  const imageLoraRows = useImageLoraRows();
+  const [imageLoras, setImageLoras] = useState([]);
+  const castPicked = useLoraConsistency && selectedSubjectIds.length > 0;
+  const stillFamilies = useKeyframeLoraFamilies({
+    keyframeModel: castPicked ? "from-lora" : keyframeModel,
+    subjectIds: castPicked ? selectedSubjectIds : [],
+    enabled: photos.length === 0,
+  });
+  // The models the next video's cuts render with: the clip model, and the singer's.
+  const clipModels = useMemo(
+    () => [i2vModel, singerOn ? SINGER_MODEL_ID : null].filter(Boolean),
+    [i2vModel, singerOn],
+  );
   const i2vModelOptions = i2vModelRows
     ? Object.fromEntries(Object.entries(i2vModelRows).map(([id, m]) => [id, {
       label: m.ready ? m.name : t("musicVideo.create.notInstalledName", { name: m.name }),
@@ -1413,6 +1611,7 @@ const MusicVideoPage = () => {
         if (!alive || !Array.isArray(data?.models)) return;
         const fallback = data.default || DEFAULT_KEYFRAME_MODEL;
         setKeyframeRows(data.models);
+        setLipSyncBlock(data.lip_sync_check_unavailable || null);
         setDefaultKeyframe(fallback);
         // A restored pick stands while its model is installed (or its state is
         // unknown); one that is no longer installed gives way to the default.
@@ -1547,7 +1746,12 @@ const MusicVideoPage = () => {
       if (singerOn) {
         if (!singerModel?.ready) throw new Error(t("musicVideo.create.singerNeedsInstall"));
         settings.performance_enabled = true;
+        if (lipSyncCheck && !lipSyncBlock) settings.lip_sync_check = true;
       }
+      if (lyrics.trim()) settings.lyrics = lyrics.trim();
+      Object.assign(settings, loraChoicePayload(loraChoice, offeredFor(videoModelRows, clipModels)));
+      const stillLoras = photos.length ? [] : imageLoraPayload(imageLoras, imageLoraRows, stillFamilies.families);
+      if (stillLoras.length) settings.image_loras = stillLoras;
       if (photos.length) settings.source_photos = photos.map((ph) => ph.name);
       if (singerPronoun) settings.singer_pronoun = singerPronoun;
       if (useLoraConsistency && selectedSubjectIds.length > 0) {
@@ -1566,9 +1770,12 @@ const MusicVideoPage = () => {
       setName("");
       setStylePrompt("");
       setUserTreatment("");
+      setLyrics("");
       setFile(null);
       setPhotos([]);
       setSingerPronoun("");
+      setLoraChoice({ adapters: [], text_encoder: "" });
+      setImageLoras([]);
       // The cast belongs to that video; the other settings stay for the next one.
       setUseLoraConsistency(false);
       setSelectedSubjectIds([]);
@@ -1804,16 +2011,7 @@ const MusicVideoPage = () => {
   const cardBodySx = { p: 0.5, "& > .MuiPaper-outlined": { border: "none", backgroundColor: "transparent", backgroundImage: "none" } };
 
   return (
-    <Box sx={{ p: 3, height: "100%", overflow: "auto" }}>
-      <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", mb: 2 }}>
-        <MusicVideoIcon fontSize="large" />
-        <Box>
-          <Typography variant="h5">{t("musicVideo.page.title")}</Typography>
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            {t("musicVideo.page.subtitle")}
-          </Typography>
-        </Box>
-      </Stack>
+    <PageLayout title={t("musicVideo.page.title")} subtitle={t("musicVideo.page.subtitle")}>
 
       {/* Three cards on the shared board: start a video, the videos made, and the one that is open. */}
       <CardWorkspace
@@ -1826,7 +2024,6 @@ const MusicVideoPage = () => {
             body: (
               <Box sx={cardBodySx}>
           <Paper variant="outlined" sx={{ p: 2 }}>
-            <Typography variant="subtitle1" sx={{ mb: 1.5 }}>{t("musicVideo.create.title")}</Typography>
             {videoEditorDisabled && (
               <Typography variant="caption" sx={{ color: "warning.main", display: "block", mb: 1 }}>
                 {t("musicVideo.create.enableVideoEditor")}
@@ -1860,6 +2057,13 @@ const MusicVideoPage = () => {
                 placeholder={t("musicVideo.create.treatmentPlaceholder")}
                 value={userTreatment}
                 onChange={(e) => setUserTreatment(e.target.value)}
+              />
+              <TextField
+                label={t("musicVideo.create.lyrics")}
+                size="small" fullWidth multiline minRows={2} maxRows={8}
+                placeholder={t("musicVideo.create.lyricsPlaceholder")}
+                value={lyrics}
+                onChange={(e) => setLyrics(e.target.value)}
               />
               <Button
                 component="label" variant="outlined" startIcon={<UploadFileIcon />}
@@ -2051,6 +2255,25 @@ const MusicVideoPage = () => {
                       <Typography variant="caption" sx={{ color: "text.secondary", pl: 2.5, display: "block" }}>
                         {t("musicVideo.create.singerHint")}
                       </Typography>
+                      {singerOn && (
+                        <>
+                          <Stack direction="row" spacing={1} sx={{ alignItems: "center", pl: 2.5, mt: 0.5 }}>
+                            <input
+                              type="checkbox"
+                              checked={lipSyncCheck && !lipSyncBlock}
+                              disabled={Boolean(lipSyncBlock)}
+                              onChange={(e) => setLipSyncCheck(e.target.checked)}
+                              id="lip-sync-check"
+                            />
+                            <label htmlFor="lip-sync-check" style={{ fontSize: "0.875rem", color: "rgba(255,255,255,0.7)" }}>
+                              {t("videoGenerator.lipSync.check")}
+                            </label>
+                          </Stack>
+                          <Typography variant="caption" sx={{ color: "text.secondary", pl: 5, display: "block" }}>
+                            {lipSyncBlock || t("videoGenerator.lipSync.checkHint")}
+                          </Typography>
+                        </>
+                      )}
                     </>
                   )}
 
@@ -2125,6 +2348,26 @@ const MusicVideoPage = () => {
                     ))}
                   </TextField>
 
+                  <VideoLoraPanel
+                    models={clipModels}
+                    rows={videoModelRows}
+                    value={loraChoice}
+                    onChange={setLoraChoice}
+                    title={t("videoGenerator.loras.title")}
+                    sx={{ mt: 1 }}
+                  />
+                  {photos.length === 0 && (
+                    <ImageLoraPanel
+                      families={stillFamilies.families}
+                      reason={stillFamilies.reason}
+                      rows={imageLoraRows}
+                      value={imageLoras}
+                      onChange={setImageLoras}
+                      title={t("imagesBatch.keyframeLoras.title")}
+                      sx={{ mt: 1 }}
+                    />
+                  )}
+
                   {useLoraConsistency || keyframeModelOptions.length <= 1 ? (
                     <Alert severity="info" sx={{ mt: 1 }}>
                       {t("musicVideo.create.keyframeAuto")}
@@ -2174,8 +2417,7 @@ const MusicVideoPage = () => {
             body: (
               <Box sx={cardBodySx}>
           <Paper variant="outlined" sx={{ p: 2 }}>
-            <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-              <Typography variant="subtitle1">{t("musicVideo.list.title")}</Typography>
+            <Stack direction="row" sx={{ justifyContent: "flex-end", alignItems: "center", mb: finishedCount > 0 ? 1 : 0 }}>
               {finishedCount > 0 && (
                 <Link
                   component="button" type="button" variant="caption" underline="hover" onClick={handleClearFinished}
@@ -2473,6 +2715,8 @@ const MusicVideoPage = () => {
                   onRegisterFlush={registerPlanFlush}
                   gpuBlocked={gpuBusy}
                   models={models}
+                  videoModelRows={videoModelRows}
+                  imageLoraRows={imageLoraRows}
                   comfyReady={comfyReady}
                   comfyDisabled={comfyDisabled}
                   comfyInfo={comfyInfo}
@@ -2761,7 +3005,7 @@ const MusicVideoPage = () => {
           showMessage={(msg, severity) => { if (severity === "error") setError(msg); }}
         />
       </React.Suspense>
-    </Box>
+    </PageLayout>
   );
 };
 

@@ -229,6 +229,8 @@ class ImageGenerationRequest:
     # LoRAs for the offline engine (Z-Image, Krea 2). Paths to .safetensors + strength.
     loras: Optional[List[str]] = None
     lora_scale: float = 1.0
+    # A strength of its own for some of ``loras``, by path; the rest load at lora_scale.
+    lora_scales: Optional[Dict[str, float]] = None
     # Lets generation download a model that is not installed. No caller in the
     # product sets it: the Studio, chat, agents, MCP and edits all refuse a
     # missing model with where to install it, and Install fetches it.
@@ -3475,8 +3477,9 @@ Negative Prompt: {negative_prompt}""",
                 # next request cannot leak identity adapters across subjects.
                 lora_paths = list(getattr(request, "loras", None) or [])
                 lora_scale = float(getattr(request, "lora_scale", 1.0) or 1.0)
+                lora_scales = dict(getattr(request, "lora_scales", None) or {})
                 if lora_paths:
-                    self._apply_loras(family, lora_paths, lora_scale)
+                    self._apply_loras(family, lora_paths, lora_scale, lora_scales)
 
                 # Dynamic VAE tiling: only at high res to preserve quality at normal
                 # sizes. _set_vae_tiling handles pipeline- and vae-level APIs (the old
@@ -3729,7 +3732,7 @@ Negative Prompt: {negative_prompt}""",
                                     if lora_paths:
                                         # The reload dropped them; without this the
                                         # retry renders the bare model as a success.
-                                        self._apply_loras(family, lora_paths, lora_scale)
+                                        self._apply_loras(family, lora_paths, lora_scale, lora_scales)
                                     if request.seed is not None:
                                         generator = self._seed_generator(request.seed)
                                     else:
@@ -3790,7 +3793,7 @@ Negative Prompt: {negative_prompt}""",
                                                    allow_download=request.allow_model_download):
                                 try:
                                     if lora_paths:
-                                        self._apply_loras(family, lora_paths, lora_scale)
+                                        self._apply_loras(family, lora_paths, lora_scale, lora_scales)
                                     # Rebuild generator after OOM (device state may be dirty)
                                     if request.seed is not None:
                                         generator = self._seed_generator(
@@ -4035,8 +4038,10 @@ Negative Prompt: {negative_prompt}""",
 
         return result
 
-    def _apply_loras(self, family: str, lora_paths: List[str], scale: float = 1.0) -> None:
-        """Load LoRA weights onto the resident Z-Image or Krea 2 pipeline.
+    def _apply_loras(self, family: str, lora_paths: List[str], scale: float = 1.0,
+                     scales: Optional[Dict[str, float]] = None) -> None:
+        """Load LoRA weights onto the resident Z-Image or Krea 2 pipeline, each
+        at ``scales[path]`` when it has an entry there, else at ``scale``.
 
         Anticipated fails:
           - LoRA for another family → raise (caller must route by sidecar)
@@ -4060,7 +4065,7 @@ Negative Prompt: {negative_prompt}""",
         adapters: List[str] = []
         weights = []
         try:
-            self._load_lora_stack(family, label, lora_paths, scale, adapters, weights)
+            self._load_lora_stack(family, label, lora_paths, scale, adapters, weights, scales)
         except BaseException:
             # A later file failing must not leave the earlier ones (or part of
             # the failing one) on the resident pipeline, untracked.
@@ -4077,7 +4082,7 @@ Negative Prompt: {negative_prompt}""",
         self._loaded_lora_adapters = adapters
         logger.info("Applied %d %s LoRA(s) scale=%.2f", len(adapters), label, scale)
 
-    def _load_lora_stack(self, family, label, lora_paths, scale, adapters, weights) -> None:
+    def _load_lora_stack(self, family, label, lora_paths, scale, adapters, weights, scales=None) -> None:
         """Load each file as adapter ``cast_<i>``, appending its name to ``adapters``
         as soon as the pipeline may hold any of it (the caller deletes those on failure)."""
         from backend.services.lora_library_paths import lora_path_problem
@@ -4159,7 +4164,7 @@ Negative Prompt: {negative_prompt}""",
                     "different model, or saved in a layout this engine can't read; "
                     f"look for another copy of it made for {label}."
                 )
-            weights.append(float(scale))
+            weights.append(float((scales or {}).get(path, scale)))
 
     def _discard_failed_loras(self, names: List[str]) -> None:
         """Undo a partly loaded LoRA stack: delete exactly ``names`` and put back the
