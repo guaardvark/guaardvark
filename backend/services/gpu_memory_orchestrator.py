@@ -310,6 +310,9 @@ class GPUMemoryOrchestrator:
         self._eviction_grace_s = int(os.environ.get("GUAARDVARK_GPU_EVICTION_GRACE", "30"))
         self._idle_timeout_s = int(os.environ.get("GUAARDVARK_GPU_IDLE_TIMEOUT", "300"))
         self._sync_interval_s = 30
+        # While a job holds the card and a page shows the GPU card, its figures are
+        # pushed this often; a render can load and finish inside one sync interval.
+        self._live_interval_s = 2
 
         # Background thread
         self._stop_event = threading.Event()
@@ -1434,7 +1437,45 @@ class GPUMemoryOrchestrator:
             except Exception as e:
                 logger.error(f"Background loop error: {e}")
 
-            self._stop_event.wait(self._sync_interval_s)
+            self._wait_until_next_sync(keeps_ready)
+
+    def _wait_until_next_sync(self, in_server: bool):
+        """Sleep until the next sync, pushing live GPU figures while work runs.
+
+        Only the server process holds the Socket.IO clients, so a Celery
+        worker's orchestrator just sleeps.
+        """
+        deadline = time.monotonic() + self._sync_interval_s
+        while not self._stop_event.is_set():
+            left = deadline - time.monotonic()
+            if left <= 0:
+                return
+            if not in_server:
+                self._stop_event.wait(left)
+                return
+            # Checked every step, so work that starts mid-interval is seen at once.
+            if self._stop_event.wait(min(left, self._live_interval_s)):
+                return
+            if self._work_in_flight() and self._gpu_card_watched():
+                self._emit_status_if_subscribers()
+
+    def _work_in_flight(self) -> bool:
+        """A render or batch holds a session booking, or a model is pinned mid-inference."""
+        with self._lock:
+            return any(
+                s.model_type == ModelType.IMAGE_BATCH
+                or "video_render" in s.slot_id.lower()
+                or int(getattr(s, "in_use", 0) or 0) > 0
+                for s in self._registry.values()
+            )
+
+    @staticmethod
+    def _gpu_card_watched() -> bool:
+        try:
+            from backend.socketio_instance import socketio
+            return any(True for _ in socketio.server.manager.get_participants("/", "gpu_status"))
+        except Exception:
+            return False
 
     @staticmethod
     def _cpu_ram_pressure() -> bool:

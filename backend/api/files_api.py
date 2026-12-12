@@ -14,7 +14,6 @@ from pathlib import Path
 
 from flask import Blueprint, current_app, jsonify, request, send_file
 from sqlalchemy.exc import SQLAlchemyError
-from werkzeug.utils import secure_filename
 
 from sqlalchemy import false as sa_false, func as sa_func, literal as sa_literal, or_ as sa_or
 
@@ -516,9 +515,13 @@ def create_folder():
         data = request.get_json()
         if not data or "name" not in data:
             return error_response("Folder name required", 400, "MISSING_NAME")
-        folder_name = secure_filename(data["name"].strip())
-        if not folder_name:
-            return error_response("Invalid folder name", 400, "INVALID_NAME")
+        # The name is kept as typed (spaces, accents, any script); only what no
+        # filename may hold is refused, with the reason.
+        folder_name = data["name"].strip()
+        problem = document_name_problem(folder_name)
+        if problem:
+            return error_response(problem.replace("filename", "folder name").replace("Filename", "Folder name"),
+                                  400, "INVALID_NAME")
         parent_path = data.get("parent_path", "").strip()
         if not ensure_path_is_safe(parent_path):
             return error_response("Invalid parent path", 400, "INVALID_PATH")

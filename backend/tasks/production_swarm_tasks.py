@@ -655,6 +655,45 @@ def _shot_identity_subjects(shot) -> list:
     return locked
 
 
+def _shot_image_loras(settings: dict | None, shot, lora_paths: list, prompt: str) -> tuple[list, list, str]:
+    """The image LoRAs picked for a shot's storyboard still, resolved for the
+    family it renders on: ``(extra_loras, signature, prompt)``, the prompt with
+    the LoRAs' trigger words it lacked. Raises RuntimeError with a sentence for
+    the person when a pick cannot load; ``([], [], prompt)`` with nothing picked."""
+    from backend.services import image_lora_choices as choices
+    from backend.services.film_render_plan import shot_image_loras, shot_still_family
+    picks = shot_image_loras(settings, shot.id)
+    if not picks:
+        return [], [], prompt
+    family = shot_still_family(lora_paths)
+    extras, err = choices.resolved(picks, family)
+    if err:
+        raise RuntimeError(err)
+    return extras, choices.signature(picks, family), choices.with_trigger_words(prompt, picks, family)
+
+
+def _record_storyboard_loras(production, drawn: dict) -> None:
+    """Remember which image LoRAs each storyboard in ``drawn`` (shot id ->
+    signature) was drawn with. Writes nothing for a production that has never
+    had any, so its settings stay as they were."""
+    from backend.services.film_render_plan import SHOT_STORYBOARD_LORAS_KEY
+    db.session.refresh(production, ["settings_json"])
+    settings = dict(production.settings_json or {})
+    recorded = dict(settings.get(SHOT_STORYBOARD_LORAS_KEY) or {})
+    if not recorded and not any(drawn.values()):
+        return
+    for shot_id, signature in drawn.items():
+        if signature:
+            recorded[str(shot_id)] = signature
+        else:
+            recorded.pop(str(shot_id), None)
+    if recorded:
+        settings[SHOT_STORYBOARD_LORAS_KEY] = recorded
+    else:
+        settings.pop(SHOT_STORYBOARD_LORAS_KEY, None)
+    production.settings_json = settings
+
+
 def _still_canvas(production) -> dict:
     """width/height for a storyboard still in the production's frame shape;
     empty, so the stills model keeps its default, when none is set."""
@@ -735,9 +774,12 @@ def run_storyboard_artist(prod_id: int, image_generator=None):
             cross_process=True,
         ):
             kept_pipeline = False
+            still_settings = dict(ctx.production.settings_json or {})
+            drawn_with = {}
             try:
                 for i, shot in enumerate(shots):
                     lora_paths, prompt = _shot_loras_and_prompt(shot)
+                    extras, drawn_with[shot.id], prompt = _shot_image_loras(still_settings, shot, lora_paths, prompt)
                     output_path = _storyboard_path(
                         prod_id,
                         shot.scene_number or 1,
@@ -753,6 +795,7 @@ def run_storyboard_artist(prod_id: int, image_generator=None):
                             source="filmcrew",
                             output_path=output_path,
                             keep_pipeline=True,
+                            extra_loras=extras or None,
                             **_still_canvas(ctx.production),
                         )
                         if not still.success:
@@ -769,6 +812,7 @@ def run_storyboard_artist(prod_id: int, image_generator=None):
                 if kept_pipeline:
                     _unload_still_pipeline()
 
+            _record_storyboard_loras(ctx.production, drawn_with)
             db.session.commit()
 
 
@@ -798,6 +842,70 @@ def run_curator(prod_id: int) -> dict:
         log.info("Curator pre-ticked %s of %s shots for production %s (flagged %s) -> awaiting human approval",
                  summary.get("approved"), summary.get("total"), prod_id, summary.get("flagged_shots"))
     return summary
+
+
+def _speaker_on_camera(named: str | None, speaker, characters: list) -> bool:
+    """Whether the line's speaker is in the picture: the named speaker is one
+    of the shot's characters, or the line names nobody and the shot holds
+    exactly one character. A named speaker outside the shot is a voice-over."""
+    if speaker is None:
+        return False
+    if named:
+        return any(c.id == speaker.id for c in characters)
+    return len(characters) == 1
+
+
+def _shot_inputs(prod_id: int, shots: list, settings: dict | None = None) -> list:
+    """The Editor's ShotInput for each ProductionShot row, in the same order.
+    ``settings`` is the production's, for each shot's own video LoRAs."""
+    from backend.services.film_render_plan import shot_adapter_overrides
+    from backend.services.swarm.agents.editor import ShotInput
+    own_adapters = shot_adapter_overrides(settings)
+    shot_inputs = []
+    for s in shots:
+        # Resolve the shot's cast once: LoRAs stack from every cast Subject,
+        # and the speaking Subject (whose voice_id drives the VO) is drawn
+        # from that SAME cast — one casting decision yields both a consistent
+        # face and a consistent voice.
+        cast = [pss.subject for pss in s.shot_subjects]
+        lora_paths = [c.lora_path for c in cast if c.lora_path]
+
+        char_cast = [c for c in cast if c.kind == "character"]
+        speaker = None
+        if s.character_name:
+            # The named speaker, in the shot or not: a voice-over narrator is
+            # cast in the production but rarely appears in the shot.
+            speaker = (next((c for c in char_cast if c.name == s.character_name), None)
+                       or _production_character(prod_id, s.character_name))
+        if speaker is None:
+            speaker = char_cast[0] if char_cast else None
+        if speaker is None and s.character_name:
+            # Back-compat: shot wasn't explicitly cast — fall back to a
+            # library-wide lookup by the screenwriter's character name.
+            speaker = Subject.query.filter_by(name=s.character_name, kind="character").first()
+        voice_id = speaker.voice_id if speaker else None
+        if speaker is not None and s.voice_subject_id != speaker.id:
+            # Stamp who speaks this shot (the previously-dead FK) so the
+            # choice is traceable and reusable downstream.
+            s.voice_subject_id = speaker.id
+
+        shot_inputs.append(ShotInput(
+            shot_number=s.shot_number,
+            storyboard_image_path=s.storyboard_image_path or "",
+            image_prompt=s.description,
+            duration_seconds=s.duration_seconds,
+            dialogue_text=s.dialogue_text,
+            lora_paths=lora_paths,
+            voice_id=voice_id,
+            scene_number=s.scene_number,
+            scene_mood=s.scene_mood,
+            character_name=(speaker.name if speaker else s.character_name),
+            ref_image_paths=list((speaker.ref_image_paths if speaker else None) or []),
+            character_description=(speaker.description if speaker else None),
+            speaker_on_camera=_speaker_on_camera(s.character_name, speaker, char_cast),
+            video_adapters=own_adapters.get(str(s.id)),
+        ))
+    return shot_inputs
 
 
 def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
@@ -841,7 +949,7 @@ def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
         from backend.services.film_render_plan import film_clip_generator, renders_scene_windows
         if renders_scene_windows(caps):
             from backend.services.comfyui_video_generator import MiniMaxH3SceneGenerator
-            scene_renderer = MiniMaxH3SceneGenerator(model=resolved)
+            scene_renderer = MiniMaxH3SceneGenerator(model=resolved, settings=settings)
 
         if i2v is None:
             # Animate each LoRA-consistent storyboard frame into a clip. Identity
@@ -874,58 +982,39 @@ def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
         backend_url = f"{backend_base_url()}/api"
         ve_client = VideoEditorComposeClient(backend_url)
 
+        # A scene window holds several shots, so it takes the production's LoRAs only.
+        shot_inputs = _shot_inputs(prod_id, shots, settings if scene_renderer is None else None)
+
+        # Lip sync and kept clips belong to per-shot renders; a scene-window
+        # model speaks its own lines and renders whole windows.
+        talking = None
+        reuse = {}
+        shot_ids = [s.id for s in shots]
+        voices_available = audio_foundry is not None
+        if scene_renderer is None:
+            from backend.services.film_render_plan import kept_shot_renders
+            from backend.services.film_talking_shots import (
+                TALKING_MODEL, TalkingShotGenerator, lip_sync_on, lip_sync_problem,
+            )
+            if lip_sync_on(settings):
+                problem = lip_sync_problem(settings, resolved)
+                if problem:
+                    ctx.fail(problem)
+                    return
+                talking = TalkingShotGenerator(settings)
+                vram_estimate_mb = max(vram_estimate_mb, admission_vram_mb(TALKING_MODEL, default=14000))
+            reuse = kept_shot_renders(settings, shot_ids, shot_inputs, resolved, voices_available)
+
         editor = Editor(
             i2v=i2v,
             audio_foundry=audio_foundry,
             ffmpeg=ffmpeg,
             video_editor=ve_client,
             scene_renderer=scene_renderer,
+            talking=talking,
+            reuse=reuse,
         )
 
-        from backend.services.swarm.agents.editor import ShotInput
-        shot_inputs = []
-        for s in shots:
-            # Resolve the shot's cast once: LoRAs stack from every cast Subject,
-            # and the speaking Subject (whose voice_id drives the VO) is drawn
-            # from that SAME cast — one casting decision yields both a consistent
-            # face and a consistent voice.
-            cast = [pss.subject for pss in s.shot_subjects]
-            lora_paths = [c.lora_path for c in cast if c.lora_path]
-
-            char_cast = [c for c in cast if c.kind == "character"]
-            speaker = None
-            if s.character_name:
-                # The named speaker, in the shot or not: a voice-over narrator is
-                # cast in the production but rarely appears in the shot.
-                speaker = (next((c for c in char_cast if c.name == s.character_name), None)
-                           or _production_character(prod_id, s.character_name))
-            if speaker is None:
-                speaker = char_cast[0] if char_cast else None
-            if speaker is None and s.character_name:
-                # Back-compat: shot wasn't explicitly cast — fall back to a
-                # library-wide lookup by the screenwriter's character name.
-                speaker = Subject.query.filter_by(name=s.character_name, kind="character").first()
-            voice_id = speaker.voice_id if speaker else None
-            if speaker is not None and s.voice_subject_id != speaker.id:
-                # Stamp who speaks this shot (the previously-dead FK) so the
-                # choice is traceable and reusable downstream.
-                s.voice_subject_id = speaker.id
-
-            shot_inputs.append(ShotInput(
-                shot_number=s.shot_number,
-                storyboard_image_path=s.storyboard_image_path or "",
-                image_prompt=s.description,
-                duration_seconds=s.duration_seconds,
-                dialogue_text=s.dialogue_text,
-                lora_paths=lora_paths,
-                voice_id=voice_id,
-                scene_number=s.scene_number,
-                scene_mood=s.scene_mood,
-                character_name=(speaker.name if speaker else s.character_name),
-                ref_image_paths=list((speaker.ref_image_paths if speaker else None) or []),
-                character_description=(speaker.description if speaker else None),
-            ))
-            
         # The film, its clips and its timeline are registered as documents by
         # path, so they live under the data folder, not a temp folder that a
         # reboot empties. Each render gets its own folder; earlier cuts stay.
@@ -985,6 +1074,9 @@ def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
                 for i, shot in enumerate(shots):
                     if i < len(res.clip_paths):
                         shot.video_clip_path = res.clip_paths[i]
+                    if (reuse.get(Editor._shot_key(shot_inputs[i])) or {}).get("voiceover"):
+                        # The line was not spoken again; its record stands.
+                        continue
                     # Which voice spoke the line, so a fallback shows in the
                     # production view instead of only in a log.
                     record = voice_records[i] if i < len(voice_records) else None
@@ -1005,6 +1097,27 @@ def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
                     register_production_output(
                         production=ctx.production, file_path=res.mlt_path, category="timeline",
                     )
+
+                if scene_renderer is None:
+                    # What each clip was rendered from, so a revised production
+                    # renders only the shots that changed.
+                    from backend.services.film_render_plan import SHOT_RENDERS_KEY, shot_render_records
+                    db.session.refresh(ctx.production, ["settings_json"])
+                    kept_settings = dict(ctx.production.settings_json or {})
+                    records = shot_render_records(
+                        settings, shot_ids, shot_inputs, resolved,
+                        res.clip_paths, res.voiceover_paths, voices_available)
+                    # Each talking shot's lip-sync record; a kept clip keeps the one it had.
+                    scored = getattr(talking, "lip_sync_records", None) or {}
+                    earlier = kept_settings.get(SHOT_RENDERS_KEY) or {}
+                    for shot_id, entry in records.items():
+                        lip_sync = scored.get(entry.get("clip")) or (
+                            (earlier.get(shot_id) or {}).get("lip_sync")
+                            if (earlier.get(shot_id) or {}).get("clip") == entry.get("clip") else None)
+                        if lip_sync:
+                            entry["lip_sync"] = lip_sync
+                    kept_settings[SHOT_RENDERS_KEY] = records
+                    ctx.production.settings_json = kept_settings
 
                 db.session.commit()
                 progress.complete_process(
@@ -1028,6 +1141,9 @@ def regen_storyboard_shot(shot_id: int, prompt_override: str | None = None, imag
 
     lora_paths, base_prompt = _shot_loras_and_prompt(shot)
     prompt = prompt_override if prompt_override else base_prompt
+    production = db.session.get(Production, shot.production_id)
+    extras, drawn_with, prompt = _shot_image_loras(
+        dict(production.settings_json or {}) if image_generator is None else None, shot, lora_paths, prompt)
     output_path = _storyboard_path(
         shot.production_id,
         shot.scene_number or 1,
@@ -1062,11 +1178,13 @@ def regen_storyboard_shot(shot_id: int, prompt_override: str | None = None, imag
                 source="filmcrew",
                 output_path=output_path,
                 keep_pipeline=False,
+                extra_loras=extras or None,
                 **_still_canvas(db.session.get(Production, shot.production_id)),
             )
             if not still.success:
                 raise RuntimeError(still.error or "storyboard regen failed")
             shot.storyboard_image_path = still.image_path
+            _record_storyboard_loras(production, {shot.id: drawn_with})
         db.session.commit()
 
 def run_regen_shot_plan(shot_id: int, feedback: str, llm=None):

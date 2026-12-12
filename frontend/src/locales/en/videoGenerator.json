@@ -223,7 +223,8 @@
     "enhanceVerbatim": "Verbatim prompts is on in Settings: the prompt is sent as typed and this does nothing.",
     "enhanceTooltip": "Adds quality and motion descriptors. Motion chips and Prompt style do nothing when this is off.",
     "previewEnhanced": "Preview enhanced",
-    "exactTextSkipped": "skipped: Verbatim prompts"
+    "exactTextSkipped": "skipped: Verbatim prompts",
+    "previewSent": "Preview the prompt as sent"
   },
   "common": {
     "none": "None"
@@ -336,5 +337,60 @@
     "inUse": "This recording is the audio to perform.",
     "use": "Use this recording",
     "guideName": "Spoken line ({{voice}})"
+  },
+  "loras": {
+    "title": "LoRAs and text encoder",
+    "none": "No LoRA is installed for {{models}}. Add one from a Hugging Face link in Manage Video Models.",
+    "appliesTo": "Applies to {{models}}",
+    "shotInherit": "LoRAs: as the video",
+    "shotOwn_one": "LoRAs: {{count}} of its own",
+    "shotOwn_other": "LoRAs: {{count}} of its own",
+    "shotOwn_zero": "LoRAs: none on this one",
+    "shotHint": "Turn a LoRA on to give this one its own list in place of the video's. With its own list and nothing on, it renders with no LoRA.",
+    "shotReset": "Use the video's LoRAs",
+    "adaptersHint": "LoRAs you added in Manage models. Off until you turn one on. The box after a LoRA sets its strength; leave it empty for the LoRA's own.",
+    "strengthHint": "Strength of {{name}}: above 0, up to {{max}}. Empty uses the LoRA's own.",
+    "strengthLabel": "Strength of {{name}}"
+  },
+  "longTake": {
+    "open": "Make this a long take",
+    "openHelp": "Turn this prompt into one continuous camera move of up to a minute. It is planned and opened on the Long Take page, where you start the render.",
+    "title": "Make this a long take",
+    "intro": "A long take is one unbroken camera move. Guaardvark plans its keyframes from the brief and opens it on the Long Take page; nothing renders until you start it there.",
+    "brief": "What happens in the take",
+    "length": "Length",
+    "seconds": "{{seconds}} s",
+    "carries": "Goes with it from this page:",
+    "carriesLook": "The Look & Feel text",
+    "carriesStart": "Opens on your start image {{name}}",
+    "carriesEnd": "Ends on your end frame {{name}}",
+    "carriesShape": "Frame shape {{shape}}",
+    "shapeNotOffered": "A long take is not offered at {{shape}} (it renders {{shapes}}), so it uses its own default shape.",
+    "carriesCast": "Cast: {{names}}",
+    "castLeftOut_one": "{{count}} cast member is left out: no single keyframe model has a LoRA for everyone picked.",
+    "castLeftOut_other": "{{count}} cast members are left out: no single keyframe model has a LoRA for everyone picked.",
+    "carriesLoras_one": "{{count}} video LoRA",
+    "carriesLoras_other": "{{count}} video LoRAs",
+    "lorasLeftOut_one": "{{count}} video LoRA is left out: it does not fit the long take's video model.",
+    "lorasLeftOut_other": "{{count}} video LoRAs are left out: they do not fit the long take's video model.",
+    "cancel": "Cancel",
+    "start": "Plan the take"
+  },
+  "lipSync": {
+    "inSync": "Lips in step",
+    "corrected": "Lips moved {{offset}} s into step",
+    "off": "Lips {{offset}} s off",
+    "weak": "Lips do not follow the voice",
+    "noFace": "Lips not judged: no face",
+    "late": "late",
+    "early": "early",
+    "numbers": "Match with the voice {{r}} as rendered, {{best}} at its best, {{offset}} s {{side}}. Mouth open in {{open}}% of frames. Renders: {{tries}}.",
+    "pageHint": "Each start image speaks or sings the voice clip you pick below. It renders with {{model}} at 832x480 and runs as long as the voice; the model, size and length chosen on this page are not used.",
+    "needVoice": "Pick, speak or upload the voice clip for lip sync.",
+    "check": "Check lip sync",
+    "checkHint": "After each singing or talking clip renders, its lips are measured against the voice. With this on, a clip that runs early or late is moved into step when its spare footage allows, and rendered again with another seed (up to 3 renders) when it does not. Off, the score is only shown.",
+    "notScored": "Lips not scored",
+    "rerender": "Render again for lip sync",
+    "rerenderTooltip": "Render this cut again with another seed. Mouth timing changes with the seed; the video is assembled again when it is done."
   }
 }

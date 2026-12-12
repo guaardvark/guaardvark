@@ -137,3 +137,63 @@ async def test_revoke_from_the_page(admin):
     assert service.store.phone_for(token) is None
     async with session.post(f"{base}/admin/phones/{phone.id}/revoke", headers=good) as r:
         assert r.status == 404
+
+
+def test_the_page_address_is_a_local_host_name():
+    assert at_this_machine("127.0.0.1", f"127.0.0.2:{PORT}", {}, PORT, "127.0.0.2")
+    assert at_this_machine("::1", f"[::1]:{PORT}", {}, PORT, "::1")
+    assert not at_this_machine("127.0.0.1", f"127.0.0.2:{PORT}", {}, PORT)
+
+
+def _can_bind(host: str) -> bool:
+    try:
+        with socket.socket() as s:
+            s.bind((host, 0))
+        return True
+    except OSError:
+        return False
+
+
+@pytest_asyncio.fixture
+async def two_doors(tmp_path):
+    """The service as it runs: /health on 127.0.0.1, the page on 127.0.0.2."""
+    if not _can_bind("127.0.0.2"):
+        pytest.skip("127.0.0.2 cannot be bound here")
+    port = _free_port()
+    cfg = config.load({"GUAARDVARK_REMOTE_DATA": str(tmp_path), "GUAARDVARK_REMOTE_ADMIN_PORT": str(port)})
+    store = Store(cfg.state_file)
+    service = Admin(cfg, store, Tailscale(cfg), Proxy(store, MachineKey(None, {}), "http://127.0.0.1:1"))
+    runner = web.AppRunner(service.app())
+    await runner.setup()
+    await web.TCPSite(runner, "127.0.0.1", port).start()
+    from gvremote.server import _listen_for_page
+    await _listen_for_page(runner, service, cfg)
+    assert service.page_host == "127.0.0.2"
+    async with ClientSession() as session:
+        yield service, session, port
+    await runner.cleanup()
+
+
+@pytest.mark.asyncio
+async def test_the_127_0_0_1_door_has_no_page_and_no_secret(two_doors):
+    """A userspace tailscaled hands tailnet devices to 127.0.0.1:<port> with any Host they write."""
+    service, session, port = two_doors
+    base = f"http://127.0.0.1:{port}"
+    async with session.get(f"{base}/health") as r:
+        assert r.status == 200 and (await r.json())["page_url"] == f"http://127.0.0.2:{port}/"
+    async with session.get(f"{base}/", allow_redirects=False) as r:
+        assert r.status == 302 and r.headers["Location"] == f"http://127.0.0.2:{port}/"
+        assert service.secret not in await r.text()
+    good = {SECRET_HEADER: service.secret}
+    for path in ("/admin/state", "/admin/pair"):
+        async with session.request("GET" if path.endswith("state") else "POST", f"{base}{path}", headers=good) as r:
+            assert r.status == 403 and (await r.json())["code"] == "at_machine_only"
+
+
+@pytest.mark.asyncio
+async def test_the_page_door_serves_the_page(two_doors):
+    service, session, port = two_doors
+    async with session.get(f"http://127.0.0.2:{port}/") as r:
+        assert r.status == 200 and service.secret in await r.text()
+    async with session.get(f"http://127.0.0.2:{port}/admin/state", headers={SECRET_HEADER: service.secret}) as r:
+        assert r.status == 200

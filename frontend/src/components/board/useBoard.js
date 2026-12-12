@@ -33,6 +33,9 @@ export function useBoardWidth(pageWidth) {
   return [containerRef, width];
 }
 
+// Above any count of cards on one board.
+const BAR_LIFT = 1000;
+
 const gridItemOf = (cardId) => {
   const el = document.querySelector(`[data-card-id="${cardId}"]`);
   return el?.closest(".react-grid-item") || el;
@@ -45,15 +48,37 @@ const gridItemOf = (cardId) => {
  * items as z-index 1..n, and the grid rewrites its items' inline styles, so the
  * board re-applies it after each render. The board isolates its own stacking,
  * so these values never compete with anything outside it.
+ *
+ * Minimized cards (`lift`) are drawn above every open card, in the same order
+ * among themselves: a bar under an open card cannot be seen or reached.
  */
 export function useCardStacking() {
   const order = useRef([]);
+  const lifted = useRef([]);
 
   const reapply = useCallback(() => {
-    order.current.forEach((cardId, idx) => {
+    const z = new Map(order.current.map((cardId, idx) => [cardId, idx + 1]));
+    lifted.current.forEach((cardId) => z.set(cardId, (z.get(cardId) || 0) + BAR_LIFT));
+    z.forEach((value, cardId) => {
       const item = gridItemOf(cardId);
-      if (item) item.style.zIndex = idx + 1;
+      if (item) item.style.zIndex = value;
     });
+  }, []);
+
+  /** Name the minimized cards; the board calls this as it renders. */
+  const lift = useCallback((cardIds) => {
+    lifted.current.forEach((cardId) => {
+      if (cardIds.includes(cardId) || order.current.includes(cardId)) return;
+      const item = gridItemOf(cardId);
+      if (item) item.style.zIndex = "";
+    });
+    lifted.current = cardIds;
+  }, []);
+
+  /** `layout` with the cards touched last moved to the end, the order a board draws in. */
+  const inOrder = useCallback((layout) => {
+    const rank = (item) => order.current.indexOf(item.i);
+    return [...layout].sort((a, b) => rank(a) - rank(b));
   }, []);
 
   const raise = useCallback(
@@ -71,9 +96,10 @@ export function useCardStacking() {
       if (item) item.style.zIndex = "";
     });
     order.current = [];
-  }, []);
+    reapply();
+  }, [reapply]);
 
-  return useMemo(() => ({ raise, reapply, reset }), [raise, reapply, reset]);
+  return useMemo(() => ({ raise, reapply, reset, lift, inOrder }), [raise, reapply, reset, lift, inOrder]);
 }
 
 /**

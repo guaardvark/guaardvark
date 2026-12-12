@@ -163,6 +163,13 @@ export const duplicateMusicVideo = async (id, data = {}) => {
 
 /** Reopen a finished/failed/cancelled video for editing; finished clips are kept and
  *  only cuts you change render again on approval. */
+/** What this video's keyframes render on, for the image LoRA panel:
+ *  { families: [{id, label}], reason: string|null } */
+export const getMusicVideoImageLoraFamilies = async (id) => {
+  const response = await axios.get(`${API_BASE}/music-video/${id}/image-lora-families`);
+  return response.data;
+};
+
 export const reviseMusicVideo = async (id) => {
   const response = await axios.post(`${API_BASE}/music-video/${id}/revise`);
   return response.data;
