@@ -3,7 +3,7 @@
 // card on the board is drawn with (see DashboardCardWrapper).
 
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
-import { hostOf, pruneGroups, tabInto, tabbedIds, untab } from "./cardTabs";
+import { hostOf, pruneGroups, tabInto, tabbedIds, untab } from "./tabGroups";
 import { useUiTranslation } from "../../i18n";
 
 /**
