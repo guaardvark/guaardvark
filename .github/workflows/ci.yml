@@ -410,6 +410,7 @@ jobs:
             backend/tests/services/test_audio_foundry_removal.py \
             backend/tests/services/test_idle_services.py \
             backend/tests/services/test_music3_length_limit.py \
+            backend/tests/services/test_zimage_comfyui_admission_price.py \
             backend/tests/test_mcp_generate_speech_voices.py \
             backend/tests/test_audit_batch2_security.py \
             backend/tests/utils/test_media_inputs.py \
