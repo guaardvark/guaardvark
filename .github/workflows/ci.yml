@@ -522,7 +522,8 @@ jobs:
             plugins/discord/tests/test_security.py \
             plugins/gpu_embedding/tests/test_client.py \
             plugins/gpu_embedding/tests/test_service.py \
-            plugins/lora_trainer/tests/test_real_trainer_protocol.py
+            plugins/lora_trainer/tests/test_real_trainer_protocol.py \
+            plugins/lora_trainer/tests/test_trainer_alloc_conf.py
 
   # Each plugin's tests run in their own pytest process. Most sidecars import
   # their own top-level `service` package (start scripts run them with

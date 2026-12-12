@@ -14,7 +14,9 @@ Training notes / anticipated fails handled here:
   - PEFT defaults LoRA adapters to fp32; we cast trainable weights to bf16 so
     grads/Adam states stay smaller. unwrap PeftModel before every train (and on
     OOM) so a failed run cannot double-wrap on retry.
-  - PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True reduces fragmentation OOMs.
+  - PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True reduces fragmentation OOMs
+    on CUDA. RealLoraTrainer passes the setting in, with that option off on ROCm
+    and WSL (backend/utils/alloc_conf.py); the default below is for a run by hand.
   - Turbo distillation: training straight on Turbo erodes it. Measured 2026-11-19
     (31 images, 1024 px, rank 32, attention_ffn, 1500 steps, trigger-only renders):
     without the adapter the LoRA rendered soft and kept only hair and lip colour;
