@@ -25,23 +25,29 @@
 [![Glama](https://glama.ai/mcp/servers/guaardvark/guaardvark/badges/score.svg)](https://glama.ai/mcp/servers/guaardvark/guaardvark)
 [![GitHub stars](https://img.shields.io/github/stars/guaardvark/guaardvark?style=social)](https://github.com/guaardvark/guaardvark/stargazers)
 [![Sponsor](https://img.shields.io/badge/Sponsor-Guaardvark-ff69b4?logo=github-sponsors)](https://github.com/sponsors/guaardvark)
+[![GPU: NVIDIA | AMD ROCm](https://img.shields.io/badge/GPU-NVIDIA%20%7C%20AMD%20ROCm-76B900)](docs/HARDWARE.md)
+[![Agent Skills: 17](https://img.shields.io/badge/Agent%20Skills-17-blueviolet)](.agents/skills/README.md)
+[![Reddit: r/Guaardvark](https://img.shields.io/badge/Reddit-r%2FGuaardvark-FF4500?logo=reddit&logoColor=white)](https://www.reddit.com/r/Guaardvark/)
 
-[Quick start](#quick-start) · [Features](#features) · [Videos](#watch-it-work) · [FAQ](#faq) · [Full capability list](CAPABILITIES.md) · [guaardvark.com](https://guaardvark.com)
+[Quick start](#quick-start) · [Connect your coding agent](#connect-your-coding-agent) · [Will it run on my machine?](#will-it-run-on-my-machine) · [Features](#features) · [Videos](#watch-it-work) · [FAQ](#faq) · [Full capability list](CAPABILITIES.md) · [guaardvark.com](https://guaardvark.com)
 
 https://github.com/user-attachments/assets/e7bab24c-e92f-4f40-80df-e4ed65fa9add
 
 </div>
 
+> [!TIP]
+> **New in 3.10:** a VarkVid video comes back as a plan and a contact sheet of its shots to revise in plain words before anything renders; the Long Take page chains keyframes into one camera move of 30 seconds and more; and any clip becomes a GIF from its page, from chat, over MCP or with `guaardvark gif`. [Release notes](https://github.com/guaardvark/guaardvark/releases/latest) · [CHANGELOG](CHANGELOG.md)
+
 ## Why Guaardvark
 
 - **It runs on your machine.** Language models, retrieval, agents and every generator run on your own hardware, through Ollama, ComfyUI and Guaardvark's own GPU services. No cloud API keys, no per-token or per-minute fees, nothing reported home. Web access, posting and every other outbound path stay off until you switch them on or start them, and all of them are declared in one file, [`egress.json`](scripts/inbound_guard/egress.json).
 - **One 16 GB card runs the whole studio.** Every image model and every video model except the two larger MiniMax H3 builds run on a single 16 GB NVIDIA card, along with chat and RAG, screen agents, coding swarms, music and voice. One orchestrator hands the GPU to each job, so a render and a language model never fight over VRAM ([what runs on 16 GB](docs/HARDWARE.md#tier-c--the-16-gb-design-target)).
-- **Your coding agent can drive it.** A built-in MCP server, sixteen [agent skills](.agents/skills/README.md) and plugins for Claude Code, Grok Build and Antigravity let Claude Code, Grok, Antigravity, Cursor, Codex, Gemini CLI and other agents run every flow: "make a music video from this song", "film this script", "train a LoRA of this character", "swarm this refactor".
+- **Your coding agent can drive it.** A built-in MCP server, 17 [agent skills](.agents/skills/README.md) and plugins for Claude Code, Grok Build and Antigravity let Claude Code, Grok, Antigravity, Cursor, Codex, Gemini CLI and other agents run every flow: "make a music video from this song", "film this script", "train a LoRA of this character", "swarm this refactor".
 - **You approve what matters.** Nothing posts and no voice is cloned without an explicit yes from you, and fixes Guaardvark writes for its own code wait for your review. The MCP server hides desktop, shell and browser tools unless you allowlist them.
 
 ## Quick start
 
-**Linux with an NVIDIA GPU** (16 GB for every video model except the two larger MiniMax H3 builds, which need 24 and 48 GB; the Wan 2.2 5B renders from 6 GB and the Wan 2.2 14B image-to-video from 8 GB; chat, RAG and agents run on less, see the [hardware tiers](docs/HARDWARE.md)). A fresh Ubuntu desktop has no `curl` or `git`; run `sudo apt install -y curl git` first.
+**Linux with an NVIDIA GPU** ([what fits your card](#will-it-run-on-my-machine)). A fresh Ubuntu desktop has no `curl` or `git`; run `sudo apt install -y curl git` first.
 
 ```bash
 curl -fsSL https://guaardvark.com/install.sh | bash
@@ -49,14 +55,41 @@ curl -fsSL https://guaardvark.com/install.sh | bash
 
 Then open **http://localhost:5173**. The script is [install.sh](install.sh) from this repository: it clones to `~/guaardvark` and runs `./start.sh`, which installs everything on the first run. To read it before it runs, download it first (`curl -fsSL https://guaardvark.com/install.sh -o install.sh`, read it, then `bash install.sh`), or [install by hand](#install-by-hand).
 
-**Add it to Claude Code** (two lines, no clone):
+Other ways in: [Windows 11 through WSL2](INSTALL.md#install-windows-11-through-wsl2) · [Docker, on Linux or Docker Desktop for Windows 11](INSTALL.md#alternative-docker-linux) · [macOS on Apple Silicon](INSTALL.md#install-macos-apple-silicon) · [the CLI from PyPI](#cli) · [the full install guide](INSTALL.md). The current release is in the [VERSION](VERSION) file.
+
+## Connect your coding agent
+
+Guaardvark serves more than 50 tools over MCP and ships 17 [agent skills](.agents/skills/README.md), so the agent you already code with can ask your own GPU for a picture, a song, a music video or a swarm in plain words. Each line below points that agent at a running Guaardvark install:
 
 ```
+# Claude Code: type these inside Claude Code; it asks for the path of your Guaardvark checkout
 /plugin marketplace add guaardvark/guaardvark
 /plugin install guaardvark@guaardvark
+
+# Grok Build (run guaardvark mcp install in your checkout too, so it finds the server)
+grok plugin marketplace add guaardvark/guaardvark
+grok plugin install guaardvark --trust
+
+# Antigravity, from your Guaardvark checkout
+agy plugin install .agents/plugins/guaardvark
+
+# Cursor, Codex, Gemini CLI, opencode, Zed and Claude Desktop: finds each one and writes its config
+guaardvark mcp install
 ```
 
-Other ways in: [Windows 11 through WSL2](INSTALL.md#install-windows-11-through-wsl2) · [Docker, on Linux or Docker Desktop for Windows 11](INSTALL.md#alternative-docker-linux) · [macOS on Apple Silicon](INSTALL.md#install-macos-apple-silicon) · [the CLI from PyPI](#cli) · [the full install guide](INSTALL.md). The current release is in the [VERSION](VERSION) file.
+`guaardvark mcp doctor` explains a setup that does not answer. Desktop, shell and browser tools stay hidden from every client until you allowlist them; the rest is in [MCP server, agent skills and agent plugins](#mcp-server-agent-skills-and-agent-plugins).
+
+## Will it run on my machine?
+
+| Your machine | What runs |
+|---|---|
+| **No GPU, or no NVIDIA card** | Chat and RAG over your files, voice in and out, the coding-agent Swarm, the video editor and the MCP server |
+| **8–12 GB NVIDIA** | Adds vector RAG, screen agents, SD/SDXL-class images, upscaling, music (at 12 GB) and Wan 2.2 video: the 5B from 6 GB, the 14B image-to-video from 8 GB |
+| **16 GB NVIDIA** | The whole studio: every image model, every video model except the two larger MiniMax H3 builds (24 and 48 GB), LoRA training, Film Crew and music videos |
+| **20–24 GB+ NVIDIA** | Two chat models resident at once, heavier image models picked automatically, full-batch LoRA training |
+| **AMD Radeon on Linux** | The ROCm image, `guaardvark/guaardvark:latest-rocm`; on an RX 7900 XTX it ran chat on a 27B model, document search, SDXL Turbo pictures and Wan 2.2 14B video |
+
+Measured numbers per tier are in [docs/HARDWARE.md](docs/HARDWARE.md); Windows 11 and macOS are under [Platforms](#requirements).
 
 ## Features
 
@@ -90,6 +123,13 @@ The complete, enumerated list of models, tools, plugins and pages is in **[CAPAB
 
 Upload documents, build a knowledge base per project, and ask questions. Answers are grounded in your files and cite where they came from.
 
+- **Keyword and vector search in one query**, reranked by a cross-encoder that steps aside to the CPU when a render needs the card.
+- **Citations down to the page.** Every passage carries its file and section, and PDF passages their page.
+- **Retrieval you can inspect.** Any answer can show the chunks, scores and retrieval legs behind it, and an overnight loop tunes the settings and keeps only what scores better.
+
+<details>
+<summary>Under the hood: retrieval, parsing, chunking and autoresearch</summary>
+
 - **Hybrid retrieval.** Postgres full-text keyword search and vector search, fused with a per-query weighting that leans toward keywords for identifier-like queries and toward meaning for prose.
 - **Cross-encoder reranking.** A reranker (one Install in Settings) reads the query and passage together and reorders the candidates. It is admitted against free VRAM and falls back to CPU rather than competing with image or video generation.
 - **Layout-aware parsing.** PDF, DOCX and PPTX are parsed for reading order and section headers, and PDF passages carry the page they came from. PDF layout needs its models (one Install in Settings); until then PDFs are indexed as plain text, without sections or page numbers. (Scanned documents need OCR, which is not installed by default; they say so rather than indexing as empty.)
@@ -100,6 +140,8 @@ Upload documents, build a knowledge base per project, and ask questions. Answers
 - **More:** index profiles (the same documents projected more than one way), corpus-level summaries for "what are the themes across all of this", a choice of embedding models from 300M to 4B+, entity extraction, and per-project isolation.
 
 **Autoresearch tunes retrieval while you sleep.** An overnight loop proposes changes to chunking and retrieval settings, scores them with an LLM-as-judge harness, keeps the wins and reverts the regressions, bounded by a wall-clock budget, a run ledger and a circuit breaker. The morning report says what changed and why.
+
+</details>
 
 **One chat box, three speeds.** Every message goes through a three-tier router that picks the fastest path to the right answer ([Episode 2](https://www.youtube.com/watch?v=5HcSAf96j_M)):
 
@@ -156,12 +198,18 @@ Guaardvark speaks the Model Context Protocol both ways: it exposes its tools to 
 - **One-command setup.** `guaardvark mcp install` finds the agent clients on your machine (Claude Code, Codex, Cursor, Grok, Antigravity, opencode, Claude Desktop, Zed, Gemini CLI) and writes the `guaardvark` server entry into their configs, backing up existing files and leaving other entries alone. `guaardvark mcp doctor` diagnoses a broken setup with a server self-test, a real stdio handshake, and a scan for stale client configs.
 - **Claude Code plugin.** `/plugin marketplace add guaardvark/guaardvark`, then `/plugin install guaardvark@guaardvark`. It asks for the path of your Guaardvark checkout, starts the MCP server from there, and loads every skill as `/guaardvark:<skill>`.
 - **Grok Build plugin.** `grok plugin marketplace add guaardvark/guaardvark`, then `grok plugin install guaardvark --trust`. It installs the plugin repository at a pinned commit and loads every skill; the server finds your checkout once `guaardvark mcp install` has run there.
-- **Antigravity plugin.** `agy plugin install .agents/plugins/guaardvark` from the checkout; opening the repository in Antigravity also loads it. It carries all sixteen skills, the MCP server and a short operating guide.
-- **Agent skills.** [`.agents/skills/`](.agents/skills/README.md) has one skill per flow (images, video, video editing, music video, Film Crew, voice, music, upscaling, Cast and LoRA training, Hugging Face model onboarding, swarm, knowledge, code, outreach, operations, setup) in the [Agent Skills](https://agentskills.io) format, so Claude Code, Cursor, Codex and OpenClaw know which tool to call for each job. `guaardvark mcp install --skills` links them into `~/.claude/skills` and gives Antigravity the plugin instead of a bare server entry.
-- **As a server:** `guaardvark mcp serve` (stdio) or `guaardvark mcp serve --http` (streamable HTTP on `127.0.0.1:8788/mcp`, loopback-only by default). `guaardvark mcp list-tools` prints the live tool list. `--toolset media` (or `knowledge`, `research`, `code`, `content`, `ops`, `desktop`) serves one focused set of at most 15 tools, for a client that should see only that job; the default, `all`, serves every exposed tool, and `GUAARDVARK_MCP_TOOLSET` or `server.tools.toolset` in `data/config/mcp.json` picks one too. Generation tools queue by default and return a batch id for `get_generation_status`; every call runs under an enforced timeout.
+- **Antigravity plugin.** `agy plugin install .agents/plugins/guaardvark` from the checkout; opening the repository in Antigravity also loads it. It carries all 17 skills, the MCP server and a short operating guide.
+- **Agent skills.** [`.agents/skills/`](.agents/skills/README.md) has one skill per flow (images, video, video editing, image to 3D, music video, Film Crew, voice, music, upscaling, Cast and LoRA training, Hugging Face model onboarding, swarm, knowledge, code, outreach, operations, setup) in the [Agent Skills](https://agentskills.io) format, so Claude Code, Cursor, Codex and OpenClaw know which tool to call for each job. `guaardvark mcp install --skills` links them into `~/.claude/skills` and gives Antigravity the plugin instead of a bare server entry.
 - **Default-deny policy** ([`backend/mcp/config.py`](backend/mcp/config.py)): desktop control, agent control, system and shell, browser automation, test execution and MCP meta-tools are hidden unless you allowlist them, and so are tools that need approval. More than 50 tools are exposed by default (RAG, files, generation, memory, code search, web), plus read-only `guaardvark://outputs/` resources.
+
+<details>
+<summary>Serving options, the voice front end, and Guaardvark as an MCP client</summary>
+
+- **As a server:** `guaardvark mcp serve` (stdio) or `guaardvark mcp serve --http` (streamable HTTP on `127.0.0.1:8788/mcp`, loopback-only by default). `guaardvark mcp list-tools` prints the live tool list. `--toolset media` (or `knowledge`, `research`, `code`, `content`, `ops`, `desktop`) serves one focused set of at most 15 tools, for a client that should see only that job; the default, `all`, serves every exposed tool, and `GUAARDVARK_MCP_TOOLSET` or `server.tools.toolset` in `data/config/mcp.json` picks one too. Generation tools queue by default and return a batch id for `get_generation_status`; every call runs under an enforced timeout.
 - **Talk to it.** [Mr. McBeak](https://github.com/guaardvark/mr-mcbeak), a hands-free voice front end for Claude Code, Codex, Grok, Antigravity, Cursor and Guaardvark itself, plugs in as an extension: link its `guaardvark/` folder to `extensions/mcbeak` and restart. A Mr. McBeak card on the Plugins page starts and stops the listener, and the Voice Team tab of Voice Settings picks who answers to which name. "Hey Guaardvark" sends the question to this install's `/api/enhanced-chat`. Speech is recognised by faster-whisper and spoken by Kokoro or Piper on the same machine; the plugin listens on `127.0.0.1:8214` and stays off until you switch it on.
 - **As a client:** `mcp_connect` and `mcp_execute`, with a live inventory so the chat model can find and use tools from other MCP servers by name. Audit logging, timeouts and circuit breakers are built in.
+
+</details>
 
 More in [docs/mcp.md](docs/mcp.md).
 
@@ -261,6 +309,9 @@ The Audio Foundry plugin runs three audio backends with shared GPU arbitration, 
 
 ## Privacy and safety
 
+> [!IMPORTANT]
+> Every outbound path Guaardvark has is declared in one file, [`egress.json`](scripts/inbound_guard/egress.json), and each stays off until a setting or a person turns it on. Posts, voice clones and Guaardvark's fixes to its own code wait for your yes. Release tags are signed with hardware keys, and the installer checks the signature before it runs anything.
+
 - **Local by default.** Your data, models, LoRAs and generated media stay on your machine unless you choose to send them. Every outbound path is declared in [`scripts/inbound_guard/egress.json`](scripts/inbound_guard/egress.json) and is off until a setting or a person turns it on: models download when you install one or first use one that isn't on disk, and web access is a switch in Settings, off by default.
 - **Works offline.** With models downloaded, chat, RAG, agents and generation run without internet, and the Swarm has a dedicated Flight Mode.
 - **Approvals.** Nothing posts and no held code lands without a person: outreach drafts and posts to your accounts wait on the Outreach page, held code changes on the Self-Improvement page.
@@ -270,11 +321,17 @@ The Audio Foundry plugin runs three audio backends with shared GPU arbitration, 
   - `SHA256:PRbR9/FdWP02esftH0rGbJD56mzuyPQ562fees1/q6E` (release key A, ED25519-SK)
   - `SHA256:GStyjsg0Pf0kgpWKzOEX+HgtQUMlGrFx61n6s/tqpS0` (release key B, ECDSA-SK)
 - **Inbound guard.** [`scripts/check_inbound.py`](scripts/check_inbound.py) reads code before it lands, in pull requests and inside the product, and in Enforce mode holds risky changes for a person to read.
-- **Uncle Claude** is an optional second opinion and code reviewer that calls Anthropic's API. Without an `ANTHROPIC_API_KEY` in the environment it sends nothing. With a key, it runs only when you start it, unless you change one of two settings:
-  - **When you start it:** `/claude …` in chat sends that message and the last 10 messages; Test connection sends a fixed test line; advice you ask for sends your GPU memory figures; a code change the agent makes at your request is sent for review as a file excerpt (up to 3,000 characters) and the diff.
-  - **Escalation: Always** (Settings, off by default): every chat message and the last 10 turns go to Anthropic, and Claude's answer replaces the local one.
-  - **Scheduled sends** (Settings → Uncle Claude, off by default): advice twice a day (the time, node id, GPU name and memory) and reviews of changes the self-improvement loop makes on its own (a source excerpt and the diff).
-  - A review never applies anything; staged fixes still wait for you. Usage is counted against a monthly token budget.
+- **Uncle Claude** is an optional second opinion and code reviewer that calls Anthropic's API. Without an `ANTHROPIC_API_KEY` in the environment it sends nothing. With a key, it runs only when you start it, unless you change one of two settings (what each one sends is below).
+
+<details>
+<summary>What Uncle Claude sends, and when</summary>
+
+- **When you start it:** `/claude …` in chat sends that message and the last 10 messages; Test connection sends a fixed test line; advice you ask for sends your GPU memory figures; a code change the agent makes at your request is sent for review as a file excerpt (up to 3,000 characters) and the diff.
+- **Escalation: Always** (Settings, off by default): every chat message and the last 10 turns go to Anthropic, and Claude's answer replaces the local one.
+- **Scheduled sends** (Settings → Uncle Claude, off by default): advice twice a day (the time, node id, GPU name and memory) and reviews of changes the self-improvement loop makes on its own (a source excerpt and the diff).
+- A review never applies anything; staged fixes still wait for you. Usage is counted against a monthly token budget.
+
+</details>
 
 See [SECURITY.md](SECURITY.md) to report a vulnerability.
 
@@ -346,7 +403,7 @@ A newer category: the coding agent runs the studio. As of October 2026, from eac
 |---|---|---|---|---|---|---|
 | What it is | Agentic video production system: 12 pipelines and 100+ tools driven by your coding assistant | Desktop AI video workbench with 24 MCP tools | Local video, image, music and voice studio with a Director mode and a timeline editor | Comfy Org's official MCP servers: local (beta, 40 tools) and Comfy Cloud | One-click image and video apps, about $32–$97 one-time | The whole studio, driven by your agent, the CLI or the Studio UI |
 | Generation runs | Cloud APIs, or local models (Wan, Hunyuan, LTX, Stable Diffusion) with no API keys | Your local ComfyUI or cloud providers | Local (built on WanGP) | Your ComfyUI, or Comfy Cloud on subscription | Local; Promptus and SimpliGen also sell cloud credits | Local |
-| Agent driving it | Skills, instruction files and a CLI (Claude Code, Cursor, Codex, Copilot, Windsurf) | MCP (Claude Code, Codex, Cursor) | In-app local LLM planner | MCP: runs workflows, installs nodes, downloads models, manages ComfyUI | — | MCP (more than 50 tools), 16 skills, a CLI, and the built-in agent brain |
+| Agent driving it | Skills, instruction files and a CLI (Claude Code, Cursor, Codex, Copilot, Windsurf) | MCP (Claude Code, Codex, Cursor) | In-app local LLM planner | MCP: runs workflows, installs nodes, downloads models, manages ComfyUI | — | MCP (more than 50 tools), 17 skills, a CLI, and the built-in agent brain |
 | Music, voice, voice clone | Music through cloud services; speech local (Piper) or cloud | Speech dubbing through OpenAI-compatible or cloud endpoints | Music (ACE-Step, MiniMax-Music3, YuE2), speech, voice cloning | Through ComfyUI nodes (ACE-Step music; speech through partner or community nodes) | Promptus lists music for its upcoming local app | ACE-Step songs, Stable Audio Open effects, three TTS engines, consent-gated voice cloning |
 | Film crew, director, storyboard | Pipelines, a storyboard approval gate, a live board, director skills | Storyboard, a 3D director for posing characters and cameras, a timeline | Director mode, multi-track editor | Workflow templates | — | Five-role Film Crew, beat-synced music-video director, video editor |
 | Coding swarm, screen agents, outreach, RAG | — | — | — | — | — | Built in |
@@ -518,8 +575,31 @@ Config: `~/.guaardvark/cli.json` (legacy `~/.llx/config.json` is still read). Th
 
 ## Architecture
 
+```mermaid
+flowchart LR
+  subgraph clients [" "]
+    UI["Web Studio<br/>localhost:5173"]
+    CLI["guaardvark CLI"]
+    AG["Coding agents<br/>Claude Code · Cursor · Codex · Grok · Gemini CLI"]
+  end
+  UI -- "HTTP + Socket.IO" --> API["Flask API<br/>AgentBrain: Reflex · Instinct · Deliberation"]
+  CLI -- HTTP --> API
+  AG -- "MCP, stdio or HTTP" --> MCP["MCP server<br/>default-deny"]
+  API --> TOOLS["Tool registry"]
+  MCP --> TOOLS
+  API --> DB[("PostgreSQL + pgvector")]
+  TOOLS --> JOBS["Celery jobs<br/>(Redis)"]
+  TOOLS --> GPU{{"GPU memory orchestrator<br/>hands the card to each job"}}
+  JOBS --> GPU
+  GPU --> OL["Ollama<br/>chat + vision"]
+  GPU --> CF["ComfyUI<br/>image + video"]
+  GPU --> AF["Audio Foundry<br/>music + voice"]
+  GPU --> TR["LoRA trainer · upscaling"]
+  API -. "only when switched on" .-> NET["Declared outbound paths<br/>egress.json"]
+```
+
 <details>
-<summary>How the pieces fit</summary>
+<summary>How the pieces fit, in more detail</summary>
 
 ```
 Browser / CLI (PyPI: guaardvark) / MCP Client (Claude Desktop, Cursor, etc.)

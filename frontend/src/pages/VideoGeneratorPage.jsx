@@ -64,7 +64,10 @@ import {
 } from "../constants/videoGeneratorPresets";
 import { refusalText } from "../utils/renderFailure";
 import { CommercialAckAction, licenseAckFrom, useCommercialAckRefresh } from "../components/models/CommercialBlock";
-import { applicableAdapters as applicableAdapterModels } from "../utils/videoAdapters";
+import {
+  applicableAdapters as applicableAdapterModels,
+  applicableEncoders as applicableEncoderModels,
+} from "../utils/videoAdapters";
 import { stepsFromProfile, stepsTileNote } from "../utils/videoSteps";
 import { promptControlsState } from "../utils/videoPromptControls";
 import { joinPreviews,  promptsToPreview } from "../utils/videoPreviewPrompts";
@@ -94,6 +97,7 @@ import { uploadDroppedMedia } from "../components/videoeditor/useExternalDrop";
 import { formatUiError } from "../utils/uiError";
 import { handleResponse } from "../api/apiClient";
 import TextInputDialog from "../components/common/TextInputDialog";
+import ImageLoraPanel, { imageLoraPayload, useImageLoraRows, useKeyframeLoraFamilies } from "../components/images/ImageLoraPanel";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import VerticalIcon from "@mui/icons-material/StayCurrentPortrait";
 import lazyWithReload from "../utils/lazyWithReload";
@@ -107,6 +111,8 @@ import { clearSavedSettings, readSavedSettings, savedValue, writeSavedSettings }
 import { restoredImage } from "../components/videogen/restoredImage";
 import ShareExportDialog from "../components/share/ShareExportDialog";
 import BridgeClipsDialog from "../components/videogen/BridgeClipsDialog";
+import StartLongTakeDialog from "../components/videogen/StartLongTakeDialog";
+import { TALKING_MODEL_ID, lipSyncBlock } from "../components/filmcrew/LipSyncSwitch";
 
 // Lazy import for VideoModelsModal
 const VideoModelsModal = lazyWithReload(() => import("../components/modals/VideoModelsModal"));
@@ -187,6 +193,8 @@ const ADVANCED_DEFAULTS = {
   adapters: [],
   // null: each picked LoRA at its own catalog strength. A number overrides them all.
   adapter_strength: null,
+  // A strength typed for one picked LoRA, by id; it wins over adapter_strength.
+  adapter_strengths: {},
   // User text encoder id ("" = the one the model ships with).
   text_encoder: "",
   // Typed seed; blank gives every clip a new random seed.
@@ -231,6 +239,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
   const [promptsText, setPromptsText] = useState("");
   const [videoModelsModalOpen, setVideoModelsModalOpen] = useState(false);
   const [bridgeOpen, setBridgeOpen] = useState(false);
+  const [longTakeOpen, setLongTakeOpen] = useState(false);
 
   // Image selection state
   const [selectedImages, setSelectedImages] = useState([]); // Array of {id, path, thumbnailUrl, name}
@@ -317,6 +326,12 @@ const VideoGeneratorPage = ({ embedded = false }) => {
   // a saved voice (SpeakLineDialog) has its library document id as path and
   // `spoken: true`.
   const [audioGuide, setAudioGuide] = useState(null);
+  // Lip sync (image mode): each start image performs the audio guide through
+  // the talking model instead of the selected one. `modelRows` is the whole
+  // model list, where that model's install state is read.
+  const [lipSync, setLipSync] = useState(false);
+  const [lipSyncCheck, setLipSyncCheck] = useState(false);
+  const [modelRows, setModelRows] = useState([]);
   const [voiceClips, setVoiceClips] = useState([]);
   const [isUploadingAudioGuide, setIsUploadingAudioGuide] = useState(false);
   // Prompt presets the backend ships for the selected model's family
@@ -540,6 +555,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       const res = await fetch(`${API_BASE}/batch-video/models`);
       const data = await handleResponse(res, { quiet: true });
       if (data.success && data.data?.models) {
+        setModelRows(data.data.models);
         const vids = data.data.models.filter(m => GENERATION_TYPES.has(m.type));
         const ids = new Set(vids.map(m => m.id));
         if (ids.size > 0) setApiModelIds(ids);
@@ -767,14 +783,14 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     }
   }, [model, modelMeta]);
   useEffect(() => {
-    if (!modelCaps?.audio_in) return;
+    if (!modelCaps?.audio_in && !lipSync) return;
     let alive = true;
     fetch(`${API_BASE}/audio-foundry/voice-clips`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => { if (alive) setVoiceClips(data?.clips || []); })
       .catch(() => { if (alive) setVoiceClips([]); });
     return () => { alive = false; };
-  }, [modelCaps]);
+  }, [modelCaps, lipSync]);
 
   const handleAudioGuideUpload = async (file) => {
     if (!file) return;
@@ -802,7 +818,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     if (caps) {
       const modes = caps.modes || [];
       if (!modes.includes("l2v") && !modes.includes("flf2v")) setEndFrame(null);
-      if (!caps.audio_in) setAudioGuide(null);
+      if (!caps.audio_in && !lipSync) setAudioGuide(null);
     }
     // Keyed on the model only: a metadata refresh must not clear a pick.
   }, [model]);
@@ -917,8 +933,34 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     () => applicableAdapterModels(adapterModels, model, modelCaps?.speed_profiles),
     [adapterModels, model, modelCaps],
   );
+  // Image LoRAs for the keyframe still, offered for the family it renders on:
+  // the cast's base when a cast is picked, else the keyframe model's.
+  const [imageLoras, setImageLoras] = useState([]);
+  const imageLoraRows = useImageLoraRows();
+  const keyframeActive = cinematicKeyframe || selectedSubjectIds.length > 0;
+  const stillFamilies = useKeyframeLoraFamilies({
+    keyframeModel: selectedSubjectIds.length > 0 ? "from-lora" : keyframeModel,
+    subjectIds: selectedSubjectIds,
+    enabled: keyframeActive,
+  });
+  const keyframeImageLoras = useMemo(
+    () => imageLoraPayload(imageLoras, imageLoraRows, stillFamilies.families),
+    [imageLoras, imageLoraRows, stillFamilies.families],
+  );
+  // Memoized: the settings card is, and a new element on every keystroke in
+  // the prompt box would draw it again each time.
+  const keyframeImageLoraPanel = useMemo(() => (
+    <ImageLoraPanel
+      families={stillFamilies.families}
+      reason={stillFamilies.reason}
+      rows={imageLoraRows}
+      value={imageLoras}
+      onChange={setImageLoras}
+      title={t("imagesBatch.keyframeLoras.title")}
+    />
+  ), [stillFamilies, imageLoraRows, imageLoras, t]);
   const applicableEncoders = useMemo(
-    () => (encoderModels || []).filter((m) => (m.applies_to || []).includes(model)),
+    () => applicableEncoderModels(encoderModels, model),
     [encoderModels, model],
   );
 
@@ -1090,9 +1132,10 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       lora_strength: advancedParams.lora_strength ?? undefined,
       adapters: (advancedParams.adapters || [])
         .filter((id) => applicableAdapters.some((a) => a.id === id))
-        .map((id) => (advancedParams.adapter_strength != null
-          ? { id, strength: advancedParams.adapter_strength }
-          : { id })),
+        .map((id) => {
+          const strength = advancedParams.adapter_strengths?.[id] ?? advancedParams.adapter_strength;
+          return strength != null ? { id, strength } : { id };
+        }),
       text_encoder: applicableEncoders.some((e) => e.id === advancedParams.text_encoder)
         ? advancedParams.text_encoder
         : undefined,
@@ -1122,11 +1165,12 @@ const VideoGeneratorPage = ({ embedded = false }) => {
           ? {
               keyframe_model:
                 selectedSubjectIds.length > 0 ? "from-lora" : keyframeModel,
+              ...(keyframeImageLoras.length ? { image_loras: keyframeImageLoras } : {}),
             }
           : {}),
       },
     };
-  }, [qualityPreset, durationPreset, motionPreset, model, advancedParams, videoDimensions, lowVramMode, qualityTier, promptStyle, cinematicKeyframe, directorGuidance, fetaEnabled, fetaWeight, selectedSubjectIds, keyframeModel, postUpscale, highConsistencyMode, modelMeta, modelCaps, activeSpeedProfile, activeProfileSpec, stepsTyped, applicableAdapters, applicableEncoders]);
+  }, [keyframeImageLoras, qualityPreset, durationPreset, motionPreset, model, advancedParams, videoDimensions, lowVramMode, qualityTier, promptStyle, cinematicKeyframe, directorGuidance, fetaEnabled, fetaWeight, selectedSubjectIds, keyframeModel, postUpscale, highConsistencyMode, modelMeta, modelCaps, activeSpeedProfile, activeProfileSpec, stepsTyped, applicableAdapters, applicableEncoders]);
 
   // Low VRAM clamps frames, resolution and steps on CogVideoX and Wan only
   // (computedParams above); on other models the switch leaves the steps alone.
@@ -1313,6 +1357,12 @@ const VideoGeneratorPage = ({ embedded = false }) => {
   );
   const lastFrameOnly =
     inputMode === "image" && selectedImages.length === 0 && !!endFrame?.ref && endFrameModes.includes("l2v");
+  // Lip sync is on and can render: the talking model is installed and the
+  // selected model does not speak its own lines.
+  const lipSyncActive =
+    lipSync && inputMode === "image" && !lastFrameOnly &&
+    Boolean(modelRows.find((m) => m.id === TALKING_MODEL_ID)?.is_ready) &&
+    !lipSyncBlock(t, modelRows, model);
   // The board follows the reference model's ref_limits, also while the model
   // list is still switching over to it.
   const refLimits = (modelCaps?.modes || []).includes("ref2v")
@@ -1533,6 +1583,10 @@ const VideoGeneratorPage = ({ embedded = false }) => {
         : t("videoGenerator.errors.needImage"));
       return;
     }
+    if (lipSyncActive && !audioGuide?.path) {
+      setError(t("videoGenerator.lipSync.needVoice"));
+      return;
+    }
     if ((lastFrameOnly || inputMode === "references") && !promptsText.trim()) {
       setError(inputMode === "references"
         ? t("videoGenerator.errors.describeReferences")
@@ -1552,7 +1606,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     // offline) so we never block a legitimately-installed model.
     const effectiveModelId = computedParams.model || model;
     const selMeta = modelMeta[effectiveModelId];
-    if (selMeta && selMeta.is_ready === false) {
+    if (!lipSyncActive && selMeta && selMeta.is_ready === false) {
       const niceName = selMeta.name || MODEL_OPTIONS[effectiveModelId]?.label || effectiveModelId;
       setModelNotReady({ id: effectiveModelId, name: niceName, missing: selMeta.missing_files || [] });
       setHighlightModelId(effectiveModelId);
@@ -1589,6 +1643,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
         promptStyle, cinematicKeyframe, fidelityMode, negativePrompt,
         storyboardMode, storyboardShots, lowVramMode, highConsistencyMode, advancedParams,
         selectedImages, endFrame, refBoard,
+        lipSync: lipSyncActive, lipSyncCheck, audioGuide: lipSyncActive ? audioGuide : null,
       };
 
       const guidePayload =
@@ -1610,6 +1665,19 @@ const VideoGeneratorPage = ({ embedded = false }) => {
               fidelity_mode: fidelityMode,
               high_consistency: highConsistencyMode,
               ...negativePayload,
+              ui_config: uiConfig,
+            }
+          : lipSyncActive
+          ? {
+              // The talking model sets the size, length, steps and speed itself.
+              image_paths: imagePaths,
+              guides: imagePaths.map(() => [{ kind: "audio", path: audioGuide.path, frame_idx: 0 }]),
+              prompt: promptWithLook,
+              lip_sync: true,
+              lip_sync_check: lipSyncCheck,
+              seed: computedParams.seed,
+              adapters: computedParams.adapters,
+              text_encoder: computedParams.text_encoder,
               ui_config: uiConfig,
             }
           : lastFrameOnly
@@ -1766,6 +1834,9 @@ const VideoGeneratorPage = ({ embedded = false }) => {
         if (cfg.endFrame && (cfg.endFrame.ref || cfg.endFrame.path)) {
           setEndFrame({ ...cfg.endFrame, ref: cfg.endFrame.ref || cfg.endFrame.path });
         }
+        setLipSync(Boolean(cfg.lipSync));
+        setLipSyncCheck(Boolean(cfg.lipSyncCheck));
+        if (cfg.lipSync && cfg.audioGuide?.path) setAudioGuide(cfg.audioGuide);
         if (cfg.refBoard && typeof cfg.refBoard === "object") {
           setRefBoard({ images: [], videos: [], audios: [], ...cfg.refBoard });
         }
@@ -1928,7 +1999,9 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       inputMode === "text" ? parsedPrompts.length > 0
         : inputMode === "references"
           ? promptsText.trim().length > 0 && refBoard.images.length + refBoard.videos.length > 0
-          : selectedImages.length > 0 || (lastFrameOnly && promptsText.trim().length > 0)
+          : lipSyncActive
+            ? selectedImages.length > 0 && Boolean(audioGuide?.path)
+            : selectedImages.length > 0 || (lastFrameOnly && promptsText.trim().length > 0)
     );
   // What Add to queue is waiting for, in the terms of the input mode.
   const queueBlockedWhy = canQueue || isGenerating
@@ -1939,7 +2012,9 @@ const VideoGeneratorPage = ({ embedded = false }) => {
         ? t("videoGenerator.mode.needPromptAndReference")
         : lastFrameOnly
           ? t("videoGenerator.mode.needImageOrPrompt")
-          : t("videoGenerator.mode.needImage");
+          : lipSyncActive && selectedImages.length > 0
+            ? t("videoGenerator.lipSync.needVoice")
+            : t("videoGenerator.mode.needImage");
   const { gpuBusy, blockReason, blockDetail } = useJobsGate({ submitMode: "queue" });
   const castIdentityLocked = selectedSubjectIds.length > 0;
   const keyframeModelOptions = useMemo(() => {
@@ -2207,6 +2282,18 @@ const VideoGeneratorPage = ({ embedded = false }) => {
             {t("clipBridge.open")}
           </Button>
           </Tooltip>
+          {inputMode !== "references" && (
+            <Tooltip arrow title={t("videoGenerator.longTake.openHelp")}>
+            <Button
+              variant="outlined"
+              size="small"
+              onClick={() => setLongTakeOpen(true)}
+              sx={{ textTransform: "none", borderRadius: 1, whiteSpace: "nowrap" }}
+            >
+              {t("videoGenerator.longTake.open")}
+            </Button>
+            </Tooltip>
+          )}
           {/* The span takes the tooltip while the button is disabled. */}
           <Tooltip arrow title={queueBlockedWhy}>
           <span>
@@ -2306,6 +2393,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   anyModelReady={anyModelReady}
                   applicableAdapters={applicableAdapters}
                   applicableEncoders={applicableEncoders}
+                  keyframeImageLoras={keyframeImageLoraPanel}
                   aspectRatio={aspectRatio}
                   audioGuide={audioGuide}
                   availableModels={availableModels}
@@ -2336,13 +2424,18 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   isUploadingAudioGuide={isUploadingAudioGuide}
                   keyframeModel={keyframeModel}
                   keyframeModelOptions={keyframeModelOptions}
+                  lipSync={lipSync}
+                  lipSyncActive={lipSyncActive}
+                  lipSyncCheck={lipSyncCheck}
                   lowVramClampApplies={lowVramClampApplies}
                   lowVramMode={lowVramMode}
                   model={model}
                   modelCaps={modelCaps}
                   modelMeta={modelMeta}
+                  modelRows={modelRows}
                   motionPreset={motionPreset}
                   offeredStyles={offeredStyles}
+                  onModelsChanged={refreshModels}
                   postUpscale={postUpscale}
                   profileSteps={profileSteps}
                   promptControls={promptControls}
@@ -2363,6 +2456,8 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   setHighConsistencyMode={setHighConsistencyMode}
                   setHighlightModelId={setHighlightModelId}
                   setKeyframeModel={setKeyframeModel}
+                  setLipSync={setLipSync}
+                  setLipSyncCheck={setLipSyncCheck}
                   setLowVramMode={setLowVramMode}
                   setModel={setModel}
                   setMotionPreset={setMotionPreset}
@@ -2593,6 +2688,19 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       </React.Suspense>
 
       <BridgeClipsDialog open={bridgeOpen} onClose={() => setBridgeOpen(false)} />
+      <StartLongTakeDialog
+        open={longTakeOpen}
+        onClose={() => setLongTakeOpen(false)}
+        prompt={promptsText}
+        look={lookAndFeel}
+        startImage={inputMode === "image" ? selectedImages[0] : null}
+        endImage={inputMode === "image" ? endFrame : null}
+        aspectRatio={aspectRatio}
+        subjectIds={selectedSubjectIds}
+        adapters={computedParams.adapters}
+        textEncoder={computedParams.text_encoder}
+        modelRows={modelRows}
+      />
 
       <ShareExportDialog
         open={Boolean(shareSource)}

@@ -519,8 +519,12 @@ def history():
 @swarm_bp.route("/event", methods=["POST"])
 def swarm_event():
     """Receive an event from the swarm service and broadcast via Socket.IO."""
-    # check that it's local (for safety)
-    if flask_request.remote_addr not in ("127.0.0.1", "localhost"):
+    # The swarm service on this machine posts here; nothing else may.
+    # request_is_from_this_machine also sees through the Vite proxy and a
+    # userspace tailscaled, which both arrive from 127.0.0.1.
+    from backend.utils.auth_guard import request_is_from_this_machine
+
+    if flask_request.remote_addr not in ("127.0.0.1", "localhost") or not request_is_from_this_machine():
         return error_response("Internal only", 403)
 
     body = flask_request.get_json() or {}

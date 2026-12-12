@@ -64,6 +64,21 @@ export const getRenderPlan = async (productionId) => {
   return response.data;
 };
 
+// Reopen a finished production (or one whose render failed) at the storyboard
+// gate; approving again renders only the shots that changed.
+export const reviseProduction = async (productionId) => {
+  const response = await axios.post(`${API_BASE}/production/${productionId}/revise`);
+  return response.data;
+};
+
+// data: { video_adapters?: [{id, strength?}], video_text_encoder?, lip_sync?: bool, lip_sync_check?: bool,
+//         shot_video_adapters?: {shotId: list|null}, image_loras?: [{id, strength?}],
+//         shot_image_loras?: {shotId: list|null} }
+export const updateRenderSettings = async (productionId, data) => {
+  const response = await axios.post(`${API_BASE}/production/${productionId}/render-settings`, data);
+  return response.data;
+};
+
 export const regenerateShot = async (productionId, shotId, data) => {
   const response = await axios.post(`${API_BASE}/production/${productionId}/storyboard/shot/${shotId}/regenerate`, data);
   return response.data;

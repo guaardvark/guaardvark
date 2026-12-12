@@ -1215,6 +1215,8 @@ class ComfyUIVideoWorkflowMixin:
         lora_strength: float = 1.0,
         speed_profile: Optional[str] = None,
         chunks: int = 1,
+        extra_loras: Optional[list] = None,
+        text_encoder: Optional[str] = None,
     ) -> dict:
         """Wan 2.2 S2V: a still sings the voice track. The graph the music-video
         singing cuts were rendered and approved with: UnetLoaderGGUF ->
@@ -1222,7 +1224,8 @@ class ComfyUIVideoWorkflowMixin:
         slice ; WanSoundImageToVideo(ref_image, audio) -> KSampler(uni_pc/simple)
         -> VAEDecode -> RIFE -> VHS_VideoCombine. The voice slice is the whole
         audio input, so its first sample is frame 0. ``lora_file`` (a speed
-        profile's LoRA) sits between the loader and ModelSamplingSD3.
+        profile's LoRA) sits between the loader and ModelSamplingSD3, and
+        ``extra_loras`` (the person's own) follow it.
 
         ``chunks`` above 1 renders one continuous take: each further pass is a
         WanSoundImageToVideoExtend conditioned on the frames already made and
@@ -1237,7 +1240,7 @@ class ComfyUIVideoWorkflowMixin:
             "1": {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": files.get("unet")}},
             "2": {"class_type": "ModelSamplingSD3", "inputs": {"model": ["1", 0], "shift": float(shift)}},
             "3": {"class_type": "CLIPLoader", "inputs": {
-                "clip_name": files.get("clip"), "type": "wan", "device": "default"}},
+                "clip_name": text_encoder or files.get("clip"), "type": "wan", "device": "default"}},
             "4": {"class_type": "VAELoader", "inputs": {"vae_name": files.get("vae")}},
             "5": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["3", 0], "text": prompt}},
             "6": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["3", 0], "text": negative_prompt}},
@@ -1261,9 +1264,9 @@ class ComfyUIVideoWorkflowMixin:
                 "format": "video/h264-mp4", "pix_fmt": "yuv420p", "crf": 17, "save_metadata": False,
                 "pingpong": False, "save_output": True}},
         }
-        if lora_file:
-            model_ref, _ = self._chain_model_only_loras(
-                workflow, ["1", 0], [{"filename": lora_file, "strength": lora_strength}], _next_node_id(workflow))
+        chain = ([{"filename": lora_file, "strength": lora_strength}] if lora_file else []) + list(extra_loras or [])
+        if chain:
+            model_ref, _ = self._chain_model_only_loras(workflow, ["1", 0], chain, _next_node_id(workflow))
             workflow["2"]["inputs"]["model"] = model_ref
         frames_node = "13"
         if chunks > 1:

@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import weakref
 from collections import OrderedDict
 from dataclasses import dataclass
@@ -207,13 +208,32 @@ def _image_blocks(tool_result: Any) -> list[mcp_types.ContentBlock]:
     return [mcp_types.ImageContent(type="image", data=data, mime_type=f"image/{fmt}")]
 
 
+# Tools print Studio-relative links ("File: /api/batch-image/image/...", "Open Images: /images"),
+# which the Studio's own chat resolves. An MCP client has no page to resolve them against,
+# so over MCP they are made absolute: labelled link lines, and inline paths to a served file.
+_LABELLED_LINK_RE = re.compile(r"^((?:File|Download|Link|Open [A-Z][\w ]*): )(/[^\s]*)", re.M)
+_SERVED_FILE_RE = re.compile(r"(?<![\w/:.])(/(?:api|outputs)/[^\s\"'<>)\]}]+\.[A-Za-z0-9]{2,5})(?![\w/])")
+
+
+def _studio_base() -> str:
+    from backend.utils.cors_policy import vite_port
+
+    return f"http://localhost:{vite_port()}"
+
+
+def _absolute_links(text: str) -> str:
+    base = _studio_base()
+    text = _LABELLED_LINK_RE.sub(lambda m: m.group(1) + base + m.group(2), text)
+    return _SERVED_FILE_RE.sub(lambda m: base + m.group(1), text)
+
+
 def _content_blocks_from_result(result: Any) -> list[mcp_types.ContentBlock]:
     """Serialize a ToolResult.output into MCP content blocks. Keep it simple."""
     if result is None:
         return [mcp_types.TextContent(type="text", text="(no output)")]
     if isinstance(result, (dict, list)):
         return [mcp_types.TextContent(type="text", text=json.dumps(result, default=str, indent=2))]
-    return [mcp_types.TextContent(type="text", text=str(result))]
+    return [mcp_types.TextContent(type="text", text=_absolute_links(str(result)))]
 
 
 def _call_timeout(config: MCPConfig, arguments: dict[str, Any], tool: Any = None) -> float:

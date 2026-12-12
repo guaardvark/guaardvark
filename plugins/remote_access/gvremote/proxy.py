@@ -248,6 +248,10 @@ class Proxy:
             # With a key the backend can be told the truth about where the request came from.
             # Without one it only answers this machine, so the request goes as this machine's.
             headers["X-Forwarded-For"] = client_address(request)
+            # A tailnet device that reaches 127.0.0.1:<loopback port> past `tailscale serve` (userspace
+            # tailscaled forwards any port) has no X-Forwarded-For and looks like this machine; the host
+            # it addressed lets the backend tell (auth_guard.loopback_request_forwarded).
+            headers["X-Forwarded-Host"] = request.headers.get("Host") or "unknown"
         return headers
 
     async def forward(self, request: web.Request) -> web.StreamResponse:

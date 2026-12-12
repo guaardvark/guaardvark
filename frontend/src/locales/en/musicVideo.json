@@ -33,6 +33,11 @@
     "editToUse": "(edit and save to use as screenplay)",
     "treatmentPlaceholder": "Paste or edit the full narrative/treatment the Director should follow for this video...",
     "noTreatment": "(no treatment — prompts were generated from style only)",
+    "continuity": "Continuity: who and where, fixed for the whole video",
+    "continuitySubject": "Subject {{id}}:",
+    "continuityWearing": "wearing {{wardrobe}}",
+    "continuityPlace": "Place {{id}}:",
+    "continuityHint": "The Director adds these words to every cut that shows them, so the stills match. Its continuity review checked {{reviewed}} of {{batches}} groups of cuts. Ask for a new plan to change them.",
     "reviewedStoryboards": "Reviewed Storyboards / Thumbnails (click Regen per cut if needed)",
     "arcUpdated": "arc updated; per-cut Regen applies new prompts",
     "sbAlt": "SB {{index}}",
@@ -80,7 +85,14 @@
     "sings": "Sings",
     "singsTooltip": "Click to make this cut a singing shot, or a plain one",
     "singsCoverage": "The vocal is heard through {{pct}}% of this cut. Click to switch between singing and plain.",
-    "singsAria": "Singing shot for cut {{index}}"
+    "singsAria": "Singing shot for cut {{index}}",
+    "videoLoras": "Video LoRAs: {{names}}",
+    "imageLoras": "Keyframe image LoRAs: {{names}}",
+    "lyrics": "Lyrics",
+    "lyricsSave": "Save lyrics",
+    "lyricsMatch": "{{pct}}% of the pasted words were found in the singing; they now time the cuts.",
+    "lyricsNoMatch": "The pasted lyrics did not match what is sung closely enough, so the heard words are still used.",
+    "lyricsSaved": "Lyrics saved. They take effect once the song has been listened to."
   },
   "versions": {
     "loadFailed": "Could not load versions",
@@ -214,7 +226,9 @@
     "whoSings": "Who sings",
     "whoSingsAuto": "Read from the photo",
     "whoSingsWoman": "A woman",
-    "whoSingsMan": "A man"
+    "whoSingsMan": "A man",
+    "lyrics": "Lyrics (optional)",
+    "lyricsPlaceholder": "Paste the song's lyrics. The words heard in the vocal give them their timing, so each singing cut knows its words."
   },
   "list": {
     "title": "Your music videos",

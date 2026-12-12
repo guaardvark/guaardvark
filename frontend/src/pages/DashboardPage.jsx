@@ -80,6 +80,11 @@ import {
   useBoardGestures,
   useBoardWidth,
   useCardStacking,
+  useCardTabs,
+  useLayoutShortcuts,
+  layoutShortcutLabel,
+  tabbedIds,
+  CardFrameContext,
 } from "../components/board";
 
 // Cards an extension adds to the dashboard (see extensions.js).
@@ -103,6 +108,8 @@ const cardComponents = {
   gpu: GpuStatusCard,
   ...Object.fromEntries(extraCards.map((card) => [card.id, card.component])),
 };
+
+const CARD_IDS = Object.keys(cardComponents);
 
 // Names for the "Show <card>" items of the background menu; match each card's title.
 const cardTitles = () => ({
@@ -168,6 +175,25 @@ const DashboardPage = () => {
   const [cardColors, setCardColors] = useState({});
   const [minimizedCards, setMinimizedCards] = useState({});
   const [hiddenCards, setHiddenCards] = useState({});
+  // Cards behind another card's tabs, saved with the board; the save is defined further down.
+  const tabGroupsRef = useRef({});
+  const tabsChangedRef = useRef(() => {});
+  const cardTabs = useCardTabs(
+    CARD_IDS,
+    (id) => cardTitles()[id] || id,
+    (groups) => tabsChangedRef.current(groups),
+  );
+  tabGroupsRef.current = cardTabs.groups;
+  const loadTabs = cardTabs.load;
+  // Off the board: hidden cards and cards behind another card's tabs. The
+  // arrangement is made of the rest; only hidden cards are offered to show again.
+  const offBoard = useMemo(() => {
+    const out = { ...hiddenCards };
+    cardTabs.tabbed.forEach((id) => {
+      out[id] = true;
+    });
+    return out;
+  }, [hiddenCards, cardTabs.tabbed]);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const backgroundMenu = useContextMenu();
   const [layoutMode, setLayoutMode] = useState("normal");
@@ -206,8 +232,8 @@ const DashboardPage = () => {
 
   // Layout presets place only the cards that are showing, so hidden ones leave no gaps.
   const visibleCardIds = useMemo(
-    () => Object.keys(cardComponents).filter((id) => !hiddenCards[id]),
-    [hiddenCards],
+    () => Object.keys(cardComponents).filter((id) => !offBoard[id]),
+    [offBoard],
   );
 
   // Compact: smaller cards in rows filling the width.
@@ -271,6 +297,8 @@ const DashboardPage = () => {
       setLayoutError(null);
       try {
         const savedState = await loadBoardState("dashboard");
+        // A load that is no longer wanted (the page left, or loads again) changes nothing.
+        if (cancelled) return;
         if (!savedState) {
           applyDefaults();
         } else {
@@ -307,8 +335,10 @@ const DashboardPage = () => {
           if (isMap(savedState.cardColors)) setCardColors(savedState.cardColors);
           setMinimizedCards(minimized);
           if (isMap(savedState.hiddenCards)) setHiddenCards(savedState.hiddenCards);
+          if (isMap(savedState.tabGroups)) loadTabs(savedState.tabGroups);
         }
       } catch (e) {
+        if (cancelled) return;
         console.error("Dashboard: Error fetching or processing state:", e);
         const message = e.status
           ? t("dashboard.fetchStateFailed", { statusText: e.statusText, status: e.status })
@@ -316,10 +346,14 @@ const DashboardPage = () => {
         setLayoutError(t("dashboard.loadStateFailed", { message }));
         applyDefaults();
       }
-      setInitialStateLoaded(true);
+      if (!cancelled) setInitialStateLoaded(true);
     };
+    let cancelled = false;
     fetchDashboardState();
-  }, [defaultFixedLayout, cardMinGridW, cardMinGridH, cardGridH]);
+    return () => {
+      cancelled = true;
+    };
+  }, [defaultFixedLayout, cardMinGridW, cardMinGridH, cardGridH, loadTabs]);
 
   // Once, after the saved state is in: place the cards for a saved preset mode.
   // Later mode changes place them in handleCycleLayoutMode.
@@ -348,6 +382,7 @@ const DashboardPage = () => {
           minimizedCards: newMinimizedCards || minimizedCards,
           layoutMode: newLayoutMode !== undefined ? newLayoutMode : layoutMode,
           hiddenCards: newHiddenCards !== undefined ? newHiddenCards : hiddenCards,
+          tabGroups: tabGroupsRef.current,
           lastSaved: new Date().toISOString(),
         });
         setLayoutError(null);
@@ -358,6 +393,23 @@ const DashboardPage = () => {
     },
     [layout, cardColors, minimizedCards, layoutMode, hiddenCards],
   );
+  // A card taken out of the tabs needs a place on the board: a preset mode may
+  // have been laid out while it was behind a tab. It gets one the way a hidden
+  // card shown again does.
+  tabsChangedRef.current = (groups) => {
+    tabGroupsRef.current = groups;
+    const stillTabbed = tabbedIds(groups);
+    const freed = [...cardTabs.tabbed].filter((id) => !stillTabbed.has(id));
+    const nextLayout = freed.reduce(
+      (acc, id) => ensureLayoutItem(acc, id, defaultFixedLayout.find((item) => item.i === id)),
+      layout,
+    );
+    if (nextLayout !== layout) {
+      setLayout(nextLayout);
+      if (layoutMode === "normal") normalLayoutRef.current = nextLayout;
+    }
+    saveDashboardState(nextLayout);
+  };
 
   // On a narrow board the two card-grid modes are placed in columns of
   // readable width instead of shrinking; the bar modes are narrow strips
@@ -382,11 +434,11 @@ const DashboardPage = () => {
     const kept = narrowLayouts[layoutMode];
     const hasAll =
       kept?.cardsPerRow === reflow.cardsPerRow &&
-      visibleLayout(layout, hiddenCards).every((item) => kept.layout.some((other) => other.i === item.i));
+      visibleLayout(layout, offBoard).every((item) => kept.layout.some((other) => other.i === item.i));
     if (hasAll) return kept.layout.filter((item) => layout.some((other) => other.i === item.i));
     return withHiddenItems(
       repackFree(
-        visibleLayout(layout, hiddenCards),
+        visibleLayout(layout, offBoard),
         minimizedCards,
         barRows(ROW_HEIGHT_PX, CARD_MARGIN_PX),
         COLS_COUNT,
@@ -394,9 +446,9 @@ const DashboardPage = () => {
         cardGridH,
       ),
       layout,
-      hiddenCards,
+      offBoard,
     );
-  }, [isNarrow, narrowLayouts, layoutMode, reflow.cardsPerRow, layout, hiddenCards, minimizedCards, ROW_HEIGHT_PX, CARD_MARGIN_PX, COLS_COUNT, cardGridH]);
+  }, [isNarrow, narrowLayouts, layoutMode, reflow.cardsPerRow, layout, offBoard, minimizedCards, ROW_HEIGHT_PX, CARD_MARGIN_PX, COLS_COUNT, cardGridH]);
   layoutRef.current = activeLayout;
 
   // Keep an arrangement a person made: the narrow board's own, or the stored one.
@@ -421,9 +473,9 @@ const DashboardPage = () => {
     (reported, fromDrag) => {
       const settled = gestures.settle(reported, fromDrag);
       if (!settled) return;
-      commitLayout(withHiddenItems(settled, activeLayout, hiddenCards));
+      commitLayout(withHiddenItems(settled, activeLayout, offBoard));
     },
-    [gestures, commitLayout, activeLayout, hiddenCards],
+    [gestures, commitLayout, activeLayout, offBoard],
   );
 
   // The grid rows of the board that are on screen.
@@ -444,11 +496,11 @@ const DashboardPage = () => {
   const handleFitScreen = useCallback(() => {
     const scroller = scrollerRef.current;
     if (scroller) scroller.scrollTop = 0;
-    const shown = [...visibleLayout(activeLayout, hiddenCards)].sort((a, b) => a.y - b.y || a.x - b.x);
+    const shown = [...visibleLayout(activeLayout, offBoard)].sort((a, b) => a.y - b.y || a.x - b.x);
     const fitted = fitScreenLayout(shown, COLS_COUNT, screenRowCount(), gridWidth);
     setLayoutKey((k) => k + 1); // remount the grid so the new positions apply
-    commitLayout(withHiddenItems(fitted, activeLayout, hiddenCards));
-  }, [activeLayout, hiddenCards, COLS_COUNT, gridWidth, screenRowCount, commitLayout]);
+    commitLayout(withHiddenItems(fitted, activeLayout, offBoard));
+  }, [activeLayout, offBoard, COLS_COUNT, gridWidth, screenRowCount, commitLayout]);
 
   // The arrangement a new or reset Dashboard opens with: every card on one
   // screen. It is placed without being saved; the first change a person makes
@@ -457,28 +509,28 @@ const DashboardPage = () => {
     if (!fitPending || !initialStateLoaded || layoutMode !== "normal") return;
     const screenRows = screenRowCount();
     if (!screenRows || !(gridWidth > 0)) return;
-    const shown = [...visibleLayout(defaultFixedLayout, hiddenCards)].sort((a, b) => a.y - b.y || a.x - b.x);
-    const fitted = withHiddenItems(fitScreenLayout(shown, COLS_COUNT, screenRows, gridWidth), defaultFixedLayout, hiddenCards);
+    const shown = [...visibleLayout(defaultFixedLayout, offBoard)].sort((a, b) => a.y - b.y || a.x - b.x);
+    const fitted = withHiddenItems(fitScreenLayout(shown, COLS_COUNT, screenRows, gridWidth), defaultFixedLayout, offBoard);
     if (isNarrow) putNarrowLayouts({ ...narrowRef.current, normal: { cardsPerRow: reflow.cardsPerRow, layout: fitted } });
     normalLayoutRef.current = fitted;
     setLayout(fitted);
     setLayoutKey((k) => k + 1);
     setFitPending(false);
-  }, [fitPending, initialStateLoaded, layoutMode, gridWidth, screenRowCount, defaultFixedLayout, hiddenCards, COLS_COUNT, isNarrow, reflow.cardsPerRow, putNarrowLayouts]);
+  }, [fitPending, initialStateLoaded, layoutMode, gridWidth, screenRowCount, defaultFixedLayout, offBoard, COLS_COUNT, isNarrow, reflow.cardsPerRow, putNarrowLayouts]);
 
   // Fit the cards together from the top left at the sizes they have, filling
   // the part of the board that is on screen first.
   const handleTileCards = useCallback(() => {
     const barH = barRows(ROW_HEIGHT_PX, CARD_MARGIN_PX);
-    const shown = visibleLayout(activeLayout, hiddenCards);
+    const shown = visibleLayout(activeLayout, offBoard);
     const drawn = new Map(gridLayout(shown, minimizedCards, barH).map((item) => [item.i, item.h]));
     const scroller = scrollerRef.current;
     const screenRows = screenRowCount();
     const tiled = tileLayout(shown, COLS_COUNT, screenRows, (item) => drawn.get(item.i));
     setLayoutKey((k) => k + 1); // remount the grid so the new positions apply
-    commitLayout(withHiddenItems(tiled, activeLayout, hiddenCards));
+    commitLayout(withHiddenItems(tiled, activeLayout, offBoard));
     if (scroller) scroller.scrollTop = 0;
-  }, [activeLayout, hiddenCards, minimizedCards, ROW_HEIGHT_PX, CARD_MARGIN_PX, COLS_COUNT, screenRowCount, commitLayout]);
+  }, [activeLayout, offBoard, minimizedCards, ROW_HEIGHT_PX, CARD_MARGIN_PX, COLS_COUNT, screenRowCount, commitLayout]);
 
   // A null colour resets the card to the theme's.
   const handleCardColorChange = useCallback(
@@ -521,11 +573,13 @@ const DashboardPage = () => {
     setCardColors({});
     setMinimizedCards({});
     setHiddenCards({});
+    tabGroupsRef.current = {};
+    loadTabs({});
     stacking.reset();
     setLayoutMode("normal");
     setFitPending(true);
     saveDashboardState([], {}, {}, "normal", {});
-  }, [defaultFixedLayout, saveDashboardState, stacking, putNarrowLayouts]);
+  }, [defaultFixedLayout, saveDashboardState, stacking, putNarrowLayouts, loadTabs]);
 
   const handleHideCard = useCallback(
     (cardId) => {
@@ -557,8 +611,7 @@ const DashboardPage = () => {
 
   // Each mode change is a one-shot placement: the cards are put where the mode
   // has them and are then free to move.
-  const handleCycleLayoutMode = useCallback(() => {
-    const mode = nextMode(LAYOUT_MODES, layoutMode);
+  const handleSetLayoutMode = useCallback((mode) => {
 
     if (layoutMode === "normal") {
       normalLayoutRef.current = layout;
@@ -585,12 +638,17 @@ const DashboardPage = () => {
     setMinimizedCards(newMinimizedCards);
     saveDashboardState(normalLayoutRef.current || newLayout, cardColors, newMinimizedCards, mode);
   }, [layoutMode, layout, cardColors, defaultFixedLayout, compactLayout, barsLayout, allMinimized, saveDashboardState, putNarrowLayouts]);
+  const handleCycleLayoutMode = useCallback(
+    () => handleSetLayoutMode(nextMode(LAYOUT_MODES, layoutMode)),
+    [handleSetLayoutMode, layoutMode],
+  );
+  // Alt+Shift+1-4 put the board in each mode, in the order the menu lists them.
+  useLayoutShortcuts(LAYOUT_MODES.map((mode) => () => handleSetLayoutMode(mode)));
 
   // What the board shows: the visible cards of the arrangement in use.
-  const boardLayout = useMemo(() => visibleLayout(activeLayout, hiddenCards), [activeLayout, hiddenCards]);
+  const boardLayout = useMemo(() => visibleLayout(activeLayout, offBoard), [activeLayout, offBoard]);
 
   const LayoutModeIcon = LAYOUT_MODE_ICONS[layoutMode];
-  const nextLayoutMode = nextMode(LAYOUT_MODES, layoutMode);
 
   // Right-click on the grid's empty space; cards open their own menus.
   const handleBackgroundContextMenu = (e) => {
@@ -604,8 +662,13 @@ const DashboardPage = () => {
   const hiddenIds = hiddenCardIds(hiddenCards);
   const backgroundActions = backgroundMenu.isOpen
     ? [
-        { label: t("dashboard.menu.cycleLayout", { mode: layoutModeLabels()[nextLayoutMode] }), onClick: handleCycleLayoutMode },
-        { label: t("dashboard.menu.tileCards"), onClick: handleTileCards },
+        ...LAYOUT_MODES.map((mode, idx) => ({
+          label: t("layout.board.useLayout", { name: layoutModeLabels()[mode] }),
+          hint: layoutShortcutLabel(idx),
+          checked: mode === layoutMode,
+          onClick: () => handleSetLayoutMode(mode),
+        })),
+        { label: t("dashboard.menu.tileCards"), onClick: handleTileCards, dividerBefore: true },
         { label: t("dashboard.menu.fitScreen"), onClick: handleFitScreen },
         { label: t("dashboard.menu.resetLayout"), onClick: () => setResetConfirmOpen(true) },
         hiddenIds.length === 0 && { label: t("dashboard.menu.noHiddenCards"), disabled: true, dividerBefore: true },
@@ -708,15 +771,26 @@ const DashboardPage = () => {
             const cardId = layoutItem.i;
             const CardComponent = cardComponents[cardId];
             return CardComponent ? (
-              <CardComponent
-                id={cardId}
-                cardColor={cardColors[cardId]}
-                onCardColorChange={(color) => handleCardColorChange(cardId, color)}
-                isMinimized={isMinimized}
-                onToggleMinimize={() => handleToggleMinimize(cardId)}
-                contextMenuActions={NO_CARD_ACTIONS}
-                onHideCard={() => handleHideCard(cardId)}
-              />
+              <CardFrameContext.Provider
+                value={cardTabs.frameFor(
+                  cardId,
+                  boardLayout.map((item) => item.i),
+                  (id) => {
+                    const Tabbed = cardComponents[id];
+                    return Tabbed ? <Tabbed id={id} contextMenuActions={NO_CARD_ACTIONS} /> : null;
+                  },
+                )}
+              >
+                <CardComponent
+                  id={cardId}
+                  cardColor={cardColors[cardId]}
+                  onCardColorChange={(color) => handleCardColorChange(cardId, color)}
+                  isMinimized={isMinimized}
+                  onToggleMinimize={() => handleToggleMinimize(cardId)}
+                  contextMenuActions={NO_CARD_ACTIONS}
+                  onHideCard={() => handleHideCard(cardId)}
+                />
+              </CardFrameContext.Provider>
             ) : (
               <Paper
                 sx={{

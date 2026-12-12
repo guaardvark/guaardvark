@@ -12,7 +12,8 @@
     "productionsTab": "Productions",
     "castLibraryTab": "Cast Library",
     "newProduction": "New Production",
-    "productionCard": "Production"
+    "productionCard": "Production",
+    "reviseFailed": "Could not reopen the production."
   },
   "list": {
     "failedAt": "failed: {{stage}}",
@@ -37,7 +38,10 @@
     "filmAria": "{{name}}, finished film",
     "pipeline": "Pipeline Progress",
     "script": "Script",
-    "waitingForGpu": "Waiting for the GPU: {{reason}}. This stage starts by itself when the GPU is free."
+    "waitingForGpu": "Waiting for the GPU: {{reason}}. This stage starts by itself when the GPU is free.",
+    "revise": "Revise",
+    "revising": "Reopening…",
+    "reviseTooltip": "Reopen at the storyboard. Approving again renders only the shots that changed; the other clips are kept."
   },
   "create": {
     "required": "Name and Script Text are required.",
@@ -260,7 +264,11 @@
     "basisNoCard": "From {{perClip}} per clip, measured for this model at {{width}} × {{height}}, {{frames}} frames and {{steps}} steps. Voice lines, the score and the final cut come after the clips.",
     "loading": "Working out what will render…",
     "problem": "No video model could be chosen for the render: {{reason}}",
-    "loadFailed": "The render settings could not be loaded. The render uses the production's own settings."
+    "loadFailed": "The render settings could not be loaded. The render uses the production's own settings.",
+    "kept": "Kept",
+    "keptValue": "{{kept}} of {{clips}} clips from the last render; the rest render now",
+    "talking": "Lip sync",
+    "talkingValue": "{{count}} talking shots on {{model}}"
   },
   "templates": {
     "startFrom": "Start from",
@@ -289,5 +297,14 @@
       },
       "script": "TRAILER FOR {{title}}\n\nSCENE 1. COLD OPEN. {{world}}, before dawn.\nMOOD: one low drone, almost silent\nShot 1 (4 seconds): Wide and still. {{world}} with nobody in the frame. One small thing is out of place.\nShot 2 (3 seconds): {{hero}} seen from behind, turning toward the camera.\n\nSCENE 2. TITLE CARD. Black screen.\nMOOD: silence, then a single deep drum hit\nShot 1 (2 seconds): A black screen with plain white capital letters that read \"{{tagline}}\".\n\nSCENE 3. THE RISE. {{world}}, daylight.\nMOOD: a steady pulse with strings building, louder every bar\nShot 1 (3 seconds): {{hero}} walks out into the open. Medium shot, the camera follows.\nShot 2 (3 seconds): {{threat}}, far off, small in a wide frame.\nShot 3 (2 seconds): Close on the hands of {{hero}}, getting ready.\nShot 4 (2 seconds): {{threat}}, nearer now, filling half the frame.\nShot 5 (2 seconds): {{hero}} breaks into a run. Low angle, fast.\n\nSCENE 4. BEAT DROP. {{world}}, in chaos.\nMOOD: the music cuts out for one beat, then full drums and brass at double speed\nShot 1 (1 second): An impact. Dust and hard light.\nShot 2 (1 second): {{hero}} in mid-leap.\nShot 3 (1 second): {{threat}} turning to face the camera.\nShot 4 (2 seconds): {{hero}} and {{threat}} face to face, extreme close-up.\n\nSCENE 5. TITLE REVEAL. Black screen.\nMOOD: one long held chord, ringing out\nShot 1 (4 seconds): The title \"{{title}}\" in large metal letters, moving slowly toward the camera.\n\nSCENE 6. RELEASE CARD. Black screen.\nMOOD: silence, with a faint echo of the opening drone\nShot 1 (3 seconds): Small white letters that read \"{{release}}\"."
     }
+  },
+  "render": {
+    "title": "Clip render settings",
+    "lipSync": "Lip sync",
+    "lipSyncHint": "A shot whose character speaks on camera renders with {{model}}: the lips move in time with the voice line. Every other shot renders as before.",
+    "lipSyncInstall": "Install ({{size}} GB, {{license}})",
+    "lipSyncScene": "{{model}} speaks the lines itself, so lip sync has nothing to add.",
+    "lipSyncShape": "Lip sync renders {{shapes}} only; this production has another frame shape.",
+    "saveFailed": "Could not save the render settings."
   }
 }
