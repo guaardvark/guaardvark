@@ -116,7 +116,10 @@ describe("DashboardPage right-click", () => {
     fireEvent.contextMenu(container.querySelector(".layout"), { clientX: 5, clientY: 900 });
     const labels = screen.getAllByRole("menuitem").map((el) => el.textContent);
     expect(labels).toEqual([
-      "Cycle layout (next: Compact)",
+      "Layout: NormalAlt+Shift+1",
+      "Layout: CompactAlt+Shift+2",
+      "Layout: Compact LayeredAlt+Shift+3",
+      "Layout: Mode-XAlt+Shift+4",
       "Tile cards",
       "Fit all cards on screen",
       "Reset layout…",
@@ -151,7 +154,10 @@ describe("DashboardPage right-click", () => {
     await screen.findByText("Chat body");
     fireEvent.click(screen.getByRole("button", { name: "Dashboard Cards" }));
     expect(screen.getAllByRole("menuitem").map((el) => el.textContent)).toEqual([
-      "Cycle layout (next: Compact)",
+      "Layout: NormalAlt+Shift+1",
+      "Layout: CompactAlt+Shift+2",
+      "Layout: Compact LayeredAlt+Shift+3",
+      "Layout: Mode-XAlt+Shift+4",
       "Tile cards",
       "Fit all cards on screen",
       "Reset layout…",

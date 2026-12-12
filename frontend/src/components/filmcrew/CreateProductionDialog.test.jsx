@@ -1,12 +1,17 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import CreateProductionDialog from './CreateProductionDialog';
 
 // Mock the project service
 vi.mock('../../api/projectService', () => ({
   getProjects: vi.fn(() => Promise.resolve([{ id: 1, name: 'Test Project' }]))
 }));
+
+// The model and LoRA lists answer empty, so no LoRA or model settings join the payload.
+beforeEach(() => {
+  global.fetch.mockResolvedValue({ ok: false, json: async () => null });
+});
 
 describe('CreateProductionDialog', () => {
   it('calls onCreated with form data when submitted', async () => {
