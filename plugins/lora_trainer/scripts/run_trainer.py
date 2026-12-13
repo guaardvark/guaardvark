@@ -217,6 +217,18 @@ def _do_train(cmd):
         # halves the file size with no real fidelity hit for SDXL LoRA inference.
         state_dict = {k: v.to(_torch.bfloat16) for k, v in state_dict.items()}
         save_file(state_dict, output_path)
+        # Sidecar right after the file, so a run that dies afterwards still
+        # leaves a usable pair (#540). The caller rewrites it on a reply.
+        sidecar = params.get("sidecar")
+        if isinstance(sidecar, dict):
+            from pathlib import Path
+            side = Path(output_path).with_suffix(".json")
+            try:
+                part = side.with_name(side.name + ".part")
+                part.write_text(json.dumps(sidecar, indent=2), encoding="utf-8")
+                part.replace(side)
+            except Exception as e:  # noqa: BLE001
+                _eprint(f"[run_trainer] could not write sidecar {side}: {e}")
 
         _eprint(f"[run_trainer] saved lora to {output_path} (kohya format, {len(state_dict)} keys)")
         

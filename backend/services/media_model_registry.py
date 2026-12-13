@@ -1027,8 +1027,32 @@ def write_lora_sidecar(
     extra: dict | None = None,
 ) -> Path:
     """Write the mandatory LoRA artifact sidecar (base_model_id is required)."""
-    profile = get_profile(base_model_id) or {}
+    payload = lora_sidecar_payload(
+        subject_id=subject_id, subject_name=subject_name, trigger_word=trigger_word,
+        base_model_id=base_model_id, ref_count=ref_count, steps=steps, mock=mock, extra=extra,
+    )
     out = Path(lora_path).with_suffix(".json")
+    # Written whole under another name first: a reader never sees half a sidecar.
+    tmp = out.with_name(out.name + ".part")
+    tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    tmp.replace(out)
+    return out
+
+
+def lora_sidecar_payload(
+    *,
+    subject_id: int,
+    subject_name: str,
+    trigger_word: str,
+    base_model_id: str,
+    ref_count: int,
+    steps: int | None = None,
+    mock: bool = False,
+    extra: dict | None = None,
+) -> dict[str, Any]:
+    """What ``write_lora_sidecar`` writes. The trainer scripts take it ready-made
+    so they can write the sidecar the moment the LoRA file is saved."""
+    profile = get_profile(base_model_id) or {}
     payload = {
         "subject_id": subject_id,
         "subject_name": subject_name,
@@ -1045,8 +1069,7 @@ def write_lora_sidecar(
     }
     if extra:
         payload.update(extra)
-    out.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    return out
+    return payload
 
 
 def resolve_inference_for_loras(lora_paths: list[str]) -> dict[str, Any]:

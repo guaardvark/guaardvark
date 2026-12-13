@@ -343,6 +343,9 @@ def _train_impl(subject_id: int, job_id: str | None = None) -> dict:
                         base_storage=train_settings["base_storage"],
                         base_model_id=train_profile.get("id"),
                         on_step=_on_step,
+                        # Recorded in the sidecar, so the reaper can tell this
+                        # run's LoRA from an older one (reap_stuck_training_subjects).
+                        job_id=job_id,
                     )
                     if isinstance(real_result, dict):
                         real_result.setdefault("used_images", train_images)

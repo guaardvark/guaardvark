@@ -120,6 +120,21 @@ def _cuda_reclaim() -> None:
         pass
 
 
+def _write_sidecar(lora: Path, sidecar, run: dict) -> None:
+    """Write ``<lora>.json`` from the caller's ready-made sidecar plus what this
+    run used. Whole or not at all; a failure is logged, never raised (the LoRA
+    is saved, and the caller writes the sidecar again when it gets the reply)."""
+    if not isinstance(sidecar, dict):
+        return
+    out = lora.with_suffix(".json")
+    part = out.with_name(out.name + ".part")
+    try:
+        part.write_text(json.dumps({**sidecar, **run}, indent=2), encoding="utf-8")
+        part.replace(out)
+    except Exception as e:  # noqa: BLE001
+        _eprint(f"[run_zimage_trainer] could not write sidecar {out}: {e}")
+
+
 def _unwrap_peft_transformer() -> None:
     """Restore bare transformer after a failed/prior train (prevents double-wrap)."""
     global _pipeline
@@ -608,11 +623,19 @@ def _do_train(cmd: dict) -> dict:
             }
             save_file(state, str(out))
 
+        # The sidecar goes in before the pipeline is tidied up below: moving the
+        # transformer back to the CPU can take long enough, and enough RAM, for
+        # the run to die there, and a LoRA without its sidecar is not usable (#540).
+        _write_sidecar(out, params.get("sidecar"), {
+            "resolution": resolution, "lora_targets": lora_targets,
+            "base_storage": base_storage, "train_adapter": _train_adapter,
+        })
+        _eprint(f"[run_zimage_trainer] saved LoRA → {out} ({out.stat().st_size} bytes)")
+
         # detach peft so next train starts clean
         _unwrap_peft_transformer()
         _move_pipeline_to_cpu()
 
-        _eprint(f"[run_zimage_trainer] saved LoRA → {out} ({out.stat().st_size} bytes)")
         return {
             "ok": True,
             "lora_path": str(out),
