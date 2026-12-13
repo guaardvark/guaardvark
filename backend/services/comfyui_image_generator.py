@@ -462,8 +462,9 @@ def comfy_lora_load_name(path, loras_dir: Optional[Path]) -> str:
 
 
 def ensure_lora_in_comfyui(lora_path: str) -> bool:
-    """Symlink a trained LoRA into ComfyUI's ``models/loras`` so a
-    ``LoraLoaderModelOnly`` node can resolve it by basename.
+    """Place a trained LoRA in ComfyUI's ``models/loras`` so a
+    ``LoraLoaderModelOnly`` node can resolve it: a symlink, or with an external
+    ComfyUI the file itself, with a link left at the old path.
 
     Only acts when Z-Image is routed through ComfyUI
     (``GUAARDVARK_ZIMAGE_USE_COMFYUI=1``). Returns True if the LoRA is present in
@@ -493,29 +494,25 @@ def ensure_lora_in_comfyui(lora_path: str) -> bool:
             "Cast Library folders", os.path.basename(os.fspath(lora_path)),
         )
         return False
+    from backend.services.comfyui_zimage_lora import moved_lora_problem, place_in_loras_dir
+    missing = moved_lora_problem(p)
+    if missing:
+        logger.warning("%s", missing)
+        return False
     if not p.exists():
         return False
     if _inside_dir(p, loras_dir):
         # Already in ComfyUI's LoRA folder (a LoRA added in Manage Image Models
-        # sits in its own subfolder there): loaded by its path, never re-linked.
+        # sits in its own subfolder there, and a moved Cast LoRA's old path links
+        # there): loaded by its path, never placed again.
         return True
-    target = loras_dir / p.name
-    if target.is_symlink() and not target.exists():
-        # Dangling symlink (target moved or removed): a broken link reads as
-        # absent to ``exists()``, so heal it instead of failing to link below.
-        try:
-            target.unlink()
-        except OSError as e:
-            logger.warning("Could not remove dangling LoRA link %s: %s", target, e)
-            return False
-    if target.exists():
-        return True
+    # The same placement the Z-Image graph uses (comfy_lora_name), so the two
+    # cannot drift apart: a link, or with an external ComfyUI a move.
     try:
-        target.symlink_to(p.resolve())
-        logger.info("Linked LoRA %s into ComfyUI loras dir %s", p.name, loras_dir)
+        place_in_loras_dir(p, loras_dir)
         return True
     except Exception as e:  # noqa: BLE001
-        logger.warning("Could not link LoRA %s into ComfyUI: %s", p.name, e)
+        logger.warning("Could not place LoRA %s in ComfyUI's LoRA folder: %s", p.name, e)
         return False
 
 
@@ -2775,9 +2772,15 @@ class ComfyUIImageGenerator:
             search_dirs.append(loras_dir)
 
         missing = []
+        from backend.services.comfyui_zimage_lora import moved_lora_problem
         for p in lora_paths:
             if not p:
                 continue
+            gone = moved_lora_problem(p) if isinstance(p, (str, os.PathLike)) else None
+            if gone:
+                # A LoRA moved into an external ComfyUI's folder whose volume is
+                # not mounted: name the missing path, not ComfyUI's "not found".
+                raise RuntimeError(_failure(K.INVALID_REQUEST, gone))
             # When Z-Image is routed through ComfyUI, make sure the trained LoRA is
             # linked into ComfyUI's models/loras so LoraLoaderModelOnly can find it.
             if link:
