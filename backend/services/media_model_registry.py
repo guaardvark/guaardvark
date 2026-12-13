@@ -1072,6 +1072,30 @@ def lora_sidecar_payload(
     return payload
 
 
+def _base_without_sidecar(lora_path: str) -> str:
+    """The base a LoRA with no sidecar was trained for, read from its weight names.
+
+    Raises ValueError when the names match no supported base, rather than
+    rendering it on SDXL where it would load nothing. A file whose names cannot
+    be read (a bare name for ComfyUI to find, a missing or damaged file) keeps
+    the old reading, SDXL: there is nothing to go on, and a missing file is
+    reported by the render's own LoRA check."""
+    from backend.services.lora_key_family import base_from_keys, safetensors_keys
+    try:
+        keys = safetensors_keys(lora_path)
+    except (OSError, ValueError):
+        return SDXL_LEGACY
+    base = base_from_keys(keys)
+    if base is None:
+        name = Path(str(lora_path)).name
+        raise ValueError(
+            f"Can't tell which model LoRA {name} was trained for: it has no "
+            f"{Path(name).with_suffix('.json').name} beside it, and its weight names match "
+            "no supported base (Z-Image Turbo, FLUX.1 Dev, SDXL)."
+        )
+    return base
+
+
 def resolve_inference_for_loras(lora_paths: list[str]) -> dict[str, Any]:
     """Given LoRA file paths, decide inference engine/model or raise on conflict.
 
@@ -1086,8 +1110,9 @@ def resolve_inference_for_loras(lora_paths: list[str]) -> dict[str, Any]:
         if meta and meta.get("base_model_id"):
             bases.append(str(meta["base_model_id"]))
         else:
-            # Pre-registry LoRAs from the SDXL PEFT trainer
-            bases.append(SDXL_LEGACY)
+            # No sidecar: pre-registry SDXL LoRAs are real, and so is a run that
+            # died before its sidecar was written. The weight names tell them apart.
+            bases.append(_base_without_sidecar(lp))
     uniq = []
     for b in bases:
         p = get_profile(b)
