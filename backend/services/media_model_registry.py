@@ -1079,10 +1079,16 @@ def _base_without_sidecar(lora_path: str) -> str:
     rendering it on SDXL where it would load nothing. A file whose names cannot
     be read (a bare name for ComfyUI to find, a missing or damaged file) keeps
     the old reading, SDXL: there is nothing to go on, and a missing file is
-    reported by the render's own LoRA check."""
+    reported by the render's own LoRA check. Only files inside the LoRA library
+    are opened; a path anywhere else gets the old reading too, and the render's
+    own library check refuses it."""
     from backend.services.lora_key_family import base_from_keys, safetensors_keys
+    from backend.services.lora_library_paths import library_lora_file
+    inside = library_lora_file(lora_path)
+    if inside is None:
+        return SDXL_LEGACY
     try:
-        keys = safetensors_keys(lora_path)
+        keys = safetensors_keys(inside)
     except (OSError, ValueError):
         return SDXL_LEGACY
     base = base_from_keys(keys)

@@ -59,21 +59,28 @@ def test_the_base_is_read_from_the_weight_names(keys, base):
     assert base_from_keys(keys) == base
 
 
-def test_a_zimage_lora_without_sidecar_is_not_rendered_as_sdxl(tmp_path):
+@pytest.fixture
+def library(tmp_path, monkeypatch):
+    """tmp_path as ComfyUI's LoRA folder, one of the library roots."""
+    monkeypatch.setenv("GUAARDVARK_COMFYUI_LORAS_DIR", str(tmp_path))
+    return tmp_path
+
+
+def test_a_zimage_lora_without_sidecar_is_not_rendered_as_sdxl(library):
     from backend.services.media_model_registry import resolve_inference_for_loras
-    lora = _write_lora(tmp_path / "Hero_v1.safetensors", ZIMAGE_KEYS)
+    lora = _write_lora(library / "Hero_v1.safetensors", ZIMAGE_KEYS)
     assert resolve_inference_for_loras([lora])["base_model_id"] == "zimage-turbo"
 
 
-def test_a_pre_registry_sdxl_lora_still_renders_as_sdxl(tmp_path):
+def test_a_pre_registry_sdxl_lora_still_renders_as_sdxl(library):
     from backend.services.media_model_registry import resolve_inference_for_loras
-    lora = _write_lora(tmp_path / "old_sdxl.safetensors", SDXL_KOHYA_KEYS)
+    lora = _write_lora(library / "old_sdxl.safetensors", SDXL_KOHYA_KEYS)
     assert resolve_inference_for_loras([lora])["base_model_id"] == "sdxl-legacy"
 
 
-def test_an_unrecognised_lora_without_sidecar_is_refused_by_name(tmp_path):
+def test_an_unrecognised_lora_without_sidecar_is_refused_by_name(library):
     from backend.services.media_model_registry import resolve_inference_for_loras
-    lora = _write_lora(tmp_path / "mystery.safetensors", ["a.b.weight", "c.d.weight"])
+    lora = _write_lora(library / "mystery.safetensors", ["a.b.weight", "c.d.weight"])
     with pytest.raises(ValueError) as e:
         resolve_inference_for_loras([lora])
     assert "mystery.safetensors" in str(e.value) and "mystery.json" in str(e.value)
@@ -84,6 +91,19 @@ def test_a_name_with_no_readable_file_keeps_the_old_sdxl_reading(tmp_path):
     # render's LoRA check: there are no weight names to go on.
     from backend.services.media_model_registry import resolve_inference_for_loras
     assert resolve_inference_for_loras(["sage_v3.safetensors"])["base_model_id"] == "sdxl-legacy"
+
+
+def test_a_file_outside_the_lora_library_is_not_opened(tmp_path, monkeypatch):
+    # The path comes from the request: only the library's files are read.
+    import backend.services.lora_key_family as fam
+    from backend.services.media_model_registry import resolve_inference_for_loras
+    monkeypatch.setenv("GUAARDVARK_COMFYUI_LORAS_DIR", str(tmp_path / "loras"))
+    (tmp_path / "loras").mkdir()
+    lora = _write_lora(tmp_path / "elsewhere" / "Hero_v1.safetensors", ZIMAGE_KEYS)
+    opened = []
+    monkeypatch.setattr(fam, "safetensors_keys", lambda p: opened.append(p) or [])
+    assert resolve_inference_for_loras([lora])["base_model_id"] == "sdxl-legacy"
+    assert opened == []
 
 
 def test_a_sidecar_still_wins_over_the_weight_names(tmp_path):
