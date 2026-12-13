@@ -576,6 +576,11 @@ class RealLoraTrainer:
             finally:
                 self._on_step = None
 
+            # The script unloads its pipeline when keeping it would leave the
+            # machine short of RAM; the next run then loads it again.
+            if train_resp.get("pipeline_loaded") is False:
+                self._loaded = False
+
             if not train_resp.get("ok"):
                 return {"status": "failed", "error": train_resp.get("error", "train failed")}
 
