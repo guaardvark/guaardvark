@@ -170,6 +170,7 @@
     "failed": "Training failed",
     "failedHelp": "Fix the problem, then click “Train LoRA” again. New training data (additional outfits etc.) will be incorporated on the next run (amend).",
     "noteLoraSavedWorkerStopped": "Training finished and the LoRA file was saved complete, but the worker stopped during its test render.",
+    "noteLoraRecordedAfterStop": "Training finished and the LoRA file was saved complete, but the worker stopped before recording it. It was recorded afterwards, without a test render.",
     "scheduledName": "Train LoRA: {{name}}"
   },
   "page": {

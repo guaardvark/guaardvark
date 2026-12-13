@@ -463,6 +463,7 @@ jobs:
             backend/tests/services/test_media_model_registry.py \
             backend/tests/services/test_facexlib_shared_folder.py \
             backend/tests/services/test_pulid_backend_packages.py \
+            backend/tests/tasks/test_lora_usable_once_saved.py \
             backend/tests/test_search_result_scores.py \
             backend/tests/test_knowledge_tools_same_name.py \
             backend/tests/test_vector_table_lookup.py \

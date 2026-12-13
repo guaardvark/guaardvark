@@ -10,6 +10,7 @@ import { useUiTranslation } from '../../i18n';
 // training_note codes the API sends for a 'trained' member, mapped to strings.
 const TRAINING_NOTE_KEYS = {
   lora_saved_worker_stopped: 'cast.trainingData.noteLoraSavedWorkerStopped',
+  lora_recorded_after_stop: 'cast.trainingData.noteLoraRecordedAfterStop',
 };
 
 export const TrainingOutcomeNotice = ({ subject }) => {
