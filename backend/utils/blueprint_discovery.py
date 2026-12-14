@@ -134,7 +134,7 @@ class BlueprintDiscovery:
                 sub_package_prefix = subdir.name
 
             logger.info(f"Scanning subpackage: {sub_package_prefix}")
-            sub_blueprints = self.discover_blueprints_in_directory(str(subdir), sub_package_prefix)
+            sub_blueprints = self.discover_blueprints_in_directory(str(subdir), sub_package_prefix, substring_exclusions)
             blueprints.extend(sub_blueprints)
 
         return blueprints
