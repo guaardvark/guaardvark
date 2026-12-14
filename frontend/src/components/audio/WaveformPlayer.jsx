@@ -8,6 +8,7 @@ import {
   Stack,
   Paper,
   Tooltip,
+  CircularProgress,
 } from "@mui/material";
 import {
   PlayArrow as PlayIcon,
@@ -22,16 +23,53 @@ const WaveformPlayer = ({ src, title, duration, onDownload, color }) => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [audioLevels, setAudioLevels] = useState([]);
+  const [unplayable, setUnplayable] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const audioRef = useRef(null);
+  const mountedRef = useRef(true);
 
-  const togglePlay = () => {
-    if (!audioRef.current) return;
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
+  // A new song starts stopped; the element loads the new source paused.
+  useEffect(() => {
+    setIsPlaying(false);
+    setProgress(0);
+    setUnplayable(false);
+  }, [src]);
+
+  const togglePlay = async () => {
+    const audio = audioRef.current;
+    if (!audio) return;
     if (isPlaying) {
-      audioRef.current.pause();
-    } else {
-      audioRef.current.play();
+      audio.pause();
+      setIsPlaying(false);
+      return;
     }
-    setIsPlaying(!isPlaying);
+    setIsPlaying(true);
+    try {
+      await audio.play();
+      if (mountedRef.current) setUnplayable(false);
+    } catch (err) {
+      // A pause() before playback began rejects with AbortError: not a failure.
+      if (!mountedRef.current) return;
+      setIsPlaying(false);
+      if (err?.name !== "AbortError") setUnplayable(true);
+    }
+  };
+
+  const download = async () => {
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      await onDownload(src);
+    } catch {
+      // The page says what went wrong; the button only has to come back.
+    } finally {
+      if (mountedRef.current) setDownloading(false);
+    }
   };
 
   // One rAF chain for the component's lifetime. Source of truth for
@@ -91,6 +129,7 @@ const WaveformPlayer = ({ src, title, duration, onDownload, color }) => {
         ref={audioRef}
         src={src}
         onEnded={() => setIsPlaying(false)}
+        onError={() => { setIsPlaying(false); setUnplayable(true); }}
         style={{ display: "none" }}
       />
       
@@ -112,6 +151,11 @@ const WaveformPlayer = ({ src, title, duration, onDownload, color }) => {
           <Typography variant="subtitle1" noWrap sx={{ fontWeight: "bold" }}>
             {title || t("audio.player.generatedAudio")}
           </Typography>
+          {unplayable && (
+            <Typography variant="caption" color="error" role="status">
+              {t("audio.player.cannotPlay")}
+            </Typography>
+          )}
           
           <Box sx={{ mt: 1, mb: 1 }}>
             <UnifiedWaveform 
@@ -145,9 +189,11 @@ const WaveformPlayer = ({ src, title, duration, onDownload, color }) => {
             {duration ? `${duration.toFixed(1)}s` : "--"}
           </Typography>
           <Tooltip title={t("audio.player.download")}>
-            <IconButton onClick={() => onDownload(src)} size="small">
-              <DownloadIcon />
-            </IconButton>
+            <span>
+              <IconButton onClick={download} size="small" disabled={downloading} aria-label={t("audio.player.download")}>
+                {downloading ? <CircularProgress size={18} color="inherit" /> : <DownloadIcon />}
+              </IconButton>
+            </span>
           </Tooltip>
         </Stack>
       </Stack>

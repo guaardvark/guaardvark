@@ -101,7 +101,9 @@
     "fxTab": "FX Lab",
     "retryLoaded": "Loaded the song settings. Change anything, then Generate.",
     "retryFailed": "Could not load the settings of that song.",
-    "createCard": "Create"
+    "createCard": "Create",
+    "downloadMissing": "The file is no longer on this machine, so it could not be downloaded.",
+    "downloadFailed": "The download did not start. Check that Guaardvark is running and try again."
   },
   "voice": {
     "title": "Neural Voiceover",
@@ -316,7 +318,8 @@
   },
   "player": {
     "generatedAudio": "Generated Audio",
-    "download": "Download"
+    "download": "Download",
+    "cannotPlay": "This file could not be played in the browser. Download it to play it elsewhere."
   },
   "myVoices": {
     "title": "My voices",

@@ -1,6 +1,7 @@
 // frontend/src/pages/AudioFoundryPage.jsx
 import React, { useCallback, useEffect, useState, useRef, Suspense } from "react";
 import { formatUiError } from "../utils/uiError";
+import { downloadUrl } from "../utils/downloadUrl";
 import { CommercialAckAction, licenseAckFrom } from "../components/models/CommercialBlock";
 import { fileNameOf } from "../utils/displayPath";
 import {
@@ -1121,13 +1122,14 @@ const AudioFoundryPage = () => {
   };
 
   // The route serves audio inline, so opening it in a tab only played it.
-  const handleDownload = (url) => {
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+  // A file that is gone or refused is said here instead of saving an error page.
+  const handleDownload = async (url) => {
+    try {
+      await downloadUrl(url);
+    } catch (err) {
+      setError(t(err.status === 404 ? "audio.page.downloadMissing" : "audio.page.downloadFailed"));
+      throw err;
+    }
   };
 
   // ----- Music tab helpers -------------------------------------------------
@@ -1628,7 +1630,11 @@ const AudioFoundryPage = () => {
       finishWithResult(res.data);  // inline (short song) — unchanged behavior
     } catch (err) {
       console.error("Music generation failed:", err);
-      setError(err.response?.data?.detail || formatUiError(err.response?.data?.error) || t("audio.page.generationFailed"));
+      // `detail` can be a validation list; an object here would crash the alert.
+      setError(
+        formatUiError(err.response?.data?.detail || err.response?.data?.error) ||
+        t("audio.page.generationFailed"),
+      );
       setLoading(false);
     } finally {
       if (!pollRef.current) setLoading(false);
