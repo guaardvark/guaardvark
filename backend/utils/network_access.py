@@ -38,6 +38,7 @@ import errno
 import ipaddress
 import logging
 import os
+import re
 import socket
 import struct
 import threading
@@ -445,6 +446,20 @@ def _needed_for_name(name: str) -> str:
     return INTERNET
 
 
+_NUMBERS_ONLY = re.compile(r"(?:0x[0-9a-f]+|[0-9]+)(?:\.(?:0x[0-9a-f]+|[0-9]+)){0,3}")
+
+
+def _needed_for_numbers(host: str) -> str:
+    """A host made of numbers alone ("2130706433", "0x7f.1", "010.0.0.1").
+    ``ipaddress`` refuses these forms, but the socket layer reads an address
+    from them and connects to it, so the host is placed as that address.
+    Numbers that are no address are no name of this machine either."""
+    try:
+        return _needed_for_ip(ipaddress.IPv4Address(socket.inet_aton(host)))
+    except (OSError, ValueError):
+        return INTERNET
+
+
 def needed_mode(target) -> str:
     """The least mode that reaches ``target``: ``"off"`` for this machine,
     ``"local"`` for the local network, ``"internet"`` for anything else."""
@@ -454,7 +469,10 @@ def needed_mode(target) -> str:
     try:
         return _needed_for_ip(ipaddress.ip_address(host))
     except ValueError:
-        return _needed_for_name(host)
+        pass
+    if _NUMBERS_ONLY.fullmatch(host):
+        return _needed_for_numbers(host)
+    return _needed_for_name(host)
 
 
 # ---------------------------------------------------------------------------
@@ -465,12 +483,21 @@ _cache: dict = {"mode": None, "at": -1e9}
 _reading = threading.local()
 _engine: dict = {"engine": None, "pid": None}
 _last_read_error: dict = {"at": -1e9}
+_unreadable_pin: dict = {"value": None}
 
 
 def pinned_mode() -> Optional[str]:
     """The mode GUAARDVARK_NETWORK_ACCESS_MODE pins, or None."""
     raw = (os.environ.get(PIN_ENV) or "").strip().lower()
-    return raw if raw in MODES else None
+    if raw in MODES:
+        return raw
+    if raw and raw != _unreadable_pin.get("value"):
+        # Said once per value: a pin that is misspelled pins nothing, and the
+        # stored mode, which may be wider, applies instead.
+        _unreadable_pin["value"] = raw
+        logger.warning("network access: %s=%r is not one of %s, so it pins nothing; the mode stored "
+                       "in Settings applies", PIN_ENV, raw, ", ".join(MODES))
+    return None
 
 
 def _process_engine():

@@ -1,6 +1,12 @@
 {
   "version": 1,
-  "_doc": "Every way Guaardvark reaches outside this machine, in one list. The inbound guard reads it three ways: new code that names an outside host no entry declares is held at high severity (a declared host is still held, as any new destination is); the posture check reports any entry whose switch turns on; the network monitor extension reports a Guaardvark process reaching a host no entry declares. 'switch' says what turns a path on; 'person' means it runs only when someone starts it; 'connection' names a provider whose enabled connection with stored credentials turns it on while publishing is on. 'any_host' marks paths whose destination someone chooses (a URL, a configured server), which therefore declare no fixed host.",
+  "_doc": "Every way Guaardvark reaches outside this machine, in one list. The inbound guard reads it three ways: new code that names an outside host no entry declares is held at high severity (a declared host is still held, as any new destination is); the posture check reports any entry whose switch turns on; the network monitor extension reports a Guaardvark process reaching a host no entry declares. 'switch' says what turns a path on; 'person' means it runs only when someone starts it; 'connection' names a provider whose enabled connection with stored credentials turns it on while publishing is on. 'any_host' marks paths whose destination someone chooses (a URL, a configured server), which therefore declare no fixed host. A host is a lower-case name; '*.name' covers every name under it and not the name itself. 'network_access' names the setting above every switch here: a path that is on still reaches only what that mode reaches (the first install runs before the setting exists). A reader ignores keys it does not know; 'version' changes only when an existing key changes its meaning.",
+
+  "network_access": {
+    "setting": "network_access_mode",
+    "env": "GUAARDVARK_NETWORK_ACCESS_MODE",
+    "modes": ["off", "local", "internet"]
+  },
 
   "paths": [
     {
@@ -26,10 +32,18 @@
     },
     {
       "id": "installer",
-      "title": "Installer and dependency reconcile (start.sh, plugin install)",
-      "hosts": ["pypi.org", "files.pythonhosted.org", "download.pytorch.org", "registry.npmjs.org", "nodejs.org", "ollama.com", "registry.ollama.ai", "github.com"],
+      "title": "Installer and dependency reconcile (install.sh, start.sh, plugin install; start-docker.sh image pulls). System packages come through the machine's own package manager (apt, Homebrew), from the sources it is configured with",
+      "hosts": ["pypi.org", "files.pythonhosted.org", "download.pytorch.org", "download-r2.pytorch.org", "registry.npmjs.org", "nodejs.org", "astral.sh", "ollama.com", "registry.ollama.ai", "github.com", "registry-1.docker.io", "auth.docker.io", "production.cloudflare.docker.com"],
+      "any_host": true,
       "switch": {"person": true},
       "sends": "package names and versions being installed"
+    },
+    {
+      "id": "agent-browser-install",
+      "title": "Agent browser: the Chromium build Playwright launches, from Install in Settings → Chat → Agent browser",
+      "hosts": ["cdn.playwright.dev", "playwright.download.prss.microsoft.com"],
+      "switch": {"person": true},
+      "sends": "a request for that browser build"
     },
     {
       "id": "uncle-claude-scheduled",
@@ -69,6 +83,22 @@
       "sends": "whatever that code sends; off, it runs with no network or is not run"
     },
     {
+      "id": "code-editor-run",
+      "title": "Code a person runs from the Code Editor (Run, and its shell)",
+      "hosts": [],
+      "any_host": true,
+      "switch": {"person": true},
+      "sends": "whatever that code sends; it runs as the person's own program and is not held to Network Access"
+    },
+    {
+      "id": "desktop-apps",
+      "title": "Programs a chat model starts on the desktop (app_launch: a browser, a terminal or another program from the allowed list)",
+      "hosts": [],
+      "any_host": true,
+      "switch": {"check": "desktop_automation"},
+      "sends": "whatever the started program sends; it is not held to Network Access"
+    },
+    {
       "id": "address-suggestions",
       "title": "Address suggestions (Geoapify)",
       "hosts": ["api.geoapify.com"],
@@ -77,10 +107,10 @@
     },
     {
       "id": "outreach",
-      "title": "Social outreach (Reddit rules, threads, approved posts)",
-      "hosts": ["www.reddit.com", "*.reddit.com", "old.reddit.com"],
+      "title": "Social outreach (Reddit rules and threads, Facebook groups, approved posts)",
+      "hosts": ["www.reddit.com", "*.reddit.com", "old.reddit.com", "www.facebook.com", "*.facebook.com"],
       "switch": {"setting": "social_outreach_enabled"},
-      "sends": "requests for rules and threads with the agent browser's Reddit cookies; approved posts"
+      "sends": "requests for rules, threads and group pages with the agent browser's Reddit and Facebook cookies; approved posts"
     },
     {
       "id": "google-indexing",
@@ -134,6 +164,21 @@
       "hosts": ["discord.com", "gateway.discord.gg", "*.discord.gg", "cdn.discordapp.com", "discordapp.com"],
       "switch": {"check": "discord_plugin"},
       "sends": "the bot's gateway session, messages it answers"
+    },
+    {
+      "id": "remote-access-install",
+      "title": "Remote Access: Tailscale's static binaries, from Install on the Remote Access page",
+      "hosts": ["pkgs.tailscale.com"],
+      "switch": {"person": true},
+      "sends": "a request for the stable release list and the archive for this machine's processor"
+    },
+    {
+      "id": "remote-access-tailscale",
+      "title": "Remote Access away from home: the Tailscale a person switched on there, run as this user",
+      "hosts": ["*.tailscale.com"],
+      "any_host": true,
+      "switch": {"check": "remote_access_tailscale"},
+      "sends": "this machine's Tailscale node name and keys to Tailscale's coordination servers; the paired phones' requests and answers travel encrypted between the devices, through Tailscale's relays when no direct path exists; the daemon's log upload is switched off"
     },
     {
       "id": "mcp-servers",

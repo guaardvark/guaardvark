@@ -2357,10 +2357,12 @@ def generate_from_prompts():
 
     except BatchRequestError as e:
         if e.failure:
+            # The record is under error.details as the video routes file it, and
+            # under error.context where this route has always put it.
             return error_response(
                 str(e), e.status,
                 error_code=str(e.failure.get("kind") or "model_not_installed").upper(),
-                data={"failure": e.failure})
+                data={"failure": e.failure}, details={"failure": e.failure})
         return error_response(str(e), e.status)
     except ValueError as e:
         logger.warning(f"Invalid batch image request: {e}")

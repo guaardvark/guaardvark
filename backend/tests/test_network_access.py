@@ -93,6 +93,19 @@ def test_docker_service_names_are_this_machine(monkeypatch):
     assert na.needed_mode("huggingface.co") == na.INTERNET
 
 
+@pytest.mark.parametrize("docker", [False, True])
+def test_a_host_made_of_numbers_is_the_address_a_socket_reads_from_it(monkeypatch, docker):
+    # In a container a name without a dot is a compose service; a number is not a name.
+    monkeypatch.setattr(na, "in_docker", lambda: docker)
+    assert na.needed_mode("3221225985") == na.INTERNET       # 192.0.2.1
+    assert na.needed_mode("http://0xc0000201/") == na.INTERNET
+    assert na.needed_mode("3232235777") == na.LOCAL          # 192.168.1.1
+    assert na.needed_mode("0300.0250.1.1") == na.LOCAL
+    assert na.needed_mode("2130706433") == na.OFF            # 127.0.0.1
+    assert na.needed_mode("127.1") == na.OFF
+    assert na.needed_mode("999999999999") == na.INTERNET     # too large to be an address
+
+
 def test_host_side_networks_and_own_addresses_are_this_machine(monkeypatch):
     import ipaddress
 
@@ -276,6 +289,21 @@ def test_the_environment_pins_the_mode(store, monkeypatch):
     assert na.get_mode() == na.LOCAL
     with pytest.raises(na.NetworkAccessNotManageable):
         na.set_mode(na.INTERNET)
+
+
+def test_a_misspelled_pin_pins_nothing_and_says_so_once(store, monkeypatch, caplog):
+    import logging
+
+    na.set_mode(na.INTERNET)
+    monkeypatch.setenv(na.PIN_ENV, "offline")
+    monkeypatch.setitem(na._unreadable_pin, "value", None)
+
+    with caplog.at_level(logging.WARNING, logger=na.logger.name):
+        assert na.pinned_mode() is None and na.get_mode() == na.INTERNET
+        assert na.pinned_mode() is None
+
+    said = [r.getMessage() for r in caplog.records if na.PIN_ENV in r.getMessage()]
+    assert len(said) == 1 and "'offline'" in said[0] and "pins nothing" in said[0]
 
 
 def test_web_search_counts_only_on_internet_and_off_clears_code_it_runs(store):

@@ -376,6 +376,9 @@ def adapt_unified_progress(event: dict[str, Any]) -> Job:
         finished_at=finished,
         duration_s=_compute_duration(started, finished),
         cancellable=status.is_active,
+        # A failed process says why in its last message; a client that reads
+        # error_message, as for every other kind, finds it there too.
+        error_message=_failure_text(event) if status == JobStatus.FAILED else None,
         metadata={
             "process_type": process_type,
             "process_id": process_id,
@@ -383,6 +386,11 @@ def adapt_unified_progress(event: dict[str, Any]) -> Job:
             "additional_data": additional,
         },
     )
+
+
+def _failure_text(event: dict[str, Any]) -> Optional[str]:
+    text = event.get("error") or event.get("message")
+    return str(text) if text else None
 
 
 _MUSIC_VIDEO_STAGE_STATUS = {

@@ -265,10 +265,32 @@ def blueprint_directories(exts: Iterable[Extension]) -> list[tuple[str, str]]:
     return dirs
 
 
+def own_rules(app, ext: Extension) -> list[str]:
+    """The URL rules this extension's own code serves: the view, or the
+    blueprint it is mounted on, is defined inside ``extensions.<id>``."""
+    package = ext.package + "."
+    rules: list[str] = []
+    for rule in app.url_map.iter_rules():
+        view = app.view_functions.get(rule.endpoint)
+        blueprint = app.blueprints.get(rule.endpoint.rpartition(".")[0])
+        owners = (getattr(view, "__module__", None), getattr(blueprint, "import_name", None))
+        if any(isinstance(name, str) and name.startswith(package) for name in owners):
+            rules.append(rule.rule)
+    return rules
+
+
+def _under(rule: str, prefix: str) -> bool:
+    base = prefix.rstrip("/")
+    return rule == base or rule.startswith(base + "/")
+
+
 def missing_url_prefixes(app, ext: Extension) -> list[str]:
-    """Declared prefixes with no mounted rule — the silent-404 check."""
-    rules = [r.rule for r in app.url_map.iter_rules()]
-    return [p for p in ext.url_prefixes if not any(r.startswith(p) for r in rules)]
+    """Declared prefixes none of the extension's own routes are mounted under:
+    the silent-404 check. A core route, or another extension's, under the same
+    prefix does not count, so a prefix that is also core's cannot hide a
+    blueprint that failed to import or lost its name to one already registered."""
+    rules = own_rules(app, ext)
+    return [p for p in ext.url_prefixes if not any(_under(r, p) for r in rules)]
 
 
 # ─── schema and seeds ─────────────────────────────────────────────────────────
@@ -389,7 +411,13 @@ def register_tasks(exts: Iterable[Extension], celery_app) -> dict[str, list[str]
         beat = ext.beat
         if beat:
             schedule = getattr(celery_app.conf, "beat_schedule", None) or {}
-            schedule.update(beat)
+            for key, entry in beat.items():
+                if key in schedule and schedule[key] != entry:
+                    # The key is core's or another extension's: taking it would
+                    # replace that scheduled job without a word.
+                    logger.error("extension %s: beat entry %r is already scheduled; the existing entry is kept", ext.id, key)
+                    continue
+                schedule[key] = entry
             celery_app.conf.beat_schedule = schedule
         result[ext.id] = modules
     return result
