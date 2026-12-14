@@ -221,13 +221,16 @@ class EnhancedChatService {
           debugLog('chatService: Enhanced chat API returned unsuccessful response');
         }
       } catch (enhancedError) {
+        // A stopped or timed-out turn is over: sending the message again to the
+        // basic route would post it twice, on a request nothing can stop.
+        if (signal?.aborted || enhancedError?.name === 'AbortError') throw enhancedError;
         debugLog('chatService: Enhanced chat API failed, will try fallback', enhancedError);
       }
 
       // Only use fallback if enhanced API completely failed
       if (!enhancedSuccess) {
         debugLog('chatService: Using fallback to basic chat API');
-        result = await this._fallbackToBasicChat(sessionId, message, projectId);
+        result = await this._fallbackToBasicChat(sessionId, message, projectId, signal);
         result.requestId = requestId;
       }
 
@@ -369,7 +372,7 @@ class EnhancedChatService {
   /**
    * Fallback to basic chat API
    */
-  async _fallbackToBasicChat(sessionId, message, projectId) {
+  async _fallbackToBasicChat(sessionId, message, projectId, signal) {
     debugLog('chatService: Starting fallback to basic chat API', { sessionId, projectId });
     
     const debugId = `fallback-${Date.now()}`;
@@ -385,6 +388,7 @@ class EnhancedChatService {
         project_id: projectId,
         debug_id: debugId
       }),
+      ...(signal ? { signal } : {}),
     });
 
     if (!response.ok) {
