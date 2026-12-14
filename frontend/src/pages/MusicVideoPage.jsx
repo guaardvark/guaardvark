@@ -1240,7 +1240,18 @@ const MusicVideoPage = () => {
   const { gpuBusy, gpuSubmitBlocked, blockReason, blockDetail } = useJobsGate({ submitMode: "queue" });
   const { getProcessesByType, activeProcesses, getPreviewUrl } = useUnifiedProgress();
   const [videos, setVideos] = useState([]);
-  const [selectedId, setSelectedId] = useState(null);
+  const [selectedId, setSelectedIdState] = useState(null);
+  // The video on screen, for answers that arrive after another one was opened
+  // (polls, storyboard waits, edits): those are dropped instead of shown.
+  const selectedIdRef = useRef(null);
+  const setSelectedId = useCallback((id) => {
+    selectedIdRef.current = id;
+    setSelectedIdState(id);
+  }, []);
+  const showDetail = useCallback((updated) => {
+    if (updated && updated.id !== selectedIdRef.current) return;
+    setDetail(updated);
+  }, []);
   // The open plan has edits not yet saved (reported by PlanViewer).
   const [planDirty, setPlanDirty] = useState(false);
   // `question` is the whole "The plan has unsaved edits. … without them?" sentence.
@@ -1678,11 +1689,11 @@ const MusicVideoPage = () => {
   const refreshDetail = useCallback(async (id) => {
     if (!id) return;
     try {
-      setDetail(await getMusicVideo(id));
+      showDetail(await getMusicVideo(id));
     } catch (e) {
       /* non-fatal */
     }
-  }, []);
+  }, [showDetail]);
 
   // Poll the list, and the selected detail, on an interval.
   useEffect(() => {
@@ -1798,7 +1809,7 @@ const MusicVideoPage = () => {
     try {
       const updated = await analyzeMusicVideo(detail.id);
       noteDispatch(detail.id, updated);
-      setDetail(updated);
+      showDetail(updated);
       await refreshList();
     } catch (e) {
       setError(formatUiError(e?.response?.data?.error) || e.message || t("musicVideo.page.analysisStartFailed"));
@@ -1816,7 +1827,7 @@ const MusicVideoPage = () => {
     try {
       const updated = await approveMusicVideo(detail.id);
       noteDispatch(detail.id, updated);
-      setDetail(updated);
+      showDetail(updated);
       await refreshList();
     } catch (e) {
       setError(formatUiError(e?.response?.data?.error) || e.message || t("musicVideo.page.approveFailed"));
@@ -1835,7 +1846,7 @@ const MusicVideoPage = () => {
         ? await approveMusicVideoCut(detail.id, index)
         : await rerenderMusicVideoCut(detail.id, index);
       noteDispatch(detail.id, updated);
-      setDetail(updated);
+      showDetail(updated);
     } catch (e) {
       setError(formatUiError(e?.response?.data?.error) || e.message
         || (action === "approve" ? t("musicVideo.page.approveFailed") : t("musicVideo.page.rerenderFailed")));
@@ -1851,7 +1862,7 @@ const MusicVideoPage = () => {
     try {
       const updated = await reassembleMusicVideo(detail.id);
       noteDispatch(detail.id, updated);
-      setDetail(updated);
+      showDetail(updated);
     } catch (e) {
       setError(formatUiError(e?.response?.data?.error) || e.message || t("musicVideo.page.reassembleFailed"));
     } finally {
@@ -1885,7 +1896,7 @@ const MusicVideoPage = () => {
     setRenaming(null);
     if (!next || next === detail.name) return;
     const updated = await runUpdate(() => updateMusicVideo(detail.id, { name: next }), t("musicVideo.page.renameFailed"));
-    if (updated) { setDetail(updated); await refreshList(); }
+    if (updated) { showDetail(updated); await refreshList(); }
   };
 
   const handleMoveProject = async (value) => {
@@ -1893,7 +1904,7 @@ const MusicVideoPage = () => {
       () => updateMusicVideo(detail.id, { project_id: value === "" ? null : Number(value) }),
       t("musicVideo.page.moveFailed"),
     );
-    if (updated) { setDetail(updated); await refreshList(); }
+    if (updated) { showDetail(updated); await refreshList(); }
   };
 
   const handleDuplicate = async () => {
@@ -1917,12 +1928,12 @@ const MusicVideoPage = () => {
   const handleRevise = async () => {
     if (!window.confirm(t("musicVideo.page.reviseConfirm"))) return;
     const updated = await runUpdate(() => reviseMusicVideo(detail.id), t("musicVideo.page.reviseFailed"));
-    if (updated) { setDetail(updated); await refreshList(); }
+    if (updated) { showDetail(updated); await refreshList(); }
   };
 
   const handleEditCut = async (index, data) => {
     const updated = await runUpdate(() => editMusicVideoCut(detail.id, index, data), t("musicVideo.page.cutEditFailed"));
-    if (updated) setDetail(updated);
+    if (updated) showDetail(updated);
   };
 
   const handleCancel = async () => {
@@ -1936,7 +1947,7 @@ const MusicVideoPage = () => {
     setError(null);
     try {
       const updated = await cancelMusicVideo(detail.id);
-      setDetail(updated);
+      showDetail(updated);
       await refreshList();
     } catch (e) {
       setError(formatUiError(e?.response?.data?.error) || e.message || t("musicVideo.page.cancelFailed"));
@@ -2751,7 +2762,7 @@ const MusicVideoPage = () => {
                       const dispatched = await generateMusicVideoStoryboards(detail.id);
                       if (dispatched?.task_id || dispatched?.status === "dispatched") {
                         const updated = await pollMusicVideoStoryboards(detail.id);
-                        setDetail(updated);
+                        showDetail(updated);
                       } else {
                         await refreshDetail(detail.id);
                       }
@@ -2993,7 +3004,7 @@ const MusicVideoPage = () => {
         video={detail}
         onClose={() => setVersionsOpen(false)}
         onRestored={async (updated) => {
-          setDetail(updated);
+          showDetail(updated);
           await refreshList();
         }}
       />
