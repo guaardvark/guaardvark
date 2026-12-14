@@ -190,7 +190,10 @@ def main():
     ).stdout)
     manifest["skills"] = "./skills/"
     manifest["repository"] = PLUGIN_REPO_URL
+    # "logo" is what cursor.directory and similar indexes read; Anthropic's
+    # directory and the Claude plugin upload read "icon", a ./ path.
     manifest["logo"] = LOGO
+    manifest["icon"] = f"./{LOGO}"
     # The server goes in a root .mcp.json, the one place every client reads it from:
     # plugin indexes such as cursor.directory find servers nowhere else, and Claude
     # Code and Grok load it the same as the inline entry.
