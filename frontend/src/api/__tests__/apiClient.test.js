@@ -22,11 +22,19 @@ describe("handleResponse error text", () => {
     });
   });
 
-  it("still accepts a bare string error and flags the offline proxy", async () => {
+  it("says the offline proxy in words, not its code, and flags it", async () => {
     const response = jsonResponse(502, { error: "backend_offline" });
     await expect(handleResponse(response, { quiet: true })).rejects.toMatchObject({
-      message: "backend_offline",
+      message: "Guaardvark's backend is not reachable. Check that it is running, then try again.",
       backendOffline: true,
+    });
+  });
+
+  it("still accepts a bare string error", async () => {
+    const response = jsonResponse(400, { error: "A name is required" });
+    await expect(handleResponse(response, { quiet: true })).rejects.toMatchObject({
+      message: "A name is required",
+      status: 400,
     });
   });
 

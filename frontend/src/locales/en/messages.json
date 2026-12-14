@@ -18,7 +18,8 @@
     "httpError": "HTTP error {{status}} - {{statusText}}",
     "unknownStatus": "Unknown Error",
     "httpErrorStatus": "HTTP error! Status: {{status}}",
-    "invalidJson": "Failed to parse JSON response from server."
+    "invalidJson": "Failed to parse JSON response from server.",
+    "backendOffline": "Guaardvark's backend is not reachable. Check that it is running, then try again."
   },
   "chatStop": {
     "backendUnreachable": "the backend is not reachable",

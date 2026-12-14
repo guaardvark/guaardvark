@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-vi.mock("./apiClient", () => ({ BASE_URL: "/api" }));
+vi.mock("./apiClient", async (importOriginal) => ({ ...(await importOriginal()), BASE_URL: "/api" }));
 vi.mock("../utils/debugLog", () => ({ debugLog: () => {} }));
 vi.mock("../stores/useAppStore", () => ({
   useAppStore: {
@@ -17,8 +17,29 @@ import UnifiedChatService from "./unifiedChatService";
 
 const sentBody = () => JSON.parse(global.fetch.mock.calls[0][1].body);
 
+const jsonResponse = (status, body) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
 beforeEach(() => {
-  global.fetch = vi.fn(async () => ({ ok: true, json: async () => ({ success: true }) }));
+  global.fetch = vi.fn(async () => jsonResponse(200, { success: true }));
+});
+
+describe("sendMessage failures", () => {
+  it("says a backend that is down in words and flags it", async () => {
+    global.fetch = vi.fn(async () => jsonResponse(502, { error: "backend_offline" }));
+    await expect(new UnifiedChatService(null).sendMessage("s1", "hello")).rejects.toMatchObject({
+      message: "Guaardvark's backend is not reachable. Check that it is running, then try again.",
+      backendOffline: true,
+    });
+  });
+
+  it("reads the message inside the backend's nested error", async () => {
+    global.fetch = vi.fn(async () => jsonResponse(400, { error: { code: "BAD", message: "The message is empty" } }));
+    await expect(new UnifiedChatService(null).sendMessage("s1", "hello")).rejects.toMatchObject({
+      message: "The message is empty",
+      status: 400,
+    });
+  });
 });
 
 describe("sendMessage pictures", () => {

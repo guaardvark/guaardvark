@@ -3,7 +3,7 @@
  * WebSocket-based chat service that streams thinking, tool calls, and responses.
  */
 
-import { BASE_URL } from "./apiClient";
+import { BASE_URL, handleResponse } from "./apiClient";
 import { useAppStore } from "../stores/useAppStore";
 import { debugLog } from "../utils/debugLog";
 import { translate } from "../i18n";
@@ -101,13 +101,11 @@ class UnifiedChatService {
       body: JSON.stringify(body),
     });
 
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      debugLog('[UnifiedChatService] sendMessage HTTP ERROR', response.status);
-      throw new Error(err.error || `HTTP ${response.status}`);
-    }
-
-    const json = await response.json();
+    // handleResponse words the failure the way the rest of the app does: a
+    // backend that is down, an API key refusal (Settings → API key), Network
+    // Access, and a nested {"error": {"message"}} body, with their flags set.
+    if (!response.ok) debugLog('[UnifiedChatService] sendMessage HTTP ERROR', response.status);
+    const json = await handleResponse(response);
     debugLog('[UnifiedChatService] sendMessage ACK received, response=', json);
     markTurn("requestAcked");
     if (cameraFrame) {
@@ -265,11 +263,7 @@ export async function steerAgent(sessionId, message) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ session_id: sessionId, message }),
   });
-  const json = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(json.error || `HTTP ${response.status}`);
-  }
-  return json;
+  return handleResponse(response);
 }
 
 export default UnifiedChatService;

@@ -72,9 +72,12 @@ export const handleResponse = async (response, options = {}) => {
     // Background work that Redis did not take: say so in the UI's words
     // (taskQueue.js); the server's text stays in error.data.
     const queueDown = response.status === 503 && isQueueUnreachable(errorData);
+    // The Vite proxy's {"error":"backend_offline"} is a code, not a sentence.
+    const proxyOffline = response.status === 502 && nested === "backend_offline";
     const errorMessage =
       (refusal && describeAuthRefusal(refusal, rejected, errorData.machine)) ||
       (queueDown && queueUnreachableMessage()) ||
+      (proxyOffline && translate("messages.api.backendOffline")) ||
       (typeof nested === "string" && nested) ||
       (typeof nested?.message === "string" && nested.message) ||
       (typeof errorData?.message === "string" && errorData.message) ||
