@@ -27,6 +27,8 @@ const VarkVidPlanCard = ({ card }) => {
   const [starting, setStarting] = useState(false);
   // A run the server cannot draw a sheet for shows its shot list alone.
   const [sheetFailed, setSheetFailed] = useState(false);
+  // A follow that ended on a network error (not a run that is gone) can be tried again.
+  const [canRetry, setCanRetry] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -44,11 +46,18 @@ const VarkVidPlanCard = ({ card }) => {
       } catch (err) {
         if (!alive) return;
         setError(failure || (err.status === 404 ? t("varkvid.chatCard.gone") : err.message));
+        setCanRetry(err.status !== 404);
         setPhase("failed");
       }
     };
     const follow = async () => {
+      // A new job (Render, or Retry) starts clean: the last job's stage, error and
+      // sheet state belong to that job, not this one.
       setPhase("working");
+      setProgress(null);
+      setError("");
+      setCanRetry(false);
+      setSheetFailed(false);
       while (alive) {
         let snapshot;
         try {
@@ -92,6 +101,9 @@ const VarkVidPlanCard = ({ card }) => {
     }
   };
 
+  // The same job is followed again; a new object re-runs the effect.
+  const retry = () => setJob((current) => ({ ...current }));
+
   const plan = run?.plan;
   const shapes = Object.entries(run?.shapes || {});
   const video = shapes[0]?.[1];
@@ -114,7 +126,19 @@ const VarkVidPlanCard = ({ card }) => {
         </Box>
       )}
 
-      {error && <Alert severity="error" sx={{ py: 0, mb: 1 }}>{error}</Alert>}
+      {error && (
+        <Alert
+          severity="error"
+          sx={{ py: 0, mb: 1 }}
+          action={phase === "failed" && canRetry ? (
+            <Button color="inherit" size="small" onClick={retry} sx={{ textTransform: "none" }}>
+              {t("common.retry")}
+            </Button>
+          ) : undefined}
+        >
+          {error}
+        </Alert>
+      )}
 
       {plan && phase !== "working" && (
         <Stack spacing={0.75}>
