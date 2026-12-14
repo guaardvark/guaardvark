@@ -202,7 +202,24 @@ class BlueprintDiscovery:
             try:
                 # Check if blueprint is already registered
                 if blueprint_name in app.blueprints:
-                    logger.debug(f"Skipping already registered blueprint: {blueprint_name}")
+                    if app.blueprints[blueprint_name] is not blueprint \
+                            and str(blueprint_info["module_name"]).startswith("extensions."):
+                        # Another blueprint holds the name, so none of this one's
+                        # routes are mounted: said aloud, never a quiet 404.
+                        error_msg = (
+                            f"Blueprint name {blueprint_name!r} from {blueprint_info['module_name']} is "
+                            f"already registered by {app.blueprints[blueprint_name].import_name}; "
+                            f"its routes were not mounted"
+                        )
+                        logger.error(error_msg)
+                        self.registration_errors.append({
+                            "blueprint": blueprint_name,
+                            "module": blueprint_info["module_name"],
+                            "error": error_msg,
+                            "type": "name_collision"
+                        })
+                    else:
+                        logger.debug(f"Skipping already registered blueprint: {blueprint_name}")
                     skipped_count += 1
                     continue
                 
