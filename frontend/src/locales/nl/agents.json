@@ -172,6 +172,7 @@
     "noDemos": "Nog geen demonstraties. Verbind met VNC en klik op Start Opnemen.",
     "untitled": "Zonder titel",
     "attempts": "{{count}} pogingen",
+    "attempts_one": "{{count}} poging",
     "deleteDemo": "Demo verwijderen",
     "saveDemo": "Opslaan & bewerken op Trainingspagina",
     "attemptDemo": "Agent probeert deze demo",

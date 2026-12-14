@@ -172,6 +172,7 @@
     "noDemos": "Aucune démonstration pour le moment. Connectez-vous au VNC et cliquez sur Démarrer l'enregistrement.",
     "untitled": "Sans titre",
     "attempts": "{{count}} tentative(s)",
+    "attempts_one": "{{count}} tentative",
     "deleteDemo": "Supprimer la démo",
     "saveDemo": "Enregistrer et modifier dans la page Entraînement",
     "attemptDemo": "L'agent tente cette démo",

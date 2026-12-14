@@ -180,6 +180,7 @@
     "noDemos": "No demonstrations yet. Connect to VNC and click Start Recording.",
     "untitled": "Untitled",
     "attempts": "{{count}} attempts",
+    "attempts_one": "{{count}} attempt",
     "deleteDemo": "Delete demo",
     "saveDemo": "Save & edit in Training page",
     "attemptDemo": "Agent attempts this demo",

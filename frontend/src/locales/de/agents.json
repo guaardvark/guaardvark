@@ -172,6 +172,7 @@
     "noDemos": "Noch keine Demonstrationen. Verbinde dich mit VNC und klicke auf Start Recording.",
     "untitled": "Unbenannt",
     "attempts": "{{count}} Versuche",
+    "attempts_one": "{{count}} Versuch",
     "deleteDemo": "Demo löschen",
     "saveDemo": "Speichern & bearbeiten auf der Trainingsseite",
     "attemptDemo": "Agent versucht diese Demo",

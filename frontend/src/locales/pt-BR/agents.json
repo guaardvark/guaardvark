@@ -172,6 +172,7 @@
     "noDemos": "Nenhuma demonstração ainda. Conecte ao VNC e clique em Iniciar Gravação.",
     "untitled": "Sem título",
     "attempts": "{{count}} tentativas",
+    "attempts_one": "{{count}} tentativa",
     "deleteDemo": "Excluir demonstração",
     "saveDemo": "Salvar e editar na página de Treinamento",
     "attemptDemo": "O Agente tenta esta demonstração",

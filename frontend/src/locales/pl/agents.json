@@ -175,6 +175,8 @@
     "noDemos": "Brak demonstracji. Połącz się przez VNC i kliknij Nagrywaj.",
     "untitled": "Bez tytułu",
     "attempts": "{{count}} prób",
+    "attempts_one": "{{count}} próba",
+    "attempts_few": "{{count}} próby",
     "deleteDemo": "Usuń demonstrację",
     "saveDemo": "Zapisz i edytuj na stronie Trening",
     "attemptDemo": "Agent podejmuje tę demonstrację",

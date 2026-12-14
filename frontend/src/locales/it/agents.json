@@ -172,6 +172,7 @@
     "noDemos": "Nessuna dimostrazione ancora. Connettiti a VNC e clicca su Inizia Registrazione.",
     "untitled": "Senza titolo",
     "attempts": "{{count}} tentativi",
+    "attempts_one": "{{count}} tentativo",
     "deleteDemo": "Elimina demo",
     "saveDemo": "Salva e modifica nella pagina Addestramento",
     "attemptDemo": "L'agente prova questa demo",
