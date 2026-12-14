@@ -759,3 +759,112 @@ def test_install_start_names_comfyui_log_and_beats(world):
     block = _start_block(world.log.read_text())
     assert "starting the ComfyUI plugin" in block[0]
     assert any("still starting ComfyUI" in ln for ln in block), block
+
+
+# ── Install over a ComfyUI/ that model installs made first ──────────────────
+# A ComfyUI-backed image model (MOSS-Image, Qwen-Image, FLUX 3 Klein) installed
+# before ComfyUI writes ComfyUI/models/...; the install keeps it.
+
+def _models_only_world(world):
+    import shutil as _shutil
+    _shutil.rmtree(world.root / "ComfyUI")
+    (world.root / ".requirements_installed").unlink()
+    world.controller.running = False
+    world.controller.enable = lambda: {"success": True}
+    weights = world.root / "ComfyUI" / "models" / "diffusion_models"
+    weights.mkdir(parents=True)
+    (weights / "moss_image.safetensors").write_bytes(b"5.1 GB of weights")
+    return weights / "moss_image.safetensors"
+
+
+def test_install_keeps_models_downloaded_before_comfyui(world):
+    weights = _models_only_world(world)
+    assert world.svc.check()["installable"] is True
+    assert world.svc.check()["keeps_existing"] == ["models"]
+
+    status = world.svc.install(background=False)
+
+    assert status["state"] == "succeeded", status
+    live = world.root / "ComfyUI"
+    assert cus.read_tree_version(live) == NEW
+    assert weights.read_bytes() == b"5.1 GB of weights"
+    # The clone's placeholder entries the user lacked are filled in.
+    assert (live / "models" / "models.marker").read_text() == "models"
+    assert (live / "input" / "input.marker").exists()
+    assert not list(live.glob(".placeholder-*"))
+    assert not (world.root / "ComfyUI.next").exists()
+    assert "kept what ComfyUI/ already held: models" in world.log.read_text()
+
+
+def test_install_refuses_before_download_when_comfyui_holds_other_things(world):
+    weights = _models_only_world(world)
+    (world.root / "ComfyUI" / "notes.txt").write_text("mine")
+
+    with pytest.raises(cus.UpdateRefused) as e:
+        world.svc.install(background=False)
+
+    assert "notes.txt" in str(e.value)
+    assert not any(a[:2] == ["git", "clone"] for a, _ in world.runner.calls)
+    assert weights.exists() and (world.root / "ComfyUI" / "notes.txt").exists()
+
+
+def test_install_keeps_models_that_appear_during_the_download(world):
+    import shutil as _shutil
+    _shutil.rmtree(world.root / "ComfyUI")
+    (world.root / ".requirements_installed").unlink()
+    world.controller.running = False
+    world.controller.enable = lambda: {"success": True}
+    real = world.runner.__call__
+
+    def clone_while_model_downloads(argv, **kw):
+        result = real(argv, **kw)
+        if [str(a) for a in argv][:2] == ["git", "clone"]:
+            d = world.root / "ComfyUI" / "models" / "vae"
+            d.mkdir(parents=True)
+            (d / "vae.safetensors").write_bytes(b"vae")
+        return result
+
+    world.svc.runner = clone_while_model_downloads
+    status = world.svc.install(background=False)
+    assert status["state"] == "succeeded", status
+    assert (world.root / "ComfyUI" / "models" / "vae" / "vae.safetensors").read_bytes() == b"vae"
+
+
+def test_failed_swap_puts_models_back_and_removes_only_the_clone(world, monkeypatch):
+    weights = _models_only_world(world)
+    real_rename = os.rename
+    live = world.root / "ComfyUI"
+
+    def rename(src, dst):
+        if Path(src) == world.root / "ComfyUI.next" and Path(dst) == live:
+            raise OSError("disk full")
+        return real_rename(src, dst)
+
+    monkeypatch.setattr(cus.os, "rename", rename)
+    status = world.svc.install(background=False)
+
+    assert status["state"] == "failed", status
+    assert weights.read_bytes() == b"5.1 GB of weights"
+    assert not (world.root / "ComfyUI.next").exists()
+    assert "moved models back" in world.log.read_text()
+
+
+def test_clone_holding_models_that_cannot_go_back_is_kept(world, monkeypatch):
+    _models_only_world(world)
+    real_rename = os.rename
+    nxt, live = world.root / "ComfyUI.next", world.root / "ComfyUI"
+
+    def rename(src, dst):
+        src, dst = Path(src), Path(dst)
+        if src == nxt and dst == live:
+            raise OSError("disk full")
+        if src == nxt / "models" and dst == live / "models":
+            raise OSError("still failing")
+        return real_rename(src, dst)
+
+    monkeypatch.setattr(cus.os, "rename", rename)
+    status = world.svc.install(background=False)
+
+    assert status["state"] == "failed", status
+    assert (nxt / "models" / "diffusion_models" / "moss_image.safetensors").read_bytes() == b"5.1 GB of weights"
+    assert "kept, not removed" in world.log.read_text()
