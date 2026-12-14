@@ -107,6 +107,41 @@ def pin_grok(dest):
     print(f"{GROK_MARKETPLACE}: {before[0]} @ {before[1][:12]} -> {version} @ {sha[:12]}")
 
 
+TAG = re.compile(r"<[^<>\s][^<>]*>")
+
+
+def frontmatter_description(text):
+    """The description field of a SKILL.md frontmatter, plain or folded (>-)."""
+    lines = text.split("\n")
+    if not lines or lines[0].strip() != "---":
+        return ""
+    out, inside = [], False
+    for line in lines[1:]:
+        if line.strip() == "---":
+            break
+        if line.startswith("description:"):
+            inside = True
+            out.append(line[len("description:"):])
+        elif inside and (line.startswith((" ", "\t")) or not line.strip()):
+            out.append(line)
+        else:
+            inside = False
+    return " ".join(part.strip() for part in out)
+
+
+def tagged_descriptions(skills_dir):
+    """'<skill>: <tag>' for every SKILL.md whose description holds an XML-like tag."""
+    bad = []
+    for root, _dirs, files in os.walk(skills_dir):
+        if "SKILL.md" not in files:
+            continue
+        with open(os.path.join(root, "SKILL.md"), encoding="utf-8") as f:
+            found = TAG.findall(frontmatter_description(f.read()))
+        if found:
+            bad.append(f"{os.path.relpath(root, skills_dir)}: {', '.join(found)}")
+    return sorted(bad)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("dest", help="checkout of the guaardvark-plugin repository")
@@ -155,7 +190,10 @@ def main():
     ).stdout)
     manifest["skills"] = "./skills/"
     manifest["repository"] = PLUGIN_REPO_URL
+    # "logo" is what cursor.directory and similar indexes read; Anthropic's
+    # directory and the Claude plugin upload read "icon", a ./ path.
     manifest["logo"] = LOGO
+    manifest["icon"] = f"./{LOGO}"
     # The server goes in a root .mcp.json, the one place every client reads it from:
     # plugin indexes such as cursor.directory find servers nowhere else, and Claude
     # Code and Grok load it the same as the inline entry.
@@ -167,6 +205,12 @@ def main():
     with open(os.path.join(dest, ".mcp.json"), "w") as f:
         json.dump({"mcpServers": servers}, f, indent=2)
         f.write("\n")
+
+    bad = tagged_descriptions(skills_dest)
+    if bad:
+        sys.exit("skill descriptions contain <...>, which the plugin upload rejects as XML tags "
+                 "(claude plugin validate does not catch it); reword them in "
+                 f"{SKILLS_SRC}/:\n  " + "\n  ".join(bad))
 
     count = len(os.listdir(skills_dest))
     print(f"synced {count} skills, launcher, logo, LICENSE, .mcp.json and manifest "

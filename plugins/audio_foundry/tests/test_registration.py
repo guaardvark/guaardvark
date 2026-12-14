@@ -140,3 +140,40 @@ def test_register_output_sends_subfolder_and_display_name(tmp_path):
         register_output(result)
         sent = mock_post.call_args.kwargs["json"]
         assert "subfolder_name" not in sent and "filename" not in sent
+
+
+def _ok_response():
+    fake_response = MagicMock()
+    fake_response.raise_for_status = MagicMock()
+    fake_response.json.return_value = {"success": True, "data": {"id": 1}}
+    return fake_response
+
+
+def test_a_song_asks_the_backend_to_name_it_with_its_title(tmp_path):
+    with patch("service.registration.httpx.post", return_value=_ok_response()) as mock_post:
+        register_output(_make_result(tmp_path), backend_url="http://b", name_as_song=True,
+                        song_title="Harbour Lights")
+
+    payload = mock_post.call_args.kwargs["json"]
+    assert payload["name_as"] == "song"
+    assert payload["title"] == "Harbour Lights"
+    assert "filename" not in payload
+
+
+def test_a_song_without_a_title_still_asks_to_be_named_as_a_song(tmp_path):
+    with patch("service.registration.httpx.post", return_value=_ok_response()) as mock_post:
+        register_output(_make_result(tmp_path), backend_url="http://b", name_as_song=True)
+
+    payload = mock_post.call_args.kwargs["json"]
+    assert payload["name_as"] == "song"
+    assert "title" not in payload
+
+
+def test_a_display_name_wins_over_song_naming(tmp_path):
+    with patch("service.registration.httpx.post", return_value=_ok_response()) as mock_post:
+        register_output(_make_result(tmp_path), backend_url="http://b", filename="Take (cover).wav",
+                        name_as_song=True, song_title="Ignored")
+
+    payload = mock_post.call_args.kwargs["json"]
+    assert payload["filename"] == "Take (cover).wav"
+    assert "name_as" not in payload and "title" not in payload

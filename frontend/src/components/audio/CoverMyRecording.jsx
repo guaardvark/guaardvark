@@ -29,8 +29,10 @@ export const DEFAULT_STRENGTH = 0.6;
 
 /**
  * @param {function} [onOpenModels] opens Manage models on a row id, when ACE-Step 1.5 is not installed
+ * @param {function} [musicFields] returns the Music tab's {style, lyrics} as they are now; opening the
+ *   dialog fills each field the tab has text for. Edits here stay in the dialog (issue #550).
  */
-const CoverMyRecording = ({ onOpenModels }) => {
+const CoverMyRecording = ({ onOpenModels, musicFields }) => {
   const { t } = useUiTranslation();
   const [open, setOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -74,11 +76,23 @@ const CoverMyRecording = ({ onOpenModels }) => {
     }
   };
 
+  // The Music tab's style and lyrics, so choosing the recording is the only new
+  // step; a field the tab leaves empty keeps what the dialog had. Not while a
+  // cover runs: its fields show what it was started with.
+  const openDialog = () => {
+    if (!running && musicFields) {
+      const fields = musicFields() || {};
+      if (fields.style?.trim()) setCaption(fields.style.trim().slice(0, 512));
+      if (fields.lyrics?.trim()) setLyrics(fields.lyrics.trim());
+    }
+    setOpen(true);
+  };
+
   const canStart = Boolean(recording?.id) && Boolean(caption.trim()) && !running;
 
   return (
     <Box>
-      <ActionButton onClick={() => setOpen(true)} tooltip={t("audio.cover.buttonTooltip")}>
+      <ActionButton onClick={openDialog} tooltip={t("audio.cover.buttonTooltip")}>
         {running ? t("audio.cover.buttonRunning") : t("audio.cover.button")}
       </ActionButton>
 
@@ -217,6 +231,7 @@ const CoverMyRecording = ({ onOpenModels }) => {
 };
 
 CoverMyRecording.propTypes = {
+  musicFields: PropTypes.func,
   onOpenModels: PropTypes.func,
 };
 

@@ -167,7 +167,7 @@ def start_job(**params) -> str:
             _JOBS[job_id]["status"] = "running"
         try:
             app = params.pop("app", None)
-            result = ComfyUIMusicGenerator().generate(**params)
+            result = ComfyUIMusicGenerator().generate(**{k: v for k, v in params.items() if k != "title"})
             if result.get("success") and app is not None:
                 result["path"] = _move_to_audio_folder(result["path"])
                 result["document_id"] = _register(app, result, params)
@@ -231,10 +231,16 @@ def _register(app, result: Dict[str, Any], params: Dict[str, Any]) -> Optional[i
         with app.app_context():
             from backend.services.audio_key_estimate import with_key_fields
             from backend.services.output_registration import register_file
+            from backend.services.song_names import song_display_name
+            title = (params.get("title") or "").strip() or None
             doc = register_file(
                 physical_path=result["path"],
                 folder_name="Audio",
+                filename=song_display_name(title, params.get("lyrics"), params.get("caption"),
+                                           Path(result["path"]).suffix),
+                dated_on_collision=True,
                 file_metadata=with_key_fields({
+                    **({"title": title} if title else {}),
                     "source": "music_generation", "model": result.get("model"),
                     "attribution": result.get("attribution"), "caption": params.get("caption"),
                     "style_prompt": params.get("caption"), "lyrics": params.get("lyrics") or "",

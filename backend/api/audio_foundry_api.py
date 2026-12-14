@@ -566,6 +566,7 @@ def start_music(payload: dict):
             caption=payload.get("style_prompt") or payload.get("caption") or "",
             lyrics="" if payload.get("instrumental_only") else (payload.get("lyrics") or ""),
             seconds=seconds, seed=payload.get("seed"), steps=payload.get("steps"), model_id=model,
+            title=payload.get("title"),
         )
         return jsonify({"success": True, "job_id": job_id, "model": model, "status": "queued",
                         "attribution": "MiniMax-Music3"}), 202

@@ -202,7 +202,66 @@ def _entry_file_paths(entry: dict) -> list:
     for check_file, path in paths:
         if check_file in sizes:
             expect_size(path, sizes[check_file])
-    return paths
+    return paths + also_link_paths(entry)
+
+
+def also_link_paths(entry: dict) -> list:
+    """``("<folder>/<file>", path)`` for every second place an entry's file must
+    also be (a file spec's ``also_link``: LTXVAudioVAELoader reads checkpoints/,
+    the audio VAE lives in vae/). Counted like the file itself, so an entry whose
+    copy there is missing is not ready, and Install adds it (download_entry_files
+    links a file that is already present without fetching it again)."""
+    out = []
+    for spec in (entry or {}).get("files", []):
+        extra = spec.get("also_link")
+        if extra and entry.get("dest") != "hf_cache":
+            name = Path(spec["dst"]).name
+            out.append((f"{extra}/{name}", comfyui_models_dir() / extra / name))
+    return out
+
+
+def _place_also_link(src: Path, folder: str, *, copy: bool) -> bool:
+    """Put ``src`` into models/<folder>/ as a hard link, unless a whole copy is
+    there already. ``copy`` falls back to copying when the two folders cannot
+    share a link; without it a link that cannot be made is left missing.
+    True when the second copy is in place afterwards."""
+    link_dst = comfyui_models_dir() / folder / src.name
+    _discard_incomplete(link_dst)
+    if link_dst.is_symlink() and not link_dst.exists():
+        # A symlink to a path this machine no longer has (or one only another
+        # container sees) is replaced by a real link.
+        link_dst.unlink()
+    if link_dst.exists():
+        return True
+    link_dst.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.link(str(src), str(link_dst))
+    except OSError as e:
+        if not copy:
+            logger.warning("Could not link %s into %s: %s", src.name, link_dst.parent, e)
+            return False
+        shutil.copy2(str(src), str(link_dst))
+    logger.info("Placed %s in %s (also_link)", src.name, link_dst.parent)
+    return True
+
+
+def link_present_also_links(model_id: str) -> None:
+    """Hard-link every also_link copy the plan of ``model_id`` is missing when
+    its file is already whole on disk (an install from before also_link, or a
+    file placed by hand). Local and quick: nothing is fetched or copied."""
+    for eid in install_plan(model_id):
+        entry = VIDEO_MODEL_REGISTRY.get(eid) or {}
+        if entry.get("dest") == "hf_cache":
+            continue
+        for spec in entry.get("files", []):
+            if not spec.get("also_link"):
+                continue
+            src = resolve_entry_dir(entry) / spec["dst"]
+            if file_complete(src):
+                try:
+                    _place_also_link(src, spec["also_link"], copy=False)
+                except OSError as e:  # noqa: PERF203 - the check below reports it
+                    logger.warning("also_link for %s not placed: %s", eid, e)
 
 
 def entry_files_present(entry: dict) -> bool:
@@ -635,14 +694,7 @@ def download_entry_files(entry: dict, local_dir: Path, *, check=None) -> None:
             # audio VAEs live in vae/); also_link hardlinks the file there.
             extra = spec.get("also_link")
             if extra and dst.exists():
-                link_dst = comfyui_models_dir() / extra / dst.name
-                _discard_incomplete(link_dst)
-                if not link_dst.exists():
-                    link_dst.parent.mkdir(parents=True, exist_ok=True)
-                    try:
-                        os.link(str(dst), str(link_dst))
-                    except OSError:
-                        shutil.copy2(str(dst), str(link_dst))
+                _place_also_link(dst, extra, copy=True)
     elif "hf_filename" in entry:
         _discard_incomplete(local_dir / entry["hf_filename"])
         _discard_incomplete(local_dir / entry["check_files"][0])
@@ -3602,6 +3654,9 @@ def preflight_video_model(model_id: str) -> tuple[bool, str]:
 
     name = entry.get("name") or model_id
     mtype = entry.get("type")
+    # A second copy a loader needs (also_link) is made here when its file is
+    # already on disk, so an older install renders without a new Install.
+    link_present_also_links(model_id)
 
     blocked = commercial_block_reason(model_id)
     if blocked:

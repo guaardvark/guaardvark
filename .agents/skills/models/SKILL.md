@@ -3,7 +3,7 @@ name: models
 description: >-
   Add any Hugging Face image or video model, checkpoint or LoRA to Guaardvark from a URL,
   list what is installed, and download registry models on request. Use when the user
-  pastes a huggingface.co link or a .safetensors URL, asks "can it run <model>", or wants
+  pastes a huggingface.co link or a .safetensors URL, asks whether it can run a given model, or wants
   a new LoRA or checkpoint available in the Studio.
 ---
 
