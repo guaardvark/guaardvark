@@ -597,6 +597,8 @@ class ComfyUIUpdateService:
             "package_changes": changes,
             "previous": self.previous_version(),
             "keeps": self.state_dirs(),
+            # A fresh install keeps these from a ComfyUI/ that model installs made first.
+            "keeps_existing": self._state_only_or_empty(),
             "download": (
                 f"Downloads ComfyUI {rel['version']} from GitHub ({data['repo']}) "
                 f"and its Python packages from PyPI."
@@ -685,6 +687,10 @@ class ComfyUIUpdateService:
                 f"restore it instead of installing over it."
             )
         self._refuse_if_blocked(check)
+        try:
+            self.state_only_tree()  # refuse now, not after a download, when ComfyUI/ holds what isn't ours
+        except UpdateError as e:
+            raise UpdateRefused(f"Not started: {e}.") from e
         na.require_mode(na.INTERNET, "package-install", action="install ComfyUI")
         set_aside = self._stale_next_holding_state()
         if set_aside:
@@ -842,15 +848,19 @@ class ComfyUIUpdateService:
         """
         version = rel["version"]
         placed = False
+        adopted: List[str] = []
         try:
             data = self.releases()
             self._phase(epoch, "fetch")
             self._fetch(epoch, data["repo"], tag, rel, keep_placeholders=True)
             self._phase(epoch, "swap")
             if os.path.lexists(self.live_dir):
-                raise UpdateError(f"{self.live_dir} appeared while ComfyUI was downloading; nothing was moved")
+                # A model download that ran before ComfyUI was installed made
+                # ComfyUI/models/ (and with it ComfyUI/) to hold its files.
+                adopted = self._adopt_state_into_clone(epoch)
             os.rename(self.next_dir, self.live_dir)
             placed = True
+            self._drop_placeholder_leftovers(epoch)
             self._log(epoch, f"{self.next_dir.name} -> {self.live_dir.name}")
             self._phase(epoch, "install")
             requirements = self.live_dir / "requirements.txt"
@@ -879,16 +889,116 @@ class ComfyUIUpdateService:
             self._phase(epoch, "done")
             self._finish(epoch, "succeeded", f"ComfyUI {version} is installed and running.")
         except Exception as e:  # noqa: BLE001
-            if not placed and os.path.lexists(self.next_dir):
+            # The clone may hold the user's state dirs by now (see _adopt_state_into_clone,
+            # which records them on the exception): they go back before the clone is removed,
+            # and a clone that still holds any is kept, never removed.
+            adopted = list(getattr(e, "adopted", None) or adopted)
+            if not placed and adopted:
+                adopted = self._return_adopted_state(epoch, adopted)
+            if not placed and os.path.lexists(self.next_dir) and not adopted:
                 try:
                     shutil.rmtree(self.next_dir)
                 except OSError as cleanup_error:
                     self._log(epoch, f"could not remove {self.next_dir.name}: {cleanup_error}")
+            elif not placed and adopted:
+                self._log(epoch, f"{self.next_dir.name} still holds {', '.join(adopted)}; kept, not removed")
             where = (
                 f"It is in place at {self.live_dir}; starting the ComfyUI plugin installs what is still missing."
                 if placed else "Nothing was installed."
             )
             self._finish(epoch, "failed", f"Install failed: {str(e).rstrip('.')}. {where}")
+
+    _PLACEHOLDER_PREFIX = ".placeholder-"
+
+    def state_only_tree(self) -> Optional[List[str]]:
+        """The state dirs a ComfyUI/ without ComfyUI in it holds, or None.
+
+        None when ComfyUI/ is absent or holds ComfyUI's code. A model install
+        that runs before ComfyUI is installed makes ComfyUI/models/ for its
+        files, and the install adopts it. Anything besides the declared state
+        dirs raises UpdateError, naming it: those are not ours to move.
+        """
+        live = self.live_dir
+        if not os.path.lexists(live) or (live / "main.py").exists():
+            return None
+        if live.is_symlink() or not live.is_dir():
+            raise UpdateError(f"{live} is not a folder; move it away, then install again")
+        names = set(self.state_dirs())
+        entries = sorted(p.name for p in live.iterdir())
+        others = [n for n in entries if n not in names]
+        if others:
+            raise UpdateError(
+                f"{live} holds {', '.join(others)} besides ComfyUI's own folders "
+                f"({', '.join(sorted(names))}), so it was left as it is; move those out, then install again")
+        return [n for n in entries if n in names]
+
+    def _state_only_or_empty(self) -> List[str]:
+        try:
+            return self.state_only_tree() or []
+        except UpdateError:
+            return []
+
+    def _adopt_state_into_clone(self, epoch: int) -> List[str]:
+        """Move the state dirs of a state-only ComfyUI/ into the fresh clone.
+
+        Each replaces the clone's placeholder copy; the placeholder's entries the
+        user's folder lacks (models/checkpoints and the rest) are moved in, so
+        the tree keeps ComfyUI's layout. The emptied ComfyUI/ is removed with
+        rmdir, which refuses anything not empty. On failure the exception
+        carries ``adopted`` (what is in the clone now) for the caller to return.
+        """
+        held = self.state_only_tree()
+        if held is None:
+            raise UpdateError(f"{self.live_dir} holds ComfyUI already; nothing was moved")
+        live, nxt = self.live_dir, self.next_dir
+        adopted: List[str] = []
+        try:
+            for name in held:
+                dst = nxt / name
+                if os.path.lexists(dst):
+                    os.rename(dst, nxt / f"{self._PLACEHOLDER_PREFIX}{name}")
+                os.rename(live / name, dst)
+                adopted.append(name)
+                placeholder = nxt / f"{self._PLACEHOLDER_PREFIX}{name}"
+                if placeholder.is_dir() and dst.is_dir() and not dst.is_symlink():
+                    for child in placeholder.iterdir():
+                        if not os.path.lexists(dst / child.name):
+                            os.rename(child, dst / child.name)
+            live.rmdir()
+        except Exception as e:  # noqa: BLE001
+            e.adopted = adopted  # type: ignore[attr-defined]
+            raise
+        self._log(epoch, f"kept what {live.name}/ already held: {', '.join(adopted) or 'nothing'}")
+        return adopted
+
+    def _return_adopted_state(self, epoch: int, adopted: List[str]) -> List[str]:
+        """Put adopted state dirs back in ComfyUI/; returns the ones still in the clone."""
+        left: List[str] = []
+        try:
+            self.live_dir.mkdir(exist_ok=True)
+        except OSError as e:
+            self._log(epoch, f"could not recreate {self.live_dir}: {e}")
+            return list(adopted)
+        for name in adopted:
+            src, dst = self.next_dir / name, self.live_dir / name
+            try:
+                if os.path.lexists(dst):
+                    raise OSError(f"{dst} exists")
+                os.rename(src, dst)
+            except OSError as e:
+                self._log(epoch, f"could not move {name} back from {self.next_dir.name}: {e}")
+                left.append(name)
+        if not left:
+            self._log(epoch, f"moved {', '.join(adopted)} back to {self.live_dir.name}/")
+        return left
+
+    def _drop_placeholder_leftovers(self, epoch: int) -> None:
+        """Remove what is left of the clone's placeholder copies (the clone's own files)."""
+        for path in self.live_dir.glob(f"{self._PLACEHOLDER_PREFIX}*"):
+            try:
+                shutil.rmtree(path) if path.is_dir() and not path.is_symlink() else path.unlink()
+            except OSError as e:
+                self._log(epoch, f"could not remove {path.name}: {e}")
 
     def _run_restore(self, prev: Path, prev_version: str, old_version: Optional[str], epoch: int) -> None:
         ctx: Optional[_Transition] = None

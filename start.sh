@@ -2128,6 +2128,52 @@ if ! command_exists ffmpeg || _ffmpeg_libs_missing; then
     fi
 fi
 
+# System packages extensions declare in extension.json "system_deps" (Mr. McBeak:
+# libportaudio2 for its microphone), installed with the same one password
+# prompt as FFmpeg. An extension added after the first install (the Plugins
+# page, `guaardvark extensions add`) gets its packages at the next start.
+_extension_apt_missing() {
+    command_exists python3 && command_exists dpkg-query || return 0
+    python3 - "$SCRIPT_DIR/extensions" "${GUAARDVARK_EXTENSIONS:-}" <<'PY' | while read -r pkg; do
+import json, pathlib, re, sys
+root, only = pathlib.Path(sys.argv[1]), {x.strip() for x in sys.argv[2].split(",") if x.strip()}
+seen = set()
+for manifest in sorted(root.glob("[!_]*/extension.json")):
+    if only and manifest.parent.name not in only:
+        continue
+    try:
+        deps = json.loads(manifest.read_text()).get("system_deps") or {}
+    except (OSError, ValueError):
+        continue
+    for pkg in deps.get("apt") or []:
+        # A package name, never an apt option or anything a shell would read.
+        if isinstance(pkg, str) and re.fullmatch(r"[a-z0-9][a-z0-9+.-]{1,62}", pkg) and pkg not in seen:
+            seen.add(pkg)
+            print(pkg)
+PY
+        dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "install ok installed" || echo "$pkg"
+    done
+}
+if command_exists apt-get && [ -d "$SCRIPT_DIR/extensions" ]; then
+    _EXT_APT_MISSING="$(_extension_apt_missing | tr '\n' ' ')"
+    _EXT_APT_MISSING="${_EXT_APT_MISSING% }"
+    if [ -n "$_EXT_APT_MISSING" ]; then
+        if [ "$FAST_START" -ne 1 ] && gv_may_download "packages extensions need ($_EXT_APT_MISSING)"; then
+            vader_info "Installing packages extensions need: $_EXT_APT_MISSING"
+            progress_info "Installing extension packages"
+            _vader_sudo_v "install packages extensions need" || true
+            # shellcheck disable=SC2086  # validated package names, one word each
+            if _vader_run "$SETUP_LOG" -- sudo apt-get install -y $_EXT_APT_MISSING; then
+                vader_success "Extension packages installed ($_EXT_APT_MISSING)"
+            else
+                vader_warn "Could not install $_EXT_APT_MISSING (see $SETUP_LOG). Install them with: sudo apt install $_EXT_APT_MISSING"
+            fi
+        else
+            vader_warn "Extensions need packages that are not installed: $_EXT_APT_MISSING. Install them with: sudo apt install $_EXT_APT_MISSING"
+        fi
+    fi
+fi
+
 # Early hardware profile (critical for cluster/Interconnector and operator visibility).
 # We do this with system python + explicit PYTHONPATH so it works *before* the venv
 # is populated and independent of any Python package state. The later call in step 8

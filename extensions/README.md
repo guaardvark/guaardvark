@@ -32,4 +32,4 @@ Every extension route sits behind Network Access and the cross-site guard like c
 
 Under Docker, `docker-compose.yml` mounts this folder into the backend container read-only, so the loader binds an extension without writing into it. The backend part loads; the web UI image is built without extension pages.
 
-What it does not do (yet): install an extension's npm packages or system packages — those are declared and reported, not installed; start an extension's sidecar from `start.sh`'s boot pass (start it from the Plugins page or the API).
+What it does not do (yet): install an extension's npm packages, which are declared and reported, not installed (apt packages in `system_deps` are installed by `start.sh` with its one password prompt); start an extension's sidecar from `start.sh`'s boot pass (start it from the Plugins page or the API).

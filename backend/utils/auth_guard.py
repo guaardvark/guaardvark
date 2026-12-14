@@ -358,6 +358,8 @@ RUNS_CODE_MUTATION_PREFIXES = (
     '/api/agent-control/',
     # Installing an update replaces the code and restarts Guaardvark.
     '/api/update/',
+    # Installing an extension clones a repository and runs its setup script.
+    '/api/extensions/',
 )
 AGENT_STOP_PATHS = (
     '/api/agent-control/kill',
