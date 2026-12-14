@@ -68,6 +68,8 @@ A phone paired through Remote Access may read an extension's routes, and its wri
 
 `plugin/plugin.json` is read like a plugin's in `plugins/`. Give it an `id` (without one the id is the folder name, which here is `plugin`), `name`, `version`, `type` (`service` for a process with a port), `category`, `port`, `vram_estimate_mb`, `endpoints.health` (default `/health`, must answer 200 once the service is up) and, under `config`, `service_url`, `timeout`, `start_timeout` when a first start installs things, and `default_enabled` and `default_auto_start` (leave both false for anything that opens a device). The service is started and stopped only by `bash scripts/start.sh` and `bash scripts/stop.sh`, run from the `plugin/` folder through the plugin runner; after `start.sh` exits 0, core waits for the health path for as long as `config.timeout` allows. The manifest is never written: on and off are this machine's state under `data/`, settings changed in the UI go to `data/plugin_config.json`, and a per-install override (another port) goes in an untracked `plugin/plugin.local.json`. Starting, stopping and configuring it are core's `/api/plugins/<id>/...` routes, guarded by core's rules.
 
+A sidecar's HTTP server refuses a request whose Host header is not one of this machine's names, as every server core starts does (`backend/utils/host_check.py`, which `backend/utils/sidecar_guard.py` loads for a server that lives in this checkout). A page whose DNS name was pointed at 127.0.0.1 otherwise reaches the port as its own origin, reads every reply and sends any header. A sidecar that also runs outside Guaardvark carries the check itself.
+
 ### Frontend
 
 `frontend/index.jsx` default-exports what the vertical adds; every key is optional:
