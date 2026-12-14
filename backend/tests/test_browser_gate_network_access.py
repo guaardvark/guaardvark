@@ -61,6 +61,21 @@ def test_a_write_to_this_installs_own_api_is_refused_in_every_mode(gate):
     assert gate(na.INTERNET, "http://localhost:5000/api/settings", method="POST", web=True) is False
 
 
+def test_the_tool_names_the_reason_before_a_page_loads(gate, monkeypatch):
+    from backend.tools import browser_tools
+
+    def reason(mode, url):
+        monkeypatch.setenv(na.PIN_ENV, mode)
+        na.invalidate_cache()
+        return browser_tools._outside_refusal(url)
+
+    assert reason(na.OFF, "http://localhost:5173/") is None
+    refusal = reason(na.OFF, "http://192.168.1.20/admin")
+    assert "Network Access is off" in refusal and "192.168.1.20" in refusal and "Local network" in refusal
+    assert reason(na.LOCAL, "http://192.168.1.20/admin") is None
+    assert "Internet" in reason(na.LOCAL, "http://100.64.0.7/")
+
+
 def test_a_mode_that_cannot_be_read_refuses(gate, monkeypatch):
     def unreadable(host, purpose="", action=None):
         raise RuntimeError("database gone")

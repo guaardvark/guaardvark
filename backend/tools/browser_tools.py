@@ -28,7 +28,16 @@ def _outside_refusal(url: str) -> Optional[str]:
     except Exception as e:
         logger.debug(f"Browser gate app binding skipped: {e}")
     if is_local_host(url_host(url)):
-        return None
+        # This machine always; another device by its address only when
+        # Network Access reaches it, as the request gate also holds.
+        try:
+            from backend.utils import network_access as na
+
+            blocked = na.check(url, "browser")
+        except Exception as e:
+            logger.warning(f"Browser gate could not read Network Access, treating it as off: {e}")
+            return "Network Access could not be read, so the browser did not open that address."
+        return blocked.message if blocked is not None else None
     from backend.utils.settings_utils import web_access_block_reason
     return web_access_block_reason("browse outside sites")
 
