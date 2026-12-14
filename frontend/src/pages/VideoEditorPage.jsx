@@ -531,7 +531,8 @@ const VideoEditorPage = () => {
         e.preventDefault();
         const v = videoElRef.current;
         if (v) {
-          if (v.paused) v.play(); else v.pause();
+          // play() rejects with no source loaded or when paused before it starts.
+          if (v.paused) v.play()?.catch?.(() => {}); else v.pause();
         }
       } else if (e.key === "Delete" || e.key === "Backspace") {
         if (selectedItem?.type === "text") {

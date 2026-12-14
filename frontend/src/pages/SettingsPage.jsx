@@ -584,8 +584,16 @@ const SettingsPage = () => {
 
       if (response.audio_url) {
         const audio = new Audio(response.audio_url);
-        audio.play();
         audio.onended = () => setIsVoiceTestPlaying(false);
+        audio.onerror = () => setIsVoiceTestPlaying(false);
+        // A refused play() (a file the browser cannot decode, autoplay rules) never
+        // fires onended, which left the Test button disabled until a reload.
+        audio.play().catch((err) => {
+          setIsVoiceTestPlaying(false);
+          if (err?.name !== "AbortError") {
+            showMessage(t("settings.voice.testFailed", { error: err?.message || err?.name || "" }), "error");
+          }
+        });
       } else if (response.error) {
         showMessage(t("settings.voice.testFailed", { error: response.error }), "error");
         setIsVoiceTestPlaying(false);
