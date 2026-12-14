@@ -1027,8 +1027,32 @@ def write_lora_sidecar(
     extra: dict | None = None,
 ) -> Path:
     """Write the mandatory LoRA artifact sidecar (base_model_id is required)."""
-    profile = get_profile(base_model_id) or {}
+    payload = lora_sidecar_payload(
+        subject_id=subject_id, subject_name=subject_name, trigger_word=trigger_word,
+        base_model_id=base_model_id, ref_count=ref_count, steps=steps, mock=mock, extra=extra,
+    )
     out = Path(lora_path).with_suffix(".json")
+    # Written whole under another name first: a reader never sees half a sidecar.
+    tmp = out.with_name(out.name + ".part")
+    tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    tmp.replace(out)
+    return out
+
+
+def lora_sidecar_payload(
+    *,
+    subject_id: int,
+    subject_name: str,
+    trigger_word: str,
+    base_model_id: str,
+    ref_count: int,
+    steps: int | None = None,
+    mock: bool = False,
+    extra: dict | None = None,
+) -> dict[str, Any]:
+    """What ``write_lora_sidecar`` writes. The trainer scripts take it ready-made
+    so they can write the sidecar the moment the LoRA file is saved."""
+    profile = get_profile(base_model_id) or {}
     payload = {
         "subject_id": subject_id,
         "subject_name": subject_name,
@@ -1045,8 +1069,37 @@ def write_lora_sidecar(
     }
     if extra:
         payload.update(extra)
-    out.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    return out
+    return payload
+
+
+def _base_without_sidecar(lora_path: str) -> str:
+    """The base a LoRA with no sidecar was trained for, read from its weight names.
+
+    Raises ValueError when the names match no supported base, rather than
+    rendering it on SDXL where it would load nothing. A file whose names cannot
+    be read (a bare name for ComfyUI to find, a missing or damaged file) keeps
+    the old reading, SDXL: there is nothing to go on, and a missing file is
+    reported by the render's own LoRA check. Only files inside the LoRA library
+    are opened; a path anywhere else gets the old reading too, and the render's
+    own library check refuses it."""
+    from backend.services.lora_key_family import base_from_keys, safetensors_keys
+    from backend.services.lora_library_paths import library_lora_file
+    inside = library_lora_file(lora_path)
+    if inside is None:
+        return SDXL_LEGACY
+    try:
+        keys = safetensors_keys(inside)
+    except (OSError, ValueError):
+        return SDXL_LEGACY
+    base = base_from_keys(keys)
+    if base is None:
+        name = Path(str(lora_path)).name
+        raise ValueError(
+            f"Can't tell which model LoRA {name} was trained for: it has no "
+            f"{Path(name).with_suffix('.json').name} beside it, and its weight names match "
+            "no supported base (Z-Image Turbo, FLUX.1 Dev, SDXL)."
+        )
+    return base
 
 
 def resolve_inference_for_loras(lora_paths: list[str]) -> dict[str, Any]:
@@ -1063,8 +1116,9 @@ def resolve_inference_for_loras(lora_paths: list[str]) -> dict[str, Any]:
         if meta and meta.get("base_model_id"):
             bases.append(str(meta["base_model_id"]))
         else:
-            # Pre-registry LoRAs from the SDXL PEFT trainer
-            bases.append(SDXL_LEGACY)
+            # No sidecar: pre-registry SDXL LoRAs are real, and so is a run that
+            # died before its sidecar was written. The weight names tell them apart.
+            bases.append(_base_without_sidecar(lp))
     uniq = []
     for b in bases:
         p = get_profile(b)

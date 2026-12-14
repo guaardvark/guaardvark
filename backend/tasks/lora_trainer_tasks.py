@@ -45,6 +45,13 @@ LORA_SAVED_NOTE = "Training finished and the LoRA was saved (worker stopped duri
 # (every new run clears that) and that LoRA is still the member's default.
 TRAINING_NOTE_KEY = "training_note"
 NOTE_LORA_SAVED = "lora_saved_worker_stopped"
+# A run whose worker stopped after the LoRA and its sidecar were written but
+# before the task heard back (#540): the reaper records the LoRA from the sidecar.
+LORA_RECORDED_NOTE = (
+    "Training finished and the LoRA was saved, but the worker stopped before recording "
+    "it. It was recorded afterwards, without a test render. Ready to use."
+)
+NOTE_LORA_RECORDED = "lora_recorded_after_stop"
 
 
 # How often a running train task checks whether its member was cancelled,
@@ -343,6 +350,9 @@ def _train_impl(subject_id: int, job_id: str | None = None) -> dict:
                         base_storage=train_settings["base_storage"],
                         base_model_id=train_profile.get("id"),
                         on_step=_on_step,
+                        # Recorded in the sidecar, so the reaper can tell this
+                        # run's LoRA from an older one (reap_stuck_training_subjects).
+                        job_id=job_id,
                     )
                     if isinstance(real_result, dict):
                         real_result.setdefault("used_images", train_images)
@@ -857,6 +867,79 @@ def _past_train_cap() -> list:
     )
 
 
+def _lora_folder() -> Path:
+    try:
+        return Path(_output_dir())
+    except RuntimeError:  # no app context
+        from backend.config import STORAGE_DIR
+        return Path(STORAGE_DIR) / "training" / "loras"
+
+
+def _saved_lora_from_sidecar(s: Subject) -> tuple[str, dict] | None:
+    """The LoRA the member's current run saved, found by its sidecar.
+
+    The trainer scripts write the sidecar right after the LoRA file, with the
+    run's job id in it, before the run is over. A worker that stops after that
+    (#540: moving the pipeline back to the CPU ran the machine out of RAM) never
+    reports back, so no save marker exists; the sidecar is the evidence. The
+    file beside it must pass the integrity check."""
+    from backend.utils.model_file_integrity import file_complete
+
+    job_id = s.current_training_job_id
+    if not job_id:
+        return None
+    folder = _lora_folder()
+    try:
+        sidecars = sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+    except OSError:
+        return None
+    for side in sidecars:
+        try:
+            meta = json.loads(side.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(meta, dict):
+            continue
+        if meta.get("job_id") != job_id or meta.get("subject_id") != s.id:
+            continue
+        lora = side.with_suffix(".safetensors")
+        try:
+            if lora.is_file() and file_complete(str(lora)):
+                return str(lora), meta
+        except Exception:  # noqa: BLE001
+            continue
+    return None
+
+
+def _record_reaped_lora(s: Subject, lora_path: str, meta: dict) -> bool:
+    """Record a LoRA found by ``_saved_lora_from_sidecar`` the way a finished
+    run does (per-base row, member default) and mark the member trained."""
+    from backend.services.cast_lora_selection import record_subject_lora
+
+    base = meta.get("base_model_id")
+    if not base:
+        return False
+    try:
+        with db.session.begin_nested():
+            record_subject_lora(s, base, lora_path, source="trained", make_default=True)
+    except Exception as e:  # noqa: BLE001
+        logger.warning("reap_stuck_training: could not record %s for subject %s: %s", lora_path, s.id, e)
+        return False
+    s.lora_path = lora_path
+    s.lora_version = s.lora_version or 1
+    s.last_trained_at = utcnow()
+    s.training_status = "trained"
+    s.training_error = LORA_RECORDED_NOTE
+    _clear_saved_marker(s)
+    _set_training_note(s, NOTE_LORA_RECORDED)
+    logger.warning(
+        "reap_stuck_training: subject %s (%s) stuck in 'training'; its run saved %s with a "
+        "sidecar but never reported back — recorded it and marked trained",
+        s.id, s.name, lora_path,
+    )
+    return True
+
+
 def _mark_saved_run_trained(s: Subject) -> None:
     s.training_status = "trained"
     s.training_error = LORA_SAVED_NOTE
@@ -901,6 +984,10 @@ def reap_stuck_training_subjects() -> dict:
     for s in _past_train_cap():
         if _saved_lora_for_current_run(s) is not None:
             _mark_saved_run_trained(s)
+            promoted += 1
+            continue
+        found = _saved_lora_from_sidecar(s)
+        if found is not None and _record_reaped_lora(s, *found):
             promoted += 1
             continue
         s.training_status = "failed"
