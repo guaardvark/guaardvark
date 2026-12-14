@@ -138,6 +138,9 @@ export default function VarkVidPage() {
   const [track, setTrack] = useState(sound.track || "auto");
   const [voiceId, setVoiceId] = useState(sound.voice || "");
   const [busy, setBusy] = useState(null); // "plan" | "render" | null
+  // A plan or render request on its way; a second click must not start a second job.
+  const [starting, setStarting] = useState(false);
+  const startingRef = useRef(false);
   const [stopping, setStopping] = useState(false);
   const [progress, setProgress] = useState(null);
   const [error, setError] = useState("");
@@ -275,6 +278,9 @@ export default function VarkVidPage() {
   }, [follow]);
 
   const beginPlan = async (notes = "") => {
+    if (startingRef.current) return;
+    startingRef.current = true;
+    setStarting(true);
     setError("");
     try {
       // With a note, the planner is shown the plan as it is on the card and asked to change it.
@@ -285,6 +291,9 @@ export default function VarkVidPage() {
       follow("plan", res.data.job_id);
     } catch (err) {
       setError(err.message);
+    } finally {
+      startingRef.current = false;
+      setStarting(false);
     }
   };
 
@@ -310,6 +319,9 @@ export default function VarkVidPage() {
   };
 
   const beginRender = async () => {
+    if (startingRef.current) return;
+    startingRef.current = true;
+    setStarting(true);
     setError("");
     try {
       if ((await renderProblems()).length) return;
@@ -318,6 +330,9 @@ export default function VarkVidPage() {
       follow("render", res.data.job_id, res.data.progress_key);
     } catch (err) {
       setError(err.message);
+    } finally {
+      startingRef.current = false;
+      setStarting(false);
     }
   };
 
@@ -536,7 +551,7 @@ export default function VarkVidPage() {
       <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
         <Tooltip title={cannotRender}>
           <span>
-            <Button variant="contained" size="small" startIcon={<PlayIcon />} disabled={Boolean(cannotRender)} onClick={beginRender} sx={primarySx}>
+            <Button variant="contained" size="small" startIcon={<PlayIcon />} disabled={Boolean(cannotRender) || starting} onClick={beginRender} sx={primarySx}>
               {t("varkvid.plan.approve")}
             </Button>
           </span>
@@ -566,7 +581,7 @@ export default function VarkVidPage() {
     primary = (
       <Tooltip title={cannotPlan}>
         <span>
-          <Button variant="contained" size="small" disabled={Boolean(cannotPlan)} onClick={() => beginPlan()} sx={primarySx}>
+          <Button variant="contained" size="small" disabled={Boolean(cannotPlan) || starting} onClick={() => beginPlan()} sx={primarySx}>
             {t("varkvid.brief.plan")}
           </Button>
         </span>
@@ -676,7 +691,7 @@ export default function VarkVidPage() {
         <Box sx={{ flexShrink: 0, display: "flex", justifyContent: "flex-end" }}>
           <Tooltip title={cannotPlan || t("varkvid.brief.newPlanHelp")}>
             <span>
-              <Button size="small" variant="outlined" sx={{ ...plainButtonSx, whiteSpace: "nowrap" }} disabled={Boolean(busy) || Boolean(cannotPlan)} onClick={() => askPlan()}>
+              <Button size="small" variant="outlined" sx={{ ...plainButtonSx, whiteSpace: "nowrap" }} disabled={Boolean(busy) || starting || Boolean(cannotPlan)} onClick={() => askPlan()}>
                 {t("varkvid.brief.newPlan")}
               </Button>
             </span>
@@ -826,7 +841,7 @@ export default function VarkVidPage() {
             <Button
               sx={{ ...plainButtonSx, whiteSpace: "nowrap" }}
               startIcon={<ReplayIcon />}
-              disabled={Boolean(busy) || Boolean(cannotPlan)}
+              disabled={Boolean(busy) || starting || Boolean(cannotPlan)}
               onClick={() => askPlan(redoNote)}
             >
               {t(redoNote.trim() ? "varkvid.plan.change" : "varkvid.plan.redo")}
