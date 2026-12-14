@@ -143,9 +143,15 @@ export default function AgentScreenPage() {
     });
   }, []);
 
+  // One reconnect at a time: errors in a row used to stack timers, each one
+  // bumping the stream, so it reconnected several times over.
+  const retryRef = useRef(null);
+  useEffect(() => () => clearTimeout(retryRef.current), []);
   const onStreamError = useCallback(() => {
     setError(t('agents.screen.reconnecting'));
-    setTimeout(() => {
+    clearTimeout(retryRef.current);
+    retryRef.current = setTimeout(() => {
+      retryRef.current = null;
       setError(null);
       setStreamKey((k) => k + 1);
     }, RETRY_MS);

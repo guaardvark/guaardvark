@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, useCallback } from "react";
+import React, { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { Link as RouterLink, useSearchParams } from "react-router-dom";
 import {
   Alert,
@@ -298,6 +298,9 @@ const OutreachPage = () => {
   // Save updates that row instead of creating a duplicate.
   const [ndSeededId, setNdSeededId] = useState(null);
   const [ndScouting, setNdScouting] = useState(false);
+  // The refresh after a pass; one at a time, and none after leaving the page.
+  const passRefreshRef = useRef(null);
+  useEffect(() => () => clearTimeout(passRefreshRef.current), []);
 
   const fetchStatus = useCallback(async () => {
     try {
@@ -788,7 +791,8 @@ const OutreachPage = () => {
       // without making the user hit the refresh icon.
       await fetchQueue();
       await fetchApproved();
-      setTimeout(() => { fetchQueue(); fetchApproved(); fetchStatus(); }, 8000);
+      clearTimeout(passRefreshRef.current);
+      passRefreshRef.current = setTimeout(() => { fetchQueue(); fetchApproved(); fetchStatus(); }, 8000);
     } catch (e) {
       setError(t("outreach.errors.runPass", { error: e.message }));
     } finally {

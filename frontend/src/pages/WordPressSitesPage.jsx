@@ -2,7 +2,7 @@
 // WordPress Sites Management Page
 // Manages WordPress site registrations and connections
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
   Box,
   Typography,
@@ -172,7 +172,13 @@ function WordPressSitesPage() {
     setDeleteDialogOpen(true);
   };
 
+  // Closes the test dialog 2 s after a test; a test started in that time keeps
+  // its dialog open, and nothing fires after leaving the page.
+  const testCloseRef = useRef(null);
+  useEffect(() => () => clearTimeout(testCloseRef.current), []);
+
   const handleTestConnection = async (site) => {
+    clearTimeout(testCloseRef.current);
     setCurrentSite(site);
     setTestDialogOpen(true);
     setIsTesting(true);
@@ -200,7 +206,8 @@ function WordPressSitesPage() {
       });
     } finally {
       setIsTesting(false);
-      setTimeout(() => setTestDialogOpen(false), 2000);
+      clearTimeout(testCloseRef.current);
+      testCloseRef.current = setTimeout(() => setTestDialogOpen(false), 2000);
     }
   };
 

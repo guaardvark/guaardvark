@@ -265,6 +265,22 @@ const SettingsPage = () => {
 
   // Model switching async state
   const [modelSwitchStatus, setModelSwitchStatus] = useState("idle"); // idle, loading, complete, error
+  // One pending "back to idle" at a time: an earlier error's 5 s reset must not
+  // wipe the "loading" of a switch started after it.
+  const switchResetRef = useRef(null);
+  const cancelSwitchReset = useCallback(() => {
+    clearTimeout(switchResetRef.current);
+    switchResetRef.current = null;
+  }, []);
+  const resetSwitchSoon = useCallback((ms) => {
+    clearTimeout(switchResetRef.current);
+    switchResetRef.current = setTimeout(() => {
+      switchResetRef.current = null;
+      setModelSwitchStatus("idle");
+      setModelSwitchMessage("");
+    }, ms);
+  }, []);
+  useEffect(() => () => clearTimeout(switchResetRef.current), []);
   const [modelSwitchMessage, setModelSwitchMessage] = useState("");
   const socketRef = useRef(null);
 
@@ -898,6 +914,7 @@ const SettingsPage = () => {
       });
 
       if (data.status === "loading") {
+        cancelSwitchReset();
         setModelSwitchStatus("loading");
         setModelSwitchMessage(data.message || t("settings.models.loading", { model: data.model }));
         showMessage(data.message || t("settings.models.loading", { model: data.model }), "info");
@@ -913,19 +930,13 @@ const SettingsPage = () => {
         // Refresh the active model display
         refreshActiveModel();
         // Reset status after a brief delay
-        setTimeout(() => {
-          setModelSwitchStatus("idle");
-          setModelSwitchMessage("");
-        }, 2000);
+        resetSwitchSoon(2000);
       } else if (data.status === "error") {
         setModelSwitchStatus("error");
         setModelSwitchMessage(data.message || t("settings.models.switchFailed"));
         showMessage(data.message || t("settings.models.switchFailed"), "error");
         // Reset status after showing error
-        setTimeout(() => {
-          setModelSwitchStatus("idle");
-          setModelSwitchMessage("");
-        }, 5000);
+        resetSwitchSoon(5000);
       }
     });
 
@@ -1526,6 +1537,7 @@ const SettingsPage = () => {
 
     // Model switching is now async - the backend returns 202 immediately
     // and sends socket events for progress updates
+    cancelSwitchReset();
     setModelSwitchStatus("loading");
     setModelSwitchMessage(t("settings.models.switching", { model: selectedModel }));
 
@@ -1543,20 +1555,14 @@ const SettingsPage = () => {
         setModelSwitchStatus("error");
         setModelSwitchMessage(result.error);
         showMessage(result.error, "error");
-        setTimeout(() => {
-          setModelSwitchStatus("idle");
-          setModelSwitchMessage("");
-        }, 5000);
+        resetSwitchSoon(5000);
       }
     } catch (err) {
       console.error("Failed to initiate model switch:", err);
       setModelSwitchStatus("error");
       setModelSwitchMessage(err.message || t("settings.models.switchFailed"));
       showMessage(err.message || t("settings.models.switchFailed"), "error");
-      setTimeout(() => {
-        setModelSwitchStatus("idle");
-        setModelSwitchMessage("");
-      }, 5000);
+      resetSwitchSoon(5000);
     }
   };
   const handleRebootClick = () => {
