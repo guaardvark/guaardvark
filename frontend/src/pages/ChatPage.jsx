@@ -236,7 +236,9 @@ const ChatPage = () => {
     onFiles: (files) => chatInputRef.current?.addFiles(files),
   });
   const historyLoadedRef = useRef(false); // Track if we've already loaded history
-  const historyLoadingRef = useRef(false); // Prevent concurrent history fetches
+  const historyLoadingRef = useRef(false); // The session_project key being fetched, or false
+  // The chat on screen; a history answer for any other chat is dropped.
+  const historyWantedRef = useRef(null);
   const lastMessageRef = useRef(null);
   const processMessageRef = useRef(null);
   const streamingMessageRef = useRef(null);
@@ -659,18 +661,24 @@ const ChatPage = () => {
   const [llmReady, setLlmReady] = useState(false);
   useEffect(() => {
     let cancelled = false;
+    let timer = null;
     const check = async () => {
       try {
         const r = await fetch("/api/meta/llm-ready");
+        if (cancelled) return;
         if (r.ok) {
           const d = await r.json();
+          if (cancelled) return;
           if (d.ready) { setLlmReady(true); return; }
         }
       } catch { /* backend not up yet */ }
-      if (!cancelled) setTimeout(check, 2000);
+      if (!cancelled) timer = setTimeout(check, 2000);
     };
     check();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, []);
 
   useEffect(() => {
@@ -767,15 +775,19 @@ const ChatPage = () => {
   useEffect(() => {
     const loadHistory = async () => {
       const currentKey = `${sessionId}_${projectId}`;
+      historyWantedRef.current = currentKey;
       if (
-        historyLoadedRef.current === currentKey || historyLoadingRef.current
+        historyLoadedRef.current === currentKey || historyLoadingRef.current === currentKey
       ) {
         return;
       }
 
-      historyLoadingRef.current = true;
+      historyLoadingRef.current = currentKey;
       try {
         const history = await getChatHistory(sessionId, null, 100);
+        // Another chat or project was opened while this one loaded: its messages
+        // must not be merged into the chat now on screen.
+        if (historyWantedRef.current !== currentKey) return;
         if (history && Array.isArray(history.messages)) {
           setMessages((currentMessages) => {
             const existingMessageKeys = new Set();
@@ -899,7 +911,7 @@ const ChatPage = () => {
         console.error("ChatPage: Failed to load chat history:", error);
         // Keep existing messages rather than clearing on error
       } finally {
-        historyLoadingRef.current = false;
+        if (historyLoadingRef.current === currentKey) historyLoadingRef.current = false;
       }
     };
 
@@ -1156,8 +1168,18 @@ const ChatPage = () => {
               user_instructions: `Using uploaded code files as reference, ${originalMessage}`,
               project_id: projectId || 1,
               // project_root forwarded if present for GUAARDVARK.md etc. (analysis flows)
-              signal,
-            });
+            }, { signal });
+
+            // The service answers a failure with { error } rather than throwing.
+            if (result?.error) {
+              resourceManager.emitProgress(progressTracker, {
+                status: "error",
+                message: result.error,
+                progress: 100,
+                processType: "file_generation",
+              });
+              return result;
+            }
 
             resourceManager.emitProgress(progressTracker, {
               status: "complete",
@@ -1399,10 +1421,25 @@ const ChatPage = () => {
     (msg) => setMessages((prev) => [...prev, { ...msg, id: msg.tempId }]),
     []
   );
+  // A review keeps polling for a while; what it says belongs to the chat it was
+  // started in, so it is dropped once another chat is open.
+  const reviewSessionRef = useRef(sessionId);
+  const reviewContext = useCallback(
+    (forSession) => ({
+      addMessage: (msg) => {
+        if (reviewSessionRef.current === forSession) addReviewMessage(msg);
+      },
+    }),
+    [addReviewMessage]
+  );
   // A review left open in this chat shows its current draft again.
   useEffect(() => {
-    resumeReview(sessionId, { addMessage: addReviewMessage });
-  }, [sessionId, addReviewMessage]);
+    reviewSessionRef.current = sessionId;
+    resumeReview(sessionId, reviewContext(sessionId));
+    return () => {
+      if (reviewSessionRef.current === sessionId) reviewSessionRef.current = null;
+    };
+  }, [sessionId, reviewContext]);
 
   const handleSendMessage = useCallback(
     async (inputText, file, voiceOptions) => {
@@ -1418,7 +1455,7 @@ const ChatPage = () => {
           sessionId,
           inputText,
           { spoken: Boolean(voiceOptions?.isVoiceMessage) },
-          { addMessage: addReviewMessage }
+          reviewContext(sessionId)
         );
         // false tells a voice turn that no reply will stream (useVoiceSink),
         // so the mic is free again for a "stop".
