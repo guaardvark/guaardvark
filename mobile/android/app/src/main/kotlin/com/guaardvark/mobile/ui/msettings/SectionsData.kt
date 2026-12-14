@@ -2,14 +2,19 @@ package com.guaardvark.mobile.ui.msettings
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -26,10 +31,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.guaardvark.mobile.data.describe
 import com.guaardvark.mobile.i18n.tr
+import com.guaardvark.mobile.net.GxError
+import com.guaardvark.mobile.net.InstallCounterStatus
 import com.guaardvark.mobile.net.sj.bool
 import com.guaardvark.mobile.net.sj.int
 import com.guaardvark.mobile.net.sj.long
@@ -95,6 +104,7 @@ fun DataSection(state: MachineSettingsUi, vm: MachineSettingsViewModel, nav: Set
             }
             Hint(tr("settings.dataPanel.importTooltip"))
         }
+        InstallCounterStatus.from(state.body(P.INSTALL_COUNTER))?.let { InstallCounter(it, state, vm) }
     }
     if (creating) CreateBackupDialog(vm) { creating = false }
     restoring?.let { name ->
@@ -139,6 +149,63 @@ private fun BackupRow(b: JsonObject, state: MachineSettingsUi, vm: MachineSettin
         TextButton(onClick = { onDelete(name) }, enabled = !pinned && !state.isBusy("del:$name")) { Text(tr("dialogs.shared.delete"), color = if (pinned) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error) }
     }
     if (pinned) Hint(tr("backups.manageBackups.unpinFirst"))
+}
+
+/** InstallCounterSetting.jsx: the OUTCOME_TONE of each code; an unknown code is neutral. */
+private fun installCounterTone(code: String?): Tone = when (code) {
+    "counted", "already_counted", "forgotten" -> Tone.OK
+    "refused", "network_error" -> Tone.WARN
+    "server_error" -> Tone.ERROR
+    else -> Tone.NEUTRAL
+}
+
+/**
+ * Settings → Data: Count this install (InstallCounterSetting.jsx). Off unless turned on; the
+ * switch waits for the machine's answer, as the web chip does, and Forget asks nothing more. The
+ * body a count sends is shown as it is sent. Both writes need the machine's key from a phone
+ * (MUTATION_PROTECTED_PREFIXES); a refusal shows the key notice over the section.
+ */
+@Composable
+private fun InstallCounter(s: InstallCounterStatus, state: MachineSettingsUi, vm: MachineSettingsViewModel) {
+    val k = "settingsSections.installCounter"
+    val host = s.host ?: InstallCounterStatus.DEFAULT_HOST
+    val notSaved = tr("$k.notSaved")
+    val busy = state.isBusy(P.INSTALL_COUNTER)
+    fun send(path: String, body: JsonObject) = vm.act(
+        P.INSTALL_COUNTER, Method.POST, path, body,
+        fail = { e -> Msg.raw(if (e is GxError.Refused) notSaved else "$notSaved: ${reason(e)}", error = true) },
+        ok = { r ->
+            val next = InstallCounterStatus.from(r)
+            if (next == null) Msg.raw(notSaved, error = true) else {
+                vm.optimistic(P.INSTALL_COUNTER) { r }
+                val code = next.result?.code
+                val tone = installCounterTone(code)
+                code?.let { Msg.of("$k.outcome.$it", "host" to (next.host ?: host), error = tone == Tone.WARN || tone == Tone.ERROR) }
+            }
+        },
+    )
+    Cluster(tr("$k.label"), tr("$k.help", "host" to host)) {
+        ToggleRow(tr("$k.chip"), s.enabled, { n -> if (!busy) send(P.INSTALL_COUNTER, body("enabled", n)) }, help = tr("$k.chipTooltip"), enabled = !busy, tag = "install-counter-setting")
+        if (s.hasId) {
+            Actions {
+                Act(tr("$k.forget"), { send(P.INSTALL_COUNTER + "/forget", JsonObject(emptyMap())) }, enabled = !busy, tag = "install-counter-forget")
+            }
+            Hint(tr("$k.forgetTooltip"))
+        }
+        s.shown?.let { o -> Pill(tr("$k.outcome.${o.code}", "host" to host), installCounterTone(o.code)) }
+        s.bodyText?.let { text ->
+            Hint(tr("$k.whatIsSent"))
+            SelectionContainer {
+                Text(
+                    text,
+                    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(4.dp))
+                        .horizontalScroll(rememberScrollState()).padding(8.dp).testTag("install-counter-payload"),
+                    style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, softWrap = false,
+                )
+            }
+            if (!s.hasId) Hint(tr("$k.idLater"))
+        }
+    }
 }
 
 @Composable

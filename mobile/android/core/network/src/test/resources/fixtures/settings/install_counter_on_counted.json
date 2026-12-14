@@ -1,0 +1,16 @@
+{
+  "data": {
+    "counted_today": true,
+    "enabled": true,
+    "has_id": true,
+    "host": "count.guaardvark.com",
+    "last_day": "2026-12-14",
+    "last_outcome": {"at": "2026-12-14T22:20:05+00:00", "code": "counted", "message": "Counted for today."},
+    "payload": {"id": "3f0c9a52-6d1e-4b7a-9c2e-1a5b8d7e4f60", "kind": "native", "os": "linux", "version": "3.10.0"},
+    "result": {"at": "2026-12-14T22:20:05+00:00", "code": "counted", "message": "Counted for today."}
+  },
+  "message": "Operation completed successfully",
+  "status_code": 200,
+  "success": true,
+  "timestamp": "2026-12-14T17:20:05.412311-05:00"
+}

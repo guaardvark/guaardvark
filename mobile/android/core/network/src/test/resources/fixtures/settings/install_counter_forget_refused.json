@@ -1,0 +1,16 @@
+{
+  "data": {
+    "counted_today": false,
+    "enabled": false,
+    "has_id": true,
+    "host": "count.guaardvark.com",
+    "last_day": "2026-12-13",
+    "last_outcome": {"at": "2026-12-14T22:25:41+00:00", "code": "refused", "message": "Counting is off. The server was not asked to forget this install: Network Access is off."},
+    "payload": {"id": "3f0c9a52-6d1e-4b7a-9c2e-1a5b8d7e4f60", "kind": "native", "os": "linux", "version": "3.10.0"},
+    "result": {"at": "2026-12-14T22:25:41+00:00", "code": "refused", "message": "Counting is off. The server was not asked to forget this install: Network Access is off."}
+  },
+  "message": "Operation completed successfully",
+  "status_code": 200,
+  "success": true,
+  "timestamp": "2026-12-14T17:25:41.090412-05:00"
+}

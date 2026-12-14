@@ -50,7 +50,7 @@ enum class Section(val titleKey: String, val helpKey: String?, val reads: List<S
     AGENTS("settings.agentsPanel.title", "settings.agentsPanel.help", listOf(P.CLAUDE, P.INBOUND, P.MEMORY_COUNT, P.CONFINE, P.MCP, P.DISPLAY)),
     SYNC("settings.syncPanel.title", "settings.syncPanel.help", listOf(P.IC_CONFIG, P.IC_PENDING)),
     ACCESS("settingsAccess.apiKey.title", "settingsAccess.apiKey.help", listOf(P.AUTH)),
-    DATA("settings.dataPanel.title", "settings.dataPanel.help", listOf(P.BACKUPS, P.BACKUP_SETTINGS)),
+    DATA("settings.dataPanel.title", "settings.dataPanel.help", listOf(P.BACKUPS, P.BACKUP_SETTINGS, P.INSTALL_COUNTER)),
     DANGER("settings.dangerPanel.title", "settings.dangerPanel.help", listOf(P.MEMORY_COUNT, P.PROFILES)),
     DEVELOPER("settings.developerPanel.title", "settings.developerPanel.help", listOf(P.ADV_DEBUG, P.LLM_DEBUG)),
     ABOUT("settings.aboutPanel.title", null, listOf(P.VERSION)),
@@ -99,6 +99,7 @@ object P {
     const val AUTH = "api/auth/status"
     const val BACKUPS = "api/backups"
     const val BACKUP_SETTINGS = "api/backups/settings"
+    const val INSTALL_COUNTER = "api/settings/install_counter"
     const val CHAT_COUNTS = "api/enhanced-chat/history/all"
     const val HISTORY = "api/meta/generation-history"
     const val ADV_DEBUG = "api/settings/advanced_debug"

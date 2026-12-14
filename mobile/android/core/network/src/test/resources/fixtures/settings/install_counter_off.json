@@ -1,0 +1,20 @@
+{
+  "data": {
+    "counted_today": false,
+    "enabled": false,
+    "has_id": false,
+    "host": "count.guaardvark.com",
+    "last_day": null,
+    "last_outcome": null,
+    "payload": {
+      "id": "",
+      "kind": "native",
+      "os": "linux",
+      "version": "3.10.0"
+    }
+  },
+  "message": "Operation completed successfully",
+  "status_code": 200,
+  "success": true,
+  "timestamp": "2026-12-14T17:20:07.963196-05:00"
+}
