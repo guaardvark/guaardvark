@@ -50,7 +50,7 @@ android {
         // Release builds replace this with releaseVersionCode (below); versionName is set by hand
         // for each release people will see.
         versionCode = 1
-        versionName = "2.2.0"
+        versionName = "2.2.1"
         manifestPlaceholders["appLabel"] = "@string/app_name"
         manifestPlaceholders["pairScheme"] = "guaardvark"
     }
