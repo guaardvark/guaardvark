@@ -224,7 +224,7 @@ def render_route():
 
 @varkvid_bp.route("/progress/<key>", methods=["GET"])
 def progress_route(key: str):
-    return success_response(_service().progress(key) or {"stage": "", "share": 0})
+    return success_response(_service().progress(key) or {"stage": "", "code": None, "share": 0})
 
 
 @varkvid_bp.route("/progress/<key>/stop", methods=["POST"])

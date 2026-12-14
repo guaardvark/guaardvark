@@ -71,6 +71,15 @@ def _url(pid: str, path: Optional[str]) -> Optional[str]:
     return f"/api/long-shot/{pid}/file/{rel.as_posix()}"
 
 
+def _row_final_url(row: Dict[str, Any]) -> Optional[str]:
+    """Where a listed take's joined video is served, as its own page gives it;
+    final_path is a path on this machine, which a client elsewhere cannot open."""
+    try:
+        return _url(row.get("id") or "", row.get("final_path"))
+    except long_shot.LongShotError:
+        return None
+
+
 def _view(p: Dict[str, Any]) -> Dict[str, Any]:
     pid = p["id"]
     view = dict(p)
@@ -175,7 +184,8 @@ def list_all():
     except Exception as e:  # noqa: BLE001 — the takes still list; the page keeps the default model
         logger.warning("long shot: keyframe choices unavailable: %s", e)
         choices = {"models": [], "cast": []}
-    return jsonify({"long_shots": long_shot.list_projects(), "limits": limits,
+    takes = [{**row, "final_url": _row_final_url(row)} for row in long_shot.list_projects()]
+    return jsonify({"long_shots": takes, "limits": limits,
                     "lightning_installed": _lightning_installed(),
                     "nest": {"default_zoom": long_shot.DEFAULT_NEST_ZOOM, "min_zoom": lo, "max_zoom": hi,
                              "moves": sorted(m for m, b in long_shot.KEYFRAME_BUILDERS.items() if b.startswith("nest"))},
