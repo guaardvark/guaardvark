@@ -117,10 +117,18 @@ export const generateMusicVideoStoryboards = async (id, data = {}) => {
   return response.data;
 };
 
-/** Poll until async storyboard generation finishes (202 + Celery dispatch). */
-export const pollMusicVideoStoryboards = async (id, { intervalMs = 5000, maxAttempts = 360 } = {}) => {
+/**
+ * Poll until async storyboard generation finishes (202 + Celery dispatch).
+ * Aborting `signal` stops the waiting (not the generation) with an AbortError.
+ */
+export const pollMusicVideoStoryboards = async (id, { intervalMs = 5000, maxAttempts = 360, signal } = {}) => {
+  const stopIfAsked = () => {
+    if (signal?.aborted) throw Object.assign(new Error("aborted"), { name: "AbortError" });
+  };
   for (let i = 0; i < maxAttempts; i += 1) {
+    stopIfAsked();
     const mv = await getMusicVideo(id);
+    stopIfAsked();
     if (!mv.storyboard_generating) {
       if (mv.storyboard_error) {
         throw new Error(mv.storyboard_error);

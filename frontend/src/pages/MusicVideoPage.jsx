@@ -1252,6 +1252,11 @@ const MusicVideoPage = () => {
     if (updated && updated.id !== selectedIdRef.current) return;
     setDetail(updated);
   }, []);
+  // The wait for storyboards (up to 30 minutes) belongs to the video it was
+  // started on: opening another video or leaving the page stops the waiting.
+  // The storyboards still render; the detail poll shows them.
+  const storyboardWaitRef = useRef(null);
+  useEffect(() => () => storyboardWaitRef.current?.abort(), [selectedId]);
   // The open plan has edits not yet saved (reported by PlanViewer).
   const [planDirty, setPlanDirty] = useState(false);
   // `question` is the whole "The plan has unsaved edits. … without them?" sentence.
@@ -2757,18 +2762,23 @@ const MusicVideoPage = () => {
                     }
                   }}
                   onGenerateStoryboards={async () => {
+                    storyboardWaitRef.current?.abort();
+                    const wait = new AbortController();
+                    storyboardWaitRef.current = wait;
                     try {
                       setBusy(true);
                       const dispatched = await generateMusicVideoStoryboards(detail.id);
                       if (dispatched?.task_id || dispatched?.status === "dispatched") {
-                        const updated = await pollMusicVideoStoryboards(detail.id);
+                        const updated = await pollMusicVideoStoryboards(detail.id, { signal: wait.signal });
                         showDetail(updated);
                       } else {
                         await refreshDetail(detail.id);
                       }
                     } catch (e) {
+                      if (wait.signal.aborted) return;
                       setError(formatUiError(e?.response?.data?.error) || e.message || t("musicVideo.detail.storyboardsFailed"));
                     } finally {
+                      if (storyboardWaitRef.current === wait) storyboardWaitRef.current = null;
                       setBusy(false);
                     }
                   }}
