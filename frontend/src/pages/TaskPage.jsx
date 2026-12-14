@@ -20,7 +20,7 @@ import {
   Paper,
   Snackbar,
 } from "@mui/material";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import AddIcon from "@mui/icons-material/Add";
@@ -159,12 +159,17 @@ const TaskPage = () => {
 
   const [mediaJobs, setMediaJobs] = useState([]);
 
-  // Fetch tasks
+  // Fetch tasks. Only the newest fetch may fill the list: the 10 s poll or a
+  // delayed refresh for the old project filter can answer after the chip was removed.
+  const tasksRequestRef = useRef(0);
   const fetchTasks = useCallback(async () => {
+    const mine = ++tasksRequestRef.current;
+    const stale = () => mine !== tasksRequestRef.current;
     setIsLoading(true);
     setError(null);
     try {
       const result = await getTasks(projectFilter);
+      if (stale()) return;
       if (result.error) {
         setError(result.error);
       } else {
@@ -180,12 +185,22 @@ const TaskPage = () => {
         setQueueOrder(pendingTasks.map((task) => task.id));
       }
     } catch (err) {
-      setError(err.message);
+      if (!stale()) setError(err.message);
     } finally {
-      setIsLoading(false);
-      setTasksLoaded(true);
+      if (!stale()) {
+        setIsLoading(false);
+        setTasksLoaded(true);
+      }
     }
   }, [projectFilter]);
+  // Delayed refreshes use the filter on screen when they fire.
+  const fetchTasksRef = useRef(fetchTasks);
+  useEffect(() => {
+    fetchTasksRef.current = fetchTasks;
+  }, [fetchTasks]);
+  const refreshSoon = useCallback(() => {
+    setTimeout(() => fetchTasksRef.current(), 1000);
+  }, []);
 
   // Fetch projects
   const fetchProjects = useCallback(async () => {
@@ -297,9 +312,7 @@ const TaskPage = () => {
         severity: "success",
       });
       // Refresh tasks to show updated statuses
-      setTimeout(() => {
-        fetchTasks();
-      }, 1000);
+      refreshSoon();
     } catch (err) {
       setFeedback({
         open: true,
@@ -554,9 +567,7 @@ const TaskPage = () => {
       });
 
       // Refresh tasks to show updated statuses
-      setTimeout(() => {
-        fetchTasks();
-      }, 1000);
+      refreshSoon();
     } catch (err) {
       setFeedback({
         open: true,
@@ -582,7 +593,7 @@ const TaskPage = () => {
         message: t("tasks.stop.stopped", { name: task.name || t("tasks.start.unnamed") }),
         severity: "success",
       });
-      setTimeout(fetchTasks, 1000);
+      refreshSoon();
     } catch (err) {
       setFeedback({
         open: true,

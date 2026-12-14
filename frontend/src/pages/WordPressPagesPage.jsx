@@ -214,7 +214,12 @@ function WordPressPagesPage() {
     };
   }, []);
 
+  // Each fetch takes a number and only the newest may fill the list, so a slow
+  // answer for site A cannot land under site B after a quick switch.
+  const pagesRequestRef = useRef(0);
   const fetchPages = useCallback(async () => {
+    const mine = ++pagesRequestRef.current;
+    const stale = () => mine !== pagesRequestRef.current;
     if (!selectedSite) {
       setIsLoading(false);
       setPages([]);
@@ -229,12 +234,14 @@ function WordPressPagesPage() {
         pull_status: filterStatus !== "all" ? filterStatus : undefined,
         limit: 100,
       });
+      if (stale()) return;
       if (response.success && response.data) {
         setPages(response.data.pages || []);
       } else {
         throw new Error(response.error || t("wordpress.pages.fetchFailed"));
       }
     } catch (err) {
+      if (stale()) return;
       console.error("Error fetching WordPress pages:", err);
       setError(err.message || t("wordpress.pages.loadFailed"));
       setFeedback({
@@ -243,9 +250,15 @@ function WordPressPagesPage() {
         severity: "error",
       });
     } finally {
-      setIsLoading(false);
+      if (!stale()) setIsLoading(false);
     }
   }, [selectedSite, filterStatus, filterProcessStatus]);
+  // Delayed refreshes run the fetch for the site and filters on screen when
+  // they fire, not the ones of the moment they were scheduled.
+  const fetchPagesRef = useRef(fetchPages);
+  useEffect(() => {
+    fetchPagesRef.current = fetchPages;
+  }, [fetchPages]);
 
   useEffect(() => {
     fetchSites();
@@ -289,7 +302,7 @@ function WordPressPagesPage() {
         });
         // Refresh pages after successful pull
         const timeoutId = setTimeout(() => {
-          fetchPages();
+          fetchPagesRef.current();
         }, 500);
         timeoutRefs.current.push(timeoutId);
       } else {
@@ -319,7 +332,7 @@ function WordPressPagesPage() {
         });
         // Refresh pages after a delay to show updated status
         const timeoutId = setTimeout(() => {
-          fetchPages();
+          fetchPagesRef.current();
         }, 2000);
         timeoutRefs.current.push(timeoutId);
       } else {
@@ -367,7 +380,7 @@ function WordPressPagesPage() {
         });
         // Refresh pages after queueing
         const timeoutId = setTimeout(() => {
-          fetchPages();
+          fetchPagesRef.current();
         }, 500);
         timeoutRefs.current.push(timeoutId);
       } else {
@@ -402,7 +415,7 @@ function WordPressPagesPage() {
           severity: "success",
         });
         const timeoutId = setTimeout(() => {
-          fetchPages();
+          fetchPagesRef.current();
         }, 2000);
         timeoutRefs.current.push(timeoutId);
       } else {

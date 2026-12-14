@@ -126,6 +126,21 @@ describe("TaskPage links", () => {
     expect(screen.getByTestId("where")).toHaveTextContent(/^\/tasks$/);
   });
 
+  it("a slow answer for the removed project filter does not narrow the list again", async () => {
+    const { getTasks } = await import("../../api");
+    let answerFiltered;
+    getTasks.mockImplementationOnce(() => new Promise((resolve) => { answerFiltered = resolve; }));
+    renderAt("/tasks?project_id=7");
+    const chip = await screen.findByText("Project: Launch");
+    fireEvent.click(chip.parentElement.querySelector("svg"));
+    expect(await screen.findByText("Other work")).toBeInTheDocument();
+    // The request for project 7 answers last, with only that project's task.
+    answerFiltered([TASKS[0]]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.getByText("Other work")).toBeInTheDocument();
+    expect(screen.getByText("Crawl site")).toBeInTheDocument();
+  });
+
   it("keeps the project filter it already had", async () => {
     const { getTasks } = await import("../../api");
     renderAt("/tasks?project_id=7&new=1");
