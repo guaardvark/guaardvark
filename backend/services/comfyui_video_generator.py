@@ -1659,6 +1659,30 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
                 missing.append(f"{subdir}/{name}")
         return missing
 
+    @staticmethod
+    def _ltx25_missing_message(missing: List[str]) -> str:
+        """The refusal for missing LTX-2.5 files. A missing checkpoints/ copy of
+        the audio VAE is named with where it has to go: Install adds it as a hard
+        link to the vae/ copy, and only a ComfyUI started by this backend gets
+        the symlink install_deps.sh makes at plugin start."""
+        from backend.services.video_model_registry import _comfyui_external
+        text = (f"LTX-2.5 model files missing on this machine: {', '.join(missing)}. "
+                "Click Install on the model in Manage Video Models, or transfer the "
+                "files into the ComfyUI models tree, then retry.")
+        audio = [m for m in missing if m.startswith("checkpoints/") and "audio" in m]
+        if audio:
+            name = audio[0].split("/", 1)[1]
+            if _comfyui_external():
+                text += (f" The audio VAE has to be in models/checkpoints/ as well as "
+                         f"models/vae/: put a copy or a hard link of models/vae/{name} at "
+                         f"models/checkpoints/{name} in the models folder ComfyUI reads; "
+                         "Install adds the hard link.")
+            else:
+                text += (" The audio VAE has to be reachable from models/checkpoints/: "
+                         "Install adds a hard link to the vae/ copy, and the ComfyUI plugin "
+                         "start adds a symlink when the vae/ copy exists.")
+        return text
+
     _COG_I2V_CANONICAL_SUBDIR = "checkpoints"
     _COG_I2V_LOADER_SUBDIR = "diffusion_models"
 
@@ -2680,14 +2704,8 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
                 if use_ltx25:
                     missing = self._ltx25_missing_files(model_key)
                     if missing:
-                        return result.fail(RenderErrorKind.MODEL_NOT_INSTALLED, (
-                            f"LTX-2.5 model files missing on this machine: "
-                            f"{', '.join(missing)}. Transfer or download them into "
-                            f"the ComfyUI models tree, then retry. (The audio VAE "
-                            f"must be reachable from models/checkpoints/ — a symlink "
-                            f"to ../vae/ works and is created automatically on "
-                            f"plugin start when the vae/ copy exists.)"
-                        ))
+                        return result.fail(RenderErrorKind.MODEL_NOT_INSTALLED,
+                                           self._ltx25_missing_message(missing))
                 # Distilled defaults: 8 steps, CFG=1. Don't silently inherit Cog/Wan defaults.
                 ltx_steps = render_limits.resolve_steps(
                     model_key, request.num_inference_steps, explicit=explicit_steps, family=family
