@@ -96,18 +96,36 @@ class PluginRegistry:
                 logger.debug(f"No plugin.json found in {item.name}")
         
         # Sidecars shipped by extensions (extensions/<id>/plugin/plugin.json).
+        # The id decides which start script runs and whose saved state and
+        # settings apply, so a sidecar never takes one that is registered
+        # already (a plugin in plugins/, or an earlier extension's).
         try:
             from backend import extensions as _ext
-            for plugin_dir in _ext.plugin_dirs(_ext.discover()):
+            exts = _ext.discover()
+            owner = {ext.plugin_dir: ext.id for ext in exts if ext.plugin_dir is not None}
+            for plugin_dir in _ext.plugin_dirs(exts):
+                ext_id = owner.get(plugin_dir, plugin_dir.parent.name)
                 try:
                     metadata = PluginMetadata.from_json_file(plugin_dir / 'plugin.json')
-                    self._apply_overrides(metadata)
-                    self._plugins[metadata.id] = metadata
-                    self._plugin_dirs[metadata.id] = plugin_dir
-                    discovered.append(metadata.id)
-                    logger.info(f"Discovered extension plugin: {metadata.id} ({metadata.name}) v{metadata.version}")
                 except Exception as e:
                     logger.error(f"Failed to load extension plugin from {plugin_dir}: {e}", exc_info=True)
+                    _ext.record(ext_id, "plugin", False, f"plugin/plugin.json could not be read: {e}")
+                    continue
+                holder = self._plugin_dirs.get(metadata.id)
+                if holder is not None and holder != plugin_dir:
+                    taken = (
+                        f"plugin id {metadata.id!r} is already registered from "
+                        f"{display_path(holder)}; the sidecar was not registered"
+                    )
+                    logger.error(f"extension {ext_id}: {taken}")
+                    _ext.record(ext_id, "plugin", False, taken)
+                    continue
+                self._apply_overrides(metadata)
+                self._plugins[metadata.id] = metadata
+                self._plugin_dirs[metadata.id] = plugin_dir
+                discovered.append(metadata.id)
+                _ext.record(ext_id, "plugin", True, metadata.id)
+                logger.info(f"Discovered extension plugin: {metadata.id} ({metadata.name}) v{metadata.version}")
         except Exception as e:
             logger.warning(f"Extension plugin discovery skipped: {e}")
 
