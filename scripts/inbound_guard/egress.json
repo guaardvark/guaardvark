@@ -5,14 +5,14 @@
   "paths": [
     {
       "id": "huggingface",
-      "title": "Hugging Face: model installs a person starts with Install (image Studio and upscaling models among them), and Check access",
+      "title": "Hugging Face: model installs a person starts with Install (image Studio and upscaling models among them, and an installed extension's setup: Mr. McBeak's Whisper and Piper models), and Check access",
       "hosts": ["huggingface.co", "*.huggingface.co", "hf.co", "*.hf.co"],
       "switch": {"person": true},
       "sends": "model repository names; HF_TOKEN on downloads, never on Check access"
     },
     {
       "id": "github-downloads",
-      "title": "GitHub release weights and tools a person installs (CodeFormer, facexlib, rembg, whisper.cpp; Real-ESRGAN upscaling models and the GGUF converter for Export to Ollama, from Install only)",
+      "title": "GitHub release weights and tools a person installs (CodeFormer, facexlib, rembg, whisper.cpp; Real-ESRGAN upscaling models and the GGUF converter for Export to Ollama, from Install only), and extensions a person installs from the Plugins page or `guaardvark extensions add` (git clone of the catalogued repository, and the files its setup downloads, such as Mr. McBeak's Kokoro voices)",
       "hosts": ["github.com", "*.github.com", "*.githubusercontent.com"],
       "switch": {"person": true},
       "sends": "requests for the files being installed"

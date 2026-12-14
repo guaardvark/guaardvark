@@ -59,6 +59,13 @@ def classify_changed_paths(paths: Iterable[str]) -> Dict[str, bool]:
             backend = True
         elif path.startswith("frontend/"):
             frontend = True
+        elif path.startswith("extensions/") and "/tests/" not in path:
+            # An extension is loaded at startup (blueprints, models, tasks) and
+            # its frontend/ is compiled into the web UI by a build.
+            if "/frontend/" in path:
+                frontend = True
+            else:
+                backend = True
     return {"backend_changed": backend, "frontend_changed": frontend, "deps_changed": deps}
 
 

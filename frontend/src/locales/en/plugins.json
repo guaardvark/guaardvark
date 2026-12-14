@@ -169,5 +169,16 @@
   "embeddingPath": {
     "inUse": "The indexer embeds through this plugin: {{model}}, {{dim}} dimensions, probe vector matched.",
     "notUsed": "The indexer is not using this plugin: {{reason}}"
+  },
+  "extensions": {
+    "title": "Get {{name}}",
+    "downloads": "Downloads about {{gb}} GB once, into {{checkout}}.",
+    "install": "Install",
+    "installing": "Installing…",
+    "retry": "Try again",
+    "done": "{{name}} is installed. Restart Guaardvark to finish.",
+    "failed": "Installing {{name}} failed. The reason is on its card.",
+    "needsRestart": "{{name}} is installed. Restart Guaardvark to finish (the notice at the bottom of the page has a Restart button).",
+    "log": "Full output: {{path}}"
   }
 }

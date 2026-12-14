@@ -73,6 +73,8 @@ import ComfyUILifecycleSection from '../components/settings/ComfyUILifecycleSect
 import { ComfyUpdateSection, useComfyUpdate } from '../components/plugins/ComfyUpdate';
 import { EmbeddingPathSection, PluginInstallSection } from '../components/plugins/PluginInstall';
 import { CardWorkspace } from '../components/board';
+import ExtensionCatalogCard from '../components/plugins/ExtensionCatalogCard';
+import { getExtensionsCatalog } from '../api/extensionsService';
 import { translate, useUiTranslation } from '../i18n';
 
 // ── Constants ──────────────────────────────────────────────────────────
@@ -860,6 +862,8 @@ const applyPluginsPayload = (payload, setPlugins, setLoading, setError) => {
 const PluginsPage = () => {
   const { t } = useUiTranslation();
   const [plugins, setPlugins] = useState([]);
+  // Catalogued extensions not loaded yet (Mr. McBeak): a card each to install it.
+  const [catalog, setCatalog] = useState([]);
   const [gpuVram, setGpuVram] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -1129,6 +1133,16 @@ const PluginsPage = () => {
     }
   };
 
+  const fetchCatalog = useCallback(async () => {
+    try {
+      const res = await getExtensionsCatalog();
+      setCatalog((res?.data?.extensions || []).filter((e) => e.state !== 'installed'));
+    } catch {
+      setCatalog([]); // an older backend has no catalog: no cards
+    }
+  }, []);
+  useEffect(() => { fetchCatalog(); }, [fetchCatalog]);
+
   // Every card the same size, the GPU card first.
   const cardPlace = (index) => ({
     x: (index % CARDS_PER_ROW) * CARD_COLS,
@@ -1155,6 +1169,12 @@ const PluginsPage = () => {
           showMessage={showMessage}
         />
       ),
+    })),
+    ...catalog.map((ext, index) => ({
+      id: `extension-${ext.id}`,
+      title: t('plugins.extensions.title', { name: ext.name }),
+      layout: cardPlace(plugins.length + 1 + index),
+      body: <ExtensionCatalogCard extension={ext} showMessage={showMessage} />,
     })),
   ];
 

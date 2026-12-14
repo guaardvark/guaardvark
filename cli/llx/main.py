@@ -42,6 +42,7 @@ from llx.commands.quality import quality_app
 from llx.commands.outreach import outreach_app
 from llx.commands.recipes import recipes_app
 from llx.commands.plugins import plugins_app
+from llx.commands.extensions import extensions_app
 from llx.commands.gpu import gpu_app
 from llx.commands.mcp import mcp_app
 from llx.commands.audio import audio_app
@@ -240,6 +241,7 @@ app.add_typer(quality_app, name="quality", rich_help_panel=_SYSTEM)
 app.add_typer(outreach_app, name="outreach", rich_help_panel=_AGENTS)
 app.add_typer(recipes_app, name="recipes", rich_help_panel=_KNOWLEDGE)
 app.add_typer(plugins_app, name="plugins", rich_help_panel=_SYSTEM)
+app.add_typer(extensions_app, name="extensions", rich_help_panel=_SYSTEM)
 app.add_typer(gpu_app, name="gpu", rich_help_panel=_SYSTEM)
 app.add_typer(mcp_app, name="mcp", rich_help_panel=_AGENTS)
 app.add_typer(audio_app, name="audio", rich_help_panel=_CREATE)
