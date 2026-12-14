@@ -455,9 +455,26 @@ const SETTING_DEFAULTS = {
   voiceDelivery: {},
 };
 
+// The text the songs and clips are made from, kept in this browser across visits
+// in their own entry, apart from the settings (issue #551): lyrics can be long.
+// Reset settings leaves them alone; Clear text empties the open tab's.
+const DRAFTS_PAGE = "audioFoundryDrafts";
+const DRAFT_DEFAULTS = {
+  voiceText: "",
+  fxPrompt: "",
+  songTitle: "",
+  musicGenres: [],
+  musicMoods: [],
+  musicInstruments: [],
+  musicExtra: "",
+  musicLyrics: "",
+};
+const draftList = (value) => (Array.isArray(value) ? value.filter((v) => typeof v === "string") : []);
+
 const AudioFoundryPage = () => {
   const { t, language: uiLanguage } = useUiTranslation();
   const opening = useOpeningSettings(SAVED_SETTINGS_PAGE, SETTING_DEFAULTS);
+  const drafts = useOpeningSettings(DRAFTS_PAGE, DRAFT_DEFAULTS);
   const [activeTab, setActiveTab] = useState([0, 1, 2].includes(opening.activeTab) ? opening.activeTab : 0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -470,8 +487,8 @@ const AudioFoundryPage = () => {
   const pollRef = useRef(null);
 
   // Form States
-  const [voiceText, setVoiceText] = useState("");
-  const [fxPrompt, setFxPrompt] = useState("");
+  const [voiceText, setVoiceText] = useState(drafts.voiceText);
+  const [fxPrompt, setFxPrompt] = useState(drafts.fxPrompt);
   const [duration, setDuration] = useState(opening.duration);
   const [music3Limit, setMusic3Limit] = useState(
     Number.isFinite(opening.music3Limit) ? opening.music3Limit : null,
@@ -493,10 +510,10 @@ const AudioFoundryPage = () => {
   // `musicPolish` turns on the ACE-Step 1.5 polish step (tempo, key, meter...).
   // `musicPolishing` is a separate spinner state for that call so we
   //   can show "Polishing..." distinct from the longer "Composing..." gen call.
-  const [musicGenres, setMusicGenres] = useState([]);
-  const [musicMoods, setMusicMoods] = useState([]);
-  const [musicInstruments, setMusicInstruments] = useState([]);
-  const [musicExtra, setMusicExtra] = useState("");
+  const [musicGenres, setMusicGenres] = useState(() => draftList(drafts.musicGenres));
+  const [musicMoods, setMusicMoods] = useState(() => draftList(drafts.musicMoods));
+  const [musicInstruments, setMusicInstruments] = useState(() => draftList(drafts.musicInstruments));
+  const [musicExtra, setMusicExtra] = useState(drafts.musicExtra);
   const [musicInstrumental, setMusicInstrumental] = useState(opening.musicInstrumental);
   // Music backend: the sidecar's ACE-Step v1, the sidecar's optional
   // ACE-Step 1.5, or MiniMax Music 3 through ComfyUI, which sings tagged lyrics.
@@ -509,7 +526,7 @@ const AudioFoundryPage = () => {
   const musicModelPicked = useRef(opening.restored);
   const defaultMusicModel = useRef(SETTING_DEFAULTS.musicModel);
   const [catalogChecked, setCatalogChecked] = useState(false);
-  const [musicLyrics, setMusicLyrics] = useState("");
+  const [musicLyrics, setMusicLyrics] = useState(drafts.musicLyrics);
   const [catalog, setCatalog] = useState([]);
   const [pluginInfo, setPluginInfo] = useState({ running: false, enabled: false, status: "unknown" });
   const [modelsModalOpen, setModelsModalOpen] = useState(false);
@@ -625,7 +642,7 @@ const AudioFoundryPage = () => {
   const lyricsInput = useRef(null);
   // The song's name. Sent with the song request, so the library files the
   // song under it, and used for a scheduled song's name.
-  const [songTitle, setSongTitle] = useState("");
+  const [songTitle, setSongTitle] = useState(drafts.songTitle);
   const [writing, setWriting] = useState(false);
   // The last Write lyrics: {mode, lyrics, style, title, skeleton, styleFilled}
   // as they were before it, so Undo can put them back, plus `fallback` and
@@ -657,6 +674,32 @@ const AudioFoundryPage = () => {
     },
     catalogChecked,
   );
+  useSaveSettings(DRAFTS_PAGE, {
+    voiceText, fxPrompt, songTitle, musicGenres, musicMoods, musicInstruments, musicExtra, musicLyrics,
+  });
+  // Clear text: empties the text of the open tab (kept across visits, see
+  // DRAFTS_PAGE), with what was derived from it on the Music tab.
+  const clearText = () => {
+    if (activeTab === 0) {
+      setVoiceText("");
+    } else if (activeTab === 2) {
+      setFxPrompt("");
+    } else {
+      setSongTitle("");
+      setMusicGenres([]);
+      setMusicMoods([]);
+      setMusicInstruments([]);
+      setMusicExtra("");
+      setMusicLyrics("");
+      chipsBeforeWand.current = null;
+      setRecipe(null);
+      recipeSkeleton.current = null;
+      setArrangement(null);
+      setPolished(null);
+      setLastWrite(null);
+      setWrittenLyrics(null);
+    }
+  };
   // Reset settings: back to a first visit's values; text, lyrics and tags stay.
   const resetSettings = () => {
     clearSavedSettings(SAVED_SETTINGS_PAGE);
@@ -1601,6 +1644,16 @@ const AudioFoundryPage = () => {
     return payload;
   };
 
+  // What "Cover my recording" starts from (issue #550): the style and lyrics the
+  // Music tab would send now. The cover runs on ACE-Step 1.5, so its query form.
+  const coverFields = () => {
+    const style = direct
+      ? musicExtra.trim()
+      : (arrangement?.caption?.trim() || composeAce15Query(musicGenres, musicMoods, musicInstruments, musicExtra));
+    const words = direct ? (polished ? polished.lyrics : musicLyrics) : (arrangement?.lyrics || musicLyrics);
+    return { style, lyrics: musicInstrumental ? "" : (words || "") };
+  };
+
   const scheduledSong = () => {
     const payload = musicPayload({ forLater: true });
     if (!payload) return null;
@@ -1735,7 +1788,12 @@ const AudioFoundryPage = () => {
       title={t("audio.page.title")}
       subtitle={t("audio.page.subtitle")}
       actions={
-        <ActionButton onClick={() => openModels()}>{t("audio.page.manageModels")}</ActionButton>
+        <>
+          <ActionButton onClick={clearText} disabled={loading} tooltip={t("audio.page.clearTextHelp")}>
+            {t("audio.page.clearText")}
+          </ActionButton>
+          <ActionButton onClick={() => openModels()}>{t("audio.page.manageModels")}</ActionButton>
+        </>
       }
     >
       <ResetSettingsButton onReset={resetSettings} disabled={loading} />
@@ -2764,7 +2822,7 @@ const AudioFoundryPage = () => {
                       <ScheduleRequestButton job={scheduledSong} disabled={loading} />
                     </Box>
                     {/* ACE-Step 1.5 plays a library recording again in another style. */}
-                    <CoverMyRecording onOpenModels={openModels} />
+                    <CoverMyRecording onOpenModels={openModels} musicFields={coverFields} />
                     {/* Experimental; while its switch in Settings is off, a line links there. */}
                     <SingInMyVoice
                       clips={voiceClipLibrary}
