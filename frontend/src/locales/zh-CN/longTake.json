@@ -133,6 +133,8 @@
     "generate": "根据描述生成",
     "insertBefore": "在…之前插入关键帧",
     "insertAfter": "在…之后插入关键帧",
+    "moveEarlier": "移至更早",
+    "moveLater": "移至更晚",
     "delete": "删除…"
   },
   "dialogs": {

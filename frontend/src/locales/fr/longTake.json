@@ -135,6 +135,8 @@
     "generate": "Générer à partir de la description",
     "insertBefore": "Insérer l'image clé avant…",
     "insertAfter": "Insérer l'image clé après…",
+    "moveEarlier": "Déplacer plus tôt",
+    "moveLater": "Déplacer plus tard",
     "delete": "Supprimer…"
   },
   "dialogs": {

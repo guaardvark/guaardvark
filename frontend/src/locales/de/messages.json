@@ -18,7 +18,8 @@
     "httpError": "HTTP-Fehler {{status}} - {{statusText}}",
     "unknownStatus": "Unbekannter Fehler",
     "httpErrorStatus": "HTTP-Fehler! Status: {{status}}",
-    "invalidJson": "JSON-Antwort vom Server konnte nicht verarbeitet werden."
+    "invalidJson": "JSON-Antwort vom Server konnte nicht verarbeitet werden.",
+    "backendOffline": "Das Backend von Guaardvark ist nicht erreichbar. Überprüfe, ob es läuft, und versuche es dann erneut."
   },
   "chatStop": {
     "backendUnreachable": "das Backend ist nicht erreichbar",

@@ -18,7 +18,8 @@
     "httpError": "HTTP-fout {{status}} - {{statusText}}",
     "unknownStatus": "Onbekende Fout",
     "httpErrorStatus": "HTTP-fout! Status: {{status}}",
-    "invalidJson": "JSON-antwoord van de server kon niet worden geanalyseerd."
+    "invalidJson": "JSON-antwoord van de server kon niet worden geanalyseerd.",
+    "backendOffline": "Het backend van Guaardvark is niet bereikbaar. Controleer of het draait en probeer het opnieuw."
   },
   "chatStop": {
     "backendUnreachable": "de backend is niet bereikbaar",

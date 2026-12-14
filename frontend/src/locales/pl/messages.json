@@ -18,7 +18,8 @@
     "httpError": "Błąd HTTP {{status}} - {{statusText}}",
     "unknownStatus": "Nieznany Błąd",
     "httpErrorStatus": "Błąd HTTP! Status: {{status}}",
-    "invalidJson": "Nie udało się sparsować odpowiedzi JSON z serwera."
+    "invalidJson": "Nie udało się sparsować odpowiedzi JSON z serwera.",
+    "backendOffline": "Backend Guaardvark jest nieosiągalny. Sprawdź, czy jest uruchomiony, a następnie spróbuj ponownie."
   },
   "chatStop": {
     "backendUnreachable": "backend jest nieosiągalny",
@@ -339,15 +340,15 @@
   },
   "approvals": {
     "loadFailed": "Nie można załadować oczekujących Zatwierdzeń",
+    "heldWaiting_one": "Zmiana w Kodzie czeka na Zatwierdzenie",
     "heldWaiting_few": "{{count}} zmiany w Kodzie czekają na Zatwierdzenie",
     "heldWaiting_many": "{{count}} zmiany w Kodzie czekają na Zatwierdzenie",
-    "heldWaiting_one": "Zmiana w Kodzie czeka na Zatwierdzenie",
+    "publishWaiting_one": "Publikacja czeka na Zatwierdzenie",
     "publishWaiting_few": "{{count}} publikacje czekają na Zatwierdzenie",
     "publishWaiting_many": "{{count}} publikacje czekają na Zatwierdzenie",
-    "publishWaiting_one": "Publikacja czeka na Zatwierdzenie",
+    "draftWaiting_one": "Szkic outreach oczekujący na zatwierdzenie",
     "draftWaiting_few": "{{count}} szkiców outreach oczekujących na zatwierdzenie",
-    "draftWaiting_many": "{{count}} szkiców outreach oczekujących na zatwierdzenie",
-    "draftWaiting_one": "Szkic outreach oczekujący na zatwierdzenie"
+    "draftWaiting_many": "{{count}} szkiców outreach oczekujących na zatwierdzenie"
   },
   "slash": {
     "help": "## Dostępne komendy\n\n{{commands}}",
@@ -401,14 +402,14 @@
     "sitemap": {
       "redirected": "{{url}} (przekierowane do {{finalUrl}})",
       "title": "**Mapa witryn:** {{url}}",
+      "index_one": "Indeks map witryn obejmujący {{count}} map; są wymienione, nie zostały otwarte.",
       "index_few": "Indeks map witryn obejmujący {{count}} map; są wymienione, nie zostały otwarte.",
       "index_many": "Indeks map witryn obejmujący {{count}} map; są wymienione, nie zostały otwarte.",
-      "index_one": "Indeks map witryn obejmujący {{count}} map; są wymienione, nie zostały otwarte.",
       "numberedEntryModified": "{{number}}. {{url}} (ostatnio zmodyfikowano {{lastmod}})",
       "firstOf": "Pierwsze {{shown}}:\n{{items}}",
+      "pageUrls_one": "{{count}} adres URL strony.",
       "pageUrls_few": "{{count}} adresy URL stron.",
       "pageUrls_many": "{{count}} adresy URL stron.",
-      "pageUrls_one": "{{count}} adres URL strony.",
       "depth": "głębokość {{depth}}: {{pages}}",
       "byDepth": "Według głębokości ścieżki: {{depths}}",
       "landingPages": "Strony główne (poziom górny, priorytet powyżej 0.5):",
@@ -508,9 +509,9 @@
     "activeChatModel": "aktywny model Czat",
     "judgeIsAnswerModel": "Jest to model odpowiedzi ({{model}}), więc ocenia własne odpowiedzi. Nocne uruchomienia nie wystartują.",
     "judgeNotSet": "Nie ustawiono, więc {{model}} ocenia własne odpowiedzi. Nocne uruchomienia nie wystartują.",
+    "experimentsSummary_one": "{{count}} eksperymentu · {{promoted}} promowanych",
     "experimentsSummary_few": "{{count}} eksperymentów · {{promoted}} promowanych",
-    "experimentsSummary_many": "{{count}} eksperymentów · {{promoted}} promowanych",
-    "experimentsSummary_one": "{{count}} eksperymentu · {{promoted}} promowanych"
+    "experimentsSummary_many": "{{count}} eksperymentów · {{promoted}} promowanych"
   },
   "imageModels": {
     "notInstalledSize": "{{description}} (nie zainstalowany — Instalacja pobierze ok. {{size}} GB)",
@@ -518,9 +519,9 @@
   },
   "attachment": {
     "tooLarge": "Ten obraz ma rozmiar {{size}} po zmianie rozmiaru; limit to {{limit}}. Wybierz mniejszy obraz.",
+    "totalTooLarge_one": "Ten {{count}} obraz zajmuje łącznie {{size}} po zmianie rozmiaru; limit to {{limit}}. Usuń jeden lub wybierz mniejszy obraz.",
     "totalTooLarge_few": "Te {{count}} obrazy zajmują łącznie {{size}} po zmianie rozmiaru; limit to {{limit}}. Usuń jeden lub wybierz mniejsze obrazy.",
     "totalTooLarge_many": "Te {{count}} obrazy zajmują łącznie {{size}} po zmianie rozmiaru; limit to {{limit}}. Usuń jeden lub wybierz mniejsze obrazy.",
-    "totalTooLarge_one": "Ten {{count}} obraz zajmuje łącznie {{size}} po zmianie rozmiaru; limit to {{limit}}. Usuń jeden lub wybierz mniejszy obraz.",
     "chatError": "Błąd Czat",
     "readFailed": "Nie można odczytać tego obrazu",
     "encodeFailed": "Nie można zakodować obrazu",
@@ -557,12 +558,12 @@
     "home": "Strona główna"
   },
   "droppedFiles": {
+    "folders_one": "{{count}} folder",
     "folders_few": "{{count}} foldery",
     "folders_many": "{{count}} folderów",
-    "folders_one": "{{count}} folder",
+    "files_one": "{{count}} plik",
     "files_few": "{{count}} pliki",
     "files_many": "{{count}} plików",
-    "files_one": "{{count}} plik",
     "foldersAndFiles": "{{folders}} i {{files}}",
     "leftOut": "pominięto {{items}} (ukryte, wyniki budowania lub poświadczenia)"
   },
@@ -592,24 +593,24 @@
     "promptVerbatim": "Prompt wpisany ręcznie (Verbatim prompts jest włączone w Ustawieniach)",
     "promptEnhanceOff": "Prompt wpisany ręczny (Enhance prompt jest wyłączony)",
     "promptEnhanced": "Prompt przesłany, z Twoim stylem Prompt i Motion",
+    "promptsVerbatimFirst_one": "Prompty wpisane ręcznie (Verbatim prompts jest włączone w Ustawieniach): pierwszy {{shown}} z {{count}} klipów",
     "promptsVerbatimFirst_few": "Prompty wpisane ręcznie (Verbatim prompts jest włączone w Ustawieniach): pierwsze {{shown}} z {{count}} klipów",
     "promptsVerbatimFirst_many": "Prompty wpisane ręcznie (Verbatim prompts jest włączone w Ustawieniach): pierwsze {{shown}} z {{count}} klipów",
-    "promptsVerbatimFirst_one": "Prompty wpisane ręcznie (Verbatim prompts jest włączone w Ustawieniach): pierwszy {{shown}} z {{count}} klipów",
+    "promptsVerbatimAll_one": "Prompty wpisane ręcznie (Użyj oryginalnych promptów jest włączone w Ustawieniach): {{count}} klipów, po jednym na każdy",
     "promptsVerbatimAll_few": "Prompty wpisane ręcznie (Verbatim prompts jest włączone w Ustawieniach): {{count}} klipów, po jednym",
     "promptsVerbatimAll_many": "Prompty wpisane ręcznie (Verbatim prompts jest włączone w Ustawieniach): {{count}} klipów, po jednym",
-    "promptsVerbatimAll_one": "Prompty wpisane ręcznie (Użyj oryginalnych promptów jest włączone w Ustawieniach): {{count}} klipów, po jednym na każdy",
+    "promptsEnhanceOffFirst_one": "Prompty wpisane ręcznie (Ulepszanie promptu wyłączone): pierwszy {{shown}} z {{count}} klipów",
     "promptsEnhanceOffFirst_few": "Prompty wpisane ręcznie (Ulepszaj prompt jest wyłączone): pierwsze {{shown}} z {{count}} klipów",
     "promptsEnhanceOffFirst_many": "Prompty wpisane ręcznie (Ulepszaj prompt jest wyłączone): pierwsze {{shown}} z {{count}} klipów",
-    "promptsEnhanceOffFirst_one": "Prompty wpisane ręcznie (Ulepszanie promptu wyłączone): pierwszy {{shown}} z {{count}} klipów",
+    "promptsEnhanceOffAll_one": "Prompty wpisane ręcznie (Ulepszaj prompt jest wyłączone): {{count}} klipów, po jednym na każdy",
     "promptsEnhanceOffAll_few": "Prompty wpisane ręcznie (Ulepszaj prompt jest wyłączone): {{count}} klipów, po jednym na każdy",
     "promptsEnhanceOffAll_many": "Prompty wpisane ręcznie (Ulepszaj prompt jest wyłączone): {{count}} klipów, po jednym na każdy",
-    "promptsEnhanceOffAll_one": "Prompty wpisane ręcznie (Ulepszaj prompt jest wyłączone): {{count}} klipów, po jednym na każdy",
+    "promptsEnhancedFirst_one": "Prompt przesłany: pierwszy {{shown}} z {{count}} klipów",
     "promptsEnhancedFirst_few": "Prompty przesłane: pierwsze {{shown}} z {{count}} klipów",
     "promptsEnhancedFirst_many": "Prompty przesłane: pierwsze {{shown}} z {{count}} klipów",
-    "promptsEnhancedFirst_one": "Prompt przesłany: pierwszy {{shown}} z {{count}} klipów",
+    "promptsEnhancedAll_one": "Prompt przesłany: {{count}} klip, jeden",
     "promptsEnhancedAll_few": "Prompty przesłane: {{count}} klipów, po jednym",
-    "promptsEnhancedAll_many": "Prompty przesłane: {{count}} klipów, po jednym",
-    "promptsEnhancedAll_one": "Prompt przesłany: {{count}} klip, jeden"
+    "promptsEnhancedAll_many": "Prompty przesłane: {{count}} klipów, po jednym"
   },
   "videoSteps": {
     "profileSteps": "{{label}} ({{steps}} kroków)",

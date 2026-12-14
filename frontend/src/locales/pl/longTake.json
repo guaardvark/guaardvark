@@ -57,9 +57,9 @@
   "actions": {
     "makeKeyframes": "Utwórz kluczowe klatki",
     "renderTake": "Renderuj ujęcie",
+    "keyframesNeeded_one": "1 kluczowa klatka wciąż wymaga obrazu.",
     "keyframesNeeded_few": "{{count}} kluczowych klatek wciąż wymaga obrazów.",
     "keyframesNeeded_many": "{{count}} kluczowych klatek wciąż wymaga obrazów.",
-    "keyframesNeeded_one": "1 kluczowa klatka wciąż wymaga obrazu.",
     "keyframesReady": "Każda kluczowa klatka ma swój obraz.",
     "download": "Pobierz",
     "stop": "Zatrzymaj",
@@ -102,9 +102,9 @@
     "jump": "Skok w czasie {{time}}: {{ratio}}× ruchu wokół niego",
     "join": "Połączenie kluczowych klatek w czasie {{time}}: {{ratio}}× ruchu wokół niego",
     "jumpsNone": "Znaczniki pokazują połączenia kluczowych klatek i najtrudniejsze skoki zmierzone w tym take'u. Żaden nie przekracza {{ratio}}×.",
+    "jumpsSome_one": "Znaczniki pokazują połączenia kluczowych klatek i najtrudniejsze skoki zmierzone w tym take'u. {{count}} przekracza {{ratio}}×.",
     "jumpsSome_few": "Znaczniki pokazują połączenia kluczowych klatek i najtrudniejsze skoki zmierzone w tym take'u. {{count}} przekracza {{ratio}}×.",
-    "jumpsSome_many": "Znaczniki pokazują połączenia kluczowych klatek i najtrudniejsze skoki zmierzone w tym take'u. {{count}} przekracza {{ratio}}×.",
-    "jumpsSome_one": "Znaczniki pokazują połączenia kluczowych klatek i najtrudniejsze skoki zmierzone w tym take'u. {{count}} przekracza {{ratio}}×."
+    "jumpsSome_many": "Znaczniki pokazują połączenia kluczowych klatek i najtrudniejsze skoki zmierzone w tym take'u. {{count}} przekracza {{ratio}}×."
   },
   "strip": {
     "empty": "Zaplanuj ujęcie lub wybierz istniejące, aby zobaczyć jego klatki kluczowe.",
@@ -137,6 +137,8 @@
     "generate": "Generuj z opisu",
     "insertBefore": "Wstaw klatkę kluczową przed…",
     "insertAfter": "Wstaw kluczowy klatkę po…",
+    "moveEarlier": "Przenieś wcześniej",
+    "moveLater": "Przenieś później",
     "delete": "Usuń…"
   },
   "dialogs": {

@@ -18,7 +18,8 @@
     "httpError": "HTTP エラー {{status}} - {{statusText}}",
     "unknownStatus": "不明なエラー",
     "httpErrorStatus": "HTTP エラー！ステータス: {{status}}",
-    "invalidJson": "サーバーからの JSON レスポンスの解析に失敗しました。"
+    "invalidJson": "サーバーからの JSON レスポンスの解析に失敗しました。",
+    "backendOffline": "Guaardvarkのバックエンドに接続できません。起動しているか確認してから、もう一度お試しください。"
   },
   "chatStop": {
     "backendUnreachable": "バックエンドに接続できません",

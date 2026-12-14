@@ -18,7 +18,8 @@
     "httpError": "Erro HTTP {{status}} - {{statusText}}",
     "unknownStatus": "Erro Desconhecido",
     "httpErrorStatus": "Erro HTTP! Status: {{status}}",
-    "invalidJson": "Falha ao processar a resposta JSON do servidor."
+    "invalidJson": "Falha ao processar a resposta JSON do servidor.",
+    "backendOffline": "O backend do Guaardvark não está acessível. Verifique se ele está em execução e tente novamente."
   },
   "chatStop": {
     "backendUnreachable": "o backend não está acessível",

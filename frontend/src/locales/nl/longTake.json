@@ -135,6 +135,8 @@
     "generate": "Genereren vanuit beschrijving",
     "insertBefore": "Keyframe invoegen voor…",
     "insertAfter": "Keyframe invoegen na…",
+    "moveEarlier": "Eerder plaatsen",
+    "moveLater": "Later plaatsen",
     "delete": "Verwijderen…"
   },
   "dialogs": {

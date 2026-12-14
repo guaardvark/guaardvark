@@ -18,7 +18,8 @@
     "httpError": "HTTP 오류 {{status}} - {{statusText}}",
     "unknownStatus": "알 수 없는 오류",
     "httpErrorStatus": "HTTP 오류! 상태: {{status}}",
-    "invalidJson": "서버의 JSON 응답을 파싱하는 데 실패했습니다."
+    "invalidJson": "서버의 JSON 응답을 파싱하는 데 실패했습니다.",
+    "backendOffline": "Guaardvark 백엔드에 연결할 수 없습니다. 실행 중인지 확인한 후 다시 시도해 주세요."
   },
   "chatStop": {
     "backendUnreachable": "백엔드에 연결할 수 없습니다.",

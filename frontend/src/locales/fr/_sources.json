@@ -1856,6 +1856,14 @@
       "en": "2a990186c78b",
       "out": "dd0bfa7fc3e3"
     },
+    "page.clearText": {
+      "en": "1913553f11b1",
+      "out": "886db20315e7"
+    },
+    "page.clearTextHelp": {
+      "en": "9bf15f040ba4",
+      "out": "38ec6c06317d"
+    },
     "page.plugin": {
       "en": "8dc208f8ebe8",
       "out": "8dc208f8ebe8"
@@ -1931,6 +1939,14 @@
     "page.createCard": {
       "en": "6e157c5da441",
       "out": "1a6861723c69"
+    },
+    "page.downloadMissing": {
+      "en": "defd86637db4",
+      "out": "40b8414587b7"
+    },
+    "page.downloadFailed": {
+      "en": "74a01f3f7e5c",
+      "out": "32750f6e36f7"
     },
     "voice.title": {
       "en": "247a05e1fb92",
@@ -2010,6 +2026,82 @@
     },
     "voice.speaksInLanguageDefault": {
       "en": "c3ed4c8c7a75"
+    },
+    "voice.scriptCount": {
+      "en": "f6b8f2b71119",
+      "out": "7e3041bb299a"
+    },
+    "voice.scriptCountPauses": {
+      "en": "a9eb16953b63",
+      "out": "5b2128cff0d9"
+    },
+    "voice.chatterboxModel": {
+      "en": "d2fd5322bf25",
+      "out": "4b70d9542856"
+    },
+    "voice.modelStandard": {
+      "en": "2dfa66079d9b",
+      "out": "2dfa66079d9b"
+    },
+    "voice.modelStandardHelp": {
+      "en": "31aec35b68db",
+      "out": "559da86b0bc8"
+    },
+    "voice.modelTurbo": {
+      "en": "c6f941d9e8ec",
+      "out": "c6f941d9e8ec"
+    },
+    "voice.modelTurboHelp": {
+      "en": "a9c901b4db2c",
+      "out": "9a10bf2c289b"
+    },
+    "voice.installTurbo": {
+      "en": "9dbab98acc62",
+      "out": "fe28a211ff98"
+    },
+    "voice.emotion": {
+      "en": "8c7310f38877",
+      "out": "84ec54aa4a76"
+    },
+    "voice.fineTune": {
+      "en": "e6fbd1b72e31",
+      "out": "9c14f8a66ce5"
+    },
+    "voice.intensity": {
+      "en": "3991d2ac4e5f",
+      "out": "ae92827d00f8"
+    },
+    "voice.intensityHelp": {
+      "en": "900a808c488a",
+      "out": "94427c456954"
+    },
+    "voice.pace": {
+      "en": "20b73dd3a5e3",
+      "out": "a20a840131f2"
+    },
+    "voice.paceHelp": {
+      "en": "6ef1130428a5",
+      "out": "fa2c8d943c17"
+    },
+    "voice.variation": {
+      "en": "665954b1f01a",
+      "out": "665954b1f01a"
+    },
+    "voice.variationHelp": {
+      "en": "9c2f573a3e36",
+      "out": "0831d85f2a5d"
+    },
+    "voice.seed": {
+      "en": "32fe9f5bda70",
+      "out": "24ffb3949ff0"
+    },
+    "voice.seedHelp": {
+      "en": "448402d55fca",
+      "out": "c277da143c77"
+    },
+    "voice.resetDelivery": {
+      "en": "150438fc6acf",
+      "out": "6d362f1ee515"
     },
     "music.title": {
       "en": "a5bfc01270b2",
@@ -2162,6 +2254,18 @@
     "music.instrumentalOnly": {
       "en": "110a94e062aa",
       "out": "7237a340b69a"
+    },
+    "music.fileFormat": {
+      "en": "361a82465491",
+      "out": "271d3d373c1e"
+    },
+    "music.formatWavHelp": {
+      "en": "762a933bd125",
+      "out": "73dc1e1a6a03"
+    },
+    "music.formatMp3Help": {
+      "en": "2d8662708347",
+      "out": "df1dd33534be"
     },
     "music.model": {
       "en": "edbcb09ca670",
@@ -2321,8 +2425,8 @@
       "out": "879d6b169db9"
     },
     "music.songTitleHelp": {
-      "en": "03eb267c1af0",
-      "out": "4dc765abdbd9"
+      "en": "996747b957e5",
+      "out": "feca7529d09a"
     },
     "music.writeLyrics": {
       "en": "a72688fef440",
@@ -2504,6 +2608,26 @@
       "en": "dc672fc60d05",
       "out": "9aabb88e9735"
     },
+    "monitor.emotion": {
+      "en": "8c7310f38877",
+      "out": "84ec54aa4a76"
+    },
+    "monitor.delivery": {
+      "en": "4497c7b3e71b",
+      "out": "cb32790ab9ce"
+    },
+    "monitor.pauses": {
+      "en": "ef75c76b946e",
+      "out": "ef75c76b946e"
+    },
+    "monitor.model": {
+      "en": "68c2cc7f0cea",
+      "out": "9853170f16b4"
+    },
+    "monitor.useVoiceSeed": {
+      "en": "151ab4a32834",
+      "out": "d5bab5cda4f2"
+    },
     "consent.fallbackStatement": {
       "en": "ff640ed882b6",
       "out": "6d0cf1397603"
@@ -2623,6 +2747,10 @@
     "player.download": {
       "en": "a479c9c34e87",
       "out": "b332d06dcdd0"
+    },
+    "player.cannotPlay": {
+      "en": "fc3a8bf6b50b",
+      "out": "ba69436c8031"
     },
     "myVoices.title": {
       "en": "fe40db65ad7d",
@@ -2809,6 +2937,10 @@
       "en": "7315ef3ae7d3",
       "out": "5af2de75da9f"
     },
+    "sing.offHint": {
+      "en": "c9bf87534e7f",
+      "out": "4cc5731265dd"
+    },
     "sing.button": {
       "en": "381640117155",
       "out": "e2c0bea64411"
@@ -2924,6 +3056,382 @@
     "sing.stages.working": {
       "en": "3b4dfc971393",
       "out": "bc9b533a4353"
+    },
+    "voiceMarkup.toolbarTitle": {
+      "en": "dc5466840af8",
+      "out": "23bf8730a363"
+    },
+    "voiceMarkup.guideButton": {
+      "en": "ddefbbcdd596",
+      "out": "e7eb1b47e1df"
+    },
+    "voiceMarkup.pauses": {
+      "en": "ef75c76b946e",
+      "out": "ef75c76b946e"
+    },
+    "voiceMarkup.emotions": {
+      "en": "741ff7426e63",
+      "out": "ba755f52c26e"
+    },
+    "voiceMarkup.reactions": {
+      "en": "16d1d6a2b02c",
+      "out": "e5d139e9695c"
+    },
+    "voiceMarkup.wrapHint": {
+      "en": "8118624183e9",
+      "out": "5841b79923d1"
+    },
+    "voiceMarkup.emotionsOffHint": {
+      "en": "6ee8c7db26ef",
+      "out": "c85eb2317b5e"
+    },
+    "voiceMarkup.reactionsTurboHint": {
+      "en": "73cebb74b871",
+      "out": "d5ec0bbbd5bb"
+    },
+    "voiceMarkup.reactionsOffHint": {
+      "en": "fcc493fe22e6",
+      "out": "f451380b15f4"
+    },
+    "voiceMarkup.guideTitle": {
+      "en": "cab0a7feb006",
+      "out": "e6711c2ff00a"
+    },
+    "voiceMarkup.guideIntro": {
+      "en": "4b486f24b629",
+      "out": "2bc4135eb53a"
+    },
+    "voiceMarkup.pausesTitle": {
+      "en": "ef75c76b946e",
+      "out": "ef75c76b946e"
+    },
+    "voiceMarkup.pauseTag": {
+      "en": "b95daca6ed43",
+      "out": "353e78deb6f2"
+    },
+    "voiceMarkup.blankLine": {
+      "en": "32e87a863a15",
+      "out": "7853e0900da9"
+    },
+    "voiceMarkup.punctuation": {
+      "en": "800d488de992",
+      "out": "ad9b5c889d8d"
+    },
+    "voiceMarkup.emotionsTitle": {
+      "en": "e28a8c238c4b",
+      "out": "2835b7fb0ba3"
+    },
+    "voiceMarkup.emotionsIntro": {
+      "en": "9433bf7ad901",
+      "out": "d41e8e9a1b1a"
+    },
+    "voiceMarkup.colTag": {
+      "en": "982963c1c41c",
+      "out": "8d6c6068ec15"
+    },
+    "voiceMarkup.colAlso": {
+      "en": "630df194c5b1",
+      "out": "20251d6613af"
+    },
+    "voiceMarkup.colValues": {
+      "en": "4497c7b3e71b",
+      "out": "cb32790ab9ce"
+    },
+    "voiceMarkup.colFeel": {
+      "en": "3dff2c9b2485",
+      "out": "92e5a97f3a60"
+    },
+    "voiceMarkup.fineTitle": {
+      "en": "e1eb98d0c25f",
+      "out": "778bdc5a41ed"
+    },
+    "voiceMarkup.intensityTag": {
+      "en": "67ec78d2e3c6",
+      "out": "5f7691f318f0"
+    },
+    "voiceMarkup.paceTag": {
+      "en": "80fcb9aca961",
+      "out": "0ebb9691a844"
+    },
+    "voiceMarkup.temperatureTag": {
+      "en": "ee643fe70295",
+      "out": "340dd8b8e6c4"
+    },
+    "voiceMarkup.escapeTag": {
+      "en": "e5ffcf14aebc",
+      "out": "aaaab143419e"
+    },
+    "voiceMarkup.reactionsTitle": {
+      "en": "47eb29b8d983",
+      "out": "c214cd17bb1d"
+    },
+    "voiceMarkup.reactionsIntro": {
+      "en": "9841923ec3f7",
+      "out": "c12c654c97fc"
+    },
+    "voiceMarkup.enginesTitle": {
+      "en": "178643ef4db8",
+      "out": "8bb84009b7b6"
+    },
+    "voiceMarkup.colFeature": {
+      "en": "3d221e822859",
+      "out": "ba775dbd5ff9"
+    },
+    "voiceMarkup.colStandard": {
+      "en": "e0f6b0a75269",
+      "out": "26ac21b683ba"
+    },
+    "voiceMarkup.colTurbo": {
+      "en": "b50a93db8c4e",
+      "out": "b50a93db8c4e"
+    },
+    "voiceMarkup.colKokoro": {
+      "en": "d5bb2ecfc811",
+      "out": "d5bb2ecfc811"
+    },
+    "voiceMarkup.rowPauses": {
+      "en": "c22160d84178",
+      "out": "953110c24add"
+    },
+    "voiceMarkup.rowEmotions": {
+      "en": "12a92840d470",
+      "out": "c417ae7d4e06"
+    },
+    "voiceMarkup.rowReactions": {
+      "en": "16d1d6a2b02c",
+      "out": "e5d139e9695c"
+    },
+    "voiceMarkup.used": {
+      "en": "02c0e4a1da64",
+      "out": "084a5e540e86"
+    },
+    "voiceMarkup.leftOut": {
+      "en": "4c31f625adcd",
+      "out": "1483ccd43fa5"
+    },
+    "voiceMarkup.exampleTitle": {
+      "en": "22e088c94c6f",
+      "out": "01e235005fca"
+    },
+    "voiceMarkup.copy": {
+      "en": "af74f7c5362a",
+      "out": "cdd28e1a6954"
+    },
+    "voiceMarkup.copied": {
+      "en": "8e3df45a49db",
+      "out": "b3ae01521622"
+    },
+    "voiceMarkup.useExample": {
+      "en": "cb3272dfb46c",
+      "out": "d69a0def01ac"
+    },
+    "voiceMarkup.tipsTitle": {
+      "en": "680c23f3deda",
+      "out": "f9f0a262082a"
+    },
+    "voiceMarkup.tipClip": {
+      "en": "dc064867472c",
+      "out": "3085b5c900c2"
+    },
+    "voiceMarkup.tipChunks": {
+      "en": "95f85ecb231e",
+      "out": "9301fd7f461c"
+    },
+    "voiceMarkup.tipSeed": {
+      "en": "5a86512aa185",
+      "out": "6bfc94556203"
+    },
+    "voiceMarkup.close": {
+      "en": "bbfa773e5a63",
+      "out": "5ab4ec640d65"
+    },
+    "voiceMarkup.emotion.neutral": {
+      "en": "4bd291394543",
+      "out": "8984c07550ff"
+    },
+    "voiceMarkup.emotion.narration": {
+      "en": "8ca626830c17",
+      "out": "8ca626830c17"
+    },
+    "voiceMarkup.emotion.warm": {
+      "en": "63e49827e493",
+      "out": "dc07a40655d4"
+    },
+    "voiceMarkup.emotion.calm": {
+      "en": "7930bf9fc20b",
+      "out": "1d1dd164af4c"
+    },
+    "voiceMarkup.emotion.flat": {
+      "en": "79c9e13ab7d5",
+      "out": "054b67e5fc58"
+    },
+    "voiceMarkup.emotion.sad": {
+      "en": "8057f8b2a5a3",
+      "out": "d7d0c6721624"
+    },
+    "voiceMarkup.emotion.happy": {
+      "en": "be31a86c982d",
+      "out": "851c6edb4a21"
+    },
+    "voiceMarkup.emotion.emphatic": {
+      "en": "ed455cc09ea2",
+      "out": "26c8f7b64026"
+    },
+    "voiceMarkup.emotion.dramatic": {
+      "en": "03d0bc883613",
+      "out": "23a5d4c26056"
+    },
+    "voiceMarkup.emotion.angry": {
+      "en": "b67409495468",
+      "out": "68f62ba6fe69"
+    },
+    "voiceMarkup.emotion.yell": {
+      "en": "11dcedb9cd16",
+      "out": "7b0a166d7788"
+    },
+    "voiceMarkup.feel.neutral": {
+      "en": "750b7305f9b2",
+      "out": "743312dbdf1e"
+    },
+    "voiceMarkup.feel.narration": {
+      "en": "58c6600c9ed6",
+      "out": "b89d22c83a0c"
+    },
+    "voiceMarkup.feel.warm": {
+      "en": "39648f6d7353",
+      "out": "cd4282a4e90e"
+    },
+    "voiceMarkup.feel.calm": {
+      "en": "a33d9358ff12",
+      "out": "37af289bfda5"
+    },
+    "voiceMarkup.feel.flat": {
+      "en": "34f6f591ccd7",
+      "out": "b79d1486e571"
+    },
+    "voiceMarkup.feel.sad": {
+      "en": "2c0baaa20bcf",
+      "out": "787e166741a4"
+    },
+    "voiceMarkup.feel.happy": {
+      "en": "ce7b5fa5f9e2",
+      "out": "65a72c285775"
+    },
+    "voiceMarkup.feel.emphatic": {
+      "en": "d34de4ef18af",
+      "out": "0d8349ff30f8"
+    },
+    "voiceMarkup.feel.dramatic": {
+      "en": "b932fdeeb0b3",
+      "out": "f8803eb998dc"
+    },
+    "voiceMarkup.feel.angry": {
+      "en": "c509fb08e806",
+      "out": "208c9f115a49"
+    },
+    "voiceMarkup.feel.yell": {
+      "en": "313055aa51f1",
+      "out": "b5960ec9d2fb"
+    },
+    "cover.button": {
+      "en": "8b243af5073f",
+      "out": "b1fe5240f294"
+    },
+    "cover.buttonRunning": {
+      "en": "a6cd740ccbe6",
+      "out": "922e75f71f40"
+    },
+    "cover.buttonTooltip": {
+      "en": "3c544ce3bedc",
+      "out": "6b44eacf9671"
+    },
+    "cover.title": {
+      "en": "8b243af5073f",
+      "out": "b1fe5240f294"
+    },
+    "cover.help": {
+      "en": "8285253d824d",
+      "out": "a6dc2fd441af"
+    },
+    "cover.recording": {
+      "en": "7501697c6e52",
+      "out": "a2ed64efc7cc"
+    },
+    "cover.noRecording": {
+      "en": "408afa75c75f",
+      "out": "7ec15d91531f"
+    },
+    "cover.choose": {
+      "en": "8aab30c64004",
+      "out": "b4581a8c6771"
+    },
+    "cover.chooseAnother": {
+      "en": "49adb486e24a",
+      "out": "35b48c77b244"
+    },
+    "cover.pickerTitle": {
+      "en": "4580bff6a58f",
+      "out": "2796f46069c6"
+    },
+    "cover.caption": {
+      "en": "99a0efc6cfd8",
+      "out": "99a0efc6cfd8"
+    },
+    "cover.captionPlaceholder": {
+      "en": "cf6ace574e3b",
+      "out": "416dc87c21b3"
+    },
+    "cover.lyrics": {
+      "en": "8670cb1f9e94",
+      "out": "858d84b50af6"
+    },
+    "cover.lyricsHelp": {
+      "en": "7f28e5f0fbbd",
+      "out": "c13894e194a0"
+    },
+    "cover.strength": {
+      "en": "46cf6f34cebc",
+      "out": "ae67b189a9f2"
+    },
+    "cover.markLoose": {
+      "en": "8b7715d72e01",
+      "out": "07d25cec5a4c"
+    },
+    "cover.markClose": {
+      "en": "59269ff109ac",
+      "out": "8e043bc691c8"
+    },
+    "cover.close": {
+      "en": "bbfa773e5a63",
+      "out": "5ab4ec640d65"
+    },
+    "cover.working": {
+      "en": "644057cee1c4",
+      "out": "a5e35efeab3b"
+    },
+    "cover.failed": {
+      "en": "09c9cb8c7ba1",
+      "out": "21b7e4f73203"
+    },
+    "cover.resultPlayer": {
+      "en": "8b656a5dd9d5",
+      "out": "a0a582efbc5d"
+    },
+    "cover.saved": {
+      "en": "cea368743cba",
+      "out": "e2e58d72b137"
+    },
+    "cover.cancel": {
+      "en": "77dfd2135f4d",
+      "out": "49ba3292420c"
+    },
+    "cover.again": {
+      "en": "cac303d72c49",
+      "out": "40325fd51d86"
+    },
+    "cover.start": {
+      "en": "8b656a5dd9d5",
+      "out": "1c56710b73fa"
     }
   },
   "autoresearch": {
@@ -24604,6 +25112,14 @@
       "en": "24c784b79a19",
       "out": "e210fa00385e"
     },
+    "menu.moveEarlier": {
+      "en": "07dd6f321e97",
+      "out": "c7a79996165c"
+    },
+    "menu.moveLater": {
+      "en": "bb4c848fa4dc",
+      "out": "ed1fe05df836"
+    },
     "menu.delete": {
       "en": "2695739497bb",
       "out": "7cbfb1230191"
@@ -24845,6 +25361,10 @@
     "api.invalidJson": {
       "en": "673a3cb52a44",
       "out": "f92f655fc2c3"
+    },
+    "api.backendOffline": {
+      "en": "92f36496b35f",
+      "out": "523bc03b3f65"
     },
     "chatStop.backendUnreachable": {
       "en": "12db9c46bdb6",

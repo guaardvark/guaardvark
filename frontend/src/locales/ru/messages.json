@@ -18,7 +18,8 @@
     "httpError": "HTTP ошибка {{status}} - {{statusText}}",
     "unknownStatus": "Неизвестная ошибка",
     "httpErrorStatus": "HTTP ошибка! Статус: {{status}}",
-    "invalidJson": "Не удалось обработать JSON-ответ от сервера."
+    "invalidJson": "Не удалось обработать JSON-ответ от сервера.",
+    "backendOffline": "Бэкенд Guaardvark недоступен. Проверьте, запущен ли он, и попробуйте снова."
   },
   "chatStop": {
     "backendUnreachable": "бэкэнд недоступен",
@@ -339,15 +340,15 @@
   },
   "approvals": {
     "loadFailed": "Не удалось загрузить ожидающие Одобрения",
+    "heldWaiting_one": "Изменение Кода ожидает одобрения",
     "heldWaiting_few": "{{count}} изменения Кода ожидают одобрения",
     "heldWaiting_many": "{{count}} изменения Кода ожидают одобрения",
-    "heldWaiting_one": "Изменение Кода ожидает одобрения",
+    "publishWaiting_one": "Публикация ожидает одобрения",
     "publishWaiting_few": "{{count}} публикации ожидают одобрения",
     "publishWaiting_many": "{{count}} публикации ожидают одобрения",
-    "publishWaiting_one": "Публикация ожидает одобрения",
+    "draftWaiting_one": "Черновик Охвата ждет одобрения",
     "draftWaiting_few": "{{count}} черновика Охвата ждут одобрения",
-    "draftWaiting_many": "{{count}} черновиков Охвата ждут одобрения",
-    "draftWaiting_one": "Черновик Охвата ждет одобрения"
+    "draftWaiting_many": "{{count}} черновиков Охвата ждут одобрения"
   },
   "slash": {
     "help": "## Доступные команды\n\n{{commands}}",
@@ -401,14 +402,14 @@
     "sitemap": {
       "redirected": "{{url}} (перенаправлено на {{finalUrl}})",
       "title": "**Карта сайта:** {{url}}",
+      "index_one": "Индекс карт сайта, содержащий {{count}} карту(ы); они перечислены, но не открыты.",
       "index_few": "Индекс карт сайта, содержащий {{count}} карту(ы); они перечислены, но не открыты.",
       "index_many": "Индекс карт сайта, содержащий {{count}} карту(ы); они перечислены, но не открыты.",
-      "index_one": "Индекс карт сайта, содержащий {{count}} карту(ы); они перечислены, но не открыты.",
       "numberedEntryModified": "{{number}}. {{url}} (изменено {{lastmod}})",
       "firstOf": "Первые {{shown}}:\n{{items}}",
+      "pageUrls_one": "{{count}} URL страницы.",
       "pageUrls_few": "{{count}} URL страницы.",
       "pageUrls_many": "{{count}} URL страницы.",
-      "pageUrls_one": "{{count}} URL страницы.",
       "depth": "глубина {{depth}}: {{pages}}",
       "byDepth": "По глубине пути: {{depths}}",
       "landingPages": "Главные страницы (верхний уровень, приоритет выше 0.5):",
@@ -508,9 +509,9 @@
     "activeChatModel": "активная модель для Чата",
     "judgeIsAnswerModel": "Это модель ответов ({{model}}), поэтому она оценивает свои собственные ответы. Ночные запуски не будут начаты.",
     "judgeNotSet": "Не установлено, поэтому {{model}} оценивает свои собственные ответы. Ночные запуски не будут начаты.",
+    "experimentsSummary_one": "{{count}} эксперимент · {{promoted}} продвинутых",
     "experimentsSummary_few": "{{count}} экспериментов · {{promoted}} продвинутых",
-    "experimentsSummary_many": "{{count}} экспериментов · {{promoted}} продвинутых",
-    "experimentsSummary_one": "{{count}} эксперимент · {{promoted}} продвинутых"
+    "experimentsSummary_many": "{{count}} экспериментов · {{promoted}} продвинутых"
   },
   "imageModels": {
     "notInstalledSize": "{{description}} (не установлена — установка займет ~{{size}} ГБ)",
@@ -518,9 +519,9 @@
   },
   "attachment": {
     "tooLarge": "Это изображение размером {{size}} после изменения размера; лимит составляет {{limit}}. Выберите изображение поменьше.",
+    "totalTooLarge_one": "Это {{count}} изображение весит {{size}} после изменения размера; лимит — {{limit}}. Удалите его или выберите файл меньшего размера.",
     "totalTooLarge_few": "Эти {{count}} изображения в сумме весят {{size}} после изменения размера; лимит — {{limit}}. Удалите одно или выберите файлы меньшего размера.",
     "totalTooLarge_many": "Эти {{count}} изображения в сумме весят {{size}} после изменения размера; лимит — {{limit}}. Удалите одно или выберите файлы меньшего размера.",
-    "totalTooLarge_one": "Это {{count}} изображение весит {{size}} после изменения размера; лимит — {{limit}}. Удалите его или выберите файл меньшего размера.",
     "chatError": "Ошибка Чат",
     "readFailed": "Не удалось прочитать это изображение",
     "encodeFailed": "Не удалось закодировать изображение",
@@ -557,12 +558,12 @@
     "home": "Главная"
   },
   "droppedFiles": {
+    "folders_one": "{{count}} папка",
     "folders_few": "{{count}} папки",
     "folders_many": "{{count}} папок",
-    "folders_one": "{{count}} папка",
+    "files_one": "{{count}} файл",
     "files_few": "{{count}} файла",
     "files_many": "{{count}} файлов",
-    "files_one": "{{count}} файл",
     "foldersAndFiles": "{{folders}} и {{files}}",
     "leftOut": "исключено {{items}} (скрытые, результаты сборки или учетные данные)"
   },
@@ -592,24 +593,24 @@
     "promptVerbatim": "Промпт как введен (в Настройках включено «Дословные промпты»)",
     "promptEnhanceOff": "Промпт как введен (улучшение промпта выключено)",
     "promptEnhanced": "Промпт отправлен как есть, с вашим стилем и динамикой (Motion)",
+    "promptsVerbatimFirst_one": "Промпты как введены (в Настройках включено «Дословные промпты»): первый {{shown}} из {{count}} клипов",
     "promptsVerbatimFirst_few": "Промпты как введены (в Настройках включено «Дословные промпты»): первые {{shown}} из {{count}} клипов",
     "promptsVerbatimFirst_many": "Промпты как введены (в Настройках включено «Дословные промпты»): первые {{shown}} из {{count}} клипов",
-    "promptsVerbatimFirst_one": "Промпты как введены (в Настройках включено «Дословные промпты»): первый {{shown}} из {{count}} клипов",
+    "promptsVerbatimAll_one": "Промпты как введено (Verbatim prompts включен в Настройках): {{count}} клипа, по одному на каждый",
     "promptsVerbatimAll_few": "Промпты как введены (в Настройках включено «Дословные промпты»): {{count}} клипов, по одному на каждый",
     "promptsVerbatimAll_many": "Промпты как введены (в Настройках включено «Дословные промпты»): {{count}} клипов, по одному на каждый",
-    "promptsVerbatimAll_one": "Промпты как введено (Verbatim prompts включен в Настройках): {{count}} клипа, по одному на каждый",
+    "promptsEnhanceOffFirst_one": "Промпты как введено (Улучшение выключено): первый {{shown}} из {{count}} клипов",
     "promptsEnhanceOffFirst_few": "Промпты как введено (Enhance prompt выключен): первые {{shown}} из {{count}} клипов",
     "promptsEnhanceOffFirst_many": "Промпты как введено (Enhance prompt выключен): первые {{shown}} из {{count}} клипов",
-    "promptsEnhanceOffFirst_one": "Промпты как введено (Улучшение выключено): первый {{shown}} из {{count}} клипов",
+    "promptsEnhanceOffAll_one": "Промпты как введено (Enhance prompt выключен): {{count}} клип, по одному на каждый",
     "promptsEnhanceOffAll_few": "Промпты как введено (Enhance prompt выключен): {{count}} клипов, по одному на каждый",
     "promptsEnhanceOffAll_many": "Промпты как введено (Enhance prompt выключен): {{count}} клипов, по одному на каждый",
-    "promptsEnhanceOffAll_one": "Промпты как введено (Enhance prompt выключен): {{count}} клип, по одному на каждый",
+    "promptsEnhancedFirst_one": "Промпт отправлен как есть: первый {{shown}} из {{count}} клипов",
     "promptsEnhancedFirst_few": "Промпты отправлены как есть: первые {{shown}} из {{count}} клипов",
     "promptsEnhancedFirst_many": "Промпты отправлены как есть: первые {{shown}} из {{count}} клипов",
-    "promptsEnhancedFirst_one": "Промпт отправлен как есть: первый {{shown}} из {{count}} клипов",
+    "promptsEnhancedAll_one": "Промпт отправлен как есть: {{count}} клип, один",
     "promptsEnhancedAll_few": "Промпты отправлены как есть: {{count}} клипов, по одному каждому",
-    "promptsEnhancedAll_many": "Промпты отправлены как есть: {{count}} клипов, по одному каждому",
-    "promptsEnhancedAll_one": "Промпт отправлен как есть: {{count}} клип, один"
+    "promptsEnhancedAll_many": "Промпты отправлены как есть: {{count}} клипов, по одному каждому"
   },
   "videoSteps": {
     "profileSteps": "{{label}} ({{steps}} шагов)",

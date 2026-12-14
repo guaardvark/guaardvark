@@ -133,6 +133,8 @@
     "generate": "설명에서 생성",
     "insertBefore": "앞에 키프레임 삽입…",
     "insertAfter": "뒤에 키프레임 삽입…",
+    "moveEarlier": "앞으로 이동",
+    "moveLater": "뒤로 이동",
     "delete": "삭제…"
   },
   "dialogs": {

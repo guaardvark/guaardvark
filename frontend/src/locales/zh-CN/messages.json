@@ -18,7 +18,8 @@
     "httpError": "HTTP 错误 {{status}} - {{statusText}}",
     "unknownStatus": "未知错误",
     "httpErrorStatus": "HTTP 错误！状态：{{status}}",
-    "invalidJson": "无法解析来自服务器的 JSON 响应。"
+    "invalidJson": "无法解析来自服务器的 JSON 响应。",
+    "backendOffline": "无法连接到 Guaardvark 后端。请检查其是否正在运行，然后重试。"
   },
   "chatStop": {
     "backendUnreachable": "后端不可达",

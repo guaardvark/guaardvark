@@ -133,6 +133,8 @@
     "generate": "説明から生成",
     "insertBefore": "前にキーフレームを挿入…",
     "insertAfter": "後にキーフレームを挿入…",
+    "moveEarlier": "前に移動",
+    "moveLater": "後に移動",
     "delete": "削除…"
   },
   "dialogs": {
