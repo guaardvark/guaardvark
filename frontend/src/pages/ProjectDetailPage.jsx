@@ -5,7 +5,7 @@
 // - Ensured consistent padding and tab styling.
 // WARNING: Visual/UX changes to this file are forbidden without explicit written approval from the project maintainer.
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Box,
@@ -202,6 +202,23 @@ const ProjectDetailPage = () => {
   const { t } = useUiTranslation();
   const { projectId } = useParams();
   const navigate = useNavigate();
+  // Delayed follow-ups (back to Projects after a delete, a document refresh)
+  // are cleared on leaving, so they cannot pull the person back from elsewhere.
+  const timersRef = useRef(new Set());
+  const later = useCallback((fn, ms) => {
+    const id = setTimeout(() => {
+      timersRef.current.delete(id);
+      fn();
+    }, ms);
+    timersRef.current.add(id);
+  }, []);
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      timers.forEach(clearTimeout);
+      timers.clear();
+    };
+  }, []);
   const _theme = useTheme();
   const { showMessage } = useSnackbar();
   const { activeModel, isLoadingModel, modelError } = useStatus();
@@ -470,7 +487,7 @@ const ProjectDetailPage = () => {
           severity: "success",
           open: true,
         });
-        setTimeout(() => navigate("/projects"), 1500);
+        later(() => navigate("/projects"), 1500);
       } catch (err) {
         showMessage(t("projects.detail.deleteError", { error: err.message }), "error");
       } finally {
@@ -588,7 +605,7 @@ const ProjectDetailPage = () => {
         severity: "success",
         open: true,
       });
-      setTimeout(fetchDocuments, 3000); // Give some time for status to potentially update
+      later(fetchDocuments, 3000); // Give some time for status to potentially update
     } catch (err) {
       setFeedback({
         message: t("projects.detail.indexError", { error: err.message }),
