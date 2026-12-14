@@ -12,6 +12,7 @@ named in GATED_LOOPS do not run under pytest (see _LOOP_GATE), and the agent
 display is never started or stopped (see _is_display_command).
 """
 import errno
+import ipaddress
 import json
 import os
 import re
@@ -179,7 +180,8 @@ subprocess.Popen.__init__ = _gated_popen_init
 # This covers Python sockets in the test process. A child process, or a client
 # written in C, is not seen here.
 
-_LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1", "0.0.0.0", "::", "::ffff:127.0.0.1"}
+_LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1", "0.0.0.0", "::", "::ffff:127.0.0.1",
+                "localhost.localdomain", "ip6-localhost", "ip6-loopback"}
 _SERVICE_URL_SETTINGS = {
     "REDIS_URL": "Redis", "CELERY_BROKER_URL": "Redis", "CELERY_RESULT_BACKEND": "Redis",
     "OLLAMA_BASE_URL": "Ollama", "OLLAMA_URL": "Ollama", "GUAARDVARK_COMFYUI_URL": "ComfyUI",
@@ -354,13 +356,60 @@ class _ServiceGate:
 _SERVICE_GATE = _ServiceGate()
 
 
+def _own_names_and_addresses():
+    """This machine's own host name and interface addresses. A service that
+    listens on every interface (the backend and the web UI do by default)
+    answers on each of them, not only on 127.0.0.1."""
+    found = set()
+    try:
+        name = socket.gethostname().lower()
+        found.update({name, name.split(".", 1)[0]})
+    except OSError:
+        pass
+    try:
+        import psutil
+
+        for addresses in psutil.net_if_addrs().values():
+            for entry in addresses:
+                if entry.family in (socket.AF_INET, socket.AF_INET6) and entry.address:
+                    found.add(entry.address.split("%", 1)[0].lower())
+    except Exception:  # noqa: BLE001 - without psutil the loopback rules below still hold
+        pass
+    found.discard("")
+    return frozenset(found)
+
+
+_OWN_HOSTS = _own_names_and_addresses()
+
+
+def _is_this_machine(host) -> bool:
+    """True when ``host`` reaches this machine: a loopback name, any loopback
+    address (all of 127.0.0.0/8; Debian and Ubuntu map the machine's own name
+    to 127.0.1.1), the unspecified address, one of its interface addresses,
+    or the IPv4-mapped form of any of those."""
+    if isinstance(host, bytes):
+        host = host.decode("ascii", "replace")
+    text = str(host).strip().lower().rstrip(".")
+    # An empty host in a socket address is this machine too.
+    if not text or text in _LOCAL_HOSTS or text in _OWN_HOSTS or text.endswith(".localhost"):
+        return True
+    try:
+        address = ipaddress.ip_address(text.split("%", 1)[0])
+    except ValueError:
+        return False
+    mapped = getattr(address, "ipv4_mapped", None)
+    if mapped is not None:
+        address = mapped
+    return address.is_loopback or address.is_unspecified or str(address) in _OWN_HOSTS
+
+
 def _refused_service(address):
     """The name of the local service ``address`` belongs to when the run may
     not reach it, else None."""
     if _SERVICE_GATE.allowed or not isinstance(address, tuple) or len(address) < 2:
         return None
     name = LOCAL_SERVICE_PORTS.get(address[1])
-    if name is None or str(address[0]).lower() not in _LOCAL_HOSTS:
+    if name is None or not _is_this_machine(address[0]):
         return None
     if name == "Ollama" and os.environ.get("GUAARDVARK_TEST_LIVE_OLLAMA") == "1":
         return None
