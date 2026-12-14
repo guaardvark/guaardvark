@@ -47,6 +47,27 @@
     "withdrawn": "Retiré : {{name}}",
     "checkedByYou": "{{name}} (vérifié par vous)"
   },
+  "installCounter": {
+    "label": "Compter cette installation",
+    "help": "Désactivé tant que vous ne l'activez pas. Activé, Guaardvark signale une fois par jour à {{host}} que cette installation existe : un identifiant aléatoire créé sur cette machine, la version de Guaardvark, le système d'exploitation et le type d'installation. C'est tout le message, affiché ci-dessous exactement tel qu'il est envoyé. Rien de vos conversations, fichiers, modèles ou prompts n'est envoyé. L'accès réseau doit être réglé sur Internet. Le désactiver l'arrête aussitôt ; Oublier demande en plus au serveur d'effacer les comptages de cette installation.",
+    "chip": "Compter cette installation",
+    "chipTooltip": "Activé : un petit message par jour, affiché ci-dessous. Désactivé : rien n'est envoyé.",
+    "whatIsSent": "Ce qui est envoyé, exactement :",
+    "idLater": "L'identifiant est créé sur cette machine quand vous activez le comptage.",
+    "forget": "Oublier",
+    "forgetTooltip": "Désactiver le comptage et demander au serveur d'effacer les comptages de cette installation",
+    "notSaved": "Le compteur d'installation n'a pas été enregistré",
+    "outcome": {
+      "counted": "Comptée pour aujourd'hui",
+      "already_counted": "Déjà comptée aujourd'hui",
+      "off": "Le comptage est désactivé",
+      "refused": "Rien n'a été envoyé : l'accès réseau ou une protection réseau n'autorise pas {{host}}",
+      "network_error": "Impossible de joindre {{host}}. Réessayez plus tard.",
+      "server_error": "{{host}} a répondu par une erreur",
+      "forgotten": "Oubliée : le serveur a effacé les comptages de cette installation",
+      "nothing_to_forget": "Cette installation n'a jamais été comptée"
+    }
+  },
   "tips": {
     "label": "Conseils",
     "help": "Une petite carte « Saviez-vous ? » en bas à gauche, au maximum une par visite, sur une fonctionnalité de l'interface. Enregistré dans ce navigateur.",

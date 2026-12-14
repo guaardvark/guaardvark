@@ -48,6 +48,27 @@
     "withdrawn": "Wycofano: {{name}}",
     "checkedByYou": "{{name}} (sprawdzone przez Ciebie)"
   },
+  "installCounter": {
+    "label": "Licz tę instalację",
+    "help": "Wyłączone, dopóki tego nie włączysz. Po włączeniu Guaardvark raz dziennie informuje {{host}}, że ta instalacja istnieje: wysyła losowy identyfikator utworzony na tym komputerze, wersję Guaardvark, system operacyjny i rodzaj instalacji. To cała wiadomość, pokazana poniżej dokładnie tak, jak jest wysyłana. Nic z Twoich czatów, plików, modeli ani promptów nie jest wysyłane. Dostęp do sieci musi być ustawiony na Internet. Wyłączenie natychmiast to zatrzymuje; Zapomnij dodatkowo prosi serwer o usunięcie zliczeń tej instalacji.",
+    "chip": "Licz tę instalację",
+    "chipTooltip": "Włączone: jedna mała wiadomość dziennie, pokazana poniżej. Wyłączone: nic nie jest wysyłane.",
+    "whatIsSent": "Co dokładnie jest wysyłane:",
+    "idLater": "Identyfikator powstaje na tym komputerze, gdy włączysz liczenie.",
+    "forget": "Zapomnij",
+    "forgetTooltip": "Wyłącz liczenie i poproś serwer o usunięcie zliczeń tej instalacji",
+    "notSaved": "Nie zapisano licznika instalacji",
+    "outcome": {
+      "counted": "Policzona na dziś",
+      "already_counted": "Dziś już policzona",
+      "off": "Liczenie jest wyłączone",
+      "refused": "Nic nie wysłano: Dostęp do sieci lub ochrona sieci nie zezwala na {{host}}",
+      "network_error": "Nie udało się połączyć z {{host}}. Spróbuj później.",
+      "server_error": "{{host}} odpowiedział błędem",
+      "forgotten": "Zapomniano: serwer usunął zliczenia tej instalacji",
+      "nothing_to_forget": "Ta instalacja nigdy nie była liczona"
+    }
+  },
   "tips": {
     "label": "Wskazówki",
     "help": "Krótka karta „Czy wiesz, że” w lewym dolnym rogu, maksymalnie jedna na wizytę, dotycząca funkcji interfejsu. Zapisane w tej przeglądarce.",

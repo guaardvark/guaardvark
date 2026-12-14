@@ -31,6 +31,13 @@
       "sends": "one request for this project's newest release and a git fetch of that one tag; a fixed user agent, nothing about the install"
     },
     {
+      "id": "install-count",
+      "title": "Install counter: Settings → Data → Count this install. Off unless a person turns it on; when on, at most one count a day from an hourly check, plus one when it is turned on, and Forget asks for this install's counts to be deleted. Refused while Network Access is below Internet or an outbound policy refuses the host",
+      "hosts": ["count.guaardvark.com"],
+      "switch": {"setting": "install_counter_enabled"},
+      "sends": "a random id made on this machine when counting is turned on, the Guaardvark version, the OS family (linux, macos, windows) and the install kind (native, docker, wsl); a fixed user agent, nothing about chats, files, models or prompts"
+    },
+    {
       "id": "installer",
       "title": "Installer and dependency reconcile (install.sh, start.sh, plugin install; start-docker.sh image pulls). System packages come through the machine's own package manager (apt, Homebrew), from the sources it is configured with",
       "hosts": ["pypi.org", "files.pythonhosted.org", "download.pytorch.org", "download-r2.pytorch.org", "registry.npmjs.org", "nodejs.org", "astral.sh", "ollama.com", "registry.ollama.ai", "github.com", "registry-1.docker.io", "auth.docker.io", "production.cloudflare.docker.com"],

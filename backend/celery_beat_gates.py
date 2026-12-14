@@ -125,6 +125,11 @@ def context_page_store_gate() -> bool:
     return _flag("context_page_store")
 
 
+def install_counter_gate() -> bool:
+    """Settings → Data → Count this install (services/install_counter). Off unless a person turned it on."""
+    return _flag("install_counter_enabled")
+
+
 def interconnector_client_gate() -> bool:
     """This node is an enabled Interconnector *client* with a master URL."""
     raw = _read_setting("interconnector_config")
@@ -150,6 +155,7 @@ GATES: Dict[str, Callable[[], bool]] = {
     "interconnector_client": interconnector_client_gate,
     "scheduled_publishes": scheduled_publishes_gate,
     "context_page_store": context_page_store_gate,
+    "install_counter": install_counter_gate,
 }
 
 

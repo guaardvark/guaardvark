@@ -47,6 +47,27 @@
     "withdrawn": "Revocato: {{name}}",
     "checkedByYou": "{{name}} (controllato da te)"
   },
+  "installCounter": {
+    "label": "Conta questa installazione",
+    "help": "Disattivato finché non lo attivi. Quando è attivo, Guaardvark comunica a {{host}} una volta al giorno che questa installazione esiste: un id casuale creato su questo computer, la versione di Guaardvark, il sistema operativo e il tipo di installazione. È tutto il messaggio, mostrato qui sotto esattamente come viene inviato. Non viene inviato nulla delle tue chat, dei file, dei modelli o dei prompt. Serve l'Accesso alla rete impostato su Internet. Disattivarlo lo ferma subito; Dimentica chiede anche al server di cancellare i conteggi di questa installazione.",
+    "chip": "Conta questa installazione",
+    "chipTooltip": "Attivo: un piccolo messaggio al giorno, mostrato qui sotto. Disattivo: non viene inviato nulla.",
+    "whatIsSent": "Cosa viene inviato, esattamente:",
+    "idLater": "L'id viene creato su questo computer quando attivi il conteggio.",
+    "forget": "Dimentica",
+    "forgetTooltip": "Disattiva il conteggio e chiedi al server di cancellare i conteggi di questa installazione",
+    "notSaved": "Il contatore delle installazioni non è stato salvato",
+    "outcome": {
+      "counted": "Contata per oggi",
+      "already_counted": "Già contata oggi",
+      "off": "Il conteggio è disattivato",
+      "refused": "Niente inviato: l'Accesso alla rete o una protezione di rete non consente {{host}}",
+      "network_error": "Impossibile raggiungere {{host}}. Riprova più tardi.",
+      "server_error": "{{host}} ha risposto con un errore",
+      "forgotten": "Dimenticata: il server ha cancellato i conteggi di questa installazione",
+      "nothing_to_forget": "Questa installazione non è mai stata contata"
+    }
+  },
   "tips": {
     "label": "Suggerimenti",
     "help": "Una breve scheda \"Sapevi che\" in basso a sinistra, al massimo una per visita, su qualcosa che l'interfaccia può fare. Salvata in questo browser.",

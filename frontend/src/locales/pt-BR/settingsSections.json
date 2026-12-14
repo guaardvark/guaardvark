@@ -47,6 +47,27 @@
     "withdrawn": "Retirado: {{name}}",
     "checkedByYou": "{{name}} (verificado por você)"
   },
+  "installCounter": {
+    "label": "Contar esta instalação",
+    "help": "Desligado até você ligar. Quando está ligado, o Guaardvark avisa {{host}} uma vez por dia que esta instalação existe: um id aleatório criado nesta máquina, a versão do Guaardvark, o sistema operacional e o tipo de instalação. Essa é a mensagem inteira, mostrada abaixo exatamente como é enviada. Nada das suas conversas, arquivos, modelos ou prompts é enviado. É preciso deixar o Acesso à rede em Internet. Desligar para na hora; Esquecer também pede ao servidor que apague as contagens desta instalação.",
+    "chip": "Contar esta instalação",
+    "chipTooltip": "Ligado: uma mensagem pequena por dia, mostrada abaixo. Desligado: nada é enviado.",
+    "whatIsSent": "O que é enviado, exatamente:",
+    "idLater": "O id é criado nesta máquina quando você liga a contagem.",
+    "forget": "Esquecer",
+    "forgetTooltip": "Desligar a contagem e pedir ao servidor que apague as contagens desta instalação",
+    "notSaved": "O contador de instalação não foi salvo",
+    "outcome": {
+      "counted": "Contada hoje",
+      "already_counted": "Já contada hoje",
+      "off": "A contagem está desligada",
+      "refused": "Nada enviado: o Acesso à rede ou uma proteção de rede não permite {{host}}",
+      "network_error": "Não foi possível alcançar {{host}}. Tente mais tarde.",
+      "server_error": "{{host}} respondeu com um erro",
+      "forgotten": "Esquecida: o servidor apagou as contagens desta instalação",
+      "nothing_to_forget": "Esta instalação nunca foi contada"
+    }
+  },
   "tips": {
     "label": "Dicas",
     "help": "Um pequeno cartão \"Você sabia\" no canto inferior esquerdo, no máximo um por visita, sobre algo que a interface pode fazer. Salvo neste navegador.",

@@ -47,6 +47,27 @@
     "withdrawn": "Withdrawn: {{name}}",
     "checkedByYou": "{{name}} (checked by you)"
   },
+  "installCounter": {
+    "label": "Count this install",
+    "help": "Off unless you turn it on. When it is on, Guaardvark tells {{host}} once a day that this install exists: a random id made on this machine, the Guaardvark version, the operating system and the install type. That is the whole message, shown below exactly as it is sent. Nothing about your chats, files, models or prompts is sent. It needs Network Access set to Internet. Turning it off stops it at once; Forget also asks the server to delete this install's counts.",
+    "chip": "Count this install",
+    "chipTooltip": "On: one small message a day, shown below. Off: nothing is sent.",
+    "whatIsSent": "What is sent, exactly:",
+    "idLater": "The id is made on this machine when you turn counting on.",
+    "forget": "Forget",
+    "forgetTooltip": "Turn counting off and ask the server to delete this install's counts",
+    "notSaved": "The install counter was not saved",
+    "outcome": {
+      "counted": "Counted for today",
+      "already_counted": "Already counted today",
+      "off": "Counting is off",
+      "refused": "Nothing sent: Network Access or a network guard does not allow {{host}}",
+      "network_error": "Couldn't reach {{host}}. Try again later.",
+      "server_error": "{{host}} answered with an error",
+      "forgotten": "Forgotten: the server deleted this install's counts",
+      "nothing_to_forget": "This install was never counted"
+    }
+  },
   "tips": {
     "label": "Tips",
     "help": "A short “Did you know” card at the bottom left, at most one per visit, about something the interface can do. Saved in this browser.",

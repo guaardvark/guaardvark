@@ -47,6 +47,27 @@
     "withdrawn": "Zurückgezogen: {{name}}",
     "checkedByYou": "{{name}} (von dir geprüft)"
   },
+  "installCounter": {
+    "label": "Diese Installation zählen",
+    "help": "Aus, bis Sie es einschalten. Eingeschaltet meldet Guaardvark einmal am Tag an {{host}}, dass diese Installation existiert: eine zufällige ID, die auf diesem Rechner erzeugt wird, die Guaardvark-Version, das Betriebssystem und die Installationsart. Das ist die ganze Nachricht, unten genau so gezeigt, wie sie gesendet wird. Nichts über Ihre Chats, Dateien, Modelle oder Prompts wird gesendet. Dafür muss der Netzwerkzugriff auf Internet stehen. Ausschalten beendet es sofort; Vergessen bittet den Server außerdem, die Zählungen dieser Installation zu löschen.",
+    "chip": "Diese Installation zählen",
+    "chipTooltip": "An: eine kleine Nachricht am Tag, unten gezeigt. Aus: es wird nichts gesendet.",
+    "whatIsSent": "Was genau gesendet wird:",
+    "idLater": "Die ID wird auf diesem Rechner erzeugt, wenn Sie das Zählen einschalten.",
+    "forget": "Vergessen",
+    "forgetTooltip": "Zählen ausschalten und den Server bitten, die Zählungen dieser Installation zu löschen",
+    "notSaved": "Der Installationszähler wurde nicht gespeichert",
+    "outcome": {
+      "counted": "Für heute gezählt",
+      "already_counted": "Heute schon gezählt",
+      "off": "Zählen ist aus",
+      "refused": "Nichts gesendet: Der Netzwerkzugriff oder ein Netzwerkschutz lässt {{host}} nicht zu",
+      "network_error": "{{host}} war nicht erreichbar. Versuchen Sie es später noch einmal.",
+      "server_error": "{{host}} hat mit einem Fehler geantwortet",
+      "forgotten": "Vergessen: Der Server hat die Zählungen dieser Installation gelöscht",
+      "nothing_to_forget": "Diese Installation wurde nie gezählt"
+    }
+  },
   "tips": {
     "label": "Tipps",
     "help": "Kurze Tipps zu Funktionen der Oberfläche unten links, höchstens einmal pro Besuch. Wird in diesem Browser gespeichert.",

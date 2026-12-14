@@ -46,6 +46,27 @@
     "withdrawn": "已撤回：{{name}}",
     "checkedByYou": "{{name}}（由您确认）"
   },
+  "installCounter": {
+    "label": "统计此安装",
+    "help": "在您开启之前一直关闭。开启后，Guaardvark 每天向 {{host}} 报告一次此安装存在：一个在本机生成的随机 ID、Guaardvark 版本、操作系统和安装类型。这就是全部内容，下方按发送时的原样显示。您的聊天、文件、模型或提示词都不会发送。需要将网络访问设为“互联网”。关闭后立即停止；“忘记”还会请服务器删除此安装的统计记录。",
+    "chip": "统计此安装",
+    "chipTooltip": "开启：每天发送一条下方所示的小消息。关闭：不发送任何内容。",
+    "whatIsSent": "发送的确切内容：",
+    "idLater": "开启统计时，ID 会在本机生成。",
+    "forget": "忘记",
+    "forgetTooltip": "关闭统计并请服务器删除此安装的统计记录",
+    "notSaved": "安装统计设置未保存",
+    "outcome": {
+      "counted": "今日已统计",
+      "already_counted": "今天已经统计过",
+      "off": "统计已关闭",
+      "refused": "未发送：网络访问或网络防护不允许连接 {{host}}",
+      "network_error": "无法连接 {{host}}，请稍后再试。",
+      "server_error": "{{host}} 返回了错误",
+      "forgotten": "已忘记：服务器已删除此安装的统计记录",
+      "nothing_to_forget": "此安装从未被统计"
+    }
+  },
   "tips": {
     "label": "提示",
     "help": "位于左下角的一个简短“您知道吗”卡片，每次访问最多显示一个，介绍界面可执行的功能。保存在当前浏览器中。",

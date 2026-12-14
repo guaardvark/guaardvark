@@ -567,6 +567,17 @@ def create_celery_app():
         logger.warning(f"Could not import page store tasks: {e}")
 
     try:
+        from backend.tasks.install_counter_tasks import install_counter_tick  # noqa: F401
+        celery_app.conf.beat_schedule['install-counter-tick'] = {
+            'task': 'install_counter.tick',
+            'schedule': 3600.0,  # hourly; sends at most once a day
+            'options': {'queue': 'default'},
+        }
+        gate_beat_entries(celery_app, {'install-counter-tick': 'install_counter'})
+    except ImportError as e:
+        logger.warning(f"Could not import install counter task: {e}")
+
+    try:
         from backend.tasks.memory_maintenance_tasks import cleanup_old_session_memory  # noqa: F401
         logger.info("Memory maintenance tasks imported successfully")
     except ImportError as e:

@@ -93,6 +93,7 @@ PURPOSE_ACTIONS: Dict[str, str] = {
     "website-crawl": "crawl that website",
     "indexing": "send pages to Google",
     "discord": "connect to Discord",
+    "install-count": "count this install",
 }
 
 

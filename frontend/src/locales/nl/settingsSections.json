@@ -47,6 +47,27 @@
     "withdrawn": "Introkken: {{name}}",
     "checkedByYou": "{{name}} (gecontroleerd door jou)"
   },
+  "installCounter": {
+    "label": "Deze installatie tellen",
+    "help": "Uit tot u het aanzet. Als het aan staat, meldt Guaardvark één keer per dag aan {{host}} dat deze installatie bestaat: een willekeurige id die op deze computer wordt gemaakt, de Guaardvark-versie, het besturingssysteem en het soort installatie. Dat is het hele bericht, hieronder precies zo getoond als het wordt verzonden. Er wordt niets over uw chats, bestanden, modellen of prompts verzonden. Netwerktoegang moet op Internet staan. Uitzetten stopt het meteen; Vergeten vraagt de server ook de tellingen van deze installatie te verwijderen.",
+    "chip": "Deze installatie tellen",
+    "chipTooltip": "Aan: één klein bericht per dag, hieronder getoond. Uit: er wordt niets verzonden.",
+    "whatIsSent": "Wat er precies wordt verzonden:",
+    "idLater": "De id wordt op deze computer gemaakt wanneer u het tellen aanzet.",
+    "forget": "Vergeten",
+    "forgetTooltip": "Tellen uitzetten en de server vragen de tellingen van deze installatie te verwijderen",
+    "notSaved": "De installatieteller is niet opgeslagen",
+    "outcome": {
+      "counted": "Geteld voor vandaag",
+      "already_counted": "Vandaag al geteld",
+      "off": "Tellen staat uit",
+      "refused": "Niets verzonden: Netwerktoegang of een netwerkbewaking staat {{host}} niet toe",
+      "network_error": "{{host}} was niet bereikbaar. Probeer het later opnieuw.",
+      "server_error": "{{host}} antwoordde met een fout",
+      "forgotten": "Vergeten: de server heeft de tellingen van deze installatie verwijderd",
+      "nothing_to_forget": "Deze installatie is nooit geteld"
+    }
+  },
   "tips": {
     "label": "Tips",
     "help": "Een korte „Wist je dat”-kaart linksonder, maximaal één per bezoek, over iets wat de interface kan. Opgeslagen in deze browser.",

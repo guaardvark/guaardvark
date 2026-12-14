@@ -47,6 +47,27 @@
     "withdrawn": "Retirado: {{name}}",
     "checkedByYou": "{{name}} (verificado por ti)"
   },
+  "installCounter": {
+    "label": "Contar esta instalación",
+    "help": "Desactivado hasta que lo actives. Cuando está activado, Guaardvark avisa a {{host}} una vez al día de que esta instalación existe: un identificador aleatorio creado en este equipo, la versión de Guaardvark, el sistema operativo y el tipo de instalación. Ese es el mensaje completo, que se muestra abajo tal como se envía. No se envía nada de tus chats, archivos, modelos ni prompts. Necesita el Acceso a la red en Internet. Al desactivarlo se detiene en el acto; Olvidar además pide al servidor que borre los recuentos de esta instalación.",
+    "chip": "Contar esta instalación",
+    "chipTooltip": "Activado: un mensaje pequeño al día, el que se muestra abajo. Desactivado: no se envía nada.",
+    "whatIsSent": "Lo que se envía, exactamente:",
+    "idLater": "El identificador se crea en este equipo cuando activas el recuento.",
+    "forget": "Olvidar",
+    "forgetTooltip": "Desactivar el recuento y pedir al servidor que borre los recuentos de esta instalación",
+    "notSaved": "No se guardó el contador de instalación",
+    "outcome": {
+      "counted": "Contada por hoy",
+      "already_counted": "Ya se contó hoy",
+      "off": "El recuento está desactivado",
+      "refused": "No se envió nada: el Acceso a la red o una protección de red no permite {{host}}",
+      "network_error": "No se pudo llegar a {{host}}. Inténtalo más tarde.",
+      "server_error": "{{host}} respondió con un error",
+      "forgotten": "Olvidada: el servidor borró los recuentos de esta instalación",
+      "nothing_to_forget": "Esta instalación nunca se contó"
+    }
+  },
   "tips": {
     "label": "Consejos",
     "help": "Una tarjeta corta de «¿Sabías que?» en la parte inferior izquierda, como máximo una por visita, sobre algo que la interfaz puede hacer. Guardado en este navegador.",

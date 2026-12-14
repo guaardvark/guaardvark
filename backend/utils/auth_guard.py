@@ -536,6 +536,8 @@ MUTATION_PROTECTED_PREFIXES = (
     '/api/settings/commercial_safe_models',
     # Switching the inbound guard off, or approving a change it held, lets code in.
     '/api/settings/inbound_guard',
+    # Turning the install counter on starts a daily request to guaardvark.com.
+    '/api/settings/install_counter',
     # Checking for an update contacts GitHub; installing one replaces the code
     # and restarts Guaardvark. Reading the update status stays open.
     '/api/update/',

@@ -591,6 +591,35 @@ def revoke_commercial_license_route():
     return success_response(_commercial_safe_payload())
 
 
+@settings_bp.route("/install_counter", methods=["GET"])
+def get_install_counter_route():
+    """The opt-in install counter (services/install_counter.py): the switch, the
+    last outcome and the exact body a count sends."""
+    from backend.services import install_counter
+
+    return success_response(install_counter.status())
+
+
+@settings_bp.route("/install_counter", methods=["POST"])
+def set_install_counter_route():
+    """Turn counting on (today's count is sent at once) or off. Body: {"enabled": true} or false."""
+    payload = request.get_json(silent=True) or {}
+    enabled = payload.get("enabled")
+    if not isinstance(enabled, bool):
+        return error_response('Send {"enabled": true} or false.', status_code=400)
+    from backend.services import install_counter
+
+    return success_response(install_counter.set_enabled(enabled))
+
+
+@settings_bp.route("/install_counter/forget", methods=["POST"])
+def forget_install_counter_route():
+    """Turn counting off and ask the server to delete this install's counts. Takes no body."""
+    from backend.services import install_counter
+
+    return success_response(install_counter.forget())
+
+
 @settings_bp.route("/llm_debug", methods=["GET"])
 def get_llm_debug():
     enabled = False

@@ -313,6 +313,7 @@ The Audio Foundry plugin runs three audio backends with shared GPU arbitration, 
 > Every outbound path Guaardvark has is declared in one file, [`egress.json`](scripts/inbound_guard/egress.json), and each stays off until a setting or a person turns it on. Posts, voice clones and Guaardvark's fixes to its own code wait for your yes. Release tags are signed with hardware keys, and the installer checks the signature before it runs anything.
 
 - **Local by default.** Your data, models, LoRAs and generated media stay on your machine unless you choose to send them. Every outbound path is declared in [`scripts/inbound_guard/egress.json`](scripts/inbound_guard/egress.json) and is off until a setting or a person turns it on: models download when you install one or first use one that isn't on disk, and web access is a switch in Settings, off by default.
+- **Counting is yours to turn on.** Settings → Data → Count this install is off unless you switch it on. When on, it sends one message a day to count.guaardvark.com: a random id made on your machine, the Guaardvark version, the OS family and the install kind (native, Docker or WSL), shown in Settings exactly as sent. Nothing about your chats, files, models or prompts. Forget asks for this install's counts to be deleted.
 - **Works offline.** With models downloaded, chat, RAG, agents and generation run without internet, and the Swarm has a dedicated Flight Mode.
 - **Approvals.** Nothing posts and no held code lands without a person: outreach drafts and posts to your accounts wait on the Outreach page, held code changes on the Self-Improvement page.
 - **What a chat model can reach.** Python and JavaScript the model writes run with no network (inside a bubblewrap network namespace on Linux; where none can be made they do not run) unless Web access and its "+ Code it runs" option are both on in Settings → Chat; turning Web access off, or the kill switch, turns that option off too. Web fetches go only to sites named in the chat or returned by a search made in it. A self-edit that names an outside host, imports a hosted AI client or turns off TLS checks shows an approval card every time.
@@ -656,7 +657,7 @@ More: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [agent mental model](docs/
 ## FAQ
 
 **Does Guaardvark send my data anywhere?**
-No, not unless you turn something on. Models run locally, and every outbound path (model downloads, web search, posting, the Discord bot, a remote Ollama) is declared in [`egress.json`](scripts/inbound_guard/egress.json) and stays off until a setting or a person starts it.
+No, not unless you turn something on. Models run locally, and every outbound path (model downloads, web search, posting, the Discord bot, a remote Ollama) is declared in [`egress.json`](scripts/inbound_guard/egress.json) and stays off until a setting or a person starts it. That includes the optional install counter, which sends only a random id, the version, the OS family and the install kind once a day, and only after you turn it on.
 
 **Does it work offline?**
 Yes, once the models you use are downloaded. Only features that reach other services by design, such as web search, posting and the Discord bot, need a connection.

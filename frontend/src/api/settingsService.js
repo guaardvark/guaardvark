@@ -1107,3 +1107,40 @@ export const setContextCards = async (changes) => {
   if (typeof data === "object" && data !== null && data.error) throw new Error(data.error);
   return data?.data ?? data;
 };
+
+// The opt-in install counter (backend/services/install_counter.py): off unless a person turns it on.
+// Each call answers with the switch, the last outcome and the exact body a count sends; the two
+// POSTs add `result`, what that press did.
+export const getInstallCounter = async () => {
+  try {
+    const response = await fetch(`${BASE_URL}/settings/install_counter`);
+    return await handleResponse(response);
+  } catch (err) {
+    console.error("settingsService: Error getting the install counter:", err.message);
+    return { error: err.message };
+  }
+};
+
+export const setInstallCounter = async (enabled) => {
+  try {
+    const response = await fetch(`${BASE_URL}/settings/install_counter`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled: !!enabled }),
+    });
+    return await handleResponse(response);
+  } catch (err) {
+    console.error("settingsService: Error setting the install counter:", err.message);
+    return { error: err.message };
+  }
+};
+
+export const forgetInstallCounter = async () => {
+  try {
+    const response = await fetch(`${BASE_URL}/settings/install_counter/forget`, { method: "POST" });
+    return await handleResponse(response);
+  } catch (err) {
+    console.error("settingsService: Error forgetting the install counter:", err.message);
+    return { error: err.message };
+  }
+};
