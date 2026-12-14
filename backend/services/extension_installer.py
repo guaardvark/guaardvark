@@ -86,7 +86,7 @@ def _catalog() -> Dict[str, CatalogEntry]:
                      "recognition and voices, one wake word per assistant. Adds the Voice "
                      "Team page and a Mr. McBeak card here."),
         repo="https://github.com/guaardvark/mr-mcbeak.git",
-        ref="ca96adee4c6d45b16ef284396be6a5f988e6c0d3",
+        ref="7e372ab610bd240c8ce1fee27c9b45d32468776a",
         subdir="guaardvark",
         checkout_dir=Path(os.environ.get("MCBEAK_HOME") or (Path.home() / "mr-mcbeak")),
         setup=("bash", "setup.sh"),
