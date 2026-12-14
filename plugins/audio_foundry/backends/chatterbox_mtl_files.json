@@ -73,6 +73,7 @@
       "file_details_source": "dicta-1.0.int8.onnx: dicta-onnx's model-files-v1.0 release, which publishes the size (GitHub API) but no digest; the sha256 was computed from a download on 2026-11-29. tokenizer.json: dicta-il/dictabert-large-char-menaked at the pinned revision, a plain git blob whose id (34c051b1) matched the Hugging Face API. dicta-onnx would fetch it at load (Tokenizer.from_pretrained), so Install puts it here instead.",
       "license": {
         "name": "CC BY 4.0 (model)",
+        "spdx": "CC-BY-4.0",
         "url": "https://huggingface.co/dicta-il/dictabert-large-char-menaked",
         "note": "Dicta's dictabert-large-char-menaked, CC BY 4.0, as dicta-onnx's int8 ONNX export. The dicta-onnx package publishes no license of its own."
       },

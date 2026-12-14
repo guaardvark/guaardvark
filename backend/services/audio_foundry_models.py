@@ -397,7 +397,9 @@ def _chatterbox_pack_rows() -> List[Dict[str, Any]]:
             + f"{pack['download_mb']} MB download."
         ),
         "group": "voice",
-        "license": pack["license"]["name"],
+        # The SPDX id when the pack records one, so model_license can read it;
+        # otherwise the license's name.
+        "license": pack["license"].get("spdx") or pack["license"]["name"],
         "hf_repo": None,
         "probe_file": None,
         "language_pack": pack_id,
