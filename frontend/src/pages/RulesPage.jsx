@@ -5,7 +5,7 @@
 // - Three types: COMMAND (blue), SYSTEM (red), PROMPT (orange) with solid backgrounds
 // WARNING: Visual/UX changes to this file are forbidden without explicit written approval from the project maintainer.
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
   Box,
   Typography,
@@ -196,10 +196,16 @@ const RulesPage = () => {
     [levelFilter],
   );
 
+  // Each load and load-more takes a number; only the newest may change the
+  // list, so a slow "All" answer cannot land under the LEARNED filter.
+  const rulesRequestRef = useRef(0);
+
   // Reload every page shown so far (after a save, delete or link change the
   // rows the user already scrolled to stay visible), then the real total.
   const loadRules = useCallback(
     async (pages = pagesLoaded) => {
+      const mine = ++rulesRequestRef.current;
+      const stale = () => mine !== rulesRequestRef.current;
       setIsLoading(true);
       setError(null);
       try {
@@ -207,6 +213,7 @@ const RulesPage = () => {
         let count = 0;
         for (let page = 1; page <= Math.max(1, pages); page += 1) {
           const result = await fetchPage(page);
+          if (stale()) return;
           items.push(...result.items.map(normalizeRule));
           count = result.total;
           if (items.length >= count) break;
@@ -215,6 +222,7 @@ const RulesPage = () => {
         setTotal(count);
         setPagesLoaded(Math.max(1, Math.ceil(items.length / PAGE_SIZE)));
       } catch (e) {
+        if (stale()) return;
         logger.error("Failed to load rules:", e);
         setError(e.message || t("rules.page.errors.loadFailed"));
         setFeedback({
@@ -223,16 +231,19 @@ const RulesPage = () => {
           severity: "error",
         });
       } finally {
-        setIsLoading(false);
+        if (!stale()) setIsLoading(false);
       }
     },
     [fetchPage, pagesLoaded],
   );
 
   const loadMore = useCallback(async () => {
+    const mine = rulesRequestRef.current;
     setIsLoadingMore(true);
     try {
       const result = await fetchPage(pagesLoaded + 1);
+      // A filter change or reload since: this page belongs to the old list.
+      if (mine !== rulesRequestRef.current) return;
       setRules((prev) => {
         const seen = new Set(prev.map((r) => r.id));
         return [

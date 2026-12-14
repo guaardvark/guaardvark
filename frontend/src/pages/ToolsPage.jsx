@@ -139,10 +139,10 @@ const ToolsPage = () => {
     }
   };
 
-  const loadSchemas = async (format) => {
+  const loadSchemas = async (format, isCurrent = () => true) => {
     try {
       const response = await getToolSchemas(format);
-      if (response.success) {
+      if (response.success && isCurrent()) {
         setSchemas(response.schemas || "");
       }
     } catch (err) {
@@ -150,8 +150,11 @@ const ToolsPage = () => {
     }
   };
 
+  // XML then JSON clicked quickly: a late XML answer must not show under JSON.
   useEffect(() => {
-    loadSchemas(schemaFormat);
+    let current = true;
+    loadSchemas(schemaFormat, () => current);
+    return () => { current = false; };
   }, [schemaFormat]);
 
   const handleTestTool = (tool) => {

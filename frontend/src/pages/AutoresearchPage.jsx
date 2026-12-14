@@ -435,15 +435,18 @@ const AutoresearchPage = () => {
     { label: t("autoresearch.runs.downloadLedger"), onClick: () => downloadLedger(run) },
   ];
 
+  // The run last clicked; a slower answer for one clicked before is dropped.
+  const runAskedRef = useRef(null);
   const handleSelectRun = async (runId) => {
+    runAskedRef.current = runId;
     setRunDetailLoading(true);
     try {
       const run = await ragAutoresearchService.getRun(runId);
-      setSelectedRun(run);
+      if (runAskedRef.current === runId) setSelectedRun(run);
     } catch (e) {
-      showMessage(t("autoresearch.runs.loadFailed", { error: e.message }), "error");
+      if (runAskedRef.current === runId) showMessage(t("autoresearch.runs.loadFailed", { error: e.message }), "error");
     } finally {
-      setRunDetailLoading(false);
+      if (runAskedRef.current === runId) setRunDetailLoading(false);
     }
   };
 

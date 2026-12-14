@@ -266,21 +266,26 @@ const CodeEditorPage = () => {
     return () => window.removeEventListener('keydown', handleSymbolShortcut);
   }, []);
 
+  // Each keystroke searches; only the newest search may fill the list, so a
+  // slow answer for "us" cannot replace the one for "useEf".
+  const symbolSearchRef = useRef(0);
   const handleSymbolSearch = useCallback(async (query) => {
+    const mine = ++symbolSearchRef.current;
     if (!query || query.length < 2) {
       setSymbolResults([]);
+      setSymbolLoading(false);
       return;
     }
     setSymbolLoading(true);
     try {
       const { searchSymbols } = await import('../api/indexingService');
       const data = await searchSymbols(query);
-      setSymbolResults(data.symbols || []);
+      if (mine === symbolSearchRef.current) setSymbolResults(data.symbols || []);
     } catch (err) {
       console.error('Symbol search failed:', err);
-      setSymbolResults([]);
+      if (mine === symbolSearchRef.current) setSymbolResults([]);
     } finally {
-      setSymbolLoading(false);
+      if (mine === symbolSearchRef.current) setSymbolLoading(false);
     }
   }, []);
 
@@ -1372,7 +1377,7 @@ const CodeEditorPage = () => {
       </Box>
       <Dialog
         open={symbolSearchOpen}
-        onClose={() => { setSymbolSearchOpen(false); setSymbolQuery(''); setSymbolResults([]); }}
+        onClose={() => { symbolSearchRef.current += 1; setSymbolSearchOpen(false); setSymbolQuery(''); setSymbolResults([]); setSymbolLoading(false); }}
         maxWidth="sm"
         fullWidth
       >
@@ -1396,6 +1401,7 @@ const CodeEditorPage = () => {
               <ListItemButton
                 key={`${sym.document_id}-${sym.name}-${i}`}
                 onClick={() => {
+                  symbolSearchRef.current += 1;
                   setSymbolSearchOpen(false);
                   setSymbolQuery('');
                   setSymbolResults([]);

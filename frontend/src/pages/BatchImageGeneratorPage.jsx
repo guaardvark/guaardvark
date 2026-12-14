@@ -830,9 +830,14 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
     loadBatchHistory();
   }, [loadBatchHistory]);
 
+  // The batch last asked for; a slower answer for one picked earlier is dropped.
+  const loadingBatchRef = useRef(null);
   const loadBatchById = useCallback(async (batchId) => {
+    loadingBatchRef.current = batchId;
+    const stale = () => loadingBatchRef.current !== batchId;
     try {
       const response = await fetch(`${API_BASE}/batch-image/status/${batchId}?include_results=true`);
+      if (stale()) return;
 
       if (!response.ok) {
         setError(t('imagesBatch.errors.loadBatchFailedHttp', { status: response.status }));
@@ -846,6 +851,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
       }
 
       const data = await response.json();
+      if (stale()) return;
 
       if (data.success) {
         const batchStatus = data.data;
@@ -857,7 +863,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
         // Polling for a still-running batch is started by the activeBatch effect.
       }
     } catch (err) {
-      setError(t('imagesBatch.errors.loadBatchFailed', { error: err.message }));
+      if (!stale()) setError(t('imagesBatch.errors.loadBatchFailed', { error: err.message }));
     }
   }, []);
 
