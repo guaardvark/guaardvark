@@ -134,10 +134,28 @@ class BrowserAutomationService:
         # reaches the same API as localhost.
         if self._own_api_write(parts, method):
             return False
-        if is_local_host(parts.hostname):
-            return True
         loop = asyncio.get_running_loop()
+        if is_local_host(parts.hostname):
+            # This machine always. Another device, by a private or tailnet
+            # address, only when Network Access reaches it: the browser is a
+            # child process, which the socket guard cannot hold to the mode.
+            from backend.utils import network_access as na
+
+            if na.needed_mode(parts.hostname) == na.OFF:
+                return True
+            return await loop.run_in_executor(None, self._network_access_allows, parts.hostname)
         return await loop.run_in_executor(None, self._outside_allowed)
+
+    @staticmethod
+    def _network_access_allows(host: str) -> bool:
+        """Whether the Network Access mode reaches ``host``. A failed read means no."""
+        from backend.utils import network_access as na
+
+        try:
+            return na.check(host) is None
+        except Exception as e:
+            logger.warning(f"Browser gate could not read Network Access, treating it as off: {e}")
+            return False
 
     async def _gate_request(self, route) -> None:
         """Every request any page makes, redirects and scripts' fetches included."""

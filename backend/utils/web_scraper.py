@@ -60,7 +60,7 @@ def _discover_sitemaps(base_url: str, session: requests.Session) -> list:
     return discovered
 
 
-def scrape_website(url: str, public_only: bool = False) -> dict:
+def scrape_website(url: str, public_only: bool = False, own_hosts=None) -> dict:
     """Scrape basic information from the given URL.
 
     ``public_only`` is for a URL that a caller, a model or a search result
@@ -68,16 +68,21 @@ def scrape_website(url: str, public_only: bool = False) -> dict:
     on every redirect; bounded in size and time; no ~/.netrc logins), and the
     robots.txt and sitemap probes connect only to public addresses. A refused
     URL raises :class:`backend.utils.web_fetch.FetchRefused`, whose message
-    says why. Without it any address is fetched: a website someone added to
-    crawl may be on their own network.
+    says why. Without it any address is fetched.
+
+    ``own_hosts`` is for a page of a website someone added to crawl, which may
+    be on their own network: a URL on one of those hosts is fetched as given,
+    redirects that stay on them included, and a URL or redirect anywhere else
+    is held to the ``public_only`` rule.
     """
-    if public_only:
-        from backend.utils.hosts import public_only_session
+    if public_only or own_hosts:
+        from backend.utils.hosts import public_only_session, url_host
         from backend.utils.web_fetch import decode_page, fetch_page
 
-        page = fetch_page(url, headers=DEFAULT_HEADERS, public_only=True)
+        page = fetch_page(url, headers=DEFAULT_HEADERS, public_only=True, own_hosts=own_hosts)
         html, _encoding = decode_page(page.body, page.charset, complete=page.cut is None)
-        session = public_only_session()
+        on_own_host = bool(own_hosts) and url_host(url).rstrip(".") in own_hosts
+        session = requests.Session() if on_own_host else public_only_session()
     else:
         session = requests.Session()
         html = _fetch(session, url)

@@ -66,11 +66,14 @@ def crawl_website_sitemap(
     """Crawl a website's sitemap, persisting each new page as a WebsitePage.
 
     Returns a summary dict: {success, sitemap_url, total_in_sitemap, added,
-    skipped, failed, capped}. Caller is expected to hold a Flask app context.
+    skipped, failed, capped, refused}. ``refused`` counts the sitemaps and
+    pages left out because they are neither on the site's own hosts nor at a
+    public address. Caller is expected to hold a Flask app context.
     """
     from backend.models import Website, WebsitePage, db
     from backend.services.google_indexing_service import collect_sitemap_urls
-    from backend.utils.web_scraper import scrape_website
+    from backend.utils.web_fetch import FetchRefused, fetch_site_file, own_host_names
+    from backend.utils.web_scraper import DEFAULT_HEADERS, scrape_website
 
     def _progress(pct: int, msg: str) -> None:
         if progress_callback:
@@ -104,9 +107,17 @@ def crawl_website_sitemap(
             "website_id": website_id,
         }
 
+    # The hosts the person entered for this site may be on their own network
+    # and are fetched as given. A sitemap or a redirect can name any address,
+    # so everything else is fetched only where it resolves to a public one.
+    own_hosts = own_host_names(site.url, getattr(site, "sitemap", None))
+    refused_sitemaps: list = []
+
     _progress(25, f"Reading sitemap: {sitemap_url}")
     try:
-        pairs = collect_sitemap_urls(sitemap_url, newest_first=True)
+        pairs = collect_sitemap_urls(
+            sitemap_url, newest_first=True, refused=refused_sitemaps,
+            fetch=lambda url: fetch_site_file(url, own_hosts, headers=DEFAULT_HEADERS))
     except Exception as exc:
         logger.error("Sitemap fetch failed for %s: %s", sitemap_url, exc, exc_info=True)
         return {
@@ -126,6 +137,9 @@ def crawl_website_sitemap(
     }
 
     added = skipped = failed = capped = 0
+    refused = len(refused_sitemaps)
+    for url, reason in refused_sitemaps:
+        logger.warning("Left out sitemap %s: %s", url, reason)
     fetched = 0
     for url, lastmod in pairs:
         if url in existing_urls:
@@ -140,7 +154,7 @@ def crawl_website_sitemap(
         pct = 25 + int(60 * fetched / max(1, min(max_pages, total)))
         _progress(min(pct, 88), f"Crawling page {fetched}/{min(max_pages, total)}…")
         try:
-            data = scrape_website(url)
+            data = scrape_website(url, own_hosts=own_hosts)
             meta = data.get("metadata") or {}
             page = WebsitePage(
                 website_id=website_id,
@@ -160,6 +174,12 @@ def crawl_website_sitemap(
             db.session.commit()
             added += 1
             existing_urls.add(url)
+        except FetchRefused as exc:
+            # Not this site and not a public address: not fetched, not stored.
+            db.session.rollback()
+            refused += 1
+            logger.warning("Left out %s: %s", url, exc)
+            continue
         except Exception as exc:
             db.session.rollback()
             failed += 1
@@ -190,6 +210,7 @@ def crawl_website_sitemap(
         "skipped": skipped,
         "failed": failed,
         "capped": capped,
+        "refused": refused,
     }
 
 

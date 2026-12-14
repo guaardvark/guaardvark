@@ -10,6 +10,7 @@ from __future__ import annotations
 import codecs
 import threading
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Optional
 from urllib.parse import urljoin
@@ -41,6 +42,10 @@ DEADLINE_SECONDS = 45
 # of text; 5 MB takes 1.7 s and 184 MB; 20 MB takes 7.2 s and 734 MB. 2 MB
 # keeps a fetch under a second of parsing and under 100 MB.
 MAX_PAGE_BYTES = 2 * 1024 * 1024
+
+# Most of a site's own file that is read (fetch_site_file): the size the
+# sitemap protocol allows one sitemap file, uncompressed.
+SITE_FILE_BYTES = 50 * 1024 * 1024
 
 _CHUNK_BYTES = 64 * 1024
 
@@ -120,47 +125,137 @@ def looks_binary(body: bytes) -> bool:
     return b"\x00" in head and not head.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE))
 
 
-def fetch_page(url: str, headers: dict | None = None, public_only: bool = False) -> Page:
-    """GET ``url`` and return its body, read up to ``MAX_PAGE_BYTES`` and within
-    ``DEADLINE_SECONDS`` overall.
+def own_host_names(*urls: str | None) -> frozenset:
+    """The host names of the URLs someone entered for a site, for ``own_hosts``."""
+    from backend.utils.hosts import url_host
 
-    Redirects are followed one hop at a time and their bodies are not read.
-    With ``public_only`` every hop must be a globally routable address. A body
-    over the size limit, or still arriving at the deadline, comes back as far
-    as it was read, with ``Page.cut`` saying so. Raises :class:`FetchRefused`,
-    :class:`FetchFailed`, or the ``requests`` exception for a transport or HTTP
-    error.
-    """
+    return frozenset(host.rstrip(".") for host in (url_host(url) for url in urls) if host)
+
+
+@contextmanager
+def _fetching(public_only: bool, own_hosts):
+    """The session, the own-host rule and the deadline of one fetch.
+
+    With ``own_hosts`` there are two sessions: one that connects only to
+    globally routable addresses, for every hop that leaves those hosts, and a
+    plain one for the hops on them."""
     from backend.utils.hosts import fetch_session
 
+    hosts = frozenset(h.lower().rstrip(".") for h in (own_hosts or ()) if h)
     deadline = time.monotonic() + DEADLINE_SECONDS
-    with fetch_session(public_only=public_only) as session:
+    with fetch_session(public_only=public_only or bool(hosts)) as session:
+        own_session = fetch_session(public_only=False) if hosts else None
+        sessions = [s for s in (session, own_session) if s is not None]
+
+        def cut():
+            for each in sessions:
+                each.connections.cut()
+
         # Shutting the sockets down is what ends a read that is blocked on a
         # slow server; checking the clock between reads cannot.
-        timer = threading.Timer(DEADLINE_SECONDS, session.connections.cut)
+        timer = threading.Timer(DEADLINE_SECONDS, cut)
         timer.daemon = True
         timer.start()
         try:
-            return _fetch(session, url, headers, public_only, deadline)
+            yield session, ((hosts, own_session) if hosts else None), deadline
         except (FetchRefused, FetchFailed):
             raise
         except Exception:
-            if session.connections.was_cut:
+            if any(each.connections.was_cut for each in sessions):
                 raise _timed_out() from None
             raise
         finally:
             timer.cancel()
+            if own_session is not None:
+                own_session.close()
 
 
-def _fetch(session, url: str, headers: dict | None, public_only: bool, deadline: float) -> Page:
+def fetch_page(url: str, headers: dict | None = None, public_only: bool = False,
+               own_hosts=None) -> Page:
+    """GET ``url`` and return its body, read up to ``MAX_PAGE_BYTES`` and within
+    ``DEADLINE_SECONDS`` overall.
+
+    Redirects are followed one hop at a time and their bodies are not read.
+    With ``public_only`` every hop must be a globally routable address. With
+    ``own_hosts`` (the hosts of a site someone added, which may be on their own
+    network) a hop on one of those hosts is fetched as given and every other
+    hop must be a globally routable address. A body over the size limit, or
+    still arriving at the deadline, comes back as far as it was read, with
+    ``Page.cut`` saying so. Raises :class:`FetchRefused`, :class:`FetchFailed`,
+    or the ``requests`` exception for a transport or HTTP error.
+    """
+    with _fetching(public_only, own_hosts) as (session, own, deadline):
+        return _fetch(session, url, headers, public_only or own is not None, deadline, own)
+
+
+def fetch_site_file(url: str, own_hosts, headers: dict | None = None) -> bytes:
+    """The bytes at ``url``, for a file of a site someone added: a sitemap,
+    plain or gzipped, of any content type.
+
+    The same hop rule as :func:`fetch_page` with ``own_hosts``: a hop on one of
+    the site's own hosts is fetched as given, every other hop, the first
+    included, must be a globally routable address (:class:`FetchRefused`
+    otherwise). Raises :class:`FetchFailed` for a file over ``SITE_FILE_BYTES``
+    or still arriving at the deadline.
+    """
+    with _fetching(True, own_hosts) as (session, own, deadline):
+        response, current, used = _open(session, url, headers, True, deadline, own)
+        try:
+            response.raise_for_status()
+            pieces, size = [], 0
+            for piece in response.iter_content(chunk_size=_CHUNK_BYTES):
+                pieces.append(piece)
+                size += len(piece)
+                if size > SITE_FILE_BYTES:
+                    raise FetchFailed(f"{current} is larger than {megabytes(SITE_FILE_BYTES)}")
+                if time.monotonic() >= deadline:
+                    used.connections.cut()
+                    raise _timed_out()
+            return b"".join(pieces)
+        finally:
+            response.close()
+
+
+def _fetch(session, url: str, headers: dict | None, public_only: bool, deadline: float,
+           own=None) -> Page:
+    response, current, session = _open(session, url, headers, public_only, deadline, own)
+    try:
+        response.raise_for_status()
+        media_type, charset = content_type(response.headers.get("Content-Type"))
+        if not is_page_type(media_type):
+            raise FetchFailed(
+                f"Not a web page: {current} is served as {media_type}. "
+                "Only HTML, XML, JSON and plain-text responses are read."
+            )
+        body, cut = _read_body(session, response, deadline)
+    finally:
+        response.close()
+    if not media_type and looks_binary(body):
+        raise FetchFailed(
+            f"Not a web page: {current} returned binary data with no content type. "
+            "Only HTML, XML, JSON and plain-text responses are read."
+        )
+    return Page(url=current, body=body, media_type=media_type, charset=charset, cut=cut)
+
+
+def _open(session, url: str, headers: dict | None, public_only: bool, deadline: float, own=None):
+    """Follow redirects from ``url`` and return the last response, its body
+    unread, with its URL and the session that fetched it.
+
+    ``own`` is (host names, session): a hop on one of those hosts goes through
+    that session with no address rule; every other hop follows ``public_only``.
+    """
     import requests
 
-    from backend.utils.hosts import PrivateAddressError, private_address_reason
+    from backend.utils.hosts import PrivateAddressError, private_address_reason, url_host
 
+    strict_session = session
     max_redirects = MAX_REDIRECTS if public_only else session.max_redirects
     current = url
     for _hop in range(max_redirects + 1):
-        if public_only:
+        on_own_host = own is not None and url_host(current).rstrip(".") in own[0]
+        session = own[1] if on_own_host else strict_session
+        if public_only and not on_own_host:
             refused = private_address_reason(current)
             if refused:
                 raise FetchRefused(_refusal(current, refused))
@@ -189,24 +284,7 @@ def _fetch(session, url: str, headers: dict | None, public_only: bool, deadline:
         current = urljoin(current, location)
     else:
         raise FetchFailed(f"Too many redirects (more than {max_redirects})")
-
-    try:
-        response.raise_for_status()
-        media_type, charset = content_type(response.headers.get("Content-Type"))
-        if not is_page_type(media_type):
-            raise FetchFailed(
-                f"Not a web page: {current} is served as {media_type}. "
-                "Only HTML, XML, JSON and plain-text responses are read."
-            )
-        body, cut = _read_body(session, response, deadline)
-    finally:
-        response.close()
-    if not media_type and looks_binary(body):
-        raise FetchFailed(
-            f"Not a web page: {current} returned binary data with no content type. "
-            "Only HTML, XML, JSON and plain-text responses are read."
-        )
-    return Page(url=current, body=body, media_type=media_type, charset=charset, cut=cut)
+    return response, current, session
 
 
 def _refusal(url: str, reason: str) -> str:
