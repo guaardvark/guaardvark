@@ -483,12 +483,21 @@ _cache: dict = {"mode": None, "at": -1e9}
 _reading = threading.local()
 _engine: dict = {"engine": None, "pid": None}
 _last_read_error: dict = {"at": -1e9}
+_unreadable_pin: dict = {"value": None}
 
 
 def pinned_mode() -> Optional[str]:
     """The mode GUAARDVARK_NETWORK_ACCESS_MODE pins, or None."""
     raw = (os.environ.get(PIN_ENV) or "").strip().lower()
-    return raw if raw in MODES else None
+    if raw in MODES:
+        return raw
+    if raw and raw != _unreadable_pin.get("value"):
+        # Said once per value: a pin that is misspelled pins nothing, and the
+        # stored mode, which may be wider, applies instead.
+        _unreadable_pin["value"] = raw
+        logger.warning("network access: %s=%r is not one of %s, so it pins nothing; the mode stored "
+                       "in Settings applies", PIN_ENV, raw, ", ".join(MODES))
+    return None
 
 
 def _process_engine():

@@ -291,6 +291,21 @@ def test_the_environment_pins_the_mode(store, monkeypatch):
         na.set_mode(na.INTERNET)
 
 
+def test_a_misspelled_pin_pins_nothing_and_says_so_once(store, monkeypatch, caplog):
+    import logging
+
+    na.set_mode(na.INTERNET)
+    monkeypatch.setenv(na.PIN_ENV, "offline")
+    monkeypatch.setitem(na._unreadable_pin, "value", None)
+
+    with caplog.at_level(logging.WARNING, logger=na.logger.name):
+        assert na.pinned_mode() is None and na.get_mode() == na.INTERNET
+        assert na.pinned_mode() is None
+
+    said = [r.getMessage() for r in caplog.records if na.PIN_ENV in r.getMessage()]
+    assert len(said) == 1 and "'offline'" in said[0] and "pins nothing" in said[0]
+
+
 def test_web_search_counts_only_on_internet_and_off_clears_code_it_runs(store):
     na.set_web_search(True)
     na.set_model_code_network(True)
