@@ -39,7 +39,7 @@
     "loadingShort": "Cargando...",
     "noModels": "Sin modelos",
     "metrics": "{{lines}}L • {{characters}}C • {{functions}}F",
-    "runTooltip": "Ejecutar Código (Ctrl+R en el editor)",
+    "runTooltip": "Ejecutar Código (Ctrl+R en el editor). Se ejecuta como en una terminal: Acceso a la red no limita a dónde se conecta.",
     "formatTooltip": "Formatear Código (Ctrl+Shift+F en el editor)",
     "debugTooltip": "Depurar: lint o revisión de sintaxis del archivo (F5 en el editor)",
     "buildTooltip": "Construir (Ctrl+B)",

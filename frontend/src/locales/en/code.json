@@ -39,7 +39,7 @@
     "loadingShort": "Loading...",
     "noModels": "No models",
     "metrics": "{{lines}}L • {{characters}}C • {{functions}}F",
-    "runTooltip": "Run Code (Ctrl+R in the editor)",
+    "runTooltip": "Run Code (Ctrl+R in the editor). It runs as it would in a terminal: Network Access does not limit what it connects to.",
     "formatTooltip": "Format Code (Ctrl+Shift+F in the editor)",
     "debugTooltip": "Debug: lint or syntax-check the file (F5 in the editor)",
     "buildTooltip": "Build (Ctrl+B)",

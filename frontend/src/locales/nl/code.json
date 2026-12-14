@@ -39,7 +39,7 @@
     "loadingShort": "Laden...",
     "noModels": "Geen modellen",
     "metrics": "{{lines}}L • {{characters}}C • {{functions}}F",
-    "runTooltip": "Voer Code uit (Ctrl+R in de editor)",
+    "runTooltip": "Voer Code uit (Ctrl+R in de editor). Het draait zoals in een terminal: Netwerktoegang beperkt niet waarmee het verbindt.",
     "formatTooltip": "Formatteer Code (Ctrl+Shift+F in de editor)",
     "debugTooltip": "Debug: lint of syntax-check van het bestand (F5 in de editor)",
     "buildTooltip": "Bouwen (Ctrl+B)",

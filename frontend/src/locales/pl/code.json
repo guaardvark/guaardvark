@@ -39,7 +39,7 @@
     "loadingShort": "Ładowanie...",
     "noModels": "Brak modeli",
     "metrics": "{{lines}}L • {{characters}}C • {{functions}}F",
-    "runTooltip": "Uruchom Kod (Ctrl+R w edytorze)",
+    "runTooltip": "Uruchom Kod (Ctrl+R w edytorze). Działa jak w terminalu: Dostęp sieciowy nie ogranicza, z czym się łączy.",
     "formatTooltip": "Sformatuj Kod (Ctrl+Shift+F w edytorze)",
     "debugTooltip": "Debuguj: sprawdź składnię pliku (F5 w edytorze)",
     "buildTooltip": "Buduj (Ctrl+B)",

@@ -39,7 +39,7 @@
     "loadingShort": "Chargement...",
     "noModels": "Aucun modèle",
     "metrics": "{{lines}}L • {{characters}}C • {{functions}}F",
-    "runTooltip": "Exécuter le code (Ctrl+R dans l'éditeur)",
+    "runTooltip": "Exécuter le code (Ctrl+R dans l'éditeur). Il s'exécute comme dans un terminal : Accès réseau ne limite pas ce qu'il contacte.",
     "formatTooltip": "Formater le code (Ctrl+Shift+F dans l'éditeur)",
     "debugTooltip": "Débogage : analyse ou vérification syntaxique du fichier (F5 dans l'éditeur)",
     "buildTooltip": "Construire (Ctrl+B)",

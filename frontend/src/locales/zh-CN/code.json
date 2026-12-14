@@ -39,7 +39,7 @@
     "loadingShort": "加载中...",
     "noModels": "无模型",
     "metrics": "{{lines}}L • {{characters}}C • {{functions}}F",
-    "runTooltip": "运行代码 (在编辑器中按 Ctrl+R)",
+    "runTooltip": "运行代码 (在编辑器中按 Ctrl+R)。它像在终端中一样运行：网络访问不会限制它连接的地址。",
     "formatTooltip": "格式化代码 (在编辑器中按 Ctrl+Shift+F)",
     "debugTooltip": "调试：检查文件中的 lint 或语法 (在编辑器中按 F5)",
     "buildTooltip": "构建 (Ctrl+B)",

@@ -39,7 +39,7 @@
     "loadingShort": "Wird geladen …",
     "noModels": "Keine Modelle",
     "metrics": "{{lines}}L • {{characters}}C • {{functions}}F",
-    "runTooltip": "Code ausführen (Strg+R im Editor)",
+    "runTooltip": "Code ausführen (Strg+R im Editor). Er läuft wie in einem Terminal: Netzwerkzugriff schränkt nicht ein, womit er sich verbindet.",
     "formatTooltip": "Code formatieren (Strg+Umschalt+F im Editor)",
     "debugTooltip": "Debuggen: Datei prüfen (F5 im Editor)",
     "buildTooltip": "Build (Strg+B)",

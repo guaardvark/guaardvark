@@ -39,7 +39,7 @@
     "loadingShort": "読み込み中...",
     "noModels": "モデルなし",
     "metrics": "{{lines}}L • {{characters}}C • {{functions}}F",
-    "runTooltip": "コードを実行（エディタ内でCtrl+R）",
+    "runTooltip": "コードを実行（エディタ内でCtrl+R）。ターミナルと同じように実行されます。ネットワークアクセスは接続先を制限しません。",
     "formatTooltip": "コードを整形（エディタ内でCtrl+Shift+F）",
     "debugTooltip": "デバッグ：ファイルの構文チェック（エディタ内でF5）",
     "buildTooltip": "ビルド（Ctrl+B）",
