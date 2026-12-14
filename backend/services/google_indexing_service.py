@@ -159,10 +159,7 @@ def _parse_lastmod(text: Optional[str]) -> Optional[datetime]:
         return None
 
 
-def _fetch_bytes(url: str) -> bytes:
-    resp = requests.get(url, headers=_HEADERS, timeout=_TIMEOUT)
-    resp.raise_for_status()
-    data = resp.content
+def _unpacked(url: str, data: bytes) -> bytes:
     if url.endswith(".gz") or data[:2] == b"\x1f\x8b":
         try:
             data = gzip.decompress(data)
@@ -171,19 +168,33 @@ def _fetch_bytes(url: str) -> bytes:
     return data
 
 
+def _fetch_bytes(url: str) -> bytes:
+    resp = requests.get(url, headers=_HEADERS, timeout=_TIMEOUT)
+    resp.raise_for_status()
+    return resp.content
+
+
 def _fetch_sitemap_urls(
     sitemap_url: str,
     _seen: Optional[set] = None,
     _depth: int = 0,
     max_depth: int = 5,
+    fetch=None,
+    refused: Optional[list] = None,
 ) -> list[tuple[str, Optional[datetime]]]:
+    """``fetch(url) -> bytes`` replaces the plain GET, for a caller that holds
+    the fetch to a rule. When it refuses a nested sitemap (FetchRefused) and
+    ``refused`` is a list, the sitemap is left out and (url, reason) is added
+    to the list; the sitemap that was asked for itself still raises."""
+    from backend.utils.web_fetch import FetchRefused
+
     if _seen is None:
         _seen = set()
     if sitemap_url in _seen or _depth > max_depth:
         return []
     _seen.add(sitemap_url)
 
-    data = _fetch_bytes(sitemap_url)
+    data = _unpacked(sitemap_url, (fetch or _fetch_bytes)(sitemap_url))
     root = ET.fromstring(data)
     tag = root.tag.split("}")[-1]
 
@@ -192,9 +203,13 @@ def _fetch_sitemap_urls(
         for sm in root.findall(f"{_SM_NS}sitemap"):
             loc = sm.findtext(f"{_SM_NS}loc")
             if loc:
-                results.extend(
-                    _fetch_sitemap_urls(loc.strip(), _seen, _depth + 1, max_depth)
-                )
+                try:
+                    results.extend(_fetch_sitemap_urls(
+                        loc.strip(), _seen, _depth + 1, max_depth, fetch, refused))
+                except FetchRefused as exc:
+                    if refused is None:
+                        raise
+                    refused.append((loc.strip(), str(exc)))
     elif tag == "urlset":
         for u in root.findall(f"{_SM_NS}url"):
             loc = u.findtext(f"{_SM_NS}loc")
@@ -206,10 +221,11 @@ def _fetch_sitemap_urls(
 
 
 def collect_sitemap_urls(
-    sitemap_url: str, newest_first: bool = True
+    sitemap_url: str, newest_first: bool = True, fetch=None, refused: Optional[list] = None,
 ) -> list[tuple[str, Optional[datetime]]]:
-    """Fetch all URLs, dedup, optionally sort newest-first by <lastmod>."""
-    pairs = _fetch_sitemap_urls(sitemap_url)
+    """Fetch all URLs, dedup, optionally sort newest-first by <lastmod>.
+    ``fetch`` and ``refused`` are passed to :func:`_fetch_sitemap_urls`."""
+    pairs = _fetch_sitemap_urls(sitemap_url, fetch=fetch, refused=refused)
     seen: set = set()
     deduped: list[tuple[str, Optional[datetime]]] = []
     for url, lm in pairs:
