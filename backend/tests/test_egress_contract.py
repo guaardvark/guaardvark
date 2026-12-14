@@ -105,6 +105,22 @@ def test_every_check_a_switch_names_is_one_the_posture_code_answers(egress):
         posture._check("no-such-check")
 
 
+def test_programs_that_open_their_own_connections_are_declared(egress, monkeypatch):
+    """Code a person runs from the Code Editor and programs a model starts on
+    the desktop are not held to Network Access, so the declaration says so."""
+    from backend import config
+    from backend.services import inbound_guard_posture as posture
+
+    paths = {path["id"]: path for path in egress["paths"]}
+    assert paths["code-editor-run"]["switch"] == {"person": True}
+    assert paths["desktop-apps"]["switch"] == {"check": "desktop_automation"}
+    assert paths["code-editor-run"].get("any_host") is True and paths["desktop-apps"].get("any_host") is True
+    monkeypatch.setattr(config, "DESKTOP_AUTOMATION_ENABLED", True)
+    assert posture._check("desktop_automation") is True
+    monkeypatch.setattr(config, "DESKTOP_AUTOMATION_ENABLED", False)
+    assert posture._check("desktop_automation") is False
+
+
 def test_the_master_setting_is_network_access(egress):
     assert egress["network_access"] == {"setting": na.SETTING_KEY, "env": na.PIN_ENV, "modes": list(na.MODES)}
 
