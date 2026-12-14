@@ -1,0 +1,27 @@
+{
+ "success": true,
+ "demonstrations": [
+  {
+   "id": 1,
+   "name": "Open mail",
+   "description": "Open the mail app",
+   "context_url": null,
+   "context_app": null,
+   "tags": [],
+   "autonomy_level": "guided",
+   "success_count": 1,
+   "attempt_count": 3,
+   "parent_demonstration_id": null,
+   "is_complete": true,
+   "steps": [
+    {},
+    {},
+    {},
+    {},
+    {}
+   ],
+   "created_at": null,
+   "updated_at": null
+  }
+ ]
+}

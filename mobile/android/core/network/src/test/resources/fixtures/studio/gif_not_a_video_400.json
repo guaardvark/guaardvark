@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "NOT_A_VIDEO",
+    "message": "That file is not a video"
+  },
+  "message": "That file is not a video",
+  "status_code": 400,
+  "success": false,
+  "timestamp": "2026-12-14T00:35:18.616794-05:00"
+}

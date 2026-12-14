@@ -1,0 +1,32 @@
+{
+ "success": true,
+ "timestamp": "2026-10-29T12:00:00",
+ "status_code": 200,
+ "message": "Operation completed successfully",
+ "data": {
+  "id": 9,
+  "created_at": "2026-10-29T09:00:00",
+  "source": "self-edit",
+  "subject": "backend/x.py",
+  "mode": "enforce",
+  "verdict": "hold",
+  "top_severity": "medium",
+  "digest": "d1",
+  "findings": [
+   {
+    "rule": "network.outside_host",
+    "severity": "medium",
+    "line": 3,
+    "message": "Adds a call to an outside host"
+   }
+  ],
+  "status": "open",
+  "pending_fix_id": null,
+  "landable": true,
+  "payload": {
+   "kind": "write_file",
+   "path": "backend/x.py"
+  },
+  "diff": "--- a/backend/x.py\n+++ b/backend/x.py\n@@\n+import requests\n"
+ }
+}

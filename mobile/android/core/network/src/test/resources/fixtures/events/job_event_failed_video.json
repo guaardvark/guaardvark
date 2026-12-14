@@ -1,0 +1,15 @@
+{
+ "id": "video_gen:b42",
+ "kind": "video_gen",
+ "native_id": "b42",
+ "status": "failed",
+ "label": "Beach clip",
+ "progress": 42.0,
+ "started_at": "2026-10-29T11:58:00",
+ "finished_at": "2026-10-29T12:06:00",
+ "duration_s": null,
+ "cancellable": false,
+ "parent_id": null,
+ "error_message": "ComfyUI ran out of memory",
+ "metadata": {}
+}

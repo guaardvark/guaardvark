@@ -1,0 +1,251 @@
+{
+  "data": {
+    "aspects": [
+      {
+        "crop_height": 720,
+        "crop_width": 1280,
+        "id": "original",
+        "sizes": [
+          {
+            "height": 540,
+            "label": "3/4",
+            "width": 960
+          },
+          {
+            "height": 480,
+            "label": "2/3",
+            "width": 854
+          },
+          {
+            "height": 360,
+            "label": "1/2",
+            "width": 640
+          },
+          {
+            "height": 240,
+            "label": "1/3",
+            "width": 426
+          },
+          {
+            "height": 180,
+            "label": "1/4",
+            "width": 320
+          },
+          {
+            "height": 120,
+            "label": "1/6",
+            "width": 214
+          }
+        ]
+      },
+      {
+        "crop_height": 720,
+        "crop_width": 720,
+        "id": "1:1",
+        "sizes": [
+          {
+            "height": 720,
+            "label": "native",
+            "width": 720
+          },
+          {
+            "height": 540,
+            "label": "3/4",
+            "width": 540
+          },
+          {
+            "height": 480,
+            "label": "2/3",
+            "width": 480
+          },
+          {
+            "height": 360,
+            "label": "1/2",
+            "width": 360
+          },
+          {
+            "height": 240,
+            "label": "1/3",
+            "width": 240
+          },
+          {
+            "height": 180,
+            "label": "1/4",
+            "width": 180
+          }
+        ]
+      },
+      {
+        "crop_height": 720,
+        "crop_width": 576,
+        "id": "4:5",
+        "sizes": [
+          {
+            "height": 720,
+            "label": "native",
+            "width": 576
+          },
+          {
+            "height": 540,
+            "label": "3/4",
+            "width": 432
+          },
+          {
+            "height": 480,
+            "label": "2/3",
+            "width": 384
+          },
+          {
+            "height": 360,
+            "label": "1/2",
+            "width": 288
+          },
+          {
+            "height": 240,
+            "label": "1/3",
+            "width": 192
+          },
+          {
+            "height": 180,
+            "label": "1/4",
+            "width": 144
+          }
+        ]
+      },
+      {
+        "crop_height": 720,
+        "crop_width": 406,
+        "id": "9:16",
+        "sizes": [
+          {
+            "height": 720,
+            "label": "native",
+            "width": 406
+          },
+          {
+            "height": 540,
+            "label": "3/4",
+            "width": 304
+          },
+          {
+            "height": 478,
+            "label": "2/3",
+            "width": 270
+          },
+          {
+            "height": 362,
+            "label": "1/2",
+            "width": 204
+          },
+          {
+            "height": 242,
+            "label": "1/3",
+            "width": 136
+          }
+        ]
+      },
+      {
+        "crop_height": 720,
+        "crop_width": 1280,
+        "id": "16:9",
+        "sizes": [
+          {
+            "height": 540,
+            "label": "3/4",
+            "width": 960
+          },
+          {
+            "height": 480,
+            "label": "2/3",
+            "width": 854
+          },
+          {
+            "height": 360,
+            "label": "1/2",
+            "width": 640
+          },
+          {
+            "height": 240,
+            "label": "1/3",
+            "width": 426
+          },
+          {
+            "height": 180,
+            "label": "1/4",
+            "width": 320
+          },
+          {
+            "height": 120,
+            "label": "1/6",
+            "width": 214
+          }
+        ]
+      }
+    ],
+    "document_id": 1,
+    "filename": "quay.mp4",
+    "limits": {
+      "aspects": [
+        "original",
+        "1:1",
+        "4:5",
+        "9:16",
+        "16:9"
+      ],
+      "bytes_per_pixel_frame": 0.6,
+      "default_duration_s": 10.0,
+      "default_fps": 12,
+      "default_width": 480,
+      "max_duration_s": 30.0,
+      "max_fps": 30,
+      "max_pixel_frames": 60000000,
+      "max_width": 960,
+      "min_fps": 4,
+      "min_width": 120,
+      "sample_s": 2.0,
+      "suggest_keep_source_fps_up_to": 16,
+      "suggest_max_fps": 15,
+      "suggest_max_long_edge": 640,
+      "suggest_mid_long_edge": 480,
+      "suggest_min_duration_s": 2.0,
+      "suggest_min_fps": 8,
+      "suggest_min_long_edge": 240,
+      "suggest_overrun_s": 1.0,
+      "suggest_slice_s": 10.0,
+      "suggest_target_bytes": 10000000,
+      "timeout_s": 180
+    },
+    "source": {
+      "aspect": "16:9",
+      "aspect_ratio": 1.7778,
+      "duration": 6.0,
+      "fps": 16.0,
+      "height": 720,
+      "width": 1280
+    },
+    "suggestion": {
+      "aspect": "original",
+      "bytes_per_pixel_frame": 0.6,
+      "crop_height": 720,
+      "crop_width": 1280,
+      "duration": 6.0,
+      "estimated_bytes": 9991987,
+      "fps": 16,
+      "frames": 96,
+      "height": 312,
+      "notes": [
+        "the whole clip (6.0 s)",
+        "16 fps, the source's own rate",
+        "556x312, scaled from 1280x720",
+        "made smaller to stay near 10 MB"
+      ],
+      "ratio_measured": false,
+      "start": 0.0,
+      "width": 556
+    }
+  },
+  "message": "Operation completed successfully",
+  "status_code": 200,
+  "success": true,
+  "timestamp": "2026-12-14T00:35:18.606518-05:00"
+}

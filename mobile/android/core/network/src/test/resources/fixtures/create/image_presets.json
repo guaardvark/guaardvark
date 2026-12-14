@@ -1,0 +1,1 @@
+{"success": true, "status_code": 200, "data": {"presets": {"general": {"name": "general", "label": "General", "description": "Balanced settings"}, "portrait": {"name": "portrait", "label": "Portrait", "description": "Faces and people"}}, "styles": ["realistic", "artistic", "cartoon"], "default_preset": "general", "default_style": "realistic"}}

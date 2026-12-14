@@ -1,0 +1,10 @@
+{
+ "connections": [
+  {
+   "id": 3,
+   "platform": "discord",
+   "display_name": "Team channel",
+   "handle": "#general"
+  }
+ ]
+}

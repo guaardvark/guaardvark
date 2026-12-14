@@ -1,0 +1,19 @@
+{
+  "data": {
+    "created": 1797226518.162802,
+    "document": null,
+    "elapsed_s": 0.0,
+    "job_id": "tooljob_d73564_0123456789ab",
+    "note": null,
+    "progress_key": "69d501276fdc",
+    "result": null,
+    "run_id": "20261214-003518-explain-how-to-read-a-tide-table",
+    "seconds": 60,
+    "status": "queued",
+    "tool": "varkvid_make"
+  },
+  "message": "Making",
+  "status_code": 202,
+  "success": true,
+  "timestamp": "2026-12-14T00:35:18.162830-05:00"
+}

@@ -1,0 +1,102 @@
+{
+  "success": true,
+  "timestamp": "2026-10-31T10:00:00.000000",
+  "status_code": 200,
+  "message": "Operation completed successfully",
+  "data": {
+    "path": "/",
+    "folders": [
+      {
+        "id": "repo:.",
+        "name": "Guaardvark Code",
+        "path": "/__repo__",
+        "parent_id": null,
+        "source_type": "live_repo",
+        "relative_path": "",
+        "is_repository": true,
+        "description": "Live read-only mount of the configured Guaardvark repository.",
+        "repo_metadata": {
+          "source_type": "live_repo",
+          "repo_root": "/srv/guaardvark",
+          "mount_mode": "read_first_review_apply"
+        },
+        "subfolder_count": 0,
+        "document_count": 0,
+        "indexed_document_count": 0,
+        "created_at": null,
+        "updated_at": null
+      },
+      {
+        "id": 3,
+        "name": "Reports",
+        "path": "Reports",
+        "parent_id": null,
+        "is_repository": false,
+        "client_id": null,
+        "project_id": null,
+        "website_id": null,
+        "tags": null,
+        "notes": null,
+        "created_at": "2026-10-01T09:00:00",
+        "updated_at": "2026-10-02T09:00:00",
+        "subfolder_count": 1,
+        "document_count": 4,
+        "indexed_document_count": 3
+      }
+    ],
+    "documents": [
+      {
+        "id": 11,
+        "filename": "notes.pdf",
+        "path": "notes.pdf",
+        "type": "pdf",
+        "size": 120400,
+        "index_status": "INDEXED",
+        "is_code_file": false,
+        "folder_id": null,
+        "uploaded_at": "2026-10-30T11:00:00",
+        "updated_at": "2026-10-30T12:00:00",
+        "media": "other",
+        "source": null,
+        "title": "notes.pdf",
+        "prompt": "",
+        "model": null,
+        "duration_s": null,
+        "width": null,
+        "height": null
+      },
+      {
+        "id": 12,
+        "filename": "sunset.png",
+        "path": "sunset.png",
+        "type": "png",
+        "size": 2400000,
+        "index_status": "INDEXING",
+        "is_code_file": false,
+        "folder_id": null,
+        "uploaded_at": "2026-10-30T11:00:00",
+        "updated_at": "2026-10-30T12:00:00",
+        "media": "image",
+        "source": "batch_image",
+        "title": "a sunset over the sea",
+        "prompt": "a sunset over the sea",
+        "model": "flux-dev",
+        "duration_s": null,
+        "width": 1024,
+        "height": 768
+      }
+    ],
+    "parent_id": null,
+    "breadcrumbs": [
+      {
+        "name": "Root",
+        "path": "/"
+      }
+    ],
+    "total_folders": 2,
+    "total_documents": 2,
+    "offset": 0,
+    "limit": 0,
+    "has_more": false
+  }
+}

@@ -1,0 +1,1 @@
+{"success": true, "status_code": 200, "message": "Models retrieved", "data": {"downloaded": [{"name": "RealESRGAN_x4plus", "scale": 4}], "available": [{"name": "RealESRGAN_x2plus", "scale": 2}], "default_model": "RealESRGAN_x4plus"}}

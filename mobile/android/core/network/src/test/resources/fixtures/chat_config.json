@@ -1,0 +1,9 @@
+{
+ "success": true,
+ "timestamp": "2026-10-29T12:00:00",
+ "status_code": 200,
+ "message": "Operation completed successfully",
+ "data": {
+  "attachment_max_bytes": 8388608
+ }
+}

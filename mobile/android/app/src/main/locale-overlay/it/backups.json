@@ -1,0 +1,6 @@
+{
+  "killSwitch": {
+    "webAccessFailed": "Impossibile disattivare l'accesso Web: {{error}}",
+    "webAccessOff": "L'accesso Web è ora disattivato: nessuno strumento, compito dell'agente, browser dell'agente o codice eseguito dall'assistente può raggiungere siti esterni. Rimarrà disattivato finché non lo riattiverai nelle Impostazioni."
+  }
+}

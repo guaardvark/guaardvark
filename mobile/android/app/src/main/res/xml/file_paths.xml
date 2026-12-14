@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine files handed to another app (data/LocalFiles.kt:HandOff), and photos the camera app writes for a
+     create screen (ui/create/CreateScreens.kt:rememberPhotoInputs); nothing else is exposed. -->
+<paths>
+    <cache-path name="shared" path="shared/" />
+    <cache-path name="captures" path="captures/" />
+</paths>

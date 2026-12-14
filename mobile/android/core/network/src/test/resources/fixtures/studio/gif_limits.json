@@ -1,0 +1,37 @@
+{
+  "data": {
+    "aspects": [
+      "original",
+      "1:1",
+      "4:5",
+      "9:16",
+      "16:9"
+    ],
+    "bytes_per_pixel_frame": 0.6,
+    "default_duration_s": 10.0,
+    "default_fps": 12,
+    "default_width": 480,
+    "max_duration_s": 30.0,
+    "max_fps": 30,
+    "max_pixel_frames": 60000000,
+    "max_width": 960,
+    "min_fps": 4,
+    "min_width": 120,
+    "sample_s": 2.0,
+    "suggest_keep_source_fps_up_to": 16,
+    "suggest_max_fps": 15,
+    "suggest_max_long_edge": 640,
+    "suggest_mid_long_edge": 480,
+    "suggest_min_duration_s": 2.0,
+    "suggest_min_fps": 8,
+    "suggest_min_long_edge": 240,
+    "suggest_overrun_s": 1.0,
+    "suggest_slice_s": 10.0,
+    "suggest_target_bytes": 10000000,
+    "timeout_s": 180
+  },
+  "message": "Operation completed successfully",
+  "status_code": 200,
+  "success": true,
+  "timestamp": "2026-12-14T00:35:18.601722-05:00"
+}

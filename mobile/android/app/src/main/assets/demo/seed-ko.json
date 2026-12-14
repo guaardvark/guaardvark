@@ -1,0 +1,288 @@
+{
+  "machine": {
+    "name": "Demo machine",
+    "version": "3.8.0",
+    "gpu_name": "NVIDIA GeForce RTX 4090",
+    "vram_total_mb": 24564,
+    "vram_used_mb": 9870,
+    "chat_model": "gemma4:12b",
+    "chat_models": [
+      "gemma4:12b",
+      "qwen3.5:9b",
+      "qwen3.5:4b"
+    ]
+  },
+  "media": [
+    {
+      "id": 101,
+      "file": "tree-of-faces-sunrise.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 40,
+      "width": 1344,
+      "height": 768,
+      "prompt": "산 너머로 떠오르는 해: 붉은색과 금색 수관이 미소 짓고 웃는 수백 개의 사람 얼굴로 뒤덮인 거대한 살아 있는 나무, 수수한 망토를 걸친 사람들이 뿌리 곁에 서서 올려다보고 있다. 와이드 샷, 따뜻한 빛. 다크 에픽 판타지, 장엄하고 음울한 분위기, 시네마틱, 매우 정교한 디테일, 자연광, 필름 그레인."
+    },
+    {
+      "id": 102,
+      "file": "ruby-red-roadster.mp4",
+      "media": "video",
+      "folder": "/Videos",
+      "ago_min": 95,
+      "width": 854,
+      "height": 492,
+      "duration_s": 3.0,
+      "model": "Wan 2.2 14B",
+      "prompt": "지붕을 접어 내린 캔디 애플 레드 로드스터의 와이드 트래킹 샷, 크림색 스티어링 휠과 크롬 와이어 휠, 해 질 녘 사막 도로를 달린다"
+    },
+    {
+      "id": 103,
+      "file": "neon-harbor-skyline.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 180,
+      "width": 1024,
+      "height": 1024,
+      "model": "Z-Image Turbo",
+      "prompt": "검은 항구 물 건너로 보이는 사이버펑크 해안 메가시티 Neon Harbor의 스카이라인, 옥상 정원과 신호등을 얹은 타워들, 모노레일의 빛줄기, 갑판에 불을 밝힌 여객선들"
+    },
+    {
+      "id": 104,
+      "file": "antlered-rider.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 300,
+      "width": 1344,
+      "height": 768,
+      "prompt": "검은 가죽 갑옷에 긴 검은 망토를 두른 기수, 머리는 거대한 사슴뿔이 솟은 하얗게 바랜 맨 해골, 노란 눈이 빛나는 검은 말을 타고 죽은 숲을 질주한다, 발굽에서 튀는 진흙, 머리 위의 폭풍 구름. 로우 앵글. 다크 에픽 판타지, 장엄하고 음울한 분위기, 시네마틱, 매우 정교한 디테일, 자연광, 필름 그레인."
+    },
+    {
+      "id": 105,
+      "file": "neon-harbor-rooftop.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 1500,
+      "width": 1024,
+      "height": 1024,
+      "model": "Z-Image Turbo",
+      "prompt": "블루 아워의 Neon Harbor 높은 곳에 자리한 옥상 정원, 무성한 식물과 늘어진 덩굴, 멀리 보이는 도시의 타워와 모노레일, 바다 위로 걸린 따뜻한 호박색 노을 띠"
+    },
+    {
+      "id": 106,
+      "file": "ranger-ridge.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 1620,
+      "width": 1344,
+      "height": 768,
+      "prompt": "길고 짙은 머리를 느슨하게 땋은 여성 레인저, 낡은 가죽 갑옷 위에 빛바랜 회녹색 후드 망토, 등에는 활, 잿빛 새벽의 바위 능선에 서서 안개 낀 계곡을 내려다본다, 바람에 들리는 망토. 와이드 샷. 다크 에픽 판타지, 장엄하고 음울한 분위기, 시네마틱, 매우 정교한 디테일, 자연광, 필름 그레인."
+    },
+    {
+      "id": 107,
+      "file": "sleeping-faces.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 2900,
+      "width": 1344,
+      "height": 768,
+      "prompt": "거대한 검은 나무의 수관을 가까이서 들여다본 모습, 가지마다 잎 대신 창백한 사람 얼굴 수백 개가 달려 있고 모두 잠든 듯 눈을 감고 있다, 폭풍 전의 빛. 다크 에픽 판타지, 장엄하고 음울한 분위기, 시네마틱, 매우 정교한 디테일, 자연광, 필름 그레인."
+    },
+    {
+      "id": 108,
+      "file": "neon-harbor-promenade.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 4400,
+      "width": 1024,
+      "height": 1024,
+      "model": "Z-Image Turbo",
+      "prompt": "밤의 Neon Harbor 해안 산책로: 광섬유 잎이 빛나는 야자수, 네온을 비추는 젖은 돌바닥, 검은 항구 물 위의 불 밝힌 여객선들, 뒤로 펼쳐진 타워 스카이라인"
+    },
+    {
+      "id": 109,
+      "file": "antlers-raven.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 5800,
+      "width": 1344,
+      "height": 768,
+      "prompt": "해 뜰 무렵 푸른 풀밭에 놓인 거대한 사슴뿔 달린 하얗게 바랜 해골, 한쪽 뿔에 앉은 검은 까마귀, 아침 안개. 로우 앵글 클로즈 샷. 다크 에픽 판타지, 장엄하고 음울한 분위기, 시네마틱, 매우 정교한 디테일, 자연광, 필름 그레인."
+    }
+  ],
+  "results": {
+    "image": [
+      {
+        "file": "ranger-plain.jpg",
+        "width": 1344,
+        "height": 768
+      },
+      {
+        "file": "neon-harbor-aerial.jpg",
+        "width": 1024,
+        "height": 1024
+      }
+    ],
+    "video": [
+      {
+        "file": "faces-waking.mp4",
+        "width": 854,
+        "height": 474,
+        "duration_s": 3.0
+      }
+    ]
+  },
+  "documents": [
+    {
+      "id": 201,
+      "file": "Getting started.md",
+      "folder": "/Documents",
+      "ago_min": 2000,
+      "index_status": "INDEXED"
+    },
+    {
+      "id": 202,
+      "file": "Ruby Red Drive - shot list.csv",
+      "folder": "/Documents",
+      "ago_min": 1700,
+      "index_status": "INDEXED"
+    },
+    {
+      "id": 203,
+      "file": "Workshop notes.txt",
+      "folder": "/Documents",
+      "ago_min": 260,
+      "index_status": "INDEXED"
+    }
+  ],
+  "chats": [
+    {
+      "id": "demo-tree",
+      "ago_min": 42,
+      "messages": [
+        {
+          "role": "user",
+          "content": "해 뜰 무렵의 거대한 나무 그림을 만들어 줘. 붉은색과 금색 수관은 웃는 사람 얼굴들로 이루어져 있고, 뿌리 곁에는 망토를 걸친 사람들이 있어."
+        },
+        {
+          "role": "assistant",
+          "content": "여기 있습니다. 이 머신의 GPU에서 이미지 모델로 렌더링했고, 라이브러리의 이미지에 저장했습니다.",
+          "image": 101
+        }
+      ]
+    },
+    {
+      "id": "demo-notes",
+      "ago_min": 250,
+      "messages": [
+        {
+          "role": "user",
+          "content": "내 노트에서 워크숍 날짜를 어떻게 정했더라?"
+        },
+        {
+          "role": "assistant",
+          "content": "\"Workshop notes.txt\" 파일에 따르면 워크숍은 그달 둘째 토요일 10:00~13:00로 옮겨졌고, 방에는 열두 명이 들어갈 수 있습니다.\n\n이 머신에 인덱싱된 문서를 검색해서 찾았습니다. 다른 곳으로는 아무것도 전송되지 않았습니다."
+        },
+        {
+          "role": "user",
+          "content": "그룹에 보낼 짧은 알림 글을 써 줘."
+        },
+        {
+          "role": "assistant",
+          "content": "초안입니다:\n\n**둘째 토요일 워크숍**\n\n10:00부터 13:00까지 모입니다. 방에는 열두 명까지 들어갈 수 있으니, 참석이 어려워지면 답장해 주세요. 대기 명단에 있는 분께 자리를 드리겠습니다. 노트북과 질문거리를 가져오세요."
+        }
+      ]
+    },
+    {
+      "id": "demo-what",
+      "ago_min": 1500,
+      "messages": [
+        {
+          "role": "user",
+          "content": "내 휴대폰에서 뭘 할 수 있어?"
+        },
+        {
+          "role": "assistant",
+          "content": "이 앱은 내 컴퓨터에서 실행 중인 Guaardvark의 리모컨입니다. 여기서 할 수 있는 일:\n\n- 그 컴퓨터에 로드된 언어 모델과 채팅하기\n- 이미지, 비디오 클립, 노래 생성을 시작하고 렌더링되는 과정 지켜보기\n- 만들어진 결과물을 둘러보고 저장하거나 공유하기\n- 그곳에서 인덱싱한 문서를 읽고 검색하기\n- 에이전트가 요청한 일을 승인하거나 거부하기\n- GPU, 메모리, 실행 중인 작업 확인하기\n\n모델과 파일은 컴퓨터에 그대로 있습니다. 휴대폰은 보여 주기만 합니다."
+        }
+      ]
+    }
+  ],
+  "jobs": [
+    {
+      "id": "video_gen:demo-301",
+      "kind": "video_gen",
+      "status": "completed",
+      "label": "해 질 녘 붉은 로드스터의 와이드 트래킹 샷",
+      "ago_min": 95,
+      "duration_s": 129
+    },
+    {
+      "id": "task:demo-302",
+      "kind": "task",
+      "status": "completed",
+      "label": "Documents의 문서 3개 인덱싱",
+      "ago_min": 255,
+      "duration_s": 14
+    },
+    {
+      "id": "lora_train:demo-303",
+      "kind": "lora_train",
+      "status": "completed",
+      "label": "캐릭터 LoRA 학습: Sage",
+      "ago_min": 1400,
+      "duration_s": 2710
+    },
+    {
+      "id": "music_video:demo-304",
+      "kind": "music_video",
+      "status": "completed",
+      "label": "뮤직비디오: Ruby Red Drive",
+      "ago_min": 3000,
+      "duration_s": 5400
+    },
+    {
+      "id": "video_gen:demo-305",
+      "kind": "video_gen",
+      "status": "failed",
+      "label": "검은 말이 죽은 숲을 질주한다",
+      "ago_min": 3100,
+      "duration_s": 8,
+      "error_message": "사용 가능한 비디오 메모리가 부족합니다. 다른 모델이 로드되어 있었습니다. 그 모델의 작업이 끝난 뒤 다시 시도하세요."
+    }
+  ],
+  "connections": [
+    {
+      "id": 1,
+      "display_name": "내 YouTube 채널",
+      "handle": "@yourchannel",
+      "platform": "youtube"
+    }
+  ],
+  "publishes": [
+    {
+      "id": 401,
+      "connection_id": 1,
+      "platform": "youtube",
+      "media": [
+        102
+      ],
+      "ago_min": 30,
+      "visibility": "unlisted",
+      "requested_by": "agent",
+      "ai_disclosure": true,
+      "title": "해 질 녘의 Ruby Red",
+      "body": "내 GPU에서 Guaardvark로 렌더링한 3초짜리 클립입니다. 여기서 승인할 때까지 게시되지 않습니다."
+    }
+  ],
+  "replies": {
+    "default": "지금은 데모라서 어떤 모델도 메시지를 읽지 않았고, 이 답변은 샘플입니다.\n\n내 머신을 추가하면 메시지는 그 머신의 GPU에서 실행되는 언어 모델로 전달되고, 답변은 지금처럼 한 단어씩 여기로 스트리밍됩니다. 인덱싱된 문서를 검색하고, 이미지나 비디오를 렌더링하고, 도구를 실행하기 전에 승인을 요청할 수도 있습니다.\n\n이미지나 비디오가 어떻게 만들어지는지 보려면 아래의 + 버튼을 눌러 보세요.",
+    "image": "지금은 데모라서 이 요청으로 렌더링된 것은 없고, 이 답변은 샘플입니다.\n\n내 머신에서는 채팅에서 그림을 요청하면 그 머신의 GPU에서 렌더링되어 이 대화에 표시됩니다. 샘플 결과로 흐름을 보려면 + 버튼을 탭하고 이미지를 선택하세요."
+  },
+  "messages": {
+    "not_in_demo": "데모입니다. 이 기능을 쓰려면 내 머신을 추가하세요.",
+    "voice": "음성에는 내 머신이 필요합니다. 말한 내용은 그 머신의 모델이 텍스트로 변환하고 답하는데, 데모에는 모델이 없습니다.",
+    "sound": "데모에는 사운드 모델이 없습니다. 음악, 효과음, 음성을 만들려면 내 머신을 추가하세요.",
+    "web": "이 페이지는 내 머신의 웹 인터페이스를 엽니다. 데모에는 웹 인터페이스가 없습니다.",
+    "result_model": "샘플 결과 (데모는 아무것도 렌더링하지 않습니다)"
+  }
+}

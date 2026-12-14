@@ -1,0 +1,11 @@
+{
+  "error": "ComfyUI stopped",
+  "error_kind": "comfyui_down",
+  "id": "m3-0a1b2c3e",
+  "progress": {
+    "current": 0,
+    "total": 0
+  },
+  "result": null,
+  "status": "error"
+}

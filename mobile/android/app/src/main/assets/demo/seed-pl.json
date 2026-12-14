@@ -1,0 +1,288 @@
+{
+  "machine": {
+    "name": "Demo machine",
+    "version": "3.8.0",
+    "gpu_name": "NVIDIA GeForce RTX 4090",
+    "vram_total_mb": 24564,
+    "vram_used_mb": 9870,
+    "chat_model": "gemma4:12b",
+    "chat_models": [
+      "gemma4:12b",
+      "qwen3.5:9b",
+      "qwen3.5:4b"
+    ]
+  },
+  "media": [
+    {
+      "id": 101,
+      "file": "tree-of-faces-sunrise.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 40,
+      "width": 1344,
+      "height": 768,
+      "prompt": "Wschód słońca nad górami: ogromne żywe drzewo z czerwono-złotą koroną pokrytą setkami uśmiechniętych, roześmianych ludzkich twarzy; ludzie w prostych płaszczach stoją u jego korzeni i patrzą w górę. Szeroki plan, ciepłe światło. Mroczne epickie fantasy, majestatycznie i nastrojowo, filmowy kadr, bardzo szczegółowo, naturalne światło, ziarno filmowe."
+    },
+    {
+      "id": 102,
+      "file": "ruby-red-roadster.mp4",
+      "media": "video",
+      "folder": "/Videos",
+      "ago_min": 95,
+      "width": 854,
+      "height": 492,
+      "duration_s": 3.0,
+      "model": "Wan 2.2 14B",
+      "prompt": "Szerokie ujęcie z jazdy: czerwony jak lukrowane jabłko roadster ze złożonym dachem, kremową kierownicą i chromowanymi szprychowymi kołami jedzie pustynną drogą o zmierzchu"
+    },
+    {
+      "id": 103,
+      "file": "neon-harbor-skyline.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 180,
+      "width": 1024,
+      "height": 1024,
+      "model": "Z-Image Turbo",
+      "prompt": "Panorama Neon Harbor, cyberpunkowego nadmorskiego megamiasta widzianego zza czarnej wody portu, wieże zwieńczone ogrodami na dachach i światłami ostrzegawczymi, smugi świateł kolei jednoszynowej, promy z oświetlonymi pokładami"
+    },
+    {
+      "id": 104,
+      "file": "antlered-rider.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 300,
+      "width": 1344,
+      "height": 768,
+      "prompt": "Jeździec w czarnej skórzanej zbroi i długiej czarnej pelerynie, zamiast głowy naga wybielona czaszka zwieńczona ogromnym jelenim porożem, galopuje na czarnym koniu o świecących żółtych oczach przez martwy las, błoto pryska spod kopyt, nad nim burzowe chmury. Ujęcie z niskiego kąta. Mroczne epickie fantasy, majestatycznie i nastrojowo, filmowy kadr, bardzo szczegółowo, naturalne światło, ziarno filmowe."
+    },
+    {
+      "id": 105,
+      "file": "neon-harbor-rooftop.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 1500,
+      "width": 1024,
+      "height": 1024,
+      "model": "Z-Image Turbo",
+      "prompt": "Ogród na dachu wysoko nad Neon Harbor o niebieskiej godzinie, bujne rośliny i zwisające pnącza, w oddali wieże miasta i kolej jednoszynowa, ciepły bursztynowy pas zachodu słońca nad morzem"
+    },
+    {
+      "id": 106,
+      "file": "ranger-ridge.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 1620,
+      "width": 1344,
+      "height": 768,
+      "prompt": "Tropicielka z długimi ciemnymi włosami zaplecionymi w luźny warkocz, w spłowiałym szarozielonym płaszczu z kapturem narzuconym na znoszoną skórzaną zbroję, z łukiem na plecach, stoi na skalistej grani o szarym świcie i patrzy na zamgloną dolinę, wiatr unosi jej płaszcz. Szeroki plan. Mroczne epickie fantasy, majestatycznie i nastrojowo, filmowy kadr, bardzo szczegółowo, naturalne światło, ziarno filmowe."
+    },
+    {
+      "id": 107,
+      "file": "sleeping-faces.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 2900,
+      "width": 1344,
+      "height": 768,
+      "prompt": "Zbliżenie na koronę ogromnego czarnego drzewa, którego gałęzie zamiast liści mają setki bladych ludzkich twarzy, wszystkie z zamkniętymi oczami, jakby spały, burzowe światło. Mroczne epickie fantasy, majestatycznie i nastrojowo, filmowy kadr, bardzo szczegółowo, naturalne światło, ziarno filmowe."
+    },
+    {
+      "id": 108,
+      "file": "neon-harbor-promenade.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 4400,
+      "width": 1024,
+      "height": 1024,
+      "model": "Z-Image Turbo",
+      "prompt": "Nadbrzeżna promenada Neon Harbor nocą: palmy ze świecącymi światłowodowymi liśćmi, mokry kamienny bruk odbijający neony, oświetlone promy na czarnej wodzie portu, w tle panorama wież"
+    },
+    {
+      "id": 109,
+      "file": "antlers-raven.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 5800,
+      "width": 1344,
+      "height": 768,
+      "prompt": "Wybielona czaszka z ogromnym jelenim porożem leży w zielonej trawie o wschodzie słońca, na jednym z rogów siedzi czarny kruk, poranna mgła. Zbliżenie z niskiego kąta. Mroczne epickie fantasy, majestatycznie i nastrojowo, filmowy kadr, bardzo szczegółowo, naturalne światło, ziarno filmowe."
+    }
+  ],
+  "results": {
+    "image": [
+      {
+        "file": "ranger-plain.jpg",
+        "width": 1344,
+        "height": 768
+      },
+      {
+        "file": "neon-harbor-aerial.jpg",
+        "width": 1024,
+        "height": 1024
+      }
+    ],
+    "video": [
+      {
+        "file": "faces-waking.mp4",
+        "width": 854,
+        "height": 474,
+        "duration_s": 3.0
+      }
+    ]
+  },
+  "documents": [
+    {
+      "id": 201,
+      "file": "Getting started.md",
+      "folder": "/Documents",
+      "ago_min": 2000,
+      "index_status": "INDEXED"
+    },
+    {
+      "id": 202,
+      "file": "Ruby Red Drive - shot list.csv",
+      "folder": "/Documents",
+      "ago_min": 1700,
+      "index_status": "INDEXED"
+    },
+    {
+      "id": 203,
+      "file": "Workshop notes.txt",
+      "folder": "/Documents",
+      "ago_min": 260,
+      "index_status": "INDEXED"
+    }
+  ],
+  "chats": [
+    {
+      "id": "demo-tree",
+      "ago_min": 42,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Zrób mi obraz ogromnego drzewa o wschodzie słońca, z czerwono-złotą koroną z roześmianych ludzkich twarzy i ludźmi w płaszczach u jego korzeni."
+        },
+        {
+          "role": "assistant",
+          "content": "Oto on. Wyrenderowałem go modelem obrazów na GPU tej maszyny i zapisałem w Obrazach w Twojej bibliotece.",
+          "image": 101
+        }
+      ]
+    },
+    {
+      "id": "demo-notes",
+      "ago_min": 250,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Co ustaliliśmy w moich notatkach w sprawie terminu warsztatów?"
+        },
+        {
+          "role": "assistant",
+          "content": "W Twoim pliku „Workshop notes.txt” jest napisane, że warsztaty zostały przeniesione na drugą sobotę miesiąca, od 10:00 do 13:00, i że sala mieści dwanaście osób.\n\nZnalazłem to, przeszukując dokumenty zindeksowane na tej maszynie. Nic nie zostało wysłane nigdzie indziej."
+        },
+        {
+          "role": "user",
+          "content": "Napisz krótkie przypomnienie, które mogę wysłać grupie."
+        },
+        {
+          "role": "assistant",
+          "content": "Oto szkic:\n\n**Warsztaty w drugą sobotę**\n\nSpotykamy się od 10:00 do 13:00. Sala mieści dwanaście osób, więc daj znać, jeśli jednak nie możesz przyjść, a Twoje miejsce dostanie ktoś z listy. Weź laptopa i swoje pytania."
+        }
+      ]
+    },
+    {
+      "id": "demo-what",
+      "ago_min": 1500,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Co możesz zrobić z mojego telefonu?"
+        },
+        {
+          "role": "assistant",
+          "content": "Ta aplikacja jest pilotem do Guaardvark działającego na Twoim własnym komputerze. Możesz stąd:\n\n- czatować z modelem językowym załadowanym na tym komputerze\n- uruchamiać obrazy, klipy wideo i utwory oraz patrzeć, jak się renderują\n- przeglądać to, co powstało, zapisywać to i udostępniać\n- czytać i przeszukiwać dokumenty, które tam zindeksowałeś\n- zatwierdzać lub odrzucać to, o co prosi agent\n- sprawdzać GPU, pamięć i trwające zlecenia\n\nModele i Twoje pliki zostają na komputerze. Telefon tylko je pokazuje."
+        }
+      ]
+    }
+  ],
+  "jobs": [
+    {
+      "id": "video_gen:demo-301",
+      "kind": "video_gen",
+      "status": "completed",
+      "label": "Szerokie ujęcie z jazdy: czerwony roadster o zmierzchu",
+      "ago_min": 95,
+      "duration_s": 129
+    },
+    {
+      "id": "task:demo-302",
+      "kind": "task",
+      "status": "completed",
+      "label": "Indeksowanie 3 dokumentów w folderze Documents",
+      "ago_min": 255,
+      "duration_s": 14
+    },
+    {
+      "id": "lora_train:demo-303",
+      "kind": "lora_train",
+      "status": "completed",
+      "label": "Trening LoRA postaci: Sage",
+      "ago_min": 1400,
+      "duration_s": 2710
+    },
+    {
+      "id": "music_video:demo-304",
+      "kind": "music_video",
+      "status": "completed",
+      "label": "Teledysk: Ruby Red Drive",
+      "ago_min": 3000,
+      "duration_s": 5400
+    },
+    {
+      "id": "video_gen:demo-305",
+      "kind": "video_gen",
+      "status": "failed",
+      "label": "Czarny koń galopuje przez martwy las",
+      "ago_min": 3100,
+      "duration_s": 8,
+      "error_message": "Za mało wolnej pamięci wideo: załadowany był inny model. Spróbuj ponownie, gdy skończy pracę."
+    }
+  ],
+  "connections": [
+    {
+      "id": 1,
+      "display_name": "Twój kanał YouTube",
+      "handle": "@yourchannel",
+      "platform": "youtube"
+    }
+  ],
+  "publishes": [
+    {
+      "id": 401,
+      "connection_id": 1,
+      "platform": "youtube",
+      "media": [
+        102
+      ],
+      "ago_min": 30,
+      "visibility": "unlisted",
+      "requested_by": "agent",
+      "ai_disclosure": true,
+      "title": "Ruby Red o zmierzchu",
+      "body": "Trzysekundowy klip wyrenderowany na moim własnym GPU w Guaardvark. Publikacja czeka, aż ją tutaj zatwierdzę."
+    }
+  ],
+  "replies": {
+    "default": "To jest demo, więc żaden model nie przeczytał Twojej wiadomości, a ta odpowiedź jest przykładem.\n\nGdy dodasz własną maszynę, wiadomość trafi do modelu językowego działającego na GPU tej maszyny, a odpowiedź będzie tu napływać słowo po słowie, tak jak ta. Model może też przeszukać Twoje zindeksowane dokumenty, wyrenderować obraz lub wideo i poprosić o zatwierdzenie, zanim uruchomi narzędzie.\n\nDotknij przycisku Plus poniżej, aby zobaczyć, jak powstaje obraz lub wideo.",
+    "image": "To jest demo, więc dla tej prośby nic nie zostało wyrenderowane, a ta odpowiedź jest przykładem.\n\nNa własnej maszynie prośba o obraz w czacie renderuje go na GPU tej maszyny i pokazuje tutaj, w rozmowie. Aby zobaczyć ten proces z przykładowym wynikiem, dotknij przycisku Plus i wybierz Obraz."
+  },
+  "messages": {
+    "not_in_demo": "To jest demo. Dodaj własną maszynę, aby to zrobić.",
+    "voice": "Głos wymaga własnej maszyny: Twoją mowę transkrybują modele na tej maszynie i to one odpowiadają, a demo ich nie ma.",
+    "sound": "Demo nie ma modeli dźwięku. Dodaj własną maszynę, aby tworzyć muzykę, efekty dźwiękowe i mowę.",
+    "web": "Ta strona otwiera interfejs WWW Twojej własnej maszyny. Demo go nie ma.",
+    "result_model": "Przykładowy wynik (demo niczego nie renderuje)"
+  }
+}

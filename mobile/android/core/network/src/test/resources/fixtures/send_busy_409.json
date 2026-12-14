@@ -1,0 +1,5 @@
+{
+ "success": false,
+ "error": "A previous request for this session is still running and didn't respond to the abort signal. Use /abort (CLI), POST /api/chat/unified/<session_id>/abort, or /new for a fresh session.",
+ "request_id": "r9"
+}

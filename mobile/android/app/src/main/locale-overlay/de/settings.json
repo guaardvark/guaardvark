@@ -1,0 +1,9 @@
+{
+  "chatPanel": {
+    "modelCodeNetwork": "+ Code, den es ausführt",
+    "modelCodeNetworkNeedsWeb": "Schalte zuerst den Web-Zugriff ein. Diese Option erlaubt es dem Code, den der Assistent ausführt, ebenfalls das Internet zu nutzen, und wird deaktiviert, sobald der Web-Zugriff ausgeschaltet wird.",
+    "modelCodeNetworkTooltip": "Teil des Web-Zugriffs: Ermöglicht es Python und JavaScript, die der Assistent schreibt, ebenfalls das Internet zu erreichen. Aus: Dieser Code läuft ohne Netzwerk und kann somit nichts von dieser Maschine senden. Das Ausschalten des Web-Zugriffs deaktiviert auch diese Option.",
+    "webAccess": "Webzugriff",
+    "webAccessTooltip": "Ermöglicht dem Web-, Browser- und Adress-Tools den Internetzugriff. Der Code, auf dem der Assistent läuft, erhält erst dann Internetzugriff, wenn die Option daneben aktiviert ist."
+  }
+}

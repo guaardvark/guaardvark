@@ -1,0 +1,1 @@
+{"error": "Audio Foundry service not running", "message": "Audio Foundry is not running. Start the Audio Foundry plugin on the Plugins page (or POST /api/plugins/audio_foundry/start), or set GUAARDVARK_JOB_SERVICE_START=1 so Guaardvark starts it when a job needs it.", "error_kind": "service_down", "plugin_running": false}

@@ -1,0 +1,7 @@
+{
+  "card": {
+    "disabledTooltip": "Actuellement désactivé. L'activer le démarrerara ET le réactivera lors des redémarrages.",
+    "off": "Désactivé",
+    "on": "Activé"
+  }
+}

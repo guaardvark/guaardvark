@@ -1,0 +1,288 @@
+{
+  "machine": {
+    "name": "Demo machine",
+    "version": "3.8.0",
+    "gpu_name": "NVIDIA GeForce RTX 4090",
+    "vram_total_mb": 24564,
+    "vram_used_mb": 9870,
+    "chat_model": "gemma4:12b",
+    "chat_models": [
+      "gemma4:12b",
+      "qwen3.5:9b",
+      "qwen3.5:4b"
+    ]
+  },
+  "media": [
+    {
+      "id": 101,
+      "file": "tree-of-faces-sunrise.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 40,
+      "width": 1344,
+      "height": 768,
+      "prompt": "Zonsopgang boven de bergen: een enorme levende boom met een rood met gouden kruin, bedekt met honderden glimlachende, lachende mensengezichten; mensen in eenvoudige mantels staan bij de wortels en kijken omhoog. Wijd shot, warm licht. Duistere epische fantasy, majestueus en sfeervol, filmisch, zeer gedetailleerd, natuurlijk licht, filmkorrel."
+    },
+    {
+      "id": 102,
+      "file": "ruby-red-roadster.mp4",
+      "media": "video",
+      "folder": "/Videos",
+      "ago_min": 95,
+      "width": 854,
+      "height": 492,
+      "duration_s": 3.0,
+      "model": "Wan 2.2 14B",
+      "prompt": "Wijd tracking shot van de candy-apple-rode roadster met de kap omlaag, crèmekleurig stuur en verchroomde spaakwielen, rijdend over een woestijnweg in de schemering"
+    },
+    {
+      "id": 103,
+      "file": "neon-harbor-skyline.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 180,
+      "width": 1024,
+      "height": 1024,
+      "model": "Z-Image Turbo",
+      "prompt": "De skyline van Neon Harbor, een cyberpunk-megastad aan de kust, gezien over het zwarte havenwater, torens bekroond met daktuinen en bakens, lichtsporen van de monorail, veerboten met verlichte dekken"
+    },
+    {
+      "id": 104,
+      "file": "antlered-rider.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 300,
+      "width": 1344,
+      "height": 768,
+      "prompt": "Een ruiter in zwart leren harnas en een lange zwarte cape, zijn hoofd een kale gebleekte schedel met een enorm hertengewei als kroon, galoppeert op een zwart paard met gloeiende gele ogen door een dood bos, modder spat op van de hoeven, onweerswolken erboven. Laag camerastandpunt. Duistere epische fantasy, majestueus en sfeervol, filmisch, zeer gedetailleerd, natuurlijk licht, filmkorrel."
+    },
+    {
+      "id": 105,
+      "file": "neon-harbor-rooftop.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 1500,
+      "width": 1024,
+      "height": 1024,
+      "model": "Z-Image Turbo",
+      "prompt": "Een daktuin hoog boven Neon Harbor tijdens het blauwe uur, weelderige planten en hangende ranken, de torens van de stad en de monorail in de verte, een warme amberkleurige streep zonsondergang boven de zee"
+    },
+    {
+      "id": 106,
+      "file": "ranger-ridge.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 1620,
+      "width": 1344,
+      "height": 768,
+      "prompt": "Een vrouwelijke woudloper met lang donker haar in een losse vlecht, een verweerde grijsgroene mantel met kap over versleten leren harnas, een boog op haar rug, staat bij een grauwe dageraad op een rotsige bergkam en kijkt uit over een mistig dal, de wind tilt haar mantel op. Wijd shot. Duistere epische fantasy, majestueus en sfeervol, filmisch, zeer gedetailleerd, natuurlijk licht, filmkorrel."
+    },
+    {
+      "id": 107,
+      "file": "sleeping-faces.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 2900,
+      "width": 1344,
+      "height": 768,
+      "prompt": "Close-up in de kruin van een enorme zwarte boom waarvan de takken honderden bleke mensengezichten dragen in plaats van bladeren, allemaal met gesloten ogen alsof ze slapen, onweerslicht. Duistere epische fantasy, majestueus en sfeervol, filmisch, zeer gedetailleerd, natuurlijk licht, filmkorrel."
+    },
+    {
+      "id": 108,
+      "file": "neon-harbor-promenade.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 4400,
+      "width": 1024,
+      "height": 1024,
+      "model": "Z-Image Turbo",
+      "prompt": "De boulevard langs het water van Neon Harbor bij nacht: palmbomen met gloeiende bladeren van glasvezel, natte stenen bestrating die het neon weerspiegelt, verlichte veerboten op het zwarte havenwater, de skyline van torens erachter"
+    },
+    {
+      "id": 109,
+      "file": "antlers-raven.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 5800,
+      "width": 1344,
+      "height": 768,
+      "prompt": "Een gebleekte schedel met een enorm hertengewei ligt in groen gras bij zonsopgang, een zwarte raaf zit op een van de geweistangen, ochtendmist. Laag close-up shot. Duistere epische fantasy, majestueus en sfeervol, filmisch, zeer gedetailleerd, natuurlijk licht, filmkorrel."
+    }
+  ],
+  "results": {
+    "image": [
+      {
+        "file": "ranger-plain.jpg",
+        "width": 1344,
+        "height": 768
+      },
+      {
+        "file": "neon-harbor-aerial.jpg",
+        "width": 1024,
+        "height": 1024
+      }
+    ],
+    "video": [
+      {
+        "file": "faces-waking.mp4",
+        "width": 854,
+        "height": 474,
+        "duration_s": 3.0
+      }
+    ]
+  },
+  "documents": [
+    {
+      "id": 201,
+      "file": "Getting started.md",
+      "folder": "/Documents",
+      "ago_min": 2000,
+      "index_status": "INDEXED"
+    },
+    {
+      "id": 202,
+      "file": "Ruby Red Drive - shot list.csv",
+      "folder": "/Documents",
+      "ago_min": 1700,
+      "index_status": "INDEXED"
+    },
+    {
+      "id": 203,
+      "file": "Workshop notes.txt",
+      "folder": "/Documents",
+      "ago_min": 260,
+      "index_status": "INDEXED"
+    }
+  ],
+  "chats": [
+    {
+      "id": "demo-tree",
+      "ago_min": 42,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Maak een afbeelding voor me van een enorme boom bij zonsopgang met een rood met gouden kruin van lachende mensengezichten, met mensen in mantels bij de wortels."
+        },
+        {
+          "role": "assistant",
+          "content": "Hier is hij. Ik heb hem gerenderd met het afbeeldingsmodel op de GPU van deze machine en opgeslagen in Afbeeldingen in je bibliotheek.",
+          "image": 101
+        }
+      ]
+    },
+    {
+      "id": "demo-notes",
+      "ago_min": 250,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Wat hebben we volgens mijn notities afgesproken over de datum van de workshop?"
+        },
+        {
+          "role": "assistant",
+          "content": "In je bestand \"Workshop notes.txt\" staat dat de workshop is verplaatst naar de tweede zaterdag van de maand, van 10:00 tot 13:00, en dat er twaalf mensen in de ruimte passen.\n\nDat heb ik gevonden door te zoeken in de documenten die op deze machine zijn geïndexeerd. Er is niets ergens anders heen gestuurd."
+        },
+        {
+          "role": "user",
+          "content": "Schrijf een korte herinnering die ik naar de groep kan sturen."
+        },
+        {
+          "role": "assistant",
+          "content": "Hier is een concept:\n\n**Workshop op de tweede zaterdag**\n\nWe komen bij elkaar van 10:00 tot 13:00. Er is plaats voor twaalf mensen, dus laat het weten als je toch niet kunt komen; dan kan je plek naar iemand op de lijst. Neem een laptop en je vragen mee."
+        }
+      ]
+    },
+    {
+      "id": "demo-what",
+      "ago_min": 1500,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Wat kun je allemaal vanaf mijn telefoon?"
+        },
+        {
+          "role": "assistant",
+          "content": "Deze app is een afstandsbediening voor de Guaardvark die op je eigen computer draait. Vanaf hier kun je:\n\n- chatten met het taalmodel dat op die computer is geladen\n- afbeeldingen, videoclips en nummers starten en zien hoe ze worden gerenderd\n- bekijken wat er is gemaakt, en het opslaan of delen\n- de documenten die je daar hebt geïndexeerd lezen en doorzoeken\n- goedkeuren of weigeren wat een agent wil doen\n- de GPU, het geheugen en de lopende taken bekijken\n\nDe modellen en je bestanden blijven op de computer. De telefoon laat ze alleen zien."
+        }
+      ]
+    }
+  ],
+  "jobs": [
+    {
+      "id": "video_gen:demo-301",
+      "kind": "video_gen",
+      "status": "completed",
+      "label": "Wijd tracking shot van de rode roadster in de schemering",
+      "ago_min": 95,
+      "duration_s": 129
+    },
+    {
+      "id": "task:demo-302",
+      "kind": "task",
+      "status": "completed",
+      "label": "3 documenten indexeren in Documenten",
+      "ago_min": 255,
+      "duration_s": 14
+    },
+    {
+      "id": "lora_train:demo-303",
+      "kind": "lora_train",
+      "status": "completed",
+      "label": "Personage-LoRA trainen: Sage",
+      "ago_min": 1400,
+      "duration_s": 2710
+    },
+    {
+      "id": "music_video:demo-304",
+      "kind": "music_video",
+      "status": "completed",
+      "label": "Muziekvideo: Ruby Red Drive",
+      "ago_min": 3000,
+      "duration_s": 5400
+    },
+    {
+      "id": "video_gen:demo-305",
+      "kind": "video_gen",
+      "status": "failed",
+      "label": "Het zwarte paard galoppeert door een dood bos",
+      "ago_min": 3100,
+      "duration_s": 8,
+      "error_message": "Niet genoeg vrij videogeheugen: er was een ander model geladen. Probeer het opnieuw zodra dat klaar is."
+    }
+  ],
+  "connections": [
+    {
+      "id": 1,
+      "display_name": "Je YouTube-kanaal",
+      "handle": "@yourchannel",
+      "platform": "youtube"
+    }
+  ],
+  "publishes": [
+    {
+      "id": 401,
+      "connection_id": 1,
+      "platform": "youtube",
+      "media": [
+        102
+      ],
+      "ago_min": 30,
+      "visibility": "unlisted",
+      "requested_by": "agent",
+      "ai_disclosure": true,
+      "title": "Ruby Red in de schemering",
+      "body": "Een clip van drie seconden, gerenderd op mijn eigen GPU met Guaardvark. Plaatsen wacht totdat ik het hier goedkeur."
+    }
+  ],
+  "replies": {
+    "default": "Dit is de demo, dus geen model heeft je bericht gelezen en dit antwoord is een voorbeeld.\n\nAls je je eigen machine hebt toegevoegd, gaat je bericht naar het taalmodel dat op de GPU van die machine draait, en komt het antwoord hier woord voor woord binnen, net als dit antwoord. Het model kan ook je geïndexeerde documenten doorzoeken, een afbeelding of een video renderen en om je goedkeuring vragen voordat het een tool uitvoert.\n\nProbeer de plusknop hieronder om te zien hoe een afbeelding of een video wordt gemaakt.",
+    "image": "Dit is de demo, dus voor dat verzoek is niets gerenderd en dit antwoord is een voorbeeld.\n\nOp je eigen machine wordt een afbeelding waar je in de chat om vraagt gerenderd op de GPU van die machine en hier in het gesprek getoond. Tik op de plusknop en kies Afbeelding om te zien hoe dat gaat, met een voorbeeldresultaat."
+  },
+  "messages": {
+    "not_in_demo": "Dit is de demo. Voeg je eigen machine toe om dit te doen.",
+    "voice": "Stem heeft je eigen machine nodig: je spraak wordt getranscribeerd en beantwoord door modellen op die machine, en de demo heeft er geen.",
+    "sound": "De demo heeft geen geluidsmodellen. Voeg je eigen machine toe om muziek, geluidseffecten en spraak te maken.",
+    "web": "Deze pagina opent de webinterface van je eigen machine. De demo heeft er geen.",
+    "result_model": "Voorbeeldresultaat (de demo rendert niets)"
+  }
+}

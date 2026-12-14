@@ -1,0 +1,1 @@
+{"kokoro": {"default": "af_heart", "groups": [{"label": "American English", "voices": [{"id": "af_heart", "label": "Heart", "installed": true}, {"id": "am_adam", "label": "Adam", "installed": false}]}]}, "plugin_running": false}

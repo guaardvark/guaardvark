@@ -1,0 +1,17 @@
+{
+  "data": {
+    "created": 1797226518.2486725,
+    "elapsed_s": 0.0,
+    "job_id": "tooljob_d73564_000000000004",
+    "note": null,
+    "result": {
+      "error": "No chat model is set. Pick one in Settings.",
+      "metadata": {},
+      "output": null,
+      "success": false
+    },
+    "status": "failed",
+    "tool": "varkvid_plan"
+  },
+  "success": true
+}

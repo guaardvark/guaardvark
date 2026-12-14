@@ -1,0 +1,288 @@
+{
+  "machine": {
+    "name": "Demo machine",
+    "version": "3.8.0",
+    "gpu_name": "NVIDIA GeForce RTX 4090",
+    "vram_total_mb": 24564,
+    "vram_used_mb": 9870,
+    "chat_model": "gemma4:12b",
+    "chat_models": [
+      "gemma4:12b",
+      "qwen3.5:9b",
+      "qwen3.5:4b"
+    ]
+  },
+  "media": [
+    {
+      "id": 101,
+      "file": "tree-of-faces-sunrise.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 40,
+      "width": 1344,
+      "height": 768,
+      "prompt": "群山之上的日出：一棵巨大的活树，红金相间的树冠上布满数百张微笑、大笑的人脸；身披朴素斗篷的人们站在树根旁仰望。远景，暖光。黑暗史诗奇幻，庄严而阴郁，电影感，细节丰富，自然光，胶片颗粒。"
+    },
+    {
+      "id": 102,
+      "file": "ruby-red-roadster.mp4",
+      "media": "video",
+      "folder": "/Videos",
+      "ago_min": 95,
+      "width": 854,
+      "height": 492,
+      "duration_s": 3.0,
+      "model": "Wan 2.2 14B",
+      "prompt": "远景跟拍镜头：糖果苹果红的敞篷跑车，顶篷收起，奶油色方向盘，镀铬钢丝轮毂，黄昏时分行驶在沙漠公路上"
+    },
+    {
+      "id": 103,
+      "file": "neon-harbor-skyline.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 180,
+      "width": 1024,
+      "height": 1024,
+      "model": "Z-Image Turbo",
+      "prompt": "Neon Harbor 的天际线，一座赛博朋克风格的滨海巨型都市，隔着漆黑的港湾水面远眺，塔楼顶部是屋顶花园和信标灯，单轨列车拖出光轨，渡轮甲板灯火通明"
+    },
+    {
+      "id": 104,
+      "file": "antlered-rider.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 300,
+      "width": 1344,
+      "height": 768,
+      "prompt": "一名骑手身穿黑色皮甲，披着黑色长披风，头部是一颗光秃发白的头骨，顶着巨大的鹿角，骑着一匹双眼泛着黄光的黑马在枯死的森林中疾驰，马蹄溅起泥浆，头顶乌云翻滚。低角度。黑暗史诗奇幻，庄严而阴郁，电影感，细节丰富，自然光，胶片颗粒。"
+    },
+    {
+      "id": 105,
+      "file": "neon-harbor-rooftop.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 1500,
+      "width": 1024,
+      "height": 1024,
+      "model": "Z-Image Turbo",
+      "prompt": "蓝调时刻，Neon Harbor 高空的屋顶花园，植物繁茂，藤蔓垂挂，远处是城市的塔楼和单轨列车，海面上一抹温暖的琥珀色晚霞"
+    },
+    {
+      "id": 106,
+      "file": "ranger-ridge.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 1620,
+      "width": 1344,
+      "height": 768,
+      "prompt": "一名女游侠，深色长发编成松散的辫子，磨旧的皮甲外罩着一件饱经风霜的灰绿色连帽斗篷，背上斜挎一张弓，在灰蒙蒙的黎明站在岩石山脊上，眺望雾气弥漫的山谷，风掀起她的斗篷。远景。黑暗史诗奇幻，庄严而阴郁，电影感，细节丰富，自然光，胶片颗粒。"
+    },
+    {
+      "id": 107,
+      "file": "sleeping-faces.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 2900,
+      "width": 1344,
+      "height": 768,
+      "prompt": "近看一棵巨大黑树的树冠，枝条上长的不是树叶，而是数百张苍白的人脸，全都闭着眼睛，仿佛在沉睡，暴风雨前的天光。黑暗史诗奇幻，庄严而阴郁，电影感，细节丰富，自然光，胶片颗粒。"
+    },
+    {
+      "id": 108,
+      "file": "neon-harbor-promenade.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 4400,
+      "width": 1024,
+      "height": 1024,
+      "model": "Z-Image Turbo",
+      "prompt": "夜晚的 Neon Harbor 滨水步道：棕榈树的叶片是发光的光纤，湿漉漉的石板路面倒映着霓虹，漆黑的港湾水面上有亮着灯的渡轮，背后是塔楼林立的天际线"
+    },
+    {
+      "id": 109,
+      "file": "antlers-raven.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 5800,
+      "width": 1344,
+      "height": 768,
+      "prompt": "日出时分，一颗长着巨大鹿角的发白头骨躺在青草中，一只黑色渡鸦停在一支鹿角上，晨雾弥漫。低角度近景。黑暗史诗奇幻，庄严而阴郁，电影感，细节丰富，自然光，胶片颗粒。"
+    }
+  ],
+  "results": {
+    "image": [
+      {
+        "file": "ranger-plain.jpg",
+        "width": 1344,
+        "height": 768
+      },
+      {
+        "file": "neon-harbor-aerial.jpg",
+        "width": 1024,
+        "height": 1024
+      }
+    ],
+    "video": [
+      {
+        "file": "faces-waking.mp4",
+        "width": 854,
+        "height": 474,
+        "duration_s": 3.0
+      }
+    ]
+  },
+  "documents": [
+    {
+      "id": 201,
+      "file": "Getting started.md",
+      "folder": "/Documents",
+      "ago_min": 2000,
+      "index_status": "INDEXED"
+    },
+    {
+      "id": 202,
+      "file": "Ruby Red Drive - shot list.csv",
+      "folder": "/Documents",
+      "ago_min": 1700,
+      "index_status": "INDEXED"
+    },
+    {
+      "id": 203,
+      "file": "Workshop notes.txt",
+      "folder": "/Documents",
+      "ago_min": 260,
+      "index_status": "INDEXED"
+    }
+  ],
+  "chats": [
+    {
+      "id": "demo-tree",
+      "ago_min": 42,
+      "messages": [
+        {
+          "role": "user",
+          "content": "帮我生成一张图片：日出时分的一棵巨树，红金相间的树冠由大笑的人脸组成，树根旁站着披斗篷的人。"
+        },
+        {
+          "role": "assistant",
+          "content": "生成好了。我用这台机器 GPU 上的图像模型渲染了它，并保存到了您库中的“图像”文件夹。",
+          "image": 101
+        }
+      ]
+    },
+    {
+      "id": "demo-notes",
+      "ago_min": 250,
+      "messages": [
+        {
+          "role": "user",
+          "content": "我的笔记里，研讨会的日期最后是怎么定的？"
+        },
+        {
+          "role": "assistant",
+          "content": "您的文件“Workshop notes.txt”中写道，研讨会改到了当月的第二个星期六，10:00 到 13:00，场地可容纳十二人。\n\n这是我在这台机器上已索引的文档中搜索到的。没有任何内容被发送到其他地方。"
+        },
+        {
+          "role": "user",
+          "content": "帮我起草一条简短的提醒，我要发给大家。"
+        },
+        {
+          "role": "assistant",
+          "content": "草稿如下：\n\n**研讨会定在第二个星期六**\n\n时间是 10:00 到 13:00。场地只能容纳十二人，如果您来不了，请回复一声，名额可以让给候补名单上的人。请带上笔记本电脑和您的问题。"
+        }
+      ]
+    },
+    {
+      "id": "demo-what",
+      "ago_min": 1500,
+      "messages": [
+        {
+          "role": "user",
+          "content": "你能在我的手机上做些什么？"
+        },
+        {
+          "role": "assistant",
+          "content": "此应用是运行在您自己电脑上的 Guaardvark 的遥控器。在这里您可以：\n\n- 与那台电脑上加载的语言模型对话\n- 开始生成图像、视频片段和歌曲，并观看它们渲染\n- 浏览已生成的内容，保存或分享\n- 阅读和搜索您在那里索引的文档\n- 批准或拒绝智能体请求执行的操作\n- 查看 GPU、内存和正在运行的任务\n\n模型和您的文件都留在电脑上。手机只负责显示。"
+        }
+      ]
+    }
+  ],
+  "jobs": [
+    {
+      "id": "video_gen:demo-301",
+      "kind": "video_gen",
+      "status": "completed",
+      "label": "红色敞篷跑车黄昏时分的远景跟拍镜头",
+      "ago_min": 95,
+      "duration_s": 129
+    },
+    {
+      "id": "task:demo-302",
+      "kind": "task",
+      "status": "completed",
+      "label": "为“Documents”中的 3 个文档建立索引",
+      "ago_min": 255,
+      "duration_s": 14
+    },
+    {
+      "id": "lora_train:demo-303",
+      "kind": "lora_train",
+      "status": "completed",
+      "label": "训练角色 LoRA：Sage",
+      "ago_min": 1400,
+      "duration_s": 2710
+    },
+    {
+      "id": "music_video:demo-304",
+      "kind": "music_video",
+      "status": "completed",
+      "label": "音乐视频：Ruby Red Drive",
+      "ago_min": 3000,
+      "duration_s": 5400
+    },
+    {
+      "id": "video_gen:demo-305",
+      "kind": "video_gen",
+      "status": "failed",
+      "label": "黑马在枯死的森林中疾驰",
+      "ago_min": 3100,
+      "duration_s": 8,
+      "error_message": "可用显存不足：已加载了另一个模型。请等它完成后重试。"
+    }
+  ],
+  "connections": [
+    {
+      "id": 1,
+      "display_name": "您的 YouTube 频道",
+      "handle": "@yourchannel",
+      "platform": "youtube"
+    }
+  ],
+  "publishes": [
+    {
+      "id": 401,
+      "connection_id": 1,
+      "platform": "youtube",
+      "media": [
+        102
+      ],
+      "ago_min": 30,
+      "visibility": "unlisted",
+      "requested_by": "agent",
+      "ai_disclosure": true,
+      "title": "黄昏中的 Ruby Red",
+      "body": "一段三秒的片段，用 Guaardvark 在我自己的 GPU 上渲染。要等我在这里批准后才会发布。"
+    }
+  ],
+  "replies": {
+    "default": "这是演示，所以没有模型读取您的消息，这条回复只是示例。\n\n添加您自己的机器后，您的消息会发送给在那台机器 GPU 上运行的语言模型，回答会像这条一样逐字流式显示在这里。它还可以搜索您已索引的文档、渲染图像或视频，并在运行工具前请求您的批准。\n\n试试下方的加号按钮，看看图像或视频是怎样生成的。",
+    "image": "这是演示，所以这个请求没有渲染任何内容，这条回复只是示例。\n\n在您自己的机器上，在对话中要一张图片时，它会在那台机器的 GPU 上渲染，并显示在这里的对话中。想用示例结果看看整个流程，请点按加号按钮并选择“图像”。"
+  },
+  "messages": {
+    "not_in_demo": "这是演示。添加您自己的机器后才能执行此操作。",
+    "voice": "语音需要您自己的机器：您说的话由那台机器上的模型转写并回答，而演示中没有模型。",
+    "sound": "演示中没有声音模型。添加您自己的机器后即可生成音乐、音效和语音朗读。",
+    "web": "此页面会打开您自己机器的 Web 界面。演示中没有。",
+    "result_model": "示例结果（演示不渲染任何内容）"
+  }
+}

@@ -1,0 +1,1 @@
+{"success": false, "needs_install": "ace-step-1.5", "error": "ACE-Step 1.5 is not installed (missing model.safetensors). Open Audio Studio → Manage models and Install it; generation never downloads on its own."}

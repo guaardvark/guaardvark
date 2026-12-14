@@ -1,0 +1,552 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Strings only the app needs. Everything the web UI already says comes from its
+  own translations (frontend/src/locales, copied into the build's assets) through
+  com.guaardvark.mobile.i18n.I18n. These are English only for now.
+-->
+<resources>
+    <string name="app_name">Guaardvark</string>
+
+    <string name="machines_title">Machines</string>
+    <string name="machines_empty_title">Nog geen machine</string>
+    <string name="machines_empty_body">Voeg de computer toe waarop Guaardvark draait in je thuisnetwerk. Deze versie maakt alleen verbinding via het thuisnetwerk.</string>
+    <string name="machine_add">Machine toevoegen</string>
+    <string name="machine_check">Testen</string>
+    <string name="machine_save">Opslaan</string>
+    <string name="machine_current">Huidige</string>
+    <string name="machine_details">Machinedetails</string>
+    <string name="machine_remove">Machine verwijderen</string>
+    <string name="machine_remove_body">%1$s en de bijbehorende opgeslagen API-sleutel van deze telefoon verwijderen? Op de machine verandert niets.</string>
+    <string name="switch_machine">Andere machine kiezen</string>
+    <string name="refresh">Vernieuwen</string>
+    <string name="rename">Hernoemen</string>
+    <string name="cancel">Annuleren</string>
+    <string name="retry">Opnieuw</string>
+
+    <string name="add_intro">Voer het adres in van de computer waarop Guaardvark draait. Het IP-adres in je thuisnetwerk werkt het best (bijvoorbeeld 192.168.1.20); een naam werkt alleen als de machine die naam vermeldt.</string>
+    <string name="field_address">Adres</string>
+    <string name="field_address_help">IP-adres of hostnaam, eventueel met http:// of https://</string>
+    <string name="field_api_port">API-poort</string>
+    <string name="field_ui_port">Webinterface-poort</string>
+    <string name="field_api_key">API-sleutel (optioneel)</string>
+    <string name="field_api_key_help">Aangemaakt in Instellingen → Toegang op de machine. Wordt alleen op deze telefoon versleuteld opgeslagen.</string>
+    <string name="field_name">Naam op deze telefoon (optioneel)</string>
+    <string name="address_line">Backend %1$s, webinterface-poort %2$d</string>
+
+    <string name="local_network_reason">Android vraagt toestemming voordat een app apparaten in je thuisnetwerk bereikt; Guaardvark heeft die nodig om je machine te bereiken.</string>
+    <string name="local_network_refused">Zonder de toestemming voor het lokale netwerk kan deze app je machine niet bereiken. Geef die in de systeeminstellingen van de app.</string>
+    <string name="open_system_settings">Systeeminstellingen openen</string>
+
+    <string name="status_not_checked">Nog niet gecontroleerd</string>
+    <string name="status_answers">Antwoordt: versie %1$s, %2$d ms</string>
+    <string name="probe_machine">%1$s, Guaardvark %2$s</string>
+    <string name="probe_latency">Antwoord in %1$d ms</string>
+    <string name="version_older">Op deze machine draait een oudere Guaardvark dan waarvoor deze app is geschreven (%1$s). Voor de eigen schermen van de app moet de machine mogelijk worden bijgewerkt; elke pagina opent nog steeds in de webinterface.</string>
+    <string name="gpu_line">GPU: %1$s, %2$.1f van %3$.1f GB in gebruik</string>
+    <string name="gpu_in_use">%1$.1f van %2$.1f GB in gebruik</string>
+    <string name="gpu_unknown">GPU: onbekend</string>
+
+    <string name="key_section">API-sleutel</string>
+    <string name="key_none_saved">Geen API-sleutel opgeslagen op deze telefoon</string>
+    <string name="key_saved_here">Er is een API-sleutel opgeslagen op deze telefoon</string>
+    <string name="key_saved_ok">Sleutel opgeslagen en door de machine geaccepteerd</string>
+    <string name="key_saved_not_accepted">Sleutel opgeslagen, maar de machine accepteert hem niet</string>
+    <string name="key_add">Sleutel testen en opslaan</string>
+    <string name="key_replace">Sleutel vervangen</string>
+    <string name="key_remove">Sleutel verwijderen</string>
+    <string name="refusal_add_key">Voeg hier de API-sleutel toe</string>
+    <string name="refusal_host_advice">Gebruik het IP-adres van de machine in plaats van de naam, of voeg de naam toe op de machine zoals de melding aangeeft.</string>
+
+    <string name="access_key_ok">De sleutel is geaccepteerd.</string>
+    <string name="access_key_wrong">De machine accepteert deze sleutel niet. Controleer hem in Instellingen → Toegang op de machine.</string>
+    <string name="access_key_but_none_on_machine">Deze machine heeft geen API-sleutel, dus de ingevoerde sleutel wordt niet gebruikt. Verwijder hem, of maak een sleutel aan in Instellingen → Toegang op de machine.</string>
+    <string name="access_machine_has_no_key">Deze machine heeft geen API-sleutel. Chat, generatie, documenten en taken werken zonder; acties die de sleutel beveiligt, werken alleen op de machine zelf, of vanaf deze telefoon als Vertrouwen van lokaal netwerk daar aan staat.</string>
+    <string name="access_no_key_given">Deze machine heeft een API-sleutel. Zonder sleutel kan deze telefoon de onbeveiligde onderdelen gebruiken; voeg de sleutel toe voor de rest.</string>
+    <string name="can_run_protected_yes">Deze telefoon mag beveiligde acties gebruiken</string>
+    <string name="can_run_protected_no">Deze telefoon mag geen beveiligde acties gebruiken</string>
+    <string name="network_access_on">Vertrouwen van lokaal netwerk staat aan op de machine</string>
+    <string name="network_access_off">Vertrouwen van lokaal netwerk staat uit op de machine</string>
+    <string name="protected_list_title">Vereist de machine zelf, Vertrouwen van lokaal netwerk of de sleutel:</string>
+    <string name="where_key_is_created">Een API-sleutel maak je aan in Instellingen → Toegang op de machine.</string>
+
+    <string name="needs_update_title">De machine moet worden bijgewerkt</string>
+    <string name="needs_update_body">Dit scherm heeft routes nodig die de machine (versie %1$s) niet heeft; het is geschreven voor Guaardvark %2$s. De pagina in de webinterface werkt intussen wel.</string>
+    <string name="open_in_web_ui">Openen in de webinterface</string>
+    <string name="open_web_ui">Webinterface openen</string>
+    <string name="opens_web_ui">Opent de webinterface</string>
+
+    <string name="error_not_found">Deze machine heeft geen %1$s; mogelijk is een update nodig.</string>
+    <string name="error_server">De machine antwoordde met een fout (%1$d).</string>
+    <string name="error_home_network_only">Deze telefoon bereikt een machine in je thuisnetwerk, of overal vandaan als Tailscale aan staat. Dat adres valt onder geen van beide, of Tailscale staat uit op deze telefoon.</string>
+    <string name="error_unreachable">De machine antwoordt niet. Controleer of hij aan staat, of Guaardvark draait en of deze telefoon in hetzelfde thuisnetwerk zit.</string>
+    <string name="error_malformed">De machine antwoordde met iets dat deze app niet kan lezen.</string>
+
+    <string name="web_continue_without_key">Openen zonder in te loggen</string>
+    <string name="web_blocked_address">Geblokkeerd: deze app opent alleen de eigen pagina\'s van je machine in het thuisnetwerk.</string>
+    <string name="web_load_failed">De pagina is niet geladen: %1$s</string>
+    <string name="web_load_failed_hint">Controleer of de webinterface van de machine draait op de webinterface-poort.</string>
+    <string name="web_download_started">%1$s wordt gedownload</string>
+    <string name="web_download_in_page">Dit bestand wordt door de pagina zelf gemaakt en kan niet vanuit de app worden opgeslagen; open de pagina in een browser op de machine.</string>
+
+    <string name="app_settings">App-instellingen</string>
+    <string name="theme">Thema</string>
+    <string name="theme_dark">Donker</string>
+    <string name="theme_light">Licht</string>
+    <string name="theme_system">Systeem volgen</string>
+    <string name="dynamic_color">Kleuren van de achtergrond</string>
+    <string name="language_system">Systeemtaal</string>
+    <string name="about_version">Guaardvark Mobile %1$s</string>
+    <string name="about_home_network_only">Maakt verbinding met machines in je thuisnetwerk, en overal vandaan via Tailscale.</string>
+    <!-- Google Play asks for the privacy policy inside the app as well as on the store page; keep the two saying the same. -->
+    <string name="report_title">Probleem melden</string>
+    <!-- %1$s: the support address. -->
+    <string name="report_body">Ging er iets mis in de app, of heeft een model op je machine iets gemaakt wat niet had gemogen? Schrijf naar %1$s. De knop opent je mailapp; er wordt niets bijgevoegd en niets verzonden totdat je zelf verzendt.</string>
+    <string name="report_button">Support mailen</string>
+    <!-- %1$s: the app version. -->
+    <string name="report_subject">Guaardvark Mobile %1$s</string>
+    <string name="report_no_mail_app">Geen mailapp reageerde. Het adres is %1$s.</string>
+    <string name="privacy_title">Privacybeleid</string>
+    <string name="privacy_text">Guaardvark Mobile maakt alleen verbinding met de Guaardvark-machines die je toevoegt, in je thuisnetwerk of via je eigen VPN. Wat je typt, zegt, bijvoegt of deelt, gaat naar die machine en nergens anders heen. De app heeft geen account, geen advertenties, geen analytics en geen crashrapportage, en de ontwikkelaar ontvangt er niets van. De link naar guaardvark.com op het eerste scherm opent je browser, en Probleem melden opent je mailapp: als je die e-mail verzendt, ontvangt de ontwikkelaar de e-mail en verder niets.\n\nDe microfoon staat alleen open zolang een microfoonknop of handsfree spraak aan staat; het geluid gaat naar je machine, die het omzet in tekst. De camera staat alleen open op het scherm dat de koppelcode scant die je machine toont; het beeld wordt op deze telefoon gelezen en wordt niet opgeslagen of verzonden.\n\nOp deze telefoon bewaart de app de adressen en namen van je machines, elke API-sleutel of koppelsleutel (versleuteld), je instellingen en kopieën van dingen die je hebt geopend. Wissen onder Opslag verwijdert de kopieën; de app verwijderen verwijdert alles. Als Android-back-up aan staat voor deze telefoon, maken je instellingen en je lijst met machines deel uit van die back-up; API-sleutels, koppelsleutels en de kopieën niet.\n\nVragen: support@guaardvark.com</string>
+
+    <string name="dismiss">Sluiten</string>
+    <string name="remove">Verwijderen</string>
+    <string name="chat_new">Nieuwe chat</string>
+    <string name="chat_delete">Chat verwijderen</string>
+    <string name="chat_delete_body">Deze chat en de berichten erin verwijderen op de machine?</string>
+    <string name="chat_stream_gap">De verbinding viel weg tijdens dit antwoord; de volledige tekst komt binnen zodra het klaar is.</string>
+    <string name="chat_stopped">Gestopt.</string>
+    <string name="approval_answered_approved">Goedgekeurd.</string>
+    <string name="approval_answered_always">Goedgekeurd; deze tool draait voortaan zonder te vragen.</string>
+    <string name="approval_answered_rejected">Geweigerd.</string>
+    <string name="strong_auth_title">Bevestig dat jij het bent</string>
+    <string name="strong_auth_unavailable">Voor deze goedkeuring is een schermvergrendeling (vingerafdruk, gezicht, pincode, patroon of wachtwoord) op deze telefoon nodig. Stel er een in via de systeeminstellingen, of keur goed op de machine. Er is niets verzonden.</string>
+    <string name="strong_auth_failed">Niet bevestigd. Er is niets verzonden.</string>
+    <string name="socket_refused_no_key">Deze machine weigerde de liveverbinding: live-updates, gestreamde antwoorden en goedkeuringskaarten hebben hier de API-sleutel van de machine nodig.</string>
+    <string name="socket_refused_with_key">Deze machine weigerde de liveverbinding, ook met de opgeslagen sleutel. Controleer de sleutel in Machinedetails.</string>
+    <string name="socket_reconnecting">Opnieuw verbinden met de machine…</string>
+    <string name="socket_lost">De live verbinding met de machine is verbroken.</string>
+    <string name="approvals_history_web">Besliste publicaties staan op de pagina Goedkeuringen van de webinterface.</string>
+
+    <string name="channel_jobs">Taken</string>
+    <string name="channel_approvals">Goedkeuringen</string>
+    <string name="channel_agent">Agent heeft je nodig</string>
+    <string name="channel_status">Machinestatus</string>
+    <string name="channel_follow">Gevolgde taken</string>
+    <string name="notify_job_done">Klaar: %1$s</string>
+    <string name="notify_job_failed">Mislukt: %1$s</string>
+    <string name="notify_kind_video">Video</string>
+    <string name="notify_kind_music_video">Muziekvideo</string>
+    <string name="notify_kind_training">Training</string>
+    <string name="notify_kind_outreach">Outreach</string>
+    <string name="notify_kind_job">Een taak</string>
+    <plurals name="notify_approvals">
+        <item quantity="one">%1$d item wacht op je goedkeuring</item>
+        <item quantity="other">%1$d items wachten op je goedkeuring</item>
+    </plurals>
+    <string name="notify_agent_problem">De agent heeft je nodig</string>
+    <string name="notify_stopped_checking">Controleren van %1$s gestopt</string>
+    <string name="notify_stopped_checking_body">Er komt al uren geen antwoord. Open de app in je thuisnetwerk om opnieuw te controleren.</string>
+    <string name="notify_following">Volgt: %1$s</string>
+    <string name="notify_stop_following">Stoppen met volgen</string>
+    <string name="jobs_all_kinds">Alle</string>
+    <string name="jobs_follow">Volgen op de achtergrond</string>
+    <string name="jobs_follow_help">Houdt de verbinding open en toont de voortgang van deze taak in een melding totdat hij klaar is (op Android 15 hooguit zes uur per dag).</string>
+    <string name="jobs_detail_items">Items</string>
+    <string name="jobs_detail_items_done">%1$d of %2$d done</string>
+    <string name="jobs_detail_items_failed">%1$d failed</string>
+    <string name="jobs_detail_stage">Stage</string>
+    <string name="jobs_detail_place_in_line">Place in line</string>
+    <string name="jobs_detail_elapsed">Running for</string>
+    <string name="jobs_detail_copy">Copy details</string>
+    <string name="gpu_tier">Kwaliteitsniveau: %1$s</string>
+    <string name="gpu_models_loaded">Gevolgde modellen: %1$d</string>
+    <string name="health_title">Services</string>
+    <string name="notifications">Meldingen</string>
+    <string name="notifications_allow">Meldingen toestaan</string>
+    <string name="notifications_blocked">Meldingen staan voor deze app uit in de systeeminstellingen.</string>
+    <string name="notifications_system_settings">Meldingsinstellingen van het systeem</string>
+    <string name="notify_jobs_setting">Taak klaar of mislukt</string>
+    <string name="notify_jobs_all">Elke taak</string>
+    <string name="notify_jobs_failures_long">Fouten en taken die 5 minuten of langer duurden</string>
+    <string name="notify_jobs_none">Geen</string>
+    <string name="notify_jobs_grouped">Voltooide taken per machine worden samengevoegd in één melding met teller.</string>
+    <string name="quiet_hours">Stille uren</string>
+    <string name="quiet_hours_from">Vanaf %1$s</string>
+    <string name="quiet_hours_until">Tot %1$s</string>
+    <string name="quiet_hours_silent">Melding zonder geluid of trilling</string>
+    <string name="quiet_hours_suppress">Geen melding</string>
+    <string name="quiet_hours_help">Gebaseerd op de klok van de telefoon. Uploads en gevolgde taken tonen nog steeds voortgang.</string>
+    <string name="failure_comfyui_not_running">ComfyUI draaide niet</string>
+    <string name="failure_render_refused">Renderverzoek is geweigerd</string>
+    <string name="failure_gpu_memory">GPU-geheugen is vol</string>
+    <string name="jobs_dismiss_all">Alle weggooien (%1$d)</string>
+    <string name="jobs_dismissed">Verborgen op deze telefoon: %1$d</string>
+    <string name="job_kind_3d">3D model</string>
+    <string name="jobs_starting">Starting</string>
+    <string name="jobs_waiting_gpu">Waiting for the GPU</string>
+    <string name="jobs_waiting_gpu_held">Waiting for the GPU (another render is running)</string>
+    <string name="notify_approvals_setting">Iets wacht op goedkeuring</string>
+    <string name="notify_agent_setting">De agent heeft je nodig</string>
+    <string name="poll_interval">Op de achtergrond controleren elke</string>
+    <plurals name="poll_minutes">
+        <item quantity="one">%1$d minuut</item>
+        <item quantity="other">%1$d minuten</item>
+    </plurals>
+    <plurals name="poll_hours">
+        <item quantity="one">%1$d uur</item>
+        <item quantity="other">%1$d uur</item>
+    </plurals>
+    <string name="poll_help">Controles draaien alleen met een netwerkverbinding, nooit bij een bijna lege batterij, en pauzeren buiten je thuisnetwerk. Een machine die uren niet antwoordt, wordt niet meer gecontroleerd totdat je de app opent.</string>
+
+    <!-- Documents, projects and the outputs gallery -->
+    <string name="channel_transfers">Uploads</string>
+    <string name="search">Zoeken</string>
+    <string name="search_no_results">Geen resultaten.</string>
+    <string name="share">Delen</string>
+    <string name="save_to_phone">Opslaan op telefoon</string>
+    <string name="saved_to">%1$s opgeslagen in %2$s</string>
+    <string name="no_app_to_open">Geen app op deze telefoon kan dit bestand openen. Sla het op de telefoon op of deel het.</string>
+    <string name="live_repo_read_only">Alleen-lezen code op de machine; opent in de webinterface</string>
+    <string name="files_more_in_web">Nieuwe map, hernoemen, verplaatsen en bulkimport: open de pagina Bestanden in de webinterface</string>
+    <string name="media_more_in_web">Opnieuw genereren en aanpassen: open de pagina Media in de webinterface</string>
+    <string name="project_more_in_web">Taken, websites, regels en video\'s: open in de webinterface</string>
+    <string name="gallery_empty">Nog geen afbeeldingen, video\'s of geluiden op deze machine.</string>
+
+    <!-- Share to Guaardvark -->
+    <string name="share_target_label">Guaardvark</string>
+    <string name="share_title">Naar Guaardvark verzenden</string>
+    <string name="share_nothing">Er is niets gedeeld dat Guaardvark kan aannemen.</string>
+    <string name="share_no_machine">Voeg eerst een machine toe; gedeelde items gaan naar een van je machines.</string>
+    <string name="share_machine">Machine</string>
+    <string name="share_destination">Naar</string>
+    <string name="share_new_chat">Een nieuwe chat</string>
+    <string name="share_existing_chat">Of een recente chat</string>
+    <string name="share_documents_project">Of de documenten van een project</string>
+    <string name="share_chat_help">De chat opent met de tekst in het berichtvak en de afbeeldingen bijgevoegd; jij verzendt het bericht. Andere bestanden worden naar de chat geüpload, net als in de webinterface.</string>
+    <string name="share_documents_help">Bestanden worden naar de machine geüpload en daar geïndexeerd. De voortgang staat in een melding.</string>
+    <string name="share_documents_help_text">Bestanden worden naar de machine geüpload en daar geïndexeerd; de tekst wordt opgeslagen als .txt-document. De voortgang staat in een melding.</string>
+    <string name="share_too_large">%1$s is %2$s; de machine accepteert bestanden tot 100 MB.</string>
+    <string name="share_send">Verzenden</string>
+    <string name="share_sending_to">Verzenden naar %1$s…</string>
+    <plurals name="share_files">
+        <item quantity="one">%1$d bestand</item>
+        <item quantity="other">%1$d bestanden</item>
+    </plurals>
+    <string name="share_uploading_start">Uploaden naar je machine…</string>
+    <string name="share_uploading">Uploaden: %1$d van %2$d</string>
+    <plurals name="share_uploaded">
+        <item quantity="one">%1$d bestand geüpload naar %2$s</item>
+        <item quantity="other">%1$d bestanden geüpload naar %2$s</item>
+    </plurals>
+    <plurals name="share_upload_failed">
+        <item quantity="one">%1$d van %2$d bestand geüpload naar %3$s</item>
+        <item quantity="other">%1$d van %2$d bestanden geüpload naar %3$s</item>
+    </plurals>
+    <string name="home_empty_title">Hier staat nog niets</string>
+    <string name="home_empty_body">Wat je machine maakt en waar hij aan werkt, verschijnt hier.</string>
+    <string name="home_away_title">%1$s antwoordt niet</string>
+    <string name="home_away_body">Controleer of hij aan staat, of Guaardvark draait en of deze telefoon in hetzelfde thuisnetwerk zit.</string>
+    <string name="home_no_machine_title">Jouw Guaardvark, vanaf je telefoon</string>
+    <string name="home_no_machine_body">Guaardvark draait op je eigen computer. Deze app is de afstandsbediening: chat met de modellen, start afbeeldingen, video en muziek, en volg de taken. De modellen en je bestanden blijven op die computer.</string>
+    <string name="chat_reasoning_done">Redenering</string>
+    <string name="voice_help_push">Houd de microfoon ingedrukt terwijl je praat; laat los om te verzenden.</string>
+    <string name="voice_help_toggle">Tik, praat, en het bericht wordt verzonden zodra je pauzeert. De microfoon sluit na elk bericht.</string>
+    <string name="voice_help_handsfree">Tik één keer en praat; elke pauze verzendt een bericht totdat je opnieuw tikt.</string>
+    <string name="welcome_get_body">Nog geen Guaardvark? Het is gratis en open source, en je installeert het op je eigen computer.</string>
+    <string name="welcome_get_link">Download het op guaardvark.com</string>
+    <string name="time_now">nu</string>
+    <!-- %1$s: when the copy was saved, relative ("5 minutes ago"). -->
+    <string name="saved_copy">Opgeslagen kopie · %1$s</string>
+    <string name="create_title">Maken</string>
+    <string name="create_chat">Chat</string>
+    <string name="create_image">Afbeelding</string>
+    <string name="create_video">Video</string>
+    <string name="create_song">Nummer</string>
+    <string name="create_plan">Plan</string>
+    <string name="create_document">Document</string>
+    <string name="create_prefill_image">"Maak een afbeelding van "</string>
+    <string name="create_prefill_video">"Maak een video van "</string>
+    <string name="create_prefill_song">"Maak een nummer over "</string>
+    <string name="create_prefill_document">"Schrijf een document over "</string>
+    <string name="bar_home">Home</string>
+    <string name="bar_chat">Chat</string>
+    <string name="bar_media">Media</string>
+    <string name="bar_activity">Activiteit</string>
+    <!-- Create: the Plus button's Image, Video and Song screens, and Media actions. -->
+    <string name="create_generate">Genereren</string>
+    <string name="create_options">Opties</string>
+    <string name="create_prompt_image">Beschrijf de afbeelding</string>
+    <string name="create_prompt_images">Eén prompt per regel</string>
+    <string name="create_prompt_video">Beschrijf de video</string>
+    <string name="create_prompt_motion">Beschrijf de beweging (optioneel)</string>
+    <string name="create_prompt_music">Beschrijf het nummer</string>
+    <string name="create_prompt_fx">Beschrijf het geluid</string>
+    <string name="create_prompt_speech">Uit te spreken tekst</string>
+    <string name="create_per_line">Eén per regel</string>
+    <string name="create_will_make">%1$d te maken</string>
+    <string name="create_model">Model</string>
+    <string name="create_model_auto">Auto</string>
+    <string name="create_model_auto_is">Auto rendert met %1$s</string>
+    <string name="create_model_active">Actief model van de machine</string>
+    <string name="create_not_installed">Niet geïnstalleerd</string>
+    <string name="create_install_needed">%1$s is niet geïnstalleerd. Installeer het via Modellen beheren in de webinterface; genereren downloadt nooit een model.</string>
+    <string name="create_open_manage_models">Modellen beheren openen</string>
+    <string name="create_start_plugin">%1$s starten</string>
+    <string name="create_starting">Starten…</string>
+    <string name="create_style">Stijl</string>
+    <string name="create_content_type">Contenttype</string>
+    <string name="create_content_auto">Automatisch</string>
+    <string name="create_copies">Afbeeldingen per prompt</string>
+    <string name="create_look">Uiterlijk en sfeer</string>
+    <string name="create_negative">Negatieve prompt</string>
+    <string name="create_seed">Seed (leeg voor willekeurig)</string>
+    <string name="create_auto_enhance">Prompt verbeteren</string>
+    <string name="create_enhance_anatomy">Anatomie</string>
+    <string name="create_enhance_faces">Gezichten</string>
+    <string name="create_enhance_hands">Handen</string>
+    <string name="create_defaults_note">Formaat, stappen en guidance volgen de standaardwaarden van het gekozen model op de machine.</string>
+    <string name="create_video_defaults_note">Lengte, framerate, formaat en stappen volgen de eigen standaardwaarden van het model voor de grafische kaart van deze machine.</string>
+    <string name="create_camera">Camera</string>
+    <string name="create_photos">Foto\'s</string>
+    <string name="create_start_frame">Startbeeld</string>
+    <string name="create_uploading">Uploaden…</string>
+    <string name="create_remove">Verwijderen</string>
+    <string name="create_queue">Wachtrij</string>
+    <string name="create_cancel">Annuleren</string>
+    <string name="create_open_media">Openen in Media</string>
+    <string name="create_open_activity">Activiteit</string>
+    <string name="create_status_queued">In wachtrij</string>
+    <string name="create_status_running">Bezig</string>
+    <string name="create_status_done">Klaar</string>
+    <string name="create_status_failed">Mislukt</string>
+    <string name="create_status_cancelled">Geannuleerd</string>
+    <string name="create_sound_music">Muziek</string>
+    <string name="create_sound_fx">Geluidseffect</string>
+    <string name="create_sound_speech">Spraak</string>
+    <string name="create_instrumental">Instrumentaal</string>
+    <string name="create_lyrics">Songtekst</string>
+    <string name="create_seconds">%1$d s</string>
+    <string name="create_duration">Lengte: %1$d s</string>
+    <string name="create_voice">Stem</string>
+    <string name="create_voice_default">Automatisch</string>
+    <string name="create_clone_voice">Een stem klonen (webinterface, met toestemming)</string>
+    <string name="create_arrange">Arrangeren</string>
+    <string name="create_arranging">Arrangeren…</string>
+    <string name="create_arrangement">Arrangement: bewerk het, daarna rendert Genereren het.</string>
+    <string name="create_caption">Bijschrift</string>
+    <string name="create_service_stopped">Audio Foundry draait niet.</string>
+    <string name="create_enhance_video">Prompt verbeteren</string>
+    <string name="media_upscale">Upscalen</string>
+    <string name="media_make_video">Video maken</string>
+    <string name="media_details">Details</string>
+    <string name="media_rotate">Scherm draaien</string>
+    <string name="media_share_with_prompt">Delen met de prompt</string>
+    <string name="media_copy_prompt">Prompt kopiëren</string>
+    <string name="media_selected">%1$d geselecteerd</string>
+    <string name="media_play">Afspelen</string>
+    <string name="media_pause">Pauze</string>
+    <string name="media_back_10">10 seconden terug</string>
+    <string name="media_forward_10">10 seconden vooruit</string>
+    <string name="media_speed">Snelheid</string>
+    <string name="media_repeat">Herhalen</string>
+    <string name="media_sound">Geluid</string>
+    <string name="media_position">Plaats in het bestand</string>
+    <string name="support_title">Steun Guaardvark</string>
+    <string name="support_body">Guaardvark is open source en wordt door één ontwikkelaar geschreven. Een beoordeling op Google Play of een ster op GitHub helpt anderen het te vinden, en op de projectpagina op GitHub staat hoe je het werk kunt steunen.</string>
+    <string name="support_star">Geef een ster op GitHub</string>
+    <string name="support_rate">Beoordeel op Google Play</string>
+    <string name="support_share">Vertel het een vriend</string>
+    <string name="support_share_text">Guaardvark draait AI-chat, afbeeldingen, video en muziek op je eigen computer, en de telefoon-app is de afstandsbediening. %1$s</string>
+    <string name="upscale_title">%1$s upscalen</string>
+    <string name="upscale_model_default">Plugin-standaard</string>
+    <string name="upscale_no_model">Er is geen upscaling-model geïnstalleerd. Installeer er een via Beheer Upscaling Modellen in de webinterface.</string>
+    <string name="upscale_done">Upscale klaar: %1$s</string>
+    <string name="upscale_queued">Upscale staat in de wachtrij. Hij draait op de machine; volg hem op de pagina Upscaling.</string>
+    <string name="upscale_open_page">Upscaling openen</string>
+    <string name="upscale_saved">Opgeslagen op de telefoon.</string>
+    <string name="queue_saved">De machine is niet bereikbaar. Dit is opgeslagen en wordt verzonden zodra hij antwoordt; zie Activiteit.</string>
+    <string name="queue_send_unknown">Er kwam geen antwoord terug. Mogelijk is de machine hiermee begonnen; kijk in Activiteit voordat je het opnieuw probeert.</string>
+    <string name="queue_title">Wacht op verzending</string>
+    <string name="queue_waiting">Wacht op de machine</string>
+    <string name="queue_sending">Verzenden</string>
+    <string name="queue_sent">Verzonden</string>
+    <string name="queue_unknown">Onbekend of de machine dit heeft ontvangen. Opnieuw verzenden kan het twee keer laten maken.</string>
+    <string name="queue_failed">De machine weigerde: %1$s</string>
+    <string name="queue_cancel">Annuleren</string>
+    <string name="queue_send_again">Opnieuw verzenden</string>
+    <string name="queue_discard">Weggooien</string>
+    <string name="storage">Opslag</string>
+    <string name="storage_images">Afbeeldingen</string>
+    <string name="storage_media">Video en audio</string>
+    <string name="storage_files">Gedownloade bestanden</string>
+    <string name="storage_lists">Bewaarde lijsten</string>
+    <string name="storage_total">Totaal</string>
+    <string name="storage_limit">Limiet voor gecachte bestanden</string>
+    <string name="storage_limit_restart">De nieuwe limiet geldt zodra de app opnieuw start.</string>
+    <string name="storage_help">Opgeslagen kopieën blijven op deze telefoon, in de privéopslag van de app, en komen niet in een back-up. Afbeeldingen en downloads hebben een limiet per machine; video en audio delen één limiet.</string>
+    <string name="storage_clear">Wissen</string>
+    <string name="storage_clear_confirm">Gecachte afbeeldingen, video, audio, downloads en bewaarde lijsten van elke machine verwijderen? Opgeslagen chats en items in de wachtrij blijven staan.</string>
+
+    <!-- Voice -->
+    <string name="channel_voice">Stem</string>
+    <string name="voice_mic">Microfoon</string>
+    <string name="voice_not_connected">Stem heeft de liveverbinding met de machine nodig, en die is er nu niet.</string>
+    <string name="voice_nothing_heard">In die opname was niets te horen.</string>
+    <string name="voice_timed_out">De machine antwoordde niet met een transcript.</string>
+    <string name="voice_playback_failed">Het antwoord kon niet worden afgespeeld.</string>
+    <string name="voice_mic_denied">Microfoontoegang staat uit voor Guaardvark. Sta die toe in de instellingen van de telefoon en probeer het opnieuw.</string>
+    <string name="voice_mic_rationale">Guaardvark gebruikt de microfoon alleen zolang een microfoonknop aan staat. Wat je zegt gaat naar je machine, die het omzet in tekst; op de telefoon wordt niets getranscribeerd of bewaard.</string>
+    <string name="voice_mic_allow">Microfoon toestaan</string>
+    <string name="voice_mic_open_settings">Instellingen openen</string>
+    <string name="voice_listening_title">Luisteren</string>
+    <string name="voice_listening_text">Handsfree spraak staat aan. Elke pauze verzendt een bericht.</string>
+    <string name="voice_stop">Stop</string>
+    <string name="voice_phase_off">Mic uit</string>
+    <string name="voice_phase_listening">Luisteren</string>
+    <string name="voice_phase_hearing">Ik hoor je</string>
+    <string name="voice_phase_transcribing">Spraak wordt op de machine omgezet in tekst</string>
+    <string name="voice_phase_waiting">Wacht op het antwoord</string>
+    <string name="voice_phase_speaking">Spreekt het antwoord uit</string>
+    <string name="voice_keep_listening">Blijven luisteren met het scherm uit</string>
+    <string name="voice_keep_listening_help">Handsfree gaat door als het scherm uitgaat of je van app wisselt, met een melding om het te stoppen. Uit: de microfoon stopt zodra je de app verlaat.</string>
+    <string name="voice_barge_in">Antwoord onderbreken</string>
+    <string name="voice_barge_in_help">Duidelijk luider praten dan het antwoord stopt het antwoord en start het luisteren.</string>
+    <string name="voice_silence_threshold">Spraakniveau</string>
+    <string name="voice_silence_threshold_help">Geluid boven deze lijn telt als spraak. De balk toont het huidige niveau van de microfoon.</string>
+    <string name="voice_silence_timeout">Pauze die een bericht afsluit: %1$.1f s</string>
+    <string name="voice_max_segment">Langste bericht: %1$d s</string>
+    <string name="voice_speech_model">Spraakherkenningsmodel</string>
+    <string name="voice_default_voice">Machinestandaard</string>
+    <string name="voice_status_unknown">Nog niet gecontroleerd</string>
+    <string name="voice_hold_hint">Houd ingedrukt om te praten</string>
+
+    <!-- Quick-settings tiles and the home-screen widget -->
+    <string name="shortcut_new_chat">Nieuwe chat</string>
+    <string name="shortcut_voice">Stem</string>
+    <string name="shortcut_create">Maken</string>
+    <string name="shortcut_no_machine">Machine toevoegen</string>
+    <string name="widget_description">Nieuwe chat, Stem en Maken op je huidige machine</string>
+
+    <!-- App lock -->
+    <string name="app_lock">App-vergrendeling</string>
+    <string name="app_lock_setting">Vraag om je vingerafdruk, gezicht of schermvergrendeling wanneer de app opent</string>
+    <string name="app_lock_help">Staat los van goedkeuringen: een tool die code uitvoert, planstappen en de andere bevestigingen vragen nog steeds elke keer.</string>
+    <string name="app_lock_after">Opnieuw vragen na</string>
+    <string name="app_lock_immediately">Elke keer dat de app van het scherm verdwijnt</string>
+    <plurals name="app_lock_seconds">
+        <item quantity="one">%d seconde weg</item>
+        <item quantity="other">%d seconden weg</item>
+    </plurals>
+    <plurals name="app_lock_minutes">
+        <item quantity="one">%d minuut weg</item>
+        <item quantity="other">%d minuten weg</item>
+    </plurals>
+    <string name="app_lock_title">Guaardvark is vergrendeld</string>
+    <string name="app_lock_subtitle">Ontgrendel om de app te openen</string>
+    <string name="app_lock_unlock">Ontgrendelen</string>
+    <string name="app_lock_no_screen_lock">Deze telefoon heeft nu geen schermvergrendeling, dus de app-vergrendeling kan er niet om vragen. Stel er een in via de systeeminstellingen om de app-vergrendeling te gebruiken.</string>
+    <string name="app_lock_open_anyway">Openen</string>
+    <string name="app_lock_needs_screen_lock">De app-vergrendeling heeft een schermvergrendeling (vingerafdruk, gezicht, pincode, patroon of wachtwoord) op deze telefoon nodig. Stel er eerst een in via de systeeminstellingen.</string>
+    <!-- Notes: the web UI's delete dialog promises Ctrl+Z, which the phone has not. -->
+    <string name="notes_delete_confirm">“%1$s” verwijderen?</string>
+    <string name="notes_reopen">Heropenen</string>
+    <string name="back">Terug</string>
+    <!-- Spoken for a top tab whose tool has no native screen yet. -->
+    <string name="tab_opens_web">opent de webinterface</string>
+    <!-- Chat's message box. -->
+    <string name="chat_hint">Bericht</string>
+    <string name="chat_attach_photo">Foto</string>
+    <string name="chat_attach_file">Bestand</string>
+    <!-- Jobs: the newest jobs in every state, and the machine's older record. -->
+    <string name="jobs_recent">Recent</string>
+    <string name="jobs_history">Geschiedenis</string>
+    <!-- Spoken for the Activity button when work is under way: its name, then the count. -->
+    <plurals name="bar_running">
+        <item quantity="one">%1$s, %2$d taak bezig</item>
+        <item quantity="other">%1$s, %2$d taken bezig</item>
+    </plurals>
+    <string name="demo_machine_name">Demomachine</string>
+    <string name="demo_try">Demo proberen</string>
+    <string name="demo_leave">Demo verlaten</string>
+    <string name="demo_label">Demo</string>
+    <string name="demo_bar_text">Voorbeeldgegevens op deze telefoon. Er wordt niets verzonden.</string>
+    <string name="demo_bar_leave">Verlaten</string>
+    <string name="demo_address">Voorbeeldgegevens op deze telefoon</string>
+    <string name="demo_settings_title">Demo</string>
+    <string name="demo_settings_body">Kijk rond met voorbeeldafbeeldingen, -chats en -taken die op deze telefoon staan. De demo gebruikt geen netwerk en geen machine. Als je de demo verlaat, verdwijnt alles wat hij liet zien.</string>
+    <string name="demo_detail_body">Dit is geen echte machine. De chats, afbeeldingen, taken en cijfers zijn voorbeelden die met de app zijn meegeleverd, en niets wat je hier doet verlaat de telefoon. Antwoorden en renders zijn ook voorbeelden: er draait geen model.</string>
+    <string name="demo_voice_title">Stem heeft je eigen machine nodig</string>
+    <string name="demo_voice_body">Wat je zegt wordt getranscribeerd, beantwoord en uitgesproken door modellen op je machine. De demo heeft er geen, dus hier is niets om mee te praten.</string>
+    <string name="demo_web_title">Niet in de demo</string>
+    <string name="demo_web_body">Deze pagina hoort bij de webinterface die je eigen machine aanbiedt. Voeg je machine toe om deze pagina te openen.</string>
+    <string name="web_paired_title">Opent op de machine</string>
+    <string name="web_paired_body">Deze pagina hoort bij de webinterface die %1$s aanbiedt. Deze telefoon is gekoppeld met een QR-code en verbindt via Remote Access, dat de webinterface nog niet doorgeeft. Open deze pagina in een browser op %1$s.</string>
+    <!-- Pairing by QR code (the machine's Remote Access page) -->
+    <string name="pair_offer">Als je machine Remote Access (toegang op afstand) heeft, koppel je deze telefoon door de QR-code op de pagina Remote Access te scannen. De telefoon werkt dan thuis en, met Tailscale, ook buitenshuis.</string>
+    <string name="pair_scan">Scan de QR-code op je machine</string>
+    <string name="pair_or_type">Of typ het adres</string>
+    <string name="pair_scan_intro">Open op je machine Remote Access en druk op Show QR code. Richt daarna deze telefoon op de code.</string>
+    <string name="pair_camera_reason">Guaardvark gebruikt de camera alleen op dit scherm, om de QR-code op je machine te lezen. Het beeld wordt op de telefoon gelezen en wordt niet opgeslagen of ergens heen verzonden.</string>
+    <string name="pair_camera_allow">Camera toestaan</string>
+    <string name="pair_camera_refused">Cameratoegang staat uit voor Guaardvark. Sta die toe in de instellingen van de telefoon, of typ in plaats daarvan het adres van de machine.</string>
+    <string name="pair_type_instead">Typ in plaats daarvan het adres</string>
+    <string name="pair_not_a_code">Dat is geen koppelcode van Guaardvark. Scan de code op de pagina Remote Access van je machine.</string>
+    <string name="pair_newer_version">Deze code is gemaakt door een nieuwere Guaardvark. Werk de app bij en scan de code opnieuw.</string>
+    <string name="pair_no_address">Deze code bevat geen adres dat deze telefoon kan gebruiken. Toon een nieuwe code op je machine en scan die.</string>
+    <string name="pair_away_adding">Adres voor onderweg toevoegen…</string>
+    <string name="pair_away_no_machine">Deze code voegt een adres voor onderweg toe aan een computer waarmee deze telefoon al is gekoppeld, en deze telefoon is niet met die computer gekoppeld. Scan in plaats daarvan de koppelcode op de Remote Access-pagina van die computer.</string>
+    <string name="pair_away_not_proven">Het adres in deze code heeft niet aangetoond dat het jouw computer is en is daarom niet toegevoegd. Open Remote Access op de computer en scan de code van het scherm van die computer zelf.</string>
+    <string name="pair_working">Koppelen…</string>
+    <string name="pair_working_with">Koppelen met %1$s…</string>
+    <string name="pair_scan_again">Opnieuw scannen</string>
+    <string name="pair_title">Gekoppelde telefoon</string>
+    <string name="pair_paired_line">Gekoppeld via QR-code</string>
+    <string name="pair_paired_body">Deze telefoon is via QR-code gekoppeld en heeft een eigen sleutel op de machine. De machine toont hem onder Remote Access, waar de koppeling kan worden ingetrokken.</string>
+    <string name="pair_remove_body">%1$s van deze telefoon verwijderen? De machine krijgt de opdracht de koppeling van deze telefoon te beëindigen. Scan een nieuwe QR-code om hem weer te gebruiken.</string>
+    <string name="pair_away_title">Away from home (buitenshuis)</string>
+    <string name="pair_away_not_set_up">%1$s is alleen voor je thuisnetwerk ingesteld. Om hem buitenshuis te gebruiken, rond je “Away from home” af op de pagina Remote Access van de machine; deze telefoon neemt de wijziging vanzelf over.</string>
+    <string name="pair_away_install">Buitenshuis bereikt deze telefoon de machine via Tailscale. Installeer de Tailscale-app en log in met het account dat op de machine wordt gebruikt.</string>
+    <string name="pair_away_connect">Tailscale is niet verbonden op deze telefoon. Open Tailscale en zet het aan om de machine buitenshuis te bereiken.</string>
+    <string name="pair_away_ready">Tailscale is verbonden. Deze telefoon bereikt de machine thuis en buitenshuis.</string>
+    <string name="pair_get_tailscale">Tailscale installeren</string>
+    <string name="error_untrusted">Op dit adres antwoordde iets, maar het bewees niet dat het jouw machine is, dus er is niets naartoe verzonden. Als de machine opnieuw is ingesteld, scan dan de QR-code op de pagina Remote Access opnieuw.</string>
+    <string name="pair_scan_again_title">Scan opnieuw om deze machine te blijven gebruiken</string>
+    <string name="pair_scan_again_body">Deze telefoon is gekoppeld voordat verbindingen in het thuisnetwerk werden versleuteld, en de machine antwoordt niet meer op de oude manier. Open op de machine Remote Access en druk op Show QR code, en scan de code hier. Daarna kan dit item worden verwijderd.</string>
+    <string name="pair_confirm_title">Deze telefoon koppelen met %1$s?</string>
+    <string name="pair_confirm_title_unnamed">Deze telefoon koppelen met deze machine?</string>
+    <string name="pair_confirm_body">Op deze telefoon is een koppelcode geopend. Koppel alleen als je de code zelf hebt gescand vanaf de pagina Remote Access van je eigen machine: de app maakt verbinding met die machine en toont wat die verzendt. Er wordt niets verzonden totdat je op Koppelen drukt.</string>
+    <string name="pair_confirm_addresses">Er wordt verbinding gemaakt met:</string>
+    <string name="pair_confirm_pair">Koppelen</string>
+    <string name="pair_confirm_nothing">Er is geen koppelcode om te gebruiken. Scan de QR-code op je machine.</string>
+    <string name="pair_open_tailscale">Tailscale openen</string>
+    <!-- A swarm with no agent running. -->
+    <string name="swarm_free">Vrij</string>
+    <string name="connections_remove_confirm">“%1$s” en de opgeslagen inloggegevens verwijderen?</string>
+    <string name="connections_copy_link">Link kopiëren</string>
+    <plurals name="connections_held">
+        <item quantity="one">%d publicatie wacht op goedkeuring</item>
+        <item quantity="other">%d publicaties wachten op goedkeuring</item>
+    </plurals>
+    <string name="system_restart_confirm">De services op %1$s herstarten? Alles wat daar rendert of draait stopt, en de app maakt opnieuw verbinding zodra de machine terug is.</string>
+    <!-- The Infographic screen's link to what stays in the web UI. -->
+    <string name="infographic_more_in_web">Inplannen of een batch als zip downloaden: open de Infographic-pagina in de webinterface</string>
+    <string name="editor_upload">Uploaden vanaf deze telefoon</string>
+    <string name="code_local_tab">Dit tabblad staat in een browser op de machine en kan alleen daar worden opgeslagen.</string>
+    <string name="settings_access_signed_in_phone">Deze telefoon heeft de sleutel voor %1$s en kan beveiligde acties uitvoeren. De sleutel is alleen versleuteld op deze telefoon opgeslagen.</string>
+    <!-- Bulk Import: the web page says "this computer"; on the phone the files come from the phone. -->
+    <string name="bulk_phone_note">Als kopieën vanaf deze telefoon geüpload; de originelen blijven op de telefoon.</string>
+    <string name="bulk_from_phone">vanaf deze telefoon, als kopieën geüpload</string>
+    <string name="bulk_from_phone_folder">Uit %1$s (deze telefoon)</string>
+    <plurals name="bulk_from_phone_files">
+        <item quantity="one">Uit %1$d bestand (deze telefoon)</item>
+        <item quantity="other">Uit %1$d bestanden (deze telefoon)</item>
+    </plurals>
+    <string name="bulk_phone_big">Dat is een grote import vanaf een telefoon. Staat deze map ook op de Guaardvark-machine, kies hem dan daar: de import draait dan op de achtergrond en kan verplaatsen in plaats van kopiëren.</string>
+    <string name="bulk_keep_open">Houd dit scherm open tot de upload klaar is; als je het verlaat, stopt de upload na het bestand dat nu wordt verzonden.</string>
+    <!-- Machine Settings: what the web page keeps per browser, and the app's own counterparts. -->
+    <string name="settings_browser_only">Thema, taal, navigatie en tips bewaart elke browser zelf voor de webinterface. Deze app heeft zijn eigen.</string>
+    <string name="settings_open_app_settings">App-instellingen</string>
+    <string name="settings_voice_on_phone">Spraakchat en de instellingen ervan worden per apparaat bewaard. Op deze telefoon staan ze in het hulpmiddel Stem.</string>
+    <string name="settings_new_key_body">Wordt één keer getoond. Deze telefoon bewaart hem al voor deze machine. Plak hem op elk ander apparaat of elke browser die deze installatie moet gebruiken; scripts sturen hem mee in de header X-API-Key.</string>
+    <string name="settings_phone_key">De sleutel van deze telefoon voor deze machine</string>
+</resources>

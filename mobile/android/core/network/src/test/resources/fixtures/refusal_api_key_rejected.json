@@ -1,0 +1,6 @@
+{
+  "error": "This action needs guaardvark-host's API key. In the web UI, enter it in Settings → Access; command-line and API clients send it in the X-API-Key header (GUAARDVARK_API_KEY).",
+  "code": "api_key_required",
+  "credential_rejected": true,
+  "machine": "guaardvark-host"
+}

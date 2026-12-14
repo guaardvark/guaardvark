@@ -1,0 +1,66 @@
+{
+  "success": true,
+  "timestamp": "2026-10-31T10:00:00.000000",
+  "status_code": 200,
+  "message": "Operation completed successfully",
+  "data": {
+    "path": "Reports",
+    "folders": [],
+    "documents": [
+      {
+        "id": 21,
+        "filename": "q3.docx",
+        "path": "Reports/q3.docx",
+        "type": "docx",
+        "size": 50000,
+        "index_status": "ERROR",
+        "is_code_file": false,
+        "folder_id": 3,
+        "uploaded_at": "2026-10-30T11:00:00",
+        "updated_at": "2026-10-30T12:00:00",
+        "media": "other",
+        "source": null,
+        "title": "q3.docx",
+        "prompt": "",
+        "model": null,
+        "duration_s": null,
+        "width": null,
+        "height": null
+      }
+    ],
+    "parent_id": null,
+    "breadcrumbs": [
+      {
+        "name": "Root",
+        "path": "/"
+      },
+      {
+        "name": "Reports",
+        "path": "Reports"
+      }
+    ],
+    "total_folders": 0,
+    "total_documents": 1,
+    "offset": 0,
+    "limit": 0,
+    "has_more": false,
+    "folder_id": 3,
+    "current_folder": {
+      "id": 3,
+      "name": "Reports",
+      "path": "Reports",
+      "parent_id": null,
+      "is_repository": false,
+      "client_id": null,
+      "project_id": null,
+      "website_id": null,
+      "tags": null,
+      "notes": null,
+      "created_at": "2026-10-01T09:00:00",
+      "updated_at": "2026-10-02T09:00:00",
+      "subfolder_count": 1,
+      "document_count": 4,
+      "indexed_document_count": 3
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "card": {
+    "disabledTooltip": "Currently disabled. Toggling on will both start it AND re-enable it across restarts.",
+    "off": "Off",
+    "on": "On"
+  }
+}

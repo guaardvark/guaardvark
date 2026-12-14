@@ -1,0 +1,10 @@
+{
+  "success": false,
+  "timestamp": "2026-10-31T10:00:00.000000",
+  "status_code": 404,
+  "message": "Document not found",
+  "error": {
+    "code": "DOCUMENT_NOT_FOUND",
+    "message": "Document not found"
+  }
+}

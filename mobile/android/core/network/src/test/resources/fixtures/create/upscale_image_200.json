@@ -1,0 +1,1 @@
+{"success": true, "status_code": 200, "message": "Image upscaled", "data": {"output_file": "photo_1a2b3c4d_upscaled.png", "url": "/api/upscaling/output/image/photo_1a2b3c4d_upscaled.png"}}

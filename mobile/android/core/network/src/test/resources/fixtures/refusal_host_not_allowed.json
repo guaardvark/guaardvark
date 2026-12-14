@@ -1,0 +1,4 @@
+{
+  "error": "Refused: this Guaardvark does not answer to the name gx.example. If this machine is reached by that name, add http://gx.example:5000 to GUAARDVARK_CORS_ORIGINS in .env (comma-separated) and restart Guaardvark.",
+  "code": "host_not_allowed"
+}

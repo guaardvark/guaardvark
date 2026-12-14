@@ -1,0 +1,574 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Strings only the app needs. Everything the web UI already says comes from its
+  own translations (frontend/src/locales, copied into the build's assets) through
+  com.guaardvark.mobile.i18n.I18n. These are English only for now.
+-->
+<resources>
+    <string name="app_name">Guaardvark</string>
+
+    <string name="machines_title">Машины</string>
+    <string name="machines_empty_title">Машин пока нет</string>
+    <string name="machines_empty_body">Добавьте компьютер в домашней сети, на котором работает Guaardvark. Эта версия подключается только по домашней сети.</string>
+    <string name="machine_add">Добавить машину</string>
+    <string name="machine_check">Проверить</string>
+    <string name="machine_save">Сохранить</string>
+    <string name="machine_current">Текущая</string>
+    <string name="machine_details">Сведения о машине</string>
+    <string name="machine_remove">Удалить машину</string>
+    <string name="machine_remove_body">Удалить с этого телефона машину %1$s и сохраненный для нее API-ключ? На самой машине ничего не изменится.</string>
+    <string name="switch_machine">Сменить машину</string>
+    <string name="refresh">Обновить</string>
+    <string name="rename">Переименовать</string>
+    <string name="cancel">Отмена</string>
+    <string name="retry">Повторить</string>
+
+    <string name="add_intro">Введите адрес компьютера, на котором работает Guaardvark. Лучше всего подходит его IP-адрес в домашней сети (например, 192.168.1.20); имя работает, только если оно указано на машине.</string>
+    <string name="field_address">Адрес</string>
+    <string name="field_address_help">IP-адрес или имя хоста, при необходимости с http:// или https://</string>
+    <string name="field_api_port">Порт API</string>
+    <string name="field_ui_port">Порт веб-интерфейса</string>
+    <string name="field_api_key">API-ключ (необязательно)</string>
+    <string name="field_api_key_help">Создается на машине в разделе Настройки → Доступ. Хранится в зашифрованном виде только на этом телефоне.</string>
+    <string name="field_name">Имя на этом телефоне (необязательно)</string>
+    <string name="address_line">Бэкенд %1$s, порт веб-интерфейса %2$d</string>
+
+    <string name="local_network_reason">Android спрашивает разрешение, прежде чем приложение обратится к устройствам в домашней сети; оно нужно Guaardvark для связи с вашей машиной.</string>
+    <string name="local_network_refused">Без разрешения на доступ к локальной сети приложение не может связаться с вашей машиной. Выдайте его в системных настройках приложения.</string>
+    <string name="open_system_settings">Открыть системные настройки</string>
+
+    <string name="status_not_checked">Еще не проверялась</string>
+    <string name="status_answers">Отвечает: версия %1$s, %2$d мс</string>
+    <string name="probe_machine">%1$s, Guaardvark %2$s</string>
+    <string name="probe_latency">Ответ за %1$d мс</string>
+    <string name="version_older">На этой машине Guaardvark старее версии, для которой написано приложение (%1$s). Для нативных экранов может понадобиться обновить машину; любая страница по-прежнему открывается в веб-интерфейсе.</string>
+    <string name="gpu_line">GPU: %1$s, занято %2$.1f из %3$.1f ГБ</string>
+    <string name="gpu_in_use">Занято %1$.1f из %2$.1f ГБ</string>
+    <string name="gpu_unknown">GPU: неизвестно</string>
+
+    <string name="key_section">API-ключ</string>
+    <string name="key_none_saved">На этом телефоне нет сохраненного API-ключа</string>
+    <string name="key_saved_here">На этом телефоне сохранен API-ключ</string>
+    <string name="key_saved_ok">Ключ сохранен и принят машиной</string>
+    <string name="key_saved_not_accepted">Ключ сохранен, но машина его не принимает</string>
+    <string name="key_add">Проверить и сохранить ключ</string>
+    <string name="key_replace">Заменить ключ</string>
+    <string name="key_remove">Удалить ключ</string>
+    <string name="refusal_add_key">Добавьте API-ключ здесь</string>
+    <string name="refusal_host_advice">Укажите IP-адрес машины вместо имени или добавьте это имя на машине, как сказано в сообщении.</string>
+
+    <string name="access_key_ok">Ключ принят.</string>
+    <string name="access_key_wrong">Машина не принимает этот ключ. Проверьте его на машине в разделе Настройки → Доступ.</string>
+    <string name="access_key_but_none_on_machine">У этой машины нет API-ключа, поэтому введенный ключ не используется. Удалите его или создайте ключ на машине в разделе Настройки → Доступ.</string>
+    <string name="access_machine_has_no_key">У этой машины нет API-ключа. Чат, генерация, документы и задачи работают без него; действия, которые он защищает, доступны только на самой машине или с этого телефона, если на ней включено «Доверие к локальной сети».</string>
+    <string name="access_no_key_given">У этой машины есть API-ключ. Без него телефону доступны незащищенные разделы; для остального добавьте ключ.</string>
+    <string name="can_run_protected_yes">Этому телефону доступны защищенные действия</string>
+    <string name="can_run_protected_no">Этому телефону недоступны защищенные действия</string>
+    <string name="network_access_on">На машине включено «Доверие к локальной сети»</string>
+    <string name="network_access_off">На машине выключено «Доверие к локальной сети»</string>
+    <string name="protected_list_title">Требуется сама машина, «Доверие к локальной сети» или ключ:</string>
+    <string name="where_key_is_created">API-ключ создается на машине в разделе Настройки → Доступ.</string>
+
+    <string name="needs_update_title">Машину нужно обновить</string>
+    <string name="needs_update_body">Этому экрану нужны маршруты, которых нет на машине (версия %1$s); он написан для Guaardvark %2$s. Пока можно пользоваться страницей веб-интерфейса.</string>
+    <string name="open_in_web_ui">Открыть в веб-интерфейсе</string>
+    <string name="open_web_ui">Открыть веб-интерфейс</string>
+    <string name="opens_web_ui">Открывает веб-интерфейс</string>
+
+    <string name="error_not_found">На этой машине не найдено: %1$s. Возможно, ее нужно обновить.</string>
+    <string name="error_server">Машина ответила ошибкой (%1$d).</string>
+    <string name="error_home_network_only">Этот телефон связывается с машиной в домашней сети или откуда угодно при включенном Tailscale. Этот адрес не относится ни к тому, ни к другому, либо Tailscale на телефоне выключен.</string>
+    <string name="error_unreachable">Машина не отвечает. Проверьте, что она включена, что Guaardvark запущен и что телефон находится в той же домашней сети.</string>
+    <string name="error_malformed">Машина прислала ответ, который приложение не может прочитать.</string>
+
+    <string name="web_continue_without_key">Открыть без входа</string>
+    <string name="web_blocked_address">Заблокировано: приложение открывает только страницы вашей машины в домашней сети.</string>
+    <string name="web_load_failed">Страница не загрузилась: %1$s</string>
+    <string name="web_load_failed_hint">Проверьте, что веб-интерфейс машины работает на порту веб-интерфейса.</string>
+    <string name="web_download_started">Скачивается %1$s</string>
+    <string name="web_download_in_page">Этот файл создает сама страница, и сохранить его из приложения нельзя; откройте страницу в браузере на машине.</string>
+
+    <string name="app_settings">Настройки приложения</string>
+    <string name="theme">Тема</string>
+    <string name="theme_dark">Темная</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_system">Как в системе</string>
+    <string name="dynamic_color">Цвета обоев</string>
+    <string name="language_system">Язык системы</string>
+    <string name="about_version">Guaardvark Mobile %1$s</string>
+    <string name="about_home_network_only">Подключается к машинам в домашней сети, а через Tailscale — откуда угодно.</string>
+    <!-- Google Play asks for the privacy policy inside the app as well as on the store page; keep the two saying the same. -->
+    <string name="report_title">Сообщить о проблеме</string>
+    <!-- %1$s: the support address. -->
+    <string name="report_body">В приложении что-то сломалось или модель на вашей машине создала то, чего не должна была? Напишите на %1$s. Кнопка открывает почтовое приложение; ничего не прикрепляется и не отправляется, пока вы сами не отправите письмо.</string>
+    <string name="report_button">Написать в поддержку</string>
+    <!-- %1$s: the app version. -->
+    <string name="report_subject">Guaardvark Mobile %1$s</string>
+    <string name="report_no_mail_app">Почтовое приложение не найдено. Адрес: %1$s.</string>
+    <string name="privacy_title">Конфиденциальность</string>
+    <string name="privacy_text">Guaardvark Mobile подключается только к тем машинам Guaardvark, которые вы добавили, — в домашней сети или через ваш собственный VPN. То, что вы печатаете, говорите, прикрепляете или чем делитесь, передается на эту машину и больше никуда. В приложении нет учетной записи, рекламы, аналитики и отчетов о сбоях, и разработчик ничего от него не получает. Ссылка на guaardvark.com на первом экране открывает браузер, а «Сообщить о проблеме» — почтовое приложение: если вы отправите это письмо, разработчик получит письмо и больше ничего.\n\nМикрофон включен, только пока включена кнопка микрофона или режим «Свободные руки»; звук передается на вашу машину, которая превращает его в текст. Камера включена только на экране сканирования кода привязки, который показывает ваша машина; изображение считывается на этом телефоне, не сохраняется и не отправляется.\n\nНа этом телефоне приложение хранит адреса и имена ваших машин, API-ключи и ключи привязки (в зашифрованном виде), ваши настройки и копии того, что вы открывали. Кнопка «Очистить» в разделе «Хранилище» удаляет копии; удаление приложения удаляет все. Если на телефоне включено резервное копирование Android, в копию попадают ваши настройки и список машин; API-ключи, ключи привязки и копии в нее не попадают.\n\nВопросы: support@guaardvark.com</string>
+
+    <string name="dismiss">Закрыть</string>
+    <string name="remove">Удалить</string>
+    <string name="chat_new">Новый чат</string>
+    <string name="chat_delete">Удалить чат</string>
+    <string name="chat_delete_body">Удалить этот чат и его сообщения на машине?</string>
+    <string name="chat_stream_gap">Во время этого ответа соединение прервалось; полный текст появится, когда ответ завершится.</string>
+    <string name="chat_stopped">Остановлено.</string>
+    <string name="approval_answered_approved">Одобрено.</string>
+    <string name="approval_answered_always">Одобрено; теперь этот инструмент запускается без запроса.</string>
+    <string name="approval_answered_rejected">Отклонено.</string>
+    <string name="strong_auth_title">Подтвердите, что это вы</string>
+    <string name="strong_auth_unavailable">Для этого одобрения на телефоне нужна блокировка экрана (отпечаток, лицо, PIN-код, графический ключ или пароль). Настройте ее в системных настройках или одобрите на машине. Ничего не отправлено.</string>
+    <string name="strong_auth_failed">Не подтверждено. Ничего не отправлено.</string>
+    <string name="socket_refused_no_key">Машина отклонила постоянное соединение: для обновлений в реальном времени, потоковых ответов и карточек одобрения здесь нужен ее API-ключ.</string>
+    <string name="socket_refused_with_key">Машина отклонила постоянное соединение даже с сохраненным ключом. Проверьте ключ в разделе «Сведения о машине».</string>
+    <string name="socket_reconnecting">Повторное подключение к машине…</string>
+    <string name="socket_lost">Соединение с машиной в реальном времени потеряно.</string>
+    <string name="approvals_history_web">Публикации, по которым принято решение, перечислены на странице «Одобрения» веб-интерфейса.</string>
+
+    <string name="channel_jobs">Задачи</string>
+    <string name="channel_approvals">Одобрения</string>
+    <string name="channel_agent">Агенту нужны вы</string>
+    <string name="channel_status">Состояние машины</string>
+    <string name="channel_follow">Отслеживаемые задачи</string>
+    <string name="notify_job_done">Завершено: %1$s</string>
+    <string name="notify_job_failed">Ошибка: %1$s</string>
+    <string name="notify_kind_video">Видео</string>
+    <string name="notify_kind_music_video">Музыкальный клип</string>
+    <string name="notify_kind_training">Обучение</string>
+    <string name="notify_kind_outreach">Охват</string>
+    <string name="notify_kind_job">Задача</string>
+    <plurals name="notify_approvals">
+        <item quantity="one">%1$d элемент ждет вашего одобрения</item>
+        <item quantity="few">%1$d элемента ждут вашего одобрения</item>
+        <item quantity="many">%1$d элементов ждут вашего одобрения</item>
+        <item quantity="other">%1$d элемента ждут вашего одобрения</item>
+    </plurals>
+    <string name="notify_agent_problem">Агенту нужны вы</string>
+    <string name="notify_stopped_checking">Проверка остановлена: %1$s</string>
+    <string name="notify_stopped_checking_body">Машина не отвечает уже несколько часов. Откройте приложение в домашней сети, чтобы проверить снова.</string>
+    <string name="notify_following">Отслеживается: %1$s</string>
+    <string name="notify_stop_following">Не отслеживать</string>
+    <string name="jobs_all_kinds">Все</string>
+    <string name="jobs_follow">Отслеживать в фоне</string>
+    <string name="jobs_follow_help">Держит соединение открытым и показывает ход этой задачи в уведомлении, пока она не закончится (на Android 15 — не более шести часов в сутки).</string>
+    <string name="jobs_detail_items">Items</string>
+    <string name="jobs_detail_items_done">%1$d of %2$d done</string>
+    <string name="jobs_detail_items_failed">%1$d failed</string>
+    <string name="jobs_detail_stage">Stage</string>
+    <string name="jobs_detail_place_in_line">Place in line</string>
+    <string name="jobs_detail_elapsed">Running for</string>
+    <string name="jobs_detail_copy">Copy details</string>
+    <string name="gpu_tier">Уровень качества: %1$s</string>
+    <string name="gpu_models_loaded">Отслеживаемых моделей: %1$d</string>
+    <string name="health_title">Сервисы</string>
+    <string name="notifications">Уведомления</string>
+    <string name="notifications_allow">Разрешить уведомления</string>
+    <string name="notifications_blocked">Уведомления для этого приложения выключены в системных настройках.</string>
+    <string name="notifications_system_settings">Системные настройки уведомлений</string>
+    <string name="notify_jobs_setting">Задача завершилась или не удалась</string>
+    <string name="notify_jobs_all">Все задачи</string>
+    <string name="notify_jobs_failures_long">Ошибки и задачи длительностью 5 мин и более</string>
+    <string name="notify_jobs_none">Никакие</string>
+    <string name="notify_jobs_grouped">Группировать завершенные задачи по машинам с подсчетом</string>
+    <string name="quiet_hours">Тихий режим</string>
+    <string name="quiet_hours_from">С %1$s</string>
+    <string name="quiet_hours_until">До %1$s</string>
+    <string name="quiet_hours_silent">Уведомлять без звука и вибрации</string>
+    <string name="quiet_hours_suppress">Не уведомлять</string>
+    <string name="quiet_hours_help">По времени телефона. Загрузки и отслеживаемые задачи продолжают показывать прогресс.</string>
+    <string name="failure_comfyui_not_running">ComfyUI не запущен</string>
+    <string name="failure_render_refused">Запрос на рендер отклонен</string>
+    <string name="failure_gpu_memory">У GPU закончилась память</string>
+    <string name="jobs_dismiss_all">Скрыть все (%1$d)</string>
+    <string name="jobs_dismissed">Скрыто на этом телефоне: %1$d</string>
+    <string name="job_kind_3d">3D model</string>
+    <string name="jobs_starting">Starting</string>
+    <string name="jobs_waiting_gpu">Waiting for the GPU</string>
+    <string name="jobs_waiting_gpu_held">Waiting for the GPU (another render is running)</string>
+    <string name="notify_approvals_setting">Что-то ждет одобрения</string>
+    <string name="notify_agent_setting">Агенту нужны вы</string>
+    <string name="poll_interval">Интервал фоновой проверки</string>
+    <plurals name="poll_minutes">
+        <item quantity="one">%1$d минута</item>
+        <item quantity="few">%1$d минуты</item>
+        <item quantity="many">%1$d минут</item>
+        <item quantity="other">%1$d минуты</item>
+    </plurals>
+    <plurals name="poll_hours">
+        <item quantity="one">%1$d час</item>
+        <item quantity="few">%1$d часа</item>
+        <item quantity="many">%1$d часов</item>
+        <item quantity="other">%1$d часа</item>
+    </plurals>
+    <string name="poll_help">Проверки выполняются только при наличии сети, никогда — при низком заряде батареи, и приостанавливаются вне домашней сети. Машина, которая не отвечает несколько часов, больше не проверяется, пока вы не откроете приложение.</string>
+
+    <!-- Documents, projects and the outputs gallery -->
+    <string name="channel_transfers">Загрузки</string>
+    <string name="search">Поиск</string>
+    <string name="search_no_results">Ничего не найдено.</string>
+    <string name="share">Поделиться</string>
+    <string name="save_to_phone">Сохранить на телефон</string>
+    <string name="saved_to">%1$s сохранено в %2$s</string>
+    <string name="no_app_to_open">На этом телефоне нет приложения, которое может открыть этот файл. Сохраните его на телефон или поделитесь им.</string>
+    <string name="live_repo_read_only">Код на машине только для чтения; открывается в веб-интерфейсе</string>
+    <string name="files_more_in_web">Новая папка, переименование, перемещение и массовый импорт: откройте страницу «Файлы» в веб-интерфейсе</string>
+    <string name="media_more_in_web">Перегенерация и правка: откройте страницу «Медиа» в веб-интерфейсе</string>
+    <string name="project_more_in_web">Задачи, сайты, правила и видео: откройте в веб-интерфейсе</string>
+    <string name="gallery_empty">На этой машине пока нет изображений, видео и звуков.</string>
+
+    <!-- Share to Guaardvark -->
+    <string name="share_target_label">Guaardvark</string>
+    <string name="share_title">Отправить в Guaardvark</string>
+    <string name="share_nothing">Среди отправленного нет ничего, что Guaardvark может принять.</string>
+    <string name="share_no_machine">Сначала добавьте машину; то, чем вы делитесь, отправляется на одну из ваших машин.</string>
+    <string name="share_machine">Машина</string>
+    <string name="share_destination">Куда</string>
+    <string name="share_new_chat">Новый чат</string>
+    <string name="share_existing_chat">Или недавний чат</string>
+    <string name="share_documents_project">Или документы проекта</string>
+    <string name="share_chat_help">Чат откроется с текстом в поле сообщения и прикрепленными изображениями; отправляете вы сами. Остальные файлы загружаются в чат так же, как в веб-интерфейсе.</string>
+    <string name="share_documents_help">Файлы загружаются на машину и индексируются там. Ход загрузки виден в уведомлении.</string>
+    <string name="share_documents_help_text">Файлы загружаются на машину и индексируются там; текст сохраняется как документ .txt. Ход загрузки виден в уведомлении.</string>
+    <string name="share_too_large">Размер %1$s — %2$s; машина принимает файлы до 100 МБ.</string>
+    <string name="share_send">Отправить</string>
+    <string name="share_sending_to">Отправка: %1$s…</string>
+    <plurals name="share_files">
+        <item quantity="one">%1$d файл</item>
+        <item quantity="few">%1$d файла</item>
+        <item quantity="many">%1$d файлов</item>
+        <item quantity="other">%1$d файла</item>
+    </plurals>
+    <string name="share_uploading_start">Загрузка на вашу машину…</string>
+    <string name="share_uploading">Загрузка: %1$d из %2$d</string>
+    <plurals name="share_uploaded">
+        <item quantity="one">Загружен %1$d файл: %2$s</item>
+        <item quantity="few">Загружено %1$d файла: %2$s</item>
+        <item quantity="many">Загружено %1$d файлов: %2$s</item>
+        <item quantity="other">Загружено %1$d файла: %2$s</item>
+    </plurals>
+    <plurals name="share_upload_failed">
+        <item quantity="one">Загружено %1$d из %2$d файла: %3$s</item>
+        <item quantity="few">Загружено %1$d из %2$d файлов: %3$s</item>
+        <item quantity="many">Загружено %1$d из %2$d файлов: %3$s</item>
+        <item quantity="other">Загружено %1$d из %2$d файла: %3$s</item>
+    </plurals>
+    <string name="home_empty_title">Здесь пока пусто</string>
+    <string name="home_empty_body">Здесь появится то, что создает и над чем работает ваша машина.</string>
+    <string name="home_away_title">Машина %1$s не отвечает</string>
+    <string name="home_away_body">Проверьте, что машина включена, что Guaardvark запущен и что телефон находится в той же домашней сети.</string>
+    <string name="home_no_machine_title">Ваш Guaardvark — с телефона</string>
+    <string name="home_no_machine_body">Guaardvark работает на вашем собственном компьютере. Это приложение — пульт к нему: общайтесь в чате с его моделями, запускайте создание изображений, видео и музыки и следите за задачами. Модели и ваши файлы остаются на этом компьютере.</string>
+    <string name="chat_reasoning_done">Рассуждение</string>
+    <string name="voice_help_push">Удерживайте микрофон, пока говорите; отпустите, чтобы отправить.</string>
+    <string name="voice_help_toggle">Нажмите и говорите; сообщение отправится, когда вы сделаете паузу. После каждого сообщения микрофон выключается.</string>
+    <string name="voice_help_handsfree">Нажмите один раз и говорите; каждая пауза отправляет сообщение, пока вы не нажмете снова.</string>
+    <string name="welcome_get_body">Еще нет Guaardvark? Он бесплатный, с открытым исходным кодом и устанавливается на ваш собственный компьютер.</string>
+    <string name="welcome_get_link">Скачать на guaardvark.com</string>
+    <string name="time_now">сейчас</string>
+    <!-- %1$s: when the copy was saved, relative ("5 minutes ago"). -->
+    <string name="saved_copy">Сохраненная копия · %1$s</string>
+    <string name="create_title">Создать</string>
+    <string name="create_chat">Чат</string>
+    <string name="create_image">Изображение</string>
+    <string name="create_video">Видео</string>
+    <string name="create_song">Песня</string>
+    <string name="create_plan">План</string>
+    <string name="create_document">Документ</string>
+    <string name="create_prefill_image">"Создайте изображение: "</string>
+    <string name="create_prefill_video">"Создайте видео: "</string>
+    <string name="create_prefill_song">"Создайте песню на тему: "</string>
+    <string name="create_prefill_document">"Напишите документ на тему: "</string>
+    <string name="bar_home">Главная</string>
+    <string name="bar_chat">Чат</string>
+    <string name="bar_media">Медиа</string>
+    <string name="bar_activity">Активность</string>
+    <!-- Create: the Plus button's Image, Video and Song screens, and Media actions. -->
+    <string name="create_generate">Сгенерировать</string>
+    <string name="create_options">Параметры</string>
+    <string name="create_prompt_image">Опишите изображение</string>
+    <string name="create_prompt_images">По одному промпту в строке</string>
+    <string name="create_prompt_video">Опишите видео</string>
+    <string name="create_prompt_motion">Опишите движение (необязательно)</string>
+    <string name="create_prompt_music">Опишите песню</string>
+    <string name="create_prompt_fx">Опишите звук</string>
+    <string name="create_prompt_speech">Текст для речи</string>
+    <string name="create_per_line">По одному в строке</string>
+    <string name="create_will_make">К созданию: %1$d</string>
+    <string name="create_model">Модель</string>
+    <string name="create_model_auto">Авто</string>
+    <string name="create_model_auto_is">Авто рендерит с помощью %1$s</string>
+    <string name="create_model_active">Активная модель машины</string>
+    <string name="create_not_installed">Не установлено</string>
+    <string name="create_install_needed">Модель %1$s не установлена. Установите ее в разделе «Управление моделями» веб-интерфейса; генерация никогда не скачивает модели.</string>
+    <string name="create_open_manage_models">Управление моделями</string>
+    <string name="create_start_plugin">Запустить %1$s</string>
+    <string name="create_starting">Запуск…</string>
+    <string name="create_style">Стиль</string>
+    <string name="create_content_type">Тип контента</string>
+    <string name="create_content_auto">Автоопределение</string>
+    <string name="create_copies">Изображений на промпт</string>
+    <string name="create_look">Внешний вид</string>
+    <string name="create_negative">Негативный промпт</string>
+    <string name="create_seed">Сид (пусто — случайный)</string>
+    <string name="create_auto_enhance">Улучшить промпт</string>
+    <string name="create_enhance_anatomy">Анатомия</string>
+    <string name="create_enhance_faces">Лица</string>
+    <string name="create_enhance_hands">Руки</string>
+    <string name="create_defaults_note">Размер, шаги и guidance берутся из настроек по умолчанию выбранной модели на машине.</string>
+    <string name="create_video_defaults_note">Длительность, частота кадров, размер и шаги берутся из собственных настроек модели для видеокарты этой машины.</string>
+    <string name="create_camera">Камера</string>
+    <string name="create_photos">Фото</string>
+    <string name="create_start_frame">Первый кадр</string>
+    <string name="create_uploading">Загрузка…</string>
+    <string name="create_remove">Убрать</string>
+    <string name="create_queue">В очередь</string>
+    <string name="create_cancel">Отмена</string>
+    <string name="create_open_media">Открыть в «Медиа»</string>
+    <string name="create_open_activity">Активность</string>
+    <string name="create_status_queued">В очереди</string>
+    <string name="create_status_running">Выполняется</string>
+    <string name="create_status_done">Готово</string>
+    <string name="create_status_failed">Ошибка</string>
+    <string name="create_status_cancelled">Отменено</string>
+    <string name="create_sound_music">Музыка</string>
+    <string name="create_sound_fx">Звуковой эффект</string>
+    <string name="create_sound_speech">Речь</string>
+    <string name="create_instrumental">Инструментал</string>
+    <string name="create_lyrics">Текст песни</string>
+    <string name="create_seconds">%1$d с</string>
+    <string name="create_duration">Длительность: %1$d с</string>
+    <string name="create_voice">Голос</string>
+    <string name="create_voice_default">Автоматически</string>
+    <string name="create_clone_voice">Клонировать голос (веб-интерфейс, с согласия)</string>
+    <string name="create_arrange">Аранжировать</string>
+    <string name="create_arranging">Аранжировка…</string>
+    <string name="create_arrangement">Аранжировка: отредактируйте ее, затем «Сгенерировать» отрендерит ее.</string>
+    <string name="create_caption">Описание</string>
+    <string name="create_service_stopped">Audio Foundry не запущена.</string>
+    <string name="create_enhance_video">Улучшить промпт</string>
+    <string name="media_upscale">Апскейл</string>
+    <string name="media_make_video">Создать видео</string>
+    <string name="media_details">Сведения</string>
+    <string name="media_rotate">Повернуть экран</string>
+    <string name="media_share_with_prompt">Поделиться вместе с промптом</string>
+    <string name="media_copy_prompt">Скопировать промпт</string>
+    <string name="media_selected">Выбрано: %1$d</string>
+    <string name="media_play">Воспроизвести</string>
+    <string name="media_pause">Пауза</string>
+    <string name="media_back_10">Назад на 10 секунд</string>
+    <string name="media_forward_10">Вперёд на 10 секунд</string>
+    <string name="media_speed">Скорость</string>
+    <string name="media_repeat">Повтор</string>
+    <string name="media_sound">Звук</string>
+    <string name="media_position">Место в файле</string>
+    <string name="support_title">Поддержать Guaardvark</string>
+    <string name="support_body">Guaardvark — проект с открытым кодом, его пишет один разработчик. Оценка в Google Play или звезда на GitHub помогает другим его найти, а на странице проекта на GitHub перечислены способы поддержать работу.</string>
+    <string name="support_star">Поставить звезду на GitHub</string>
+    <string name="support_rate">Оценить в Google Play</string>
+    <string name="support_share">Рассказать другу</string>
+    <string name="support_share_text">Guaardvark запускает ИИ-чат, изображения, видео и музыку на вашем собственном компьютере, а приложение для телефона служит пультом. %1$s</string>
+    <string name="upscale_title">Апскейл: %1$s</string>
+    <string name="upscale_model_default">Как в плагине</string>
+    <string name="upscale_no_model">Модель для Апскейлинга не установлена. Установите ее в разделе «Управление моделями Апскейлинга» веб-интерфейса.</string>
+    <string name="upscale_done">Апскейл готов: %1$s</string>
+    <string name="upscale_queued">Апскейл поставлен в очередь. Он выполняется на машине; следите за ним на странице «Апскейлинг».</string>
+    <string name="upscale_open_page">Открыть «Апскейлинг»</string>
+    <string name="upscale_saved">Сохранено на телефон.</string>
+    <string name="queue_saved">Машина недоступна. Запрос сохранен и будет отправлен, когда она ответит; см. «Активность».</string>
+    <string name="queue_send_unknown">Ответ не пришел. Возможно, машина уже начала выполнение; проверьте «Активность», прежде чем повторять.</string>
+    <string name="queue_title">Ожидает отправки</string>
+    <string name="queue_waiting">Ожидание машины</string>
+    <string name="queue_sending">Отправка</string>
+    <string name="queue_sent">Отправлено</string>
+    <string name="queue_unknown">Неизвестно, получила ли машина этот запрос. При повторной отправке он может выполниться дважды.</string>
+    <string name="queue_failed">Машина отклонила запрос: %1$s</string>
+    <string name="queue_cancel">Отмена</string>
+    <string name="queue_send_again">Отправить снова</string>
+    <string name="queue_discard">Удалить</string>
+    <string name="storage">Хранилище</string>
+    <string name="storage_images">Изображения</string>
+    <string name="storage_media">Видео и аудио</string>
+    <string name="storage_files">Скачанные файлы</string>
+    <string name="storage_lists">Сохраненные списки</string>
+    <string name="storage_total">Всего</string>
+    <string name="storage_limit">Лимит для кэша файлов</string>
+    <string name="storage_limit_restart">Новый лимит начнет действовать при следующем запуске приложения.</string>
+    <string name="storage_help">Сохраненные копии остаются на этом телефоне, в закрытом хранилище приложения, и не попадают в резервные копии. Для изображений и скачанных файлов лимит действует на каждую машину; у видео и аудио один общий лимит.</string>
+    <string name="storage_clear">Очистить</string>
+    <string name="storage_clear_confirm">Удалить кэшированные изображения, видео, аудио, скачанные файлы и сохраненные списки всех машин? Сохраненные чаты и запросы в очереди останутся.</string>
+
+    <!-- Voice -->
+    <string name="channel_voice">Голос</string>
+    <string name="voice_mic">Микрофон</string>
+    <string name="voice_not_connected">Голосу нужно постоянное соединение с машиной, а сейчас его нет.</string>
+    <string name="voice_nothing_heard">В этой записи ничего не слышно.</string>
+    <string name="voice_timed_out">Машина не прислала расшифровку.</string>
+    <string name="voice_playback_failed">Не удалось воспроизвести ответ.</string>
+    <string name="voice_mic_denied">Доступ к микрофону для Guaardvark выключен. Разрешите его в настройках телефона и повторите попытку.</string>
+    <string name="voice_mic_rationale">Guaardvark использует микрофон, только пока включена кнопка микрофона. То, что вы говорите, отправляется на вашу машину, которая превращает это в текст; на телефоне ничего не расшифровывается и не хранится.</string>
+    <string name="voice_mic_allow">Разрешить микрофон</string>
+    <string name="voice_mic_open_settings">Открыть настройки</string>
+    <string name="voice_listening_title">Слушаю</string>
+    <string name="voice_listening_text">Режим «Свободные руки» включен. Каждая пауза отправляет сообщение.</string>
+    <string name="voice_stop">Стоп</string>
+    <string name="voice_phase_off">Микрофон выкл.</string>
+    <string name="voice_phase_listening">Слушаю</string>
+    <string name="voice_phase_hearing">Слышу вас</string>
+    <string name="voice_phase_transcribing">Речь превращается в текст на машине</string>
+    <string name="voice_phase_waiting">Ожидание ответа</string>
+    <string name="voice_phase_speaking">Озвучивание ответа</string>
+    <string name="voice_keep_listening">Слушать при выключенном экране</string>
+    <string name="voice_keep_listening_help">Режим «Свободные руки» продолжает работать, когда экран гаснет или вы переходите в другое приложение; остановить его можно из уведомления. Выкл.: микрофон выключается, когда вы выходите из приложения.</string>
+    <string name="voice_barge_in">Перебивать ответы</string>
+    <string name="voice_barge_in_help">Если говорить заметно громче ответа, он остановится и начнется прослушивание.</string>
+    <string name="voice_silence_threshold">Порог речи</string>
+    <string name="voice_silence_threshold_help">Звук выше этой линии считается речью. Полоса показывает текущий уровень микрофона.</string>
+    <string name="voice_silence_timeout">Пауза, завершающая сообщение: %1$.1f с</string>
+    <string name="voice_max_segment">Макс. длина сообщения: %1$d с</string>
+    <string name="voice_speech_model">Модель распознавания речи</string>
+    <string name="voice_default_voice">Как на машине</string>
+    <string name="voice_status_unknown">Еще не проверялось</string>
+    <string name="voice_hold_hint">Держите и говорите</string>
+
+    <!-- Quick-settings tiles and the home-screen widget -->
+    <string name="shortcut_new_chat">Новый чат</string>
+    <string name="shortcut_voice">Голос</string>
+    <string name="shortcut_create">Создать</string>
+    <string name="shortcut_no_machine">Добавьте машину</string>
+    <string name="widget_description">«Новый чат», «Голос» и «Создать» на текущей машине</string>
+
+    <!-- App lock -->
+    <string name="app_lock">Блокировка</string>
+    <string name="app_lock_setting">Запрашивать отпечаток, лицо или блокировку экрана при открытии приложения</string>
+    <string name="app_lock_help">Не связана с одобрениями: инструмент, запускающий код, шаги плана и прочие подтверждения по-прежнему запрашиваются каждый раз.</string>
+    <string name="app_lock_after">Запрашивать снова</string>
+    <string name="app_lock_immediately">Каждый раз, когда приложение уходит с экрана</string>
+    <plurals name="app_lock_seconds">
+        <item quantity="one">Через %d секунду отсутствия</item>
+        <item quantity="few">Через %d секунды отсутствия</item>
+        <item quantity="many">Через %d секунд отсутствия</item>
+        <item quantity="other">Через %d секунды отсутствия</item>
+    </plurals>
+    <plurals name="app_lock_minutes">
+        <item quantity="one">Через %d минуту отсутствия</item>
+        <item quantity="few">Через %d минуты отсутствия</item>
+        <item quantity="many">Через %d минут отсутствия</item>
+        <item quantity="other">Через %d минуты отсутствия</item>
+    </plurals>
+    <string name="app_lock_title">Guaardvark заблокирован</string>
+    <string name="app_lock_subtitle">Разблокируйте, чтобы открыть приложение</string>
+    <string name="app_lock_unlock">Разблокировать</string>
+    <string name="app_lock_no_screen_lock">Сейчас на этом телефоне нет блокировки экрана, поэтому приложение не может ее запросить. Настройте ее в системных настройках, чтобы пользоваться блокировкой приложения.</string>
+    <string name="app_lock_open_anyway">Открыть</string>
+    <string name="app_lock_needs_screen_lock">Для блокировки приложения на телефоне нужна блокировка экрана (отпечаток, лицо, PIN-код, графический ключ или пароль). Сначала настройте ее в системных настройках.</string>
+    <!-- Notes: the web UI's delete dialog promises Ctrl+Z, which the phone has not. -->
+    <string name="notes_delete_confirm">Удалить «%1$s»?</string>
+    <string name="notes_reopen">Открыть снова</string>
+    <string name="back">Назад</string>
+    <!-- Spoken for a top tab whose tool has no native screen yet. -->
+    <string name="tab_opens_web">открывает веб-интерфейс</string>
+    <!-- Chat's message box. -->
+    <string name="chat_hint">Сообщение</string>
+    <string name="chat_attach_photo">Фото</string>
+    <string name="chat_attach_file">Файл</string>
+    <!-- Jobs: the newest jobs in every state, and the machine's older record. -->
+    <string name="jobs_recent">Недавние</string>
+    <string name="jobs_history">История</string>
+    <!-- Spoken for the Activity button when work is under way: its name, then the count. -->
+    <plurals name="bar_running">
+        <item quantity="one">%1$s, выполняется %2$d задача</item>
+        <item quantity="few">%1$s, выполняются %2$d задачи</item>
+        <item quantity="many">%1$s, выполняется %2$d задач</item>
+        <item quantity="other">%1$s, выполняется %2$d задачи</item>
+    </plurals>
+    <string name="demo_machine_name">Демо-машина</string>
+    <string name="demo_try">Попробовать демо</string>
+    <string name="demo_leave">Выйти из демо</string>
+    <string name="demo_label">Демо</string>
+    <string name="demo_bar_text">Примеры данных на этом телефоне. Ничего не отправляется.</string>
+    <string name="demo_bar_leave">Выйти</string>
+    <string name="demo_address">Примеры данных на этом телефоне</string>
+    <string name="demo_settings_title">Демо</string>
+    <string name="demo_settings_body">Осмотритесь на примерах изображений, чатов и задач, которые хранятся на этом телефоне. Демо не использует ни сеть, ни машину. При выходе из него все, что оно показывало, удаляется.</string>
+    <string name="demo_detail_body">Это не настоящая машина. Ее чаты, изображения, задачи и цифры — примеры, встроенные в приложение, и ничто из того, что вы здесь делаете, не покидает телефон. Ответы и рендеры — тоже примеры: ни одна модель не работает.</string>
+    <string name="demo_voice_title">Голосу нужна ваша собственная машина</string>
+    <string name="demo_voice_body">То, что вы говорите, расшифровывают, а ответ составляют и озвучивают модели на вашей машине. В демо их нет, поэтому разговаривать здесь не с кем.</string>
+    <string name="demo_web_title">Нет в демо</string>
+    <string name="demo_web_body">Эта страница — часть веб-интерфейса, который предоставляет ваша собственная машина. Добавьте свою машину, чтобы открыть ее.</string>
+    <string name="web_paired_title">Открывается на машине</string>
+    <string name="web_paired_body">Эта страница входит в веб-интерфейс, который предоставляет %1$s. Этот телефон сопряжён по QR-коду и подключается через Remote Access, который пока не передаёт веб-интерфейс. Откройте эту страницу в браузере на %1$s.</string>
+    <!-- Pairing by QR code (the machine's Remote Access page) -->
+    <string name="pair_offer">Если на вашей машине есть Remote Access (удаленный доступ), привяжите этот телефон, отсканировав QR-код на ее странице Remote Access. После этого телефон работает дома, а с Tailscale — и вне дома.</string>
+    <string name="pair_scan">Сканировать QR-код на машине</string>
+    <string name="pair_or_type">Или ввести адрес</string>
+    <string name="pair_scan_intro">На машине откройте Remote Access и нажмите Show QR code (показать QR-код). Затем наведите телефон на код.</string>
+    <string name="pair_camera_reason">Guaardvark использует камеру только на этом экране, чтобы считать QR-код на вашей машине. Изображение считывается на телефоне, не сохраняется и никуда не отправляется.</string>
+    <string name="pair_camera_allow">Разрешить камеру</string>
+    <string name="pair_camera_refused">Доступ к камере для Guaardvark выключен. Разрешите его в настройках телефона или введите адрес машины вручную.</string>
+    <string name="pair_type_instead">Ввести адрес вручную</string>
+    <string name="pair_not_a_code">Это не код привязки Guaardvark. Отсканируйте код на странице Remote Access вашей машины.</string>
+    <string name="pair_newer_version">Этот код создан более новой версией Guaardvark. Обновите приложение и отсканируйте его снова.</string>
+    <string name="pair_no_address">В этом коде нет адреса, который может использовать телефон. Покажите на машине новый код и отсканируйте его.</string>
+    <string name="pair_away_adding">Добавляется адрес для доступа вне дома…</string>
+    <string name="pair_away_no_machine">Этот код добавляет адрес для доступа вне дома к компьютеру, с которым этот телефон уже сопряжён, а этот телефон с тем компьютером не сопряжён. Отсканируйте вместо него код сопряжения на странице Remote Access этого компьютера.</string>
+    <string name="pair_away_not_proven">Адрес из этого кода не подтвердил, что это ваш компьютер, поэтому он не добавлен. Откройте Remote Access на компьютере и отсканируйте код с его экрана.</string>
+    <string name="pair_working">Привязка…</string>
+    <string name="pair_working_with">Привязка к машине %1$s…</string>
+    <string name="pair_scan_again">Пересканировать</string>
+    <string name="pair_title">Привязка телефона</string>
+    <string name="pair_paired_line">Привязан по QR-коду</string>
+    <string name="pair_paired_body">Этот телефон привязан по QR-коду и имеет на машине собственный ключ. Машина показывает его в разделе Remote Access, где привязку можно отозвать.</string>
+    <string name="pair_remove_body">Удалить машину %1$s с этого телефона? Ей будет отправлена команда завершить привязку этого телефона. Чтобы пользоваться ею снова, отсканируйте новый QR-код.</string>
+    <string name="pair_away_title">Away from home (вне дома)</string>
+    <string name="pair_away_not_set_up">Машина %1$s настроена только для домашней сети. Чтобы пользоваться ею вне дома, завершите настройку «Away from home» на ее странице Remote Access; телефон подхватит изменение сам.</string>
+    <string name="pair_away_install">Вне дома этот телефон связывается с машиной через Tailscale. Установите приложение Tailscale и войдите в ту же учетную запись, что и на машине.</string>
+    <string name="pair_away_connect">Tailscale на этом телефоне не подключен. Откройте его и включите, чтобы связываться с машиной вне дома.</string>
+    <string name="pair_away_ready">Tailscale подключен. Этот телефон связывается с машиной и дома, и вне дома.</string>
+    <string name="pair_get_tailscale">Установить Tailscale</string>
+    <string name="error_untrusted">По этому адресу что-то ответило, но не подтвердило, что это ваша машина, поэтому ему ничего не отправлено. Если машина была настроена заново, еще раз отсканируйте QR-код на ее странице Remote Access.</string>
+    <string name="pair_scan_again_title">Отсканируйте снова, чтобы и дальше пользоваться этой машиной</string>
+    <string name="pair_scan_again_body">Этот телефон был привязан до того, как соединения в домашней сети стали шифроваться, и машина больше не отвечает по-старому. На машине откройте Remote Access и нажмите Show QR code, затем отсканируйте код здесь. После этого эту запись можно удалить.</string>
+    <string name="pair_confirm_title">Привязать этот телефон к машине %1$s?</string>
+    <string name="pair_confirm_title_unnamed">Привязать этот телефон к этой машине?</string>
+    <string name="pair_confirm_body">На этом телефоне открыт код привязки. Привязывайте, только если вы сами отсканировали его со страницы Remote Access своей машины: приложение подключится к этой машине и будет показывать то, что она присылает. Ничего не отправляется, пока вы не нажмете «Привязать».</string>
+    <string name="pair_confirm_addresses">Подключение будет выполнено к:</string>
+    <string name="pair_confirm_pair">Привязать</string>
+    <string name="pair_confirm_nothing">Нет кода привязки. Отсканируйте QR-код на машине.</string>
+    <string name="pair_open_tailscale">Открыть Tailscale</string>
+    <!-- A swarm with no agent running. -->
+    <string name="swarm_free">Свободен</string>
+    <string name="connections_remove_confirm">Удалить «%1$s» и сохранённые учётные данные?</string>
+    <string name="connections_copy_link">Копировать ссылку</string>
+    <plurals name="connections_held">
+        <item quantity="one">%d публикация ждёт одобрения</item>
+        <item quantity="few">%d публикации ждут одобрения</item>
+        <item quantity="many">%d публикаций ждут одобрения</item>
+        <item quantity="other">%d публикации ждут одобрения</item>
+    </plurals>
+    <string name="system_restart_confirm">Перезапустить службы на %1$s? Всё, что там рендерится или выполняется, остановится, а приложение переподключится, когда машина вернётся.</string>
+    <!-- The Infographic screen's link to what stays in the web UI. -->
+    <string name="infographic_more_in_web">Запланировать или скачать пакет в zip: откройте страницу «Инфографика» в веб-интерфейсе</string>
+    <string name="editor_upload">Загрузить с этого телефона</string>
+    <string name="code_local_tab">Эта вкладка хранится в браузере на машине, поэтому сохранить её можно только там.</string>
+    <string name="settings_access_signed_in_phone">У этого телефона есть ключ для %1$s, и он может выполнять защищённые действия. Ключ хранится в зашифрованном виде только на этом телефоне.</string>
+    <!-- Bulk Import: the web page says "this computer"; on the phone the files come from the phone. -->
+    <string name="bulk_phone_note">Загружены с этого телефона как копии; оригиналы остаются на телефоне.</string>
+    <string name="bulk_from_phone">с этого телефона, загружены как копии</string>
+    <string name="bulk_from_phone_folder">Из %1$s (этот телефон)</string>
+    <plurals name="bulk_from_phone_files">
+        <item quantity="one">Из %1$d файла (этот телефон)</item>
+        <item quantity="few">Из %1$d файлов (этот телефон)</item>
+        <item quantity="many">Из %1$d файлов (этот телефон)</item>
+        <item quantity="other">Из %1$d файла (этот телефон)</item>
+    </plurals>
+    <string name="bulk_phone_big">Это большой импорт с телефона. Если эта папка есть и на машине с Guaardvark, выберите её там: импорт пойдёт в фоне и сможет перемещать файлы, а не копировать.</string>
+    <string name="bulk_keep_open">Не закрывайте этот экран, пока загрузка не закончится; если уйти с него, загрузка остановится после текущего файла.</string>
+    <!-- Machine Settings: what the web page keeps per browser, and the app's own counterparts. -->
+    <string name="settings_browser_only">Тему, язык, навигацию и подсказки каждый браузер хранит сам для веб-интерфейса. У этого приложения свои.</string>
+    <string name="settings_open_app_settings">Настройки приложения</string>
+    <string name="settings_voice_on_phone">Голосовой чат и его настройки хранятся на каждом устройстве отдельно. На этом телефоне они в инструменте «Голос».</string>
+    <string name="settings_new_key_body">Показывается один раз. Этот телефон уже хранит его для этой машины. Вставьте его на любом другом устройстве или в браузере, которые должны работать с этой установкой; скрипты передают его в заголовке X-API-Key.</string>
+    <string name="settings_phone_key">Ключ этого телефона для этой машины</string>
+</resources>

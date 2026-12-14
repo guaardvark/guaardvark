@@ -1,0 +1,108 @@
+{
+ "messages": [
+  {
+   "id": "76",
+   "message_id": 76,
+   "role": "user",
+   "content": "Find my invoice",
+   "timestamp": "2026-10-29T11:59:00"
+  },
+  {
+   "id": "77",
+   "message_id": 77,
+   "role": "assistant",
+   "content": "Hello there. ![step](/api/tools/screenshots/agent/s.png?sig=abc)",
+   "timestamp": "2026-10-29T12:00:00",
+   "toolCalls": [
+    {
+     "iteration": 1,
+     "thoughts": "",
+     "tool_calls": [
+      {
+       "tool_name": "search_documents",
+       "params": {
+        "query": "invoice"
+       },
+       "success": true,
+       "duration_ms": 42,
+       "output_preview": "[1] invoice.pdf"
+      }
+     ]
+    }
+   ],
+   "isUnifiedChat": true,
+   "extra_data": {
+    "provenance": {
+     "request_id": "r1",
+     "tier": 2
+    },
+    "verified": false
+   }
+  },
+  {
+   "id": "78",
+   "message_id": 78,
+   "role": "assistant",
+   "content": "## Plan",
+   "timestamp": "2026-10-29T12:01:00",
+   "messageType": "plan",
+   "extra_data": {
+    "planId": "p1",
+    "plan": {
+     "id": "p1",
+     "session_id": "s1",
+     "parent_id": null,
+     "revision": 1,
+     "status": "awaiting_approval",
+     "paused_reason": null,
+     "objective": "Tidy notes",
+     "goal": "Tidy the notes folder",
+     "steps": [
+      {
+       "index": 1,
+       "title": "List notes",
+       "action": "List the files",
+       "kind": "lookup",
+       "tools": [
+        "list_files"
+       ],
+       "status": "pending"
+      },
+      {
+       "index": 2,
+       "title": "Rename",
+       "action": "Rename them",
+       "kind": "file",
+       "tools": [
+        "rename_file"
+       ],
+       "status": "pending"
+      }
+     ],
+     "checks": [
+      "Names are unique"
+     ],
+     "risks": [
+      "A rename may clash"
+     ],
+     "questions": [],
+     "warnings": [],
+     "markdown": "## Plan",
+     "approval_mode": null,
+     "granted_tools": [],
+     "model": "m",
+     "wording_sha": "x",
+     "compose_path": "compose",
+     "created_at": "2026-10-29T12:00:00",
+     "approved_at": null,
+     "finished_at": null
+    }
+   }
+  }
+ ],
+ "has_more": false,
+ "session_id": "s1",
+ "total_count": 3,
+ "active_plan": null,
+ "active_plan_id": null
+}

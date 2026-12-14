@@ -1,0 +1,18 @@
+{
+  "error": null,
+  "error_kind": null,
+  "id": "m3-0a1b2c3d",
+  "progress": {
+    "current": 0,
+    "total": 0
+  },
+  "result": {
+    "attribution": "MiniMax-Music3",
+    "document_id": 42,
+    "duration_s": 60.0,
+    "model": "minimax-music3-int8",
+    "path": "/srv/guaardvark/data/outputs/audio/slow-brass.flac",
+    "seed": 7
+  },
+  "status": "done"
+}

@@ -1,0 +1,44 @@
+{
+  "id": "af-51c0de77",
+  "intent": "music",
+  "params": {
+    "style_prompt": "slow brass over rain",
+    "duration_s": 60.0,
+    "instrumental_only": true,
+    "output_format": "mp3"
+  },
+  "status": "done",
+  "progress": {
+    "current": 4,
+    "total": 4,
+    "stage": "saving"
+  },
+  "result": {
+    "path": "/srv/guaardvark/data/outputs/audio/slow-brass-over-rain.mp3",
+    "duration_s": 60.0,
+    "sample_rate": 44100,
+    "meta": {
+      "backend": "acestep",
+      "model": "ace-step",
+      "style_prompt": "slow brass over rain",
+      "negative_prompt": "",
+      "negative_prompt_applied": false,
+      "lyrics": "",
+      "instrumental_only": true,
+      "requested_duration_s": 60.0,
+      "steps": 27,
+      "guidance_scale": 15.0,
+      "seed": 1234,
+      "requested_seed": null,
+      "requested_output_format": "mp3",
+      "actual_output_format": "mp3",
+      "generation_seconds": 48.21
+    },
+    "document_id": 41
+  },
+  "error": null,
+  "error_kind": null,
+  "created_at": 1797230000.0,
+  "started_at": 1797230001.5,
+  "finished_at": 1797230051.2
+}

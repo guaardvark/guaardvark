@@ -1,0 +1,10 @@
+{
+ "error": "This publish was edited after it was shown to you. Review the text it has now, then approve it again.",
+ "code": "edited_since",
+ "publish": {
+  "id": 12,
+  "status": "awaiting_approval",
+  "revision": 3,
+  "platform": "discord"
+ }
+}

@@ -1,0 +1,7 @@
+{"success": true, "timestamp": "2026-10-31T12:00:00", "status_code": 200, "message": "Operation completed successfully",
+ "data": {"models": [
+   {"id": "zimage-turbo", "path": "Tongyi-MAI/Z-Image-Turbo", "is_downloaded": true, "name": "Z-Image Turbo", "label": "Z-Image Turbo", "description": "Fast photoreal stills", "recommended": true, "size_gb": 12.3, "availability": "downloadable", "gated": false, "user": false, "family": "zimage", "kind": null, "missing_files": [], "prompt_style": "natural"},
+   {"id": "sdxl", "path": "stabilityai/stable-diffusion-xl-base-1.0", "is_downloaded": false, "name": "SDXL", "label": "SDXL", "description": "General purpose", "recommended": false, "size_gb": 6.9, "availability": "downloadable", "gated": false, "user": false, "family": "sdxl", "kind": null, "missing_files": [], "prompt_style": "tags"}],
+  "unavailable_models": [{"id": "krea2", "label": "Krea 2", "name": "Krea 2", "is_downloaded": false, "availability": "gated_no_access", "reason": "Gated on Hugging Face and this machine has no access."}],
+  "default_model": "auto", "auto_model": "zimage-turbo", "auto_prompt_style": "natural",
+  "adapters": [], "encoders": [], "families": [], "editing": []}}

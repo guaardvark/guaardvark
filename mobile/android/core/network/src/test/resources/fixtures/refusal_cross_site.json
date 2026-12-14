@@ -1,0 +1,4 @@
+{
+  "error": "Refused: a page that is not this Guaardvark's own sent this request. If it is your Guaardvark opened under another address, add that address to GUAARDVARK_CORS_ORIGINS in .env and restart.",
+  "code": "cross_site_request"
+}

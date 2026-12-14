@@ -1,0 +1,151 @@
+{
+  "aspect_ratio": "16:9",
+  "brief": "One push along the quay at dawn.",
+  "created_at": "2026-12-14T05:35:18+00:00",
+  "duration_s": 10.0,
+  "end_image": null,
+  "end_image_url": null,
+  "error": null,
+  "estimate": {
+    "basis": {
+      "frames": 161,
+      "height": 480,
+      "seconds": 367,
+      "speed_profile": "lightx2v-4",
+      "take_s": 10,
+      "width": 832
+    },
+    "card_vram_gb": 16,
+    "measured": false,
+    "seconds": 1872,
+    "speed_profile": "standard"
+  },
+  "final_path": "/srv/guaardvark/data/outputs/long_shots/ls_4bf0ce8a2ad1/take.mp4",
+  "final_stale": false,
+  "final_url": "/api/long-shot/ls_4bf0ce8a2ad1/file/take.mp4",
+  "heartbeat": null,
+  "id": "ls_4bf0ce8a2ad1",
+  "layout": {
+    "fps": 16,
+    "frames_per_segment": 81,
+    "keyframes": 3,
+    "segment_s": 5.0,
+    "segments": 2,
+    "total_frames": 161,
+    "total_s": 10.06
+  },
+  "lightning_installed": false,
+  "nest_model": null,
+  "plan": {
+    "camera": "A slow push along the quay.",
+    "chat_model": "planner-test",
+    "continuity_reviewed": true,
+    "keyframes": [
+      {
+        "can_nest": true,
+        "error": null,
+        "frame": "The quay from the gate.",
+        "index": 0,
+        "path": "/srv/guaardvark/data/outputs/long_shots/ls_4bf0ce8a2ad1/keyframes/k0.png",
+        "source": "render",
+        "status": "done",
+        "t": 0.0,
+        "url": "/api/long-shot/ls_4bf0ce8a2ad1/file/keyframes/k0.png"
+      },
+      {
+        "can_nest": true,
+        "error": null,
+        "frame": "The far crane.",
+        "index": 1,
+        "path": null,
+        "source": "nest",
+        "status": "pending",
+        "t": 5.0,
+        "url": null
+      },
+      {
+        "can_nest": false,
+        "error": "the image model ran out of memory",
+        "frame": "The crane's cab, close.",
+        "index": 2,
+        "path": null,
+        "source": "render",
+        "status": "failed",
+        "t": 10.0,
+        "url": null
+      }
+    ],
+    "look": "overcast morning",
+    "motion": "Push toward the crane. Rise to the cab.",
+    "move": "push_in",
+    "segments": [
+      {
+        "error": null,
+        "index": 0,
+        "motion": "Push toward the crane.",
+        "path": null,
+        "render_s": null,
+        "seed": null,
+        "status": "pending",
+        "url": null
+      },
+      {
+        "error": null,
+        "index": 1,
+        "motion": "Rise to the cab.",
+        "path": null,
+        "render_s": 311.5,
+        "seed": 1234567,
+        "status": "stale",
+        "url": null
+      }
+    ],
+    "title": "Along the quay"
+  },
+  "raw_url": null,
+  "render": {
+    "engine": "single_pass",
+    "seconds": 642.0,
+    "speed_profile": "lightx2v-4"
+  },
+  "seams": {
+    "blend_frames": 0,
+    "flagged": [],
+    "worst": 1.1
+  },
+  "settings": {
+    "blend_frames": 0,
+    "engine": "single_pass",
+    "even_push": true,
+    "handoff_frames": 9,
+    "height": 480,
+    "interpolation_multiplier": 2,
+    "keyframe_height": 736,
+    "keyframe_model": "moss-image",
+    "keyframe_width": 1280,
+    "nest_anchor": [
+      0.5,
+      0.5
+    ],
+    "nest_zoom": 1.63,
+    "prompt_schedule": "take",
+    "seed": 529807924,
+    "segment_model": "wan22-14b-i2v",
+    "shift_step": null,
+    "speed_profile": "lightx2v-4",
+    "subject_ids": [],
+    "tone_sigma": 16,
+    "width": 832,
+    "window": null
+  },
+  "size": "draft",
+  "stage": "segments",
+  "stage_started_at": null,
+  "start_image": null,
+  "start_image_url": null,
+  "status": "done",
+  "style": null,
+  "task_id": "task-contract",
+  "title": "Along the quay",
+  "updated_at": "2026-12-14T05:35:18+00:00"
+}

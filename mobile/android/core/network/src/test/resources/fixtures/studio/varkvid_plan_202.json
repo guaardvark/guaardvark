@@ -1,0 +1,15 @@
+{
+  "data": {
+    "created": 1797226518.1610408,
+    "elapsed_s": 0.0,
+    "job_id": "tooljob_d73564_0123456789ab",
+    "note": null,
+    "result": null,
+    "status": "queued",
+    "tool": "varkvid_plan"
+  },
+  "message": "Planning",
+  "status_code": 202,
+  "success": true,
+  "timestamp": "2026-12-14T00:35:18.161064-05:00"
+}

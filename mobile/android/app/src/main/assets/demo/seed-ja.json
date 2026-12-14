@@ -1,0 +1,288 @@
+{
+  "machine": {
+    "name": "Demo machine",
+    "version": "3.8.0",
+    "gpu_name": "NVIDIA GeForce RTX 4090",
+    "vram_total_mb": 24564,
+    "vram_used_mb": 9870,
+    "chat_model": "gemma4:12b",
+    "chat_models": [
+      "gemma4:12b",
+      "qwen3.5:9b",
+      "qwen3.5:4b"
+    ]
+  },
+  "media": [
+    {
+      "id": 101,
+      "file": "tree-of-faces-sunrise.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 40,
+      "width": 1344,
+      "height": 768,
+      "prompt": "山々に昇る朝日。赤と金の樹冠が、笑顔で笑い合う何百もの人の顔で覆われた、巨大な生きた樹。簡素なマントをまとった人々が根元に立ち、樹を見上げている。ワイドショット、暖かい光。ダークなエピックファンタジー、荘厳で陰影のある雰囲気、シネマティック、高精細、自然光、フィルムグレイン。"
+    },
+    {
+      "id": 102,
+      "file": "ruby-red-roadster.mp4",
+      "media": "video",
+      "folder": "/Videos",
+      "ago_min": 95,
+      "width": 854,
+      "height": 492,
+      "duration_s": 3.0,
+      "model": "Wan 2.2 14B",
+      "prompt": "幌をたたんだキャンディアップルレッドのロードスターを追うワイドなトラッキングショット。クリーム色のステアリングホイールとクロームのワイヤーホイール、夕暮れの砂漠の道を走る"
+    },
+    {
+      "id": 103,
+      "file": "neon-harbor-skyline.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 180,
+      "width": 1024,
+      "height": 1024,
+      "model": "Z-Image Turbo",
+      "prompt": "Neon Harborのスカイライン。黒い港の水面越しに見るサイバーパンクの沿岸巨大都市、屋上庭園とビーコンを頂くタワー群、モノレールの光跡、デッキに明かりを灯したフェリー"
+    },
+    {
+      "id": 104,
+      "file": "antlered-rider.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 300,
+      "width": 1344,
+      "height": 768,
+      "prompt": "黒い革鎧と長い黒のマントをまとった騎手。頭は白く晒されたむき出しの頭蓋骨で、巨大な鹿の角を頂いている。黄色く光る目の黒馬に乗り、枯れた森を駆け抜ける。蹄から泥が飛び散り、頭上には嵐の雲。ローアングル。ダークなエピックファンタジー、荘厳で陰影のある雰囲気、シネマティック、高精細、自然光、フィルムグレイン。"
+    },
+    {
+      "id": 105,
+      "file": "neon-harbor-rooftop.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 1500,
+      "width": 1024,
+      "height": 1024,
+      "model": "Z-Image Turbo",
+      "prompt": "ブルーアワーのNeon Harborを見下ろす高層の屋上庭園。生い茂る植物と垂れ下がるつる、遠くに街のタワー群とモノレール、海の上には暖かい琥珀色の夕焼けの帯"
+    },
+    {
+      "id": 106,
+      "file": "ranger-ridge.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 1620,
+      "width": 1344,
+      "height": 768,
+      "prompt": "長い黒髪をゆるい三つ編みにした女性レンジャー。使い込まれた革鎧の上に、色あせた灰緑色のフード付きマントをまとい、弓を背負っている。灰色の夜明け、岩だらけの尾根に立ち、霧に包まれた谷を見渡す。風がマントをはためかせる。ワイドショット。ダークなエピックファンタジー、荘厳で陰影のある雰囲気、シネマティック、高精細、自然光、フィルムグレイン。"
+    },
+    {
+      "id": 107,
+      "file": "sleeping-faces.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 2900,
+      "width": 1344,
+      "height": 768,
+      "prompt": "巨大な黒い樹の樹冠をのぞき込むクローズアップ。枝には葉の代わりに何百もの青白い人の顔が付き、どれも眠っているかのように目を閉じている。嵐の光。ダークなエピックファンタジー、荘厳で陰影のある雰囲気、シネマティック、高精細、自然光、フィルムグレイン。"
+    },
+    {
+      "id": 108,
+      "file": "neon-harbor-promenade.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 4400,
+      "width": 1024,
+      "height": 1024,
+      "model": "Z-Image Turbo",
+      "prompt": "夜のNeon Harborのウォーターフロント遊歩道。光ファイバーの葉が輝くヤシの木、ネオンを映す濡れた石畳、黒い港の水面に浮かぶ明かりを灯したフェリー、背後にはタワー群のスカイライン"
+    },
+    {
+      "id": 109,
+      "file": "antlers-raven.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 5800,
+      "width": 1344,
+      "height": 768,
+      "prompt": "巨大な鹿の角を持つ白く晒された頭蓋骨が、日の出の緑の草むらに横たわる。片方の角には黒いワタリガラスがとまり、朝霧が漂う。ローアングルのクローズアップ。ダークなエピックファンタジー、荘厳で陰影のある雰囲気、シネマティック、高精細、自然光、フィルムグレイン。"
+    }
+  ],
+  "results": {
+    "image": [
+      {
+        "file": "ranger-plain.jpg",
+        "width": 1344,
+        "height": 768
+      },
+      {
+        "file": "neon-harbor-aerial.jpg",
+        "width": 1024,
+        "height": 1024
+      }
+    ],
+    "video": [
+      {
+        "file": "faces-waking.mp4",
+        "width": 854,
+        "height": 474,
+        "duration_s": 3.0
+      }
+    ]
+  },
+  "documents": [
+    {
+      "id": 201,
+      "file": "Getting started.md",
+      "folder": "/Documents",
+      "ago_min": 2000,
+      "index_status": "INDEXED"
+    },
+    {
+      "id": 202,
+      "file": "Ruby Red Drive - shot list.csv",
+      "folder": "/Documents",
+      "ago_min": 1700,
+      "index_status": "INDEXED"
+    },
+    {
+      "id": 203,
+      "file": "Workshop notes.txt",
+      "folder": "/Documents",
+      "ago_min": 260,
+      "index_status": "INDEXED"
+    }
+  ],
+  "chats": [
+    {
+      "id": "demo-tree",
+      "ago_min": 42,
+      "messages": [
+        {
+          "role": "user",
+          "content": "日の出の巨大な樹の画像を作って。赤と金の樹冠は笑っている人の顔でできていて、根元にはマントを着た人たちがいる感じで。"
+        },
+        {
+          "role": "assistant",
+          "content": "できました。このマシンのGPU上の画像モデルでレンダリングし、ライブラリの「画像」に保存しました。",
+          "image": 101
+        }
+      ]
+    },
+    {
+      "id": "demo-notes",
+      "ago_min": 250,
+      "messages": [
+        {
+          "role": "user",
+          "content": "私のメモでは、ワークショップの日程はどう決まったんだっけ？"
+        },
+        {
+          "role": "assistant",
+          "content": "ファイル「Workshop notes.txt」によると、ワークショップは毎月第2土曜日の10:00～13:00に変更され、部屋の定員は12名です。\n\nこのマシンでインデックスされたドキュメントを検索して見つけました。ほかのどこにも何も送信していません。"
+        },
+        {
+          "role": "user",
+          "content": "グループに送れる短いリマインダーを下書きして。"
+        },
+        {
+          "role": "assistant",
+          "content": "下書きです。\n\n**第2土曜日のワークショップ**\n\n10:00から13:00まで行います。部屋の定員は12名ですので、参加できなくなった方はご返信ください。空いた席はリストの方にお譲りします。ノートパソコンと質問をお持ちください。"
+        }
+      ]
+    },
+    {
+      "id": "demo-what",
+      "ago_min": 1500,
+      "messages": [
+        {
+          "role": "user",
+          "content": "スマホからは何ができるの？"
+        },
+        {
+          "role": "assistant",
+          "content": "このアプリは、お使いのコンピューターで動作しているGuaardvarkのリモコンです。ここからできること:\n\n- そのコンピューターに読み込まれた言語モデルとチャットする\n- 画像、ビデオクリップ、楽曲の生成を開始し、レンダリングの様子を確認する\n- 作成されたものを見て回り、保存または共有する\n- そこでインデックスしたドキュメントを読み、検索する\n- エージェントが求める操作を承認または却下する\n- GPU、メモリ、実行中のジョブを確認する\n\nモデルとファイルはコンピューターに残ります。スマートフォンはそれを表示するだけです。"
+        }
+      ]
+    }
+  ],
+  "jobs": [
+    {
+      "id": "video_gen:demo-301",
+      "kind": "video_gen",
+      "status": "completed",
+      "label": "夕暮れの赤いロードスターを追うワイドなトラッキングショット",
+      "ago_min": 95,
+      "duration_s": 129
+    },
+    {
+      "id": "task:demo-302",
+      "kind": "task",
+      "status": "completed",
+      "label": "「Documents」内の3件のドキュメントをインデックス",
+      "ago_min": 255,
+      "duration_s": 14
+    },
+    {
+      "id": "lora_train:demo-303",
+      "kind": "lora_train",
+      "status": "completed",
+      "label": "キャラクターLoRAをトレーニング: Sage",
+      "ago_min": 1400,
+      "duration_s": 2710
+    },
+    {
+      "id": "music_video:demo-304",
+      "kind": "music_video",
+      "status": "completed",
+      "label": "ミュージックビデオ: Ruby Red Drive",
+      "ago_min": 3000,
+      "duration_s": 5400
+    },
+    {
+      "id": "video_gen:demo-305",
+      "kind": "video_gen",
+      "status": "failed",
+      "label": "黒馬が枯れた森を駆け抜ける",
+      "ago_min": 3100,
+      "duration_s": 8,
+      "error_message": "空きビデオメモリが不足しています: 別のモデルが読み込まれていました。そちらが完了してから、もう一度お試しください。"
+    }
+  ],
+  "connections": [
+    {
+      "id": 1,
+      "display_name": "あなたのYouTubeチャンネル",
+      "handle": "@yourchannel",
+      "platform": "youtube"
+    }
+  ],
+  "publishes": [
+    {
+      "id": 401,
+      "connection_id": 1,
+      "platform": "youtube",
+      "media": [
+        102
+      ],
+      "ago_min": 30,
+      "visibility": "unlisted",
+      "requested_by": "agent",
+      "ai_disclosure": true,
+      "title": "夕暮れのRuby Red",
+      "body": "Guaardvarkを使って自分のGPUでレンダリングした3秒のクリップです。ここで承認するまで投稿は保留されます。"
+    }
+  ],
+  "replies": {
+    "default": "これはデモのため、メッセージを読んだモデルはなく、この返信はサンプルです。\n\nお使いのマシンを追加すると、メッセージはそのマシンのGPUで動作する言語モデルに送られ、回答はこの返信のように少しずつここにストリーミングされます。インデックスしたドキュメントの検索、画像やビデオのレンダリングもでき、ツールを実行する前には承認を求めます。\n\n画像やビデオが作られる流れを見るには、下のプラスボタンを試してください。",
+    "image": "これはデモのため、このリクエストでは何もレンダリングされておらず、この返信はサンプルです。\n\nお使いのマシンでは、チャットで画像を頼むと、そのマシンのGPUでレンダリングされ、この会話の中に表示されます。サンプルの結果で流れを確認するには、プラスボタンをタップして「画像」を選んでください。"
+  },
+  "messages": {
+    "not_in_demo": "これはデモです。この操作を行うには、お使いのマシンを追加してください。",
+    "voice": "音声にはお使いのマシンが必要です。話した内容の書き起こしと応答はそのマシン上のモデルが行いますが、デモにはモデルがありません。",
+    "sound": "デモにはサウンドモデルがありません。音楽、効果音、読み上げを作成するには、お使いのマシンを追加してください。",
+    "web": "このページは、お使いのマシンのウェブインターフェースを開きます。デモにはありません。",
+    "result_model": "サンプルの結果（デモでは何もレンダリングされません）"
+  }
+}

@@ -1,0 +1,9 @@
+{
+ "success": true,
+ "timestamp": "2026-10-29T12:00:00",
+ "status_code": 200,
+ "message": "Current model retrieved",
+ "data": {
+  "model": "llama3.1:8b"
+ }
+}

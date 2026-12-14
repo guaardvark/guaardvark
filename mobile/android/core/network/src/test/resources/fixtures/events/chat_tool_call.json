@@ -1,0 +1,9 @@
+{
+ "tool": "search_documents",
+ "params": {
+  "query": "invoice"
+ },
+ "iteration": 1,
+ "reasoning": "Look it up",
+ "session_id": "s1"
+}

@@ -1,0 +1,288 @@
+{
+  "machine": {
+    "name": "Demo machine",
+    "version": "3.8.0",
+    "gpu_name": "NVIDIA GeForce RTX 4090",
+    "vram_total_mb": 24564,
+    "vram_used_mb": 9870,
+    "chat_model": "gemma4:12b",
+    "chat_models": [
+      "gemma4:12b",
+      "qwen3.5:9b",
+      "qwen3.5:4b"
+    ]
+  },
+  "media": [
+    {
+      "id": 101,
+      "file": "tree-of-faces-sunrise.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 40,
+      "width": 1344,
+      "height": 768,
+      "prompt": "Lever de soleil sur les montagnes : un arbre vivant gigantesque à la couronne rouge et or, couverte de centaines de visages humains qui sourient et rient ; à ses racines, des gens en capes simples lèvent les yeux vers lui. Plan large, lumière chaude. Dark fantasy épique, majestueux et sombre, cinématographique, très détaillé, lumière naturelle, grain de pellicule."
+    },
+    {
+      "id": 102,
+      "file": "ruby-red-roadster.mp4",
+      "media": "video",
+      "folder": "/Videos",
+      "ago_min": 95,
+      "width": 854,
+      "height": 492,
+      "duration_s": 3.0,
+      "model": "Wan 2.2 14B",
+      "prompt": "Travelling en plan large sur le roadster rouge pomme d'amour, capote repliée, volant crème et roues à rayons chromées, qui roule sur une route du désert au crépuscule"
+    },
+    {
+      "id": 103,
+      "file": "neon-harbor-skyline.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 180,
+      "width": 1024,
+      "height": 1024,
+      "model": "Z-Image Turbo",
+      "prompt": "La ligne d'horizon de Neon Harbor, mégapole côtière cyberpunk vue depuis l'autre rive des eaux noires du port, tours coiffées de jardins suspendus et de balises lumineuses, traînées de lumière du monorail, ferries aux ponts éclairés"
+    },
+    {
+      "id": 104,
+      "file": "antlered-rider.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 300,
+      "width": 1344,
+      "height": 768,
+      "prompt": "Un cavalier en armure de cuir noir et longue cape noire, avec pour tête un crâne nu et blanchi couronné d'immenses bois de cerf, galope sur un cheval noir aux yeux jaunes luisants à travers une forêt morte, la boue giclant sous les sabots, nuages d'orage au-dessus. Contre-plongée. Dark fantasy épique, majestueux et sombre, cinématographique, très détaillé, lumière naturelle, grain de pellicule."
+    },
+    {
+      "id": 105,
+      "file": "neon-harbor-rooftop.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 1500,
+      "width": 1024,
+      "height": 1024,
+      "model": "Z-Image Turbo",
+      "prompt": "Un jardin sur un toit, très haut au-dessus de Neon Harbor à l'heure bleue, plantes luxuriantes et lianes retombantes, les tours de la ville et le monorail au loin, une bande ambrée et chaude de coucher de soleil sur la mer"
+    },
+    {
+      "id": 106,
+      "file": "ranger-ridge.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 1620,
+      "width": 1344,
+      "height": 768,
+      "prompt": "Une rôdeuse aux longs cheveux bruns noués en tresse lâche, cape à capuche gris-vert délavée par les intempéries sur une armure de cuir usée, un arc en travers du dos, se tient sur une crête rocheuse dans une aube grise et regarde une vallée brumeuse, le vent soulevant sa cape. Plan large. Dark fantasy épique, majestueux et sombre, cinématographique, très détaillé, lumière naturelle, grain de pellicule."
+    },
+    {
+      "id": 107,
+      "file": "sleeping-faces.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 2900,
+      "width": 1344,
+      "height": 768,
+      "prompt": "Vue rapprochée dans la couronne d'un immense arbre noir dont les branches portent, à la place des feuilles, des centaines de visages humains pâles, tous les yeux fermés comme endormis, lumière d'orage. Dark fantasy épique, majestueux et sombre, cinématographique, très détaillé, lumière naturelle, grain de pellicule."
+    },
+    {
+      "id": 108,
+      "file": "neon-harbor-promenade.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 4400,
+      "width": 1024,
+      "height": 1024,
+      "model": "Z-Image Turbo",
+      "prompt": "La promenade du front de mer de Neon Harbor la nuit : palmiers aux palmes en fibre optique lumineuse, pavés de pierre mouillés où se reflètent les néons, ferries éclairés sur les eaux noires du port, la ligne des tours en arrière-plan"
+    },
+    {
+      "id": 109,
+      "file": "antlers-raven.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 5800,
+      "width": 1344,
+      "height": 768,
+      "prompt": "Un crâne blanchi aux immenses bois de cerf repose dans l'herbe verte au lever du soleil, un corbeau noir perché sur l'un des bois, brume matinale. Plan rapproché au ras du sol. Dark fantasy épique, majestueux et sombre, cinématographique, très détaillé, lumière naturelle, grain de pellicule."
+    }
+  ],
+  "results": {
+    "image": [
+      {
+        "file": "ranger-plain.jpg",
+        "width": 1344,
+        "height": 768
+      },
+      {
+        "file": "neon-harbor-aerial.jpg",
+        "width": 1024,
+        "height": 1024
+      }
+    ],
+    "video": [
+      {
+        "file": "faces-waking.mp4",
+        "width": 854,
+        "height": 474,
+        "duration_s": 3.0
+      }
+    ]
+  },
+  "documents": [
+    {
+      "id": 201,
+      "file": "Getting started.md",
+      "folder": "/Documents",
+      "ago_min": 2000,
+      "index_status": "INDEXED"
+    },
+    {
+      "id": 202,
+      "file": "Ruby Red Drive - shot list.csv",
+      "folder": "/Documents",
+      "ago_min": 1700,
+      "index_status": "INDEXED"
+    },
+    {
+      "id": 203,
+      "file": "Workshop notes.txt",
+      "folder": "/Documents",
+      "ago_min": 260,
+      "index_status": "INDEXED"
+    }
+  ],
+  "chats": [
+    {
+      "id": "demo-tree",
+      "ago_min": 42,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Fais-moi une image d'un arbre gigantesque au lever du soleil, avec une couronne rouge et or faite de visages humains qui rient, et des gens en capes à ses racines."
+        },
+        {
+          "role": "assistant",
+          "content": "La voici. Je l'ai générée avec le modèle d'image sur le GPU de cette machine et enregistrée dans Images, dans votre bibliothèque.",
+          "image": 101
+        }
+      ]
+    },
+    {
+      "id": "demo-notes",
+      "ago_min": 250,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Qu'est-ce qu'on a décidé pour la date de l'atelier, dans mes notes ?"
+        },
+        {
+          "role": "assistant",
+          "content": "Votre fichier « Workshop notes.txt » indique que l'atelier est déplacé au deuxième samedi du mois, de 10 h à 13 h, et que la salle accueille douze personnes.\n\nJ'ai trouvé cela en cherchant dans les documents indexés sur cette machine. Rien n'a été envoyé ailleurs."
+        },
+        {
+          "role": "user",
+          "content": "Rédige un court rappel que je peux envoyer au groupe."
+        },
+        {
+          "role": "assistant",
+          "content": "Voici un brouillon :\n\n**Atelier le deuxième samedi**\n\nRendez-vous de 10 h à 13 h. La salle accueille douze personnes : répondez si vous ne pouvez plus venir, votre place ira à quelqu'un de la liste d'attente. Apportez un ordinateur portable et vos questions."
+        }
+      ]
+    },
+    {
+      "id": "demo-what",
+      "ago_min": 1500,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Qu'est-ce que tu peux faire depuis mon téléphone ?"
+        },
+        {
+          "role": "assistant",
+          "content": "Cette application est une télécommande pour le Guaardvark qui s'exécute sur votre propre ordinateur. D'ici, vous pouvez :\n\n- discuter avec le modèle de langage chargé sur cet ordinateur\n- lancer des images, des clips vidéo et des chansons, et suivre leur rendu\n- parcourir ce qui a été créé, l'enregistrer ou le partager\n- lire les documents que vous y avez indexés et y faire des recherches\n- approuver ou rejeter ce qu'un agent demande à faire\n- vérifier le GPU, la mémoire et les tâches en cours\n\nLes modèles et vos fichiers restent sur l'ordinateur. Le téléphone ne fait que les afficher."
+        }
+      ]
+    }
+  ],
+  "jobs": [
+    {
+      "id": "video_gen:demo-301",
+      "kind": "video_gen",
+      "status": "completed",
+      "label": "Travelling en plan large sur le roadster rouge au crépuscule",
+      "ago_min": 95,
+      "duration_s": 129
+    },
+    {
+      "id": "task:demo-302",
+      "kind": "task",
+      "status": "completed",
+      "label": "Indexer 3 documents dans Documents",
+      "ago_min": 255,
+      "duration_s": 14
+    },
+    {
+      "id": "lora_train:demo-303",
+      "kind": "lora_train",
+      "status": "completed",
+      "label": "Entraîner un LoRA de personnage : Sage",
+      "ago_min": 1400,
+      "duration_s": 2710
+    },
+    {
+      "id": "music_video:demo-304",
+      "kind": "music_video",
+      "status": "completed",
+      "label": "Vidéo musicale : Ruby Red Drive",
+      "ago_min": 3000,
+      "duration_s": 5400
+    },
+    {
+      "id": "video_gen:demo-305",
+      "kind": "video_gen",
+      "status": "failed",
+      "label": "Le cheval noir galope à travers une forêt morte",
+      "ago_min": 3100,
+      "duration_s": 8,
+      "error_message": "Mémoire vidéo libre insuffisante : un autre modèle était chargé. Réessayez quand il aura terminé."
+    }
+  ],
+  "connections": [
+    {
+      "id": 1,
+      "display_name": "Votre chaîne YouTube",
+      "handle": "@yourchannel",
+      "platform": "youtube"
+    }
+  ],
+  "publishes": [
+    {
+      "id": 401,
+      "connection_id": 1,
+      "platform": "youtube",
+      "media": [
+        102
+      ],
+      "ago_min": 30,
+      "visibility": "unlisted",
+      "requested_by": "agent",
+      "ai_disclosure": true,
+      "title": "Ruby Red au crépuscule",
+      "body": "Un clip de trois secondes généré sur mon propre GPU avec Guaardvark. La publication attend que je l'approuve ici."
+    }
+  ],
+  "replies": {
+    "default": "Ceci est la démo : aucun modèle n'a lu votre message et cette réponse est un exemple.\n\nUne fois votre propre machine ajoutée, votre message va au modèle de langage qui s'exécute sur le GPU de cette machine, et la réponse revient ici mot par mot, comme celle-ci. Il peut aussi chercher dans vos documents indexés, générer une image ou une vidéo, et demander votre approbation avant d'exécuter un outil.\n\nEssayez le bouton Plus ci-dessous pour voir comment se crée une image ou une vidéo.",
+    "image": "Ceci est la démo : rien n'a été généré pour cette demande et cette réponse est un exemple.\n\nSur votre propre machine, demander une image dans le chat lance son rendu sur le GPU de cette machine et l'affiche ici, dans la conversation. Pour voir le déroulement avec un résultat d'exemple, appuyez sur le bouton Plus et choisissez Image."
+  },
+  "messages": {
+    "not_in_demo": "Ceci est la démo. Ajoutez votre propre machine pour faire cela.",
+    "voice": "La voix nécessite votre propre machine : votre parole est transcrite et reçoit sa réponse de modèles sur cette machine, et la démo n'en a aucun.",
+    "sound": "La démo n'a aucun modèle sonore. Ajoutez votre propre machine pour créer de la musique, des effets sonores et de la parole.",
+    "web": "Cette page ouvre l'interface web de votre propre machine. La démo n'en a pas.",
+    "result_model": "Résultat d'exemple (la démo ne génère rien)"
+  }
+}

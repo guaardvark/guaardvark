@@ -1,0 +1,27 @@
+{
+ "history": [
+  {
+   "id": "task:5",
+   "kind": "task",
+   "native_id": 5,
+   "status": "completed",
+   "label": "Index project docs",
+   "progress": 42.0,
+   "started_at": "2026-10-29T11:58:00",
+   "finished_at": "2026-10-29T10:00:00",
+   "duration_s": null,
+   "cancellable": false,
+   "parent_id": null,
+   "error_message": null,
+   "metadata": {},
+   "recorded_at": "2026-10-29T10:00:01"
+  }
+ ],
+ "total": 1,
+ "applied_filters": {
+  "kind": "task",
+  "status": null,
+  "limit": 200,
+  "offset": 0
+ }
+}

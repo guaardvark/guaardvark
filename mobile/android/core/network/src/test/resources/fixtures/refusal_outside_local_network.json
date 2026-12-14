@@ -1,0 +1,6 @@
+{
+  "error": "This action works only on guaardvark-host and on devices on its local network, and this device is outside it. Create an API key in Settings → Access on guaardvark-host and enter it on this device; command-line and API clients send it in the X-API-Key header.",
+  "code": "outside_local_network",
+  "credential_rejected": false,
+  "machine": "guaardvark-host"
+}

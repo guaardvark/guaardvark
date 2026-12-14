@@ -1,0 +1,52 @@
+{
+  "data": {
+    "created": 1797226518.2444677,
+    "elapsed_s": 0.0,
+    "job_id": "tooljob_d73564_000000000000",
+    "note": null,
+    "result": {
+      "error": null,
+      "metadata": {},
+      "output": {
+        "estimate": {
+          "from_renders": 3,
+          "seconds": 41
+        },
+        "estimated_seconds": 28,
+        "look": "paper",
+        "mood": "calm",
+        "music": "calm",
+        "notes": [],
+        "planner": {
+          "model": "planner-test",
+          "seconds": 12.4,
+          "tokens": 512
+        },
+        "repairs": 0,
+        "seconds": 30,
+        "shots": [
+          {
+            "heading": "How a tide table works",
+            "highlight": [
+              "tide"
+            ],
+            "narration": "A tide table fits a whole day of water on one line.",
+            "template": "title"
+          },
+          {
+            "heading": "Read it before you launch",
+            "highlight": [],
+            "narration": "Check the table, then check the sky.",
+            "template": "closing"
+          }
+        ],
+        "summary": "Reading high and low water from one page.",
+        "title": "How a tide table works"
+      },
+      "success": true
+    },
+    "status": "done",
+    "tool": "varkvid_plan"
+  },
+  "success": true
+}

@@ -1,0 +1,21 @@
+{
+ "success": true,
+ "status": {
+  "active": false,
+  "ready": true,
+  "killed": false,
+  "learning": false,
+  "current_demonstration_id": null,
+  "current_task": null,
+  "active_task_id": null,
+  "iteration": 0,
+  "history_length": 0,
+  "last_result": {
+   "success": false,
+   "reason": "stuck",
+   "steps": 14,
+   "time": 88.2,
+   "run_id": "run-9"
+  }
+ }
+}

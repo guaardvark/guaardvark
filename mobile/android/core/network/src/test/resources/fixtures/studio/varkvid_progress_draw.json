@@ -1,0 +1,14 @@
+{
+  "data": {
+    "code": "draw",
+    "count": 2,
+    "position": 1,
+    "shape": "wide",
+    "share": 0.25,
+    "stage": "Drawing the shots"
+  },
+  "message": "Operation completed successfully",
+  "status_code": 200,
+  "success": true,
+  "timestamp": "2026-12-14T00:35:18.243888-05:00"
+}

@@ -1,0 +1,18 @@
+{
+  "vram": {
+    "total_mb": null,
+    "used_mb": null,
+    "free_mb": null,
+    "gpu_name": null,
+    "utilization_percent": null,
+    "queried": false
+  },
+  "models": [],
+  "tracked_vram_mb": 0,
+  "untracked_vram_mb": 0,
+  "quality_tier": "balanced",
+  "tier_config": {},
+  "idle_timeout_s": 600,
+  "eviction_grace_s": 30,
+  "timestamp": "2026-10-29T12:00:00"
+}

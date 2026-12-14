@@ -1,0 +1,63 @@
+{
+  "data": {
+    "created": 1797226518.2461953,
+    "elapsed_s": 0.0,
+    "job_id": "tooljob_d73564_000000000001",
+    "note": null,
+    "result": {
+      "error": null,
+      "metadata": {
+        "checks": [],
+        "plan": {
+          "asked": {
+            "brief": "Explain how to read a tide table.",
+            "document": null,
+            "facts": "",
+            "look": null,
+            "seconds": 30,
+            "seconds_auto": false,
+            "shapes": [
+              "wide"
+            ],
+            "track": null,
+            "voice": null
+          },
+          "estimated_seconds": 28,
+          "look": "paper",
+          "mood": "calm",
+          "music": "calm",
+          "notes": [],
+          "repairs": 0,
+          "seconds": 30,
+          "shots": [
+            {
+              "heading": "How a tide table works",
+              "highlight": [
+                "tide"
+              ],
+              "narration": "A tide table fits a whole day of water on one line.",
+              "template": "title"
+            },
+            {
+              "heading": "Read it before you launch",
+              "highlight": [],
+              "narration": "Check the table, then check the sky.",
+              "template": "closing"
+            }
+          ],
+          "summary": "Reading high and low water from one page.",
+          "title": "How a tide table works"
+        },
+        "progress_key": "0f1e2d3c4b5a",
+        "review": true,
+        "run_id": "20261201-090000-tide-table",
+        "studio_url": "/varkvid?run=20261201-090000-tide-table"
+      },
+      "output": "Plan written for VarkVid run 20261201-090000-tide-table (2 shots, about 28 s). Nothing is rendered yet.\nTitle: How a tide table works\n1. [title] How a tide table works - A tide table fits a whole day of water on one line.\n2. [closing] Read it before you launch - Check the table, then check the sky.\nRender it with render_varkvid(run_id=\"20261201-090000-tide-table\"), change it with revise_varkvid, or edit it on the VarkVid page: /varkvid?run=20261201-090000-tide-table",
+      "success": true
+    },
+    "status": "done",
+    "tool": "varkvid_make"
+  },
+  "success": true
+}

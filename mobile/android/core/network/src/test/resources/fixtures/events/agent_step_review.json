@@ -1,0 +1,8 @@
+{
+  "demonstration_id": 7,
+  "step_index": 2,
+  "target_description": "Search box",
+  "machine_success": false,
+  "error": "the box did not take focus",
+  "next_description": "type: the search words"
+}

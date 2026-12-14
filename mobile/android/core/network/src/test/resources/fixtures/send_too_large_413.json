@@ -1,0 +1,6 @@
+{
+ "success": false,
+ "error": "Attachment is 9.1 MB; the limit is 8 MB. Resize the image and try again.",
+ "code": "attachment_too_large",
+ "attachment_max_bytes": 8388608
+}

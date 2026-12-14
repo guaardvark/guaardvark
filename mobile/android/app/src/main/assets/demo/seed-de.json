@@ -1,0 +1,288 @@
+{
+  "machine": {
+    "name": "Demo machine",
+    "version": "3.8.0",
+    "gpu_name": "NVIDIA GeForce RTX 4090",
+    "vram_total_mb": 24564,
+    "vram_used_mb": 9870,
+    "chat_model": "gemma4:12b",
+    "chat_models": [
+      "gemma4:12b",
+      "qwen3.5:9b",
+      "qwen3.5:4b"
+    ]
+  },
+  "media": [
+    {
+      "id": 101,
+      "file": "tree-of-faces-sunrise.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 40,
+      "width": 1344,
+      "height": 768,
+      "prompt": "Sonnenaufgang über Bergen: ein riesiger lebender Baum mit rot-goldener Krone voller Hunderter lächelnder, lachender Menschengesichter; Menschen in einfachen Umhängen stehen an seinen Wurzeln und blicken hinauf. Totale, warmes Licht. Dunkle epische Fantasy, majestätisch und düster, filmisch, sehr detailreich, natürliches Licht, Filmkorn."
+    },
+    {
+      "id": 102,
+      "file": "ruby-red-roadster.mp4",
+      "media": "video",
+      "folder": "/Videos",
+      "ago_min": 95,
+      "width": 854,
+      "height": 492,
+      "duration_s": 3.0,
+      "model": "Wan 2.2 14B",
+      "prompt": "Weite Kamerafahrt: der kandisapfelrote Roadster mit offenem Verdeck, cremefarbenem Lenkrad und verchromten Speichenrädern fährt in der Abenddämmerung über eine Wüstenstraße"
+    },
+    {
+      "id": 103,
+      "file": "neon-harbor-skyline.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 180,
+      "width": 1024,
+      "height": 1024,
+      "model": "Z-Image Turbo",
+      "prompt": "Die Skyline von Neon Harbor, einer Cyberpunk-Küstenmegastadt, über das schwarze Hafenwasser gesehen, Türme mit Dachgärten und Leuchtfeuern auf den Spitzen, Lichtspuren der Einschienenbahn, Fähren mit beleuchteten Decks"
+    },
+    {
+      "id": 104,
+      "file": "antlered-rider.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 300,
+      "width": 1344,
+      "height": 768,
+      "prompt": "Ein Reiter in schwarzer Lederrüstung mit langem schwarzem Umhang, sein Kopf ein kahler, gebleichter Schädel mit einem gewaltigen Hirschgeweih, galoppiert auf einem schwarzen Pferd mit gelb glühenden Augen durch einen toten Wald, Schlamm spritzt von den Hufen, Gewitterwolken am Himmel. Froschperspektive. Dunkle epische Fantasy, majestätisch und düster, filmisch, sehr detailreich, natürliches Licht, Filmkorn."
+    },
+    {
+      "id": 105,
+      "file": "neon-harbor-rooftop.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 1500,
+      "width": 1024,
+      "height": 1024,
+      "model": "Z-Image Turbo",
+      "prompt": "Ein Dachgarten hoch über Neon Harbor zur blauen Stunde, üppige Pflanzen und hängende Ranken, in der Ferne die Türme der Stadt und die Einschienenbahn, ein warmes, bernsteinfarbenes Band des Sonnenuntergangs über dem Meer"
+    },
+    {
+      "id": 106,
+      "file": "ranger-ridge.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 1620,
+      "width": 1344,
+      "height": 768,
+      "prompt": "Eine Waldläuferin mit langem dunklem Haar in einem lockeren Zopf, ein verwitterter graugrüner Kapuzenumhang über abgetragener Lederrüstung, ein Bogen auf dem Rücken, steht in grauer Morgendämmerung auf einem felsigen Grat und blickt über ein nebliges Tal, der Wind hebt ihren Umhang. Totale. Dunkle epische Fantasy, majestätisch und düster, filmisch, sehr detailreich, natürliches Licht, Filmkorn."
+    },
+    {
+      "id": 107,
+      "file": "sleeping-faces.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 2900,
+      "width": 1344,
+      "height": 768,
+      "prompt": "Nahaufnahme der Krone eines riesigen schwarzen Baums, dessen Äste statt Blättern Hunderte bleicher Menschengesichter tragen, alle mit geschlossenen Augen, als schliefen sie, Gewitterlicht. Dunkle epische Fantasy, majestätisch und düster, filmisch, sehr detailreich, natürliches Licht, Filmkorn."
+    },
+    {
+      "id": 108,
+      "file": "neon-harbor-promenade.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 4400,
+      "width": 1024,
+      "height": 1024,
+      "model": "Z-Image Turbo",
+      "prompt": "Die Uferpromenade von Neon Harbor bei Nacht: Palmen mit leuchtenden Glasfaserwedeln, nasses Steinpflaster, in dem sich das Neonlicht spiegelt, beleuchtete Fähren auf dem schwarzen Hafenwasser, dahinter die Skyline der Türme"
+    },
+    {
+      "id": 109,
+      "file": "antlers-raven.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 5800,
+      "width": 1344,
+      "height": 768,
+      "prompt": "Ein gebleichter Schädel mit einem gewaltigen Hirschgeweih liegt bei Sonnenaufgang im grünen Gras, ein schwarzer Rabe sitzt auf einer Geweihstange, Morgennebel. Nahaufnahme aus niedriger Position. Dunkle epische Fantasy, majestätisch und düster, filmisch, sehr detailreich, natürliches Licht, Filmkorn."
+    }
+  ],
+  "results": {
+    "image": [
+      {
+        "file": "ranger-plain.jpg",
+        "width": 1344,
+        "height": 768
+      },
+      {
+        "file": "neon-harbor-aerial.jpg",
+        "width": 1024,
+        "height": 1024
+      }
+    ],
+    "video": [
+      {
+        "file": "faces-waking.mp4",
+        "width": 854,
+        "height": 474,
+        "duration_s": 3.0
+      }
+    ]
+  },
+  "documents": [
+    {
+      "id": 201,
+      "file": "Getting started.md",
+      "folder": "/Documents",
+      "ago_min": 2000,
+      "index_status": "INDEXED"
+    },
+    {
+      "id": 202,
+      "file": "Ruby Red Drive - shot list.csv",
+      "folder": "/Documents",
+      "ago_min": 1700,
+      "index_status": "INDEXED"
+    },
+    {
+      "id": 203,
+      "file": "Workshop notes.txt",
+      "folder": "/Documents",
+      "ago_min": 260,
+      "index_status": "INDEXED"
+    }
+  ],
+  "chats": [
+    {
+      "id": "demo-tree",
+      "ago_min": 42,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Mach mir ein Bild von einem riesigen Baum bei Sonnenaufgang, mit einer rot-goldenen Krone aus lachenden Menschengesichtern und Menschen in Umhängen an seinen Wurzeln."
+        },
+        {
+          "role": "assistant",
+          "content": "Hier ist es. Ich habe es mit dem Bildmodell auf der GPU dieses Rechners gerendert und in deiner Bibliothek unter Bilder gespeichert.",
+          "image": 101
+        }
+      ]
+    },
+    {
+      "id": "demo-notes",
+      "ago_min": 250,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Was haben wir laut meinen Notizen zum Workshop-Termin beschlossen?"
+        },
+        {
+          "role": "assistant",
+          "content": "In deiner Datei „Workshop notes.txt“ steht, dass der Workshop auf den zweiten Samstag im Monat verlegt wurde, von 10:00 bis 13:00 Uhr, und dass der Raum Platz für zwölf Personen hat.\n\nDas habe ich in den Dokumenten gefunden, die auf diesem Rechner indexiert sind. Es wurde nichts irgendwohin gesendet."
+        },
+        {
+          "role": "user",
+          "content": "Schreib mir eine kurze Erinnerung, die ich an die Gruppe schicken kann."
+        },
+        {
+          "role": "assistant",
+          "content": "Hier ist ein Entwurf:\n\n**Workshop am zweiten Samstag**\n\nWir treffen uns von 10:00 bis 13:00 Uhr. Der Raum hat Platz für zwölf Personen. Gib also bitte Bescheid, falls du doch nicht kommen kannst, dann geht dein Platz an jemanden von der Liste. Bring einen Laptop und deine Fragen mit."
+        }
+      ]
+    },
+    {
+      "id": "demo-what",
+      "ago_min": 1500,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Was kannst du von meinem Telefon aus tun?"
+        },
+        {
+          "role": "assistant",
+          "content": "Diese App ist eine Fernbedienung für das Guaardvark, das auf deinem eigenen Computer läuft. Von hier aus kannst du:\n\n- mit dem Sprachmodell chatten, das auf diesem Computer geladen ist\n- Bilder, Videoclips und Songs starten und beim Rendern zusehen\n- durchsehen, was erstellt wurde, und es speichern oder teilen\n- die Dokumente lesen und durchsuchen, die du dort indexiert hast\n- freigeben oder ablehnen, was ein Agent tun möchte\n- GPU, Arbeitsspeicher und laufende Aufträge prüfen\n\nDie Modelle und deine Dateien bleiben auf dem Computer. Das Telefon zeigt sie nur an."
+        }
+      ]
+    }
+  ],
+  "jobs": [
+    {
+      "id": "video_gen:demo-301",
+      "kind": "video_gen",
+      "status": "completed",
+      "label": "Weite Kamerafahrt: der rote Roadster in der Abenddämmerung",
+      "ago_min": 95,
+      "duration_s": 129
+    },
+    {
+      "id": "task:demo-302",
+      "kind": "task",
+      "status": "completed",
+      "label": "3 Dokumente im Ordner Dokumente indexieren",
+      "ago_min": 255,
+      "duration_s": 14
+    },
+    {
+      "id": "lora_train:demo-303",
+      "kind": "lora_train",
+      "status": "completed",
+      "label": "Charakter-LoRA trainieren: Sage",
+      "ago_min": 1400,
+      "duration_s": 2710
+    },
+    {
+      "id": "music_video:demo-304",
+      "kind": "music_video",
+      "status": "completed",
+      "label": "Musikvideo: Ruby Red Drive",
+      "ago_min": 3000,
+      "duration_s": 5400
+    },
+    {
+      "id": "video_gen:demo-305",
+      "kind": "video_gen",
+      "status": "failed",
+      "label": "Das schwarze Pferd galoppiert durch einen toten Wald",
+      "ago_min": 3100,
+      "duration_s": 8,
+      "error_message": "Nicht genug freier Videospeicher: Ein anderes Modell war geladen. Versuche es erneut, wenn es fertig ist."
+    }
+  ],
+  "connections": [
+    {
+      "id": 1,
+      "display_name": "Dein YouTube-Kanal",
+      "handle": "@yourchannel",
+      "platform": "youtube"
+    }
+  ],
+  "publishes": [
+    {
+      "id": 401,
+      "connection_id": 1,
+      "platform": "youtube",
+      "media": [
+        102
+      ],
+      "ago_min": 30,
+      "visibility": "unlisted",
+      "requested_by": "agent",
+      "ai_disclosure": true,
+      "title": "Ruby Red in der Abenddämmerung",
+      "body": "Ein Drei-Sekunden-Clip, mit Guaardvark auf meiner eigenen GPU gerendert. Veröffentlicht wird erst, wenn ich es hier freigebe."
+    }
+  ],
+  "replies": {
+    "default": "Das ist die Demo: Kein Modell hat deine Nachricht gelesen, und diese Antwort ist ein Beispiel.\n\nWenn du deinen eigenen Rechner hinzugefügt hast, geht deine Nachricht an das Sprachmodell, das auf der GPU dieses Rechners läuft, und die Antwort erscheint hier Wort für Wort, so wie diese. Es kann außerdem deine indexierten Dokumente durchsuchen, ein Bild oder ein Video rendern und dich um Freigabe bitten, bevor es ein Werkzeug ausführt.\n\nTippe unten auf die Plus-Taste, um zu sehen, wie ein Bild oder ein Video entsteht.",
+    "image": "Das ist die Demo: Für diese Anfrage wurde nichts gerendert, und diese Antwort ist ein Beispiel.\n\nAuf deinem eigenen Rechner wird ein Bild, um das du im Chat bittest, auf der GPU dieses Rechners gerendert und hier im Gespräch angezeigt. Um den Ablauf mit einem Beispielergebnis zu sehen, tippe auf die Plus-Taste und wähle Bild."
+  },
+  "messages": {
+    "not_in_demo": "Das ist die Demo. Füge deinen eigenen Rechner hinzu, um das zu tun.",
+    "voice": "Sprache braucht deinen eigenen Rechner: Was du sagst, wird von Modellen auf diesem Rechner transkribiert und beantwortet, und die Demo hat keine.",
+    "sound": "Die Demo hat keine Audiomodelle. Füge deinen eigenen Rechner hinzu, um Musik, Soundeffekte und Sprache zu erzeugen.",
+    "web": "Diese Seite öffnet die Weboberfläche deines eigenen Rechners. Die Demo hat keine.",
+    "result_model": "Beispielergebnis (die Demo rendert nichts)"
+  }
+}

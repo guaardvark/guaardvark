@@ -1,0 +1,84 @@
+{
+  "success": true,
+  "timestamp": "2026-10-31T10:00:00.000000",
+  "status_code": 200,
+  "message": "Operation completed successfully",
+  "data": {
+    "path": "/",
+    "folders": [],
+    "documents": [
+      {
+        "id": 31,
+        "filename": "clip_0001.mp4",
+        "path": "Videos/clip_0001.mp4",
+        "type": "mp4",
+        "size": 8400000,
+        "index_status": "NOT_INDEXED",
+        "is_code_file": false,
+        "folder_id": 7,
+        "uploaded_at": "2026-10-30T11:00:00",
+        "updated_at": "2026-10-30T13:00:00",
+        "media": "video",
+        "source": "batch_video",
+        "title": "a red roadster on a desert road at dusk",
+        "prompt": "a red roadster on a desert road at dusk",
+        "model": "wan2.2",
+        "duration_s": 5.0,
+        "width": 832,
+        "height": 480
+      },
+      {
+        "id": 32,
+        "filename": "song.mp3",
+        "path": "Audio/song.mp3",
+        "type": "mp3",
+        "size": 3100000,
+        "index_status": "NOT_INDEXED",
+        "is_code_file": false,
+        "folder_id": 8,
+        "uploaded_at": "2026-10-30T11:00:00",
+        "updated_at": "2026-10-30T12:30:00",
+        "media": "audio",
+        "source": "audio_foundry",
+        "title": "Lo-fi beat, 90 bpm",
+        "prompt": "Lo-fi beat, 90 bpm",
+        "model": "ace-step",
+        "duration_s": 62.0,
+        "width": null,
+        "height": null
+      },
+      {
+        "id": 12,
+        "filename": "sunset.png",
+        "path": "sunset.png",
+        "type": "png",
+        "size": 2400000,
+        "index_status": "INDEXING",
+        "is_code_file": false,
+        "folder_id": null,
+        "uploaded_at": "2026-10-30T11:00:00",
+        "updated_at": "2026-10-30T12:00:00",
+        "media": "image",
+        "source": "batch_image",
+        "title": "a sunset over the sea",
+        "prompt": "a sunset over the sea",
+        "model": "flux-dev",
+        "duration_s": null,
+        "width": 1024,
+        "height": 768
+      }
+    ],
+    "parent_id": null,
+    "breadcrumbs": [
+      {
+        "name": "Root",
+        "path": "/"
+      }
+    ],
+    "total_folders": 0,
+    "total_documents": 3,
+    "offset": 0,
+    "limit": 60,
+    "has_more": false
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "success": true,
+  "timestamp": "2026-10-31T10:00:00.000000",
+  "status_code": 201,
+  "message": "File uploaded successfully",
+  "data": {
+    "id": 40,
+    "filename": "shared.txt",
+    "path": "shared.txt",
+    "type": "txt",
+    "index_status": "PENDING",
+    "indexed_at": null,
+    "error_message": null,
+    "content": "hello world",
+    "is_code_file": false,
+    "size": 11,
+    "metadata": {},
+    "content_category": null,
+    "relevance_score": null,
+    "summary": null,
+    "rag_context": null,
+    "folder_id": null,
+    "folder": null,
+    "client_id": null,
+    "client": null,
+    "project_id": 2,
+    "project": {
+      "id": 2,
+      "name": "Website relaunch"
+    },
+    "website_id": null,
+    "website": null,
+    "tags": [],
+    "notes": null,
+    "indexing_job_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+    "uploaded_at": "2026-10-30T11:00:00",
+    "updated_at": "2026-10-30T12:00:00",
+    "job_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "chatPanel": {
+    "modelCodeNetwork": "+ Code it runs",
+    "modelCodeNetworkNeedsWeb": "Turn on Web access first. This option lets code the assistant runs use the internet as well, and goes off whenever Web access does.",
+    "modelCodeNetworkTooltip": "Part of Web access: lets Python and JavaScript the assistant writes and runs reach the internet too. Off: that code runs with no network, so it cannot send anything off this machine. Turning Web access off turns this off as well.",
+    "webAccess": "Web access",
+    "webAccessTooltip": "Lets the web, browser and address tools reach the internet. Code the assistant runs gets the internet only with the option beside it on as well."
+  }
+}

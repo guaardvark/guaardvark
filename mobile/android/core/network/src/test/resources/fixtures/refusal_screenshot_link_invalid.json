@@ -1,0 +1,6 @@
+{
+  "error": "This screenshot link is not valid for this install. Open the screenshot from the chat it appeared in.",
+  "code": "screenshot_link_invalid",
+  "credential_rejected": false,
+  "machine": "guaardvark-host"
+}

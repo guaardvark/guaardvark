@@ -1,0 +1,35 @@
+{
+ "publishes": [
+  {
+   "id": 12,
+   "connection_id": 3,
+   "platform": "discord",
+   "document_id": null,
+   "media_refs": [],
+   "title": "Release",
+   "body": "v3.4.2 is out",
+   "link_url": null,
+   "tags": [],
+   "visibility": null,
+   "status": "awaiting_approval",
+   "remote_id": null,
+   "remote_url": null,
+   "task_id": null,
+   "attempt_count": 0,
+   "error_message": null,
+   "requested_by": "agent",
+   "created_at": "2026-10-29T11:00:00",
+   "updated_at": null,
+   "posted_at": null,
+   "scheduled_at": null,
+   "scheduled_natively": false,
+   "approved_at": null,
+   "ai_disclosure": true,
+   "deleted_at": null,
+   "post_options": {},
+   "revision": 2,
+   "edited_at": null,
+   "edited_by": null
+  }
+ ]
+}

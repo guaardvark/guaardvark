@@ -1,0 +1,65 @@
+{
+  "data": {
+    "runs": [
+      {
+        "created": 1797226518.1643772,
+        "id": "20261201-090000-tide-table",
+        "plan": {
+          "asked": {
+            "brief": "Explain how to read a tide table.",
+            "document": null,
+            "facts": "",
+            "look": null,
+            "seconds": 30,
+            "seconds_auto": false,
+            "shapes": [
+              "wide"
+            ],
+            "track": null,
+            "voice": null
+          },
+          "estimated_seconds": 28,
+          "look": "paper",
+          "mood": "calm",
+          "music": "calm",
+          "notes": [],
+          "repairs": 0,
+          "seconds": 30,
+          "shots": [
+            {
+              "heading": "How a tide table works",
+              "highlight": [
+                "tide"
+              ],
+              "narration": "A tide table fits a whole day of water on one line.",
+              "template": "title"
+            },
+            {
+              "heading": "Read it before you launch",
+              "highlight": [],
+              "narration": "Check the table, then check the sky.",
+              "template": "closing"
+            }
+          ],
+          "summary": "Reading high and low water from one page.",
+          "title": "How a tide table works"
+        },
+        "shapes": {
+          "wide": {
+            "bytes": 12,
+            "captions": "/api/varkvid/files/20261201-090000-tide-table/wide/captions.srt",
+            "poster": "/api/varkvid/runs/20261201-090000-tide-table/poster/wide",
+            "project": "/srv/guaardvark/data/outputs/outputs/20261201-090000-tide-table/wide/project.mlt",
+            "video": "/api/varkvid/files/20261201-090000-tide-table/wide/video.mp4"
+          }
+        },
+        "summary": "Reading high and low water from one page.",
+        "title": "How a tide table works"
+      }
+    ]
+  },
+  "message": "Operation completed successfully",
+  "status_code": 200,
+  "success": true,
+  "timestamp": "2026-12-14T00:35:18.164999-05:00"
+}

@@ -1,0 +1,541 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Strings only the app needs. Everything the web UI already says comes from its
+  own translations (frontend/src/locales, copied into the build's assets) through
+  com.guaardvark.mobile.i18n.I18n. These are English only for now.
+-->
+<resources>
+    <string name="app_name">Guaardvark</string>
+
+    <string name="machines_title">マシン</string>
+    <string name="machines_empty_title">マシンがありません</string>
+    <string name="machines_empty_body">ホームネットワーク上でGuaardvarkを実行しているコンピューターを追加してください。このバージョンはホームネットワーク内でのみ接続します。</string>
+    <string name="machine_add">マシンを追加</string>
+    <string name="machine_check">確認</string>
+    <string name="machine_save">保存</string>
+    <string name="machine_current">選択中</string>
+    <string name="machine_details">マシンの詳細</string>
+    <string name="machine_remove">マシンを削除</string>
+    <string name="machine_remove_body">%1$sと、そのマシン用に保存したAPIキーをこのスマートフォンから削除しますか？マシン側は何も変わりません。</string>
+    <string name="switch_machine">マシンを切り替え</string>
+    <string name="refresh">更新</string>
+    <string name="rename">名前を変更</string>
+    <string name="cancel">キャンセル</string>
+    <string name="retry">再試行</string>
+
+    <string name="add_intro">Guaardvarkを実行しているコンピューターのアドレスを入力してください。ホームネットワーク上のIPアドレス（例: 192.168.1.20）が最も確実です。名前は、マシン側に登録されている場合にのみ使えます。</string>
+    <string name="field_address">アドレス</string>
+    <string name="field_address_help">IPアドレスまたはホスト名。http:// または https:// を付けることもできます</string>
+    <string name="field_api_port">APIポート</string>
+    <string name="field_ui_port">Web UIポート</string>
+    <string name="field_api_key">APIキー（任意）</string>
+    <string name="field_api_key_help">マシンの「設定 → アクセス」で作成します。暗号化してこのスマートフォンにのみ保存されます。</string>
+    <string name="field_name">このスマートフォンでの名前（任意）</string>
+    <string name="address_line">バックエンド %1$s、Web UIポート %2$d</string>
+
+    <string name="local_network_reason">Androidでは、アプリがホームネットワーク上のデバイスに接続する前に許可が求められます。Guaardvarkがマシンに接続するには、この許可が必要です。</string>
+    <string name="local_network_refused">ローカルネットワークへのアクセスが許可されていないと、このアプリはマシンに接続できません。アプリのシステム設定で許可してください。</string>
+    <string name="open_system_settings">システム設定を開く</string>
+
+    <string name="status_not_checked">未確認</string>
+    <string name="status_answers">応答あり: バージョン %1$s、%2$d ms</string>
+    <string name="probe_machine">%1$s、Guaardvark %2$s</string>
+    <string name="probe_latency">%1$d msで応答</string>
+    <string name="version_older">このマシンのGuaardvark（%1$s）は、このアプリが想定するバージョンより古いものです。ネイティブ画面を使うにはマシンの更新が必要な場合があります。どのページもWeb UIでは開けます。</string>
+    <string name="gpu_line">GPU: %1$s、%3$.1f GB中 %2$.1f GBを使用中</string>
+    <string name="gpu_in_use">%2$.1f GB中 %1$.1f GBを使用中</string>
+    <string name="gpu_unknown">GPU: 不明</string>
+
+    <string name="key_section">APIキー</string>
+    <string name="key_none_saved">このスマートフォンにAPIキーは保存されていません</string>
+    <string name="key_saved_here">このスマートフォンにAPIキーが保存されています</string>
+    <string name="key_saved_ok">キーは保存され、マシンに受け入れられました</string>
+    <string name="key_saved_not_accepted">キーは保存されましたが、マシンが受け入れません</string>
+    <string name="key_add">キーを確認して保存</string>
+    <string name="key_replace">キーを置き換える</string>
+    <string name="key_remove">キーを削除</string>
+    <string name="refusal_add_key">ここでAPIキーを追加</string>
+    <string name="refusal_host_advice">マシンの名前の代わりにIPアドレスを使うか、メッセージのとおりにマシン側でその名前を追加してください。</string>
+
+    <string name="access_key_ok">キーは受け入れられました。</string>
+    <string name="access_key_wrong">マシンがこのキーを受け入れません。マシンの「設定 → アクセス」で確認してください。</string>
+    <string name="access_key_but_none_on_machine">このマシンにはAPIキーがないため、入力したキーは使われません。キーを削除するか、マシンの「設定 → アクセス」でキーを作成してください。</string>
+    <string name="access_machine_has_no_key">このマシンにはAPIキーがありません。チャット、生成、ドキュメント、ジョブはキーなしで使えます。キーで保護されるアクションは、マシン本体でのみ、またはマシン側で「ローカルネットワークを信頼」がオンのときにこのスマートフォンから使えます。</string>
+    <string name="access_no_key_given">このマシンにはAPIキーがあります。キーがなくても、このスマートフォンから保護されていない部分は使えます。それ以外を使うにはキーを追加してください。</string>
+    <string name="can_run_protected_yes">このスマートフォンは保護されたアクションを使えます</string>
+    <string name="can_run_protected_no">このスマートフォンは保護されたアクションを使えません</string>
+    <string name="network_access_on">マシンの「ローカルネットワークを信頼」はオンです</string>
+    <string name="network_access_off">マシンの「ローカルネットワークを信頼」はオフです</string>
+    <string name="protected_list_title">マシン本体、「ローカルネットワークを信頼」、またはキーが必要:</string>
+    <string name="where_key_is_created">APIキーはマシンの「設定 → アクセス」で作成します。</string>
+
+    <string name="needs_update_title">マシンの更新が必要です</string>
+    <string name="needs_update_body">この画面に必要な機能が、このマシン（バージョン %1$s）にはありません。この画面はGuaardvark %2$s向けに作られています。更新するまでは、Web UIのページを使えます。</string>
+    <string name="open_in_web_ui">Web UIで開く</string>
+    <string name="open_web_ui">Web UIを開く</string>
+    <string name="opens_web_ui">Web UIを開きます</string>
+
+    <string name="error_not_found">このマシンには%1$sがありません。更新が必要な可能性があります。</string>
+    <string name="error_server">マシンがエラー（%1$d）を返しました。</string>
+    <string name="error_home_network_only">このスマートフォンは、ホームネットワーク上のマシンに接続します。Tailscaleをオンにすれば、どこからでも接続できます。このアドレスはどちらにも該当しないか、このスマートフォンでTailscaleがオフになっています。</string>
+    <string name="error_unreachable">マシンが応答しません。マシンの電源が入っていること、Guaardvarkが実行中であること、このスマートフォンが同じホームネットワークにあることを確認してください。</string>
+    <string name="error_malformed">マシンから、このアプリでは読み取れない応答が返されました。</string>
+
+    <string name="web_continue_without_key">サインインせずに開く</string>
+    <string name="web_blocked_address">ブロックしました: このアプリが開くのは、ホームネットワーク上にあるマシン自身のページだけです。</string>
+    <string name="web_load_failed">ページを読み込めませんでした: %1$s</string>
+    <string name="web_load_failed_hint">マシンのWeb UIが、Web UIポートで実行されていることを確認してください。</string>
+    <string name="web_download_started">%1$sをダウンロード中</string>
+    <string name="web_download_in_page">このファイルはページ内で作成されるため、アプリからは保存できません。マシンのブラウザでこのページを開いてください。</string>
+
+    <string name="app_settings">アプリの設定</string>
+    <string name="theme">テーマ</string>
+    <string name="theme_dark">ダーク</string>
+    <string name="theme_light">ライト</string>
+    <string name="theme_system">システムに従う</string>
+    <string name="dynamic_color">壁紙の色を使う</string>
+    <string name="language_system">システムの言語</string>
+    <string name="about_version">Guaardvark Mobile %1$s</string>
+    <string name="about_home_network_only">ホームネットワーク上のマシンに接続します。Tailscaleを使えば、どこからでも接続できます。</string>
+    <!-- Google Play asks for the privacy policy inside the app as well as on the store page; keep the two saying the same. -->
+    <string name="report_title">問題を報告</string>
+    <!-- %1$s: the support address. -->
+    <string name="report_body">アプリで不具合が起きた場合や、マシン上のモデルが不適切なものを生成した場合は、%1$s までご連絡ください。ボタンを押すとメールアプリが開きます。何も添付されず、ご自身で送信するまで何も送られません。</string>
+    <string name="report_button">サポートに連絡</string>
+    <!-- %1$s: the app version. -->
+    <string name="report_subject">Guaardvark Mobile %1$s</string>
+    <string name="report_no_mail_app">応答するメールアプリがありません。アドレスは %1$s です。</string>
+    <string name="privacy_title">プライバシーポリシー</string>
+    <string name="privacy_text">Guaardvark Mobileが接続するのは、ホームネットワーク上またはお使いのVPN経由で、ご自身で追加したGuaardvarkマシンだけです。入力、発話、添付、共有した内容はそのマシンに送られ、ほかのどこにも送られません。このアプリにはアカウント、広告、アナリティクス、クラッシュレポートがなく、開発者がアプリから受け取るものは何もありません。最初の画面にあるguaardvark.comへのリンクはブラウザを開き、「問題を報告」はメールアプリを開きます。そのメールを送信した場合、開発者が受け取るのはそのメールだけです。\n\nマイクが有効になるのは、マイクボタンまたはハンズフリー音声がオンの間だけです。音声はマシンに送られ、マシンがテキストに変換します。カメラが有効になるのは、マシンに表示されたペアリングコードを読み取る画面だけです。映像はこのスマートフォン上で読み取られ、保存も送信もされません。\n\nアプリがこのスマートフォンに保持するのは、マシンのアドレスと名前、各APIキーまたはペアリングキー（暗号化）、設定、開いたもののコピーです。「ストレージ」の「クリア」でコピーが削除され、アプリをアンインストールするとすべて削除されます。このスマートフォンでAndroidのバックアップがオンの場合、設定とマシンの一覧はバックアップに含まれますが、APIキー、ペアリングキー、コピーは含まれません。\n\nお問い合わせ: support@guaardvark.com</string>
+
+    <string name="dismiss">閉じる</string>
+    <string name="remove">削除</string>
+    <string name="chat_new">新規チャット</string>
+    <string name="chat_delete">チャットを削除</string>
+    <string name="chat_delete_body">このチャットとそのメッセージをマシンから削除しますか？</string>
+    <string name="chat_stream_gap">この返信の途中で接続が切れました。完了すると全文が届きます。</string>
+    <string name="chat_stopped">停止しました。</string>
+    <string name="approval_answered_approved">承認しました。</string>
+    <string name="approval_answered_always">承認しました。今後、このツールは確認なしで実行されます。</string>
+    <string name="approval_answered_rejected">却下しました。</string>
+    <string name="strong_auth_title">本人確認</string>
+    <string name="strong_auth_unavailable">この承認には、このスマートフォンの画面ロック（指紋、顔、PIN、パターン、パスワード）が必要です。システム設定で画面ロックを設定するか、マシン側で承認してください。何も送信されていません。</string>
+    <string name="strong_auth_failed">確認できませんでした。何も送信されていません。</string>
+    <string name="socket_refused_no_key">このマシンがライブ接続を拒否しました。ライブ更新、ストリーミング返信、承認カードを使うには、ここにマシンのAPIキーが必要です。</string>
+    <string name="socket_refused_with_key">保存済みのキーを使っても、このマシンがライブ接続を拒否しました。「マシンの詳細」でキーを確認してください。</string>
+    <string name="socket_reconnecting">マシンに再接続中…</string>
+    <string name="socket_lost">マシンとのライブ接続が切れました。</string>
+    <string name="approvals_history_web">決定済みの公開は、Web UIの「承認」ページに一覧表示されます。</string>
+
+    <string name="channel_jobs">ジョブ</string>
+    <string name="channel_approvals">承認</string>
+    <string name="channel_agent">エージェント要対応</string>
+    <string name="channel_status">マシンの状態</string>
+    <string name="channel_follow">フォロー中のジョブ</string>
+    <string name="notify_job_done">完了: %1$s</string>
+    <string name="notify_job_failed">失敗: %1$s</string>
+    <string name="notify_kind_video">ビデオ</string>
+    <string name="notify_kind_music_video">ミュージックビデオ</string>
+    <string name="notify_kind_training">トレーニング</string>
+    <string name="notify_kind_outreach">アウトリーチ</string>
+    <string name="notify_kind_job">ジョブ</string>
+    <plurals name="notify_approvals">
+        <item quantity="other">%1$d件が承認待ちです</item>
+    </plurals>
+    <string name="notify_agent_problem">エージェントが対応を求めています</string>
+    <string name="notify_stopped_checking">%1$sの確認を停止しました</string>
+    <string name="notify_stopped_checking_body">何時間も応答がありません。もう一度確認するには、ホームネットワークでアプリを開いてください。</string>
+    <string name="notify_following">フォロー中: %1$s</string>
+    <string name="notify_stop_following">フォロー解除</string>
+    <string name="jobs_all_kinds">すべて</string>
+    <string name="jobs_follow">バックグラウンドでフォロー</string>
+    <string name="jobs_follow_help">接続を開いたままにして、このジョブが終わるまで進行状況を通知に表示します（Android 15では1日6時間まで）。</string>
+    <string name="jobs_detail_items">Items</string>
+    <string name="jobs_detail_items_done">%1$d of %2$d done</string>
+    <string name="jobs_detail_items_failed">%1$d failed</string>
+    <string name="jobs_detail_stage">Stage</string>
+    <string name="jobs_detail_place_in_line">Place in line</string>
+    <string name="jobs_detail_elapsed">Running for</string>
+    <string name="jobs_detail_copy">Copy details</string>
+    <string name="gpu_tier">品質ティア: %1$s</string>
+    <string name="gpu_models_loaded">追跡中のモデル: %1$d</string>
+    <string name="health_title">サービス</string>
+    <string name="notifications">通知</string>
+    <string name="notifications_allow">通知を許可</string>
+    <string name="notifications_blocked">システム設定で、このアプリの通知がオフになっています。</string>
+    <string name="notifications_system_settings">システムの通知設定</string>
+    <string name="notify_jobs_setting">ジョブの完了または失敗</string>
+    <string name="notify_jobs_all">全ジョブ</string>
+    <string name="notify_jobs_failures_long">失敗、および5分以上かかったジョブ</string>
+    <string name="notify_jobs_none">なし</string>
+    <string name="notify_jobs_grouped">各マシンの完了ジョブを件数付きの通知に統合</string>
+    <string name="quiet_hours">サイレント時間</string>
+    <string name="quiet_hours_from">%1$s から</string>
+    <string name="quiet_hours_until">%1$s まで</string>
+    <string name="quiet_hours_silent">音とバイブなしで通知</string>
+    <string name="quiet_hours_suppress">通知しない</string>
+    <string name="quiet_hours_help">端末の時計基準。アップロードと追跡中のジョブは進捗を表示。</string>
+    <string name="failure_comfyui_not_running">ComfyUIが実行されていませんでした</string>
+    <string name="failure_render_refused">レンダリング要求が拒否されました</string>
+    <string name="failure_gpu_memory">GPUのメモリ不足</string>
+    <string name="jobs_dismiss_all">すべて消去 (%1$d)</string>
+    <string name="jobs_dismissed">この端末で非表示: %1$d</string>
+    <string name="job_kind_3d">3D model</string>
+    <string name="jobs_starting">Starting</string>
+    <string name="jobs_waiting_gpu">Waiting for the GPU</string>
+    <string name="jobs_waiting_gpu_held">Waiting for the GPU (another render is running)</string>
+    <string name="notify_approvals_setting">承認待ちがあるとき</string>
+    <string name="notify_agent_setting">エージェントが対応を求めているとき</string>
+    <string name="poll_interval">バックグラウンドで確認する間隔</string>
+    <plurals name="poll_minutes">
+        <item quantity="other">%1$d分</item>
+    </plurals>
+    <plurals name="poll_hours">
+        <item quantity="other">%1$d時間</item>
+    </plurals>
+    <string name="poll_help">確認はネットワークに接続しているときだけ行われ、バッテリー残量が少ないときは行われません。ホームネットワークの外では一時停止します。何時間も応答しないマシンは、アプリを開くまで確認されなくなります。</string>
+
+    <!-- Documents, projects and the outputs gallery -->
+    <string name="channel_transfers">アップロード</string>
+    <string name="search">検索</string>
+    <string name="search_no_results">一致するものはありません。</string>
+    <string name="share">共有</string>
+    <string name="save_to_phone">スマートフォンに保存</string>
+    <string name="saved_to">%1$sを%2$sに保存しました</string>
+    <string name="no_app_to_open">このスマートフォンには、このファイルを開けるアプリがありません。スマートフォンに保存するか、共有してください。</string>
+    <string name="live_repo_read_only">マシン上の読み取り専用コード。Web UIで開きます</string>
+    <string name="files_more_in_web">新規フォルダ、名前の変更、移動、一括インポート: Web UIの「ファイル」ページを開いてください</string>
+    <string name="media_more_in_web">再生成と調整: Web UIの「メディア」ページを開いてください</string>
+    <string name="project_more_in_web">タスク、ウェブサイト、ルール、ビデオ: Web UIで開いてください</string>
+    <string name="gallery_empty">このマシンには、まだ画像、ビデオ、サウンドがありません。</string>
+
+    <!-- Share to Guaardvark -->
+    <string name="share_target_label">Guaardvark</string>
+    <string name="share_title">Guaardvarkに送信</string>
+    <string name="share_nothing">Guaardvarkが受け取れるものは共有されませんでした。</string>
+    <string name="share_no_machine">先にマシンを追加してください。共有した項目は、いずれかのマシンに送られます。</string>
+    <string name="share_machine">マシン</string>
+    <string name="share_destination">送信先</string>
+    <string name="share_new_chat">新規チャット</string>
+    <string name="share_existing_chat">または最近のチャット</string>
+    <string name="share_documents_project">またはプロジェクトのドキュメント</string>
+    <string name="share_chat_help">テキストがメッセージ欄に入り、画像が添付された状態でチャットが開きます。送信はご自身で行います。その他のファイルは、Web UIと同じ方法でチャットにアップロードされます。</string>
+    <string name="share_documents_help">ファイルはマシンにアップロードされ、そこでインデックスされます。進行状況は通知に表示されます。</string>
+    <string name="share_documents_help_text">ファイルはマシンにアップロードされ、そこでインデックスされます。テキストは .txt ドキュメントとして保存されます。進行状況は通知に表示されます。</string>
+    <string name="share_too_large">%1$sは%2$sあります。マシンが受け付けるファイルは100 MBまでです。</string>
+    <string name="share_send">送信</string>
+    <string name="share_sending_to">%1$sに送信中…</string>
+    <plurals name="share_files">
+        <item quantity="other">%1$d個のファイル</item>
+    </plurals>
+    <string name="share_uploading_start">マシンにアップロード中…</string>
+    <string name="share_uploading">%2$d件中%1$d件目をアップロード中</string>
+    <plurals name="share_uploaded">
+        <item quantity="other">%1$d個のファイルを%2$sにアップロードしました</item>
+    </plurals>
+    <plurals name="share_upload_failed">
+        <item quantity="other">%2$d個中%1$d個のファイルを%3$sにアップロードしました</item>
+    </plurals>
+    <string name="home_empty_title">まだ何もありません</string>
+    <string name="home_empty_body">マシンが作成したものや作業中のものが、ここに表示されます。</string>
+    <string name="home_away_title">%1$sが応答しません</string>
+    <string name="home_away_body">マシンの電源が入っていること、Guaardvarkが実行中であること、このスマートフォンが同じホームネットワークにあることを確認してください。</string>
+    <string name="home_no_machine_title">お使いのGuaardvarkを、スマートフォンから</string>
+    <string name="home_no_machine_body">Guaardvarkはお使いのコンピューターで動作します。このアプリはそのリモコンです。モデルとチャットし、画像、ビデオ、音楽の生成を開始し、ジョブをフォローできます。モデルとファイルはそのコンピューターに残ります。</string>
+    <string name="chat_reasoning_done">推論</string>
+    <string name="voice_help_push">マイクを押したまま話し、離すと送信されます。</string>
+    <string name="voice_help_toggle">タップして話すと、話が途切れたときに送信されます。マイクはメッセージごとに閉じます。</string>
+    <string name="voice_help_handsfree">一度タップして話します。もう一度タップするまで、話が途切れるたびにメッセージが送信されます。</string>
+    <string name="welcome_get_body">Guaardvarkをまだお持ちでない方へ。無料のオープンソースソフトウェアで、お使いのコンピューターにインストールできます。</string>
+    <string name="welcome_get_link">guaardvark.comで入手</string>
+    <string name="time_now">今</string>
+    <!-- %1$s: when the copy was saved, relative ("5 minutes ago"). -->
+    <string name="saved_copy">保存済みコピー · %1$s</string>
+    <string name="create_title">作成</string>
+    <string name="create_chat">チャット</string>
+    <string name="create_image">画像</string>
+    <string name="create_video">ビデオ</string>
+    <string name="create_song">楽曲</string>
+    <string name="create_plan">プラン</string>
+    <string name="create_document">ドキュメント</string>
+    <string name="create_prefill_image">"次の内容の画像を作成してください: "</string>
+    <string name="create_prefill_video">"次の内容のビデオを作成してください: "</string>
+    <string name="create_prefill_song">"次のテーマの楽曲を作成してください: "</string>
+    <string name="create_prefill_document">"次のテーマのドキュメントを書いてください: "</string>
+    <string name="bar_home">ホーム</string>
+    <string name="bar_chat">チャット</string>
+    <string name="bar_media">メディア</string>
+    <string name="bar_activity">アクティビティ</string>
+    <!-- Create: the Plus button's Image, Video and Song screens, and Media actions. -->
+    <string name="create_generate">生成</string>
+    <string name="create_options">オプション</string>
+    <string name="create_prompt_image">画像の説明を入力</string>
+    <string name="create_prompt_images">1行に1プロンプト</string>
+    <string name="create_prompt_video">ビデオの説明を入力</string>
+    <string name="create_prompt_motion">動きの説明を入力（任意）</string>
+    <string name="create_prompt_music">楽曲の説明を入力</string>
+    <string name="create_prompt_fx">サウンドの説明を入力</string>
+    <string name="create_prompt_speech">読み上げるテキスト</string>
+    <string name="create_per_line">1行に1件</string>
+    <string name="create_will_make">%1$d件を作成</string>
+    <string name="create_model">モデル</string>
+    <string name="create_model_auto">自動</string>
+    <string name="create_model_auto_is">「自動」は%1$sでレンダリングします</string>
+    <string name="create_model_active">マシンのアクティブなモデル</string>
+    <string name="create_not_installed">未インストール</string>
+    <string name="create_install_needed">%1$sがインストールされていません。Web UIの「モデルの管理」からインストールしてください。生成時にモデルがダウンロードされることはありません。</string>
+    <string name="create_open_manage_models">モデルの管理を開く</string>
+    <string name="create_start_plugin">%1$sを開始</string>
+    <string name="create_starting">開始中…</string>
+    <string name="create_style">スタイル</string>
+    <string name="create_content_type">コンテンツタイプ</string>
+    <string name="create_content_auto">自動検出</string>
+    <string name="create_copies">プロンプトあたりの画像枚数</string>
+    <string name="create_look">ルック＆フィール</string>
+    <string name="create_negative">ネガティブプロンプト</string>
+    <string name="create_seed">シード（空欄でランダム）</string>
+    <string name="create_auto_enhance">プロンプトを強化</string>
+    <string name="create_enhance_anatomy">人体構造</string>
+    <string name="create_enhance_faces">顔</string>
+    <string name="create_enhance_hands">手</string>
+    <string name="create_defaults_note">サイズ、ステップ数、ガイダンスは、選択したモデルのマシン上でのデフォルト値に従います。</string>
+    <string name="create_video_defaults_note">長さ、フレームレート、サイズ、ステップ数は、このマシンのグラフィックカードに対するモデル本来のデフォルト値に従います。</string>
+    <string name="create_camera">カメラ</string>
+    <string name="create_photos">写真</string>
+    <string name="create_start_frame">開始画像</string>
+    <string name="create_uploading">アップロード中…</string>
+    <string name="create_remove">削除</string>
+    <string name="create_queue">キュー</string>
+    <string name="create_cancel">キャンセル</string>
+    <string name="create_open_media">メディアで開く</string>
+    <string name="create_open_activity">アクティビティ</string>
+    <string name="create_status_queued">待機中</string>
+    <string name="create_status_running">実行中</string>
+    <string name="create_status_done">完了</string>
+    <string name="create_status_failed">失敗</string>
+    <string name="create_status_cancelled">キャンセル済み</string>
+    <string name="create_sound_music">音楽</string>
+    <string name="create_sound_fx">効果音</string>
+    <string name="create_sound_speech">読み上げ</string>
+    <string name="create_instrumental">インストゥルメンタル</string>
+    <string name="create_lyrics">歌詞</string>
+    <string name="create_seconds">%1$d秒</string>
+    <string name="create_duration">長さ: %1$d秒</string>
+    <string name="create_voice">音声</string>
+    <string name="create_voice_default">自動</string>
+    <string name="create_clone_voice">音声をクローン（Web UI、同意が必要）</string>
+    <string name="create_arrange">アレンジ</string>
+    <string name="create_arranging">アレンジ中…</string>
+    <string name="create_arrangement">編曲: 編集してから「生成」を押すとレンダリングされます。</string>
+    <string name="create_caption">キャプション</string>
+    <string name="create_service_stopped">Audio Foundryが実行されていません。</string>
+    <string name="create_enhance_video">プロンプトを強化</string>
+    <string name="media_upscale">アップスケール</string>
+    <string name="media_make_video">ビデオを作成</string>
+    <string name="media_details">詳細</string>
+    <string name="media_rotate">画面を回転</string>
+    <string name="media_share_with_prompt">プロンプトを付けて共有</string>
+    <string name="media_copy_prompt">プロンプトをコピー</string>
+    <string name="media_selected">%1$d 件を選択中</string>
+    <string name="media_play">再生</string>
+    <string name="media_pause">一時停止</string>
+    <string name="media_back_10">10 秒戻る</string>
+    <string name="media_forward_10">10 秒進む</string>
+    <string name="media_speed">速度</string>
+    <string name="media_repeat">リピート</string>
+    <string name="media_sound">音声</string>
+    <string name="media_position">再生位置</string>
+    <string name="support_title">Guaardvark を応援する</string>
+    <string name="support_body">Guaardvark はオープンソースで、ひとりの開発者が書いています。Google Play での評価や GitHub のスターがあると、他の人が見つけやすくなります。開発を支援する方法は、GitHub のプロジェクトページに載っています。</string>
+    <string name="support_star">GitHub でスターを付ける</string>
+    <string name="support_rate">Google Play で評価する</string>
+    <string name="support_share">友だちに教える</string>
+    <string name="support_share_text">Guaardvark は AI チャット、画像、動画、音楽の生成を自分のパソコンで動かします。スマートフォンのアプリはそのリモコンです。%1$s</string>
+    <string name="upscale_title">%1$sをアップスケール</string>
+    <string name="upscale_model_default">プラグインのデフォルト</string>
+    <string name="upscale_no_model">アップスケーリングモデルがインストールされていません。Web UIの「アップスケーリングモデルの管理」からインストールしてください。</string>
+    <string name="upscale_done">アップスケール完了: %1$s</string>
+    <string name="upscale_queued">アップスケールをキューに追加しました。マシン上で実行されます。「アップスケーリング」ページで進行状況を確認できます。</string>
+    <string name="upscale_open_page">アップスケーリングを開く</string>
+    <string name="upscale_saved">スマートフォンに保存しました。</string>
+    <string name="queue_saved">マシンに接続できません。この内容は保存され、マシンが応答したときに送信されます。「アクティビティ」を確認してください。</string>
+    <string name="queue_send_unknown">応答が返ってきませんでした。マシンがすでに開始している可能性があります。再試行の前に「アクティビティ」を確認してください。</string>
+    <string name="queue_title">送信待ち</string>
+    <string name="queue_waiting">マシンを待機中</string>
+    <string name="queue_sending">送信中</string>
+    <string name="queue_sent">送信済み</string>
+    <string name="queue_unknown">マシンが受信したかどうか不明です。再送信すると、2回作成される可能性があります。</string>
+    <string name="queue_failed">マシンが拒否しました: %1$s</string>
+    <string name="queue_cancel">キャンセル</string>
+    <string name="queue_send_again">再送信</string>
+    <string name="queue_discard">破棄</string>
+    <string name="storage">ストレージ</string>
+    <string name="storage_images">画像</string>
+    <string name="storage_media">ビデオと音声</string>
+    <string name="storage_files">ダウンロードしたファイル</string>
+    <string name="storage_lists">保存済みの一覧</string>
+    <string name="storage_total">合計</string>
+    <string name="storage_limit">キャッシュファイルの上限</string>
+    <string name="storage_limit_restart">新しい上限は、次回のアプリ起動時に適用されます。</string>
+    <string name="storage_help">保存済みコピーは、このスマートフォンのアプリ専用ストレージに残り、バックアップされません。画像とダウンロードはマシンごとに上限があり、ビデオと音声は1つの上限を共有します。</string>
+    <string name="storage_clear">クリア</string>
+    <string name="storage_clear_confirm">すべてのマシンのキャッシュ済みの画像、ビデオ、音声、ダウンロード、保存済みの一覧を削除しますか？保存済みのチャットと送信待ちの項目は残ります。</string>
+
+    <!-- Voice -->
+    <string name="channel_voice">音声</string>
+    <string name="voice_mic">マイク</string>
+    <string name="voice_not_connected">音声にはマシンとのライブ接続が必要ですが、現在接続されていません。</string>
+    <string name="voice_nothing_heard">この録音では何も聞き取れませんでした。</string>
+    <string name="voice_timed_out">マシンから書き起こしが返ってきませんでした。</string>
+    <string name="voice_playback_failed">返信を再生できませんでした。</string>
+    <string name="voice_mic_denied">Guaardvarkのマイクへのアクセスがオフになっています。スマートフォンの設定で許可してから、もう一度お試しください。</string>
+    <string name="voice_mic_rationale">Guaardvarkがマイクを使うのは、マイクボタンがオンの間だけです。話した内容はマシンに送られ、マシンがテキストに変換します。スマートフォン上では書き起こしも保存も行われません。</string>
+    <string name="voice_mic_allow">マイクを許可</string>
+    <string name="voice_mic_open_settings">設定を開く</string>
+    <string name="voice_listening_title">聞き取り中</string>
+    <string name="voice_listening_text">ハンズフリー音声がオンです。話が途切れるたびにメッセージが送信されます。</string>
+    <string name="voice_stop">停止</string>
+    <string name="voice_phase_off">マイクオフ</string>
+    <string name="voice_phase_listening">聞き取り中</string>
+    <string name="voice_phase_hearing">音声を検知中</string>
+    <string name="voice_phase_transcribing">マシンで音声をテキストに変換中</string>
+    <string name="voice_phase_waiting">返信を待機中</string>
+    <string name="voice_phase_speaking">返信を読み上げ中</string>
+    <string name="voice_keep_listening">画面オフでも聞き取りを続ける</string>
+    <string name="voice_keep_listening_help">画面がオフになったり、アプリを切り替えたりしてもハンズフリーが続き、停止用の通知が表示されます。オフの場合: アプリを離れるとマイクが停止します。</string>
+    <string name="voice_barge_in">返信中に割り込んで話す</string>
+    <string name="voice_barge_in_help">返信よりはっきり大きな声で話すと、返信が止まり、聞き取りが始まります。</string>
+    <string name="voice_silence_threshold">発話レベル</string>
+    <string name="voice_silence_threshold_help">この線を超える音が発話として扱われます。バーは現在のマイクレベルを示します。</string>
+    <string name="voice_silence_timeout">メッセージの終わりとみなす無音: %1$.1f秒</string>
+    <string name="voice_max_segment">メッセージの最大長: %1$d秒</string>
+    <string name="voice_speech_model">音声認識モデル</string>
+    <string name="voice_default_voice">マシンのデフォルト</string>
+    <string name="voice_status_unknown">未確認</string>
+    <string name="voice_hold_hint">長押しで話す</string>
+
+    <!-- Quick-settings tiles and the home-screen widget -->
+    <string name="shortcut_new_chat">新規チャット</string>
+    <string name="shortcut_voice">音声</string>
+    <string name="shortcut_create">作成</string>
+    <string name="shortcut_no_machine">マシンを追加</string>
+    <string name="widget_description">選択中のマシンで新規チャット、音声、作成</string>
+
+    <!-- App lock -->
+    <string name="app_lock">アプリロック</string>
+    <string name="app_lock_setting">アプリを開くときに指紋、顔、または画面ロックを求める</string>
+    <string name="app_lock_help">承認とは別のものです。コードを実行するツール、プランのステップ、その他の確認は、これまでどおり毎回確認を求めます。</string>
+    <string name="app_lock_after">再度求めるタイミング</string>
+    <string name="app_lock_immediately">アプリが画面から離れるたび</string>
+    <plurals name="app_lock_seconds">
+        <item quantity="other">%d秒離れた後</item>
+    </plurals>
+    <plurals name="app_lock_minutes">
+        <item quantity="other">%d分離れた後</item>
+    </plurals>
+    <string name="app_lock_title">Guaardvarkはロックされています</string>
+    <string name="app_lock_subtitle">ロックを解除してアプリを開く</string>
+    <string name="app_lock_unlock">ロック解除</string>
+    <string name="app_lock_no_screen_lock">現在このスマートフォンには画面ロックがないため、アプリロックで確認を求めることができません。アプリロックを使うには、システム設定で画面ロックを設定してください。</string>
+    <string name="app_lock_open_anyway">開く</string>
+    <string name="app_lock_needs_screen_lock">アプリロックには、このスマートフォンの画面ロック（指紋、顔、PIN、パターン、パスワード）が必要です。先にシステム設定で設定してください。</string>
+    <!-- Notes: the web UI's delete dialog promises Ctrl+Z, which the phone has not. -->
+    <string name="notes_delete_confirm">「%1$s」を削除しますか？</string>
+    <string name="notes_reopen">再度開く</string>
+    <string name="back">戻る</string>
+    <!-- Spoken for a top tab whose tool has no native screen yet. -->
+    <string name="tab_opens_web">Web UIを開きます</string>
+    <!-- Chat's message box. -->
+    <string name="chat_hint">メッセージ</string>
+    <string name="chat_attach_photo">写真</string>
+    <string name="chat_attach_file">ファイル</string>
+    <!-- Jobs: the newest jobs in every state, and the machine's older record. -->
+    <string name="jobs_recent">最近</string>
+    <string name="jobs_history">履歴</string>
+    <!-- Spoken for the Activity button when work is under way: its name, then the count. -->
+    <plurals name="bar_running">
+        <item quantity="other">%1$s、%2$d件のジョブを実行中</item>
+    </plurals>
+    <string name="demo_machine_name">デモマシン</string>
+    <string name="demo_try">デモを試す</string>
+    <string name="demo_leave">デモを終了</string>
+    <string name="demo_label">デモ</string>
+    <string name="demo_bar_text">このスマートフォン上のサンプルデータです。何も送信されません。</string>
+    <string name="demo_bar_leave">終了</string>
+    <string name="demo_address">このスマートフォン上のサンプルデータ</string>
+    <string name="demo_settings_title">デモ</string>
+    <string name="demo_settings_body">このスマートフォンに保存されたサンプルの画像、チャット、ジョブで、アプリを見て回れます。デモはネットワークもマシンも使いません。終了すると、表示されていたものはすべて削除されます。</string>
+    <string name="demo_detail_body">これは実際のマシンではありません。チャット、画像、ジョブ、数値はアプリに同梱されたサンプルで、ここでの操作がスマートフォンの外に出ることはありません。返信とレンダリングもサンプルで、モデルは実行されません。</string>
+    <string name="demo_voice_title">音声にはお使いのマシンが必要です</string>
+    <string name="demo_voice_body">話した内容の書き起こし、応答、読み上げは、マシン上のモデルが行います。デモにはモデルがないため、ここでは音声で会話できません。</string>
+    <string name="demo_web_title">デモにはありません</string>
+    <string name="demo_web_body">このページは、お使いのマシンが提供するウェブインターフェースの一部です。開くにはマシンを追加してください。</string>
+    <string name="web_paired_title">マシンで開くページです</string>
+    <string name="web_paired_body">このページは %1$s が提供するウェブ UI の一部です。この電話は QR コードでペアリングされ、Remote Access 経由で接続しますが、Remote Access はまだウェブ UI を中継しません。%1$s のブラウザーでこのページを開いてください。</string>
+    <!-- Pairing by QR code (the machine's Remote Access page) -->
+    <string name="pair_offer">マシンにRemote Access（リモートアクセス）がある場合は、その「Remote Access」ページのQRコードを読み取って、このスマートフォンをペアリングできます。ペアリング後は自宅で使え、Tailscaleを使えば外出先でも使えます。</string>
+    <string name="pair_scan">マシンのQRコードを読み取る</string>
+    <string name="pair_or_type">またはアドレスを入力</string>
+    <string name="pair_scan_intro">マシンで「Remote Access」を開き、「Show QR code」（QRコードを表示）を押します。次に、このスマートフォンをコードに向けてください。</string>
+    <string name="pair_camera_reason">Guaardvarkがカメラを使うのはこの画面だけで、マシンのQRコードを読み取るためです。映像はスマートフォン上で読み取られ、保存されず、どこにも送信されません。</string>
+    <string name="pair_camera_allow">カメラを許可</string>
+    <string name="pair_camera_refused">Guaardvarkのカメラへのアクセスがオフになっています。スマートフォンの設定で許可するか、代わりにマシンのアドレスを入力してください。</string>
+    <string name="pair_type_instead">代わりにアドレスを入力</string>
+    <string name="pair_not_a_code">これはGuaardvarkのペアリングコードではありません。マシンの「Remote Access」ページにあるコードを読み取ってください。</string>
+    <string name="pair_newer_version">このコードは、より新しいGuaardvarkで作成されました。アプリを更新してから、もう一度読み取ってください。</string>
+    <string name="pair_no_address">このコードには、このスマートフォンで使えるアドレスがありません。マシンで新しいコードを表示し、それを読み取ってください。</string>
+    <string name="pair_away_adding">外出先用のアドレスを追加しています…</string>
+    <string name="pair_away_no_machine">このコードは、このスマートフォンがすでにペアリングしているマシンに外出先用のアドレスを追加するものですが、このスマートフォンはそのマシンとペアリングされていません。代わりに、そのマシンの Remote Access ページにあるペアリングコードをスキャンしてください。</string>
+    <string name="pair_away_not_proven">このコードのアドレスがあなたのマシンであることを確認できなかったため、追加しませんでした。マシンで Remote Access を開き、その画面に表示されたコードをスキャンしてください。</string>
+    <string name="pair_working">ペアリング中…</string>
+    <string name="pair_working_with">%1$sとペアリング中…</string>
+    <string name="pair_scan_again">再読み取り</string>
+    <string name="pair_title">ペアリング済みスマートフォン</string>
+    <string name="pair_paired_line">QRコードでペアリング済み</string>
+    <string name="pair_paired_body">このスマートフォンはQRコードでペアリングされ、マシン上に専用のキーがあります。マシンの「Remote Access」に一覧表示され、そこで取り消しできます。</string>
+    <string name="pair_remove_body">%1$sをこのスマートフォンから削除しますか？マシンには、このスマートフォンのペアリングを終了するよう通知されます。もう一度使うには、新しいQRコードを読み取ってください。</string>
+    <string name="pair_away_title">Away from home（外出先）</string>
+    <string name="pair_away_not_set_up">%1$sはホームネットワーク専用に設定されています。外出先で使うには、マシンの「Remote Access」ページで「Away from home」の設定を完了してください。変更はこのスマートフォンに自動で反映されます。</string>
+    <string name="pair_away_install">外出先では、このスマートフォンはTailscale経由でマシンに接続します。Tailscaleアプリをインストールし、マシンで使っているアカウントでサインインしてください。</string>
+    <string name="pair_away_connect">このスマートフォンでTailscaleが接続されていません。外出先でマシンに接続するには、Tailscaleを開いてオンにしてください。</string>
+    <string name="pair_away_ready">Tailscaleは接続されています。このスマートフォンは、自宅でも外出先でもマシンに接続できます。</string>
+    <string name="pair_get_tailscale">Tailscaleを入手</string>
+    <string name="error_untrusted">このアドレスから応答はありましたが、お使いのマシンであることを確認できなかったため、何も送信していません。マシンを設定し直した場合は、その「Remote Access」ページのQRコードをもう一度読み取ってください。</string>
+    <string name="pair_scan_again_title">このマシンを使い続けるには再読み取りが必要です</string>
+    <string name="pair_scan_again_body">このスマートフォンは、ホームネットワーク上の接続が暗号化される前にペアリングされたもので、マシンは以前の方式では応答しなくなりました。マシンで「Remote Access」を開いて「Show QR code」を押し、ここで読み取ってください。その後、この項目は削除できます。</string>
+    <string name="pair_confirm_title">このスマートフォンを%1$sとペアリングしますか？</string>
+    <string name="pair_confirm_title_unnamed">このスマートフォンをこのマシンとペアリングしますか？</string>
+    <string name="pair_confirm_body">このスマートフォンでペアリングコードが開かれました。お使いのマシンの「Remote Access」ページからご自身で読み取った場合にのみ、ペアリングしてください。アプリはそのマシンに接続し、マシンが送る内容を表示します。「ペアリング」を押すまで何も送信されません。</string>
+    <string name="pair_confirm_addresses">接続先:</string>
+    <string name="pair_confirm_pair">ペアリング</string>
+    <string name="pair_confirm_nothing">使用できるペアリングコードがありません。マシンのQRコードを読み取ってください。</string>
+    <string name="pair_open_tailscale">Tailscaleを開く</string>
+    <!-- A swarm with no agent running. -->
+    <string name="swarm_free">空き</string>
+    <string name="connections_remove_confirm">「%1$s」と保存された認証情報を削除しますか？</string>
+    <string name="connections_copy_link">リンクをコピー</string>
+    <plurals name="connections_held">
+        <item quantity="other">承認待ちの投稿 %d 件</item>
+    </plurals>
+    <string name="system_restart_confirm">%1$s のサービスを再起動しますか？実行中のレンダリングや処理は停止し、マシンが戻るとアプリは再接続します。</string>
+    <!-- The Infographic screen's link to what stays in the web UI. -->
+    <string name="infographic_more_in_web">予約や一括の zip ダウンロード: Web UI のインフォグラフィックページを開きます</string>
+    <string name="editor_upload">このスマホからアップロード</string>
+    <string name="code_local_tab">このタブはマシン上のブラウザーに保存されているため、そこでしか保存できません。</string>
+    <string name="settings_access_signed_in_phone">このスマートフォンは %1$s のキーを持っており、保護された操作を実行できます。キーはこのスマートフォンにのみ暗号化して保存されています。</string>
+    <!-- Bulk Import: the web page says "this computer"; on the phone the files come from the phone. -->
+    <string name="bulk_phone_note">このスマートフォンからコピーとしてアップロードされます。元のファイルはスマートフォンに残ります。</string>
+    <string name="bulk_from_phone">このスマートフォンから、コピーとしてアップロード</string>
+    <string name="bulk_from_phone_folder">%1$s から (このスマートフォン)</string>
+    <plurals name="bulk_from_phone_files">
+        <item quantity="other">%1$d 個のファイルから (このスマートフォン)</item>
+    </plurals>
+    <string name="bulk_phone_big">スマートフォンからの大きなインポートです。このフォルダーが Guaardvark のマシンにもある場合は、そちらで選んでください。バックグラウンドで実行され、コピーではなく移動もできます。</string>
+    <string name="bulk_keep_open">アップロードが終わるまでこの画面を開いたままにしてください。画面を離れると、転送中のファイルの後で停止します。</string>
+    <!-- Machine Settings: what the web page keeps per browser, and the app's own counterparts. -->
+    <string name="settings_browser_only">テーマ、言語、ナビゲーション、ヒントは Web UI 用にブラウザーごとに保存されます。このアプリには独自の設定があります。</string>
+    <string name="settings_open_app_settings">アプリの設定</string>
+    <string name="settings_voice_on_phone">音声チャットとその設定はデバイスごとに保存されます。このスマートフォンでは音声ツールにあります。</string>
+    <string name="settings_new_key_body">一度だけ表示されます。このスマートフォンはこのマシン用にすでに保存しています。このインストールを使う他のデバイスやブラウザーに貼り付けてください。スクリプトは X-API-Key ヘッダーで送信します。</string>
+    <string name="settings_phone_key">このマシン用のこのスマートフォンのキー</string>
+</resources>

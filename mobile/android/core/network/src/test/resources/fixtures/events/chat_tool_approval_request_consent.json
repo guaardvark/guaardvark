@@ -1,0 +1,29 @@
+{
+ "tools": [
+  "generate_with_identity"
+ ],
+ "tool_details": [
+  {
+   "tool": "generate_with_identity",
+   "params": {
+    "prompt": "at the beach"
+   },
+   "reasoning": "Use this face?",
+   "consent": true,
+   "approval_prompt": "Use this face?",
+   "reference_image": "/outputs/edit_inputs/face.png",
+   "reference_image_url": "/api/outputs/edit_inputs/face.png"
+  }
+ ],
+ "iteration": 1,
+ "available_scopes": [
+  "once",
+  "session",
+  "task",
+  "always"
+ ],
+ "session_id": "s1",
+ "request_id": "r1",
+ "approval_id": "a3",
+ "consent": true
+}

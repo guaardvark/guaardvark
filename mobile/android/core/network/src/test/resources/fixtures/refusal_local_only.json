@@ -1,0 +1,6 @@
+{
+  "error": "This action works only on guaardvark-host itself: network access is off and this install has no API key. To use it from another device, turn on Settings → Access → Network access on guaardvark-host, or create an API key there and enter it on that device; command-line and API clients send it in the X-API-Key header.",
+  "code": "local_only",
+  "credential_rejected": false,
+  "machine": "guaardvark-host"
+}

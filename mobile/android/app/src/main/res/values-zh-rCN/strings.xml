@@ -1,0 +1,541 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Strings only the app needs. Everything the web UI already says comes from its
+  own translations (frontend/src/locales, copied into the build's assets) through
+  com.guaardvark.mobile.i18n.I18n. These are English only for now.
+-->
+<resources>
+    <string name="app_name">Guaardvark</string>
+
+    <string name="machines_title">机器</string>
+    <string name="machines_empty_title">尚未添加机器</string>
+    <string name="machines_empty_body">添加家庭网络中运行 Guaardvark 的电脑。此版本仅在家庭网络内连接。</string>
+    <string name="machine_add">添加机器</string>
+    <string name="machine_check">检查</string>
+    <string name="machine_save">保存</string>
+    <string name="machine_current">当前</string>
+    <string name="machine_details">机器详情</string>
+    <string name="machine_remove">移除机器</string>
+    <string name="machine_remove_body">要从此手机移除 %1$s 及为它保存的 API 密钥吗？机器上不会有任何更改。</string>
+    <string name="switch_machine">切换机器</string>
+    <string name="refresh">刷新</string>
+    <string name="rename">重命名</string>
+    <string name="cancel">取消</string>
+    <string name="retry">重试</string>
+
+    <string name="add_intro">输入运行 Guaardvark 的电脑的地址。最好使用它在家庭网络中的 IP 地址（例如 192.168.1.20）；只有机器列出了某个名称时，该名称才可用。</string>
+    <string name="field_address">地址</string>
+    <string name="field_address_help">IP 地址或主机名，可加上 http:// 或 https://</string>
+    <string name="field_api_port">API 端口</string>
+    <string name="field_ui_port">Web 界面端口</string>
+    <string name="field_api_key">API 密钥（可选）</string>
+    <string name="field_api_key_help">在机器的“设置 → 访问”中创建。仅加密保存在此手机上。</string>
+    <string name="field_name">在此手机上的名称（可选）</string>
+    <string name="address_line">后端 %1$s，Web 界面端口 %2$d</string>
+
+    <string name="local_network_reason">应用访问家庭网络中的设备前，Android 会先询问；Guaardvark 需要此权限才能连接您的机器。</string>
+    <string name="local_network_refused">没有本地网络权限，此应用无法连接您的机器。请在此应用的系统设置中授予该权限。</string>
+    <string name="open_system_settings">打开系统设置</string>
+
+    <string name="status_not_checked">尚未检查</string>
+    <string name="status_answers">有响应：版本 %1$s，%2$d 毫秒</string>
+    <string name="probe_machine">%1$s，Guaardvark %2$s</string>
+    <string name="probe_latency">%1$d 毫秒内响应</string>
+    <string name="version_older">此机器运行的 Guaardvark（%1$s）比此应用适配的版本旧。原生界面可能需要先更新机器；所有页面仍可在 Web 界面中打开。</string>
+    <string name="gpu_line">GPU：%1$s，已用 %2$.1f / %3$.1f GB</string>
+    <string name="gpu_in_use">已用 %1$.1f / %2$.1f GB</string>
+    <string name="gpu_unknown">GPU：未知</string>
+
+    <string name="key_section">API 密钥</string>
+    <string name="key_none_saved">此手机上未保存 API 密钥</string>
+    <string name="key_saved_here">此手机上已保存 API 密钥</string>
+    <string name="key_saved_ok">密钥已保存，机器已接受</string>
+    <string name="key_saved_not_accepted">密钥已保存，但机器不接受</string>
+    <string name="key_add">检查并保存密钥</string>
+    <string name="key_replace">更换密钥</string>
+    <string name="key_remove">移除密钥</string>
+    <string name="refusal_add_key">在此添加 API 密钥</string>
+    <string name="refusal_host_advice">请改用机器的 IP 地址而不是名称，或按提示在机器上添加该名称。</string>
+
+    <string name="access_key_ok">密钥已被接受。</string>
+    <string name="access_key_wrong">机器不接受此密钥。请在机器的“设置 → 访问”中核对。</string>
+    <string name="access_key_but_none_on_machine">此机器没有 API 密钥，因此您输入的密钥不会被使用。请移除它，或在机器的“设置 → 访问”中创建密钥。</string>
+    <string name="access_machine_has_no_key">此机器没有 API 密钥。对话、生成、文档和任务无需密钥即可使用；受密钥保护的操作只能在机器本身上执行，或在机器开启“信任本地网络”后从此手机执行。</string>
+    <string name="access_no_key_given">此机器有 API 密钥。没有密钥时，此手机只能使用未受保护的部分；添加密钥后可使用其余部分。</string>
+    <string name="can_run_protected_yes">此手机可以使用受保护的操作</string>
+    <string name="can_run_protected_no">此手机不能使用受保护的操作</string>
+    <string name="network_access_on">机器已开启“信任本地网络”</string>
+    <string name="network_access_off">机器已关闭“信任本地网络”</string>
+    <string name="protected_list_title">需要在机器本身上操作、开启“信任本地网络”或提供密钥：</string>
+    <string name="where_key_is_created">API 密钥在机器的“设置 → 访问”中创建。</string>
+
+    <string name="needs_update_title">机器需要更新</string>
+    <string name="needs_update_body">此界面需要的接口在这台机器（版本 %1$s）上不存在；它是为 Guaardvark %2$s 编写的。在此期间可使用 Web 界面中的对应页面。</string>
+    <string name="open_in_web_ui">在 Web 界面中打开</string>
+    <string name="open_web_ui">打开 Web 界面</string>
+    <string name="opens_web_ui">将打开 Web 界面</string>
+
+    <string name="error_not_found">此机器没有 %1$s；可能需要更新。</string>
+    <string name="error_server">机器返回了错误（%1$d）。</string>
+    <string name="error_home_network_only">此手机可连接家庭网络中的机器，或在开启 Tailscale 后从任何地方连接。该地址不属于这两种情况，或者此手机上的 Tailscale 已关闭。</string>
+    <string name="error_unreachable">机器没有响应。请检查它是否已开机、Guaardvark 是否正在运行，以及此手机是否在同一家庭网络中。</string>
+    <string name="error_malformed">机器返回了此应用无法读取的内容。</string>
+
+    <string name="web_continue_without_key">不登录直接打开</string>
+    <string name="web_blocked_address">已拦截：此应用只打开家庭网络中您的机器自身的页面。</string>
+    <string name="web_load_failed">页面未能加载：%1$s</string>
+    <string name="web_load_failed_hint">请检查机器的 Web 界面是否正在其 Web 界面端口上运行。</string>
+    <string name="web_download_started">正在下载 %1$s</string>
+    <string name="web_download_in_page">此文件由页面自身生成，无法从应用中保存；请在机器上的浏览器中打开该页面。</string>
+
+    <string name="app_settings">应用设置</string>
+    <string name="theme">主题</string>
+    <string name="theme_dark">深色</string>
+    <string name="theme_light">浅色</string>
+    <string name="theme_system">跟随系统</string>
+    <string name="dynamic_color">使用壁纸颜色</string>
+    <string name="language_system">系统语言</string>
+    <string name="about_version">Guaardvark Mobile %1$s</string>
+    <string name="about_home_network_only">连接家庭网络中的机器，也可通过 Tailscale 从任何地方连接。</string>
+    <!-- Google Play asks for the privacy policy inside the app as well as on the store page; keep the two saying the same. -->
+    <string name="report_title">报告问题</string>
+    <!-- %1$s: the support address. -->
+    <string name="report_body">应用出了故障，或者您机器上的模型生成了不该生成的内容？请写信至 %1$s。此按钮会打开您的邮件应用；不会添加任何附件，在您亲自发送之前也不会发送任何内容。</string>
+    <string name="report_button">联系支持</string>
+    <!-- %1$s: the app version. -->
+    <string name="report_subject">Guaardvark Mobile %1$s</string>
+    <string name="report_no_mail_app">没有邮件应用响应。地址是 %1$s。</string>
+    <string name="privacy_title">隐私政策</string>
+    <string name="privacy_text">Guaardvark Mobile 只连接您添加的 Guaardvark 机器，通过您的家庭网络或您自己的 VPN。您输入、说出、附加或分享的内容只发送到该机器，不会发送到其他任何地方。此应用没有账号、没有广告、没有分析统计，也没有崩溃报告，开发者不会从中收到任何信息。首屏上指向 guaardvark.com 的链接会打开您的浏览器，“报告问题”会打开您的邮件应用：如果您发送了那封邮件，开发者只会收到这封邮件，别无其他。\n\n只有在麦克风按钮或免提语音开启时，麦克风才会打开；声音会发送到您的机器，由机器转成文字。只有在扫描机器所显示配对码的界面上，相机才会打开；画面在此手机上读取，不会保存或发送。\n\n此应用在这部手机上保存您各台机器的地址和名称、每个 API 密钥或配对密钥（已加密）、您的设置，以及您打开过的内容的副本。“存储”下的“清除”会移除这些副本；卸载应用会移除全部内容。如果此手机开启了 Android 备份，您的设置和机器列表会包含在备份中；API 密钥、配对密钥和副本不会。\n\n如有疑问：support@guaardvark.com</string>
+
+    <string name="dismiss">忽略</string>
+    <string name="remove">移除</string>
+    <string name="chat_new">新对话</string>
+    <string name="chat_delete">删除对话</string>
+    <string name="chat_delete_body">要删除机器上的这个对话及其消息吗？</string>
+    <string name="chat_stream_gap">这条回复生成期间连接中断；回复完成后会显示完整文本。</string>
+    <string name="chat_stopped">已停止。</string>
+    <string name="approval_answered_approved">已批准。</string>
+    <string name="approval_answered_always">已批准；此工具今后运行时不再询问。</string>
+    <string name="approval_answered_rejected">已拒绝。</string>
+    <string name="strong_auth_title">确认是您本人</string>
+    <string name="strong_auth_unavailable">此项审批需要这部手机设有屏幕锁定（指纹、面部、PIN 码、图案或密码）。请在系统设置中设置，或在机器上批准。未发送任何内容。</string>
+    <string name="strong_auth_failed">未确认。未发送任何内容。</string>
+    <string name="socket_refused_no_key">此机器拒绝了实时连接：实时更新、流式回复和审批卡片需要在此填写它的 API 密钥。</string>
+    <string name="socket_refused_with_key">即使使用已保存的密钥，此机器仍拒绝了实时连接。请在“机器详情”中检查密钥。</string>
+    <string name="socket_reconnecting">正在重新连接机器…</string>
+    <string name="socket_lost">与机器的实时连接已断开。</string>
+    <string name="approvals_history_web">已处理的发布内容列在 Web 界面的“审批”页面中。</string>
+
+    <string name="channel_jobs">任务</string>
+    <string name="channel_approvals">审批</string>
+    <string name="channel_agent">智能体需要您处理</string>
+    <string name="channel_status">机器状态</string>
+    <string name="channel_follow">跟踪的任务</string>
+    <string name="notify_job_done">已完成：%1$s</string>
+    <string name="notify_job_failed">失败：%1$s</string>
+    <string name="notify_kind_video">视频</string>
+    <string name="notify_kind_music_video">音乐视频</string>
+    <string name="notify_kind_training">训练</string>
+    <string name="notify_kind_outreach">外联</string>
+    <string name="notify_kind_job">任务</string>
+    <plurals name="notify_approvals">
+        <item quantity="other">有 %1$d 项等待您的审批</item>
+    </plurals>
+    <string name="notify_agent_problem">智能体需要您处理</string>
+    <string name="notify_stopped_checking">已停止检查 %1$s</string>
+    <string name="notify_stopped_checking_body">它已数小时没有响应。请在家庭网络中打开应用以重新检查。</string>
+    <string name="notify_following">正在跟踪：%1$s</string>
+    <string name="notify_stop_following">停止跟踪</string>
+    <string name="jobs_all_kinds">全部</string>
+    <string name="jobs_follow">在后台跟踪</string>
+    <string name="jobs_follow_help">保持连接，并在通知中显示此任务的进度，直到任务结束（在 Android 15 上每天最多六小时）。</string>
+    <string name="jobs_detail_items">Items</string>
+    <string name="jobs_detail_items_done">%1$d of %2$d done</string>
+    <string name="jobs_detail_items_failed">%1$d failed</string>
+    <string name="jobs_detail_stage">Stage</string>
+    <string name="jobs_detail_place_in_line">Place in line</string>
+    <string name="jobs_detail_elapsed">Running for</string>
+    <string name="jobs_detail_copy">Copy details</string>
+    <string name="gpu_tier">质量档位：%1$s</string>
+    <string name="gpu_models_loaded">监测的模型：%1$d</string>
+    <string name="health_title">服务</string>
+    <string name="notifications">通知</string>
+    <string name="notifications_allow">允许通知</string>
+    <string name="notifications_blocked">系统设置中已关闭此应用的通知。</string>
+    <string name="notifications_system_settings">系统通知设置</string>
+    <string name="notify_jobs_setting">任务完成或失败</string>
+    <string name="notify_jobs_all">所有任务</string>
+    <string name="notify_jobs_failures_long">失败任务及运行 5 分钟以上的任务</string>
+    <string name="notify_jobs_none">无</string>
+    <string name="notify_jobs_grouped">每台机器的完成任务合并为一个通知并显示计数</string>
+    <string name="quiet_hours">静音时段</string>
+    <string name="quiet_hours_from">从 %1$s 开始</string>
+    <string name="quiet_hours_until">到 %1$s 结束</string>
+    <string name="quiet_hours_silent">静默通知（无声音或振动）</string>
+    <string name="quiet_hours_suppress">不发送通知</string>
+    <string name="quiet_hours_help">基于手机时钟。上传和关注的任务仍会显示进度。</string>
+    <string name="failure_comfyui_not_running">ComfyUI 未运行</string>
+    <string name="failure_render_refused">渲染请求被拒绝</string>
+    <string name="failure_gpu_memory">GPU 显存不足</string>
+    <string name="jobs_dismiss_all">全部清除 (%1$d)</string>
+    <string name="jobs_dismissed">在此手机上隐藏：%1$d</string>
+    <string name="job_kind_3d">3D model</string>
+    <string name="jobs_starting">Starting</string>
+    <string name="jobs_waiting_gpu">Waiting for the GPU</string>
+    <string name="jobs_waiting_gpu_held">Waiting for the GPU (another render is running)</string>
+    <string name="notify_approvals_setting">有内容等待审批</string>
+    <string name="notify_agent_setting">智能体需要您处理</string>
+    <string name="poll_interval">后台检查间隔</string>
+    <plurals name="poll_minutes">
+        <item quantity="other">%1$d 分钟</item>
+    </plurals>
+    <plurals name="poll_hours">
+        <item quantity="other">%1$d 小时</item>
+    </plurals>
+    <string name="poll_help">只在有网络时检查，电量低时不检查，离开家庭网络时暂停。机器数小时没有响应后将不再检查，直到您打开应用。</string>
+
+    <!-- Documents, projects and the outputs gallery -->
+    <string name="channel_transfers">上传</string>
+    <string name="search">搜索</string>
+    <string name="search_no_results">没有匹配项。</string>
+    <string name="share">分享</string>
+    <string name="save_to_phone">保存到手机</string>
+    <string name="saved_to">已将 %1$s 保存到 %2$s</string>
+    <string name="no_app_to_open">此手机上没有应用可以打开此文件。请将它保存到手机或分享出去。</string>
+    <string name="live_repo_read_only">机器上的只读代码；在 Web 界面中打开</string>
+    <string name="files_more_in_web">新建文件夹、重命名、移动和批量导入：请在 Web 界面中打开“文件”页面</string>
+    <string name="media_more_in_web">重新生成和调整：请在 Web 界面中打开“媒体”页面</string>
+    <string name="project_more_in_web">任务、网站、规则和视频：请在 Web 界面中打开</string>
+    <string name="gallery_empty">此机器上还没有图片、视频或声音。</string>
+
+    <!-- Share to Guaardvark -->
+    <string name="share_target_label">Guaardvark</string>
+    <string name="share_title">发送到 Guaardvark</string>
+    <string name="share_nothing">分享的内容中没有 Guaardvark 可以接收的。</string>
+    <string name="share_no_machine">请先添加机器；分享的内容会发送到您的某台机器。</string>
+    <string name="share_machine">机器</string>
+    <string name="share_destination">发送到</string>
+    <string name="share_new_chat">新对话</string>
+    <string name="share_existing_chat">或最近的对话</string>
+    <string name="share_documents_project">或某个项目的文档</string>
+    <string name="share_chat_help">对话打开时，文本已填入消息框，图片已附上；由您来发送。其他文件会像在 Web 界面中一样上传到对话。</string>
+    <string name="share_documents_help">文件会上传到机器并在那里建立索引。进度显示在通知中。</string>
+    <string name="share_documents_help_text">文件会上传到机器并在那里建立索引；文本会保存为 .txt 文档。进度显示在通知中。</string>
+    <string name="share_too_large">%1$s 的大小为 %2$s；机器最大接受 100 MB 的文件。</string>
+    <string name="share_send">发送</string>
+    <string name="share_sending_to">正在发送到 %1$s…</string>
+    <plurals name="share_files">
+        <item quantity="other">%1$d 个文件</item>
+    </plurals>
+    <string name="share_uploading_start">正在上传到您的机器…</string>
+    <string name="share_uploading">正在上传第 %1$d 个，共 %2$d 个</string>
+    <plurals name="share_uploaded">
+        <item quantity="other">已将 %1$d 个文件上传到 %2$s</item>
+    </plurals>
+    <plurals name="share_upload_failed">
+        <item quantity="other">已将 %2$d 个文件中的 %1$d 个上传到 %3$s</item>
+    </plurals>
+    <string name="home_empty_title">这里还没有内容</string>
+    <string name="home_empty_body">您的机器生成和正在处理的内容会显示在这里。</string>
+    <string name="home_away_title">%1$s 没有响应</string>
+    <string name="home_away_body">请检查它是否已开机、Guaardvark 是否正在运行，以及此手机是否在同一家庭网络中。</string>
+    <string name="home_no_machine_title">在手机上使用您的 Guaardvark</string>
+    <string name="home_no_machine_body">Guaardvark 运行在您自己的电脑上。此应用是它的遥控器：与它的模型对话，开始生成图片、视频和音乐，并跟踪任务。模型和您的文件都留在那台电脑上。</string>
+    <string name="chat_reasoning_done">推理</string>
+    <string name="voice_help_push">说话时按住麦克风；松开即发送。</string>
+    <string name="voice_help_toggle">点按后说话，停顿时自动发送。每条消息发送后麦克风会关闭。</string>
+    <string name="voice_help_handsfree">点按一次后开始说话；每次停顿都会发送一条消息，直到您再次点按。</string>
+    <string name="welcome_get_body">还没有 Guaardvark？它免费、开源，安装在您自己的电脑上。</string>
+    <string name="welcome_get_link">前往 guaardvark.com 获取</string>
+    <string name="time_now">刚刚</string>
+    <!-- %1$s: when the copy was saved, relative ("5 minutes ago"). -->
+    <string name="saved_copy">已保存的副本 · %1$s</string>
+    <string name="create_title">创建</string>
+    <string name="create_chat">对话</string>
+    <string name="create_image">图像</string>
+    <string name="create_video">视频</string>
+    <string name="create_song">歌曲</string>
+    <string name="create_plan">计划</string>
+    <string name="create_document">文档</string>
+    <string name="create_prefill_image">"生成一张图像："</string>
+    <string name="create_prefill_video">"生成一段视频："</string>
+    <string name="create_prefill_song">"创作一首歌曲，主题是："</string>
+    <string name="create_prefill_document">"撰写一篇文档，主题是："</string>
+    <string name="bar_home">主页</string>
+    <string name="bar_chat">对话</string>
+    <string name="bar_media">媒体</string>
+    <string name="bar_activity">活动</string>
+    <!-- Create: the Plus button's Image, Video and Song screens, and Media actions. -->
+    <string name="create_generate">生成</string>
+    <string name="create_options">选项</string>
+    <string name="create_prompt_image">描述图像</string>
+    <string name="create_prompt_images">每行一条提示词</string>
+    <string name="create_prompt_video">描述视频</string>
+    <string name="create_prompt_motion">描述动作（可选）</string>
+    <string name="create_prompt_music">描述歌曲</string>
+    <string name="create_prompt_fx">描述声音</string>
+    <string name="create_prompt_speech">要朗读的文本</string>
+    <string name="create_per_line">每行一条</string>
+    <string name="create_will_make">将生成 %1$d 个</string>
+    <string name="create_model">模型</string>
+    <string name="create_model_auto">自动</string>
+    <string name="create_model_auto_is">“自动”使用 %1$s 渲染</string>
+    <string name="create_model_active">机器当前使用的模型</string>
+    <string name="create_not_installed">未安装</string>
+    <string name="create_install_needed">%1$s 未安装。请在 Web 界面的“管理模型”中安装；生成时绝不会下载模型。</string>
+    <string name="create_open_manage_models">打开“管理模型”</string>
+    <string name="create_start_plugin">启动 %1$s</string>
+    <string name="create_starting">正在启动…</string>
+    <string name="create_style">风格</string>
+    <string name="create_content_type">内容类型</string>
+    <string name="create_content_auto">自动检测</string>
+    <string name="create_copies">每条提示词的图像数</string>
+    <string name="create_look">外观与质感</string>
+    <string name="create_negative">负向提示词</string>
+    <string name="create_seed">种子（留空则随机）</string>
+    <string name="create_auto_enhance">增强提示词</string>
+    <string name="create_enhance_anatomy">人体结构</string>
+    <string name="create_enhance_faces">面部</string>
+    <string name="create_enhance_hands">手部</string>
+    <string name="create_defaults_note">尺寸、步数和引导强度采用所选模型在机器上的默认值。</string>
+    <string name="create_video_defaults_note">时长、帧率、尺寸和步数采用模型针对此机器显卡的原生默认值。</string>
+    <string name="create_camera">相机</string>
+    <string name="create_photos">照片</string>
+    <string name="create_start_frame">起始图像</string>
+    <string name="create_uploading">正在上传…</string>
+    <string name="create_remove">移除</string>
+    <string name="create_queue">队列</string>
+    <string name="create_cancel">取消</string>
+    <string name="create_open_media">在“媒体”中打开</string>
+    <string name="create_open_activity">活动</string>
+    <string name="create_status_queued">已排队</string>
+    <string name="create_status_running">进行中</string>
+    <string name="create_status_done">已完成</string>
+    <string name="create_status_failed">失败</string>
+    <string name="create_status_cancelled">已取消</string>
+    <string name="create_sound_music">音乐</string>
+    <string name="create_sound_fx">音效</string>
+    <string name="create_sound_speech">语音朗读</string>
+    <string name="create_instrumental">纯音乐</string>
+    <string name="create_lyrics">歌词</string>
+    <string name="create_seconds">%1$d 秒</string>
+    <string name="create_duration">时长：%1$d 秒</string>
+    <string name="create_voice">语音</string>
+    <string name="create_voice_default">自动</string>
+    <string name="create_clone_voice">克隆声音（在 Web 界面中，须经同意）</string>
+    <string name="create_arrange">编曲</string>
+    <string name="create_arranging">正在编曲…</string>
+    <string name="create_arrangement">编曲：先编辑，再点“生成”进行渲染。</string>
+    <string name="create_caption">描述</string>
+    <string name="create_service_stopped">Audio Foundry 未运行。</string>
+    <string name="create_enhance_video">增强提示词</string>
+    <string name="media_upscale">超分辨率</string>
+    <string name="media_make_video">生成视频</string>
+    <string name="media_details">详情</string>
+    <string name="media_rotate">旋转屏幕</string>
+    <string name="media_share_with_prompt">连同提示词一起分享</string>
+    <string name="media_copy_prompt">复制提示词</string>
+    <string name="media_selected">已选择 %1$d 项</string>
+    <string name="media_play">播放</string>
+    <string name="media_pause">暂停</string>
+    <string name="media_back_10">后退 10 秒</string>
+    <string name="media_forward_10">前进 10 秒</string>
+    <string name="media_speed">速度</string>
+    <string name="media_repeat">循环</string>
+    <string name="media_sound">声音</string>
+    <string name="media_position">播放位置</string>
+    <string name="support_title">支持 Guaardvark</string>
+    <string name="support_body">Guaardvark 是开源项目，由一位开发者编写。在 Google Play 上评分或在 GitHub 上点星，都能帮助更多人发现它；GitHub 上的项目页面列出了支持这项工作的方式。</string>
+    <string name="support_star">在 GitHub 上点星</string>
+    <string name="support_rate">在 Google Play 上评分</string>
+    <string name="support_share">告诉朋友</string>
+    <string name="support_share_text">Guaardvark 在你自己的电脑上运行 AI 聊天、图片、视频和音乐，手机应用就是它的遥控器。%1$s</string>
+    <string name="upscale_title">超分辨率：%1$s</string>
+    <string name="upscale_model_default">插件默认</string>
+    <string name="upscale_no_model">未安装超分辨率模型。请在 Web 界面的“管理超分辨率模型”中安装。</string>
+    <string name="upscale_done">超分辨率已完成：%1$s</string>
+    <string name="upscale_queued">超分辨率任务已排队。它在机器上运行；可在“超分辨率”页面跟踪。</string>
+    <string name="upscale_open_page">打开“超分辨率”</string>
+    <string name="upscale_saved">已保存到手机。</string>
+    <string name="queue_saved">机器不在线。内容已保存，机器响应后会发送；请查看“活动”。</string>
+    <string name="queue_send_unknown">没有收到响应。机器可能已经开始处理；重试前请先查看“活动”。</string>
+    <string name="queue_title">等待发送</string>
+    <string name="queue_waiting">正在等待机器</string>
+    <string name="queue_sending">正在发送</string>
+    <string name="queue_sent">已发送</string>
+    <string name="queue_unknown">无法确定机器是否已收到。再次发送可能会生成两次。</string>
+    <string name="queue_failed">机器拒绝了：%1$s</string>
+    <string name="queue_cancel">取消</string>
+    <string name="queue_send_again">再次发送</string>
+    <string name="queue_discard">丢弃</string>
+    <string name="storage">存储</string>
+    <string name="storage_images">图片</string>
+    <string name="storage_media">视频和音频</string>
+    <string name="storage_files">已下载的文件</string>
+    <string name="storage_lists">已保存的列表</string>
+    <string name="storage_total">总计</string>
+    <string name="storage_limit">缓存文件上限</string>
+    <string name="storage_limit_restart">新的上限在应用下次启动时生效。</string>
+    <string name="storage_help">已保存的副本留在此手机上应用的私有存储中，不会被备份。图片和下载的上限按每台机器计算；视频和音频共用一个上限。</string>
+    <string name="storage_clear">清除</string>
+    <string name="storage_clear_confirm">要移除所有机器的缓存图片、视频、音频、下载内容和已保存的列表吗？已保存的对话和排队中的内容会保留。</string>
+
+    <!-- Voice -->
+    <string name="channel_voice">语音</string>
+    <string name="voice_mic">麦克风</string>
+    <string name="voice_not_connected">语音需要与机器的实时连接，而现在尚未连接。</string>
+    <string name="voice_nothing_heard">这段录音中没有听到任何内容。</string>
+    <string name="voice_timed_out">机器没有返回转写文本。</string>
+    <string name="voice_playback_failed">无法播放回复。</string>
+    <string name="voice_mic_denied">Guaardvark 的麦克风权限已关闭。请在手机设置中允许，然后重试。</string>
+    <string name="voice_mic_rationale">只有在麦克风按钮开启时，Guaardvark 才会使用麦克风。您说的话会发送到您的机器，由机器转成文字；手机上不做转写，也不保留任何内容。</string>
+    <string name="voice_mic_allow">允许使用麦克风</string>
+    <string name="voice_mic_open_settings">打开设置</string>
+    <string name="voice_listening_title">正在聆听</string>
+    <string name="voice_listening_text">免提语音已开启。每次停顿都会发送一条消息。</string>
+    <string name="voice_stop">停止</string>
+    <string name="voice_phase_off">麦克风已关闭</string>
+    <string name="voice_phase_listening">正在聆听</string>
+    <string name="voice_phase_hearing">正在听您说话</string>
+    <string name="voice_phase_transcribing">正在机器上将语音转成文字</string>
+    <string name="voice_phase_waiting">正在等待回复</string>
+    <string name="voice_phase_speaking">正在朗读回复</string>
+    <string name="voice_keep_listening">屏幕关闭时继续聆听</string>
+    <string name="voice_keep_listening_help">屏幕关闭或切换应用时，免提会继续运行，并显示一条可用来停止它的通知。关闭时：离开应用后麦克风即停止。</string>
+    <string name="voice_barge_in">说话打断回复</string>
+    <string name="voice_barge_in_help">说话声音明显大于回复时，回复会停止并开始聆听。</string>
+    <string name="voice_silence_threshold">语音音量</string>
+    <string name="voice_silence_threshold_help">高于这条线的声音算作语音。条形显示麦克风当前的音量。</string>
+    <string name="voice_silence_timeout">结束一条消息的停顿：%1$.1f 秒</string>
+    <string name="voice_max_segment">消息最长：%1$d 秒</string>
+    <string name="voice_speech_model">语音识别模型</string>
+    <string name="voice_default_voice">机器默认</string>
+    <string name="voice_status_unknown">尚未检查</string>
+    <string name="voice_hold_hint">按住说话</string>
+
+    <!-- Quick-settings tiles and the home-screen widget -->
+    <string name="shortcut_new_chat">新对话</string>
+    <string name="shortcut_voice">语音</string>
+    <string name="shortcut_create">创建</string>
+    <string name="shortcut_no_machine">添加机器</string>
+    <string name="widget_description">在当前机器上使用“新对话”“语音”和“创建”</string>
+
+    <!-- App lock -->
+    <string name="app_lock">应用锁</string>
+    <string name="app_lock_setting">打开应用时要求验证指纹、面部或屏幕锁定</string>
+    <string name="app_lock_help">与审批相互独立：运行代码的工具、计划步骤和其他确认仍然每次都会询问。</string>
+    <string name="app_lock_after">何时再次验证</string>
+    <string name="app_lock_immediately">每次应用离开屏幕时</string>
+    <plurals name="app_lock_seconds">
+        <item quantity="other">离开 %d 秒后</item>
+    </plurals>
+    <plurals name="app_lock_minutes">
+        <item quantity="other">离开 %d 分钟后</item>
+    </plurals>
+    <string name="app_lock_title">Guaardvark 已锁定</string>
+    <string name="app_lock_subtitle">解锁以打开应用</string>
+    <string name="app_lock_unlock">解锁</string>
+    <string name="app_lock_no_screen_lock">此手机现在没有屏幕锁定，应用锁无法要求验证。请在系统设置中设置屏幕锁定后再使用应用锁。</string>
+    <string name="app_lock_open_anyway">打开</string>
+    <string name="app_lock_needs_screen_lock">应用锁需要这部手机设有屏幕锁定（指纹、面部、PIN 码、图案或密码）。请先在系统设置中设置。</string>
+    <!-- Notes: the web UI's delete dialog promises Ctrl+Z, which the phone has not. -->
+    <string name="notes_delete_confirm">删除“%1$s”？</string>
+    <string name="notes_reopen">重新打开</string>
+    <string name="back">返回</string>
+    <!-- Spoken for a top tab whose tool has no native screen yet. -->
+    <string name="tab_opens_web">将打开 Web 界面</string>
+    <!-- Chat's message box. -->
+    <string name="chat_hint">消息</string>
+    <string name="chat_attach_photo">照片</string>
+    <string name="chat_attach_file">文件</string>
+    <!-- Jobs: the newest jobs in every state, and the machine's older record. -->
+    <string name="jobs_recent">最近</string>
+    <string name="jobs_history">历史</string>
+    <!-- Spoken for the Activity button when work is under way: its name, then the count. -->
+    <plurals name="bar_running">
+        <item quantity="other">%1$s，%2$d 个任务正在运行</item>
+    </plurals>
+    <string name="demo_machine_name">演示机器</string>
+    <string name="demo_try">试用演示</string>
+    <string name="demo_leave">退出演示</string>
+    <string name="demo_label">演示</string>
+    <string name="demo_bar_text">此手机上的示例数据。不会发送任何内容。</string>
+    <string name="demo_bar_leave">退出</string>
+    <string name="demo_address">此手机上的示例数据</string>
+    <string name="demo_settings_title">演示</string>
+    <string name="demo_settings_body">用保存在此手机上的示例图片、对话和任务四处看看。演示不使用网络，也不使用任何机器。退出后会移除它显示过的全部内容。</string>
+    <string name="demo_detail_body">这不是一台真实的机器。它的对话、图片、任务和数字都是随应用附带的示例，您在这里做的任何操作都不会离开手机。回复和渲染也是示例：没有模型在运行。</string>
+    <string name="demo_voice_title">语音需要您自己的机器</string>
+    <string name="demo_voice_body">您说的话由您机器上的模型转写、回答并朗读出来。演示中没有模型，所以这里没有可以对话的对象。</string>
+    <string name="demo_web_title">演示中不可用</string>
+    <string name="demo_web_body">此页面属于您自己的机器所提供的 Web 界面。添加您的机器后即可打开。</string>
+    <string name="web_paired_title">请在机器上打开</string>
+    <string name="web_paired_body">此页面属于 %1$s 提供的网页界面。这部手机通过二维码配对，经由 Remote Access 连接，而 Remote Access 目前还不传输网页界面。请在 %1$s 上的浏览器中打开此页面。</string>
+    <!-- Pairing by QR code (the machine's Remote Access page) -->
+    <string name="pair_offer">如果您的机器装有 Remote Access（远程访问），请扫描其 Remote Access 页面上的 QR 码来配对此手机。之后手机在家中可用，配合 Tailscale 在外出时也可用。</string>
+    <string name="pair_scan">扫描机器上的 QR 码</string>
+    <string name="pair_or_type">或输入地址</string>
+    <string name="pair_scan_intro">在您的机器上打开 Remote Access，按下 Show QR code（显示 QR 码）。然后将此手机对准该 QR 码。</string>
+    <string name="pair_camera_reason">Guaardvark 只在此界面使用相机，用来读取您机器上的 QR 码。画面在手机上读取，不会保存，也不会发送到任何地方。</string>
+    <string name="pair_camera_allow">允许使用相机</string>
+    <string name="pair_camera_refused">Guaardvark 的相机权限已关闭。请在手机设置中允许，或改为输入机器的地址。</string>
+    <string name="pair_type_instead">改为输入地址</string>
+    <string name="pair_not_a_code">这不是 Guaardvark 配对码。请扫描您机器的 Remote Access 页面上的 QR 码。</string>
+    <string name="pair_newer_version">此配对码由更新版本的 Guaardvark 生成。请更新应用后再次扫描。</string>
+    <string name="pair_no_address">此配对码中没有这部手机可用的地址。请在机器上显示新的配对码，然后扫描新码。</string>
+    <string name="pair_away_adding">正在添加外出时使用的地址…</string>
+    <string name="pair_away_no_machine">此二维码用于给这部手机已配对的电脑添加外出时使用的地址，而这部手机尚未与那台电脑配对。请改为扫描那台电脑 Remote Access 页面上的配对二维码。</string>
+    <string name="pair_away_not_proven">此二维码中的地址未能证明它是你的电脑，因此没有添加。请在电脑上打开 Remote Access，并扫描它自己屏幕上的二维码。</string>
+    <string name="pair_working">正在配对…</string>
+    <string name="pair_working_with">正在与 %1$s 配对…</string>
+    <string name="pair_scan_again">重新扫描</string>
+    <string name="pair_title">已配对的手机</string>
+    <string name="pair_paired_line">已通过 QR 码配对</string>
+    <string name="pair_paired_body">此手机已通过 QR 码配对，在机器上有自己的密钥。机器将它列在 Remote Access 下，可在那里撤销。</string>
+    <string name="pair_remove_body">要从此手机移除 %1$s 吗？应用会通知机器结束此手机的配对。要再次使用，请扫描新的 QR 码。</string>
+    <string name="pair_away_title">Away from home（外出使用）</string>
+    <string name="pair_away_not_set_up">%1$s 目前只设置为在家庭网络中使用。要在外出时使用，请在它的 Remote Access 页面上完成“Away from home”；此手机会自动获取这一更改。</string>
+    <string name="pair_away_install">外出时，此手机通过 Tailscale 连接机器。请安装 Tailscale 应用，并用机器上使用的账号登录。</string>
+    <string name="pair_away_connect">此手机上的 Tailscale 未连接。请打开并开启它，以便在外出时连接机器。</string>
+    <string name="pair_away_ready">Tailscale 已连接。此手机在家中和外出时都能连接机器。</string>
+    <string name="pair_get_tailscale">获取 Tailscale</string>
+    <string name="error_untrusted">此地址有响应，但对方未能证明它是您的机器，因此没有向它发送任何内容。如果机器重新设置过，请再次扫描其 Remote Access 页面上的 QR 码。</string>
+    <string name="pair_scan_again_title">重新扫描以继续使用此机器</string>
+    <string name="pair_scan_again_body">此手机是在家庭网络连接加密之前配对的，机器已不再以旧方式响应。请在机器上打开 Remote Access，按下 Show QR code，然后在此扫描。之后即可移除此条目。</string>
+    <string name="pair_confirm_title">要将此手机与 %1$s 配对吗？</string>
+    <string name="pair_confirm_title_unnamed">要将此手机与这台机器配对吗？</string>
+    <string name="pair_confirm_body">此手机上打开了一个配对码。只有当它是您亲自从自己机器的 Remote Access 页面扫描的，才应配对：应用将连接那台机器并显示它发送的内容。在您按下“配对”之前不会发送任何内容。</string>
+    <string name="pair_confirm_addresses">将连接到：</string>
+    <string name="pair_confirm_pair">配对</string>
+    <string name="pair_confirm_nothing">没有可用的配对码。请扫描您机器上的 QR 码。</string>
+    <string name="pair_open_tailscale">打开 Tailscale</string>
+    <!-- A swarm with no agent running. -->
+    <string name="swarm_free">空闲</string>
+    <string name="connections_remove_confirm">移除“%1$s”及其保存的凭据？</string>
+    <string name="connections_copy_link">复制链接</string>
+    <plurals name="connections_held">
+        <item quantity="other">%d 条发布等待批准</item>
+    </plurals>
+    <string name="system_restart_confirm">重启 %1$s 上的服务？正在渲染或运行的任务会停止，机器恢复后应用会重新连接。</string>
+    <!-- The Infographic screen's link to what stays in the web UI. -->
+    <string name="infographic_more_in_web">定时生成或以 zip 下载整批：在网页界面中打开信息图页面</string>
+    <string name="editor_upload">从此手机上传</string>
+    <string name="code_local_tab">此标签页保存在机器上的浏览器中，只能在那里保存。</string>
+    <string name="settings_access_signed_in_phone">此手机拥有 %1$s 的密钥，可以执行受保护的操作。密钥仅加密保存在此手机上。</string>
+    <!-- Bulk Import: the web page says "this computer"; on the phone the files come from the phone. -->
+    <string name="bulk_phone_note">以副本形式从此手机上传；原始文件仍保留在手机上。</string>
+    <string name="bulk_from_phone">来自此手机，以副本形式上传</string>
+    <string name="bulk_from_phone_folder">来自 %1$s（此手机）</string>
+    <plurals name="bulk_from_phone_files">
+        <item quantity="other">来自 %1$d 个文件（此手机）</item>
+    </plurals>
+    <string name="bulk_phone_big">这是一次从手机进行的大型导入。如果此文件夹也在 Guaardvark 机器上，请改在那里选择：导入会在后台运行，并且可以移动而不是复制。</string>
+    <string name="bulk_keep_open">请保持此屏幕打开直到上传完成；离开后，上传会在当前文件传完后停止。</string>
+    <!-- Machine Settings: what the web page keeps per browser, and the app's own counterparts. -->
+    <string name="settings_browser_only">主题、语言、导航和提示由每个浏览器为网页界面单独保存。此应用有自己的设置。</string>
+    <string name="settings_open_app_settings">应用设置</string>
+    <string name="settings_voice_on_phone">语音聊天及其设置按设备分别保存。在此手机上，它们位于语音工具中。</string>
+    <string name="settings_new_key_body">仅显示一次。此手机已为这台机器保存了它。请将它粘贴到任何需要使用此安装的其他设备或浏览器中；脚本会通过 X-API-Key 请求头发送它。</string>
+    <string name="settings_phone_key">此手机用于这台机器的密钥</string>
+</resources>

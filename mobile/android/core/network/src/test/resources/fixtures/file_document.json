@@ -1,0 +1,43 @@
+{
+  "success": true,
+  "timestamp": "2026-10-31T10:00:00.000000",
+  "status_code": 200,
+  "message": "Operation completed successfully",
+  "data": {
+    "id": 21,
+    "filename": "q3.docx",
+    "path": "Reports/q3.docx",
+    "type": "docx",
+    "index_status": "ERROR",
+    "indexed_at": null,
+    "error_message": "No text could be extracted",
+    "content": null,
+    "is_code_file": false,
+    "size": 50000,
+    "metadata": {},
+    "content_category": null,
+    "relevance_score": null,
+    "summary": null,
+    "rag_context": null,
+    "folder_id": 3,
+    "folder": {
+      "id": 3,
+      "name": "Reports",
+      "path": "Reports"
+    },
+    "client_id": null,
+    "client": null,
+    "project_id": 2,
+    "project": {
+      "id": 2,
+      "name": "Website relaunch"
+    },
+    "website_id": null,
+    "website": null,
+    "tags": [],
+    "notes": null,
+    "indexing_job_id": null,
+    "uploaded_at": "2026-10-30T11:00:00",
+    "updated_at": "2026-10-30T12:00:00"
+  }
+}

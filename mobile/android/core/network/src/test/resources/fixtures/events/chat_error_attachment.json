@@ -1,0 +1,5 @@
+{
+ "error": "Attachment is 9.1 MB; the limit is 8 MB. Resize the image and try again.",
+ "code": "attachment_too_large",
+ "session_id": "s1"
+}

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Cleartext is permitted because a machine on the home network is reached at
+  http://<address>:5000. This file cannot express address ranges; the app
+  enforces the home-network ranges on the connected address in code
+  (core/network HomeNetworkDns and HomeNetworkSocketFactory, and the WebView's
+  request check). https uses the system trust store only.
+-->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

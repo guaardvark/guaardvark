@@ -1,0 +1,5 @@
+{"success": true, "status_code": 200, "data": {"models": [
+  {"id": "wan22-ti2v-5b", "name": "Wan 2.2 TI2V 5B", "description": "Text or image to video", "type": "wan", "size_gb": 10, "vram_mb": 12000, "is_downloaded": true, "is_ready": true, "missing_files": [], "requires": ["wan-vae"], "install_size_gb": 0, "capabilities": {"modes": ["t2v", "i2v"], "supports_t2v": true, "supports_i2v": true, "audio_out": false}, "tier_defaults": {}, "active": true},
+  {"id": "ltx2", "name": "LTX-2", "description": "Text to video with sound", "type": "ltx", "size_gb": 20, "vram_mb": 24000, "is_downloaded": false, "is_ready": false, "missing_files": ["ltx2.safetensors"], "requires": [], "install_size_gb": 20, "capabilities": {"modes": ["t2v"], "supports_t2v": true, "supports_i2v": false, "audio_out": true}, "tier_defaults": {}, "active": false},
+  {"id": "wan-vae", "name": "Wan VAE", "description": "Companion", "type": "vae", "size_gb": 0.3, "vram_mb": 0, "is_downloaded": true, "is_ready": true, "missing_files": [], "requires": [], "install_size_gb": 0, "capabilities": {}, "tier_defaults": {}, "active": false}],
+ "active_t2v": "wan22-ti2v-5b", "active_i2v": "wan22-ti2v-5b"}}

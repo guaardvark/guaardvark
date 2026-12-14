@@ -1,0 +1,24 @@
+{
+ "status": "success",
+ "message": "All LLM processes terminated; web access turned off",
+ "web_access": {
+  "allow_web_search": false,
+  "agent_browser": {
+   "task_stopped": true,
+   "browser_closed": 1
+  }
+ },
+ "killed_processes": [
+  {
+   "pid": 4242,
+   "type": "ollama_generate",
+   "duration": 12.3
+  }
+ ],
+ "failed_processes": [],
+ "total_killed": 1,
+ "total_failed": 0,
+ "before_status": {},
+ "after_status": {},
+ "timestamp": "2026-10-29T12:00:00"
+}

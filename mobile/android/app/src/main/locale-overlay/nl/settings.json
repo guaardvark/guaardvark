@@ -1,0 +1,9 @@
+{
+  "chatPanel": {
+    "modelCodeNetwork": "+ Code die het uitvoert",
+    "modelCodeNetworkNeedsWeb": "Schakel eerst Web-toegang in. Deze optie zorgt ervoor dat de code die de assistent uitvoert ook het internet kan gebruiken, en gaat uit wanneer Web-toegang wordt uitgeschakeld.",
+    "modelCodeNetworkTooltip": "Onderdeel van Web-toegang: zorgt ervoor dat de Python- en JavaScript-code die de assistent schrijft en uitvoert, ook het internet kan bereiken. Uit: de code wordt uitgevoerd zonder netwerk, dus kan het niets buiten deze machine verzenden. Het uitschakelen van Web-toegang schakelt dit ook uit.",
+    "webAccess": "Webtoegang",
+    "webAccessTooltip": "Zorgt ervoor dat web-, browser- en adres-tools het internet kunnen bereiken. De code die de assistent uitvoert krijgt pas toegang tot het internet als de optie ernaast ook aan staat."
+  }
+}

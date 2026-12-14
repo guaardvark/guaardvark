@@ -1,0 +1,8 @@
+{
+ "job_id": "img_batch_7",
+ "progress": 35,
+ "message": "Rendering 7 of 20",
+ "status": "processing",
+ "process_type": "image_generation",
+ "timestamp": "2026-10-29T12:00:00"
+}

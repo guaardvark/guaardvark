@@ -1,0 +1,10 @@
+{
+ "tool": "search_documents",
+ "result": {
+  "success": true,
+  "output": "[1] invoice.pdf p.2: Total due 120 EUR",
+  "error": null
+ },
+ "duration_ms": 42,
+ "session_id": "s1"
+}

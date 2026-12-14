@@ -1,0 +1,144 @@
+package com.guaardvark.mobile.ui.create
+
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import com.guaardvark.mobile.WithWebStrings
+import com.guaardvark.mobile.net.AudioModelsDto
+import com.guaardvark.mobile.net.CreateFailure
+import com.guaardvark.mobile.net.Envelope
+import com.guaardvark.mobile.net.ImageModelsDto
+import com.guaardvark.mobile.net.ImageOptions
+import com.guaardvark.mobile.net.ImagePresetsDto
+import com.guaardvark.mobile.net.SoundKind
+import com.guaardvark.mobile.net.VideoModelsDto
+import com.guaardvark.mobile.net.VideoOptions
+import com.guaardvark.mobile.decode
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** The create screens from fixtures/create (SOURCES.md names each route). */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class CreateScreensTest {
+    @get:Rule val rule = createComposeRule()
+    private val imageModels = decode<Envelope<ImageModelsDto>>("create/image_models.json").data!!
+    private val presets = decode<Envelope<ImagePresetsDto>>("create/image_presets.json").data!!
+    private val videoModels = decode<Envelope<VideoModelsDto>>("create/video_models.json").data!!
+    private val audio = decode<AudioModelsDto>("create/audio_models.json")
+
+    private val imageState = ImageCreateState(
+        models = imageModels.models, unavailable = imageModels.unavailable, autoModel = imageModels.autoModel,
+        styles = presets.styles, presets = presets.presets.values.toList(),
+    )
+
+    @Test fun imagePromptThenGenerate() {
+        var prompt = ""
+        var generated = 0
+        rule.setContent {
+            WithWebStrings {
+                ImageCreateContent(CreateCommon(prompt = "a red roadster at dusk"), imageState,
+                    CommonActions(prompt = { prompt = it }, generate = { generated++ }), {}, {}, CreateNav())
+            }
+        }
+        rule.onNodeWithTag("createPrompt").performTextInput("!")
+        assertTrue(prompt.contains("!") && prompt.contains("red roadster"))
+        rule.onNodeWithTag("createGenerate").assertIsEnabled().performClick()
+        assertEquals(1, generated)
+        rule.onNodeWithTag("createOptions").performClick()
+        rule.onNodeWithText("Auto renders with Z-Image Turbo").assertExists()
+        rule.onNodeWithText("Gated on Hugging Face and this machine has no access.").assertExists()
+        rule.onNodeWithText("Realistic").assertExists()
+    }
+
+    @Test fun imageModelNotInstalledHoldsGenerate() {
+        val s = imageState.copy(options = ImageOptions(model = "sdxl"))
+        assertEquals("sdxl", s.needsInstall!!.id)
+        rule.setContent { WithWebStrings { ImageCreateContent(CreateCommon(prompt = "x"), s, CommonActions(), {}, {}, CreateNav()) } }
+        rule.onNodeWithTag("createGenerate").assertIsNotEnabled()
+        rule.onNodeWithText("Open Manage models").assertExists()
+    }
+
+    @Test fun videoShowsPhotosForAnImageModelAndTheQueue() {
+        val s = VideoCreateState(models = videoModels.models, activeT2v = videoModels.activeT2v, activeI2v = videoModels.activeI2v)
+        assertTrue(s.takesImage)
+        assertNull(s.notReady)
+        assertEquals(listOf("wan22-ti2v-5b", "ltx2"), s.choices.map { it.id })
+        assertEquals(listOf("wan22-ti2v-5b"), s.copy(startImages = listOf(StartImage("a.jpg", 1, false))).choices.map { it.id })
+        assertEquals("ltx2", s.copy(options = VideoOptions(model = "ltx2")).notReady!!.id)
+        assertFalse(s.copy(options = VideoOptions(model = "ltx2")).takesImage)
+        var cameraTaps = 0
+        var generated = 0
+        rule.setContent {
+            WithWebStrings {
+                VideoCreateContent(CreateCommon(prompt = "waves at dusk"), s, CommonActions(generate = { generated++ }), {}, { cameraTaps++ }, {}, {}, CreateNav())
+            }
+        }
+        rule.onNodeWithTag("camera").performClick()
+        rule.onNodeWithTag("photos").assertExists()
+        rule.onNodeWithTag("createGenerate").performClick()
+        assertEquals(1, cameraTaps)
+        assertEquals(1, generated)
+    }
+
+    @Test fun refusalOffersStartAndShowsTheBackendText() {
+        var started: String? = null
+        val f = CreateFailure("ComfyUI is not running.", label = "ComfyUI not running", action = "Start the ComfyUI plugin.", startPlugin = "comfyui")
+        rule.setContent {
+            WithWebStrings {
+                VideoCreateContent(CreateCommon(prompt = "x", failure = f), VideoCreateState(models = videoModels.models), CommonActions(startPlugin = { started = it }),
+                    {}, {}, {}, {}, CreateNav())
+            }
+        }
+        rule.onNodeWithText("ComfyUI is not running.").assertExists()
+        rule.onNodeWithTag("startPlugin").performClick()
+        assertEquals("comfyui", started)
+    }
+
+    @Test fun songKindsLyricsAndArrangeStep() {
+        var kind: SoundKind? = null
+        var arranged = 0
+        val base = SoundCreateState(plugin = audio.plugin, models = audio.models)
+        rule.setContent {
+            WithWebStrings {
+                SoundCreateContent(CreateCommon(prompt = "lofi beat"), base.copy(options = base.options.copy(instrumental = false)),
+                    CommonActions(), SoundActions(kind = { kind = it }, arrange = { arranged++ }), CreateNav())
+            }
+        }
+        rule.onNodeWithTag("lyrics").assertExists()
+        rule.onNodeWithTag("startAudio").assertExists()
+        rule.onNodeWithTag("sound-FX").performClick()
+        assertEquals(SoundKind.FX, kind)
+        // ACE-Step 1.5 plans first; Generate reads "Arrange" until the plan is shown.
+        val ace15 = base.copy(options = base.options.copy(musicModel = "ace-step-1.5"))
+        assertTrue(ace15.ace15)
+        assertEquals("ace-step-1.5", ace15.missing!!.id)
+        assertNull(base.missing)
+        assertTrue(base.copy(options = base.options.copy(musicModel = "minimax-music3-int8")).let { !it.needsService })
+    }
+
+    @Test fun upscaleSourceAndRun() {
+        var ran = 0
+        rule.setContent {
+            WithWebStrings {
+                UpscaleContent(CreateCommon(), UpscaleState(source = UpscaleSource("photo.jpg", documentId = 4), models = listOf("RealESRGAN_x4plus"), modelsLoaded = true, model = "RealESRGAN_x4plus"),
+                    CreateNav(), UpscaleActions(run = { ran++ }))
+            }
+        }
+        rule.onNodeWithText("Upscale photo.jpg").assertExists()
+        rule.onNodeWithTag("upscaleRun").performClick()
+        assertEquals(1, ran)
+        assertTrue(UpscaleSource("clip.mov").video)
+    }
+}

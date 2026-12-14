@@ -1,0 +1,13 @@
+{
+ "status": "success",
+ "system_status": {
+  "cpu_percent": 12.5,
+  "memory_percent": 61.2,
+  "memory_available_gb": 12.4,
+  "disk_percent": 70.1,
+  "disk_free_gb": 250.3,
+  "active_processes": 2,
+  "system_overloaded": false
+ },
+ "timestamp": "2026-10-29T12:00:00"
+}

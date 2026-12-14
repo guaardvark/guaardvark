@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="gx_background">#FF121212</color>
+    <color name="ic_launcher_background">#FF000000</color>
+    <!-- The window before Compose draws: the dark scheme's true black, so launch has no grey flash. -->
+    <color name="gx_window">#FF000000</color>
+    <!-- The brand blue: the accent of notifications. The light scheme's primary here, the dark scheme's in values-night, so it holds contrast on either shade. -->
+    <color name="gx_brand">#FF1565C0</color>
+</resources>

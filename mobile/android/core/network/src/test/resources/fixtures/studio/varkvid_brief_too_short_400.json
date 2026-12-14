@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "BRIEF_TOO_SHORT",
+    "message": "Say what the video is about, in a sentence or two."
+  },
+  "message": "Say what the video is about, in a sentence or two.",
+  "status_code": 400,
+  "success": false,
+  "timestamp": "2026-12-14T00:35:18.161800-05:00"
+}

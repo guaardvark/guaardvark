@@ -1,0 +1,33 @@
+{
+ "response": "Hello there.",
+ "iterations": 1,
+ "steps": [
+  {
+   "iteration": 1,
+   "thoughts": "",
+   "tool_calls": [
+    {
+     "tool_name": "search_documents",
+     "params": {
+      "query": "invoice"
+     },
+     "success": true,
+     "duration_ms": 42,
+     "output_preview": "[1] invoice.pdf p.2: Total due 120 EUR"
+    }
+   ]
+  }
+ ],
+ "session_id": "s1",
+ "request_id": "r1",
+ "token_usage": {
+  "prompt": 10,
+  "completion": 3
+ },
+ "generated_images": [],
+ "thinking": "",
+ "truncated": false,
+ "synthesized": false,
+ "web_search_offer": null,
+ "verified": false
+}

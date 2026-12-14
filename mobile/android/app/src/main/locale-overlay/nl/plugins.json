@@ -1,0 +1,7 @@
+{
+  "card": {
+    "disabledTooltip": "Momenteel uitgeschakeld. Inschakelen start het én zorgt ervoor dat het bij herstarts ingeschakeld blijft.",
+    "off": "Uit",
+    "on": "Aan"
+  }
+}

@@ -1,0 +1,5 @@
+{
+ "id": "task:5",
+ "cancelled": false,
+ "reason": "Cancel transport refused or kind not cancellable"
+}

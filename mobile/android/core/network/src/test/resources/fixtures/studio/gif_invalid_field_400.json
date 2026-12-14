@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "INVALID_FIELD",
+    "message": "fps must be between 4 and 30"
+  },
+  "message": "fps must be between 4 and 30",
+  "status_code": 400,
+  "success": false,
+  "timestamp": "2026-12-14T00:35:18.612902-05:00"
+}

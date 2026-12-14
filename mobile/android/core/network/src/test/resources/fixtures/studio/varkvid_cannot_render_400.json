@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "CANNOT_RENDER",
+    "message": "VarkVid renders with melt, which is not installed here. Install Shotcut or the melt package, or ask for the plan only."
+  },
+  "message": "VarkVid renders with melt, which is not installed here. Install Shotcut or the melt package, or ask for the plan only.",
+  "status_code": 400,
+  "success": false,
+  "timestamp": "2026-12-14T00:35:18.241526-05:00"
+}

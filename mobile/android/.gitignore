@@ -1,0 +1,23 @@
+# Build outputs and caches
+build/
+.gradle/
+.kotlin/
+.cxx/
+captures/
+__pycache__/
+# Machine and signing state: never committed
+local.properties
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pepk
+upload*.properties
+google-services.json
+.env
+.env.*
+# IDE files
+.idea/
+*.iml
+.DS_Store

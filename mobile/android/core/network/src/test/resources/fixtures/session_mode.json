@@ -1,0 +1,8 @@
+{
+ "success": true,
+ "session_id": "s1",
+ "mode": "chat",
+ "plan_mode": false,
+ "plan_mode_available": true,
+ "plan_mode_reason": null
+}

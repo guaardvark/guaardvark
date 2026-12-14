@@ -1,0 +1,562 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Strings only the app needs. Everything the web UI already says comes from its
+  own translations (frontend/src/locales, copied into the build's assets) through
+  com.guaardvark.mobile.i18n.I18n. These are English only for now.
+-->
+<resources>
+    <string name="app_name">Guaardvark</string>
+
+    <string name="machines_title">Machines</string>
+    <string name="machines_empty_title">Aucune machine</string>
+    <string name="machines_empty_body">Ajoutez l\'ordinateur qui exécute Guaardvark sur votre réseau domestique. Cette version se connecte uniquement sur le réseau domestique.</string>
+    <string name="machine_add">Ajouter une machine</string>
+    <string name="machine_check">Vérifier</string>
+    <string name="machine_save">Enregistrer</string>
+    <string name="machine_current">Actuelle</string>
+    <string name="machine_details">Détails de la machine</string>
+    <string name="machine_remove">Supprimer la machine</string>
+    <string name="machine_remove_body">Supprimer %1$s et la clé API enregistrée pour elle de ce téléphone ? Rien ne change sur la machine.</string>
+    <string name="switch_machine">Changer de machine</string>
+    <string name="refresh">Actualiser</string>
+    <string name="rename">Renommer</string>
+    <string name="cancel">Annuler</string>
+    <string name="retry">Réessayer</string>
+
+    <string name="add_intro">Saisissez l\'adresse de l\'ordinateur qui exécute Guaardvark. Son adresse IP sur votre réseau domestique est le meilleur choix (par exemple 192.168.1.20) ; un nom ne fonctionne que si la machine le déclare.</string>
+    <string name="field_address">Adresse</string>
+    <string name="field_address_help">Adresse IP ou nom d\'hôte, éventuellement avec http:// ou https://</string>
+    <string name="field_api_port">Port API</string>
+    <string name="field_ui_port">Port interface web</string>
+    <string name="field_api_key">Clé API (facultatif)</string>
+    <string name="field_api_key_help">Créée dans Paramètres → Accès sur la machine. Stockée chiffrée sur ce téléphone uniquement.</string>
+    <string name="field_name">Nom sur ce téléphone (facultatif)</string>
+    <string name="address_line">Backend %1$s, port de l\'interface web %2$d</string>
+
+    <string name="local_network_reason">Android demande votre accord avant qu\'une application n\'accède aux appareils de votre réseau domestique ; Guaardvark en a besoin pour joindre votre machine.</string>
+    <string name="local_network_refused">Sans l\'autorisation d\'accès au réseau local, cette application ne peut pas joindre votre machine. Accordez-la dans les paramètres système de l\'application.</string>
+    <string name="open_system_settings">Ouvrir les paramètres système</string>
+
+    <string name="status_not_checked">Pas encore vérifiée</string>
+    <string name="status_answers">Répond : version %1$s, %2$d ms</string>
+    <string name="probe_machine">%1$s, Guaardvark %2$s</string>
+    <string name="probe_latency">Réponse en %1$d ms</string>
+    <string name="version_older">Cette machine exécute une version de Guaardvark plus ancienne que celle pour laquelle cette application a été écrite (%1$s). Les écrans natifs peuvent nécessiter une mise à jour de la machine ; chaque page s\'ouvre toujours dans l\'interface web.</string>
+    <string name="gpu_line">GPU : %1$s, %2$.1f sur %3$.1f Go utilisés</string>
+    <string name="gpu_in_use">%1$.1f sur %2$.1f Go utilisés</string>
+    <string name="gpu_unknown">GPU : inconnu</string>
+
+    <string name="key_section">Clé API</string>
+    <string name="key_none_saved">Aucune clé API enregistrée sur ce téléphone</string>
+    <string name="key_saved_here">Une clé API est enregistrée sur ce téléphone</string>
+    <string name="key_saved_ok">Clé enregistrée et acceptée par la machine</string>
+    <string name="key_saved_not_accepted">Clé enregistrée, mais la machine ne l\'accepte pas</string>
+    <string name="key_add">Vérifier et enregistrer</string>
+    <string name="key_replace">Remplacer la clé</string>
+    <string name="key_remove">Supprimer la clé</string>
+    <string name="refusal_add_key">Ajouter la clé API ici</string>
+    <string name="refusal_host_advice">Utilisez l\'adresse IP de la machine plutôt que son nom, ou ajoutez le nom sur la machine comme l\'indique le message.</string>
+
+    <string name="access_key_ok">La clé est acceptée.</string>
+    <string name="access_key_wrong">La machine n\'accepte pas cette clé. Vérifiez-la dans Paramètres → Accès sur la machine.</string>
+    <string name="access_key_but_none_on_machine">Cette machine n\'a pas de clé API, la clé que vous avez saisie n\'est donc pas utilisée. Supprimez-la, ou créez une clé dans Paramètres → Accès sur la machine.</string>
+    <string name="access_machine_has_no_key">Cette machine n\'a pas de clé API. Le chat, la génération, les documents et les tâches fonctionnent sans clé ; les actions qu\'elle protège ne fonctionnent que sur la machine elle-même, ou depuis ce téléphone quand « Confiance au réseau local » y est activée.</string>
+    <string name="access_no_key_given">Cette machine a une clé API. Sans elle, ce téléphone peut utiliser les parties non protégées ; ajoutez la clé pour le reste.</string>
+    <string name="can_run_protected_yes">Ce téléphone peut utiliser les actions protégées</string>
+    <string name="can_run_protected_no">Ce téléphone ne peut pas utiliser les actions protégées</string>
+    <string name="network_access_on">« Confiance au réseau local » est activée sur la machine</string>
+    <string name="network_access_off">« Confiance au réseau local » est désactivée sur la machine</string>
+    <string name="protected_list_title">Nécessite la machine elle-même, « Confiance au réseau local » ou la clé :</string>
+    <string name="where_key_is_created">Une clé API se crée dans Paramètres → Accès sur la machine.</string>
+
+    <string name="needs_update_title">La machine doit être mise à jour</string>
+    <string name="needs_update_body">Cet écran a besoin de routes que la machine (version %1$s) n\'a pas ; il a été écrit pour Guaardvark %2$s. En attendant, la page de l\'interface web fonctionne.</string>
+    <string name="open_in_web_ui">Ouvrir dans l\'interface web</string>
+    <string name="open_web_ui">Ouvrir l\'interface web</string>
+    <string name="opens_web_ui">Ouvre l\'interface web</string>
+
+    <string name="error_not_found">Cette machine n\'a pas de %1$s ; elle a peut-être besoin d\'une mise à jour.</string>
+    <string name="error_server">La machine a répondu par une erreur (%1$d).</string>
+    <string name="error_home_network_only">Ce téléphone joint une machine sur votre réseau domestique, ou de n\'importe où quand Tailscale est activé. Cette adresse n\'est sur aucun des deux, ou Tailscale est désactivé sur ce téléphone.</string>
+    <string name="error_unreachable">La machine ne répond pas. Vérifiez qu\'elle est allumée, que Guaardvark est en cours d\'exécution et que ce téléphone est sur le même réseau domestique.</string>
+    <string name="error_malformed">La machine a répondu par quelque chose que cette application ne sait pas lire.</string>
+
+    <string name="web_continue_without_key">Ouvrir sans connexion par clé</string>
+    <string name="web_blocked_address">Bloqué : cette application n\'ouvre que les pages de votre machine sur le réseau domestique.</string>
+    <string name="web_load_failed">La page ne s\'est pas chargée : %1$s</string>
+    <string name="web_load_failed_hint">Vérifiez que l\'interface web de la machine est en cours d\'exécution sur son port d\'interface web.</string>
+    <string name="web_download_started">Téléchargement de %1$s</string>
+    <string name="web_download_in_page">Ce fichier est créé par la page elle-même et ne peut pas être enregistré depuis l\'application ; ouvrez la page dans un navigateur sur la machine.</string>
+
+    <string name="app_settings">Paramètres de l\'appli</string>
+    <string name="theme">Thème</string>
+    <string name="theme_dark">Sombre</string>
+    <string name="theme_light">Clair</string>
+    <string name="theme_system">Suivre le système</string>
+    <string name="dynamic_color">Couleurs du fond d\'écran</string>
+    <string name="language_system">Langue du système</string>
+    <string name="about_version">Guaardvark Mobile %1$s</string>
+    <string name="about_home_network_only">Se connecte aux machines de votre réseau domestique, et de n\'importe où via Tailscale.</string>
+    <!-- Google Play asks for the privacy policy inside the app as well as on the store page; keep the two saying the same. -->
+    <string name="report_title">Signaler un problème</string>
+    <!-- %1$s: the support address. -->
+    <string name="report_body">Quelque chose ne fonctionne plus dans l\'application, ou un modèle de votre machine a produit quelque chose qu\'il n\'aurait pas dû ? Écrivez à %1$s. Le bouton ouvre votre application de messagerie ; rien n\'est joint et rien n\'est envoyé tant que vous n\'envoyez pas le message.</string>
+    <string name="report_button">Écrire à l\'assistance</string>
+    <!-- %1$s: the app version. -->
+    <string name="report_subject">Guaardvark Mobile %1$s</string>
+    <string name="report_no_mail_app">Aucune application de messagerie n\'a répondu. L\'adresse est %1$s.</string>
+    <string name="privacy_title">Politique de confidentialité</string>
+    <string name="privacy_text">Guaardvark Mobile se connecte uniquement aux machines Guaardvark que vous ajoutez, sur votre réseau domestique ou via votre propre VPN. Ce que vous saisissez, dites, joignez ou partagez va à cette machine et nulle part ailleurs. L\'application n\'a ni compte, ni publicité, ni outil d\'analyse, ni rapport de plantage, et son développeur ne reçoit rien d\'elle. Le lien vers guaardvark.com sur le premier écran ouvre votre navigateur, et Signaler un problème ouvre votre application de messagerie : si vous envoyez cet e-mail, le développeur reçoit l\'e-mail et rien d\'autre.\n\nLe microphone n\'est ouvert que lorsqu\'un bouton micro ou la voix mains libres est activé ; le son va à votre machine, qui le transforme en texte. L\'appareil photo n\'est ouvert que sur l\'écran qui scanne le code d\'association affiché par votre machine ; l\'image est lue sur ce téléphone et n\'est ni enregistrée ni envoyée.\n\nSur ce téléphone, l\'application conserve les adresses et les noms de vos machines, chaque clé API ou clé d\'association (chiffrée), vos paramètres et des copies de ce que vous avez ouvert. Effacer, sous Stockage, supprime les copies ; désinstaller l\'application supprime tout. Si la sauvegarde Android est activée sur ce téléphone, vos paramètres et la liste de vos machines font partie de cette sauvegarde ; les clés API, les clés d\'association et les copies n\'en font pas partie.\n\nQuestions : support@guaardvark.com</string>
+
+    <string name="dismiss">Ignorer</string>
+    <string name="remove">Supprimer</string>
+    <string name="chat_new">Nouveau chat</string>
+    <string name="chat_delete">Supprimer le chat</string>
+    <string name="chat_delete_body">Supprimer ce chat et ses messages sur la machine ?</string>
+    <string name="chat_stream_gap">La connexion a été coupée pendant cette réponse ; le texte complet arrive quand elle se termine.</string>
+    <string name="chat_stopped">Arrêté.</string>
+    <string name="approval_answered_approved">Approuvé.</string>
+    <string name="approval_answered_always">Approuvé ; cet outil s\'exécute désormais sans demander.</string>
+    <string name="approval_answered_rejected">Rejeté.</string>
+    <string name="strong_auth_title">Confirmez votre identité</string>
+    <string name="strong_auth_unavailable">Cette approbation nécessite un verrouillage de l\'écran (empreinte, visage, code PIN, schéma ou mot de passe) sur ce téléphone. Configurez-en un dans les paramètres système, ou approuvez sur la machine. Rien n\'a été envoyé.</string>
+    <string name="strong_auth_failed">Non confirmé. Rien n\'a été envoyé.</string>
+    <string name="socket_refused_no_key">Cette machine a refusé la connexion en direct : les mises à jour en direct, les réponses en streaming et les cartes d\'approbation nécessitent sa clé API ici.</string>
+    <string name="socket_refused_with_key">Cette machine a refusé la connexion en direct, même avec la clé enregistrée. Vérifiez la clé dans Détails de la machine.</string>
+    <string name="socket_reconnecting">Reconnexion à la machine…</string>
+    <string name="socket_lost">La connexion en direct avec la machine a été perdue.</string>
+    <string name="approvals_history_web">Les publications déjà décidées sont listées sur la page Approbations de l\'interface web.</string>
+
+    <string name="channel_jobs">Tâches</string>
+    <string name="channel_approvals">Approbations</string>
+    <string name="channel_agent">L\'agent a besoin de vous</string>
+    <string name="channel_status">État de la machine</string>
+    <string name="channel_follow">Tâches suivies</string>
+    <string name="notify_job_done">Terminé : %1$s</string>
+    <string name="notify_job_failed">Échec : %1$s</string>
+    <string name="notify_kind_video">Vidéo</string>
+    <string name="notify_kind_music_video">Vidéo musicale</string>
+    <string name="notify_kind_training">Entraînement</string>
+    <string name="notify_kind_outreach">Prospection</string>
+    <string name="notify_kind_job">Une tâche</string>
+    <plurals name="notify_approvals">
+        <item quantity="one">%1$d élément attend votre approbation</item>
+        <item quantity="many">%1$d éléments attendent votre approbation</item>
+        <item quantity="other">%1$d éléments attendent votre approbation</item>
+    </plurals>
+    <string name="notify_agent_problem">L\'agent a besoin de vous</string>
+    <string name="notify_stopped_checking">Vérification de %1$s arrêtée</string>
+    <string name="notify_stopped_checking_body">Elle ne répond plus depuis des heures. Ouvrez l\'application sur votre réseau domestique pour vérifier à nouveau.</string>
+    <string name="notify_following">Suivi : %1$s</string>
+    <string name="notify_stop_following">Arrêter le suivi</string>
+    <string name="jobs_all_kinds">Toutes</string>
+    <string name="jobs_follow">Suivre en arrière-plan</string>
+    <string name="jobs_follow_help">Garde la connexion ouverte et affiche la progression de cette tâche dans une notification jusqu\'à sa fin (au plus six heures par jour sur Android 15).</string>
+    <string name="jobs_detail_items">Items</string>
+    <string name="jobs_detail_items_done">%1$d of %2$d done</string>
+    <string name="jobs_detail_items_failed">%1$d failed</string>
+    <string name="jobs_detail_stage">Stage</string>
+    <string name="jobs_detail_place_in_line">Place in line</string>
+    <string name="jobs_detail_elapsed">Running for</string>
+    <string name="jobs_detail_copy">Copy details</string>
+    <string name="gpu_tier">Niveau qualité : %1$s</string>
+    <string name="gpu_models_loaded">Modèles suivis : %1$d</string>
+    <string name="health_title">Services</string>
+    <string name="notifications">Notifications</string>
+    <string name="notifications_allow">Autoriser les notifications</string>
+    <string name="notifications_blocked">Les notifications sont désactivées pour cette application dans les paramètres système.</string>
+    <string name="notifications_system_settings">Paramètres de notification du système</string>
+    <string name="notify_jobs_setting">Tâche terminée ou échouée</string>
+    <string name="notify_jobs_all">Chaque tâche</string>
+    <string name="notify_jobs_failures_long">Échecs et tâches de 5 min ou plus</string>
+    <string name="notify_jobs_none">Aucune</string>
+    <string name="notify_jobs_grouped">Regrouper les tâches terminées par machine avec compteur</string>
+    <string name="quiet_hours">Heures silencieuses</string>
+    <string name="quiet_hours_from">À partir de %1$s</string>
+    <string name="quiet_hours_until">Jusqu\'à %1$s</string>
+    <string name="quiet_hours_silent">Notifications sans son ni vibration</string>
+    <string name="quiet_hours_suppress">Ne pas notifier</string>
+    <string name="quiet_hours_help">Selon l\'heure du téléphone. Les téléchargements et tâches suivies affichent toujours leur progression.</string>
+    <string name="failure_comfyui_not_running">ComfyUI n\'était pas lancé</string>
+    <string name="failure_render_refused">Demande de rendu refusée</string>
+    <string name="failure_gpu_memory">Mémoire GPU insuffisante</string>
+    <string name="jobs_dismiss_all">Tout ignorer (%1$d)</string>
+    <string name="jobs_dismissed">Masqués sur ce téléphone : %1$d</string>
+    <string name="job_kind_3d">3D model</string>
+    <string name="jobs_starting">Starting</string>
+    <string name="jobs_waiting_gpu">Waiting for the GPU</string>
+    <string name="jobs_waiting_gpu_held">Waiting for the GPU (another render is running)</string>
+    <string name="notify_approvals_setting">Quelque chose attend une approbation</string>
+    <string name="notify_agent_setting">L\'agent a besoin de vous</string>
+    <string name="poll_interval">Vérifier en arrière-plan toutes les</string>
+    <plurals name="poll_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="many">%1$d minutes</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="poll_hours">
+        <item quantity="one">%1$d heure</item>
+        <item quantity="many">%1$d heures</item>
+        <item quantity="other">%1$d heures</item>
+    </plurals>
+    <string name="poll_help">Les vérifications n\'ont lieu qu\'avec un réseau, jamais quand la batterie est faible, et sont suspendues hors de votre réseau domestique. Une machine qui ne répond pas pendant des heures n\'est plus vérifiée jusqu\'à ce que vous ouvriez l\'application.</string>
+
+    <!-- Documents, projects and the outputs gallery -->
+    <string name="channel_transfers">Envois</string>
+    <string name="search">Rechercher</string>
+    <string name="search_no_results">Aucun résultat.</string>
+    <string name="share">Partager</string>
+    <string name="save_to_phone">Enregistrer sur le téléphone</string>
+    <string name="saved_to">%1$s enregistré dans %2$s</string>
+    <string name="no_app_to_open">Aucune application de ce téléphone ne peut ouvrir ce fichier. Enregistrez-le sur le téléphone ou partagez-le.</string>
+    <string name="live_repo_read_only">Code en lecture seule sur la machine ; s\'ouvre dans l\'interface web</string>
+    <string name="files_more_in_web">Nouveau dossier, renommage, déplacement et import en masse : ouvrez la page Fichiers dans l\'interface web</string>
+    <string name="media_more_in_web">Régénérer et ajuster : ouvrez la page Médias dans l\'interface web</string>
+    <string name="project_more_in_web">Tâches, sites web, règles et vidéos : ouvrez dans l\'interface web</string>
+    <string name="gallery_empty">Pas encore d\'images, de vidéos ni de sons sur cette machine.</string>
+
+    <!-- Share to Guaardvark -->
+    <string name="share_target_label">Guaardvark</string>
+    <string name="share_title">Envoyer à Guaardvark</string>
+    <string name="share_nothing">Rien de ce qui a été partagé n\'est accepté par Guaardvark.</string>
+    <string name="share_no_machine">Ajoutez d\'abord une machine ; les éléments partagés vont à l\'une de vos machines.</string>
+    <string name="share_machine">Machine</string>
+    <string name="share_destination">Envoyer vers</string>
+    <string name="share_new_chat">Un nouveau chat</string>
+    <string name="share_existing_chat">Ou un chat récent</string>
+    <string name="share_documents_project">Ou les documents d\'un projet</string>
+    <string name="share_chat_help">Le chat s\'ouvre avec le texte dans la zone de message et les images jointes ; c\'est vous qui envoyez. Les autres fichiers sont envoyés au chat comme le fait l\'interface web.</string>
+    <string name="share_documents_help">Les fichiers sont envoyés à la machine et indexés sur place. La progression s\'affiche dans une notification.</string>
+    <string name="share_documents_help_text">Les fichiers sont envoyés à la machine et indexés sur place ; le texte est enregistré comme document .txt. La progression s\'affiche dans une notification.</string>
+    <string name="share_too_large">%1$s fait %2$s ; la machine accepte les fichiers jusqu\'à 100 Mo.</string>
+    <string name="share_send">Envoyer</string>
+    <string name="share_sending_to">Envoi vers %1$s…</string>
+    <plurals name="share_files">
+        <item quantity="one">%1$d fichier</item>
+        <item quantity="many">%1$d fichiers</item>
+        <item quantity="other">%1$d fichiers</item>
+    </plurals>
+    <string name="share_uploading_start">Envoi vers votre machine…</string>
+    <string name="share_uploading">Envoi %1$d sur %2$d</string>
+    <plurals name="share_uploaded">
+        <item quantity="one">%1$d fichier envoyé vers %2$s</item>
+        <item quantity="many">%1$d fichiers envoyés vers %2$s</item>
+        <item quantity="other">%1$d fichiers envoyés vers %2$s</item>
+    </plurals>
+    <plurals name="share_upload_failed">
+        <item quantity="one">%1$d fichier sur %2$d envoyé vers %3$s</item>
+        <item quantity="many">%1$d fichiers sur %2$d envoyés vers %3$s</item>
+        <item quantity="other">%1$d fichiers sur %2$d envoyés vers %3$s</item>
+    </plurals>
+    <string name="home_empty_title">Rien ici pour le moment</string>
+    <string name="home_empty_body">Ce que votre machine produit et ce sur quoi elle travaille apparaît ici.</string>
+    <string name="home_away_title">%1$s ne répond pas</string>
+    <string name="home_away_body">Vérifiez qu\'elle est allumée, que Guaardvark est en cours d\'exécution et que ce téléphone est sur le même réseau domestique.</string>
+    <string name="home_no_machine_title">Votre Guaardvark, depuis votre téléphone</string>
+    <string name="home_no_machine_body">Guaardvark s\'exécute sur votre propre ordinateur. Cette application en est la télécommande : discutez avec ses modèles, lancez des images, de la vidéo et de la musique, et suivez les tâches. Les modèles et vos fichiers restent sur cet ordinateur.</string>
+    <string name="chat_reasoning_done">Raisonnement</string>
+    <string name="voice_help_push">Maintenez le micro pendant que vous parlez ; relâchez pour envoyer.</string>
+    <string name="voice_help_toggle">Appuyez, parlez, et le message part quand vous faites une pause. Le micro se ferme après chaque message.</string>
+    <string name="voice_help_handsfree">Appuyez une fois et parlez ; chaque pause envoie un message jusqu\'à ce que vous appuyiez à nouveau.</string>
+    <string name="welcome_get_body">Pas encore de Guaardvark ? Il est gratuit et open source, et s\'installe sur votre propre ordinateur.</string>
+    <string name="welcome_get_link">À télécharger sur guaardvark.com</string>
+    <string name="time_now">à l\'instant</string>
+    <!-- %1$s: when the copy was saved, relative ("5 minutes ago"). -->
+    <string name="saved_copy">Copie enregistrée · %1$s</string>
+    <string name="create_title">Créer</string>
+    <string name="create_chat">Chat</string>
+    <string name="create_image">Image</string>
+    <string name="create_video">Vidéo</string>
+    <string name="create_song">Chanson</string>
+    <string name="create_plan">Plan</string>
+    <string name="create_document">Document</string>
+    <string name="create_prefill_image">"Crée une image de "</string>
+    <string name="create_prefill_video">"Crée une vidéo de "</string>
+    <string name="create_prefill_song">"Compose une chanson sur "</string>
+    <string name="create_prefill_document">"Rédige un document sur "</string>
+    <string name="bar_home">Accueil</string>
+    <string name="bar_chat">Chat</string>
+    <string name="bar_media">Médias</string>
+    <string name="bar_activity">Activité</string>
+    <!-- Create: the Plus button's Image, Video and Song screens, and Media actions. -->
+    <string name="create_generate">Générer</string>
+    <string name="create_options">Options</string>
+    <string name="create_prompt_image">Décrivez l\'image</string>
+    <string name="create_prompt_images">Un prompt par ligne</string>
+    <string name="create_prompt_video">Décrivez la vidéo</string>
+    <string name="create_prompt_motion">Décrivez le mouvement (facultatif)</string>
+    <string name="create_prompt_music">Décrivez la chanson</string>
+    <string name="create_prompt_fx">Décrivez le son</string>
+    <string name="create_prompt_speech">Texte à prononcer</string>
+    <string name="create_per_line">Un par ligne</string>
+    <string name="create_will_make">%1$d à créer</string>
+    <string name="create_model">Modèle</string>
+    <string name="create_model_auto">Auto</string>
+    <string name="create_model_auto_is">Auto utilise %1$s pour le rendu</string>
+    <string name="create_model_active">Modèle actif de la machine</string>
+    <string name="create_not_installed">Non installé</string>
+    <string name="create_install_needed">%1$s n\'est pas installé. Installez-le depuis Gérer les modèles dans l\'interface web ; la génération ne télécharge jamais de modèle.</string>
+    <string name="create_open_manage_models">Ouvrir Gérer les modèles</string>
+    <string name="create_start_plugin">Démarrer %1$s</string>
+    <string name="create_starting">Démarrage…</string>
+    <string name="create_style">Style</string>
+    <string name="create_content_type">Type de contenu</string>
+    <string name="create_content_auto">Détection auto</string>
+    <string name="create_copies">Images par prompt</string>
+    <string name="create_look">Look &amp; Feel</string>
+    <string name="create_negative">Prompt négatif</string>
+    <string name="create_seed">Graine (vide pour aléatoire)</string>
+    <string name="create_auto_enhance">Améliorer le prompt</string>
+    <string name="create_enhance_anatomy">Anatomie</string>
+    <string name="create_enhance_faces">Visages</string>
+    <string name="create_enhance_hands">Mains</string>
+    <string name="create_defaults_note">La taille, les étapes et la guidance suivent les valeurs par défaut du modèle choisi sur la machine.</string>
+    <string name="create_video_defaults_note">La durée, la fréquence d\'images, la taille et les étapes suivent les valeurs natives du modèle pour la carte de cette machine.</string>
+    <string name="create_camera">Appareil photo</string>
+    <string name="create_photos">Photos</string>
+    <string name="create_start_frame">Image de départ</string>
+    <string name="create_uploading">Envoi…</string>
+    <string name="create_remove">Supprimer</string>
+    <string name="create_queue">Mettre en file</string>
+    <string name="create_cancel">Annuler</string>
+    <string name="create_open_media">Ouvrir dans Médias</string>
+    <string name="create_open_activity">Activité</string>
+    <string name="create_status_queued">En attente</string>
+    <string name="create_status_running">En cours</string>
+    <string name="create_status_done">Terminé</string>
+    <string name="create_status_failed">Échec</string>
+    <string name="create_status_cancelled">Annulé</string>
+    <string name="create_sound_music">Musique</string>
+    <string name="create_sound_fx">Effet sonore</string>
+    <string name="create_sound_speech">Parole</string>
+    <string name="create_instrumental">Instrumental</string>
+    <string name="create_lyrics">Paroles</string>
+    <string name="create_seconds">%1$d s</string>
+    <string name="create_duration">Durée : %1$d s</string>
+    <string name="create_voice">Voix</string>
+    <string name="create_voice_default">Automatique</string>
+    <string name="create_clone_voice">Cloner une voix (interface web, avec consentement)</string>
+    <string name="create_arrange">Arranger</string>
+    <string name="create_arranging">Arrangement…</string>
+    <string name="create_arrangement">Arrangement : modifiez-le, puis Générer en fait le rendu.</string>
+    <string name="create_caption">Légende</string>
+    <string name="create_service_stopped">Audio Foundry n\'est pas en cours d\'exécution.</string>
+    <string name="create_enhance_video">Améliorer le prompt</string>
+    <string name="media_upscale">Mise à l\'échelle</string>
+    <string name="media_make_video">Créer une vidéo</string>
+    <string name="media_details">Détails</string>
+    <string name="media_rotate">Tourner l\'écran</string>
+    <string name="media_share_with_prompt">Partager avec son prompt</string>
+    <string name="media_copy_prompt">Copier le prompt</string>
+    <string name="media_selected">%1$d sélectionnés</string>
+    <string name="media_play">Lire</string>
+    <string name="media_pause">Pause</string>
+    <string name="media_back_10">Reculer de 10 secondes</string>
+    <string name="media_forward_10">Avancer de 10 secondes</string>
+    <string name="media_speed">Vitesse</string>
+    <string name="media_repeat">Répéter</string>
+    <string name="media_sound">Son</string>
+    <string name="media_position">Position dans le fichier</string>
+    <string name="support_title">Soutenir Guaardvark</string>
+    <string name="support_body">Guaardvark est open source et écrit par un seul développeur. Une note sur Google Play ou une étoile sur GitHub aide d\'autres personnes à le trouver, et la page du projet sur GitHub indique les façons de soutenir ce travail.</string>
+    <string name="support_star">Lui donner une étoile sur GitHub</string>
+    <string name="support_rate">Noter sur Google Play</string>
+    <string name="support_share">En parler à un ami</string>
+    <string name="support_share_text">Guaardvark fait tourner le chat, les images, la vidéo et la musique par IA sur votre propre ordinateur, et son application pour téléphone en est la télécommande. %1$s</string>
+    <string name="upscale_title">Mise à l\'échelle de %1$s</string>
+    <string name="upscale_model_default">Par défaut (plugin)</string>
+    <string name="upscale_no_model">Aucun modèle de mise à l\'échelle n\'est installé. Installez-en un depuis Gérer les modèles de mise à l\'échelle dans l\'interface web.</string>
+    <string name="upscale_done">Mis à l\'échelle : %1$s</string>
+    <string name="upscale_queued">Mise à l\'échelle en file d\'attente. Elle s\'exécute sur la machine ; suivez-la sur la page Upscaling.</string>
+    <string name="upscale_open_page">Ouvrir Upscaling</string>
+    <string name="upscale_saved">Enregistré sur le téléphone.</string>
+    <string name="queue_saved">La machine est injoignable. Ceci est enregistré et sera envoyé quand elle répondra ; voir Activité.</string>
+    <string name="queue_send_unknown">Aucune réponse n\'est revenue. La machine a peut-être lancé ceci ; consultez Activité avant de réessayer.</string>
+    <string name="queue_title">En attente d\'envoi</string>
+    <string name="queue_waiting">En attente de la machine</string>
+    <string name="queue_sending">Envoi</string>
+    <string name="queue_sent">Envoyé</string>
+    <string name="queue_unknown">Impossible de savoir si la machine a reçu ceci. Un nouvel envoi peut le créer en double.</string>
+    <string name="queue_failed">La machine a refusé : %1$s</string>
+    <string name="queue_cancel">Annuler</string>
+    <string name="queue_send_again">Renvoyer</string>
+    <string name="queue_discard">Abandonner</string>
+    <string name="storage">Stockage</string>
+    <string name="storage_images">Images</string>
+    <string name="storage_media">Vidéo et audio</string>
+    <string name="storage_files">Fichiers téléchargés</string>
+    <string name="storage_lists">Listes enregistrées</string>
+    <string name="storage_total">Total</string>
+    <string name="storage_limit">Limite pour les fichiers en cache</string>
+    <string name="storage_limit_restart">La nouvelle limite s\'applique au prochain démarrage de l\'application.</string>
+    <string name="storage_help">Les copies enregistrées restent sur ce téléphone, dans le stockage privé de l\'application, et ne sont pas sauvegardées. Les images et les téléchargements sont limités par machine ; la vidéo et l\'audio partagent une même limite.</string>
+    <string name="storage_clear">Effacer</string>
+    <string name="storage_clear_confirm">Supprimer les images, vidéos, sons, téléchargements et listes enregistrées en cache de toutes les machines ? Les chats enregistrés et les éléments en file d\'attente restent.</string>
+
+    <!-- Voice -->
+    <string name="channel_voice">Voix</string>
+    <string name="voice_mic">Microphone</string>
+    <string name="voice_not_connected">La voix nécessite la connexion en direct à la machine, et elle n\'est pas connectée en ce moment.</string>
+    <string name="voice_nothing_heard">Rien n\'a été entendu dans cet enregistrement.</string>
+    <string name="voice_timed_out">La machine n\'a pas renvoyé de transcription.</string>
+    <string name="voice_playback_failed">La réponse n\'a pas pu être lue.</string>
+    <string name="voice_mic_denied">L\'accès au microphone est désactivé pour Guaardvark. Autorisez-le dans les paramètres du téléphone, puis réessayez.</string>
+    <string name="voice_mic_rationale">Guaardvark n\'utilise le microphone que lorsqu\'un bouton micro est activé. Ce que vous dites est envoyé à votre machine, qui le transforme en texte ; rien n\'est transcrit ni conservé sur le téléphone.</string>
+    <string name="voice_mic_allow">Autoriser le microphone</string>
+    <string name="voice_mic_open_settings">Ouvrir les paramètres</string>
+    <string name="voice_listening_title">Écoute</string>
+    <string name="voice_listening_text">La voix mains libres est activée. Chaque pause envoie un message.</string>
+    <string name="voice_stop">Arrêter</string>
+    <string name="voice_phase_off">Micro coupé</string>
+    <string name="voice_phase_listening">Écoute</string>
+    <string name="voice_phase_hearing">Je vous entends</string>
+    <string name="voice_phase_transcribing">Transformation de la parole en texte sur la machine</string>
+    <string name="voice_phase_waiting">En attente de la réponse</string>
+    <string name="voice_phase_speaking">Lecture de la réponse</string>
+    <string name="voice_keep_listening">Continuer l\'écoute écran éteint</string>
+    <string name="voice_keep_listening_help">Le mode mains libres continue quand l\'écran s\'éteint ou que vous changez d\'application, avec une notification pour l\'arrêter. Désactivé : le micro s\'arrête quand vous quittez l\'application.</string>
+    <string name="voice_barge_in">Interrompre les réponses</string>
+    <string name="voice_barge_in_help">Parler nettement plus fort que la réponse l\'arrête et lance l\'écoute.</string>
+    <string name="voice_silence_threshold">Seuil de parole</string>
+    <string name="voice_silence_threshold_help">Un son au-dessus de cette ligne compte comme de la parole. La barre montre le niveau actuel du micro.</string>
+    <string name="voice_silence_timeout">Pause qui termine un message : %1$.1f s</string>
+    <string name="voice_max_segment">Message le plus long : %1$d s</string>
+    <string name="voice_speech_model">Modèle de reconnaissance vocale</string>
+    <string name="voice_default_voice">Par défaut (machine)</string>
+    <string name="voice_status_unknown">Pas encore vérifié</string>
+    <string name="voice_hold_hint">Maintenir pour parler</string>
+
+    <!-- Quick-settings tiles and the home-screen widget -->
+    <string name="shortcut_new_chat">Nouveau chat</string>
+    <string name="shortcut_voice">Voix</string>
+    <string name="shortcut_create">Créer</string>
+    <string name="shortcut_no_machine">Ajouter une machine</string>
+    <string name="widget_description">Nouveau chat, Voix et Créer sur votre machine actuelle</string>
+
+    <!-- App lock -->
+    <string name="app_lock">Verrouillage de l\'appli</string>
+    <string name="app_lock_setting">Demander votre empreinte, votre visage ou le verrouillage de l\'écran à l\'ouverture de l\'application</string>
+    <string name="app_lock_help">Indépendant des approbations : un outil qui exécute du code, les étapes d\'un plan et les autres confirmations demandent toujours à chaque fois.</string>
+    <string name="app_lock_after">Redemander après</string>
+    <string name="app_lock_immediately">Chaque fois que l\'application quitte l\'écran</string>
+    <plurals name="app_lock_seconds">
+        <item quantity="one">%d seconde d\'absence</item>
+        <item quantity="many">%d secondes d\'absence</item>
+        <item quantity="other">%d secondes d\'absence</item>
+    </plurals>
+    <plurals name="app_lock_minutes">
+        <item quantity="one">%d minute d\'absence</item>
+        <item quantity="many">%d minutes d\'absence</item>
+        <item quantity="other">%d minutes d\'absence</item>
+    </plurals>
+    <string name="app_lock_title">Guaardvark est verrouillé</string>
+    <string name="app_lock_subtitle">Déverrouillez pour ouvrir</string>
+    <string name="app_lock_unlock">Déverrouiller</string>
+    <string name="app_lock_no_screen_lock">Ce téléphone n\'a plus de verrouillage de l\'écran, le verrouillage de l\'application ne peut donc pas le demander. Configurez-en un dans les paramètres système pour utiliser le verrouillage de l\'application.</string>
+    <string name="app_lock_open_anyway">Ouvrir</string>
+    <string name="app_lock_needs_screen_lock">Le verrouillage de l\'application nécessite un verrouillage de l\'écran (empreinte, visage, code PIN, schéma ou mot de passe) sur ce téléphone. Configurez-en d\'abord un dans les paramètres système.</string>
+    <!-- Notes: the web UI's delete dialog promises Ctrl+Z, which the phone has not. -->
+    <string name="notes_delete_confirm">Supprimer « %1$s » ?</string>
+    <string name="notes_reopen">Rouvrir</string>
+    <string name="back">Retour</string>
+    <!-- Spoken for a top tab whose tool has no native screen yet. -->
+    <string name="tab_opens_web">ouvre l\'interface web</string>
+    <!-- Chat's message box. -->
+    <string name="chat_hint">Message</string>
+    <string name="chat_attach_photo">Photo</string>
+    <string name="chat_attach_file">Fichier</string>
+    <!-- Jobs: the newest jobs in every state, and the machine's older record. -->
+    <string name="jobs_recent">Récentes</string>
+    <string name="jobs_history">Historique</string>
+    <!-- Spoken for the Activity button when work is under way: its name, then the count. -->
+    <plurals name="bar_running">
+        <item quantity="one">%1$s, %2$d tâche en cours</item>
+        <item quantity="many">%1$s, %2$d tâches en cours</item>
+        <item quantity="other">%1$s, %2$d tâches en cours</item>
+    </plurals>
+    <string name="demo_machine_name">Machine de démo</string>
+    <string name="demo_try">Essayer la démo</string>
+    <string name="demo_leave">Quitter la démo</string>
+    <string name="demo_label">Démo</string>
+    <string name="demo_bar_text">Données d\'exemple sur ce téléphone. Rien n\'est envoyé.</string>
+    <string name="demo_bar_leave">Quitter</string>
+    <string name="demo_address">Données d\'exemple sur ce téléphone</string>
+    <string name="demo_settings_title">Démo</string>
+    <string name="demo_settings_body">Découvrez l\'application avec des images, des chats et des tâches d\'exemple conservés sur ce téléphone. La démo n\'utilise ni réseau ni machine. La quitter supprime tout ce qu\'elle a affiché.</string>
+    <string name="demo_detail_body">Ceci n\'est pas une vraie machine. Ses chats, ses images, ses tâches et ses chiffres sont des exemples fournis avec l\'application, et rien de ce que vous faites ici ne quitte le téléphone. Les réponses et les rendus sont aussi des exemples : aucun modèle ne s\'exécute.</string>
+    <string name="demo_voice_title">La voix nécessite votre propre machine</string>
+    <string name="demo_voice_body">Ce que vous dites est transcrit, puis la réponse est rédigée et prononcée par des modèles sur votre machine. La démo n\'en a aucun, il n\'y a donc personne à qui parler ici.</string>
+    <string name="demo_web_title">Absent de la démo</string>
+    <string name="demo_web_body">Cette page fait partie de l\'interface web que sert votre propre machine. Ajoutez votre machine pour l\'ouvrir.</string>
+    <string name="web_paired_title">S\'ouvre sur la machine</string>
+    <string name="web_paired_body">Cette page fait partie de l\'interface web que sert %1$s. Ce téléphone est associé par code QR et se connecte via Remote Access, qui ne transmet pas encore l\'interface web. Ouvrez cette page dans un navigateur sur %1$s.</string>
+    <!-- Pairing by QR code (the machine's Remote Access page) -->
+    <string name="pair_offer">Si votre machine dispose de Remote Access (accès à distance), associez ce téléphone en scannant le code QR de sa page Remote Access. Le téléphone fonctionne alors chez vous et, avec Tailscale, hors de chez vous.</string>
+    <string name="pair_scan">Scanner le code QR sur votre machine</string>
+    <string name="pair_or_type">Ou saisir l\'adresse</string>
+    <string name="pair_scan_intro">Sur votre machine, ouvrez Remote Access et appuyez sur Show QR code (afficher le code QR). Pointez ensuite ce téléphone vers le code.</string>
+    <string name="pair_camera_reason">Guaardvark n\'utilise l\'appareil photo que sur cet écran, pour lire le code QR sur votre machine. L\'image est lue sur le téléphone et n\'est ni enregistrée ni envoyée où que ce soit.</string>
+    <string name="pair_camera_allow">Autoriser l\'appareil photo</string>
+    <string name="pair_camera_refused">L\'accès à l\'appareil photo est désactivé pour Guaardvark. Autorisez-le dans les paramètres du téléphone, ou saisissez l\'adresse de la machine.</string>
+    <string name="pair_type_instead">Saisir l\'adresse à la place</string>
+    <string name="pair_not_a_code">Ce n\'est pas un code d\'association Guaardvark. Scannez le code de la page Remote Access de votre machine.</string>
+    <string name="pair_newer_version">Ce code a été créé par un Guaardvark plus récent. Mettez l\'application à jour, puis scannez-le à nouveau.</string>
+    <string name="pair_no_address">Ce code ne contient aucune adresse utilisable par ce téléphone. Affichez un nouveau code sur votre machine et scannez celui-là.</string>
+    <string name="pair_away_adding">Ajout de l\'adresse hors de la maison…</string>
+    <string name="pair_away_no_machine">Ce code ajoute une adresse hors de la maison à une machine avec laquelle ce téléphone est déjà appairé, et ce téléphone n\'est pas appairé avec cette machine. Scannez plutôt le code d\'appairage de sa page Remote Access.</string>
+    <string name="pair_away_not_proven">L\'adresse de ce code n\'a pas prouvé qu\'elle est votre machine ; elle n\'a donc pas été ajoutée. Ouvrez Remote Access sur la machine et scannez le code sur son propre écran.</string>
+    <string name="pair_working">Association…</string>
+    <string name="pair_working_with">Association avec %1$s…</string>
+    <string name="pair_scan_again">Scanner à nouveau</string>
+    <string name="pair_title">Téléphone associé</string>
+    <string name="pair_paired_line">Associé par code QR</string>
+    <string name="pair_paired_body">Ce téléphone a été associé par code QR et possède sa propre clé sur la machine. La machine le liste sous Remote Access, où il peut être révoqué.</string>
+    <string name="pair_remove_body">Supprimer %1$s de ce téléphone ? La machine est informée qu\'elle doit mettre fin à l\'association de ce téléphone. Pour l\'utiliser à nouveau, scannez un nouveau code QR.</string>
+    <string name="pair_away_title">Hors de chez vous (Away from home)</string>
+    <string name="pair_away_not_set_up">%1$s est configurée pour votre réseau domestique uniquement. Pour l\'utiliser hors de chez vous, terminez « Away from home » sur sa page Remote Access ; ce téléphone prend en compte le changement de lui-même.</string>
+    <string name="pair_away_install">Hors de chez vous, ce téléphone joint la machine via Tailscale. Installez l\'application Tailscale et connectez-vous avec le compte utilisé sur la machine.</string>
+    <string name="pair_away_connect">Tailscale n\'est pas connecté sur ce téléphone. Ouvrez-le et activez-le pour joindre la machine hors de chez vous.</string>
+    <string name="pair_away_ready">Tailscale est connecté. Ce téléphone joint la machine chez vous et à l\'extérieur.</string>
+    <string name="pair_get_tailscale">Obtenir Tailscale</string>
+    <string name="error_untrusted">Quelque chose a répondu à cette adresse sans prouver qu\'il s\'agit de votre machine, rien ne lui a donc été envoyé. Si la machine a été réinstallée, scannez à nouveau le code QR de sa page Remote Access.</string>
+    <string name="pair_scan_again_title">Scannez à nouveau pour continuer à utiliser cette machine</string>
+    <string name="pair_scan_again_body">Ce téléphone a été associé avant que les connexions sur le réseau domestique ne soient chiffrées, et la machine ne répond plus à l\'ancienne méthode. Sur la machine, ouvrez Remote Access et appuyez sur Show QR code, puis scannez le code ici. Cette entrée pourra ensuite être supprimée.</string>
+    <string name="pair_confirm_title">Associer ce téléphone à %1$s ?</string>
+    <string name="pair_confirm_title_unnamed">Associer ce téléphone à cette machine ?</string>
+    <string name="pair_confirm_body">Un code d\'association a été ouvert sur ce téléphone. N\'associez que si vous l\'avez scanné vous-même sur la page Remote Access de votre propre machine : l\'application se connectera à cette machine et affichera ce qu\'elle envoie. Rien n\'est envoyé tant que vous n\'appuyez pas sur Associer.</string>
+    <string name="pair_confirm_addresses">Connexion à :</string>
+    <string name="pair_confirm_pair">Associer</string>
+    <string name="pair_confirm_nothing">Il n\'y a aucun code d\'association à utiliser. Scannez le code QR sur votre machine.</string>
+    <string name="pair_open_tailscale">Ouvrir Tailscale</string>
+    <!-- A swarm with no agent running. -->
+    <string name="swarm_free">Libre</string>
+    <string name="connections_remove_confirm">Supprimer « %1$s » et ses identifiants enregistrés ?</string>
+    <string name="connections_copy_link">Copier le lien</string>
+    <plurals name="connections_held">
+        <item quantity="one">%d publication en attente d’approbation</item>
+        <item quantity="other">%d publications en attente d’approbation</item>
+    </plurals>
+    <string name="system_restart_confirm">Redémarrer les services sur %1$s ? Tout rendu ou tâche en cours s’arrête, et l’app se reconnecte quand la machine revient.</string>
+    <!-- The Infographic screen's link to what stays in the web UI. -->
+    <string name="infographic_more_in_web">La planifier ou télécharger un lot en zip : ouvre la page Infographie dans l\'interface web</string>
+    <string name="editor_upload">Importer depuis ce téléphone</string>
+    <string name="code_local_tab">Cet onglet est conservé dans un navigateur sur la machine ; il ne peut être enregistré que là-bas.</string>
+    <string name="settings_access_signed_in_phone">Ce téléphone a la clé de %1$s et peut exécuter les actions protégées. La clé est enregistrée chiffrée sur ce téléphone uniquement.</string>
+    <!-- Bulk Import: the web page says "this computer"; on the phone the files come from the phone. -->
+    <string name="bulk_phone_note">Importés depuis ce téléphone sous forme de copies ; les originaux restent sur le téléphone.</string>
+    <string name="bulk_from_phone">depuis ce téléphone, importés comme copies</string>
+    <string name="bulk_from_phone_folder">Depuis %1$s (ce téléphone)</string>
+    <plurals name="bulk_from_phone_files">
+        <item quantity="one">Depuis %1$d fichier (ce téléphone)</item>
+        <item quantity="many">Depuis %1$d fichiers (ce téléphone)</item>
+        <item quantity="other">Depuis %1$d fichiers (ce téléphone)</item>
+    </plurals>
+    <string name="bulk_phone_big">C\'est une grosse importation depuis un téléphone. Si ce dossier se trouve aussi sur la machine Guaardvark, choisis-le plutôt là-bas : l\'importation tourne en arrière-plan et peut déplacer au lieu de copier.</string>
+    <string name="bulk_keep_open">Garde cet écran ouvert jusqu\'à la fin de l\'envoi ; si tu le quittes, l\'envoi s\'arrête après le fichier en cours.</string>
+    <!-- Machine Settings: what the web page keeps per browser, and the app's own counterparts. -->
+    <string name="settings_browser_only">Le thème, la langue, la navigation et les astuces sont conservés par chaque navigateur pour l\'interface web. Cette appli a les siens.</string>
+    <string name="settings_open_app_settings">Paramètres de l\'appli</string>
+    <string name="settings_voice_on_phone">Le chat vocal et ses réglages sont conservés par appareil. Sur ce téléphone, ils sont dans l\'outil Voix.</string>
+    <string name="settings_new_key_body">Affichée une seule fois. Ce téléphone la conserve déjà pour cette machine. Colle-la sur tout autre appareil ou navigateur qui doit utiliser cette installation ; les scripts l\'envoient dans l\'en-tête X-API-Key.</string>
+    <string name="settings_phone_key">La clé de ce téléphone pour cette machine</string>
+</resources>

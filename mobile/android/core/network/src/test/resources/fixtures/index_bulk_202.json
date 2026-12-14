@@ -1,0 +1,6 @@
+{
+  "message": "Bulk indexing started: 3 dispatched, 1 unchanged (skipped).",
+  "job_id": "catchup_1730372400",
+  "total_documents": 3,
+  "skipped": 1
+}

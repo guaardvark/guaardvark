@@ -1,0 +1,6 @@
+{
+  "killSwitch": {
+    "webAccessFailed": "Webzugriff konnte nicht deaktiviert werden: {{error}}",
+    "webAccessOff": "Der Webzugriff ist jetzt deaktiviert: Kein Tool, keine Agentenaufgabe, kein Agenten-Browser und kein Code, den der Assistent ausführt, kann auf externe Seiten zugreifen. Er bleibt deaktiviert, bis du ihn in den Einstellungen wieder einschaltest."
+  }
+}

@@ -1,0 +1,1 @@
+{"success": true, "status_code": 201, "message": "Operation completed successfully", "data": {"batch_id": "batch_20261031_120000_ab12", "message": "Batch generation started", "prompt_count": 2, "parameters": {"model": "auto", "width": 1024, "height": 1024, "steps": 9}}}

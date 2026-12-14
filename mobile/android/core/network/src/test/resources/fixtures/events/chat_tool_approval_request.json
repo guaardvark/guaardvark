@@ -1,0 +1,24 @@
+{
+ "tools": [
+  "execute_python"
+ ],
+ "tool_details": [
+  {
+   "tool": "execute_python",
+   "params": {
+    "code": "print(1)"
+   },
+   "reasoning": "Run the check"
+  }
+ ],
+ "iteration": 2,
+ "available_scopes": [
+  "once",
+  "session",
+  "task",
+  "always"
+ ],
+ "session_id": "s1",
+ "request_id": "r1",
+ "approval_id": "a1"
+}

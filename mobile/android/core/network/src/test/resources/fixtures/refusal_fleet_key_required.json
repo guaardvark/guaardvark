@@ -1,0 +1,6 @@
+{
+  "error": "This Interconnector action works only on guaardvark-host itself or with its API key, even while Network access is on. Create an API key in Settings → Access on guaardvark-host and enter it on this device; command-line and API clients send it in the X-API-Key header.",
+  "code": "fleet_key_required",
+  "credential_rejected": false,
+  "machine": "guaardvark-host"
+}

@@ -1,0 +1,12 @@
+{
+  "data": {
+    "created": 1797226518.2493699,
+    "elapsed_s": 0.0,
+    "job_id": "tooljob_d73564_00000000000a",
+    "note": "Waiting for the GPU: a video render holds the card",
+    "result": null,
+    "status": "queued",
+    "tool": "varkvid_render"
+  },
+  "success": true
+}

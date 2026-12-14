@@ -1,0 +1,8 @@
+{
+ "service": "celery",
+ "status": "unhealthy",
+ "timestamp": "2026-10-29T12:00:00",
+ "details": {
+  "error": "no workers"
+ }
+}

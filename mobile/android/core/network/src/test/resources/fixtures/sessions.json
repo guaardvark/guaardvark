@@ -1,0 +1,16 @@
+{
+ "sessions": [
+  {
+   "session_id": "s1",
+   "project_id": null,
+   "mode": "chat",
+   "created_at": "2026-10-29T11:00:00",
+   "last_activity": "2026-10-29T12:00:00",
+   "message_count": 2,
+   "preview": "Find my invoice",
+   "response_preview": "Hello there.",
+   "total_chars": 40
+  }
+ ],
+ "total": 1
+}

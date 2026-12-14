@@ -1,0 +1,6 @@
+{
+  "indexProfiles": {
+    "activeNote": "Activo: se mantiene actualizado y se consulta.",
+    "inactiveNote": "Inactivo: activarlo lo marcará para la próxima ejecución de indexación; no se construye nada ahora."
+  }
+}

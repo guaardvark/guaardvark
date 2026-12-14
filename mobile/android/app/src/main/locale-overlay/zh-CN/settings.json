@@ -1,0 +1,9 @@
+{
+  "chatPanel": {
+    "modelCodeNetwork": "+ 运行代码",
+    "modelCodeNetworkNeedsWeb": "请先开启 Web 访问。此选项允许运行的 Code 助手使用互联网，并在关闭 Web 访问时自动关闭。",
+    "modelCodeNetworkTooltip": "Web 访问的一部分：允许助手编写并运行的 Python 和 JavaScript 访问互联网。关闭：该代码在无网络状态下运行，因此无法发送任何数据到本机器之外。关闭 Web 访问也会同时关闭此项。",
+    "webAccess": "网络访问",
+    "webAccessTooltip": "允许 Web、浏览器和地址工具连接互联网。只有在开启旁边的选项时，运行的 Code 助手才能访问互联网。"
+  }
+}

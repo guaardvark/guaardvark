@@ -1,0 +1,1 @@
+{"success": true, "status_code": 200, "data": {"batch_id": "VideoBatch_10-31-2026_001", "status": "queued", "stage": "queued", "gpu": {"gpu_busy": true, "owner": "ollama", "message": "GPU currently in use by ollama; your batch is queued and will start when the GPU is free."}}}

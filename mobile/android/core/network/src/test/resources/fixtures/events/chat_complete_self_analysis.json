@@ -1,0 +1,26 @@
+{
+ "response": "See backend/app.py:10.",
+ "iterations": 1,
+ "steps": [],
+ "session_id": "s1",
+ "request_id": "r2",
+ "generated_images": [],
+ "truncated": true,
+ "synthesized": true,
+ "self_analysis": {
+  "focus": [],
+  "valid": [
+   {
+    "ref": "backend/app.py:10",
+    "path": "backend/app.py",
+    "line": 10
+   }
+  ],
+  "invalid": [
+   {
+    "ref": "backend/nope.py",
+    "why": "no such file"
+   }
+  ]
+ }
+}

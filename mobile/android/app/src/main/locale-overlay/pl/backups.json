@@ -1,0 +1,6 @@
+{
+  "killSwitch": {
+    "webAccessFailed": "Nie udało się wyłączyć dostępu do sieci: {{error}}",
+    "webAccessOff": "Dostęp do sieci jest teraz wyłączony: żadne narzędzie, zadanie agenta, przeglądarka agenta ani Kod, który uruchamia asystent, nie może łączyć się z zewnętrznymi witrynami. Pozostanie wyłączony, dopóki nie włączysz go ponownie w Ustawieniach."
+  }
+}

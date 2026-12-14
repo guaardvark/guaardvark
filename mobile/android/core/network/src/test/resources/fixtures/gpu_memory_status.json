@@ -1,0 +1,18 @@
+{
+  "vram": {
+    "total_mb": 24564,
+    "used_mb": 9120,
+    "free_mb": 15444,
+    "gpu_name": "NVIDIA GeForce RTX 3090",
+    "utilization_percent": 3,
+    "queried": true
+  },
+  "models": [],
+  "tracked_vram_mb": 0,
+  "untracked_vram_mb": 9120,
+  "quality_tier": "balanced",
+  "tier_config": {},
+  "idle_timeout_s": 600,
+  "eviction_grace_s": 30,
+  "timestamp": "2026-10-29T12:00:00"
+}

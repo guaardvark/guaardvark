@@ -1,0 +1,23 @@
+{
+ "success": true,
+ "timestamp": "2026-10-29T12:00:00",
+ "status_code": 200,
+ "message": "Models retrieved",
+ "data": {
+  "models": [
+   {
+    "name": "llama3.1:8b",
+    "size": 4920000000,
+    "id": "ollama_model_0",
+    "full_name": "llama3.1:8b"
+   },
+   {
+    "name": "qwen3:14b",
+    "size": 9000000000,
+    "id": "ollama_model_1",
+    "full_name": "qwen3:14b"
+   }
+  ],
+  "decision_models": []
+ }
+}

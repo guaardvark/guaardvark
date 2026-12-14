@@ -1,0 +1,563 @@
+package com.guaardvark.mobile.ui.chat
+
+import com.guaardvark.mobile.data.isDemo
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.BasicTextField
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.guaardvark.mobile.R
+import com.guaardvark.mobile.chat.ApprovalAnswer
+import com.guaardvark.mobile.chat.ApprovalCard
+import com.guaardvark.mobile.chat.ToolCallState
+import com.guaardvark.mobile.chat.ToolRisk
+import com.guaardvark.mobile.data.ChatRepository
+import com.guaardvark.mobile.data.ChatSessionEntity
+import com.guaardvark.mobile.data.MachineStore
+import com.guaardvark.mobile.data.SavedMachine
+import com.guaardvark.mobile.i18n.tr
+import com.guaardvark.mobile.net.GxError
+import com.guaardvark.mobile.net.SocketState
+import com.guaardvark.mobile.ui.common.RefusalNotice
+import com.guaardvark.mobile.ui.common.StrongAuthResult
+import com.guaardvark.mobile.ui.common.errorText
+import com.guaardvark.mobile.ui.common.rememberStrongAuth
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+
+@HiltViewModel
+class ChatsViewModel @Inject constructor(
+    private val store: MachineStore,
+    private val repo: ChatRepository,
+) : ViewModel() {
+    val machine: StateFlow<SavedMachine?> = combine(store.machines, store.selectedId) { l, sel -> l.firstOrNull { it.id == sel } ?: l.firstOrNull() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val sessions: StateFlow<List<ChatSessionEntity>> = machine.flatMapLatest { m -> m?.let { repo.cachedSessions(it) } ?: emptyFlow() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val _error = kotlinx.coroutines.flow.MutableStateFlow<GxError?>(null)
+    val error: StateFlow<GxError?> = _error
+
+    private var loading: kotlinx.coroutines.Job? = null
+    val pulls = com.guaardvark.mobile.ui.common.PullRefresh(viewModelScope)
+
+    /** Pull to refresh: the session list read again from the machine. */
+    fun pull() = pulls.pull { refresh().join() }
+
+    /** Reads the sessions; a read already under way is the answer. */
+    fun refresh(): kotlinx.coroutines.Job {
+        loading?.takeIf { it.isActive }?.let { return it }
+        return viewModelScope.launch {
+            val m = machine.value
+                ?: combine(store.machines, store.selectedId) { l, s -> l.firstOrNull { x -> x.id == s } ?: l.firstOrNull() }.first()
+                ?: return@launch
+            _error.value = try { repo.refreshSessions(m); null } catch (e: GxError) { e }
+        }.also { loading = it }
+    }
+
+    fun delete(sessionId: String) = viewModelScope.launch {
+        val m = machine.value ?: return@launch
+        try { repo.deleteSession(m, sessionId) } catch (e: GxError) { _error.value = e }
+    }
+}
+
+/** The chat sessions on the current machine, newest first. */
+@Composable
+fun ChatsScreen(onOpen: (String) -> Unit, onAddKey: (String) -> Unit, vm: ChatsViewModel = hiltViewModel()) {
+    val sessions by vm.sessions.collectAsStateWithLifecycle()
+    val error by vm.error.collectAsStateWithLifecycle()
+    val machine by vm.machine.collectAsStateWithLifecycle()
+    val pulling by vm.pulls.refreshing.collectAsStateWithLifecycle()
+    var confirmDelete by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(machine?.id) { vm.refresh() }
+    com.guaardvark.mobile.ui.common.RefreshBox(pulling, { vm.pull() }, Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize().testTag("chatSessions"), contentPadding = PaddingValues(bottom = 96.dp)) {
+            item {
+                when (val e = error) {
+                    null -> Unit
+                    is GxError.Refused -> RefusalNotice(e, { machine?.let { onAddKey(it.id) } }, Modifier.padding(16.dp))
+                    else -> Text(errorText(e), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
+                }
+            }
+            items(sessions, key = { it.sessionId }) { s ->
+                ListItem(
+                    headlineContent = { Text(plainPreview(s.preview).ifEmpty { s.sessionId.take(8) }, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                    supportingContent = { Text(plainPreview(s.responsePreview), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    trailingContent = {
+                        IconButton(onClick = { confirmDelete = s.sessionId }) { Icon(Icons.Default.Delete, stringResource(R.string.chat_delete)) }
+                    },
+                    modifier = Modifier.clickable { onOpen(s.sessionId) },
+                )
+                HorizontalDivider()
+            }
+        }
+    }
+    confirmDelete?.let { id ->
+        AlertDialog(
+            onDismissRequest = { confirmDelete = null },
+            title = { Text(stringResource(R.string.chat_delete)) },
+            text = { Text(stringResource(R.string.chat_delete_body)) },
+            confirmButton = { TextButton(onClick = { vm.delete(id); confirmDelete = null }) { Text(stringResource(R.string.chat_delete)) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(tr("common.cancel")) } },
+        )
+    }
+}
+
+/** Everything the conversation screen can ask for. */
+data class ChatActions(
+    val send: (String) -> Unit = {},
+    val stop: () -> Unit = {},
+    val answer: (ToolCallState, ApprovalCard, ApprovalAnswer) -> Unit = { _, _, _ -> },
+    val plan: PlanActions = PlanActions(),
+    val planMode: (Boolean) -> Unit = {},
+    val model: (String) -> Unit = {},
+    val pickImages: () -> Unit = {},
+    val pickDocument: () -> Unit = {},
+    val removeAttachment: (String) -> Unit = {},
+    val dismissError: () -> Unit = {},
+    val addKey: () -> Unit = {},
+    val consumePrefill: () -> Unit = {},
+    /** Opens the live connection again after it was [SocketState.Lost]. */
+    val reconnect: () -> Unit = {},
+)
+
+/** The voice controls a chat shows: the composer's mic, and in the Voice tool the large panel. */
+data class VoiceSlots(
+    val state: com.guaardvark.mobile.voice.VoiceState,
+    val settings: com.guaardvark.mobile.voice.VoiceSettings,
+    val actions: com.guaardvark.mobile.ui.voice.VoiceActions,
+    val gate: com.guaardvark.mobile.ui.voice.MicGate,
+    val panel: Boolean = false,
+    val onSettings: () -> Unit = {},
+)
+
+/** A chat. [voiceMode] is Chat's Voice tool: the same conversation with a large mic above it. */
+@Composable
+fun ChatScreen(onAddKey: (String) -> Unit, voiceMode: Boolean = false, vm: ChatViewModel = hiltViewModel()) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val voiceState by vm.voice.collectAsStateWithLifecycle()
+    val voiceSettings by vm.voiceSettings.collectAsStateWithLifecycle()
+    val micGate = com.guaardvark.mobile.ui.voice.rememberMicGate()
+    var voiceSheet by remember { mutableStateOf(false) }
+    // This chat takes the mic's transcripts while it is on screen (the web UI's voice sink).
+    androidx.compose.runtime.DisposableEffect(state.machine?.id) {
+        vm.attachVoice()
+        onDispose { vm.detachVoice() }
+    }
+    val voiceActions = com.guaardvark.mobile.ui.voice.VoiceActions(
+        pressStart = vm::voicePressStart,
+        holdConfirmed = { vm.voiceHoldConfirmed() },
+        pressEnd = { vm.voicePressEnd() },
+        stop = { vm.voiceStop() },
+        stopSpeaking = { vm.voiceStopSpeaking() },
+        clearNotice = vm::voiceClearNotice,
+        settings = { t -> vm.updateVoiceSettings(t) },
+    )
+    val voice = VoiceSlots(voiceState, voiceSettings, voiceActions, micGate, panel = voiceMode, onSettings = { voiceSheet = true })
+    if (voiceSheet) {
+        com.guaardvark.mobile.ui.voice.VoiceSettingsSheet(voiceState, voiceSettings, voiceActions, onClose = { voiceSheet = false })
+    }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val strongAuth = rememberStrongAuth()
+    var authMessage by remember { mutableStateOf<String?>(null) }
+    val authTitle = stringResource(R.string.strong_auth_title)
+    val unavailable = stringResource(R.string.strong_auth_unavailable)
+    val failed = stringResource(R.string.strong_auth_failed)
+
+    val machine = state.machine
+    // Pictures load through the machine's own client: its key, cookie and home-network checks.
+    val loader = remember(machine?.id) {
+        machine?.let { m -> com.guaardvark.mobile.ui.gallery.mediaCaches(context).imageLoader(m.id, vm.client(m)) }
+    }
+    val images = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(ATTACHMENT_MAX_IMAGES)) { uris ->
+        uris.forEach { uri ->
+            scope.launch {
+                val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } } ?: return@launch
+                vm.addImage(displayName(context, uri) ?: "image", bytes)
+            }
+        }
+    }
+    val document = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        val name = displayName(context, uri) ?: "document"
+        val size = context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getLong(0) else -1L
+        } ?: -1L
+        val mime = context.contentResolver.getType(uri)
+        if (mime?.startsWith("image/") == true) {
+            scope.launch {
+                val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } } ?: return@launch
+                vm.addImage(name, bytes)
+            }
+        } else {
+            vm.addDocumentStream(name, size.takeIf { it >= 0 }, mime) {
+                context.contentResolver.openInputStream(uri) ?: throw java.io.FileNotFoundException(name)
+            }
+        }
+    }
+
+    // Content shared from another app (share/ShareActivity): text into the composer, pictures attached, other files uploaded.
+    val pendingShare by com.guaardvark.mobile.share.ShareInbox.state.collectAsStateWithLifecycle()
+    LaunchedEffect(machine?.id, state.sessionId, pendingShare) {
+        val m = machine ?: return@LaunchedEffect
+        if (state.sessionId == null) return@LaunchedEffect
+        val share = com.guaardvark.mobile.share.ShareInbox.take(m.id) ?: return@LaunchedEffect
+        share.text?.let { vm.prefill(it) }
+        share.files.forEach { f ->
+            if (f.mime?.startsWith("image/") == true) {
+                val bytes = withContext(Dispatchers.IO) { runCatching { context.contentResolver.openInputStream(f.uri)?.use { it.readBytes() } }.getOrNull() }
+                if (bytes != null) vm.addImage(f.name, bytes)
+            } else {
+                vm.addDocumentStream(f.name, f.size, f.mime) { context.contentResolver.openInputStream(f.uri) ?: throw java.io.FileNotFoundException(f.name) }
+            }
+        }
+    }
+
+    val actions = ChatActions(
+        send = vm::send,
+        stop = vm::stop,
+        answer = { tc, card, answer ->
+            val calls = state.live?.toolCalls.orEmpty()
+            if (ToolRisk.batchNeedsStrongAuth(calls, tc.tool, card, answer)) {
+                val subject = ToolRisk.batch(calls, card).map { it.tool }.distinct().ifEmpty { listOf(tc.tool) }.joinToString()
+                strongAuth.request(authTitle, subject) { r ->
+                    when (r) {
+                        StrongAuthResult.PASSED -> vm.answerApproval(tc.tool, card, answer)
+                        StrongAuthResult.FAILED -> authMessage = failed
+                        StrongAuthResult.UNAVAILABLE -> authMessage = unavailable
+                    }
+                }
+            } else {
+                vm.answerApproval(tc.tool, card, answer)
+            }
+        },
+        plan = PlanActions(
+            approve = { plan, mode ->
+                // Allowing the plan's own tools for the run grants every tool it names; one that
+                // runs code needs the same proof as an approval card for it.
+                if (mode == "allow_plan_tools" && plan.tools.any { it in ToolRisk.RUNS_CODE }) {
+                    strongAuth.request(authTitle, plan.tools.joinToString()) { r ->
+                        when (r) {
+                            StrongAuthResult.PASSED -> vm.approvePlan(plan, mode)
+                            StrongAuthResult.FAILED -> authMessage = failed
+                            StrongAuthResult.UNAVAILABLE -> authMessage = unavailable
+                        }
+                    }
+                } else vm.approvePlan(plan, mode)
+            },
+            reject = vm::rejectPlan,
+            cont = vm::continuePlan,
+            replan = vm::replan,
+            keepPlanning = vm::keepPlanning,
+            edit = vm::editPlan,
+            stop = vm::stop,
+        ),
+        planMode = { vm.setPlanMode(it) },
+        model = { vm.selectModel(it) },
+        pickImages = { images.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        pickDocument = { document.launch(arrayOf("*/*")) },
+        removeAttachment = vm::removeAttachment,
+        dismissError = vm::dismissError,
+        addKey = { machine?.let { onAddKey(it.id) } },
+        consumePrefill = vm::consumePrefill,
+        reconnect = vm::reconnect,
+    )
+    val media = com.guaardvark.mobile.ui.gallery.rememberMachineMedia(machine?.id, machine?.let { vm.client(it) })
+    CompositionLocalProvider(
+        LocalUrlResolver provides { url -> machine?.let { vm.client(it).resolve(url) } ?: url },
+        LocalMachineImageLoader provides loader,
+        com.guaardvark.mobile.ui.gallery.LocalMachineMedia provides media,
+    ) {
+        ChatContent(state, actions, voice)
+    }
+    authMessage?.let { msg ->
+        AlertDialog(
+            onDismissRequest = { authMessage = null },
+            text = { Text(msg) },
+            confirmButton = { TextButton(onClick = { authMessage = null }) { Text(stringResource(android.R.string.ok)) } },
+        )
+    }
+}
+
+private fun displayName(context: android.content.Context, uri: Uri): String? =
+    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+        if (c.moveToFirst()) c.getString(0) else null
+    }
+
+/** The conversation, stateless, so it can be tested with any state. */
+@Composable
+fun ChatContent(state: ChatUiState, actions: ChatActions, voice: VoiceSlots? = null) {
+    var input by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
+    val composer = remember { FocusRequester() }
+    LaunchedEffect(state.prefill) {
+        state.prefill?.let {
+            input = TextFieldValue(it, TextRange(it.length))
+            actions.consumePrefill()
+            runCatching { composer.requestFocus() }
+        }
+    }
+    val list = rememberLazyListState()
+    val count = state.items.size + (if (state.live != null) 1 else 0)
+    LaunchedEffect(count, state.live?.content?.length) { if (count > 0) list.animateScrollToItem(count - 1) }
+
+    Column(Modifier.fillMaxSize().imePadding()) {
+        ChatHeader(state, actions)
+        // The demo has no speech models to listen with, so the Voice tool says what it needs instead of offering a mic.
+        if (voice?.panel == true && state.machine?.isDemo == true) com.guaardvark.mobile.ui.voice.VoiceNeedsMachine()
+        else if (voice?.panel == true) com.guaardvark.mobile.ui.voice.VoicePanel(voice.state, voice.settings, voice.actions, voice.gate, voice.onSettings)
+        when (val s = state.socket) {
+            is SocketState.Refused -> Card(Modifier.fillMaxWidth().padding(8.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(stringResource(if (s.keySaved) R.string.socket_refused_with_key else R.string.socket_refused_no_key))
+                    Text(s.serverMessage, style = MaterialTheme.typography.bodySmall)
+                    if (!s.keySaved) TextButton(onClick = actions.addKey) { Text(stringResource(R.string.refusal_add_key)) }
+                }
+            }
+            is SocketState.SignInFailed -> (s.error as? GxError.Refused)?.let { RefusalNotice(it, actions.addKey, Modifier.padding(8.dp)) }
+                ?: Text(errorText(s.error), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp))
+            is SocketState.Reconnecting -> Text(stringResource(R.string.socket_reconnecting), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 12.dp))
+            SocketState.Lost -> Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).testTag("socketLost"), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.socket_lost), style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
+                TextButton(onClick = actions.reconnect) { Text(stringResource(R.string.retry)) }
+            }
+            else -> Unit
+        }
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth().testTag("chatList"),
+            state = list,
+            contentPadding = PaddingValues(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (state.loading && state.items.isEmpty()) item { CircularProgressIndicator() }
+            items(state.items, key = { it.key }) { item ->
+                when (item) {
+                    is ChatItem.User -> UserBubble(item)
+                    is ChatItem.Assistant -> AssistantTurn(item.turn, actions.answer, actions.plan)
+                    is ChatItem.Notice -> NoticeLine(item)
+                }
+            }
+            state.live?.let { live -> item(key = "live") { AssistantTurn(live, actions.answer, actions.plan) } }
+        }
+        state.error?.let { e ->
+            Column(Modifier.padding(horizontal = 8.dp)) {
+                if (e is GxError.Refused) RefusalNotice(e, actions.addKey)
+                else Text(errorText(e), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("chatError"))
+                TextButton(onClick = actions.dismissError) { Text(tr("common.dismiss")) }
+            }
+        }
+        state.uploading?.let { Text(tr("chat.input.uploading", "name" to it), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 12.dp)) }
+        if (state.attachments.isNotEmpty()) {
+            LazyRow(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(state.attachments, key = { it.id }) { a ->
+                    InputChip(selected = false, onClick = { actions.removeAttachment(a.id) },
+                        label = { Text("${a.name} · ${a.byteLength / 1024} KB") },
+                        trailingIcon = { Icon(Icons.Default.Delete, tr("dialogs.shared.remove")) })
+                }
+            }
+        }
+        voice?.let { com.guaardvark.mobile.ui.voice.VoiceStrip(it.state, it.actions, showPhase = !it.panel) }
+        Composer(state, actions, voice, input, { input = it }, composer)
+    }
+}
+
+/**
+ * The message box: one rounded field that grows with the text, a Plus for a photo or
+ * a file, and on the right whichever one action applies now: the mic while the field
+ * is empty, Send once there is something to send, Stop while a reply is running.
+ */
+@Composable
+private fun Composer(
+    state: ChatUiState,
+    actions: ChatActions,
+    voice: VoiceSlots?,
+    input: TextFieldValue,
+    onInput: (TextFieldValue) -> Unit,
+    focus: FocusRequester,
+) {
+    val colors = MaterialTheme.colorScheme
+    var attachOpen by remember { mutableStateOf(false) }
+    val canSend = input.text.isNotBlank() || state.attachments.isNotEmpty()
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 6.dp, bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
+        Box {
+            IconButton(onClick = { attachOpen = true }, modifier = Modifier.testTag("attach")) { Icon(Icons.Default.Add, tr("chat.input.attach")) }
+            DropdownMenu(attachOpen, { attachOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.chat_attach_photo)) }, leadingIcon = { Icon(Icons.Default.Image, null) },
+                    onClick = { attachOpen = false; actions.pickImages() }, modifier = Modifier.testTag("attachPhoto"),
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.chat_attach_file)) }, leadingIcon = { Icon(Icons.Default.AttachFile, null) },
+                    onClick = { attachOpen = false; actions.pickDocument() }, modifier = Modifier.testTag("attachFile"),
+                )
+            }
+        }
+        BasicTextField(
+            input, onInput,
+            Modifier.weight(1f).padding(bottom = 2.dp).focusRequester(focus).testTag("composer"),
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
+            cursorBrush = SolidColor(colors.primary),
+            maxLines = 6,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            decorationBox = { inner ->
+                Box(
+                    Modifier.fillMaxWidth().background(colors.surfaceContainer, RoundedCornerShape(22.dp))
+                        .heightIn(min = 44.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (input.text.isEmpty()) {
+                        Text(
+                            if (state.planMode) tr("chat.input.placeholderPlan") else stringResource(R.string.chat_hint),
+                            style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    inner()
+                }
+            },
+        )
+        Spacer(Modifier.width(6.dp))
+        when {
+            state.busy -> RoundAction(Icons.Default.Stop, tr("chat.input.stop"), colors.error, colors.onError, "stop", onClick = actions.stop)
+            voice != null && !voice.panel && !canSend ->
+                com.guaardvark.mobile.ui.voice.MicButton(voice.state, voice.actions, voice.gate, Modifier.padding(bottom = 2.dp), size = 44.dp)
+            else -> RoundAction(
+                Icons.Default.ArrowUpward, tr("chat.input.send"),
+                if (canSend) colors.primary else colors.surfaceContainer, if (canSend) colors.onPrimary else colors.onSurfaceVariant,
+                "send", enabled = canSend,
+            ) { actions.send(input.text); onInput(TextFieldValue("")) }
+        }
+    }
+}
+
+@Composable
+private fun RoundAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    container: androidx.compose.ui.graphics.Color,
+    content: androidx.compose.ui.graphics.Color,
+    tag: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Box(
+        Modifier.padding(bottom = 2.dp).size(44.dp).clip(CircleShape).background(container)
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick)
+            .semantics { contentDescription = label }.testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, null, Modifier.size(22.dp), tint = content) }
+}
+
+@Composable
+private fun ChatHeader(state: ChatUiState, actions: ChatActions) {
+    var open by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box {
+            TextButton(onClick = { open = true }, modifier = Modifier.testTag("modelPicker")) {
+                Text(tr("chatPage.header.model", "model" to (state.currentModel ?: tr("chatPage.header.modelDefault"))), maxLines = 1)
+            }
+            DropdownMenu(open, { open = false }) {
+                state.models.forEach { m ->
+                    DropdownMenuItem(text = { Text(m) }, onClick = { open = false; if (m != state.currentModel) actions.model(m) })
+                }
+            }
+        }
+        state.modelSwitch?.let { Text(it, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f, fill = false), maxLines = 1) }
+        Box(Modifier.weight(1f))
+        FilterChip(
+            selected = state.planMode,
+            onClick = { actions.planMode(!state.planMode) },
+            enabled = state.planModeAvailable || state.planMode,
+            label = { Text(tr("chat.input.planModeToggle")) },
+            modifier = Modifier.testTag("planMode"),
+        )
+    }
+}

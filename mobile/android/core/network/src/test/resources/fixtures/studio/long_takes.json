@@ -1,0 +1,433 @@
+{
+  "canvases": {
+    "16:9": {
+      "draft": [
+        832,
+        480
+      ],
+      "full": [
+        1280,
+        736
+      ],
+      "quick": [
+        640,
+        352
+      ]
+    },
+    "1:1": {
+      "draft": [
+        640,
+        640
+      ]
+    },
+    "9:16": {
+      "draft": [
+        480,
+        832
+      ]
+    }
+  },
+  "cast": [
+    {
+      "id": 7,
+      "kind": "character",
+      "models": [
+        "moss-image"
+      ],
+      "name": "Ranger"
+    }
+  ],
+  "default_keyframe_model": "moss-image",
+  "keyframe_models": [
+    {
+      "id": "moss-image",
+      "label": "MOSS Image"
+    }
+  ],
+  "lightning_installed": false,
+  "limits": {
+    "lengths": [
+      {
+        "duration_s": 5.0,
+        "estimates": {
+          "16:9": {
+            "draft": {
+              "lightx2v-4": {
+                "basis": {
+                  "frames": 161,
+                  "height": 352,
+                  "seconds": 196,
+                  "speed_profile": "lightx2v-4",
+                  "take_s": 10,
+                  "width": 640
+                },
+                "card_vram_gb": 16,
+                "measured": false,
+                "seconds": 892,
+                "speed_profile": "standard"
+              },
+              "standard": {
+                "basis": {
+                  "frames": 161,
+                  "height": 352,
+                  "seconds": 196,
+                  "speed_profile": "lightx2v-4",
+                  "take_s": 10,
+                  "width": 640
+                },
+                "card_vram_gb": 16,
+                "measured": false,
+                "seconds": 892,
+                "speed_profile": "standard"
+              }
+            },
+            "full": {
+              "lightx2v-4": {
+                "basis": {
+                  "frames": 161,
+                  "height": 480,
+                  "seconds": 367,
+                  "speed_profile": "lightx2v-4",
+                  "take_s": 10,
+                  "width": 832
+                },
+                "card_vram_gb": 16,
+                "measured": false,
+                "seconds": 2436,
+                "speed_profile": "standard"
+              },
+              "standard": {
+                "basis": {
+                  "frames": 161,
+                  "height": 480,
+                  "seconds": 367,
+                  "speed_profile": "lightx2v-4",
+                  "take_s": 10,
+                  "width": 832
+                },
+                "card_vram_gb": 16,
+                "measured": false,
+                "seconds": 2436,
+                "speed_profile": "standard"
+              }
+            },
+            "quick": {
+              "lightx2v-4": {
+                "basis": {
+                  "frames": 161,
+                  "height": 352,
+                  "seconds": 196,
+                  "speed_profile": "lightx2v-4",
+                  "take_s": 10,
+                  "width": 640
+                },
+                "card_vram_gb": 16,
+                "measured": false,
+                "seconds": 503,
+                "speed_profile": "standard"
+              },
+              "standard": {
+                "basis": {
+                  "frames": 161,
+                  "height": 352,
+                  "seconds": 196,
+                  "speed_profile": "lightx2v-4",
+                  "take_s": 10,
+                  "width": 640
+                },
+                "card_vram_gb": 16,
+                "measured": false,
+                "seconds": 503,
+                "speed_profile": "standard"
+              }
+            }
+          },
+          "1:1": {
+            "draft": {
+              "lightx2v-4": {
+                "basis": {
+                  "frames": 161,
+                  "height": 352,
+                  "seconds": 196,
+                  "speed_profile": "lightx2v-4",
+                  "take_s": 10,
+                  "width": 640
+                },
+                "card_vram_gb": 16,
+                "measured": false,
+                "seconds": 914,
+                "speed_profile": "standard"
+              },
+              "standard": {
+                "basis": {
+                  "frames": 161,
+                  "height": 352,
+                  "seconds": 196,
+                  "speed_profile": "lightx2v-4",
+                  "take_s": 10,
+                  "width": 640
+                },
+                "card_vram_gb": 16,
+                "measured": false,
+                "seconds": 914,
+                "speed_profile": "standard"
+              }
+            }
+          },
+          "9:16": {
+            "draft": {
+              "lightx2v-4": {
+                "basis": {
+                  "frames": 161,
+                  "height": 352,
+                  "seconds": 196,
+                  "speed_profile": "lightx2v-4",
+                  "take_s": 10,
+                  "width": 640
+                },
+                "card_vram_gb": 16,
+                "measured": false,
+                "seconds": 892,
+                "speed_profile": "standard"
+              },
+              "standard": {
+                "basis": {
+                  "frames": 161,
+                  "height": 352,
+                  "seconds": 196,
+                  "speed_profile": "lightx2v-4",
+                  "take_s": 10,
+                  "width": 640
+                },
+                "card_vram_gb": 16,
+                "measured": false,
+                "seconds": 892,
+                "speed_profile": "standard"
+              }
+            }
+          }
+        },
+        "segments": 1,
+        "total_frames": 81
+      },
+      {
+        "duration_s": 10.0,
+        "estimates": {
+          "16:9": {
+            "draft": {
+              "lightx2v-4": {
+                "basis": {
+                  "frames": 161,
+                  "height": 480,
+                  "seconds": 367,
+                  "speed_profile": "lightx2v-4",
+                  "take_s": 10,
+                  "width": 832
+                },
+                "card_vram_gb": 16,
+                "measured": false,
+                "seconds": 1872,
+                "speed_profile": "standard"
+              },
+              "standard": {
+                "basis": {
+                  "frames": 161,
+                  "height": 480,
+                  "seconds": 367,
+                  "speed_profile": "lightx2v-4",
+                  "take_s": 10,
+                  "width": 832
+                },
+                "card_vram_gb": 16,
+                "measured": false,
+                "seconds": 1872,
+                "speed_profile": "standard"
+              }
+            },
+            "full": {
+              "lightx2v-4": {
+                "basis": {
+                  "frames": 161,
+                  "height": 736,
+                  "seconds": 1172,
+                  "speed_profile": "lightx2v-4",
+                  "take_s": 10,
+                  "width": 1280
+                },
+                "card_vram_gb": 16,
+                "measured": false,
+                "seconds": 5977,
+                "speed_profile": "standard"
+              },
+              "standard": {
+                "basis": {
+                  "frames": 161,
+                  "height": 736,
+                  "seconds": 1172,
+                  "speed_profile": "lightx2v-4",
+                  "take_s": 10,
+                  "width": 1280
+                },
+                "card_vram_gb": 16,
+                "measured": false,
+                "seconds": 5977,
+                "speed_profile": "standard"
+              }
+            },
+            "quick": {
+              "lightx2v-4": {
+                "basis": {
+                  "frames": 161,
+                  "height": 352,
+                  "seconds": 196,
+                  "speed_profile": "lightx2v-4",
+                  "take_s": 10,
+                  "width": 640
+                },
+                "card_vram_gb": 16,
+                "measured": false,
+                "seconds": 1000,
+                "speed_profile": "standard"
+              },
+              "standard": {
+                "basis": {
+                  "frames": 161,
+                  "height": 352,
+                  "seconds": 196,
+                  "speed_profile": "lightx2v-4",
+                  "take_s": 10,
+                  "width": 640
+                },
+                "card_vram_gb": 16,
+                "measured": false,
+                "seconds": 1000,
+                "speed_profile": "standard"
+              }
+            }
+          },
+          "1:1": {
+            "draft": {
+              "lightx2v-4": {
+                "basis": {
+                  "frames": 161,
+                  "height": 480,
+                  "seconds": 367,
+                  "speed_profile": "lightx2v-4",
+                  "take_s": 10,
+                  "width": 832
+                },
+                "card_vram_gb": 16,
+                "measured": false,
+                "seconds": 1949,
+                "speed_profile": "standard"
+              },
+              "standard": {
+                "basis": {
+                  "frames": 161,
+                  "height": 480,
+                  "seconds": 367,
+                  "speed_profile": "lightx2v-4",
+                  "take_s": 10,
+                  "width": 832
+                },
+                "card_vram_gb": 16,
+                "measured": false,
+                "seconds": 1949,
+                "speed_profile": "standard"
+              }
+            }
+          },
+          "9:16": {
+            "draft": {
+              "lightx2v-4": {
+                "basis": {
+                  "frames": 161,
+                  "height": 480,
+                  "seconds": 367,
+                  "speed_profile": "lightx2v-4",
+                  "take_s": 10,
+                  "width": 832
+                },
+                "card_vram_gb": 16,
+                "measured": false,
+                "seconds": 1872,
+                "speed_profile": "standard"
+              },
+              "standard": {
+                "basis": {
+                  "frames": 161,
+                  "height": 480,
+                  "seconds": 367,
+                  "speed_profile": "lightx2v-4",
+                  "take_s": 10,
+                  "width": 832
+                },
+                "card_vram_gb": 16,
+                "measured": false,
+                "seconds": 1872,
+                "speed_profile": "standard"
+              }
+            }
+          }
+        },
+        "segments": 2,
+        "total_frames": 161
+      }
+    ],
+    "max_s": 60.0,
+    "min_s": 4.0,
+    "segment_s": 5.0
+  },
+  "long_shots": [
+    {
+      "brief": "A crane up over the harbor wall.",
+      "created_at": "2026-12-14T05:35:18+00:00",
+      "duration_s": 5.0,
+      "final_path": null,
+      "final_url": null,
+      "id": "ls_30db632d7323",
+      "stage": "plan",
+      "status": "failed",
+      "title": null,
+      "updated_at": "2026-12-14T05:35:18+00:00"
+    },
+    {
+      "brief": "One push along the quay at dawn.",
+      "created_at": "2026-12-14T05:35:18+00:00",
+      "duration_s": 10.0,
+      "final_path": "/srv/guaardvark/data/outputs/long_shots/ls_4bf0ce8a2ad1/take.mp4",
+      "final_url": "/api/long-shot/ls_4bf0ce8a2ad1/file/take.mp4",
+      "id": "ls_4bf0ce8a2ad1",
+      "stage": "segments",
+      "status": "done",
+      "title": "Along the quay",
+      "updated_at": "2026-12-14T05:35:18+00:00"
+    }
+  ],
+  "nest": {
+    "default_zoom": 1.63,
+    "max_zoom": 4.0,
+    "min_zoom": 1.1,
+    "moves": [
+      "pull_back",
+      "push_in"
+    ]
+  },
+  "segment_model": "wan22-14b-i2v",
+  "shift": {
+    "default_steps": {
+      "crane_down": 0.3,
+      "crane_up": 0.3,
+      "pan_left": 0.5,
+      "pan_right": 0.5
+    },
+    "max_step": 0.9,
+    "min_step": 0.1,
+    "moves": [
+      "crane_down",
+      "crane_up",
+      "pan_left",
+      "pan_right"
+    ]
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "chatPanel": {
+    "modelCodeNetwork": "+ Codice eseguito",
+    "modelCodeNetworkNeedsWeb": "Attiva prima l'accesso Web. Questa opzione permette al Codice dell'assistente di usare anche internet, e si disattiva quando l'accesso Web è spento.",
+    "modelCodeNetworkTooltip": "Parte dell'accesso Web: permette a Python e JavaScript scritti ed eseguiti dall'assistente di raggiungere internet. Spento: quel codice viene eseguito senza rete, quindi non può inviare nulla fuori da questa macchina. Disattivare l'accesso Web disattiva anche questa funzione.",
+    "webAccess": "Accesso web",
+    "webAccessTooltip": "Permette agli strumenti web, browser e indirizzi di raggiungere internet. Il Codice dell'assistente accede a internet solo se l'opzione accanto è attiva."
+  }
+}

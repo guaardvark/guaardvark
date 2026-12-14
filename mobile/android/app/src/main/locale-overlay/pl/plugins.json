@@ -1,0 +1,7 @@
+{
+  "card": {
+    "disabledTooltip": "Obecnie wyłączone. Włączenie go uruchomi je ORAZ ponownie aktywuje przy ponownych uruchomieniach.",
+    "off": "Wyłącz.",
+    "on": "Włącz."
+  }
+}

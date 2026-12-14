@@ -1,0 +1,6 @@
+{
+  "killSwitch": {
+    "webAccessFailed": "No se pudo desactivar el acceso web: {{error}}",
+    "webAccessOff": "El acceso web está desactivado: ninguna herramienta, tarea de agente, navegador de agente o código que ejecute el asistente puede acceder a sitios externos. Permanecerá desactivado hasta que lo vuelvas a activar en Ajustes."
+  }
+}

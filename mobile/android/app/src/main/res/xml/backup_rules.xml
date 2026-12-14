@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older: the same exclusions as data_extraction_rules.xml. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="gx_secrets.xml" />
+    <exclude domain="sharedpref" path="gx_keyset.xml" />
+    <exclude domain="database" path="gx_cache.db" />
+    <exclude domain="database" path="gx_cache.db-wal" />
+    <exclude domain="database" path="gx_cache.db-shm" />
+    <exclude domain="root" path="app_webview/" />
+</full-backup-content>

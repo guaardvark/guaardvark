@@ -1,0 +1,25 @@
+{
+ "tools": [
+  "edit_code"
+ ],
+ "tool_details": [
+  {
+   "tool": "edit_code",
+   "params": {
+    "path": "backend/x.py"
+   },
+   "reasoning": "This change adds a network call.\n\nFix the bug",
+   "warning": "This change adds a network call."
+  }
+ ],
+ "iteration": 2,
+ "available_scopes": [
+  "once",
+  "session",
+  "task",
+  "always"
+ ],
+ "session_id": "s1",
+ "request_id": "r1",
+ "approval_id": "a2"
+}

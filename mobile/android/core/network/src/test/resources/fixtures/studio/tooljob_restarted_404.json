@@ -1,0 +1,6 @@
+{
+  "error": "Tool job tooljob_ffffff_0000000000ff was started before the Guaardvark backend last restarted. Tool jobs are kept in the backend's memory, so its state is gone. If it finished before the restart, its file is in data/outputs (resources/list shows generated files); if it was still running, it stopped with the backend and needs to be started again.",
+  "job_id": "tooljob_ffffff_0000000000ff",
+  "reason": "restarted",
+  "success": false
+}

@@ -1,0 +1,21 @@
+{
+  "id": 2,
+  "client_id": 1,
+  "name": "Website relaunch",
+  "description": "New site for spring",
+  "client": {
+    "id": 1,
+    "name": "Neon Harbor",
+    "logo_path": null
+  },
+  "website_count": 1,
+  "document_count": 4,
+  "task_count": 2,
+  "rule_count": 0,
+  "primary_rule_count": 0,
+  "video_count": 1,
+  "root_path": null,
+  "effective_root": null,
+  "created_at": "2026-09-01T10:00:00",
+  "updated_at": "2026-10-20T10:00:00"
+}

@@ -1,0 +1,7 @@
+{
+  "card": {
+    "disabledTooltip": "Derzeit deaktiviert. Einschalten startet es UND aktiviert es für zukünftige Neustarts.",
+    "off": "Aus",
+    "on": "An"
+  }
+}

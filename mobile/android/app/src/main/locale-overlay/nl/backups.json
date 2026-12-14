@@ -1,0 +1,6 @@
+{
+  "killSwitch": {
+    "webAccessFailed": "Webtoegang kon niet worden uitgeschakeld: {{error}}",
+    "webAccessOff": "Webtoegang is nu uitgeschakeld: geen enkele tool, agent-taak, agent-browser of code die de assistent uitvoert kan externe sites bereiken. Het blijft uitgeschakeld totdat je het weer inschakelt in Instellingen."
+  }
+}

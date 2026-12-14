@@ -1,0 +1,15 @@
+{
+  "success": true,
+  "timestamp": "2026-10-31T10:00:00.000000",
+  "status_code": 200,
+  "message": "Operation completed successfully",
+  "data": {
+    "message": "Bulk delete completed",
+    "deleted_folders": 1,
+    "deleted_documents": 1,
+    "errors": [],
+    "folder_names": [
+      "Reports"
+    ]
+  }
+}

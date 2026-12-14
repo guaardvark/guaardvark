@@ -1,0 +1,176 @@
+{
+  "data": {
+    "engines": {
+      "kokoro": true,
+      "piper": true
+    },
+    "lengths": [
+      30,
+      60,
+      90,
+      120
+    ],
+    "limits": {
+      "brief": 20000,
+      "brief_min": 10,
+      "facts": 20000,
+      "notes": 2000
+    },
+    "looks": [
+      {
+        "accent": "#22e4ff",
+        "base": "#04080f",
+        "blurb": "Grid, HUD marks, text that types and glitches in",
+        "dark": true,
+        "id": "high-tech",
+        "label": "High-Tech"
+      },
+      {
+        "accent": "#ff7ac6",
+        "base": "#150a2b",
+        "blurb": "Neon gradients, turning arcs, smooth glides",
+        "dark": true,
+        "id": "cool",
+        "label": "Cool"
+      },
+      {
+        "accent": "#2f7d6d",
+        "base": "#eef3ee",
+        "blurb": "Soft hills, slow fades, nothing sudden",
+        "dark": false,
+        "id": "calm",
+        "label": "Calm"
+      },
+      {
+        "accent": "#ff2d2d",
+        "base": "#0a0a0a",
+        "blurb": "Black, red and grit; words slam in and shake",
+        "dark": true,
+        "id": "badass",
+        "label": "Badass"
+      },
+      {
+        "accent": "#d4af6a",
+        "base": "#0d0c0b",
+        "blurb": "Charcoal and gold, lines unveiled from behind a mask",
+        "dark": true,
+        "id": "suave",
+        "label": "Suave"
+      },
+      {
+        "accent": "#ffd27a",
+        "base": "#170f40",
+        "blurb": "A sunrise, turning rays of light, words that bloom",
+        "dark": true,
+        "id": "inspiration",
+        "label": "Inspiration"
+      },
+      {
+        "accent": "#ff7a1a",
+        "base": "#0d0b09",
+        "blurb": "Speed lines and chevrons; each word lands as it is said",
+        "dark": true,
+        "id": "motivation",
+        "label": "Motivation"
+      },
+      {
+        "accent": "#ff4f79",
+        "base": "#fff3d1",
+        "blurb": "Bright shapes and round letters that drop and bounce",
+        "dark": false,
+        "id": "fun",
+        "label": "Fun"
+      },
+      {
+        "accent": "#f5b942",
+        "base": "#0c1118",
+        "blurb": "Slate, one amber rule, plain and steady",
+        "dark": true,
+        "id": "serious",
+        "label": "Serious"
+      }
+    ],
+    "melt": true,
+    "model": "planner-test",
+    "mood_looks": {
+      "bold": "badass",
+      "calm": "calm",
+      "driven": "motivation",
+      "elegant": "suave",
+      "natural": "calm",
+      "playful": "fun",
+      "serious": "serious",
+      "techy": "high-tech",
+      "upbeat": "cool",
+      "warm": "inspiration"
+    },
+    "saved_voices": [
+      {
+        "id": "clone:narrator.wav",
+        "label": "Narrator"
+      }
+    ],
+    "shotcut": false,
+    "templates": [
+      "title",
+      "statement",
+      "stat",
+      "list",
+      "steps",
+      "compare",
+      "quote",
+      "chart",
+      "still",
+      "clip",
+      "closing"
+    ],
+    "tracks": [
+      {
+        "id": "calm-01",
+        "mood": "calm",
+        "title": "Still water"
+      }
+    ],
+    "voice_groups": [
+      {
+        "label": "American English",
+        "voices": [
+          {
+            "id": "af_heart",
+            "label": "Heart"
+          },
+          {
+            "id": "am_michael",
+            "label": "Michael"
+          }
+        ]
+      },
+      {
+        "label": "British English",
+        "voices": [
+          {
+            "id": "bf_emma",
+            "label": "Emma"
+          }
+        ]
+      }
+    ],
+    "voices": {
+      "kokoro": [
+        "af_heart",
+        "am_michael",
+        "bf_emma"
+      ],
+      "piper": [
+        "en_US-ryan-high"
+      ],
+      "saved": [
+        "clone:narrator.wav"
+      ]
+    }
+  },
+  "message": "Operation completed successfully",
+  "status_code": 200,
+  "success": true,
+  "timestamp": "2026-12-14T00:35:18.159429-05:00"
+}

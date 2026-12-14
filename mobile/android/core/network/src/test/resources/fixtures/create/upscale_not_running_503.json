@@ -1,0 +1,1 @@
+{"success": false, "status_code": 503, "message": "Upscaling service not running (automatic start is off)", "error": {"code": "SERVICE_UNAVAILABLE", "message": "Upscaling service not running (automatic start is off)"}}

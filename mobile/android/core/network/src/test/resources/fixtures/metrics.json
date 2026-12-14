@@ -1,0 +1,14 @@
+{
+ "cpu_percent": 12.5,
+ "cpu_temp": 48.0,
+ "cpu_mem": 61.2,
+ "cpu_mem_used_gb": 19.6,
+ "cpu_mem_total_gb": 32.0,
+ "gpu_percent": 3.0,
+ "gpu_temp": 41.0,
+ "gpu_mem": 37.13,
+ "gpu_mem_used_gb": 8.91,
+ "gpu_mem_total_gb": 23.99,
+ "gpu_tools_available": true,
+ "gpu_check_error": null
+}

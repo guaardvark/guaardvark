@@ -1,0 +1,15 @@
+{
+ "id": "task:5",
+ "kind": "task",
+ "native_id": 5,
+ "status": "running",
+ "label": "Index project docs",
+ "progress": 80.0,
+ "started_at": "2026-10-29T11:58:00",
+ "finished_at": null,
+ "duration_s": null,
+ "cancellable": true,
+ "parent_id": null,
+ "error_message": null,
+ "metadata": {}
+}

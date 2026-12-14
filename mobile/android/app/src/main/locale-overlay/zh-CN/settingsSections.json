@@ -1,0 +1,6 @@
+{
+  "indexProfiles": {
+    "activeNote": "已激活：保持更新并用于查询。",
+    "inactiveNote": "未激活：开启后将在下次索引运行中标记；当前不会进行构建。"
+  }
+}

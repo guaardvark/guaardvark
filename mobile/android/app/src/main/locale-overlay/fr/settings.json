@@ -1,0 +1,9 @@
+{
+  "chatPanel": {
+    "modelCodeNetwork": "+ Code exécuté",
+    "modelCodeNetworkNeedsWeb": "Activez d'abord l'accès Web. Cette option permet au code que l'assistant exécute d'utiliser Internet, et se désactive dès que l'accès Web est coupé.",
+    "modelCodeNetworkTooltip": "Fait partie de l'accès Web : permet au Python et au JavaScript que l'assistant écrit et exécute d'accéder à Internet. Désactivé : ce code s'exécute sans réseau, il ne peut donc rien envoyer hors de cette machine. Désactiver l'accès Web désactive également cette option.",
+    "webAccess": "Accès Web",
+    "webAccessTooltip": "Permet aux outils web, navigateur et adresse d'accéder à Internet. Le code que l'assistant exécute n'accède à Internet que si l'option à côté est activée."
+  }
+}

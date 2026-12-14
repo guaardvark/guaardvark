@@ -1,0 +1,288 @@
+{
+  "machine": {
+    "name": "Demo machine",
+    "version": "3.8.0",
+    "gpu_name": "NVIDIA GeForce RTX 4090",
+    "vram_total_mb": 24564,
+    "vram_used_mb": 9870,
+    "chat_model": "gemma4:12b",
+    "chat_models": [
+      "gemma4:12b",
+      "qwen3.5:9b",
+      "qwen3.5:4b"
+    ]
+  },
+  "media": [
+    {
+      "id": 101,
+      "file": "tree-of-faces-sunrise.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 40,
+      "width": 1344,
+      "height": 768,
+      "prompt": "Sunrise over mountains: an enormous living tree with a red and gold crown covered in hundreds of smiling, laughing human faces; people in simple cloaks stand at its roots looking up. Wide shot, warm light. Dark epic fantasy, majestic and moody, cinematic, highly detailed, natural light, film grain."
+    },
+    {
+      "id": 102,
+      "file": "ruby-red-roadster.mp4",
+      "media": "video",
+      "folder": "/Videos",
+      "ago_min": 95,
+      "width": 854,
+      "height": 492,
+      "duration_s": 3.0,
+      "model": "Wan 2.2 14B",
+      "prompt": "Wide tracking shot of the candy-apple red roadster with the top folded down, cream steering wheel and chrome wire wheels, driving a desert road at dusk"
+    },
+    {
+      "id": 103,
+      "file": "neon-harbor-skyline.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 180,
+      "width": 1024,
+      "height": 1024,
+      "model": "Z-Image Turbo",
+      "prompt": "The skyline of Neon Harbor, a cyberpunk coastal megacity seen across the black harbor water, towers crowned with rooftop gardens and beacons, light trails of the monorail, ferries with lit decks"
+    },
+    {
+      "id": 104,
+      "file": "antlered-rider.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 300,
+      "width": 1344,
+      "height": 768,
+      "prompt": "A rider in black leather armor and a long black cape, his head a bare bleached skull crowned with huge deer antlers, gallops on a black horse with glowing yellow eyes through a dead forest, mud flying from the hooves, storm clouds overhead. Low angle. Dark epic fantasy, majestic and moody, cinematic, highly detailed, natural light, film grain."
+    },
+    {
+      "id": 105,
+      "file": "neon-harbor-rooftop.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 1500,
+      "width": 1024,
+      "height": 1024,
+      "model": "Z-Image Turbo",
+      "prompt": "A rooftop garden high above Neon Harbor at blue hour, lush plants and hanging vines, the city's towers and the monorail in the distance, a warm amber band of sunset over the sea"
+    },
+    {
+      "id": 106,
+      "file": "ranger-ridge.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 1620,
+      "width": 1344,
+      "height": 768,
+      "prompt": "A woman ranger with long dark hair in a loose braid, a weathered grey-green hooded cloak over worn leather armor, a bow across her back, stands on a rocky ridge at a grey dawn, looking out over a misty valley, the wind lifting her cloak. Wide shot. Dark epic fantasy, majestic and moody, cinematic, highly detailed, natural light, film grain."
+    },
+    {
+      "id": 107,
+      "file": "sleeping-faces.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 2900,
+      "width": 1344,
+      "height": 768,
+      "prompt": "Close view into the crown of an enormous black tree whose branches bear hundreds of pale human faces instead of leaves, all with their eyes closed as if asleep, storm light. Dark epic fantasy, majestic and moody, cinematic, highly detailed, natural light, film grain."
+    },
+    {
+      "id": 108,
+      "file": "neon-harbor-promenade.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 4400,
+      "width": 1024,
+      "height": 1024,
+      "model": "Z-Image Turbo",
+      "prompt": "The waterfront promenade of Neon Harbor at night: palm trees with glowing fibre-optic fronds, wet stone paving mirroring the neon, lit ferries on the black harbor water, the tower skyline behind"
+    },
+    {
+      "id": 109,
+      "file": "antlers-raven.jpg",
+      "media": "image",
+      "folder": "/Images",
+      "ago_min": 5800,
+      "width": 1344,
+      "height": 768,
+      "prompt": "A bleached skull with huge deer antlers lies in green grass at sunrise, a black raven perched on one antler, morning mist. Close low shot. Dark epic fantasy, majestic and moody, cinematic, highly detailed, natural light, film grain."
+    }
+  ],
+  "results": {
+    "image": [
+      {
+        "file": "ranger-plain.jpg",
+        "width": 1344,
+        "height": 768
+      },
+      {
+        "file": "neon-harbor-aerial.jpg",
+        "width": 1024,
+        "height": 1024
+      }
+    ],
+    "video": [
+      {
+        "file": "faces-waking.mp4",
+        "width": 854,
+        "height": 474,
+        "duration_s": 3.0
+      }
+    ]
+  },
+  "documents": [
+    {
+      "id": 201,
+      "file": "Getting started.md",
+      "folder": "/Documents",
+      "ago_min": 2000,
+      "index_status": "INDEXED"
+    },
+    {
+      "id": 202,
+      "file": "Ruby Red Drive - shot list.csv",
+      "folder": "/Documents",
+      "ago_min": 1700,
+      "index_status": "INDEXED"
+    },
+    {
+      "id": 203,
+      "file": "Workshop notes.txt",
+      "folder": "/Documents",
+      "ago_min": 260,
+      "index_status": "INDEXED"
+    }
+  ],
+  "chats": [
+    {
+      "id": "demo-tree",
+      "ago_min": 42,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Make me a picture of an enormous tree at sunrise with a red and gold crown made of laughing human faces, people in cloaks at its roots."
+        },
+        {
+          "role": "assistant",
+          "content": "Here it is. I rendered it with the image model on this machine's GPU and saved it to Images in your library.",
+          "image": 101
+        }
+      ]
+    },
+    {
+      "id": "demo-notes",
+      "ago_min": 250,
+      "messages": [
+        {
+          "role": "user",
+          "content": "What did we decide about the workshop date in my notes?"
+        },
+        {
+          "role": "assistant",
+          "content": "Your file \"Workshop notes.txt\" says the workshop moved to the second Saturday of the month, 10:00 to 13:00, and that the room holds twelve people.\n\nI found that by searching the documents indexed on this machine. Nothing was sent anywhere else."
+        },
+        {
+          "role": "user",
+          "content": "Draft a short reminder I can send the group."
+        },
+        {
+          "role": "assistant",
+          "content": "Here is a draft:\n\n**Workshop on the second Saturday**\n\nWe meet from 10:00 to 13:00. The room holds twelve, so reply if you can no longer come and your place can go to someone on the list. Bring a laptop and your questions."
+        }
+      ]
+    },
+    {
+      "id": "demo-what",
+      "ago_min": 1500,
+      "messages": [
+        {
+          "role": "user",
+          "content": "What can you do from my phone?"
+        },
+        {
+          "role": "assistant",
+          "content": "This app is a remote for the Guaardvark running on your own computer. From here you can:\n\n- chat with the language model loaded on that computer\n- start images, video clips and songs, and watch them render\n- browse what was made, and save or share it\n- read and search the documents you indexed there\n- approve or reject what an agent asks to do\n- check the GPU, memory and running jobs\n\nThe models and your files stay on the computer. The phone only shows them."
+        }
+      ]
+    }
+  ],
+  "jobs": [
+    {
+      "id": "video_gen:demo-301",
+      "kind": "video_gen",
+      "status": "completed",
+      "label": "Wide tracking shot of the red roadster at dusk",
+      "ago_min": 95,
+      "duration_s": 129
+    },
+    {
+      "id": "task:demo-302",
+      "kind": "task",
+      "status": "completed",
+      "label": "Index 3 documents in Documents",
+      "ago_min": 255,
+      "duration_s": 14
+    },
+    {
+      "id": "lora_train:demo-303",
+      "kind": "lora_train",
+      "status": "completed",
+      "label": "Train a character LoRA: Sage",
+      "ago_min": 1400,
+      "duration_s": 2710
+    },
+    {
+      "id": "music_video:demo-304",
+      "kind": "music_video",
+      "status": "completed",
+      "label": "Music video: Ruby Red Drive",
+      "ago_min": 3000,
+      "duration_s": 5400
+    },
+    {
+      "id": "video_gen:demo-305",
+      "kind": "video_gen",
+      "status": "failed",
+      "label": "The black horse gallops through a dead forest",
+      "ago_min": 3100,
+      "duration_s": 8,
+      "error_message": "Not enough free video memory: another model was loaded. Try again when it has finished."
+    }
+  ],
+  "connections": [
+    {
+      "id": 1,
+      "display_name": "Your YouTube channel",
+      "handle": "@yourchannel",
+      "platform": "youtube"
+    }
+  ],
+  "publishes": [
+    {
+      "id": 401,
+      "connection_id": 1,
+      "platform": "youtube",
+      "media": [
+        102
+      ],
+      "ago_min": 30,
+      "visibility": "unlisted",
+      "requested_by": "agent",
+      "ai_disclosure": true,
+      "title": "Ruby Red at dusk",
+      "body": "A three-second clip rendered on my own GPU with Guaardvark. Posting waits until I approve it here."
+    }
+  ],
+  "replies": {
+    "default": "This is the demo, so no model read your message and this reply is a sample.\n\nWith your own machine added, your message goes to the language model running on that machine's GPU, and the answer streams back here word by word like this one. It can also search your indexed documents, render an image or a video, and ask for your approval before it runs a tool.\n\nTry the Plus button below to see how an image or a video is made.",
+    "image": "This is the demo, so nothing was rendered for that request and this reply is a sample.\n\nOn your own machine, asking for a picture in chat renders it on that machine's GPU and shows it here in the conversation. To see the flow with a sample result, tap the Plus button and choose Image."
+  },
+  "messages": {
+    "not_in_demo": "This is the demo. Add your own machine to do this.",
+    "voice": "Voice needs your own machine: your speech is transcribed and answered by models on that machine, and the demo has none.",
+    "sound": "The demo has no sound models. Add your own machine to make music, sound effects and speech.",
+    "web": "This page opens the web interface of your own machine. The demo has none.",
+    "result_model": "Sample result (the demo renders nothing)"
+  }
+}

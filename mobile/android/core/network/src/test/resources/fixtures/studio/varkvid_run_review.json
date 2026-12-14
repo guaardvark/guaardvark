@@ -1,0 +1,53 @@
+{
+  "data": {
+    "created": 1797226518.1632092,
+    "id": "20261214-003518-explain-how-to-read-a-tide-table",
+    "plan": {
+      "asked": {
+        "brief": "Explain how to read a tide table.",
+        "document": null,
+        "facts": "",
+        "look": null,
+        "seconds": 30,
+        "seconds_auto": false,
+        "shapes": [
+          "wide"
+        ],
+        "track": null,
+        "voice": null
+      },
+      "estimated_seconds": 28,
+      "look": "paper",
+      "mood": "calm",
+      "music": "calm",
+      "notes": [],
+      "repairs": 0,
+      "seconds": 30,
+      "shots": [
+        {
+          "heading": "How a tide table works",
+          "highlight": [
+            "tide"
+          ],
+          "narration": "A tide table fits a whole day of water on one line.",
+          "template": "title"
+        },
+        {
+          "heading": "Read it before you launch",
+          "highlight": [],
+          "narration": "Check the table, then check the sky.",
+          "template": "closing"
+        }
+      ],
+      "summary": "Reading high and low water from one page.",
+      "title": "How a tide table works"
+    },
+    "shapes": {},
+    "summary": "Reading high and low water from one page.",
+    "title": "How a tide table works"
+  },
+  "message": "Operation completed successfully",
+  "status_code": 200,
+  "success": true,
+  "timestamp": "2026-12-14T00:35:18.163844-05:00"
+}

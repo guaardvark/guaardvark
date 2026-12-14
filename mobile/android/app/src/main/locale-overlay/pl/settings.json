@@ -1,0 +1,9 @@
+{
+  "chatPanel": {
+    "modelCodeNetwork": "+ Kod, na którym działa",
+    "modelCodeNetworkNeedsWeb": "Najpierw włącz dostęp Web. Ta opcja pozwala kodom, które asystent uruchamia, korzystać również z internetu i wyłącza się, gdy wyłączony jest dostęp Web.",
+    "modelCodeNetworkTooltip": "Część dostępu Web: pozwala kodom Python i JavaScript, które asystent pisze i uruchamia, na dostęp do internetu. Wyłączone: kod uruchamia się bez sieci, więc nie może wysyłać niczego poza tym urządzeniem. Wyłączenie dostępu Web wyłącza również tę opcję.",
+    "webAccess": "Dostęp do sieci",
+    "webAccessTooltip": "Umożliwia narzędziom sieciowym, przeglądarkowym i adresowym dostęp do internetu. Kod, który asystent uruchamia, uzyskuje dostęp do internetu tylko wtedy, gdy opcja obok jest włączona."
+  }
+}
