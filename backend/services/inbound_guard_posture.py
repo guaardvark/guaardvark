@@ -170,10 +170,25 @@ def _truthy(value) -> bool:
     return str(value or "").strip().lower() in ("true", "1", "yes", "on")
 
 
+# Every name a {"check": ...} switch in egress.json may carry; _check answers each.
+OUTBOUND_CHECKS = ("google_indexing", "interconnector_client", "publish_connections",
+                   "discord_plugin", "mcp_servers", "remote_access_tailscale")
+
+
 def _check(name: str) -> bool:
     """Switches that are not one setting: rows, plugin state, configured servers."""
+    if name not in OUTBOUND_CHECKS:
+        raise ValueError(f"unknown outbound check {name!r}")
     from backend import config
 
+    if name == "remote_access_tailscale":
+        # The plugin keeps "a person switched Tailscale on" in its own data folder.
+        data = Path(os.environ.get("GUAARDVARK_REMOTE_DATA")
+                    or guard.REPO_ROOT / "plugins" / "remote_access" / "data")
+        try:
+            return bool(json.loads((data / "settings.json").read_text(encoding="utf-8")).get("tailscale_on"))
+        except (OSError, ValueError, AttributeError):
+            return False
     if name == "google_indexing":
         from backend.models import GoogleIndexingConfig
 
