@@ -505,7 +505,8 @@ function VideoSettingsCard({
           onToggle={(id, on) => {
             setAdvancedParams((prev) => {
               const cur = prev.adapters || [];
-              return { ...prev, adapters: on ? [...cur, id] : cur.filter((x) => x !== id) };
+              if (on) return cur.includes(id) ? prev : { ...prev, adapters: [...cur, id] };
+              return { ...prev, adapters: cur.filter((x) => x !== id) };
             });
           }}
           strengths={advancedParams.adapter_strengths}

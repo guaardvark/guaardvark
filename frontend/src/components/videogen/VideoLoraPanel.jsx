@@ -7,6 +7,7 @@ import { Box, FormControl, InputLabel, MenuItem, Select, TextField, Tooltip, Typ
 import { InfoOutlined } from "@mui/icons-material";
 import { SettingChip, Line } from "../settings/ui";
 import { applicableAdapters, applicableEncoders } from "../../utils/videoAdapters";
+import { readStrength, togglePick, uniquePicks } from "../../utils/loraPicks";
 import { useModelsChanged } from "../../stores/useModelDownloadsStore";
 import { useUiTranslation } from "../../i18n";
 
@@ -69,7 +70,8 @@ const STRENGTH_MAX = 2;
 
 /**
  * The strength of one picked LoRA. Empty means the LoRA's own strength, which
- * the field shows as its placeholder; a number typed here replaces it.
+ * the field shows as its placeholder; a number typed here replaces it, held at
+ * the most the backend takes.
  */
 const StrengthField = ({ adapter, value, onChange, disabled }) => {
   const { t } = useUiTranslation();
@@ -77,14 +79,13 @@ const StrengthField = ({ adapter, value, onChange, disabled }) => {
   useEffect(() => {
     setDraft(value == null ? "" : String(value));
   }, [value]);
-  const number = Number(draft);
-  const valid = draft.trim() === "" || (Number.isFinite(number) && number > 0 && number <= STRENGTH_MAX);
+  const { valid, value: next } = readStrength(draft, STRENGTH_MAX);
   const commit = () => {
     if (!valid) {
       setDraft(value == null ? "" : String(value));
       return;
     }
-    const next = draft.trim() === "" ? null : number;
+    setDraft(next == null ? "" : String(next));
     if (next !== (value ?? null)) onChange(next);
   };
   return (
@@ -194,7 +195,7 @@ export const VideoTextEncoderSelect = ({ encoders, value, onChange, disabled = f
 
 /** The picks a page saves: only what is still offered, in the stored shape. */
 export function loraChoicePayload(value, offered) {
-  const adapters = (value?.adapters || []).filter((a) => offered.adapters.some((o) => o.id === a.id));
+  const adapters = uniquePicks(value?.adapters).filter((a) => offered.adapters.some((o) => o.id === a.id));
   const encoder = offered.encoders.some((e) => e.id === value?.text_encoder) ? value.text_encoder : "";
   return {
     ...(adapters.length ? { video_adapters: adapters } : {}),
@@ -215,17 +216,17 @@ const VideoLoraPanel = ({ models, value, onChange, rows, encoder = true, title, 
   const { t } = useUiTranslation();
   const own = useVideoModelRows(!rows);
   const offered = useMemo(() => offeredFor(rows || own.rows, models), [rows, own.rows, models]);
-  const selected = (value?.adapters || []).map((a) => a.id);
+  const picks = uniquePicks(value?.adapters);
+  const selected = picks.map((a) => a.id);
   const several = (models || []).filter(Boolean).length > 1;
   const toggle = (id, on) => {
-    const cur = value?.adapters || [];
-    onChange({ ...value, adapters: on ? [...cur, { id }] : cur.filter((a) => a.id !== id) });
+    onChange({ ...value, adapters: togglePick(picks, id, on) });
   };
-  const strengths = Object.fromEntries((value?.adapters || []).map((a) => [a.id, a.strength ?? null]));
+  const strengths = Object.fromEntries(picks.map((a) => [a.id, a.strength ?? null]));
   const setStrength = (id, strength) => {
     onChange({
       ...value,
-      adapters: (value?.adapters || []).map((a) => (a.id !== id ? a : strength == null ? { id } : { id, strength })),
+      adapters: picks.map((a) => (a.id !== id ? a : strength == null ? { id } : { id, strength })),
     });
   };
   return (

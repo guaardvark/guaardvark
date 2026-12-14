@@ -10,6 +10,7 @@ import { VideoAdapterChips } from "../videogen/VideoLoraPanel";
 import { ShotLoraPopover } from "../videogen/ShotLoraButton";
 import { imageLorasFor, usableImageLoras } from "../../utils/imageLoras";
 import { triggerWordsOf } from "../../utils/loraTriggerWords";
+import { togglePick, uniquePicks } from "../../utils/loraPicks";
 import { useModelsChanged } from "../../stores/useModelDownloadsStore";
 import { useUiTranslation } from "../../i18n";
 
@@ -63,7 +64,7 @@ export function useKeyframeLoraFamilies({ keyframeModel = "", subjectIds, librar
 /** The picks a page saves: only LoRAs still offered for the families. */
 export function imageLoraPayload(value, rows, families) {
   const offered = imageLorasFor(rows, (families || []).map((f) => f.id || f));
-  return (value || []).filter((pick) => offered.some((row) => row.id === pick.id));
+  return uniquePicks(value).filter((pick) => offered.some((row) => row.id === pick.id));
 }
 
 /**
@@ -79,7 +80,7 @@ const ImageLoraPanel = ({ families, reason, value, onChange, rows, title, disabl
   const own = useImageLoraRows(!rows);
   const familyIds = useMemo(() => (families || []).map((f) => f.id), [families]);
   const offered = useMemo(() => imageLorasFor(rows || own, familyIds), [rows, own, familyIds]);
-  const picks = value || [];
+  const picks = uniquePicks(value);
   const selected = picks.map((p) => p.id);
   const names = (families || []).map((f) => f.label).join(", ");
   const words = offered
@@ -103,7 +104,7 @@ const ImageLoraPanel = ({ families, reason, value, onChange, rows, title, disabl
               models: (families || []).filter((f) => (row.applies_to || []).includes(f.id)).map((f) => f.label).join(", "),
             })
             : undefined}
-          onToggle={(id, on) => onChange(on ? [...picks, { id }] : picks.filter((p) => p.id !== id))}
+          onToggle={(id, on) => onChange(togglePick(picks, id, on))}
           strengths={Object.fromEntries(picks.map((p) => [p.id, p.strength ?? null]))}
           onStrength={(id, strength) => onChange(
             picks.map((p) => (p.id !== id ? p : strength == null ? { id } : { id, strength })),

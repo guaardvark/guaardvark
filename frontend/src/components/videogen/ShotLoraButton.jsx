@@ -4,6 +4,7 @@
 import React, { useMemo, useState } from "react";
 import { Box, Button, Chip, Popover, Typography } from "@mui/material";
 import VideoLoraPanel, { offeredFor } from "./VideoLoraPanel";
+import { uniquePicks } from "../../utils/loraPicks";
 import { useUiTranslation } from "../../i18n";
 
 /**
@@ -26,7 +27,7 @@ export const ShotLoraPopover = ({ value, onChange, offered, labels, disabled = f
         variant={own ? "filled" : "outlined"}
         color={own ? "secondary" : "default"}
         disabled={disabled}
-        label={own ? labels.own(value.length) : labels.inherit}
+        label={own ? labels.own(uniquePicks(value).length) : labels.inherit}
         onClick={(e) => setAnchor(e.currentTarget)}
         aria-haspopup="dialog"
       />
