@@ -3,7 +3,7 @@
 // one table. A click opens the editor; a right-click offers Edit, Test, Enable/Disable, Copy id and Reset.
 /* eslint-env browser */
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Accordion,
   AccordionDetails,
@@ -336,8 +336,19 @@ const AgentsPage = () => {
     }
   };
 
+  // The agent whose test dialog is open. A test still running for an agent
+  // whose dialog was closed or replaced must not write its verdict into
+  // another agent's panel (test ids such as "own" are shared between agents).
+  const testAgentRef = useRef(null);
+  const closeTest = useCallback(() => {
+    testAgentRef.current = null;
+    setTestAgent(null);
+    setTestRunning(null);
+  }, []);
   const openTest = useCallback((agent) => {
+    testAgentRef.current = agent;
     setTestAgent(agent);
+    setTestRunning(null);
     setTestMessage("");
     setTestContextJson("{}");
     setTestOutcomes({});
@@ -349,7 +360,7 @@ const AgentsPage = () => {
   // the run succeeded.
   const runTest = async (test, context = {}) => {
     const agent = testAgent;
-    if (!agent) return;
+    if (!agent) return false;
     const planOnly = isOrchestrator(agent);
     setTestRunning(test.id);
     setTestShown(test.id);
@@ -362,14 +373,17 @@ const AgentsPage = () => {
     } catch (err) {
       response = { success: false, error: err?.message || t("agents.test.executionFailedError") };
     }
+    if (testAgentRef.current !== agent) return false;
     const verdict = judgeAgentTest(test, response, { planOnly });
     setTestOutcomes((prev) => ({ ...prev, [test.id]: { response, verdict } }));
     setTestRunning(null);
+    return true;
   };
 
   const runAllTests = async () => {
     for (const test of readyTests) {
-      await runTest(test);
+      // Stops once the dialog is closed or opened on another agent.
+      if (!(await runTest(test))) return;
     }
   };
 
@@ -527,7 +541,7 @@ const AgentsPage = () => {
         onClose={() => setResetTarget(null)}
       />
 
-      <Dialog open={Boolean(testAgent)} onClose={() => setTestAgent(null)} maxWidth="md" fullWidth>
+      <Dialog open={Boolean(testAgent)} onClose={closeTest} maxWidth="md" fullWidth>
         <DialogTitle>{t("agents.test.title", { name: testAgent?.name })}</DialogTitle>
         <DialogContent>
           <Alert severity="info" sx={{ mb: 2 }}>
@@ -689,7 +703,7 @@ const AgentsPage = () => {
           )}
         </DialogContent>
         <DialogActions>
-          <ActionButton onClick={() => setTestAgent(null)} disabled={Boolean(testRunning)}>
+          <ActionButton onClick={closeTest} disabled={Boolean(testRunning)}>
             {t("common.close")}
           </ActionButton>
         </DialogActions>

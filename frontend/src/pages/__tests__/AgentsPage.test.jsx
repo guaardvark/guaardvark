@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { ThemeProvider, createTheme } from "@mui/material/styles";
 import AgentsPage from "../AgentsPage";
@@ -172,6 +172,38 @@ describe("AgentsPage", () => {
     dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/the steps are not run/)).toBeInTheDocument();
     expect(within(dialog).queryByText(/really runs the agent/)).toBeNull();
+  });
+
+  it("a test still running when the dialog moves to another agent does not show its verdict there", async () => {
+    const finishes = [];
+    agentsService.executeAgent.mockImplementation(() => new Promise((resolve) => { finishes.push(resolve); }));
+    const runOwn = (dialog) => {
+      fireEvent.click(within(dialog).getByText("Your own message"));
+      fireEvent.change(within(dialog).getByLabelText("Message"), { target: { value: "find the release notes" } });
+      const runButtons = within(dialog).getAllByRole("button", { name: "Run" });
+      fireEvent.click(runButtons[runButtons.length - 1]);
+    };
+    renderPage();
+    await screen.findByText("Web Research Agent");
+    rightClick("research_agent");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Test" }));
+    let dialog = await screen.findByRole("dialog");
+    runOwn(dialog);
+    expect(agentsService.executeAgent).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    rightClick("code_assistant");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Test" }));
+    dialog = await screen.findByRole("dialog");
+    runOwn(dialog);
+    expect(agentsService.executeAgent).toHaveBeenCalledTimes(2);
+
+    // The first agent's run answers while the second agent's is still going.
+    await act(async () => finishes[0]({ success: false, error: "research agent gave up" }));
+    expect(within(dialog).queryByText("research agent gave up")).toBeNull();
+    const runButtons = within(dialog).getAllByRole("button", { name: "Run" });
+    expect(runButtons[runButtons.length - 1]).toBeDisabled();
   });
 
   it("Disable calls toggleAgent", async () => {
