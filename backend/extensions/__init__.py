@@ -411,7 +411,13 @@ def register_tasks(exts: Iterable[Extension], celery_app) -> dict[str, list[str]
         beat = ext.beat
         if beat:
             schedule = getattr(celery_app.conf, "beat_schedule", None) or {}
-            schedule.update(beat)
+            for key, entry in beat.items():
+                if key in schedule and schedule[key] != entry:
+                    # The key is core's or another extension's: taking it would
+                    # replace that scheduled job without a word.
+                    logger.error("extension %s: beat entry %r is already scheduled; the existing entry is kept", ext.id, key)
+                    continue
+                schedule[key] = entry
             celery_app.conf.beat_schedule = schedule
         result[ext.id] = modules
     return result
