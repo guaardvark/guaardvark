@@ -82,6 +82,8 @@
     "title": "Audio Studio",
     "subtitle": "Professional AI Audio Production",
     "manageModels": "Manage models",
+    "clearText": "Clear text",
+    "clearTextHelp": "Empty the text on this tab: title, style and lyrics on Music, the text on Voice, the prompt on FX. It is kept between visits until then; settings stay as they are.",
     "plugin": "Plugin",
     "running": "Running",
     "stopped": "Stopped",

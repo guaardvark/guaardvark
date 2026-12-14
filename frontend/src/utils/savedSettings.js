@@ -1,6 +1,8 @@
 // A generation page's settings (model, size, quality and the rest), kept in
 // this browser so the page opens the way it was left, across reloads and
-// restarts. Prompts, picked files and seeds are per job and are not kept.
+// restarts. Prompts, picked files and seeds are per job and are not kept, except
+// Audio Studio's text (title, style, lyrics, voice text, FX prompt), which it
+// keeps in its own entry, "audioFoundryDrafts" (issue #551).
 
 const PREFIX = "guaardvark.savedSettings.";
 
