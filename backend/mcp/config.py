@@ -463,6 +463,11 @@ def load_config(toolset: str | None = None) -> MCPConfig:
         path = None
     else:
         path = Path(env_config).expanduser()
+        if not path.exists():
+            # A file named on purpose usually tightens the defaults; say so
+            # when it is not there instead of serving the defaults quietly.
+            logger.warning("%s names %s, which does not exist; using the built-in defaults",
+                           CONFIG_ENV, path)
 
     if path is not None and path.exists():
         # A broken config file must not stop the server: whatever cannot be
