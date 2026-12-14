@@ -3,7 +3,8 @@
 // planner's note on what moves there). The note is a button only when the
 // owner passes onEditMotion, which it does for engines that prompt each
 // stretch on its own. Cards are dragged to reorder; the owner supplies the
-// right-click menu and what the edits do.
+// right-click menu and what the edits do. A dropped card takes its new place
+// at once; if the owner's reorder fails, the row goes back to the take's order.
 
 import React, { useState } from "react";
 import PropTypes from "prop-types";
@@ -11,6 +12,7 @@ import { Box, ButtonBase, Chip, IconButton, Tooltip, Typography } from "@mui/mat
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import EastIcon from "@mui/icons-material/East";
 import { longTakeFileUrl } from "../../api/longTakeService";
+import { orderAfterDrop, previewOrder } from "./keyframeOrder";
 import { useUiTranslation } from "../../i18n";
 
 const CARD_WIDTH = 184;
@@ -27,11 +29,19 @@ const clamp = (lines) => ({
   overflow: "hidden",
 });
 
-const LongTakeFilmstrip = ({ keyframes, segments, segmentSeconds, disabled, onReorder, onMenu, onEditMotion, cardRef }) => {
+const LongTakeFilmstrip = ({ keyframes: takeKeyframes, segments: takeSegments, segmentSeconds, disabled, onReorder, onMenu, onEditMotion, cardRef }) => {
   const { t } = useUiTranslation();
   const [dragIndex, setDragIndex] = useState(null);
   // The slot the dragged card would take: 0 is before the first card.
   const [dropSlot, setDropSlot] = useState(null);
+  // A reorder on its way, shown over the keyframes it was made from. Once the
+  // take comes back (a new keyframes array) or the call fails, it is dropped.
+  const [pending, setPending] = useState(null);
+  const shown = pending && pending.base === takeKeyframes
+    ? previewOrder(takeKeyframes, takeSegments, pending.order)
+    : { keyframes: takeKeyframes, segments: takeSegments };
+  const { keyframes, segments } = shown;
+  const busy = disabled || Boolean(pending && pending.base === takeKeyframes);
 
   const endDrag = () => {
     setDragIndex(null);
@@ -39,12 +49,17 @@ const LongTakeFilmstrip = ({ keyframes, segments, segmentSeconds, disabled, onRe
   };
 
   const drop = () => {
-    if (dragIndex == null || dropSlot == null) return endDrag();
-    const order = keyframes.map((k) => k.index).filter((i) => i !== dragIndex);
-    order.splice(dropSlot > dragIndex ? dropSlot - 1 : dropSlot, 0, dragIndex);
+    const from = takeKeyframes.findIndex((k) => k.index === dragIndex);
+    const moved = busy || from < 0 || dropSlot == null ? null : orderAfterDrop(takeKeyframes.length, from, dropSlot);
     endDrag();
-    if (order.some((value, position) => value !== position)) onReorder(order);
-    return undefined;
+    if (!moved) return;
+    const order = moved.map((position) => takeKeyframes[position].index);
+    const entry = { base: takeKeyframes, order };
+    setPending(entry);
+    Promise.resolve()
+      .then(() => onReorder(order))
+      .catch(() => {})
+      .finally(() => setPending((current) => (current === entry ? null : current)));
   };
 
   const bar = (active) => ({
@@ -70,7 +85,7 @@ const LongTakeFilmstrip = ({ keyframes, segments, segmentSeconds, disabled, onRe
             <Box sx={bar(dragIndex != null && dropSlot === i)} />
             <Box
               ref={(el) => cardRef(k.index, el)}
-              draggable={!disabled}
+              draggable={!busy}
               onDragStart={(e) => {
                 e.dataTransfer.effectAllowed = "move";
                 e.dataTransfer.setData("text/plain", String(k.index));
@@ -94,7 +109,7 @@ const LongTakeFilmstrip = ({ keyframes, segments, segmentSeconds, disabled, onRe
                 borderColor: "divider",
                 bgcolor: "background.paper",
                 overflow: "hidden",
-                cursor: disabled ? "default" : "grab",
+                cursor: busy ? "default" : "grab",
                 opacity: dragIndex === k.index ? 0.4 : 1,
               }}
             >
@@ -153,7 +168,7 @@ const LongTakeFilmstrip = ({ keyframes, segments, segmentSeconds, disabled, onRe
             {i === keyframes.length - 1 && <Box sx={bar(dragIndex != null && dropSlot === keyframes.length)} />}
             {segment && (
               <ButtonBase
-                  disabled={disabled || !onEditMotion}
+                  disabled={busy || !onEditMotion}
                   title={t(onEditMotion ? "longTake.strip.editMotion" : "longTake.strip.note")}
                   onClick={() => onEditMotion?.(segment.index)}
                   sx={{

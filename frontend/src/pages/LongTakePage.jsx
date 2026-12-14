@@ -40,6 +40,7 @@ import EntityContextMenu from "../components/common/EntityContextMenu";
 import ConfirmPopover from "../components/common/ConfirmPopover";
 import MediaPickerDialog from "../components/common/MediaPickerDialog";
 import LongTakeFilmstrip from "../components/longtake/LongTakeFilmstrip";
+import { orderAfterMove } from "../components/longtake/keyframeOrder";
 import VideoLoraPanel, { loraChoicePayload, offeredFor, useVideoModelRows } from "../components/videogen/VideoLoraPanel";
 import ImageLoraPanel, { imageLoraPayload, useImageLoraRows, useKeyframeLoraFamilies } from "../components/images/ImageLoraPanel";
 import useContextMenu from "../hooks/useContextMenu";
@@ -338,13 +339,17 @@ const LongTakePage = () => {
     setSearchParams(id ? { take: id } : {}, { replace: true });
   };
 
+  // Shows a take an edit answered with, unless another take was opened while
+  // the edit was on its way.
+  const showTake = (data) => setTake((current) => (current && data?.id && current.id !== data.id ? current : data));
+
   // Runs a call that answers with the take, and shows what came back.
   const apply = async (call) => {
     setSaving(true);
     setError(null);
     try {
       const data = await call();
-      setTake(data);
+      showTake(data);
       return data;
     } catch (e) {
       setError(apiError(e));
@@ -531,8 +536,16 @@ const LongTakePage = () => {
       submitLabel: t("longTake.dialogs.insert"),
     });
 
+  // One place earlier or later; the backend takes the indices in their new order.
+  const moveKeyframe = (position, step) => {
+    const moved = orderAfterMove(keyframes.length, position, step);
+    if (!moved || locked) return;
+    apply(() => reorderLongTakeKeyframes(take.id, moved.map((p) => keyframes[p].index)));
+  };
+
   const menuActions = (index) => {
-    const k = keyframes.find((row) => row.index === index);
+    const position = keyframes.findIndex((row) => row.index === index);
+    const k = keyframes[position];
     if (!k) return [];
     return [
       { label: t("longTake.menu.changePicture"), disabled: locked, onClick: () => setPickerFor(k.index) },
@@ -564,6 +577,17 @@ const LongTakePage = () => {
         label: t("longTake.menu.insertAfter"),
         disabled: locked || keyframes.length >= maxKeyframes,
         onClick: () => openInsert(k, k.index + 1),
+      },
+      {
+        label: t("longTake.menu.moveEarlier"),
+        dividerBefore: true,
+        disabled: locked || !orderAfterMove(keyframes.length, position, -1),
+        onClick: () => moveKeyframe(position, -1),
+      },
+      {
+        label: t("longTake.menu.moveLater"),
+        disabled: locked || !orderAfterMove(keyframes.length, position, 1),
+        onClick: () => moveKeyframe(position, 1),
       },
       {
         label: t("longTake.menu.delete"),
@@ -1189,7 +1213,7 @@ const LongTakePage = () => {
         confirmLabel={t("longTake.actions.replanConfirmLabel")}
         onConfirm={async () => {
           try {
-            setTake(await replanLongTake(take.id));
+            showTake(await replanLongTake(take.id));
           } catch (e) {
             throw new Error(apiError(e));
           }
@@ -1209,7 +1233,7 @@ const LongTakePage = () => {
         confirmLabel={t("longTake.dialogs.deleteConfirm")}
         onConfirm={async () => {
           try {
-            setTake(await deleteLongTakeKeyframe(take.id, deleteFor.index));
+            showTake(await deleteLongTakeKeyframe(take.id, deleteFor.index));
           } catch (e) {
             throw new Error(apiError(e));
           }

@@ -135,6 +135,8 @@
     "generate": "Generate from description",
     "insertBefore": "Insert keyframe before…",
     "insertAfter": "Insert keyframe after…",
+    "moveEarlier": "Move earlier",
+    "moveLater": "Move later",
     "delete": "Delete…"
   },
   "dialogs": {
