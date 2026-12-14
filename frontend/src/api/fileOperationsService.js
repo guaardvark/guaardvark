@@ -4,7 +4,8 @@
 import { BASE_URL, handleResponse } from "./apiClient";
 import { translate } from "../i18n";
 
-const FILE_OPS_BASE = "/api/files";
+// BASE_URL already ends in /api; the blueprint is /api/files (backend/api/file_operations_api.py).
+const FILE_OPS_BASE = "/files";
 
 /**
  * Read file content
