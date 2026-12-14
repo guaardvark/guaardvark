@@ -172,7 +172,7 @@ def _truthy(value) -> bool:
 
 # Every name a {"check": ...} switch in egress.json may carry; _check answers each.
 OUTBOUND_CHECKS = ("google_indexing", "interconnector_client", "publish_connections",
-                   "discord_plugin", "mcp_servers", "remote_access_tailscale")
+                   "discord_plugin", "mcp_servers", "remote_access_tailscale", "desktop_automation")
 
 
 def _check(name: str) -> bool:
@@ -189,6 +189,8 @@ def _check(name: str) -> bool:
             return bool(json.loads((data / "settings.json").read_text(encoding="utf-8")).get("tailscale_on"))
         except (OSError, ValueError, AttributeError):
             return False
+    if name == "desktop_automation":
+        return bool(config.DESKTOP_AUTOMATION_ENABLED)
     if name == "google_indexing":
         from backend.models import GoogleIndexingConfig
 

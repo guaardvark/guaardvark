@@ -83,6 +83,22 @@
       "sends": "whatever that code sends; off, it runs with no network or is not run"
     },
     {
+      "id": "code-editor-run",
+      "title": "Code a person runs from the Code Editor (Run, and its shell)",
+      "hosts": [],
+      "any_host": true,
+      "switch": {"person": true},
+      "sends": "whatever that code sends; it runs as the person's own program and is not held to Network Access"
+    },
+    {
+      "id": "desktop-apps",
+      "title": "Programs a chat model starts on the desktop (app_launch: a browser, a terminal or another program from the allowed list)",
+      "hosts": [],
+      "any_host": true,
+      "switch": {"check": "desktop_automation"},
+      "sends": "whatever the started program sends; it is not held to Network Access"
+    },
+    {
       "id": "address-suggestions",
       "title": "Address suggestions (Geoapify)",
       "hosts": ["api.geoapify.com"],
