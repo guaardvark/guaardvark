@@ -129,6 +129,8 @@ class MusicRequest(BaseModel):
     cover_strength: Optional[float] = Field(None, ge=0.0, le=1.0)
     # The recording's name in the library, for naming the cover; its file name otherwise.
     cover_title: Optional[str] = Field(None, max_length=200)
+    # The song's title as typed in the Music tab, for its name in the library.
+    title: Optional[str] = Field(None, max_length=200)
 
 
 class SingRequest(BaseModel):
@@ -285,6 +287,9 @@ def _finalize(result, intent: Intent | None = None, params: dict | None = None, 
             folder=reg_cfg.get("folder", "Audio"),
             subfolder=subfolder,
             filename=filename,
+            # A song without a name here is named by the backend, like every engine's.
+            name_as_song=intent == Intent.MUSIC,
+            song_title=(params or {}).get("title"),
         )
         if doc is None:
             registration_error = (
