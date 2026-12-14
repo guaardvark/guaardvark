@@ -60,7 +60,10 @@ class PinnedTlsTest {
 
     @Test fun thePinnedCertificateProvesNothingUnderAnotherName() {
         val s = server(machine)
-        val client = pinnedTo(machine).applyTo(OkHttpClient.Builder()).build()
+        // The name resolves here, not through the host's own lookup: on some hosts "localhost" is
+        // ::1 first, where nothing listens, and the connection would fail before TLS is reached.
+        val loopback = InetAddress.getByAddress("localhost", byteArrayOf(127, 0, 0, 1))
+        val client = pinnedTo(machine).applyTo(OkHttpClient.Builder()).dns { listOf(loopback) }.build()
         try {
             get(client, "https://localhost:${s.port}/api/version")
             fail("expected a refusal")
