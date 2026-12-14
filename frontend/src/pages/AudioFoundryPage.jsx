@@ -1642,6 +1642,16 @@ const AudioFoundryPage = () => {
     return payload;
   };
 
+  // What "Cover my recording" starts from (issue #550): the style and lyrics the
+  // Music tab would send now. The cover runs on ACE-Step 1.5, so its query form.
+  const coverFields = () => {
+    const style = direct
+      ? musicExtra.trim()
+      : (arrangement?.caption?.trim() || composeAce15Query(musicGenres, musicMoods, musicInstruments, musicExtra));
+    const words = direct ? (polished ? polished.lyrics : musicLyrics) : (arrangement?.lyrics || musicLyrics);
+    return { style, lyrics: musicInstrumental ? "" : (words || "") };
+  };
+
   const scheduledSong = () => {
     const payload = musicPayload({ forLater: true });
     if (!payload) return null;
@@ -2810,7 +2820,7 @@ const AudioFoundryPage = () => {
                       <ScheduleRequestButton job={scheduledSong} disabled={loading} />
                     </Box>
                     {/* ACE-Step 1.5 plays a library recording again in another style. */}
-                    <CoverMyRecording onOpenModels={openModels} />
+                    <CoverMyRecording onOpenModels={openModels} musicFields={coverFields} />
                     {/* Experimental; while its switch in Settings is off, a line links there. */}
                     <SingInMyVoice
                       clips={voiceClipLibrary}

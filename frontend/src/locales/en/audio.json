@@ -490,7 +490,7 @@
     "buttonRunning": "Covering your recording…",
     "buttonTooltip": "Play a recording from the library again in another style, at its own length.",
     "title": "Cover my recording",
-    "help": "ACE-Step 1.5 plays the recording again in the style you describe. The cover is as long as the recording (at most 240 s).",
+    "help": "ACE-Step 1.5 plays the recording again in the style you describe. The cover is as long as the recording (at most 240 s). Style and lyrics start from the Music tab; changes here are for this cover only.",
     "recording": "Recording: {{name}}",
     "noRecording": "No recording chosen yet.",
     "choose": "Choose a recording",
