@@ -79,11 +79,13 @@ const speechFailure = (data) => {
 export const speakLineInSavedVoice = async ({ text, voiceId, signal, intervalMs = 1000 }) => {
   const coded = (code) => Object.assign(new Error(code), { code });
   let job;
+  if (signal?.aborted) throw coded("cancelled");
   try {
+    // Not tied to `signal`: the server may queue the job before an abort reaches
+    // it, and an abandoned start leaves a GPU job with no id to cancel it by.
     const response = await axios.post(
       `${API_BASE}/audio-foundry/generate/voice`,
       { text, voice_id: voiceId, async: true, queue: true },
-      { signal },
     );
     job = response.data || {};
   } catch (err) {
@@ -94,6 +96,10 @@ export const speakLineInSavedVoice = async ({ text, voiceId, signal, intervalMs 
   if (job.path) return job;
   if (!job.job_id) throw coded("failed");
   const jobUrl = `${API_BASE}/audio-foundry/jobs/${encodeURIComponent(job.job_id)}`;
+  if (signal?.aborted) {
+    axios.post(`${jobUrl}/cancel`).catch(() => {});
+    throw coded("cancelled");
+  }
   let failures = 0;
   for (;;) {
     await new Promise((resolve) => { setTimeout(resolve, intervalMs); });
