@@ -16,16 +16,10 @@ export const getProgressJobs = async () => {
     const data = await handleResponse(response);
     return data;
   } catch (error) {
+    // Dev Tools reads a rejection as "could not check"; answering "healthy, no
+    // jobs" here hid an unreachable job list on the diagnostics page.
     console.error('Error fetching progress jobs:', error);
-    // Return safe defaults on error to prevent UI crashes
-    return { 
-      active_jobs: [], 
-      stuck_jobs: [], 
-      stuck_count: 0, 
-      total_jobs: 0,
-      celery_tasks_count: 0,
-      system_healthy: true 
-    };
+    throw error;
   }
 };
 

@@ -359,9 +359,10 @@ const DevToolsPage = () => {
       setStuckJobs(progressData.stuck_jobs || []);
       setProgressSystemHealthy(progressData.system_healthy !== false);
     } else {
+      // The job list could not be read: that is not a healthy answer.
       setProgressJobs([]);
       setStuckJobs([]);
-      setProgressSystemHealthy(true);
+      setProgressSystemHealthy(false);
     }
   };
 
@@ -411,9 +412,10 @@ const DevToolsPage = () => {
         setProgressSystemHealthy(progressData.system_healthy !== false);
       }
     } else {
+      // The job list could not be read: that is not a healthy answer.
       setProgressJobs([]);
       setStuckJobs([]);
-      setProgressSystemHealthy(true);
+      setProgressSystemHealthy(false);
     }
   };
 
