@@ -172,9 +172,11 @@ class RealLoraTrainer:
             env["CUDA_VISIBLE_DEVICES"] = "0"
         # Reduce VRAM fragmentation on tight 16GB cards — the OOM error message
         # explicitly recommends this when "reserved but unallocated" is large.
-        env.setdefault(
-            "PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True"
-        )
+        # Not on ROCm or WSL (backend/utils/alloc_conf.py): on an RX 7900 XTX the
+        # Z-Image run went to loss=nan from step 51 with it and stayed a number
+        # without it. A value someone set is kept, with that one option turned off.
+        from backend.utils.alloc_conf import VARIABLE, for_this_torch
+        env[VARIABLE] = for_this_torch(env.get(VARIABLE) or "expandable_segments:True")
         # Apple Silicon: let unsupported MPS ops fall back to CPU rather than
         # raising, so LoRA training can proceed on unified memory.
         env.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
@@ -467,6 +469,7 @@ class RealLoraTrainer:
         lora_targets: str | None = None,
         base_storage: str | None = None,
         on_step=None,
+        job_id: str | None = None,
         **_,
     ) -> dict:
         # resolution is the dominant VRAM lever; run_zimage_trainer caps it to
@@ -485,6 +488,7 @@ class RealLoraTrainer:
                 subject_name=subject_name, token=token, ref_image_paths=ref_image_paths,
                 image_prompts=image_prompts, output_dir=output_dir, resolution=resolution,
                 rank=rank, alpha=alpha, learning_rate=learning_rate, steps=steps, on_step=on_step,
+                job_id=job_id,
             )
         if backend == "flux":
             return {
@@ -556,6 +560,17 @@ class RealLoraTrainer:
                 "instance_prompt": f"a photo of {token}",
                 "image_prompts": prompts[: len(ref_image_paths)],
             }
+            # The script writes this sidecar the moment the LoRA file is saved,
+            # before it tidies the pipeline up: a run that dies after the save
+            # still leaves a usable pair (#540). It is rewritten below with what
+            # the script reports.
+            from backend.services.media_model_registry import lora_sidecar_payload
+            train_params["sidecar"] = lora_sidecar_payload(
+                subject_id=subject_id, subject_name=subject_name, trigger_word=token,
+                base_model_id=registry_base, ref_count=len(ref_image_paths), steps=steps,
+                extra={"train_backend": train_backend_name, "rank": rank, "alpha": alpha,
+                       "job_id": job_id},
+            )
             # Left out when unset so the trainer script's own defaults apply.
             if lora_targets:
                 train_params["lora_targets"] = lora_targets
@@ -573,6 +588,11 @@ class RealLoraTrainer:
                 raise
             finally:
                 self._on_step = None
+
+            # The script unloads its pipeline when keeping it would leave the
+            # machine short of RAM; the next run then loads it again.
+            if train_resp.get("pipeline_loaded") is False:
+                self._loaded = False
 
             if not train_resp.get("ok"):
                 return {"status": "failed", "error": train_resp.get("error", "train failed")}
@@ -597,6 +617,7 @@ class RealLoraTrainer:
                         "lora_targets": train_resp.get("lora_targets") or lora_targets,
                         "base_storage": train_resp.get("base_storage") or base_storage,
                         "train_adapter": train_resp.get("train_adapter"),
+                        "job_id": job_id,
                     },
                 )
             except Exception as e:
@@ -633,7 +654,7 @@ class RealLoraTrainer:
         self, *, registry_base: str, subject_id: int, subject_name: str, token: str,
         ref_image_paths: list[str], image_prompts: list[str] | None, output_dir: str,
         resolution: int, rank: int, alpha: int, learning_rate: float, steps: int | None,
-        on_step=None,
+        on_step=None, job_id: str | None = None,
     ) -> dict:
         """Train a character LoRA with ai-toolkit and write it with its sidecar.
 
@@ -787,7 +808,8 @@ class RealLoraTrainer:
                     output_path, subject_id=subject_id, subject_name=subject_name, trigger_word=token,
                     base_model_id=registry_base, ref_count=len(images), steps=steps, mock=False,
                     extra={"train_backend": "ai_toolkit", "resolution": int(resolution), "resolutions": buckets,
-                           "rank": int(rank), "alpha": int(alpha), "ai_toolkit_commit": commit},
+                           "rank": int(rank), "alpha": int(alpha), "ai_toolkit_commit": commit,
+                           "job_id": job_id},
                 )
             except Exception as e:  # noqa: BLE001 - hours of training must not be lost to a sidecar
                 logger.warning("write_lora_sidecar failed (%s); writing minimal sidecar", e)

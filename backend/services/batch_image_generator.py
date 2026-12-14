@@ -730,6 +730,13 @@ class BatchImageGenerator:
                 model_key = self._character_model_key(prompt)
             else:
                 model_key = self._resolve_batch_model_key(prompt.model, prompt.prompt)
+            if self._is_zimage_model(model_key) and self._zimage_via_comfyui_enabled():
+                # The flag sends Z-Image to ComfyUI (_generate_with_comfyui_zimage),
+                # so the offline pipeline's RAM is never taken here.
+                fam_vram, fam_ram = self._comfy_zimage_price(model_key)
+                vram_mb = max(vram_mb, fam_vram)
+                ram_gb = max(ram_gb, fam_ram)
+                continue
             comfy_family = self._comfy_t2i_family(model_key)
             if comfy_family:
                 # ComfyUI stills are priced flat by their family row (FLUX-dev fp8
@@ -1005,6 +1012,16 @@ class BatchImageGenerator:
         from backend.services.image_render_limits import limits_for, still_vram_mb
         lim = limits_for(family)
         return still_vram_mb(family, default=12000), float(lim.get("ram_gb") or 16.0)
+
+    @staticmethod
+    def _comfy_zimage_price(model_key: str) -> Tuple[int, float]:
+        """(vram_mb, ram_gb) a Z-Image still rendered in ComfyUI is admitted at:
+        the row's VRAM price as before, and its ``comfyui_ram_gb`` (measured on
+        ComfyUI) instead of the offline pipeline's ``ram_gb``."""
+        from backend.services.image_render_limits import limits_for, still_vram_mb
+        lim = limits_for(model_key)
+        ram = lim.get("comfyui_ram_gb") or lim.get("ram_gb") or 16.0
+        return still_vram_mb(model_key, default=11000), float(ram)
 
     def _should_use_comfy_stills(self, prompt: BatchPrompt) -> bool:
         if self._comfy_t2i_family(prompt.model):

@@ -3537,6 +3537,16 @@ class SubjectLora(db.Model):
         }
 
 
+# Planned shots approved before they had an image (possible before #530) go back
+# to planned and unapproved, so nothing empty ends up in a training set. Run on
+# boot (backend/app.py) and by revision v3_11_0_cast_planned_samples.
+CAST_PLANNED_SAMPLES_SQL = (
+    "UPDATE subject_samples SET status = 'planned', approved = FALSE "
+    "WHERE approved AND image_path IS NULL AND status IN ('pending', 'planned') "
+    "AND NOT promoted_to_training"
+)
+
+
 class SubjectSample(db.Model):
     """One reference-sheet image for a Subject — output of the Character Generator.
 
@@ -3575,7 +3585,8 @@ class SubjectSample(db.Model):
     seed = db.Column(db.Integer, nullable=True)
     # Absolute path to the generated PNG on disk; NULL until generation completes.
     image_path = db.Column(db.String(512), nullable=True)
-    # Lifecycle: pending → generating → done | failed
+    # Lifecycle: planned (Plan reference sheet, nothing queued) → pending →
+    # generating → done | failed | cancelled
     status = db.Column(db.String(32), nullable=False, default="pending", index=True)
     # Human approval gate: the frontend lets the user mark each sample before
     # sending the approved set to the LoRA trainer.

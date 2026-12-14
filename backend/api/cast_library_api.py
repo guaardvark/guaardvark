@@ -783,7 +783,8 @@ def plan_character(subject_id: int):
             scene=shot.get("scene") or "",
             image_prompt=shot.get("image_prompt") or "",
             placeholder=bool(shot.get("placeholder", False)),
-            status="pending",
+            # Planned, not queued: nothing renders until Generate (#530).
+            status="planned",
             approved=False,
         )
         db.session.add(row)
@@ -803,23 +804,31 @@ def plan_character(subject_id: int):
 def dispatch_generate_samples(subject_id: int):
     """Dispatch the character.generate_samples Celery task.
 
-    The task re-runs generate_character_sheet, persists a fresh plan, then
-    runs the FLUX image loop under gpu_exclusive.  Call /plan first if you
-    want to inspect (and possibly edit) the shot plan before committing GPU
-    time, or call this endpoint directly to do both in one task.
+    The task renders the shots /plan stored (status=planned); without them it
+    re-runs generate_character_sheet and persists a fresh plan first, then runs
+    the image loop under gpu_exclusive.  Call /plan first if you want to inspect
+    (and possibly edit) the shot plan before committing GPU time, or call this
+    endpoint directly to do both in one task.
     """
     s = db.session.get(Subject, subject_id)
     if s is None:
         return jsonify({"error": "not_found"}), 404
-
-    from backend.celery_app import celery
-    from backend.utils.unified_progress_system import get_unified_progress, ProcessType
 
     body = request.get_json(silent=True) or {}
     use_lora = bool(body.get("use_trained_lora", False))
     # APPEND by default: a new batch stacks onto the user's curated (approved)
     # samples instead of wiping them. Pass append=false to start a clean slate.
     append = bool(body.get("append", True))
+
+    # The model that draws the sheet is checked before the job starts, so a base
+    # that is not installed is refused once instead of failing every shot (#530).
+    from backend.tasks.character_generation_tasks import sheet_model_problem
+    problem = sheet_model_problem(s, use_lora)
+    if problem:
+        return jsonify({"error": "sheet_model_missing", "message": problem}), 409
+
+    from backend.celery_app import celery
+    from backend.utils.unified_progress_system import get_unified_progress, ProcessType
 
     progress = get_unified_progress()
     job_id = progress.create_process(
@@ -1148,6 +1157,16 @@ def approve_samples(subject_id: int):
         .filter(SubjectSample.id.in_(sample_ids))
         .all()
     )
+    if approved_flag:
+        # A shot without an image has nothing to train on; refused here too so an
+        # older page cannot approve one (#530).
+        empty = [r.id for r in rows if r.status != "done" or not r.image_path]
+        if empty:
+            return jsonify({
+                "error": "sample_has_no_image",
+                "message": "Only a sample with an image can be approved.",
+                "sample_ids": empty,
+            }), 409
     for row in rows:
         row.approved = approved_flag
     db.session.commit()
@@ -1181,28 +1200,15 @@ _IMPORT_MAX_BYTES = 2 * 1024 * 1024 * 1024  # 2 GB — LoRA checkpoints, not ima
 # missing file with only a log line instead of failing loudly.
 _LORA_SUBDIR = Path("training") / "loras"
 
-# Z-Image (diffusers/PEFT) module path, after stripping a known prefix.
-_ZIMAGE_MODULE_RE = re.compile(
-    r"^(?:layers|context_refiner|noise_refiner)\.\d+\."
-    r"(?:attention\.to_(?:q|k|v|out\.0)|feed_forward\.w[123]|adaLN_modulation\.0)"
+# The key patterns live in lora_key_family, shared with the renderer's check
+# for LoRAs that have no sidecar.
+from backend.services.lora_key_family import (  # noqa: E402
+    FLUX_DOTTED_RE as _FLUX_DOTTED_RE,
+    FLUX_KOHYA_RE as _FLUX_KOHYA_RE,
+    SDXL_LEGACY as _SDXL_LEGACY,
+    TEXT_ENCODER_RE as _TEXT_ENCODER_RE,
+    base_from_keys as _base_from_keys,
 )
-_ZIMAGE_PREFIXES = ("diffusion_model.", "transformer.")
-_ZIMAGE_SUFFIXES = (".lora_A.weight", ".lora_B.weight", ".lora_down.weight", ".lora_up.weight", ".alpha")
-
-# FLUX module path — kohya form keeps the lora_unet_ prefix baked into the
-# name (no dot after it), the dotted form doesn't.
-_FLUX_KOHYA_RE = re.compile(r"^lora_unet_(?:double|single)_blocks_\d+_")
-_FLUX_DOTTED_RE = re.compile(r"^diffusion_model\.(?:double|single)_blocks\.\d+\.")
-
-# SDXL — explicitly rejected even though it also uses a lora_unet_ prefix,
-# because its block names never match the FLUX pattern above.
-_SDXL_RE = re.compile(r"^lora_unet_(?:down|up|input|output|middle)_blocks|^lora_te")
-
-# Text-encoder keys ("lora_te1_"/"lora_te2_") appear both on true SDXL LoRAs
-# and on a FLUX LoRA that was also trained on its text encoder. Used only to
-# give the latter a more accurate rejection message — see
-# _flux_text_encoder_hint below. Not part of the accept/reject decision.
-_TEXT_ENCODER_RE = re.compile(r"^lora_te\d*_")
 
 
 def _read_safetensors_header(fileobj) -> dict:
@@ -1237,45 +1243,14 @@ def _detect_lora_family(keys: list[str]) -> str | None:
     LoraLoaderModelOnly (FLUX) — both load every key with no warnings.
 
     Known limitation: a FLUX LoRA that also trains the text encoder carries
-    lora_te1_* keys, which _SDXL_RE matches (it starts with "lora_te"). Today
+    lora_te1_* keys, which SDXL_RE matches (it starts with "lora_te"). Today
     that turns the whole file away as unrecognised/SDXL rather than accepting
     it as FLUX with an ignored text-encoder component — see
     test_import_rejects_flux_with_text_encoder_keys for the pinned behavior.
     """
-    tensor_keys = [k for k in keys if k != "__metadata__"]
-    if not tensor_keys:
-        return None
-
-    zimage_hits = 0
-    flux_hits = 0
-    sdxl_hits = 0
-
-    for key in tensor_keys:
-        if _SDXL_RE.match(key):
-            sdxl_hits += 1
-            continue
-
-        stripped = key
-        for prefix in _ZIMAGE_PREFIXES:
-            if key.startswith(prefix):
-                stripped = key[len(prefix):]
-                break
-        if key.endswith(_ZIMAGE_SUFFIXES) and _ZIMAGE_MODULE_RE.search(stripped):
-            zimage_hits += 1
-            continue
-
-        if _FLUX_KOHYA_RE.match(key) or _FLUX_DOTTED_RE.match(key):
-            flux_hits += 1
-            continue
-
-    total = len(tensor_keys)
-    if sdxl_hits > total * 0.5:
-        return None
-    if zimage_hits >= total * 0.9:
-        return ZIMAGE_TURBO
-    if flux_hits >= total * 0.9:
-        return FLUX_DEV
-    return None
+    base = _base_from_keys(keys)
+    # SDXL is recognised, and refused here: imports are for Z-Image and FLUX.
+    return None if base == _SDXL_LEGACY else base
 
 
 def _flux_text_encoder_hint(keys: list[str]) -> bool:

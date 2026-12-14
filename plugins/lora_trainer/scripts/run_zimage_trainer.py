@@ -14,7 +14,9 @@ Training notes / anticipated fails handled here:
   - PEFT defaults LoRA adapters to fp32; we cast trainable weights to bf16 so
     grads/Adam states stay smaller. unwrap PeftModel before every train (and on
     OOM) so a failed run cannot double-wrap on retry.
-  - PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True reduces fragmentation OOMs.
+  - PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True reduces fragmentation OOMs
+    on CUDA. RealLoraTrainer passes the setting in, with that option off on ROCm
+    and WSL (backend/utils/alloc_conf.py); the default below is for a run by hand.
   - Turbo distillation: training straight on Turbo erodes it. Measured 2026-11-19
     (31 images, 1024 px, rank 32, attention_ffn, 1500 steps, trigger-only renders):
     without the adapter the LoRA rendered soft and kept only hair and lip colour;
@@ -118,6 +120,21 @@ def _cuda_reclaim() -> None:
         pass
 
 
+def _write_sidecar(lora: Path, sidecar, run: dict) -> None:
+    """Write ``<lora>.json`` from the caller's ready-made sidecar plus what this
+    run used. Whole or not at all; a failure is logged, never raised (the LoRA
+    is saved, and the caller writes the sidecar again when it gets the reply)."""
+    if not isinstance(sidecar, dict):
+        return
+    out = lora.with_suffix(".json")
+    part = out.with_name(out.name + ".part")
+    try:
+        part.write_text(json.dumps({**sidecar, **run}, indent=2), encoding="utf-8")
+        part.replace(out)
+    except Exception as e:  # noqa: BLE001
+        _eprint(f"[run_zimage_trainer] could not write sidecar {out}: {e}")
+
+
 def _unwrap_peft_transformer() -> None:
     """Restore bare transformer after a failed/prior train (prevents double-wrap)."""
     global _pipeline
@@ -145,8 +162,80 @@ def _unwrap_peft_transformer() -> None:
         _eprint(f"[run_zimage_trainer] peft unwrap best-effort failed: {e}")
 
 
+# Moving the pipeline back to the CPU after a run adds what sits on the card to
+# this process's RAM. Measured on an RX 7900 XTX (24 GB) with 28 GB RAM, Z-Image
+# Turbo at 768 px (#540): after the save the RSS went 13.5 -> 22.3 GB (+8.8 GB,
+# a 1280-step run that then ran the machine out of memory), and 13.5 -> 20.8 GB
+# after 40 s and still rising on a 10-step run stopped at 1.8 GB available.
+# So the move is priced at the bytes actually on the card when it is asked for,
+# and when MemAvailable minus that would fall below the machine's RAM floor
+# (system_load_gate.effective_ram_hard_min_gb) the pipeline is unloaded instead.
+# A machine with room keeps it warm, so its next run starts without a reload.
+
+
+def _bytes_on_accelerator() -> int:
+    """Bytes of the pipeline's weights and buffers on a CUDA/ROCm device (not
+    MPS: unified memory, moving it to the CPU adds no RAM)."""
+    total = 0
+    for name in ("vae", "text_encoder", "transformer"):
+        mod = getattr(_pipeline, name, None)
+        if mod is None:
+            continue
+        try:
+            tensors = list(mod.parameters()) + list(mod.buffers())
+        except Exception:
+            continue
+        for t in tensors:
+            if t.device.type == "cuda":
+                total += t.numel() * t.element_size()
+    return total
+
+
+def _mem_available_bytes() -> int | None:
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) * 1024
+    except OSError:
+        pass
+    return None  # not Linux: keep the move
+
+
+def _ram_floor_bytes() -> int:
+    try:
+        root = str(Path(__file__).resolve().parents[3])
+        if root not in sys.path:
+            sys.path.append(root)
+        from backend.services.system_load_gate import effective_ram_hard_min_gb
+        return int(effective_ram_hard_min_gb() * 1024**3)
+    except Exception:
+        return 4 * 1024**3
+
+
+def _no_room_to_keep_warm() -> str | None:
+    """Why moving the pipeline to the CPU would leave the machine short, or None."""
+    moving = _bytes_on_accelerator()
+    if not moving:
+        return None
+    avail = _mem_available_bytes()
+    if avail is None:
+        return None
+    floor = _ram_floor_bytes()
+    if avail - moving >= floor:
+        return None
+    gb = 1024**3
+    return (f"{moving / gb:.1f} GB on the card, {avail / gb:.1f} GB RAM available, "
+            f"floor {floor / gb:.1f} GB")
+
+
 def _move_pipeline_to_cpu() -> None:
     if _pipeline is None:
+        return
+    short = _no_room_to_keep_warm()
+    if short:
+        _eprint(f"[run_zimage_trainer] not enough RAM to keep the pipeline ({short}); unloading it")
+        _do_unload({})
         return
     for name in ("vae", "text_encoder", "transformer"):
         mod = getattr(_pipeline, name, None)
@@ -606,11 +695,19 @@ def _do_train(cmd: dict) -> dict:
             }
             save_file(state, str(out))
 
+        # The sidecar goes in before the pipeline is tidied up below: moving the
+        # transformer back to the CPU can take long enough, and enough RAM, for
+        # the run to die there, and a LoRA without its sidecar is not usable (#540).
+        _write_sidecar(out, params.get("sidecar"), {
+            "resolution": resolution, "lora_targets": lora_targets,
+            "base_storage": base_storage, "train_adapter": _train_adapter,
+        })
+        _eprint(f"[run_zimage_trainer] saved LoRA → {out} ({out.stat().st_size} bytes)")
+
         # detach peft so next train starts clean
         _unwrap_peft_transformer()
         _move_pipeline_to_cpu()
 
-        _eprint(f"[run_zimage_trainer] saved LoRA → {out} ({out.stat().st_size} bytes)")
         return {
             "ok": True,
             "lora_path": str(out),
@@ -682,7 +779,10 @@ def _do_shutdown(cmd: dict) -> dict:
 OPS = {
     "ping": lambda cmd: {"ok": True, "ready": _pipeline is not None, "backend": "zimage"},
     "load": _do_load,
-    "train": _do_train,
+    # pipeline_loaded tells the caller whether the next train needs a load first:
+    # _move_pipeline_to_cpu unloads the pipeline when keeping it would leave the
+    # machine short of RAM.
+    "train": lambda cmd: {**_do_train(cmd), "pipeline_loaded": _pipeline is not None},
     "unload": _do_unload,
     "shutdown": _do_shutdown,
 }

@@ -41,6 +41,33 @@ beforeEach(() => {
 });
 
 describe("CoverMyRecording", () => {
+  it("starts from the Music tab's style and lyrics, editable for this cover only", async () => {
+    let tab = { style: "lofi hip hop, mellow piano", lyrics: "[Verse]\nRain on the window" };
+    const musicFields = vi.fn(() => tab);
+    let dialog = await openDialog({ musicFields });
+    expect(within(dialog).getByLabelText("Style")).toHaveValue("lofi hip hop, mellow piano");
+    expect(within(dialog).getByLabelText("Lyrics")).toHaveValue("[Verse]\nRain on the window");
+
+    fireEvent.change(within(dialog).getByLabelText("Style"), { target: { value: "death metal" } });
+    expect(tab.style).toBe("lofi hip hop, mellow piano");
+
+    // Reopened after the tab changed: the tab's new text wins.
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    tab = { style: "bossa nova", lyrics: "" };
+    fireEvent.click(screen.getByRole("button", { name: "Cover my recording" }));
+    dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText("Style")).toHaveValue("bossa nova");
+    // A field the tab leaves empty keeps what the dialog had.
+    expect(within(dialog).getByLabelText("Lyrics")).toHaveValue("[Verse]\nRain on the window");
+  });
+
+  it("stays empty when the Music tab is empty", async () => {
+    const dialog = await openDialog({ musicFields: () => ({ style: "  ", lyrics: "" }) });
+    expect(within(dialog).getByLabelText("Style")).toHaveValue("");
+    expect(within(dialog).getByLabelText("Lyrics")).toHaveValue("");
+  });
+
   it("needs a recording and a style before it can start", async () => {
     const dialog = await openDialog();
     const start = within(dialog).getByRole("button", { name: "Cover" });

@@ -69,6 +69,8 @@ def register_output(
     timeout_s: float = 5.0,
     subfolder: str | None = None,
     filename: str | None = None,
+    song_title: str | None = None,
+    name_as_song: bool = False,
 ) -> dict[str, Any] | None:
     """POST the file path + metadata to the backend, return the Document dict or None.
 
@@ -76,6 +78,8 @@ def register_output(
     `folder` must match one of the DEFAULT_FOLDERS the backend knows about;
     `subfolder` (created on demand) should be the directory the file was written
     to under it. `filename` is the display name; None shows the file's own name.
+    `name_as_song` without a `filename` lets the backend name a song from
+    `song_title`, its lyrics and its caption, as it names MiniMax songs.
     `backend_url=None` resolves via config_loader.resolve_backend_url().
     """
     backend_url = resolve_backend_url(backend_url)
@@ -88,6 +92,10 @@ def register_output(
         payload["subfolder_name"] = subfolder
     if filename:
         payload["filename"] = filename
+    elif name_as_song:
+        payload["name_as"] = "song"
+        if song_title:
+            payload["title"] = song_title
     try:
         response = httpx.post(
             f"{backend_url.rstrip('/')}/api/outputs/register",
