@@ -613,3 +613,74 @@ def test_a_song_job_reads_the_same_whichever_model_made_it(audio, monkeypatch):
     monkeypatch.setattr(m3, "job_status", lambda job_id: {"status": "failed", "error": "ComfyUI stopped"})
     failed = client.get("/api/audio-foundry/jobs/m3-contract-2").get_json()
     assert failed["status"] == "error" and failed["result"] is None and failed["error"] == "ComfyUI stopped"
+
+
+def test_a_queued_audio_job_names_the_route_this_backend_answers_it_on(audio, monkeypatch):
+    client, api = audio
+    from backend.services import comfyui_music_generator as m3
+    from backend.services import plugin_bridge, video_model_registry
+
+    monkeypatch.setattr(plugin_bridge, "job_service_start_enabled", lambda: False)
+
+    class Queued:
+        status_code = 202
+
+        def json(self):
+            return {"mode": "async", "job_id": "job-contract-2", "status": "queued", "estimate_s": 90.0,
+                    "poll_url": "/jobs/job-contract-2"}
+
+    monkeypatch.setattr(api.requests, "post", lambda url, json=None, timeout=None: Queued())
+    queued = client.post("/api/audio-foundry/generate/music",
+                         json={"style_prompt": "slow brass over rain", "async": True})
+    assert queued.status_code == 202
+    body = queued.get_json()
+    # poll_url is the audio service's own path, kept as it was sent; status_url is a route here.
+    assert body["poll_url"] == "/jobs/job-contract-2"
+    assert body["status_url"] == "/api/audio-foundry/jobs/job-contract-2"
+    assert "/api/audio-foundry/jobs/<job_id>" in {str(rule) for rule in client.application.url_map.iter_rules()}
+
+    monkeypatch.setattr(video_model_registry, "preflight_video_model", lambda model: (True, None))
+    monkeypatch.setattr(m3, "start_job", lambda **asked: "m3-contract-9")
+    other = client.post("/api/audio-foundry/generate/music",
+                        json={"style_prompt": "slow brass over rain", "model": "minimax-music3-int8"})
+    assert other.status_code == 202
+    assert other.get_json() == {"success": True, "job_id": "m3-contract-9", "model": "minimax-music3-int8",
+                                "status": "queued", "attribution": "MiniMax-Music3",
+                                "status_url": "/api/audio-foundry/jobs/m3-contract-9"}
+
+
+# ── Refusals and failures on routes a client already reads ───────────────
+
+def test_an_image_refusal_files_its_failure_record_where_the_video_routes_do(monkeypatch):
+    import backend.api.batch_image_generation_api as api
+    from backend.services.job_types import RenderErrorKind, describe_failure
+
+    failure = describe_failure(RenderErrorKind.MODEL_NOT_INSTALLED, "That model is not installed.", "image")
+    assert set(failure) >= {"kind", "label", "message", "action", "retryable", "retry_after_s"}
+    assert isinstance(failure["retry_after_s"], list)  # a wait per retry, not one number
+
+    def refuse(data):
+        raise api.BatchRequestError("That model is not installed.", 409, failure)
+
+    monkeypatch.setattr(api, "service_available", True)
+    monkeypatch.setattr(api, "queue_prompts_batch", refuse)
+    app = Flask(__name__)
+    app.config["TESTING"] = True
+    app.register_blueprint(api.batch_image_bp)
+    resp = app.test_client().post("/api/batch-image/generate/prompts",
+                                  json={"prompts": ["a quay at dawn"], "model": "not-installed"})
+    error = _refusal(resp, 409, "MODEL_NOT_INSTALLED")
+    assert error["details"]["failure"] == failure
+    assert error["context"]["failure"] == failure  # where this route has always put it
+
+
+def test_a_failed_process_says_why_in_error_message():
+    from backend.services.job_registry import adapt_unified_progress
+
+    event = {"process_id": "image_generation_1a2b3c", "process_type": "image_generation", "status": "error",
+             "message": "Image edit: the model ran out of memory", "progress": 40}
+    failed = adapt_unified_progress(event).to_dict()
+    assert (failed["kind"], failed["status"]) == ("unified", "failed")
+    assert failed["error_message"] == failed["label"] == "Image edit: the model ran out of memory"
+    running = adapt_unified_progress({**event, "status": "processing", "message": "Image edit: step 4 of 8"}).to_dict()
+    assert running["status"] == "running" and running["error_message"] is None

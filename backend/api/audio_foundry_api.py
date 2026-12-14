@@ -191,6 +191,9 @@ def _proxy_post(path: str, json_data: dict, timeout: int):
             return jsonify({"detail": f"Audio Foundry HTTP {resp.status_code}: {explanation}"}), (
                 resp.status_code if resp.status_code >= 400 else 502
             )
+        if resp.status_code == 202 and isinstance(body, dict) and body.get("job_id"):
+            # poll_url is the service's own path; status_url is the same job on this backend.
+            body.setdefault("status_url", f"/api/audio-foundry/jobs/{body['job_id']}")
         return jsonify(body), resp.status_code
     except requests.ConnectionError:
         return _not_running()
@@ -568,7 +571,8 @@ def start_music(payload: dict):
             seconds=seconds, seed=payload.get("seed"), steps=payload.get("steps"), model_id=model,
         )
         return jsonify({"success": True, "job_id": job_id, "model": model, "status": "queued",
-                        "attribution": "MiniMax-Music3"}), 202
+                        "attribution": "MiniMax-Music3",
+                        "status_url": f"/api/audio-foundry/jobs/{job_id}"}), 202
     body, status_code = _proxy_generate("/generate/music", payload)
     return body, status_code
 
