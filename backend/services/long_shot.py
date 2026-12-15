@@ -600,7 +600,8 @@ WINDOW_SCHEDULES = ("standard_static", "standard_uniform")
 
 def _window(value: Any, model: str = SEGMENT_MODEL) -> Optional[Dict[str, Any]]:
     """A checked "window" setting: None (the model's own window) or the keys
-    of it to override."""
+    of it to override. Applied where a take's window is changed (update_plan);
+    a window given when the take is created is kept as given, as it always was."""
     if value in (None, "", {}):
         return None
     if not isinstance(value, dict):
@@ -879,7 +880,6 @@ def create(brief: str, duration_s: float, *, style: Optional[str] = None,
     if s["prompt_schedule"] not in PROMPT_SCHEDULES:
         raise LongShotError(f"prompt_schedule is one of {', '.join(PROMPT_SCHEDULES)}")
     _store_join_settings(s, {k: s[k] for k in (*JOIN_SETTINGS, "seam_report")})
-    s["window"] = _window(s["window"], s["segment_model"])
     if s["keyframe_model"] != KEYFRAME_MODEL or s["subject_ids"]:
         check_keyframe_choice(s["keyframe_model"], s["subject_ids"])
     if s["seed"] is None:
