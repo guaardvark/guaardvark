@@ -6,6 +6,7 @@ import { extensionStoreSlices } from "../extensions";
 import { DEFAULT_ACTIVATION_MODE, isActivationMode } from "../config/voiceDefaults";
 import { translate } from "../i18n";
 import { postAgentScreen } from "../utils/agentScreenChannel";
+import { inMobileApp } from "../utils/mobileApp";
 
 // Extensions may add state (extensions/<id>/frontend/index.jsx storeSlice);
 // their persisted keys join partialize below.
@@ -25,9 +26,9 @@ const createUISlice = (set, get) => ({
   setSidebarExpanded: (expanded) => set({ sidebarExpanded: expanded }),
   toggleSidebar: () => set((state) => ({ sidebarExpanded: !state.sidebarExpanded })),
 
-  navChrome: "software",
+  navChrome: inMobileApp() ? "none" : "software",
   setNavChrome: (chrome) => {
-    if (chrome !== "sidebar" && chrome !== "software") return;
+    if (inMobileApp() || (chrome !== "sidebar" && chrome !== "software")) return;
     set({ navChrome: chrome });
   },
 
@@ -228,6 +229,7 @@ const createDataSlice = (set, get) => ({
 export function mergePersistedAppState(persistedState, currentState) {
   const { listenerModeEnabled, ...persisted } = persistedState || {};
   const merged = { ...currentState, ...persisted };
+  if (inMobileApp()) merged.navChrome = "none";
   if (!isActivationMode(persisted.voiceActivationMode)) {
     merged.voiceActivationMode =
       listenerModeEnabled === true ? "handsfree" : currentState.voiceActivationMode;

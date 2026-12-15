@@ -142,7 +142,7 @@ const AppLayout = ({ children }) => {
         overflow: "hidden",
       }}
     >
-      {isSoftware ? <SoftwareNav /> : <Sidebar />}
+      {isSoftware ? <SoftwareNav /> : navChrome !== NAV_CHROME.NONE && <Sidebar />}
       <Box
         component="main"
         data-main-content

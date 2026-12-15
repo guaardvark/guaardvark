@@ -2794,30 +2794,32 @@ const SettingsPage = () => {
           {t("settings.generalPanel.theme")}
         </ActionButton>
       </Line>
-      <Cluster
-        label={t("settings.generalPanel.navigation")}
-        help={t("settings.generalPanel.navigationHelp")}
-      >
-        <Line>
-          <ChoiceChips
-            ariaLabel={t("settings.generalPanel.navigationAria")}
-            value={navChrome}
-            onChange={setNavChrome}
-            options={[
-              {
-                value: NAV_CHROME.SIDEBAR,
-                label: t("settings.generalPanel.sidebar"),
-                tooltip: t("settings.generalPanel.sidebarTooltip"),
-              },
-              {
-                value: NAV_CHROME.SOFTWARE,
-                label: t("settings.generalPanel.workspaces"),
-                tooltip: t("settings.generalPanel.workspacesTooltip"),
-              },
-            ]}
-          />
-        </Line>
-      </Cluster>
+      {navChrome !== NAV_CHROME.NONE && (
+        <Cluster
+          label={t("settings.generalPanel.navigation")}
+          help={t("settings.generalPanel.navigationHelp")}
+        >
+          <Line>
+            <ChoiceChips
+              ariaLabel={t("settings.generalPanel.navigationAria")}
+              value={navChrome}
+              onChange={setNavChrome}
+              options={[
+                {
+                  value: NAV_CHROME.SIDEBAR,
+                  label: t("settings.generalPanel.sidebar"),
+                  tooltip: t("settings.generalPanel.sidebarTooltip"),
+                },
+                {
+                  value: NAV_CHROME.SOFTWARE,
+                  label: t("settings.generalPanel.workspaces"),
+                  tooltip: t("settings.generalPanel.workspacesTooltip"),
+                },
+              ]}
+            />
+          </Line>
+        </Cluster>
+      )}
       <LanguageSetting />
       <TipsSetting />
       <JobOrderSetting showMessage={showMessage} />

@@ -56,6 +56,8 @@ import MemoryIcon from "@mui/icons-material/Memory";
 export const NAV_CHROME = Object.freeze({
   SIDEBAR: "sidebar",
   SOFTWARE: "software",
+  // The Android app's WebView: the app's own menu stands in for both.
+  NONE: "none",
 });
 
 export const SIDEBAR_GROUPS = Object.freeze([
@@ -577,7 +579,7 @@ export const CORE_NAV_CATALOG = Object.freeze([
  * Software chrome is a top bar, so this is 0.
  */
 export function navChromeWidth(chrome, sidebarExpanded) {
-  if (chrome === NAV_CHROME.SOFTWARE) return 0;
+  if (chrome === NAV_CHROME.SOFTWARE || chrome === NAV_CHROME.NONE) return 0;
   return sidebarExpanded ? spacing.sidebarExpanded : spacing.sidebarCollapsed;
 }
 

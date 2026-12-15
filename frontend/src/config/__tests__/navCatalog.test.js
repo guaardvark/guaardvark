@@ -218,6 +218,7 @@ describe("navChromeWidth", () => {
     expect(navChromeWidth(NAV_CHROME.SOFTWARE, false)).toBe(0);
     expect(navChromeWidth(NAV_CHROME.SIDEBAR, true)).toBe(spacing.sidebarExpanded);
     expect(navChromeWidth(NAV_CHROME.SIDEBAR, false)).toBe(spacing.sidebarCollapsed);
+    expect(navChromeWidth(NAV_CHROME.NONE, true)).toBe(0);
     expect(navChromeWidth(undefined, false)).toBe(spacing.sidebarCollapsed);
   });
 });
