@@ -383,15 +383,21 @@ XFCEDESKTOPXML
 # launcher" dialog (seen 2026-09-21 on a fresh session, checksum on disk
 # already matching). Re-apply it through the session's own bus so its
 # daemon has the value at once.
+#
+# The bus alone is not enough: the gio client, not the daemon, picks the
+# metadata store from its own XDG_DATA_HOME. The session has a private one,
+# so a write made with the caller's XDG_DATA_HOME lands in a store Thunar
+# never reads and the launcher stays untrusted. Use the session's value.
 mark_launcher_trusted_in_session() {
     command -v gio >/dev/null 2>&1 || return 0
     local launcher="$AGENT_DESKTOP_DIR/Firefox.desktop"
     [ -f "$launcher" ] || return 0
-    local bus="" pid
+    local bus="" data_home="" pid
     for _ in $(seq 1 20); do
         for pid in $(pgrep -x xfdesktop 2>/dev/null); do
             if grep -qaz "DISPLAY=:$DISPLAY_NUM" /proc/$pid/environ 2>/dev/null; then
                 bus=$(tr '\0' '\n' < /proc/$pid/environ 2>/dev/null | sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p')
+                data_home=$(tr '\0' '\n' < /proc/$pid/environ 2>/dev/null | sed -n 's/^XDG_DATA_HOME=//p')
                 break 2
             fi
         done
@@ -400,7 +406,8 @@ mark_launcher_trusted_in_session() {
     [ -n "$bus" ] || return 0
     local sha
     sha=$(sha256sum "$launcher" | awk '{print $1}')
-    DBUS_SESSION_BUS_ADDRESS="$bus" gio set "$launcher" metadata::xfce-exe-checksum "$sha" 2>/dev/null || true
+    DBUS_SESSION_BUS_ADDRESS="$bus" XDG_DATA_HOME="${data_home:-${XDG_DATA_HOME:-$HOME/.local/share}}" \
+        gio set "$launcher" metadata::xfce-exe-checksum "$sha" 2>/dev/null || true
 }
 
 start_xfce_session() {
