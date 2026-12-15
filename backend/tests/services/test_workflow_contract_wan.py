@@ -152,7 +152,6 @@ def test_rendered_frames_on_grid_values(comfy, model, which):
 
 
 @pytest.mark.parametrize("model", MODELS)
-@pytest.mark.xfail(strict=True, reason="Wan never snaps frames to its declared 4n+1 grid")
 def test_rendered_frames_are_snapped_to_the_grid(comfy, model):
     result, wf, req = _request(comfy, model, duration_frames=50, width=832, height=480)
     [(_, _, _, length)] = wc.canvas(wf)

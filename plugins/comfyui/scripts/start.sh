@@ -212,6 +212,9 @@ PY
 # restore_app.sh re-clones upstream, so a direct edit never reaches clients
 # and doesn't survive a restore. Safe only together with --cache-none below
 # (forces LoraLoader re-execution, so cleared patches are rebuilt every run).
+# Within one prompt the patches are gone after the model's first unload, so a
+# graph that samples a LoRA-patched model twice gives the later sampler its own
+# LoRA nodes (_copy_model_chain in backend/services/comfyui_video_workflows.py).
 "$VENV_PYTHON" - "$COMFYUI_DIR/comfy/model_patcher.py" <<'PYEOF'
 import sys
 path = sys.argv[1]

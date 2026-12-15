@@ -303,6 +303,33 @@ def resolve_steps(model_id: str, requested, *, explicit: bool = False, profile: 
     return steps
 
 
+def expert_handoff_step(steps, profile: Optional[dict] = None) -> int:
+    """The step at which a two-expert model (Wan 2.2 14B) passes from its
+    high-noise expert to its low-noise one: half way, as the templates split.
+
+    A speed profile's LoRA pair is trained for one handoff noise level (its own
+    step count split in half at its shift). When the person typed another step
+    count, half way lands at a different noise level (shift 5: 0.83 at 2 of 4,
+    0.91 at 1 of 3, 0.88 at 2 of 5), so the step nearest the profile's level is
+    used. Each expert always gets at least one step."""
+    steps = int(steps or 0)
+    half = steps // 2
+    if steps < 2:
+        return half
+    profile = profile or {}
+    own_steps, shift = int(profile.get("steps") or 0), profile.get("shift")
+    if own_steps < 2 or steps == own_steps or not shift:
+        return max(1, half)
+    shift = float(shift)
+
+    def noise(step: int, of: int) -> float:
+        t = 1.0 - step / of
+        return shift * t / (1.0 + (shift - 1.0) * t)
+
+    target = noise(own_steps // 2, own_steps)
+    return min(range(1, steps), key=lambda k: (abs(noise(k, steps) - target), k))
+
+
 def resolve_cfg(model_id: str, requested, family: Optional[str] = None):
     """Guidance: the request, else the model's value for none given. Outside
     the declared range the value is kept and logged."""

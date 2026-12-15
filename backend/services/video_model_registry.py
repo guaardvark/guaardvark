@@ -822,6 +822,14 @@ DEFAULT_FRAME_CAPS_BY_AREA = [
 # calls LoRA loading "experimental but it should work with the built-in loader
 # nodes", so the profile is marked experimental until a render here confirms
 # it, and the standard profile stays the default.
+#
+# "lightx2v-4" loads lightx2v's first pairs (I2V Seko V1, 2025-08; T2V V1.1).
+# The dated profiles load the pairs lightx2v published after them
+# (lightx2v/Wan2.2-Distill-Loras: I2V 2025-10-22, T2V 2025-12-17), trained for
+# the same 4 steps, CFG 1 and shift 5. They are declared so the two can be
+# rendered side by side on one seed; "unlisted" keeps them out of the
+# capabilities the pages read (a request can still name one) until that
+# comparison is recorded here.
 WAN14B_SPEED_PROFILES = {
     "t2v": {
         "standard": {"label": "Standard (25 steps)", "steps": 25, "min_steps": 20},
@@ -831,12 +839,26 @@ WAN14B_SPEED_PROFILES = {
             "strength": 1.0, "steps": 4, "min_steps": 4, "cfg": 1.0, "shift": 5.0,
             "experimental": True,
         },
+        "lightx2v-4-1217": {
+            "label": "Lightning 1217 (4 steps, lightx2v LoRA)",
+            "unlisted": True,
+            "loras": {"unet_high": "wan22-t2v-lightx2v-1217-high", "unet_low": "wan22-t2v-lightx2v-1217-low"},
+            "strength": 1.0, "steps": 4, "min_steps": 4, "cfg": 1.0, "shift": 5.0,
+            "experimental": True,
+        },
     },
     "i2v": {
         "standard": {"label": "Standard (25 steps)", "steps": 25, "min_steps": 20},
         "lightx2v-4": {
             "label": "Lightning (4 steps, lightx2v LoRA)",
             "loras": {"unet_high": "wan22-i2v-lightx2v-high", "unet_low": "wan22-i2v-lightx2v-low"},
+            "strength": 1.0, "steps": 4, "min_steps": 4, "cfg": 1.0, "shift": 5.0,
+            "experimental": True,
+        },
+        "lightx2v-4-1022": {
+            "label": "Lightning 1022 (4 steps, lightx2v LoRA)",
+            "unlisted": True,
+            "loras": {"unet_high": "wan22-i2v-lightx2v-1022-high", "unet_low": "wan22-i2v-lightx2v-1022-low"},
             "strength": 1.0, "steps": 4, "min_steps": 4, "cfg": 1.0, "shift": 5.0,
             "experimental": True,
         },
@@ -2920,6 +2942,27 @@ VIDEO_MODEL_REGISTRY = {
         "type": "lora",
         "applies_to": ["wan22-14b-i2v"],
     },
+    **{
+        f"wan22-{kind}-lightx2v-{dated}-{expert}": {
+            "license": _APACHE,
+            "name": f"Wan 2.2 14B {kind.upper()} Lightning {dated} LoRA ({expert} noise)",
+            "description": f"Optional lightx2v 4-step distillation ({dated} release) for the Wan 2.2 14B "
+                           f"{kind.upper()} {expert}-noise expert; loaded by the Lightning {dated} speed profile.",
+            "hf_repo": "lightx2v/Wan2.2-Distill-Loras",
+            "local_subdir": "loras",
+            "files": [{"src": name, "dst": name}],
+            "size_gb": size_gb,
+            "vram_mb": 0,
+            "type": "lora",
+            "applies_to": [base],
+        }
+        for kind, dated, base, sizes in (
+            ("i2v", "1022", "wan22-14b-i2v", {"high": 0.59, "low": 0.69}),
+            ("t2v", "1217", "wan22-14b", {"high": 0.57, "low": 0.57}),
+        )
+        for expert, size_gb in sizes.items()
+        for name in [f"wan2.2_{kind}_A14b_{expert}_noise_lora_rank64_lightx2v_4step_{dated}.safetensors"]
+    },
     # ── MiniMax Music 3 ───────────────────────────────────────────────────────
     # Open-weight song model (lyrics and vocals, up to ~5 minutes) with native
     # ComfyUI nodes since 0.33. Lives in this registry because everything under
@@ -3929,7 +3972,7 @@ FAMILY_SPECS = {
     # in time even when it falls back to tiles.
     "wan": {"dimension_alignment": 16, "max_pixel_area": 1_050_000, "min_vram_gb": 16, "frame_rule": "4n+1",
             "lora_slot": "model_only", "audio_out": False, "guidance": 3.5,
-            "frame_snap": None, "negative_prompt": True,
+            "frame_snap": "down", "negative_prompt": True,
             "cfg_when_unset": 3.5, "negative_when_unset": WAN_REFERENCE_NEGATIVE,
             "text_encoder_cpu_max_vram_mb": 20 * 1024, "attention": "pytorch",
             "vae_decode_whole_clip": True},
@@ -4132,7 +4175,8 @@ def model_capabilities(model_id: str) -> dict:
         "duration_tiers": list(entry.get("duration_tiers") or []),
         "min_steps": entry.get("min_steps"),
         "default_steps": entry.get("default_steps"),
-        "speed_profiles": dict(entry.get("speed_profiles") or {}),
+        "speed_profiles": {pid: spec for pid, spec in (entry.get("speed_profiles") or {}).items()
+                           if not spec.get("unlisted")},
         "style_embeddings": list(entry.get("style_embeddings") or []),
         "ref_limits": entry.get("ref_limits"),
         "tier_defaults": dict(entry.get("tier_defaults") or {}),
@@ -4474,6 +4518,30 @@ def clip_defaults_for(model_id: str, total_vram_mb=None) -> dict:
     }
 
 
+_LORA_EXPERT_NAMES = (
+    ("high", re.compile(r"high[\s_.-]?noise|(?:^|[\s_.-])(?:high|hn)(?:[\s_.-]|$)", re.I)),
+    ("low", re.compile(r"low[\s_.-]?noise|(?:^|[\s_.-])(?:low|ln)(?:[\s_.-]|$)", re.I)),
+)
+
+
+def lora_expert(file_spec: dict) -> str | None:
+    """The Wan 14B expert a LoRA file was made for: "high", "low", or None for
+    one that goes on both. Read from the file's ``expert`` when the entry names
+    one, else from the file name (``..._high_noise.safetensors``, ``-HN-``), as
+    LoRAs for the two experts are published."""
+    declared = (file_spec.get("expert") or "").strip().lower()
+    if declared in ("high", "low"):
+        return declared
+    name = Path(str(file_spec.get("dst") or file_spec.get("src") or "")).stem
+    found = [expert for expert, pattern in _LORA_EXPERT_NAMES if pattern.search(name)]
+    return found[0] if len(found) == 1 else None
+
+
+def _is_i2v(model_id: str, entry: dict) -> bool:
+    """A user model's id is its file name; the shipped model it was added "like" says what it is."""
+    return "i2v" in model_id or "i2v" in str(entry.get("like") or "")
+
+
 def speed_profile_loras(model_id: str) -> dict:
     """LoRA id -> label of the speed profile that owns it, for one model. A
     profile LoRA is trained for its profile's steps, cfg and shift, and a Wan
@@ -4593,7 +4661,7 @@ def wan_comfyui_map() -> dict:
                     clip = dep_dst
             single = high is None and low is None  # single-model TI2V (Wan 2.2 5B)
             out[mid] = {
-                "type": "ti2v" if single else ("i2v" if "i2v" in mid else "t2v"),
+                "type": "ti2v" if single else ("i2v" if _is_i2v(mid, entry) else "t2v"),
                 "single": single,
                 "unet": dsts[0] if (single and dsts) else None,
                 "unet_high": high,
@@ -4840,7 +4908,7 @@ def hunyuan_comfyui_map() -> dict:
                 continue
             dsts = [f["dst"] for f in entry.get("files", [])]
             mapped = {
-                "type": "i2v" if "i2v" in mid else "t2v",
+                "type": "i2v" if _is_i2v(mid, entry) else "t2v",
                 "unet": dsts[0] if dsts else None,
                 "clip_l": None,
                 "clip_llava": None,

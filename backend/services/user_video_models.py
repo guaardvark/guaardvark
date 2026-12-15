@@ -36,6 +36,21 @@ _CATALOG_LOCK = threading.Lock()
 _CATALOG_PATH_OVERRIDE = None
 ROLES = ("lora", "generation", "encoder")
 
+# Per-model tuning a clone renders wrongly without (a 5B clone took the 14B's
+# guidance, a 14B clone ran without the VRAM reserve its template measured).
+# Copied at the add, and filled in from the template when a catalog written
+# before they were copied is loaded.
+_LIKE_TUNING_KEYS = (
+    "cfg_when_unset",
+    "output_alignment",
+    "comfyui_reserve_vram_gb",
+    "short_side",
+    "frame_snap",
+    "frame_caps_by_area",
+    "attention",
+    "speed_profiles",
+)
+
 # Capability keys copied when the add is "a generation model like X".
 _LIKE_GENERATION_KEYS = (
     "type",
@@ -56,6 +71,7 @@ _LIKE_GENERATION_KEYS = (
     "min_vram_gb",
     "vram_mb",
     "min_comfyui",
+    *_LIKE_TUNING_KEYS,
 )
 
 
@@ -440,8 +456,13 @@ def load_user_catalog() -> list:
         if mid in VIDEO_MODEL_REGISTRY and not VIDEO_MODEL_REGISTRY[mid].get("user"):
             logger.error("user catalog id %s collides with a shipped model — skipped", mid)
             continue
+        entry = dict(entry)
+        like = VIDEO_MODEL_REGISTRY.get(entry.get("like") or "") or {}
+        for key in _LIKE_TUNING_KEYS:
+            if key in like and key not in entry:
+                entry[key] = like[key]
         try:
-            problems.extend(register_video_model(mid, dict(entry), replace=True))
+            problems.extend(register_video_model(mid, entry, replace=True))
         except Exception as e:
             logger.error("user video model %s failed to register: %s", mid, e)
     return problems

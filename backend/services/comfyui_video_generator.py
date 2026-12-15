@@ -1,4 +1,6 @@
 
+import copy
+import hashlib
 import logging
 import json
 import threading
@@ -440,8 +442,16 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
         file (server.py compares bytes, it does not decode), so audio guides
         travel the same road and LoadAudio finds them by name."""
         try:
+            # Named by content: two renders that each upload a "start.png" must
+            # not replace each other's file between the upload and the load.
+            digest = hashlib.sha1()
             with open(path, 'rb') as f:
-                files = {'image': f}
+                for block in iter(lambda: f.read(1 << 20), b""):
+                    digest.update(block)
+            source = Path(path)
+            name = f"{source.stem}-{digest.hexdigest()[:12]}{source.suffix}"
+            with open(path, 'rb') as f:
+                files = {'image': (name, f)}
                 data = {'type': 'input', 'overwrite': 'true'}
                 response = requests.post(
                     f"{self.comfy_url}/upload/image",
@@ -781,7 +791,7 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
 
         Returns (list of {filename, strength}, None) or (None, message).
         """
-        from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY, is_model_installed
+        from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY, is_model_installed, lora_expert
         from backend.services.user_video_models import DEFAULT_ADAPTER_STRENGTH
         # Same reading as the image path: ``scale`` is an alias, ``strength`` wins.
         from backend.services.user_image_models import _adapter_strength
@@ -829,12 +839,18 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
                     f"{entry.get('name') or aid} is not installed. "
                     "Open Manage Video Models to download it."
                 ))
-            out.append({
-                "filename": filename,
-                "strength": float(
-                    strength if strength is not None else entry.get("strength") or DEFAULT_ADAPTER_STRENGTH
-                ),
-            })
+            resolved = float(
+                strength if strength is not None else entry.get("strength") or DEFAULT_ADAPTER_STRENGTH
+            )
+            # A LoRA made for one Wan 14B expert goes on that expert only; a
+            # high/low pair in one entry sends each file to its own. Builders
+            # for single-model families read every row.
+            experts = [(f["dst"], lora_expert(f)) for f in files]
+            tagged = [(dst, expert) for dst, expert in experts if expert]
+            if tagged:
+                out.extend({"filename": dst, "strength": resolved, "expert": expert} for dst, expert in tagged)
+            else:
+                out.append({"filename": filename, "strength": resolved})
         return out, None
 
     @staticmethod
@@ -2212,18 +2228,21 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
         """Render one request. A model that declares ``oom_retries`` is queued
         again when ComfyUI ends its render with out of memory (ComfyUI unloads
         what it held when that happens); the log names who was on the card each time."""
+        limits = render_limits.limits_for(request.model, self._model_family(request.model))
+        retries = int(limits.get("oom_retries") or 0)
+        # A render rewrites its request (prompt words, size, length), so each
+        # further try starts from the request as it arrived.
+        as_asked = copy.deepcopy(request) if retries else None
         result = self._generate_video_once(request)
         if result.success or result.error_kind != RenderErrorKind.OOM.value:
             return result
-        limits = render_limits.limits_for(request.model, self._model_family(request.model))
-        retries = int(limits.get("oom_retries") or 0)
         wait_s = float(limits.get("oom_retry_wait_s") or 0)
         for attempt in range(1, retries + 1):
             logger.warning(
                 "%s ran out of GPU memory; on the card: %s. Trying again in %.0f s (%d of %d).",
                 request.model, self._card_holders() or "unknown", wait_s, attempt, retries)
             time.sleep(wait_s)
-            result = self._generate_video_once(request)
+            result = self._generate_video_once(copy.deepcopy(as_asked))
             if result.success or result.error_kind != RenderErrorKind.OOM.value:
                 return result
         if retries:
@@ -2447,6 +2466,10 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
                     model_key, request.num_inference_steps, explicit=explicit_steps,
                     profile=wan_profile, family=family,
                 )
+                if not cfg.get("single") and wan_steps < 2:
+                    logger.info("%s: %d step(s) raised to 2, one for each expert", model_key, wan_steps)
+                    wan_steps = 2
+                wan_handoff = render_limits.expert_handoff_step(wan_steps, wan_profile)
                 wan_cfg = request.guidance_scale
                 wan_shift = None
                 wan_lora_high = wan_lora_low = None
@@ -2537,6 +2560,7 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
                         model_key=model_key,
                         num_frames=request.duration_frames,
                         num_inference_steps=wan_steps,
+                        handoff_step=wan_handoff,
                         guidance_scale=wan_cfg,
                         sampler_profile=request.wan_sampler_profile,
                         width=request.width,
@@ -2564,6 +2588,7 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
                         model_key=model_key,
                         num_frames=request.duration_frames,
                         num_inference_steps=wan_steps,
+                        handoff_step=wan_handoff,
                         guidance_scale=wan_cfg,
                         width=request.width,
                         height=request.height,
@@ -3093,6 +3118,10 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
             _vid_exts = (".mp4", ".webm", ".avi", ".mov", ".gif")
             video_files = [f for f in downloaded_files if Path(f).suffix.lower() in _vid_exts]
             frame_files = sorted(f for f in downloaded_files if Path(f).suffix.lower() == ".png")
+            if frame_files and not video_files:
+                # The graph writes a video beside the exported frames; a PNG is not the clip.
+                return result.fail(RenderErrorKind.OUTPUT_MISSING,
+                                   "ComfyUI wrote the frames but the video file did not come back")
             primary = video_files[0] if video_files else downloaded_files[0]
 
             # Zero-placebo guard (issue #36 Phase 3 / NO-MOCKS charter): never report

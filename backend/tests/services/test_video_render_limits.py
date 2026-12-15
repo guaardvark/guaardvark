@@ -52,9 +52,9 @@ def test_a_measurement_is_not_inherited_by_a_clone():
 # ── Length ───────────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("model,requested,expected", [
-    ("wan22-14b", 50, 50),          # frame_snap None: sent as asked
-    ("wan22-5b", 200, 200),
-    ("cogvideox-5b", 44, 44),
+    ("wan22-14b", 50, 49),          # down onto 4n+1, as ComfyUI's latent maths floors it
+    ("wan22-5b", 200, 197),
+    ("cogvideox-5b", 44, 44),       # frame_snap None: sent as asked
     ("ltx23-distilled-fp8", 52, 49),   # down onto 8n+1
     ("ltx23-distilled-fp8", 3, 9),     # floor 9
     ("ltx25-distilled-int8", 0, 65),   # unset

@@ -506,6 +506,7 @@ class ComfyUIVideoWorkflowMixin:
         extra_loras: Optional[list] = None,
         text_encoder: Optional[str] = None,
         speed_profile: Optional[str] = UNKNOWN_PROFILE,
+        handoff_step: Optional[int] = None,
     ) -> dict:
         """Build a ComfyUI API-format workflow for Wan 2.2 MoE text-to-video.
 
@@ -530,7 +531,7 @@ class ComfyUIVideoWorkflowMixin:
                 "overexposed, "
             )
 
-        midpoint = num_inference_steps // 2
+        midpoint = int(handoff_step) if handoff_step else num_inference_steps // 2
         logger.info(
             "Wan T2V MoE workflow clip_device=%s (TE off-GPU frees UNet residency on 16GB)",
             clip_device,
@@ -712,8 +713,8 @@ class ComfyUIVideoWorkflowMixin:
 
         high_ref = ["17", 0] if lora_high else ["1", 0]
         low_ref = ["18", 0] if lora_low else ["2", 0]
-        high_ref, next_id = self._chain_model_only_loras(workflow, high_ref, extra_loras, 40)
-        low_ref, next_id = self._chain_model_only_loras(workflow, low_ref, extra_loras, next_id)
+        high_ref, next_id = self._chain_model_only_loras(workflow, high_ref, extra_loras, 40, expert="high")
+        low_ref, next_id = self._chain_model_only_loras(workflow, low_ref, extra_loras, next_id, expert="low")
         high_ref, low_ref = self._apply_declared_attention(
             workflow, model_key, [high_ref, low_ref], next_id, speed_profile
         )
@@ -838,6 +839,7 @@ class ComfyUIVideoWorkflowMixin:
         end_image_filename: Optional[str] = None,
         pinned_frames: Optional[list] = None,
         context_window: Optional[dict] = None,
+        handoff_step: Optional[int] = None,
     ) -> dict:
         # Same MoE two-pass dance as Wan T2V, but the empty latent gets swapped
         # for WanImageToVideo — that node bakes the start frame into the
@@ -860,7 +862,7 @@ class ComfyUIVideoWorkflowMixin:
                 "overexposed"
             )
 
-        midpoint = num_inference_steps // 2
+        midpoint = int(handoff_step) if handoff_step else num_inference_steps // 2
 
         # The 14B experts are trained at shift 8.0. `3497c52` replaced that with a
         # curve scaled by pixel area, on the theory that a fixed 8.0 over-shifts at
@@ -989,8 +991,8 @@ class ComfyUIVideoWorkflowMixin:
 
         high_ref = ["17", 0] if lora_high else ["1", 0]
         low_ref = ["18", 0] if lora_low else ["2", 0]
-        high_ref, next_id = self._chain_model_only_loras(workflow, high_ref, extra_loras, 40)
-        low_ref, next_id = self._chain_model_only_loras(workflow, low_ref, extra_loras, next_id)
+        high_ref, next_id = self._chain_model_only_loras(workflow, high_ref, extra_loras, 40, expert="high")
+        low_ref, next_id = self._chain_model_only_loras(workflow, low_ref, extra_loras, next_id, expert="low")
         high_ref, low_ref = self._apply_declared_attention(
             workflow, model_key, [high_ref, low_ref], next_id, speed_profile
         )
@@ -1303,6 +1305,7 @@ class ComfyUIVideoWorkflowMixin:
             model_ref, _ = self._chain_model_only_loras(workflow, ["1", 0], chain, _next_node_id(workflow))
             workflow["2"]["inputs"]["model"] = model_ref
         frames_node = "13"
+        extend_samplers = []
         if chunks > 1:
             take = ["12", 0]
             for i in range(1, int(chunks)):
@@ -1314,6 +1317,7 @@ class ComfyUIVideoWorkflowMixin:
                 workflow[sampler] = {"class_type": "KSampler", "inputs": {
                     **workflow["12"]["inputs"], "positive": [ext, 0], "negative": [ext, 1],
                     "latent_image": [ext, 2], "seed": seed + i}}
+                extend_samplers.append(sampler)
                 workflow[joined] = {"class_type": "LatentConcat", "inputs": {
                     "samples1": take, "samples2": [sampler, 0], "dim": "t"}}
                 take = [joined, 0]
@@ -1339,6 +1343,9 @@ class ComfyUIVideoWorkflowMixin:
             )
         # ModelSamplingSD3 reads the loader (or its LoRA) directly, so a pin lands between them.
         self._pin_model_attention(workflow, model_key, speed_profile)
+        if chain:
+            for sampler in extend_samplers:
+                workflow[sampler]["inputs"]["model"] = self._copy_model_chain(workflow, ["2", 0])
         return workflow
 
     def _create_ltx23_t2v_workflow(
@@ -2736,12 +2743,20 @@ class ComfyUIVideoWorkflowMixin:
     # VAEDecodeTiled's temporal_size input (frames per piece): min, max, step.
     _VAE_TEMPORAL_SIZE_LIMITS = (8, 4096, 4)
 
+    # A clip up to this long decodes as one temporal piece even where the model
+    # does not need it whole: at 64 a default 65-frame LTX clip was cut into a
+    # piece of eight latent frames and a piece of one, with a seam between them.
+    _VAE_ONE_PIECE_MAX_FRAMES = 96
+
     def _vae_temporal_size(self, model_key: Optional[str], num_frames: Optional[int]) -> int:
         """Frames per temporal piece: the whole clip for a model that declares
-        vae_decode_whole_clip, else 64."""
-        if not model_key or not vae_decode_whole_clip(model_key, self._model_family(model_key)):
-            return 64
+        vae_decode_whole_clip or a clip of up to _VAE_ONE_PIECE_MAX_FRAMES, else 64."""
         low, high, step = self._VAE_TEMPORAL_SIZE_LIMITS
+        if not model_key or not vae_decode_whole_clip(model_key, self._model_family(model_key)):
+            frames = int(num_frames or 0)
+            if 64 < frames <= self._VAE_ONE_PIECE_MAX_FRAMES:
+                return -(-frames // step) * step
+            return 64
         if not num_frames:
             return high
         return min(high, max(low, -(-int(num_frames) // step) * step))
@@ -2969,13 +2984,41 @@ class ComfyUIVideoWorkflowMixin:
                 inputs["model"] = new_ref
         return workflow
 
-    def _chain_model_only_loras(self, workflow: dict, model_ref: list, loras: Optional[list], start_id: int) -> tuple:
-        """Stack LoraLoaderModelOnly nodes after model_ref. Returns (new_ref, next_id)."""
+    def _copy_model_chain(self, workflow: dict, model_ref: list) -> list:
+        """A second copy of the nodes between a loader and ``model_ref`` (LoRAs,
+        attention pin, sampling shift), for a sampler that runs after the model
+        was unloaded once in the same prompt.
+
+        plugins/comfyui/scripts/start.sh makes ComfyUI drop a model's LoRA
+        patches when it unloads, and with --disable-smart-memory any VAE encode
+        or decode between two samplers unloads it. A second sampler reading the
+        same patched model would then run without the LoRAs; its own copy of
+        the chain is patched when it loads."""
+        node = workflow[model_ref[0]]
+        if "model" not in (node.get("inputs") or {}):
+            return list(model_ref)  # the loader: shared, it carries no patches
+        inputs = dict(node.get("inputs") or {})
+        upstream = inputs.get("model")
+        if isinstance(upstream, list) and len(upstream) == 2 and upstream[0] in workflow:
+            inputs["model"] = self._copy_model_chain(workflow, upstream)
+        nid = str(_next_node_id(workflow))
+        workflow[nid] = {"class_type": node.get("class_type"), "inputs": inputs}
+        return [nid, model_ref[1]]
+
+    def _chain_model_only_loras(self, workflow: dict, model_ref: list, loras: Optional[list], start_id: int,
+                                *, expert: Optional[str] = None) -> tuple:
+        """Stack LoraLoaderModelOnly nodes after model_ref. Returns (new_ref, next_id).
+
+        ``expert`` ("high" or "low") names the Wan 14B expert this chain feeds:
+        a row made for the other expert is left out, a row that names none goes
+        on both."""
         current = model_ref
         nid = int(start_id)
         for spec in loras or []:
             name = (spec or {}).get("filename") or (spec or {}).get("lora_name")
             if not name:
+                continue
+            if expert and (spec or {}).get("expert") not in (None, expert):
                 continue
             sid = str(nid)
             nid += 1

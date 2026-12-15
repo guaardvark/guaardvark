@@ -75,7 +75,9 @@ def test_profile_resolution_refuses_missing_loras_and_unknown_names(monkeypatch)
 
 
 def test_profile_loras_are_refused_as_free_adapters():
-    assert set(vmr.speed_profile_loras("wan22-14b-i2v")) == {"wan22-i2v-lightx2v-high", "wan22-i2v-lightx2v-low"}
+    assert set(vmr.speed_profile_loras("wan22-14b-i2v")) == {
+        "wan22-i2v-lightx2v-high", "wan22-i2v-lightx2v-low",
+        "wan22-i2v-lightx2v-1022-high", "wan22-i2v-lightx2v-1022-low"}
     assert vmr.speed_profile_loras("wan22-5b") == {}
     req = VideoGenerationRequest(model="wan22-14b-i2v", adapters=[{"id": "wan22-i2v-lightx2v-high", "strength": 0.7}])
     out, err = _gen()._resolve_adapters(req, "wan22-14b-i2v")
@@ -96,3 +98,89 @@ def test_wan_graph_pins_pytorch_attention_only_when_the_launch_uses_another_back
     monkeypatch.setenv("GUAARDVARK_COMFYUI_ATTENTION", "pytorch")
     plain = _gen()._create_wan22_i2v_workflow(image_filename="s.png", prompt="a river", model_key="wan22-14b-i2v")
     assert "ModelAttentionBackend" not in {n["class_type"] for n in plain.values()}
+
+
+def test_dated_lightning_pairs_resolve_but_are_not_listed():
+    for model, profile, dated in (("wan22-14b-i2v", "lightx2v-4-1022", "1022"), ("wan22-14b", "lightx2v-4-1217", "1217")):
+        prof = vmr.speed_profile_for(model, profile)
+        assert (prof["steps"], prof["cfg"], prof["shift"]) == (4, 1.0, 5.0)
+        assert f"high_noise_lora_rank64_lightx2v_4step_{dated}" in prof["lora_files"]["unet_high"]
+        assert f"low_noise_lora_rank64_lightx2v_4step_{dated}" in prof["lora_files"]["unet_low"]
+        assert list(vmr.model_capabilities(model)["speed_profiles"]) == ["standard", "lightx2v-4"]
+
+
+@pytest.mark.parametrize("steps,handoff", [(2, 1), (3, 1), (4, 2), (5, 2), (6, 3), (8, 4)])
+def test_typed_steps_keep_the_profile_handoff_noise_level(steps, handoff):
+    from backend.services import video_render_limits as limits
+
+    profile = vmr.speed_profile_for("wan22-14b-i2v", "lightx2v-4")
+    assert limits.expert_handoff_step(steps, profile) == handoff
+
+
+def test_handoff_is_half_way_without_a_profile_and_leaves_each_expert_a_step():
+    from backend.services import video_render_limits as limits
+
+    assert [limits.expert_handoff_step(n) for n in (2, 3, 20, 25)] == [1, 1, 10, 12]
+
+
+def test_builder_hands_off_at_the_step_it_is_given():
+    wf = _gen()._create_wan22_i2v_workflow(
+        image_filename="s.png", prompt="a river", num_inference_steps=3, handoff_step=1, guidance_scale=1.0)
+    assert wf["10"]["inputs"]["end_at_step"] == 1 and wf["11"]["inputs"]["start_at_step"] == 1
+
+
+@pytest.mark.parametrize("name,expert", [
+    ("style_high_noise.safetensors", "high"), ("Style-HN-v2.safetensors", "high"),
+    ("style_low.safetensors", "low"), ("style.LowNoise.safetensors", "low"),
+    ("highlands.safetensors", None), ("slow_motion.safetensors", None), ("style.safetensors", None),
+    ("high_to_low.safetensors", None),
+])
+def test_lora_expert_is_read_from_the_file_name(name, expert):
+    assert vmr.lora_expert({"dst": name}) == expert
+    assert vmr.lora_expert({"dst": "style.safetensors", "expert": "low"}) == "low"
+
+
+def test_an_expert_lora_goes_on_its_expert_only():
+    rows = [{"filename": "h.safetensors", "strength": 1.0, "expert": "high"},
+            {"filename": "l.safetensors", "strength": 1.0, "expert": "low"},
+            {"filename": "both.safetensors", "strength": 0.7}]
+    for build, extra in ((_gen()._create_wan22_i2v_workflow, {"image_filename": "s.png"}),
+                         (_gen()._create_wan22_t2v_workflow, {})):
+        wf = build(prompt="a river", extra_loras=rows, **extra)
+
+        def chain(ref):
+            names = []
+            while wf[ref[0]]["class_type"] == "LoraLoaderModelOnly":
+                names.append(wf[ref[0]]["inputs"]["lora_name"])
+                ref = wf[ref[0]]["inputs"]["model"]
+            return ref[0], names
+
+        assert chain(wf["8"]["inputs"]["model"]) == ("1", ["both.safetensors", "h.safetensors"])
+        assert chain(wf["9"]["inputs"]["model"]) == ("2", ["both.safetensors", "l.safetensors"])
+
+
+def test_each_s2v_extend_pass_samples_its_own_lora_chain():
+    wf = _gen()._create_wan22_s2v_workflow(
+        prompt="sings", negative_prompt="", image_filename="a.png", audio_filename="a.wav", chunks=3,
+        lora_file="fast.safetensors", extra_loras=[{"filename": "own.safetensors", "strength": 0.7}])
+    samplers = [n for n in wf.values() if n["class_type"] == "KSampler"]
+    assert len(samplers) == 3
+    sampling = [tuple(n["inputs"]["model"]) for n in samplers]
+    assert len(set(sampling)) == 3
+
+    def loras(ref):
+        names = []
+        while "model" in wf[ref[0]]["inputs"]:
+            node = wf[ref[0]]
+            if node["class_type"] == "LoraLoaderModelOnly":
+                names.append(node["inputs"]["lora_name"])
+            ref = node["inputs"]["model"]
+        return ref[0], names
+
+    assert {(root, tuple(names)) for root, names in map(loras, sampling)} == {
+        ("1", ("own.safetensors", "fast.safetensors"))}
+    assert all(wf[ref[0]]["inputs"]["shift"] == 8.0 for ref in sampling)
+    # No LoRA, nothing to lose: the passes share one model.
+    plain = _gen()._create_wan22_s2v_workflow(
+        prompt="sings", negative_prompt="", image_filename="a.png", audio_filename="a.wav", chunks=2)
+    assert len({tuple(n["inputs"]["model"]) for n in plain.values() if n["class_type"] == "KSampler"}) == 1
