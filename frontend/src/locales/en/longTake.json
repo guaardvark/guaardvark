@@ -195,5 +195,45 @@
     "quickHelp": "{{width}}×{{height}}: the fastest look at the move. A take can be switched to a larger size and rendered again from the same keyframes.",
     "draftHelp": "{{width}}×{{height}}: a fast look at the move. A take can be switched to a larger size and rendered again from the same keyframes.",
     "fullHelp": "{{width}}×{{height}}: the finished size."
+  },
+  "joins": {
+    "title": "Joins (experimental)",
+    "titleChanged_one": "Joins (experimental): {{count}} setting changed",
+    "titleChanged_other": "Joins (experimental): {{count}} settings changed",
+    "intro": "Settings for the points where the take passes through a keyframe. All are off on a new take, and none has been compared on a rendered take yet. Changing one sends the take back to render.",
+    "fields": {
+      "pin_strength": {
+        "label": "Keyframe strength",
+        "help": "How exactly the take passes through the keyframes between its first and last. 1 is exact. {{min}} to {{max}}."
+      },
+      "pin_strength_low": {
+        "label": "Keyframe strength, detail pass",
+        "help": "The same for the pass that draws the detail. Empty follows the strength beside it; 0 leaves the detail at those keyframes to the video model."
+      },
+      "pin_lead_frames": {
+        "label": "Lead-in frames",
+        "help": "Frames before each keyframe that are given the view the camera has there. Zooms, pans and cranes only. {{min}} to {{max}}."
+      },
+      "pin_soften": {
+        "label": "Soften keyframes (pixels)",
+        "help": "Blurs each keyframe before it is pinned, toward the sharpness of rendered frames. 0 is off; up to {{max}}."
+      },
+      "pin_grain": {
+        "label": "Keyframe grain",
+        "help": "Adds noise to each keyframe before it is pinned. 0 is off; up to {{max}}."
+      },
+      "pin_crf": {
+        "label": "Keyframe compression",
+        "help": "Passes each keyframe through the video codec at this quality number before it is pinned. 0 is off; up to {{max}}."
+      },
+      "detail_sigma": {
+        "label": "Even out detail (frames)",
+        "help": "After the render, holds each frame's sharpness to its course over this many frames. 0 is off; up to {{max}}."
+      },
+      "join_repair_frames": {
+        "label": "Re-made frames per side",
+        "help": "After the render, re-makes this many frames on each side of every keyframe from the frames around them. 0 is off; up to {{max}}."
+      }
+    }
   }
 }

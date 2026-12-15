@@ -14,6 +14,7 @@ export const longTakeFileUrl = (url) => (url ? `${API_BASE.replace(/\/api\/?$/, 
 //   nest: {default_zoom, min_zoom, max_zoom, moves: [move]},
 //   shift: {default_steps: {<move>: step}, min_step, max_step, moves: [move]},
 //   canvases: {<ratio>: {<size>: [width, height]}} with the sizes (full, draft, quick) each shape is offered at,
+//   joins: {<setting>: {min, max, off, whole}} for the settings that work on a take's joins,
 //   keyframe_models: [{id, label}], cast: [{id, name, kind, models: [id]}] }
 export const listLongTakes = async () => (await axios.get(BASE)).data;
 
@@ -42,7 +43,9 @@ export const createLongTake = async ({ brief, durationS, style, speedProfile, ke
 // patch: { brief?, motion?, camera?, look?, keyframes?: [{index, frame?, source?, image?}],
 //          segments?: [{index, motion}],
 //          settings?: {speed_profile?, keyframe_model?, subject_ids?, nest_zoom?, nest_anchor?: [x, y], shift_step?, size?,
-//                      video_adapters?: [{id, strength?}], video_text_encoder?, image_loras?: [{id, strength?}]} }
+//                      video_adapters?: [{id, strength?}], video_text_encoder?, image_loras?: [{id, strength?}],
+//                      pin_strength?, pin_strength_low?, pin_lead_frames?, pin_soften?, pin_grain?, pin_crf?,
+//                      detail_sigma?, join_repair_frames? (null: off), seam_report?: "basic" | "extended"} }
 export const patchLongTakePlan = async (id, patch) => (await axios.patch(`${BASE}/${id}/plan`, patch)).data;
 
 // Deletes the take and its folder on disk.

@@ -40,6 +40,7 @@ import EntityContextMenu from "../components/common/EntityContextMenu";
 import ConfirmPopover from "../components/common/ConfirmPopover";
 import MediaPickerDialog from "../components/common/MediaPickerDialog";
 import LongTakeFilmstrip from "../components/longtake/LongTakeFilmstrip";
+import LongTakeJoinSettings from "../components/longtake/LongTakeJoinSettings";
 import { orderAfterMove } from "../components/longtake/keyframeOrder";
 import VideoLoraPanel, { loraChoicePayload, offeredFor, useVideoModelRows } from "../components/videogen/VideoLoraPanel";
 import ImageLoraPanel, { imageLoraPayload, useImageLoraRows, useKeyframeLoraFamilies } from "../components/images/ImageLoraPanel";
@@ -208,6 +209,8 @@ const LongTakePage = () => {
   const [limits, setLimits] = useState(FALLBACK_LIMITS);
   const [nest, setNest] = useState(FALLBACK_NEST);
   const [shift, setShift] = useState(FALLBACK_SHIFT);
+  // Ranges of the settings that work on a take's joins; none until the backend lists them.
+  const [joins, setJoins] = useState({});
   // Aspect ratios a take is offered at; the choice shows once there is more than one.
   const [canvases, setCanvases] = useState({});
   const [newRatio, setNewRatio] = useState("");
@@ -272,6 +275,7 @@ const LongTakePage = () => {
       if (data.limits) setLimits(data.limits);
       if (data.nest) setNest(data.nest);
       if (data.shift) setShift(data.shift);
+      if (data.joins) setJoins(data.joins);
       if (data.canvases) setCanvases(data.canvases);
       if (typeof data.lightning_installed === "boolean") setLightningInstalled(data.lightning_installed);
       setKeyframeModels(data.keyframe_models || []);
@@ -1041,6 +1045,14 @@ const LongTakePage = () => {
                 {plan && imageLoraPanel}
                 {plan && speedSwitch}
                 {plan && loraPanel}
+                {plan && (
+                  <LongTakeJoinSettings
+                    settings={take.settings}
+                    ranges={joins}
+                    disabled={locked}
+                    onChange={(patch) => apply(() => patchLongTakePlan(take.id, { settings: patch }))}
+                  />
+                )}
 
                 {running && (
                   <Box>

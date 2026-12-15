@@ -4,12 +4,14 @@ POST  /api/long-shot                      {brief, duration_s, style?, start_imag
                                           settings.size is "full", "draft" or "quick"; settings.aspect_ratio one of the offered shapes
                                           -> plans it; with run_through the keyframes and the render follow on their own
 GET   /api/long-shot                      recent long shots, the length limits with a render estimate per length and speed,
-                                          whether the Lightning LoRAs are installed, the zoom range, the image models and
-                                          Cast Library members keyframes can render with
+                                          whether the Lightning LoRAs are installed, the zoom range, the range of each
+                                          join setting, the image models and Cast Library members keyframes can render with
 GET   /api/long-shot/<id>                 the project, with file URLs, its render estimate and the running stage's heartbeat
 PATCH /api/long-shot/<id>/plan            edit brief, motion, camera, look, keyframes[], segments[],
                                           settings.{speed_profile, keyframe_model, subject_ids, nest_zoom, nest_anchor,
-                                          shift_step, prompt_schedule, size}
+                                          shift_step, prompt_schedule, size, and the join settings:
+                                          pin_strength, pin_strength_low, pin_lead_frames, pin_soften, pin_grain,
+                                          pin_crf, detail_sigma, join_repair_frames, seam_report}
 POST  /api/long-shot/<id>/stop            stop the running stage and release the take
 DELETE /api/long-shot/<id>                delete the take and its folder
 POST  /api/long-shot/<id>/keyframes/reorder   {order: [i]} current indices in their new order
@@ -195,6 +197,8 @@ def list_all():
                               "moves": sorted(m for m, b in long_shot.KEYFRAME_BUILDERS.items() if b.startswith("shift"))},
                     # Aspect ratios a take is offered at, with the video sizes of each ("full", "draft", "quick").
                     "canvases": long_shot.canvases(),
+                    # The settings that work on a take's joins: {setting: {min, max, off, whole}}.
+                    "joins": long_shot.join_setting_ranges(),
                     "default_keyframe_model": long_shot.KEYFRAME_MODEL,
                     "segment_model": long_shot.SEGMENT_MODEL,
                     "keyframe_models": choices["models"], "cast": choices["cast"]})
