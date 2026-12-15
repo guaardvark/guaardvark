@@ -5067,6 +5067,14 @@
        "step": 16
       }
      ]
+    },
+    "optional": {
+     "soft_pins": [
+      "BOOLEAN",
+      {
+       "default": true
+      }
+     ]
     }
    },
    "input_order": {
@@ -5079,6 +5087,9 @@
      "length",
      "batch_size",
      "frames"
+    ],
+    "optional": [
+     "soft_pins"
     ]
    },
    "output": [

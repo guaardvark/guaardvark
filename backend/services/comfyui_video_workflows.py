@@ -736,13 +736,42 @@ class ComfyUIVideoWorkflowMixin:
     def _pin_wan_frames(workflow: dict, pinned_frames: list) -> None:
         """Swap the start/end-frame conditioning (node 7) for pictures pinned
         at any frames: [{"image": <uploaded name>, "frame": <index>}].
-        plugins/comfyui/guaardvark_nodes/guaardvark_wan_keyframes.py."""
-        frames = [{"image": str(p["image"]), "frame": int(p["frame"])} for p in pinned_frames]
+        plugins/comfyui/guaardvark_nodes/guaardvark_wan_keyframes.py.
+
+        A row may carry "strength" (0 to 1; absent or 1 pins hard) and
+        "strength_low", the strength the low-noise expert is given when it
+        differs. With any strength_low set, a second conditioning node holds
+        the low-noise expert's pins and the second sampler (node 11) reads it;
+        a row at strength 0 is left out of that node's list. Rows that carry
+        neither give the graph as it was before strengths existed."""
+        def rows(key: str) -> list:
+            out = []
+            for p in pinned_frames:
+                strength = p.get(key)
+                strength = float(p.get("strength", 1.0) if strength is None else strength)
+                if strength <= 0.0:
+                    continue
+                row = {"image": str(p["image"]), "frame": int(p["frame"])}
+                if strength < 1.0:
+                    row["strength"] = round(strength, 4)
+                out.append(row)
+            return out
+
+        high, low = rows("strength"), rows("strength_low")
         inputs = {k: v for k, v in workflow["7"]["inputs"].items() if k not in ("start_image", "end_image")}
-        inputs["frames"] = json.dumps(frames)
+        inputs["frames"] = json.dumps(high)
+        if low != high or any("strength" in row for row in high):
+            # Also tells a node loaded before strengths existed apart: it has no such input.
+            inputs["soft_pins"] = True
         workflow["7"] = {"class_type": "GuaardvarkWanKeyframesToVideo", "inputs": inputs}
         workflow.pop("14", None)
         workflow.pop("15", None)
+        if low != high:
+            low_id = str(max(int(k) for k in workflow if k.isdigit()) + 1)
+            workflow[low_id] = {"class_type": "GuaardvarkWanKeyframesToVideo",
+                                "inputs": {**inputs, "frames": json.dumps(low)}}
+            workflow["11"]["inputs"]["positive"] = [low_id, 0]
+            workflow["11"]["inputs"]["negative"] = [low_id, 1]
 
     @staticmethod
     def _wan_context_window_node(model_ref: list, window: dict) -> dict:

@@ -301,7 +301,8 @@ class VideoGenerationRequest:
     first_frame_path: Optional[str] = None    # alias of metadata["image_path"]
     last_frame_path: Optional[str] = None     # l2v / flf2v on models with those modes
     # Long takes, on models that declare ``long_take``: pictures pinned at any
-    # frames ([{"path": str, "frame": int}], frame 0 required) and the context
+    # frames ([{"path": str, "frame": int}], frame 0 required; a row may add
+    # "strength" and "strength_low", 0 to 1, see _pin_wan_frames) and the context
     # windows for a take longer than one clip (True: the model's declared
     # window; a dict overrides its keys). See backend/services/long_shot.py.
     pinned_frames: List[Dict] = field(default_factory=list)
@@ -2162,7 +2163,24 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
                 return None, f"pinned frame {pin.get('frame')} is outside the {frames}-frame take."
             if not path or not Path(path).exists():
                 return None, f"Picture for frame {frame} not found: {path}"
-            pinned.append({"path": str(path), "frame": frame})
+            row = {"path": str(path), "frame": frame}
+            for key in ("strength", "strength_low"):
+                if pin.get(key) is None:
+                    continue
+                try:
+                    strength = float(pin[key])
+                except (TypeError, ValueError):
+                    strength = -1.0
+                if not 0.0 <= strength <= 1.0:
+                    return None, f"the {key} of the picture at frame {frame} must lie between 0 and 1."
+                # The take opens on its first picture whatever strength is asked for.
+                # A full strength is the default; the low-noise expert's is kept
+                # even then, since it may differ from a lowered one.
+                if frame > 0 and (strength < 1.0 or key == "strength_low"):
+                    row[key] = strength
+            if row.get("strength") == 0.0:
+                return None, f"the picture at frame {frame} has strength 0; leave it out instead."
+            pinned.append(row)
         if len({p["frame"] for p in pinned}) != len(pinned):
             return None, "Two pictures are pinned to the same frame."
         start = next((p["path"] for p in pinned if p["frame"] == 0), None)
@@ -2489,7 +2507,16 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
                             if not name:
                                 return result.fail(RenderErrorKind.INVALID_REQUEST,
                                                    self._upload_failure(f"picture for frame {pin['frame']}"))
-                            pinned.append({"image": name, "frame": pin["frame"]})
+                            pinned.append({"image": name, "frame": pin["frame"],
+                                           **{k: pin[k] for k in ("strength", "strength_low") if k in pin}})
+                        if any("strength" in p or "strength_low" in p for p in pinned) and "soft_pins" not in (
+                                ((self._get_object_info().get("GuaardvarkWanKeyframesToVideo") or {})
+                                 .get("input") or {}).get("optional") or {}):
+                            return result.fail(
+                                RenderErrorKind.NODE_MISSING,
+                                "This take pins pictures at less than full strength, and the keyframe node "
+                                "ComfyUI has loaded is older than that. Restart ComfyUI so it loads "
+                                "plugins/comfyui/guaardvark_nodes/guaardvark_wan_keyframes.py again.")
                     elif request.last_frame_path:
                         if "flf2v" not in (render_limits.limits_for(model_key, family).get("modes") or []):
                             return result.fail(RenderErrorKind.INVALID_REQUEST, f"{model_key} takes no end frame.")

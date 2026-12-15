@@ -13,6 +13,13 @@ first and last frame.
 "frame": <pixel frame index>}; a negative index counts from the end. Each
 picture is scaled to the clip's size, centre-cropped, as the stock node does.
 
+A row may carry "strength" (0 to 1, 1 when absent). 1 pins the picture as the
+stock node pins a frame, mask 0. A lower strength writes the mask as
+1 - strength, which tells the model the frame is only partly given, so it
+may depart from the picture; 0 leaves the row out. The Wan experts were
+trained on masks of 0 and 1 only, so what a value between does is found by
+rendering, not known. ``soft_pins`` off pins every row at full strength.
+
 Mask layout, as in the stock node: the Wan VAE turns frame 0 into the first
 latent and every following run of four frames into one latent, and the mask
 keeps four slots per latent, so pixel frame f > 0 is slot f + 3 and frame 0
@@ -62,6 +69,18 @@ def parse_frames(spec: str, length: int) -> list[tuple[str, int]]:
     return sorted(out, key=lambda r: r[1])
 
 
+def parse_pins(spec: str, length: int) -> list[tuple[str, int, float]]:
+    """[(image, frame, strength)] sorted by frame; raises on a strength outside 0 to 1."""
+    strengths = {}
+    for row in json.loads(spec or "[]"):
+        frame = int(row["frame"])
+        strength = float(row.get("strength", 1.0))
+        if not 0.0 <= strength <= 1.0:
+            raise ValueError(f"strength {row.get('strength')} at frame {row['frame']} is outside 0 to 1")
+        strengths[frame + length if frame < 0 else frame] = strength
+    return [(name, frame, strengths[frame]) for name, frame in parse_frames(spec, length)]
+
+
 def mask_slots(frame: int) -> slice:
     return slice(0, 4) if frame == 0 else slice(frame + 3, frame + 4)
 
@@ -80,6 +99,9 @@ class GuaardvarkWanKeyframesToVideo:
                 "batch_size": ("INT", {"default": 1, "min": 1, "max": 4096}),
                 "frames": ("STRING", {"multiline": True, "default": "[]"}),
             },
+            "optional": {
+                "soft_pins": ("BOOLEAN", {"default": True}),
+            },
         }
 
     RETURN_TYPES = ("CONDITIONING", "CONDITIONING", "LATENT")
@@ -87,8 +109,10 @@ class GuaardvarkWanKeyframesToVideo:
     FUNCTION = "execute"
     CATEGORY = "conditioning/video_models"
 
-    def execute(self, positive, negative, vae, width, height, length, batch_size, frames):
-        pinned = parse_frames(frames, length)
+    def execute(self, positive, negative, vae, width, height, length, batch_size, frames, soft_pins=True):
+        pinned = [(name, frame, strength if soft_pins else 1.0)
+                  for name, frame, strength in parse_pins(frames, length)]
+        pinned = [row for row in pinned if row[2] > 0.0]
         if not pinned:
             raise ValueError("pin at least one picture")
         scale = vae.spacial_compression_encode()
@@ -97,10 +121,10 @@ class GuaardvarkWanKeyframesToVideo:
                              device=comfy.model_management.intermediate_device())
         image = torch.ones((length, height, width, 3)) * 0.5
         mask = torch.ones((1, 1, latent_t * 4, latent.shape[-2], latent.shape[-1]))
-        for name, frame in pinned:
+        for name, frame, strength in pinned:
             pic = comfy.utils.common_upscale(_load(name).movedim(-1, 1), width, height, "bilinear", "center").movedim(1, -1)
             image[frame] = pic[0]
-            mask[:, :, mask_slots(frame)] = 0.0
+            mask[:, :, mask_slots(frame)] = 1.0 - strength
         if length > LONG_TAKE_FRAMES:
             # A whole take at once: the plain encode runs out of memory at HD,
             # and its fallback left the card too full to load the experts

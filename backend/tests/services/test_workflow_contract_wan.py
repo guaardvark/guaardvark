@@ -4,6 +4,8 @@ Every graph is checked against the ComfyUI /object_info snapshot, and the
 values a request resolves to are followed into the nodes that use them.
 Known gaps are strict xfails so they flip when fixed, each naming the gap.
 """
+import json
+
 import pytest
 
 from backend.services.video_model_registry import (
@@ -321,3 +323,88 @@ def test_long_take_graph_pins_frames_and_windows_both_experts():
     assert len(windows) == 2
     sampled = {tuple(wf[n]["inputs"]["model"]) for n in ("8", "9")}
     assert sampled == {(nid, 0) for nid, _ in windows}
+    # Pins with no strength give the node the list it was always given.
+    assert json.loads(cond[0][1]["inputs"]["frames"]) == pins and "soft_pins" not in cond[0][1]["inputs"]
+
+
+def _pinned_graph(pins):
+    wf = _build("wan22-14b-i2v", num_frames=161, pinned_frames=pins, context_window={"length": 81, "overlap": 44})
+    wc.assert_valid(wf)
+    assert not wc.orphan_nodes(wf)
+    return wf, wc.nodes(wf, "GuaardvarkWanKeyframesToVideo")
+
+
+def test_long_take_pin_strengths_reach_the_node():
+    wf, cond = _pinned_graph([{"image": "k0.png", "frame": 0}, {"image": "k1.png", "frame": 80, "strength": 0.6},
+                              {"image": "k2.png", "frame": 160, "strength": 1.0}])
+    assert len(cond) == 1 and cond[0][1]["inputs"]["soft_pins"] is True
+    assert json.loads(cond[0][1]["inputs"]["frames"]) == [
+        {"image": "k0.png", "frame": 0}, {"image": "k1.png", "frame": 80, "strength": 0.6},
+        {"image": "k2.png", "frame": 160}]
+    assert {tuple(wf[n]["inputs"]["positive"]) for n in ("10", "11")} == {("7", 0)}
+
+
+def test_long_take_low_noise_expert_gets_its_own_pins():
+    wf, cond = _pinned_graph([{"image": "k0.png", "frame": 0},
+                              {"image": "k1.png", "frame": 80, "strength": 0.8, "strength_low": 0.2},
+                              {"image": "k2.png", "frame": 120, "strength_low": 0.0},
+                              {"image": "k3.png", "frame": 160}])
+    assert len(cond) == 2
+    low_id = next(nid for nid, _ in cond if nid != "7")
+    assert wf["10"]["inputs"]["positive"] == ["7", 0] and wf["10"]["inputs"]["negative"] == ["7", 1]
+    assert wf["10"]["inputs"]["latent_image"] == ["7", 2]
+    assert wf["11"]["inputs"]["positive"] == [low_id, 0] and wf["11"]["inputs"]["negative"] == [low_id, 1]
+    assert json.loads(wf["7"]["inputs"]["frames"]) == [
+        {"image": "k0.png", "frame": 0}, {"image": "k1.png", "frame": 80, "strength": 0.8},
+        {"image": "k2.png", "frame": 120}, {"image": "k3.png", "frame": 160}]
+    # A picture the low-noise expert is not shown is left out of its list.
+    assert json.loads(wf[low_id]["inputs"]["frames"]) == [
+        {"image": "k0.png", "frame": 0}, {"image": "k1.png", "frame": 80, "strength": 0.2},
+        {"image": "k3.png", "frame": 160}]
+    assert {k: v for k, v in wf[low_id]["inputs"].items() if k != "frames"} == \
+        {k: v for k, v in wf["7"]["inputs"].items() if k != "frames"}
+
+
+def _take_request(comfy, **pin):
+    pins = [{"path": comfy.image, "frame": 0}, {"path": comfy.image, "frame": 40, **pin},
+            {"path": comfy.image, "frame": 80}]
+    return _request(comfy, "wan22-14b-i2v", width=832, height=480, duration_frames=81, pinned_frames=pins)
+
+
+def test_long_take_request_carries_strengths_into_the_graph(comfy):
+    result, wf, _ = _take_request(comfy)
+    assert wf is not None, result.error
+    plain = wc.nodes(wf, "GuaardvarkWanKeyframesToVideo")
+    assert len(plain) == 1 and "soft_pins" not in plain[0][1]["inputs"]
+    assert all(set(row) == {"image", "frame"} for row in json.loads(plain[0][1]["inputs"]["frames"]))
+
+    result, wf, _ = _take_request(comfy, strength=0.7, strength_low=0.0)
+    assert wf is not None, result.error
+    wc.assert_valid(wf)
+    cond = dict(wc.nodes(wf, "GuaardvarkWanKeyframesToVideo"))
+    assert [row.get("strength") for row in json.loads(cond["7"]["inputs"]["frames"])] == [None, 0.7, None]
+    low = next(node for nid, node in cond.items() if nid != "7")
+    assert [row["frame"] for row in json.loads(low["inputs"]["frames"])] == [0, 80]
+
+
+@pytest.mark.parametrize("pin,said", [
+    ({"strength": 1.5}, "between 0 and 1"),
+    ({"strength_low": "soft"}, "between 0 and 1"),
+    ({"strength": 0}, "leave it out"),
+])
+def test_long_take_request_refuses_a_strength_out_of_range(comfy, pin, said):
+    result, wf, _ = _take_request(comfy, **pin)
+    assert wf is None and not result.success and said in result.error
+
+
+def test_long_take_soft_pins_need_the_node_that_reads_them(comfy, monkeypatch):
+    # A ComfyUI started before the node learned strengths still lists it without the input.
+    info = comfy.gen._get_object_info()
+    old = {**info, "GuaardvarkWanKeyframesToVideo": {
+        **info["GuaardvarkWanKeyframesToVideo"],
+        "input": {"required": info["GuaardvarkWanKeyframesToVideo"]["input"]["required"]}}}
+    monkeypatch.setattr(comfy.gen, "_get_object_info", lambda: old)
+    result, wf, _ = _take_request(comfy, strength=0.7)
+    assert wf is None and result.error_kind == "node_missing" and "Restart ComfyUI" in result.error
+    result, wf, _ = _take_request(comfy)
+    assert wf is not None, result.error
