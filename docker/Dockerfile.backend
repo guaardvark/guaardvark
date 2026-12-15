@@ -115,7 +115,7 @@ RUN mkdir -p /app/data/uploads /app/data/outputs/narrations /app/data/cache \
 ARG SCREEN_AGENT=0
 RUN if [ "$SCREEN_AGENT" = "1" ]; then \
         apt-get update && apt-get install -y --no-install-recommends \
-            xvfb x11vnc xfce4-session xfwm4 xfce4-panel xfdesktop4 xfce4-settings thunar \
+            xvfb x11vnc xfce4-session xfwm4 xfce4-panel xfdesktop4 xfce4-settings thunar gvfs \
             dbus-x11 xdotool scrot lsof procps firefox-esr \
         && rm -rf /var/lib/apt/lists/*; \
     fi

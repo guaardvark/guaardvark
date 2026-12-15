@@ -126,7 +126,24 @@ class TestInstallScriptSafety(unittest.TestCase):
         self.assertTrue({"startxfce4", "dbus-run-session", "lsof"} <= probed)
         # The session launches these by name; without them the desktop comes up bare.
         self.assertTrue({"xfwm4", "xfce4-panel", "xfdesktop", "xfsettingsd", "thunar"} <= probed)
+        # Thunar needs gvfs to run the Firefox desktop launcher.
+        self.assertIn("gvfs", {pkg for pkg, _ in api._DISPLAY_SYSTEM_DEPS})
         self.assertFalse({"openbox", "tint2"} & probed)
+
+    def test_snap_placeholder_without_its_snap_is_not_a_browser(self):
+        # Ubuntu's firefox apt package is a script that needs /snap/bin/firefox.
+        import tempfile
+        with tempfile.NamedTemporaryFile("w", suffix="-firefox", delete=False) as fh:
+            fh.write("#!/bin/sh\nif ! [ -x /snap/bin/no-such-browser-here ]; then exit 1; fi\n")
+        self.addCleanup(os.unlink, fh.name)
+        with patch("shutil.which", return_value=fh.name):
+            self.assertTrue(api._snap_stub_without_snap("firefox"))
+            self.assertFalse(api._browser_usable("firefox"))
+
+    def test_real_browser_binary_is_usable(self):
+        with patch("shutil.which", return_value=sys.executable):
+            self.assertFalse(api._snap_stub_without_snap("firefox"))
+            self.assertTrue(api._browser_usable("firefox"))
 
     def test_manual_command_is_runnable(self):
         self.assertEqual(

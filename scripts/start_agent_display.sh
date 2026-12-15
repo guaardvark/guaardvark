@@ -1140,6 +1140,9 @@ missing_display_tools() {
     for tool in Xvfb x11vnc startxfce4 dbus-run-session xfwm4 xfce4-panel xfdesktop xfsettingsd thunar; do
         command -v "$tool" > /dev/null 2>&1 || missing="$missing $tool"
     done
+    # Thunar will not run a desktop launcher without gvfs to hold its trust mark:
+    # the Firefox icon then does nothing when clicked.
+    [ -x /usr/libexec/gvfsd-metadata ] || [ -x /usr/lib/gvfs/gvfsd-metadata ] || missing="$missing gvfs"
     echo "${missing# }"
 }
 case "${1:-start}" in
@@ -1147,7 +1150,7 @@ case "${1:-start}" in
         MISSING_TOOLS="$(missing_display_tools)"
         if [ -n "$MISSING_TOOLS" ]; then
             echo "The agent desktop is not installed on this system (missing: $MISSING_TOOLS)." >&2
-            echo "Install it with: sudo apt install xvfb x11vnc xfce4-session xfwm4 xfce4-panel xfdesktop4 xfce4-settings thunar dbus-x11 xdotool scrot" >&2
+            echo "Install it with: sudo apt install xvfb x11vnc xfce4-session xfwm4 xfce4-panel xfdesktop4 xfce4-settings thunar gvfs dbus-x11 xdotool scrot" >&2
             exit 3
         fi
         ;;

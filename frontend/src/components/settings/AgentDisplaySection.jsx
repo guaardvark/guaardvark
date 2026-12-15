@@ -36,6 +36,7 @@ const componentLabels = () => ({
   xfdesktop: 'xfdesktop',
   xfsettingsd: 'xfce4-settings',
   thunar: 'Thunar',
+  '/usr/libexec/gvfsd-metadata': 'gvfs',
   'dbus-run-session': translate("settingsSections.agentDisplay.components.dbus"),
   xdotool: translate("settingsSections.agentDisplay.components.xdotool"),
   scrot: translate("settingsSections.agentDisplay.components.scrot"),
@@ -48,6 +49,7 @@ const componentLabels = () => ({
 
 const COMPONENT_ORDER = [
   'Xvfb', 'x11vnc', 'startxfce4', 'xfwm4', 'xfce4-panel', 'xfdesktop', 'xfsettingsd', 'thunar',
+  '/usr/libexec/gvfsd-metadata',
   'dbus-run-session', 'xdotool', 'scrot', 'lsof',
   'browser', 'mss', 'start_script', 'display_running',
 ];
@@ -370,7 +372,8 @@ const AgentDisplaySection = ({ showMessage }) => {
                 label={label}
                 ok={!!comp.installed}
                 version={comp.version}
-                hint={!comp.installed && comp.apt_package ? `apt: ${comp.apt_package}` :
+                hint={!comp.installed && comp.hint ? comp.hint :
+                      !comp.installed && comp.apt_package ? `apt: ${comp.apt_package}` :
                       !comp.installed && comp.pip_package ? `pip: ${comp.pip_package}` : null}
               />
             );

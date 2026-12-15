@@ -1671,6 +1671,8 @@ def promote_candidate_recipe(memory_id: str):
 # ---------------------------------------------------------------------------
 
 # What the script actually invokes. (apt_package, command_to_probe).
+_GVFS_METADATA_DAEMON = "/usr/libexec/gvfsd-metadata"
+
 _DISPLAY_SYSTEM_DEPS = [
     ("xvfb", "Xvfb"),
     ("x11vnc", "x11vnc"),
@@ -1682,6 +1684,10 @@ _DISPLAY_SYSTEM_DEPS = [
     ("xfdesktop4", "xfdesktop"),
     ("xfce4-settings", "xfsettingsd"),
     ("thunar", "thunar"),
+    # Thunar runs a desktop launcher only once it can read the launcher's trust mark, which
+    # gvfs stores. Without gvfs a click on the Firefox icon does nothing and shows no error.
+    # Probed by path: the daemon is not on PATH.
+    ("gvfs", _GVFS_METADATA_DAEMON),
     ("dbus-daemon", "dbus-run-session"),
     ("xdotool", "xdotool"),
     ("scrot", "scrot"),
@@ -1696,11 +1702,47 @@ _DISPLAY_BROWSER_CHOICES = [
 ]
 
 
+def _snap_stub_without_snap(cmd: str) -> bool:
+    """True when `cmd` is Ubuntu's placeholder script for a snap that is not installed.
+
+    The firefox and chromium-browser apt packages only install such a script; the browser
+    itself comes from snapd. Where snapd cannot run (containers, WSL without systemd) the
+    script exists and exits 1, so finding it on PATH does not mean there is a browser.
+    """
+    import os
+    import re
+    import shutil
+    path = shutil.which(cmd)
+    if not path:
+        return False
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(2048)
+    except OSError:
+        return False
+    if not head.startswith(b"#!"):
+        return False
+    match = re.search(rb"/snap/bin/([A-Za-z0-9._-]+)", head)
+    return bool(match) and not os.access(match.group(0).decode(), os.X_OK)
+
+
+def _browser_usable(cmd: str) -> bool:
+    import shutil
+    return shutil.which(cmd) is not None and not _snap_stub_without_snap(cmd)
+
+
+_SNAP_BROWSER_HINT = (
+    "The browser on this system is a snap that is not installed. "
+    "Run `sudo snap install firefox`, or install a browser that does not need snapd."
+)
+
+
 # Not run just to read a version: startxfce4 ignores --version and starts an X server,
 # lsof has no --version and answers with an error message.
 # The desktop pieces need an X display to answer --version, so they are not run either.
 _NO_VERSION_PROBE = frozenset({
     "startxfce4", "lsof", "xfwm4", "xfce4-panel", "xfdesktop", "xfsettingsd", "thunar",
+    _GVFS_METADATA_DAEMON,
 })
 
 
@@ -1808,7 +1850,7 @@ def display_status():
     # Browser — at least one of the choices must be present.
     browser_found = None
     for apt_pkg, cmd in _DISPLAY_BROWSER_CHOICES:
-        if shutil.which(cmd):
+        if _browser_usable(cmd):
             browser_found = {
                 "command": cmd,
                 "apt_package": apt_pkg,
@@ -1821,6 +1863,8 @@ def display_status():
         "command": browser_found["command"] if browser_found else None,
         "apt_package": browser_found["apt_package"] if browser_found else "firefox",
     }
+    if not browser_found and any(_snap_stub_without_snap(cmd) for _, cmd in _DISPLAY_BROWSER_CHOICES):
+        components["browser"]["hint"] = _SNAP_BROWSER_HINT
     if not browser_found:
         missing_apt.append("firefox")  # Default install target
 
@@ -1911,7 +1955,7 @@ def install_display():
                 missing_apt.append(apt_pkg)
 
         # Browser — pick one if none present. Default to firefox.
-        if not any(shutil.which(cmd) for _, cmd in _DISPLAY_BROWSER_CHOICES):
+        if not any(_browser_usable(cmd) for _, cmd in _DISPLAY_BROWSER_CHOICES):
             missing_apt.append("firefox")
 
         try:
@@ -2019,8 +2063,11 @@ def install_display():
 
         # Re-probe after install so the response reflects reality.
         still_missing = [pkg for pkg, cmd in _DISPLAY_SYSTEM_DEPS if not shutil.which(cmd)]
-        if not any(shutil.which(cmd) for _, cmd in _DISPLAY_BROWSER_CHOICES):
+        browser_hint = None
+        if not any(_browser_usable(cmd) for _, cmd in _DISPLAY_BROWSER_CHOICES):
             still_missing.append("(browser)")
+            if any(_snap_stub_without_snap(cmd) for _, cmd in _DISPLAY_BROWSER_CHOICES):
+                browser_hint = _SNAP_BROWSER_HINT
         try:
             mss_ok = find_spec("mss") is not None
         except Exception:
@@ -2032,6 +2079,9 @@ def install_display():
                 "error": f"Install completed but components still missing: {still_missing} mss_ok={mss_ok}",
                 "steps": steps,
             }
+            if browser_hint:
+                payload["error"] = f"{payload['error']}. {browser_hint}"
+                payload["browser_hint"] = browser_hint
             # "(browser)" is a placeholder for "any one of several", not a real
             # package, so keep it out of a command we tell the user to paste.
             real_pkgs = [p for p in still_missing if not p.startswith("(")]
