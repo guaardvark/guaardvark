@@ -215,9 +215,12 @@ def test_cut_plan_cap_splits_degenerate_no_beats():
 
 # --- fill_clip_to_duration: the moonwalk fix (forward, never reversed) --------
 
-def _capture_fill(monkeypatch, *, target_s, src_len=2.0, method="forward", max_stretch=2.0):
-    """Build the ffmpeg invocation WITHOUT running it; return (cmd, filtergraph)."""
+def _capture_fill(monkeypatch, *, target_s, src_len=2.0, method="forward", max_stretch=2.0, src_fps=None):
+    """Build the ffmpeg invocation WITHOUT running it; return (cmd, filtergraph).
+    ``src_fps`` is the source clip's frame rate (None: unreadable, so the clip
+    is re-timed by timestamp)."""
     monkeypatch.setattr(mvs, "probe_duration", lambda *a, **k: src_len)
+    monkeypatch.setattr(mvs, "probe_frame_rate", lambda *a, **k: src_fps)
 
     class _Ok:
         returncode = 0
@@ -260,6 +263,88 @@ def test_fill_forward_holds_last_frame_past_stretch_cap(monkeypatch):
     assert "reverse" not in graph
     assert "setpts=2.0000*PTS" in graph
     assert "tpad=stop_mode=clone" in graph
+
+
+def test_fill_plays_a_32_fps_clip_one_frame_per_timeline_frame(monkeypatch):
+    # 32 fps played at 24 is a 1.333x slowdown: a 3.0 s clip fills a 4.0 s slot
+    # with every frame shown once, none dropped or doubled.
+    cmd, graph = _capture_fill(monkeypatch, target_s=4.0, src_len=3.0, src_fps=32)
+    assert "settb=1/24,setpts=N*1,fps=24" in graph
+    assert "select" not in graph and "*PTS" not in graph
+    assert cmd[cmd.index("-t") + 1] == "4.0000"
+
+
+def test_fill_snaps_a_near_speed_to_the_clean_one(monkeypatch):
+    # 1.3x asked of a 32 fps clip: played at 1.333x, the tail trimmed by -t.
+    _, graph = _capture_fill(monkeypatch, target_s=3.9, src_len=3.0, src_fps=32)
+    assert "setpts=N*1" in graph
+
+
+def test_fill_keeps_the_timestamp_path_when_no_clean_speed_is_near(monkeypatch):
+    # A 32 fps clip at its own speed: 1.333x would be a third too slow.
+    _, graph = _capture_fill(monkeypatch, target_s=3.0, src_len=3.0, src_fps=32)
+    assert "setpts=1.0000*PTS" in graph
+
+
+def test_fill_encodes_at_the_intermediate_quality(monkeypatch):
+    cmd, _ = _capture_fill(monkeypatch, target_s=3.0)
+    assert cmd[cmd.index("-crf") + 1] == str(mvs.FILL_CRF)
+
+
+# --- cadence helpers ----------------------------------------------------------
+
+def test_plan_cadence_for_wan_14b_on_a_24_fps_timeline():
+    # 16 fps: x2 played frame for frame is 1.333x; x3 is 2x, or real time with every second frame.
+    assert mvs.plan_cadence(16, 24, 1.3, lo=1.0, hi=2.0) == {
+        "multiplier": 2, "stretch": pytest.approx(4 / 3), "keep_every": 1, "repeat": 1}
+    assert mvs.plan_cadence(16, 24, 1.0, lo=1.0, hi=1.0) == {
+        "multiplier": 3, "stretch": pytest.approx(1.0), "keep_every": 2, "repeat": 1}
+    assert mvs.plan_cadence(16, 24, 1.9, lo=1.0, hi=2.0)["multiplier"] == 3
+
+
+def test_plan_cadence_for_wan_5b_on_a_24_fps_timeline():
+    assert mvs.plan_cadence(24, 24, 1.3, lo=1.0, hi=2.0) == {
+        "multiplier": 3, "stretch": pytest.approx(1.5), "keep_every": 2, "repeat": 1}
+    assert mvs.plan_cadence(24, 24, 1.3, lo=1.0, hi=2.0, max_multiplier=4) == {
+        "multiplier": 4, "stretch": pytest.approx(4 / 3), "keep_every": 3, "repeat": 1}
+    assert mvs.plan_cadence(24, 24, 1.0, lo=1.0, hi=2.0)["multiplier"] == 1
+    assert mvs.plan_cadence(24, 24, 1.55, lo=1.0, hi=2.0) == {
+        "multiplier": 3, "stretch": pytest.approx(1.5), "keep_every": 2, "repeat": 1}
+
+
+def test_plan_cadence_keeps_interpolation_off_when_asked():
+    # 16 fps without interpolation: each frame shown twice is 1.333x.
+    assert mvs.plan_cadence(16, 24, 1.3, lo=1.0, hi=2.0, interpolate=False) == {
+        "multiplier": 1, "stretch": pytest.approx(4 / 3), "keep_every": 1, "repeat": 2}
+    # At the clip's own speed there is no even way to show 16 fps on 24.
+    assert mvs.plan_cadence(16, 24, 1.0, lo=1.0, hi=1.0, interpolate=False) is None
+
+
+def test_plan_cadence_stays_inside_the_range():
+    assert mvs.plan_cadence(16, 24, 1.3, lo=1.5, hi=2.0)["stretch"] == pytest.approx(2.0)
+    assert mvs.plan_cadence(16, 24, 1.3, lo=1.4, hi=1.9) is None
+    assert mvs.plan_cadence(0, 24, 1.3) is None
+
+
+def test_even_cadence_picks_the_decimation_or_repeat():
+    assert mvs.even_cadence(48, 24, 4.6, 3.8, 1.0) == (2, 1)      # singing: every second frame
+    assert mvs.even_cadence(32, 24, 3.0, 4.0, 2.0) == (1, 1)      # one frame each
+    assert mvs.even_cadence(16, 24, 3.0, 4.0, 2.0) == (1, 2)      # each frame twice
+    assert mvs.even_cadence(32, 24, 3.0, 2.4, 1.0) is None        # singing at 32 fps
+    assert mvs.even_cadence(None, 24, 3.0, 4.0, 2.0) is None      # unreadable rate
+
+
+def test_even_cadence_allows_a_short_hold_but_not_a_long_one():
+    # 48 fps kept every second frame plays at its own speed: 3.95 s of a 4.0 s
+    # slot leaves two held frames at most; 3.5 s would freeze for half a second.
+    assert mvs.even_cadence(48, 24, 3.95, 4.0, 2.0) == (2, 1)
+    assert mvs.even_cadence(48, 24, 3.5, 4.0, 2.0) is None
+
+
+def test_even_cadence_past_the_stretch_cap_takes_the_speed_nearest_the_cap():
+    # The slot outruns the clip at full stretch either way; 48 fps frame for frame is 2x.
+    assert mvs.even_cadence(48, 24, 2.0, 5.0, 2.0) == (1, 1)
+    assert mvs.even_cadence(32, 24, 2.0, 5.0, 2.0) is None
 
 
 def test_fill_boomerang_still_available_opt_in(monkeypatch):

@@ -195,7 +195,7 @@ def test_singing_cut_hash_follows_the_stem_and_the_switch():
     assert base != mvs.clip_input_hash(clip, {**on, "vocal_stem": {"song_signature": [1, 3]}})
 
 
-def _fill_cmd(monkeypatch, **kw):
+def _fill_cmd(monkeypatch, src_fps=None, **kw):
     seen = {}
 
     class _Done:
@@ -203,6 +203,7 @@ def _fill_cmd(monkeypatch, **kw):
         stderr = ""
 
     monkeypatch.setattr(mvs, "probe_duration", lambda p: 4.0)
+    monkeypatch.setattr(mvs, "probe_frame_rate", lambda p: src_fps)
     monkeypatch.setattr(mvs.subprocess, "run", lambda cmd, **k: seen.setdefault("cmd", cmd) and _Done())
     mvs.fill_clip_to_duration("in.mp4", 3.0, "out.mp4", fps=24, width=1920, height=1080, **kw)
     return seen["cmd"]
@@ -215,7 +216,7 @@ def test_fill_command_unchanged_without_a_trim(monkeypatch):
         "[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,setsar=1,"
         "setpts=1.0000*PTS,format=yuv420p[v]",
         "-map", "[v]", "-t", "3.0000", "-r", "24", "-an",
-        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "fast", "out.mp4",
+        "-c:v", "libx264", "-crf", "14", "-pix_fmt", "yuv420p", "-preset", "fast", "out.mp4",
     ]
 
 
@@ -223,3 +224,19 @@ def test_singing_fill_trims_the_preroll_and_never_slows(monkeypatch):
     cmd = _fill_cmd(monkeypatch, max_stretch=1.0, trim_start_s=0.5)
     assert cmd[4:8] == ["-ss", "0.5000", "-i", "in.mp4"]
     assert "setpts=1.0000*PTS" in cmd[cmd.index("-filter_complex") + 1]
+
+
+def test_singing_fill_keeps_every_second_frame_of_a_48_fps_render(monkeypatch):
+    # 16 fps interpolated 3x: every second frame is a 24 fps frame at its own time.
+    cmd = _fill_cmd(monkeypatch, src_fps=48, max_stretch=1.0, trim_start_s=0.5)
+    graph = cmd[cmd.index("-filter_complex") + 1]
+    assert graph.startswith("[0:v]select='not(mod(n\\,2))',scale=")
+    assert "settb=1/24,setpts=N*1,fps=24" in graph
+    assert "*PTS" not in graph
+
+
+def test_singing_fill_of_a_32_fps_render_is_timed_as_before(monkeypatch):
+    # No whole number of 32 fps frames makes a 24 fps frame at the clip's own speed.
+    cmd = _fill_cmd(monkeypatch, src_fps=32, max_stretch=1.0, trim_start_s=0.5)
+    graph = cmd[cmd.index("-filter_complex") + 1]
+    assert "setpts=1.0000*PTS" in graph and "select" not in graph

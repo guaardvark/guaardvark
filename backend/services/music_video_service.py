@@ -16,7 +16,9 @@ from __future__ import annotations
 
 import math
 import subprocess
-from typing import Any
+from fractions import Fraction
+from math import gcd
+from typing import Any, Optional
 
 from backend.models import MusicVideo
 from backend.services.pipeline_service import (
@@ -427,6 +429,115 @@ def probe_duration(path: str) -> float:
         return 0.0
 
 
+# Frame cadence. A clip reaches the timeline clean when its frames are played
+# by index, one per timeline frame: every ``keep_every``-th frame kept, or each
+# frame shown ``repeat`` times. Its speed is then src_fps*repeat /
+# (out_fps*keep_every). Re-timing by timestamp instead (setpts then -r) drops
+# or doubles a frame wherever the two rates drift apart, which shows as judder.
+
+# Highest frame interpolation a cut is rendered with to land on a clean cadence.
+# 3 covers every case of a 16 fps model on a 24 fps timeline. At 4 a 24 fps
+# model (Wan 5B) could hold the 1.3x default slowdown (1.333x) instead of
+# moving to 1.5x, with twice the interpolated frames held in memory; not yet
+# measured on a 32 GB machine.
+MAX_CADENCE_MULTIPLIER = 3
+# A filled clip is encoded again by the assembler.
+FILL_CRF = 14
+# How far above the speed asked for a clean speed may sit (the tail of the
+# clip is trimmed), and how many held frames may end a clip that falls short.
+CADENCE_SNAP = 0.25
+CADENCE_HOLD_FRAMES = 2
+_CADENCE_EPS = 1e-3
+
+
+def probe_frame_rate(path: str) -> Optional[Fraction]:
+    """Frame rate of a video's picture, or None when it cannot be read."""
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+             "stream=r_frame_rate,avg_frame_rate", "-of", "default=noprint_wrappers=1", path],
+            capture_output=True, text=True, timeout=30,
+        )
+        found = dict(line.split("=", 1) for line in out.stdout.splitlines() if "=" in line)
+        rates = []
+        for key in ("r_frame_rate", "avg_frame_rate"):
+            num, _, den = (found.get(key) or "").partition("/")
+            if num and float(num) > 0 and float(den or 1) > 0:
+                rates.append(Fraction(int(num), int(den or 1)))
+            else:
+                rates.append(None)
+        base, avg = rates
+        # The base rate is exact for a constant-rate file; a variable-rate
+        # file only has its average.
+        if base and (avg is None or abs(float(base) - float(avg)) <= 0.01 * float(avg)):
+            return base
+        return avg.limit_denominator(1001) if avg else None
+    except (ValueError, ZeroDivisionError, subprocess.SubprocessError, OSError):
+        return None
+
+
+def plan_cadence(native_fps: float, out_fps: float, wanted_stretch: float, *, lo: float = 1.0,
+                 hi: float = 2.0, interpolate: bool = True,
+                 max_multiplier: int = MAX_CADENCE_MULTIPLIER) -> Optional[dict]:
+    """The frame interpolation and slowdown that put a clip of ``native_fps``
+    on an ``out_fps`` timeline clean: {multiplier, stretch, keep_every, repeat}
+    with stretch in [lo, hi] nearest ``wanted_stretch``, or None when no clean
+    speed lies in that range. Without ``interpolate`` the multiplier stays 1.
+    Speeds that show each frame once come first, then the nearest, then the
+    lower multiplier."""
+    try:
+        native, out = Fraction(native_fps).limit_denominator(1001), Fraction(out_fps).limit_denominator(1001)
+    except (TypeError, ValueError):
+        return None
+    if native <= 0 or out <= 0:
+        return None
+    best = None
+    for m in range(1, (max(1, int(max_multiplier)) if interpolate else 1) + 1):
+        steps = [(d, 1) for d in range(1, 9) if gcd(m, d) == 1] + [(1, u) for u in range(2, 5)]
+        for keep_every, repeat in steps:
+            stretch = float(native * m * repeat / (out * keep_every))
+            if not lo - _CADENCE_EPS <= stretch <= hi + _CADENCE_EPS:
+                continue
+            rank = (repeat > 1, round(abs(stretch - wanted_stretch), 6), repeat, m)
+            if best is None or rank < best[0]:
+                best = (rank, {"multiplier": m, "stretch": stretch, "keep_every": keep_every, "repeat": repeat})
+    return best[1] if best else None
+
+
+def even_cadence(src_fps, out_fps: float, src_len: float, target_s: float,
+                 max_stretch: float) -> Optional[tuple]:
+    """(keep_every, repeat) that plays a rendered clip onto the timeline by
+    frame index and still fills ``target_s``, or None when no clean speed does.
+
+    The speed aimed for is the slot over the clip's length, at least 1 and at
+    most ``max_stretch``. A clean speed up to CADENCE_SNAP above it is taken
+    (the clip's tail is trimmed); one below it only when the clip then ends at
+    most CADENCE_HOLD_FRAMES short. A slot longer than ``max_stretch`` covers
+    ends on a held frame either way, so there the clean speed nearest the cap
+    from below is taken."""
+    if not src_fps or not out_fps or src_len <= 0 or target_s <= 0:
+        return None
+    src, out = Fraction(src_fps).limit_denominator(1001), Fraction(out_fps).limit_denominator(1001)
+    needed = target_s / src_len
+    capped = needed > max_stretch + _CADENCE_EPS
+    aim = min(max(needed, 1.0), max_stretch)
+    best = None
+    for keep_every, repeat in [(d, 1) for d in range(1, 9)] + [(1, u) for u in range(2, 5)]:
+        stretch = float(src * repeat / (out * keep_every))
+        if not 1.0 - _CADENCE_EPS <= stretch <= max_stretch + _CADENCE_EPS:
+            continue
+        if capped:
+            if stretch < aim * (1.0 - CADENCE_SNAP):
+                continue
+        elif (stretch > aim * (1.0 + CADENCE_SNAP) + _CADENCE_EPS
+              or target_s - src_len * stretch > CADENCE_HOLD_FRAMES / float(out)):
+            continue
+        rank = (round(abs(stretch - aim), 6), repeat)
+        if best is None or rank < best[0]:
+            best = (rank, (keep_every, repeat))
+    return best[1] if best else None
+
+
 def fill_clip_to_duration(
     src_clip: str,
     target_s: float,
@@ -448,12 +559,15 @@ def fill_clip_to_duration(
     assembly each clip must be made exactly as long as its cut interval.
 
     METHODS (per-video ``settings_json.fill_method``):
-    - ``forward`` (default): forward motion only — NO reverse. Slow the clip with
-      ``setpts`` to cover the slot, capped at ``max_stretch`` so it never freezes;
+    - ``forward`` (default): forward motion only — NO reverse. Slow the clip
+      to cover the slot, capped at ``max_stretch`` so it never freezes;
       if the slot is still longer (rare — the planner sizes cuts to ≤
       max_clip_s×max_stretch, see compute_cut_plan), hold the last frame
       (``tpad``) for the remainder. Directional motion (walking crows) stays
-      forward — this is the moonwalk fix.
+      forward — this is the moonwalk fix. When the clip's frame rate has a
+      clean relation to ``fps`` at about that speed (even_cadence), its frames
+      are played by index, one per output frame; otherwise it is slowed by
+      timestamp (``setpts``) and the encoder drops or doubles frames to fit.
     - ``boomerang``: the legacy forward+reverse concat (seamless, no loop-jump,
       but motion reverses halfway — the moonwalk). Kept as an opt-in because it
       reads fine for abstract/ambient clips.
@@ -493,18 +607,28 @@ def fill_clip_to_duration(
         # k<1 → slot shorter than clip (play forward at normal speed, trim);
         # 1≤k≤max_stretch → slow forward to fill exactly; k capped at max_stretch.
         k = min(max(needed, 1.0), max_stretch)
-        graph = f"[0:v]{cover},setpts={k:.4f}*PTS,format=yuv420p"
-        if needed > max_stretch + 1e-6:
-            # Slot longer than the max-stretched clip → hold the last frame for the
-            # remainder (forward freeze, never a reverse). -t trims the held tail.
+        clean = even_cadence(probe_frame_rate(src_clip), fps, src_len, target_s, max_stretch)
+        if clean:
+            # Frames by index, not by timestamp: a seek that lands between two
+            # frames cannot tip the choice of which ones are kept.
+            keep_every, repeat = clean
+            pick = f"select='not(mod(n\\,{keep_every}))'," if keep_every > 1 else ""
+            graph = f"[0:v]{pick}{cover},settb=1/{fps},setpts=N*{repeat},fps={fps},format=yuv420p"
+            # Hold the last frame over whatever the clip leaves of the slot.
             graph += f",tpad=stop_mode=clone:stop_duration={target_s:.4f}"
+        else:
+            graph = f"[0:v]{cover},setpts={k:.4f}*PTS,format=yuv420p"
+            if needed > max_stretch + 1e-6:
+                # Slot longer than the max-stretched clip → hold the last frame for the
+                # remainder (forward freeze, never a reverse). -t trims the held tail.
+                graph += f",tpad=stop_mode=clone:stop_duration={target_s:.4f}"
         graph += "[v]"
 
     cmd = [
         "ffmpeg", "-y", "-loglevel", "error", *input_opts, *input_opts_trim, "-i", src_clip,
         "-filter_complex", graph, "-map", "[v]",
         "-t", f"{target_s:.4f}", "-r", str(fps), "-an",
-        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "fast", output_path,
+        "-c:v", "libx264", "-crf", str(FILL_CRF), "-pix_fmt", "yuv420p", "-preset", "fast", output_path,
     ]
     result = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     if result.returncode != 0:

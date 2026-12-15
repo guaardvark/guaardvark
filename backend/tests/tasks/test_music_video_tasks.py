@@ -442,7 +442,11 @@ def test_generate_one_clip_threads_steps_interp_and_fill_method(app, monkeypatch
     req = captured["req"]
     assert req.model == "wan22-5b"
     assert req.num_inference_steps == 30        # steps override reached the request
-    assert req.interpolation_multiplier == 4    # RIFE knob reached the request
+    # Interpolation on: the cut renders with the multiplier that lands evenly on
+    # the 24 fps timeline near the 1.3x default. Wan 5B is 24 fps, so x3 with
+    # every second frame kept is 1.5x, and a 2 s slot needs 32 intervals.
+    assert req.interpolation_multiplier == 3
+    assert req.duration_frames == 33
     assert req.prompt == "a distinct shot"       # per-cut Director prompt → WAN
     assert captured["still_prompt"] == "a distinct shot"  # per-cut Director prompt → FLUX
     assert fill_kw["method"] == "forward"        # fill method reached the fill

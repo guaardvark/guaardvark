@@ -20,8 +20,10 @@ from __future__ import annotations
 import logging
 import os
 import re
+import json
 import shutil
 import subprocess
+from fractions import Fraction
 from pathlib import Path
 
 import requests
@@ -261,6 +263,39 @@ def _gain_db(measured_lufs: float | None, target_lufs: float) -> float:
     return max(-_MAX_GAIN_DB, min(_MAX_GAIN_DB, target_lufs - measured_lufs))
 
 
+# The film's picture is encoded once more here, from clips already encoded once.
+FILM_CRF = 17
+# A film is not brought below this rate to make its shots share one.
+_MIN_SHARED_FPS = 24
+# Nor above this one while a lower rate fits as much of it evenly.
+_MAX_SHARED_FPS = 60
+
+
+def film_frame_rate(shots: list[tuple[Fraction, float]]) -> Fraction | None:
+    """The one frame rate a film's shots are joined at, from each shot's
+    (frame rate, seconds). A shot fits a rate evenly when it is at that rate,
+    at a whole multiple of it (every n-th frame is kept) or at a whole
+    fraction of it (each frame is shown n times); any other shot has frames
+    dropped or doubled unevenly. The rate chosen fits the most footage evenly
+    and, among those, is the highest up to 60 fps, so no shot loses frames it
+    need not and one fast shot does not set the whole film's rate. Candidates
+    are the shots' own rates and their halves, thirds and quarters down to
+    24 fps."""
+    shots = [(Fraction(rate), float(seconds)) for rate, seconds in shots if rate and rate > 0]
+    if not shots:
+        return None
+    candidates = set()
+    for rate, _ in shots:
+        candidates.add(rate)
+        candidates.update(rate / n for n in (2, 3, 4) if rate / n >= _MIN_SHARED_FPS)
+
+    def rank(candidate: Fraction) -> tuple:
+        even = sum(s for r, s in shots if (r / candidate).denominator == 1 or (candidate / r).denominator == 1)
+        return (-even, candidate > _MAX_SHARED_FPS, -candidate)
+
+    return min(candidates, key=rank)
+
+
 class FfmpegRunner:
     """Subprocess ffmpeg: concatenate shot clips and mix VO + music into a
     finished MP4. This is also the fallback final-render when the Shotcut/MLT
@@ -289,6 +324,68 @@ class FfmpegRunner:
             return float(proc.stdout.strip())
         except (ValueError, AttributeError):
             return 0.0
+
+    def probe_video(self, path: str) -> dict | None:
+        """{rate, width, height, seconds} of a clip's picture, or None when it
+        cannot be read."""
+        try:
+            proc = subprocess.run(
+                [self.ffprobe, "-v", "error", "-select_streams", "v:0", "-show_entries",
+                 "stream=width,height,r_frame_rate,avg_frame_rate:format=duration", "-of", "json", path],
+                capture_output=True, text=True, timeout=60,
+            )
+            info = json.loads(proc.stdout or "{}")
+            stream = info["streams"][0]
+            rate = Fraction(stream.get("r_frame_rate") or "0/1")
+            average = Fraction(stream.get("avg_frame_rate") or "0/1")
+            # A variable-rate clip only has its average.
+            if average > 0 and (rate <= 0 or abs(rate - average) > average / 100):
+                rate = Fraction(round(average))
+            if rate <= 0:
+                return None
+            return {"rate": rate, "width": int(stream["width"]), "height": int(stream["height"]),
+                    "seconds": float((info.get("format") or {}).get("duration") or 0.0)}
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError, IndexError, ZeroDivisionError):
+            return None
+
+    def _picture_graph(self, video_clips: list[str]) -> str:
+        """The filter graph that joins the shots' pictures as one stream.
+
+        Shots differ: a talking shot is 16 fps interpolated to 32, a Wan 5B
+        shot 24 fps interpolated to 48, and a model may render another size.
+        Each is brought to one frame rate (film_frame_rate), the size most of
+        the film is in, square pixels and yuv420p before the join. A shot at a
+        whole multiple of the rate keeps every n-th frame; one at a whole
+        fraction has each frame repeated; only a shot with no such relation
+        has frames dropped or doubled unevenly."""
+        n = len(video_clips)
+        plain = "".join(f"[{i}:v:0]" for i in range(n)) + f"concat=n={n}:v=1:a=0[v]"
+        facts = [self.probe_video(clip) for clip in video_clips]
+        known = [f for f in facts if f]
+        rate = film_frame_rate([(f["rate"], f["seconds"]) for f in known])
+        if not rate:
+            return plain
+        sizes: dict[tuple[int, int], float] = {}
+        for f in known:
+            sizes[(f["width"], f["height"])] = sizes.get((f["width"], f["height"]), 0.0) + f["seconds"]
+        width, height = max(sizes, key=sizes.get)
+        fps = str(rate.numerator) if rate.denominator == 1 else f"{rate.numerator}/{rate.denominator}"
+        chains = []
+        for i, f in enumerate(facts):
+            steps = []
+            if f and f["rate"] > rate and (f["rate"] / rate).denominator == 1:
+                # By index, so a clip whose first frame is not at zero keeps the same frames.
+                steps.append(f"select='not(mod(n\\,{f['rate'] / rate}))'")
+            steps.append(f"fps={fps}")
+            if not f or (f["width"], f["height"]) != (width, height):
+                steps.append(f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
+                             f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2")
+            steps += ["setsar=1", "format=yuv420p"]
+            chains.append(f"[{i}:v:0]{','.join(steps)}[v{i}]")
+            if f and f["rate"] != rate and (f["rate"] / rate).denominator != 1 and (rate / f["rate"]).denominator != 1:
+                logger.info("film concat: %s is %s fps in a %s fps film; its frames are dropped or doubled unevenly",
+                            Path(video_clips[i]).name, float(f["rate"]), fps)
+        return ";".join(chains) + ";" + "".join(f"[v{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=0[v]"
 
     def measure_loudness(self, path: str, pre_filter: str | None = None) -> float | None:
         """Integrated loudness of the file's first audio stream in LUFS, after
@@ -320,16 +417,14 @@ class FfmpegRunner:
         out.parent.mkdir(parents=True, exist_ok=True)
         work = out.parent
 
-        # 1) Concat video (re-encode via concat filter — robust to clips that
-        #    differ in fps/resolution/codec, which SVD vs CogVideo output can).
+        # 1) Concat video (re-encode via the concat filter, each clip first
+        #    brought to one frame rate and size; see _picture_graph).
         silent_video = str(work / "_concat_video.mp4")
         inputs: list[str] = []
         for clip in video_clips:
             inputs += ["-i", clip]
-        n = len(video_clips)
-        concat_filter = "".join(f"[{i}:v:0]" for i in range(n)) + f"concat=n={n}:v=1:a=0[v]"
-        self._run([*inputs, "-filter_complex", concat_filter, "-map", "[v]",
-                   "-c:v", "libx264", "-pix_fmt", "yuv420p", silent_video])
+        self._run([*inputs, "-filter_complex", self._picture_graph(video_clips), "-map", "[v]",
+                   "-c:v", "libx264", "-crf", str(FILM_CRF), "-pix_fmt", "yuv420p", silent_video])
 
         # 2) Build the mixed audio bed: each VO levelled and delayed to its
         #    shot's start offset (compressed first, so its peaks leave room

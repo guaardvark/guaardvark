@@ -13,6 +13,7 @@ crash-resumes per-clip, and lets other queued work interleave between clips.
 """
 import logging
 import json
+import math
 import os
 import time
 from contextlib import contextmanager
@@ -33,6 +34,7 @@ from backend.services.music_video_service import (
     compute_bar_cut_plan,
     compute_cut_plan,
     fill_clip_to_duration,
+    plan_cadence,
     held_cuts,
     probe_duration,
     stills_keyframe_model,
@@ -171,6 +173,8 @@ def _settings(mv: MusicVideo) -> dict:
     # interpolation_multiplier: RIFE frame interpolation at generation (1=off,
     # 2=double, 4=quad). The "more frames" lever for smooth slow-mo. Default 2
     # preserves the prior implicit behavior (VideoGenerationRequest's own default).
+    # Above 1 it means "on": a cut is rendered with the multiplier that lands
+    # its frames on the timeline evenly (_cut_cadence), which may differ.
     s.setdefault("interpolation_multiplier", 2)
     # style_recipe_name: controls global filter/transition palettes for the final Shotcut edit
     # (e.g. "Music Video", "Cinematic", "Grunge" from data/agent/style_recipes). Lets the
@@ -225,6 +229,21 @@ def _clip_profile(s: dict) -> dict:
         }
     lo, hi, fps = _LEGACY_CLIP["wan" if "wan" in model.lower() else "cogvideox"]
     return {"model": model, "fps": fps, "min_frames": lo, "max_frames": hi, "audio_out": False, "frame_rule": None}
+
+
+def _cadence_frames(model: str, prof: dict, wanted: float) -> int:
+    """The frame count to ask ``model`` for so a clip spans ``wanted`` frame
+    intervals: rounded up onto the model's frame grid (a count off the grid
+    is cut down to it by the model), inside the profile's clamps."""
+    from backend.services.video_model_registry import snap_frames
+    frames = max(prof["min_frames"], math.ceil(wanted - 1e-6) + 1)
+    try:
+        frames = snap_frames(model, frames, up=True)
+        if frames > prof["max_frames"]:
+            frames = snap_frames(model, prof["max_frames"])
+    except Exception:  # noqa: BLE001 - the clamps below still apply
+        pass
+    return max(prof["min_frames"], min(prof["max_frames"], frames))
 
 
 def _max_clip_s(s: dict) -> float:
@@ -411,6 +430,15 @@ def _render_singing_cut(s: dict, req_kwargs: dict, render, slot_s: float, chosen
     return req, path, record, trim_s
 
 
+def _cut_cadence(s: dict, native_fps: float, wanted_stretch: float, lo: float, hi: float) -> Optional[dict]:
+    """plan_cadence for a cut of this video: the frame interpolation and
+    slowdown that put the model's frames on the timeline evenly, or None when
+    there is none in [lo, hi]. Frame interpolation the video switched off
+    stays off."""
+    return plan_cadence(native_fps, s.get("fps") or 24, wanted_stretch, lo=lo, hi=hi,
+                        interpolate=int(s.get("interpolation_multiplier") or 2) > 1)
+
+
 def _singing_request(mv: MusicVideo, s: dict, clip: dict, shot_prompt: str, spare: bool = False) -> dict:
     """The request fields that make a cut sing: the S2V model, its voice slice
     of the vocal stem, the singer prompt, and the pre-roll the conform cuts
@@ -440,6 +468,9 @@ def _singing_request(mv: MusicVideo, s: dict, clip: dict, shot_prompt: str, spar
         words = perf.lyric_words_for(float(clip["start"]), float(clip["end"]), s.get("vocal_spans") or [],
                                      perf.lyric_lines(_song_lyrics(mv)))
     profile = _fast_profile(model, s)
+    # A singing clip plays at its own speed, so only a multiplier whose frames
+    # sit on the timeline's at that speed is clean (16 fps x3 on 24 fps).
+    cadence = _cut_cadence(s, fps, 1.0, 1.0, 1.0)
     return {
         "model": model,
         "speed_profile": profile,
@@ -450,7 +481,7 @@ def _singing_request(mv: MusicVideo, s: dict, clip: dict, shot_prompt: str, spar
         "width": int(s.get("performance_width") or 832),
         "height": int(s.get("performance_height") or 480),
         "num_inference_steps": int(s.get("performance_steps") or 20),
-        "interpolation_multiplier": int(s.get("interpolation_multiplier") or 2),
+        "interpolation_multiplier": cadence["multiplier"] if cadence else int(s.get("interpolation_multiplier") or 2),
         "h3_intent": None,
         "guides": [{"kind": "audio", "path": s["vocal_stem"]["path"], "frame_idx": 0,
                     "seek_s": a, "duration_s": voice_frames / float(fps) + 0.1}],
@@ -1541,6 +1572,7 @@ def _cut_quality(s: dict, video_path, req, keyframe_path, final_path=None, slot_
         quality = clip_quality_record(
             str(video_path), expected=expected, keyframe_path=keyframe,
             cinematic=bool(keyframe), vlm_review=bool(s.get("high_consistency")),
+            interpolation=getattr(req, "interpolation_multiplier", None),
         )
     except Exception as e:  # noqa: BLE001 — a check must never fail a rendered cut
         log.warning("music-video cut quality check failed for %s: %s", video_path, e)
@@ -1670,6 +1702,23 @@ def _generate_one_clip(mv: MusicVideo, clip: dict):
         # track. The song slice anchors the clip so its motion lands on the beat.
         motion_len_s = min(base_slot_s, prof["max_frames"] / i2v_fps)
     frames = max(prof["min_frames"], min(prof["max_frames"], int(round(motion_len_s * i2v_fps)) or prof["max_frames"]))
+    # Move the slowdown to the nearest one the fill can play frame for frame
+    # (fill_clip_to_duration), and render the frames that speed needs.
+    cadence = None
+    if not native_audio and not singing and s["fill_method"] == "forward":
+        # Between the slowdown the longest clip needs and the one the
+        # shortest clip leaves room for.
+        native_frames = base_slot_s * i2v_fps
+        slowest = min(stretch, max(1.0, native_frames / prof["min_frames"]))
+        least = max(1.0, native_frames / max(1, prof["max_frames"] - 1))
+        wanted = base_slot_s / motion_len_s
+        if least > slowest:
+            # The slot outruns the longest clip at full stretch and ends on a
+            # held frame; take the clean speed nearest the cap.
+            least, wanted = 1.0, slowest
+        cadence = _cut_cadence(s, i2v_fps, wanted, least, slowest)
+    if cadence:
+        frames = _cadence_frames(i2v_model, prof, native_frames / cadence["stretch"])
 
     # If the user has already curated storyboards (via the "thumbnails first" review
     # flow), reuse the reviewed storyboard image as the init for i2v instead of
@@ -1792,7 +1841,7 @@ def _generate_one_clip(mv: MusicVideo, clip: dict):
                     "clip_index": idx,
                     "comfy_owner": job_owner("music_video", mv.id),
                 },
-                interpolation_multiplier=int(s["interpolation_multiplier"]),
+                interpolation_multiplier=cadence["multiplier"] if cadence else int(s["interpolation_multiplier"]),
             )
             if native_audio:
                 # Native-audio path: the director's shot becomes the model's
