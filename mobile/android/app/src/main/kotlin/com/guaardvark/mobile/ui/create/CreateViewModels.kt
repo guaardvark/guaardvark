@@ -58,6 +58,8 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import javax.inject.Inject
 
+private const val REMAKE_APPLIED = "remakeApplied"
+
 /** One queued batch or job followed on the create screen until it ends. */
 data class Tracked(
     val id: String,
@@ -117,12 +119,14 @@ abstract class CreateViewModelBase(
     /** Tells the followed jobs to read now instead of at their next tick. */
     private val nudges = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val pulls = com.guaardvark.mobile.ui.common.PullRefresh(viewModelScope)
+    /** The first read of the screen's choices (models, presets) has answered or failed. */
+    private val optionsRead = MutableStateFlow(false)
 
     init {
         viewModelScope.launch {
             val m = combine(store.machines, store.selectedId) { l, s -> l.firstOrNull { it.id == s } ?: l.firstOrNull() }.first() ?: return@launch
             common.update { it.copy(machine = m) }
-            loadOptions()
+            try { loadOptions() } finally { optionsRead.value = true }
         }
         viewModelScope.launch { pulls.refreshing.collect { r -> common.update { it.copy(refreshing = r) } } }
     }
@@ -142,6 +146,19 @@ abstract class CreateViewModelBase(
     protected abstract suspend fun loadOptions()
 
     fun setPrompt(text: String) = common.update { it.copy(prompt = text) }
+
+    /**
+     * Opened from a finished item's Adjust or Retry: its prompt goes in the box once, and for
+     * Retry ("go") the screen sends it once its choices are read, with the screen's own settings.
+     * Each happens once per opening, not again when the screen is rebuilt.
+     */
+    protected fun remakeFrom(saved: SavedStateHandle, send: () -> Unit) {
+        val prompt = saved.get<String>("prompt")?.takeIf { it.isNotBlank() } ?: return
+        if (saved.get<Boolean>(REMAKE_APPLIED) == true) return
+        saved[REMAKE_APPLIED] = true
+        setPrompt(prompt)
+        if (saved.get<String>("go") == "true") viewModelScope.launch { optionsRead.first { it }; send() }
+    }
 
     fun dismiss() = common.update { it.copy(failure = null, error = null, notice = null, queued = false, outcomeUnknown = false) }
 
@@ -251,10 +268,12 @@ data class ImageCreateState(
 
 /** BatchImageGeneratorPage's single and bulk modes. */
 @HiltViewModel
-class ImageCreateViewModel @Inject constructor(store: MachineStore, connections: Connections, queue: GenerationQueue) :
+class ImageCreateViewModel @Inject constructor(store: MachineStore, connections: Connections, queue: GenerationQueue, saved: SavedStateHandle) :
     CreateViewModelBase(store, connections, CreateSurface.IMAGE, queue) {
     private val _state = MutableStateFlow(ImageCreateState())
     val state: StateFlow<ImageCreateState> = _state.asStateFlow()
+
+    init { remakeFrom(saved) { generate() } }
 
     override suspend fun loadOptions() {
         guarded { c ->
@@ -343,6 +362,7 @@ class VideoCreateViewModel @Inject constructor(
         saved.get<String>("image")?.toIntOrNull()?.let { id ->
             _state.update { it.copy(startImages = listOf(StartImage(saved.get<String>("name") ?: "#$id", id, uploading = false))) }
         }
+        remakeFrom(saved) { generate() }
         viewModelScope.launch {
             while (true) {
                 delay(QUEUE_EVERY_MS)
@@ -474,10 +494,12 @@ internal fun startingMusicModel(current: String, models: List<AudioModelDto>): S
 
 /** AudioFoundryPage's Music, FX and Voice tabs (voice cloning stays in the web UI behind its consent steps). */
 @HiltViewModel
-class SoundCreateViewModel @Inject constructor(store: MachineStore, connections: Connections, queue: GenerationQueue) :
+class SoundCreateViewModel @Inject constructor(store: MachineStore, connections: Connections, queue: GenerationQueue, saved: SavedStateHandle) :
     CreateViewModelBase(store, connections, CreateSurface.SOUND, queue) {
     private val _state = MutableStateFlow(SoundCreateState())
     val state: StateFlow<SoundCreateState> = _state.asStateFlow()
+
+    init { remakeFrom(saved) {} }
 
     override suspend fun loadOptions() {
         guarded { c ->

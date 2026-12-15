@@ -139,7 +139,7 @@ fun FilmCrewContent(state: FilmCrewUiState, actions: FilmCrewActions, nav: Direc
                 }
             }
             state.listError?.let { e -> item { Text(tr("filmCrew.page.loadFailed") + ": " + errorText(e), Modifier.padding(12.dp), color = MaterialTheme.colorScheme.error) } }
-            items(state.list, key = { it.id }) { p -> RunRow(p.name, if (p.waitingForGpu) tr("filmCrew.list.waitingForGpu") else p.currentStage ?: p.status, { actions.select(p.id) }, "production-${p.id}") }
+            items(state.list, key = { it.id }) { p -> RunRow(p.name, if (p.waitingForGpu) tr("filmCrew.list.waitingForGpu") else filmStage(p.currentStage ?: p.status), { actions.select(p.id) }, "production-${p.id}") }
         }
         return
     }
@@ -148,14 +148,14 @@ fun FilmCrewContent(state: FilmCrewUiState, actions: FilmCrewActions, nav: Direc
         if (d == null) return@LazyColumn
         item {
             Text(d.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-            Text(tr("filmCrew.detail.id", "id" to d.id) + " · " + (d.currentStage ?: "") , style = MaterialTheme.typography.bodySmall)
+            Text(filmStage(d.currentStage), style = MaterialTheme.typography.bodySmall)
             d.gpuWaitReason?.let { Text(tr("filmCrew.detail.waitingForGpu", "reason" to it), style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("gpuWait")) }
         }
         if (d.failed) item {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
                     Text(tr("filmCrew.detail.failed"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
-                    Text(d.errorText ?: tr("filmCrew.detail.failedAtStage", "stage" to d.currentStage))
+                    Text(d.errorText ?: tr("filmCrew.detail.failedAtStage", "stage" to filmStage(d.currentStage)))
                     TextButton(onClick = actions.retry, enabled = !state.busy) { Text(if (state.busy) tr("filmCrew.detail.retrying") else tr("filmCrew.detail.retry")) }
                 }
             }
@@ -272,4 +272,15 @@ private fun ShotCard(s: ShotDto, d: ProductionDto, busy: Boolean, actions: FilmC
             dismissButton = { TextButton(onClick = { regen = false }) { Text(tr("filmCrew.storyboard.cancel")) } },
         )
     }
+}
+
+
+/** A production's stage in the web UI's words (StageProgress.jsx); an unknown word reads with spaces. */
+@Composable
+internal fun filmStage(stage: String?): String = when (stage) {
+    null, "" -> ""
+    "screenwriting", "casting", "cinematography", "rendering", "complete", "failed" -> tr("filmCrew.stages.$stage")
+    "storyboard_gen", "storyboard" -> tr("filmCrew.stages.storyboard")
+    "awaiting_approval" -> tr("filmCrew.stages.approval")
+    else -> stage.replace('_', ' ').replaceFirstChar { it.titlecase() }
 }

@@ -220,7 +220,8 @@ abstract class CheckAppStrings : DefaultTask() {
             }
             return node is String
         }
-        val pattern = Regex("""\btr\("([A-Za-z0-9_]+\.[A-Za-z0-9_.]*[A-Za-z0-9_])"""")
+        // Keys may carry hyphens ("navigation.items.voice-chat"); a pattern without them skipped those keys unchecked.
+        val pattern = Regex("""\btr\("([A-Za-z0-9_-]+\.[A-Za-z0-9_.-]*[A-Za-z0-9_-])"""")
         val missing = sortedSetOf<String>()
         sources.get().asFile.walkTopDown().filter { it.isFile && it.extension == "kt" }.forEach { f ->
             pattern.findAll(f.readText()).forEach { m -> if (!has(m.groupValues[1])) missing += m.groupValues[1] }

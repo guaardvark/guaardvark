@@ -47,6 +47,8 @@ class NotesScreenTest {
         rule.onNodeWithTag("noteTitle").performTextReplacement("Shopping")
         rule.waitForIdle()
         assertEquals(Triple("note-1", "Shopping", "milk\neggs"), edits.last())
+        // Delete is a word in the note's menu, never a trash icon.
+        rule.onNodeWithTag("noteMenu").performClick()
         rule.onNodeWithTag("deleteNote").performClick()
         rule.onNodeWithText("Delete “Shopping”?").assertExists()
     }

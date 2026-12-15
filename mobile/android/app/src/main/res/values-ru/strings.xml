@@ -362,6 +362,72 @@
     <string name="media_speed">Скорость</string>
     <string name="media_repeat">Повтор</string>
     <string name="media_sound">Звук</string>
+    <string name="media_adjust">Изменить</string>
+    <string name="media_save">Сохранить</string>
+    <string name="media_full_screen">Во весь экран</string>
+    <string name="media_handoff_failed">Не удалось получить файл с машины: %1$s</string>
+    <string name="tool_technical_details">Технические подробности</string>
+    <string name="select_item">Выбрать</string>
+    <string name="select_all">Выбрать все</string>
+    <string name="selection_done">Закончить выбор</string>
+    <string name="chat_archive">В архив</string>
+    <string name="chat_unarchive">Из архива</string>
+    <string name="chat_archived_count">Архив (%1$d)</string>
+    <string name="chat_archived_empty">В архиве нет чатов. Смахните чат в сторону, чтобы отправить его в архив; на машине он останется.</string>
+    <string name="jobs_open_place">Открыть: %1$s</string>
+    <string name="jobs_detail_trigger">Причина запуска</string>
+    <string name="si_trigger_scheduled">Расписание</string>
+    <string name="si_trigger_reactive">Упавший тест</string>
+    <string name="si_trigger_directed">Запрос</string>
+    <string name="si_trigger_family">Урок с другой машины</string>
+    <string name="si_nothing_to_fix">Код проверен, исправлять нечего.</string>
+    <string name="agent_step_run">Выполнить этот шаг</string>
+    <string name="agent_step_stop">Остановиться здесь</string>
+    <string name="work_stop">Остановить</string>
+    <string name="work_keep_going">Продолжить</string>
+    <string name="batch_stop_question">Остановить этот пакет во время рендеринга?</string>
+    <plurals name="chats_archived">
+        <item quantity="one">%1$d чат в архиве</item>
+        <item quantity="few">%1$d чата в архиве</item>
+        <item quantity="many">%1$d чатов в архиве</item>
+        <item quantity="other">%1$d чата в архиве</item>
+    </plurals>
+    <plurals name="chats_unarchived">
+        <item quantity="one">%1$d чат возвращён</item>
+        <item quantity="few">%1$d чата возвращены</item>
+        <item quantity="many">%1$d чатов возвращены</item>
+        <item quantity="other">%1$d чата возвращены</item>
+    </plurals>
+    <plurals name="chats_delete_title">
+        <item quantity="one">Удалить %1$d чат?</item>
+        <item quantity="few">Удалить %1$d чата?</item>
+        <item quantity="many">Удалить %1$d чатов?</item>
+        <item quantity="other">Удалить %1$d чата?</item>
+    </plurals>
+    <plurals name="chats_delete_body">
+        <item quantity="one">%1$d чат и его сообщения будут удалены с машины. Это нельзя отменить.</item>
+        <item quantity="few">%1$d чата и их сообщения будут удалены с машины. Это нельзя отменить.</item>
+        <item quantity="many">%1$d чатов и их сообщения будут удалены с машины. Это нельзя отменить.</item>
+        <item quantity="other">%1$d чата и их сообщения будут удалены с машины. Это нельзя отменить.</item>
+    </plurals>
+    <plurals name="si_fixes_staged">
+        <item quantity="one">Подготовлено %1$d исправление на проверку</item>
+        <item quantity="few">Подготовлено %1$d исправления на проверку</item>
+        <item quantity="many">Подготовлено %1$d исправлений на проверку</item>
+        <item quantity="other">Подготовлено %1$d исправления на проверку</item>
+    </plurals>
+    <plurals name="projects_delete_body">
+        <item quantity="one">Удалить %1$d проект с машины? Его документы и сайты удалятся вместе с ним; готовые видео останутся. Это нельзя отменить.</item>
+        <item quantity="few">Удалить %1$d проекта с машины? Их документы и сайты удалятся вместе с ними; готовые видео останутся. Это нельзя отменить.</item>
+        <item quantity="many">Удалить %1$d проектов с машины? Их документы и сайты удалятся вместе с ними; готовые видео останутся. Это нельзя отменить.</item>
+        <item quantity="other">Удалить %1$d проекта с машины? Их документы и сайты удалятся вместе с ними; готовые видео останутся. Это нельзя отменить.</item>
+    </plurals>
+    <plurals name="docs_delete_body">
+        <item quantity="one">Удалить %1$d документ с машины? Это нельзя отменить.</item>
+        <item quantity="few">Удалить %1$d документа с машины? Это нельзя отменить.</item>
+        <item quantity="many">Удалить %1$d документов с машины? Это нельзя отменить.</item>
+        <item quantity="other">Удалить %1$d документа с машины? Это нельзя отменить.</item>
+    </plurals>
     <string name="media_position">Место в файле</string>
     <string name="support_title">Поддержать Guaardvark</string>
     <string name="support_body">Guaardvark — проект с открытым кодом, его пишет один разработчик. Оценка в Google Play или звезда на GitHub помогает другим его найти, а на странице проекта на GitHub перечислены способы поддержать работу.</string>

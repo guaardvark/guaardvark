@@ -21,6 +21,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.PauseCircle
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.text.style.TextOverflow
+import com.guaardvark.mobile.ui.theme.GxStatus
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -145,7 +153,8 @@ fun AssistantTurn(
         turn.toolCalls.forEach { tc -> ToolCard(tc, onAnswer) }
         val (text, inline) = splitImages(turn.content)
         if (text.isNotEmpty()) SelectionContainer { MarkdownText(text, MaterialTheme.colorScheme.onSurface) }
-        (inline + turn.media).distinctBy { it.url }.forEach { Media(it) }
+        val madeFrom = remember(turn.toolCalls) { turn.toolCalls.firstNotNullOfOrNull { toolSubject(it.params) } }
+        (inline + turn.media).distinctBy { it.url }.forEach { Media(it, madeFrom) }
         turn.plan?.let { PlanCardView(it, plan) }
         if (turn.streamGap) Text(stringResource(R.string.chat_stream_gap), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
         if (turn.truncated) Text(tr("chat.message.outputLimit"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
@@ -181,48 +190,107 @@ private fun Collapsible(title: String, content: @Composable () -> Unit) {
     }
 }
 
-/** ToolCallCard.jsx: name, parameters, output; with an approval card while one waits. */
+/**
+ * A tool the assistant used, in plain words: what it is doing ("Generate video" and the prompt),
+ * a bar while it works, and how it ended. Waiting on an approval, it lists what the tool will be
+ * given, one line each. The tool's raw parameters and output stay behind Technical details, for a
+ * bug report; a tap on the card itself never opens them.
+ */
 @Composable
 fun ToolCard(tc: ToolCallState, onAnswer: (ToolCallState, ApprovalCard, ApprovalAnswer) -> Unit) {
-    var open by remember { mutableStateOf(tc.awaitingApproval) }
+    var details by remember { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
     Card(
         Modifier.fillMaxWidth().testTag("tool-${tc.tool}"),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerHigh),
     ) {
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.expander(open) { open = !open }, verticalAlignment = Alignment.CenterVertically) {
-                val mark = when {
-                    tc.awaitingApproval -> "⏸"
-                    tc.pending -> "…"
-                    tc.success == false -> "✕"
-                    else -> "✓"
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val mark = Modifier.size(18.dp)
+                when {
+                    tc.awaitingApproval -> Icon(Icons.Outlined.PauseCircle, null, mark, tint = GxStatus.working)
+                    tc.pending -> CircularProgressIndicator(mark.padding(1.dp), strokeWidth = 2.dp)
+                    tc.success == false -> Icon(Icons.Outlined.ErrorOutline, null, mark, tint = colors.error)
+                    else -> Icon(Icons.Outlined.CheckCircle, null, mark, tint = GxStatus.ok)
                 }
-                Text("$mark ${tc.tool}" + if (tc.awaitingApproval) " " + tr("chat.toolCall.needsApproval") else "",
-                    style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                tc.durationMs?.let { Text("${it.toLong()} ms", style = MaterialTheme.typography.labelSmall) }
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    toolTitle(tc.tool) + if (tc.awaitingApproval) " · " + tr("chat.toolCall.needsApproval") else "",
+                    style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f),
+                )
+                tc.durationMs?.takeIf { !tc.pending }?.let { Text(seconds(it), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant) }
+            }
+            toolSubject(tc.params)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("toolSubject")) }
+            if (tc.pending && !tc.awaitingApproval) {
+                LinearProgressIndicator(Modifier.fillMaxWidth().testTag("toolWorking"))
+                lastPlainLine(tc.outputChunks)?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            }
+            if (tc.awaitingApproval) {
+                paramLines(tc.params).forEach { (k, v) ->
+                    Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append("$k: ") }; append(v) },
+                        style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
             }
             tc.approval?.let { card -> ApprovalBlock(tc, card, onAnswer) }
-            if (open || tc.awaitingApproval) {
-                tc.params?.takeIf { it.toString() != "{}" }?.let {
-                    Text(tr("chat.toolCall.parameters") + ":", style = MaterialTheme.typography.labelSmall)
-                    CodeBlock(it.toString())
-                }
-                if (tc.outputChunks.isNotEmpty() && tc.pending) {
-                    Text(tr("chat.toolCall.outputStreaming"), style = MaterialTheme.typography.labelSmall)
-                    CodeBlock(tc.outputChunks)
-                }
-                if (!tc.pending) {
-                    Text(tr("chat.toolCall.result"), style = MaterialTheme.typography.labelSmall)
-                    when {
-                        tc.success == false -> Text(tc.error ?: tr("chat.toolCall.unknownError"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                        tc.output.isNullOrEmpty() -> Text(tr("chat.toolCall.successNoOutput"), style = MaterialTheme.typography.bodySmall)
-                        else -> CodeBlock(tc.output.orEmpty())
+            if (!tc.pending && tc.success == false) {
+                Text(tc.error ?: tr("chat.toolCall.unknownError"), color = colors.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("toolError"))
+            }
+            val raw = tc.params?.takeIf { it.toString() != "{}" } != null || tc.outputChunks.isNotEmpty() || !tc.output.isNullOrEmpty()
+            if (raw) {
+                Text(
+                    (if (details) "▾ " else "▸ ") + stringResource(R.string.tool_technical_details),
+                    style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant,
+                    modifier = Modifier.expander(details) { details = !details }.testTag("toolDetails"),
+                )
+                if (details) {
+                    tc.params?.takeIf { it.toString() != "{}" }?.let {
+                        Text(tr("chat.toolCall.parameters") + ":", style = MaterialTheme.typography.labelSmall)
+                        CodeBlock(it.toString())
+                    }
+                    if (tc.pending && tc.outputChunks.isNotEmpty()) {
+                        Text(tr("chat.toolCall.outputStreaming"), style = MaterialTheme.typography.labelSmall)
+                        CodeBlock(tc.outputChunks)
+                    }
+                    if (!tc.pending && !tc.output.isNullOrEmpty()) {
+                        Text(tr("chat.toolCall.result"), style = MaterialTheme.typography.labelSmall)
+                        CodeBlock(tc.output.orEmpty())
                     }
                 }
             }
         }
     }
 }
+
+/** A tool's name as words: "generate_video" reads "Generate video". */
+internal fun toolTitle(tool: String): String = tool.replace('_', ' ').replace('.', ' ').trim().replaceFirstChar { it.titlecase() }
+
+/** The one thing a person reads to know what the tool works on: its prompt, query, text or path. */
+internal fun toolSubject(params: kotlinx.serialization.json.JsonElement?): String? {
+    val o = params as? JsonObject ?: return null
+    return listOf("prompt", "query", "text", "message", "url", "path", "file_path", "title")
+        .firstNotNullOfOrNull { k -> (o[k] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() } }
+}
+
+/** A tool's parameters as "Name: value" lines, short values only; objects and long lists stay in Technical details. */
+internal fun paramLines(params: kotlinx.serialization.json.JsonElement?): List<Pair<String, String>> {
+    val o = params as? JsonObject ?: return emptyList()
+    return o.entries.mapNotNull { (k, v) ->
+        val text = when (v) {
+            is JsonPrimitive -> v.contentOrNull
+            is JsonArray -> v.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.takeIf { it.size == v.size && it.size <= 6 }?.joinToString(", ")
+            else -> null
+        }?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        k.replace('_', ' ').replaceFirstChar { it.titlecase() } to text
+    }.take(8)
+}
+
+/** The newest line a running tool printed, when it is a sentence rather than data. */
+internal fun lastPlainLine(chunks: String): String? =
+    chunks.lineSequence().map { it.trim() }.lastOrNull { it.isNotEmpty() }
+        ?.takeUnless { it.startsWith("{") || it.startsWith("[") || it.startsWith("\"") }
+        ?.take(160)
+
+private fun seconds(ms: Double): String = if (ms < 1000) "${ms.toLong()} ms" else "%.1f s".format(ms / 1000)
 
 /** The approval card: the consent wording for a consent-gated tool, else approve / always approve / reject. */
 @Composable
@@ -374,19 +442,22 @@ fun PlanCardView(plan: PlanDto, actions: PlanActions) {
     }
 }
 
+/**
+ * A picture, video or sound in a reply, shown as everywhere else in the app: the media, a tap that
+ * opens it full screen, and Adjust, Retry, Save and Share under it. [prompt] is what the tool that
+ * made it was given.
+ */
 @Composable
-private fun Media(m: MediaItem) {
+private fun Media(m: MediaItem, prompt: String?) {
     when (m.kind) {
-        MediaKind.IMAGE -> MachineImage(m.url, m.alt)
-        MediaKind.VIDEO, MediaKind.AUDIO -> {
-            val resolve = LocalUrlResolver.current
-            val context = androidx.compose.ui.platform.LocalContext.current
-            OutlinedButton(onClick = {
-                runCatching {
-                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, resolve(m.url).toUri()))
-                }
-            }) { Text((if (m.kind == MediaKind.VIDEO) tr("chat.generatedMedia.video") else tr("chat.generatedMedia.audio")) + (m.caption?.takeIf { it.isNotEmpty() }?.let { ": $it" } ?: "")) }
+        MediaKind.IMAGE -> Column(Modifier.testTag("chatImage")) {
+            MachineImage(m.url, m.alt)
+            com.guaardvark.mobile.ui.gallery.MediaActionBar(
+                com.guaardvark.mobile.ui.gallery.rememberMediaActions("image", m.url, com.guaardvark.mobile.ui.gallery.nameOfPath(m.url), prompt),
+            )
         }
+        MediaKind.VIDEO -> com.guaardvark.mobile.ui.gallery.InlineMedia("video", m.url, m.caption, prompt)
+        MediaKind.AUDIO -> com.guaardvark.mobile.ui.gallery.InlineMedia("audio", m.url, m.caption, prompt)
     }
 }
 

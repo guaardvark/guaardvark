@@ -64,6 +64,10 @@ import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.ZoomIn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -226,7 +230,7 @@ internal fun MediaViewer(items: List<FileDto>, f: FileDto, actions: GalleryActio
                     }
                 }
                 if (landscape && chrome && details) {
-                    DetailsPanel(f, kind, prompt, actions, Modifier.width(SIDE_PANEL_DP.dp).fillMaxHeight().background(Color(0xFF0B0C0E)).padding(top = 52.dp))
+                    DetailsPanel(f, prompt, Modifier.width(SIDE_PANEL_DP.dp).fillMaxHeight().background(Color(0xFF0B0C0E)).padding(top = 52.dp))
                 }
             }
 
@@ -252,17 +256,6 @@ internal fun MediaViewer(items: List<FileDto>, f: FileDto, actions: GalleryActio
                     IconButton(onClick = { activity?.let(::turn) }) {
                         Icon(Icons.Default.ScreenRotation, stringResource(R.string.media_rotate), tint = Color.White)
                     }
-                    IconButton(onClick = { actions.save(f) }, modifier = Modifier.testTag("viewerSave")) { Icon(Icons.Default.Download, stringResource(R.string.save_to_phone), tint = Color.White) }
-                    Box {
-                        IconButton(onClick = { if (prompt == null) actions.share(f) else shareMenu = true }, modifier = Modifier.testTag("viewerShare")) {
-                            Icon(Icons.Default.Share, stringResource(R.string.share), tint = Color.White)
-                        }
-                        DropdownMenu(shareMenu, { shareMenu = false }) {
-                            DropdownMenuItem({ Text(stringResource(R.string.share)) }, { shareMenu = false; actions.share(f) }, leadingIcon = { Icon(Icons.Default.Share, null) })
-                            DropdownMenuItem({ Text(stringResource(R.string.media_share_with_prompt)) }, { shareMenu = false; actions.shareWithPrompt(f) }, leadingIcon = { Icon(Icons.Default.Share, null) })
-                            DropdownMenuItem({ Text(stringResource(R.string.media_copy_prompt)) }, { shareMenu = false; copyText(context, prompt.orEmpty()) }, leadingIcon = { Icon(Icons.Default.ContentCopy, null) })
-                        }
-                    }
                 }
             }
 
@@ -276,7 +269,15 @@ internal fun MediaViewer(items: List<FileDto>, f: FileDto, actions: GalleryActio
                         Filmstrip(pages, pager.currentPage) { scope.launch { pager.animateScrollToPage(it) } }
                     }
                     if (!landscape && details) {
-                        DetailsPanel(f, kind, prompt, actions, Modifier.fillMaxWidth().heightIn(max = 190.dp))
+                        DetailsPanel(f, prompt, Modifier.fillMaxWidth().heightIn(max = 150.dp))
+                    }
+                    Box {
+                        MediaActionBar(viewerActions(f, kind, prompt, actions, close) { shareMenu = true }, onMedia = true)
+                        DropdownMenu(shareMenu, { shareMenu = false }) {
+                            DropdownMenuItem({ Text(stringResource(R.string.share)) }, { shareMenu = false; actions.share(f) }, leadingIcon = { Icon(Icons.Default.Share, null) }, modifier = Modifier.testTag("shareFile"))
+                            DropdownMenuItem({ Text(stringResource(R.string.media_share_with_prompt)) }, { shareMenu = false; actions.shareWithPrompt(f) }, leadingIcon = { Icon(Icons.Default.Share, null) })
+                            DropdownMenuItem({ Text(stringResource(R.string.media_copy_prompt)) }, { shareMenu = false; copyText(context, prompt.orEmpty()) }, leadingIcon = { Icon(Icons.Default.ContentCopy, null) })
+                        }
                     }
                 }
             }
@@ -324,10 +325,31 @@ private fun Filmstrip(pages: List<FileDto>, current: Int, onPick: (Int) -> Unit)
     }
 }
 
-/** What the item was made from, its facts in one line of small type, and what can be done with it. */
+/**
+ * The row of actions under the item, the same as under media in Chat and on Home: Adjust and
+ * Retry (from its prompt), Save, Share (with its prompt when it has one), then what only the
+ * Media page offers. Leaving for a create screen closes the viewer first.
+ */
+@Composable
+private fun viewerActions(f: FileDto, kind: String, prompt: String?, actions: GalleryActions, close: () -> Unit, openShareMenu: () -> Unit): List<MediaAction> {
+    val remake = LocalRemake.current
+    val retry = tr("common.retry")
+    return buildList {
+        if (remake != null && prompt != null) {
+            add(MediaAction(Icons.Outlined.Tune, stringResource(R.string.media_adjust), "viewerAdjust") { close(); remake.open(kind, prompt, start = false) })
+            if (kind != "audio") add(MediaAction(Icons.Outlined.Refresh, retry, "viewerRetry") { close(); remake.open(kind, prompt, start = true) })
+        }
+        add(MediaAction(Icons.Default.Download, stringResource(R.string.media_save), "viewerSave") { actions.save(f) })
+        add(MediaAction(Icons.Default.Share, stringResource(R.string.share), "viewerShare") { if (prompt == null) actions.share(f) else openShareMenu() })
+        if (upscalable(f.filename)) add(MediaAction(Icons.Outlined.ZoomIn, stringResource(R.string.media_upscale), "viewerUpscale") { actions.upscale(f) })
+        if (kind == "image") add(MediaAction(Icons.Outlined.Movie, stringResource(R.string.media_make_video), "viewerMakeVideo") { actions.makeVideo(f) })
+    }
+}
+
+/** What the item was made from and its facts in one line of small type. */
 @kotlin.OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DetailsPanel(f: FileDto, kind: String, prompt: String?, actions: GalleryActions, modifier: Modifier) {
+private fun DetailsPanel(f: FileDto, prompt: String?, modifier: Modifier) {
     Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         prompt?.let { SelectionContainer { Text(it, color = Color.White, style = MaterialTheme.typography.bodyMedium) } }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -336,15 +358,6 @@ private fun DetailsPanel(f: FileDto, kind: String, prompt: String?, actions: Gal
             f.durationS?.let { Fact(clock((it * 1000).toLong())) }
             formatSize(f.size).takeIf { it.isNotEmpty() }?.let { Fact(it) }
             Fact(f.filename)
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { actions.save(f) }) { Text(stringResource(R.string.save_to_phone), color = Color.White) }
-            if (upscalable(f.filename)) {
-                OutlinedButton(onClick = { actions.upscale(f) }, modifier = Modifier.testTag("viewerUpscale")) { Text(stringResource(R.string.media_upscale), color = Color.White) }
-            }
-            if (kind == "image") {
-                OutlinedButton(onClick = { actions.makeVideo(f) }, modifier = Modifier.testTag("viewerMakeVideo")) { Text(stringResource(R.string.media_make_video), color = Color.White) }
-            }
         }
     }
 }

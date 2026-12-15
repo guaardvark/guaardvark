@@ -45,7 +45,7 @@ class JobsScreenTest {
         rule.onNode(hasText("Image") and hasAnyAncestor(hasTestTag("running"))).assertExists()
         rule.onNode(hasText("Rendering 7 of 20") and hasAnyAncestor(hasTestTag("running"))).assertExists()
         rule.onNodeWithTag("jobDetail").assertExists()
-        rule.onNodeWithText("Job detail").assertExists()
+        rule.onNodeWithTag("jobOutcome").assertExists()
         rule.onNodeWithText("Follow in the background").assertExists()
         rule.onNodeWithTag("cancelJob").performScrollTo().performClick()
         assertEquals("task:5", cancelled)
@@ -106,5 +106,28 @@ class JobsScreenTest {
         rule.onNodeWithText("Older clip 20").assertIsDisplayed()
         state = state.copy(active = listOf(running.copy(id = "task:new", label = "Fresh index run", startedAt = "2026-10-30T09:00:00")) + older)
         rule.onNodeWithText("Fresh index run").assertIsDisplayed()
+    }
+
+    /**
+     * A finished self-improvement run says what it did and opens the Self-Improvement screen; the
+     * machine's id is only under Details, and there is one way to close the dialog.
+     */
+    @Test fun aSelfImprovementRunSaysWhatItDidAndOpensItsScreen() {
+        val run = com.guaardvark.mobile.net.GxJson.decodeFromString(com.guaardvark.mobile.net.JobDto.serializer(), """
+            {"id":"self_improvement:9","kind":"self_improvement","native_id":9,"status":"completed","label":"Self-improvement #9",
+             "started_at":"2026-12-15T02:00:00-05:00","finished_at":"2026-12-15T02:02:05-05:00","duration_s":125.5,"cancellable":false,
+             "metadata":{"results_json":null,"trigger":"scheduled","native_status":"success","fixes_staged":2,"changed_files":["backend/services/a.py"]}}
+        """.trimIndent())
+        var opened: JobPlace? = null
+        show(JobsUiState(history = true, historyRows = listOf(run), selected = run), JobsActions(open = { opened = it }))
+        rule.onNodeWithText("Staged 2 fixes for your review").assertExists()
+        rule.onNodeWithText("a.py").assertExists()
+        rule.onNodeWithText("self_improvement:9").assertDoesNotExist()
+        rule.onNode(hasText("Dismiss") and hasAnyAncestor(hasTestTag("jobDetail"))).assertDoesNotExist()
+        rule.onNodeWithTag("jobMore").performScrollTo().performClick()
+        rule.onNodeWithText("self_improvement:9").assertExists()
+        rule.onNodeWithText("The schedule").assertExists()
+        rule.onNodeWithTag("openJobPlace").performClick()
+        assertEquals(JobPlace.SELF_IMPROVEMENT, opened)
     }
 }

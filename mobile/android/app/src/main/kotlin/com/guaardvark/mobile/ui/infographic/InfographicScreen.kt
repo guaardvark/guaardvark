@@ -497,6 +497,7 @@ private fun GenerateBar(state: InfographicUiState, vm: InfographicViewModel) {
 
 @Composable
 private fun QueueSection(queue: List<ImageQueueRowDto>, vm: InfographicViewModel) {
+    var stopFor by remember { mutableStateOf<String?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr("imagesBatch.queue.title"), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
@@ -526,7 +527,8 @@ private fun QueueSection(queue: List<ImageQueueRowDto>, vm: InfographicViewModel
                             q.gpuWaitReason?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary) }
                         }
                         if (q.status in POLLABLE_BATCH_STATUSES) {
-                            IconButton(onClick = { vm.cancel(q.batchId) }) {
+                            // Stopping a batch that is rendering asks first; one still waiting leaves the queue at once.
+                            IconButton(onClick = { if (q.status == "running") stopFor = q.batchId else vm.cancel(q.batchId) }, modifier = Modifier.testTag("stopBatch-${q.batchId}")) {
                                 Icon(Icons.Outlined.Close, if (q.status == "running") tr("imagesBatch.queue.cancelRunning") else tr("imagesBatch.queue.remove"))
                             }
                         }
@@ -537,6 +539,14 @@ private fun QueueSection(queue: List<ImageQueueRowDto>, vm: InfographicViewModel
                 }
             }
         }
+    }
+    stopFor?.let { id ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { stopFor = null },
+            text = { Text(stringResource(R.string.batch_stop_question)) },
+            confirmButton = { TextButton(onClick = { vm.cancel(id); stopFor = null }, modifier = Modifier.testTag("confirmStopBatch")) { Text(stringResource(R.string.work_stop), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { stopFor = null }) { Text(stringResource(R.string.work_keep_going)) } },
+        )
     }
 }
 

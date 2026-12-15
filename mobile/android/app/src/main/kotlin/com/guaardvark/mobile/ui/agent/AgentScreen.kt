@@ -57,6 +57,7 @@ import com.guaardvark.mobile.i18n.tr
 import com.guaardvark.mobile.net.DemonstrationDto
 import com.guaardvark.mobile.net.GxError
 import com.guaardvark.mobile.ui.common.RefusalNotice
+import com.guaardvark.mobile.ui.common.errorText
 
 data class AgentActions(
     val streaming: (Boolean) -> Unit = {},
@@ -116,6 +117,7 @@ fun AgentContent(state: AgentUiState, actions: AgentActions) {
         }
         state.error?.let { e ->
             if (e is GxError.Refused) RefusalNotice(e, actions.addKey)
+            else Text(errorText(e), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("agentError"))
             TextButton(onClick = actions.clearError) { Text(tr("common.dismiss")) }
         }
         HorizontalDivider()
@@ -212,8 +214,9 @@ private fun AttemptCard(a: AttemptState, actions: AgentActions) {
                 if (a.stepDescription.isNotEmpty()) Text(a.stepDescription, style = MaterialTheme.typography.bodySmall)
                 if (a.canConfirm) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = actions.confirm, modifier = Modifier.testTag("stepConfirm")) { Text(tr("agents.trainer.confirm")) }
-                        OutlinedButton(onClick = actions.correct, modifier = Modifier.testTag("stepCorrect")) { Text(tr("agents.trainer.correct")) }
+                        // The machine runs the step on Run this step; the other answer ends the replay there.
+                        Button(onClick = actions.confirm, modifier = Modifier.testTag("stepConfirm")) { Text(stringResource(R.string.agent_step_run)) }
+                        OutlinedButton(onClick = actions.correct, modifier = Modifier.testTag("stepCorrect")) { Text(stringResource(R.string.agent_step_stop)) }
                     }
                 }
                 a.review?.takeIf { a.canReview }?.let { r -> StepReviewPanel(r, actions) }

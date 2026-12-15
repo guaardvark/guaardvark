@@ -350,6 +350,58 @@
     <string name="media_speed">Snelheid</string>
     <string name="media_repeat">Herhalen</string>
     <string name="media_sound">Geluid</string>
+    <string name="media_adjust">Aanpassen</string>
+    <string name="media_save">Opslaan</string>
+    <string name="media_full_screen">Volledig scherm</string>
+    <string name="media_handoff_failed">Kon het bestand niet van de machine halen: %1$s</string>
+    <string name="tool_technical_details">Technische details</string>
+    <string name="select_item">Selecteren</string>
+    <string name="select_all">Alles selecteren</string>
+    <string name="selection_done">Selectie klaar</string>
+    <string name="chat_archive">Archiveren</string>
+    <string name="chat_unarchive">Terugzetten</string>
+    <string name="chat_archived_count">Gearchiveerd (%1$d)</string>
+    <string name="chat_archived_empty">Geen gearchiveerde chats. Veeg een chat opzij om hem te archiveren; hij blijft op de machine.</string>
+    <string name="jobs_open_place">%1$s openen</string>
+    <string name="jobs_detail_trigger">Gestart door</string>
+    <string name="si_trigger_scheduled">Het schema</string>
+    <string name="si_trigger_reactive">Een falende test</string>
+    <string name="si_trigger_directed">Een verzoek</string>
+    <string name="si_trigger_family">Een les van een andere machine</string>
+    <string name="si_nothing_to_fix">Code gecontroleerd, niets te repareren.</string>
+    <string name="agent_step_run">Deze stap uitvoeren</string>
+    <string name="agent_step_stop">Hier stoppen</string>
+    <string name="work_stop">Stoppen</string>
+    <string name="work_keep_going">Doorgaan</string>
+    <string name="batch_stop_question">Deze batch stoppen tijdens het renderen?</string>
+    <plurals name="chats_archived">
+        <item quantity="one">%1$d chat gearchiveerd</item>
+        <item quantity="other">%1$d chats gearchiveerd</item>
+    </plurals>
+    <plurals name="chats_unarchived">
+        <item quantity="one">%1$d chat teruggezet</item>
+        <item quantity="other">%1$d chats teruggezet</item>
+    </plurals>
+    <plurals name="chats_delete_title">
+        <item quantity="one">%1$d chat verwijderen?</item>
+        <item quantity="other">%1$d chats verwijderen?</item>
+    </plurals>
+    <plurals name="chats_delete_body">
+        <item quantity="one">De chat en zijn berichten worden van de machine verwijderd. Dit kan niet ongedaan worden gemaakt.</item>
+        <item quantity="other">Deze %1$d chats en hun berichten worden van de machine verwijderd. Dit kan niet ongedaan worden gemaakt.</item>
+    </plurals>
+    <plurals name="si_fixes_staged">
+        <item quantity="one">%1$d reparatie klaargezet voor je controle</item>
+        <item quantity="other">%1$d reparaties klaargezet voor je controle</item>
+    </plurals>
+    <plurals name="projects_delete_body">
+        <item quantity="one">%1$d project van de machine verwijderen? Zijn documenten en websites gaan mee; gerenderde video\'s blijven. Dit kan niet ongedaan worden gemaakt.</item>
+        <item quantity="other">Deze %1$d projecten van de machine verwijderen? Hun documenten en websites gaan mee; gerenderde video\'s blijven. Dit kan niet ongedaan worden gemaakt.</item>
+    </plurals>
+    <plurals name="docs_delete_body">
+        <item quantity="one">%1$d document van de machine verwijderen? Dit kan niet ongedaan worden gemaakt.</item>
+        <item quantity="other">Deze %1$d documenten van de machine verwijderen? Dit kan niet ongedaan worden gemaakt.</item>
+    </plurals>
     <string name="media_position">Plaats in het bestand</string>
     <string name="support_title">Steun Guaardvark</string>
     <string name="support_body">Guaardvark is open source en wordt door één ontwikkelaar geschreven. Een beoordeling op Google Play of een ster op GitHub helpt anderen het te vinden, en op de projectpagina op GitHub staat hoe je het werk kunt steunen.</string>

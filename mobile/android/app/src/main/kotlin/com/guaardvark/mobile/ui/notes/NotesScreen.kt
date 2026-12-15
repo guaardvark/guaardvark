@@ -4,6 +4,7 @@ import com.guaardvark.mobile.ui.common.SearchField
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,7 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -272,7 +273,14 @@ private fun NoteEditor(n: Note, save: SaveState?, actions: NotesActions) {
                 Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
                 color = if (save == SaveState.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            IconButton(onClick = { confirmDelete = true }, modifier = Modifier.testTag("deleteNote")) { Icon(Icons.Default.Delete, tr("notes.actions.delete")) }
+            Box {
+                var menu by remember { mutableStateOf(false) }
+                IconButton(onClick = { menu = true }, modifier = Modifier.testTag("noteMenu")) { Icon(Icons.Default.MoreVert, tr("common.open")) }
+                androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
+                    androidx.compose.material3.DropdownMenuItem({ Text(tr("notes.actions.delete"), color = MaterialTheme.colorScheme.error) },
+                        { menu = false; confirmDelete = true }, modifier = Modifier.testTag("deleteNote"))
+                }
+            }
         }
         OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth().testTag("noteTitle"), placeholder = { Text(tr("notes.renameDialog.placeholder")) }, singleLine = true)
         OutlinedTextField(body, { body = it }, Modifier.fillMaxWidth().weight(1f).testTag("noteBody"), placeholder = { Text(tr("notes.note.bodyPlaceholder")) })

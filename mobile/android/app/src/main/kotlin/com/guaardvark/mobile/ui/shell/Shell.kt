@@ -45,6 +45,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
@@ -123,7 +124,7 @@ fun GxLogo(size: Dp, modifier: Modifier = Modifier) {
     )
 }
 
-/** The logo opens the menu; a screen deeper than the bars shows a back arrow instead. */
+/** The menu button opens the menu; a screen deeper than the bars shows a back arrow instead. */
 @Composable
 fun ShellTopBar(title: String, onBack: (() -> Unit)?, onMenu: () -> Unit, trailing: @Composable () -> Unit) {
     val menuLabel = tr("navigation.toggleDrawer")
@@ -137,11 +138,7 @@ fun ShellTopBar(title: String, onBack: (() -> Unit)?, onMenu: () -> Unit, traili
             if (onBack != null) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, backLabel) }
             } else {
-                Box(
-                    Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onMenu)
-                        .semantics { contentDescription = menuLabel }.testTag("logoMenu"),
-                    contentAlignment = Alignment.Center,
-                ) { GxLogo(34.dp) }
+                IconButton(onClick = onMenu, modifier = Modifier.testTag("logoMenu")) { Icon(Icons.Filled.Menu, menuLabel) }
             }
         }
         // A long title (a sentence-like one, or a long translation) wraps to two smaller lines instead of being cut.
@@ -280,9 +277,9 @@ private fun RowScope.BarButton(
 }
 
 /**
- * The logo menu. It stays composed and only moves, so it has nothing to build when it
- * opens, and it opens faster than the platform drawer's animation. Only the logo opens
- * it; a drag closes it.
+ * The side menu. It stays composed and only moves, so it has nothing to build when it
+ * opens, and it opens faster than the platform drawer's animation. Only the menu button
+ * opens it; a drag closes it.
  */
 @Composable
 fun FastDrawer(open: Boolean, onClose: () -> Unit, drawer: @Composable () -> Unit, content: @Composable () -> Unit) {

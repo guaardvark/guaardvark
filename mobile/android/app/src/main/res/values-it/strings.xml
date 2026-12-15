@@ -356,6 +356,65 @@
     <string name="media_speed">Velocità</string>
     <string name="media_repeat">Ripeti</string>
     <string name="media_sound">Audio</string>
+    <string name="media_adjust">Modifica</string>
+    <string name="media_save">Salva</string>
+    <string name="media_full_screen">Schermo intero</string>
+    <string name="media_handoff_failed">Impossibile ottenere il file dalla macchina: %1$s</string>
+    <string name="tool_technical_details">Dettagli tecnici</string>
+    <string name="select_item">Seleziona</string>
+    <string name="select_all">Seleziona tutto</string>
+    <string name="selection_done">Fine selezione</string>
+    <string name="chat_archive">Archivia</string>
+    <string name="chat_unarchive">Ripristina</string>
+    <string name="chat_archived_count">Archiviate (%1$d)</string>
+    <string name="chat_archived_empty">Nessuna chat archiviata. Scorri una chat per archiviarla; resta sulla macchina.</string>
+    <string name="jobs_open_place">Apri %1$s</string>
+    <string name="jobs_detail_trigger">Avviato da</string>
+    <string name="si_trigger_scheduled">La pianificazione</string>
+    <string name="si_trigger_reactive">Un test che fallisce</string>
+    <string name="si_trigger_directed">Una richiesta</string>
+    <string name="si_trigger_family">Una lezione da un\'altra macchina</string>
+    <string name="si_nothing_to_fix">Codice controllato, niente da correggere.</string>
+    <string name="agent_step_run">Esegui questo passo</string>
+    <string name="agent_step_stop">Fermati qui</string>
+    <string name="work_stop">Ferma</string>
+    <string name="work_keep_going">Continua</string>
+    <string name="batch_stop_question">Fermare questo lotto durante il rendering?</string>
+    <plurals name="chats_archived">
+        <item quantity="one">%1$d chat archiviata</item>
+        <item quantity="many">%1$d chat archiviate</item>
+        <item quantity="other">%1$d chat archiviate</item>
+    </plurals>
+    <plurals name="chats_unarchived">
+        <item quantity="one">%1$d chat ripristinata</item>
+        <item quantity="many">%1$d chat ripristinate</item>
+        <item quantity="other">%1$d chat ripristinate</item>
+    </plurals>
+    <plurals name="chats_delete_title">
+        <item quantity="one">Eliminare %1$d chat?</item>
+        <item quantity="many">Eliminare %1$d chat?</item>
+        <item quantity="other">Eliminare %1$d chat?</item>
+    </plurals>
+    <plurals name="chats_delete_body">
+        <item quantity="one">La chat e i suoi messaggi vengono eliminati dalla macchina. Non si può annullare.</item>
+        <item quantity="many">Queste %1$d chat e i loro messaggi vengono eliminati dalla macchina. Non si può annullare.</item>
+        <item quantity="other">Queste %1$d chat e i loro messaggi vengono eliminati dalla macchina. Non si può annullare.</item>
+    </plurals>
+    <plurals name="si_fixes_staged">
+        <item quantity="one">%1$d correzione pronta per la tua revisione</item>
+        <item quantity="many">%1$d correzioni pronte per la tua revisione</item>
+        <item quantity="other">%1$d correzioni pronte per la tua revisione</item>
+    </plurals>
+    <plurals name="projects_delete_body">
+        <item quantity="one">Eliminare %1$d progetto dalla macchina? I suoi documenti e siti web vengono eliminati con esso; i video renderizzati restano. Non si può annullare.</item>
+        <item quantity="many">Eliminare questi %1$d progetti dalla macchina? I loro documenti e siti web vengono eliminati con essi; i video renderizzati restano. Non si può annullare.</item>
+        <item quantity="other">Eliminare questi %1$d progetti dalla macchina? I loro documenti e siti web vengono eliminati con essi; i video renderizzati restano. Non si può annullare.</item>
+    </plurals>
+    <plurals name="docs_delete_body">
+        <item quantity="one">Eliminare %1$d documento dalla macchina? Non si può annullare.</item>
+        <item quantity="many">Eliminare questi %1$d documenti dalla macchina? Non si può annullare.</item>
+        <item quantity="other">Eliminare questi %1$d documenti dalla macchina? Non si può annullare.</item>
+    </plurals>
     <string name="media_position">Posizione nel file</string>
     <string name="support_title">Sostieni Guaardvark</string>
     <string name="support_body">Guaardvark è open source ed è scritto da un solo sviluppatore. Una valutazione su Google Play o una stella su GitHub aiuta altre persone a trovarlo, e la pagina del progetto su GitHub elenca i modi per sostenere il lavoro.</string>

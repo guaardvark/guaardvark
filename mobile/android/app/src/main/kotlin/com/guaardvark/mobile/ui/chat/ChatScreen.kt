@@ -40,8 +40,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
@@ -92,6 +92,7 @@ import com.guaardvark.mobile.data.ChatRepository
 import com.guaardvark.mobile.data.ChatSessionEntity
 import com.guaardvark.mobile.data.MachineStore
 import com.guaardvark.mobile.data.SavedMachine
+import com.guaardvark.mobile.ui.common.pickable
 import com.guaardvark.mobile.i18n.tr
 import com.guaardvark.mobile.net.GxError
 import com.guaardvark.mobile.net.SocketState
@@ -116,6 +117,7 @@ import javax.inject.Inject
 class ChatsViewModel @Inject constructor(
     private val store: MachineStore,
     private val repo: ChatRepository,
+    private val archive: com.guaardvark.mobile.data.ChatArchive,
 ) : ViewModel() {
     val machine: StateFlow<SavedMachine?> = combine(store.machines, store.selectedId) { l, sel -> l.firstOrNull { it.id == sel } ?: l.firstOrNull() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -123,6 +125,11 @@ class ChatsViewModel @Inject constructor(
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val sessions: StateFlow<List<ChatSessionEntity>> = machine.flatMapLatest { m -> m?.let { repo.cachedSessions(it) } ?: emptyFlow() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** The sessions this phone archived on the current machine. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val archived: StateFlow<Set<String>> = machine.flatMapLatest { m -> m?.let { archive.archived(it.id) } ?: kotlinx.coroutines.flow.flowOf(emptySet()) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     private val _error = kotlinx.coroutines.flow.MutableStateFlow<GxError?>(null)
     val error: StateFlow<GxError?> = _error
@@ -144,53 +151,160 @@ class ChatsViewModel @Inject constructor(
         }.also { loading = it }
     }
 
-    fun delete(sessionId: String) = viewModelScope.launch {
+    fun setArchived(sessionIds: Collection<String>, archived: Boolean) {
+        val m = machine.value ?: return
+        archive.set(m.id, sessionIds, archived)
+    }
+
+    /** Deletes the chats and their messages on the machine; stops at the first refusal and shows it. */
+    fun delete(sessionIds: Collection<String>) = viewModelScope.launch {
         val m = machine.value ?: return@launch
-        try { repo.deleteSession(m, sessionId) } catch (e: GxError) { _error.value = e }
+        for (id in sessionIds) {
+            try { repo.deleteSession(m, id); archive.forget(m.id, listOf(id)) } catch (e: GxError) { _error.value = e; break }
+        }
     }
 }
+
+/** What the chat list can do; the screen is stateless for its tests. */
+data class ChatsActions(
+    val open: (String) -> Unit = {},
+    val refresh: () -> Unit = {},
+    val addKey: () -> Unit = {},
+    val archive: (Collection<String>, Boolean) -> Unit = { _, _ -> },
+    val delete: (Collection<String>) -> Unit = {},
+)
 
 /** The chat sessions on the current machine, newest first. */
 @Composable
 fun ChatsScreen(onOpen: (String) -> Unit, onAddKey: (String) -> Unit, vm: ChatsViewModel = hiltViewModel()) {
     val sessions by vm.sessions.collectAsStateWithLifecycle()
+    val archived by vm.archived.collectAsStateWithLifecycle()
     val error by vm.error.collectAsStateWithLifecycle()
     val machine by vm.machine.collectAsStateWithLifecycle()
     val pulling by vm.pulls.refreshing.collectAsStateWithLifecycle()
-    var confirmDelete by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(machine?.id) { vm.refresh() }
-    com.guaardvark.mobile.ui.common.RefreshBox(pulling, { vm.pull() }, Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize().testTag("chatSessions"), contentPadding = PaddingValues(bottom = 96.dp)) {
-            item {
-                when (val e = error) {
-                    null -> Unit
-                    is GxError.Refused -> RefusalNotice(e, { machine?.let { onAddKey(it.id) } }, Modifier.padding(16.dp))
-                    else -> Text(errorText(e), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
+    ChatsContent(
+        sessions, archived, error, pulling,
+        ChatsActions(
+            open = onOpen, refresh = { vm.pull() }, addKey = { machine?.let { onAddKey(it.id) } },
+            archive = vm::setArchived, delete = { vm.delete(it) },
+        ),
+    )
+}
+
+/**
+ * The chat list as the phone's own messaging apps have it: swipe a chat either way to archive it
+ * (Undo brings it back), press and hold to pick several, then Archive or Delete them from the bar.
+ * Archived chats are one tap away under Archived. Delete asks first and says it removes the
+ * messages from the machine.
+ */
+@Composable
+fun ChatsContent(
+    sessions: List<ChatSessionEntity>,
+    archived: Set<String>,
+    error: GxError?,
+    pulling: Boolean,
+    actions: ChatsActions,
+) {
+    var showArchived by rememberSaveable { mutableStateOf(false) }
+    var picked by rememberSaveable { mutableStateOf(emptySet<String>()) }
+    var confirmDelete by remember { mutableStateOf<Set<String>?>(null) }
+    // The chats the last swipe or Archive moved, for Undo.
+    var undo by remember { mutableStateOf<Pair<Set<String>, Boolean>?>(null) }
+    val shown = sessions.filter { (it.sessionId in archived) == showArchived }
+    // Picks that left the list (archived, deleted, another view) are dropped.
+    val livePicked = picked.intersect(shown.map { it.sessionId }.toSet())
+    fun toggle(id: String) { picked = if (id in livePicked) livePicked - id else livePicked + id }
+    fun move(ids: Set<String>) {
+        actions.archive(ids, !showArchived)
+        undo = ids to !showArchived
+        picked = emptySet()
+    }
+    androidx.activity.compose.BackHandler(enabled = livePicked.isNotEmpty()) { picked = emptySet() }
+    Column(Modifier.fillMaxSize()) {
+        if (livePicked.isNotEmpty()) {
+            com.guaardvark.mobile.ui.common.SelectionBar(
+                livePicked.size, onClose = { picked = emptySet() },
+                onSelectAll = { picked = shown.map { it.sessionId }.toSet() }.takeIf { livePicked.size < shown.size },
+            ) {
+                com.guaardvark.mobile.ui.common.SelectionAction(
+                    stringResource(if (showArchived) R.string.chat_unarchive else R.string.chat_archive), "archivePicked",
+                ) { move(livePicked) }
+                com.guaardvark.mobile.ui.common.SelectionAction(com.guaardvark.mobile.ui.common.deleteWord(), "deletePicked", danger = true) { confirmDelete = livePicked }
+            }
+        } else if (showArchived || archived.any { id -> sessions.any { it.sessionId == id } }) {
+            // Chats and Archived: shown once something is archived, so a first-time list stays plain.
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(!showArchived, { showArchived = false; picked = emptySet() }, label = { Text(tr("navigation.items.chat")) }, modifier = Modifier.testTag("chatsMain"))
+                FilterChip(showArchived, { showArchived = true; picked = emptySet() }, label = {
+                    Text(stringResource(R.string.chat_archived_count, sessions.count { it.sessionId in archived }))
+                }, modifier = Modifier.testTag("chatsArchived"))
+            }
+        }
+        Box(Modifier.weight(1f)) {
+            com.guaardvark.mobile.ui.common.RefreshBox(pulling, actions.refresh, Modifier.fillMaxSize()) {
+                LazyColumn(Modifier.fillMaxSize().testTag("chatSessions"), contentPadding = PaddingValues(bottom = 96.dp)) {
+                    item {
+                        when (error) {
+                            null -> Unit
+                            is GxError.Refused -> RefusalNotice(error, actions.addKey, Modifier.padding(16.dp))
+                            else -> Text(errorText(error), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
+                        }
+                    }
+                    if (showArchived && shown.isEmpty()) item {
+                        Text(stringResource(R.string.chat_archived_empty), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    items(shown, key = { it.sessionId }) { s ->
+                        com.guaardvark.mobile.ui.common.SwipeToArchive(showArchived, enabled = livePicked.isEmpty(), onSwipe = { move(setOf(s.sessionId)) }) {
+                            ListItem(
+                                headlineContent = { Text(plainPreview(s.preview).ifEmpty { s.sessionId.take(8) }, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                                supportingContent = { Text(plainPreview(s.responsePreview), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                modifier = Modifier.fillMaxWidth()
+                                    .pickable(s.sessionId in livePicked, livePicked.isNotEmpty(), onOpen = { actions.open(s.sessionId) }, onToggle = { toggle(s.sessionId) })
+                                    .testTag("chat-${s.sessionId}"),
+                                colors = if (s.sessionId in livePicked) androidx.compose.material3.ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                                else androidx.compose.material3.ListItemDefaults.colors(),
+                            )
+                        }
+                        HorizontalDivider()
+                    }
                 }
             }
-            items(sessions, key = { it.sessionId }) { s ->
-                ListItem(
-                    headlineContent = { Text(plainPreview(s.preview).ifEmpty { s.sessionId.take(8) }, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                    supportingContent = { Text(plainPreview(s.responsePreview), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    trailingContent = {
-                        IconButton(onClick = { confirmDelete = s.sessionId }) { Icon(Icons.Default.Delete, stringResource(R.string.chat_delete)) }
-                    },
-                    modifier = Modifier.clickable { onOpen(s.sessionId) },
-                )
-                HorizontalDivider()
+            undo?.let { (ids, toArchive) ->
+                androidx.compose.runtime.LaunchedEffect(ids, toArchive) { kotlinx.coroutines.delay(UNDO_MS); undo = null }
+                Row(
+                    Modifier.align(Alignment.BottomCenter).padding(12.dp).fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.inverseSurface, RoundedCornerShape(10.dp)).padding(start = 16.dp)
+                        .testTag("archiveUndoBar"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        androidx.compose.ui.res.pluralStringResource(if (toArchive) R.plurals.chats_archived else R.plurals.chats_unarchived, ids.size, ids.size),
+                        Modifier.weight(1f), color = MaterialTheme.colorScheme.inverseOnSurface,
+                    )
+                    TextButton(onClick = { actions.archive(ids, !toArchive); undo = null }, modifier = Modifier.testTag("archiveUndo")) {
+                        Text(tr("imageEdit.area.undo"), color = MaterialTheme.colorScheme.inversePrimary)
+                    }
+                }
             }
         }
     }
-    confirmDelete?.let { id ->
+    confirmDelete?.let { ids ->
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
-            title = { Text(stringResource(R.string.chat_delete)) },
-            text = { Text(stringResource(R.string.chat_delete_body)) },
-            confirmButton = { TextButton(onClick = { vm.delete(id); confirmDelete = null }) { Text(stringResource(R.string.chat_delete)) } },
+            title = { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.chats_delete_title, ids.size, ids.size)) },
+            text = { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.chats_delete_body, ids.size, ids.size)) },
+            confirmButton = {
+                TextButton(onClick = { actions.delete(ids); picked = emptySet(); confirmDelete = null }, modifier = Modifier.testTag("confirmDeleteChats")) {
+                    Text(com.guaardvark.mobile.ui.common.deleteWord(), color = MaterialTheme.colorScheme.error)
+                }
+            },
             dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(tr("common.cancel")) } },
         )
     }
 }
+
+private const val UNDO_MS = 5_000L
 
 /** Everything the conversation screen can ask for. */
 data class ChatActions(
@@ -441,7 +555,7 @@ fun ChatContent(state: ChatUiState, actions: ChatActions, voice: VoiceSlots? = n
                 items(state.attachments, key = { it.id }) { a ->
                     InputChip(selected = false, onClick = { actions.removeAttachment(a.id) },
                         label = { Text("${a.name} · ${a.byteLength / 1024} KB") },
-                        trailingIcon = { Icon(Icons.Default.Delete, tr("dialogs.shared.remove")) })
+                        trailingIcon = { Icon(Icons.Default.Close, tr("dialogs.shared.remove"), Modifier.size(18.dp)) })
                 }
             }
         }

@@ -393,7 +393,7 @@ fun ChatSection(state: MachineSettingsUi, vm: MachineSettingsViewModel, nav: Set
             Divider()
             Text(tr("settings.chatPanel.voiceChat"), style = MaterialTheme.typography.bodyLarge)
             Hint(stringResource(R.string.settings_voice_on_phone))
-            LinkRow(tr("navigation.items.voice-chat"), nav.openVoice)
+            LinkRow(tr("navigation.items.voice-mic"), nav.openVoice)
         }
         Cluster(tr("settings.chatPanel.retrieval"), tr("settings.chatPanel.retrievalHelp")) {
             state.data(P.RAG)?.let { d ->

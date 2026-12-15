@@ -344,6 +344,51 @@
     <string name="media_speed">속도</string>
     <string name="media_repeat">반복</string>
     <string name="media_sound">소리</string>
+    <string name="media_adjust">조정</string>
+    <string name="media_save">저장</string>
+    <string name="media_full_screen">전체 화면</string>
+    <string name="media_handoff_failed">머신에서 파일을 가져오지 못했습니다: %1$s</string>
+    <string name="tool_technical_details">기술 세부 정보</string>
+    <string name="select_item">선택</string>
+    <string name="select_all">모두 선택</string>
+    <string name="selection_done">선택 완료</string>
+    <string name="chat_archive">보관</string>
+    <string name="chat_unarchive">보관 해제</string>
+    <string name="chat_archived_count">보관됨 (%1$d)</string>
+    <string name="chat_archived_empty">보관한 채팅이 없습니다. 채팅을 밀어서 보관하세요. 머신에는 그대로 남습니다.</string>
+    <string name="jobs_open_place">%1$s 열기</string>
+    <string name="jobs_detail_trigger">시작한 이유</string>
+    <string name="si_trigger_scheduled">예약</string>
+    <string name="si_trigger_reactive">실패한 테스트</string>
+    <string name="si_trigger_directed">요청</string>
+    <string name="si_trigger_family">다른 머신에서 배운 내용</string>
+    <string name="si_nothing_to_fix">코드를 확인했으며 고칠 것이 없습니다.</string>
+    <string name="agent_step_run">이 단계 실행</string>
+    <string name="agent_step_stop">여기서 멈추기</string>
+    <string name="work_stop">중지</string>
+    <string name="work_keep_going">계속</string>
+    <string name="batch_stop_question">렌더링 중인 이 배치를 중지할까요?</string>
+    <plurals name="chats_archived">
+        <item quantity="other">채팅 %1$d개를 보관했습니다</item>
+    </plurals>
+    <plurals name="chats_unarchived">
+        <item quantity="other">채팅 %1$d개를 되돌렸습니다</item>
+    </plurals>
+    <plurals name="chats_delete_title">
+        <item quantity="other">채팅 %1$d개를 삭제할까요?</item>
+    </plurals>
+    <plurals name="chats_delete_body">
+        <item quantity="other">채팅 %1$d개와 메시지가 머신에서 삭제됩니다. 되돌릴 수 없습니다.</item>
+    </plurals>
+    <plurals name="si_fixes_staged">
+        <item quantity="other">검토할 수정 %1$d개를 준비했습니다</item>
+    </plurals>
+    <plurals name="projects_delete_body">
+        <item quantity="other">프로젝트 %1$d개를 머신에서 삭제할까요? 문서와 웹사이트도 함께 삭제되며, 렌더링된 동영상은 남습니다. 되돌릴 수 없습니다.</item>
+    </plurals>
+    <plurals name="docs_delete_body">
+        <item quantity="other">문서 %1$d개를 머신에서 삭제할까요? 되돌릴 수 없습니다.</item>
+    </plurals>
     <string name="media_position">재생 위치</string>
     <string name="support_title">Guaardvark 응원하기</string>
     <string name="support_body">Guaardvark는 오픈 소스이며 개발자 한 명이 만들고 있습니다. Google Play 평점이나 GitHub 별은 다른 사람들이 찾는 데 도움이 되고, GitHub의 프로젝트 페이지에 작업을 후원하는 방법이 나와 있습니다.</string>

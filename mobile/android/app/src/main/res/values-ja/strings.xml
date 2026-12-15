@@ -344,6 +344,51 @@
     <string name="media_speed">速度</string>
     <string name="media_repeat">リピート</string>
     <string name="media_sound">音声</string>
+    <string name="media_adjust">調整</string>
+    <string name="media_save">保存</string>
+    <string name="media_full_screen">全画面</string>
+    <string name="media_handoff_failed">マシンからファイルを取得できませんでした: %1$s</string>
+    <string name="tool_technical_details">技術的な詳細</string>
+    <string name="select_item">選択</string>
+    <string name="select_all">すべて選択</string>
+    <string name="selection_done">選択を終了</string>
+    <string name="chat_archive">アーカイブ</string>
+    <string name="chat_unarchive">アーカイブ解除</string>
+    <string name="chat_archived_count">アーカイブ (%1$d)</string>
+    <string name="chat_archived_empty">アーカイブしたチャットはありません。チャットをスワイプするとアーカイブされます。マシン上には残ります。</string>
+    <string name="jobs_open_place">%1$sを開く</string>
+    <string name="jobs_detail_trigger">開始のきっかけ</string>
+    <string name="si_trigger_scheduled">スケジュール</string>
+    <string name="si_trigger_reactive">失敗したテスト</string>
+    <string name="si_trigger_directed">依頼</string>
+    <string name="si_trigger_family">別のマシンからの学び</string>
+    <string name="si_nothing_to_fix">コードを確認しましたが、直すところはありませんでした。</string>
+    <string name="agent_step_run">このステップを実行</string>
+    <string name="agent_step_stop">ここで止める</string>
+    <string name="work_stop">停止</string>
+    <string name="work_keep_going">続ける</string>
+    <string name="batch_stop_question">レンダリング中のこのバッチを停止しますか?</string>
+    <plurals name="chats_archived">
+        <item quantity="other">%1$d 件のチャットをアーカイブしました</item>
+    </plurals>
+    <plurals name="chats_unarchived">
+        <item quantity="other">%1$d 件のチャットを戻しました</item>
+    </plurals>
+    <plurals name="chats_delete_title">
+        <item quantity="other">%1$d 件のチャットを削除しますか?</item>
+    </plurals>
+    <plurals name="chats_delete_body">
+        <item quantity="other">%1$d 件のチャットとそのメッセージがマシンから削除されます。元に戻せません。</item>
+    </plurals>
+    <plurals name="si_fixes_staged">
+        <item quantity="other">%1$d 件の修正を確認用に用意しました</item>
+    </plurals>
+    <plurals name="projects_delete_body">
+        <item quantity="other">%1$d 件のプロジェクトをマシンから削除しますか? ドキュメントとウェブサイトも削除されます。レンダリング済みの動画は残ります。元に戻せません。</item>
+    </plurals>
+    <plurals name="docs_delete_body">
+        <item quantity="other">%1$d 件のドキュメントをマシンから削除しますか? 元に戻せません。</item>
+    </plurals>
     <string name="media_position">再生位置</string>
     <string name="support_title">Guaardvark を応援する</string>
     <string name="support_body">Guaardvark はオープンソースで、ひとりの開発者が書いています。Google Play での評価や GitHub のスターがあると、他の人が見つけやすくなります。開発を支援する方法は、GitHub のプロジェクトページに載っています。</string>

@@ -114,10 +114,41 @@ data class JobsActions(
     val dismiss: (List<JobDto>) -> Unit = {},
     val undoDismiss: () -> Unit = {},
     val clearUndo: () -> Unit = {},
+    /** Opens the screen that shows what a job made or did ([jobPlace]). */
+    val open: (JobPlace) -> Unit = {},
 )
 
+/** Where the result of a job is seen. */
+enum class JobPlace(val navKey: String) {
+    MEDIA("navigation.items.media"),
+    SELF_IMPROVEMENT("navigation.items.self-improvement"),
+    AUTORESEARCH("navigation.items.autoresearch"),
+    MUSIC_VIDEO("navigation.items.music-video"),
+    FILM_CREW("navigation.items.film-crew"),
+    TRAINING("navigation.items.training"),
+    CAST("navigation.items.cast"),
+    OUTREACH("navigation.items.outreach"),
+}
+
+/** The screen that shows a job's result: its pictures and videos once done, or the tool's own page. */
+fun jobPlace(j: JobDto): JobPlace? {
+    val type = (j.metadata?.get("process_type") as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+    return when (j.kind) {
+        "self_improvement" -> JobPlace.SELF_IMPROVEMENT
+        "experiment" -> JobPlace.AUTORESEARCH
+        "music_video" -> JobPlace.MUSIC_VIDEO
+        "production" -> JobPlace.FILM_CREW
+        "training" -> JobPlace.TRAINING
+        "lora_train" -> JobPlace.CAST
+        "outreach" -> JobPlace.OUTREACH
+        "video_gen", "image_batch", "video_render" -> JobPlace.MEDIA.takeIf { j.status == "completed" }
+        "unified" -> JobPlace.MEDIA.takeIf { j.status == "completed" && type in setOf("image_generation", "image_batch", "video_render", "video_gen", "upscale") }
+        else -> null
+    }
+}
+
 @Composable
-fun JobsScreen(onAddKey: (String) -> Unit, showScopes: Boolean = true, vm: JobsViewModel = hiltViewModel()) {
+fun JobsScreen(onAddKey: (String) -> Unit, showScopes: Boolean = true, onOpen: (JobPlace) -> Unit = {}, vm: JobsViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val refreshing by vm.pulls.refreshing.collectAsStateWithLifecycle()
     // Coming back to the screen reads the list again; while it shows, open jobs keep being read.
@@ -134,6 +165,7 @@ fun JobsScreen(onAddKey: (String) -> Unit, showScopes: Boolean = true, vm: JobsV
         addKey = { state.machine?.let { onAddKey(it.id) } },
         cancelQueued = { vm.cancelQueued(it) }, sendQueuedAgain = { vm.sendQueuedAgain(it) }, dismissQueued = { vm.dismissQueued(it) },
         dismiss = { vm.dismiss(it) }, undoDismiss = { vm.undoDismiss() }, clearUndo = vm::clearUndo,
+        open = { place -> vm.select(null); onOpen(place) },
     ), showScopes, refreshing)
 }
 
@@ -420,64 +452,136 @@ private fun durationText(s: Double?): String? {
     }
 }
 
-/** JobsList's detail dialog: what the job is and how far it got, in words, and the actions the job allows. */
+/**
+ * A job opened from the list: its name, how it ended (or how far it is), what it did, and the one
+ * next step that fits (open its result, cancel, retry, follow). The machine's ids, model and times
+ * sit under Details with Copy details, for a bug report; they are not what a person reads first.
+ */
 @Composable
 private fun JobDetail(j: JobDto, actions: JobsActions) {
     val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
     val facts = jobFacts(j)
+    val place = jobPlace(j)
+    var more by rememberSaveable(j.id) { mutableStateOf(false) }
+    val plain = remember(j.label, j.metadata) { progressRowText(j) }
+    val name = plain?.title?.let { workTitle(it) } ?: plain?.let { processKindName(j.processType ?: j.kind) } ?: j.title
+    val elapsed = if (j.durationS == null && j.status == "running") {
+        machineTimeMs(j.startedAt)?.let { (System.currentTimeMillis() - it).coerceAtLeast(0) / 1000.0 }
+    } else null
+    val time = durationText(j.durationS ?: elapsed)
+    val at = machineTimeMs(j.finishedAt ?: j.startedAt)?.let { localShortTime(j.finishedAt ?: j.startedAt!!) }
+    // Everything a bug report wants, in one place, as the machine sent it.
     val fields = buildList {
-        add(tr("jobs.list.label") to j.label.ifEmpty { j.id })
         add(tr("jobs.list.kind") to jobKindName(j))
         add(tr("jobs.list.status") to tr("jobs.status.${j.status}").replaceFirstChar { it.titlecase() })
-        j.progress?.let { add(tr("jobs.list.progress") to "${it.toInt()}%") }
-        facts.total?.let { total ->
-            val done = stringResource(R.string.jobs_detail_items_done, facts.done ?: 0, total)
-            val failed = facts.failed?.let { stringResource(R.string.jobs_detail_items_failed, it) }
-            add(stringResource(R.string.jobs_detail_items) to listOfNotNull(done, failed).joinToString(" · "))
-        }
-        facts.stage?.let { add(stringResource(R.string.jobs_detail_stage) to it.replace('_', ' ').replaceFirstChar { c -> c.titlecase() }) }
-        facts.queuePosition?.let { add(stringResource(R.string.jobs_detail_place_in_line) to it.toString()) }
-        facts.waitReason?.let { add(tr("jobs.queue.waitingForGpu") to it) }
         facts.model?.let { add(tr("jobs.jobEditor.model") to it) }
+        siTrigger(j)?.let { add(stringResource(R.string.jobs_detail_trigger) to it) }
         j.startedAt?.let { add(tr("jobs.list.started") to localTime(it)) }
         j.finishedAt?.let { add(tr("jobs.list.finished") to localTime(it)) }
-        val elapsed = if (j.durationS == null && j.status == "running") {
-            machineTimeMs(j.startedAt)?.let { (System.currentTimeMillis() - it).coerceAtLeast(0) / 1000.0 }
-        } else null
         durationText(j.durationS)?.let { add(tr("jobs.list.duration") to it) }
-            ?: durationText(elapsed)?.let { add(stringResource(R.string.jobs_detail_elapsed) to it) }
         add(tr("jobs.detail.id") to j.id)
     }
     val errorLabel = tr("jobs.detail.error")
+    val labelWord = tr("jobs.list.label")
     AlertDialog(
         onDismissRequest = { actions.select(null) },
-        title = { Text(tr("jobs.detail.title")) },
+        title = { Text(name, maxLines = 3, overflow = TextOverflow.Ellipsis) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()).testTag("jobDetail"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SelectionContainer {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        fields.forEach { (label, value) -> Field(label, value) }
-                        j.errorMessage?.let { Text(errorLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error); Text(it) }
-                    }
+            Column(Modifier.verticalScroll(rememberScrollState()).testTag("jobDetail"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatusMark(j.status)
+                    Text(
+                        listOfNotNull(tr("jobs.status.${j.status}").replaceFirstChar { it.titlecase() }, time, at).joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("jobOutcome"),
+                    )
                 }
+                // How far it is, while it runs.
+                if (j.status !in JobKinds.TERMINAL) {
+                    j.progress?.let { LinearProgressIndicator({ (it / 100.0).toFloat() }, Modifier.fillMaxWidth()) }
+                    plain?.let { plainDetail(it) }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                    facts.stage?.let { Text(it.replace('_', ' ').replaceFirstChar { c -> c.titlecase() }, style = MaterialTheme.typography.bodyMedium) }
+                    facts.queuePosition?.let { Text(stringResource(R.string.jobs_detail_place_in_line) + ": " + it, style = MaterialTheme.typography.bodyMedium) }
+                    facts.waitReason?.let { Text(tr("jobs.queue.waitingForGpu") + ": " + it, style = MaterialTheme.typography.bodyMedium) }
+                }
+                // What it did.
+                facts.total?.let { total ->
+                    val done = stringResource(R.string.jobs_detail_items_done, facts.done ?: 0, total)
+                    val failed = facts.failed?.let { stringResource(R.string.jobs_detail_items_failed, it) }
+                    Text(listOfNotNull(done, failed).joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+                }
+                SelfImprovementOutcome(j)
+                j.errorMessage?.takeIf { it.isNotBlank() }?.let { ErrorLines(it, j.status == "failed") }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (j.cancellable) Button(onClick = { actions.cancel(j) }, modifier = Modifier.testTag("cancelJob")) { Text(tr("jobs.list.cancelJob")) }
                     if (canRetry(j)) OutlinedButton(onClick = { actions.retry(j) }) { Text(tr("videoGenerator.progress.retryBatch")) }
                     if (canFollow(j)) OutlinedButton(onClick = { actions.follow(j) }) { Text(stringResource(R.string.jobs_follow)) }
-                    if (j.status in JobKinds.TERMINAL) OutlinedButton(onClick = { actions.dismiss(listOf(j)) }) { Text(tr("common.dismiss")) }
                 }
-                if (canFollow(j)) Text(stringResource(R.string.jobs_follow_help), style = MaterialTheme.typography.bodySmall)
-                // The copy carries the machine's metadata as sent, for a bug report or a question about the job.
-                TextButton(onClick = {
-                    val text = (fields.map { (label, value) -> "$label: $value" } +
-                        listOfNotNull(j.errorMessage?.let { "$errorLabel: $it" }, j.metadata?.takeIf { it.isNotEmpty() }?.let { "metadata: $it" }))
-                        .joinToString("\n")
-                    (context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)?.setPrimaryClip(ClipData.newPlainText("job", text))
-                }, modifier = Modifier.testTag("copyJob")) { Text(stringResource(R.string.jobs_detail_copy)) }
+                if (canFollow(j)) Text(stringResource(R.string.jobs_follow_help), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                Text(
+                    (if (more) "▾ " else "▸ ") + stringResource(R.string.media_details),
+                    style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant,
+                    modifier = Modifier.clickable { more = !more }.padding(vertical = 6.dp).testTag("jobMore"),
+                )
+                if (more) {
+                    SelectionContainer {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { fields.forEach { (label, value) -> Field(label, value) } }
+                    }
+                    // The copy carries the machine's metadata as sent, for a bug report or a question about the job.
+                    TextButton(onClick = {
+                        val text = (listOf(labelWord + ": " + j.label.ifEmpty { j.id }) + fields.map { (label, value) -> "$label: $value" } +
+                            listOfNotNull(j.errorMessage?.let { "$errorLabel: $it" }, j.metadata?.takeIf { it.isNotEmpty() }?.let { "metadata: $it" }))
+                            .joinToString("\n")
+                        (context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)?.setPrimaryClip(ClipData.newPlainText("job", text))
+                    }, modifier = Modifier.testTag("copyJob")) { Text(stringResource(R.string.jobs_detail_copy)) }
+                }
             }
         },
-        confirmButton = { TextButton(onClick = { actions.select(null) }) { Text(tr("dialogs.shared.close")) } },
+        confirmButton = {
+            if (place != null) {
+                Button(onClick = { actions.open(place) }, modifier = Modifier.testTag("openJobPlace")) {
+                    Text(stringResource(R.string.jobs_open_place, tr(place.navKey)))
+                }
+            } else TextButton(onClick = { actions.select(null) }) { Text(tr("dialogs.shared.close")) }
+        },
+        dismissButton = if (place != null) {
+            { TextButton(onClick = { actions.select(null) }) { Text(tr("dialogs.shared.close")) } }
+        } else null,
     )
+}
+
+/** Why a self-improvement run ran, in words; null for other jobs. */
+@Composable
+private fun siTrigger(j: JobDto): String? {
+    if (j.kind != "self_improvement") return null
+    return when ((j.metadata?.get("trigger") as? JsonPrimitive)?.contentOrNull) {
+        "scheduled" -> stringResource(R.string.si_trigger_scheduled)
+        "reactive" -> stringResource(R.string.si_trigger_reactive)
+        "directed" -> stringResource(R.string.si_trigger_directed)
+        "family_learning" -> stringResource(R.string.si_trigger_family)
+        null -> null
+        else -> (j.metadata?.get("trigger") as? JsonPrimitive)?.contentOrNull
+    }
+}
+
+/**
+ * A self-improvement run's result: the fixes it staged for review and the files they touch, or
+ * that it found nothing to fix. A machine from before the run record carried these says nothing.
+ */
+@Composable
+private fun SelfImprovementOutcome(j: JobDto) {
+    if (j.kind != "self_improvement" || j.status != "completed") return
+    val m = j.metadata ?: return
+    val staged = (m["fixes_staged"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: return
+    val files = (m["changed_files"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
+    Column(Modifier.testTag("siOutcome"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            if (staged == 0) stringResource(R.string.si_nothing_to_fix)
+            else androidx.compose.ui.res.pluralStringResource(R.plurals.si_fixes_staged, staged, staged),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        files.take(5).forEach { Text(it.substringAfterLast('/'), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    }
 }
 
 @Composable

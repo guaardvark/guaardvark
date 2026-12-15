@@ -51,7 +51,7 @@ class GalleryScreenTest {
         rule.onNodeWithTag("viewerSave").performClick()
         // A picture with a prompt offers the ways to share it; the plain one is first.
         rule.onNodeWithTag("viewerShare").performClick()
-        rule.onNodeWithText("Share").performClick()
+        rule.onNodeWithTag("shareFile").performClick()
         assertEquals(12, saved)
         assertEquals(12, shared)
     }

@@ -14,7 +14,7 @@ same home network (Wi-Fi or wired). Away from home the app cannot reach the mach
 | Machines: add, list, switch, status (answers, latency, version, API key accepted, protected actions allowed, GPU) | Native |
 | The API key for each machine: add, replace, remove | Native |
 | App settings: theme, colours, language | Native |
-| Chat: sessions, history, new chat, model picker, streaming replies, stop, tool calls and approval cards, plan cards and `/plan`, pictures and documents as attachments, agent screenshots | Native |
+| Chat: sessions (swipe to archive on this phone, press and hold to pick several and archive or delete them), history, new chat, model picker, streaming replies, stop, tool cards in plain words (raw parameters under Technical details) and approval cards, plan cards and `/plan`, pictures and documents as attachments, agent screenshots, pictures, videos and sounds in replies with the Media page's player and actions | Native |
 | Approvals: publishes, outreach drafts, held code changes, always-approved chat tools | Native |
 | Connections: publishing accounts, AI providers and MCP servers (add with OAuth, edit, test, remove), publishing on or off, public uploads and post without approval, the environment's credentials | Native |
 | System Dashboard: service health, self-test, the service restart, progress jobs with stuck-job cleanup and entity indexing, failed tasks, the backend log, the Family Network | Native (the self-improvement log opens the native Self-Improvement screen; diagnostics and retrieval debug open the web UI) |
@@ -32,7 +32,7 @@ same home network (Wi-Fi or wired). Away from home the app cannot reach the mach
 | WordPress sites: register, edit, test the connection, delete | Native |
 | WordPress pages: pull, filter, process one or the queue, original and improved title, content, excerpt and SEO side by side | Native |
 | Websites: list, add, edit (with the WordPress connection), delete, crawl, Google indexing (status, sync and submit, daily drip, submission log), crawled pages | Native (Schedule task opens the web UI) |
-| Media: every picture, video and sound on the machine, playback, save to the phone, share | Native |
+| Media: every picture, video and sound on the machine, playback, save to the phone, share; under every item, here and in Chat and on Home, the same actions: Adjust (its create screen with the prompt filled in), Retry (the same prompt again), Save, Share | Native |
 | Self-Improvement: the switches and the codebase lock, the self-check with live progress and Cancel, pending fixes (review, approve, reject, apply with the screen lock, the bulk actions), the changes Guaardvark made to itself with Revert, recent runs, code keeps | Native |
 | Autoresearch: the overnight research run (mode, budget, start, stop, live progress), eval pairs, its settings and reset, runs with their report and ledger, promotions with activate and revert, experiments, code keeps | Native |
 | System Map: the module map drawn for a phone (sections, overlays, search, pinch and pan), a module's detail and query, findings with plan fix, dispatch and dismiss, the code search index, rebuild, live tool activity | Native |

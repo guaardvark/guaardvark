@@ -240,11 +240,20 @@ private fun RunRow(run: SiRunDto, open: Boolean, onToggle: () -> Unit) {
             }
             if (run.changes.isNotEmpty()) {
                 Text(tr("selfImprovement.runs.changesMade") + ":", style = MaterialTheme.typography.labelMedium)
-                MonoBlock(pretty(run.changesMade), maxHeight = 200.dp)
+                run.changes.take(10).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
             }
-            run.testResultsBefore?.let {
-                Text(tr("selfImprovement.runs.testResults") + ":", style = MaterialTheme.typography.labelMedium)
-                MonoBlock(pretty(it), maxHeight = 150.dp)
+            // The run record as the machine keeps it, for a bug report; read as words above.
+            if (run.changesMade != null || run.testResultsBefore != null) {
+                var raw by remember(run.id) { mutableStateOf(false) }
+                Text(
+                    (if (raw) "▾ " else "▸ ") + stringResource(R.string.tool_technical_details),
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clickable { raw = !raw }.padding(vertical = 6.dp).testTag("runTechnical"),
+                )
+                if (raw) {
+                    run.changesMade?.let { Text(tr("selfImprovement.runs.changesMade") + ":", style = MaterialTheme.typography.labelMedium); MonoBlock(pretty(it), maxHeight = 200.dp) }
+                    run.testResultsBefore?.let { Text(tr("selfImprovement.runs.testResults") + ":", style = MaterialTheme.typography.labelMedium); MonoBlock(pretty(it), maxHeight = 150.dp) }
+                }
             }
         }
         HorizontalDivider()

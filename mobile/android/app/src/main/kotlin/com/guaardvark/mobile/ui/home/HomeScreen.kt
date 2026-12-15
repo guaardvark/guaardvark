@@ -74,6 +74,9 @@ import com.guaardvark.mobile.net.GxError
 import com.guaardvark.mobile.net.JobDto
 import com.guaardvark.mobile.net.kindOf
 import com.guaardvark.mobile.net.thumbnailPath
+import com.guaardvark.mobile.net.downloadPath
+import com.guaardvark.mobile.ui.gallery.MediaActionBar
+import com.guaardvark.mobile.ui.gallery.rememberMediaActions
 import com.guaardvark.mobile.ui.jobs.jobKindName
 import com.guaardvark.mobile.jobs.TERMINAL_PROCESS_STATUSES
 import com.guaardvark.mobile.jobs.parseProgressEvent
@@ -418,8 +421,8 @@ private fun Message(title: String, body: String, icon: androidx.compose.ui.graph
 @Composable
 private fun Post(title: String, at: Long?, now: Long, onClick: () -> Unit, modifier: Modifier = Modifier, body: @Composable () -> Unit) {
     Row(modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp)) {
-        GxLogo(38.dp)
-        Spacer(Modifier.width(10.dp))
+        GxLogo(18.dp, Modifier.padding(top = 1.dp))
+        Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
@@ -478,6 +481,8 @@ private fun MadePost(item: FeedItem.Made, now: Long, onClick: () -> Unit) {
                 }
             }
         }
+        // The same actions as under media in Chat and in the Media viewer.
+        MediaActionBar(rememberMediaActions(kind, f.intId?.let { downloadPath(it) }, f.filename, f.prompt))
     }
 }
 

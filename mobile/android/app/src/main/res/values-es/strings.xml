@@ -356,6 +356,65 @@
     <string name="media_speed">Velocidad</string>
     <string name="media_repeat">Repetir</string>
     <string name="media_sound">Sonido</string>
+    <string name="media_adjust">Ajustar</string>
+    <string name="media_save">Guardar</string>
+    <string name="media_full_screen">Pantalla completa</string>
+    <string name="media_handoff_failed">No se pudo obtener el archivo del equipo: %1$s</string>
+    <string name="tool_technical_details">Detalles técnicos</string>
+    <string name="select_item">Seleccionar</string>
+    <string name="select_all">Seleccionar todo</string>
+    <string name="selection_done">Terminar selección</string>
+    <string name="chat_archive">Archivar</string>
+    <string name="chat_unarchive">Desarchivar</string>
+    <string name="chat_archived_count">Archivados (%1$d)</string>
+    <string name="chat_archived_empty">No hay chats archivados. Desliza un chat para archivarlo; sigue en el equipo.</string>
+    <string name="jobs_open_place">Abrir %1$s</string>
+    <string name="jobs_detail_trigger">Iniciado por</string>
+    <string name="si_trigger_scheduled">La programación</string>
+    <string name="si_trigger_reactive">Una prueba que falla</string>
+    <string name="si_trigger_directed">Una petición</string>
+    <string name="si_trigger_family">Una lección de otro equipo</string>
+    <string name="si_nothing_to_fix">Revisó el código y no encontró nada que arreglar.</string>
+    <string name="agent_step_run">Ejecutar este paso</string>
+    <string name="agent_step_stop">Parar aquí</string>
+    <string name="work_stop">Detener</string>
+    <string name="work_keep_going">Seguir</string>
+    <string name="batch_stop_question">¿Detener este lote mientras se renderiza?</string>
+    <plurals name="chats_archived">
+        <item quantity="one">%1$d chat archivado</item>
+        <item quantity="many">%1$d chats archivados</item>
+        <item quantity="other">%1$d chats archivados</item>
+    </plurals>
+    <plurals name="chats_unarchived">
+        <item quantity="one">%1$d chat restaurado</item>
+        <item quantity="many">%1$d chats restaurados</item>
+        <item quantity="other">%1$d chats restaurados</item>
+    </plurals>
+    <plurals name="chats_delete_title">
+        <item quantity="one">¿Eliminar %1$d chat?</item>
+        <item quantity="many">¿Eliminar %1$d chats?</item>
+        <item quantity="other">¿Eliminar %1$d chats?</item>
+    </plurals>
+    <plurals name="chats_delete_body">
+        <item quantity="one">El chat y sus mensajes se eliminan del equipo. No se puede deshacer.</item>
+        <item quantity="many">Estos %1$d chats y sus mensajes se eliminan del equipo. No se puede deshacer.</item>
+        <item quantity="other">Estos %1$d chats y sus mensajes se eliminan del equipo. No se puede deshacer.</item>
+    </plurals>
+    <plurals name="si_fixes_staged">
+        <item quantity="one">%1$d corrección preparada para tu revisión</item>
+        <item quantity="many">%1$d correcciones preparadas para tu revisión</item>
+        <item quantity="other">%1$d correcciones preparadas para tu revisión</item>
+    </plurals>
+    <plurals name="projects_delete_body">
+        <item quantity="one">¿Eliminar %1$d proyecto del equipo? Sus documentos y sitios web se eliminan con él; los videos renderizados se conservan. No se puede deshacer.</item>
+        <item quantity="many">¿Eliminar estos %1$d proyectos del equipo? Sus documentos y sitios web se eliminan con ellos; los videos renderizados se conservan. No se puede deshacer.</item>
+        <item quantity="other">¿Eliminar estos %1$d proyectos del equipo? Sus documentos y sitios web se eliminan con ellos; los videos renderizados se conservan. No se puede deshacer.</item>
+    </plurals>
+    <plurals name="docs_delete_body">
+        <item quantity="one">¿Eliminar %1$d documento del equipo? No se puede deshacer.</item>
+        <item quantity="many">¿Eliminar estos %1$d documentos del equipo? No se puede deshacer.</item>
+        <item quantity="other">¿Eliminar estos %1$d documentos del equipo? No se puede deshacer.</item>
+    </plurals>
     <string name="media_position">Posición en el archivo</string>
     <string name="support_title">Apoya a Guaardvark</string>
     <string name="support_body">Guaardvark es de código abierto y lo escribe un solo desarrollador. Una valoración en Google Play o una estrella en GitHub ayuda a que otras personas lo encuentren, y la página del proyecto en GitHub indica las formas de apoyar el trabajo.</string>

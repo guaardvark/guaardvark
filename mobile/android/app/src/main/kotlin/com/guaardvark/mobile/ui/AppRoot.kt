@@ -152,12 +152,22 @@ object Routes {
     const val CAST = "cast"
     const val VIDEO_EDITOR = "video-editor"
     const val VIDEO_TEXT = "video-text"
-    const val CREATE_IMAGE = "create/image"
-    const val CREATE_VIDEO = "create/video?image={image}&name={name}"
-    const val CREATE_SOUND = "create/sound"
+    const val CREATE_IMAGE = "create/image?prompt={prompt}&go={go}"
+    const val CREATE_VIDEO = "create/video?image={image}&name={name}&prompt={prompt}&go={go}"
+    const val CREATE_SOUND = "create/sound?prompt={prompt}"
     const val CREATE_UPSCALE = "create/upscale?doc={doc}&name={name}"
     /** Make a video from a Media picture: that document is the start frame. */
     fun createVideo(imageDoc: Int, name: String) = "create/video?image=$imageDoc&name=" + android.net.Uri.encode(name)
+
+    /** A create screen opened from a finished item: the prompt in its box, and with [go] sent at once. */
+    fun remake(kind: String, prompt: String, go: Boolean): String {
+        val q = "prompt=" + android.net.Uri.encode(prompt) + if (go) "&go=true" else ""
+        return when (kind) {
+            "video" -> "create/video?$q"
+            "audio" -> "create/sound?prompt=" + android.net.Uri.encode(prompt)
+            else -> "create/image?$q"
+        }
+    }
     fun upscale(doc: Int, name: String) = "create/upscale?doc=$doc&name=" + android.net.Uri.encode(name)
     fun project(id: Int) = "project/$id"
     fun jobs(scope: String) = "jobs/$scope"
@@ -351,6 +361,10 @@ fun AppRoot(
             Box(Modifier.padding(padding).fillMaxSize()) {
                 androidx.compose.runtime.CompositionLocalProvider(
                     com.guaardvark.mobile.ui.create.LocalFocusPromptOnce provides { focusPrompt.value.also { focusPrompt.value = false } },
+                    // Adjust and Retry under any finished picture, video or sound open its create screen in Studio.
+                    com.guaardvark.mobile.ui.gallery.LocalRemake provides com.guaardvark.mobile.ui.gallery.Remake { kind, prompt, go ->
+                        openStudio(if (kind == "video") "video-gen" else if (kind == "audio") "audio" else "image-gen", Routes.remake(kind, prompt, go))
+                    },
                 ) {
                     AppNavHost(
                         nav,
@@ -532,7 +546,18 @@ private fun AppNavHost(
             ChatScreen(onAddKey = { nav.navigate(Routes.machine(it)) }, voiceMode = true)
         }
         composable(Routes.JOBS, arguments = listOf(navArgument("scope") { type = NavType.StringType })) {
-            JobsScreen(onAddKey = { nav.navigate(Routes.machine(it)) }, showScopes = false)
+            JobsScreen(onAddKey = { nav.navigate(Routes.machine(it)) }, showScopes = false, onOpen = { place ->
+                when (place) {
+                    com.guaardvark.mobile.ui.jobs.JobPlace.MEDIA -> showWorkspace(Workspaces.LIBRARY, "media")
+                    com.guaardvark.mobile.ui.jobs.JobPlace.SELF_IMPROVEMENT -> nav.navigate(Routes.SELF_IMPROVEMENT)
+                    com.guaardvark.mobile.ui.jobs.JobPlace.AUTORESEARCH -> nav.navigate(Routes.AUTORESEARCH)
+                    com.guaardvark.mobile.ui.jobs.JobPlace.MUSIC_VIDEO -> nav.navigate(Routes.MUSIC_VIDEO)
+                    com.guaardvark.mobile.ui.jobs.JobPlace.FILM_CREW -> nav.navigate(Routes.FILM_CREW)
+                    com.guaardvark.mobile.ui.jobs.JobPlace.TRAINING -> nav.navigate(Routes.TRAINING)
+                    com.guaardvark.mobile.ui.jobs.JobPlace.CAST -> nav.navigate(Routes.CAST)
+                    com.guaardvark.mobile.ui.jobs.JobPlace.OUTREACH -> nav.navigate(Routes.OUTREACH)
+                }
+            })
         }
         composable(Routes.DOCUMENTS) {
             DocumentsScreen(onAddKey = { nav.navigate(Routes.machine(it)) }, onOpenWeb = { nav.navigate(Routes.web("files")) })
@@ -555,15 +580,19 @@ private fun AppNavHost(
                 onMakeVideo = { id, name -> openStudio("video-gen", Routes.createVideo(id, name)) },
             )
         }
-        composable(Routes.CREATE_IMAGE) { ImageCreateScreen(createNav) }
+        val remakeArgs = listOf(
+            navArgument("prompt") { type = NavType.StringType; nullable = true; defaultValue = null },
+            navArgument("go") { type = NavType.StringType; nullable = true; defaultValue = null },
+        )
+        composable(Routes.CREATE_IMAGE, arguments = remakeArgs) { ImageCreateScreen(createNav) }
         composable(
             Routes.CREATE_VIDEO,
             arguments = listOf(
                 navArgument("image") { type = NavType.StringType; nullable = true; defaultValue = null },
                 navArgument("name") { type = NavType.StringType; nullable = true; defaultValue = null },
-            ),
+            ) + remakeArgs,
         ) { VideoCreateScreen(createNav) }
-        composable(Routes.CREATE_SOUND) { SoundCreateScreen(createNav) }
+        composable(Routes.CREATE_SOUND, arguments = remakeArgs.take(1)) { SoundCreateScreen(createNav) }
         composable(
             Routes.CREATE_UPSCALE,
             arguments = listOf(

@@ -196,13 +196,13 @@ private fun PublishCard(p: PublishDto, state: ApprovalsState, actions: ApprovalA
             Text("${state.connectionName(p)} · ${platformName(p.platform)}", style = MaterialTheme.typography.labelLarge)
             p.title?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
             Text(p.body ?: tr("approvals.noText"), style = MaterialTheme.typography.bodyMedium)
-            p.scheduledAt?.let { Text(tr("approvals.publishes.scheduledAt", "when" to it), style = MaterialTheme.typography.labelSmall) }
+            p.scheduledAt?.let { Text(tr("approvals.publishes.scheduledAt", "when" to localTime(it)), style = MaterialTheme.typography.labelSmall) }
             if (p.aiDisclosure) Text(tr("approvals.publishes.aiLabel"), style = MaterialTheme.typography.labelSmall)
             if (p.mediaRefs.isNotEmpty()) Text(tr("approvals.publishes.mediaItems", "count" to p.mediaRefs.size), style = MaterialTheme.typography.labelSmall)
             p.requestedBy?.let { Text(tr("approvals.publishes.requestedBy", "source" to it, "when" to (p.createdAt?.let(::localTime) ?: "")), style = MaterialTheme.typography.labelSmall) }
             HorizontalDivider()
             Text(
-                if (p.scheduledAt != null) tr("approvals.publishes.approveSchedules", "when" to p.scheduledAt, "account" to state.connectionName(p))
+                if (p.scheduledAt != null) tr("approvals.publishes.approveSchedules", "when" to localTime(p.scheduledAt.orEmpty()), "account" to state.connectionName(p))
                 else tr("approvals.publishes.approveSends", "account" to state.connectionName(p)),
                 style = MaterialTheme.typography.bodySmall,
             )

@@ -350,6 +350,58 @@
     <string name="media_speed">Geschwindigkeit</string>
     <string name="media_repeat">Wiederholen</string>
     <string name="media_sound">Ton</string>
+    <string name="media_adjust">Anpassen</string>
+    <string name="media_save">Speichern</string>
+    <string name="media_full_screen">Vollbild</string>
+    <string name="media_handoff_failed">Die Datei kam nicht vom Rechner: %1$s</string>
+    <string name="tool_technical_details">Technische Details</string>
+    <string name="select_item">Auswählen</string>
+    <string name="select_all">Alle auswählen</string>
+    <string name="selection_done">Auswahl beenden</string>
+    <string name="chat_archive">Archivieren</string>
+    <string name="chat_unarchive">Zurückholen</string>
+    <string name="chat_archived_count">Archiviert (%1$d)</string>
+    <string name="chat_archived_empty">Keine archivierten Chats. Wische einen Chat zur Seite, um ihn zu archivieren; er bleibt auf dem Rechner.</string>
+    <string name="jobs_open_place">%1$s öffnen</string>
+    <string name="jobs_detail_trigger">Ausgelöst durch</string>
+    <string name="si_trigger_scheduled">Den Zeitplan</string>
+    <string name="si_trigger_reactive">Einen fehlschlagenden Test</string>
+    <string name="si_trigger_directed">Eine Anfrage</string>
+    <string name="si_trigger_family">Eine Lektion von einem anderen Rechner</string>
+    <string name="si_nothing_to_fix">Code geprüft, nichts zu beheben.</string>
+    <string name="agent_step_run">Diesen Schritt ausführen</string>
+    <string name="agent_step_stop">Hier anhalten</string>
+    <string name="work_stop">Anhalten</string>
+    <string name="work_keep_going">Weiterlaufen lassen</string>
+    <string name="batch_stop_question">Diesen Stapel während des Renderns anhalten?</string>
+    <plurals name="chats_archived">
+        <item quantity="one">%1$d Chat archiviert</item>
+        <item quantity="other">%1$d Chats archiviert</item>
+    </plurals>
+    <plurals name="chats_unarchived">
+        <item quantity="one">%1$d Chat zurückgeholt</item>
+        <item quantity="other">%1$d Chats zurückgeholt</item>
+    </plurals>
+    <plurals name="chats_delete_title">
+        <item quantity="one">%1$d Chat löschen?</item>
+        <item quantity="other">%1$d Chats löschen?</item>
+    </plurals>
+    <plurals name="chats_delete_body">
+        <item quantity="one">Der Chat und seine Nachrichten werden vom Rechner gelöscht. Das lässt sich nicht rückgängig machen.</item>
+        <item quantity="other">Diese %1$d Chats und ihre Nachrichten werden vom Rechner gelöscht. Das lässt sich nicht rückgängig machen.</item>
+    </plurals>
+    <plurals name="si_fixes_staged">
+        <item quantity="one">%1$d Korrektur zur Prüfung bereitgestellt</item>
+        <item quantity="other">%1$d Korrekturen zur Prüfung bereitgestellt</item>
+    </plurals>
+    <plurals name="projects_delete_body">
+        <item quantity="one">%1$d Projekt vom Rechner löschen? Seine Dokumente und Websites werden mitgelöscht; gerenderte Videos bleiben. Das lässt sich nicht rückgängig machen.</item>
+        <item quantity="other">Diese %1$d Projekte vom Rechner löschen? Ihre Dokumente und Websites werden mitgelöscht; gerenderte Videos bleiben. Das lässt sich nicht rückgängig machen.</item>
+    </plurals>
+    <plurals name="docs_delete_body">
+        <item quantity="one">%1$d Dokument vom Rechner löschen? Das lässt sich nicht rückgängig machen.</item>
+        <item quantity="other">Diese %1$d Dokumente vom Rechner löschen? Das lässt sich nicht rückgängig machen.</item>
+    </plurals>
     <string name="media_position">Stelle in der Datei</string>
     <string name="support_title">Guaardvark unterstützen</string>
     <string name="support_body">Guaardvark ist Open Source und wird von einem einzelnen Entwickler geschrieben. Eine Bewertung bei Google Play oder ein Stern auf GitHub hilft anderen, es zu finden, und die Projektseite auf GitHub nennt die Wege, die Arbeit zu unterstützen.</string>

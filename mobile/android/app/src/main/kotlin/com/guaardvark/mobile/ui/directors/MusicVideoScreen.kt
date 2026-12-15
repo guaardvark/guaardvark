@@ -422,8 +422,8 @@ private fun MusicVideoDetail(state: MusicVideoUiState, actions: MusicVideoAction
         AlertDialog(
             onDismissRequest = { confirmCancel = false },
             text = { Text(if (vv.currentStage == "analyzing") tr("musicVideo.page.cancelAnalysisConfirm") else tr("musicVideo.page.cancelGenerationConfirm")) },
-            confirmButton = { TextButton(onClick = { confirmCancel = false; actions.cancel() }, modifier = Modifier.testTag("confirmCancel")) { Text(stringResource(android.R.string.ok)) } },
-            dismissButton = { TextButton(onClick = { confirmCancel = false }) { Text(stringResource(android.R.string.cancel)) } },
+            confirmButton = { TextButton(onClick = { confirmCancel = false; actions.cancel() }, modifier = Modifier.testTag("confirmCancel")) { Text(stringResource(R.string.work_stop), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { confirmCancel = false }) { Text(stringResource(R.string.work_keep_going)) } },
         )
     }
     if (confirmRevise) {

@@ -362,6 +362,72 @@
     <string name="media_speed">Szybkość</string>
     <string name="media_repeat">Powtarzaj</string>
     <string name="media_sound">Dźwięk</string>
+    <string name="media_adjust">Dostosuj</string>
+    <string name="media_save">Zapisz</string>
+    <string name="media_full_screen">Pełny ekran</string>
+    <string name="media_handoff_failed">Nie udało się pobrać pliku z maszyny: %1$s</string>
+    <string name="tool_technical_details">Szczegóły techniczne</string>
+    <string name="select_item">Zaznacz</string>
+    <string name="select_all">Zaznacz wszystko</string>
+    <string name="selection_done">Zakończ zaznaczanie</string>
+    <string name="chat_archive">Archiwizuj</string>
+    <string name="chat_unarchive">Przywróć</string>
+    <string name="chat_archived_count">Zarchiwizowane (%1$d)</string>
+    <string name="chat_archived_empty">Brak zarchiwizowanych czatów. Przesuń czat, aby go zarchiwizować; zostaje na maszynie.</string>
+    <string name="jobs_open_place">Otwórz: %1$s</string>
+    <string name="jobs_detail_trigger">Uruchomione przez</string>
+    <string name="si_trigger_scheduled">Harmonogram</string>
+    <string name="si_trigger_reactive">Nieudany test</string>
+    <string name="si_trigger_directed">Prośbę</string>
+    <string name="si_trigger_family">Lekcję z innej maszyny</string>
+    <string name="si_nothing_to_fix">Sprawdzono kod, nie ma nic do poprawienia.</string>
+    <string name="agent_step_run">Wykonaj ten krok</string>
+    <string name="agent_step_stop">Zatrzymaj tutaj</string>
+    <string name="work_stop">Zatrzymaj</string>
+    <string name="work_keep_going">Kontynuuj</string>
+    <string name="batch_stop_question">Zatrzymać tę partię podczas renderowania?</string>
+    <plurals name="chats_archived">
+        <item quantity="one">Zarchiwizowano %1$d czat</item>
+        <item quantity="few">Zarchiwizowano %1$d czaty</item>
+        <item quantity="many">Zarchiwizowano %1$d czatów</item>
+        <item quantity="other">Zarchiwizowano %1$d czaty</item>
+    </plurals>
+    <plurals name="chats_unarchived">
+        <item quantity="one">Przywrócono %1$d czat</item>
+        <item quantity="few">Przywrócono %1$d czaty</item>
+        <item quantity="many">Przywrócono %1$d czatów</item>
+        <item quantity="other">Przywrócono %1$d czaty</item>
+    </plurals>
+    <plurals name="chats_delete_title">
+        <item quantity="one">Usunąć %1$d czat?</item>
+        <item quantity="few">Usunąć %1$d czaty?</item>
+        <item quantity="many">Usunąć %1$d czatów?</item>
+        <item quantity="other">Usunąć %1$d czaty?</item>
+    </plurals>
+    <plurals name="chats_delete_body">
+        <item quantity="one">%1$d czat i jego wiadomości zostaną usunięte z maszyny. Tego nie można cofnąć.</item>
+        <item quantity="few">%1$d czaty i ich wiadomości zostaną usunięte z maszyny. Tego nie można cofnąć.</item>
+        <item quantity="many">%1$d czatów i ich wiadomości zostanie usuniętych z maszyny. Tego nie można cofnąć.</item>
+        <item quantity="other">%1$d czaty i ich wiadomości zostaną usunięte z maszyny. Tego nie można cofnąć.</item>
+    </plurals>
+    <plurals name="si_fixes_staged">
+        <item quantity="one">Przygotowano %1$d poprawkę do przejrzenia</item>
+        <item quantity="few">Przygotowano %1$d poprawki do przejrzenia</item>
+        <item quantity="many">Przygotowano %1$d poprawek do przejrzenia</item>
+        <item quantity="other">Przygotowano %1$d poprawki do przejrzenia</item>
+    </plurals>
+    <plurals name="projects_delete_body">
+        <item quantity="one">Usunąć %1$d projekt z maszyny? Jego dokumenty i witryny zostaną usunięte; wyrenderowane filmy zostają. Tego nie można cofnąć.</item>
+        <item quantity="few">Usunąć %1$d projekty z maszyny? Ich dokumenty i witryny zostaną usunięte; wyrenderowane filmy zostają. Tego nie można cofnąć.</item>
+        <item quantity="many">Usunąć %1$d projektów z maszyny? Ich dokumenty i witryny zostaną usunięte; wyrenderowane filmy zostają. Tego nie można cofnąć.</item>
+        <item quantity="other">Usunąć %1$d projekty z maszyny? Ich dokumenty i witryny zostaną usunięte; wyrenderowane filmy zostają. Tego nie można cofnąć.</item>
+    </plurals>
+    <plurals name="docs_delete_body">
+        <item quantity="one">Usunąć %1$d dokument z maszyny? Tego nie można cofnąć.</item>
+        <item quantity="few">Usunąć %1$d dokumenty z maszyny? Tego nie można cofnąć.</item>
+        <item quantity="many">Usunąć %1$d dokumentów z maszyny? Tego nie można cofnąć.</item>
+        <item quantity="other">Usunąć %1$d dokumenty z maszyny? Tego nie można cofnąć.</item>
+    </plurals>
     <string name="media_position">Miejsce w pliku</string>
     <string name="support_title">Wesprzyj Guaardvark</string>
     <string name="support_body">Guaardvark ma otwarty kod i pisze go jeden programista. Ocena w Google Play albo gwiazdka na GitHubie pomaga innym go znaleźć, a strona projektu na GitHubie podaje sposoby wsparcia tej pracy.</string>

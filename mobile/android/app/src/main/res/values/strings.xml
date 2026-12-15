@@ -93,7 +93,7 @@
     <string name="theme_dark">Dark</string>
     <string name="theme_light">Light</string>
     <string name="theme_system">Follow the system</string>
-    <string name="dynamic_color">Colours from the wallpaper</string>
+    <string name="dynamic_color">Colors from the wallpaper</string>
     <string name="language_system">System language</string>
     <string name="about_version">Guaardvark Mobile %1$s</string>
     <string name="about_home_network_only">Connects to machines on your home network, and from anywhere over Tailscale.</string>
@@ -350,6 +350,58 @@
     <string name="media_speed">Speed</string>
     <string name="media_repeat">Repeat</string>
     <string name="media_sound">Sound</string>
+    <string name="media_adjust">Adjust</string>
+    <string name="media_save">Save</string>
+    <string name="media_full_screen">Full screen</string>
+    <string name="media_handoff_failed">Could not get the file from the machine: %1$s</string>
+    <string name="tool_technical_details">Technical details</string>
+    <string name="select_item">Select</string>
+    <string name="select_all">Select all</string>
+    <string name="selection_done">Done selecting</string>
+    <string name="chat_archive">Archive</string>
+    <string name="chat_unarchive">Unarchive</string>
+    <string name="chat_archived_count">Archived (%1$d)</string>
+    <string name="chat_archived_empty">No archived chats. Swipe a chat to archive it; it stays on the machine.</string>
+    <plurals name="chats_archived">
+        <item quantity="one">%1$d chat archived</item>
+        <item quantity="other">%1$d chats archived</item>
+    </plurals>
+    <plurals name="chats_unarchived">
+        <item quantity="one">%1$d chat moved back</item>
+        <item quantity="other">%1$d chats moved back</item>
+    </plurals>
+    <plurals name="chats_delete_title">
+        <item quantity="one">Delete %1$d chat?</item>
+        <item quantity="other">Delete %1$d chats?</item>
+    </plurals>
+    <plurals name="chats_delete_body">
+        <item quantity="one">The chat and its messages are deleted from the machine. This cannot be undone.</item>
+        <item quantity="other">These %1$d chats and their messages are deleted from the machine. This cannot be undone.</item>
+    </plurals>
+    <string name="jobs_open_place">Open %1$s</string>
+    <string name="jobs_detail_trigger">Started by</string>
+    <string name="si_trigger_scheduled">The schedule</string>
+    <string name="si_trigger_reactive">A failing test</string>
+    <string name="si_trigger_directed">A request</string>
+    <string name="si_trigger_family">A lesson from another machine</string>
+    <string name="si_nothing_to_fix">Checked the code and found nothing to fix.</string>
+    <plurals name="si_fixes_staged">
+        <item quantity="one">Staged %1$d fix for your review</item>
+        <item quantity="other">Staged %1$d fixes for your review</item>
+    </plurals>
+    <plurals name="projects_delete_body">
+        <item quantity="one">Delete %1$d project from the machine? Its documents and websites are deleted with it; rendered videos are kept. This cannot be undone.</item>
+        <item quantity="other">Delete these %1$d projects from the machine? Their documents and websites are deleted with them; rendered videos are kept. This cannot be undone.</item>
+    </plurals>
+    <plurals name="docs_delete_body">
+        <item quantity="one">Delete %1$d document from the machine? This cannot be undone.</item>
+        <item quantity="other">Delete these %1$d documents from the machine? This cannot be undone.</item>
+    </plurals>
+    <string name="agent_step_run">Run this step</string>
+    <string name="agent_step_stop">Stop here</string>
+    <string name="work_stop">Stop</string>
+    <string name="work_keep_going">Keep going</string>
+    <string name="batch_stop_question">Stop this batch while it renders?</string>
     <string name="media_position">Place in the file</string>
     <string name="support_title">Support Guaardvark</string>
     <string name="support_body">Guaardvark is open source and written by one developer. A rating on Google Play or a star on GitHub helps other people find it, and the project page on GitHub lists the ways to back the work.</string>

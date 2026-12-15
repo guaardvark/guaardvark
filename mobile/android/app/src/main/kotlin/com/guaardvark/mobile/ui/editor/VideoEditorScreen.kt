@@ -7,6 +7,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,7 +45,6 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Folder
@@ -925,7 +925,7 @@ private fun TextSheet(t: TextElement, actions: EditorActions, onDismiss: () -> U
                 OutlinedTextField(t.y.toString(), { update("y" to JsonPrimitive(it.toIntOrNull() ?: 0)) }, label = { Text(tr("videoEditor.options.y")) }, singleLine = true, keyboardOptions = number, modifier = Modifier.weight(1f))
             }
             OutlinedButton(onClick = { actions.deleteText(t.id); onDismiss() }, colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                Icon(Icons.Outlined.Delete, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("videoEditor.options.deleteElement"))
+                Text(tr("videoEditor.options.deleteElement"))
             }
         }
     }
@@ -988,8 +988,10 @@ private fun ProjectRow(
     p: EditorProjectSummaryDto, current: Boolean, confirming: Boolean, deleting: Boolean,
     onOpen: () -> Unit, onAskDelete: () -> Unit, onDelete: () -> Unit, onCancel: () -> Unit,
 ) {
+    // A tap opens the project; a press and hold asks whether to delete it, in words, in the row.
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 10.dp).testTag("project-${p.id}"),
+        Modifier.fillMaxWidth().combinedClickable(onClick = { if (confirming) onCancel() else onOpen() }, onLongClick = onAskDelete)
+            .padding(horizontal = 16.dp, vertical = 10.dp).testTag("project-${p.id}"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (p.posterDocumentId != null) EditorThumb(p.posterDocumentId, "video", 56.dp)
@@ -1006,10 +1008,10 @@ private fun ProjectRow(
         when {
             deleting -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             confirming -> {
-                IconButton(onClick = onDelete) { Icon(Icons.Outlined.Check, tr("videoEditor.openProject.confirmDelete"), tint = MaterialTheme.colorScheme.error) }
-                IconButton(onClick = onCancel) { Icon(Icons.Outlined.Close, tr("videoEditor.openProject.cancelDelete")) }
+                TextButton(onClick = onDelete, modifier = Modifier.testTag("confirmEditorProjectDelete")) { Text(tr("common.delete"), color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onCancel) { Text(tr("common.cancel")) }
             }
-            else -> IconButton(onClick = onAskDelete) { Icon(Icons.Outlined.Delete, tr("videoEditor.openProject.delete")) }
+            else -> {}
         }
     }
 }

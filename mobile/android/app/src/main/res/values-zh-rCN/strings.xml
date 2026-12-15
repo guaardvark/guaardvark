@@ -344,6 +344,51 @@
     <string name="media_speed">速度</string>
     <string name="media_repeat">循环</string>
     <string name="media_sound">声音</string>
+    <string name="media_adjust">调整</string>
+    <string name="media_save">保存</string>
+    <string name="media_full_screen">全屏</string>
+    <string name="media_handoff_failed">无法从机器获取文件：%1$s</string>
+    <string name="tool_technical_details">技术细节</string>
+    <string name="select_item">选择</string>
+    <string name="select_all">全选</string>
+    <string name="selection_done">完成选择</string>
+    <string name="chat_archive">归档</string>
+    <string name="chat_unarchive">取消归档</string>
+    <string name="chat_archived_count">已归档 (%1$d)</string>
+    <string name="chat_archived_empty">没有已归档的对话。滑动对话即可归档；它仍保留在机器上。</string>
+    <string name="jobs_open_place">打开%1$s</string>
+    <string name="jobs_detail_trigger">触发原因</string>
+    <string name="si_trigger_scheduled">计划任务</string>
+    <string name="si_trigger_reactive">失败的测试</string>
+    <string name="si_trigger_directed">一个请求</string>
+    <string name="si_trigger_family">来自另一台机器的经验</string>
+    <string name="si_nothing_to_fix">已检查代码，没有需要修复的地方。</string>
+    <string name="agent_step_run">执行此步骤</string>
+    <string name="agent_step_stop">在此停止</string>
+    <string name="work_stop">停止</string>
+    <string name="work_keep_going">继续</string>
+    <string name="batch_stop_question">在渲染时停止此批次？</string>
+    <plurals name="chats_archived">
+        <item quantity="other">已归档 %1$d 个对话</item>
+    </plurals>
+    <plurals name="chats_unarchived">
+        <item quantity="other">已取消归档 %1$d 个对话</item>
+    </plurals>
+    <plurals name="chats_delete_title">
+        <item quantity="other">删除 %1$d 个对话？</item>
+    </plurals>
+    <plurals name="chats_delete_body">
+        <item quantity="other">这 %1$d 个对话及其消息将从机器上删除。此操作无法撤销。</item>
+    </plurals>
+    <plurals name="si_fixes_staged">
+        <item quantity="other">已准备 %1$d 个修复供你审阅</item>
+    </plurals>
+    <plurals name="projects_delete_body">
+        <item quantity="other">从机器上删除 %1$d 个项目？其文档和网站会一并删除；已渲染的视频会保留。此操作无法撤销。</item>
+    </plurals>
+    <plurals name="docs_delete_body">
+        <item quantity="other">从机器上删除 %1$d 个文档？此操作无法撤销。</item>
+    </plurals>
     <string name="media_position">播放位置</string>
     <string name="support_title">支持 Guaardvark</string>
     <string name="support_body">Guaardvark 是开源项目，由一位开发者编写。在 Google Play 上评分或在 GitHub 上点星，都能帮助更多人发现它；GitHub 上的项目页面列出了支持这项工作的方式。</string>

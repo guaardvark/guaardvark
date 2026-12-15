@@ -214,6 +214,21 @@ class ProjectsViewModel @Inject constructor(
         }
     }
 
+    /** Deletes the projects picked in the list, one after another; the first refusal stops it and shows. */
+    fun deleteMany(picked: List<ProjectDto>) = viewModelScope.launch {
+        val c = client() ?: return@launch
+        for (p in picked) {
+            try {
+                c.on(c.library, "/api/projects/${p.id}") { deleteProject(p.id) }
+                _state.update { it.copy(projects = it.projects.filterNot { x -> x.id == p.id }, message = Msg.of("projects.list.deleted")) }
+            } catch (e: GxError) {
+                _state.update { it.copy(message = if (e is GxError.Refused) null else Msg.of("projects.list.deleteFailed", "error" to (e.message ?: ""), error = true),
+                    error = e as? GxError.Refused) }
+                break
+            }
+        }
+    }
+
     // ProjectDetailPage
 
     fun loadDetail() = viewModelScope.launch {
@@ -284,6 +299,23 @@ class ProjectsViewModel @Inject constructor(
     }
 
     fun askDocDelete(d: FileDto?) = _state.update { it.copy(confirmDocDelete = d) }
+
+    /** Deletes the documents picked in the project, one after another; the first refusal stops it and shows. */
+    fun deleteDocs(picked: List<FileDto>) = viewModelScope.launch {
+        val c = client() ?: return@launch
+        for (d in picked) {
+            val id = d.intId ?: continue
+            try {
+                c.on(c.library, "/api/docs/$id") { deleteDoc(id) }
+                _state.update { it.copy(documents = it.documents.filterNot { x -> x.intId == id }, message = Msg.of("projects.detail.docDeleted", "id" to id)) }
+            } catch (e: GxError) {
+                _state.update { it.copy(message = if (e is GxError.Refused) null else Msg.of("projects.detail.docDeleteError", "error" to (e.message ?: ""), error = true),
+                    error = e as? GxError.Refused) }
+                break
+            }
+        }
+        loadDocs()
+    }
 
     /** handleDeleteDoc: DELETE /api/docs/<id> after projects.detail.docDeleteConfirm. */
     fun confirmDocDelete() = viewModelScope.launch {

@@ -28,7 +28,6 @@ import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ClearAll
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.LibraryBooks
@@ -481,11 +480,11 @@ private fun OutputSheet(o: OutputDto, state: CsvGenUiState, actions: CsvGenActio
 @Composable
 private fun SheetActions(o: OutputDto, state: CsvGenUiState, busy: Boolean, actions: CsvGenActions) {
     @Composable
-    fun Btn(label: String, icon: ImageVector, working: Boolean, tag: String, color: Color? = null, onClick: () -> Unit) {
+    fun Btn(label: String, icon: ImageVector?, working: Boolean, tag: String, color: Color? = null, onClick: () -> Unit) {
         OutlinedButton(onClick = onClick, enabled = !busy, modifier = Modifier.testTag(tag)) {
             if (working) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-            else Icon(icon, null, Modifier.size(18.dp), tint = color ?: MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(6.dp))
+            else if (icon != null) Icon(icon, null, Modifier.size(18.dp), tint = color ?: MaterialTheme.colorScheme.primary)
+            if (working || icon != null) Spacer(Modifier.width(6.dp))
             Text(label, color = color ?: MaterialTheme.colorScheme.primary)
         }
     }
@@ -496,7 +495,7 @@ private fun SheetActions(o: OutputDto, state: CsvGenUiState, busy: Boolean, acti
         if (o.inactiveRows > 0) {
             Btn(tr("dialogs.output.retryFailedButton"), Icons.Outlined.Refresh, o.filename in state.retrying, "retryOutput", Warning) { actions.retry(o) }
         }
-        Btn(tr("dialogs.output.deleteButton"), Icons.Outlined.Delete, state.action == OutputAction.DELETE, "deleteOutput", MaterialTheme.colorScheme.onSurfaceVariant) { actions.askDelete(o) }
+        Btn(tr("dialogs.output.deleteButton"), null, state.action == OutputAction.DELETE, "deleteOutput", MaterialTheme.colorScheme.error) { actions.askDelete(o) }
     }
 }
 

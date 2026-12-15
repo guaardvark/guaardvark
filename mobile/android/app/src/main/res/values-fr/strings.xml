@@ -356,6 +356,65 @@
     <string name="media_speed">Vitesse</string>
     <string name="media_repeat">Répéter</string>
     <string name="media_sound">Son</string>
+    <string name="media_adjust">Ajuster</string>
+    <string name="media_save">Enregistrer</string>
+    <string name="media_full_screen">Plein écran</string>
+    <string name="media_handoff_failed">Impossible d\'obtenir le fichier de la machine : %1$s</string>
+    <string name="tool_technical_details">Détails techniques</string>
+    <string name="select_item">Sélectionner</string>
+    <string name="select_all">Tout sélectionner</string>
+    <string name="selection_done">Terminer la sélection</string>
+    <string name="chat_archive">Archiver</string>
+    <string name="chat_unarchive">Désarchiver</string>
+    <string name="chat_archived_count">Archivées (%1$d)</string>
+    <string name="chat_archived_empty">Aucune conversation archivée. Balayez une conversation pour l\'archiver ; elle reste sur la machine.</string>
+    <string name="jobs_open_place">Ouvrir %1$s</string>
+    <string name="jobs_detail_trigger">Lancé par</string>
+    <string name="si_trigger_scheduled">La planification</string>
+    <string name="si_trigger_reactive">Un test en échec</string>
+    <string name="si_trigger_directed">Une demande</string>
+    <string name="si_trigger_family">Une leçon d\'une autre machine</string>
+    <string name="si_nothing_to_fix">Code vérifié, rien à corriger.</string>
+    <string name="agent_step_run">Exécuter cette étape</string>
+    <string name="agent_step_stop">Arrêter ici</string>
+    <string name="work_stop">Arrêter</string>
+    <string name="work_keep_going">Continuer</string>
+    <string name="batch_stop_question">Arrêter ce lot pendant le rendu ?</string>
+    <plurals name="chats_archived">
+        <item quantity="one">%1$d conversation archivée</item>
+        <item quantity="many">%1$d conversations archivées</item>
+        <item quantity="other">%1$d conversations archivées</item>
+    </plurals>
+    <plurals name="chats_unarchived">
+        <item quantity="one">%1$d conversation restaurée</item>
+        <item quantity="many">%1$d conversations restaurées</item>
+        <item quantity="other">%1$d conversations restaurées</item>
+    </plurals>
+    <plurals name="chats_delete_title">
+        <item quantity="one">Supprimer %1$d conversation ?</item>
+        <item quantity="many">Supprimer %1$d conversations ?</item>
+        <item quantity="other">Supprimer %1$d conversations ?</item>
+    </plurals>
+    <plurals name="chats_delete_body">
+        <item quantity="one">%1$d conversation et ses messages sont supprimés de la machine. Action irréversible.</item>
+        <item quantity="many">Ces %1$d conversations et leurs messages sont supprimés de la machine. Action irréversible.</item>
+        <item quantity="other">Ces %1$d conversations et leurs messages sont supprimés de la machine. Action irréversible.</item>
+    </plurals>
+    <plurals name="si_fixes_staged">
+        <item quantity="one">%1$d correctif préparé pour votre relecture</item>
+        <item quantity="many">%1$d correctifs préparés pour votre relecture</item>
+        <item quantity="other">%1$d correctifs préparés pour votre relecture</item>
+    </plurals>
+    <plurals name="projects_delete_body">
+        <item quantity="one">Supprimer %1$d projet de la machine ? Ses documents et sites web sont supprimés avec lui ; les vidéos rendues sont conservées. Action irréversible.</item>
+        <item quantity="many">Supprimer ces %1$d projets de la machine ? Leurs documents et sites web sont supprimés avec eux ; les vidéos rendues sont conservées. Action irréversible.</item>
+        <item quantity="other">Supprimer ces %1$d projets de la machine ? Leurs documents et sites web sont supprimés avec eux ; les vidéos rendues sont conservées. Action irréversible.</item>
+    </plurals>
+    <plurals name="docs_delete_body">
+        <item quantity="one">Supprimer %1$d document de la machine ? Action irréversible.</item>
+        <item quantity="many">Supprimer ces %1$d documents de la machine ? Action irréversible.</item>
+        <item quantity="other">Supprimer ces %1$d documents de la machine ? Action irréversible.</item>
+    </plurals>
     <string name="media_position">Position dans le fichier</string>
     <string name="support_title">Soutenir Guaardvark</string>
     <string name="support_body">Guaardvark est open source et écrit par un seul développeur. Une note sur Google Play ou une étoile sur GitHub aide d\'autres personnes à le trouver, et la page du projet sur GitHub indique les façons de soutenir ce travail.</string>

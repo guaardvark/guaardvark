@@ -23,7 +23,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.activity.compose.BackHandler
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.CardDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.guaardvark.mobile.ui.common.SelectionAction
+import com.guaardvark.mobile.ui.common.SelectionBar
+import com.guaardvark.mobile.ui.common.deleteWord
+import com.guaardvark.mobile.ui.common.pickable
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.UploadFile
@@ -89,6 +99,9 @@ data class ProjectsActions(
     // ProjectDetailPage
     val indexDoc: (FileDto) -> Unit = {},
     val askDocDelete: (FileDto?) -> Unit = {},
+    /** The projects or documents picked with a press and hold, deleted after the screen's confirmation. */
+    val deleteMany: (List<ProjectDto>) -> Unit = {},
+    val deleteDocs: (List<FileDto>) -> Unit = {},
     val confirmDocDelete: () -> Unit = {},
     val upload: () -> Unit = {},
     val dismissTransfer: (String) -> Unit = {},
@@ -102,6 +115,7 @@ fun ProjectsScreen(onOpen: (Int) -> Unit, onAddKey: (String) -> Unit, vm: Projec
     ProjectsContent(state, refreshing = refreshing, actions = ProjectsActions(
         open = { onOpen(it.id) }, search = vm::setSearch, edit = vm::edit, updateForm = vm::updateForm, closeForm = vm::closeForm,
         save = { vm.save() }, askDelete = vm::askDelete, confirmDelete = { vm.confirmDelete() }, refresh = { vm.pull() },
+        deleteMany = { vm.deleteMany(it) },
         dismiss = vm::dismiss, addKey = { state.machine?.let { onAddKey(it.id) } },
     ))
 }
@@ -126,9 +140,18 @@ private fun Feedback(state: ProjectsUiState, actions: ProjectsActions) {
 /** ProjectsPage for a phone: search, the list with counts, add, edit and delete. */
 @Composable
 fun ProjectsContent(state: ProjectsUiState, actions: ProjectsActions, refreshing: Boolean = false) {
+    // Press and hold picks projects; Delete in the bar removes every picked one after one question.
+    var picked by rememberSaveable { mutableStateOf(emptySet<Int>()) }
+    val pickedNow = state.shown.filter { it.id in picked }
+    var confirmMany by remember { mutableStateOf<List<ProjectDto>?>(null) }
+    BackHandler(enabled = pickedNow.isNotEmpty()) { picked = emptySet() }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (pickedNow.isNotEmpty()) {
+                SelectionBar(pickedNow.size, { picked = emptySet() }, { picked = state.shown.map { it.id }.toSet() }.takeIf { pickedNow.size < state.shown.size }) {
+                    SelectionAction(deleteWord(), "deletePickedProjects", danger = true) { confirmMany = pickedNow }
+                }
+            } else Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 SearchField(state.search, actions.search, tr("files.browser.search"), Modifier.weight(1f).testTag("projectSearch"))
                 IconButton(onClick = actions.refresh) { Icon(Icons.Default.Refresh, tr("common.refresh")) }
             }
@@ -143,7 +166,9 @@ fun ProjectsContent(state: ProjectsUiState, actions: ProjectsActions, refreshing
                         Text(tr("projects.list.emptyDescription"))
                     }
                 }
-                items(state.shown, key = { it.id }) { p -> ProjectCard(p, actions) }
+                items(state.shown, key = { it.id }) { p ->
+                    ProjectCard(p, actions, p.id in picked, pickedNow.isNotEmpty()) { picked = if (p.id in picked) picked - p.id else picked + p.id }
+                }
             }
             }
             if (state.projects.isNotEmpty()) Text(tr("projects.list.total", "total" to state.projects.size), Modifier.padding(8.dp), style = MaterialTheme.typography.labelSmall)
@@ -152,6 +177,21 @@ fun ProjectsContent(state: ProjectsUiState, actions: ProjectsActions, refreshing
             icon = { Icon(Icons.Default.Add, null) }, text = { Text(tr("projects.list.addProject")) })
     }
     state.form?.let { ProjectFormDialog(it, state, actions) }
+    confirmMany?.let { many ->
+        AlertDialog(
+            onDismissRequest = { confirmMany = null },
+            title = { Text(tr("projects.list.deleteTitle")) },
+            text = {
+                Text(if (many.size == 1) tr("projects.list.deleteConfirm", "name" to many.first().name)
+                else pluralStringResource(R.plurals.projects_delete_body, many.size, many.size))
+            },
+            confirmButton = {
+                Button(onClick = { actions.deleteMany(many); picked = emptySet(); confirmMany = null }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.testTag("confirmProjectsDelete")) { Text(tr("projects.list.delete")) }
+            },
+            dismissButton = { TextButton(onClick = { confirmMany = null }) { Text(tr("projects.list.cancel")) } },
+        )
+    }
     state.confirmDelete?.let { p ->
         AlertDialog(
             onDismissRequest = { actions.askDelete(null) },
@@ -167,13 +207,13 @@ fun ProjectsContent(state: ProjectsUiState, actions: ProjectsActions, refreshing
 }
 
 @Composable
-private fun ProjectCard(p: ProjectDto, actions: ProjectsActions) {
-    Card(Modifier.fillMaxWidth().clickable { actions.open(p) }.testTag("project-${p.id}")) {
+private fun ProjectCard(p: ProjectDto, actions: ProjectsActions, picked: Boolean, picking: Boolean, onToggle: () -> Unit) {
+    Card(Modifier.fillMaxWidth().clip(CardDefaults.shape).pickable(picked, picking, onOpen = { actions.open(p) }, onToggle = onToggle).testTag("project-${p.id}"),
+        colors = if (picked) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else CardDefaults.cardColors()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(p.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                IconButton(onClick = { actions.edit(p) }) { Icon(Icons.Default.Edit, tr("projects.list.editProject")) }
-                IconButton(onClick = { actions.askDelete(p) }, modifier = Modifier.testTag("deleteProject-${p.id}")) { Icon(Icons.Default.Delete, tr("projects.list.deleteProject")) }
+                if (!picking) IconButton(onClick = { actions.edit(p) }) { Icon(Icons.Default.Edit, tr("projects.list.editProject")) }
             }
             p.client?.let { Text(tr("projects.list.client", "name" to it.name), style = MaterialTheme.typography.labelMedium) }
             Text(p.description?.takeIf { it.isNotBlank() } ?: tr("projects.list.noDescriptionAvailable"), style = MaterialTheme.typography.bodySmall,
@@ -236,6 +276,7 @@ fun ProjectDetailScreen(onAddKey: (String) -> Unit, onOpenWeb: (String) -> Unit,
         askDelete = vm::askDelete, confirmDelete = { vm.confirmDelete() }, refresh = { vm.pull() }, dismiss = vm::dismiss,
         addKey = { state.machine?.let { onAddKey(it.id) } }, indexDoc = { vm.indexDoc(it) }, askDocDelete = vm::askDocDelete,
         confirmDocDelete = { vm.confirmDocDelete() }, upload = { picker.launch(arrayOf("*/*")) }, dismissTransfer = vm::dismissTransfer,
+        deleteDocs = { vm.deleteDocs(it) },
         openWeb = { state.project?.let { onOpenWeb("/projects/${it.id}") } },
     ))
 }
@@ -248,6 +289,10 @@ fun ProjectDetailScreen(onAddKey: (String) -> Unit, onOpenWeb: (String) -> Unit,
 @Composable
 fun ProjectDetailContent(state: ProjectsUiState, actions: ProjectsActions, refreshing: Boolean = false) {
     val p = state.project
+    var picked by rememberSaveable { mutableStateOf(emptySet<String>()) }
+    val pickedDocs = state.documents.filter { it.id.toString() in picked }
+    var confirmDocs by remember { mutableStateOf<List<FileDto>?>(null) }
+    BackHandler(enabled = pickedDocs.isNotEmpty()) { picked = emptySet() }
     Box(Modifier.fillMaxSize()) {
         RefreshBox(refreshing, actions.refresh, Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize().testTag("projectDetail"), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 88.dp),
@@ -261,7 +306,14 @@ fun ProjectDetailContent(state: ProjectsUiState, actions: ProjectsActions, refre
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(p.name, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
                             IconButton(onClick = { actions.edit(p) }) { Icon(Icons.Default.Edit, tr("projects.list.editProject")) }
-                            IconButton(onClick = { actions.askDelete(p) }, modifier = Modifier.testTag("deleteThisProject")) { Icon(Icons.Default.Delete, tr("projects.detail.delete")) }
+                            Box {
+                                var menu by remember { mutableStateOf(false) }
+                                IconButton(onClick = { menu = true }, modifier = Modifier.testTag("projectMenu")) { Icon(Icons.Default.MoreVert, tr("common.open")) }
+                                DropdownMenu(menu, { menu = false }) {
+                                    DropdownMenuItem({ Text(tr("projects.detail.delete"), color = MaterialTheme.colorScheme.error) }, { menu = false; actions.askDelete(p) },
+                                        modifier = Modifier.testTag("deleteThisProject"))
+                                }
+                            }
                         }
                         Text(tr("projects.detail.header", "client" to (p.client?.name ?: tr("projects.detail.notAvailable")), "id" to p.id,
                             "created" to (p.createdAt?.let(::localDate) ?: tr("projects.detail.notAvailable"))), style = MaterialTheme.typography.labelMedium)
@@ -269,7 +321,11 @@ fun ProjectDetailContent(state: ProjectsUiState, actions: ProjectsActions, refre
                         p.description?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                         OutlinedButton(onClick = actions.openWeb) { Text(stringResource(R.string.project_more_in_web)) }
                         HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (pickedDocs.isNotEmpty()) {
+                            SelectionBar(pickedDocs.size, { picked = emptySet() }, { picked = state.documents.map { it.id.toString() }.toSet() }.takeIf { pickedDocs.size < state.documents.size }) {
+                                SelectionAction(deleteWord(), "deletePickedDocs", danger = true) { confirmDocs = pickedDocs }
+                            }
+                        } else Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(tr("projects.detail.tabs.documents"), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                             IconButton(onClick = actions.refresh) { Icon(Icons.Default.Refresh, tr("common.refresh")) }
                         }
@@ -278,7 +334,10 @@ fun ProjectDetailContent(state: ProjectsUiState, actions: ProjectsActions, refre
                 }
                 if (state.docsLoading && !refreshing && state.documents.isEmpty()) item { CircularProgressIndicator() }
                 if (!state.docsLoading && state.documents.isEmpty()) item { Text(tr("projects.detail.noDocs"), style = MaterialTheme.typography.bodyMedium) }
-                items(state.documents, key = { it.id.toString() }) { d -> ProjectDocRow(d, actions) }
+                items(state.documents, key = { it.id.toString() }) { d ->
+                    val k = d.id.toString()
+                    ProjectDocRow(d, actions, k in picked, pickedDocs.isNotEmpty()) { picked = if (k in picked) picked - k else picked + k }
+                }
             }
         }
         }
@@ -297,6 +356,20 @@ fun ProjectDetailContent(state: ProjectsUiState, actions: ProjectsActions, refre
             dismissButton = { TextButton(onClick = { actions.askDelete(null) }) { Text(tr("projects.list.cancel")) } },
         )
     }
+    confirmDocs?.let { many ->
+        AlertDialog(
+            onDismissRequest = { confirmDocs = null },
+            text = {
+                Text(if (many.size == 1) tr("projects.detail.docDeleteConfirm", "filename" to many.first().filename, "id" to (many.first().intId ?: 0))
+                else pluralStringResource(R.plurals.docs_delete_body, many.size, many.size))
+            },
+            confirmButton = {
+                Button(onClick = { actions.deleteDocs(many); picked = emptySet(); confirmDocs = null }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.testTag("confirmDocsDelete")) { Text(tr("common.delete")) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDocs = null }) { Text(tr("common.cancel")) } },
+        )
+    }
     state.confirmDocDelete?.let { d ->
         AlertDialog(
             onDismissRequest = { actions.askDocDelete(null) },
@@ -311,8 +384,10 @@ fun ProjectDetailContent(state: ProjectsUiState, actions: ProjectsActions, refre
 }
 
 @Composable
-private fun ProjectDocRow(d: FileDto, actions: ProjectsActions) {
-    Card(Modifier.fillMaxWidth().testTag("projectDoc-${d.filename}")) {
+private fun ProjectDocRow(d: FileDto, actions: ProjectsActions, picked: Boolean, picking: Boolean, onToggle: () -> Unit) {
+    // A tap on a document, when none is picked, does nothing more than its buttons; a press and hold picks it.
+    Card(Modifier.fillMaxWidth().clip(CardDefaults.shape).pickable(picked, picking, onOpen = {}, onToggle = onToggle).testTag("projectDoc-${d.filename}"),
+        colors = if (picked) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else CardDefaults.cardColors()) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IndexDot(d.indexStatus)
             Spacer(Modifier.width(8.dp))
@@ -324,9 +399,6 @@ private fun ProjectDocRow(d: FileDto, actions: ProjectsActions) {
             }
             OutlinedButton(onClick = { actions.indexDoc(d) }, enabled = d.indexStatus != "INDEXING", modifier = Modifier.testTag("indexDoc-${d.filename}")) {
                 if (d.indexStatus == "INDEXING") CircularProgressIndicator(Modifier.width(16.dp)) else Text(tr("projects.detail.index"))
-            }
-            IconButton(onClick = { actions.askDocDelete(d) }, modifier = Modifier.testTag("deleteDoc-${d.filename}")) {
-                Icon(Icons.Default.Delete, tr("projects.detail.deleteDocLabel"))
             }
         }
     }
