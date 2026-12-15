@@ -125,7 +125,7 @@ rapidocr>=3.9.2,<4
 # Requires the 2.x SDK: handlers are Server constructor args (on_list_tools=...);
 # the 1.x decorator API the adapters previously used was removed in 2.0.
 mcp>=2.3.0,<3
-jsonschema>=4.20  # MCP client: validates tool arguments against the server's input schema
+jsonschema>=4.26.0  # MCP client: validates tool arguments against the server's input schema
 
 # Image Generation Dependencies
 diffusers>=0.43.0
