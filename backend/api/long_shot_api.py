@@ -11,7 +11,8 @@ PATCH /api/long-shot/<id>/plan            edit brief, motion, camera, look, keyf
                                           settings.{speed_profile, keyframe_model, subject_ids, nest_zoom, nest_anchor,
                                           shift_step, prompt_schedule, size, and the join settings:
                                           pin_strength, pin_strength_low, pin_lead_frames, pin_soften, pin_grain,
-                                          pin_crf, detail_sigma, join_repair_frames, seam_report}
+                                          pin_crf, detail_sigma, join_repair_frames, seam_report, and
+                                          window: {length?, overlap?, fuse?, schedule?, freenoise?} or null}
 POST  /api/long-shot/<id>/stop            stop the running stage and release the take
 DELETE /api/long-shot/<id>                delete the take and its folder
 POST  /api/long-shot/<id>/keyframes/reorder   {order: [i]} current indices in their new order

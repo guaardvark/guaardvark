@@ -590,6 +590,52 @@ SEAM_REPORTS = ("basic", "extended")
 PIN_LEAD_FALLOFF = 0.75
 
 
+# What a take's "window" setting may override of the model's declared context
+# window. The fuse and schedule names are the ones ComfyUI's Wan context
+# window node lists; lengths and overlaps follow the model's frame rule (four
+# frames to a latent step after the first).
+WINDOW_FUSES = ("pyramid", "relative", "flat", "overlap-linear")
+WINDOW_SCHEDULES = ("standard_static", "standard_uniform")
+
+
+def _window(value: Any, model: str = SEGMENT_MODEL) -> Optional[Dict[str, Any]]:
+    """A checked "window" setting: None (the model's own window) or the keys
+    of it to override."""
+    if value in (None, "", {}):
+        return None
+    if not isinstance(value, dict):
+        raise LongShotError("window is a set of context-window overrides, or nothing")
+    unknown = set(value) - {"length", "overlap", "fuse", "schedule", "freenoise"}
+    if unknown:
+        raise LongShotError(f"window does not take {', '.join(sorted(unknown))}")
+    from backend.services.video_model_registry import model_capabilities
+    caps = model_capabilities(model)
+    declared = (caps.get("long_take") or {}).get("window") or {}
+    clip = int(caps.get("max_frames") or 81)
+    out: Dict[str, Any] = {}
+    try:
+        length = int(value.get("length", declared.get("length", clip)))
+        overlap = int(value.get("overlap", declared.get("overlap", 0)))
+    except (TypeError, ValueError):
+        raise LongShotError("window length and overlap are whole numbers of frames") from None
+    if not 17 <= length <= clip or length % 4 != 1:
+        raise LongShotError(f"window length is 17 to {clip} frames, one more than a multiple of four")
+    if overlap < 0 or overlap % 4 or overlap > length - 5:
+        raise LongShotError(f"window overlap is a multiple of four from 0 to {length - 5} frames")
+    if "length" in value:
+        out["length"] = length
+    if "overlap" in value:
+        out["overlap"] = overlap
+    for key, allowed in (("fuse", WINDOW_FUSES), ("schedule", WINDOW_SCHEDULES)):
+        if key in value:
+            if value[key] not in allowed:
+                raise LongShotError(f"window {key} is one of {', '.join(allowed)}")
+            out[key] = value[key]
+    if "freenoise" in value:
+        out["freenoise"] = bool(value["freenoise"])
+    return out or None
+
+
 def join_setting_ranges() -> Dict[str, Dict[str, Any]]:
     """Each join setting's range and the value at which it is off, for a page
     that offers them: {setting: {"min", "max", "off", "whole"}}."""
@@ -833,6 +879,7 @@ def create(brief: str, duration_s: float, *, style: Optional[str] = None,
     if s["prompt_schedule"] not in PROMPT_SCHEDULES:
         raise LongShotError(f"prompt_schedule is one of {', '.join(PROMPT_SCHEDULES)}")
     _store_join_settings(s, {k: s[k] for k in (*JOIN_SETTINGS, "seam_report")})
+    s["window"] = _window(s["window"], s["segment_model"])
     if s["keyframe_model"] != KEYFRAME_MODEL or s["subject_ids"]:
         check_keyframe_choice(s["keyframe_model"], s["subject_ids"])
     if s["seed"] is None:
@@ -1256,6 +1303,11 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
                     stale_kf.add(i)
     if _store_join_settings(p["settings"], asked):
         stale_seg.update(range(len(plan["segments"])))
+    if "window" in asked:
+        window = _window(asked["window"], p["settings"].get("segment_model") or SEGMENT_MODEL)
+        if window != (p["settings"].get("window") or None):
+            p["settings"]["window"] = window
+            stale_seg.update(range(len(plan["segments"])))
     if "prompt_schedule" in asked and asked["prompt_schedule"] != p["settings"].get("prompt_schedule", "take"):
         if asked["prompt_schedule"] not in PROMPT_SCHEDULES:
             raise LongShotError(f"prompt_schedule is one of {', '.join(PROMPT_SCHEDULES)}")

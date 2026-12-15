@@ -199,6 +199,18 @@ def test_patching_a_join_setting_sends_the_take_back_to_render(project):
     assert long_shot.load(project)["settings"]["pin_strength"] == 1.0
 
 
+def test_window_override_is_checked_and_sends_the_take_back(project):
+    p = long_shot.update_plan(project, {"settings": {"window": {"overlap": 40, "fuse": "overlap-linear"}}})
+    assert p["settings"]["window"] == {"overlap": 40, "fuse": "overlap-linear"}
+    assert {seg["status"] for seg in p["plan"]["segments"]} == {"stale"}
+    assert long_shot.update_plan(project, {"settings": {"window": None}})["settings"]["window"] is None
+    for bad in ({"overlap": 42}, {"overlap": 80}, {"length": 80}, {"length": 161}, {"fuse": "average"},
+                {"schedule": "looped_uniform"}, {"stride": 2}, "wide"):
+        with pytest.raises(long_shot.LongShotError):
+            long_shot.update_plan(project, {"settings": {"window": bad}})
+    assert long_shot._window({}) is None and long_shot._window({"freenoise": 0}) == {"freenoise": False}
+
+
 # ── the finished take ────────────────────────────────────────────────────
 
 def _fake_render(clip):

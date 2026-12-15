@@ -16,9 +16,10 @@ picture is scaled to the clip's size, centre-cropped, as the stock node does.
 A row may carry "strength" (0 to 1, 1 when absent). 1 pins the picture as the
 stock node pins a frame, mask 0. A lower strength writes the mask as
 1 - strength, which tells the model the frame is only partly given, so it
-may depart from the picture; 0 leaves the row out. The Wan experts were
-trained on masks of 0 and 1 only, so what a value between does is found by
-rendering, not known. ``soft_pins`` off pins every row at full strength.
+may depart from the picture; 0 leaves the row out. The stock nodes only ever
+write 0 and 1 here, and whether the Wan experts were trained on anything
+between was not established, so what such a value does is found by rendering.
+``soft_pins`` off pins every row at full strength.
 
 Mask layout, as in the stock node: the Wan VAE turns frame 0 into the first
 latent and every following run of four frames into one latent, and the mask
