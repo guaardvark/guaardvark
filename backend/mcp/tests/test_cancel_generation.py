@@ -113,7 +113,7 @@ def test_a_stopped_backend_or_plugin_is_reported_not_guessed(backend):
 
 def test_it_declares_a_destructive_repeatable_local_write():
     tool = image_tools.CancelGenerationTool()
-    assert (tool.read_only, tool.destructive, tool.repeat_safe, tool.open_world) == (False, True, True, False)
+    assert (tool.read_only, tool.destructive, tool.idempotent, tool.open_world) == (False, True, True, False)
 
 
 def test_it_is_registered_only_in_the_mcp_process(monkeypatch):

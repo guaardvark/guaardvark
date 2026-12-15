@@ -52,6 +52,8 @@ class ScheduleJobTool(BaseTool):
     name = "schedule_job"
     read_only = False
     destructive = False
+    # The jobs it schedules can search the web or draft outreach.
+    open_world = True
     description = (
         "Schedule work to run LATER instead of now: on the night shift (when the machine is left "
         "alone at night) or at a set time. Use whenever the user says schedule, queue for tonight, "
@@ -175,7 +177,10 @@ class ScheduledJobsTool(BaseTool):
 
     name = "scheduled_jobs"
     read_only = False
-    destructive = False
+    # "remove" cancels a scheduled job.
+    destructive = True
+    # A job started with "run_now" can search the web or draft outreach.
+    open_world = True
     description = (
         "The jobs scheduled for later (night shift and set times): list them, remove one, start one "
         "now, pause one, or move one to another time. Use for 'what is scheduled?', 'what runs tonight?', "

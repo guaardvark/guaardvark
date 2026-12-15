@@ -1574,7 +1574,7 @@ class CancelGenerationTool(BaseTool):
     name = "cancel_generation"
     read_only = False
     destructive = True
-    repeat_safe = True
+    idempotent = True
     open_world = False
     description = (
         "Stop a queued or running generation by the id a generate tool returned, the id "
