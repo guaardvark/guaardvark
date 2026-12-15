@@ -2101,7 +2101,11 @@ if ! command_exists "ollama"; then
 fi
 
 if ! command_exists curl || ! command_exists wget || ! command_exists git; then
-    vader_warn "Some system dependencies missing (curl, wget, git)"
+    _missing_tools=""
+    for _tool in curl wget git; do
+        command_exists "$_tool" || _missing_tools="$_missing_tools $_tool"
+    done
+    vader_warn "System tools not found:${_missing_tools}"
 fi
 
 # torchaudio reads and writes audio files through TorchCodec, which loads FFmpeg's
