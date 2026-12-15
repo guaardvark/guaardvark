@@ -12,10 +12,10 @@ Notes from reading other projects' code and papers, written to guide the work on
 |---|---|---|---|
 | Per-expert pin strength (layout pass pinned harder than the detail pass) | ComfyUI-Wan22FMLF | yes, no new model | built: `pin_strength`, `pin_strength_low` |
 | A conditioning strength written as mask = 1 - strength | LTX-Video nodes, Wan22FMLF | yes | built: per-row `strength` in the keyframe node |
-| Degrade a still toward video (codec pass, noise) before conditioning on it | LTX-Video preprocess, WanVideoWrapper noise augmentation | yes, CPU | built: `pin_soften`, `pin_grain`, `pin_crf` |
+| Degrade a still toward video (codec pass, noise) before conditioning on it | LTX-Video preprocess, WanVideoWrapper noise augmentation | yes, CPU | built: `pin_soften`, `pin_grain`; a codec pass (`pin_crf`) was built and removed after it blurred the pinned frame |
 | Fuse windows over their overlap only; keep window edges off the pins | ComfyUI core, WanVideoWrapper | yes | exposed: `window` override, lab variants |
-| Condition on several frames of real motion, not one frame | SkyReels-V2, Wan Animate, VACE, Guaardvark's own bridge | yes | built in part: `pin_lead_frames` |
-| Flow-based re-synthesis of frames at a join | RIFE, FILM | yes | built on CPU flow: `join_repair_frames`; RIFE in the graph proposed |
+| Condition on several frames of real motion, not one frame | SkyReels-V2, Wan Animate, VACE, Guaardvark's own bridge | yes | built as `pin_lead_frames` and removed after it changed the whole take's grade |
+| Flow-based re-synthesis of frames at a join | RIFE, FILM | yes | built on CPU flow as `join_repair_frames` and removed after it raised the detail step; RIFE in the graph proposed |
 | Error-recycling LoRA for long image-to-video | Stable Video Infinity | likely, needs a LoRA download | not built, proposed |
 | Autoregressive models made for length | FramePack, SkyReels-V2 DF, Self-Forcing | varies, each a new model | not built |
 
@@ -76,7 +76,7 @@ Notes from reading other projects' code and papers, written to guide the work on
 - Code: <https://github.com/comfyanonymous/ComfyUI/blob/master/comfy_extras/nodes_lt.py> (ComfyUI's LTX nodes, GPL-3.0, read only); model: <https://github.com/Lightricks/LTX-Video>
 - What it does about joins: every guide frame has a `strength`, written as a noise mask of 1 - strength. Its `LTXVPreprocess` node passes a still through one frame of H.264 (CRF 35 by default) before it is used, because a clean still does not look like a frame of the compressed video the model learned from.
 - Cost: LTX itself would be another model. The two ideas cost nothing.
-- Adopted: `pin_crf` (the codec pass, on the CPU with ffmpeg), `pin_soften` and `pin_grain`. Wan was not trained with this, so the effect is unknown until rendered.
+- Adopted: `pin_soften` and `pin_grain`. The codec pass was built as `pin_crf` and removed: rendered at CRF 30 it left the pinned frame visibly blurred (DIAGNOSIS.md, First renders).
 
 ### Wan VACE extension and joining
 
@@ -93,7 +93,7 @@ Notes from reading other projects' code and papers, written to guide the work on
 - License: the repository's license file says "other"; read its terms before any use.
 - What it does about joins: each chunk is conditioned on the last `overlap_history` frames of the one before (17 recommended), with noise added to that history (`addnoise_condition 20`) so the model does not copy its own errors forward. Seventeen frames is five latent steps of motion.
 - Cost: a different model (1.3B or 14B at 540P or 720P). Its README says peak memory falls with `base_num_frames`. Not measured here.
-- Not adopted (new model). Two ideas carried over: give the model more than one frame at a join (`pin_lead_frames`), and make the conditioning slightly imperfect (`pin_grain`).
+- Not adopted (new model). Two ideas carried over: give the model more than one frame at a join (built as `pin_lead_frames`, removed after a render), and make the conditioning slightly imperfect (`pin_grain`).
 
 ### FramePack
 
@@ -122,7 +122,7 @@ Notes from reading other projects' code and papers, written to guide the work on
 - FILM: <https://github.com/google-research/frame-interpolation> (Apache-2.0), made for large motion between two stills.
 - What they do about joins: an interpolation network makes the frames between two given frames along estimated motion. Dropping the frames around a join and re-making them from the frames on either side removes a one-frame defect and evens the motion across it.
 - Cost: RIFE is small and already on the machine inside ComfyUI. FILM would be a new model.
-- Adopted in part: `join_repair_frames` does this on the CPU with OpenCV's dense optical flow, because product code outside ComfyUI has no interpolation network and may not download one. Doing it with the RIFE node in the graph is proposed, not built.
+- Tried and removed: `join_repair_frames` did this on the CPU with OpenCV's dense optical flow and raised the detail step at the joins it re-made. Doing it with the RIFE node in the graph is proposed, not built.
 
 ## How commercial tools describe it
 

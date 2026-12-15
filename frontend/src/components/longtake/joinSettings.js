@@ -5,12 +5,9 @@
 export const JOIN_KEYS = [
   "pin_strength",
   "pin_strength_low",
-  "pin_lead_frames",
   "pin_soften",
   "pin_grain",
-  "pin_crf",
   "detail_sigma",
-  "join_repair_frames",
 ];
 
 // The text a field shows for a stored value; an unset value shows empty.

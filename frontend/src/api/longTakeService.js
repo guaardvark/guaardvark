@@ -44,8 +44,8 @@ export const createLongTake = async ({ brief, durationS, style, speedProfile, ke
 //          segments?: [{index, motion}],
 //          settings?: {speed_profile?, keyframe_model?, subject_ids?, nest_zoom?, nest_anchor?: [x, y], shift_step?, size?,
 //                      video_adapters?: [{id, strength?}], video_text_encoder?, image_loras?: [{id, strength?}],
-//                      pin_strength?, pin_strength_low?, pin_lead_frames?, pin_soften?, pin_grain?, pin_crf?,
-//                      detail_sigma?, join_repair_frames? (null: off), seam_report?: "basic" | "extended"} }
+//                      pin_strength?, pin_strength_low?, pin_soften?, pin_grain?, detail_sigma? (null: off),
+//                      seam_report?: "basic" | "extended"} }
 export const patchLongTakePlan = async (id, patch) => (await axios.patch(`${BASE}/${id}/plan`, patch)).data;
 
 // Deletes the take and its folder on disk.

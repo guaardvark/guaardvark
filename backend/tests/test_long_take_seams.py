@@ -245,12 +245,12 @@ def test_prepare_pin_fits_the_canvas_and_softens(still, tmp_path):
     assert _fine(soft) < 0.9 * _fine(plain)
 
 
-def test_prepare_pin_grain_is_repeatable_and_codec_keeps_the_size(still, tmp_path):
+def test_prepare_pin_grain_is_repeatable_and_any_size_is_kept(still, tmp_path):
     a = lts.prepare_pin(still, str(tmp_path / "a.png"), (W, H), grain=4, seed=5)
     b = lts.prepare_pin(still, str(tmp_path / "b.png"), (W, H), grain=4, seed=5)
     assert np.array_equal(cv2.imread(a), cv2.imread(b))
     assert _fine(a) > 1.2 * _fine(lts.prepare_pin(still, str(tmp_path / "p.png"), (W, H)))
-    odd = lts.prepare_pin(still, str(tmp_path / "odd.png"), (W - 1, H - 1), crf=30)
+    odd = lts.prepare_pin(still, str(tmp_path / "odd.png"), (W - 1, H - 1), grain=2)
     assert cv2.imread(odd).shape == (H - 1, W - 1, 3)
 
 
@@ -276,30 +276,3 @@ def test_stabilize_detail_takes_the_step_out_and_leaves_a_clean_clip(clips, repo
     same = lts.stabilize_detail(clips["clean"], str(tmp_path / "clean.mp4"), 6)
     assert 0.95 < same["gain_min"] <= same["gain_max"] < 1.05
     assert lts.measure(same["path"], JOINS)["summary"]["findable"] == 0
-
-
-@pytest.mark.parametrize("kind", ["crisp", "double"])
-def test_repair_joins_removes_a_defect_inside_its_span(clips, kind, tmp_path):
-    done = lts.repair_joins(clips[kind], str(tmp_path / "fixed.mp4"), JOINS, 2)
-    assert done["repaired"] == JOINS and done["skipped"] == []
-    report = lts.measure(done["path"], JOINS)
-    assert report["frames"] == FRAMES
-    assert report["summary"]["flagged"] == 0 and report["summary"]["findable"] == 0
-
-
-def test_repair_joins_evens_a_hitch_it_covers(clips, reports, tmp_path):
-    done = lts.repair_joins(clips["hitch"], str(tmp_path / "fixed.mp4"), JOINS, 4)
-    for b, a in zip(reports["hitch"]["rows"], lts.measure(done["path"], JOINS)["rows"]):
-        assert _log(a["speed_ratio"]) < 0.3 * _log(b["speed_ratio"])
-
-
-def test_repair_joins_leaves_a_clean_clip_unremarkable(clips, tmp_path):
-    done = lts.repair_joins(clips["clean"], str(tmp_path / "fixed.mp4"), JOINS, 2)
-    assert lts.measure(done["path"], JOINS)["summary"]["findable"] == 0
-
-
-def test_repair_joins_skips_what_it_cannot_span(clips, tmp_path):
-    done = lts.repair_joins(clips["clean"], str(tmp_path / "fixed.mp4"), [1, 32, 34, FRAMES - 2], 2)
-    assert done["repaired"] == [32] and done["skipped"] == [1, 34, FRAMES - 2]
-    with pytest.raises(lts.SeamError):
-        lts.repair_joins(clips["clean"], str(tmp_path / "no.mp4"), JOINS, 0)

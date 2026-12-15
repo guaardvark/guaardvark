@@ -6,7 +6,7 @@ import LongTakeJoinSettings from "./LongTakeJoinSettings";
 const RANGES = {
   pin_strength: { min: 0.05, max: 1, off: 1, whole: false },
   pin_strength_low: { min: 0, max: 1, off: null, whole: false },
-  join_repair_frames: { min: 0, max: 6, off: 0, whole: true },
+  detail_sigma: { min: 0, max: 48, off: 0, whole: false },
 };
 
 const open = (props) => {
@@ -28,7 +28,7 @@ describe("LongTakeJoinSettings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Joins (experimental)" }));
     expect(screen.getByLabelText("Keyframe strength").value).toBe("1");
     expect(screen.getByLabelText("Keyframe strength, detail pass").value).toBe("");
-    expect(screen.getByLabelText("Re-made frames per side").value).toBe("0");
+    expect(screen.getByLabelText("Even out detail (frames)").value).toBe("0");
   });
 
   it("sends a changed value when its field is left", () => {
@@ -40,27 +40,27 @@ describe("LongTakeJoinSettings", () => {
   });
 
   it("sends null for a field that is emptied, and nothing for one left as it was", () => {
-    const onChange = open({ settings: { pin_strength_low: 0.2, join_repair_frames: 2 } });
+    const onChange = open({ settings: { pin_strength_low: 0.2, detail_sigma: 2 } });
     const low = screen.getByLabelText("Keyframe strength, detail pass");
     fireEvent.change(low, { target: { value: "" } });
     fireEvent.blur(low);
     expect(onChange).toHaveBeenCalledWith({ pin_strength_low: null });
     onChange.mockClear();
-    fireEvent.blur(screen.getByLabelText("Re-made frames per side"));
+    fireEvent.blur(screen.getByLabelText("Even out detail (frames)"));
     expect(onChange).not.toHaveBeenCalled();
   });
 
   it("puts back the stored value for text it cannot use", () => {
-    const onChange = open({ settings: { join_repair_frames: 2 } });
-    const field = screen.getByLabelText("Re-made frames per side");
-    fireEvent.change(field, { target: { value: "9" } });
+    const onChange = open({ settings: { detail_sigma: 2 } });
+    const field = screen.getByLabelText("Even out detail (frames)");
+    fireEvent.change(field, { target: { value: "99" } });
     fireEvent.blur(field);
     expect(onChange).not.toHaveBeenCalled();
     expect(field.value).toBe("2");
   });
 
   it("says how many settings are away from off", () => {
-    render(<LongTakeJoinSettings settings={{ pin_strength: 0.7, join_repair_frames: 2 }} ranges={RANGES} onChange={vi.fn()} />);
+    render(<LongTakeJoinSettings settings={{ pin_strength: 0.7, detail_sigma: 2 }} ranges={RANGES} onChange={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Joins (experimental): 2 settings changed" })).toBeTruthy();
   });
 });

@@ -66,8 +66,8 @@ class FakeApp:
             self.settings = body["settings"]
             return {}
         if path.endswith("/segments"):
-            lead = self.settings.get("pin_lead_frames")
-            self.status = "failed" if "lead" in self.fail and lead else "done"
+            low = self.settings.get("pin_strength_low")
+            self.status = "failed" if "low" in self.fail and low is not None else "done"
             return {}
         if method == "GET":
             return {"id": PID, "status": self.status, "error": "ComfyUI said no" if self.status == "failed" else None,
@@ -102,16 +102,16 @@ def test_every_variant_asks_for_settings_the_take_accepts(lab):
         long_shot._window(settings.get("window"))
         assert set(settings) <= set(lab.JOIN_KEYS) | {"window"}
     # The CPU variants only use what runs after the render.
-    assert all(set(s) <= {"detail_sigma", "join_repair_frames"} for _, _, s in lab.CPU_VARIANTS)
+    assert all(set(s) <= {"detail_sigma"} for _, _, s in lab.CPU_VARIANTS)
 
 
 def test_chosen_keeps_the_baseline_and_refuses_unknown_names(lab):
     gpu, cpu = lab.chosen("", "")
     assert gpu == [name for name, _, _ in lab.GPU_VARIANTS] and cpu == [name for name, _, _ in lab.CPU_VARIANTS]
-    assert lab.chosen("pin_soft,post_repair", "") == (["baseline", "pin_soft"], ["post_repair"])
+    assert lab.chosen("pin_soft,post_detail", "") == (["baseline", "pin_soft"], ["post_detail"])
     assert lab.chosen("pin_soft", "") == (["baseline", "pin_soft"], [])
-    gpu, cpu = lab.chosen("", "baseline,lead3,post_detail")
-    assert "baseline" in gpu and "lead3" not in gpu and cpu == ["post_repair", "post_detail_repair"]
+    gpu, cpu = lab.chosen("", "baseline,detail_free,post_detail")
+    assert "baseline" in gpu and "detail_free" not in gpu and cpu == []
     with pytest.raises(lab.LabError):
         lab.chosen("sharper", "")
 
@@ -123,7 +123,7 @@ def test_nothing_is_rendered_without_a_yes(lab, clip, tmp_path):
     assert {call for call in app.calls} == {("GET", "/api/long-shot")}
     assert not (tmp_path / "out").exists()
     # The time it is about to spend is named before the question.
-    assert any("12 variants" in line for line in said) and any("40 min" in line for line in said)
+    assert any("9 variants" in line for line in said) and any("30 min" in line for line in said)
 
     def closed(_q):
         raise EOFError
@@ -132,8 +132,8 @@ def test_nothing_is_rendered_without_a_yes(lab, clip, tmp_path):
 
 
 def test_lab_renders_each_variant_with_the_other_settings_off(lab, clip, tmp_path):
-    app, said = FakeApp(clip, fail={"lead"}), []
-    args = _args(lab, tmp_path, "only", "baseline,pin_soft,lead3,window_overlap40,post_repair")
+    app, said = FakeApp(clip, fail={"low"}), []
+    args = _args(lab, tmp_path, "only", "baseline,pin_soft,detail_free,window_overlap40,post_detail")
     assert lab.run_lab(app, args, ask=lambda _q: "yes", say=said.append) == 0
     assert app.created["settings"] == {"aspect_ratio": "16:9", "size": "quick", "seed": 1234,
                                        "speed_profile": "lightx2v-4"}
@@ -141,17 +141,17 @@ def test_lab_renders_each_variant_with_the_other_settings_off(lab, clip, tmp_pat
     assert app.patches == [
         {**off, "seam_report": "extended"},
         {**off, "pin_strength": 0.7, "seam_report": "extended"},
-        {**off, "pin_lead_frames": 3, "seam_report": "extended"},
+        {**off, "pin_strength_low": 0.0, "seam_report": "extended"},
         {**off, "window": {"overlap": 40}, "seam_report": "extended"},
         {**off, "window": None, "seam_report": "basic"},         # the take is left as it was: everything off
     ]
     out = tmp_path / "out"
     result = json.loads((out / "metrics.json").read_text())
     rows = {row["name"]: row for row in result["variants"]}
-    assert list(rows) == ["baseline", "pin_soft", "lead3", "window_overlap40", "post_repair"]
-    assert rows["lead3"]["error"] == "ComfyUI said no" and "video" not in rows["lead3"]
-    assert rows["post_repair"]["from"] == "baseline" and result["seams"] == [16, 32]
-    for name in ("baseline", "pin_soft", "window_overlap40", "post_repair"):
+    assert list(rows) == ["baseline", "pin_soft", "detail_free", "window_overlap40", "post_detail"]
+    assert rows["detail_free"]["error"] == "ComfyUI said no" and "video" not in rows["detail_free"]
+    assert rows["post_detail"]["from"] == "baseline" and result["seams"] == [16, 32]
+    for name in ("baseline", "pin_soft", "window_overlap40", "post_detail"):
         assert (out / f"{name}.mp4").is_file() and (out / f"sheet_{name}.png").is_file()
         assert rows[name]["metrics"]["summary"]["joins"] == 2
     assert (out / "baseline_raw.mp4").is_file() and (out / "join_0016.png").is_file()
@@ -162,7 +162,7 @@ def test_lab_renders_each_variant_with_the_other_settings_off(lab, clip, tmp_pat
 def test_lab_can_use_a_take_that_has_its_keyframes(lab, clip, tmp_path):
     app, said = FakeApp(clip), []
     app.status = "keyframes_ready"
-    args = _args(lab, tmp_path, "take", PID, "only", "baseline", "skip", "post_detail,post_repair,post_detail_repair")
+    args = _args(lab, tmp_path, "take", PID, "only", "baseline", "skip", "post_detail")
     assert lab.run_lab(app, args, ask=lambda _q: "yes", say=said.append) == 0
     assert ("POST", "/api/long-shot") not in app.calls and ("POST", f"/api/long-shot/{PID}/keyframes") not in app.calls
     assert any("video is replaced" in line for line in said)
@@ -177,9 +177,9 @@ def test_lab_stops_when_the_backend_predates_the_settings(lab, clip, tmp_path):
 
 def test_offline_makes_the_cpu_variants_from_any_mp4(lab, clip, tmp_path):
     out = tmp_path / "offline"
-    assert lab.main(["--offline", str(clip), "--seams", "16,32", "--out", str(out), "--skip", "post_detail_repair"]) == 0
+    assert lab.main(["--offline", str(clip), "--seams", "16,32", "--out", str(out)]) == 0
     result = json.loads((out / "metrics.json").read_text())
-    assert [row["name"] for row in result["variants"]] == ["baseline", "post_detail", "post_repair"]
+    assert [row["name"] for row in result["variants"]] == ["baseline", "post_detail"]
     assert (out / "index.html").is_file() and (out / "sheet_post_detail.png").is_file()
     assert lab.main(["--offline", str(clip), "--out", str(out)]) == 2          # no joins named
     assert lab.main(["--list"]) == 0

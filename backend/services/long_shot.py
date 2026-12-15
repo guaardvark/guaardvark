@@ -535,16 +535,13 @@ def default_settings() -> Dict[str, Any]:
         "blend_frames": 0,
         # Work on the joins at pinned keyframes (JOIN_SETTINGS). Each is off at
         # the value here, and a take with all of them off renders and is
-        # finished exactly as before they existed. None has been rendered yet:
-        # scripts/long_take_join_lab.py renders one take through each.
+        # finished exactly as before they existed. scripts/long_take_join_lab.py
+        # renders one take through each; see docs/long-take/DIAGNOSIS.md.
         "pin_strength": 1.0,
         "pin_strength_low": None,
-        "pin_lead_frames": 0,
         "pin_soften": 0.0,
         "pin_grain": 0.0,
-        "pin_crf": 0,
         "detail_sigma": 0,
-        "join_repair_frames": 0,
         # "extended" adds backend/services/long_take_seams.measure to the take's seam report.
         "seam_report": "basic",
     }
@@ -559,35 +556,22 @@ def default_settings() -> Dict[str, Any]:
 #                       detail; the high-noise expert lays out the frame).
 #                       None: as pin_strength. 0: that expert is not shown the
 #                       keyframes between the first and the last at all.
-#   pin_lead_frames     frames just before each pinned keyframe that are given
-#                       the view the camera has there, made from the two
-#                       keyframes around it, at falling strength; with 3 the
-#                       keyframe's whole latent step is given. Needs keyframes
-#                       built from their neighbors (zoom, pan, crane).
-#   pin_soften, pin_grain, pin_crf
+#   pin_soften, pin_grain
 #                       each keyframe blurred (sigma, pixels at the video's
-#                       size), given noise (gray levels) and passed through
-#                       H.264 at that CRF before it is pinned, toward the look
-#                       of the frames the model renders around it.
+#                       size) and given noise (gray levels) before it is
+#                       pinned, toward the look of the frames the model
+#                       renders around it.
 #   detail_sigma        after the render, hold each frame's fine detail to its
 #                       course smoothed over this many frames (as tone_sigma
 #                       holds brightness and color).
-#   join_repair_frames  after the render, re-make this many frames on each side
-#                       of every keyframe, and its own frame, from the frames
-#                       enclosing them, along the optical flow.
 JOIN_SETTINGS = {
     "pin_strength": (float, 0.05, 1.0),
     "pin_strength_low": (float, 0.0, 1.0),
-    "pin_lead_frames": (int, 0, 3),
     "pin_soften": (float, 0.0, 2.0),
     "pin_grain": (float, 0.0, 8.0),
-    "pin_crf": (int, 0, 35),
     "detail_sigma": (float, 0.0, 48.0),
-    "join_repair_frames": (int, 0, 6),
 }
 SEAM_REPORTS = ("basic", "extended")
-# Strength of each lead frame relative to the one after it.
-PIN_LEAD_FALLOFF = 0.75
 
 
 # What a take's "window" setting may override of the model's declared context
@@ -1868,8 +1852,7 @@ def _last_frames(video: str, count: int, out_dir: Path, label: str) -> List[str]
 
 def render_take(*, keyframes: List[str], prompts: List[str], settings: Dict[str, Any], out_dir: Path,
                 owner: str, frames_per_segment: int, on_segment=None, only: Optional[List[int]] = None,
-                existing: Optional[List[Optional[str]]] = None, on_phase=None, should_stop=None,
-                geometry: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+                existing: Optional[List[Optional[str]]] = None, on_phase=None, should_stop=None) -> Dict[str, Any]:
     """Render one continuous take through ``keyframes``, one ``prompts`` entry
     per gap between them. Shared by long-shot projects and the production
     pipelines (Film Crew scenes, music-video sections).
@@ -1877,10 +1860,6 @@ def render_take(*, keyframes: List[str], prompts: List[str], settings: Dict[str,
     A single pass has one conditioning for the whole take, so its prompt is
     the distinct ``prompts`` joined in order; a caller that wants one text
     gives the same text for every gap.
-
-    ``geometry`` says how the camera gets from each keyframe to the next when
-    the keyframes were built from their neighbors (take_geometry); the
-    pin_lead_frames setting needs it and is skipped without it.
 
     Returns {"engine", "path", "seams" (output frame of each keyframe join),
     "segments" (clip per gap, None for single_pass), "interpolated", "prompt"
@@ -1902,7 +1881,7 @@ def render_take(*, keyframes: List[str], prompts: List[str], settings: Dict[str,
         pinned = [{"path": k, "frame": i * step} for i, k in enumerate(keyframes)]
         shaped = None
         if join_pins_on(settings):
-            shaped = shape_pins(pinned, settings, out_dir / "pins", geometry)
+            shaped = shape_pins(pinned, settings, out_dir / "pins")
             pinned = shaped["pinned"]
         prompt = " ".join(dict.fromkeys(p.strip() for p in prompts if p.strip()))
         interp = int(settings.get("interpolation_multiplier") or 1)
@@ -1971,131 +1950,40 @@ def join_pins_on(settings: Dict[str, Any]) -> bool:
     """Whether any setting changes how the keyframes are pinned."""
     return bool(float(settings.get("pin_strength") or 1.0) < 1.0
                 or settings.get("pin_strength_low") is not None
-                or int(settings.get("pin_lead_frames") or 0) > 0
                 or float(settings.get("pin_soften") or 0) > 0
-                or float(settings.get("pin_grain") or 0) > 0
-                or int(settings.get("pin_crf") or 0) > 0)
+                or float(settings.get("pin_grain") or 0) > 0)
 
 
-def between_nested(a_path: str, b_path: str, M, f: float, dst: str, feather: int = 24) -> str:
-    """The view a fraction ``f`` of the way along the zoom from keyframe a to
-    keyframe b (``M`` takes a's pixels to b's): halfway_keyframe at any
-    fraction. The enlarged keyframe fills the frame and the shrunk one, which
-    is sharper, covers its part."""
-    import cv2
-    import numpy as np
-    a, b = cv2.imread(a_path), cv2.imread(b_path)
-    h, w = a.shape[:2]
-    Ma = _sim_power(M, f)
-    Mb = cv2.invertAffineTransform(_sim_power(M, 1.0 - f))
-    wa = cv2.warpAffine(a, Ma, (w, h), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REFLECT)
-    wb = cv2.warpAffine(b, Mb, (w, h), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REFLECT)
-    grows_a = _sim_parts(M)[0] > 1  # a is enlarged on the way to b
-    base, top, Mt = (wa, wb, Mb) if grows_a else (wb, wa, Ma)
-    cover = cv2.warpAffine(np.full((h, w), 255, np.uint8), Mt, (w, h), flags=cv2.INTER_NEAREST)
-    cover = cv2.erode(cover, np.ones((3, 3), np.uint8), iterations=feather)
-    alpha = cv2.GaussianBlur(cover, (0, 0), feather / 2).astype(np.float32)[..., None] / 255.0
-    cv2.imwrite(dst, (top * alpha + base * (1 - alpha)).astype(np.uint8))
-    return dst
 
-
-def between_shifted(a_path: str, b_path: str, slide, f: float, dst: str) -> str:
-    """The view a fraction ``f`` of the way along a pan or crane from keyframe
-    a to keyframe b, which is a slid by ``slide`` (fractions of the frame,
-    across and down): both pictures laid side by side at that part of the
-    slide, as densify_shifted lays the halfway view."""
-    from PIL import Image
-    a, b = Image.open(a_path).convert("RGB"), Image.open(b_path).convert("RGB")
-    w, h = a.size
-    sx, sy = int(round(slide[0] * w)), int(round(slide[1] * h))
-    hx, hy = int(round(f * slide[0] * w)), int(round(f * slide[1] * h))
-    view = Image.new("RGB", (w, h))
-    view.paste(b.resize((w, h)), (sx - hx, sy - hy))
-    view.paste(a, (-hx, -hy))
-    view.save(dst)
-    return dst
-
-
-def take_geometry(plan: Dict[str, Any], settings: Dict[str, Any], keyframes: List[str], gap: int, full_gap: int,
-                  transforms: Optional[List[Any]] = None) -> Optional[Dict[str, Any]]:
-    """How the camera gets from each of ``keyframes`` to the next, when every
-    keyframe was built from its neighbor: {"kind": "shift", "slide": [across,
-    down]} for a pan or crane, {"kind": "nest", "transforms": [...]} for a
-    zoom. ``gap`` is the frames between the pins as rendered and ``full_gap``
-    between the planned keyframes (they differ once halfway pins are added);
-    ``transforms`` are the zoom's, when already known. None for any other take."""
-    move = plan.get("move") or ""
-    builder = KEYFRAME_BUILDERS.get(move) or ""
-    rows = plan.get("keyframes") or []
-    if builder == "shift_from_first" and all(k.get("source") == "nest" for k in rows[1:]):
-        dx, dy = SHIFT_DIRECTIONS[move]
-        part = shift_step(settings, move) * gap / full_gap
-        return {"kind": "shift", "slide": [dx * part, dy * part]}
-    if builder.startswith("nest"):
-        anchor_slot = len(rows) - 1 if builder == "nest_from_last" else 0
-        if not all(k.get("source") == "nest" for i, k in enumerate(rows) if i != anchor_slot):
-            return None
-        if transforms is None and gap == full_gap:
-            transforms = built_nest_transforms(keyframes, builder, float(settings.get("nest_zoom") or DEFAULT_NEST_ZOOM),
-                                               settings.get("nest_anchor") or (0.5, 0.5))
-        if transforms is not None and len(transforms) == len(keyframes) - 1:
-            return {"kind": "nest", "transforms": list(transforms)}
-    return None
-
-
-def shape_pins(pinned: List[Dict[str, Any]], settings: Dict[str, Any], out_dir: Path,
-               geometry: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+def shape_pins(pinned: List[Dict[str, Any]], settings: Dict[str, Any], out_dir: Path) -> Dict[str, Any]:
     """The pins of a single pass as the join settings ask for them
-    (JOIN_SETTINGS): lead frames added before each keyframe after the first,
-    strengths set on the keyframes between the first and the last, and every
-    picture prepared at the video's size. Returns {"pinned", "applied"};
-    "applied" records what was done, for the take's render record."""
+    (JOIN_SETTINGS): strengths set on the keyframes between the first and the
+    last, and every picture prepared at the video's size. Returns {"pinned",
+    "applied"}; "applied" records what was done, for the take's render record."""
     from backend.services import long_take_seams
     strength = float(settings.get("pin_strength") or 1.0)
     low = settings.get("pin_strength_low")
     low = None if low is None else float(low)
-    lead = int(settings.get("pin_lead_frames") or 0)
     soften, grain = float(settings.get("pin_soften") or 0), float(settings.get("pin_grain") or 0)
-    crf = int(settings.get("pin_crf") or 0)
     out_dir.mkdir(parents=True, exist_ok=True)
     rows: List[Dict[str, Any]] = []
-    leads = 0
     last = len(pinned) - 1
     for i, pin in enumerate(pinned):
         inner = 0 < i < last
-        own = strength if inner else 1.0
-        own_low = low if inner and low is not None else None
-        if i > 0 and lead and geometry:
-            before = pinned[i - 1]
-            gap = pin["frame"] - before["frame"]
-            for d in range(min(lead, gap - 1), 0, -1):
-                dst = str(out_dir / f"lead{i:02d}_{d}.png")
-                f = 1.0 - d / gap
-                if geometry["kind"] == "shift":
-                    between_shifted(before["path"], pin["path"], geometry["slide"], f, dst)
-                else:
-                    between_nested(before["path"], pin["path"], geometry["transforms"][i - 1], f, dst)
-                row = {"path": dst, "frame": pin["frame"] - d, "strength": round(own * PIN_LEAD_FALLOFF ** d, 4)}
-                if own_low is not None:
-                    row["strength_low"] = round(own_low * PIN_LEAD_FALLOFF ** d, 4)
-                rows.append(row)
-                leads += 1
         row = {"path": pin["path"], "frame": pin["frame"]}
-        if own < 1.0:
-            row["strength"] = own
-        if own_low is not None:
-            row["strength_low"] = own_low
+        if inner and strength < 1.0:
+            row["strength"] = strength
+        if inner and low is not None:
+            row["strength_low"] = low
         rows.append(row)
-    if soften > 0 or grain > 0 or crf > 0:
+    if soften > 0 or grain > 0:
         size = (int(settings["width"]), int(settings["height"]))
         for n, row in enumerate(rows):
             row["path"] = long_take_seams.prepare_pin(
                 row["path"], str(out_dir / f"pin{n:03d}_f{row['frame']:04d}.png"), size,
-                soften=soften, grain=grain, crf=crf, seed=int(settings.get("seed") or 0) + row["frame"])
+                soften=soften, grain=grain, seed=int(settings.get("seed") or 0) + row["frame"])
     return {"pinned": rows, "applied": {
-        "pin_strength": strength, "pin_strength_low": low, "lead_frames_added": leads,
-        "lead_frames_skipped": bool(lead and not geometry),
-        "pin_soften": soften, "pin_grain": grain, "pin_crf": crf}}
+        "pin_strength": strength, "pin_strength_low": low, "pin_soften": soften, "pin_grain": grain}}
 
 
 # ── tone ─────────────────────────────────────────────────────────────────
@@ -2538,17 +2426,12 @@ def _run_segments(p: Dict[str, Any], only: Optional[List[int]]) -> Dict[str, Any
                 keyframes, prompts, fps_seg = dense["keyframes"], dense["prompts"], dense["frames_per_segment"]
                 logger.info("long shot %s: keyframes built from their neighbours, %d halfway pins added (gap %d frames)",
                             project_id, dense["added"], fps_seg - 1)
-        geometry = None
-        if single and int(s.get("pin_lead_frames") or 0) > 0:
-            geometry = take_geometry(plan, s, keyframes, fps_seg - 1, layout["frames_per_segment"] - 1,
-                                     dense["transforms"] if dense else None)
         take = render_take(
             keyframes=keyframes, prompts=prompts,
             settings={**s, "fps": layout["fps"]}, out_dir=project_dir(project_id) / "segments",
             owner=project_id, frames_per_segment=fps_seg, on_segment=None if dense else on_segment,
             only=None if dense else only, existing=None if dense else [seg.get("path") for seg in plan["segments"]],
             on_phase=lambda phase: _set_phase(project_id, phase), should_stop=lambda: not _owns(p),
-            geometry=geometry,
         )
         if take["segments"] is None:
             for seg in plan["segments"]:
@@ -2608,8 +2491,8 @@ def _probe(path: str) -> Dict[str, Any]:
 
 def _finish_joins(project_id: str, s: Dict[str, Any], raw: str, path: str, seams: List[int],
                   joins: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
-    """Run the after-render join passes a take asks for (detail_sigma,
-    join_repair_frames) on ``path`` and measure the result. A pass that fails
+    """Run the after-render join pass a take asks for (detail_sigma) on
+    ``path`` and measure the result. A pass that fails
     is logged and recorded under joins["failed"], and the take keeps the
     video from before it: an optional pass never costs a finished render.
     Returns the finished path and the seam report."""
@@ -2634,14 +2517,6 @@ def _finish_joins(project_id: str, s: Dict[str, Any], raw: str, path: str, seams
         if done:
             path = done.pop("path")
             joins["detail"] = done
-    radius = int(s.get("join_repair_frames") or 0)
-    if radius > 0 and seams:
-        from backend.services import long_take_seams
-        done = attempt("repair", "joins", lambda: long_take_seams.repair_joins(
-            path, f"{stem}_joins.mp4", seams, radius))
-        if done:
-            path = done.pop("path")
-            joins["repair"] = done
     report = None
     if s.get("seam_report") == "extended":
         report = attempt("extended_report", "measure", lambda: continuity_report(path, seams, extended=True))

@@ -14,8 +14,8 @@ from backend.services import long_shot, long_take_seams as lts  # noqa: E402
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is needed to write the clips")
 W, H = 256, 144
-OFF = {"pin_strength": 1.0, "pin_strength_low": None, "pin_lead_frames": 0, "pin_soften": 0.0, "pin_grain": 0.0,
-       "pin_crf": 0, "detail_sigma": 0, "join_repair_frames": 0, "seam_report": "basic"}
+OFF = {"pin_strength": 1.0, "pin_strength_low": None, "pin_soften": 0.0, "pin_grain": 0.0, "detail_sigma": 0,
+       "seam_report": "basic"}
 
 
 def _picture(path, seed, size=(W, H)):
@@ -43,11 +43,11 @@ def rendered(monkeypatch):
     return calls
 
 
-def _take(keyframes, tmp_path, geometry=None, **settings):
+def _take(keyframes, tmp_path, **settings):
     return long_shot.render_take(
         keyframes=keyframes, prompts=["a slow pan"] * (len(keyframes) - 1),
         settings={**long_shot.default_settings(), "width": W, "height": H, "seed": 7, **settings},
-        out_dir=tmp_path / "segments", owner="ls_test", frames_per_segment=41, geometry=geometry)
+        out_dir=tmp_path / "segments", owner="ls_test", frames_per_segment=41)
 
 
 # ── off by default ───────────────────────────────────────────────────────
@@ -93,64 +93,7 @@ def test_prepared_pins_are_written_at_the_video_size(keyframes, rendered, tmp_pa
     assert [p["frame"] for p in pins] == [0, 40, 80] and all("strength" not in p for p in pins)
     for pin, src in zip(pins, big):
         assert pin["path"] != src and Image.open(pin["path"]).size == (W, H)
-    assert take["pins"]["pin_soften"] == 0.8 and take["pins"]["lead_frames_added"] == 0
-
-
-def test_lead_frames_come_before_each_later_keyframe_at_falling_strength(keyframes, rendered, tmp_path):
-    take = _take(keyframes[:3], tmp_path, pin_lead_frames=3, pin_strength=0.8,
-                 geometry={"kind": "shift", "slide": [0.25, 0.0]})
-    pins = rendered[0]["pinned"]
-    assert [p["frame"] for p in pins] == [0, 37, 38, 39, 40, 77, 78, 79, 80]
-    fall = long_shot.PIN_LEAD_FALLOFF
-    assert [p.get("strength") for p in pins[1:5]] == [round(0.8 * fall ** 3, 4), round(0.8 * fall ** 2, 4),
-                                                      round(0.8 * fall, 4), 0.8]
-    # The last keyframe stays exact; its lead frames fall away from full strength.
-    assert [p.get("strength") for p in pins[5:]] == [round(fall ** 3, 4), round(fall ** 2, 4), round(fall, 4), None]
-    assert take["pins"]["lead_frames_added"] == 6 and not take["pins"]["lead_frames_skipped"]
-    # One frame before the keyframe the view is one fortieth of the slide short of it.
-    lead, before, after = (np.asarray(Image.open(p).convert("RGB")).astype(int)
-                           for p in (pins[3]["path"], keyframes[0], keyframes[1]))
-    gone = round(39 / 40 * 0.25 * W)
-    assert np.array_equal(lead[:, :W - gone], before[:, gone:])
-    assert np.array_equal(lead[:, W - gone:], after[:, W - round(0.25 * W):W - round(0.25 * W) + gone])
-
-
-def test_lead_frames_are_skipped_without_geometry(keyframes, rendered, tmp_path):
-    take = _take(keyframes, tmp_path, pin_lead_frames=2)
-    assert [p["frame"] for p in rendered[0]["pinned"]] == [0, 40, 80, 120]
-    assert take["pins"]["lead_frames_added"] == 0 and take["pins"]["lead_frames_skipped"]
-
-
-def test_between_views_match_the_halfway_views(keyframes, tmp_path):
-    a, b = keyframes[:2]
-    M = np.float64([[1.25, 0, -0.125 * W], [0, 1.25, -0.125 * H]])
-    half = cv2.imread(long_shot.halfway_keyframe(a, b, M, str(tmp_path / "half.png")))
-    mine = cv2.imread(long_shot.between_nested(a, b, M, 0.5, str(tmp_path / "mine.png")))
-    assert np.array_equal(half, mine)
-    # At the end of the leg the view is the next keyframe.
-    there = cv2.imread(long_shot.between_nested(a, b, M, 1.0, str(tmp_path / "there.png"))).astype(int)
-    assert np.abs(there - cv2.imread(b).astype(int))[40:-40, 40:-40].mean() < 2.0
-    dense = long_shot.densify_shifted([a, b], ["p"], 81, 40, (1, 0), 0.5, tmp_path / "dense")
-    slid = long_shot.between_shifted(a, b, [0.5, 0.0], 0.5, str(tmp_path / "slid.png"))
-    assert np.array_equal(np.asarray(Image.open(dense["keyframes"][1])), np.asarray(Image.open(slid)))
-
-
-def test_take_geometry_follows_how_the_keyframes_were_built(keyframes):
-    rows = [{"source": "render"}] + [{"source": "nest"}] * 3
-    pan = long_shot.take_geometry({"move": "pan_left", "keyframes": rows}, {"shift_step": 0.4}, keyframes, 40, 80)
-    assert pan == {"kind": "shift", "slide": [-0.2, 0.0]}
-    crane = long_shot.take_geometry({"move": "crane_up", "keyframes": rows}, {}, keyframes, 80, 80)
-    assert crane == {"kind": "shift", "slide": [0.0, -0.3]}
-    push = {"move": "push_in", "keyframes": [{"source": "nest"}] * 3 + [{"source": "render"}]}
-    zoom = long_shot.take_geometry(push, {"nest_zoom": 1.6}, keyframes, 80, 80)
-    assert zoom["kind"] == "nest" and len(zoom["transforms"]) == 3
-    known = [np.eye(2, 3)] * 3
-    assert long_shot.take_geometry(push, {}, keyframes, 40, 80, known)["transforms"] == known
-    # Halfway pins change the legs; without their transforms there is nothing to go on.
-    assert long_shot.take_geometry(push, {}, keyframes, 40, 80) is None
-    assert long_shot.take_geometry({"move": "static", "keyframes": rows}, {}, keyframes, 80, 80) is None
-    supplied = {"move": "pan_left", "keyframes": [{"source": "render"}, {"source": "file"}, {"source": "nest"}]}
-    assert long_shot.take_geometry(supplied, {}, keyframes[:3], 80, 80) is None
+    assert take["pins"]["pin_soften"] == 0.8
 
 
 # ── settings ─────────────────────────────────────────────────────────────
@@ -162,8 +105,8 @@ def test_join_settings_are_checked_and_stored():
     assert not long_shot._store_join_settings(s, {"pin_strength": 0.7})
     assert long_shot._store_join_settings(s, {"pin_strength": None, "pin_strength_low": 0})
     assert s["pin_strength"] == 1.0 and s["pin_strength_low"] == 0.0
-    for bad in ({"pin_strength": 0}, {"pin_strength": 1.2}, {"pin_lead_frames": 4}, {"pin_soften": -1},
-                {"join_repair_frames": 9}, {"detail_sigma": "wide"}, {"seam_report": "everything"}):
+    for bad in ({"pin_strength": 0}, {"pin_strength": 1.2}, {"pin_soften": -1}, {"pin_grain": 9},
+                {"detail_sigma": "wide"}, {"seam_report": "everything"}):
         with pytest.raises(long_shot.LongShotError):
             long_shot._store_join_settings(dict(s), bad)
 
@@ -191,8 +134,8 @@ def project(monkeypatch, tmp_path, keyframes):
 
 
 def test_patching_a_join_setting_sends_the_take_back_to_render(project):
-    p = long_shot.update_plan(project, {"settings": {"join_repair_frames": 2}})
-    assert p["settings"]["join_repair_frames"] == 2
+    p = long_shot.update_plan(project, {"settings": {"detail_sigma": 2}})
+    assert p["settings"]["detail_sigma"] == 2
     assert {seg["status"] for seg in p["plan"]["segments"]} == {"stale"}
     with pytest.raises(long_shot.LongShotError, match="pin_strength runs from"):
         long_shot.update_plan(project, {"settings": {"pin_strength": 3}})
@@ -250,14 +193,28 @@ def test_default_take_is_finished_as_before(project, clip, monkeypatch):
 @needs_ffmpeg
 def test_join_settings_run_after_the_render_and_are_recorded(project, clip, monkeypatch):
     monkeypatch.setattr(long_shot, "render_take", _fake_render(clip))
-    long_shot.update_plan(project, {"settings": {"detail_sigma": 6, "join_repair_frames": 2, "pin_strength": 0.7,
-                                                 "seam_report": "extended"}})
+    long_shot.update_plan(project, {"settings": {"detail_sigma": 6, "pin_strength": 0.7, "seam_report": "extended"}})
     p = long_shot.run_segments(project)
     assert p["status"] == "done", p.get("error")
-    assert p["final_path"].endswith("_joins.mp4") and Path(p["final_path"]).is_file()
-    assert Path(p["raw_path"]).with_name(Path(p["raw_path"]).stem + "_detail.mp4").is_file()
+    assert p["final_path"].endswith("_detail.mp4") and Path(p["final_path"]).is_file()
     joins = p["render"]["joins"]
     assert joins["pins"] == {"pin_strength": 0.7}
-    assert joins["detail"]["frames"] == 49 and joins["repair"]["repaired"] == [16, 32]
-    assert "path" not in joins["detail"] and "path" not in joins["repair"]
+    assert joins["detail"]["frames"] == 49 and "path" not in joins["detail"]
     assert p["seams"]["extended"]["summary"]["joins"] == 2
+
+
+@needs_ffmpeg
+def test_a_failed_pass_keeps_the_finished_render(project, clip, monkeypatch):
+    from backend.services import long_take_seams
+
+    def broken(*_args, **_kwargs):
+        raise RuntimeError("out of memory")
+
+    monkeypatch.setattr(long_shot, "render_take", _fake_render(clip))
+    monkeypatch.setattr(long_take_seams, "stabilize_detail", broken)
+    long_shot.update_plan(project, {"settings": {"detail_sigma": 6}})
+    p = long_shot.run_segments(project)
+    assert p["status"] == "done", p.get("error")
+    assert p["final_path"] == p["raw_path"] and Path(p["final_path"]).is_file()
+    assert p["render"]["joins"]["failed"] == {"detail": "out of memory"}
+    assert p["seams"]["rows"]

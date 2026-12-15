@@ -3,8 +3,8 @@
 
 A long take passes through a pinned keyframe every few seconds, and those
 joins can show. The settings that work on them (JOIN_SETTINGS in
-backend/services/long_shot.py) are all off by default and none has been
-rendered. This script renders ONE short take through each of them, and through
+backend/services/long_shot.py) are all off by default; docs/long-take/DIAGNOSIS.md
+records what the first renders showed. This script renders ONE short take through each of them, and through
 a few combinations, with the same keyframes and the same seed, so the variants
 can be compared by eye in a few minutes.
 
@@ -77,8 +77,7 @@ from typing import Any, Callable, Dict, List, Optional
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_BRIEF = ("A slow, steady push in along a forest path toward an old stone well in the distance, "
                  "morning mist between the trunks, soft low light.")
-JOIN_KEYS = ("pin_strength", "pin_strength_low", "pin_lead_frames", "pin_soften", "pin_grain", "pin_crf",
-             "detail_sigma", "join_repair_frames")
+JOIN_KEYS = ("pin_strength", "pin_strength_low", "pin_soften", "pin_grain", "detail_sigma")
 OFF = {key: None for key in JOIN_KEYS}
 
 # Rendered on the GPU, one render each: (name, what it tries, settings).
@@ -88,23 +87,16 @@ GPU_VARIANTS = [
     ("pin_soft", "keyframes between the ends pinned at 0.7", {"pin_strength": 0.7}),
     ("detail_free", "the detail pass is not shown the keyframes between the ends", {"pin_strength_low": 0.0}),
     ("detail_soft", "layout pass at 0.8, detail pass at 0.2", {"pin_strength": 0.8, "pin_strength_low": 0.2}),
-    ("lead3", "three lead-in frames before each keyframe (zoom, pan, crane)", {"pin_lead_frames": 3}),
     ("prep_soften", "keyframes blurred 0.6 px before pinning", {"pin_soften": 0.6}),
-    ("prep_codec", "keyframes passed through H.264 at CRF 30 before pinning", {"pin_crf": 30}),
     ("window_overlap40", "window overlap 40: window edges off the keyframes", {"window": {"overlap": 40}}),
     ("window_linear", "windows fused over their overlap only", {"window": {"fuse": "overlap-linear"}}),
-    ("combo_lead_detail_free", "lead-in frames, and the detail pass not shown the keyframes",
-     {"pin_lead_frames": 3, "pin_strength_low": 0.0}),
-    ("combo_soft_prep", "soft detail pass with softened, compressed keyframes",
-     {"pin_strength": 0.8, "pin_strength_low": 0.2, "pin_soften": 0.6, "pin_crf": 30}),
+    ("combo_soft_window", "keyframes at 0.7 with window edges off the keyframes",
+     {"pin_strength": 0.7, "window": {"overlap": 40}}),
 ]
 # Made on the CPU from a finished render: (name, what it tries, settings).
 CPU_VARIANTS = [
     ("post_detail", "detail held to its course over 8 frames", {"detail_sigma": 8}),
-    ("post_repair", "two frames each side of every join re-made", {"join_repair_frames": 2}),
-    ("post_detail_repair", "both", {"detail_sigma": 8, "join_repair_frames": 2}),
 ]
-NEEDS_GEOMETRY = {"lead3", "combo_lead_detail_free"}
 DONE = ("done", "failed", "stopped")
 
 
@@ -217,13 +209,9 @@ def post_variant(lts, src: Path, dst: Path, seams: List[int], settings: Dict[str
     if settings.get("detail_sigma"):
         current = Path(lts.stabilize_detail(str(current), str(dst.with_name(dst.stem + "_detail.mp4")),
                                             float(settings["detail_sigma"]))["path"])
-    if settings.get("join_repair_frames"):
-        current = Path(lts.repair_joins(str(current), str(dst.with_name(dst.stem + "_joins.mp4")), seams,
-                                        int(settings["join_repair_frames"]))["path"])
     if current != dst:
         shutil.move(str(current), str(dst))
-    for part in ("_detail.mp4", "_joins.mp4"):
-        dst.with_name(dst.stem + part).unlink(missing_ok=True)
+    dst.with_name(dst.stem + "_detail.mp4").unlink(missing_ok=True)
     return dst
 
 
@@ -430,8 +418,6 @@ def run_lab(app: App, args, ask: Callable[[str], str] = input, say: Callable[[st
             render = take.get("render") or {}
             row.update(video=f"{name}.mp4", render_s=round(time.time() - started), render=render,
                        app_seams=take.get("seams"))
-            if name in NEEDS_GEOMETRY and ((render.get("joins") or {}).get("pins") or {}).get("lead_frames_skipped"):
-                row["note"] = "lead-in frames were skipped: this take's keyframes were not built from their neighbors"
             seams = seams or list(render.get("seam_frames") or [])
     except KeyboardInterrupt:
         say("Interrupted; stopping the take's render")

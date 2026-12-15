@@ -10,8 +10,8 @@ GET   /api/long-shot/<id>                 the project, with file URLs, its rende
 PATCH /api/long-shot/<id>/plan            edit brief, motion, camera, look, keyframes[], segments[],
                                           settings.{speed_profile, keyframe_model, subject_ids, nest_zoom, nest_anchor,
                                           shift_step, prompt_schedule, size, and the join settings:
-                                          pin_strength, pin_strength_low, pin_lead_frames, pin_soften, pin_grain,
-                                          pin_crf, detail_sigma, join_repair_frames, seam_report, and
+                                          pin_strength, pin_strength_low, pin_soften, pin_grain, detail_sigma,
+                                          seam_report, and
                                           window: {length?, overlap?, fuse?, schedule?, freenoise?} or null}
 POST  /api/long-shot/<id>/stop            stop the running stage and release the take
 DELETE /api/long-shot/<id>                delete the take and its folder

@@ -11,15 +11,13 @@ measure           per join: the step in detail (two bands), in apparent motion
                   from its joins. Runs on any mp4.
 contact_sheet     the frames on each side of every join, side by side.
 prepare_pin       a keyframe still brought closer to what the video model
-                  renders before it is pinned (size, softening, grain, a pass
-                  through the video codec).
+                  renders before it is pinned (size, softening, grain).
 stabilize_detail  hold each frame's fine detail to a course smoothed over
                   time, the counterpart of long_shot.stabilise_tone.
-repair_joins      re-make the few frames around each join from the frames on
-                  either side of them, along the optical flow.
 
 The flag levels below were set on synthetic clips (backend/tests/
-test_long_take_seams.py). None has been compared with a rendered take.
+test_long_take_seams.py) and first compared with rendered takes by
+scripts/long_take_join_lab.py (docs/long-take/DIAGNOSIS.md).
 
     python -m backend.services.long_take_seams take.mp4 --seams 80,160,240 --sheet joins.png
 """
@@ -28,9 +26,7 @@ from __future__ import annotations
 
 import json
 import math
-import os
 import subprocess
-import tempfile
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Sequence
 
@@ -84,13 +80,6 @@ def _fps(video: str) -> float:
     fps = cap.get(cv2.CAP_PROP_FPS) or 16
     cap.release()
     return float(fps)
-
-
-def _load(video: str) -> List[Any]:
-    frames = list(_frames(video))
-    if not frames:
-        raise SeamError(f"no frames in {Path(video).name}")
-    return frames
 
 
 class _Writer:
@@ -488,32 +477,12 @@ def _cover(img, width: int, height: int):
     return scaled[y0:y0 + height, x0:x0 + width]
 
 
-def _through_codec(img, crf: int, work_dir: Optional[str] = None):
-    """The picture as one frame of H.264 at ``crf``, decoded again. Its
-    working files go in ``work_dir`` (the take's own folder) when given."""
-    import cv2
-    with tempfile.TemporaryDirectory(dir=work_dir) as tmp:
-        src, mp4, out = os.path.join(tmp, "in.png"), os.path.join(tmp, "one.mp4"), os.path.join(tmp, "out.png")
-        cv2.imwrite(src, img)
-        h, w = img.shape[:2]
-        # yuv420p needs even sides; the pad is cropped off again below.
-        pad = f"pad={w + w % 2}:{h + h % 2}"
-        made = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", src, "-vf", pad, "-frames:v", "1", "-c:v", "libx264",
-                               "-crf", str(int(crf)), "-pix_fmt", "yuv420p", mp4], capture_output=True, text=True)
-        read = made.returncode == 0 and subprocess.run(
-            ["ffmpeg", "-y", "-v", "error", "-i", mp4, "-frames:v", "1", out], capture_output=True, text=True)
-        back = cv2.imread(out) if read and read.returncode == 0 else None
-        if back is None:
-            raise SeamError("ffmpeg could not pass the keyframe through the video codec")
-        return back[:h, :w]
-
-
-def prepare_pin(src: str, dst: str, size: Sequence[int], *, soften: float = 0.0, crf: int = 0,
+def prepare_pin(src: str, dst: str, size: Sequence[int], *, soften: float = 0.0,
                 grain: float = 0.0, seed: int = 0) -> str:
     """Write ``src`` at the video ``size`` the way it will be pinned: fitted
     to the canvas with its pixels averaged, blurred by ``soften`` pixels
-    (Gaussian sigma), given ``grain`` gray levels of noise, then passed
-    through H.264 at ``crf`` (0 skips each). A still is sharper and cleaner
+    (Gaussian sigma) and given ``grain`` gray levels of noise (0 skips
+    each). A still is sharper and cleaner
     than the frames a video model renders around it; this brings it closer
     before the model is asked to pass through it."""
     import cv2
@@ -529,8 +498,6 @@ def prepare_pin(src: str, dst: str, size: Sequence[int], *, soften: float = 0.0,
         noise = rng.normal(0.0, float(grain), out.shape[:2]).astype(np.float32)[..., None]
         out = np.clip(out.astype(np.float32) + noise, 0, 255).astype(np.uint8)
     Path(dst).parent.mkdir(parents=True, exist_ok=True)
-    if crf > 0:
-        out = _through_codec(out, int(crf), os.path.dirname(os.path.abspath(dst)))
     if not cv2.imwrite(dst, out):
         raise SeamError(f"could not write {Path(dst).name}")
     return dst
@@ -618,74 +585,6 @@ def stabilize_detail(src: str, dst: str, sigma: float) -> Dict[str, Any]:
     gains = np.asarray(gains)
     return {"path": dst, "frames": len(energy),
             "gain_min": round(float(gains.min()), 3), "gain_max": round(float(gains.max()), 3)}
-
-
-# ── joins re-made from their neighbors ──────────────────────────────────
-
-REPAIR_FLOW_WIDTH = 480
-
-
-def _flow_between(a, b, width: int):
-    """Dense flow from ``a`` to ``b`` in full-size pixels, found at ``width``."""
-    import cv2
-    h, w = a.shape[:2]
-    small = (width, max(2, int(round(width * h / w))))
-    ga = cv2.cvtColor(cv2.resize(a, small, interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY)
-    gb = cv2.cvtColor(cv2.resize(b, small, interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY)
-    flow = cv2.calcOpticalFlowFarneback(ga, gb, None, 0.5, 5, 25, 5, 7, 1.5, 0)
-    full = cv2.resize(flow, (w, h), interpolation=cv2.INTER_LINEAR)
-    full[..., 0] *= w / small[0]
-    full[..., 1] *= h / small[1]
-    return full
-
-
-def _between(a, b, flow_ab, flow_ba, t: float, grid_xy):
-    """The picture a fraction ``t`` of the way from ``a`` to ``b``: each is
-    carried along the flow to that moment and the two are mixed by nearness."""
-    import cv2
-    gx, gy = grid_xy
-    # The flow is read at the pixel it lands on, which holds where it is smooth.
-    from_a = cv2.remap(a, gx + t * flow_ba[..., 0], gy + t * flow_ba[..., 1], cv2.INTER_LINEAR,
-                       borderMode=cv2.BORDER_REPLICATE)
-    from_b = cv2.remap(b, gx + (1 - t) * flow_ab[..., 0], gy + (1 - t) * flow_ab[..., 1], cv2.INTER_LINEAR,
-                       borderMode=cv2.BORDER_REPLICATE)
-    return cv2.addWeighted(from_a, 1 - t, from_b, t, 0)
-
-
-def repair_joins(src: str, dst: str, seams: Sequence[int], radius: int) -> Dict[str, Any]:
-    """Re-make the ``radius`` frames on each side of every join, and the
-    join's own frame, from the two frames that enclose them: each new frame is
-    both of those carried along the optical flow between them to its moment.
-    The motion across a join becomes even and the pinned frame's own look is
-    gone; what the model rendered inside the span is discarded. Joins too
-    close to an end of the video, or whose spans would touch, are left."""
-    import numpy as np
-    radius = int(radius)
-    if radius < 1:
-        raise SeamError("the repair needs at least one frame on each side of a join")
-    frames = _load(src)
-    n = len(frames)
-    h, w = frames[0].shape[:2]
-    ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
-    done, skipped, last_end = [], [], -1
-    for s in sorted(int(x) for x in seams):
-        first, end = s - radius - 1, s + radius + 1
-        if first < 0 or end >= n or first <= last_end:
-            skipped.append(s)
-            continue
-        a, b = frames[first], frames[end]
-        ab = _flow_between(a, b, REPAIR_FLOW_WIDTH)
-        ba = _flow_between(b, a, REPAIR_FLOW_WIDTH)
-        span = end - first
-        for i in range(first + 1, end):
-            frames[i] = _between(a, b, ab, ba, (i - first) / span, (xs, ys))
-        done.append(s)
-        last_end = end
-    out = _Writer(dst, w, h, _fps(src))
-    for frame in frames:
-        out.write(frame)
-    out.close("the take with its joins re-made")
-    return {"path": dst, "repaired": done, "skipped": skipped, "radius": radius}
 
 
 # ── command line ─────────────────────────────────────────────────────────
