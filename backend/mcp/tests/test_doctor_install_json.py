@@ -16,6 +16,7 @@ def scratch(tmp_path, monkeypatch):
     home.mkdir()
     root.mkdir()
     monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
     monkeypatch.setattr(installer.Path, "home", classmethod(lambda cls: home))
     monkeypatch.setattr(installer, "_project_root", lambda: root)
     monkeypatch.setattr(doctor, "_project_root", lambda: root)
@@ -44,6 +45,34 @@ def test_doctor_report_names_a_dead_client_entry(scratch):
     assert report["data"]["failed"] == ["client: cursor (user)"]
     failed = [c for c in report["data"]["checks"] if not c["ok"]]
     assert failed[0]["status"] == "fail" and "missing path" in failed[0]["detail"]
+
+
+def _plugin_copy(home, name, launcher=True):
+    plugin = home / ".claude/plugins/synced/acct" / name
+    (plugin / ".claude-plugin").mkdir(parents=True)
+    (plugin / ".claude-plugin/plugin.json").write_text(json.dumps({"name": "guaardvark"}))
+    (plugin / ".mcp.json").write_text(json.dumps({"mcpServers": {"guaardvark": {
+        "command": "${CLAUDE_PLUGIN_ROOT}/scripts/mcp_launcher.sh", "args": []}}}))
+    if launcher:
+        (plugin / "scripts").mkdir()
+        (plugin / "scripts/mcp_launcher.sh").write_text("#!/bin/sh\n")
+        (plugin / "scripts/mcp_launcher.sh").chmod(0o755)
+
+
+def test_doctor_counts_a_claude_code_plugin_as_a_client(scratch):
+    _plugin_copy(scratch, "guaardvark")
+    code, report = doctor.doctor_report()
+    assert code == 0
+    names = [c["name"] for c in report["data"]["checks"] if c["section"] == "clients"]
+    assert names == ["client: claude-code plugin"]
+
+
+def test_doctor_names_a_plugin_copy_without_its_launcher(scratch):
+    _plugin_copy(scratch, "guaardvark", launcher=False)
+    code, report = doctor.doctor_report()
+    assert code == 1
+    failed = [c for c in report["data"]["checks"] if not c["ok"]]
+    assert "missing launcher" in failed[0]["detail"]
 
 
 def test_doctor_text_output_is_unchanged(scratch, capsys):

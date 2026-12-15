@@ -351,22 +351,61 @@ def _scan_clients() -> tuple[list[tuple[str, str, list[str]]], list[tuple[str, P
     return entries, unreadable
 
 
+def _claude_code_plugin_copies() -> list[tuple[Path, list[str]]]:
+    """``(plugin dir, problems)`` for each installed copy of the Guaardvark
+    plugin for Claude Code: marketplace installs under ``plugins/cache`` and
+    copies synced from claude.ai under ``plugins/synced``. A plugin carries its
+    server entry in its own ``.mcp.json``, so it needs no client config entry."""
+    base = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "plugins"
+    copies: list[tuple[Path, list[str]]] = []
+    for pattern in ("cache/*/*/*/.claude-plugin/plugin.json", "synced/*/*/.claude-plugin/plugin.json"):
+        for manifest in sorted(base.glob(pattern)):
+            plugin_dir = manifest.parent.parent
+            try:
+                if json.loads(manifest.read_text()).get("name") != SERVER_NAME:
+                    continue
+                servers = json.loads((plugin_dir / ".mcp.json").read_text()).get("mcpServers")
+            except (OSError, ValueError, AttributeError):
+                copies.append((plugin_dir, ["no readable .mcp.json"]))
+                continue
+            entries = list(_scan_mcp_servers_obj(servers))
+            if not entries:
+                copies.append((plugin_dir, [f"no '{SERVER_NAME}' server in .mcp.json"]))
+                continue
+            command = entries[0][0].replace("${CLAUDE_PLUGIN_ROOT}", str(plugin_dir))
+            if not Path(command).is_file():
+                copies.append((plugin_dir, [f"missing launcher: {command}"]))
+            elif not os.access(command, os.X_OK):
+                copies.append((plugin_dir, [f"launcher not executable: {command}"]))
+            else:
+                copies.append((plugin_dir, []))
+    return copies
+
+
 def _check_clients() -> bool:
     # Shown relative to the checkout and home: doctor output gets pasted into
     # issues and shared on screen.
     from backend.utils.display_paths import display_path, display_text
 
     found, unreadable = _scan_clients()
+    plugins = _claude_code_plugin_copies()
     for label, path in unreadable:
         _report(_WARN, f"client: {label}",
                 f"could not parse {display_path(path)} (comments or invalid syntax); "
                 "its entry was not checked")
-    if not found:
+
+    ok = True
+    for plugin_dir, problems in plugins:
+        if problems:
+            ok = _report(_FAIL, "client: claude-code plugin", display_text("; ".join(problems))) and ok
+        else:
+            _report(_PASS, "client: claude-code plugin", display_path(plugin_dir))
+
+    if not found and not plugins:
         _report(_WARN, "client configs",
                 f"no client has a '{SERVER_NAME}' entry — run: guaardvark mcp install")
         return True  # informational, not a server fault
 
-    ok = True
     for label, command, args in found:
         problems = _entry_problems(command, args)
         if problems:
