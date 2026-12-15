@@ -165,6 +165,22 @@ def test_a_face_shot_renders_through_pulid_with_the_chosen_photo(tmp_path):
     assert kw["image_path"] == "/refs/ref_1.jpg"
     assert (kw["width"], kw["height"], kw["seed"]) == (832, 1216, 5)
     assert kw["prompt"] == "sage_harlow, profile right"
+    assert kw["start_at"] == face.FACE_START_AT == 0.2
+
+
+def test_a_face_shot_is_described_as_a_photograph_not_as_a_character():
+    subject = SimpleNamespace(name="Sage Harlow", training_settings_json={
+        "class_token": "man",
+        "bible_identity_marks": "short light brown beard, dark casual shirt"})
+    row = SimpleNamespace(angle="three-quarter left", framing="close-up", expression="calm",
+                          lighting="soft window light", scene="",
+                          image_prompt="Sage Harlow This is a human male character defined by ...")
+    text = face.photo_prompt(subject, row)
+    assert text.startswith("three-quarter view from the left")  # the planned angle leads
+    assert "A realistic photograph of a man with short light brown beard" in text
+    assert "Close-up, calm expression, soft window light." in text
+    assert "Fully clothed" in text  # a full-body shot without clothes came out in underwear
+    assert "character" not in text and "Sage" not in text
 
 
 def _reply(description):
@@ -200,6 +216,15 @@ def test_with_the_face_two_misses_keep_the_shot_and_mark_it(tmp_path, monkeypatc
     assert out["regenerated"] is True and out["match"] is False
     assert row.angle == "full-body front"
     assert row.angle_state == "mismatch_kept"
+
+
+def test_with_the_face_the_regen_prompt_is_a_photograph(tmp_path, monkeypatch):
+    _, _, render = _verify(tmp_path, monkeypatch, ["full-body front", "profile right"],
+                           face_photo="/refs/ref_1.jpg")
+    prompt = render.call_args.kwargs["prompt"]
+    assert "A realistic photograph of a" in prompt and "sage_harlow" not in prompt
+    assert prompt.lower().startswith("strict right profile")
+    assert prompt.lower().count("strict right profile") == 1  # the lead is not stacked twice
 
 
 def test_without_the_face_the_check_is_unchanged(tmp_path, monkeypatch):

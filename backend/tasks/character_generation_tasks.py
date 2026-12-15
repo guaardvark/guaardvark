@@ -200,9 +200,10 @@ def _render_cast_still(
     if face_photo:
         if comfy_gen is None:
             raise RuntimeError("The face from photos renders in ComfyUI, which is not set up for this sheet")
+        from backend.services.cast_face_from_photos import FACE_START_AT
         return comfy_gen.generate_with_identity(
             image_path=face_photo, prompt=prompt, output_path=output_path,
-            width=width, height=height, seed=seed,
+            width=width, height=height, seed=seed, start_at=FACE_START_AT,
         )
     from backend.services.character_still_pipeline import render_character_still
 
@@ -317,7 +318,12 @@ def _verify_angle_relabel_regen(
             row.index, planned, v1.get("observed"),
         )
         try:
-            strong = strengthen_prompt_for_angle(row.image_prompt or subject.name, planned)
+            if face_photo:
+                from backend.services.cast_face_from_photos import photo_prompt
+                base = photo_prompt(subject, row)
+            else:
+                base = row.image_prompt or subject.name
+            strong = strengthen_prompt_for_angle(base, planned)
             new_seed = random.randint(1, 2 ** 31 - 1)
             width, height = _aspect_for_row(row)
             _render_cast_still(
@@ -748,6 +754,9 @@ def generate_samples(subject_id: int, job_id: str | None = None, use_lora: bool 
                 shot_started = time.monotonic()
                 try:
                     prompt_txt = (row.image_prompt or subject.name or "").strip()
+                    if face_photo:
+                        from backend.services.cast_face_from_photos import photo_prompt
+                        prompt_txt = photo_prompt(subject, row)
                     log.info(
                         "Character Generator: render sample %s/%s subject=%s use_lora=%s "
                         "loras=%s prompt=%r",
@@ -1002,6 +1011,9 @@ def regen_sample(sample_id: int, prompt_override: str | None = None, seed: int |
 
     effective_seed = seed if seed is not None else random.randint(1, 2 ** 31 - 1)
     effective_prompt = prompt_override if prompt_override else (row.image_prompt or "")
+    if face_photo and not prompt_override:
+        from backend.services.cast_face_from_photos import photo_prompt
+        effective_prompt = photo_prompt(subject, row)
     output_path = _sample_image_path(row.subject_id, row.index)
 
     row.status = "generating"

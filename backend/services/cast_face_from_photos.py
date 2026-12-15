@@ -34,6 +34,11 @@ FALLBACK_SECONDS_PER_SHOT = 180
 # The sheet plan's size when nothing is planned yet (generate_character_sheet).
 DEFAULT_SHOTS = 32
 _KEEP_TIMES = 8
+# Where PuLID takes over. 0.2 (the chat's default) is photoreal and hit the
+# planned angle on 2 of 3 hard shots; 0.0 kept the face a little closer but
+# turned profiles and three-quarter views toward the photo's front pose (1 of
+# 3). Probe on an RX 7900 XTX, 2026-12-15, same seed.
+FACE_START_AT = 0.2
 _CHOICE_FILE = "face_photo.json"
 _TIMES_FILE = "face_shot_seconds.json"
 
@@ -83,6 +88,46 @@ def face_state(subject, route: Dict[str, Any], use_lora: bool = False) -> Dict[s
     state.update({"available": True, "seconds_per_shot": seconds, "measured_here": measured,
                   "default_shots": DEFAULT_SHOTS})
     return state
+
+
+def photo_prompt(subject, row) -> str:
+    """The prompt for a shot that keeps a photo's face: a photograph described.
+
+    The sheet's own prompt ("<name> This is a human male character defined by
+    ...") made FLUX draw a 3D cartoon, with PuLID and without it, even behind
+    "A realistic photograph of a man."; a prompt that reads like a photo gave
+    a photo (probe on an RX 7900 XTX, 2026-12-15). The face comes from the
+    photo, so only short marks (hair, beard, clothes) and the planned shot go in.
+    """
+    from backend.services.character_identity_prompt import (
+        resolve_class_token, short_marks_from_subject,
+    )
+    cls = resolve_class_token(subject)
+    marks = short_marks_from_subject(subject).strip().strip(".,")
+    who = f"A realistic photograph of a {cls}" + (f" with {marks}" if marks else "")
+    expression = (getattr(row, "expression", "") or "").strip()
+    shot = [
+        (getattr(row, "framing", "") or "").strip(),
+        f"{expression} expression" if expression else "",
+        (getattr(row, "lighting", "") or "").strip(),
+        (getattr(row, "scene", "") or "").strip(),
+    ]
+    shot_text = ", ".join(b for b in shot if b)
+    parts = [who + "."]
+    if shot_text:
+        parts.append(shot_text[0].upper() + shot_text[1:] + ".")
+    # The marks are cut short and may lose the clothes; a full-body shot
+    # without them came out in underwear.
+    parts.append("Fully clothed in everyday casual clothes. "
+                 "Natural skin texture, sharp focus, shot on a 50mm lens.")
+    text = " ".join(parts)
+    angle = (getattr(row, "angle", "") or "").strip()
+    if not angle:
+        return text
+    # The photo's own pose pulls every shot toward it; the planned angle leads,
+    # in the words the angle check's regen uses.
+    from backend.services.character_angle_verify import strengthen_prompt_for_angle
+    return strengthen_prompt_for_angle(text, angle)
 
 
 def face_photo_for(subject, route: Dict[str, Any], use_lora: bool,
