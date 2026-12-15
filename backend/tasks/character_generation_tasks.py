@@ -21,6 +21,7 @@ from __future__ import annotations
 import logging
 import random
 import shutil
+import time
 from pathlib import Path
 
 from celery import Celery
@@ -185,12 +186,24 @@ def _render_cast_still(
     subject=None,
     use_lora: bool = True,
     should_stop=None,
+    face_photo: str | None = None,
 ) -> str:
     """Render one Cast still via character_still_pipeline; raises on failure.
 
     ``should_stop`` is polled while ComfyUI renders; True stops this still's
     prompt and nothing else in ComfyUI.
+
+    With ``face_photo`` the still keeps that photo's face through PuLID
+    (``generate_with_identity``) instead (#533); the stop check then applies
+    between shots.
     """
+    if face_photo:
+        if comfy_gen is None:
+            raise RuntimeError("The face from photos renders in ComfyUI, which is not set up for this sheet")
+        return comfy_gen.generate_with_identity(
+            image_path=face_photo, prompt=prompt, output_path=output_path,
+            width=width, height=height, seed=seed,
+        )
     from backend.services.character_still_pipeline import render_character_still
 
     still = render_character_still(
@@ -235,9 +248,14 @@ def _verify_angle_relabel_regen(
     offline_gen=None,
     comfy_gen=None,
     analyzer=None,
+    face_photo: str | None = None,
 ) -> dict:
     """Vision-check still vs planned angle; one regen on mismatch; relabel to what
     the final image shows.
+
+    With ``face_photo`` (the face from a reference photo, #533) the regen keeps
+    that face too, and a shot that still misses its angle is kept, relabelled,
+    with ``row.angle_state`` 'mismatch_kept' so the card can say so.
 
     Returns {match, regenerated, planned, observed, model}. When the check could
     not run or its reply could not be read ("angle unverified"), observed and
@@ -248,6 +266,7 @@ def _verify_angle_relabel_regen(
     vision errors.
     """
     from backend.services.character_angle_verify import (
+        ANGLE_MISMATCH_KEPT,
         ANGLE_UNVERIFIED,
         ANGLE_VERIFIED,
         apply_relabel,
@@ -313,6 +332,7 @@ def _verify_angle_relabel_regen(
                 comfy_gen=comfy_gen,
                 subject=subject,
                 use_lora=use_lora,
+                face_photo=face_photo,
             )
         except Exception as e:  # noqa: BLE001
             log.warning(
@@ -334,6 +354,8 @@ def _verify_angle_relabel_regen(
     # Honest UI label = what the final pixels show
     apply_relabel(row, result["observed"])
     row.angle_state = ANGLE_VERIFIED
+    if face_photo and result["regenerated"] and result["match"] is False:
+        row.angle_state = ANGLE_MISMATCH_KEPT
     try:
         db.session.add(row)
     except Exception:
@@ -518,7 +540,7 @@ def _plan_new_batch(subject_id: int, subject, job_id: str | None, use_lora: bool
 
 
 def generate_samples(subject_id: int, job_id: str | None = None, use_lora: bool = False,
-                     append: bool = True) -> dict:
+                     append: bool = True, face_from_photos: bool = True) -> dict:
     """Plan + generate a batch of reference-sheet samples for a Subject.
 
     Flow:
@@ -538,6 +560,10 @@ def generate_samples(subject_id: int, job_id: str | None = None, use_lora: bool 
     job_id (optional): unified progress process id from dispatch. When present we
     drive updates so the job appears in unified queue / Activity / sockets for
     long batch runs of many cast items.
+
+    face_from_photos: on a FLUX base sheet with reference photos and PuLID
+    installed, each shot keeps the face of the most typical photo (#533).
+    False draws from the description as before.
     """
     from backend.models import db, Subject, SubjectSample
     from backend.services.job_types import JobKind
@@ -598,6 +624,15 @@ def generate_samples(subject_id: int, job_id: str | None = None, use_lora: bool 
         if route.get("engine") == "offline"
         else f"comfy/{route.get('comfy_model')}"
     )
+    face_photo = None
+    try:
+        from backend.services.cast_face_from_photos import face_photo_for
+        face_photo = face_photo_for(subject, route, bool(loras_for_gen), face_from_photos)
+    except Exception as e:  # noqa: BLE001 — the sheet still draws from the description
+        log.warning("Character Generator: face from photos unavailable (%s); drawing from the description", e)
+    if face_photo:
+        engine_label += " + face from photos"
+        log.info("Character Generator: face from photo %s", Path(face_photo).name)
     log.info(
         "Character Generator: stills route subject=%s base=%s family=%s via %s",
         subject_id,
@@ -710,6 +745,7 @@ def generate_samples(subject_id: int, job_id: str | None = None, use_lora: bool 
                         pass
 
                 width, height = _aspect_for_row(row)
+                shot_started = time.monotonic()
                 try:
                     prompt_txt = (row.image_prompt or subject.name or "").strip()
                     log.info(
@@ -732,7 +768,14 @@ def generate_samples(subject_id: int, job_id: str | None = None, use_lora: bool 
                         subject=subject,
                         use_lora=bool(loras_for_gen),
                         should_stop=_sample_stop_check(row.id, job_id),
+                        face_photo=face_photo,
                     )
+                    if face_photo:
+                        try:
+                            from backend.services.cast_face_from_photos import record_shot_seconds
+                            record_shot_seconds(time.monotonic() - shot_started)
+                        except Exception:  # noqa: BLE001 — only the time line uses it
+                            pass
                     # Cancel may have landed while sampling — don't overwrite cancelled.
                     db.session.refresh(row)
                     if row.status == "cancelled" or job_is_cancelled(job_id):
@@ -754,6 +797,7 @@ def generate_samples(subject_id: int, job_id: str | None = None, use_lora: bool 
                             use_lora=bool(loras_for_gen),
                             offline_gen=offline_gen,
                             comfy_gen=comfy_gen,
+                            face_photo=face_photo,
                         )
                     except Exception as _ve:  # noqa: BLE001
                         log.warning(
@@ -935,6 +979,13 @@ def regen_sample(sample_id: int, prompt_override: str | None = None, seed: int |
     route = _resolve_cast_still_route(
         subject, [subject.lora_path] if use_lora else []
     )
+    # A redrawn shot keeps the photos' face like the sheet it belongs to (#533).
+    face_photo = None
+    try:
+        from backend.services.cast_face_from_photos import face_photo_for
+        face_photo = face_photo_for(subject, route, use_lora)
+    except Exception as e:  # noqa: BLE001
+        log.warning("regen_sample: face from photos unavailable (%s); drawing from the description", e)
 
     if route.get("engine") == "comfy":
         try:
@@ -1010,6 +1061,7 @@ def regen_sample(sample_id: int, prompt_override: str | None = None, seed: int |
                     subject=subject,
                     use_lora=use_lora,
                     should_stop=_sample_stop_check(row.id, job_id),
+                    face_photo=face_photo,
                 )
                 db.session.refresh(row)
                 if row.status == "cancelled" or job_is_cancelled(job_id):
@@ -1031,6 +1083,7 @@ def regen_sample(sample_id: int, prompt_override: str | None = None, seed: int |
                             use_lora=use_lora,
                             offline_gen=offline_gen,
                             comfy_gen=comfy_gen,
+                            face_photo=face_photo,
                         )
                     except Exception as _ve:  # noqa: BLE001
                         log.warning("regen_sample: angle verify failed: %s", _ve)
@@ -1111,9 +1164,10 @@ def create_character_generation_tasks(celery_app: Celery):
 
     @celery_app.task(name="character.generate_samples")
     def generate_samples_task(subject_id: int, job_id: str | None = None, use_lora: bool = False,
-                              append: bool = True):
+                              append: bool = True, face_from_photos: bool = True):
         with current_app.app_context():
-            return generate_samples(subject_id, job_id=job_id, use_lora=use_lora, append=append)
+            return generate_samples(subject_id, job_id=job_id, use_lora=use_lora, append=append,
+                                    face_from_photos=face_from_photos)
 
     @celery_app.task(name="character.regen_sample")
     def regen_sample_task(sample_id: int, prompt_override: str | None = None,

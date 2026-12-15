@@ -9,6 +9,10 @@ stdin:  {"root": <folder holding models/antelopev2>, "image": <render>,
 stdout: {"refs_found": [n, ...], "faces": [{"box": [x0, y0, x1, y1],
          "scores": [<cosine to person 1>, ...]}, ...]}
 
+Or, to choose one of a person's photos (Cast sheet, face from photos):
+stdin:  {"root": ..., "photos": [<photo>, ...]}
+stdout: {"photo_scores": [<cosine of each photo to the mean of the others> or null, ...]}
+
 Each person's photos are reduced to one mean ArcFace embedding of the largest
 face in each, as ApplyPulidFlux does; faces are detected at 640, then 320 and
 256 px, the sizes the node tries.
@@ -31,6 +35,26 @@ def _faces(app, path):
     return []
 
 
+def _largest(found):
+    return max(found, key=lambda f: (f.bbox[2] - f.bbox[0]) * (f.bbox[3] - f.bbox[1]))
+
+
+def leave_one_out(embeddings):
+    """For each embedding (or None), its cosine to the normalised mean of the
+    others that exist; None for a missing one or when no other exists."""
+    import numpy as np
+    scores = []
+    for i, e in enumerate(embeddings):
+        others = [o for j, o in enumerate(embeddings) if j != i and o is not None]
+        if e is None or not others:
+            scores.append(None)
+            continue
+        mean = np.mean(others, axis=0)
+        mean = mean / np.linalg.norm(mean)
+        scores.append(round(float(np.dot(e, mean)), 3))
+    return scores
+
+
 def main():
     import numpy as np
     from insightface.app import FaceAnalysis
@@ -40,14 +64,21 @@ def main():
                        allowed_modules=["detection", "recognition"])
     app.prepare(ctx_id=-1, det_size=(640, 640))
 
+    if "photos" in job:
+        embeddings = []
+        for path in job["photos"]:
+            found = _faces(app, path)
+            embeddings.append(_largest(found).normed_embedding if found else None)
+        json.dump({"photo_scores": leave_one_out(embeddings)}, sys.stdout)
+        return
+
     means, refs_found = [], []
     for photos in job["people"]:
         embeddings = []
         for path in photos:
             found = _faces(app, path)
             if found:
-                largest = max(found, key=lambda f: (f.bbox[2] - f.bbox[0]) * (f.bbox[3] - f.bbox[1]))
-                embeddings.append(largest.normed_embedding)
+                embeddings.append(_largest(found).normed_embedding)
         refs_found.append(len(embeddings))
         if embeddings:
             mean = np.mean(embeddings, axis=0)

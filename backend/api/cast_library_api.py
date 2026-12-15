@@ -203,7 +203,22 @@ def _serialize(s: Subject) -> dict:
         ),
         # Captioning of uploaded photos in the background (None if never uploaded).
         "ref_processing": cast_ref_processing.read_status(s.id),
+        # Whether Generate keeps the reference photos' face (PuLID) (#533).
+        "face_from_photos": _face_state_for(s),
     }
+
+
+def _face_state_for(s: Subject) -> dict | None:
+    """``cast_face_from_photos.face_state`` for this member's next Generate."""
+    try:
+        from backend.services.cast_face_from_photos import face_state
+        from backend.tasks.character_generation_tasks import _resolve_cast_still_route
+        use_lora = bool(s.lora_path)
+        route = _resolve_cast_still_route(s, [s.lora_path] if use_lora else [])
+        return face_state(s, route, use_lora)
+    except Exception as e:  # noqa: BLE001 — the page works without it
+        log.debug("face_from_photos state unavailable for subject %s: %s", s.id, e)
+        return None
 
 
 def _smoke_identity_for(s: Subject) -> dict | None:
@@ -819,6 +834,9 @@ def dispatch_generate_samples(subject_id: int):
     # APPEND by default: a new batch stacks onto the user's curated (approved)
     # samples instead of wiping them. Pass append=false to start a clean slate.
     append = bool(body.get("append", True))
+    # On a FLUX base sheet with reference photos and PuLID installed, the shots
+    # keep the photos' face unless this is false (#533). Not stored.
+    face_from_photos = body.get("face_from_photos", True) is not False
 
     # The model that draws the sheet is checked before the job starts, so a base
     # that is not installed is refused once instead of failing every shot (#530).
@@ -834,10 +852,11 @@ def dispatch_generate_samples(subject_id: int):
     job_id = progress.create_process(
         ProcessType.IMAGE_GENERATION,
         f"Character reference sheet generation for subject {subject_id}",
-        additional_data={"subject_id": subject_id, "operation": "generate_samples", "kind": "cast_character_gen", "use_trained_lora": use_lora, "append": append},
+        additional_data={"subject_id": subject_id, "operation": "generate_samples", "kind": "cast_character_gen", "use_trained_lora": use_lora, "append": append, "face_from_photos": face_from_photos},
     )
     try:
-        task = celery.send_task("character.generate_samples", args=[subject_id, job_id, use_lora, append])
+        task = celery.send_task("character.generate_samples",
+                                args=[subject_id, job_id, use_lora, append, face_from_photos])
     except TaskNotStarted as e:
         mark_progress_not_started(job_id, e)
         raise
@@ -849,7 +868,7 @@ def dispatch_generate_samples(subject_id: int):
         )
     except Exception:
         pass
-    return jsonify({"task_id": task.id, "job_id": job_id, "subject_id": subject_id, "use_trained_lora": use_lora, "append": append}), 202
+    return jsonify({"task_id": task.id, "job_id": job_id, "subject_id": subject_id, "use_trained_lora": use_lora, "append": append, "face_from_photos": face_from_photos}), 202
 
 
 @bp.post("/subjects/<int:subject_id>/generate/cancel")
