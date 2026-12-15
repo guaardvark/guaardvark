@@ -31,6 +31,11 @@ const componentLabels = () => ({
   Xvfb: translate("settingsSections.agentDisplay.components.xvfb"),
   x11vnc: translate("settingsSections.agentDisplay.components.x11vnc"),
   startxfce4: translate("settingsSections.agentDisplay.components.xfce"),
+  xfwm4: 'xfwm4',
+  'xfce4-panel': 'xfce4-panel',
+  xfdesktop: 'xfdesktop',
+  xfsettingsd: 'xfce4-settings',
+  thunar: 'Thunar',
   'dbus-run-session': translate("settingsSections.agentDisplay.components.dbus"),
   xdotool: translate("settingsSections.agentDisplay.components.xdotool"),
   scrot: translate("settingsSections.agentDisplay.components.scrot"),
@@ -42,7 +47,8 @@ const componentLabels = () => ({
 });
 
 const COMPONENT_ORDER = [
-  'Xvfb', 'x11vnc', 'startxfce4', 'dbus-run-session', 'xdotool', 'scrot', 'lsof',
+  'Xvfb', 'x11vnc', 'startxfce4', 'xfwm4', 'xfce4-panel', 'xfdesktop', 'xfsettingsd', 'thunar',
+  'dbus-run-session', 'xdotool', 'scrot', 'lsof',
   'browser', 'mss', 'start_script', 'display_running',
 ];
 

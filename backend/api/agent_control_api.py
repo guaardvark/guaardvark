@@ -1675,6 +1675,13 @@ _DISPLAY_SYSTEM_DEPS = [
     ("xvfb", "Xvfb"),
     ("x11vnc", "x11vnc"),
     ("xfce4-session", "startxfce4"),
+    # The session starts these by name and only logs a warning when one is absent, so a
+    # box without them gets a bare desktop: no taskbar, app menu or file manager.
+    ("xfwm4", "xfwm4"),
+    ("xfce4-panel", "xfce4-panel"),
+    ("xfdesktop4", "xfdesktop"),
+    ("xfce4-settings", "xfsettingsd"),
+    ("thunar", "thunar"),
     ("dbus-daemon", "dbus-run-session"),
     ("xdotool", "xdotool"),
     ("scrot", "scrot"),
@@ -1691,7 +1698,10 @@ _DISPLAY_BROWSER_CHOICES = [
 
 # Not run just to read a version: startxfce4 ignores --version and starts an X server,
 # lsof has no --version and answers with an error message.
-_NO_VERSION_PROBE = frozenset({"startxfce4", "lsof"})
+# The desktop pieces need an X display to answer --version, so they are not run either.
+_NO_VERSION_PROBE = frozenset({
+    "startxfce4", "lsof", "xfwm4", "xfce4-panel", "xfdesktop", "xfsettingsd", "thunar",
+})
 
 
 def _probe_command_version(cmd: str) -> str | None:

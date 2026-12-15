@@ -124,6 +124,8 @@ class TestInstallScriptSafety(unittest.TestCase):
         # and uses lsof to free the VNC port; openbox and tint2 are no longer used.
         probed = {cmd for _, cmd in api._DISPLAY_SYSTEM_DEPS}
         self.assertTrue({"startxfce4", "dbus-run-session", "lsof"} <= probed)
+        # The session launches these by name; without them the desktop comes up bare.
+        self.assertTrue({"xfwm4", "xfce4-panel", "xfdesktop", "xfsettingsd", "thunar"} <= probed)
         self.assertFalse({"openbox", "tint2"} & probed)
 
     def test_manual_command_is_runnable(self):
