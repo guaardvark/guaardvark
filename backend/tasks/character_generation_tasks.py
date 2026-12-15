@@ -566,6 +566,15 @@ def generate_samples(subject_id: int, job_id: str | None = None, use_lora: bool 
         log.error("generate_samples: Subject %s not found (may have been deleted)", subject_id)
         return {"error": "subject_not_found"}
 
+    # The caption written beside each image needs these whether or not this
+    # Generate planned the batch itself.
+    from backend.services.character_identity_prompt import (
+        resolve_class_token,
+        short_marks_from_subject,
+    )
+    class_tok = resolve_class_token(subject)
+    id_marks = short_marks_from_subject(subject)
+
     # This batch = ONLY the rows we just created (status=pending), now with PKs.
     # In append mode the kept approved samples are status=done and are deliberately
     # excluded here so the loop never re-renders (and overwrites) the user's keepers.
