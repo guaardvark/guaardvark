@@ -138,7 +138,7 @@ fun ShellTopBar(title: String, onBack: (() -> Unit)?, onMenu: () -> Unit, traili
             if (onBack != null) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, backLabel) }
             } else {
-                IconButton(onClick = onMenu, modifier = Modifier.testTag("logoMenu")) { Icon(Icons.Filled.Menu, menuLabel) }
+                IconButton(onClick = onMenu, modifier = Modifier.size(48.dp).testTag("logoMenu")) { Icon(Icons.Filled.Menu, menuLabel) }
             }
         }
         // A long title (a sentence-like one, or a long translation) wraps to two smaller lines instead of being cut.
