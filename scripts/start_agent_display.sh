@@ -1128,7 +1128,9 @@ fi
 # caller saw exit 0 with nothing on the display.
 missing_display_tools() {
     local tool missing=""
-    for tool in Xvfb x11vnc startxfce4 dbus-run-session; do
+    # The session only logs a warning when its panel, window manager, desktop or
+    # file manager is absent, and comes up bare: nothing for the agent to click.
+    for tool in Xvfb x11vnc startxfce4 dbus-run-session xfwm4 xfce4-panel xfdesktop xfsettingsd thunar; do
         command -v "$tool" > /dev/null 2>&1 || missing="$missing $tool"
     done
     echo "${missing# }"
