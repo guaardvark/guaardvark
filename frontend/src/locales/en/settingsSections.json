@@ -386,7 +386,7 @@
     "restart": "Restart",
     "stopTooltip": "Stops Xvfb, x11vnc and the window manager. Refused while an agent task or training is using the display.",
     "stop": "Stop",
-    "startTooltip": "Starts Xvfb, x11vnc, openbox and tint2 on :99. Can take up to a minute.",
+    "startTooltip": "Starts Xvfb, x11vnc and the XFCE desktop on :99. Can take up to a minute.",
     "start": "Start display",
     "recheck": "Recheck",
     "hideComponents": "Hide components",
@@ -395,7 +395,13 @@
     "copyCommand": "Copy command",
     "copy": "Copy",
     "pipAutomatic_one": "The Python package ({{packages}}) will install automatically — no sudo needed for that part.",
-    "pipAutomatic_other": "The Python packages ({{packages}}) will install automatically — no sudo needed for that part."
+    "pipAutomatic_other": "The Python packages ({{packages}}) will install automatically — no sudo needed for that part.",
+    "signinsChip": "Copy my browser sign-ins",
+    "signinsNote": "next display start",
+    "signinsTooltip": "Copies cookies, saved logins and site sign-in storage from your own Firefox or Chrome into the agent's browser each time the agent display starts. History, bookmarks, open tabs, form entries, preferences and add-ons are not copied.",
+    "signinsOffHint": "The agent's browser starts signed out and stays separate from yours. Switch this on to let it use the sites you are signed in to.",
+    "signinsOnHint": "The agent's browser is signed in as you on the sites your own browser is. Only sign-in data is copied, never your history or bookmarks.",
+    "signinsFailed": "Could not change the sign-in copy setting."
   },
   "updates": {
     "title": "Updates",

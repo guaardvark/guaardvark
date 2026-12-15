@@ -53,6 +53,40 @@ class _Result:
         self.stdout = stdout
 
 
+class TestBrowserSigninSwitch(unittest.TestCase):
+    """Copying the user's browser sign-ins into the agent's browser is opt-in."""
+
+    def setUp(self):
+        import tempfile
+        self.tmp = tempfile.mkdtemp()
+        self.flag = os.path.join(self.tmp, "agent", "copy_browser_signins.on")
+        patcher = patch.object(api, "_browser_signin_flag_path", return_value=self.flag)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.client = _client()
+
+    def test_off_until_switched_on(self):
+        self.assertFalse(self.client.get("/api/agent-control/browser-signins").get_json()["enabled"])
+        self.assertFalse(os.path.exists(self.flag))
+
+    def test_switching_on_writes_the_file_the_start_script_tests_for(self):
+        r = self.client.post("/api/agent-control/browser-signins", json={"enabled": True})
+        self.assertTrue(r.get_json()["enabled"])
+        self.assertTrue(os.path.isfile(self.flag))
+        r = self.client.post("/api/agent-control/browser-signins", json={"enabled": False})
+        self.assertFalse(r.get_json()["enabled"])
+        self.assertFalse(os.path.exists(self.flag))
+
+    def test_rejects_anything_but_a_boolean(self):
+        r = self.client.post("/api/agent-control/browser-signins", json={"enabled": "yes"})
+        self.assertEqual(r.status_code, 400)
+
+    def test_start_script_tests_for_the_same_file_name(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with open(os.path.join(root, "scripts", "start_agent_display.sh"), encoding="utf-8") as fh:
+            self.assertIn('"$DATA_DIR/copy_browser_signins.on"', fh.read())
+
+
 class TestSudoDetection(unittest.TestCase):
 
     def test_passwordless_sudo_false_when_sudo_needs_a_password(self):

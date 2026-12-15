@@ -1821,6 +1821,46 @@ def _run_privileged_apt(packages: list, timeout: int = 600) -> dict:
     )
 
 
+# Copying the user's browser sign-ins into the agent's browser is opt-in. The start
+# script runs before the backend is up, so the switch is a file it can test for.
+def _browser_signin_flag_path() -> str:
+    import os
+    from backend.config import GUAARDVARK_ROOT
+    return os.path.join(GUAARDVARK_ROOT, "data", "agent", "copy_browser_signins.on")
+
+
+def _browser_signin_copy_enabled() -> bool:
+    import os
+    return os.path.isfile(_browser_signin_flag_path())
+
+
+@agent_control_bp.route("/browser-signins", methods=["GET"])
+def get_browser_signins():
+    return jsonify({"success": True, "enabled": _browser_signin_copy_enabled()})
+
+
+@agent_control_bp.route("/browser-signins", methods=["POST"])
+def set_browser_signins():
+    """Switch the sign-in copy on or off. Takes effect at the next display start."""
+    import os
+    data = request.get_json(silent=True) or {}
+    enabled = data.get("enabled")
+    if not isinstance(enabled, bool):
+        return jsonify({"success": False, "error": "enabled is true or false."}), 400
+    path = _browser_signin_flag_path()
+    try:
+        if enabled:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write("Copy the user's browser sign-ins into the agent's browser at display start.\n")
+        elif os.path.exists(path):
+            os.remove(path)
+    except OSError as e:
+        logger.error(f"Could not change the browser sign-in copy setting: {e}")
+        return jsonify({"success": False, "error": str(e)}), 500
+    return jsonify({"success": True, "enabled": _browser_signin_copy_enabled()})
+
+
 @agent_control_bp.route("/display-status", methods=["GET"])
 def display_status():
     """Probe everything the agent virtual display needs and report per-component.
@@ -1926,6 +1966,7 @@ def display_status():
         "components": components,
         "missing_apt_packages": missing_apt,
         "missing_pip_packages": [] if mss_installed else ["mss"],
+        "copy_browser_signins": _browser_signin_copy_enabled(),
         "can_auto_install": can_auto_install,
         "install_method": install_method,
         "manual_command": manual_command,

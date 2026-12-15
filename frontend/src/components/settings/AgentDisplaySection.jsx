@@ -16,12 +16,13 @@ import StopIcon from '@mui/icons-material/Stop';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 
-import { ActionButton, Hint, Line, StatusPill } from './ui';
+import { ActionButton, Hint, Line, SettingChip, StatusPill } from './ui';
 import { translate, useUiTranslation } from '../../i18n';
 import copyText from '../../utils/copyText';
 import {
   getDisplayStatus,
   installDisplay,
+  setBrowserSignins,
   startDisplay,
   stopDisplay,
 } from '../../api/agentDisplayService';
@@ -90,6 +91,7 @@ const AgentDisplaySection = ({ showMessage }) => {
   // Set when the host needs a human to run apt itself (sudo wants a password).
   const [manualInstall, setManualInstall] = useState(null);
   const [showComponents, setShowComponents] = useState(false);
+  const [savingSignins, setSavingSignins] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -112,6 +114,18 @@ const AgentDisplaySection = ({ showMessage }) => {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  const onToggleSignins = async (next) => {
+    setSavingSignins(true);
+    try {
+      const result = await setBrowserSignins(next);
+      setStatus((prev) => (prev ? { ...prev, copy_browser_signins: !!result.enabled } : prev));
+    } catch (e) {
+      showMessage?.(e.message || t("settingsSections.agentDisplay.signinsFailed"), 'error');
+    } finally {
+      setSavingSignins(false);
+    }
+  };
 
   const onInstall = async () => {
     setInstalling(true);
@@ -316,6 +330,23 @@ const AgentDisplaySection = ({ showMessage }) => {
           {showComponents ? t("settingsSections.agentDisplay.hideComponents") : t("settingsSections.agentDisplay.showComponents")}
         </ActionButton>
       </Line>
+
+      <Line>
+        <SettingChip
+          label={t("settingsSections.agentDisplay.signinsChip")}
+          on={!!status.copy_browser_signins}
+          onToggle={onToggleSignins}
+          disabled={savingSignins}
+          tooltip={t("settingsSections.agentDisplay.signinsTooltip")}
+          note={t("settingsSections.agentDisplay.signinsNote")}
+          testId="agent-browser-signins-setting"
+        />
+      </Line>
+      <Hint>
+        {status.copy_browser_signins
+          ? t("settingsSections.agentDisplay.signinsOnHint")
+          : t("settingsSections.agentDisplay.signinsOffHint")}
+      </Hint>
 
       {needsInstall && !pendingManual && (
         <Hint>{t("settingsSections.agentDisplay.missing", { packages: [...missingApt, ...missingPip].join(', ') })}</Hint>

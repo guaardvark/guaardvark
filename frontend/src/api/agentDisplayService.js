@@ -35,6 +35,15 @@ export async function stopDisplay({ force = false } = {}) {
   return handleResponse(response);
 }
 
+export async function setBrowserSignins(enabled) {
+  const response = await fetch(`${ROOT}/browser-signins`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ enabled }),
+  });
+  return handleResponse(response);
+}
+
 export async function armDisplayIdle(seconds = 300) {
   const response = await fetch(`${ROOT}/display-idle-arm`, {
     method: 'POST',
@@ -57,6 +66,7 @@ export default {
   installDisplay,
   startDisplay,
   stopDisplay,
+  setBrowserSignins,
   armDisplayIdle,
   cancelDisplayIdle,
 };

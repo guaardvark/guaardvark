@@ -612,10 +612,53 @@ browser_launch_cmd() {
     esac
 }
 
-# Sync session data (cookies, logins) from user's real browser profile
+# Copying the user's browser sign-ins into the agent's browser is opt-in:
+# Settings -> Agent Display writes this file, and nothing is copied without it.
+BROWSER_SIGNIN_COPY_FLAG="$DATA_DIR/copy_browser_signins.on"
+
+browser_signin_copy_enabled() {
+    [ -f "$BROWSER_SIGNIN_COPY_FLAG" ]
+}
+
+# Earlier versions copied the user's whole Firefox profile on every start:
+# history, bookmarks, open tabs, form entries, preferences and the add-on list
+# as well as sign-ins. Remove those copies once, so they stop showing up in the
+# agent's address bar. Cookies and saved logins already in the agent profile
+# are left alone: the agent may be signed in to sites with them.
+remove_copied_browsing_data() {
+    local profile_dir="$1"
+    [ -d "$profile_dir" ] || return 0
+    [ -f "$profile_dir/.signins_only" ] && return 0
+    local pid
+    for pid in $(pgrep firefox 2>/dev/null); do
+        grep -qaz "DISPLAY=:$DISPLAY_NUM" /proc/$pid/environ 2>/dev/null && return 0
+    done
+    rm -f "$profile_dir"/places.sqlite* "$profile_dir"/favicons.sqlite* \
+          "$profile_dir"/formhistory.sqlite* "$profile_dir"/content-prefs.sqlite* \
+          "$profile_dir"/permissions.sqlite* "$profile_dir"/storage-sync-v2.sqlite* \
+          "$profile_dir"/prefs.js "$profile_dir"/compatibility.ini "$profile_dir"/times.json \
+          "$profile_dir"/addonStartup.json.lz4 "$profile_dir"/extensions.json \
+          "$profile_dir"/extension-preferences.json "$profile_dir"/handlers.json \
+          "$profile_dir"/signedInUser.json "$profile_dir"/sessionstore.jsonlz4 \
+          "$profile_dir"/cert_override.txt 2>/dev/null
+    rm -rf "$profile_dir/sessionstore-backups" "$profile_dir/bookmarkbackups" 2>/dev/null
+    : > "$profile_dir/.signins_only"
+    echo "  Removed browsing history and preferences copied by an earlier version"
+}
+
+# Copy the user's browser sign-ins (cookies, saved logins, site sign-in storage)
+# into the agent's profile, when the user has switched that on.
 sync_browser_session() {
     local browser="$1"
     local profile_dir="$2"
+
+    case "$browser" in
+        firefox|firefox-esr) remove_copied_browsing_data "$profile_dir" ;;
+    esac
+    if ! browser_signin_copy_enabled; then
+        echo "  Browser sign-ins not copied (switch on in Settings > Agent Display)"
+        return 0
+    fi
 
     case "$browser" in
         firefox|firefox-esr)
@@ -668,10 +711,11 @@ sync_firefox_session() {
     # together so the agent's Firefox replays the WAL on first open. Worst
     # case the WAL tail is mid-write and SQLite drops the corrupt frame —
     # acceptable, far better than a stale main file.
-    local sqlite_dbs="cookies.sqlite key4.db cert9.db permissions.sqlite \
-                     formhistory.sqlite places.sqlite favicons.sqlite \
-                     content-prefs.sqlite webappsstore.sqlite storage.sqlite \
-                     signons.sqlite"
+    # Sign-in data only. History, bookmarks, form entries, open tabs,
+    # preferences and the add-on list stay in the user's own profile: they are
+    # not needed to be signed in, and Firefox's own state files copied from a
+    # running browser do not belong in another profile.
+    local sqlite_dbs="cookies.sqlite key4.db webappsstore.sqlite storage.sqlite signons.sqlite"
     for db in $sqlite_dbs; do
         [ -f "$user_profile/$db" ] || continue
         cp "$user_profile/$db" "$profile_dir/$db" 2>/dev/null
@@ -679,28 +723,11 @@ sync_firefox_session() {
         [ -f "$user_profile/$db-shm" ] && cp "$user_profile/$db-shm" "$profile_dir/$db-shm" 2>/dev/null
     done
 
-    # Non-SQLite session files — Firefox writes these atomically.
-    # logins.json holds Firefox-saved passwords (encrypted with key4.db),
-    # pkcs11.txt/cert_override.txt round out the NSS/cert state so HTTPS
-    # exceptions match the user's profile.
-    for f in logins.json logins-backup.json signedInUser.json containers.json \
-             handlers.json extensions.json extension-preferences.json \
-             prefs.js compatibility.ini times.json addonStartup.json.lz4 \
-             pkcs11.txt cert_override.txt; do
+    # logins.json holds saved passwords (encrypted with key4.db); containers.json
+    # names the containers some cookies belong to.
+    for f in logins.json logins-backup.json containers.json; do
         [ -f "$user_profile/$f" ] && cp "$user_profile/$f" "$profile_dir/$f" 2>/dev/null
     done
-
-    # sessionstore-backups holds the "logged-in tab" recovery state Firefox
-    # restores on startup. Without these the agent boots to a blank profile
-    # even with cookies present, and some sites trigger re-auth flows when
-    # they don't find a recovery anchor.
-    rm -f "$profile_dir/sessionstore.jsonlz4"
-    mkdir -p "$profile_dir/sessionstore-backups"
-    if [ -d "$user_profile/sessionstore-backups" ]; then
-        for f in "$user_profile"/sessionstore-backups/*.jsonlz4 "$user_profile"/sessionstore-backups/*.baklz4; do
-            [ -f "$f" ] && cp "$f" "$profile_dir/sessionstore-backups/$(basename "$f")" 2>/dev/null
-        done
-    fi
 
     # IndexedDB + localStorage + OPFS — modern SPAs (Claude, Gemini,
     # YouTube Studio, Reddit's new UI) keep auth tokens HERE, not in cookies.
@@ -709,18 +736,11 @@ sync_firefox_session() {
         rsync -a --delete --quiet "$user_profile/storage/" "$profile_dir/storage/" 2>/dev/null
         echo "  Synced storage/ ($(du -sh "$profile_dir/storage" 2>/dev/null | cut -f1) — IndexedDB/localStorage/OPFS)"
     fi
-    # storage-sync-v2 is the new WebExtension storage.sync backend.
-    for f in storage-sync-v2.sqlite storage-sync-v2.sqlite-wal storage-sync-v2.sqlite-shm; do
-        [ -f "$user_profile/$f" ] && cp "$user_profile/$f" "$profile_dir/$f" 2>/dev/null
-    done
-    if [ -d "$user_profile/bookmarkbackups" ]; then
-        rsync -a --quiet "$user_profile/bookmarkbackups/" "$profile_dir/bookmarkbackups/" 2>/dev/null
-    fi
 
-    echo "  Session data synced (cookies, logins, bookmarks, localStorage)"
+    echo "  Sign-ins copied (cookies, saved logins, site sign-in storage)"
     # Harden permissions on synced credential files
     chmod 700 "$profile_dir"
-    chmod 600 "$profile_dir"/{key4.db,cert9.db,logins.json,cookies.sqlite,formhistory.sqlite,permissions.sqlite} 2>/dev/null
+    chmod 600 "$profile_dir"/{key4.db,logins.json,cookies.sqlite} 2>/dev/null
     [ -d "$profile_dir/storage" ] && chmod -R go-rwx "$profile_dir/storage"
 }
 
@@ -738,16 +758,16 @@ sync_chromium_session() {
     if [ -n "$user_profile" ]; then
         echo "  Syncing session from: $user_profile"
         mkdir -p "$profile_dir/Default"
-        for f in Cookies "Login Data" "Web Data"; do
+        for f in Cookies "Login Data"; do
             [ -f "$user_profile/$f" ] && cp "$user_profile/$f" "$profile_dir/Default/$f" 2>/dev/null
         done
         if [ -d "$user_profile/Local Storage" ]; then
             rsync -a --quiet "$user_profile/Local Storage/" "$profile_dir/Default/Local Storage/" 2>/dev/null
         fi
-        echo "  Session data synced"
+        echo "  Sign-ins copied (cookies, saved logins, site storage)"
         # Harden permissions on synced credential files
         chmod 700 "$profile_dir" "$profile_dir/Default" 2>/dev/null
-        chmod 600 "$profile_dir/Default/Cookies" "$profile_dir/Default/Login Data" "$profile_dir/Default/Web Data" 2>/dev/null
+        chmod 600 "$profile_dir/Default/Cookies" "$profile_dir/Default/Login Data" 2>/dev/null
         [ -d "$profile_dir/Default/Local Storage" ] && chmod -R go-rwx "$profile_dir/Default/Local Storage"
     else
         echo "  No Chromium/Chrome profile found to sync cookies from (fresh profile)"
@@ -913,7 +933,11 @@ start() {
     echo "Agent Virtual Display ready!"
     echo "  Display:   :$DISPLAY_NUM"
     echo "  VNC:       localhost:$VNC_PORT"
-    echo "  Browser:   $BROWSER_NAME (with your session cookies)"
+    if browser_signin_copy_enabled; then
+        echo "  Browser:   $BROWSER_NAME (with your sign-ins)"
+    else
+        echo "  Browser:   $BROWSER_NAME"
+    fi
     echo ""
     echo "Connect TigerVNC to localhost:$VNC_PORT to watch the agent."
 }
@@ -1111,7 +1135,7 @@ sync_only() {
         echo "No browser configured — skipping sync"
         return 0
     fi
-    echo "Re-syncing $BROWSER_NAME profile from user account..."
+    echo "Refreshing $BROWSER_NAME sign-ins..."
     sync_browser_session "$BROWSER" "$PROFILE_DIR"
     init_browser_profile "$BROWSER" "$PROFILE_DIR"
 }
