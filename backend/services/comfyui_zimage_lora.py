@@ -440,10 +440,17 @@ def moved_lora_problem(path) -> Optional[str]:
     """Why a LoRA that was moved into ComfyUI's folder cannot be loaded, or None.
 
     The old path is then a link into the shared models volume; when that volume
-    is not mounted the link dangles and ComfyUI would only say "not found"."""
+    is not mounted the link dangles and ComfyUI would only say "not found".
+
+    Only paths inside the library are looked at (by where the path itself lies;
+    its target is the thing that may be missing), so no other link is read."""
     raw = os.fspath(path)
     if raw == os.path.basename(raw):
         return None  # a bare name is ComfyUI's to find
+    from backend.services.lora_library_paths import _contained_in_any, _default_loras_dir
+    roots = _library_roots(_default_loras_dir())
+    if _contained_in_any(roots + [os.path.realpath(r) for r in roots], os.path.abspath(raw)) is None:
+        return None
     p = Path(raw)
     if not p.is_symlink() or p.exists():
         return None
@@ -582,9 +589,10 @@ def remove_comfy_entries(path, loras_dir: Optional[Path]) -> list[str]:
     if src is None:
         # Links and copies are only ever made for files inside the library.
         return []
+    # Named before the release: the copy's name hashes the resolved source, and
+    # for a moved LoRA that is the moved file, which the release takes away.
+    copy = loras_dir / _copy_name(src)
     removed: list[str] = release_moved_lora(src, loras_dir)
-    if removed:
-        return removed
     wanted = src.resolve()
     with _LINK_LOCK:
         for name in (src.name, _hashed_link_name(src)):
@@ -599,7 +607,6 @@ def remove_comfy_entries(path, loras_dir: Optional[Path]) -> list[str]:
                 logger.warning("Could not remove LoRA link %s: %s", target, e)
                 continue
             removed.append(str(target))
-    copy = loras_dir / _copy_name(src)
     with _copy_lock(copy):
         if copy.is_file() and not copy.is_symlink():
             try:
@@ -748,8 +755,10 @@ def comfy_lora_name(path: str, loras_dir: Optional[Path]) -> str:
         return name
     missing = moved_lora_problem(raw)
     if missing:
-        # Checked before the library test: without the volume, ComfyUI's LoRA
-        # folder is not among the library roots and the message would be wrong.
+        # Checked before the full library test, which also wants a link's target
+        # inside the library: without the volume that target is gone and the
+        # message would be "outside the library". moved_lora_problem itself only
+        # reads links that lie in the library.
         raise _failure(missing)
     src = _library_file(raw, loras_dir)
     if src is None:

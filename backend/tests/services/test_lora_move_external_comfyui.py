@@ -99,6 +99,17 @@ def test_without_the_shared_volume_the_render_names_the_missing_path(tmp_path, l
     assert str(loras) in str(e.value.args[0])
 
 
+def test_a_dangling_link_outside_the_library_is_not_read(tmp_path, loras, external, monkeypatch):
+    elsewhere = tmp_path.parent / f"{tmp_path.name}-elsewhere"
+    elsewhere.mkdir()
+    link = elsewhere / "Sage_v1.safetensors"
+    link.symlink_to(loras / "gone.safetensors")
+    read = []
+    monkeypatch.setattr(z.os, "readlink", lambda p: read.append(p) or "x")
+    assert z.moved_lora_problem(str(link)) is None
+    assert read == []
+
+
 def test_the_render_preflight_refuses_with_that_sentence(tmp_path, loras, external, monkeypatch):
     from backend.services import comfyui_image_generator as cig
     monkeypatch.setenv("GUAARDVARK_COMFYUI_LORAS_DIR", str(loras))
@@ -140,6 +151,26 @@ def test_deleting_removes_the_moved_file_not_just_the_link(tmp_path, loras, exte
 
     assert str(loras / "Sage_v1.safetensors") in removed
     assert not (loras / "Sage_v1.safetensors").exists()
+    assert not os.path.lexists(src)
+
+
+def test_deleting_a_moved_lora_also_removes_its_renamed_copy(tmp_path, loras, external):
+    # Kohya names need a renamed copy for the Z-Image graph. The copy's name
+    # hashes the moved file, so it has to be named before the release.
+    kohya = {"lora_unet_layers_0_attention_to_q.lora_down.weight": torch.ones(4, 8),
+             "lora_unet_layers_0_attention_to_q.lora_up.weight": torch.ones(8, 4),
+             "lora_unet_layers_0_attention_to_q.alpha": torch.tensor(4.0)}
+    src = tmp_path / "training" / "loras" / "Sage_v1.safetensors"
+    src.parent.mkdir(parents=True)
+    safetensors_torch.save_file(kohya, str(src), metadata={"format": "pt"})
+    z.place_in_loras_dir(src, loras)            # moved, as a FLUX/SDXL render does
+    copy_name = z.comfy_lora_name(str(src), loras)  # then a Z-Image render copies it
+    assert copy_name != "Sage_v1.safetensors" and (loras / copy_name).is_file()
+
+    removed = z.remove_comfy_entries(str(src), loras)
+
+    assert str(loras / copy_name) in removed
+    assert sorted(os.listdir(loras)) == []
     assert not os.path.lexists(src)
 
 
