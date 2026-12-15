@@ -488,10 +488,11 @@ def _cover(img, width: int, height: int):
     return scaled[y0:y0 + height, x0:x0 + width]
 
 
-def _through_codec(img, crf: int):
-    """The picture as one frame of H.264 at ``crf``, decoded again."""
+def _through_codec(img, crf: int, work_dir: Optional[str] = None):
+    """The picture as one frame of H.264 at ``crf``, decoded again. Its
+    working files go in ``work_dir`` (the take's own folder) when given."""
     import cv2
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(dir=work_dir) as tmp:
         src, mp4, out = os.path.join(tmp, "in.png"), os.path.join(tmp, "one.mp4"), os.path.join(tmp, "out.png")
         cv2.imwrite(src, img)
         h, w = img.shape[:2]
@@ -527,9 +528,9 @@ def prepare_pin(src: str, dst: str, size: Sequence[int], *, soften: float = 0.0,
         rng = np.random.default_rng(int(seed))
         noise = rng.normal(0.0, float(grain), out.shape[:2]).astype(np.float32)[..., None]
         out = np.clip(out.astype(np.float32) + noise, 0, 255).astype(np.uint8)
-    if crf > 0:
-        out = _through_codec(out, int(crf))
     Path(dst).parent.mkdir(parents=True, exist_ok=True)
+    if crf > 0:
+        out = _through_codec(out, int(crf), os.path.dirname(os.path.abspath(dst)))
     if not cv2.imwrite(dst, out):
         raise SeamError(f"could not write {Path(dst).name}")
     return dst

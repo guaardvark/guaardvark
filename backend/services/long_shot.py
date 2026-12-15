@@ -45,7 +45,7 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -621,6 +621,9 @@ def _window(value: Any, model: str = SEGMENT_MODEL) -> Optional[Dict[str, Any]]:
         raise LongShotError("window length and overlap are whole numbers of frames") from None
     if not 17 <= length <= clip or length % 4 != 1:
         raise LongShotError(f"window length is 17 to {clip} frames, one more than a multiple of four")
+    if "overlap" not in value and overlap > length - 5:
+        raise LongShotError(f"the model's window overlap of {overlap} frames does not fit a {length}-frame "
+                            f"window; give an overlap of at most {length - 5} frames with it")
     if overlap < 0 or overlap % 4 or overlap > length - 5:
         raise LongShotError(f"window overlap is a multiple of four from 0 to {length - 5} frames")
     if "length" in value:
@@ -2565,24 +2568,8 @@ def _run_segments(p: Dict[str, Any], only: Optional[List[int]]) -> Dict[str, Any
                                           pins, _to_video_scale(dense["transforms"], keyframes[0], int(s["width"])))
                 take["path"] = retime["path"]
         joins = {"pins": take["pins"]} if take.get("pins") else {}
-        detail = float(s.get("detail_sigma") or 0)
-        if detail > 0:
-            from backend.services import long_take_seams
-            _set_phase(project_id, "detail")
-            done = long_take_seams.stabilize_detail(
-                take["path"], str(Path(raw).with_name(Path(raw).stem + "_detail.mp4")), detail)
-            take["path"] = done.pop("path")
-            joins["detail"] = done
-        radius = int(s.get("join_repair_frames") or 0)
-        if radius > 0 and take["seams"]:
-            from backend.services import long_take_seams
-            _set_phase(project_id, "joins")
-            done = long_take_seams.repair_joins(
-                take["path"], str(Path(raw).with_name(Path(raw).stem + "_joins.mp4")), take["seams"], radius)
-            take["path"] = done.pop("path")
-            joins["repair"] = done
         _set_phase(project_id, "measure")
-        report = continuity_report(take["path"], take["seams"], extended=s.get("seam_report") == "extended")
+        take["path"], report = _finish_joins(project_id, s, raw, take["path"], take["seams"], joins)
         if not _owns(p):
             raise LongShotStopped("stopped")
         p["raw_path"] = raw
@@ -2616,6 +2603,52 @@ def _probe(path: str) -> Dict[str, Any]:
     num, den = (st["r_frame_rate"].split("/") + ["1"])[:2]
     return {"frames": int(st["nb_read_frames"]), "fps": float(num) / float(den or 1),
             "width": int(st["width"]), "height": int(st["height"])}
+
+
+
+def _finish_joins(project_id: str, s: Dict[str, Any], raw: str, path: str, seams: List[int],
+                  joins: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
+    """Run the after-render join passes a take asks for (detail_sigma,
+    join_repair_frames) on ``path`` and measure the result. A pass that fails
+    is logged and recorded under joins["failed"], and the take keeps the
+    video from before it: an optional pass never costs a finished render.
+    Returns the finished path and the seam report."""
+    def attempt(name: str, phase: str, run):
+        try:
+            _set_phase(project_id, phase)
+            return run()
+        except LongShotStopped:
+            raise
+        except Exception as e:  # noqa: BLE001
+            logger.exception("long shot %s: the %s pass failed; the take keeps the video from before it",
+                             project_id, name)
+            joins.setdefault("failed", {})[name] = str(e)[:300]
+            return None
+
+    stem = Path(raw).with_name(Path(raw).stem)
+    detail = float(s.get("detail_sigma") or 0)
+    if detail > 0:
+        from backend.services import long_take_seams
+        done = attempt("detail", "detail", lambda: long_take_seams.stabilize_detail(
+            path, f"{stem}_detail.mp4", detail))
+        if done:
+            path = done.pop("path")
+            joins["detail"] = done
+    radius = int(s.get("join_repair_frames") or 0)
+    if radius > 0 and seams:
+        from backend.services import long_take_seams
+        done = attempt("repair", "joins", lambda: long_take_seams.repair_joins(
+            path, f"{stem}_joins.mp4", seams, radius))
+        if done:
+            path = done.pop("path")
+            joins["repair"] = done
+    report = None
+    if s.get("seam_report") == "extended":
+        report = attempt("extended_report", "measure", lambda: continuity_report(path, seams, extended=True))
+    if report is None:
+        _set_phase(project_id, "measure")
+        report = continuity_report(path, seams)
+    return path, report
 
 
 def join_clips(clips: List[str], output: str, *, blend_frames: int = 0, drop_leading: int = 1) -> Dict[str, Any]:
@@ -2795,9 +2828,13 @@ def _run_join(p: Dict[str, Any], blend_frames: Optional[int]) -> Dict[str, Any]:
         sigma = float(s.get("tone_sigma") or 0)
         if sigma > 0:
             out = stabilise_tone(out, str(Path(out).with_name(Path(out).stem + "_tone.mp4")), sigma)
+        joins: Dict[str, Any] = {}
+        out, report = _finish_joins(project_id, s, p["raw_path"], out, joined["seams"], joins)
         p["final_path"] = out
         p["final_stale"] = False
-        p["seams"] = {"blend_frames": k, **continuity_report(out, joined["seams"])}
+        if joins:
+            p.setdefault("render", {})["joins"] = joins
+        p["seams"] = {"blend_frames": k, **report}
         _end(p, status="done")
     except Exception as e:  # noqa: BLE001
         logger.exception("long shot %s: join failed", project_id)

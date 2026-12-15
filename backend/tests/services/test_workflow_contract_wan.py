@@ -365,6 +365,18 @@ def test_long_take_low_noise_expert_gets_its_own_pins():
         {k: v for k, v in wf["7"]["inputs"].items() if k != "frames"}
 
 
+def test_long_take_low_noise_expert_reads_the_prompt_schedule():
+    pins = [{"image": "k0.png", "frame": 0}, {"image": "k1.png", "frame": 80, "strength_low": 0.3},
+            {"image": "k2.png", "frame": 160}]
+    wf = _build("wan22-14b-i2v", num_frames=161, pinned_frames=pins,
+                context_window={"length": 81, "overlap": 44, "prompts": ["the path", "the well"]})
+    wc.assert_valid(wf)
+    low_id = wf["11"]["inputs"]["positive"][0]
+    assert low_id != "7"
+    assert wf["7"]["inputs"]["positive"] != ["6", 0]
+    assert wf[low_id]["inputs"]["positive"] == wf["7"]["inputs"]["positive"]
+
+
 def _take_request(comfy, **pin):
     pins = [{"path": comfy.image, "frame": 0}, {"path": comfy.image, "frame": 40, **pin},
             {"path": comfy.image, "frame": 80}]

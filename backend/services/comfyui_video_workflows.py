@@ -1002,6 +1002,11 @@ class ComfyUIVideoWorkflowMixin:
         if context_window:
             if len(context_window.get("prompts") or []) > 1:
                 self._schedule_wan_prompts(workflow, context_window["prompts"], ["3", 0])
+                # The low-noise expert's own keyframe node, when pins differ per expert,
+                # reads the same schedule.
+                low_cond = workflow["11"]["inputs"]["positive"][0]
+                if low_cond != "7":
+                    workflow[low_cond]["inputs"]["positive"] = workflow["7"]["inputs"]["positive"]
             next_id = max(int(k) for k in workflow if k.isdigit()) + 1
             for sampling_node in ("8", "9"):
                 workflow[str(next_id)] = self._wan_context_window_node(

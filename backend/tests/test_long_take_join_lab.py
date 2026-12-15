@@ -44,8 +44,8 @@ class FakeApp:
     """Answers the calls the lab makes, as the backend would for one take."""
     base = "http://backend.invalid"
 
-    def __init__(self, clip, fail=()):
-        self.clip, self.fail = clip, set(fail)
+    def __init__(self, clip, fail=(), kept=None):
+        self.clip, self.fail, self.kept = clip, set(fail), dict(kept or {})
         self.calls, self.patches = [], []
         self.status, self.settings = None, {}
 
@@ -71,7 +71,7 @@ class FakeApp:
             return {}
         if method == "GET":
             return {"id": PID, "status": self.status, "error": "ComfyUI said no" if self.status == "failed" else None,
-                    "duration_s": 10.0, "settings": {"seed": 1234, "width": W, "height": H},
+                    "duration_s": 10.0, "settings": {"seed": 1234, "width": W, "height": H, **self.kept},
                     "estimate": {"seconds": 200}, "final_url": f"/api/long-shot/{PID}/file/final.mp4",
                     "raw_url": f"/api/long-shot/{PID}/file/raw.mp4", "seams": {"rows": []},
                     "render": {"seam_frames": [16, 32], "seconds": 12.0},
@@ -137,13 +137,13 @@ def test_lab_renders_each_variant_with_the_other_settings_off(lab, clip, tmp_pat
     assert lab.run_lab(app, args, ask=lambda _q: "yes", say=said.append) == 0
     assert app.created["settings"] == {"aspect_ratio": "16:9", "size": "quick", "seed": 1234,
                                        "speed_profile": "lightx2v-4"}
-    off = {**{key: None for key in long_shot.JOIN_SETTINGS}, "window": None}
+    off = {key: None for key in long_shot.JOIN_SETTINGS}
     assert app.patches == [
         {**off, "seam_report": "extended"},
         {**off, "pin_strength": 0.7, "seam_report": "extended"},
         {**off, "pin_lead_frames": 3, "seam_report": "extended"},
         {**off, "window": {"overlap": 40}, "seam_report": "extended"},
-        {**off, "seam_report": "basic"},                         # the take is left with everything off
+        {**off, "window": None, "seam_report": "basic"},         # the take is left as it was: everything off
     ]
     out = tmp_path / "out"
     result = json.loads((out / "metrics.json").read_text())
@@ -183,3 +183,16 @@ def test_offline_makes_the_cpu_variants_from_any_mp4(lab, clip, tmp_path):
     assert (out / "index.html").is_file() and (out / "sheet_post_detail.png").is_file()
     assert lab.main(["--offline", str(clip), "--out", str(out)]) == 2          # no joins named
     assert lab.main(["--list"]) == 0
+
+
+def test_lab_keeps_and_puts_back_a_takes_own_settings(lab, clip, tmp_path):
+    kept = {"window": {"length": 61}, "pin_strength": 0.8, "seam_report": "basic"}
+    app = FakeApp(clip, kept=kept)
+    args = _args(lab, tmp_path, "only", "baseline,window_overlap40", "take", PID)
+    assert lab.run_lab(app, args, ask=lambda _q: "yes", say=lambda _line: None) == 0
+    off = {key: None for key in long_shot.JOIN_SETTINGS}
+    assert app.patches == [
+        {**off, "seam_report": "extended"},                                   # its own window is kept
+        {**off, "window": {"length": 61, "overlap": 40}, "seam_report": "extended"},
+        {**off, "pin_strength": 0.8, "seam_report": "basic", "window": {"length": 61}},
+    ]

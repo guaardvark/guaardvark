@@ -2180,6 +2180,9 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
                     row[key] = strength
             if row.get("strength") == 0.0:
                 return None, f"the picture at frame {frame} has strength 0; leave it out instead."
+            if row.get("strength_low") == row.get("strength", 1.0):
+                # Both experts pinned alike is the plain graph, which any keyframe node reads.
+                row.pop("strength_low")
             pinned.append(row)
         if len({p["frame"] for p in pinned}) != len(pinned):
             return None, "Two pictures are pinned to the same frame."

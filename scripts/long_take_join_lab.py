@@ -79,7 +79,7 @@ DEFAULT_BRIEF = ("A slow, steady push in along a forest path toward an old stone
                  "morning mist between the trunks, soft low light.")
 JOIN_KEYS = ("pin_strength", "pin_strength_low", "pin_lead_frames", "pin_soften", "pin_grain", "pin_crf",
              "detail_sigma", "join_repair_frames")
-OFF = {**{key: None for key in JOIN_KEYS}, "window": None}
+OFF = {key: None for key in JOIN_KEYS}
 
 # Rendered on the GPU, one render each: (name, what it tries, settings).
 GPU_VARIANTS = [
@@ -395,6 +395,12 @@ def run_lab(app: App, args, ask: Callable[[str], str] = input, say: Callable[[st
 
     rows: List[Dict[str, Any]] = []
     seams: List[int] = []
+    # Every variant starts from the take as it is, with its join settings off; its own
+    # window is kept unless a variant changes it, and everything is put back afterwards.
+    kept = take.get("settings") or {}
+    original = {key: kept.get(key) for key in (*JOIN_KEYS, "seam_report")}
+    own_window = kept.get("window") or None
+    window_now = own_window
     try:
         for name in gpu_names:
             what, settings = next((w, s) for n, w, s in GPU_VARIANTS if n == name)
@@ -403,7 +409,13 @@ def run_lab(app: App, args, ask: Callable[[str], str] = input, say: Callable[[st
             say(f"Rendering {name}: {what}")
             started = time.time()
             try:
-                app.call("PATCH", f"/api/long-shot/{pid}/plan", {"settings": {**OFF, **settings, "seam_report": "extended"}})
+                asked = {**OFF, **settings, "seam_report": "extended"}
+                asked.pop("window", None)
+                window = {**(own_window or {}), **settings["window"]} if "window" in settings else own_window
+                if window != window_now:
+                    asked["window"] = window
+                app.call("PATCH", f"/api/long-shot/{pid}/plan", {"settings": asked})
+                window_now = window
                 app.call("POST", f"/api/long-shot/{pid}/segments", {})
                 take = wait_for(app, pid, say, limit)
                 if take.get("status") != "done":
@@ -426,9 +438,12 @@ def run_lab(app: App, args, ask: Callable[[str], str] = input, say: Callable[[st
         app.call("POST", f"/api/long-shot/{pid}/stop", {})
     finally:
         try:
-            app.call("PATCH", f"/api/long-shot/{pid}/plan", {"settings": {**OFF, "seam_report": "basic"}})
+            back = {**original, "seam_report": original["seam_report"] or "basic"}
+            if window_now != own_window:
+                back["window"] = own_window
+            app.call("PATCH", f"/api/long-shot/{pid}/plan", {"settings": back})
         except LabError as e:
-            say(f"Could not set take {pid}'s join settings back to off: {e}")
+            say(f"Could not put take {pid}'s join settings back as they were: {e}")
 
     base = next((r for r in rows if r["name"] == (args.post_on or "baseline") and r.get("video")), None)
     for name in cpu_names if base and seams else []:
