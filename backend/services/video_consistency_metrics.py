@@ -627,6 +627,184 @@ def compute_frame_consistency(video_path: str | Path, sample_frames: int = 5) ->
     return out
 
 
+# ── Tremble (high-frequency back-and-forth jitter) ───────────────────────────
+# Observed only: nothing here flags a clip. The figures are recorded so a
+# threshold can be set from renders a person has judged.
+TREMBLE_SETTINGS: Dict[str, Dict[str, Any]] = {
+    "width": {"value": 320, "why": (
+        "Frames are measured as grayscale scaled to this width: a 2-3 px tremble on a 640 px "
+        "render is still 1-1.5 px here, which dense optical flow resolves.")},
+    "block": {"value": 32, "why": "Side of a motion block in analysis pixels, a tenth of the frame width."},
+    "max_frames": {"value": 97, "why": (
+        "Native frames measured, taken from the middle of a longer clip: 6 s at 16 fps, "
+        "which keeps the pass at about a second on the CPU.")},
+    "min_frames": {"value": 4, "why": "Two consecutive motion vectors per block need three frames; four gives two pairs."},
+    "static_diff": {"value": 0.6, "why": (
+        "Mean absolute difference between native frames (0-255) under which a block is still: "
+        "H.264 noise alone measures 0.1-0.4, and a ratio of two noise levels means nothing. "
+        "A clip with no block above it is static.")},
+    "min_move": {"value": 0.15, "why": (
+        "Shift in analysis pixels per native frame under which a block did not move; the flow "
+        "of a still, noisy block stays within a few hundredths of a pixel.")},
+    "reversal_cos": {"value": -0.5, "why": (
+        "Two consecutive vectors reverse when the cosine between them is under this: more than "
+        "120 degrees apart, so a turn or a sideways wobble is not counted.")},
+    "min_pairs": {"value": 8, "why": (
+        "Vector pairs under which a reversal share is not reported: on slow push-ins the "
+        "frame's median vector crossed min_move once or twice in a clip, and one such pair "
+        "reads as 100%.")},
+    "interpolated_fps": {"value": 30.0, "why": (
+        "With no multiplier given, a clip at or above this rate is read as 2x interpolated: "
+        "the video models here render at 16-25 fps.")},
+}
+
+
+def _tremble_not_measured(reason: str) -> Dict[str, Any]:
+    return {"measured": False, "reason": reason}
+
+
+def _reversal_share(vectors):
+    """(share reversing, pairs counted) for motion vectors shaped (time, ..., 2):
+    of the consecutive pairs in which both vectors moved, the share whose
+    second vector points against the first."""
+    import numpy as np
+
+    ts = TREMBLE_SETTINGS
+    prev, nxt = vectors[:-1], vectors[1:]
+    n1, n2 = np.linalg.norm(prev, axis=-1), np.linalg.norm(nxt, axis=-1)
+    both = (n1 >= ts["min_move"]["value"]) & (n2 >= ts["min_move"]["value"])
+    counted = int(both.sum())
+    if not counted:
+        return None, 0
+    cosine = (prev * nxt).sum(axis=-1)[both] / (n1[both] * n2[both])
+    return float((cosine < ts["reversal_cos"]["value"]).mean()), counted
+
+
+def measure_tremble(
+    video_path: str | Path,
+    *,
+    native_stride: Optional[int] = None,
+    max_frames: Optional[int] = None,
+) -> Dict[str, Any]:
+    """How much a clip's motion reverses from one native frame to the next.
+
+    Tremble is motion that goes back and forth at frame rate; a pan, a push-in
+    or a walking subject keeps its direction. Frame interpolation hides it (the
+    in-between frames halve every step), so only every ``native_stride``-th
+    frame is measured: pass the interpolation multiplier. Left None, a clip at
+    30 fps or more is read as 2x interpolated (``stride_source`` "fps_guess").
+
+    Returns, on CPU and without raising:
+      measured         True, or False with a ``reason``
+      frames           native frames measured (the middle of a longer clip)
+      native_stride    the stride used; stride_source "given" or "fps_guess"
+      motion           mean absolute luma difference between native frames,
+                       0-255 at 320 px wide
+      active_share     share of blocks that change at all (static_diff); with
+                       none the clip is ``static`` and the figures below are None
+      motion_px        median shift of the moving blocks per native frame, in
+                       source pixels (None when no block moved)
+      d2_d1            sum |f[t+2]-f[t]| / sum |f[t+1]-f[t]| over the active
+                       blocks: near 2 for steady motion, about 1 for noise or
+                       random shake, toward 0 when every other frame returns to
+                       the same place
+      reversal_local   share of moving blocks whose vector points against the
+                       one before it (cosine under reversal_cos); a trembling
+                       subject and a shaking frame both raise it
+      reversal_global  the same for the frame's median block vector: high means
+                       the whole frame shakes; None with a high local figure
+                       means something in the shot trembles while the frame holds
+      local_pairs, global_pairs   how many vector pairs each share is over; a
+                       share over fewer than min_pairs is None
+    Observed only: no threshold is applied anywhere.
+    """
+    p = Path(video_path)
+    if not p.is_file():
+        return _tremble_not_measured(f"no file at {p}")
+    try:
+        import av
+        import cv2
+        import numpy as np
+    except ImportError as e:
+        return _tremble_not_measured(f"a library is missing ({e})")
+
+    ts = TREMBLE_SETTINGS
+    cap = max(ts["min_frames"]["value"], int(max_frames or ts["max_frames"]["value"]))
+    block = ts["block"]["value"]
+    grays: list = []
+    try:
+        with av.open(str(p)) as container:
+            stream = container.streams.video[0]
+            width, height = int(stream.codec_context.width), int(stream.codec_context.height)
+            rate = stream.average_rate or stream.guessed_rate
+            fps = float(rate) if rate else None
+            if native_stride:
+                stride, source = max(1, int(native_stride)), "given"
+            else:
+                stride = 2 if (fps or 0) >= ts["interpolated_fps"]["value"] else 1
+                source = "fps_guess"
+            small_w = ts["width"]["value"]
+            small_h = max(2 * block, int(round(small_w * height / max(1, width) / 2)) * 2)
+            # The middle of a long clip, when the container says how long it is.
+            native_total = (int(stream.frames or 0) + stride - 1) // stride
+            first = max(0, (native_total - cap) // 2) * stride
+            for index, frame in enumerate(container.decode(stream)):
+                if index < first or (index - first) % stride:
+                    continue
+                gray = frame.to_ndarray(width=small_w, height=small_h, format="gray")
+                grays.append(cv2.GaussianBlur(gray, (3, 3), 0))
+                if len(grays) >= cap:
+                    break
+    except Exception as e:  # noqa: BLE001 — a clip that will not decode is a reason
+        return _tremble_not_measured(f"the clip could not be decoded ({str(e)[:160]})")
+
+    n = len(grays)
+    if n < ts["min_frames"]["value"]:
+        return _tremble_not_measured(f"{n} native frames, at least {ts['min_frames']['value']} are needed")
+
+    try:
+        cols, rows = small_w // block, small_h // block
+
+        def per_block(field):
+            """Block means of an (h, w[, c]) field, shaped (rows, cols[, c])."""
+            cut = field[:rows * block, :cols * block]
+            return cut.reshape(rows, block, cols, block, *cut.shape[2:]).mean(axis=(1, 3))
+
+        d1 = np.stack([per_block(cv2.absdiff(grays[t + 1], grays[t])) for t in range(n - 1)])
+        d2 = np.stack([per_block(cv2.absdiff(grays[t + 2], grays[t])) for t in range(n - 2)])
+        active = d1.mean(axis=0) >= ts["static_diff"]["value"]
+        out: Dict[str, Any] = {
+            "measured": True, "frames": n, "native_stride": stride, "stride_source": source,
+            "fps": round(fps, 3) if fps else None, "motion": round(float(d1.mean()), 3),
+            "active_share": round(float(active.mean()), 3), "static": not bool(active.any()),
+            "motion_px": None, "d2_d1": None, "reversal_local": None, "reversal_global": None,
+            "local_pairs": 0, "global_pairs": 0,
+        }
+        if out["static"]:
+            return out
+        # d1[:-1] pairs each one-step difference with the two-step one from the same frame.
+        out["d2_d1"] = round(float(d2[:, active].sum()) / max(float(d1[:-1][:, active].sum()), 1e-6), 3)
+
+        vectors = np.stack([
+            per_block(cv2.calcOpticalFlowFarneback(grays[t], grays[t + 1], None, 0.5, 3, 15, 2, 5, 1.1, 0))
+            for t in range(n - 1)
+        ])  # (time, rows, cols, 2)
+        sizes = np.linalg.norm(vectors, axis=-1)
+        moving = sizes[sizes >= ts["min_move"]["value"]]
+        if moving.size:
+            out["motion_px"] = round(float(np.median(moving)) * width / small_w, 2)
+        local, out["local_pairs"] = _reversal_share(vectors)
+        whole = np.median(vectors.reshape(n - 1, -1, 2), axis=1)
+        global_, out["global_pairs"] = _reversal_share(whole)
+        enough = ts["min_pairs"]["value"]
+        out["reversal_local"] = round(local, 3) if out["local_pairs"] >= enough else None
+        out["reversal_global"] = round(global_, 3) if out["global_pairs"] >= enough else None
+        return out
+    except Exception as e:  # noqa: BLE001 — a measurement that cannot run is a reason
+        logger.debug("tremble measure failed for %s: %s", p, e)
+        return _tremble_not_measured(f"the tremble measure could not run ({str(e)[:160]})")
+
+
 # ── Frame-level quality gate ─────────────────────────────────────────────────
 # Every threshold the frame checker uses, with why it sits where it does.
 # Luma is Rec.709 on 0-255 RGB; saturation is (max-min)/max per pixel. The

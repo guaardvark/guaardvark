@@ -357,6 +357,7 @@ def clip_quality_record(
     keyframe_path: Optional[str] = None,
     cinematic: bool = False,
     vlm_review: bool = False,
+    interpolation: Optional[int] = None,
 ) -> Optional[Dict]:
     """The quality record of a finished clip, shared by Video Gen batches and
     music-video cuts. Never raises; None only when the checks cannot be imported.
@@ -367,7 +368,9 @@ def clip_quality_record(
     compares the keyframe with the middle frame: by the image encoder
     (``keyframe_match``) once it is installed, by colour (``colour_match``)
     until then or when the encoder could not score the clip. ``vlm_review``
-    adds the vision review.
+    adds the vision review. ``tremble`` (measure_tremble) is recorded as an
+    observation and never flags; ``interpolation`` is the clip's frame
+    interpolation multiplier, guessed from the frame rate when not given.
     """
     try:
         from backend.services.video_consistency_metrics import (
@@ -378,6 +381,7 @@ def clip_quality_record(
             QUALITY_THRESHOLDS,
             review_video_quality,
             not_reviewed,
+            measure_tremble,
         )
     except Exception as e:
         logger.debug("quality metrics import failed: %s", e)
@@ -400,6 +404,12 @@ def clip_quality_record(
             quality["flag_reasons"].extend(f["code"] for f in quality["flags"])
     except Exception as e:  # noqa: BLE001 — the checker must never fail a render
         logger.warning("frame quality check skipped for %s: %s", video_path, e)
+
+    # Observed only: recorded for calibration, never a flag.
+    try:
+        quality["tremble"] = measure_tremble(video_path, native_stride=interpolation)
+    except Exception as e:  # noqa: BLE001 — the measure must never fail a render
+        logger.warning("tremble measure skipped for %s: %s", video_path, e)
 
     if cinematic and keyframe_path and Path(keyframe_path).exists():
         frame_count = (quality.get("frames") or {}).get("frames")
@@ -753,6 +763,7 @@ class BatchVideoGenerator:
         keyframe_path: Optional[str] = None,
         cinematic: bool = False,
         high_consistency: bool = False,
+        interpolation: Optional[int] = None,
     ) -> None:
         """Quality record for a completed clip (never raises / never fails the item).
 
@@ -762,6 +773,7 @@ class BatchVideoGenerator:
         quality = clip_quality_record(
             video_path, expected=expected, keyframe_path=keyframe_path,
             cinematic=cinematic, vlm_review=bool(high_consistency or cinematic),
+            interpolation=interpolation,
         )
         if quality is None:
             return
@@ -1810,6 +1822,7 @@ class BatchVideoGenerator:
                                 br,
                                 video_path=str(resolve_generated_video_path(result, batch_dir)),
                                 expected=self._expected_output(gen_request),
+                                interpolation=gen_request.interpolation_multiplier,
                                 keyframe_path=meta.get("image_path"),
                                 cinematic=bool(meta.get("cinematic_keyframe")),
                                 high_consistency=bool(
