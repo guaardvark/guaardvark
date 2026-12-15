@@ -50,11 +50,7 @@ If the backend is not reachable, tell the user to start it from the Guaardvark c
   `comfyui` (image + video), `audio_foundry` (voice, music, FX), `upscaling`, `lora_trainer`,
   `swarm`. Only one heavy model owns the GPU at a time; the orchestrator evicts Ollama for video
   and vice versa, so a first call after a switch is slow. `inspect_gpu` (MCP) shows who holds it.
-- Installed models: `GET /api/batch-video/models` and `GET /api/batch-image/models` list every
-  registry entry with capabilities; check `is_ready` before naming a model. Nothing downloads
-  without an explicit Install, so if a model is missing say so and offer
-  `POST /api/batch-video/models/download {"model_id": "..."}` (or the image route with
-  `{"model_path": "..."}`).
+- Installed models: `GET /api/batch-video/models` and `GET /api/batch-image/models` list every registry entry under `data.models`. The two routes mark a usable model differently: a video row has `is_ready: true`; an image row has no `is_ready` field and is usable when `availability` is `"ready"` (`is_downloaded: true`, empty `missing_files`). Check the right field before naming a model. The image route's `data.auto_model` is the model it picks when none is named. Nothing downloads without an explicit Install, so if a model is missing say so and offer `POST /api/batch-video/models/download {"model_id": "..."}` (or the image route with `{"model_path": "..."}`).
 - Outputs land under `data/outputs/` in the checkout and are also served read-only over MCP as
   `guaardvark://outputs/...` resources.
 

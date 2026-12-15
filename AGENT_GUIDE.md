@@ -54,11 +54,7 @@ Before the first generation in a session, establish four facts and keep them in 
    state. Generation needs `comfyui`; voice, music and FX need `audio_foundry`; upscaling needs
    `upscaling`; LoRA training needs `lora_trainer`; swarms need `swarm`. A route answers 503
    while its plugin is off. Start one with `POST /api/plugins/<id>/start`.
-3. **What models are installed.** `GET /api/batch-video/models` and
-   `GET /api/batch-image/models` list every registry entry with `is_downloaded` / `is_ready`,
-   `missing_files`, and `capabilities` (modes, frame and step limits, speed profiles). `GET /api/settings/active_video_model` says which one runs
-   by default for text-to-video, image-to-video and scenes. Never name a model you have not
-   seen with `is_ready: true`.
+3. **What models are installed.** `GET /api/batch-video/models` lists every video registry entry with `is_downloaded` / `is_ready`, `missing_files`, and `capabilities` (modes, frame and step limits, speed profiles). `GET /api/batch-image/models` lists the image models with `is_downloaded`, `missing_files` and `availability` instead of `is_ready`: an image row is usable when `availability` is `"ready"`. `GET /api/settings/active_video_model` says which video model runs by default for text-to-video, image-to-video and scenes; the image route's `data.auto_model` is the image default. Never name a model you have not seen ready (`is_ready: true` for video, `availability: "ready"` for images).
 4. **What the hardware allows.** `inspect_gpu` (MCP) shows the card, free memory, who holds
    the exclusive lock and which plugins are resident. The tiers below decide what to offer.
 

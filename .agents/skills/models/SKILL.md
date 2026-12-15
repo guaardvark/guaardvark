@@ -15,7 +15,7 @@ the product never phones home on its own. Always confirm the size and the licens
 ## What is there
 
 - Video: `GET $B/api/batch-video/models` (registry + user catalog, with `is_downloaded` / `is_ready`, `missing_files`, `capabilities`).
-- Image: `GET $B/api/batch-image/models`.
+- Image: `GET $B/api/batch-image/models` (rows under `data.models`; no `is_ready` field: a row is usable when `availability` is `"ready"`, otherwise `downloadable`, `needs_licence`, `needs_token`, `unreachable` or `no_engine`, with `missing_files`).
 - Download a registry model: `POST $B/api/batch-video/models/download {"model_id": "wan22-14b"}` /
   `POST $B/api/batch-image/models/download {"model_path": "<id>"}`; progress at
   `GET .../models/download-status`.
