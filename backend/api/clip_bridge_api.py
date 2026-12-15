@@ -96,7 +96,7 @@ def start_bridge(body: Dict[str, Any], mcp: bool = False) -> Dict[str, Any]:
 
     made = clip_bridge.create(
         a, b, prompt=body.get("prompt"), size=body.get("size") or None, a_end=seconds("a_end"),
-        b_start=seconds("b_start"), seed=body.get("seed"),
+        b_start=seconds("b_start"), seed=body.get("seed"), even_tone=bool(body.get("even_tone")),
         names={"a_name": a_info["name"], "a_document_id": a_info["document_id"],
                "b_name": b_info["name"], "b_document_id": b_info["document_id"]})
     return clip_bridge.start(made["id"])

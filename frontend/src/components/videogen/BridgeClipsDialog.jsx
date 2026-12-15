@@ -10,11 +10,13 @@ import {
   Alert,
   Box,
   Button,
+  Checkbox,
   Chip,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControlLabel,
   LinearProgress,
   Link,
   TextField,
@@ -76,6 +78,7 @@ const BridgeClipsDialog = ({ open, onClose }) => {
   const [clipB, setClipB] = useState(null);
   const [prompt, setPrompt] = useState("");
   const [size, setSize] = useState("quick");
+  const [evenTone, setEvenTone] = useState(false);
   const [pickerFor, setPickerFor] = useState(null);
   const [bridge, setBridge] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -138,7 +141,7 @@ const BridgeClipsDialog = ({ open, onClose }) => {
     setBusy(true);
     setError("");
     try {
-      setBridge(await createBridge({ clipA: clipA.id, clipB: clipB.id, prompt: prompt.trim(), size: chosen }));
+      setBridge(await createBridge({ clipA: clipA.id, clipB: clipB.id, prompt: prompt.trim(), size: chosen, evenTone }));
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -226,6 +229,14 @@ const BridgeClipsDialog = ({ open, onClose }) => {
                 <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.75 }}>
                   {t("clipBridge.size.help", { width: picked.width, height: picked.height, fps: choices?.fps ?? 16 })}{" "}
                   {t("clipBridge.shapeNote", { ratio: clipA.ratio })}
+                </Typography>
+                <FormControlLabel
+                  sx={{ mt: 0.5 }}
+                  control={<Checkbox size="small" checked={evenTone} disabled={busy} onChange={(e) => setEvenTone(e.target.checked)} />}
+                  label={<Typography variant="body2">{t("clipBridge.evenTone")}</Typography>}
+                />
+                <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+                  {t("clipBridge.evenToneHelp")}
                 </Typography>
               </Box>
             ) : null}

@@ -24,6 +24,8 @@
   "estimate": "About {{time}} on this card.",
   "estimateScaled": "About {{time}} on this card, scaled from another size.",
   "shapeNote": "The bridge takes the shape of clip A ({{ratio}}); clip B is cropped to match.",
+  "evenTone": "Even out brightness and color",
+  "evenToneHelp": "The bridge can come back a little brighter or more saturated than your clips, which shows as a flash where they meet. This smooths it out over the joined video.",
   "make": "Make the bridge",
   "makeAnother": "Make another",
   "stop": "Stop",
@@ -39,6 +41,7 @@
     "gpu_wait": "Waiting for the GPU",
     "sampling": "The video model is sampling",
     "joining": "Joining the videos",
+    "tone": "Evening out brightness and color",
     "measuring": "Measuring the joins"
   },
   "stopped": "Stopped. Nothing was kept.",

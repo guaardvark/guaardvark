@@ -53,6 +53,12 @@ MAX_JOINED_FPS = 60
 SPEED_TOLERANCE = 0.07
 # Sound fades this long where a clip's audio ends or begins inside the joined video.
 SOUND_FADE_S = 0.04
+# Brightness and color held to a course smoothed over this many frames when a
+# bridge asks for an even tone (long_shot.stabilise_tone). The model's copies
+# of pinned frames come back brighter or more saturated than the clips; on
+# three bridges at 640x352 (2026-12-15) the hardest change in the joined video
+# fell from 2.7, 7.1 and 2.8 times the motion around it to 2.1, 2.1 and 2.4.
+EVEN_TONE_SIGMA = 8.0
 
 
 class BridgeError(RuntimeError):
@@ -181,10 +187,11 @@ def _clip(path: str, name: Optional[str], document_id: Optional[int], cut: Optio
 
 def create(clip_a: str, clip_b: str, *, prompt: Optional[str] = None, size: Optional[str] = None,
            a_end: Optional[float] = None, b_start: Optional[float] = None, seed: Optional[int] = None,
-           names: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+           names: Optional[Dict[str, Any]] = None, even_tone: bool = False) -> Dict[str, Any]:
     """Record a bridge from the end of ``clip_a`` (or ``a_end`` seconds into
     it) to the start of ``clip_b`` (or ``b_start`` seconds into it). The
-    bridge takes clip A's shape; ``size`` is one the shape is offered at."""
+    bridge takes clip A's shape; ``size`` is one the shape is offered at.
+    ``even_tone`` smooths brightness and color across the joined video."""
     names = names or {}
     a = _clip(clip_a, names.get("a_name"), names.get("a_document_id"), a_end, "a")
     b = _clip(clip_b, names.get("b_name"), names.get("b_document_id"), b_start, "b")
@@ -203,6 +210,7 @@ def create(clip_a: str, clip_b: str, *, prompt: Optional[str] = None, size: Opti
         "lead_frames": s["lead_frames"], "tail_frames": s["tail_frames"],
         "speed_profile": long_shot.default_settings()["speed_profile"],
         "seed": int(seed) if seed is not None else DEFAULT_SEED,
+        "tone_sigma": EVEN_TONE_SIGMA if even_tone else 0.0,
         "estimate": estimate(width, height), "bridge_path": None, "joined_path": None, "report": None,
     }
     return save(bridge)
@@ -622,6 +630,10 @@ def _render(b: Dict[str, Any], folder: Path) -> Dict[str, Any]:
              *ENCODE, str(bridge_path)])
     silent = work / "joined.mp4"
     marks = join(b, a_joined, b_joined, bridge_path, silent, a_frames, at, rate)
+    sigma = float(b.get("tone_sigma") or 0)
+    if sigma > 0:
+        phase("tone")
+        silent = Path(long_shot.stabilise_tone(str(silent), str(work / "joined_tone.mp4"), sigma))
 
     # Clip A is heard until its last frame has faded out, clip B from its first.
     joined_fps = plan["fps"] * (1000 / 1001 if "/" in rate else 1)

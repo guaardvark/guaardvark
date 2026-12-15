@@ -14,8 +14,10 @@ export const listBridges = async () => (await axios.get(BASE)).data;
 export const probeBridgeClip = async (documentId) => (await axios.get(`${BASE}/probe`, { params: { clip: documentId } })).data;
 
 // clipA and clipB are library document ids. The bridge comes back with status "running".
-export const createBridge = async ({ clipA, clipB, prompt, size }) =>
-  (await axios.post(BASE, { clip_a: clipA, clip_b: clipB, prompt: prompt || undefined, size: size || undefined })).data;
+export const createBridge = async ({ clipA, clipB, prompt, size, evenTone }) =>
+  (await axios.post(BASE, {
+    clip_a: clipA, clip_b: clipB, prompt: prompt || undefined, size: size || undefined, even_tone: evenTone || undefined,
+  })).data;
 
 export const getBridge = async (id) => (await axios.get(`${BASE}/${id}`)).data;
 export const stopBridge = async (id) => (await axios.post(`${BASE}/${id}/stop`)).data;
