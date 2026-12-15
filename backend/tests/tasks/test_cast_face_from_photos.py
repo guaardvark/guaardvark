@@ -111,7 +111,7 @@ def test_the_photo_closest_to_the_others_is_chosen_and_kept_for_the_same_photos(
     assert face.pick_face_photo(photos, cache) == photos[0]
 
 
-def test_one_photo_or_no_scores_falls_back_to_the_first(tmp_path, scores):
+def test_one_photo_or_unreadable_photos_fall_back_to_the_first(tmp_path, scores):
     calls = scores(None)
     one = _photos(tmp_path, 1)
     assert face.pick_face_photo(one, tmp_path) == one[0]
@@ -120,6 +120,17 @@ def test_one_photo_or_no_scores_falls_back_to_the_first(tmp_path, scores):
     assert face.pick_face_photo(two, tmp_path / "c") == two[0]
     scores([None, None])
     assert face.pick_face_photo(two, tmp_path / "d") == two[0]
+
+
+def test_without_scores_the_largest_photo_is_chosen(tmp_path, scores):
+    Image = pytest.importorskip("PIL.Image")
+    photos = []
+    for name, size in (("small.jpg", (211, 359)), ("big.jpg", (652, 888)), ("mid.jpg", (504, 700))):
+        path = tmp_path / name
+        Image.new("RGB", size, "white").save(path)
+        photos.append(str(path))
+    scores([None, None, None])
+    assert face.pick_face_photo(photos, tmp_path / "c") == photos[1]
 
 
 def test_the_worker_scores_each_photo_against_the_mean_of_the_others():

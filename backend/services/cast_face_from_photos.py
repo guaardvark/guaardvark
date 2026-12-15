@@ -10,8 +10,10 @@ description as before.
 
 The photo is the most typical one: each photo's face scored against the mean of
 the other photos (``likeness_score.score_photos_against_others``), highest
-wins. With fewer than two photos, or when the scorer is not available, it is the
-first photo. The choice is cached per set of photo files.
+wins. When the scorer is not available (no InsightFace), it is the photo with
+the most pixels, so PuLID gets the most face to work with rather than whichever
+photo happens to be first. With one photo it is that one. The choice is
+cached per set of photo files.
 """
 
 from __future__ import annotations
@@ -102,12 +104,25 @@ def _photo_set_key(photos: List[str]) -> str:
     return hashlib.sha1("\n".join(parts).encode("utf-8")).hexdigest()
 
 
+def _pixels(path: str) -> int:
+    try:
+        from PIL import Image
+        with Image.open(path) as im:
+            return im.width * im.height
+    except Exception:  # noqa: BLE001 - an unreadable photo simply counts as smallest
+        return 0
+
+
+def _largest_photo(photos: List[str]) -> str:
+    """The photo with the most pixels; the earlier one on a tie."""
+    return max(photos, key=_pixels)
+
+
 def pick_face_photo(photos: List[str], cache_dir: Optional[Path] = None) -> str:
-    """The most typical of ``photos`` (see the module docstring); the first one
-    when there are fewer than two or they cannot be scored."""
-    first = photos[0]
+    """The most typical of ``photos`` (see the module docstring); the largest
+    one when they cannot be scored."""
     if len(photos) < 2:
-        return first
+        return photos[0]
     key = _photo_set_key(photos)
     cache = Path(cache_dir) / _CHOICE_FILE if cache_dir else None
     if cache is not None:
@@ -121,8 +136,10 @@ def pick_face_photo(photos: List[str], cache_dir: Optional[Path] = None) -> str:
     scores = score_photos_against_others(photos)
     scored = [(s, p) for s, p in zip(scores or [], photos) if s is not None]
     if not scored:
-        logger.info("Cast face from photos: photos could not be scored; using the first")
-        return first
+        largest = _largest_photo(photos)
+        logger.info("Cast face from photos: photos could not be scored; using the largest, %s",
+                    os.path.basename(largest))
+        return largest
     best_score, best = max(scored, key=lambda sp: sp[0])
     logger.info("Cast face from photos: %s (score %.3f against the others)",
                 os.path.basename(best), best_score)
