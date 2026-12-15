@@ -88,6 +88,12 @@ def talking_prompt(shot_prompt: str, line: str = "", name: Optional[str] = None)
             f"spoken word exactly in time with the voice, with the small head and eye movements of natural speech.")
 
 
+# 16 fps x3 is 48 fps: a whole multiple of a 24 fps timeline and the rate of a
+# Wan 5B shot, so a film's join keeps or halves a talking shot's frames evenly.
+# At x2 (32 fps) it had to drop or double them.
+TALKING_INTERPOLATION = 3
+
+
 def talking_frames(voice_s: float, shot_s: float, *, fps: int, max_frames: int, spare_s: float = 0.0) -> int:
     """The 4n+1 frame count that covers the pre-roll, then the longer of the
     line (with a short tail) and the shot, then ``spare_s`` of footage the
@@ -220,7 +226,7 @@ class TalkingShotGenerator:
                 output_dir=work,
                 guides=[{"kind": "audio", "path": guide, "frame_idx": 0, "seek_s": 0.0, "duration_s": voice_s}],
                 metadata={"source": "film_crew", **self.metadata, "image_path": image_path},
-                **choice,
+                **{"interpolation_multiplier": TALKING_INTERPOLATION, **choice},
             )
             result = get_video_generator().generate_video(req)
             if not result.success or not result.video_path:

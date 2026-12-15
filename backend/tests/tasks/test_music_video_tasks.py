@@ -1,6 +1,7 @@
 """Phase 3 orchestration tests: state-machine chaining + per-clip cursor logic,
 with GPU / plugin / plugin-HTTP all mocked. The real GPU generation + melt
 assembly are exercised separately on a short song (Phase 4/5)."""
+import subprocess
 import contextlib
 import os
 import traceback
@@ -594,8 +595,13 @@ def _render_cut(app, monkeypatch, tmp_path, source_clip, settings=None):
             yield
     monkeypatch.setattr(jog, "get_gate", lambda: _Gate())
     monkeypatch.setattr(mvt, "_comfyui_free_vram", lambda: None)
-    monkeypatch.setattr(mvt, "fill_clip_to_duration",
-                        lambda src, target_s, o, **kw: (Path(o).write_bytes(b"x"), o)[1])
+
+    def fill(src, target_s, o, **kw):
+        # A readable cut as long as its slot: the conform check probes the file.
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-stream_loop", "-1", "-i", src,
+                        "-t", f"{target_s:.3f}", "-an", "-c:v", "libx264", "-preset", "ultrafast", o], check=True)
+        return o
+    monkeypatch.setattr(mvt, "fill_clip_to_duration", fill)
 
     mvt._generate_one_clip(mv, clip)
     db.session.refresh(mv)

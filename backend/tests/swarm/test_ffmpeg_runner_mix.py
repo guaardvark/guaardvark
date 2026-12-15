@@ -2,6 +2,7 @@
 whole film brought to the speech target under the limiter."""
 from backend.services.swarm import clients
 from fractions import Fraction
+from pathlib import Path
 
 from backend.services.swarm.clients import (
     FILM_CRF, FILM_MUSIC_LUFS, FILM_PEAK_LIMIT, FILM_SPEECH_COMPRESSOR, FILM_SPEECH_LUFS,
@@ -136,6 +137,11 @@ def test_picture_graph_is_the_plain_join_when_no_shot_can_be_read(monkeypatch):
 
 def test_the_picture_is_encoded_at_the_film_quality(monkeypatch, tmp_path):
     runner, calls, _ = _runner(monkeypatch, lambda path: None)
+
+    def run(args):
+        calls.append(args)
+        Path(args[-1]).write_bytes(b"x")  # with no sound the joined picture is moved into place
+    monkeypatch.setattr(runner, "_run", run)
     runner.concat_with_audio(video_clips=["a.mp4"], voiceovers=[None], music_track=None,
                              output_path=str(tmp_path / "final.mp4"))
     assert calls[0][calls[0].index("-crf") + 1] == str(FILM_CRF)
