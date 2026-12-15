@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Optional
 
 from backend.services.job_types import (
@@ -218,8 +218,26 @@ def adapt_training_job(row) -> Job:
 
 
 def adapt_self_improvement(row) -> Job:
-    """SelfImprovementRun → Job. Status fields + duration + JSON results."""
+    """SelfImprovementRun → Job.
+
+    The run row records when it started (``timestamp``, naive local time), how
+    long it took (``duration_seconds``), why it ran (``trigger``) and the fixes
+    it staged (``changes_made``, a JSON list of ``{file, ...}``). The finish
+    time is the start plus the duration.
+    """
     status = map_status(JobKind.SELF_IMPROVEMENT, getattr(row, "status", None))
+    started = _local(getattr(row, "timestamp", None))
+    duration = getattr(row, "duration_seconds", None)
+    finished = None
+    if status.is_terminal and started is not None and duration is not None:
+        finished = started + timedelta(seconds=float(duration))
+    changes = _safe_json(getattr(row, "changes_made", None))
+    changes = changes if isinstance(changes, list) else []
+    files = []
+    for change in changes:
+        name = change.get("file") if isinstance(change, dict) else None
+        if isinstance(name, str) and name and name != "unknown" and name not in files:
+            files.append(name)
     return Job(
         id=f"self_improvement:{row.id}",
         kind=JobKind.SELF_IMPROVEMENT,
@@ -227,13 +245,18 @@ def adapt_self_improvement(row) -> Job:
         status=status,
         label=getattr(row, "name", None) or f"Self-improvement #{row.id}",
         progress=None,
-        started_at=_local(getattr(row, "started_at", None) or getattr(row, "created_at", None)),
-        finished_at=_local(getattr(row, "completed_at", None)) if status.is_terminal else None,
-        duration_s=getattr(row, "duration_s", None),
+        started_at=started,
+        finished_at=finished,
+        duration_s=float(duration) if duration is not None else None,
         cancellable=status.is_active,
         error_message=getattr(row, "error_message", None),
         metadata={
-            "results_json": _safe_json(getattr(row, "results_json", None)),
+            # Kept for older readers; the run row has no such column, so it is always null.
+            "results_json": None,
+            "trigger": getattr(row, "trigger", None),
+            "native_status": getattr(row, "status", None),
+            "fixes_staged": len(changes),
+            "changed_files": files[:20],
         },
     )
 
