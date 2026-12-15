@@ -231,7 +231,8 @@ const VideoModelsModal = ({ open, onClose, showMessage, highlightModelId }) => {
     const typicalGb = model.vram_mb > 0 ? Math.round(model.vram_mb / 1024) : 0;
     // An entry with a lower-RAM variant says so when this machine is below its
     // RAM need; the variant, listed right after it, is marked as the suggestion.
-    const shortOnRam = !!model.min_system_ram_gb && totalRamGb > 0 && totalRamGb < model.min_system_ram_gb;
+    // The backend decides both (with slack for how RAM is reported).
+    const shortOnRam = !!model.short_on_ram;
     const m = model.measured;
     const measuredLine = m && m.width && m.height && m.frames && m.seconds
       ? t("models.videoModels.measured", {

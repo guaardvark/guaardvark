@@ -4751,16 +4751,29 @@ def classify_hf_download_error(exc: BaseException, *, repo_id: str | None = None
     )
 
 
+# A "32 GB" machine reports about 31.1-31.4 GiB in psutil (firmware and the
+# iGPU take their share), so a RAM need is only called short with this much
+# slack. Without it int8 would be marked short on exactly the machines it is for.
+RAM_NEED_SLACK_GB = 2.0
+
+
+def short_on_ram(need_gb, total_ram_gb: float) -> bool:
+    """True when this machine's RAM is clearly below ``need_gb``.
+
+    Unknown RAM (0) or no need is never short."""
+    return bool(need_gb and total_ram_gb and total_ram_gb + RAM_NEED_SLACK_GB < need_gb)
+
+
 def lower_ram_variant_suggested(model_id: str, total_ram_gb: float) -> bool:
     """True when ``model_id`` is the lower-RAM variant of an entry this machine
-    has too little system RAM for (``min_system_ram_gb`` of that entry).
+    has too little system RAM for (``short_on_ram`` against that entry's
+    ``min_system_ram_gb``).
 
     Unknown RAM (0) suggests nothing: the entries stay side by side unmarked.
     """
     entry = VIDEO_MODEL_REGISTRY.get(model_id) or {}
     base = VIDEO_MODEL_REGISTRY.get(entry.get("lower_ram_variant_of") or "") or {}
-    need = base.get("min_system_ram_gb")
-    return bool(need and total_ram_gb and total_ram_gb < need)
+    return short_on_ram(base.get("min_system_ram_gb"), total_ram_gb)
 
 
 def ltx_comfyui_map() -> dict:

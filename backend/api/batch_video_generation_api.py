@@ -1636,7 +1636,7 @@ def list_video_models():
         models = []
         total_vram_mb = _detected_total_vram_mb()
         total_ram_gb = _detected_total_ram_gb()
-        from backend.services.video_model_registry import lower_ram_variant_suggested
+        from backend.services.video_model_registry import lower_ram_variant_suggested, short_on_ram
         active_t2v, _ = resolve_active_video_model("t2v", comfyui_down_ok=True)
         active_i2v, _ = resolve_active_video_model("i2v", comfyui_down_ok=True)
         from backend.services.comfyui_version import comfyui_version, offered
@@ -1709,6 +1709,9 @@ def list_video_models():
                 "min_system_ram_gb": info.get("min_system_ram_gb"),
                 "lower_ram_variant_of": info.get("lower_ram_variant_of"),
                 "suggested_for_ram": lower_ram_variant_suggested(model_id, total_ram_gb),
+                # The modal shows the "needs about N GB" chip from this flag
+                # rather than comparing again, so the two cannot drift.
+                "short_on_ram": short_on_ram(info.get("min_system_ram_gb"), total_ram_gb),
                 "measured": info.get("measured"),
             })
         return success_response({

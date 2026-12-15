@@ -86,6 +86,17 @@ def test_gguf_is_suggested_only_below_the_int8_ram_need():
     assert not reg.lower_ram_variant_suggested(INT8, need - 4)
 
 
+def test_a_32_gb_machine_is_not_called_short_for_int8():
+    # psutil reads a 32 GB box as about 31.1-31.4 GiB.
+    need = reg.VIDEO_MODEL_REGISTRY[INT8]["min_system_ram_gb"]
+    assert need == 32
+    for reported in (31.1, 31.4):
+        assert not reg.short_on_ram(need, reported)
+        assert not reg.lower_ram_variant_suggested(GGUF, reported)
+    assert reg.short_on_ram(need, 27.3)
+    assert not reg.short_on_ram(None, 27.3)
+
+
 def test_model_listing_carries_the_suggestion_and_the_measurement(monkeypatch):
     from flask import Flask
     from backend.api import batch_video_generation_api as api
@@ -103,4 +114,6 @@ def test_model_listing_carries_the_suggestion_and_the_measurement(monkeypatch):
     assert rows[GGUF]["lower_ram_variant_of"] == INT8
     assert rows[GGUF]["measured"]["seconds"] == 125
     assert rows[INT8]["suggested_for_ram"] is False
+    assert rows[INT8]["short_on_ram"] is True
+    assert rows[GGUF]["short_on_ram"] is False
     assert rows[INT8]["min_system_ram_gb"] > 27.3
