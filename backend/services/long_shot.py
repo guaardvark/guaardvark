@@ -351,7 +351,8 @@ Rules:
   follow, even if the camera "backs away" or "pulls back" in front of it. track_left and track_right are for a
   camera that slides sideways alongside a character walking the same way, the character staying in the
   middle of the frame while the place slides past behind it; a track keeps its character at the same size
-  and place in every keyframe. For push_in, the last keyframe is the destination: describe it with the
+  and place in every keyframe. A sideways camera with no character walking along beside it (a street, a
+  landscape, a room) is pan_left or pan_right, never a track. For push_in, the last keyframe is the destination: describe it with the
   most care.
 - Each segment gets "motion": what moves during that segment, camera first, in the present tense,
   one or two sentences (for example "The camera keeps gliding forward through the fog; the
@@ -385,14 +386,17 @@ def _choreographer_user(brief: str, layout: Dict[str, Any], style: Optional[str]
 
 def _chat_json(model: str, system: str, user: str) -> str:
     import ollama
-    from backend.utils.ollama_resource_manager import think_payload
+    from backend.utils.ollama_resource_manager import request_options, think_payload
     last = None
     for attempt in range(3):
         try:
+            # The window the model is sized at (loaded or about to be): a fixed
+            # one made Ollama reload a model Keep ready had pinned, and the
+            # request then hung with every later one (Ollama 0.40.22, 2026-12-16).
             resp = ollama.chat(
                 model=model, format="json",
                 messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
-                options={"temperature": 0.6, "num_ctx": 8192, "num_predict": 4096},
+                options=request_options(model, temperature=0.6, num_predict=4096),
                 **think_payload(model),
             )
             return resp["message"]["content"]

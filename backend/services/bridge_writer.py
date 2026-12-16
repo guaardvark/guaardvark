@@ -181,8 +181,10 @@ def _route() -> Dict[str, Any]:
 
 def _ask(route: Dict[str, Any], messages: List[Dict[str, str]], temperature: float, seed: Optional[int]) -> Dict[str, Any]:
     import ollama
-    from backend.utils.ollama_resource_manager import think_payload
-    options = {"temperature": temperature, "num_ctx": 8192, "num_predict": 1024, **route["options"]}
+    from backend.utils.ollama_resource_manager import request_options, think_payload
+    # The model's sized window unless the render-time route set one: a fixed
+    # window reloads a model Keep ready pinned, and Ollama then hangs.
+    options = request_options(route["model"], **{"temperature": temperature, "num_predict": 1024, **route["options"]})
     if seed is not None:
         options["seed"] = seed
     extra = {"keep_alive": route["keep_alive"]} if route.get("keep_alive") is not None else {}
