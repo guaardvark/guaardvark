@@ -35,7 +35,10 @@
   "cast": {
     "lockedNote": "Set by the selected character’s base model while a character is picked.",
     "title": "Cast (optional)",
-    "help": "Pick a trained character — identity (trigger + class + vision marks) and LoRA are applied automatically. Write scene/action only; do not re-describe the face or costume."
+    "help": "Pick a trained character — identity (trigger + class + vision marks) and LoRA are applied automatically. Write scene/action only; do not re-describe the face or costume.",
+    "strength": "LoRA strength",
+    "strengthReset": "Settings value ({{value}})",
+    "strengthHelp": "How strongly the character's LoRA is applied to this render. Starts at the value in Settings → Generation → Character LoRA strength, which stays the default for new renders. The value used is saved with the image and reused by Regenerate."
   },
   "workers": {
     "oneAtATimeModel": "{{model}} renders one picture at a time.",
