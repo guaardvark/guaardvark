@@ -153,7 +153,11 @@ def _compose_prompt(
 
 def _default_llm(*, system: str, user: str, model: str = "gemma4:12b") -> str:
     import ollama
+    from backend.services.ollama_chat_model import resolve_chat_model
     from backend.utils.ollama_resource_manager import think_payload
+    # The tag is a preference: on a machine without it, Ollama answers 404 and
+    # every shot of the sheet would lose its expression, lighting and scene.
+    model = resolve_chat_model(model)
     resp = ollama.chat(
         model=model,
         messages=[
@@ -171,13 +175,23 @@ def _gen_batch(agent: ShotDesigner, bible: str, batch_angles: list[str], max_ret
     needed = list(batch_angles)
     collected: list[ShotVariation] = []
     attempts = 0
+    last_problem = ""
     while needed and attempts <= max_retries:
         inv = agent.invoke({"bible": bible, "requested_angles": needed})
         produced = inv.output.shots if (inv.status == "ok" and inv.output) else []
+        if not produced:
+            last_problem = f"{inv.status}: {inv.error_text or 'no shots'}"[:200]
         take = produced[: len(needed)]
         collected.extend(take)
         needed = needed[len(take):]
         attempts += 1
+    if len(collected) < len(batch_angles):
+        log.warning(
+            "Cast sheet planner: %d of %d shots have no expression, lighting or scene "
+            "(model %s, %d tries; last: %s)",
+            len(batch_angles) - len(collected), len(batch_angles),
+            agent.model, attempts, last_problem or "short answer",
+        )
     # pad any still-missing slots with angle-only placeholders (user can regenerate in UI)
     while len(collected) < len(batch_angles):
         collected.append(ShotVariation())
