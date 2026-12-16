@@ -128,7 +128,8 @@
     "file": "La tua immagine",
     "render": "Generata",
     "nest": "Generata intorno al vicino",
-    "edit": "Modificato dal precedente"
+    "edit": "Modificato dal precedente",
+    "hold": "Tiene l'immagine precedente"
   },
   "menu": {
     "changePicture": "Cambia immagine…",

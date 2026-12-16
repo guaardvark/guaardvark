@@ -130,7 +130,8 @@
     "file": "Twój obraz",
     "render": "Wygenerowany",
     "nest": "Wygenerowany wokół sąsiada",
-    "edit": "Edytowana z poprzedniej"
+    "edit": "Edytowana z poprzedniej",
+    "hold": "Trzyma poprzedni obraz"
   },
   "menu": {
     "changePicture": "Zmień obraz…",

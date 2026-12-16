@@ -95,7 +95,7 @@ KEYFRAME_CHAINS = ("auto", "draw", "edit")
 # same from place to place, when MOSS-Image Edit is installed, and draws the
 # keyframes of static and other moves as before the edits existed.
 # Keyframes made from the keyframe before them: nested (zoom, pan, crane) or edited.
-BUILT_SOURCES = ("nest", "edit")
+BUILT_SOURCES = ("nest", "edit", "hold")
 EDIT_KINDS = ("place", "pose", "object", "expression", "other")
 # An edit asked to change the place that comes back this close to its source
 # (mean gray difference, 0-255, both pictures 128 px wide) was ignored; it is
@@ -480,6 +480,42 @@ def resolve_chain(setting: Optional[str], move: str) -> str:
     return setting
 
 
+TURN_PLACE_SYSTEM = """A continuous shot has keyframes described in order. Somewhere in it the camera
+turns quickly to look at something else. Which keyframe is the FIRST one that shows the view the camera
+turns to? Not a keyframe of the turn in progress: the first that shows the new view itself.
+Answer with JSON only: {"keyframe": <index>}"""
+
+
+def place_turn(chat_model: str, data: Dict[str, Any]) -> Optional[int]:
+    """Put a planned quick turn where the view changes, and return the index
+    of the first keyframe that shows the view turned to; None leaves the plan
+    as drawn. The chat model is asked only which keyframe that is: asked for
+    the whole plan, it put the turn a stretch early or late, or drew the turn
+    in progress as a keyframe of its own, in two plans of three (2026-12-16).
+    The stretch that ends on that keyframe takes the turn; the keyframes before
+    it hold the opening picture."""
+    kfs = data.get("keyframes") or []
+    if len(kfs) < 2:
+        return None
+    user = json.dumps({"keyframes": [{"index": i, "frame": str(k.get("frame") or "")} for i, k in enumerate(kfs)]},
+                      indent=1)
+    try:
+        found = json.loads(_chat_json(chat_model, TURN_PLACE_SYSTEM, user)).get("keyframe")
+        at = int(found)
+    except (ValueError, TypeError, AttributeError, LongShotError) as e:
+        logger.info("long shot: where the turn lands was not found (%s); the plan stands", e)
+        return None
+    if not 1 <= at < len(kfs):
+        return None
+    for i, seg in enumerate(data["segments"]):
+        if isinstance(seg, dict):
+            seg["turn"] = i == at - 1
+    # A held keyframe shows the opening picture, so its words say so.
+    for i in range(1, at):
+        kfs[i]["frame"] = str(kfs[0].get("frame") or "")
+    return at
+
+
 def keyframe_sources(move: str, count: int, chain: str = "draw") -> List[str]:
     """How each keyframe of a move is made: render (a still of its own),
     nest (built from its neighbour toward the anchor), edit (an edit of the
@@ -525,15 +561,21 @@ def choreograph(brief: str, layout: Dict[str, Any], *, style: Optional[str] = No
     # Turns are the person's choice: the continuity review may rewrite the
     # pictures, but the stretches the draft turned in keep their turn.
     turns = [isinstance(seg, dict) and seg.get("turn") is True for seg in data["segments"]]
-    reviewed = _continuity_pass(chat_model, data, layout)
+    # The review puts everything the camera reaches into the keyframes before
+    # it, which is right for a travelling camera and wrong for a turn: it drew
+    # the view turned to into the opening, and the change of view then came a
+    # stretch before the turn (2026-12-16). A plan with a turn is not reviewed.
+    reviewed = None if any(turns) else _continuity_pass(chat_model, data, layout)
     if reviewed is None:
-        logger.info("long shot continuity review unusable; keeping the draft plan")
+        logger.info("long shot continuity review %s; keeping the draft plan",
+                    "skipped for a plan with a quick turn" if any(turns) else "unusable")
     else:
         data = reviewed
         for seg, turned in zip(data["segments"], turns):
             if turned and isinstance(seg, dict):
                 seg["turn"] = True
     times = [round(i * layout["segment_s"], 2) for i in range(layout["keyframes"])]
+    turned_to = place_turn(chat_model, data) if any(turns) else None
     move = str(data.get("move") or "other").strip().lower()
     move = move if move in MOVES else "other"
     if KEYFRAME_BUILDERS.get(move) and any(isinstance(seg, dict) and seg.get("turn") is True
@@ -543,6 +585,9 @@ def choreograph(brief: str, layout: Dict[str, Any], *, style: Optional[str] = No
         # more of the place the camera turned away from.
         move = "other"
     sources = keyframe_sources(move, layout["keyframes"], resolve_chain(chain, move))
+    if turned_to:
+        # Before the turn the shot holds on its opening picture.
+        sources[1:turned_to] = ["hold"] * (turned_to - 1)
     return {
         "chat_model": chat_model,
         "continuity_reviewed": reviewed is not None,
@@ -1969,9 +2014,9 @@ def _chain(p: Dict[str, Any]) -> str:
 
 
 def _built_from(plan: Dict[str, Any], i: int) -> Optional[int]:
-    """The keyframe keyframe ``i`` is made from (nested or edited), or None."""
+    """The keyframe keyframe ``i`` is made from (nested, edited or held), or None."""
     source = plan["keyframes"][i].get("source")
-    if source == "edit":
+    if source in ("edit", "hold"):
         return i - 1 if i > 0 else None
     if source == "nest":
         return _nest_neighbour(plan, i)
@@ -2196,6 +2241,8 @@ def _run_keyframes(p: Dict[str, Any], only: Optional[List[int]]) -> Dict[str, An
                     if k["source"] == "edit":
                         path, check = _edit_still(p, src["path"], k, plan, out, seed)
                         k["edit_check"] = check
+                    elif k["source"] == "hold":
+                        path = shutil.copyfile(src["path"], out)
                     else:
                         path = _nest_still(p, src["path"], _built_prompt(plan, k), out, seed)
                 else:

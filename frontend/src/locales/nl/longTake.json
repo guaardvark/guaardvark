@@ -128,7 +128,8 @@
     "file": "Jouw beeld",
     "render": "Genereerd",
     "nest": "Genereerd rond zijn buurman",
-    "edit": "Bewerkt vanuit de vorige"
+    "edit": "Bewerkt vanuit de vorige",
+    "hold": "Houdt het vorige beeld vast"
   },
   "menu": {
     "changePicture": "Beeld wijzigen…",
