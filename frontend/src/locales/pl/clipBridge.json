@@ -13,7 +13,8 @@
   "pickB": "Wybierz klip B",
   "clipFacts": "{{width}}×{{height}} · {{seconds}} s",
   "prompt": "Co dzieje się między nimi",
-  "promptHelp": "Opcjonalnie. Jeśli pozostawisz to pole puste, dwa momenty zostaną opisane dla modelu wideo.",
+  "promptHelp": "Opisz prostymi słowami, kto się porusza, dokąd i co robi kamera, na przykład „Kaczka odwraca się i wychodzi z korytarza do okna”. Jeśli pole zostanie puste, oba momenty zostaną opisane, a model wideo zwykle przenika jeden w drugi.",
+  "wand": "Napisz przejście swoim modelem czatu. Patrzy na ostatni moment klipu A i pierwszy klipu B, zachowuje to, o co prosisz, i mówi, jak ujęcie przechodzi z jednego miejsca do drugiego. Wynik trafia do pola, gdzie możesz go przeczytać i edytować.",
   "size": {
     "label": "Rozmiar",
     "quick": "Szybki",

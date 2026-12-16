@@ -19,6 +19,14 @@ export const createBridge = async ({ clipA, clipB, prompt, size, evenTone }) =>
     clip_a: clipA, clip_b: clipB, prompt: prompt || undefined, size: size || undefined, even_tone: evenTone || undefined,
   })).data;
 
+// The prompt box's wand (POST /clip-bridge/write): the person's words and the two
+// end pictures written into a prompt. Resolves to { prompts, changed } (plus
+// `variations` for that direction), the shape PromptWandButton expects.
+export const writeBridgePrompt = async ({ clipA, clipB }, prompts, { direction, instruction } = {}) =>
+  (await axios.post(`${BASE}/write`, {
+    clip_a: clipA, clip_b: clipB, prompts, direction: direction || undefined, instruction: instruction || undefined,
+  })).data;
+
 export const getBridge = async (id) => (await axios.get(`${BASE}/${id}`)).data;
 export const stopBridge = async (id) => (await axios.post(`${BASE}/${id}/stop`)).data;
 export const deleteBridge = async (id) => (await axios.delete(`${BASE}/${id}`)).data;

@@ -13,7 +13,8 @@
   "pickB": "Clip B wählen",
   "clipFacts": "{{width}}×{{height}} · {{seconds}} s",
   "prompt": "Was passiert dazwischen",
-  "promptHelp": "Optional. Wenn leer gelassen, werden die zwei Momente für das Videomodell beschrieben.",
+  "promptHelp": "Beschreibe in einfachen Worten, wer sich wohin bewegt und was die Kamera tut, zum Beispiel „Die Ente dreht sich um und geht aus dem Flur zum Fenster.“ Bleibt das Feld leer, werden die zwei Momente beschrieben, und das Videomodell blendet meist einen in den anderen über.",
+  "wand": "Schreibe die Brücke mit deinem Chatmodell. Es betrachtet den letzten Moment von Clip A und den ersten von Clip B, behält bei, was du verlangt hast, und sagt, wie die Einstellung von einem Ort zum anderen gelangt. Das Ergebnis steht im Feld, damit du es lesen und bearbeiten kannst.",
   "size": {
     "label": "Größe",
     "quick": "Schnell",

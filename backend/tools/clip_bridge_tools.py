@@ -15,7 +15,8 @@ from backend.utils.backend_http import is_mcp_caller, is_mcp_transport, run_tool
 
 logger = logging.getLogger(__name__)
 
-ACTIONS = ("status", "stop")
+ACTIONS = ("status", "stop", "write")
+BRIDGE_ACTIONS = ("status", "stop")
 
 
 def describe(tool: BaseTool, b: Dict[str, Any]) -> str:
@@ -60,7 +61,11 @@ class BridgeClipsTool(BaseTool):
         "joined as one video. Use when the user wants two clips connected, a transition shot between two "
         "videos, or a gap in a shot filled. clip_a and clip_b are library document ids or file names. "
         "prompt says what happens between them; left out, the two moments are described for the video "
-        "model. The bridge takes clip A's shape and frame rate; the joined video keeps both clips' sound, with "
+        "model, which usually fades one into the other: say in plain words who moves where and what the camera "
+        "does. action=\"write\" with clip_a, clip_b and a plain sentence in prompt returns a prompt written "
+        "from it and the two end pictures, holding the rules the bridge needs (plain camera words, a doorway or "
+        "quick turn between two places), without rendering; start the bridge with that prompt after. "
+        "The bridge takes clip A's shape and frame rate; the joined video keeps both clips' sound, with "
         "silence over the bridge. Returns the "
         "bridge id at once; call again with bridge_id to read its progress and get the videos, or with "
         "action=\"stop\" to stop the render. To make a new clip from a prompt or a picture use "
@@ -93,7 +98,8 @@ class BridgeClipsTool(BaseTool):
         ),
         "action": ToolParameter(
             name="action", type="string", required=False, default="status", enum=list(ACTIONS),
-            description="With bridge_id: status (default) or stop.",
+            description="With bridge_id: status (default) or stop. With clip_a and clip_b: write (return a written "
+                        "prompt, render nothing).",
         ),
     }
 
@@ -108,10 +114,12 @@ class BridgeClipsTool(BaseTool):
         from backend.api.clip_bridge_api import start_bridge
         from backend.services import clip_bridge
         try:
+            if not bridge_id and str(action or "").strip().lower() == "write":
+                return self._write(clip_a, clip_b, prompt)
             if bridge_id:
                 todo = str(action or "status").strip().lower()
-                if todo not in ACTIONS:
-                    return ToolResult(success=False, error=f"action must be one of {', '.join(ACTIONS)}")
+                if todo not in BRIDGE_ACTIONS:
+                    return ToolResult(success=False, error=f"with bridge_id, action is one of {', '.join(BRIDGE_ACTIONS)}")
                 b = clip_bridge.stop(bridge_id) if todo == "stop" else clip_bridge.current(bridge_id)
             else:
                 if not clip_a or not clip_b:
@@ -125,3 +133,24 @@ class BridgeClipsTool(BaseTool):
             return ToolResult(success=False, error=str(e))
         return ToolResult(success=True, output=describe(self, b),
                           metadata={"bridge_id": b["id"], "status": b.get("status")})
+
+    def _write(self, clip_a: Optional[str], clip_b: Optional[str], sentence: Optional[str]) -> ToolResult:
+        from backend.api.clip_bridge_api import resolve_video
+        from backend.services import bridge_writer
+        if not clip_a or not clip_b:
+            return ToolResult(success=False, error="clip_a and clip_b are both needed to write a bridge prompt")
+        a, _, err = resolve_video(clip_a, mcp=is_mcp_caller(self))
+        if err:
+            return ToolResult(success=False, error=f"clip A: {err}")
+        b, _, err = resolve_video(clip_b, mcp=is_mcp_caller(self))
+        if err:
+            return ToolResult(success=False, error=f"clip B: {err}")
+        try:
+            r = bridge_writer.write(a, b, sentence=sentence or "")
+        except bridge_writer.BridgeWriteError as e:
+            return ToolResult(success=False, error=str(e))
+        written = r["prompts"][0]
+        return ToolResult(success=True, output=(
+            f"Written prompt (nothing rendered):\n{written}\n\nStart the bridge with this as prompt, edited if "
+            f"needed: bridge_clips(clip_a=..., clip_b=..., prompt=...)."),
+            metadata={"prompt": written, "rules": r.get("rules") or []})

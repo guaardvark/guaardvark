@@ -13,7 +13,8 @@
   "pickB": "Kies clip B",
   "clipFacts": "{{width}}×{{height}} · {{seconds}} s",
   "prompt": "Wat gebeurt er tussen hen?",
-  "promptHelp": "Optioneel. Als dit leeg blijft, worden de twee momenten beschreven voor het videomodel.",
+  "promptHelp": "Zeg in gewone woorden wie zich waarheen beweegt en wat de camera doet, bijvoorbeeld \"De eend draait zich om en loopt de gang uit naar het raam.\" Blijft dit leeg, dan worden de twee momenten beschreven en laat het videomodel ze meestal in elkaar overvloeien.",
+  "wand": "Schrijf de brug met je chatmodel. Het kijkt naar het laatste moment van clip A en het eerste van clip B, houdt vast wat je vroeg en zegt hoe het shot van de ene plek naar de andere komt. Het resultaat komt in het vak, zodat je het kunt lezen en bewerken.",
   "size": {
     "label": "Grootte",
     "quick": "Snel",
