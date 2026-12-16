@@ -9,6 +9,10 @@ NetworkAlias=postgres
 EnvironmentFile=%h/.config/guaardvark/guaardvark.env
 Volume=guaardvark-pgdata:/var/lib/postgresql/data
 HealthCmd=pg_isready -U guaardvark -d guaardvark
+# Postgres is PID 1 otherwise: an orphaned exec child (a cut-off health
+# check) is re-parented to the postmaster, and when it dies by a signal the
+# postmaster restarts every connection (#564).
+RunInit=true
 Notify=healthy
 
 [Service]
