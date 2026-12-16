@@ -124,10 +124,11 @@ def write_caption(prompt: str, width: int = 1024, height: int = 1024, *,
     if base_url is None:
         from backend.config import OLLAMA_BASE_URL
         base_url = OLLAMA_BASE_URL
+    from backend.utils.ollama_resource_manager import request_options
     try:
         resp = requests.post(f"{base_url.rstrip('/')}/api/chat", json={
             "model": model, "stream": False, "think": False, "format": "json", "keep_alive": 0,
-            "options": {"temperature": 0.2, "num_ctx": 8192},
+            "options": request_options(model, temperature=0.2),
             "messages": _messages(text, width, height),
         }, timeout=CAPTION_TIMEOUT_S)
         resp.raise_for_status()

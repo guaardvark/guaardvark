@@ -30,7 +30,7 @@ import requests
 from backend.config import OLLAMA_BASE_URL
 from backend.services.song_polisher import _TAG_RE, _short_tag, sung_line_count
 from backend.utils.llm_service import get_saved_active_model_name
-from backend.utils.ollama_resource_manager import think_payload
+from backend.utils.ollama_resource_manager import request_options, think_payload
 from plugins.audio_foundry.backends.music_prompt_facts import (
     LANGUAGE_CODES,
     canonical_language,
@@ -435,7 +435,7 @@ def _chat(messages: List[Dict[str, str]], model: str, seed: int) -> Tuple[Option
         "messages": messages,
         "format": "json",
         "stream": False,
-        "options": {"temperature": TEMPERATURE, "seed": seed, "num_ctx": 8192, "num_predict": 2048},
+        "options": request_options(model, temperature=TEMPERATURE, seed=seed, num_predict=2048),
         **think_payload(model),
     }
     try:

@@ -1036,7 +1036,7 @@ class AgentBrain:
         # block, then emit; streaming each token live would leak reasoning.
         # Two attempts: right after a vision-heavy action loop, Ollama occasionally
         # returns a zero-chunk stream on the first call. A second try resolves it.
-        from backend.utils.ollama_resource_manager import think_payload
+        from backend.utils.ollama_resource_manager import request_options, think_payload
         client = ollama.Client(
             timeout=_httpx.Timeout(connect=5.0, read=25.0, write=25.0, pool=25.0),
         )
@@ -1053,7 +1053,7 @@ class AgentBrain:
                     messages=messages,
                     stream=True,
                     keep_alive="10m",
-                    options={"num_ctx": 4096, "num_predict": 800, "temperature": 0.6},
+                    options=request_options(self.state.active_model, num_predict=800, temperature=0.6),
                     **think_payload(self.state.active_model),
                 )
                 for chunk in stream:
