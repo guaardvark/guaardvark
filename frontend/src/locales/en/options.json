@@ -306,6 +306,9 @@
       "ltx25": {
         "description": "Lightricks LTX-2.5 — 8 steps, up to ~10s on 16GB Ada. T2V + I2V. Gated HF accept + ComfyUI ≥ 0.32."
       },
+      "ltx25Gguf": {
+        "description": "The same LTX-2.5, GGUF Q4_K_M, for machines with less system RAM. T2V with audio. The Gemma 4 encoder is gated: accept it on Hugging Face and log in first."
+      },
       "pan2Int8": {
         "description": "PAN 2 — a 29B world model with realistic motion that follows the prompt beat by beat. 1248x704, 24fps, 5s. T2V + I2V. ComfyUI ≥ 0.46."
       },
