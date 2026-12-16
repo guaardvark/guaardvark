@@ -13,7 +13,8 @@
   "pickB": "Scegli clip B",
   "clipFacts": "{{width}}×{{height}} · {{seconds}} s",
   "prompt": "Cosa succede tra loro",
-  "promptHelp": "Opzionale. Se lasciato vuoto, i due momenti vengono descritti per il modello video.",
+  "promptHelp": "Di' con parole semplici chi si muove, dove va e cosa fa la telecamera, per esempio «L'anatra si gira ed esce dal corridoio verso la finestra». Se lasciato vuoto, i due momenti vengono descritti e il modello video di solito dissolve l'uno nell'altro.",
+  "wand": "Scrivi il ponte con il tuo modello di chat. Guarda l'ultimo momento della clip A e il primo della clip B, mantiene ciò che hai chiesto e dice come l'inquadratura passa da un luogo all'altro. Il risultato appare nel campo perché tu lo legga e lo modifichi.",
   "size": {
     "label": "Dimensione",
     "quick": "Rapida",

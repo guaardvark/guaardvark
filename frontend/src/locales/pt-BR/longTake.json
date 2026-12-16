@@ -114,7 +114,8 @@
     "editMotion": "Clique para editar o que se move neste trecho",
     "menu": "Ações de keyframe",
     "hint": "Arraste um keyframe para movê-lo. Clique com o botão direito em um para mais opções.",
-    "note": "A nota do planejador para este trecho. A tomada é renderizada a partir do texto de Movimento."
+    "note": "A nota do planejador para este trecho. A tomada é renderizada a partir do texto de Movimento.",
+    "editTurn": "Clique para adicionar um giro rápido de câmera neste trecho"
   },
   "keyframeStatus": {
     "done": "Pronto",
@@ -126,7 +127,9 @@
   "source": {
     "file": "Sua imagem",
     "render": "Gerado",
-    "nest": "Gerado em torno do vizinho"
+    "nest": "Gerado em torno do vizinho",
+    "edit": "Editado a partir do anterior",
+    "hold": "Mantém a imagem anterior"
   },
   "menu": {
     "changePicture": "Alterar imagem…",
@@ -137,7 +140,8 @@
     "insertAfter": "Inserir keyframe depois de…",
     "moveEarlier": "Mover para antes",
     "moveLater": "Mover para depois",
-    "delete": "Excluir…"
+    "delete": "Excluir…",
+    "editChange": "Editar a mudança…"
   },
   "dialogs": {
     "pickPicture": "Escolha uma imagem para o keyframe {{number}}",
@@ -151,7 +155,11 @@
     "insert": "Inserir",
     "deleteWithFile": "Excluir o keyframe {{number}}? Seu arquivo de imagem será excluído do disco e a tomada passará a ter {{seconds}} s de duração.",
     "deleteNoFile": "Excluir o keyframe {{number}}? A tomada passará a ter {{seconds}} s de duração.",
-    "deleteConfirm": "Excluir keyframe"
+    "deleteConfirm": "Excluir keyframe",
+    "changeTitle": "O que muda do quadro-chave {{previous}} para o {{number}}",
+    "changeLabel": "A única mudança",
+    "changeNote": "O editor faz bem uma mudança: o lugar, uma pose, o que é segurado ou uma expressão. Um lugar novo precisa ser dito por inteiro: o que some e o que há agora. Enviado ao editor: {{instruction}}",
+    "changeNoteEmpty": "O editor faz bem uma mudança: o lugar, uma pose, o que é segurado ou uma expressão. Um lugar novo precisa ser dito por inteiro: o que some e o que há agora."
   },
   "errors": {
     "list": "Não foi possível carregar as tomadas",
@@ -195,5 +203,39 @@
     "quickHelp": "{{width}}×{{height}}: a visualização mais rápida do movimento. Uma tomada pode ser alterada para um tamanho maior e renderizada novamente a partir dos mesmos keyframes.",
     "draftHelp": "{{width}}×{{height}}: uma visualização rápida do movimento. Uma tomada pode ser alterada para um tamanho maior e renderizada novamente a partir dos mesmos keyframes.",
     "fullHelp": "{{width}}×{{height}}: o tamanho final."
+  },
+  "chain": {
+    "label": "Quadros-chave",
+    "draw": "Desenhar cada um",
+    "edit": "Editar a partir do anterior",
+    "drawHelp": "Cada quadro-chave é desenhado a partir da própria descrição, então um personagem pode sair diferente em cada um.",
+    "editHelp": "Cada quadro-chave depois do primeiro é uma edição do anterior, então o personagem continua o mesmo. Uma edição muda uma coisa: o lugar, uma pose, o que é segurado ou uma expressão.",
+    "missing": "Editar quadros-chave precisa do MOSS-Image Edit. Instale-o em Modelos."
+  },
+  "editCheck": {
+    "ignored": "Lugar sem mudar?",
+    "ignoredHelp": "Depois de {{tries}} tentativas esta imagem ainda parece o quadro-chave anterior, então o editor pode ter ignorado a mudança de lugar. Escreva na mudança o que some e o que há agora, e gere de novo."
+  },
+  "move": {
+    "label": "Movimento de câmera",
+    "push_in": "Aproximar",
+    "pull_back": "Afastar",
+    "pan_left": "Pan para a esquerda",
+    "pan_right": "Pan para a direita",
+    "crane_up": "Grua para cima",
+    "crane_down": "Grua para baixo",
+    "track_left": "Travelling para a esquerda ao lado de um personagem",
+    "track_right": "Travelling para a direita ao lado de um personagem",
+    "follow": "Seguir um personagem em movimento",
+    "static": "Câmera parada",
+    "other": "Outro"
+  },
+  "turn": {
+    "title": "Giro rápido de câmera, de {{from}} a {{to}} s",
+    "label": "Girar a câmera rápido neste trecho",
+    "start": "Começa após (s)",
+    "length": "Dura (s)",
+    "help": "A cena fica no quadro-chave anterior até o giro começar, gira exatamente no tempo dado e depois fica no próximo. Os dois tempos ficam dentro deste trecho de {{seconds}} s. Diga o giro com palavras simples no texto de movimento, como \"a câmera gira rápido para a direita\". Uma vista sem o personagem fica melhor desenhada do que editada.",
+    "chip": "Giro {{from}}–{{to}} s"
   }
 }
