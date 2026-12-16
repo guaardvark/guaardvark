@@ -2217,7 +2217,9 @@ class VideoGeneratorTool(BaseTool):
         frames = max(int(round((min_clip or 0) * fps)) or 9, min(frames, max_frames))
 
         profiles = caps.get("speed_profiles") or {}
-        if speed_profile and speed_profile not in profiles:
+        # An unlisted profile is kept off the pickers but can still be named.
+        known = {**(entry.get("speed_profiles") or {}), **profiles}
+        if speed_profile and speed_profile not in known:
             declared = ", ".join(profiles) or "none"
             return None, f"{entry['name']} declares no speed profile '{speed_profile}' (declared: {declared})."
         steps = None
@@ -2228,7 +2230,7 @@ class VideoGeneratorTool(BaseTool):
                 return None, f"num_inference_steps must be a number, got {num_inference_steps!r}"
             # A speed profile's LoRA is distilled for its own step count, so the
             # profile's floor applies in place of the model's.
-            profile_floor = (profiles.get(speed_profile) or {}).get("min_steps") if speed_profile else None
+            profile_floor = (known.get(speed_profile) or {}).get("min_steps") if speed_profile else None
             floor = int(profile_floor or caps.get("min_steps") or 0)
             if floor and steps < floor:
                 steps = floor
