@@ -28,6 +28,7 @@ import RefProcessingStatus, { refProcessingActive, useRefProcessing } from '../c
 import CastVoicePicker from '../components/filmcrew/CastVoicePicker';
 import TrainAdapterInstall from '../components/filmcrew/TrainAdapterInstall';
 import { TrainingOutcomeNotice, SmokeIdentityNotice } from '../components/filmcrew/CastTrainingNotes';
+import { GenerateButtonsHelp, generateButtonKey, planButtonKey } from '../components/filmcrew/CastGenerateHelp';
 import ScheduleRequestButton from '../components/jobs/ScheduleRequestButton';
 import ChangedElsewhereNotice from '../components/common/ChangedElsewhereNotice';
 import EntityContextMenu from '../components/common/EntityContextMenu';
@@ -1203,12 +1204,12 @@ const CastMemberPage = () => {
         <Box>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: 2 }}>
             <Button variant="outlined" startIcon={<AutoAwesomeIcon />} onClick={handlePlan} disabled={planning || busy}>
-              {planning ? t('cast.generate.planning') : subject.bible ? t('cast.generate.replan') : t('cast.generate.plan')}
+              {planning ? t('cast.generate.planning') : t(planButtonKey(subject))}
             </Button>
             <Button variant="contained" startIcon={<AutoAwesomeIcon />} onClick={handleGenerate}
                     disabled={busy || planning || generateActive || sheetSamples.some(isPending)
                       || !(sheetSamples.length || subject.lora_path || subject.bible || samples.length)}>
-              {subject.lora_path ? t('cast.generate.withLora') : t('cast.generate.baseSheet')}
+              {t(generateButtonKey(subject))}
             </Button>
             {(generateActive || sheetSamples.some(isPending)) && (
               <Button variant="outlined" color="error" onClick={handleCancelGenerate} disabled={busy}>
@@ -1222,6 +1223,7 @@ const CastMemberPage = () => {
             <Chip label={t('cast.generate.approvedCount', { approved: approvedCount, total })} size="small"
                   color={approvedCount > 0 ? 'success' : 'default'} variant="outlined" />
           </Box>
+          <GenerateButtonsHelp subject={subject} />
 
           {!subject.lora_path && subject.base_model_name && (
             <Typography variant="body2" sx={{ display: 'block', mb: 0.5 }}>
@@ -1276,11 +1278,11 @@ const CastMemberPage = () => {
                         ? t('cast.generate.progressCancelledFailed', { done: doneCount, total, failed: failedCount })
                         : t('cast.generate.progressCancelled', { done: doneCount, total })
                     : doneCount === 0
-                      ? t('cast.generate.progressPlanned', { total })
+                      ? t('cast.generate.progressPlanned', { total, button: t(generateButtonKey(subject)) })
                       : doneCount < total
                         ? failedCount
-                          ? t('cast.generate.progressPartialFailed', { done: doneCount, total, failed: failedCount })
-                          : t('cast.generate.progressPartial', { done: doneCount, total })
+                          ? t('cast.generate.progressPartialFailed', { done: doneCount, total, failed: failedCount, button: t(generateButtonKey(subject)) })
+                          : t('cast.generate.progressPartial', { done: doneCount, total, button: t(generateButtonKey(subject)) })
                         : t('cast.generate.progressDone', { total })}
                 </Typography>
                 <Typography variant="caption" sx={{ color: "text.secondary" }}>{doneCount}/{total}</Typography>
@@ -1296,7 +1298,8 @@ const CastMemberPage = () => {
             <Typography sx={{ color: "text.secondary", p: 4, textAlign: 'center' }}>
               {samples.some((s) => s.promoted_to_training)
                 ? <Trans i18nKey="cast.generate.allPromoted" components={{ bold: <b /> }} />
-                : <Trans i18nKey="cast.generate.emptySheet" components={{ bold: <b /> }} />}
+                : <Trans i18nKey="cast.generate.emptySheet" components={{ bold: <b /> }}
+                         values={{ plan: t(planButtonKey(subject)), button: t(generateButtonKey(subject)) }} />}
             </Typography>
           ) : (
             <Box sx={{ maxHeight: '60vh', overflowY: 'auto', pr: 1, mx: -0.5, px: 0.5 }}>
