@@ -41,7 +41,8 @@
     "alreadyTraining": "Already training.",
     "trainFailed": "Failed to start training.",
     "cancelTrainFailed": "Failed to cancel training.",
-    "cancelGenerateFailed": "Failed to cancel generation."
+    "cancelGenerateFailed": "Failed to cancel generation.",
+    "coverFailed": "Could not set the cover."
   },
   "overview": {
     "syncConfirm": "Sync identity from photos rewrites the identity bible, replacing your unsaved edits to it. Continue?",
@@ -115,7 +116,10 @@
     "approveToTrain": "Approve at least one sample to train from this sheet (or train from Training Data if you already have refs).",
     "trainsOn": "Trains on your {{images}} + {{samples}}. On success, approved gens promote to Training Data. Takes hours on a 16GB GPU; runs in the background.",
     "approvedSamples_one": "{{count}} approved sample",
-    "approvedSamples_other": "{{count}} approved samples"
+    "approvedSamples_other": "{{count}} approved samples",
+    "coverSet": "Use as cover",
+    "coverClear": "Stop using as cover",
+    "coverChip": "Cover"
   },
   "trainingData": {
     "replaceImportedConfirm": "This character currently uses an imported LoRA. Training will replace it with a new one trained from Cast reference images. Continue?",

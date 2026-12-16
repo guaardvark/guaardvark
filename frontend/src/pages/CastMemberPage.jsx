@@ -21,6 +21,7 @@ import {
   getCastSubject, getCastSubjectDetail, updateCastSubject, planCharacter, rebuildBibleFromRefs,
   generateSamples, cancelGenerateSamples, listSamples, regenerateSample, approveSamples,
   deleteSample, trainSubject, cancelTrainSubject, importSubjectLora, makeDefaultSubjectLora,
+  setSubjectCover,
 } from '../api/productionService';
 import { SubjectThumb } from '../components/filmcrew/CastLibraryView';
 import DragDropImageUpload from '../components/filmcrew/DragDropImageUpload';
@@ -659,6 +660,16 @@ const CastMemberPage = () => {
     }
   };
 
+  // Choose the member's cover ({ ref_index } / { sample_id }; {} = first photo).
+  const handleSetCover = async (choice) => {
+    try {
+      await setSubjectCover(subjectId, choice || {});
+      await loadSubject();
+    } catch (e) {
+      setError(formatUiError(e.response?.data?.message || e.response?.data?.error) || t('cast.errors.coverFailed'));
+    }
+  };
+
   const handleDeleteSample = async (sample) => {
     try {
       await deleteSample(subjectId, sample.id);
@@ -1036,6 +1047,8 @@ const CastMemberPage = () => {
             helperText={t('cast.trainingData.uploadHelp')}
             extraItems={pendingPromoteThumbs}
             getPathStatus={(path) => refTrainStatus(path, subject)}
+            coverIndex={subject.cover?.ref_index ?? null}
+            onSetCover={(idx) => handleSetCover(idx == null ? {} : { ref_index: idx })}
           />
 
           <Divider sx={{ my: 3 }} />
@@ -1319,6 +1332,10 @@ const CastMemberPage = () => {
                             <TrainStatusChip status={trainSt} />
                           </Box>
                         )}
+                        {subject.cover?.sample_id === s.id && (
+                          <Chip size="small" color="warning" label={t('cast.generate.coverChip')}
+                                sx={{ position: 'absolute', right: 6, top: 6 }} />
+                        )}
                       </Box>
                     ) : (
                       <Box sx={{ height: 160, display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -1404,6 +1421,12 @@ const CastMemberPage = () => {
                     sampleMenu.payload.sample.approved && sampleMenu.payload.sample.status === 'done' && {
                       label: t('imageTo3d.makeFromSample'),
                       onClick: () => navigate(`/image-to-3d?cast=${subjectId}:${sampleMenu.payload.sample.id}`),
+                    },
+                    sampleMenu.payload.sample.status === 'done' && sampleMenu.payload.sample.image_url && {
+                      label: subject.cover?.sample_id === sampleMenu.payload.sample.id
+                        ? t('cast.generate.coverClear') : t('cast.generate.coverSet'),
+                      onClick: () => handleSetCover(subject.cover?.sample_id === sampleMenu.payload.sample.id
+                        ? {} : { sample_id: sampleMenu.payload.sample.id }),
                     },
                     {
                       label: t('cast.generate.regenerateMenu'),
