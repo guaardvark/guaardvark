@@ -153,7 +153,11 @@ def _compose_prompt(
 
 def _default_llm(*, system: str, user: str, model: str = "gemma4:12b") -> str:
     import ollama
+    from backend.services.ollama_chat_model import resolve_chat_model
     from backend.utils.ollama_resource_manager import think_payload
+    # The tag is a preference: on a machine without it, Ollama answers 404 and
+    # every shot of the sheet would lose its expression, lighting and scene.
+    model = resolve_chat_model(model)
     resp = ollama.chat(
         model=model,
         messages=[
