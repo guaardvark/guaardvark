@@ -116,7 +116,8 @@
     "editMotion": "Kliknij, aby edytować ruch w tym fragmencie",
     "menu": "Akcje klatek kluczowych",
     "hint": "Przeciągnij klatkę kluczową, aby ją przesunąć. Kliknij prawym przyciskiem myszy, aby uzyskać więcej opcji.",
-    "note": "Notatka planisty dla tego odcinka. Take jest renderowany z tekstu Motion."
+    "note": "Notatka planisty dla tego odcinka. Take jest renderowany z tekstu Motion.",
+    "editTurn": "Kliknij, aby dodać szybki obrót kamery w tym odcinku"
   },
   "keyframeStatus": {
     "done": "Gotowe",
@@ -128,7 +129,9 @@
   "source": {
     "file": "Twój obraz",
     "render": "Wygenerowany",
-    "nest": "Wygenerowany wokół sąsiada"
+    "nest": "Wygenerowany wokół sąsiada",
+    "edit": "Edytowana z poprzedniej",
+    "hold": "Trzyma poprzedni obraz"
   },
   "menu": {
     "changePicture": "Zmień obraz…",
@@ -139,7 +142,8 @@
     "insertAfter": "Wstaw kluczowy klatkę po…",
     "moveEarlier": "Przenieś wcześniej",
     "moveLater": "Przenieś później",
-    "delete": "Usuń…"
+    "delete": "Usuń…",
+    "editChange": "Edytuj zmianę…"
   },
   "dialogs": {
     "pickPicture": "Wybierz obraz dla kluczowej klatki {{number}}",
@@ -153,7 +157,11 @@
     "insert": "Wstaw",
     "deleteWithFile": "Usuń kluczową klatkę {{number}}? Jej plik obrazu zostanie usunięty z dysku, a ujęcie będzie miało długość {{seconds}} s.",
     "deleteNoFile": "Usuń kluczową klatkę {{number}}? Ujęcie będzie miało długość {{seconds}} s.",
-    "deleteConfirm": "Usuń kluczową klatkę"
+    "deleteConfirm": "Usuń kluczową klatkę",
+    "changeTitle": "Co się zmienia z klatki kluczowej {{previous}} na {{number}}",
+    "changeLabel": "Jedna zmiana",
+    "changeNote": "Edytor dobrze wykonuje jedną zmianę: miejsce, pozę, to, co postać trzyma, albo wyraz twarzy. Nowe miejsce trzeba opisać w całości: co znika i co teraz jest. Wysyłane do edytora: {{instruction}}",
+    "changeNoteEmpty": "Edytor dobrze wykonuje jedną zmianę: miejsce, pozę, to, co postać trzyma, albo wyraz twarzy. Nowe miejsce trzeba opisać w całości: co znika i co teraz jest."
   },
   "errors": {
     "list": "Nie można załadować ujęć",
@@ -197,5 +205,39 @@
     "quickHelp": "{{width}}×{{height}}: najszybszy podgląd ruchu. Take można zmienić na większy rozmiar i wyrenderować ponownie z tych samych kluczowych klatek.",
     "draftHelp": "{{width}}×{{height}}: szybki podgląd ruchu. Take można zmienić na większy rozmiar i wyrenderować ponownie z tych samych kluczowych klatek.",
     "fullHelp": "{{width}}×{{height}}: rozmiar końcowy."
+  },
+  "chain": {
+    "label": "Klatki kluczowe",
+    "draw": "Rysuj każdą",
+    "edit": "Edytuj z poprzedniej",
+    "drawHelp": "Każda klatka kluczowa jest rysowana z własnego opisu, więc postać może w każdej wyglądać inaczej.",
+    "editHelp": "Każda klatka kluczowa po pierwszej to edycja poprzedniej, więc postać pozostaje ta sama. Edycja zmienia jedną rzecz: miejsce, pozę, to, co postać trzyma, albo wyraz twarzy.",
+    "missing": "Edycja klatek kluczowych wymaga MOSS-Image Edit. Zainstaluj go w Modelach."
+  },
+  "editCheck": {
+    "ignored": "Miejsce bez zmian?",
+    "ignoredHelp": "Po {{tries}} próbach ten obraz nadal przypomina poprzednią klatkę kluczową, więc edytor mógł zignorować zmianę miejsca. Opisz w zmianie, co znika i co teraz jest, i wygeneruj ponownie."
+  },
+  "move": {
+    "label": "Ruch kamery",
+    "push_in": "Najazd",
+    "pull_back": "Odjazd",
+    "pan_left": "Panorama w lewo",
+    "pan_right": "Panorama w prawo",
+    "crane_up": "Kran w górę",
+    "crane_down": "Kran w dół",
+    "track_left": "Jazda w lewo obok postaci",
+    "track_right": "Jazda w prawo obok postaci",
+    "follow": "Podążanie za postacią w ruchu",
+    "static": "Nieruchoma kamera",
+    "other": "Inny"
+  },
+  "turn": {
+    "title": "Szybki obrót kamery, od {{from}} do {{to}} s",
+    "label": "Szybko obróć kamerę w tym odcinku",
+    "start": "Zaczyna się po (s)",
+    "length": "Trwa (s)",
+    "help": "Ujęcie trzyma poprzednią klatkę kluczową do początku obrotu, obraca się dokładnie w podanym czasie, a potem trzyma następną. Oba czasy mieszczą się w tym odcinku {{seconds}} s. Opisz obrót prostymi słowami w tekście ruchu, np. „kamera szybko obraca się w prawo”. Widok bez postaci lepiej narysować niż edytować.",
+    "chip": "Obrót {{from}}–{{to}} s"
   }
 }

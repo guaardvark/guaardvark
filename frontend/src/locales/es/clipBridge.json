@@ -13,7 +13,8 @@
   "pickB": "Elegir clip B",
   "clipFacts": "{{width}}×{{height}} · {{seconds}} s",
   "prompt": "Qué sucede entre ellos",
-  "promptHelp": "Opcional. Si se deja vacío, los dos momentos se describen para el modelo de video.",
+  "promptHelp": "Di con palabras sencillas quién se mueve, hacia dónde y qué hace la cámara, por ejemplo «El pato se da la vuelta y sale del pasillo hacia la ventana». Si se deja vacío, se describen los dos momentos y el modelo de video suele fundir uno en el otro.",
+  "wand": "Escribe el puente con tu modelo de chat. Mira el último momento del clip A y el primero del clip B, conserva lo que pediste y dice cómo pasa la toma de un lugar al otro. El resultado aparece en el cuadro para que lo leas y lo edites.",
   "size": {
     "label": "Tamaño",
     "quick": "Rápido",

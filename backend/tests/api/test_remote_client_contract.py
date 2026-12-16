@@ -260,7 +260,8 @@ def test_tool_job_status_words_and_result_shapes(varkvid, monkeypatch):
 TAKE = {"id", "created_at", "updated_at", "brief", "style", "duration_s", "start_image", "end_image", "layout",
         "settings", "status", "stage", "stage_started_at", "error", "plan", "final_path", "seams", "title"}
 TAKE_VIEW = TAKE | {"final_url", "start_image_url", "end_image_url", "raw_url", "final_stale", "estimate",
-                    "aspect_ratio", "size", "heartbeat", "lightning_installed", "nest_model"}
+                    "aspect_ratio", "size", "heartbeat", "lightning_installed", "nest_model",
+                    "keyframe_chain_effective"}
 TAKE_ROW = {"id", "title", "brief", "duration_s", "status", "stage", "created_at", "updated_at", "final_path",
             "final_url"}
 
@@ -358,7 +359,8 @@ def test_long_take_detail_gives_urls_for_every_file_it_names(takes):
     assert set(plan) >= {"title", "move", "camera", "look", "motion", "keyframes", "segments"}
     assert plan["motion"] == "Push toward the crane."
     first, second = plan["keyframes"]
-    assert set(first) == {"index", "t", "frame", "source", "path", "status", "error", "url", "can_nest"}
+    assert set(first) == {"index", "t", "frame", "source", "path", "status", "error", "url", "can_nest",
+                          "edit_instruction"}
     assert first["url"] == f"/api/long-shot/{pid}/file/keyframes/k0.png" and second["url"] is None
     assert (first["can_nest"], second["can_nest"]) == (True, False)
     assert set(plan["segments"][0]) == {"index", "motion", "path", "status", "error", "seed", "render_s", "url"}

@@ -13,7 +13,8 @@
   "pickB": "Choisir le clip B",
   "clipFacts": "{{width}}×{{height}} · {{seconds}} s",
   "prompt": "Ce qui se passe entre les deux",
-  "promptHelp": "Optionnel. S'il est laissé vide, les deux moments sont décrits pour le modèle vidéo.",
+  "promptHelp": "Dites simplement qui se déplace, vers où, et ce que fait la caméra, par exemple « Le canard se retourne et sort du couloir vers la fenêtre. » S'il est laissé vide, les deux moments sont décrits et le modèle vidéo fond généralement l'un dans l'autre.",
+  "wand": "Écrire le pont avec votre modèle de chat. Il regarde le dernier moment du clip A et le premier du clip B, garde ce que vous avez demandé et indique comment le plan passe d'un lieu à l'autre. Le résultat s'affiche dans le champ pour que vous le lisiez et le modifiiez.",
   "size": {
     "label": "Taille",
     "quick": "Rapide",

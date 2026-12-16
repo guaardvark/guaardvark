@@ -11,6 +11,9 @@ POST   /api/clip-bridge                 start one
       "a_end": null,       # optional: seconds into clip A where the bridge leaves from
       "b_start": null,     # optional: seconds into clip B where the bridge arrives
     }
+POST   /api/clip-bridge/write           write the prompt from the person's words and the two end pictures
+    body: {"clip_a", "clip_b", "prompts": ["what happens"], "a_end", "b_start",
+           "direction": null | "shorter" | "variations", "instruction": "a typed change"}
 GET    /api/clip-bridge/<id>            its state, progress and results
 POST   /api/clip-bridge/<id>/stop       stop its render
 POST   /api/clip-bridge/<id>/render     render it again
@@ -129,6 +132,33 @@ def create():
     try:
         return jsonify(view(start_bridge(request.get_json(silent=True) or {}))), 202
     except (clip_bridge.BridgeError, ValueError) as e:
+        return jsonify({"error": str(e)}), 400
+
+
+@bp.post("/write")
+def write():
+    """The bridge prompt box's wand: the person's words and the two end
+    pictures, written into a prompt (backend/services/bridge_writer.py)."""
+    from backend.services import bridge_writer
+    body = request.get_json(silent=True) or {}
+    a, _, err = resolve_video(body.get("clip_a"))
+    if err:
+        return jsonify({"error": f"clip A: {err}"}), 400
+    b, _, err = resolve_video(body.get("clip_b"))
+    if err:
+        return jsonify({"error": f"clip B: {err}"}), 400
+    prompts = body.get("prompts")
+    sentence = prompts[0] if isinstance(prompts, list) and prompts else body.get("prompt") or ""
+
+    def seconds(key):
+        value = body.get(key)
+        return None if value in (None, "") else float(value)
+
+    try:
+        return jsonify(bridge_writer.write(
+            a, b, sentence=str(sentence), a_end=seconds("a_end"), b_start=seconds("b_start"),
+            direction=body.get("direction") or None, instruction=body.get("instruction") or None))
+    except (bridge_writer.BridgeWriteError, ValueError) as e:
         return jsonify({"error": str(e)}), 400
 
 

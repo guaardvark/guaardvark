@@ -120,3 +120,21 @@ One push-in take (10 s, 640x352, Wan 2.2 14B I2V with Lightning, seed 1234, keyf
 | post_repair (`join_repair_frames` 2) | 7.8 | | Detail flagged at the joins |
 
 The joins of a zoom were already hard to find before any setting, so this run says more about which settings do harm than about which help. `pin_crf`, `pin_lead_frames` and `join_repair_frames` rendered worse than the baseline and were removed. Moves whose keyframes are rendered independently ("other", "static") pin 80 frames apart and are where the remaining settings still need a render.
+
+## Second renders
+
+A take whose keyframes are drawn separately, where a join has the most to hide: an "other" move along a lantern-lit market street (10 s, 640x352, Wan 2.2 14B I2V with Lightning, seed 1234, three keyframes each rendered from its own description, one join at frame 160), 2026-12-16. `speed` is the camera's change of speed at the join against the motion around it; both identical baseline renders read 1.29.
+
+| Variant | Fine detail | Speed | Reading of the frames |
+|---|---|---|---|
+| baseline, baseline_again | 0.96, 1.02 | 1.29, 1.29 | No join visible in the stills around frame 160 |
+| pin_soft (0.7) | 1.05 | 0.80 | As baseline in the stills; lower speed change |
+| detail_free (`pin_strength_low` 0) | 0.95 | 0.62 | The join is no longer found, but the whole picture departs from the keyframe (sharper background, other people): it no longer lands on it |
+| detail_soft (0.8 / 0.2) | 0.96 | 0.76 | As baseline in the stills |
+| prep_soften (0.6 px) | 0.92 | 0.73 | As baseline in the stills |
+| window_overlap40 | 1.05 | 0.83 | As baseline in the stills |
+| window_linear | 0.97 | 1.35 | Higher speed change than baseline |
+| combo_soft_window | 0.92 | 0.85 | As baseline in the stills |
+| post_detail (8, CPU) | 0.98 | 1.29 | No change to the camera |
+
+Both runs agree that softer pins (`pin_soft`, `detail_soft`, `prep_soften`) lower the measured change at a join and that `window_linear` does not help. Neither run shows a join a viewer would see in the stills; the remaining question is whether the speed change is visible when the take plays, which a viewer has to judge at full size. One join, one seed and the quick size each time.
