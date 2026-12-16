@@ -283,3 +283,64 @@ def test_generate_passes_the_switch_to_the_task(client, monkeypatch, body, sent)
     assert resp.status_code == 202
     assert sent_tasks == [("character.generate_samples", [sid, "job-1", False, True, sent])]
     assert resp.get_json()["face_from_photos"] is sent
+
+
+@pytest.mark.parametrize("body, sent", [({}, True), ({"face_from_photos": False}, False)])
+def test_redraw_passes_the_switch_to_the_task(client, monkeypatch, body, sent):
+    from backend.models import SubjectSample, db
+    c, sid = client
+    row = SubjectSample(subject_id=sid, index=0, angle="face-forward", image_prompt="Sage", status="done")
+    db.session.add(row)
+    db.session.commit()
+    progress = MagicMock()
+    progress.create_process.return_value = "job-2"
+    monkeypatch.setattr("backend.utils.unified_progress_system.get_unified_progress", lambda: progress)
+    sent_tasks = []
+
+    class _Celery:
+        def send_task(self, name, args):
+            sent_tasks.append((name, args))
+            return SimpleNamespace(id="task-2")
+
+    monkeypatch.setattr("backend.celery_app.celery", _Celery())
+    resp = c.post(f"/api/cast-library/subjects/{sid}/samples/{row.id}/regenerate", json=body)
+    assert resp.status_code == 202
+    assert sent_tasks == [("character.regen_sample", [row.id, None, None, "job-2", sent])]
+    assert resp.get_json()["face_from_photos"] is sent
+
+
+@pytest.mark.parametrize("switch", [True, False])
+def test_a_redraw_follows_the_switch(client, tmp_path, monkeypatch, pulid, scores, switch):
+    """Switch off, then Redraw: the shot is drawn from the description, like its neighbours."""
+    import contextlib
+    from backend.models import Subject, SubjectSample, db
+    _, sid = client
+    photos = _photos(tmp_path, 2)
+    scores([0.9, 0.5])
+    s = db.session.get(Subject, sid)
+    s.ref_image_paths = photos
+    row = SubjectSample(subject_id=sid, index=0, angle="face-forward", framing="close-up",
+                        image_prompt="Sage Harlow This is a character.", status="done")
+    db.session.add(row)
+    db.session.commit()
+
+    monkeypatch.setattr(cg, "_resolve_cast_still_route", lambda subject, loras: dict(FLUX))
+    monkeypatch.setattr("backend.services.plugin_bridge.ensure_plugins_for_stage", lambda *a, **k: None)
+    monkeypatch.setattr("backend.services.gpu_resource_policy.gpu_session",
+                        lambda *a, **k: contextlib.nullcontext())
+    monkeypatch.setattr("backend.services.comfyui_image_generator.ComfyUIImageGenerator", MagicMock())
+    monkeypatch.setattr(cg, "_sample_image_path", lambda subject_id, index: str(tmp_path / "out.png"))
+    monkeypatch.setattr(cg, "_verify_angle_relabel_regen", lambda **k: None)
+    render = MagicMock()
+    monkeypatch.setattr(cg, "_render_cast_still", render)
+
+    out = cg.regen_sample(row.id, face_from_photos=switch)
+
+    assert out.get("error") is None
+    kwargs = render.call_args.kwargs
+    if switch:
+        assert kwargs["face_photo"] == photos[0]
+        assert "A realistic photograph" in kwargs["prompt"]
+    else:
+        assert kwargs["face_photo"] is None
+        assert kwargs["prompt"] == "Sage Harlow This is a character."

@@ -949,13 +949,16 @@ def generate_samples(subject_id: int, job_id: str | None = None, use_lora: bool 
             "total": len(sample_rows)}
 
 
-def regen_sample(sample_id: int, prompt_override: str | None = None, seed: int | None = None, job_id: str | None = None) -> dict:
+def regen_sample(sample_id: int, prompt_override: str | None = None, seed: int | None = None,
+                 job_id: str | None = None, face_from_photos: bool = True) -> dict:
     """Regenerate the image for a single SubjectSample.
 
     Cloned from regen_storyboard_shot: same GPU gate, same single-commit pattern.
     prompt_override replaces the stored image_prompt for this generation only
     (the stored prompt is NOT overwritten — the user is exploring, not editing the
     plan).  Pass seed=None for a fresh random seed.
+    face_from_photos: the Generate page's switch (not stored on the subject),
+    so a redrawn shot follows it like the sheet it belongs to (#533).
     """
     from backend.models import db, Subject, SubjectSample
     from backend.services.job_types import JobKind
@@ -992,7 +995,7 @@ def regen_sample(sample_id: int, prompt_override: str | None = None, seed: int |
     face_photo = None
     try:
         from backend.services.cast_face_from_photos import face_photo_for
-        face_photo = face_photo_for(subject, route, use_lora)
+        face_photo = face_photo_for(subject, route, use_lora, face_from_photos)
     except Exception as e:  # noqa: BLE001
         log.warning("regen_sample: face from photos unavailable (%s); drawing from the description", e)
 
@@ -1183,9 +1186,11 @@ def create_character_generation_tasks(celery_app: Celery):
 
     @celery_app.task(name="character.regen_sample")
     def regen_sample_task(sample_id: int, prompt_override: str | None = None,
-                          seed: int | None = None, job_id: str | None = None):
+                          seed: int | None = None, job_id: str | None = None,
+                          face_from_photos: bool = True):
         with current_app.app_context():
-            return regen_sample(sample_id, prompt_override=prompt_override, seed=seed, job_id=job_id)
+            return regen_sample(sample_id, prompt_override=prompt_override, seed=seed, job_id=job_id,
+                                face_from_photos=face_from_photos)
 
     @celery_app.task(name="character.process_refs")
     def process_refs_task(subject_id: int, paths: list[str], job_id: str | None = None):

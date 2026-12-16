@@ -1105,6 +1105,8 @@ def dispatch_regen_sample(subject_id: int, sample_id: int):
     Request body (JSON, all optional):
       prompt_override  str  — use this prompt instead of the stored image_prompt.
       seed             int  — fixed seed for reproducibility; omit for random.
+      face_from_photos bool — the Generate page's switch; false draws the face
+                              from the description (default true, like Generate).
     """
     # Validate ownership — the sample must belong to this subject.
     row = db.session.get(SubjectSample, sample_id)
@@ -1119,6 +1121,7 @@ def dispatch_regen_sample(subject_id: int, sample_id: int):
             seed = int(seed)
         except (TypeError, ValueError):
             return jsonify({"error": "seed must be an integer"}), 400
+    face_from_photos = body.get("face_from_photos", True) is not False
 
     from backend.celery_app import celery
     from backend.utils.unified_progress_system import get_unified_progress, ProcessType
@@ -1127,12 +1130,12 @@ def dispatch_regen_sample(subject_id: int, sample_id: int):
     job_id = progress.create_process(
         ProcessType.IMAGE_GENERATION,
         f"Regen sample {sample_id} for cast subject {subject_id}",
-        additional_data={"subject_id": subject_id, "sample_id": sample_id, "operation": "regen_sample", "kind": "cast_character_gen"},
+        additional_data={"subject_id": subject_id, "sample_id": sample_id, "operation": "regen_sample", "kind": "cast_character_gen", "face_from_photos": face_from_photos},
     )
     try:
         task = celery.send_task(
             "character.regen_sample",
-            args=[sample_id, prompt_override, seed, job_id],
+            args=[sample_id, prompt_override, seed, job_id, face_from_photos],
         )
     except TaskNotStarted as e:
         mark_progress_not_started(job_id, e)
@@ -1144,7 +1147,8 @@ def dispatch_regen_sample(subject_id: int, sample_id: int):
         )
     except Exception:
         pass
-    return jsonify({"task_id": task.id, "job_id": job_id, "sample_id": sample_id}), 202
+    return jsonify({"task_id": task.id, "job_id": job_id, "sample_id": sample_id,
+                    "face_from_photos": face_from_photos}), 202
 
 
 @bp.post("/subjects/<int:subject_id>/samples/approve")

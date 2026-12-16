@@ -651,7 +651,11 @@ const CastMemberPage = () => {
 
   const submitRegen = async () => {
     const sid = regenTarget.id;
-    const body = regenPrompt.trim() ? { prompt_override: regenPrompt.trim() } : {};
+    const body = {
+      ...(regenPrompt.trim() ? { prompt_override: regenPrompt.trim() } : {}),
+      // Same switch as Generate: it is not stored, so the redraw needs it too.
+      ...(subject?.face_from_photos?.available ? { face_from_photos: faceFromPhotos } : {}),
+    };
     setRegenTarget(null); setRegenPrompt('');
     setError(null);
     try {
