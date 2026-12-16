@@ -7,7 +7,8 @@ GET   /api/long-shot                      recent long shots, the length limits w
                                           whether the Lightning LoRAs are installed, the zoom range, the range of each
                                           join setting, the image models and Cast Library members keyframes can render with
 GET   /api/long-shot/<id>                 the project, with file URLs, its render estimate and the running stage's heartbeat
-PATCH /api/long-shot/<id>/plan            edit brief, motion, camera, look, keyframes[], segments[],
+PATCH /api/long-shot/<id>/plan            edit brief, motion, camera, look, keyframes[], segments[] (motion, seed,
+                                          turn: {start_s, length_s} or null for a quick camera turn),
                                           move, settings.{speed_profile, keyframe_model, keyframe_chain ("auto" | "draw" | "edit"),
                                           subject_ids, nest_zoom, nest_anchor,
                                           shift_step, prompt_schedule, size, and the join settings:
@@ -203,7 +204,9 @@ def list_all():
                     # default_steps: the travel per keyframe each pan and crane move uses unless one is typed.
                     "shift": {"default_steps": long_shot.DEFAULT_SHIFT_STEPS, "min_step": long_shot.SHIFT_STEP_RANGE[0],
                               "max_step": long_shot.SHIFT_STEP_RANGE[1],
-                              "moves": sorted(m for m, b in long_shot.KEYFRAME_BUILDERS.items() if b.startswith("shift"))},
+                              "moves": sorted(m for m, b in long_shot.KEYFRAME_BUILDERS.items() if b in long_shot.SHIFT_BUILDERS)},
+                    # A stretch's quick turn when none is given: {start_s, length_s} into the stretch.
+                    "turn_default": long_shot.TURN_DEFAULT,
                     # Moves whose keyframes can be edited from the one before (keyframe_chain),
                     # and whether the editor they need is installed.
                     "edit": {"moves": sorted(m for m in long_shot.MOVES if not long_shot.KEYFRAME_BUILDERS.get(m)),

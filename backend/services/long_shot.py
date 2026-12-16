@@ -64,12 +64,26 @@ NEST_MODEL = "moss-image"
 # view (10 s pan and crane, 832x480, 2026-12-09: one world from end to end).
 # Static and other moves render keyframes independently until a builder for
 # them is measured.
-MOVES = ("push_in", "pull_back", "pan_left", "pan_right", "crane_up", "crane_down", "follow", "static", "other")
+MOVES = ("push_in", "pull_back", "pan_left", "pan_right", "crane_up", "crane_down", "track_left", "track_right",
+         "follow", "static", "other")
 KEYFRAME_BUILDERS = {
     "push_in": "nest_from_last", "pull_back": "nest_from_first",
     "pan_left": "shift_from_first", "pan_right": "shift_from_first",
     "crane_up": "shift_from_first", "crane_down": "shift_from_first",
+    "track_left": "track_from_first", "track_right": "track_from_first",
 }
+# A track is a pan that keeps its character: the camera slides sideways beside
+# someone walking with it. Each keyframe slides the background as a pan does
+# and keeps the character, cut out of the first keyframe, where it stands; a
+# thin ring round it is painted again so its edge meets the new background.
+# Measured 2026-12-15 (640x352, 10 s, a cartoon duck marching along a
+# hallway): the pan builder slid the duck out of frame by 9 s; the track
+# builder kept the same duck stepping in place while the hallway slid past.
+# Cutting the character from the keyframe before each time built a dark
+# outline up round it; cutting it from the first keyframe with the ring
+# repainted left only a thin line.
+SHIFT_BUILDERS = ("shift_from_first", "track_from_first")
+TRACK_RING_PX = 6
 # How the keyframes of a move with no builder (static, other) are made:
 # "draw" renders each one from its own words; "edit" makes each one a
 # MOSS-Image Edit of the keyframe before it. Measured 2026-12-15 with a cartoon
@@ -109,13 +123,15 @@ DEFAULT_CANVAS = (1280, 736)
 # at half a frame kept one world from end to end. A crane at half a frame did
 # not: the painter stacked a second scene above the first, with its own
 # horizon; at three tenths it continued the scene upward.
-DEFAULT_SHIFT_STEPS = {"pan_left": 0.5, "pan_right": 0.5, "crane_up": 0.3, "crane_down": 0.3}
+DEFAULT_SHIFT_STEPS = {"pan_left": 0.5, "pan_right": 0.5, "crane_up": 0.3, "crane_down": 0.3,
+                       "track_left": 0.3, "track_right": 0.3}
 # What the arithmetic allows: under a tenth leaves a painted strip thinner than
 # its feather, and past nine tenths neighbours share almost nothing for the
 # video model to move through.
 SHIFT_STEP_RANGE = (0.1, 0.9)
 # Which way the frame travels for each such move, across and down.
-SHIFT_DIRECTIONS = {"pan_right": (1, 0), "pan_left": (-1, 0), "crane_up": (0, -1), "crane_down": (0, 1)}
+SHIFT_DIRECTIONS = {"pan_right": (1, 0), "pan_left": (-1, 0), "crane_up": (0, -1), "crane_down": (0, 1),
+                    "track_right": (1, 0), "track_left": (-1, 0)}
 PROMPT_SCHEDULES = ("take", "stretches")
 MIN_DURATION_S = 4.0
 
@@ -327,13 +343,16 @@ Rules:
 - Between neighbouring keyframes the change must be modest: what the camera move covers in the
   segment's seconds, plus small action. Big reveals are spread across several keyframes.
 - Pick the camera move in "move", one of: push_in (the camera travels toward one point, which stays near
-  the middle of the frame), pull_back (the opposite), pan_left, pan_right, crane_up, crane_down, follow, static, other.
+  the middle of the frame), pull_back (the opposite), pan_left, pan_right, crane_up, crane_down, track_left, track_right, follow, static, other.
   push_in and pull_back are for a camera that travels toward or away from something that stays where it is.
   follow is for a camera that travels WITH a character who goes somewhere: it backs away in front of the
   character or trails behind it while the places around them change (a walk from room to room, a run down a
   street). Whenever the character itself walks, runs, flies or drives from one place to another, the move is
-  follow, even if the camera "backs away" or "pulls back" in front of it. For push_in, the last keyframe is
-  the destination: describe it with the most care.
+  follow, even if the camera "backs away" or "pulls back" in front of it. track_left and track_right are for a
+  camera that slides sideways alongside a character walking the same way, the character staying in the
+  middle of the frame while the place slides past behind it; a track keeps its character at the same size
+  and place in every keyframe. For push_in, the last keyframe is the destination: describe it with the
+  most care.
 - Each segment gets "motion": what moves during that segment, camera first, in the present tense,
   one or two sentences (for example "The camera keeps gliding forward through the fog; the
   branches sway slightly and one face slowly opens its eyes."). Use the same camera wording in
@@ -463,7 +482,7 @@ def keyframe_sources(move: str, count: int, chain: str = "draw") -> List[str]:
         return ["nest"] * (count - 1) + ["render"]
     if builder == "nest_from_first":
         return ["render"] + ["nest"] * (count - 1)
-    if builder == "shift_from_first":
+    if builder in SHIFT_BUILDERS:
         return ["render"] + ["nest"] * (count - 1)
     if chain == "edit":
         return ["render"] + ["edit"] * (count - 1)
@@ -1225,7 +1244,7 @@ def _run_plan(p: Dict[str, Any]) -> Dict[str, Any]:
             plan["end_caption"] = end_caption
             if plan["move"] == "pull_back":
                 notes.append("The supplied closing picture is not nested; a pull-back nests from its opening.")
-            elif KEYFRAME_BUILDERS.get(plan["move"]) == "shift_from_first":
+            elif KEYFRAME_BUILDERS.get(plan["move"]) in SHIFT_BUILDERS:
                 notes.append(f"The supplied closing picture is not built from the keyframe before it: a "
                              f"{plan['move'].replace('_', ' ')} is built forward from its opening, so the last "
                              "stretch may not join it cleanly.")
@@ -1399,9 +1418,10 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
         k = plan["keyframes"][i]
         if isinstance(row.get("frame"), str) and row["frame"].strip() != k.get("frame"):
             k["frame"] = row["frame"].strip()
-            # An edit's change is written from the frame text; a new text
-            # gets a new change unless one is given with it.
+            # An edit's change and a track's background are written from the
+            # frame text; a new text gets new ones unless a change is given.
             k.pop("change", None)
+            k.pop("background", None)
         if isinstance(row.get("change"), str):
             k["change"] = row["change"].strip() or None
             if row.get("change_kind") in EDIT_KINDS:
@@ -1432,6 +1452,11 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
             raise LongShotError(f"no segment {i}")
         if isinstance(row.get("motion"), str):
             plan["segments"][i]["motion"] = row["motion"].strip()
+        if "turn" in row:
+            turn = check_turn(row["turn"], float(p["layout"]["segment_s"]))
+            if turn != plan["segments"][i].get("turn"):
+                plan["segments"][i]["turn"] = turn
+                stale_seg.add(i)
         if "seed" in row:
             plan["segments"][i]["seed"] = int(row["seed"]) if row["seed"] not in (None, "") else None
         # A single pass reads the take's motion text; a stretch note reaches the
@@ -1651,7 +1676,7 @@ def _nest_neighbour(plan: Dict[str, Any], i: int) -> Optional[int]:
     n = len(plan["keyframes"])
     if builder == "nest_from_last" and i < n - 1:
         return i + 1
-    if builder in ("nest_from_first", "shift_from_first") and i > 0:
+    if builder in ("nest_from_first", *SHIFT_BUILDERS) and i > 0:
         return i - 1
     return None
 
@@ -1757,23 +1782,140 @@ def shift_canvas(prev_path: str, size: tuple, direction, step: float, feather: i
     return canvas, mask.filter(ImageFilter.GaussianBlur(feather / 2))
 
 
+TRACK_BACKGROUND_SYSTEM = """You rewrite picture descriptions for a painter that fills in the background
+behind a character that is already in the picture. For each keyframe, write one sentence that describes
+ONLY the place: the room or landscape, its things and its light, continuing in the direction the camera
+travels. Name no character, person or animal, and nothing they wear or hold.
+
+Answer with JSON only: {"backgrounds": [{"keyframe": 1, "background": "..."}]}"""
+
+
+def fill_track_backgrounds(plan: Dict[str, Any], model: Optional[str] = None) -> Dict[str, Any]:
+    """Write ``background`` for every built keyframe of a track that has none:
+    its description with the character taken out. A track paints its new strip
+    and the place the character's slid copy left; told the whole description,
+    the painter put a second figure there, which the video model walked into
+    the take (2026-12-16, 640x352). A keyframe the answer leaves out is
+    painted from the look alone."""
+    todo = [k for k in plan["keyframes"] if k.get("source") == "nest" and not k.get("background")]
+    if not todo:
+        return plan
+    from backend.services.music_video_director import _director_candidates
+    chat_model = _director_candidates(model)[0]
+    user = json.dumps({"camera": plan.get("camera") or "", "keyframes": [
+        {"keyframe": k["index"], "frame": k["frame"]} for k in todo]}, indent=1)
+    try:
+        data = json.loads(_chat_json(chat_model, TRACK_BACKGROUND_SYSTEM, user))
+    except (ValueError, LongShotError) as e:
+        logger.info("long shot: track backgrounds not written by %s: %s", chat_model, e)
+        data = {}
+    written = {}
+    for row in (data.get("backgrounds") if isinstance(data, dict) else None) or []:
+        if isinstance(row, dict) and str(row.get("background") or "").strip():
+            try:
+                written[int(row.get("keyframe"))] = " ".join(str(row["background"]).split())
+            except (TypeError, ValueError):
+                continue
+    for k in todo:
+        k["background"] = written.get(k["index"]) or "The same place continues, with nobody in it."
+    return plan
+
+
+def _built_prompt(plan: Dict[str, Any], k: Dict[str, Any]) -> str:
+    """What paints a keyframe built from its neighbour: a track's background
+    text, else its whole description, each with the look."""
+    if KEYFRAME_BUILDERS.get(plan.get("move") or "") == "track_from_first" and k.get("background"):
+        return f"{k['background']} {(plan.get('look') or '').strip()}".strip()
+    return _keyframe_prompt(plan, k)
+
+
+def track_canvas(prev_path: str, subject_path: str, size: tuple, direction, step: float,
+                 ring: int = TRACK_RING_PX, feather: int = NEST_FEATHER):
+    """A track keyframe's canvas and two paint masks: ``prev_path`` slid as a
+    pan slides it, with the character cut out of ``subject_path`` (the first
+    keyframe) put back where it stands. The first mask is the strip that came
+    into view; the second is where the slid copy of the character stood, with
+    a ``ring`` of pixels round the character."""
+    from PIL import Image, ImageChops, ImageFilter
+    from backend.services.background_removal import BackgroundRemovalNotInstalled, predict_mask
+    w, h = size
+    canvas, strip = shift_canvas(prev_path, size, direction, step, feather)
+    subject = Image.open(subject_path).convert("RGB").resize((w, h), Image.LANCZOS)
+    try:
+        cut = predict_mask(subject)
+    except BackgroundRemovalNotInstalled as e:
+        raise LongShotError(f"a track keeps its character by cutting it out of the first keyframe: {e}") from e
+    m = cut.point(lambda v: 255 if v > 128 else 0).filter(ImageFilter.MaxFilter(9))
+    ox, oy = int(round(-direction[0] * step * w)), int(round(-direction[1] * step * h))
+    slid = Image.new("L", (w, h), 0)
+    slid.paste(m, (ox, oy))
+    canvas.paste(subject, (0, 0), m)
+    keep = m.filter(ImageFilter.MinFilter(2 * ring + 1)) if ring else m.filter(ImageFilter.MinFilter(5))
+    # Where the slid copy stood is first filled with the colors around it, so
+    # the painter does not start from the character's pixels: started from
+    # them it painted a white object where the duck's head had been. A padded
+    # box instead of the character's outline gave the painter so much room
+    # that it painted a new place (snow outside a house) into a hallway
+    # (2026-12-16, 640x352).
+    ghost = ImageChops.subtract(slid.filter(ImageFilter.MaxFilter(31)), m)
+    import cv2
+    import numpy as np
+    hard = ghost.point(lambda v: 255 if v > 0 else 0)
+    filled = cv2.inpaint(cv2.cvtColor(np.array(canvas), cv2.COLOR_RGB2BGR), np.array(hard), 15, cv2.INPAINT_TELEA)
+    canvas.paste(Image.fromarray(cv2.cvtColor(filled, cv2.COLOR_BGR2RGB)), (0, 0), hard)
+    hole = ghost.filter(ImageFilter.GaussianBlur(8))
+    hole = ImageChops.subtract(hole, keep)
+    if ring:
+        band = ImageChops.subtract(m.filter(ImageFilter.MaxFilter(2 * ring + 1)), keep)
+        hole = ImageChops.lighter(hole, band.filter(ImageFilter.GaussianBlur(2)))
+    return canvas, ImageChops.subtract(strip, keep), hole
+
+
+# Words for the place a track's character stood in the keyframe before, once
+# the background has slid: a plain continuation, so the painter does not put
+# a figure into a hole shaped like the character. Painted from the keyframe's
+# background text, it filled the hole with a wreath shaped like the duck, which
+# the video model walked along beside it (2026-12-16, 640x352).
+TRACK_HOLE_WORDS = ("The same place simply continues here, matching what is around it: the same floor, walls and "
+                    "light, plain and empty; nothing stands in this spot.")
+
+
 def _nest_still(p: Dict[str, Any], inner_path: str, prompt: str, out: str, seed: int) -> str:
     """A keyframe built from its neighbour ``inner_path``: for a zoom it holds
     the neighbour in its middle, for a pan or crane it keeps the part of the
-    neighbour still in view. The rest is painted by the stills model (masked
-    sampling) and the kept part stays pixel for pixel."""
-    from backend.services.comfyui_image_generator import ComfyUIImageGenerator
-    from backend.services.stills_defaults import resolve_stills_defaults
+    neighbour still in view, for a track it also keeps the character where it
+    stands. The rest is painted by the stills model (masked sampling) and the
+    kept part stays pixel for pixel. A track paints in two passes: the place
+    the character left in plain words, then the strip that came into view
+    from ``prompt``."""
     from backend.services.image_render_limits import resolve_canvas
     s = p["settings"]
     w, h, _ = resolve_canvas(int(s["keyframe_width"]), int(s["keyframe_height"]), NEST_MODEL)
-    move = (p.get("plan") or {}).get("move") or ""
+    plan = p.get("plan") or {}
+    move = plan.get("move") or ""
+    work = Path(out).with_suffix("")
+    if KEYFRAME_BUILDERS.get(move) == "track_from_first":
+        first = (plan.get("keyframes") or [{}])[0].get("path") or inner_path
+        canvas, strip, hole = track_canvas(inner_path, first, (w, h), SHIFT_DIRECTIONS[move], shift_step(s, move))
+        filled = f"{work}_hole.png"
+        look = (plan.get("look") or "").strip()
+        _paint(canvas, hole, f"{TRACK_HOLE_WORDS} {look}".strip(), filled, seed, (w, h), f"{work}_a")
+        from PIL import Image
+        return _paint(Image.open(filled).convert("RGB"), strip, prompt, out, seed + 1, (w, h), f"{work}_b")
     if KEYFRAME_BUILDERS.get(move) == "shift_from_first":
         canvas, mask = shift_canvas(inner_path, (w, h), SHIFT_DIRECTIONS[move], shift_step(s, move))
     else:
         canvas, mask = nest_canvas(inner_path, (w, h), float(s.get("nest_zoom") or DEFAULT_NEST_ZOOM),
                                    s.get("nest_anchor") or (0.5, 0.5))
-    work = Path(out).with_suffix("")
+    return _paint(canvas, mask, prompt, out, seed, (w, h), str(work))
+
+
+def _paint(canvas, mask, prompt: str, out: str, seed: int, size: tuple, work: str) -> str:
+    """Paint the white of ``mask`` over ``canvas`` with the stills model
+    (MOSS-Image, masked sampling); everything else stays pixel for pixel."""
+    from backend.services.comfyui_image_generator import ComfyUIImageGenerator
+    from backend.services.stills_defaults import resolve_stills_defaults
+    w, h = size
     canvas_path, mask_path = f"{work}_canvas.png", f"{work}_mask.png"
     canvas.save(canvas_path)
     mask.convert("RGB").save(mask_path)
@@ -2001,6 +2143,11 @@ def _run_keyframes(p: Dict[str, Any], only: Optional[List[int]]) -> Dict[str, An
             _set_phase(project_id, "writing the edits")
             fill_edit_changes(plan)
             _checkpoint(p)
+        if KEYFRAME_BUILDERS.get(plan.get("move") or "") == "track_from_first" and any(
+                k["source"] == "nest" and not k.get("background") for k in plan["keyframes"]):
+            _set_phase(project_id, "writing the backgrounds")
+            fill_track_backgrounds(plan)
+            _checkpoint(p)
         for i in _keyframe_order(plan):
             k = plan["keyframes"][i]
             if k["source"] == "file":
@@ -2028,7 +2175,7 @@ def _run_keyframes(p: Dict[str, Any], only: Optional[List[int]]) -> Dict[str, An
                         path, check = _edit_still(p, src["path"], k, plan, out, seed)
                         k["edit_check"] = check
                     else:
-                        path = _nest_still(p, src["path"], _keyframe_prompt(plan, k), out, seed)
+                        path = _nest_still(p, src["path"], _built_prompt(plan, k), out, seed)
                 else:
                     path = _render_still(p, _keyframe_prompt(plan, k), out, seed)
                 k.update(path=path, status="done", render_s=round(time.time() - started, 1))
@@ -2145,9 +2292,64 @@ def _last_frames(video: str, count: int, out_dir: Path, label: str) -> List[str]
     return paths
 
 
+# A quick turn of the camera inside one stretch. The keyframe before it is
+# pinned a second time where the turn starts and the keyframe after it where
+# the turn ends, so the shot holds, turns in exactly the time given and holds
+# again (2026-12-15, 640x352, 5 s: a duck at a window, the camera turning to a
+# fireplace across the room in 1.25 s from 1.5 s, as pinned). Pins fall on the
+# frames that end a group of four, as the keyframes' own pins do.
+TURN_DEFAULT = {"start_s": 1.5, "length_s": 1.25}
+TURN_MIN_FRAMES = 4
+
+
+def turn_frames(turn: Dict[str, Any], step: int, fps: float) -> tuple:
+    """(start, end): the frames inside a stretch of ``step`` frames where a
+    turn starts and ends, rounded to groups of four, kept off both keyframes."""
+    def q(seconds: float) -> int:
+        return int(round(seconds * fps / 4.0)) * 4
+    start = min(max(q(float(turn["start_s"])), TURN_MIN_FRAMES), step - 2 * TURN_MIN_FRAMES)
+    end = q(float(turn["start_s"]) + float(turn["length_s"]))
+    end = min(max(end, start + TURN_MIN_FRAMES), step - TURN_MIN_FRAMES)
+    return start, end
+
+
+def check_turn(value: Any, segment_s: float) -> Optional[Dict[str, float]]:
+    """A stretch's turn as stored, None for no turn; LongShotError when it
+    does not fit inside the stretch."""
+    if value in (None, False, {}):
+        return None
+    if value is True:
+        value = dict(TURN_DEFAULT)
+    if not isinstance(value, dict):
+        raise LongShotError("a turn is {start_s, length_s} or null")
+    try:
+        start = float(value.get("start_s", TURN_DEFAULT["start_s"]))
+        length = float(value.get("length_s", TURN_DEFAULT["length_s"]))
+    except (TypeError, ValueError):
+        raise LongShotError("a turn's start_s and length_s are seconds") from None
+    if start < 0 or length <= 0 or start + length >= segment_s:
+        raise LongShotError(f"a turn must start and end inside its {segment_s:g} s stretch")
+    return {"start_s": round(start, 3), "length_s": round(length, 3)}
+
+
+def turn_pins(plan: Dict[str, Any], layout: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The extra pins every stretch's quick turn needs, frames of the whole take."""
+    step = int(layout["frames_per_segment"]) - 1
+    out = []
+    for seg in plan["segments"]:
+        if not seg.get("turn"):
+            continue
+        i = int(seg["index"])
+        start, end = turn_frames(seg["turn"], step, float(layout["fps"]))
+        out += [{"path": plan["keyframes"][i]["path"], "frame": i * step + start},
+                {"path": plan["keyframes"][i + 1]["path"], "frame": i * step + end}]
+    return out
+
+
 def render_take(*, keyframes: List[str], prompts: List[str], settings: Dict[str, Any], out_dir: Path,
                 owner: str, frames_per_segment: int, on_segment=None, only: Optional[List[int]] = None,
-                existing: Optional[List[Optional[str]]] = None, on_phase=None, should_stop=None) -> Dict[str, Any]:
+                existing: Optional[List[Optional[str]]] = None, on_phase=None, should_stop=None,
+                extra_pins: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """Render one continuous take through ``keyframes``, one ``prompts`` entry
     per gap between them. Shared by long-shot projects and the production
     pipelines (Film Crew scenes, music-video sections).
@@ -2155,6 +2357,10 @@ def render_take(*, keyframes: List[str], prompts: List[str], settings: Dict[str,
     A single pass has one conditioning for the whole take, so its prompt is
     the distinct ``prompts`` joined in order; a caller that wants one text
     gives the same text for every gap.
+
+    ``extra_pins`` ({"path", "frame"} each, frames of the whole take) are
+    pinned besides the keyframes in a single pass: a quick turn holds its
+    pictures with them (turn_pins). The segment engines do not take them.
 
     Returns {"engine", "path", "seams" (output frame of each keyframe join),
     "segments" (clip per gap, None for single_pass), "interpolated", "prompt"
@@ -2174,6 +2380,8 @@ def render_take(*, keyframes: List[str], prompts: List[str], settings: Dict[str,
     if engine == "single_pass":
         total = n * step + 1
         pinned = [{"path": k, "frame": i * step} for i, k in enumerate(keyframes)]
+        if extra_pins:
+            pinned = sorted(pinned + [dict(x) for x in extra_pins], key=lambda x: x["frame"])
         shaped = None
         if join_pins_on(settings):
             shaped = shape_pins(pinned, settings, out_dir / "pins")
@@ -2195,6 +2403,8 @@ def render_take(*, keyframes: List[str], prompts: List[str], settings: Dict[str,
             take["pins"] = shaped["applied"]
         return take
 
+    if extra_pins:
+        logger.info("render_take: %d extra pins dropped; the %s engine pins keyframes only", len(extra_pins), engine)
     # Segment engines render at the model's own rate; frame interpolation of
     # the joined take is not built yet, so these clips are not interpolated.
     hand = int(settings.get("handoff_frames") or 9) if engine == "handoff" else 0
@@ -2698,7 +2908,12 @@ def _run_segments(p: Dict[str, Any], only: Optional[List[int]]) -> Dict[str, Any
         prompts = [take_prompt(plan) if _one_prompt(s) else _segment_prompt(plan, seg) for seg in plan["segments"]]
         fps_seg = layout["frames_per_segment"]
         dense = None
-        if single and s.get("even_push", True):
+        turns = turn_pins(plan, layout) if single else []
+        # Halfway pins are slid or scaled copies of whole keyframes: a track's
+        # character stands still while its background slides, and a turn's
+        # holds are pinned as given, so neither gets them.
+        tracked = KEYFRAME_BUILDERS.get(plan.get("move") or "") == "track_from_first"
+        if single and s.get("even_push", True) and not turns and not tracked:
             from backend.services.video_model_registry import model_capabilities
             lt = model_capabilities(s.get("segment_model") or SEGMENT_MODEL).get("long_take") or {}
             halfway = project_dir(project_id) / "keyframes" / "halfway"
@@ -2727,6 +2942,7 @@ def _run_segments(p: Dict[str, Any], only: Optional[List[int]]) -> Dict[str, Any
             owner=project_id, frames_per_segment=fps_seg, on_segment=None if dense else on_segment,
             only=None if dense else only, existing=None if dense else [seg.get("path") for seg in plan["segments"]],
             on_phase=lambda phase: _set_phase(project_id, phase), should_stop=lambda: not _owns(p),
+            extra_pins=turns or None,
         )
         if take["segments"] is None:
             for seg in plan["segments"]:

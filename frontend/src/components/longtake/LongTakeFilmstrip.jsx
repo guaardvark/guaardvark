@@ -2,7 +2,8 @@
 // between each pair the stretch the video model fills (its length and the
 // planner's note on what moves there). The note is a button only when the
 // owner passes onEditMotion, which it does for engines that prompt each
-// stretch on its own. Cards are dragged to reorder; the owner supplies the
+// stretch on its own; otherwise onEditTurn makes the stretch a button that
+// sets a quick camera turn inside it. A stretch with a turn shows when it is. Cards are dragged to reorder; the owner supplies the
 // right-click menu and what the edits do. A dropped card takes its new place
 // at once; if the owner's reorder fails, the row goes back to the take's order.
 
@@ -29,7 +30,7 @@ const clamp = (lines) => ({
   overflow: "hidden",
 });
 
-const LongTakeFilmstrip = ({ keyframes: takeKeyframes, segments: takeSegments, segmentSeconds, disabled, onReorder, onMenu, onEditMotion, cardRef }) => {
+const LongTakeFilmstrip = ({ keyframes: takeKeyframes, segments: takeSegments, segmentSeconds, disabled, onReorder, onMenu, onEditMotion, onEditTurn, cardRef }) => {
   const { t } = useUiTranslation();
   const [dragIndex, setDragIndex] = useState(null);
   // The slot the dragged card would take: 0 is before the first card.
@@ -173,9 +174,9 @@ const LongTakeFilmstrip = ({ keyframes: takeKeyframes, segments: takeSegments, s
             {i === keyframes.length - 1 && <Box sx={bar(dragIndex != null && dropSlot === keyframes.length)} />}
             {segment && (
               <ButtonBase
-                  disabled={busy || !onEditMotion}
-                  title={t(onEditMotion ? "longTake.strip.editMotion" : "longTake.strip.note")}
-                  onClick={() => onEditMotion?.(segment.index)}
+                  disabled={busy || !(onEditMotion || onEditTurn)}
+                  title={t(onEditMotion ? "longTake.strip.editMotion" : onEditTurn ? "longTake.strip.editTurn" : "longTake.strip.note")}
+                  onClick={() => (onEditMotion || onEditTurn)?.(segment.index)}
                   sx={{
                     width: GAP_WIDTH,
                     flexShrink: 0,
@@ -200,6 +201,15 @@ const LongTakeFilmstrip = ({ keyframes: takeKeyframes, segments: takeSegments, s
                   <Typography variant="caption" sx={{ ...clamp(3), lineHeight: 1.3, mt: 0.5, opacity: segment.motion ? 0.85 : 0.5 }}>
                     {segment.motion || t("longTake.strip.noMotion")}
                   </Typography>
+                  {segment.turn && (
+                    <Chip
+                      size="small"
+                      color="info"
+                      variant="outlined"
+                      label={t("longTake.turn.chip", { from: seconds(segment.turn.start_s), to: seconds(segment.turn.start_s + segment.turn.length_s) })}
+                      sx={{ height: 20, mt: 0.5, alignSelf: "flex-start" }}
+                    />
+                  )}
               </ButtonBase>
             )}
           </React.Fragment>
@@ -217,6 +227,7 @@ LongTakeFilmstrip.propTypes = {
   onReorder: PropTypes.func.isRequired,
   onMenu: PropTypes.func.isRequired,
   onEditMotion: PropTypes.func,
+  onEditTurn: PropTypes.func,
   cardRef: PropTypes.func.isRequired,
 };
 

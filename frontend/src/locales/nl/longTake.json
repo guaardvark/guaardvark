@@ -114,7 +114,8 @@
     "editMotion": "Klik om te bewerken wat in dit segment beweegt",
     "menu": "Keyframe acties",
     "hint": "Sleep een keyframe om het te verplaatsen. Klik met de rechtermuisknop voor meer.",
-    "note": "De notitie van de planner voor dit segment. De take is gerenderd vanuit de Motion-tekst."
+    "note": "De notitie van de planner voor dit segment. De take is gerenderd vanuit de Motion-tekst.",
+    "editTurn": "Klik om in dit stuk een snelle camerawending toe te voegen"
   },
   "keyframeStatus": {
     "done": "Klaar",
@@ -222,8 +223,18 @@
     "pan_right": "Pan naar rechts",
     "crane_up": "Kraan omhoog",
     "crane_down": "Kraan omlaag",
+    "track_left": "Naar links meerijden naast een personage",
+    "track_right": "Naar rechts meerijden naast een personage",
     "follow": "Een bewegend personage volgen",
     "static": "Stilstaande camera",
     "other": "Anders"
+  },
+  "turn": {
+    "title": "Snelle camerawending, {{from}} tot {{to}} s",
+    "label": "Draai de camera snel in dit stuk",
+    "start": "Begint na (s)",
+    "length": "Duurt (s)",
+    "help": "Het shot blijft op het vorige keyframe tot de wending begint, draait precies in de opgegeven tijd en blijft dan op het volgende keyframe. Beide tijden vallen binnen dit stuk van {{seconds}} s. Beschrijf de wending in gewone woorden in de bewegingstekst, zoals \"de camera draait snel naar rechts\". Een beeld zonder het personage lukt beter getekend dan bewerkt.",
+    "chip": "Wending {{from}}–{{to}} s"
   }
 }

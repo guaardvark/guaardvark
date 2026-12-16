@@ -114,7 +114,8 @@
     "editMotion": "Clique para editar o que se move neste trecho",
     "menu": "Ações de keyframe",
     "hint": "Arraste um keyframe para movê-lo. Clique com o botão direito em um para mais opções.",
-    "note": "A nota do planejador para este trecho. A tomada é renderizada a partir do texto de Movimento."
+    "note": "A nota do planejador para este trecho. A tomada é renderizada a partir do texto de Movimento.",
+    "editTurn": "Clique para adicionar um giro rápido de câmera neste trecho"
   },
   "keyframeStatus": {
     "done": "Pronto",
@@ -222,8 +223,18 @@
     "pan_right": "Pan para a direita",
     "crane_up": "Grua para cima",
     "crane_down": "Grua para baixo",
+    "track_left": "Travelling para a esquerda ao lado de um personagem",
+    "track_right": "Travelling para a direita ao lado de um personagem",
     "follow": "Seguir um personagem em movimento",
     "static": "Câmera parada",
     "other": "Outro"
+  },
+  "turn": {
+    "title": "Giro rápido de câmera, de {{from}} a {{to}} s",
+    "label": "Girar a câmera rápido neste trecho",
+    "start": "Começa após (s)",
+    "length": "Dura (s)",
+    "help": "A cena fica no quadro-chave anterior até o giro começar, gira exatamente no tempo dado e depois fica no próximo. Os dois tempos ficam dentro deste trecho de {{seconds}} s. Diga o giro com palavras simples no texto de movimento, como \"a câmera gira rápido para a direita\". Uma vista sem o personagem fica melhor desenhada do que editada.",
+    "chip": "Giro {{from}}–{{to}} s"
   }
 }

@@ -114,7 +114,8 @@
     "editMotion": "Click to edit what moves in this stretch",
     "menu": "Keyframe actions",
     "hint": "Drag a keyframe to move it. Right-click one for more.",
-    "note": "The planner's note for this stretch. The take is rendered from the Motion text."
+    "note": "The planner's note for this stretch. The take is rendered from the Motion text.",
+    "editTurn": "Click to add a quick camera turn in this stretch"
   },
   "keyframeStatus": {
     "done": "Ready",
@@ -250,8 +251,18 @@
     "pan_right": "Pan right",
     "crane_up": "Crane up",
     "crane_down": "Crane down",
+    "track_left": "Track left beside a character",
+    "track_right": "Track right beside a character",
     "follow": "Follow a moving character",
     "static": "Still camera",
     "other": "Other"
+  },
+  "turn": {
+    "title": "Quick camera turn, {{from}} to {{to}} s",
+    "label": "Turn the camera quickly in this stretch",
+    "start": "Starts after (s)",
+    "length": "Lasts (s)",
+    "help": "The shot holds on the keyframe before until the turn starts, turns in exactly the time given, then holds on the keyframe after. Both times are within this {{seconds}} s stretch. Say the turn in plain words in the motion text, such as \"the camera turns quickly to the right\". A view without the character turns out best drawn, not edited.",
+    "chip": "Turn {{from}}–{{to}} s"
   }
 }

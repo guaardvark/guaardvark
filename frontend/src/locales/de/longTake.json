@@ -114,7 +114,8 @@
     "editMotion": "Klicke, um zu bearbeiten, was in diesem Stretch sich bewegt",
     "menu": "Keyframe-Aktionen",
     "hint": "Ziehe einen Keyframe, um ihn zu verschieben. Rechtsklick auf einen für mehr.",
-    "note": "Die Notiz des Planers für diesen Abschnitt. Der Take wird aus dem Motion-Text gerendert."
+    "note": "Die Notiz des Planers für diesen Abschnitt. Der Take wird aus dem Motion-Text gerendert.",
+    "editTurn": "Klicken, um in diesem Abschnitt einen schnellen Kameraschwenk hinzuzufügen"
   },
   "keyframeStatus": {
     "done": "Bereit",
@@ -222,8 +223,18 @@
     "pan_right": "Schwenk nach rechts",
     "crane_up": "Kran nach oben",
     "crane_down": "Kran nach unten",
+    "track_left": "Seitlich links neben einer Figur mitfahren",
+    "track_right": "Seitlich rechts neben einer Figur mitfahren",
     "follow": "Einer Figur in Bewegung folgen",
     "static": "Stehende Kamera",
     "other": "Andere"
+  },
+  "turn": {
+    "title": "Schneller Kameraschwenk, {{from}} bis {{to}} s",
+    "label": "Kamera in diesem Abschnitt schnell drehen",
+    "start": "Beginnt nach (s)",
+    "length": "Dauert (s)",
+    "help": "Die Einstellung bleibt auf dem vorherigen Keyframe, bis der Schwenk beginnt, schwenkt genau in der angegebenen Zeit und bleibt dann auf dem nächsten Keyframe. Beide Zeiten liegen in diesem Abschnitt von {{seconds}} s. Beschreibe den Schwenk im Bewegungstext in einfachen Worten, etwa „die Kamera dreht sich schnell nach rechts“. Eine Ansicht ohne die Figur wird am besten gezeichnet, nicht bearbeitet.",
+    "chip": "Schwenk {{from}}–{{to}} s"
   }
 }

@@ -21,6 +21,7 @@ import {
   DialogContent,
   DialogTitle,
   FormControl,
+  FormControlLabel,
   InputLabel,
   LinearProgress,
   ListItemText,
@@ -166,6 +167,53 @@ const JumpTimeline = ({ seams, videoRef, duration }) => {
 };
 
 // One multi-line text box: keyframe descriptions, motion prompts, new keyframes.
+// A quick camera turn inside one stretch: the shot holds on the keyframe before
+// it until the turn starts, turns, and holds on the keyframe after it.
+const TurnDialog = ({ dialog, onClose, onSubmit }) => {
+  const { t } = useUiTranslation();
+  const [on, setOn] = useState(false);
+  const [start, setStart] = useState("");
+  const [length, setLength] = useState("");
+  useEffect(() => {
+    if (!dialog) return;
+    const turn = dialog.turn || dialog.fallback;
+    setOn(Boolean(dialog.turn));
+    setStart(String(turn.start_s));
+    setLength(String(turn.length_s));
+  }, [dialog]);
+  const s = Number(start);
+  const l = Number(length);
+  const valid = !on || (Number.isFinite(s) && Number.isFinite(l) && s >= 0 && l > 0 && s + l < (dialog?.seconds ?? 0));
+  return (
+    <Dialog open={Boolean(dialog)} onClose={onClose} maxWidth="xs" fullWidth>
+      <DialogTitle>{dialog?.title}</DialogTitle>
+      <DialogContent>
+        <FormControlLabel
+          control={<Checkbox checked={on} onChange={(e) => setOn(e.target.checked)} />}
+          label={t("longTake.turn.label")}
+        />
+        <Box sx={{ display: "flex", gap: 1.25, mt: 1 }}>
+          <TextField variant="filled" size="small" type="number" disabled={!on} label={t("longTake.turn.start")}
+            value={start} onChange={(e) => setStart(e.target.value)} error={on && !valid}
+            slotProps={{ htmlInput: { min: 0, step: 0.25 } }} sx={{ flex: 1 }} />
+          <TextField variant="filled" size="small" type="number" disabled={!on} label={t("longTake.turn.length")}
+            value={length} onChange={(e) => setLength(e.target.value)} error={on && !valid}
+            slotProps={{ htmlInput: { min: 0.25, step: 0.25 } }} sx={{ flex: 1 }} />
+        </Box>
+        <Typography variant="caption" sx={{ display: "block", mt: 1, opacity: 0.7 }}>
+          {t("longTake.turn.help", { seconds: dialog?.seconds })}
+        </Typography>
+      </DialogContent>
+      <DialogActions>
+        <Button color="inherit" onClick={onClose}>{t("common.cancel")}</Button>
+        <Button variant="contained" disabled={!valid} onClick={() => onSubmit(on ? { start_s: s, length_s: l } : null)}>
+          {t("longTake.dialogs.save")}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+};
+
 const TextDialog = ({ dialog, onClose, onSubmit }) => {
   const { t } = useUiTranslation();
   const [value, setValue] = useState("");
@@ -261,6 +309,8 @@ const LongTakePage = () => {
   const [now, setNow] = useState(() => Date.now());
 
   const [textDialog, setTextDialog] = useState(null);
+  const [turnDialog, setTurnDialog] = useState(null);
+  const [turnDefault, setTurnDefault] = useState({ start_s: 1.5, length_s: 1.25 });
   const [pickerFor, setPickerFor] = useState(null);
   const [deleteFor, setDeleteFor] = useState(null);
   const menu = useContextMenu();
@@ -280,6 +330,7 @@ const LongTakePage = () => {
       if (data.limits) setLimits(data.limits);
       if (data.nest) setNest(data.nest);
       if (data.shift) setShift(data.shift);
+      if (data.turn_default) setTurnDefault(data.turn_default);
       if (data.edit) setEditInfo(data.edit);
       if (Array.isArray(data.moves)) setMoves(data.moves);
       if (data.joins) setJoins(data.joins);
@@ -659,6 +710,23 @@ const LongTakePage = () => {
       label: t("longTake.dialogs.motionLabel"),
       submitLabel: t("longTake.dialogs.save"),
     });
+  };
+
+  const editTurn = (index) => {
+    const seg = segments.find((row) => row.index === index);
+    if (!seg) return;
+    setTurnDialog({
+      index,
+      turn: seg.turn || null,
+      fallback: turnDefault,
+      seconds: trimSeconds(segmentS),
+      title: t("longTake.turn.title", { from: trimSeconds(index * segmentS), to: trimSeconds((index + 1) * segmentS) }),
+    });
+  };
+  const submitTurn = async (turn) => {
+    const d = turnDialog;
+    setTurnDialog(null);
+    await apply(() => patchLongTakePlan(take.id, { segments: [{ index: d.index, turn }] }));
   };
 
   const elapsedS = running && take.stage_started_at ? Math.max(0, now / 1000 - Number(take.stage_started_at)) : 0;
@@ -1224,6 +1292,7 @@ const LongTakePage = () => {
           onReorder={(order) => apply(() => reorderLongTakeKeyframes(take.id, order))}
           onMenu={(e, index) => menu.open(e, index)}
           onEditMotion={notesArePrompts ? editMotion : undefined}
+          onEditTurn={notesArePrompts ? undefined : editTurn}
           cardRef={(index, el) => { cardEls.current[index] = el; }}
         />
       </Box>
@@ -1257,6 +1326,7 @@ const LongTakePage = () => {
         actions={menu.payload != null ? menuActions(menu.payload) : []}
       />
       <TextDialog dialog={textDialog} onClose={() => setTextDialog(null)} onSubmit={submitText} />
+      <TurnDialog dialog={turnDialog} onClose={() => setTurnDialog(null)} onSubmit={submitTurn} />
       <MediaPickerDialog
         open={pickerFor != null}
         kind="image"

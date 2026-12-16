@@ -116,7 +116,8 @@
     "editMotion": "Kliknij, aby edytować ruch w tym fragmencie",
     "menu": "Akcje klatek kluczowych",
     "hint": "Przeciągnij klatkę kluczową, aby ją przesunąć. Kliknij prawym przyciskiem myszy, aby uzyskać więcej opcji.",
-    "note": "Notatka planisty dla tego odcinka. Take jest renderowany z tekstu Motion."
+    "note": "Notatka planisty dla tego odcinka. Take jest renderowany z tekstu Motion.",
+    "editTurn": "Kliknij, aby dodać szybki obrót kamery w tym odcinku"
   },
   "keyframeStatus": {
     "done": "Gotowe",
@@ -224,8 +225,18 @@
     "pan_right": "Panorama w prawo",
     "crane_up": "Kran w górę",
     "crane_down": "Kran w dół",
+    "track_left": "Jazda w lewo obok postaci",
+    "track_right": "Jazda w prawo obok postaci",
     "follow": "Podążanie za postacią w ruchu",
     "static": "Nieruchoma kamera",
     "other": "Inny"
+  },
+  "turn": {
+    "title": "Szybki obrót kamery, od {{from}} do {{to}} s",
+    "label": "Szybko obróć kamerę w tym odcinku",
+    "start": "Zaczyna się po (s)",
+    "length": "Trwa (s)",
+    "help": "Ujęcie trzyma poprzednią klatkę kluczową do początku obrotu, obraca się dokładnie w podanym czasie, a potem trzyma następną. Oba czasy mieszczą się w tym odcinku {{seconds}} s. Opisz obrót prostymi słowami w tekście ruchu, np. „kamera szybko obraca się w prawo”. Widok bez postaci lepiej narysować niż edytować.",
+    "chip": "Obrót {{from}}–{{to}} s"
   }
 }

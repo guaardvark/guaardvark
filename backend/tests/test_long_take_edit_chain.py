@@ -136,3 +136,33 @@ def test_the_first_keyframe_is_never_an_edit(takes, editor):
     k = moved["plan"]["keyframes"]
     assert k[0]["source"] == "render"  # its picture stands on its own in the first slot
     assert k[2]["status"] == "stale"  # the keyframe it was edited from changed
+
+
+def test_a_quick_turn_pins_on_groups_of_four():
+    # The lab's timing: 81 frames at 16 fps, the turn from 1.5 s for 1.25 s.
+    assert long_shot.turn_frames({"start_s": 1.5, "length_s": 1.25}, 80, 16) == (24, 44)
+    # Kept off both keyframes.
+    assert long_shot.turn_frames({"start_s": 0.0, "length_s": 0.1}, 80, 16) == (4, 8)
+    assert long_shot.turn_frames({"start_s": 4.9, "length_s": 0.05}, 80, 16) == (72, 76)
+
+
+def test_a_turn_must_fit_its_stretch():
+    assert long_shot.check_turn(True, 5.0) == long_shot.TURN_DEFAULT
+    assert long_shot.check_turn(None, 5.0) is None
+    assert long_shot.check_turn({"start_s": 2, "length_s": 1}, 5.0) == {"start_s": 2.0, "length_s": 1.0}
+    with pytest.raises(long_shot.LongShotError):
+        long_shot.check_turn({"start_s": 4, "length_s": 2}, 5.0)
+
+
+def test_turn_pins_hold_both_keyframes():
+    plan = {"keyframes": [{"path": "a.png"}, {"path": "b.png"}, {"path": "c.png"}],
+            "segments": [{"index": 0}, {"index": 1, "turn": {"start_s": 1.5, "length_s": 1.25}}]}
+    pins = long_shot.turn_pins(plan, {"frames_per_segment": 81, "fps": 16})
+    assert pins == [{"path": "b.png", "frame": 104}, {"path": "c.png", "frame": 124}]
+
+
+def test_a_track_is_built_from_its_first_keyframe():
+    assert long_shot.keyframe_sources("track_right", 3, "edit") == ["render", "nest", "nest"]
+    plan = {"move": "track_left", "keyframes": [{"source": "render"}, {"source": "nest"}, {"source": "nest"}]}
+    assert long_shot._nest_neighbour(plan, 2) == 1
+    assert long_shot.SHIFT_DIRECTIONS["track_right"] == (1, 0)

@@ -114,7 +114,8 @@
     "editMotion": "Cliquez pour modifier ce qui bouge dans cet intervalle",
     "menu": "Actions d'image clé",
     "hint": "Faites glisser une image clé pour la déplacer. Faites un clic droit sur l'une d'elles pour en savoir plus.",
-    "note": "La note du planificateur pour ce segment. La prise est rendue à partir du texte Motion."
+    "note": "La note du planificateur pour ce segment. La prise est rendue à partir du texte Motion.",
+    "editTurn": "Cliquer pour ajouter une rotation rapide de la caméra dans ce passage"
   },
   "keyframeStatus": {
     "done": "Prêt",
@@ -222,8 +223,18 @@
     "pan_right": "Panoramique à droite",
     "crane_up": "Grue vers le haut",
     "crane_down": "Grue vers le bas",
+    "track_left": "Travelling latéral à gauche avec un personnage",
+    "track_right": "Travelling latéral à droite avec un personnage",
     "follow": "Suivre un personnage en mouvement",
     "static": "Caméra fixe",
     "other": "Autre"
+  },
+  "turn": {
+    "title": "Rotation rapide de la caméra, de {{from}} à {{to}} s",
+    "label": "Tourner la caméra rapidement dans ce passage",
+    "start": "Commence après (s)",
+    "length": "Dure (s)",
+    "help": "Le plan reste sur l'image clé précédente jusqu'au début de la rotation, tourne exactement dans le temps donné, puis reste sur l'image clé suivante. Les deux temps se situent dans ce passage de {{seconds}} s. Décrivez la rotation simplement dans le texte de mouvement, par exemple « la caméra tourne vite vers la droite ». Une vue sans le personnage rend mieux dessinée qu'éditée.",
+    "chip": "Rotation {{from}}–{{to}} s"
   }
 }

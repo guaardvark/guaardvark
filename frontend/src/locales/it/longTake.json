@@ -114,7 +114,8 @@
     "editMotion": "Clicca per modificare ciò che si muove in questo segmento",
     "menu": "Azioni keyframe",
     "hint": "Trascina un keyframe per spostarlo. Clicca con il tasto destro su uno per altre opzioni.",
-    "note": "La nota del planner per questo tratto. Il take è renderizzato dal testo Motion."
+    "note": "La nota del planner per questo tratto. Il take è renderizzato dal testo Motion.",
+    "editTurn": "Clicca per aggiungere una rotazione rapida della camera in questo tratto"
   },
   "keyframeStatus": {
     "done": "Pronto",
@@ -222,8 +223,18 @@
     "pan_right": "Panoramica a destra",
     "crane_up": "Gru verso l'alto",
     "crane_down": "Gru verso il basso",
+    "track_left": "Carrellata a sinistra accanto a un personaggio",
+    "track_right": "Carrellata a destra accanto a un personaggio",
     "follow": "Seguire un personaggio in movimento",
     "static": "Camera ferma",
     "other": "Altro"
+  },
+  "turn": {
+    "title": "Rotazione rapida della camera, da {{from}} a {{to}} s",
+    "label": "Ruota la camera rapidamente in questo tratto",
+    "start": "Inizia dopo (s)",
+    "length": "Dura (s)",
+    "help": "L'inquadratura resta sul fotogramma chiave precedente finché la rotazione non inizia, ruota esattamente nel tempo indicato, poi resta sul successivo. Entrambi i tempi cadono in questo tratto di {{seconds}} s. Descrivi la rotazione con parole semplici nel testo del movimento, come «la camera ruota rapidamente a destra». Una vista senza il personaggio viene meglio disegnata che modificata.",
+    "chip": "Rotazione {{from}}–{{to}} s"
   }
 }
