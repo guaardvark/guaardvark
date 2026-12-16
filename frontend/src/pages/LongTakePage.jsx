@@ -1127,8 +1127,8 @@ const LongTakePage = () => {
 
                 {plan && (
                   <FormControl variant="filled" size="small" fullWidth disabled={locked}>
-                    <InputLabel>{t("longTake.move.label")}</InputLabel>
-                    <Select value={plan.move || "other"} onChange={changeMove}>
+                    <InputLabel id="long-take-move-label">{t("longTake.move.label")}</InputLabel>
+                    <Select labelId="long-take-move-label" value={plan.move || "other"} onChange={changeMove}>
                       {moves.map((m) => (
                         <MenuItem key={m} value={m}>{t(`longTake.move.${m}`, { defaultValue: m })}</MenuItem>
                       ))}
