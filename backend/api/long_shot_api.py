@@ -8,7 +8,8 @@ GET   /api/long-shot                      recent long shots, the length limits w
                                           join setting, the image models and Cast Library members keyframes can render with
 GET   /api/long-shot/<id>                 the project, with file URLs, its render estimate and the running stage's heartbeat
 PATCH /api/long-shot/<id>/plan            edit brief, motion, camera, look, keyframes[], segments[],
-                                          settings.{speed_profile, keyframe_model, subject_ids, nest_zoom, nest_anchor,
+                                          move, settings.{speed_profile, keyframe_model, keyframe_chain ("auto" | "draw" | "edit"),
+                                          subject_ids, nest_zoom, nest_anchor,
                                           shift_step, prompt_schedule, size, and the join settings:
                                           pin_strength, pin_strength_low, pin_soften, pin_grain, detail_sigma,
                                           seam_report, and
@@ -104,12 +105,19 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
         plan = dict(plan)
         plan["motion"] = long_shot._take_motion(p["plan"])
         plan["keyframes"] = [
-            {**k, "url": _url(pid, k.get("path")), "can_nest": long_shot._nest_neighbour(p["plan"], i) is not None}
+            {**k, "url": _url(pid, k.get("path")), "can_nest": long_shot._nest_neighbour(p["plan"], i) is not None,
+             # What an edited keyframe sends the editor, whole, so it can be read before it renders.
+             "edit_instruction": long_shot.edit_instruction(
+                 plan.get("subject") or "", k["change"], k.get("change_kind") or "other", plan.get("look") or "")
+             if k.get("source") == "edit" and k.get("change") else None}
             for i, k in enumerate(plan["keyframes"])
         ]
         plan["segments"] = [{**s, "url": _url(pid, s.get("path"))} for s in plan["segments"]]
         view["plan"] = plan
     settings = p.get("settings") or {}
+    # How this take's keyframes are made now: "edit" or "draw" (keyframe_chain "auto" resolved for its move).
+    view["keyframe_chain_effective"] = long_shot.resolve_chain(
+        settings.get("keyframe_chain"), (p.get("plan") or {}).get("move") or "other") if p.get("plan") else None
     view["lightning_installed"] = _lightning_installed(settings.get("segment_model"))
     # Set when nested keyframes are painted by another model than the one chosen.
     nests = any(k.get("source") == "nest" for k in (p.get("plan") or {}).get("keyframes") or [])
@@ -196,6 +204,12 @@ def list_all():
                     "shift": {"default_steps": long_shot.DEFAULT_SHIFT_STEPS, "min_step": long_shot.SHIFT_STEP_RANGE[0],
                               "max_step": long_shot.SHIFT_STEP_RANGE[1],
                               "moves": sorted(m for m, b in long_shot.KEYFRAME_BUILDERS.items() if b.startswith("shift"))},
+                    # Moves whose keyframes can be edited from the one before (keyframe_chain),
+                    # and whether the editor they need is installed.
+                    "edit": {"moves": sorted(m for m in long_shot.MOVES if not long_shot.KEYFRAME_BUILDERS.get(m)),
+                             "installed": long_shot._edit_installed()},
+                    # Every camera move a take's plan can be set to (PATCH /plan {move}).
+                    "moves": list(long_shot.MOVES),
                     # Aspect ratios a take is offered at, with the video sizes of each ("full", "draft", "quick").
                     "canvases": long_shot.canvases(),
                     # The settings that work on a take's joins: {setting: {min, max, off, whole}}.

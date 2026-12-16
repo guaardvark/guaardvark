@@ -126,7 +126,8 @@
   "source": {
     "file": "Jouw beeld",
     "render": "Genereerd",
-    "nest": "Genereerd rond zijn buurman"
+    "nest": "Genereerd rond zijn buurman",
+    "edit": "Bewerkt vanuit de vorige"
   },
   "menu": {
     "changePicture": "Beeld wijzigen…",
@@ -137,7 +138,8 @@
     "insertAfter": "Keyframe invoegen na…",
     "moveEarlier": "Eerder plaatsen",
     "moveLater": "Later plaatsen",
-    "delete": "Verwijderen…"
+    "delete": "Verwijderen…",
+    "editChange": "Verandering bewerken…"
   },
   "dialogs": {
     "pickPicture": "Kies een afbeelding voor keyframe {{number}}",
@@ -151,7 +153,11 @@
     "insert": "Invoegen",
     "deleteWithFile": "Keyframe {{number}} Verwijderen? Het bijbehorende afbeeldingsbestand wordt van de schijf verwijderd en de take wordt {{seconds}} s lang.",
     "deleteNoFile": "Keyframe {{number}} Verwijderen? De take wordt {{seconds}} s lang.",
-    "deleteConfirm": "Keyframe Verwijderen"
+    "deleteConfirm": "Keyframe Verwijderen",
+    "changeTitle": "Wat er verandert van keyframe {{previous}} naar keyframe {{number}}",
+    "changeLabel": "De ene verandering",
+    "changeNote": "De editor doet één verandering goed: de plek, een houding, wat er vastgehouden wordt of een uitdrukking. Een nieuwe plek moet volledig beschreven worden: wat er weg is en wat er nu is. Naar de editor gestuurd: {{instruction}}",
+    "changeNoteEmpty": "De editor doet één verandering goed: de plek, een houding, wat er vastgehouden wordt of een uitdrukking. Een nieuwe plek moet volledig beschreven worden: wat er weg is en wat er nu is."
   },
   "errors": {
     "list": "Kon de takes niet laden",
@@ -195,5 +201,29 @@
     "quickHelp": "{{width}}×{{height}}: de snelste blik op de beweging. Een take kan worden omgezet naar een grotere grootte en opnieuw worden gerenderd vanaf dezelfde keyframes.",
     "draftHelp": "{{width}}×{{height}}: een snelle blik op de beweging. Een take kan worden omgezet naar een grotere grootte en opnieuw worden gerenderd vanaf dezelfde keyframes.",
     "fullHelp": "{{width}}×{{height}}: de definitieve grootte."
+  },
+  "chain": {
+    "label": "Keyframes",
+    "draw": "Elk tekenen",
+    "edit": "Bewerken vanuit de vorige",
+    "drawHelp": "Elk keyframe wordt getekend vanuit zijn eigen beschrijving, dus een personage kan in elk keyframe anders uitvallen.",
+    "editHelp": "Elk keyframe na het eerste is een bewerking van het vorige, dus het personage blijft hetzelfde. Een bewerking verandert één ding: de plek, een houding, wat er vastgehouden wordt of een uitdrukking.",
+    "missing": "Keyframes bewerken vereist MOSS-Image Edit. Installeer het onder Modellen."
+  },
+  "editCheck": {
+    "ignored": "Plek onveranderd?",
+    "ignoredHelp": "Na {{tries}} pogingen lijkt deze afbeelding nog op het vorige keyframe, dus de editor heeft de verandering van plek misschien genegeerd. Schrijf in de verandering volledig wat er weg is en wat er nu is, en genereer opnieuw."
+  },
+  "move": {
+    "label": "Camerabeweging",
+    "push_in": "Inzoomen",
+    "pull_back": "Terugtrekken",
+    "pan_left": "Pan naar links",
+    "pan_right": "Pan naar rechts",
+    "crane_up": "Kraan omhoog",
+    "crane_down": "Kraan omlaag",
+    "follow": "Een bewegend personage volgen",
+    "static": "Stilstaande camera",
+    "other": "Anders"
   }
 }

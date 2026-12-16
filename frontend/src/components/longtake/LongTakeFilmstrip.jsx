@@ -162,6 +162,11 @@ const LongTakeFilmstrip = ({ keyframes: takeKeyframes, segments: takeSegments, s
                   <Typography variant="caption" noWrap sx={{ opacity: 0.6 }}>
                     {t(`longTake.source.${k.source}`, { defaultValue: "" })}
                   </Typography>
+                  {k.source === "edit" && k.edit_check?.ignored && status === "done" && (
+                    <Tooltip title={t("longTake.editCheck.ignoredHelp", { tries: k.edit_check.tries })}>
+                      <Chip size="small" variant="outlined" color="warning" label={t("longTake.editCheck.ignored")} sx={{ height: 20 }} />
+                    </Tooltip>
+                  )}
                 </Box>
               </Box>
             </Box>

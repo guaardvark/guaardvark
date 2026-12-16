@@ -70,6 +70,9 @@ const POLL_MS = 2500;
 const FALLBACK_LIMITS = { min_s: 4, max_s: 60, segment_s: 5, lengths: [] };
 const FALLBACK_NEST = { default_zoom: 1.63, min_zoom: 1.1, max_zoom: 4, moves: ["pull_back", "push_in"] };
 const FALLBACK_SHIFT = { default_steps: {}, min_step: 0.1, max_step: 0.9, moves: [] };
+// Moves whose keyframes can each be an edit of the one before, and whether the editor is installed.
+const FALLBACK_EDIT = { moves: ["follow", "static", "other"], installed: true };
+const FALLBACK_MOVES = ["push_in", "pull_back", "pan_left", "pan_right", "crane_up", "crane_down", "follow", "static", "other"];
 // Where a nested zoom travels toward, as fractions of the frame across and down.
 const ANCHORS = [
   ["topLeft", 0.25, 0.25], ["top", 0.5, 0.25], ["topRight", 0.75, 0.25],
@@ -209,6 +212,8 @@ const LongTakePage = () => {
   const [limits, setLimits] = useState(FALLBACK_LIMITS);
   const [nest, setNest] = useState(FALLBACK_NEST);
   const [shift, setShift] = useState(FALLBACK_SHIFT);
+  const [editInfo, setEditInfo] = useState(FALLBACK_EDIT);
+  const [moves, setMoves] = useState(FALLBACK_MOVES);
   // Ranges of the settings that work on a take's joins; none until the backend lists them.
   const [joins, setJoins] = useState({});
   // Aspect ratios a take is offered at; the choice shows once there is more than one.
@@ -275,6 +280,8 @@ const LongTakePage = () => {
       if (data.limits) setLimits(data.limits);
       if (data.nest) setNest(data.nest);
       if (data.shift) setShift(data.shift);
+      if (data.edit) setEditInfo(data.edit);
+      if (Array.isArray(data.moves)) setMoves(data.moves);
       if (data.joins) setJoins(data.joins);
       if (data.canvases) setCanvases(data.canvases);
       if (typeof data.lightning_installed === "boolean") setLightningInstalled(data.lightning_installed);
@@ -440,6 +447,17 @@ const LongTakePage = () => {
     }
     apply(() => patchLongTakePlan(take.id, { settings: { nest_zoom: zoomNumber } }));
   };
+  // A static or other move draws each keyframe, or edits each one from the keyframe before it.
+  const chainable = Boolean(plan && editInfo.moves.includes(plan.move));
+  // What the take does now ("auto" resolved for its move by the backend).
+  const chain = take?.keyframe_chain_effective || "draw";
+  const changeChain = (_, value) => {
+    if (value && value !== chain && take && !locked) apply(() => patchLongTakePlan(take.id, { settings: { keyframe_chain: value } }));
+  };
+  const changeMove = (e) => {
+    const value = e.target.value;
+    if (value && value !== plan?.move && take && !locked) apply(() => patchLongTakePlan(take.id, { move: value }));
+  };
   // Pans and cranes travel a share of the frame between keyframes.
   const shifts = Boolean(plan && shift.moves.includes(plan.move));
   const stepNumber = Number(stepDraft);
@@ -522,7 +540,8 @@ const LongTakePage = () => {
     apply(async () => {
       // A supplied picture is skipped by the keyframes stage until its source says to make one.
       if (k.source === "file") {
-        await patchLongTakePlan(take.id, { keyframes: [{ index: k.index, source: k.can_nest ? "nest" : "render" }] });
+        const source = k.can_nest ? "nest" : chainable && chain === "edit" && k.index > 0 ? "edit" : "render";
+        await patchLongTakePlan(take.id, { keyframes: [{ index: k.index, source }] });
       }
       return makeLongTakeKeyframes(take.id, [k.index]);
     });
@@ -566,6 +585,22 @@ const LongTakePage = () => {
             submitLabel: t("longTake.dialogs.save"),
           }),
       },
+      ...(k.source === "edit"
+        ? [{
+          label: t("longTake.menu.editChange"),
+          disabled: locked,
+          onClick: () =>
+            setTextDialog({
+              kind: "change",
+              index: k.index,
+              value: k.change || "",
+              title: t("longTake.dialogs.changeTitle", { number: k.index + 1, previous: k.index }),
+              label: t("longTake.dialogs.changeLabel"),
+              note: k.edit_instruction ? t("longTake.dialogs.changeNote", { instruction: k.edit_instruction }) : t("longTake.dialogs.changeNoteEmpty"),
+              submitLabel: t("longTake.dialogs.save"),
+            }),
+        }]
+        : []),
       {
         label: k.source === "file" ? t("longTake.menu.generate") : t("longTake.menu.regenerate"),
         disabled: locked || !(k.frame || "").trim(),
@@ -608,6 +643,7 @@ const LongTakePage = () => {
     const d = textDialog;
     setTextDialog(null);
     if (d.kind === "frame") await apply(() => patchLongTakePlan(take.id, { keyframes: [{ index: d.index, frame: text }] }));
+    else if (d.kind === "change") await apply(() => patchLongTakePlan(take.id, { keyframes: [{ index: d.index, change: text }] }));
     else if (d.kind === "motion") await apply(() => patchLongTakePlan(take.id, { segments: [{ index: d.index, motion: text }] }));
     else await apply(() => insertLongTakeKeyframe(take.id, { at: d.at, frame: text }));
   };
@@ -1018,6 +1054,37 @@ const LongTakePage = () => {
                         )}
                       </Select>
                     </FormControl>
+                  </Box>
+                )}
+
+                {plan && (
+                  <FormControl variant="filled" size="small" fullWidth disabled={locked}>
+                    <InputLabel>{t("longTake.move.label")}</InputLabel>
+                    <Select value={plan.move || "other"} onChange={changeMove}>
+                      {moves.map((m) => (
+                        <MenuItem key={m} value={m}>{t(`longTake.move.${m}`, { defaultValue: m })}</MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                )}
+
+                {chainable && (
+                  <Box>
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+                      <Typography variant="caption" sx={{ fontWeight: "bold" }}>{t("longTake.chain.label")}</Typography>
+                      <ToggleButtonGroup size="small" exclusive value={chain} onChange={changeChain} disabled={locked}>
+                        <ToggleButton value="draw" sx={{ py: 0.25, textTransform: "none" }}>{t("longTake.chain.draw")}</ToggleButton>
+                        <ToggleButton value="edit" sx={{ py: 0.25, textTransform: "none" }}>{t("longTake.chain.edit")}</ToggleButton>
+                      </ToggleButtonGroup>
+                    </Box>
+                    <Typography variant="caption" sx={{ display: "block", mt: 0.5, opacity: 0.7 }}>
+                      {t(chain === "edit" ? "longTake.chain.editHelp" : "longTake.chain.drawHelp")}
+                    </Typography>
+                    {chain === "edit" && !editInfo.installed && (
+                      <Typography variant="caption" color="warning.main" sx={{ display: "block", mt: 0.5 }}>
+                        {t("longTake.chain.missing")}
+                      </Typography>
+                    )}
                   </Box>
                 )}
 

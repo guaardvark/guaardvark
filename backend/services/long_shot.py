@@ -64,12 +64,34 @@ NEST_MODEL = "moss-image"
 # view (10 s pan and crane, 832x480, 2026-12-09: one world from end to end).
 # Static and other moves render keyframes independently until a builder for
 # them is measured.
-MOVES = ("push_in", "pull_back", "pan_left", "pan_right", "crane_up", "crane_down", "static", "other")
+MOVES = ("push_in", "pull_back", "pan_left", "pan_right", "crane_up", "crane_down", "follow", "static", "other")
 KEYFRAME_BUILDERS = {
     "push_in": "nest_from_last", "pull_back": "nest_from_first",
     "pan_left": "shift_from_first", "pan_right": "shift_from_first",
     "crane_up": "shift_from_first", "crane_down": "shift_from_first",
 }
+# How the keyframes of a move with no builder (static, other) are made:
+# "draw" renders each one from its own words; "edit" makes each one a
+# MOSS-Image Edit of the keyframe before it. Measured 2026-12-15 with a cartoon
+# duck walking toward a camera through three rooms (640x352, Lightning): drawn
+# keyframes gave a different duck every 5 s; edited ones gave the same duck in
+# all three rooms.
+KEYFRAME_CHAINS = ("auto", "draw", "edit")
+# "auto" edits the keyframes of a follow, where the character must stay the
+# same from place to place, when MOSS-Image Edit is installed, and draws the
+# keyframes of static and other moves as before the edits existed.
+# Keyframes made from the keyframe before them: nested (zoom, pan, crane) or edited.
+BUILT_SOURCES = ("nest", "edit")
+EDIT_KINDS = ("place", "pose", "object", "expression", "other")
+# An edit asked to change the place that comes back this close to its source
+# (mean gray difference, 0-255, both pictures 128 px wide) was ignored; it is
+# made again on another seed, up to EDIT_TRIES times. Measured on the same
+# tests: two ignored room changes 6.9 and 8.4, five real ones 52-67. A changed
+# pose or held object moves too little of the frame to judge this way (7-16),
+# so those edits are not checked.
+EDIT_PLACE_MIN_DIFFERENCE = 25.0
+EDIT_TRIES = 3
+
 # Scale between neighbouring nested keyframes: 1.63 per 5 s took the measured
 # push from a forest to a close-up of the tree's faces in six steps
 # (2026-12-04). It is the only rate that has been rendered.
@@ -305,8 +327,13 @@ Rules:
 - Between neighbouring keyframes the change must be modest: what the camera move covers in the
   segment's seconds, plus small action. Big reveals are spread across several keyframes.
 - Pick the camera move in "move", one of: push_in (the camera travels toward one point, which stays near
-  the middle of the frame), pull_back (the opposite), pan_left, pan_right, crane_up, crane_down, static,
-  other. For push_in, the last keyframe is the destination: describe it with the most care.
+  the middle of the frame), pull_back (the opposite), pan_left, pan_right, crane_up, crane_down, follow, static, other.
+  push_in and pull_back are for a camera that travels toward or away from something that stays where it is.
+  follow is for a camera that travels WITH a character who goes somewhere: it backs away in front of the
+  character or trails behind it while the places around them change (a walk from room to room, a run down a
+  street). Whenever the character itself walks, runs, flies or drives from one place to another, the move is
+  follow, even if the camera "backs away" or "pulls back" in front of it. For push_in, the last keyframe is
+  the destination: describe it with the most care.
 - Each segment gets "motion": what moves during that segment, camera first, in the present tense,
   one or two sentences (for example "The camera keeps gliding forward through the fog; the
   branches sway slightly and one face slowly opens its eyes."). Use the same camera wording in
@@ -406,9 +433,31 @@ def _continuity_pass(chat_model: str, data: Dict[str, Any], layout: Dict[str, An
     return fixed
 
 
-def keyframe_sources(move: str, count: int) -> List[str]:
+def _edit_installed() -> bool:
+    try:
+        from backend.services.comfyui_image_generator import ComfyUIImageGenerator
+        return ComfyUIImageGenerator().moss_edit_installed()
+    except Exception as e:  # noqa: BLE001 — not known to be installed
+        logger.debug("long shot: MOSS-Image Edit check failed: %s", e)
+        return False
+
+
+def resolve_chain(setting: Optional[str], move: str) -> str:
+    """How a move's keyframes are made from the take's keyframe_chain setting:
+    "edit" or "draw". A move with a builder ignores it."""
+    if KEYFRAME_BUILDERS.get(move):
+        return "draw"
+    setting = setting or "auto"
+    if setting == "auto":
+        return "edit" if move == "follow" and _edit_installed() else "draw"
+    return setting
+
+
+def keyframe_sources(move: str, count: int, chain: str = "draw") -> List[str]:
     """How each keyframe of a move is made: render (a still of its own),
-    nest (built from its neighbour toward the anchor) or file (supplied)."""
+    nest (built from its neighbour toward the anchor), edit (an edit of the
+    keyframe before it, for a move with no builder when ``chain`` is "edit")
+    or file (supplied)."""
     builder = KEYFRAME_BUILDERS.get(move)
     if builder == "nest_from_last":
         return ["nest"] * (count - 1) + ["render"]
@@ -416,12 +465,14 @@ def keyframe_sources(move: str, count: int) -> List[str]:
         return ["render"] + ["nest"] * (count - 1)
     if builder == "shift_from_first":
         return ["render"] + ["nest"] * (count - 1)
+    if chain == "edit":
+        return ["render"] + ["edit"] * (count - 1)
     return ["render"] * count
 
 
 def choreograph(brief: str, layout: Dict[str, Any], *, style: Optional[str] = None,
                 start_caption: Optional[str] = None, end_caption: Optional[str] = None,
-                model: Optional[str] = None) -> Dict[str, Any]:
+                model: Optional[str] = None, chain: str = "draw") -> Dict[str, Any]:
     """Ask a local chat model for the shot plan; one corrective retry, then an honest error."""
     from backend.services.music_video_director import _director_candidates
     chat_model = _director_candidates(model)[0]
@@ -452,7 +503,7 @@ def choreograph(brief: str, layout: Dict[str, Any], *, style: Optional[str] = No
     times = [round(i * layout["segment_s"], 2) for i in range(layout["keyframes"])]
     move = str(data.get("move") or "other").strip().lower()
     move = move if move in MOVES else "other"
-    sources = keyframe_sources(move, layout["keyframes"])
+    sources = keyframe_sources(move, layout["keyframes"], resolve_chain(chain, move))
     return {
         "chat_model": chat_model,
         "continuity_reviewed": reviewed is not None,
@@ -489,6 +540,10 @@ def default_settings() -> Dict[str, Any]:
         "height": DEFAULT_CANVAS[1],
         "interpolation_multiplier": 2,
         "keyframe_model": KEYFRAME_MODEL,
+        # KEYFRAME_CHAINS: for a follow, static or other move, draw each
+        # keyframe, or edit each one from the keyframe before it; "auto"
+        # edits a follow's (resolve_chain).
+        "keyframe_chain": "auto",
         # Cast Library members whose LoRAs render the keyframes; each needs a
         # LoRA for keyframe_model (check_keyframe_choice).
         "subject_ids": [],
@@ -866,6 +921,8 @@ def create(brief: str, duration_s: float, *, style: Optional[str] = None,
         s["shift_step"] = _shift_step(s["shift_step"])
     if s["prompt_schedule"] not in PROMPT_SCHEDULES:
         raise LongShotError(f"prompt_schedule is one of {', '.join(PROMPT_SCHEDULES)}")
+    if s["keyframe_chain"] not in KEYFRAME_CHAINS:
+        raise LongShotError(f"keyframe_chain is one of {', '.join(KEYFRAME_CHAINS)}")
     _store_join_settings(s, {k: s[k] for k in (*JOIN_SETTINGS, "seam_report")})
     if s["keyframe_model"] != KEYFRAME_MODEL or s["subject_ids"]:
         check_keyframe_choice(s["keyframe_model"], s["subject_ids"])
@@ -1153,7 +1210,7 @@ def _run_plan(p: Dict[str, Any]) -> Dict[str, Any]:
             p["end_image"] = last["path"] if last.get("source") == "file" and last.get("path") else None
         caption = _caption(p["start_image"]) if p.get("start_image") else None
         end_caption = _caption(p["end_image"]) if p.get("end_image") else None
-        plan = choreograph(p["brief"], p["layout"], style=p.get("style"), start_caption=caption,
+        plan = choreograph(p["brief"], p["layout"], style=p.get("style"), chain=_chain(p), start_caption=caption,
                            end_caption=end_caption)
         notes = []
         if p.get("start_image"):
@@ -1173,8 +1230,18 @@ def _run_plan(p: Dict[str, Any]) -> Dict[str, Any]:
                              f"{plan['move'].replace('_', ' ')} is built forward from its opening, so the last "
                              "stretch may not join it cleanly.")
         if not KEYFRAME_BUILDERS.get(plan["move"]):
-            notes.append(f"A {plan['move'].replace('_', ' ')} has no keyframe builder yet: each keyframe is "
-                         "rendered on its own, so the world may differ between them.")
+            if any(k["source"] == "edit" for k in plan["keyframes"]):
+                fill_edit_changes(plan)
+                notes.append("Each keyframe after the first is an edit of the one before it, so the subject stays "
+                             "the same. An edit changes one thing; read each keyframe's change before rendering.")
+            elif plan["move"] == "follow" and _chain(p) == "auto":
+                notes.append("A follow keeps its character the same by editing each keyframe from the one before, "
+                             "which needs MOSS-Image Edit. It is not installed, so each keyframe is drawn on its "
+                             "own and the character may differ between them; install it under Models.")
+            else:
+                notes.append(f"A {plan['move'].replace('_', ' ')} has no keyframe builder yet: each keyframe is "
+                             "rendered on its own, so the world and the subject may differ between them. Editing "
+                             "each keyframe from the one before keeps them the same.")
         plan["notes"] = notes
         plan["motion"] = _take_motion(plan)
         p["plan"] = plan
@@ -1248,10 +1315,35 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
         # Every keyframe the keyframe model draws is drawn again; supplied
         # pictures and nested ones (painted around their neighbour) are not its.
         for i, k in enumerate(plan["keyframes"]):
-            if k["source"] not in ("file", "nest"):
+            if k["source"] not in ("file", *BUILT_SOURCES):
                 if k["status"] == "done":
                     k["status"] = "stale"
                 stale_kf.add(i)
+    move_asked = str(patch.get("move") or "").strip().lower()
+    chain_asked = asked.get("keyframe_chain")
+    if chain_asked is not None and chain_asked not in KEYFRAME_CHAINS:
+        raise LongShotError(f"keyframe_chain is one of {', '.join(KEYFRAME_CHAINS)}")
+    if move_asked and move_asked not in MOVES:
+        raise LongShotError(f"move is one of {', '.join(MOVES)}")
+    if (move_asked and move_asked != plan.get("move")) or (chain_asked and chain_asked != _chain(p)):
+        # Each keyframe that is not a supplied picture is made the way the
+        # move and the setting now say; one made another way is made again.
+        old_move = plan.get("move") or "other"
+        if chain_asked:
+            p["settings"]["keyframe_chain"] = chain_asked
+        plan["move"] = move_asked or old_move
+        sources = keyframe_sources(plan["move"], len(plan["keyframes"]), resolve_chain(_chain(p), plan["move"]))
+        for i, k in enumerate(plan["keyframes"]):
+            if k["source"] == "file":
+                continue
+            # A nested keyframe follows the move's direction, so any new move remakes it.
+            if k["source"] != sources[i] or (plan["move"] != old_move and sources[i] == "nest"):
+                k["source"] = sources[i]
+                if k["status"] == "done":
+                    k["status"] = "stale"
+                stale_kf.add(i)
+        if plan["move"] != old_move:
+            stale_seg.update(range(len(plan["segments"])))
     if "nest_zoom" in asked or "nest_anchor" in asked:
         zoom = _nest_zoom(asked["nest_zoom"]) if "nest_zoom" in asked else p["settings"].get("nest_zoom")
         anchor = _nest_anchor(asked["nest_anchor"]) if "nest_anchor" in asked else p["settings"].get("nest_anchor")
@@ -1305,11 +1397,20 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
         if not 0 <= i < len(plan["keyframes"]):
             raise LongShotError(f"no keyframe {i}")
         k = plan["keyframes"][i]
-        if isinstance(row.get("frame"), str):
+        if isinstance(row.get("frame"), str) and row["frame"].strip() != k.get("frame"):
             k["frame"] = row["frame"].strip()
-        if row.get("source") in ("nest", "render", "file"):
+            # An edit's change is written from the frame text; a new text
+            # gets a new change unless one is given with it.
+            k.pop("change", None)
+        if isinstance(row.get("change"), str):
+            k["change"] = row["change"].strip() or None
+            if row.get("change_kind") in EDIT_KINDS:
+                k["change_kind"] = row["change_kind"]
+        if row.get("source") in ("nest", "render", "file", "edit"):
             if row["source"] == "nest" and _nest_neighbour(plan, i) is None:
                 raise LongShotError(f"keyframe {i} has no neighbour to nest from")
+            if row["source"] == "edit" and i == 0:
+                raise LongShotError("the first keyframe has no keyframe before it to edit")
             k["source"] = row["source"]
         if row.get("path"):
             src = Path(row["path"])
@@ -1342,7 +1443,7 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
     while changed:
         changed = False
         for j, k in enumerate(plan["keyframes"]):
-            if j not in stale_kf and k["source"] == "nest" and _nest_neighbour(plan, j) in stale_kf:
+            if j not in stale_kf and k["source"] in BUILT_SOURCES and _built_from(plan, j) in stale_kf:
                 if k["status"] == "done":
                     k["status"] = "stale"
                 stale_kf.add(j)
@@ -1445,6 +1546,7 @@ def edit_keyframes(project_id: str, *, order: Optional[List[int]] = None, insert
     layout = layout_for_segments(len(row) - 1, model)
 
     old_neighbour = {j: _nest_neighbour(plan, j) for j in range(n)}
+    chain_edit = resolve_chain(_chain(p), plan.get("move") or "other") == "edit"
     keyframes = []
     for j in row:
         if j is not None:
@@ -1485,10 +1587,22 @@ def edit_keyframes(project_id: str, *, order: Optional[List[int]] = None, insert
         j = row[pos]
         neighbour = _nest_neighbour(plan, pos)
         if j is None:
-            # A generated keyframe nests where the move does.
+            # A generated keyframe nests where the move does, and is an edit
+            # of the one before it in a take whose keyframes are edited.
             if k["source"] != "file" and neighbour is not None:
                 k["source"] = "nest"
+            elif k["source"] != "file" and chain_edit and pos > 0:
+                k["source"] = "edit"
             stale.add(pos)
+        elif k["source"] == "edit":
+            if pos == 0:
+                # The first keyframe has nothing to be edited from: its
+                # picture stands on its own.
+                k["source"] = "render"
+                if k["status"] == "stale" and k.get("path"):
+                    k["status"] = "done"
+            elif row[pos - 1] is None or row[pos - 1] != j - 1:
+                stale.add(pos)
         elif k["source"] == "nest":
             if neighbour is None:
                 # It now sits in the anchor slot, which has nothing to nest
@@ -1502,12 +1616,12 @@ def edit_keyframes(project_id: str, *, order: Optional[List[int]] = None, insert
     while changed:
         changed = False
         for pos, k in enumerate(keyframes):
-            if pos not in stale and k["source"] == "nest" and _nest_neighbour(plan, pos) in stale:
+            if pos not in stale and k["source"] in BUILT_SOURCES and _built_from(plan, pos) in stale:
                 stale.add(pos)
                 changed = True
     for pos in stale:
         k = keyframes[pos]
-        if k["source"] == "nest" and k["status"] == "done":
+        if k["source"] in BUILT_SOURCES and k["status"] == "done":
             k["status"] = "stale"
         for i in (pos - 1, pos):
             if 0 <= i < len(segments) and segments[i]["status"] == "done":
@@ -1686,6 +1800,177 @@ def _nest_still(p: Dict[str, Any], inner_path: str, prompt: str, out: str, seed:
                                timeout=900, gpu_wait={"wait_s": 900})
 
 
+def _chain(p: Dict[str, Any]) -> str:
+    return (p.get("settings") or {}).get("keyframe_chain") or "draw"
+
+
+def _built_from(plan: Dict[str, Any], i: int) -> Optional[int]:
+    """The keyframe keyframe ``i`` is made from (nested or edited), or None."""
+    source = plan["keyframes"][i].get("source")
+    if source == "edit":
+        return i - 1 if i > 0 else None
+    if source == "nest":
+        return _nest_neighbour(plan, i)
+    return None
+
+
+# ── edited keyframes ─────────────────────────────────────────────────────
+#
+# The chat model writes what changes between neighbouring keyframes; code
+# writes the rest of each edit instruction: keep the subject as it is, and say
+# the style and the light, without which MOSS-Image Edit turned a clay duck
+# into a photograph (2026-12-15).
+
+EDIT_CHANGES_SYSTEM = """You turn the keyframes of ONE continuous shot into picture edits. Keyframe 0 is drawn
+first. Every later keyframe is made by EDITING the keyframe before it with an image editor, so the main
+subject stays exactly the same character from start to end.
+
+How the editor behaves (measured, follow it):
+- It makes ONE change well: the place around the subject, OR the subject's pose, OR what it holds, OR its
+  expression. Ask for two and one of them is ignored.
+- It cannot move the camera, and it keeps the subject where it is in the frame.
+- A change of place must be said completely, or the editor returns the same place: say what is gone and
+  what is there now ("The hallway is gone; behind the duck are wooden kitchen cabinets, a stove and a
+  window with snow outside.").
+
+For each keyframe after the first, compare it with the keyframe before it and write the one change that
+turns the earlier picture into the later one. If nothing needs to change, write a small change of pose.
+
+Answer with JSON only:
+{"subject": "the main character or thing that must stay the same, as a short phrase such as 'the white
+cartoon duck with a red scarf'; empty when the shot has none",
+ "edits": [{"keyframe": 1, "kind": "place" or "pose" or "object" or "expression" or "other",
+            "change": "one or two sentences: the change, for the editor"}]}"""
+
+
+def fill_edit_changes(plan: Dict[str, Any], model: Optional[str] = None) -> Dict[str, Any]:
+    """Write the change of every edited keyframe that has none, and the
+    subject the edits keep, with the chat model. A keyframe the answer leaves
+    out is given its own frame text as the change."""
+    todo = [k for k in plan["keyframes"] if k.get("source") == "edit" and not k.get("change")]
+    if not todo:
+        return plan
+    from backend.services.music_video_director import _director_candidates
+    chat_model = _director_candidates(model)[0]
+    user = json.dumps({"look": plan.get("look") or "", "camera": plan.get("camera") or "",
+                       "keyframes": [{"keyframe": k["index"], "frame": k["frame"]} for k in plan["keyframes"]]},
+                      indent=1)
+    try:
+        data = json.loads(_chat_json(chat_model, EDIT_CHANGES_SYSTEM, user))
+    except (ValueError, LongShotError) as e:
+        logger.info("long shot: edit changes not written by %s: %s", chat_model, e)
+        data = {}
+    data = data if isinstance(data, dict) else {}
+    if not plan.get("subject") and isinstance(data.get("subject"), str):
+        plan["subject"] = data["subject"].strip()[:200]
+    written = {}
+    for row in data.get("edits") or []:
+        if isinstance(row, dict) and str(row.get("change") or "").strip():
+            try:
+                written[int(row.get("keyframe"))] = row
+            except (TypeError, ValueError):
+                continue
+    for k in todo:
+        row = written.get(k["index"])
+        if row:
+            k["change"] = " ".join(str(row["change"]).split())
+            kind = str(row.get("kind") or "other").strip().lower()
+            k["change_kind"] = kind if kind in EDIT_KINDS else "other"
+        else:
+            k["change"] = f"Change the picture so that it shows: {k['frame']}"
+            k["change_kind"] = "other"
+    return plan
+
+
+_PHOTOGRAPHIC = re.compile(r"\b(photo\w*|realistic|photoreal\w*|live[- ]action|film still|footage|documentary)\b", re.I)
+
+
+def edit_instruction(subject: str, change: str, kind: str, look: str) -> str:
+    """The whole instruction for one edited keyframe: keep the subject, make
+    the change, keep the style and the light."""
+    subject = " ".join((subject or "").split()).rstrip(".")
+    if subject:
+        pose = "" if kind == "pose" else "the same pose and "
+        keep = (f"Keep {subject} exactly as it is: the same character, the same size, {pose}the same place in "
+                "the frame, the same camera height. ")
+    else:
+        keep = "Keep everything the change does not name exactly as it is, at the same camera height. "
+    look = " ".join((look or "").split()).rstrip(".")
+    style = f" Everything stays in the same style as the picture{': ' + look if look else ''}, lit by the same light"
+    style += "." if _PHOTOGRAPHIC.search(look) else "; not a photograph."
+    return keep + " ".join((change or "").split()).rstrip() + style
+
+
+def picture_difference(a: str, b: str, width: int = 128) -> float:
+    """Mean gray difference (0-255) between two pictures, both scaled to ``width``."""
+    from PIL import Image, ImageChops, ImageStat
+    pa, pb = Image.open(a).convert("L"), Image.open(b).convert("L")
+    h = max(1, int(round(width * pa.height / pa.width)))
+    return float(ImageStat.Stat(ImageChops.difference(pa.resize((width, h)), pb.resize((width, h)))).mean[0])
+
+
+def _fit_to(path: str, size: tuple) -> None:
+    """Crop ``path`` to the shape of ``size`` around its middle and scale it to ``size``."""
+    from PIL import Image
+    im = Image.open(path).convert("RGB")
+    w, h = im.size
+    tw, th = size
+    if (w, h) == (tw, th):
+        return
+    if abs(w / h - tw / th) > 0.01:
+        if w / h > tw / th:
+            nw = int(round(h * tw / th))
+            im = im.crop(((w - nw) // 2, 0, (w - nw) // 2 + nw, h))
+        else:
+            nh = int(round(w * th / tw))
+            im = im.crop((0, (h - nh) // 2, w, (h - nh) // 2 + nh))
+    im.resize((tw, th), Image.LANCZOS).save(path)
+
+
+def _edit_still(p: Dict[str, Any], src_path: str, k: Dict[str, Any], plan: Dict[str, Any], out: str,
+                seed: int) -> tuple:
+    """Keyframe ``k`` as a MOSS-Image Edit of ``src_path``, at that picture's
+    size. A change of place that comes back too close to its source is made
+    again on another seed; the most changed try is kept. Returns the path and
+    what the check found."""
+    from PIL import Image
+    from backend.services.comfyui_image_generator import ComfyUIImageGenerator
+    gen = ComfyUIImageGenerator()
+    if not gen.moss_edit_installed():
+        raise LongShotError("edited keyframes are made by MOSS-Image Edit, which is not installed. Install it "
+                            "under Models, or set the take to draw each keyframe.")
+    kind = k.get("change_kind") or "other"
+    instruction = edit_instruction(plan.get("subject") or "", k.get("change") or k["frame"], kind,
+                                   plan.get("look") or "")
+    size = Image.open(src_path).size
+    tries = EDIT_TRIES if kind == "place" else 1
+    best = None
+    base = Path(out).with_suffix("")
+    for attempt in range(tries):
+        if not _owns(p):
+            raise LongShotStopped("stopped")
+        path = f"{base}_try{attempt}.png"
+        gen.edit_image_moss(image_path=src_path, instruction=instruction, output_path=path,
+                            seed=seed + attempt * 7919, gpu_wait={"wait_s": 900})
+        _fit_to(path, size)
+        diff = picture_difference(src_path, path)
+        if best is None or diff > best[1]:
+            if best is not None:
+                Path(best[0]).unlink(missing_ok=True)
+            best = (path, diff)
+        else:
+            Path(path).unlink(missing_ok=True)
+        if kind != "place" or diff >= EDIT_PLACE_MIN_DIFFERENCE:
+            break
+    shutil.move(best[0], out)
+    ignored = kind == "place" and best[1] < EDIT_PLACE_MIN_DIFFERENCE
+    if ignored:
+        logger.info("long shot %s: keyframe %s edit still close to its source after %d tries (%.1f)",
+                    p["id"], k["index"], attempt + 1, best[1])
+    return out, {"kind": kind, "difference": round(best[1], 1), "tries": attempt + 1, "ignored": ignored,
+                 "instruction": instruction}
+
+
 def _keyframe_order(plan: Dict[str, Any]) -> List[int]:
     """Anchors first, then each nested keyframe after the one it is built from."""
     n = len(plan["keyframes"])
@@ -1710,6 +1995,12 @@ def _run_keyframes(p: Dict[str, Any], only: Optional[List[int]]) -> Dict[str, An
     kdir = project_dir(project_id) / "keyframes"
     want = set(only) if only else None
     try:
+        # Edits whose change is not written yet are written now, before the
+        # stills take the card from the chat model.
+        if any(k["source"] == "edit" and not k.get("change") for k in plan["keyframes"]):
+            _set_phase(project_id, "writing the edits")
+            fill_edit_changes(plan)
+            _checkpoint(p)
         for i in _keyframe_order(plan):
             k = plan["keyframes"][i]
             if k["source"] == "file":
@@ -1728,12 +2019,16 @@ def _run_keyframes(p: Dict[str, Any], only: Optional[List[int]]) -> Dict[str, An
             seed = int(p["settings"]["seed"]) + 1000 + i
             started = time.time()
             try:
-                if k["source"] == "nest":
-                    j = _nest_neighbour(plan, i)
+                if k["source"] in BUILT_SOURCES:
+                    j = _built_from(plan, i)
                     src = plan["keyframes"][j] if j is not None else None
                     if not src or src["status"] != "done" or not src.get("path"):
                         raise LongShotError(f"keyframe {j} is needed before keyframe {i}")
-                    path = _nest_still(p, src["path"], _keyframe_prompt(plan, k), out, seed)
+                    if k["source"] == "edit":
+                        path, check = _edit_still(p, src["path"], k, plan, out, seed)
+                        k["edit_check"] = check
+                    else:
+                        path = _nest_still(p, src["path"], _keyframe_prompt(plan, k), out, seed)
                 else:
                     path = _render_still(p, _keyframe_prompt(plan, k), out, seed)
                 k.update(path=path, status="done", render_s=round(time.time() - started, 1))
@@ -1748,7 +2043,7 @@ def _run_keyframes(p: Dict[str, Any], only: Optional[List[int]]) -> Dict[str, An
             # So was a keyframe nested from it; it is remade later in this run
             # unless ``only`` leaves it out.
             for j, other in enumerate(plan["keyframes"]):
-                if other["source"] == "nest" and other["status"] == "done" and _nest_neighbour(plan, j) == i:
+                if other["source"] in BUILT_SOURCES and other["status"] == "done" and _built_from(plan, j) == i:
                     other["status"] = "stale"
             _checkpoint(p)
         _end(p, status="keyframes_ready")

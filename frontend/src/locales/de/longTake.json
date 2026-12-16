@@ -126,7 +126,8 @@
   "source": {
     "file": "Dein Bild",
     "render": "Generiert",
-    "nest": "Um seinen Nachbarn herum generiert"
+    "nest": "Um seinen Nachbarn herum generiert",
+    "edit": "Aus dem vorherigen bearbeitet"
   },
   "menu": {
     "changePicture": "Bild ändern…",
@@ -137,7 +138,8 @@
     "insertAfter": "Keyframe danach einfügen…",
     "moveEarlier": "Früher verschieben",
     "moveLater": "Später verschieben",
-    "delete": "Löschen…"
+    "delete": "Löschen…",
+    "editChange": "Änderung bearbeiten…"
   },
   "dialogs": {
     "pickPicture": "Wähle ein Bild für Keyframe {{number}}",
@@ -151,7 +153,11 @@
     "insert": "Einfügen",
     "deleteWithFile": "Keyframe {{number}} Löschen? Die Bilddatei wird von der Festplatte gelöscht und der Take wird {{seconds}} s lang.",
     "deleteNoFile": "Keyframe {{number}} Löschen? Der Take wird {{seconds}} s lang.",
-    "deleteConfirm": "Keyframe Löschen"
+    "deleteConfirm": "Keyframe Löschen",
+    "changeTitle": "Was sich von Keyframe {{previous}} zu Keyframe {{number}} ändert",
+    "changeLabel": "Die eine Änderung",
+    "changeNote": "Der Editor macht eine Änderung gut: den Ort, eine Haltung, was gehalten wird, oder einen Gesichtsausdruck. Ein neuer Ort muss vollständig beschrieben werden: was verschwindet und was jetzt da ist. An den Editor gesendet: {{instruction}}",
+    "changeNoteEmpty": "Der Editor macht eine Änderung gut: den Ort, eine Haltung, was gehalten wird, oder einen Gesichtsausdruck. Ein neuer Ort muss vollständig beschrieben werden: was verschwindet und was jetzt da ist."
   },
   "errors": {
     "list": "Die Takes konnten nicht geladen werden",
@@ -195,5 +201,29 @@
     "quickHelp": "{{width}}×{{height}}: der schnellste Blick auf die Bewegung. Ein Take kann auf eine größere Größe umgestellt und von denselben Keyframes erneut gerendert werden.",
     "draftHelp": "{{width}}×{{height}}: ein schneller Blick auf die Bewegung. Ein Take kann auf eine größere Größe umgestellt und von denselben Keyframes erneut gerendert werden.",
     "fullHelp": "{{width}}×{{height}}: die finale Größe."
+  },
+  "chain": {
+    "label": "Keyframes",
+    "draw": "Jeden zeichnen",
+    "edit": "Aus dem vorherigen bearbeiten",
+    "drawHelp": "Jeder Keyframe wird aus seiner eigenen Beschreibung gezeichnet, daher kann eine Figur in jedem anders aussehen.",
+    "editHelp": "Jeder Keyframe nach dem ersten ist eine Bearbeitung des vorherigen, daher bleibt die Figur dieselbe. Eine Bearbeitung ändert eine Sache: den Ort, eine Haltung, was gehalten wird, oder einen Gesichtsausdruck.",
+    "missing": "Zum Bearbeiten von Keyframes wird MOSS-Image Edit benötigt. Installiere es unter Modelle."
+  },
+  "editCheck": {
+    "ignored": "Ort unverändert?",
+    "ignoredHelp": "Nach {{tries}} Versuchen sieht dieses Bild noch wie der vorherige Keyframe aus; der Editor hat den Ortswechsel vielleicht ignoriert. Beschreibe in der Änderung vollständig, was verschwindet und was jetzt da ist, und generiere neu."
+  },
+  "move": {
+    "label": "Kamerabewegung",
+    "push_in": "Heranfahren",
+    "pull_back": "Zurückfahren",
+    "pan_left": "Schwenk nach links",
+    "pan_right": "Schwenk nach rechts",
+    "crane_up": "Kran nach oben",
+    "crane_down": "Kran nach unten",
+    "follow": "Einer Figur in Bewegung folgen",
+    "static": "Stehende Kamera",
+    "other": "Andere"
   }
 }

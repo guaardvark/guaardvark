@@ -1,0 +1,138 @@
+"""Long take keyframes edited from the keyframe before them: which moves edit,
+the instruction sent to the editor, the changes the chat model writes, and how
+a change of move or setting sends keyframes back. Nothing renders."""
+import json
+
+import pytest
+
+from backend.services import long_shot
+
+
+@pytest.fixture()
+def editor(monkeypatch):
+    """MOSS-Image Edit counted as installed unless a test says otherwise."""
+    state = {"installed": True}
+    monkeypatch.setattr(long_shot, "_edit_installed", lambda: state["installed"])
+    return state
+
+
+@pytest.fixture()
+def takes(tmp_path, monkeypatch):
+    monkeypatch.setattr(long_shot, "root_dir", lambda: tmp_path)
+    return tmp_path
+
+
+def test_auto_edits_a_follow_only(editor):
+    assert long_shot.resolve_chain("auto", "follow") == "edit"
+    assert long_shot.resolve_chain("auto", "other") == "draw"
+    assert long_shot.resolve_chain("auto", "static") == "draw"
+    assert long_shot.resolve_chain(None, "follow") == "edit"
+    assert long_shot.resolve_chain("edit", "other") == "edit"
+    assert long_shot.resolve_chain("draw", "follow") == "draw"
+    # A move with a builder makes its keyframes its own way.
+    assert long_shot.resolve_chain("edit", "push_in") == "draw"
+
+
+def test_auto_draws_a_follow_without_the_editor(editor):
+    editor["installed"] = False
+    assert long_shot.resolve_chain("auto", "follow") == "draw"
+
+
+def test_keyframe_sources_for_an_edited_chain():
+    assert long_shot.keyframe_sources("follow", 3, "edit") == ["render", "edit", "edit"]
+    assert long_shot.keyframe_sources("static", 3, "draw") == ["render", "render", "render"]
+    assert long_shot.keyframe_sources("push_in", 3, "edit") == ["nest", "nest", "render"]
+
+
+def test_edit_instruction_keeps_the_subject_and_the_style():
+    text = long_shot.edit_instruction("the white duck with a red scarf", "The hallway is gone; behind it is a kitchen.",
+                                      "place", "3D animated clay style")
+    assert text.startswith("Keep the white duck with a red scarf exactly as it is: the same character, the same size, "
+                           "the same pose and the same place in the frame")
+    assert "The hallway is gone; behind it is a kitchen." in text
+    assert text.endswith("Everything stays in the same style as the picture: 3D animated clay style, lit by the same "
+                         "light; not a photograph.")
+    # A change of pose does not ask for the same pose.
+    assert "the same pose" not in long_shot.edit_instruction("the duck", "It lifts one foot.", "pose", "")
+    # A photographic look is not told it is not a photograph.
+    assert long_shot.edit_instruction("the dog", "It sits.", "pose", "photorealistic, golden hour").endswith(
+        "golden hour, lit by the same light.")
+    assert long_shot.edit_instruction("", "Snow starts to fall.", "other", "").startswith(
+        "Keep everything the change does not name exactly as it is")
+
+
+def test_fill_edit_changes_writes_the_missing_ones(monkeypatch):
+    answer = {"subject": "the white duck", "edits": [
+        {"keyframe": 1, "kind": "place", "change": "The living room is gone; behind the duck is a hallway."},
+        {"keyframe": 2, "kind": "teleport", "change": "It stands in a kitchen."}]}
+    monkeypatch.setattr(long_shot, "_chat_json", lambda model, system, user: json.dumps(answer))
+    monkeypatch.setattr("backend.services.music_video_director._director_candidates", lambda m: ["m"])
+    plan = {"look": "", "camera": "", "keyframes": [
+        {"index": 0, "frame": "living room", "source": "file"},
+        {"index": 1, "frame": "hallway", "source": "edit"},
+        {"index": 2, "frame": "kitchen", "source": "edit"},
+        {"index": 3, "frame": "porch", "source": "edit", "change": "kept as written", "change_kind": "place"}]}
+    long_shot.fill_edit_changes(plan)
+    k = plan["keyframes"]
+    assert plan["subject"] == "the white duck"
+    assert (k[1]["change_kind"], k[1]["change"]) == ("place", "The living room is gone; behind the duck is a hallway.")
+    assert k[2]["change_kind"] == "other"  # an unknown kind is not passed on
+    assert k[3]["change"] == "kept as written"
+    assert "change" not in k[0]
+
+
+def test_picture_difference_tells_a_changed_picture(tmp_path):
+    from PIL import Image
+    a, b, c = tmp_path / "a.png", tmp_path / "b.png", tmp_path / "c.png"
+    Image.new("RGB", (256, 144), (120, 120, 120)).save(a)
+    Image.new("RGB", (256, 144), (124, 120, 118)).save(b)
+    Image.new("RGB", (256, 144), (20, 200, 60)).save(c)
+    assert long_shot.picture_difference(str(a), str(b)) < long_shot.EDIT_PLACE_MIN_DIFFERENCE
+    assert long_shot.picture_difference(str(a), str(c)) > long_shot.EDIT_PLACE_MIN_DIFFERENCE
+
+
+def _planned(move, sources, statuses=None):
+    p = long_shot.create("a duck walks through three rooms", 10.0, settings={"seed": 1})
+    n = len(sources)
+    p["plan"] = {"move": move, "camera": "", "look": "", "motion": "x", "keyframes": [
+        {"index": i, "t": i * 5.0, "frame": f"frame {i}", "source": s, "path": f"/k{i}.png",
+         "status": (statuses or ["done"] * n)[i], "error": None} for i, s in enumerate(sources)],
+        "segments": [{"index": i, "motion": "m", "path": None, "status": "done", "error": None, "seed": None,
+                      "render_s": None} for i in range(n - 1)]}
+    p["status"] = "planned"
+    return long_shot.save(p)
+
+
+def test_changing_the_move_to_follow_edits_its_keyframes(takes, editor):
+    p = _planned("pull_back", ["render", "nest", "nest"])
+    out = long_shot.update_plan(p["id"], {"move": "follow"})
+    k = out["plan"]["keyframes"]
+    assert out["plan"]["move"] == "follow"
+    assert [x["source"] for x in k] == ["render", "edit", "edit"]
+    assert [x["status"] for x in k] == ["done", "stale", "stale"]
+    assert all(s["status"] == "stale" for s in out["plan"]["segments"])
+
+
+def test_drawing_again_sends_edited_keyframes_back(takes, editor):
+    p = _planned("follow", ["file", "edit", "edit"])
+    out = long_shot.update_plan(p["id"], {"settings": {"keyframe_chain": "draw"}})
+    assert [x["source"] for x in out["plan"]["keyframes"]] == ["file", "render", "render"]
+    assert out["settings"]["keyframe_chain"] == "draw"
+
+
+def test_a_new_change_sends_its_keyframe_and_the_ones_edited_from_it_back(takes, editor):
+    p = _planned("follow", ["render", "edit", "edit"])
+    out = long_shot.update_plan(p["id"], {"keyframes": [{"index": 1, "change": "It now stands in a doorway."}]})
+    k = out["plan"]["keyframes"]
+    assert k[1]["change"] == "It now stands in a doorway."
+    assert [x["status"] for x in k] == ["done", "pending", "stale"]
+
+
+def test_the_first_keyframe_is_never_an_edit(takes, editor):
+    p = _planned("follow", ["render", "edit", "edit"])
+    with pytest.raises(long_shot.LongShotError):
+        long_shot.update_plan(p["id"], {"keyframes": [{"index": 0, "source": "edit"}]})
+    moved = long_shot.edit_keyframes(p["id"], order=[1, 0, 2])
+    k = moved["plan"]["keyframes"]
+    assert k[0]["source"] == "render"  # its picture stands on its own in the first slot
+    assert k[2]["status"] == "stale"  # the keyframe it was edited from changed

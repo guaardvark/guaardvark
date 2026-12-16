@@ -124,7 +124,8 @@
   "source": {
     "file": "您的图像",
     "render": "已生成",
-    "nest": "围绕邻近元素生成"
+    "nest": "围绕邻近元素生成",
+    "edit": "由上一个编辑而来"
   },
   "menu": {
     "changePicture": "更改图像…",
@@ -135,7 +136,8 @@
     "insertAfter": "在…之后插入关键帧",
     "moveEarlier": "移至更早",
     "moveLater": "移至更晚",
-    "delete": "删除…"
+    "delete": "删除…",
+    "editChange": "编辑变化…"
   },
   "dialogs": {
     "pickPicture": "为关键帧 {{number}} 选择一张图像",
@@ -149,7 +151,11 @@
     "insert": "插入",
     "deleteWithFile": "删除关键帧 {{number}}？其图片文件将从磁盘删除，且镜头长度将变为 {{seconds}} 秒。",
     "deleteNoFile": "删除关键帧 {{number}}？镜头长度将变为 {{seconds}} 秒。",
-    "deleteConfirm": "删除关键帧"
+    "deleteConfirm": "删除关键帧",
+    "changeTitle": "从关键帧 {{previous}} 到关键帧 {{number}} 的变化",
+    "changeLabel": "唯一的变化",
+    "changeNote": "编辑器一次只能做好一个变化：地点、姿势、手里拿的东西或表情。新地点要完整写出：什么消失了、现在有什么。发送给编辑器的内容：{{instruction}}",
+    "changeNoteEmpty": "编辑器一次只能做好一个变化：地点、姿势、手里拿的东西或表情。新地点要完整写出：什么消失了、现在有什么。"
   },
   "errors": {
     "list": "无法加载镜头",
@@ -193,5 +199,29 @@
     "quickHelp": "{{width}}×{{height}}: 最快速的预览。片段可切换至更大的尺寸，并基于相同的关键帧重新渲染。",
     "draftHelp": "{{width}}×{{height}}: 快速预览。片段可切换至更大的尺寸，并基于相同的关键帧重新渲染。",
     "fullHelp": "{{width}}×{{height}}: 最终输出尺寸。"
+  },
+  "chain": {
+    "label": "关键帧",
+    "draw": "逐个绘制",
+    "edit": "从上一个编辑",
+    "drawHelp": "每个关键帧都按各自的描述绘制，因此角色在每个关键帧里可能不一样。",
+    "editHelp": "第一个之后的每个关键帧都是对上一个的编辑，因此角色保持不变。一次编辑只改变一件事：地点、姿势、手里拿的东西或表情。",
+    "missing": "编辑关键帧需要 MOSS-Image Edit。请在“模型”中安装。"
+  },
+  "editCheck": {
+    "ignored": "地点未变？",
+    "ignoredHelp": "尝试 {{tries}} 次后，这张图仍然很像上一个关键帧，编辑器可能忽略了地点的变化。请在变化中完整写出什么消失了、现在有什么，然后重新生成。"
+  },
+  "move": {
+    "label": "镜头运动",
+    "push_in": "推近",
+    "pull_back": "拉远",
+    "pan_left": "向左摇",
+    "pan_right": "向右摇",
+    "crane_up": "升起",
+    "crane_down": "降下",
+    "follow": "跟随移动的角色",
+    "static": "固定镜头",
+    "other": "其他"
   }
 }

@@ -126,7 +126,8 @@
   "source": {
     "file": "Tu imagen",
     "render": "Generada",
-    "nest": "Generada alrededor de su vecina"
+    "nest": "Generada alrededor de su vecina",
+    "edit": "Editado del anterior"
   },
   "menu": {
     "changePicture": "Cambiar imagen…",
@@ -137,7 +138,8 @@
     "insertAfter": "Insertar keyframe después de…",
     "moveEarlier": "Mover antes",
     "moveLater": "Mover después",
-    "delete": "Eliminar…"
+    "delete": "Eliminar…",
+    "editChange": "Editar el cambio…"
   },
   "dialogs": {
     "pickPicture": "Elige una imagen para el fotograma clave {{number}}",
@@ -151,7 +153,11 @@
     "insert": "Insertar",
     "deleteWithFile": "¿Eliminar el fotograma clave {{number}}? Su archivo de imagen se borrará del disco y la toma pasará a medir {{seconds}} s.",
     "deleteNoFile": "¿Eliminar el fotograma clave {{number}}? La toma pasará a medir {{seconds}} s.",
-    "deleteConfirm": "Eliminar fotograma clave"
+    "deleteConfirm": "Eliminar fotograma clave",
+    "changeTitle": "Qué cambia del fotograma clave {{previous}} al {{number}}",
+    "changeLabel": "El único cambio",
+    "changeNote": "El editor hace bien un cambio: el lugar, una pose, lo que se sostiene o una expresión. Un lugar nuevo hay que decirlo completo: qué desaparece y qué hay ahora. Enviado al editor: {{instruction}}",
+    "changeNoteEmpty": "El editor hace bien un cambio: el lugar, una pose, lo que se sostiene o una expresión. Un lugar nuevo hay que decirlo completo: qué desaparece y qué hay ahora."
   },
   "errors": {
     "list": "No se pudieron cargar las tomas",
@@ -195,5 +201,29 @@
     "quickHelp": "{{width}}×{{height}}: la vista más rápida del movimiento. Una toma puede cambiarse a un tamaño mayor y renderizarse de nuevo desde los mismos keyframes.",
     "draftHelp": "{{width}}×{{height}}: una vista rápida del movimiento. Una toma puede cambiarse a un tamaño mayor y renderizarse de nuevo desde los mismos keyframes.",
     "fullHelp": "{{width}}×{{height}}: el tamaño final."
+  },
+  "chain": {
+    "label": "Fotogramas clave",
+    "draw": "Dibujar cada uno",
+    "edit": "Editar desde el anterior",
+    "drawHelp": "Cada fotograma clave se dibuja a partir de su propia descripción, así que un personaje puede salir distinto en cada uno.",
+    "editHelp": "Cada fotograma clave después del primero es una edición del anterior, así que el personaje sigue siendo el mismo. Una edición cambia una cosa: el lugar, una pose, lo que se sostiene o una expresión.",
+    "missing": "Editar fotogramas clave necesita MOSS-Image Edit. Instálalo en Modelos."
+  },
+  "editCheck": {
+    "ignored": "¿Lugar sin cambiar?",
+    "ignoredHelp": "Tras {{tries}} intentos esta imagen sigue pareciéndose al fotograma clave anterior, así que el editor quizá ignoró el cambio de lugar. Escribe en el cambio qué desaparece y qué hay ahora, y vuelve a generar."
+  },
+  "move": {
+    "label": "Movimiento de cámara",
+    "push_in": "Acercarse",
+    "pull_back": "Alejarse",
+    "pan_left": "Paneo a la izquierda",
+    "pan_right": "Paneo a la derecha",
+    "crane_up": "Grúa hacia arriba",
+    "crane_down": "Grúa hacia abajo",
+    "follow": "Seguir a un personaje en movimiento",
+    "static": "Cámara fija",
+    "other": "Otro"
   }
 }
