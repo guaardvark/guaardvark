@@ -175,13 +175,23 @@ def _gen_batch(agent: ShotDesigner, bible: str, batch_angles: list[str], max_ret
     needed = list(batch_angles)
     collected: list[ShotVariation] = []
     attempts = 0
+    last_problem = ""
     while needed and attempts <= max_retries:
         inv = agent.invoke({"bible": bible, "requested_angles": needed})
         produced = inv.output.shots if (inv.status == "ok" and inv.output) else []
+        if not produced:
+            last_problem = f"{inv.status}: {inv.error_text or 'no shots'}"[:200]
         take = produced[: len(needed)]
         collected.extend(take)
         needed = needed[len(take):]
         attempts += 1
+    if len(collected) < len(batch_angles):
+        log.warning(
+            "Cast sheet planner: %d of %d shots have no expression, lighting or scene "
+            "(model %s, %d tries; last: %s)",
+            len(batch_angles) - len(collected), len(batch_angles),
+            agent.model, attempts, last_problem or "short answer",
+        )
     # pad any still-missing slots with angle-only placeholders (user can regenerate in UI)
     while len(collected) < len(batch_angles):
         collected.append(ShotVariation())

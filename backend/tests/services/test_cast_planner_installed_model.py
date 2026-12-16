@@ -55,3 +55,19 @@ def test_sheet_planner_reaches_the_installed_model():
         )
     assert calls, "the planner never asked a model"
     assert set(calls) == {"qwen3.5:9b"}
+
+
+def test_shots_without_variations_are_logged(caplog):
+    """When the model cannot answer, the padded shots are named in the log."""
+    def broken_llm(*, system, user, model):
+        raise RuntimeError("model 'gemma4:12b' not found (status code: 404)")
+
+    with caplog.at_level("WARNING", logger=cgs.log.name):
+        plan = cgs.generate_character_sheet(
+            "Test", n=8, llm=broken_llm, existing_bible="a man with brown hair",
+            invent_bible=False, max_batch_retries=1,
+        )
+    assert len(plan["shots"]) == 8
+    msgs = [r.getMessage() for r in caplog.records if "no expression, lighting or scene" in r.getMessage()]
+    assert msgs, caplog.text
+    assert "8 of 8" in msgs[0] and "404" in msgs[0] and "2 tries" in msgs[0]
