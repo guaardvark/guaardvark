@@ -182,6 +182,32 @@ def test_generate_renders_the_planned_rows_without_planning_again(app, tmp_path,
         assert all(r.status == "done" and r.image_path for r in rows)
 
 
+def test_generate_writes_the_caption_beside_each_image(app, tmp_path, monkeypatch):
+    # The caption step needs the class token and identity marks; since planning
+    # moved into _plan_new_batch they were not defined in generate_samples, the
+    # NameError was caught, and no .txt was written.
+    sid = _subject(app)
+    for i in range(2):
+        _seed(app, sid, index=i, status="planned", approved=False, image_prompt=f"planned shot {i}")
+    _no_planner_side_effects(monkeypatch)
+    monkeypatch.setattr("backend.services.job_operation_gate.get_gate", lambda: _FakeGate())
+    monkeypatch.setattr("backend.services.gpu_resource_policy.gpu_session", _fake_gpu_session)
+    monkeypatch.setattr("backend.services.offline_image_generator.get_image_generator",
+                        lambda *a, **k: object())
+    monkeypatch.setattr(cg, "_render_cast_still", _fake_render)
+    monkeypatch.setattr(cg, "_verify_angle_relabel_regen", lambda **k: {})
+    monkeypatch.setattr(cg, "_sample_output_dir", lambda s: Path(tmp_path) / str(s))
+    warnings = []
+    monkeypatch.setattr(cg.log, "warning", lambda msg, *a: warnings.append(msg % a))
+    with app.app_context():
+        cg.generate_samples(sid, append=True)
+    with app.app_context():
+        rows = SubjectSample.query.filter_by(subject_id=sid).order_by(SubjectSample.index).all()
+        captions = [Path(r.image_path).with_suffix(".txt") for r in rows]
+    assert all(c.is_file() and "sage_harlow" in c.read_text() for c in captions), warnings
+    assert not [w for w in warnings if "caption sidecar failed" in w]
+
+
 def test_reconcile_puts_approved_image_less_rows_back_to_planned(app):
     sid = _subject(app)
     stray = _seed(app, sid, index=0, status="pending", approved=True)

@@ -69,12 +69,12 @@ aiohttp>=3.14.5
 nltk>=3.10.4
 certifi>=2026.10.18
 PyJWT>=2.15.1
-msgpack>=1.2.3
+msgpack>=1.2.4
 pyasn1>=0.6.5
 dnspython>=2.9.2
 soupsieve>=4.0
 Mako>=1.4.2
-multidict>=6.9.1
+multidict>=7.2.1
 opentelemetry-api>=1.46.1
 banks>=2.5.1
 google-auth==2.62.0
@@ -115,7 +115,7 @@ docling>=2.142.0  # first release whose parser and layout models accept Pillow 1
 # OCR for scanned PDF pages (backend/utils/page_ocr.py). Docling already brings
 # it; named here because the page reader needs the model files packaged in the
 # wheel, which 3.9.2 is verified to carry (PP-OCRv6 det/rec, v2.0 cls).
-rapidocr>=3.9.2,<4
+rapidocr>=3.10.1,<4
 # PyTorch is installed by scripts/install_pytorch.sh (smart installer) - do not pin versions here
 # torch, torchvision, torchaudio versions are auto-detected based on GPU hardware
 
@@ -125,7 +125,7 @@ rapidocr>=3.9.2,<4
 # Requires the 2.x SDK: handlers are Server constructor args (on_list_tools=...);
 # the 1.x decorator API the adapters previously used was removed in 2.0.
 mcp>=2.3.0,<3
-jsonschema>=4.20  # MCP client: validates tool arguments against the server's input schema
+jsonschema>=4.26.0  # MCP client: validates tool arguments against the server's input schema
 
 # Image Generation Dependencies
 diffusers>=0.43.0

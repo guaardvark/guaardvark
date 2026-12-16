@@ -50,12 +50,12 @@ aiohttp>=3.14.5
 nltk>=3.10.4
 certifi>=2026.10.18
 PyJWT>=2.15.1
-msgpack>=1.2.3
+msgpack>=1.2.4
 pyasn1>=0.6.5
 dnspython>=2.9.2
 soupsieve>=4.0
 Mako>=1.4.2
-multidict>=6.9.1
+multidict>=7.2.1
 opentelemetry-api>=1.46.1
 banks>=2.5.1
 # Interconnector machine keys and request signatures (backend/utils/node_auth.py,
@@ -91,7 +91,7 @@ docling>=2.142.0  # first release whose parser and layout models accept Pillow 1
 # OCR for scanned PDF pages (backend/utils/page_ocr.py). Docling already brings
 # it; named here because the page reader needs the model files packaged in the
 # wheel, which 3.9.2 is verified to carry (PP-OCRv6 det/rec, v2.0 cls).
-rapidocr>=3.9.2,<4
+rapidocr>=3.10.1,<4
 
 # Image Generation Dependencies (without torch)
 diffusers>=0.43.0

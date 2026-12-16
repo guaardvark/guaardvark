@@ -29,6 +29,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import struct
 import threading
 from dataclasses import dataclass, field
@@ -410,14 +411,124 @@ def _points_at(target: Path, src: Path) -> bool:
         return False
 
 
+def _comfyui_external() -> bool:
+    """True when ComfyUI runs outside this backend (GUAARDVARK_COMFYUI_EXTERNAL).
+
+    It then sees only its own models folder, so a link from there to a file under
+    Guaardvark's data folder dangles for it."""
+    try:
+        from backend.plugins.plugin_manager import comfyui_is_external
+        return comfyui_is_external()
+    except Exception:  # noqa: BLE001 — without the plugin manager, keep linking
+        return False
+
+
+def _moved_name(src: Path, loras_dir: Optional[Path]) -> Optional[str]:
+    """The name ComfyUI loads ``src`` by when ``src`` is the link left behind by a
+    move into ``loras_dir`` (see ``_move_into``), else None."""
+    if loras_dir is None or not src.is_symlink():
+        return None
+    try:
+        real = src.resolve(strict=True)
+        folder = loras_dir.resolve()
+    except OSError:
+        return None
+    return real.name if real.parent == folder else None
+
+
+def moved_lora_problem(path) -> Optional[str]:
+    """Why a LoRA that was moved into ComfyUI's folder cannot be loaded, or None.
+
+    The old path is then a link into the shared models volume; when that volume
+    is not mounted the link dangles and ComfyUI would only say "not found".
+
+    Only paths inside the library are looked at (by where the path itself lies;
+    its target is the thing that may be missing), so no other link is read."""
+    raw = os.fspath(path)
+    if raw == os.path.basename(raw):
+        return None  # a bare name is ComfyUI's to find
+    from backend.services.lora_library_paths import _contained_in_any, _default_loras_dir
+    roots = _library_roots(_default_loras_dir())
+    if _contained_in_any(roots + [os.path.realpath(r) for r in roots], os.path.abspath(raw)) is None:
+        return None
+    p = Path(raw)
+    if not p.is_symlink() or p.exists():
+        return None
+    where = Path(os.readlink(p))
+    return (
+        f"Can't use LoRA {p.name}. It was moved to {where} so ComfyUI can read it, and "
+        f"that file is not there. Check that ComfyUI's models folder is mounted at "
+        f"{where.parent}."
+    )
+
+
+def _same_bytes(a: Path, b: Path) -> bool:
+    import filecmp
+    try:
+        return a.stat().st_size == b.stat().st_size and filecmp.cmp(a, b, shallow=False)
+    except OSError:
+        return False
+
+
+def _link_back(src: Path, target: Path) -> None:
+    """Replace the file at ``src`` with a link to ``target`` in one rename, so
+    ``src`` always names a whole LoRA."""
+    tmp = src.with_name(f".{src.name}.{os.getpid()}.link")
+    tmp.unlink(missing_ok=True)
+    tmp.symlink_to(target.absolute())
+    os.replace(tmp, src)
+
+
+def _move_into(target: Path, src: Path) -> None:
+    """Move the LoRA at ``src`` to ``target`` and leave a link at ``src``.
+
+    The file is written under a hidden name first (ComfyUI lists only
+    ``.safetensors``) and renamed into place, then ``src`` is swapped for the
+    link. Each step leaves a whole file under both names; a move cut short
+    between the two is finished by the next claim (``_claim``)."""
+    tmp = target.with_name(f".{target.name}.{os.getpid()}.moving")
+    tmp.unlink(missing_ok=True)
+    try:
+        try:
+            os.link(src, tmp)  # same filesystem: no copy needed
+        except OSError:
+            shutil.copy2(src, tmp)  # another mount (EXDEV) or no hard links
+        os.replace(tmp, target)
+    except Exception:
+        tmp.unlink(missing_ok=True)
+        raise
+    _link_back(src, target)
+
+
 def _claim(target: Path, src: Path) -> bool:
-    """Make ``target`` load ``src``. True when it does: linked here, already, or
-    by a render that got there first; False when the name holds another file."""
+    """Make ``target`` load ``src``. True when it does: placed here, already, or
+    by a render that got there first; False when the name holds another file.
+
+    With an external ComfyUI the file is moved to ``target`` and ``src`` becomes a
+    link to it (one copy on disk, every stored path still works); otherwise
+    ``target`` is a link to ``src``."""
     if target.is_symlink() and not target.exists():
         # Dangling: the file it named moved or was removed.
         target.unlink(missing_ok=True)
+    move = _comfyui_external() and not src.is_symlink()
     if target.exists():
-        return _points_at(target, src)
+        if _points_at(target, src):
+            return True
+        if move and not target.is_symlink() and _same_bytes(target, src):
+            # A move that stopped before the link went in: finish it.
+            _link_back(src, target)
+            return True
+        return False
+    if move:
+        try:
+            _move_into(target, src)
+        except OSError as e:
+            raise _failure(
+                f"Can't use LoRA {src.name} on Z-Image in ComfyUI. Moving it into "
+                f"ComfyUI's LoRA folder {target.parent} failed ({e})."
+            ) from e
+        logger.info("Moved LoRA %s into ComfyUI's LoRA folder as %s", src, target.name)
+        return True
     try:
         target.symlink_to(src.resolve())
     except FileExistsError:
@@ -441,6 +552,10 @@ def _link(src: Path, loras_dir: Path) -> str:
     hash of the source path, so two LoRAs that share a filename (Hub repos often
     ship ``pytorch_lora_weights.safetensors``) never load as each other.
     """
+    moved = _moved_name(src, loras_dir)
+    if moved is not None:
+        # Already moved there: load it by the name it got, no second name.
+        return moved
     with _LINK_LOCK:
         for name in (src.name, _hashed_link_name(src)):
             if _claim(loras_dir / name, src):
@@ -450,6 +565,14 @@ def _link(src: Path, loras_dir: Path) -> str:
         f"has other files under both names it could load it by ({src.name} and "
         f"{_hashed_link_name(src)})."
     )
+
+
+def place_in_loras_dir(src: Path, loras_dir: Path) -> str:
+    """Make the LoRA at ``src`` loadable from ``loras_dir``; returns its name there.
+
+    The one placement both ``comfy_lora_name`` and
+    ``comfyui_image_generator.ensure_lora_in_comfyui`` use."""
+    return _link(src, loras_dir)
 
 
 def remove_comfy_entries(path, loras_dir: Optional[Path]) -> list[str]:
@@ -466,8 +589,11 @@ def remove_comfy_entries(path, loras_dir: Optional[Path]) -> list[str]:
     if src is None:
         # Links and copies are only ever made for files inside the library.
         return []
+    # Named before the release: the copy's name hashes the resolved source, and
+    # for a moved LoRA that is the moved file, which the release takes away.
+    copy = loras_dir / _copy_name(src)
+    removed: list[str] = release_moved_lora(src, loras_dir)
     wanted = src.resolve()
-    removed: list[str] = []
     with _LINK_LOCK:
         for name in (src.name, _hashed_link_name(src)):
             target = loras_dir / name
@@ -481,7 +607,6 @@ def remove_comfy_entries(path, loras_dir: Optional[Path]) -> list[str]:
                 logger.warning("Could not remove LoRA link %s: %s", target, e)
                 continue
             removed.append(str(target))
-    copy = loras_dir / _copy_name(src)
     with _copy_lock(copy):
         if copy.is_file() and not copy.is_symlink():
             try:
@@ -494,6 +619,29 @@ def remove_comfy_entries(path, loras_dir: Optional[Path]) -> list[str]:
                     removed.append(str(copy))
                 except OSError as e:
                     logger.warning("Could not remove LoRA copy %s: %s", copy, e)
+    return removed
+
+
+def release_moved_lora(path, loras_dir: Optional[Path]) -> list[str]:
+    """When ``path`` is the link a move into ``loras_dir`` left behind, remove the
+    moved file and the link; returns the paths removed.
+
+    Call it before a LoRA is deleted or a new file is written under its name, so
+    the moved original does not stay behind in ComfyUI's folder."""
+    src = Path(os.fspath(path))
+    name = _moved_name(src, loras_dir)
+    if name is None:
+        return []
+    removed: list[str] = []
+    with _LINK_LOCK:
+        for p in (loras_dir / name, src):
+            try:
+                p.unlink()
+                removed.append(str(p))
+            except FileNotFoundError:
+                continue
+            except OSError as e:
+                logger.warning("Could not remove moved LoRA %s: %s", p, e)
     return removed
 
 
@@ -605,6 +753,13 @@ def comfy_lora_name(path: str, loras_dir: Optional[Path]) -> str:
     name = os.path.basename(raw)
     if raw == name:
         return name
+    missing = moved_lora_problem(raw)
+    if missing:
+        # Checked before the full library test, which also wants a link's target
+        # inside the library: without the volume that target is gone and the
+        # message would be "outside the library". moved_lora_problem itself only
+        # reads links that lie in the library.
+        raise _failure(missing)
     src = _library_file(raw, loras_dir)
     if src is None:
         raise _failure(f"Can't use LoRA {name} on Z-Image in ComfyUI. {_OUTSIDE_LIBRARY}")

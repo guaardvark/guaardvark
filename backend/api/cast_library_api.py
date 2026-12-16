@@ -1378,6 +1378,14 @@ def import_subject_lora(subject_id):
     # import this member ever makes, whichever base each one targets.
     next_import_seq = (s.lora_version or 0) + 1
     final_path = target_dir / f"subject_{subject_id}_imported_v{next_import_seq}.safetensors"
+    try:
+        # A LoRA moved into an external ComfyUI's folder under this name would
+        # stay there once the link is replaced below.
+        from backend.services.comfyui_image_generator import _comfyui_loras_dir
+        from backend.services.comfyui_zimage_lora import release_moved_lora
+        release_moved_lora(final_path, _comfyui_loras_dir())
+    except Exception:  # noqa: BLE001 — the import itself must not fail on this
+        log.warning("could not release a moved LoRA at %s", final_path, exc_info=True)
     tmp_path.replace(final_path)
 
     write_lora_sidecar(
