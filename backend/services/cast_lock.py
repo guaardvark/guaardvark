@@ -24,7 +24,11 @@ The pieces:
 
 from __future__ import annotations
 
+import logging
+import sys
 from typing import Iterable, Optional
+
+logger = logging.getLogger(__name__)
 
 # Model-aware default keyframe/storyboard LoRA strength. SDXL rank-16 character LoRAs sit at
 # ~0.25 (higher fries them); Z-Image and FLUX-dev hold identity near ~0.9.
@@ -56,14 +60,36 @@ SETTING_STRENGTH_IDEOGRAM4 = "character_lora_strength_ideogram4"
 SETTING_STRENGTH_MOSS_IMAGE = "character_lora_strength_moss_image"
 
 
+def _read_setting_float(key: str) -> Optional[float]:
+    from backend.models import SystemSetting
+    row = SystemSetting.query.filter_by(key=key).first()
+    if row is None or row.value in (None, ""):
+        return None
+    return float(row.value)
+
+
 def _setting_float(key: str) -> Optional[float]:
+    """The saved strength for ``key``, or None when nothing is saved.
+
+    Batch images render in the ``batch-image-worker`` thread, which has no app
+    context. The query used to raise there, the error was swallowed and every
+    Cast render took the family default, whatever Settings held. Outside a
+    context the app the process already loaded is used; a process that never
+    loaded it (a script, a test) has no saved settings to read.
+    """
     try:
-        from backend.models import SystemSetting
-        row = SystemSetting.query.filter_by(key=key).first()
-        if row is None or row.value in (None, ""):
+        from flask import has_app_context
+        if has_app_context():
+            return _read_setting_float(key)
+        app_module = sys.modules.get("backend.app")
+        if app_module is None or not hasattr(app_module, "get_or_create_app"):
             return None
-        return float(row.value)
-    except Exception:
+        with app_module.get_or_create_app().app_context():
+            return _read_setting_float(key)
+    except Exception as e:  # noqa: BLE001 - a render must not fail on a setting
+        logger.warning(
+            "Character LoRA strength: could not read %s (%s); using the default", key, e
+        )
         return None
 
 

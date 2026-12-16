@@ -12,9 +12,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -34,9 +34,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
 
@@ -57,7 +57,7 @@ jobs:
         working-directory: frontend
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # macOS and Windows file systems ignore case, so two paths that differ
       # only in case are one file there and the build picks the wrong one.
@@ -67,7 +67,7 @@ jobs:
           dupes=$(git ls-files | tr '[:upper:]' '[:lower:]' | sort | uniq -d)
           if [ -n "$dupes" ]; then echo "Paths that collide on macOS and Windows:"; echo "$dupes"; exit 1; fi
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -90,9 +90,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -153,9 +153,9 @@ jobs:
     # to Mac users. None needed a GPU to find. This job installs on a fresh
     # Mac the way a user would and imports the modules those bugs lived in.
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -229,9 +229,9 @@ jobs:
     # The runner has no usable Metal GPU (PyTorch reports MPS available, then
     # fails on the first allocation), so generation is out of scope here.
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
 
@@ -327,7 +327,7 @@ jobs:
 
       - name: Upload logs
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos-boot-logs
           path: logs/
@@ -339,9 +339,9 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -393,6 +393,8 @@ jobs:
             backend/tests/api/test_cast_library_import_lora.py \
             backend/tests/api/test_cast_planned_samples.py \
             backend/tests/services/test_cast_lora_selection.py \
+            backend/tests/services/test_cast_lora_strength_setting.py \
+            backend/tests/services/test_cast_planner_installed_model.py \
             backend/tests/test_search_code_budget_and_globs.py \
             backend/tests/test_search_codebase_scope.py \
             backend/tests/api/test_chat_export_api.py \
@@ -436,6 +438,7 @@ jobs:
             backend/tests/test_install_pytorch_rocm.py \
             backend/tests/test_docker_miopen_find_db.py \
             backend/tests/test_docker_pythonpath.py \
+            backend/tests/test_docker_postgres_init.py \
             backend/tests/services/test_flux3_klein.py \
             backend/tests/test_social_outreach/test_reject_stops_post.py \
             backend/tests/test_social_outreach/test_posters_ask_before_submit.py \
@@ -469,6 +472,7 @@ jobs:
             backend/tests/services/test_also_link_readiness.py \
             backend/tests/tasks/test_lora_usable_once_saved.py \
             backend/tests/services/test_lora_move_external_comfyui.py \
+            backend/tests/tasks/test_cast_face_from_photos.py \
             backend/tests/test_search_result_scores.py \
             backend/tests/test_knowledge_tools_same_name.py \
             backend/tests/test_vector_table_lookup.py \
@@ -570,9 +574,9 @@ jobs:
       EXTRAS: ${{ matrix.extras }}
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
           cache: pip

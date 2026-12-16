@@ -26,6 +26,10 @@ services:
     restart: unless-stopped
     # Document search stores its vectors here and needs the pgvector extension.
     image: pgvector/pgvector:pg16
+    # Postgres is PID 1 otherwise: an orphaned exec child (a cut-off health
+    # check) is re-parented to the postmaster, and when it dies by a signal
+    # the postmaster restarts every connection (#564).
+    init: true
     environment:
       POSTGRES_USER: guaardvark
       # Read only when the image creates the database (an empty pgdata volume).
@@ -38,7 +42,11 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U guaardvark"]
       interval: 10s
-      timeout: 5s
+      # 30 s, the Podman/Quadlet default. Under a long FLUX run the host was
+      # measured stalling for 46-128 s; 5 s cuts off every check in a stall.
+      # With init above a cut-off check is harmless; a stall still has to
+      # outlast 5 checks in a row before the container counts as unhealthy.
+      timeout: 30s
       retries: 5
 
   # ── Redis ──────────────────────────────────────────────────────────────
