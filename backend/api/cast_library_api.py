@@ -957,7 +957,9 @@ def dispatch_train(subject_id: int):
     train_cfg = settings_for_subject(s)
     base_id = train_cfg.get("base_model_id")
     try:
-        missing = train_base_missing_message(assert_train_ready(base_id))
+        # The member's own field, when it holds a base, wins over Settings.
+        from_member = bool((s.training_settings_json or {}).get("base_model_id"))
+        missing = train_base_missing_message(assert_train_ready(base_id, from_member=from_member))
         if missing:
             prof = get_profile(base_id) or {}
             return jsonify({
