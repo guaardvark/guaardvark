@@ -358,12 +358,16 @@ Rules:
   one or two sentences (for example "The camera keeps gliding forward through the fog; the
   branches sway slightly and one face slowly opens its eyes."). Use the same camera wording in
   every segment so the speed carries across the joins.
+- When the person asks for the camera to turn quickly (suddenly, in a flash) to look at something else,
+  give that segment "turn": true; the keyframe at its end shows the new view, and its motion says the
+  turn in plain words ("the camera turns quickly to the right to the fireplace"), never "whip pan".
+  Leave "turn" out of every other segment.
 - Write only what is seen. No sound, no text on screen, no story narration.
 
 Answer with JSON only:
 {"title": "...", "move": "push_in", "camera": "...", "look": "...",
  "keyframes": [{"t": 0, "frame": "..."}, {"t": 5.0, "frame": "..."}],
- "segments": [{"motion": "..."}]}"""
+ "segments": [{"motion": "...", "turn": false}]}"""
 
 
 def _choreographer_user(brief: str, layout: Dict[str, Any], style: Optional[str],
@@ -518,11 +522,17 @@ def choreograph(brief: str, layout: Dict[str, Any], *, style: Optional[str] = No
         problems = _validate_plan(data, layout)
         if problems:
             raise LongShotError(f"the choreographer ({chat_model}) returned an unusable plan: {'; '.join(problems)}")
+    # Turns are the person's choice: the continuity review may rewrite the
+    # pictures, but the stretches the draft turned in keep their turn.
+    turns = [isinstance(seg, dict) and seg.get("turn") is True for seg in data["segments"]]
     reviewed = _continuity_pass(chat_model, data, layout)
     if reviewed is None:
         logger.info("long shot continuity review unusable; keeping the draft plan")
     else:
         data = reviewed
+        for seg, turned in zip(data["segments"], turns):
+            if turned and isinstance(seg, dict):
+                seg["turn"] = True
     times = [round(i * layout["segment_s"], 2) for i in range(layout["keyframes"])]
     move = str(data.get("move") or "other").strip().lower()
     move = move if move in MOVES else "other"
@@ -545,7 +555,9 @@ def choreograph(brief: str, layout: Dict[str, Any], *, style: Optional[str] = No
         ],
         "segments": [
             {"index": i, "motion": str(s["motion"]).strip(), "path": None, "status": "pending",
-             "error": None, "seed": None, "render_s": None}
+             "error": None, "seed": None, "render_s": None,
+             # A quick turn the person asked for gets the measured timing (TURN_DEFAULT).
+             **({"turn": dict(TURN_DEFAULT)} if s.get("turn") is True else {})}
             for i, s in enumerate(data["segments"])
         ],
     }

@@ -166,3 +166,23 @@ def test_a_track_is_built_from_its_first_keyframe():
     plan = {"move": "track_left", "keyframes": [{"source": "render"}, {"source": "nest"}, {"source": "nest"}]}
     assert long_shot._nest_neighbour(plan, 2) == 1
     assert long_shot.SHIFT_DIRECTIONS["track_right"] == (1, 0)
+
+
+def test_track_canvas_keeps_the_character_and_paints_where_it_stood(tmp_path, monkeypatch):
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("cv2")
+    from PIL import Image, ImageDraw
+    w, h = 320, 180
+    src = tmp_path / "k0.png"
+    img = Image.new("RGB", (w, h), (90, 60, 40))
+    ImageDraw.Draw(img).ellipse((130, 50, 190, 150), fill=(250, 250, 250))  # the character
+    img.save(src)
+    cut = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(cut).ellipse((130, 50, 190, 150), fill=255)
+    monkeypatch.setattr("backend.services.background_removal.predict_mask", lambda image, model_id=None: cut)
+    canvas, strip, hole = long_shot.track_canvas(str(src), str(src), (w, h), (1, 0), 0.3)
+    c, s, o = np.array(canvas), np.array(strip), np.array(hole)
+    assert tuple(c[100, 160]) == (250, 250, 250)  # the character stays where it stood
+    assert s[100, 315] > 200 and s[100, 160] == 0  # the strip that came into view is painted, the character is not
+    assert o[100, 64] > 200  # where the slid copy stood (96 px to the left) is painted
+    assert c[100, 64].mean() < 200  # and no longer holds the character's white
