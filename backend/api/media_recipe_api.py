@@ -236,7 +236,10 @@ def image_regenerate_body(meta: Dict[str, Any], rd: Dict[str, Any], same_seed: b
         # The text the model drew from; a second rewrite would ask for another picture.
         body["director_mode"] = False
         body["auto_enhance"] = False
-    body["prompts"] = [rewritten or typed]
+    # A cast image comes back at the strength it was drawn at.
+    if body.get("subject_ids") and meta.get("lora_strength") is not None:
+        body["lora_strength"] = meta["lora_strength"]
+        body["prompts"] = [rewritten or typed]
     seed = meta.get("seed_used") if same_seed else None
     body.pop("seed", None)
     if seed is not None:

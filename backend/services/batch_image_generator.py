@@ -91,6 +91,9 @@ class BatchPrompt:
     loras: List[str] = field(default_factory=list)
     subject_ids: List[int] = field(default_factory=list)
     trigger_word: str = ""
+    # Cast LoRA strength the page set for this render; None takes the Settings
+    # value for the LoRA's family, shared out when several members stack.
+    lora_strength: Optional[float] = None
     # User-catalog LoRA files (Manage Image Models) stacked on the plain stills
     # path; resolved to paths and one strength at API time.
     adapter_loras: List[str] = field(default_factory=list)
@@ -1300,6 +1303,7 @@ class BatchImageGenerator:
                 style=prompt.style or "realistic",
                 keep_pipeline=True,
                 image_model=prompt.model,
+                lora_strength=getattr(prompt, "lora_strength", None),
             )
             meta = still.metadata or {}
             logger.info(
@@ -1521,6 +1525,11 @@ class BatchImageGenerator:
                        if (result.metadata or {}).get("text_encoders") else {}),
                     **({"infographic": prompt.metadata["infographic"]}
                        if (prompt.metadata or {}).get("infographic") else {}),
+                    # The Cast LoRA strength this image was drawn at, for its
+                    # details and for Regenerate.
+                    **({"lora_strength": float(result.metadata["lora_strength"])}
+                       if prompt.subject_ids and (result.metadata or {}).get("lora_strength") is not None
+                       else {}),
                 }
             )
 
@@ -2991,7 +3000,8 @@ class BatchImageGenerator:
                         'negative_prompt',
                         'content_preset', 'auto_enhance', 'enhance', 'enhance_anatomy',
                         'enhance_faces', 'enhance_hands', 'loras', 'subject_ids',
-                        'trigger_word', 'adapter_loras', 'adapter_scale', 'text_encoders']
+                        'trigger_word', 'adapter_loras', 'adapter_scale', 'text_encoders',
+                        'lora_strength']
 
         model = kwargs.get("model") or "auto"
         resolved = resolve_stills_defaults(
