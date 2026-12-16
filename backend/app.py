@@ -1414,6 +1414,8 @@ try:
                 ("subjects", "training_error", "ALTER TABLE subjects ADD COLUMN IF NOT EXISTS training_error TEXT"),
                 ("subjects", "bible", "ALTER TABLE subjects ADD COLUMN IF NOT EXISTS bible TEXT"),
                 ("subjects", "training_settings_json", "ALTER TABLE subjects ADD COLUMN IF NOT EXISTS training_settings_json JSON"),
+                # The image chosen to represent a member (#582).
+                ("subjects", "cover_image_path", "ALTER TABLE subjects ADD COLUMN IF NOT EXISTS cover_image_path VARCHAR(1024)"),
                 # Generated samples graduate into Training Data after successful train.
                 ("subject_samples", "promoted_to_training", "ALTER TABLE subject_samples ADD COLUMN IF NOT EXISTS promoted_to_training BOOLEAN NOT NULL DEFAULT FALSE"),
                 ("subject_samples", "promoted_at", "ALTER TABLE subject_samples ADD COLUMN IF NOT EXISTS promoted_at TIMESTAMP"),
