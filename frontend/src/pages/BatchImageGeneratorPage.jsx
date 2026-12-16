@@ -64,6 +64,7 @@ import {
 import { imageLorasFor, usableImageLoras } from "../utils/imageLoras";
 import lazyWithReload from '../utils/lazyWithReload';
 import { withTriggerWords } from '../utils/loraTriggerWords';
+import { neighbourBatch } from '../utils/batchGalleryNav';
 import {
   batchToResume,
   createGalleryRefresher,
@@ -1664,15 +1665,35 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
 
   const closeLightbox = useCallback(() => setLightboxImage(null), []);
 
+  // Past the first or last image of the open job, the arrows go on into the
+  // jobs listed under Recent batches, in their listed order.
+  const prevJob = useMemo(
+    () => neighbourBatch(liveBatchHistory, activeBatch?.batch_id, -1),
+    [liveBatchHistory, activeBatch?.batch_id],
+  );
+  const nextJob = useMemo(
+    () => neighbourBatch(liveBatchHistory, activeBatch?.batch_id, 1),
+    [liveBatchHistory, activeBatch?.batch_id],
+  );
+
   const handleLightboxPrev = useCallback(() => {
-    if (!lightboxImage || lightboxImage.fileIndex <= 0) return;
-    openLightboxAt(generatedImages, lightboxImage.fileIndex - 1);
-  }, [lightboxImage, generatedImages, openLightboxAt]);
+    if (!lightboxImage) return;
+    if (lightboxImage.fileIndex > 0) {
+      openLightboxAt(generatedImages, lightboxImage.fileIndex - 1);
+    } else if (prevJob) {
+      // Its last image; openHistoryBatchGallery clamps the index.
+      openHistoryBatchGallery(prevJob, Number.MAX_SAFE_INTEGER);
+    }
+  }, [lightboxImage, generatedImages, openLightboxAt, prevJob, openHistoryBatchGallery]);
 
   const handleLightboxNext = useCallback(() => {
-    if (!lightboxImage || lightboxImage.fileIndex >= generatedImages.length - 1) return;
-    openLightboxAt(generatedImages, lightboxImage.fileIndex + 1);
-  }, [lightboxImage, generatedImages, openLightboxAt]);
+    if (!lightboxImage) return;
+    if (lightboxImage.fileIndex < generatedImages.length - 1) {
+      openLightboxAt(generatedImages, lightboxImage.fileIndex + 1);
+    } else if (nextJob) {
+      openHistoryBatchGallery(nextJob, 0);
+    }
+  }, [lightboxImage, generatedImages, openLightboxAt, nextJob, openHistoryBatchGallery]);
 
   const handleLightboxDownload = useCallback(() => {
     if (!lightboxImage) return;
@@ -1980,8 +2001,8 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           onPrev={handleLightboxPrev}
           onNext={handleLightboxNext}
           onDownload={handleLightboxDownload}
-          hasPrev={lightboxImage.fileIndex > 0}
-          hasNext={lightboxImage.fileIndex < generatedImages.length - 1}
+          hasPrev={lightboxImage.fileIndex > 0 || Boolean(prevJob)}
+          hasNext={lightboxImage.fileIndex < generatedImages.length - 1 || Boolean(nextJob)}
         />
       )}
 
