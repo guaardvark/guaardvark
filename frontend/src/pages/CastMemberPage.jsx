@@ -6,6 +6,7 @@ import {
   Box, Typography, Button, TextField, Card, CardMedia, CardContent,
   CardActions, Chip, CircularProgress, Alert, Dialog, DialogTitle, DialogContent,
   DialogActions, Grid, IconButton, Tooltip, Divider, Link, LinearProgress, MenuItem,
+  FormControlLabel, Switch,
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
@@ -37,6 +38,15 @@ import useServerSyncedForm from '../hooks/useServerSyncedForm';
 import useUnsavedChangesGuard from '../hooks/useUnsavedChangesGuard';
 import { CardWorkspace } from '../components/board';
 import { translate, useUiTranslation, Trans } from '../i18n';
+
+const ImageModelsModal = React.lazy(() => import('../components/modals/ImageModelsModal'));
+
+// "about 1.5 h" / "about 40 min" for the face-from-photos time line (#533).
+function roughDuration(seconds, t) {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  if (minutes < 90) return t('cast.generate.durationMinutes', { count: minutes });
+  return t('cast.generate.durationHours', { hours: Math.round((seconds / 3600) * 2) / 2 });
+}
 
 const POLL_MS = 5000;
 const POLL_CAP = 180; // 15 min safety cap on a generate/train poll loop
@@ -187,6 +197,9 @@ const CastMemberPage = () => {
   // True from Generate dispatch until samples settle / cancel — so Cancel is
   // available even while the worker is still in the LLM planning phase.
   const [generateActive, setGenerateActive] = useState(false);
+  // Keep the reference photos' face (PuLID) on a FLUX base sheet; not stored (#533).
+  const [faceFromPhotos, setFaceFromPhotos] = useState(true);
+  const [installPackId, setInstallPackId] = useState(null);
   const pollCount = useRef(0);
   const [regenTarget, setRegenTarget] = useState(null); // sample being regenerated
   const [regenPrompt, setRegenPrompt] = useState('');
@@ -616,7 +629,11 @@ const CastMemberPage = () => {
       // Append a new batch onto the curated set (keeps approved keepers, stacks the
       // new shots above them). If we have a trained LoRA, use it so the new samples
       // stay consistent with the trained character (new costumes, angles, etc.).
-      const options = { append: true, ...(subject.lora_path ? { use_trained_lora: true } : {}) };
+      const options = {
+        append: true,
+        ...(subject.lora_path ? { use_trained_lora: true } : {}),
+        ...(subject.face_from_photos?.available ? { face_from_photos: faceFromPhotos } : {}),
+      };
       const res = await generateSamples(subjectId, options);
       setGenerateActive(true);
       await loadSamples();
@@ -635,7 +652,11 @@ const CastMemberPage = () => {
 
   const submitRegen = async () => {
     const sid = regenTarget.id;
-    const body = regenPrompt.trim() ? { prompt_override: regenPrompt.trim() } : {};
+    const body = {
+      ...(regenPrompt.trim() ? { prompt_override: regenPrompt.trim() } : {}),
+      // Same switch as Generate: it is not stored, so the redraw needs it too.
+      ...(subject?.face_from_photos?.available ? { face_from_photos: faceFromPhotos } : {}),
+    };
     setRegenTarget(null); setRegenPrompt('');
     setError(null);
     try {
@@ -1230,6 +1251,38 @@ const CastMemberPage = () => {
               {t('cast.generate.drawnWithBase', { model: subject.base_model_name })}
             </Typography>
           )}
+          {!subject.lora_path && subject.face_from_photos?.available && (() => {
+            const face = subject.face_from_photos;
+            const planned = sheetSamples.filter((s) => s.status === 'planned').length;
+            const count = planned || face.default_shots || 0;
+            const time = roughDuration(count * (face.seconds_per_shot || 0), t);
+            return (
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: 0.5 }}>
+                <Tooltip title={t('cast.generate.faceFromPhotosHelp')}>
+                  <FormControlLabel
+                    control={<Switch size="small" checked={faceFromPhotos}
+                                     onChange={(e) => setFaceFromPhotos(e.target.checked)} />}
+                    label={t('cast.generate.faceFromPhotos')}
+                  />
+                </Tooltip>
+                {faceFromPhotos && count > 0 && (
+                  <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                    {face.measured_here
+                      ? t('cast.generate.faceFromPhotosTime', { count, time })
+                      : t('cast.generate.faceFromPhotosTimeGuess', { count, time })}
+                  </Typography>
+                )}
+              </Box>
+            );
+          })()}
+          {!subject.lora_path && subject.face_from_photos?.pulid_missing && (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: 0.5 }}>
+              <Typography variant="body2">{t('cast.generate.faceFromDescription')}</Typography>
+              <Button size="small" onClick={() => setInstallPackId(subject.face_from_photos.install)}>
+                {t('cast.generate.installPulid')}
+              </Button>
+            </Box>
+          )}
           <Typography variant="caption" sx={{ color: "text.secondary", display: 'block', mb: 2 }}>
             {subject.lora_path ? (
               subject.base_model_name ? (
@@ -1340,6 +1393,11 @@ const CastMemberPage = () => {
                       {s.angle_state === 'unverified' && (
                         <Tooltip title={t('cast.generate.angleUnverifiedHelp')}>
                           <Chip size="small" variant="outlined" color="warning" label={t('cast.generate.angleUnverified')} sx={{ mt: 0.5 }} />
+                        </Tooltip>
+                      )}
+                      {s.angle_state === 'mismatch_kept' && (
+                        <Tooltip title={t('cast.generate.angleMismatchKeptHelp')}>
+                          <Chip size="small" variant="outlined" color="info" label={t('cast.generate.angleMismatchKept')} sx={{ mt: 0.5 }} />
                         </Tooltip>
                       )}
                     </CardContent>
@@ -1638,6 +1696,15 @@ const CastMemberPage = () => {
           </DialogActions>
         </Dialog>
       )}
+      <React.Suspense fallback={null}>
+        {installPackId && (
+          <ImageModelsModal
+            open
+            installModelId={installPackId}
+            onClose={() => { setInstallPackId(null); loadSubject(); }}
+          />
+        )}
+      </React.Suspense>
     </Box>
   );
 };
