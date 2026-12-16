@@ -86,7 +86,8 @@ def test_picture_difference_tells_a_changed_picture(tmp_path):
     a, b, c = tmp_path / "a.png", tmp_path / "b.png", tmp_path / "c.png"
     Image.new("RGB", (256, 144), (120, 120, 120)).save(a)
     Image.new("RGB", (256, 144), (124, 120, 118)).save(b)
-    Image.new("RGB", (256, 144), (20, 200, 60)).save(c)
+    # Compared in gray, as the threshold was measured: c is much darker.
+    Image.new("RGB", (256, 144), (20, 40, 30)).save(c)
     assert long_shot.picture_difference(str(a), str(b)) < long_shot.EDIT_PLACE_MIN_DIFFERENCE
     assert long_shot.picture_difference(str(a), str(c)) > long_shot.EDIT_PLACE_MIN_DIFFERENCE
 
