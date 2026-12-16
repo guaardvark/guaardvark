@@ -4,7 +4,7 @@
 
 Guaardvark's own code is MIT-licensed. The models it installs are not part of
 that: each one comes under its publisher's license, and some of those rule out
-paid work. This page lists the 185 models and model files Guaardvark can
+paid work. This page lists the 189 models and model files Guaardvark can
 install, the license each one is under (33 licenses in all) and whether
 that license allows commercial use.
 
@@ -20,7 +20,7 @@ A model you add yourself from Hugging Face is not listed here. Guaardvark reads
 the license tag on its model card, and treats a missing or custom tag as "Not
 confirmed".
 
-Of the 185 rows, 113 allow commercial use, 52 allow it with conditions, 18 do not, and 2 are not confirmed.
+Of the 189 rows, 117 allow commercial use, 52 allow it with conditions, 18 do not, and 2 are not confirmed.
 
 ## Video
 
@@ -58,6 +58,10 @@ Of the 185 rows, 113 allow commercial use, 52 allow it with conditions, 18 do no
 | Wan 2.2 14B T2V Lightning LoRA (low noise) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
 | Wan 2.2 14B I2V Lightning LoRA (high noise) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
 | Wan 2.2 14B I2V Lightning LoRA (low noise) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
+| Wan 2.2 14B I2V Lightning 1022 LoRA (high noise) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
+| Wan 2.2 14B I2V Lightning 1022 LoRA (low noise) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
+| Wan 2.2 14B T2V Lightning 1217 LoRA (high noise) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
+| Wan 2.2 14B T2V Lightning 1217 LoRA (low noise) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
 | MiniMax H3 (Int8, 16GB) | [MiniMax H3 Community License](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) | Yes, with conditions: it grants no license in the EU, the UK, South Korea or the USA without MiniMax's application form; elsewhere commercial products must show 'MiniMax H3' and need written authorization above US$20M yearly revenue. | Paid and client work is allowed only while you meet the condition shown. |
 | MiniMax H3 Reference (Int8, 16GB) | [MiniMax H3 Community License](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) | Yes, with conditions: it grants no license in the EU, the UK, South Korea or the USA without MiniMax's application form; elsewhere commercial products must show 'MiniMax H3' and need written authorization above US$20M yearly revenue. | Paid and client work is allowed only while you meet the condition shown. |
 | MiniMax H3 (Int8 unpruned, 24GB+) | [MiniMax H3 Community License](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) | Yes, with conditions: it grants no license in the EU, the UK, South Korea or the USA without MiniMax's application form; elsewhere commercial products must show 'MiniMax H3' and need written authorization above US$20M yearly revenue. | Paid and client work is allowed only while you meet the condition shown. |

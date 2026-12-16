@@ -21,7 +21,7 @@ def _rendered(model: str, profile: str | None, asked):
     params, err = resolve("a fox", model=model, speed_profile=profile, num_inference_steps=asked,
                           reference_images=refs)
     assert err is None, err
-    spec = dict(vmr.model_capabilities(model)["speed_profiles"][profile]) if profile else None
+    spec = dict(vmr.VIDEO_MODEL_REGISTRY[model]["speed_profiles"][profile]) if profile else None
     explicit = bool(params["metadata"].get("steps_explicit"))
     return params.get("num_inference_steps"), limits.resolve_steps(
         model, params.get("num_inference_steps"), explicit=explicit, profile=spec, strict=False)

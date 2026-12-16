@@ -72,6 +72,32 @@ def bridge_make(
         console.print("[llx.dim]Rendering. Follow it with: guaardvark bridge status <bridge>[/llx.dim]")
 
 
+@bridge_app.command("write")
+def bridge_write(
+    clip_a: str = typer.Argument(..., help="The video the bridge leaves from: library id, file name or path"),
+    clip_b: str = typer.Argument(..., help="The video the bridge arrives at: library id, file name or path"),
+    sentence: str = typer.Argument("", help="What happens between them, in plain words (may be left out)"),
+    a_end: float = typer.Option(None, "--a-end", help="Seconds into clip A where the bridge leaves from"),
+    b_start: float = typer.Option(None, "--b-start", help="Seconds into clip B where the bridge arrives"),
+    server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
+    json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
+):
+    """Write the bridge's prompt from a plain sentence and the two end pictures (chat model, no render)."""
+    json_out = json_out or get_global_json()
+    output.set_json_mode(json_out)
+    body = {"clip_a": clip_a, "clip_b": clip_b, "prompts": [sentence], "a_end": a_end, "b_start": b_start}
+    try:
+        data = _client(server).post("/api/clip-bridge/write", json={k: v for k, v in body.items() if v is not None})
+    except LlxError as e:
+        raise output.fail(e)
+    if json_out or output.is_pipe():
+        output.print_json({"status": "success", "data": data})
+        return
+    written = (data.get("prompts") or [""])[0]
+    console.print(written)
+    console.print(f'[llx.dim]Render it with: guaardvark bridge make {clip_a} {clip_b} --prompt "<the prompt>"[/llx.dim]')
+
+
 @bridge_app.command("list")
 def bridge_list(
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),

@@ -114,7 +114,8 @@
     "editMotion": "Cliquez pour modifier ce qui bouge dans cet intervalle",
     "menu": "Actions d'image clé",
     "hint": "Faites glisser une image clé pour la déplacer. Faites un clic droit sur l'une d'elles pour en savoir plus.",
-    "note": "La note du planificateur pour ce segment. La prise est rendue à partir du texte Motion."
+    "note": "La note du planificateur pour ce segment. La prise est rendue à partir du texte Motion.",
+    "editTurn": "Cliquer pour ajouter une rotation rapide de la caméra dans ce passage"
   },
   "keyframeStatus": {
     "done": "Prêt",
@@ -126,7 +127,9 @@
   "source": {
     "file": "Votre image",
     "render": "Généré",
-    "nest": "Généré autour de son voisin"
+    "nest": "Généré autour de son voisin",
+    "edit": "Édité depuis le précédent",
+    "hold": "Garde l'image précédente"
   },
   "menu": {
     "changePicture": "Changer d'image…",
@@ -137,7 +140,8 @@
     "insertAfter": "Insérer l'image clé après…",
     "moveEarlier": "Déplacer plus tôt",
     "moveLater": "Déplacer plus tard",
-    "delete": "Supprimer…"
+    "delete": "Supprimer…",
+    "editChange": "Modifier le changement…"
   },
   "dialogs": {
     "pickPicture": "Choisir une image pour l'image clé {{number}}",
@@ -151,7 +155,11 @@
     "insert": "Insérer",
     "deleteWithFile": "Supprimer l'image clé {{number}} ? Son fichier image est supprimé du disque et la prise dure désormais {{seconds}} s.",
     "deleteNoFile": "Supprimer l'image clé {{number}} ? La prise dure désormais {{seconds}} s.",
-    "deleteConfirm": "Supprimer l'image clé"
+    "deleteConfirm": "Supprimer l'image clé",
+    "changeTitle": "Ce qui change de l'image clé {{previous}} à l'image clé {{number}}",
+    "changeLabel": "L'unique changement",
+    "changeNote": "L'éditeur réussit un seul changement : le lieu, une pose, ce qui est tenu ou une expression. Un nouveau lieu doit être dit en entier : ce qui disparaît et ce qui est là maintenant. Envoyé à l'éditeur : {{instruction}}",
+    "changeNoteEmpty": "L'éditeur réussit un seul changement : le lieu, une pose, ce qui est tenu ou une expression. Un nouveau lieu doit être dit en entier : ce qui disparaît et ce qui est là maintenant."
   },
   "errors": {
     "list": "Impossible de charger les prises",
@@ -195,5 +203,39 @@
     "quickHelp": "{{width}}×{{height}} : le coup d'œil le plus rapide sur le mouvement. Une prise peut être passée à une taille plus grande et ré-interprétée à partir des mêmes images clés.",
     "draftHelp": "{{width}}×{{height}} : un aperçu rapide du mouvement. Une prise peut être passée à une taille plus grande et ré-interprétée à partir des mêmes images clés.",
     "fullHelp": "{{width}}×{{height}} : la taille finale."
+  },
+  "chain": {
+    "label": "Images clés",
+    "draw": "Dessiner chacune",
+    "edit": "Éditer depuis la précédente",
+    "drawHelp": "Chaque image clé est dessinée à partir de sa propre description ; un personnage peut donc changer d'une image à l'autre.",
+    "editHelp": "Chaque image clé après la première est une édition de la précédente, donc le personnage reste le même. Une édition change une chose : le lieu, une pose, ce qui est tenu ou une expression.",
+    "missing": "Éditer les images clés nécessite MOSS-Image Edit. Installez-le dans Modèles."
+  },
+  "editCheck": {
+    "ignored": "Lieu inchangé ?",
+    "ignoredHelp": "Après {{tries}} essais, cette image ressemble encore à l'image clé précédente : l'éditeur a peut-être ignoré le changement de lieu. Décrivez dans le changement ce qui disparaît et ce qui est là maintenant, puis régénérez."
+  },
+  "move": {
+    "label": "Mouvement de caméra",
+    "push_in": "Avancer",
+    "pull_back": "Reculer",
+    "pan_left": "Panoramique à gauche",
+    "pan_right": "Panoramique à droite",
+    "crane_up": "Grue vers le haut",
+    "crane_down": "Grue vers le bas",
+    "track_left": "Travelling latéral à gauche avec un personnage",
+    "track_right": "Travelling latéral à droite avec un personnage",
+    "follow": "Suivre un personnage en mouvement",
+    "static": "Caméra fixe",
+    "other": "Autre"
+  },
+  "turn": {
+    "title": "Rotation rapide de la caméra, de {{from}} à {{to}} s",
+    "label": "Tourner la caméra rapidement dans ce passage",
+    "start": "Commence après (s)",
+    "length": "Dure (s)",
+    "help": "Le plan reste sur l'image clé précédente jusqu'au début de la rotation, tourne exactement dans le temps donné, puis reste sur l'image clé suivante. Les deux temps se situent dans ce passage de {{seconds}} s. Décrivez la rotation simplement dans le texte de mouvement, par exemple « la caméra tourne vite vers la droite ». Une vue sans le personnage rend mieux dessinée qu'éditée.",
+    "chip": "Rotation {{from}}–{{to}} s"
   }
 }

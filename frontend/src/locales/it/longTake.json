@@ -114,7 +114,8 @@
     "editMotion": "Clicca per modificare ciò che si muove in questo segmento",
     "menu": "Azioni keyframe",
     "hint": "Trascina un keyframe per spostarlo. Clicca con il tasto destro su uno per altre opzioni.",
-    "note": "La nota del planner per questo tratto. Il take è renderizzato dal testo Motion."
+    "note": "La nota del planner per questo tratto. Il take è renderizzato dal testo Motion.",
+    "editTurn": "Clicca per aggiungere una rotazione rapida della camera in questo tratto"
   },
   "keyframeStatus": {
     "done": "Pronto",
@@ -126,7 +127,9 @@
   "source": {
     "file": "La tua immagine",
     "render": "Generata",
-    "nest": "Generata intorno al vicino"
+    "nest": "Generata intorno al vicino",
+    "edit": "Modificato dal precedente",
+    "hold": "Tiene l'immagine precedente"
   },
   "menu": {
     "changePicture": "Cambia immagine…",
@@ -137,7 +140,8 @@
     "insertAfter": "Inserisci keyframe dopo…",
     "moveEarlier": "Sposta prima",
     "moveLater": "Sposta dopo",
-    "delete": "Elimina…"
+    "delete": "Elimina…",
+    "editChange": "Modifica il cambiamento…"
   },
   "dialogs": {
     "pickPicture": "Scegli un'immagine per il fotogramma chiave {{number}}",
@@ -151,7 +155,11 @@
     "insert": "Inserisci",
     "deleteWithFile": "Elimina il fotogramma chiave {{number}}? Il suo file immagine verrà eliminato dal disco e la ripresa diventerà lunga {{seconds}} s.",
     "deleteNoFile": "Elimina il fotogramma chiave {{number}}? La ripresa diventerà lunga {{seconds}} s.",
-    "deleteConfirm": "Elimina fotogramma chiave"
+    "deleteConfirm": "Elimina fotogramma chiave",
+    "changeTitle": "Cosa cambia dal fotogramma chiave {{previous}} al {{number}}",
+    "changeLabel": "L'unico cambiamento",
+    "changeNote": "L'editor fa bene un solo cambiamento: il luogo, una posa, ciò che viene tenuto o un'espressione. Un luogo nuovo va detto per intero: cosa sparisce e cosa c'è ora. Inviato all'editor: {{instruction}}",
+    "changeNoteEmpty": "L'editor fa bene un solo cambiamento: il luogo, una posa, ciò che viene tenuto o un'espressione. Un luogo nuovo va detto per intero: cosa sparisce e cosa c'è ora."
   },
   "errors": {
     "list": "Impossibile caricare le riprese",
@@ -195,5 +203,39 @@
     "quickHelp": "{{width}}×{{height}}: la visualizzazione più rapida della mossa. Una presa può essere passata a una dimensione maggiore e renderizzata di nuovo dagli stessi keyframe.",
     "draftHelp": "{{width}}×{{height}}: una rapida anteprima della mossa. Una presa può essere passata a una dimensione maggiore e renderizzata di nuovo dagli stessi keyframe.",
     "fullHelp": "{{width}}×{{height}}: la dimensione finale."
+  },
+  "chain": {
+    "label": "Fotogrammi chiave",
+    "draw": "Disegna ciascuno",
+    "edit": "Modifica dal precedente",
+    "drawHelp": "Ogni fotogramma chiave è disegnato dalla sua descrizione, quindi un personaggio può risultare diverso in ognuno.",
+    "editHelp": "Ogni fotogramma chiave dopo il primo è una modifica del precedente, quindi il personaggio resta lo stesso. Una modifica cambia una cosa: il luogo, una posa, ciò che viene tenuto o un'espressione.",
+    "missing": "Per modificare i fotogrammi chiave serve MOSS-Image Edit. Installalo in Modelli."
+  },
+  "editCheck": {
+    "ignored": "Luogo invariato?",
+    "ignoredHelp": "Dopo {{tries}} tentativi questa immagine somiglia ancora al fotogramma chiave precedente: l'editor potrebbe aver ignorato il cambio di luogo. Scrivi nel cambiamento cosa sparisce e cosa c'è ora, poi rigenera."
+  },
+  "move": {
+    "label": "Movimento di camera",
+    "push_in": "Avvicinarsi",
+    "pull_back": "Allontanarsi",
+    "pan_left": "Panoramica a sinistra",
+    "pan_right": "Panoramica a destra",
+    "crane_up": "Gru verso l'alto",
+    "crane_down": "Gru verso il basso",
+    "track_left": "Carrellata a sinistra accanto a un personaggio",
+    "track_right": "Carrellata a destra accanto a un personaggio",
+    "follow": "Seguire un personaggio in movimento",
+    "static": "Camera ferma",
+    "other": "Altro"
+  },
+  "turn": {
+    "title": "Rotazione rapida della camera, da {{from}} a {{to}} s",
+    "label": "Ruota la camera rapidamente in questo tratto",
+    "start": "Inizia dopo (s)",
+    "length": "Dura (s)",
+    "help": "L'inquadratura resta sul fotogramma chiave precedente finché la rotazione non inizia, ruota esattamente nel tempo indicato, poi resta sul successivo. Entrambi i tempi cadono in questo tratto di {{seconds}} s. Descrivi la rotazione con parole semplici nel testo del movimento, come «la camera ruota rapidamente a destra». Una vista senza il personaggio viene meglio disegnata che modificata.",
+    "chip": "Rotazione {{from}}–{{to}} s"
   }
 }
