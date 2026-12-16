@@ -536,6 +536,12 @@ def choreograph(brief: str, layout: Dict[str, Any], *, style: Optional[str] = No
     times = [round(i * layout["segment_s"], 2) for i in range(layout["keyframes"])]
     move = str(data.get("move") or "other").strip().lower()
     move = move if move in MOVES else "other"
+    if KEYFRAME_BUILDERS.get(move) and any(isinstance(seg, dict) and seg.get("turn") is True
+                                           for seg in data["segments"]):
+        # A turn lands on a view of its own; a zoom, pan or track builds each
+        # keyframe out of the one before, so the view after the turn would be
+        # more of the place the camera turned away from.
+        move = "other"
     sources = keyframe_sources(move, layout["keyframes"], resolve_chain(chain, move))
     return {
         "chat_model": chat_model,
