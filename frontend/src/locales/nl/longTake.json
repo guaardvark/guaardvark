@@ -114,7 +114,8 @@
     "editMotion": "Klik om te bewerken wat in dit segment beweegt",
     "menu": "Keyframe acties",
     "hint": "Sleep een keyframe om het te verplaatsen. Klik met de rechtermuisknop voor meer.",
-    "note": "De notitie van de planner voor dit segment. De take is gerenderd vanuit de Motion-tekst."
+    "note": "De notitie van de planner voor dit segment. De take is gerenderd vanuit de Motion-tekst.",
+    "editTurn": "Klik om in dit stuk een snelle camerawending toe te voegen"
   },
   "keyframeStatus": {
     "done": "Klaar",
@@ -126,7 +127,9 @@
   "source": {
     "file": "Jouw beeld",
     "render": "Genereerd",
-    "nest": "Genereerd rond zijn buurman"
+    "nest": "Genereerd rond zijn buurman",
+    "edit": "Bewerkt vanuit de vorige",
+    "hold": "Houdt het vorige beeld vast"
   },
   "menu": {
     "changePicture": "Beeld wijzigen…",
@@ -137,7 +140,8 @@
     "insertAfter": "Keyframe invoegen na…",
     "moveEarlier": "Eerder plaatsen",
     "moveLater": "Later plaatsen",
-    "delete": "Verwijderen…"
+    "delete": "Verwijderen…",
+    "editChange": "Verandering bewerken…"
   },
   "dialogs": {
     "pickPicture": "Kies een afbeelding voor keyframe {{number}}",
@@ -151,7 +155,11 @@
     "insert": "Invoegen",
     "deleteWithFile": "Keyframe {{number}} Verwijderen? Het bijbehorende afbeeldingsbestand wordt van de schijf verwijderd en de take wordt {{seconds}} s lang.",
     "deleteNoFile": "Keyframe {{number}} Verwijderen? De take wordt {{seconds}} s lang.",
-    "deleteConfirm": "Keyframe Verwijderen"
+    "deleteConfirm": "Keyframe Verwijderen",
+    "changeTitle": "Wat er verandert van keyframe {{previous}} naar keyframe {{number}}",
+    "changeLabel": "De ene verandering",
+    "changeNote": "De editor doet één verandering goed: de plek, een houding, wat er vastgehouden wordt of een uitdrukking. Een nieuwe plek moet volledig beschreven worden: wat er weg is en wat er nu is. Naar de editor gestuurd: {{instruction}}",
+    "changeNoteEmpty": "De editor doet één verandering goed: de plek, een houding, wat er vastgehouden wordt of een uitdrukking. Een nieuwe plek moet volledig beschreven worden: wat er weg is en wat er nu is."
   },
   "errors": {
     "list": "Kon de takes niet laden",
@@ -195,5 +203,39 @@
     "quickHelp": "{{width}}×{{height}}: de snelste blik op de beweging. Een take kan worden omgezet naar een grotere grootte en opnieuw worden gerenderd vanaf dezelfde keyframes.",
     "draftHelp": "{{width}}×{{height}}: een snelle blik op de beweging. Een take kan worden omgezet naar een grotere grootte en opnieuw worden gerenderd vanaf dezelfde keyframes.",
     "fullHelp": "{{width}}×{{height}}: de definitieve grootte."
+  },
+  "chain": {
+    "label": "Keyframes",
+    "draw": "Elk tekenen",
+    "edit": "Bewerken vanuit de vorige",
+    "drawHelp": "Elk keyframe wordt getekend vanuit zijn eigen beschrijving, dus een personage kan in elk keyframe anders uitvallen.",
+    "editHelp": "Elk keyframe na het eerste is een bewerking van het vorige, dus het personage blijft hetzelfde. Een bewerking verandert één ding: de plek, een houding, wat er vastgehouden wordt of een uitdrukking.",
+    "missing": "Keyframes bewerken vereist MOSS-Image Edit. Installeer het onder Modellen."
+  },
+  "editCheck": {
+    "ignored": "Plek onveranderd?",
+    "ignoredHelp": "Na {{tries}} pogingen lijkt deze afbeelding nog op het vorige keyframe, dus de editor heeft de verandering van plek misschien genegeerd. Schrijf in de verandering volledig wat er weg is en wat er nu is, en genereer opnieuw."
+  },
+  "move": {
+    "label": "Camerabeweging",
+    "push_in": "Inzoomen",
+    "pull_back": "Terugtrekken",
+    "pan_left": "Pan naar links",
+    "pan_right": "Pan naar rechts",
+    "crane_up": "Kraan omhoog",
+    "crane_down": "Kraan omlaag",
+    "track_left": "Naar links meerijden naast een personage",
+    "track_right": "Naar rechts meerijden naast een personage",
+    "follow": "Een bewegend personage volgen",
+    "static": "Stilstaande camera",
+    "other": "Anders"
+  },
+  "turn": {
+    "title": "Snelle camerawending, {{from}} tot {{to}} s",
+    "label": "Draai de camera snel in dit stuk",
+    "start": "Begint na (s)",
+    "length": "Duurt (s)",
+    "help": "Het shot blijft op het vorige keyframe tot de wending begint, draait precies in de opgegeven tijd en blijft dan op het volgende keyframe. Beide tijden vallen binnen dit stuk van {{seconds}} s. Beschrijf de wending in gewone woorden in de bewegingstekst, zoals \"de camera draait snel naar rechts\". Een beeld zonder het personage lukt beter getekend dan bewerkt.",
+    "chip": "Wending {{from}}–{{to}} s"
   }
 }

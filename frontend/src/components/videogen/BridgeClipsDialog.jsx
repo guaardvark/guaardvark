@@ -25,6 +25,7 @@ import {
   Typography,
 } from "@mui/material";
 import MediaPickerDialog from "../common/MediaPickerDialog";
+import PromptWandButton from "../common/PromptWandButton";
 import {
   bridgeFileUrl,
   createBridge,
@@ -33,6 +34,7 @@ import {
   listBridges,
   probeBridgeClip,
   stopBridge,
+  writeBridgePrompt,
 } from "../../api/clipBridgeService";
 import { useUiTranslation } from "../../i18n";
 
@@ -207,8 +209,24 @@ const BridgeClipsDialog = ({ open, onClose }) => {
               helperText={t("clipBridge.promptHelp")}
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              sx={{ mb: 1.5 }}
+              sx={{ mb: 0.5 }}
             />
+            {/* /clip-bridge/write: the chat model writes the box from the
+                person's words and the two end pictures, and code holds the
+                rules the bridge tests found; the render sends the box as it is. */}
+            <Box sx={{ display: "flex", justifyContent: "flex-end", minHeight: 30, mb: 1 }}>
+              {clipA && clipB ? (
+                <PromptWandButton
+                  value={prompt}
+                  onChange={setPrompt}
+                  allowEmpty
+                  disabled={busy || running}
+                  directions={["shorter", "variations"]}
+                  labels={{ rewrite: "clipBridge.wand" }}
+                  rewrite={(prompts, opts) => writeBridgePrompt({ clipA: clipA.id, clipB: clipB.id }, prompts, opts)}
+                />
+              ) : null}
+            </Box>
             {clipA && offered.length ? (
               <Box>
                 <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
