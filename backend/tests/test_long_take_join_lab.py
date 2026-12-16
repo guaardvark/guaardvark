@@ -137,13 +137,13 @@ def test_lab_renders_each_variant_with_the_other_settings_off(lab, clip, tmp_pat
     assert lab.run_lab(app, args, ask=lambda _q: "yes", say=said.append) == 0
     assert app.created["settings"] == {"aspect_ratio": "16:9", "size": "quick", "seed": 1234,
                                        "speed_profile": "lightx2v-4"}
-    off = {key: None for key in long_shot.JOIN_SETTINGS}
+    off, unset = lab.OFF, {key: None for key in long_shot.JOIN_SETTINGS}
     assert app.patches == [
         {**off, "seam_report": "extended"},
         {**off, "pin_strength": 0.7, "seam_report": "extended"},
         {**off, "pin_strength_low": 0.0, "seam_report": "extended"},
         {**off, "window": {"overlap": 40}, "seam_report": "extended"},
-        {**off, "window": None, "seam_report": "basic"},         # the take is left as it was: everything off
+        {**unset, "window": None, "seam_report": "basic"},       # the take is left as it was: its own defaults
     ]
     out = tmp_path / "out"
     result = json.loads((out / "metrics.json").read_text())
@@ -190,9 +190,9 @@ def test_lab_keeps_and_puts_back_a_takes_own_settings(lab, clip, tmp_path):
     app = FakeApp(clip, kept=kept)
     args = _args(lab, tmp_path, "only", "baseline,window_overlap40", "take", PID)
     assert lab.run_lab(app, args, ask=lambda _q: "yes", say=lambda _line: None) == 0
-    off = {key: None for key in long_shot.JOIN_SETTINGS}
+    off, unset = lab.OFF, {key: None for key in long_shot.JOIN_SETTINGS}
     assert app.patches == [
         {**off, "seam_report": "extended"},                                   # its own window is kept
         {**off, "window": {"length": 61, "overlap": 40}, "seam_report": "extended"},
-        {**off, "pin_strength": 0.8, "seam_report": "basic", "window": {"length": 61}},
+        {**unset, "pin_strength": 0.8, "seam_report": "basic", "window": {"length": 61}},
     ]

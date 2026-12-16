@@ -65,7 +65,7 @@ The bridge measured 4.48x against 1.68x when a pinned run started off a step bou
 
 ## The settings
 
-All are on a take's `settings`, checked by `long_shot.JOIN_SETTINGS`, off at their defaults, and changeable through `PATCH /api/long-shot/<id>/plan` or the "Joins (experimental)" section of the Long Take page.
+All are on a take's `settings`, checked by `long_shot.JOIN_SETTINGS`, off at the values below except `pin_strength`, which a new take starts at 0.7 (see "Second renders"), and changeable through `PATCH /api/long-shot/<id>/plan` or the "Joins (experimental)" section of the Long Take page.
 
 | Setting | Off | What it does | Works on |
 |---|---|---|---|
@@ -138,3 +138,5 @@ A take whose keyframes are drawn separately, where a join has the most to hide: 
 | post_detail (8, CPU) | 0.98 | 1.29 | No change to the camera |
 
 Both runs agree that softer pins (`pin_soft`, `detail_soft`, `prep_soften`) lower the measured change at a join and that `window_linear` does not help. Neither run shows a join a viewer would see in the stills; the remaining question is whether the speed change is visible when the take plays, which a viewer has to judge at full size. One join, one seed and the quick size each time.
+
+Since 2026-12-16 a new take starts with `pin_strength` 0.7, the one setting that measured lowest on the zoom and lower than the baseline on the drawn take while still landing on the keyframes in both. The rest stay off. A quick turn's hold pins stay at full strength so the turn still lands at its time. `scripts/long_take_join_lab.py` still compares against exact pins (`pin_strength` 1.0).

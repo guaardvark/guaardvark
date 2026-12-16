@@ -16,6 +16,7 @@ needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg
 W, H = 256, 144
 OFF = {"pin_strength": 1.0, "pin_strength_low": None, "pin_soften": 0.0, "pin_grain": 0.0, "detail_sigma": 0,
        "seam_report": "basic"}
+DEFAULTS = {**OFF, "pin_strength": 0.7}
 
 
 def _picture(path, seed, size=(W, H)):
@@ -50,19 +51,37 @@ def _take(keyframes, tmp_path, **settings):
         out_dir=tmp_path / "segments", owner="ls_test", frames_per_segment=41)
 
 
-# ── off by default ───────────────────────────────────────────────────────
+# ── defaults ─────────────────────────────────────────────────────────────
 
-def test_every_join_setting_is_off_by_default():
+def test_a_new_take_softens_its_inner_keyframes_and_nothing_else():
     defaults = long_shot.default_settings()
-    assert {k: defaults[k] for k in OFF} == OFF
+    assert {k: defaults[k] for k in OFF} == DEFAULTS
     assert set(long_shot.JOIN_SETTINGS) | {"seam_report"} == set(OFF)
-    assert not long_shot.join_pins_on(defaults)
+    assert long_shot.join_pins_on(defaults)
+    assert not long_shot.join_pins_on({**defaults, "pin_strength": 1.0})
     # A take made before these settings existed carries none of them.
     assert not long_shot.join_pins_on({"width": W, "height": H})
 
 
-def test_default_take_pins_its_keyframes_as_before(keyframes, rendered, tmp_path):
+def test_default_take_pins_its_inner_keyframes_at_the_default_strength(keyframes, rendered, tmp_path):
     take = _take(keyframes, tmp_path)
+    assert rendered[0]["pinned"] == [{"path": k, "frame": i * 40, **({"strength": 0.7} if 0 < i < 3 else {})}
+                                     for i, k in enumerate(keyframes)]
+    assert take["pins"]["pin_strength"] == 0.7
+
+
+def test_a_turns_hold_pins_stay_exact(keyframes, rendered, tmp_path):
+    long_shot.render_take(
+        keyframes=keyframes, prompts=["a slow pan"] * 3,
+        settings={**long_shot.default_settings(), "width": W, "height": H, "seed": 7},
+        out_dir=tmp_path / "segments", owner="ls_test", frames_per_segment=41,
+        extra_pins=[{"path": keyframes[0], "frame": 20}])
+    rows = {row["frame"]: row for row in rendered[0]["pinned"]}
+    assert "strength" not in rows[20] and rows[40]["strength"] == 0.7
+
+
+def test_exact_pins_render_as_before(keyframes, rendered, tmp_path):
+    take = _take(keyframes, tmp_path, pin_strength=1.0)
     assert rendered[0]["pinned"] == [{"path": k, "frame": i * 40} for i, k in enumerate(keyframes)]
     assert set(take) == {"engine", "path", "segments", "interpolated", "seams", "prompt"}
     assert not (tmp_path / "segments" / "pins").exists()
@@ -104,7 +123,7 @@ def test_join_settings_are_checked_and_stored():
     assert s["pin_strength"] == 0.7 and s["detail_sigma"] == 12.0 and s["seam_report"] == "extended"
     assert not long_shot._store_join_settings(s, {"pin_strength": 0.7})
     assert long_shot._store_join_settings(s, {"pin_strength": None, "pin_strength_low": 0})
-    assert s["pin_strength"] == 1.0 and s["pin_strength_low"] == 0.0
+    assert s["pin_strength"] == 0.7 and s["pin_strength_low"] == 0.0
     for bad in ({"pin_strength": 0}, {"pin_strength": 1.2}, {"pin_soften": -1}, {"pin_grain": 9},
                 {"detail_sigma": "wide"}, {"seam_report": "everything"}):
         with pytest.raises(long_shot.LongShotError):
@@ -139,7 +158,7 @@ def test_patching_a_join_setting_sends_the_take_back_to_render(project):
     assert {seg["status"] for seg in p["plan"]["segments"]} == {"stale"}
     with pytest.raises(long_shot.LongShotError, match="pin_strength runs from"):
         long_shot.update_plan(project, {"settings": {"pin_strength": 3}})
-    assert long_shot.load(project)["settings"]["pin_strength"] == 1.0
+    assert long_shot.load(project)["settings"]["pin_strength"] == 0.7
 
 
 def test_window_override_is_checked_and_sends_the_take_back(project):
