@@ -18,7 +18,7 @@ class Model:
         self.prompts = []
         self.made = 0
 
-    def __call__(self, prompt):
+    def __call__(self, prompt, most_chars):
         if "Do not write the table" in prompt:
             self.idea_prompts.append(prompt)
             return self.ideas.pop(0) if self.ideas else ""
@@ -101,7 +101,7 @@ def test_a_near_copy_of_an_earlier_row_is_left_out(tmp_path):
 def test_earlier_rows_are_shown_as_they_were_written(tmp_path):
     model = Model("who\n" + "\n".join(f"SANTA number {i}" for i in range(10)))
     _write(tmp_path, model, 12)
-    assert "- SANTA number 9" in model.prompts[1]
+    assert "SANTA number 9" in model.prompts[1]
 
 
 def test_the_least_length_is_read_from_the_description():
@@ -149,3 +149,28 @@ def test_rows_set_apart_by_blank_lines_or_loosely_quoted_are_all_read(tmp_path):
     _table, rows = _write(tmp_path, Model(first, loose), 4)
     assert [r[0] for r in rows[1:]] == ["The duck, grumpy, skates", "The elf, tiny, sings",
                                         'They play "Red Light", badly', "Santa, round, rolls downhill"]
+
+
+def test_earlier_rows_are_shown_with_their_commas(tmp_path):
+    model = Model(words=2)
+    _write(tmp_path, model, 12)
+    assert "9,w9 w9" in model.prompts[1]
+
+
+def test_rows_with_other_columns_are_left_out_and_the_rest_kept(tmp_path):
+    first = "name,price\n" + "\n".join(f"tool {i},{i}" for i in range(10))
+    mixed = "hammer drill\nclaw hammer,12\nsaw,9,extra\nlevel,7"
+    _table, rows = _write(tmp_path, Model(first, mixed), 12)
+    assert rows[-2:] == [["claw hammer", "12"], ["level", "7"]]
+
+
+def test_one_column_rows_lose_their_stray_quotation_marks(tmp_path):
+    reply = '"The duck skates.","\n""Santa, round, rolls."",\n"The elf sings ""Noel"" twice"'
+    _table, rows = _write(tmp_path, Model("text\nfirst one\nsecond one", reply), 5)
+    assert [r[0] for r in rows[3:]] == ["The duck skates.", "Santa, round, rolls.", 'The elf sings "Noel" twice']
+
+
+def test_one_column_rows_run_together_on_a_line_are_parted(tmp_path):
+    reply = '"The duck waits.",","The \\"slow\\" elf, tired, naps.","Santa rolls."'.replace('\\\\"', '"').replace('\\"', '"')
+    _table, rows = _write(tmp_path, Model("text\nfirst one\nsecond one", reply), 5)
+    assert [r[0] for r in rows[3:]] == ["The duck waits.", 'The "slow" elf, tired, naps.', "Santa rolls."]

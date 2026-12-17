@@ -40,6 +40,27 @@ def _reply_text(response) -> str:
     return str(content).strip() if content is not None else ""
 
 
+def _streamed(llm, messages, most_chars: int, stopped) -> str:
+    """The text of a reply, ended early when it runs past ``most_chars`` or the
+    work is stopped; its last, unfinished line is then left out."""
+    if not hasattr(llm, "stream_chat"):
+        return _reply_text(llm.chat(messages))
+    parts, length = [], 0
+    stream = llm.stream_chat(messages)
+    try:
+        for chunk in stream:
+            parts.append(chunk.delta or "")
+            length += len(parts[-1])
+            if length > most_chars or stopped():
+                return "".join(parts).rpartition("\n")[0].strip()
+    finally:
+        # Closing the stream ends the model's work on it.
+        close = getattr(stream, "close", None)
+        if close:
+            close()
+    return "".join(parts).strip()
+
+
 def _file_body(reply: str, filename: str) -> str:
     """The file content inside a model reply that wraps it in a code fence,
     with or without a sentence before or after the fence."""
@@ -811,8 +832,9 @@ class CSVGeneratorTool(BaseTool):
             from backend.utils.llm_service import ChatMessage, MessageRole
             llm = self._get_llm()
 
-            def ask(prompt: str) -> str:
-                return _reply_text(llm.chat([ChatMessage(role=MessageRole.USER, content=prompt)]))
+            def ask(prompt: str, most_chars: int) -> str:
+                return _streamed(llm, [ChatMessage(role=MessageRole.USER, content=prompt)], most_chars,
+                                 tool_jobs.stop_requested)
 
             table = write_table(
                 ask, _csv_table, output_path, description=data_description, filename=filename,

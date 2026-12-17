@@ -30,14 +30,18 @@ logger = logging.getLogger(__name__)
 FIRST_PART = 10
 # Characters a part aims for: about 30 s of writing for a 12B model on a 16 GB card.
 PART_CHARS = 6000
-MAX_PART = 50
+MAX_PART = 40
+# A reply this many times longer than its part should be has lost its way.
+RUNAWAY = 3
 # Parts in a row that brought nothing new before the table is given up.
 MAX_FAILED_PARTS = 4
 # Rows this short repeat by chance (yes/no, a color), so a repeat is kept.
 REPEAT_MIN_CHARS = 20
 # Earlier rows shown to the model so it writes different ones.
-SHOWN_ROWS = 40
+SHOWN_ROWS = 20
 SHOWN_CHARS = 200
+# First cells of earlier rows shown, which is where a table's names usually are.
+SHOWN_FIRST = 400
 # Two texts of this many words or more are copies when they share this much of
 # their wording.
 COPY_MIN_WORDS = 25
@@ -115,9 +119,14 @@ def _prompt(description: str, filename: str, total: int, want: int, headers: boo
             lines += ["", f"Write no header row. Every row has {table.width} column(s), like this one:",
                       _text([table.rows[0]]).strip()]
     if done and not ideas:
-        shown = [" ".join(" ".join(row).split())[:SHOWN_CHARS] for row in table.rows[-SHOWN_ROWS:]]
-        lines += ["", "These rows are already in the table (each is cut off here). Write new ones with different "
-                  "content, and open them differently:", *(f"- {row}" for row in shown)]
+        # As CSV: the model writes its rows the way these look.
+        shown = [_text([[cell[:SHOWN_CHARS] for cell in row]]).strip() for row in table.rows[-SHOWN_ROWS:]]
+        lines += ["", "The last rows of the table so far. Go on with new ones in the same form, with different content:",
+                  *shown]
+        first = list(dict.fromkeys(row[0].strip() for row in table.rows[-SHOWN_FIRST:]))
+        if len(table.rows) > SHOWN_ROWS and table.width > 1 and max(map(len, first)) <= 60:
+            lines += ["", "First column values already used. Use others, unless the description calls for repeats:",
+                      "; ".join(first)]
     if ideas:
         lines += ["", "Write one row for each of these, in this order. They say what a row is about; they are not a "
                   "column:",
@@ -141,7 +150,7 @@ _BULLET = re.compile(r"^\s*(?:[-*\u2022]|\d+\s*[.):])\s*")
 class _Ideas:
     """What the coming rows are about, asked for a list at a time."""
 
-    def __init__(self, ask: Callable[[str], str], description: str, total: int) -> None:
+    def __init__(self, ask: Callable[..., str], description: str, total: int) -> None:
         self._ask, self._description, self._total = ask, description, total
         self._used: List[str] = []
         self._words: List[frozenset] = []
@@ -156,7 +165,7 @@ class _Ideas:
         if self._used:
             lines += ["", "These are taken. Do not use them again or vary them:",
                       *(f"- {idea}" for idea in self._used[-SHOWN_IDEAS:])]
-        for line in self._ask("\n".join(lines)).split("\n"):
+        for line in self._ask("\n".join(lines), RUNAWAY * want * 150).split("\n"):
             idea = _BULLET.sub("", line).strip().strip("*\"")
             words = frozenset(w for w in re.findall(r"\w+", idea.lower()) if len(w) > 3)
             # A heading or a closing remark is not an idea.
@@ -200,22 +209,55 @@ class _Copies:
         return False
 
 
+def _one_column(reply: str) -> List[List[str]]:
+    """The rows of a one-column table: one a line, however each is quoted."""
+    rows = []
+    # Rows run together on one line are parted where one quote closes and the next opens.
+    for line in re.sub(r'"\s*,\s*"(?:\s*,\s*")?(?=\S)', '"\n"', reply).split("\n"):
+        text = line.strip()
+        if not text or text.startswith("```") or text.endswith(":"):
+            continue
+        text = re.sub(r'^"+', "", re.sub(r'[",\s]+$', lambda m: "" if '"' in m.group() else m.group(), text))
+        rows.append([text.replace('""', '"').strip()])
+    return rows
+
+
+def _right_width(reply: str, width: int) -> List[List[str]]:
+    """The records of a reply that have the table's columns, read one line at a time."""
+    rows = []
+    for line in reply.split("\n"):
+        try:
+            record = next(csv.reader([line], strict=True, skipinitialspace=True), [])
+        except csv.Error:
+            continue
+        if len(record) == width:
+            rows.append(record)
+    return rows
+
+
 def _read_part(reply: str, parse: Callable, want: int, width: int) -> Tuple[List[List[str]], int, Optional[str]]:
     """The rows of a reply. Long texts often come with blank lines between the
     rows, which end a table for ``parse``, or with quotation marks that are not
-    doubled, which are not valid CSV; each is read again before rows are lost."""
+    doubled, which are not valid CSV; each is read again before rows are lost.
+    ``width`` is the table's, once it is known."""
+    if width == 1:
+        lines = _one_column(reply)
+        if want <= len(lines) <= want + 1:
+            return lines, 1, None
     best = parse(reply)
+    if width > 1 and (best[2] or best[1] != width):
+        # Some rows of the part have other columns; the ones that fit are kept.
+        rows = _right_width(reply, width)
+        return (rows, width, None) if rows else best
     if not best[2] and len(best[0]) >= want:
         return best
     closed_up = parse(re.sub(r"\n[ \t]*(?:\n[ \t]*)+", "\n", reply))
     if not closed_up[2] and (best[2] or len(closed_up[0]) > len(best[0])):
         best = closed_up
     if width == 1 and (best[2] or len(best[0]) < want):
-        # A one-column table is one row per line, however it is quoted.
-        lines = [line.strip() for line in reply.split("\n") if line.strip() and not line.strip().startswith("```")]
-        lines = [line for line in lines if not line.endswith(":")]
+        lines = _one_column(reply)
         if len(lines) > (0 if best[2] else len(best[0])) and len(lines) <= want + 1:
-            best = [[re.sub(r'^"|",?$', "", line).replace('""', '"').strip()] for line in lines], 1, None
+            best = lines, 1, None
     return best
 
 
@@ -238,15 +280,21 @@ def _new_rows(rows: List[List[str]], width: int, table: Table, seen: set, copies
     return fresh, None if fresh else "the model has no new rows to add"
 
 
-def write_table(ask: Callable[[str], str], parse: Callable[[str], Tuple[List[List[str]], int, Optional[str]]],
+def _expected_chars(table: Table, want: int) -> int:
+    """About how long a reply of ``want`` rows should be, with room to spare."""
+    per_row = table.size_bytes / len(table.rows) if table.rows else 0
+    return int(want * max(per_row, 10 * table.least_words, 200 if table.rows else 2000))
+
+
+def write_table(ask: Callable[..., str], parse: Callable[[str], Tuple[List[List[str]], int, Optional[str]]],
                 path: str, *, description: str, filename: str, row_count: int, headers: bool = True,
                 progress: Optional[Callable[[int, int], None]] = None,
                 stopped: Optional[Callable[[], bool]] = None,
                 sleep: Callable[[float], None] = time.sleep) -> Table:
     """Write ``row_count`` rows to ``path``.
 
-    ``ask`` sends a prompt and returns the reply; ``parse`` finds the table in
-    it. Nothing is written until a part is usable. An error from ``ask`` is
+    ``ask(prompt, most_chars)`` sends a prompt and returns the reply, which it
+    may cut off past ``most_chars``; ``parse`` finds the table in it. Nothing is written until a part is usable. An error from ``ask`` is
     retried like an unusable reply and ends in ``Table.problem``.
     """
     table = Table(least_words=least_words(description))
@@ -271,7 +319,8 @@ def write_table(ask: Callable[[str], str], parse: Callable[[str], Tuple[List[Lis
         rows: List[List[str]] = []
         width = 0
         try:
-            reply = ask(_prompt(description, filename, row_count, want, headers, table, came_short, subjects))
+            reply = ask(_prompt(description, filename, row_count, want, headers, table, came_short, subjects),
+                        RUNAWAY * _expected_chars(table, want))
         except Exception as e:  # noqa: BLE001 - a slow or dropped call is tried again, smaller
             problem = f"the model call failed: {e}"
             logger.warning("CSV %s: %d rows asked, %s", filename, want, problem)
