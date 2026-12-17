@@ -2210,14 +2210,38 @@ def health_check():
         app.logger.debug("gpu fault state unavailable for /health", exc_info=True)
     return jsonify(payload), 200
 
-@app.route("/api/health/db")
-def health_db():
+# Every open tab asks for this every 10 s (HealthContext). Each check opened a
+# fresh engine and connection and parsed the migration scripts, for a revision
+# that only changes when Guaardvark is updated and restarted. A good answer is
+# kept for a minute; anything else is checked again after a few seconds so a
+# database that comes back shows up quickly.
+_HEALTH_DB_KEEP_OK_S = 60.0
+_HEALTH_DB_KEEP_OTHER_S = 5.0
+_health_db_cache = {"at": 0.0, "answer": None}
+_health_db_lock = threading.Lock()
+
+
+def _health_db_answer() -> tuple:
     from backend.utils import migration_utils
 
     status = migration_utils.get_health()
     if status.get("status") == "db_unreachable":
-        return jsonify({**status, "message": f"Database unreachable: {status.get('error')}"}), 503
-    return jsonify(status), 200
+        return {**status, "message": f"Database unreachable: {status.get('error')}"}, 503
+    return status, 200
+
+
+@app.route("/api/health/db")
+def health_db():
+    with _health_db_lock:
+        answer = _health_db_cache["answer"]
+        if answer is not None:
+            keep = _HEALTH_DB_KEEP_OK_S if answer[0].get("status") == "ok" else _HEALTH_DB_KEEP_OTHER_S
+            if time.monotonic() - _health_db_cache["at"] < keep:
+                return jsonify(answer[0]), answer[1]
+        answer = _health_db_answer()
+        _health_db_cache["answer"] = answer
+        _health_db_cache["at"] = time.monotonic()
+    return jsonify(answer[0]), answer[1]
 
 
 @app.route("/api/health/frontend")
@@ -2393,13 +2417,28 @@ def get_version():
     }), 200
 
 
+# One client (and its connection pool) for the health poll, instead of a new
+# pool on every request. Dropped after a failure, so a changed REDIS_URL or a
+# restarted server is picked up on the next poll.
+_health_redis_client = None
+
+
 @app.route("/api/health/redis")
 def health_redis():
+    global _health_redis_client
     try:
-        redis_client = _ensure_redis_client()
-        redis_client.ping()
+        if _health_redis_client is None:
+            redis_url = os.environ.get(
+                "CELERY_BROKER_URL",
+                os.environ.get("REDIS_URL", "redis://localhost:6379/0"),
+            )
+            _health_redis_client = redis.from_url(
+                redis_url, socket_connect_timeout=3, socket_timeout=3
+            )
+        _health_redis_client.ping()
         return jsonify({"status": "up"}), 200
     except Exception as exc:
+        _health_redis_client = None
         return jsonify({"status": "down", "error": str(exc)}), 503
 
 
