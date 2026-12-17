@@ -1497,19 +1497,26 @@ try:
                 except Exception:
                     pass
 
-            try:
-                from sqlalchemy import text as _sa_text
-                db.session.execute(_sa_text(
-                    "CREATE INDEX IF NOT EXISTS ix_publish_records_scheduled_at "
-                    "ON publish_records (scheduled_at)"
-                ))
-                db.session.commit()
-            except Exception as idx_err:
-                app.logger.warning(f"publish_records.scheduled_at index skipped: {idx_err}")
+            for _idx_name, _idx_sql in (
+                ("publish_records.scheduled_at",
+                 "CREATE INDEX IF NOT EXISTS ix_publish_records_scheduled_at "
+                 "ON publish_records (scheduled_at)"),
+                # Chat history pages and the session list read a session's
+                # messages in time order (models.LLMMessage).
+                ("llm_messages (session_id, timestamp)",
+                 "CREATE INDEX IF NOT EXISTS ix_llm_messages_session_ts "
+                 "ON llm_messages (session_id, timestamp)"),
+            ):
                 try:
-                    db.session.rollback()
-                except Exception:
-                    pass
+                    from sqlalchemy import text as _sa_text
+                    db.session.execute(_sa_text(_idx_sql))
+                    db.session.commit()
+                except Exception as idx_err:
+                    app.logger.warning(f"{_idx_name} index skipped: {idx_err}")
+                    try:
+                        db.session.rollback()
+                    except Exception:
+                        pass
 
             # Feedback rows learned to name a reply and carry what they taught
             # (2026-09-22). Additive, nullable; legacy rows keep working.

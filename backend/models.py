@@ -1106,6 +1106,10 @@ class LLMMessage(db.Model):
         CheckConstraint(
             role.in_(["user", "assistant", "system"]), name="ck_message_role"
         ),
+        # A session's messages in time order: history pages, the session list's
+        # counts and first lines. Existing databases get it from the schema
+        # reconcile in backend/app.py.
+        db.Index("ix_llm_messages_session_ts", "session_id", "timestamp"),
     )
 
     def __repr__(self):
