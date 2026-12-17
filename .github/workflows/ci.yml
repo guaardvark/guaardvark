@@ -49,6 +49,29 @@ jobs:
           DATABASE_URL: postgresql://ci@127.0.0.1:1/none
         run: python -m pytest cli/tests -q
 
+  # Names used before they exist, imports shadowed inside a function and
+  # syntax errors: the class of bug that made enhanced chat's file generation,
+  # /generatecsv and the model copy fallback fail at run time. Pyflakes rules
+  # only (the same set scripts/lint.sh runs), so it needs no dependencies.
+  python-lint:
+    name: Python Lint (undefined names)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: ruff (E9, F63, F7, F82)
+        run: |
+          pip install "ruff==0.17.7"
+          ruff check --isolated --output-format=github \
+            --select E9,F63,F7,F82 \
+            --exclude backend/tests \
+            backend cli plugins scripts extensions
+
   frontend:
     name: Frontend Lint & Build
     runs-on: ubuntu-latest

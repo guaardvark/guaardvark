@@ -2538,8 +2538,9 @@ Context: {context_info.get('total_contexts', 0)} conversation contexts available
             elif any(ext in message_lower for ext in ['.kt', 'kotlin']):
                 file_type = "kt"
 
-            # Generate filename
-            import re
+            # Generate filename (re is imported at module level; a local import
+            # here made re a local name and the CSV check above raised
+            # UnboundLocalError on every call)
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
             filename_match = re.search(r'(?:called|named|as)\s+["\']?([a-zA-Z0-9_\-\.]+)["\']?', message_lower)
             if filename_match:
