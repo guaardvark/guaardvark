@@ -337,11 +337,17 @@ const MediaDetailsModal = ({ open, target, onClose, onPrev, onNext, hasPrev = fa
         {reasonText && !regen.available && (
           <Typography variant="caption" sx={{ color: "text.secondary" }}>{reasonText}</Typography>
         )}
-        <Button startIcon={<AdjustIcon />} onClick={handleAdjust} disabled={!recipe?.adjust}>
-          {t('images.batchCard.adjustRetry')}
-        </Button>
+        {/* Three ways to make it again; each says what it does. Above the
+            button, since the dialog's foot sits near the window's bottom edge. */}
+        <Tooltip title={t('images.details.adjustTooltip')} placement="top">
+          <span>
+            <Button startIcon={<AdjustIcon />} onClick={handleAdjust} disabled={!recipe?.adjust}>
+              {t('images.batchCard.adjustRetry')}
+            </Button>
+          </span>
+        </Tooltip>
         {regen.same_seed && (
-          <Tooltip title={t('images.details.sameSeedTooltip')}>
+          <Tooltip title={t('images.details.sameSeedTooltip')} placement="top">
             <span>
               <Button onClick={() => handleRegenerate(true)} disabled={!!busy || !regen.available}>
                 {busy === 'same' ? <CircularProgress size={16} /> : t('images.details.sameSeed')}
@@ -349,14 +355,18 @@ const MediaDetailsModal = ({ open, target, onClose, onPrev, onNext, hasPrev = fa
             </span>
           </Tooltip>
         )}
-        <Button
-          variant="contained"
-          startIcon={busy === 'new' ? <CircularProgress size={16} color="inherit" /> : <RegenerateIcon />}
-          onClick={() => handleRegenerate(false)}
-          disabled={!!busy || !regen.available}
-        >
-          {t('images.details.regenerate')}
-        </Button>
+        <Tooltip title={t('images.details.regenerateTooltip')} placement="top">
+          <span>
+            <Button
+              variant="contained"
+              startIcon={busy === 'new' ? <CircularProgress size={16} color="inherit" /> : <RegenerateIcon />}
+              onClick={() => handleRegenerate(false)}
+              disabled={!!busy || !regen.available}
+            >
+              {t('images.details.regenerate')}
+            </Button>
+          </span>
+        </Tooltip>
       </DialogActions>
       <ShareExportDialog
         open={shareOpen}
