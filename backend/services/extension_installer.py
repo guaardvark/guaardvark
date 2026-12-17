@@ -205,6 +205,21 @@ def catalog(root: Optional[Path] = None) -> List[dict]:
 
 # ─── the job ──────────────────────────────────────────────────────────────────
 
+def setup_env(entry: CatalogEntry, base: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+    """The environment the setup script runs in: Guaardvark's own, minus the
+    offline flags (HF_HUB_OFFLINE and the like) it may have inherited from the
+    shell that started it, plus the catalog's variables. The install only runs
+    once Network Access reaches the internet, and the setup's job is to
+    download, so an inherited flag would only stop it partway through."""
+    from backend.utils.child_network import OFFLINE_FLAGS
+
+    env = dict(os.environ if base is None else base)
+    for name in OFFLINE_FLAGS:
+        env.pop(name, None)
+    env.update(entry.setup_env)
+    return env
+
+
 def _run(cmd: List[str], cwd: Path, log, timeout: int, env: Optional[dict] = None,
          on_line: Optional[Callable[[str], None]] = None) -> int:
     log.write(f"\n$ {' '.join(cmd)}   (in {cwd})\n")
@@ -298,8 +313,7 @@ def _job(entry: CatalogEntry, root: Path) -> None:
 
             if entry.setup:
                 step("setup", f"Setting up {entry.name} (about {entry.download_gb:g} GB of models, once)")
-                env = dict(os.environ, **entry.setup_env)
-                rc = _run(list(entry.setup), co, log, _SETUP_TIMEOUT_S, env=env,
+                rc = _run(list(entry.setup), co, log, _SETUP_TIMEOUT_S, env=setup_env(entry),
                           on_line=lambda line: _set(entry.id, detail=line))
                 if rc != 0:
                     raise InstallRefused("setup_failed",
