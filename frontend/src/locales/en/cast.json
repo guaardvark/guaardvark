@@ -9,7 +9,8 @@
     "voice": "Voice",
     "description": "Description",
     "bible": "Identity bible",
-    "trainBase": "Train base",
+    "trainBase": "Train LoRA on",
+    "sheetModel": "Draw sheet with",
     "resolution": "Resolution",
     "rank": "LoRA rank",
     "alpha": "LoRA alpha",
@@ -127,7 +128,8 @@
     "approveToTrain": "Approve at least one sample to train from this sheet (or train from Training Data if you already have refs).",
     "trainsOn": "Trains on your {{images}} + {{samples}}. On success, approved gens promote to Training Data. Takes hours on a 16GB GPU; runs in the background.",
     "approvedSamples_one": "{{count}} approved sample",
-    "approvedSamples_other": "{{count}} approved samples"
+    "approvedSamples_other": "{{count}} approved samples",
+    "drawnWithSheetModel": "Drawn with {{model}}, this character's \"Draw sheet with\" model"
   },
   "trainingData": {
     "replaceImportedConfirm": "This character currently uses an imported LoRA. Training will replace it with a new one trained from Cast reference images. Continue?",
@@ -185,7 +187,12 @@
     "failedHelp": "Fix the problem, then click “Train LoRA” again. New training data (additional outfits etc.) will be incorporated on the next run (amend).",
     "noteLoraSavedWorkerStopped": "Training finished and the LoRA file was saved complete, but the worker stopped during its test render.",
     "noteLoraRecordedAfterStop": "Training finished and the LoRA file was saved complete, but the worker stopped before recording it. It was recorded afterwards, without a test render.",
-    "scheduledName": "Train LoRA: {{name}}"
+    "scheduledName": "Train LoRA: {{name}}",
+    "sheetModelHelp": "Draws the reference sheet while the character has no LoRA. FLUX.1 Dev keeps the photos' face (PuLID). Training still uses \"Train LoRA on\".",
+    "sheetSameAsTrain": "Same as Train LoRA on",
+    "sheetZimage": "Z-Image Turbo",
+    "sheetFlux": "FLUX.1 Dev (face from photos with PuLID)",
+    "sheetSdxl": "SDXL Legacy"
   },
   "page": {
     "backToStudio": "Back to studio",
