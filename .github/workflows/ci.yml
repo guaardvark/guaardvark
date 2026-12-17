@@ -451,6 +451,11 @@ jobs:
             backend/tests/services/test_gpu_coordinator_amd.py \
             backend/tests/services/test_video_preflight_amd.py \
             backend/tests/unit/test_gpu_metrics_rocm.py \
+            backend/tests/api/test_system_metrics_bounded.py \
+            backend/tests/models/test_folder_to_dict_counts.py \
+            backend/tests/test_chat_token_batching.py \
+            backend/tests/test_enhanced_chat_session_list.py \
+            backend/tests/services/test_image_edit_runs.py \
             backend/tests/services/test_gpu_pipeline_pin.py \
             backend/tests/services/test_media_player_service.py \
             backend/tests/test_upscaling_alloc_conf.py \
