@@ -843,7 +843,8 @@ class CSVGeneratorTool(BaseTool):
                 "row_count": data_rows,
                 "rows_requested": row_count,
                 "column_count": table.width,
-                "summary": f"{data_rows} of {row_count} rows in csv/{filename}",
+                "summary": f"{data_rows} of {row_count} rows in csv/{filename}" + (
+                    f"; {table.under_length} shorter than {table.least_words} words" if table.under_length else ""),
                 "content_preview": table.preview[:500] + "..." if table.size_bytes > 500 else table.preview,
             }
             if table.columns:

@@ -5,7 +5,11 @@ and a long table asked for at once came back short or not at all. The table is
 asked for in parts, the way backend/utils/bulk_csv_generator.py makes one page
 per call. Each part is sized by how long the rows turn out to be, a part that
 fails is asked for again and smaller, and the rows are counted until the number
-asked for is there. Rows go to the file as they arrive, so a run that stops
+asked for is there. A row that nearly copies an earlier one is left out, and
+one shorter than the description's own "at least 200 words" is asked for again
+with that said, as the page generator does. When the rows are long texts the
+model first lists what each will be about, the page generator's topics: left to
+itself it returns to the same few subjects. Rows go to the file as they arrive, so a run that stops
 early keeps what it has.
 """
 
@@ -15,6 +19,7 @@ import csv
 import io
 import logging
 import os
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Callable, List, Optional, Tuple
@@ -32,7 +37,22 @@ MAX_FAILED_PARTS = 4
 REPEAT_MIN_CHARS = 20
 # Earlier rows shown to the model so it writes different ones.
 SHOWN_ROWS = 40
-SHOWN_CHARS = 110
+SHOWN_CHARS = 200
+# Two texts of this many words or more are copies when they share this much of
+# their wording.
+COPY_MIN_WORDS = 25
+COPY_SHARE = 0.6
+# With a least length, a part is short enough for the model to give each row its
+# due, and after this many tries at one row a shorter one is taken.
+LENGTH_PART = 3
+LENGTH_TRIES = 4
+# Ideas asked for at a time, and how many earlier ones the model is shown.
+IDEAS_PART = 25
+SHOWN_IDEAS = 150
+
+_LEAST_WORDS = re.compile(
+    r"(?:\bat\s+least|\bminimum(?:\s+of)?|\bno\s+(?:less|fewer)\s+than|\bmin\.?)\s+(\d{2,4})[\s-]+words?\b"
+    r"|\b(\d{2,4})\s*\+\s*words?\b|\b(\d{2,4})\s+words?\s+(?:or\s+more|minimum|at\s+least)\b", re.IGNORECASE)
 
 
 @dataclass
@@ -44,6 +64,8 @@ class Table:
     width: int = 0
     size_bytes: int = 0
     stopped: bool = False
+    least_words: int = 0               # the length the description asks of each row's text
+    under_length: int = 0              # rows taken although shorter than that
     problem: Optional[str] = None      # why it has fewer rows than asked for
     preview: str = ""
 
@@ -55,11 +77,23 @@ def _text(rows: List[List[str]]) -> str:
     return buffer.getvalue()
 
 
+def least_words(description: str) -> int:
+    """The least length a description asks for ("at least 200 words each"), or 0."""
+    m = _LEAST_WORDS.search(description or "")
+    return int(next(g for g in m.groups() if g)) if m else 0
+
+
+def _words(row: List[str]) -> int:
+    """The length of a row's longest cell, which is where a length is meant."""
+    return max((len(cell.split()) for cell in row), default=0)
+
+
 def _key(row: List[str]) -> str:
     return " ".join(" ".join(row).lower().split())
 
 
-def _prompt(description: str, filename: str, total: int, want: int, headers: bool, table: Table) -> str:
+def _prompt(description: str, filename: str, total: int, want: int, headers: bool, table: Table,
+            came_short: int = 0, ideas: Optional[List[str]] = None) -> str:
     done = len(table.rows)
     whole = want >= total
     lines = ["Generate a CSV file based on these specifications." if whole
@@ -72,23 +106,120 @@ def _prompt(description: str, filename: str, total: int, want: int, headers: boo
         lines += [f"The whole table will have {total} rows and is written in parts. Whatever number of rows the "
                   f"description names, write exactly {want} rows now: rows {done + 1} to {done + want}."]
         if not done:
-            lines += ["Start with a header row that names the columns." if headers else "Write no header row."]
+            lines += ["Start with a header row that names the columns." if headers else "Write no header row.",
+                      "Use only the columns the description asks for. Add no ID or row number column unless it does."]
     if done:
         if table.columns:
             lines += ["", "Write no header row. The columns, in this order, are:", _text([table.columns]).strip()]
         else:
             lines += ["", f"Write no header row. Every row has {table.width} column(s), like this one:",
                       _text([table.rows[0]]).strip()]
-        shown = [_key(row)[:SHOWN_CHARS] for row in table.rows[-SHOWN_ROWS:]]
-        lines += ["", "These rows are already in the table. Write new ones that differ from them:",
-                  *(f"- {row}" for row in shown)]
+    if done and not ideas:
+        shown = [" ".join(" ".join(row).split())[:SHOWN_CHARS] for row in table.rows[-SHOWN_ROWS:]]
+        lines += ["", "These rows are already in the table (each is cut off here). Write new ones with different "
+                  "content, and open them differently:", *(f"- {row}" for row in shown)]
+    if ideas:
+        lines += ["", "Write one row for each of these, in this order. They say what a row is about; they are not a "
+                  "column:",
+                  *(f"- {idea}" for idea in ideas)]
     lines += ["", "Requirements:", "- Use proper CSV formatting with quoted strings where needed",
-              "- Ensure consistent column count across all rows", "- Generate realistic, varied data", "",
-              "Generate the CSV content now:"]
+              "- Ensure consistent column count across all rows", "- Generate realistic, varied data"]
+    if table.least_words:
+        # Asked for a little more than is needed: models land just under a number.
+        lines += [f"- The main text of every row has {int(table.least_words * 1.2)} words or more. Write it out in "
+                  f"full detail; a row under {table.least_words} words is thrown away"]
+        if came_short:
+            lines += [f"- Your last try had only {came_short} words in a row, which is too short. Add more detail "
+                      f"until it passes {table.least_words} words"]
+    lines += ["", "Generate the CSV content now:"]
     return "\n".join(lines)
 
 
-def _new_rows(rows: List[List[str]], width: int, table: Table, seen: set,
+_BULLET = re.compile(r"^\s*(?:[-*\u2022]|\d+\s*[.):])\s*")
+
+
+class _Ideas:
+    """What the coming rows are about, asked for a list at a time."""
+
+    def __init__(self, ask: Callable[[str], str], description: str, total: int) -> None:
+        self._ask, self._description, self._total = ask, description, total
+        self._used: List[str] = []
+        self._words: List[frozenset] = []
+        self._waiting: List[str] = []
+        self._off = False
+
+    def _more(self, want: int) -> None:
+        lines = [f"A table of {self._total} rows is being written from this description:", "", self._description, "",
+                 f"Do not write the table. List {want} ideas, one for each of the next rows: what that row is about, "
+                 "in at most 20 words, specific enough that no two rows could be mistaken for each other. Spread them "
+                 "over everything the description allows. One idea per line, nothing else."]
+        if self._used:
+            lines += ["", "These are taken. Do not use them again or vary them:",
+                      *(f"- {idea}" for idea in self._used[-SHOWN_IDEAS:])]
+        for line in self._ask("\n".join(lines)).split("\n"):
+            idea = _BULLET.sub("", line).strip().strip("*\"")
+            words = frozenset(w for w in re.findall(r"\w+", idea.lower()) if len(w) > 3)
+            # A heading or a closing remark is not an idea.
+            if len(words) < 3 or idea.endswith(":"):
+                continue
+            if any(len(words & other) >= COPY_SHARE * len(words | other) for other in self._words):
+                continue
+            self._words.append(words)
+            self._used.append(idea)
+            self._waiting.append(idea)
+
+    def next(self, count: int, remaining: int) -> List[str]:
+        """Up to ``count`` ideas for the next rows; [] when the model gives none."""
+        if len(self._waiting) < count and not self._off:
+            before = len(self._waiting)
+            try:
+                self._more(max(5, min(IDEAS_PART, remaining)))
+            except Exception as e:  # noqa: BLE001 - the rows can be written without them
+                logger.warning("No ideas for the next CSV rows: %s", e)
+            self._off = len(self._waiting) == before
+        return self._waiting[:count]
+
+    def done(self, written: List[str]) -> None:
+        self._waiting = [idea for idea in self._waiting if idea not in written]
+
+
+class _Copies:
+    """Finds a text that nearly repeats an earlier one."""
+
+    def __init__(self) -> None:
+        self._seen: List[frozenset] = []
+
+    def is_copy(self, row: List[str]) -> bool:
+        words = _key(row).split()
+        if len(words) < COPY_MIN_WORDS:
+            return False
+        mine = frozenset(words)
+        if any(len(mine & other) >= COPY_SHARE * len(mine | other) for other in self._seen):
+            return True
+        self._seen.append(mine)
+        return False
+
+
+def _read_part(reply: str, parse: Callable, want: int, width: int) -> Tuple[List[List[str]], int, Optional[str]]:
+    """The rows of a reply. Long texts often come with blank lines between the
+    rows, which end a table for ``parse``, or with quotation marks that are not
+    doubled, which are not valid CSV; each is read again before rows are lost."""
+    best = parse(reply)
+    if not best[2] and len(best[0]) >= want:
+        return best
+    closed_up = parse(re.sub(r"\n[ \t]*(?:\n[ \t]*)+", "\n", reply))
+    if not closed_up[2] and (best[2] or len(closed_up[0]) > len(best[0])):
+        best = closed_up
+    if width == 1 and (best[2] or len(best[0]) < want):
+        # A one-column table is one row per line, however it is quoted.
+        lines = [line.strip() for line in reply.split("\n") if line.strip() and not line.strip().startswith("```")]
+        lines = [line for line in lines if not line.endswith(":")]
+        if len(lines) > (0 if best[2] else len(best[0])) and len(lines) <= want + 1:
+            best = [[re.sub(r'^"|",?$', "", line).replace('""', '"').strip()] for line in lines], 1, None
+    return best
+
+
+def _new_rows(rows: List[List[str]], width: int, table: Table, seen: set, copies: _Copies,
               last_part: List[List[str]]) -> Tuple[List[List[str]], Optional[str]]:
     """The rows of a later part to add, or why there are none."""
     if table.columns and rows and _key(rows[0]) == _key(table.columns):
@@ -100,7 +231,7 @@ def _new_rows(rows: List[List[str]], width: int, table: Table, seen: set,
     fresh = []
     for row in rows:
         key = _key(row)
-        if len(key) >= REPEAT_MIN_CHARS and key in seen:
+        if (len(key) >= REPEAT_MIN_CHARS and key in seen) or copies.is_copy(row):
             continue
         seen.add(key)
         fresh.append(row)
@@ -118,21 +249,29 @@ def write_table(ask: Callable[[str], str], parse: Callable[[str], Tuple[List[Lis
     it. Nothing is written until a part is usable. An error from ``ask`` is
     retried like an unusable reply and ends in ``Table.problem``.
     """
-    table = Table()
+    table = Table(least_words=least_words(description))
     seen: set = set()
+    copies = _Copies()
+    came_short = 0        # words in the longest row of a part that was all too short
+    length_tries = 0
+    ideas = _Ideas(ask, description, row_count)
+    long_text = table.least_words >= COPY_MIN_WORDS and row_count > 1
     last_part: List[List[str]] = []
-    part = FIRST_PART
+    most = LENGTH_PART if table.least_words >= COPY_MIN_WORDS else MAX_PART
+    part = min(FIRST_PART, most)
     failed = 0
     while len(table.rows) < row_count:
         if stopped and stopped():
             table.stopped = True
             break
         want = min(part, row_count - len(table.rows))
+        subjects = ideas.next(want, row_count - len(table.rows)) if long_text else []
+        want = len(subjects) or want
         problem = None
         rows: List[List[str]] = []
         width = 0
         try:
-            reply = ask(_prompt(description, filename, row_count, want, headers, table))
+            reply = ask(_prompt(description, filename, row_count, want, headers, table, came_short, subjects))
         except Exception as e:  # noqa: BLE001 - a slow or dropped call is tried again, smaller
             problem = f"the model call failed: {e}"
             logger.warning("CSV %s: %d rows asked, %s", filename, want, problem)
@@ -142,19 +281,34 @@ def write_table(ask: Callable[[str], str], parse: Callable[[str], Tuple[List[Lis
             if not reply:
                 problem = "the model returned an empty reply"
             else:
-                rows, width, problem = parse(reply)
+                rows, width, problem = _read_part(reply, parse, want, table.width)
                 if not problem and not table.rows and headers and len(rows) < 2:
                     problem = "it holds a single row, where a header and at least one data row are needed"
                 if problem:
                     problem = f"the model's reply is not a usable CSV table: {problem}. Its reply began: {reply[:200]!r}"
-        if not problem and not table.rows:
-            table.width = width
-            if headers:
-                table.columns, rows = rows[0], rows[1:]
-            fresh = rows
-            seen.update(_key(row) for row in fresh)
-        elif not problem:
-            fresh, problem = _new_rows(rows, width, table, seen, last_part)
+        fresh: List[List[str]] = []
+        if not problem:
+            header = rows[0] if headers and not table.rows else None
+            data = rows[1:] if header else rows
+            # Rows answer the ideas in order; when the count is off, which is which is not known.
+            about = dict(zip(map(_key, data), subjects)) if len(data) == len(subjects) else {}
+            if table.least_words:
+                long_enough = [row for row in data if _words(row) >= table.least_words]
+                if data and not long_enough and length_tries < LENGTH_TRIES:
+                    # Asked again for one row, with how far off it was.
+                    came_short, length_tries, part = max(map(_words, data)), length_tries + 1, 1
+                    continue
+                if not long_enough:
+                    data = sorted(data, key=_words)[-1:]
+                    table.under_length += len(data)
+                else:
+                    data = long_enough
+            came_short = length_tries = 0
+            if not table.rows:
+                table.width, table.columns = width, header
+            fresh, problem = _new_rows(data, width, table, seen, copies, last_part)
+            rows = data
+            ideas.done([about[_key(row)] for row in fresh if _key(row) in about] or subjects)
         if problem:
             table.problem = problem
             failed += 1
@@ -174,7 +328,8 @@ def write_table(ask: Callable[[str], str], parse: Callable[[str], Tuple[List[Lis
         table.size_bytes += len(text.encode("utf-8"))
         if len(table.preview) <= 500:
             table.preview += text
-        part = max(1, min(MAX_PART, int(PART_CHARS * len(fresh) / max(1, len(text)))))
+        part = max(1, min(most, int(PART_CHARS * len(fresh) / max(1, len(text)))))
+        long_text = long_text or sum(map(_words, fresh)) >= COPY_MIN_WORDS * len(fresh)
         if progress:
             progress(len(table.rows), row_count)
     return table

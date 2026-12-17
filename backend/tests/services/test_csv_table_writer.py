@@ -3,20 +3,25 @@
 import csv
 import re
 
-from backend.services.csv_table_writer import MAX_FAILED_PARTS, write_table
+from backend.services.csv_table_writer import LENGTH_TRIES, MAX_FAILED_PARTS, least_words, write_table
 from backend.tools.generation_tools import _csv_table
 
 
 class Model:
     """Answers each part with the rows it was asked for, or with ``answers`` first."""
 
-    def __init__(self, *answers, words=12):
+    def __init__(self, *answers, words=12, ideas=()):
+        self.ideas = list(ideas)
+        self.idea_prompts = []
         self.answers = list(answers)
         self.words = words
         self.prompts = []
         self.made = 0
 
     def __call__(self, prompt):
+        if "Do not write the table" in prompt:
+            self.idea_prompts.append(prompt)
+            return self.ideas.pop(0) if self.ideas else ""
         self.prompts.append(prompt)
         if self.answers:
             answer = self.answers.pop(0)
@@ -31,9 +36,9 @@ class Model:
         return "\n".join((["n,text"] if "Write no header row" not in prompt else []) + rows)
 
 
-def _write(tmp_path, model, row_count, **more):
+def _write(tmp_path, model, row_count, description="Write 100 things", **more):
     path = tmp_path / "csv" / "t.csv"
-    table = write_table(model, _csv_table, str(path), description="Write 100 things", filename="t.csv",
+    table = write_table(model, _csv_table, str(path), description=description, filename="t.csv",
                         row_count=row_count, sleep=lambda s: None, **more)
     return table, (list(csv.reader(path.open())) if path.exists() else None)
 
@@ -83,3 +88,64 @@ def test_stop_ends_after_the_part_in_progress(tmp_path):
 def test_without_headers_no_row_is_taken_for_one(tmp_path):
     table, rows = _write(tmp_path, Model("0,zero zero zero zero zero\n1,one one one one one one"), 2, headers=False)
     assert table.columns is None and len(rows) == 2
+
+
+def test_a_near_copy_of_an_earlier_row_is_left_out(tmp_path):
+    text = " ".join(f"word{i}" for i in range(40))
+    other = " ".join(f"else{i}" for i in range(40))
+    model = Model(f"text\n{text} one", f"{text} two\n{other}")
+    _table, rows = _write(tmp_path, model, 2)
+    assert [r[0] for r in rows[1:]] == [f"{text} one", other]
+
+
+def test_earlier_rows_are_shown_as_they_were_written(tmp_path):
+    model = Model("who\n" + "\n".join(f"SANTA number {i}" for i in range(10)))
+    _write(tmp_path, model, 12)
+    assert "- SANTA number 9" in model.prompts[1]
+
+
+def test_the_least_length_is_read_from_the_description():
+    assert least_words("Write 100 prompts of at least 200 words each") == 200
+    assert least_words("150+ words per row") == 150
+    assert least_words("a minimum of 80 words") == 80
+    assert least_words("100 prompts of about 200 words, at least 5 colors") == 0
+
+
+def test_a_row_under_the_least_length_is_asked_for_again(tmp_path):
+    def text(n, tag):
+        return " ".join(f"{tag}{i}" for i in range(n))
+
+    model = Model(f"text\n{text(30, 'a')}", f"text\n{text(60, 'b')}")
+    table, rows = _write(tmp_path, model, 1, description="one text of at least 50 words")
+    assert len(rows[1][0].split()) == 60 and table.under_length == 0
+    assert "only 30 words" in model.prompts[1]
+
+
+def test_a_model_that_cannot_write_that_much_still_fills_the_table(tmp_path):
+    model = Model(*[f"text\n{' '.join(f't{n}w{i}' for i in range(30))}" for n in range(LENGTH_TRIES + 1)])
+    table, rows = _write(tmp_path, model, 1, description="one text of at least 50 words")
+    assert len(rows) == 2 and table.under_length == 1
+
+
+def test_long_texts_are_written_from_a_list_of_ideas(tmp_path):
+    ideas = "Here you go:\n1. The duck paints Santa's sleigh orange overnight\n2. Reindeer opens a snow cone stand downtown\n" \
+            "- Elf teaches penguins ballroom dancing lessons\n3. The duck paints Santa's sleigh orange overnight"
+    model = Model(words=60, ideas=[ideas])
+    table, _rows = _write(tmp_path, model, 3, description="stories of at least 50 words")
+    asked = "\n".join(model.prompts)
+    assert asked.count("sleigh orange") == 1 and "snow cone" in asked and "penguins" in asked and "Here you go" not in asked
+    assert len(table.rows) == 3
+
+
+def test_short_rows_need_no_ideas(tmp_path):
+    model = Model()
+    _write(tmp_path, model, 60)
+    assert model.idea_prompts == []
+
+
+def test_rows_set_apart_by_blank_lines_or_loosely_quoted_are_all_read(tmp_path):
+    first = "text\n\n\"The duck, grumpy, skates\"\n\n\"The elf, tiny, sings\"\n"
+    loose = "\"They play \"Red Light\", badly\"\n\"Santa, round, rolls downhill\""
+    _table, rows = _write(tmp_path, Model(first, loose), 4)
+    assert [r[0] for r in rows[1:]] == ["The duck, grumpy, skates", "The elf, tiny, sings",
+                                        'They play "Red Light", badly', "Santa, round, rolls downhill"]
