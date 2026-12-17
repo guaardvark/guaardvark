@@ -188,3 +188,40 @@ def test_a_model_already_loaded_keeps_serving_during_a_gpu_job(monkeypatch, card
 
     out, info = reranker.rerank("q", [{"text": "a"}, {"text": "bb"}])
     assert info["applied"] is True and out[0]["text"] == "bb"
+
+
+def _card_with(monkeypatch, free_mb):
+    probe = ModuleType("backend.services.gpu_resource_coordinator")
+    probe.has_gpu = lambda: True
+    probe.get_available_vram = lambda: {"success": True, "available_mb": free_mb}
+    monkeypatch.setitem(sys.modules, probe.__name__, probe)
+
+
+def test_a_full_card_skips_the_cross_encoder_instead_of_the_cpu(monkeypatch, card_with_room):
+    """On the CPU it took 10-25 s of every chat turn (2026-12-17)."""
+    _card_with(monkeypatch, 2100)
+    monkeypatch.setattr(reranker, "_cuda_unusable_reason", lambda: None)
+    monkeypatch.setattr(reranker, "is_installed", lambda: True)
+    monkeypatch.setattr(reranker, "is_enabled", lambda: True)
+    monkeypatch.setattr(reranker, "_load_locked", lambda device: pytest.fail(f"loaded on {device}"))
+    monkeypatch.delenv("CELERY_WORKER_MODE", raising=False)
+    reranker._model = None
+    reranker._load_failed_reason = None
+
+    results = [{"text": "a"}, {"text": "bb"}]
+    out, info = reranker.rerank("q", results)
+
+    assert out == results
+    assert info["applied"] is False and "2100 MB free < 3000 MB floor" in info["reason"]
+
+
+def test_the_chat_window_keeps_room_only_for_a_model_searches_will_load(monkeypatch):
+    monkeypatch.delenv("GUAARDVARK_RERANK_MIN_VRAM_MB", raising=False)
+    monkeypatch.setattr(reranker, "is_enabled", lambda: True)
+    monkeypatch.setattr(reranker, "is_installed", lambda: False)
+    reranker._model_device = None
+    assert reranker.vram_to_keep_free_mb() == 0
+    monkeypatch.setattr(reranker, "is_installed", lambda: True)
+    assert reranker.vram_to_keep_free_mb() == reranker.MIN_FREE_VRAM_MB + reranker.DESKTOP_GROWTH_MB
+    reranker._model_device = "cuda"
+    assert reranker.vram_to_keep_free_mb() == 0

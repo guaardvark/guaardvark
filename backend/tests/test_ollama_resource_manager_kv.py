@@ -480,6 +480,10 @@ class _Weakrefable(SimpleNamespace):
 
 
 class TestDecideNumCtx:
+    @pytest.fixture(autouse=True)
+    def _no_reranker(self, monkeypatch):
+        monkeypatch.setattr(orm, "_search_room_mb", lambda: 0.0)
+
     def test_gemma4_12b_reaches_the_ceiling_on_16gb_card(self):
         with patch.object(orm, "get_model_info", return_value=GEMMA4_12B_INFO), \
              patch.object(orm, "get_system_resources", return_value=GPU16_RESOURCES):

@@ -2775,8 +2775,9 @@ class SemanticToolSelector:
                 else:
                     try:
                         logger.info(f"Embedding tool '{name}'...")
-                        # Use default keep_alive during batch init (model stays warm)
-                        emb = self._embed(doc, keep_alive=None)
+                        # The message is embedded next, so the model stays loaded for its
+                        # usual time; unloading it here cost that message a 7 s reload.
+                        emb = self._embed(doc)
                         embeddings[name] = emb
                         cached_data[name] = {"embedding": emb, "hash": doc_hash}
                         needs_update = True
@@ -2794,17 +2795,6 @@ class SemanticToolSelector:
                     logger.info("Saved tool embeddings to persistent cache")
                 except Exception as e:
                     logger.warning(f"Failed to save tool embedding cache: {e}")
-
-            # Explicitly unload the embedding model after batch init
-            try:
-                import ollama
-                ollama.embeddings(
-                    model=self._embedding_model,
-                    prompt=".",
-                    keep_alive=0,
-                )
-            except Exception:
-                pass
 
             if not embeddings:
                 # All embed calls failed (Ollama likely unavailable).
@@ -2838,7 +2828,7 @@ class SemanticToolSelector:
         A query-time call keeps the model warm for the hardware-aware TTL
         (``get_embedding_keep_alive``), so consecutive messages do not each
         pay a cold load; ``keep_alive=None`` leaves Ollama's own default in
-        place (batch initialisation, which unloads explicitly when done).
+        place.
         """
         import ollama
         kwargs = {"model": self._embedding_model, "prompt": text}

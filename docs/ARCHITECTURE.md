@@ -122,7 +122,7 @@ should not be used for new work. The pipeline is: vector + keyword retrieval fus
 `relative_score` with a per-query adaptive alpha (keyword-ish queries lean sparse, prose leans
 dense) → metadata filters enforced **after** fusion → dedup of near-copies (embedding cosine,
 per-model threshold in `CHUNK_SIMILARITY_THRESHOLDS_BY_MODEL`) → cross-encoder rerank
-(`backend/utils/reranker.py`, admitted against free VRAM with a CPU fallback), whose order is
+(`backend/utils/reranker.py`, admitted against free VRAM; skipped while the card has no room, on the CPU where there is no GPU), whose order is
 final; MMR for diversity runs only when the cross-encoder did not → trim to the caller's count.
 
 The keyword leg is `PostgresSparseRetriever`, querying the `text_search_tsv`/GIN index directly.

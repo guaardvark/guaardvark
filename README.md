@@ -123,7 +123,7 @@ The complete, enumerated list of models, tools, plugins and pages is in **[CAPAB
 
 Upload documents, build a knowledge base per project, and ask questions. Answers are grounded in your files and cite where they came from.
 
-- **Keyword and vector search in one query**, reranked by a cross-encoder that steps aside to the CPU when a render needs the card.
+- **Keyword and vector search in one query**, reranked by a cross-encoder that steps aside when a render needs the card.
 - **Citations down to the page.** Every passage carries its file and section, and PDF passages their page.
 - **Retrieval you can inspect.** Any answer can show the chunks, scores and retrieval legs behind it, and an overnight loop tunes the settings and keeps only what scores better.
 
@@ -131,7 +131,7 @@ Upload documents, build a knowledge base per project, and ask questions. Answers
 <summary>Under the hood: retrieval, parsing, chunking and autoresearch</summary>
 
 - **Hybrid retrieval.** Postgres full-text keyword search and vector search, fused with a per-query weighting that leans toward keywords for identifier-like queries and toward meaning for prose.
-- **Cross-encoder reranking.** A reranker (one Install in Settings) reads the query and passage together and reorders the candidates. It is admitted against free VRAM and falls back to CPU rather than competing with image or video generation.
+- **Cross-encoder reranking.** A reranker (one Install in Settings) reads the query and passage together and reorders the candidates. It is admitted against free VRAM, and a search skips it rather than compete with image or video generation. Without a GPU it runs on the CPU.
 - **Layout-aware parsing.** PDF, DOCX and PPTX are parsed for reading order and section headers, and PDF passages carry the page they came from. PDF layout needs its models (one Install in Settings); until then PDFs are indexed as plain text, without sections or page numbers. (Scanned documents need OCR, which is not installed by default; they say so rather than indexing as empty.)
 - **Grounded citations.** Every chunk carries its source file and section breadcrumb (and, for PDFs, the page), written into the embedded text as well, so a passage lifted from the middle of a document still says where it came from.
 - **Smart chunking.** Code gets AST-informed chunks, so a function stays one chunk; prose gets semantic splitting.
