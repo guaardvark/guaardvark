@@ -800,6 +800,26 @@ def subject_base_model_id(subject) -> str:
     return get_cast_train_base_setting()
 
 
+
+
+# Bases a member's sheet may be drawn with while it has no LoRA (#583).
+MEMBER_SHEET_MODEL_CHOICES = ("zimage-turbo", "flux-dev", "sdxl-legacy")
+
+
+def subject_sheet_model_id(subject) -> str:
+    """Model that draws this member's reference sheet while it has no LoRA.
+
+    The member's optional "Draw sheet with" (``sheet_model_id`` in
+    ``training_settings_json``); unset, unknown or not a sheet choice, it is the
+    "Train LoRA on" base (:func:`subject_base_model_id`), so a member stored
+    before the field existed draws as it did."""
+    raw = getattr(subject, "training_settings_json", None) or {}
+    if isinstance(raw, dict) and raw.get("sheet_model_id"):
+        p = get_profile(str(raw["sheet_model_id"]))
+        if p and p["id"] in MEMBER_SHEET_MODEL_CHOICES:
+            return p["id"]
+    return subject_base_model_id(subject)
+
 def _license_pairs(profile: dict[str, Any]) -> list:
     """The profile's base model and, where it has one, its training adapter."""
     pairs = [(profile, profile["name"])]

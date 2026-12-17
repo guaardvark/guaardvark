@@ -87,6 +87,7 @@ const overviewLabels = () => ({
 
 const trainingLabels = () => ({
   base_model_id: translate('cast.fields.trainBase'),
+  sheet_model_id: translate('cast.fields.sheetModel'),
   resolution: translate('cast.fields.resolution'),
   rank: translate('cast.fields.rank'),
   alpha: translate('cast.fields.alpha'),
@@ -103,6 +104,8 @@ const DEFAULT_TRAINING_SETTINGS = {
   learning_rate: 1e-4,
   steps: '',
   base_model_id: 'zimage-turbo',
+  // "Draw sheet with"; '' = same as Train LoRA on (#583).
+  sheet_model_id: '',
 };
 
 const trainingSettingsFromSubject = (subject) => {
@@ -115,6 +118,7 @@ const trainingSettingsFromSubject = (subject) => {
     steps: raw.steps ?? '',
     base_model_id:
       raw.base_model_id || subject?.base_model_id || DEFAULT_TRAINING_SETTINGS.base_model_id,
+    sheet_model_id: raw.sheet_model_id || '',
   };
 };
 
@@ -719,6 +723,7 @@ const CastMemberPage = () => {
       learning_rate: Number(trainingSettings.learning_rate) || 1e-4,
       steps: Number.isFinite(steps) && steps > 0 ? steps : null,
       base_model_id: trainingSettings.base_model_id || subject?.base_model_id || 'zimage-turbo',
+      sheet_model_id: trainingSettings.sheet_model_id || '',
     };
   };
 
@@ -1094,6 +1099,28 @@ const CastMemberPage = () => {
                 <option value="sdxl-legacy">{t('cast.trainingData.baseSdxl')}</option>
               </TextField>
             </Grid>
+            <Grid size={{ xs: 12, sm: 8 }}>
+              <TextField
+                select
+                label={t('cast.fields.sheetModel')}
+                size="small"
+                fullWidth
+                value={trainingSettings.sheet_model_id || ''}
+                onChange={(e) => editTraining('sheet_model_id', e.target.value)}
+                helperText={t('cast.trainingData.sheetModelHelp')}
+                slotProps={{
+                  select: { native: true },
+                  // "Same as Train LoRA on" is the empty value; without this the
+                  // label sits on top of it as if nothing were chosen.
+                  inputLabel: { shrink: true },
+                }}
+              >
+                <option value="">{t('cast.trainingData.sheetSameAsTrain')}</option>
+                <option value="zimage-turbo">{t('cast.trainingData.sheetZimage')}</option>
+                <option value="flux-dev">{t('cast.trainingData.sheetFlux')}</option>
+                <option value="sdxl-legacy">{t('cast.trainingData.sheetSdxl')}</option>
+              </TextField>
+            </Grid>
             <Grid size={{ xs: 6, sm: 4 }}>
               <TextField label={t('cast.fields.resolution')} type="number" size="small" fullWidth
                 value={trainingSettings.resolution}
@@ -1257,9 +1284,11 @@ const CastMemberPage = () => {
           </Box>
           <GenerateButtonsHelp subject={subject} />
 
-          {!subject.lora_path && subject.base_model_name && (
+          {!subject.lora_path && (subject.sheet_model_name || subject.base_model_name) && (
             <Typography variant="body2" sx={{ display: 'block', mb: 0.5 }}>
-              {t('cast.generate.drawnWithBase', { model: subject.base_model_name })}
+              {subject.sheet_model_id && subject.sheet_model_id !== subject.base_model_id
+                ? t('cast.generate.drawnWithSheetModel', { model: subject.sheet_model_name })
+                : t('cast.generate.drawnWithBase', { model: subject.base_model_name })}
             </Typography>
           )}
           {!subject.lora_path && subject.face_from_photos?.available && (() => {
