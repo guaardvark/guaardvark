@@ -457,6 +457,8 @@ jobs:
             backend/tests/test_enhanced_chat_session_list.py \
             backend/tests/services/test_image_edit_runs.py \
             backend/tests/services/test_job_fields.py \
+            backend/tests/services/test_csv_table_writer.py \
+            backend/tests/unit/test_bulk_csv_long_jobs.py \
             backend/tests/services/test_gpu_pipeline_pin.py \
             backend/tests/services/test_media_player_service.py \
             backend/tests/test_upscaling_alloc_conf.py \

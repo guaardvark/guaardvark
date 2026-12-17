@@ -1,0 +1,85 @@
+"""Tables written a few rows at a time (backend/services/csv_table_writer.py)."""
+
+import csv
+import re
+
+from backend.services.csv_table_writer import MAX_FAILED_PARTS, write_table
+from backend.tools.generation_tools import _csv_table
+
+
+class Model:
+    """Answers each part with the rows it was asked for, or with ``answers`` first."""
+
+    def __init__(self, *answers, words=12):
+        self.answers = list(answers)
+        self.words = words
+        self.prompts = []
+        self.made = 0
+
+    def __call__(self, prompt):
+        self.prompts.append(prompt)
+        if self.answers:
+            answer = self.answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            if answer is not None:
+                return answer
+        asked = re.search(r"exactly (\d+) rows|Number of Rows: (\d+)", prompt)
+        n = int(asked.group(1) or asked.group(2))
+        rows = [f'{self.made + i},"{" ".join(f"w{self.made + i}" for _ in range(self.words))}"' for i in range(n)]
+        self.made += n
+        return "\n".join((["n,text"] if "Write no header row" not in prompt else []) + rows)
+
+
+def _write(tmp_path, model, row_count, **more):
+    path = tmp_path / "csv" / "t.csv"
+    table = write_table(model, _csv_table, str(path), description="Write 100 things", filename="t.csv",
+                        row_count=row_count, sleep=lambda s: None, **more)
+    return table, (list(csv.reader(path.open())) if path.exists() else None)
+
+
+def test_a_long_table_has_every_row_once_under_one_header(tmp_path):
+    model = Model()
+    table, rows = _write(tmp_path, model, 1234)
+    assert rows[0] == ["n", "text"]
+    assert [int(r[0]) for r in rows[1:]] == list(range(1234))
+    assert table.problem is None and len(model.prompts) > 20
+
+
+def test_parts_are_small_when_the_rows_are_long(tmp_path):
+    model = Model(words=300)
+    _write(tmp_path, model, 30)
+    asked = [int(re.search(r"exactly (\d+) rows", p).group(1)) for p in model.prompts]
+    assert asked[0] == 10 and max(asked[1:]) < 10
+
+
+def test_a_failed_call_is_asked_again_for_fewer_rows(tmp_path):
+    model = Model(None, TimeoutError("timed out"))
+    _table, rows = _write(tmp_path, model, 25)
+    assert len(rows) == 26
+
+
+def test_a_model_that_stops_answering_keeps_the_rows_it_wrote(tmp_path):
+    model = Model(None, *[ConnectionError("refused")] * MAX_FAILED_PARTS)
+    table, rows = _write(tmp_path, model, 100)
+    assert len(table.rows) == 10 and len(rows) == 11
+    assert "refused" in table.problem
+
+
+def test_rows_already_there_and_a_second_header_are_left_out(tmp_path):
+    first = "n,text\n" + "\n".join(f"{i},a sentence long enough to count {i}" for i in range(10))
+    again = "n,text\n3,a sentence long enough to count 3\n10,a sentence long enough to count 10"
+    _table, rows = _write(tmp_path, Model(first, again), 11)
+    assert [r[0] for r in rows[1:]] == [str(i) for i in range(11)]
+
+
+def test_stop_ends_after_the_part_in_progress(tmp_path):
+    seen = []
+    table, rows = _write(tmp_path, Model(), 500, progress=lambda done, total: seen.append(done),
+                         stopped=lambda: len(seen) >= 2)
+    assert table.stopped and len(rows) - 1 == seen[-1] < 500
+
+
+def test_without_headers_no_row_is_taken_for_one(tmp_path):
+    table, rows = _write(tmp_path, Model("0,zero zero zero zero zero\n1,one one one one one one"), 2, headers=False)
+    assert table.columns is None and len(rows) == 2

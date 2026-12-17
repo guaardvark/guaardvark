@@ -180,6 +180,11 @@ def _csv_table(reply: str) -> Tuple[List[List[str]], int, Optional[str]]:
     return best[1], best[2], best[3]
 
 
+# A longer table is made as a job: at 30 to 60 s for ten long rows, more would
+# hold a chat turn for minutes and outlast an MCP client's wait.
+INLINE_CSV_ROWS = 50
+
+
 class BulkCSVGeneratorTool(BaseTool):
     """Start a Studio bulk job that writes a WordPress import CSV, one page per row."""
 
@@ -652,13 +657,14 @@ class CSVGeneratorTool(BaseTool):
     description = (
         "Write one CSV table with Guaardvark's local LLM from a description of the data: which "
         "columns it has and what the rows hold. The model invents the rows from the description "
-        "alone (it reads no file and no indexed document) and writes the whole table in one reply, "
-        "cut off after 180 s. The reply is parsed as CSV and saved in the outputs folder under "
-        "csv/<filename>, replacing a file of that name. Returns the path, the column count and "
-        "names, and row_count: the data rows written, header not counted, next to rows_requested. "
-        "Nothing is saved and the call is an error when the reply is empty, holds no table, has "
-        "only a header, or has rows of different widths; text and code fences around the table "
-        "are left out. For a WordPress import file with a generated page per row use "
+        "alone (it reads no file and no indexed document) and writes them a few at a time until "
+        "row_count is reached, so a table can have thousands of rows. Saved in the outputs folder "
+        "under csv/<filename>, replacing a file of that name. Returns the path, the column count "
+        "and names, and row_count: the data rows written, header not counted, next to "
+        "rows_requested. Over 50 rows it starts as a job on the Jobs page and returns the job's "
+        "number at once. A part of the table that comes back empty, without a table or with rows "
+        "of different widths is asked for again; when that keeps failing the call is an error "
+        "that says how many rows were kept. For a WordPress import file with a generated page per row use "
         "generate_bulk_csv (a background job polled with get_generation_status); for any other "
         "kind of file, generate_file."
     )
@@ -688,7 +694,7 @@ class CSVGeneratorTool(BaseTool):
             type="int",
             required=False,
             minimum=1,
-            description="Data rows to ask the model for (default 10). An instruction, not enforced: the result reports how many it wrote.",
+            description="Data rows to write (default 10). Set it whenever a number of rows is asked for; a number in data_description alone does not count.",
             default=10
         )
     }
@@ -702,6 +708,26 @@ class CSVGeneratorTool(BaseTool):
             from backend.utils.llm_service import get_default_llm
             self._llm = get_default_llm()
         return self._llm
+
+    def _run_as_job(self, filename: str, data_description: str, include_headers: bool, row_count: int) -> ToolResult:
+        """Start a long table as a job, which outlasts the chat turn or client that asked for it."""
+        from backend.utils.backend_http import BackendError, request_json
+        try:
+            job = request_json("POST", "/api/night-shift/jobs", payload={
+                "tool": self.name, "when": "now",
+                "arguments": {"filename": filename, "data_description": data_description,
+                              "include_headers": include_headers, "row_count": row_count},
+            }).data or {}
+        except BackendError as e:
+            return ToolResult(success=False, error=f"The table was not started: {e}")
+        number = job.get("task_id")
+        return ToolResult(
+            success=True,
+            output=(f"Started job {number}: {row_count} rows into csv/{filename}. It is not finished yet; "
+                    "the Jobs page shows how far it is."),
+            metadata={"task_id": number, "filename": filename, "rows_requested": row_count, "queued": True,
+                      "jobs_url": "/tasks"},
+        )
 
     @staticmethod
     def _target(output_dir: str, filename: Any) -> Tuple[str, str]:
@@ -777,65 +803,52 @@ class CSVGeneratorTool(BaseTool):
             except ValueError as e:
                 return ToolResult(success=False, error=str(e))
 
+            from backend.services import tool_jobs
+            if row_count > INLINE_CSV_ROWS and not tool_jobs.in_job():
+                return self._run_as_job(filename, data_description, include_headers, row_count)
+
+            from backend.services.csv_table_writer import FIRST_PART, write_table
+            from backend.utils.llm_service import ChatMessage, MessageRole
             llm = self._get_llm()
 
-            prompt = f"""Generate a CSV file based on these specifications.
-Output ONLY valid CSV data, no explanations.
+            def ask(prompt: str) -> str:
+                return _reply_text(llm.chat([ChatMessage(role=MessageRole.USER, content=prompt)]))
 
-Filename: {filename}
-Description: {data_description}
-Include Headers: {include_headers}
-Number of Rows: {row_count}
-
-Requirements:
-- Use proper CSV formatting with quoted strings where needed
-- Ensure consistent column count across all rows
-- Generate realistic, varied data
-
-Generate the CSV content now:"""
-
-            from backend.utils.llm_service import ChatMessage, MessageRole
-            messages = [ChatMessage(role=MessageRole.USER, content=prompt)]
-            reply = _reply_text(llm.chat(messages))
-            if not reply:
+            table = write_table(
+                ask, _csv_table, output_path, description=data_description, filename=filename,
+                row_count=row_count, headers=include_headers, stopped=tool_jobs.stop_requested,
+                progress=lambda done, total: tool_jobs.note_progress(
+                    100 * done / total, f"{filename}: {done} of {total} rows"),
+            )
+            data_rows = len(table.rows)
+            if not data_rows:
+                if table.stopped:
+                    return ToolResult(success=False, error="Stopped before any row was written.")
+                reason = table.problem or "the model wrote no rows"
+                return ToolResult(success=False, error=f"{reason[0].upper()}{reason[1:]} Nothing was written.")
+            short = data_rows < row_count
+            why = "it was stopped" if table.stopped else (table.problem or "the model wrote no more")
+            if short and row_count > FIRST_PART:
+                # A long table that ends early is a failure to see, with its rows kept.
                 return ToolResult(
                     success=False,
-                    error="The model returned an empty reply, so no CSV was written. Try again.",
+                    error=f"Wrote {data_rows} of {row_count} rows, then ended: {why}. "
+                          f"The rows written are kept in csv/{filename}.",
+                    metadata={"filename": filename, "output_path": output_path, "rows_generated": data_rows,
+                              "rows_requested": row_count},
                 )
-
-            rows, column_count, problem = _csv_table(reply)
-            if not problem and include_headers and len(rows) < 2:
-                problem = "it holds a single row, where a header and at least one data row are needed"
-            if problem:
-                return ToolResult(
-                    success=False,
-                    error=(
-                        f"The model's reply is not a usable CSV table: {problem}. Nothing was "
-                        f"written. Its reply began: {reply[:200]!r}"
-                    ),
-                )
-
-            # Written from the parsed rows, not the reply text, so quoting is the
-            # csv module's and the file holds the table and nothing else.
-            buffer = io.StringIO()
-            csv.writer(buffer, lineterminator="\n").writerows(rows)
-            csv_content = buffer.getvalue()
-            os.makedirs(os.path.dirname(output_path), exist_ok=True)
-            with open(output_path, 'w', encoding='utf-8', newline='') as f:
-                f.write(csv_content)
-
-            data_rows = len(rows) - (1 if include_headers else 0)
             output = {
                 "output_path": output_path,
                 "filename": filename,
                 "row_count": data_rows,
                 "rows_requested": row_count,
-                "column_count": column_count,
-                "content_preview": csv_content[:500] + "..." if len(csv_content) > 500 else csv_content
+                "column_count": table.width,
+                "summary": f"{data_rows} of {row_count} rows in csv/{filename}",
+                "content_preview": table.preview[:500] + "..." if table.size_bytes > 500 else table.preview,
             }
-            if include_headers:
-                output["columns"] = rows[0]
-            if data_rows != row_count:
+            if table.columns:
+                output["columns"] = table.columns
+            if short:
                 output["note"] = f"The model wrote {data_rows} data row(s), not the {row_count} asked for."
 
             return ToolResult(
@@ -845,9 +858,9 @@ Generate the CSV content now:"""
                     "filename": filename,
                     "rows_generated": data_rows,
                     "rows_requested": row_count,
-                    "columns": column_count,
+                    "columns": table.width,
                     "has_headers": include_headers,
-                    "size_bytes": len(csv_content.encode("utf-8")),
+                    "size_bytes": table.size_bytes,
                 }
             )
 
