@@ -227,6 +227,70 @@ def _split_pending_tool_marker(buf: str):
     return buf, ""
 
 
+# Visible answer text reaches the page as chat:token events. Ollama sends about
+# one token per chunk, and the page re-renders the reply (markdown included)
+# for every event, so a long reply cost one render per token. Consecutive plain
+# tokens are joined and sent at most every _TOKEN_FLUSH_SECS (or once
+# _TOKEN_FLUSH_CHARS have gathered); the first token of a call still goes out
+# at once. Any other event (a reset, reasoning, a tool card) sends what is
+# held first, so the page sees every event in the order it was made.
+_TOKEN_FLUSH_SECS = 0.04
+_TOKEN_FLUSH_CHARS = 512
+
+
+class _TokenCoalescer:
+    """An emit_fn that joins consecutive plain chat:token events."""
+
+    def __init__(self, emit_fn: Callable):
+        self._emit = emit_fn
+        self._parts: List[str] = []
+        self._size = 0
+        self._session = None
+        self._since = 0.0
+        self._sent_first = False
+
+    def __call__(self, event, data=None, *args, **kwargs):
+        if (
+            event == "chat:token" and not args and not kwargs
+            and isinstance(data, dict) and set(data) <= {"content", "session_id"}
+            and isinstance(data.get("content"), str)
+        ):
+            session = data.get("session_id")
+            if self._parts and session != self._session:
+                self.flush()
+            if not self._sent_first:
+                # The first words of a reply are not held back.
+                self._sent_first = True
+                return self._emit(event, data)
+            if not self._parts:
+                self._since = time.monotonic()
+                self._session = session
+            self._parts.append(data["content"])
+            self._size += len(data["content"])
+            self.tick()
+            return None
+        self.flush()
+        return self._emit(event, data, *args, **kwargs)
+
+    def tick(self) -> None:
+        """Send what is held once it is old or large enough."""
+        if self._parts and (
+            self._size >= _TOKEN_FLUSH_CHARS
+            or time.monotonic() - self._since >= _TOKEN_FLUSH_SECS
+        ):
+            self.flush()
+
+    def flush(self) -> None:
+        if not self._parts:
+            return
+        content = "".join(self._parts)
+        session = self._session
+        self._parts = []
+        self._size = 0
+        self._session = None
+        self._emit("chat:token", {"content": content, "session_id": session})
+
+
 # "name(param:type='value', ...)" written where a bare tool name belongs: the
 # model copied the TOOLS block's signature line into the call.
 _SIGNATURE_CALL_RE = re.compile(r"^\s*([A-Za-z_]\w*)\s*\((.*)\)\s*$", re.S)
@@ -6101,6 +6165,33 @@ class UnifiedChatEngine:
                              max_tokens: int = 768, iteration: int = 1,
                              _full_window_retry: bool = False,
                              ) -> tuple:
+        """Stream one LLM call, sending visible tokens in batches (_TokenCoalescer).
+
+        Retries inside the call come back here with the coalescer they were
+        given and use it as it is; whatever it still holds is sent when the
+        outermost call returns or raises.
+        """
+        if isinstance(emit_fn, _TokenCoalescer):
+            return self._call_llm_streaming_unbatched(
+                messages, emit_fn, session_id, emit_tokens=emit_tokens,
+                max_tokens=max_tokens, iteration=iteration,
+                _full_window_retry=_full_window_retry,
+            )
+        batched = _TokenCoalescer(emit_fn)
+        try:
+            return self._call_llm_streaming_unbatched(
+                messages, batched, session_id, emit_tokens=emit_tokens,
+                max_tokens=max_tokens, iteration=iteration,
+                _full_window_retry=_full_window_retry,
+            )
+        finally:
+            batched.flush()
+
+    def _call_llm_streaming_unbatched(self, messages: List[Dict[str, str]], emit_fn: Callable,
+                                      session_id: str, emit_tokens: bool = True,
+                                      max_tokens: int = 768, iteration: int = 1,
+                                      _full_window_retry: bool = False,
+                                      ) -> tuple:
         """Call the LLM with streaming via Ollama client directly.
 
         Bypasses LlamaIndex's PromptHelper entirely, avoiding context_window issues.
@@ -6401,7 +6492,12 @@ class UnifiedChatEngine:
                 """Drain one Ollama stream into the accumulators, emitting visible tokens."""
                 nonlocal xml_detected, think_buffer
                 nonlocal input_tokens, output_tokens, done_reason
+                # Held visible text goes out on time even while the model
+                # writes something that is not shown (tool markup).
+                _tick = getattr(emit_fn, "tick", None)
                 for chunk in chunks:
+                    if _tick is not None:
+                        _tick()
                     if not getattr(self, "_turn_first_chunk", True):
                         self._turn_first_chunk = True
                         self._stage_done("first_chunk", getattr(self, "_turn_t0", None) or time.perf_counter())
