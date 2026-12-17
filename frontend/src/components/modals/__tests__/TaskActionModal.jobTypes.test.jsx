@@ -26,7 +26,7 @@ beforeEach(() => {
   generateStructuredCSV.mockClear();
 });
 
-const openNew = (template = { type: "content_generation", name: "Text job", auto_start_job: true }) => {
+const openNew = (template = { type: "content_generation", name: "Text job" }) => {
   const onSave = vi.fn(async () => ({ id: 99, page_count: 50, output_filename: "out.csv", name: "CSV" }));
   render(<TaskActionModal open taskData={template} onSave={onSave} onClose={() => {}} />);
   return onSave;
@@ -61,7 +61,7 @@ describe("TaskActionModal job types", () => {
 describe("TaskActionModal Text job", () => {
   it("needs a prompt", async () => {
     const onSave = openNew();
-    fireEvent.click(screen.getByRole("button", { name: /Create and start/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
     expect(await screen.findByText("Write the prompt the model should answer")).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
   });
@@ -75,7 +75,7 @@ describe("TaskActionModal Text job", () => {
     await waitFor(() => expect(rule).not.toBeDisabled());
     fireEvent.keyDown(rule, { key: "ArrowDown" });
     fireEvent.click(await screen.findByRole("option", { name: /House style/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Create and start/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
 
     await waitFor(() => expect(startCalls()).toHaveLength(1));
     const payload = onSave.mock.calls[0][1];
@@ -86,13 +86,13 @@ describe("TaskActionModal Text job", () => {
     expect(startCalls()[0][0]).toBe("/api/tasks/99/start");
   });
 
-  it("waits for Start when \"Start when created\" is off", async () => {
+  it("is kept waiting when it is put on hold", async () => {
     const onSave = openNew();
     fireEvent.change(screen.getByLabelText(/Prompt/, { selector: "textarea" }), {
       target: { name: "description", value: "A haiku about rain" },
     });
-    fireEvent.click(screen.getByRole("switch", { name: "Start when created" }));
-    fireEvent.click(screen.getByRole("button", { name: "Create job" }));
+    fireEvent.click(screen.getByRole("radio", { name: "On hold" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0][1].status).toBe("waiting");
@@ -102,8 +102,8 @@ describe("TaskActionModal Text job", () => {
 
 describe("TaskActionModal CSV file job", () => {
   it("creates and starts without a client name", async () => {
-    const onSave = openNew({ type: "file_generation", name: "Pages", auto_start_job: true });
-    fireEvent.click(screen.getByRole("button", { name: /Create and start/ }));
+    const onSave = openNew({ type: "file_generation", name: "Pages" });
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
 
     // The start route builds the writer's request from the saved row
     // (backend/services/csv_job.py), which leaves a blank client to the writer.
@@ -114,7 +114,7 @@ describe("TaskActionModal CSV file job", () => {
   });
 
   it("says how Pages and the item list combine", () => {
-    openNew({ type: "file_generation", name: "Pages", auto_start_job: true });
+    openNew({ type: "file_generation", name: "Pages" });
     expect(screen.getByText(/each page gets a numbered general topic/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Items/), { target: { value: "Pricing\nHours" } });
     expect(screen.getByText(/50 pages from 2 items/)).toBeInTheDocument();
@@ -194,8 +194,29 @@ describe("TaskActionModal editing a saved job", () => {
     expect(payload).toMatchObject({ prompt_text: "Describe the pan", description: "For the shop page" });
   });
 
+  it("saves a finished job as a new one and keeps what the form does not show", async () => {
+    const onSave = openSaved({
+      id: 11, name: "Pan pages", type: "file_generation", status: "completed", description: "Pans",
+      output_filename: "pans.csv", client_id: 3, website_id: 5,
+      workflow_config_parsed: { page_count: 12, items: ["Cast iron", "Steel"], model_hint: "kept" },
+    });
+    expect(screen.getByLabelText(/Items/)).toHaveValue("Cast iron\nSteel");
+    fireEvent.click(screen.getByRole("button", { name: "+ New" }));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    const [id, payload] = onSave.mock.calls[0];
+    expect(id).toBeNull();
+    expect(payload).toMatchObject({ client_id: 3, website_id: 5, output_filename: "pans.csv", new_file: true, status: "queued" });
+    expect(JSON.parse(payload.workflow_config)).toMatchObject({ page_count: 12, items: ["Cast iron", "Steel"], model_hint: "kept" });
+  });
+
+  it("shows a running job without a way to save it", () => {
+    openSaved({ id: 12, name: "Poem", type: "content_generation", status: "in-progress", prompt_text: "A poem" });
+    expect(screen.getByLabelText(/Prompt/, { selector: "textarea" })).toBeDisabled();
+    expect(screen.queryByTestId("task-save")).toBeNull();
+  });
+
   it("lets a retired-type job with no prompt be renamed", async () => {
-    const onSave = openSaved({ id: 10, name: "Old", type: "custom", status: "failed", description: "", prompt_text: null });
+    const onSave = openSaved({ id: 10, name: "Old", type: "custom", status: "waiting", description: "", prompt_text: null });
     fireEvent.change(screen.getByLabelText(/Job name/), { target: { name: "name", value: "Renamed" } });
     const payload = await save(onSave);
     expect(payload).toMatchObject({ name: "Renamed", type: "custom" });

@@ -129,7 +129,10 @@
     "trainsOn": "Trains on your {{images}} + {{samples}}. On success, approved gens promote to Training Data. Takes hours on a 16GB GPU; runs in the background.",
     "approvedSamples_one": "{{count}} approved sample",
     "approvedSamples_other": "{{count}} approved samples",
-    "drawnWithSheetModel": "Drawn with {{model}}, this character's \"Draw sheet with\" model"
+    "drawnWithSheetModel": "Drawn with {{model}}, this character's \"Draw sheet with\" model",
+    "planTooltip": "Plans the shots of a reference sheet without drawing them. {{button}} draws them.",
+    "replanTooltip": "Discards this sheet, approved samples too, and plans a new one. To add shots, use {{button}}.",
+    "trainSameRun": "Same run as Train LoRA under Training Data."
   },
   "trainingData": {
     "replaceImportedConfirm": "This character currently uses an imported LoRA. Training will replace it with a new one trained from Cast reference images. Continue?",
@@ -192,7 +195,9 @@
     "sheetSameAsTrain": "Same as Train LoRA on",
     "sheetZimage": "Z-Image Turbo",
     "sheetFlux": "FLUX.1 Dev (face from photos with PuLID)",
-    "sheetSdxl": "SDXL Legacy"
+    "sheetSdxl": "SDXL Legacy",
+    "trainTooltip": "Trains on your {{images}} + {{samples}}. Needs at least 4 images; three-quarter and full-body shots help.",
+    "sheetOptional": "The reference sheet is optional: when your photos already cover the angles and distances (front, three-quarter, profile, full body), you can train from them alone."
   },
   "page": {
     "backToStudio": "Back to studio",
@@ -236,7 +241,8 @@
     "useIn": "Use this character in:",
     "useInImages": "Images →",
     "useInMusicVideo": "Music Video →",
-    "useInVideo": "Video Gen →"
+    "useInVideo": "Video Gen →",
+    "importTooltip": "Adds a finished LoRA file as a new version for its base. No photos needed. Training this member later replaces it."
   },
   "regen": {
     "title": "Regenerate sample",

@@ -350,6 +350,16 @@ def tool_job_status(job_id: str):
     return jsonify({"success": True, "data": snapshot})
 
 
+@tools_bp.route("/jobs/<job_id>/stop", methods=["POST"])
+def stop_tool_job(job_id: str):
+    """Ask a tool job to stop. A tool that writes in parts ends after the part it is on."""
+    from backend.services import tool_jobs
+
+    if not tool_jobs.request_stop(job_id):
+        return jsonify({"success": False, "error": "This job has ended or is not known here.", "job_id": job_id}), 404
+    return jsonify({"success": True, "data": {"job_id": job_id, "stopping": True}})
+
+
 @tools_bp.route("/schemas", methods=["GET"])
 def get_all_schemas():
     """

@@ -24,7 +24,7 @@ vi.mock("../../api", () => ({
   getProjects: vi.fn(async () => [{ id: 7, name: "Launch", description: "" }]),
   getWebsites: vi.fn(async () => [{ id: 5, url: "https://example.com" }]),
   getTasks: vi.fn(async () => [
-    { id: 11, name: "Write copy", status: "pending", type: "file_generation", created_at: "2026-10-01T00:00:00" },
+    { id: 11, name: "Write copy", status: "waiting", type: "file_generation", created_at: "2026-10-01T00:00:00" },
   ]),
   getAvailableModels: vi.fn(async () => []),
   getWebsite: vi.fn(),
@@ -51,10 +51,12 @@ vi.mock("../../api/websiteService", () => ({ scrapeWebsite: vi.fn() }));
 vi.mock("../../api/jobsService", () => ({
   listJobs: vi.fn(async () => ({ jobs: [] })),
   cancelJob: vi.fn(),
-  JOB_KINDS: { VIDEO_GEN: "video_gen" },
-  JOB_KINDS_FOR_MEDIA_PANEL: ["video_gen", "music_video", "video_render", "image_batch"],
+  pauseJob: vi.fn(),
+  resumeJob: vi.fn(),
+  getJobSettings: vi.fn(async () => ({ fields: [] })),
+  JOB_KINDS_FOR_JOBS_PAGE: ["video_gen", "image_batch"],
 }));
-vi.mock("../../api/taskService", () => ({ processTaskQueue: vi.fn() }));
+vi.mock("../../api/taskService", () => ({ processTaskQueue: vi.fn(), startTask: vi.fn() }));
 vi.mock("../../contexts/StatusContext", () => ({
   useStatus: () => ({ activeModel: "m", isLoadingModel: false, modelError: null }),
 }));
@@ -73,7 +75,6 @@ vi.mock("../../components/layout/PageLayout", () => ({
 vi.mock("../../components/common/ProjectStateErrorBoundary", () => ({ default: ({ children }) => children }));
 vi.mock("../../components/modals/IndexingDialog", () => ({ default: () => null }));
 vi.mock("../../components/modals/LinkingModal", () => ({ default: () => null }));
-vi.mock("../../components/cards/TaskCard", () => ({ default: ({ task }) => <div>{task.name}</div> }));
 
 // Edit dialogs render in a portal, as the real MUI dialogs do.
 const { portalDialog } = vi.hoisted(() => ({
@@ -143,7 +144,7 @@ describe("entity pages keep the browser menu where it is needed", () => {
     expect(rightClick(field)).toBe(true);
     expect(menuOpen()).toBe(false);
 
-    const typeFilter = screen.getByTestId("task-type-filter");
+    const typeFilter = screen.getByTestId("job-type-filter").querySelector("input");
     expect(rightClick(typeFilter)).toBe(true);
     expect(menuOpen()).toBe(false);
   });
@@ -152,7 +153,7 @@ describe("entity pages keep the browser menu where it is needed", () => {
     renderPage(<TaskPage />);
     await screen.findByText("Write copy");
     // The card's title bar has the card menu; the page menu is inside the card.
-    expect(rightClick(screen.getByText(/^Video batches, music videos, image batches/))).toBe(false);
-    expect(screen.getByRole("menuitem", { name: "New text job" })).toBeInTheDocument();
+    expect(rightClick(screen.getByTestId("job-type-filter").parentElement)).toBe(false);
+    expect(screen.getByRole("menuitem", { name: "New Job" })).toBeInTheDocument();
   });
 });

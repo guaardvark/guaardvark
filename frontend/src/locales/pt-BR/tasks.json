@@ -109,8 +109,8 @@
   },
   "clear": {
     "none": "Nenhum trabalho para limpar",
-    "title": "Excluir todos os trabalhos",
-    "description": "Todos os trabalhos são excluídos, inclusive os que um filtro está ocultando.",
+    "title": "Excluir todos os Trabalhos do agendador",
+    "description": "Cada Trabalho feito com Novo Trabalho, os botões de agendamento ou chat é excluído, incluindo aqueles que um filtro está ocultando. Lotes, músicas e filmes feitos em suas próprias páginas permanecem.",
     "keeps": "arquivos de saída já gravados",
     "tasksFact": "Trabalhos",
     "onScreen": "Na tela",

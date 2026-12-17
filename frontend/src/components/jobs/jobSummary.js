@@ -12,11 +12,36 @@ const HANDOFF_KINDS = new Set([
   "film_crew", "varkvid", "tool_call",
 ]);
 
-/** The kind a job is filed under: the filter chip it answers to and its label. */
+// Saved jobs of these types run on one prompt-in, text-out runner; the Text
+// form (TaskActionModal) edits them all.
+export const TEXT_JOB_TYPES = new Set([
+  "content_generation", "bulk_content_generation", "data_analysis", "website_analysis", "custom",
+]);
+
+/** Whether a task is a Text, Code file or CSV file job, which TaskActionModal edits. */
+export const isFormJob = (task) =>
+  !task?.type || TEXT_JOB_TYPES.has(task.type) || ["code_generation", "file_generation", "csv_generation"].includes(task.type);
+
+// A scheduled chat tool is filed under what it makes.
+const TOOL_KEYS = {
+  generate_csv: "jobs.kinds.csv", generate_bulk_csv: "jobs.kinds.csv", generate_file: "jobs.kinds.file",
+  codegen: "jobs.kinds.code", generate_speech: "jobs.kinds.speech", web_search: "jobs.kinds.research",
+  agent_task_execute: "jobs.kinds.agentTask", launch_swarm: "jobs.nightShift.kind.swarm",
+  submit_improvement: "jobs.kinds.selfImprovement", generate_varkvid: "jobs.nightShift.kind.varkvid",
+  generate_music_video: "jobs.nightShift.kind.music_video", generate_animation: "jobs.kinds.animation",
+};
+
+const toolOf = (task) => {
+  const config = task?.workflow_config_parsed;
+  return (config && typeof config === "object" && config.request?.tool_name) || "";
+};
+
+/** The kind a job is filed under: the filter it answers to and its label. */
 export const jobKind = (task) => {
   const type = task?.type || "";
   if (isVideoJob(task)) return "video";
   if (isImageJob(task)) return "images";
+  if (type === "tool_call") return toolOf(task) || type;
   if (type.startsWith("social_outreach_")) return "outreach";
   if (type.startsWith("website_")) return "website";
   return type || "custom";
@@ -39,7 +64,27 @@ export const kindLabel = (kind, t) => {
   if (kind === "image_batch") return t("jobs.nightShift.kind.images");
   if (kind === "video_batch") return t("jobs.nightShift.kind.video");
   if (HANDOFF_KINDS.has(kind)) return t(`jobs.nightShift.kind.${kind}`);
+  if (TOOL_KEYS[kind]) return t(TOOL_KEYS[kind]);
+  if (JOB_KIND_KEYS[kind]) return t(JOB_KIND_KEYS[kind]);
   return TYPE_KEYS[kind] ? t(TYPE_KEYS[kind]) : kind.replace(/_/g, " ");
+};
+
+// Kinds of /api/jobs, under the names the same work has as a scheduled job.
+const JOB_KIND_NAMES = {
+  video_gen: "video", image_batch: "images", lora_train: "cast_lora", training: "model_training",
+  production: "film_crew",
+};
+const JOB_KIND_KEYS = {
+  audio: "jobs.kinds.audio", video_render: "jobs.kinds.render", video_analysis: "jobs.kinds.videoAnalysis",
+  self_improvement: "jobs.kinds.selfImprovement", experiment: "jobs.kinds.experiment",
+  connection_publish: "jobs.kinds.publish",
+};
+
+/** The kind an /api/jobs job is filed under. An infographic batch is an image batch with its own name. */
+export const kindOfJob = (job) => {
+  if (job?.kind === "image_batch" && job.metadata?.batch_kind === "infographic") return "infographic";
+  if (job?.kind === "audio" && job.metadata?.intent === "music") return "music";
+  return JOB_KIND_NAMES[job?.kind] || job?.kind || "custom";
 };
 
 const PREVIEW_ROUTE = { video_batch: "batch-video", image_batch: "batch-image", infographic: "batch-image" };
@@ -116,7 +161,7 @@ export const jobSummary = (task, t) => {
   return {
     kind,
     title: name,
-    text: String(task?.description || "").trim(),
+    text: String(task?.description || task?.prompt_text || "").trim(),
     details: [task?.project?.name || task?.project_info?.name, task?.client_name, task?.output_filename].filter(Boolean),
     thumb: outputThumb(task),
   };

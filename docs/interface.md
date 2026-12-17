@@ -97,8 +97,8 @@ Right-click an **empty part of the dashboard** for:
 | Image Gen | a batch in the history | Browse, Download, Load batch, Adjust & Retry, Clear from list (as fits the batch) |
 | Video Gen | a clip | Play, Open in new tab, Approve clip, Re-render clip, Rename…, Delete video… (as fits the clip) |
 | Video Gen | a batch in Video Library | Open, Download All Videos, Adjust & Retry, Retry, Cancel batch…, Delete batch… (as fits the batch) |
-| Jobs | a job | Start, Cancel, Edit, Duplicate, Delete |
-| Jobs | the background | New Code Generation, New CSV / Bulk Content, New Content Generation, New Data Analysis, New Custom Job |
+| Jobs | a job | See or edit its settings, Run now, Add to night shift, At a time, Put on hold, Pause, Stop, Remove or Delete; which ones show depends on where the job stands |
+| Jobs | the background | New Job |
 | Activity | a job | Details, Copy ID, Resume / Re-index, Cancel job |
 | Clients, Projects, Websites | an entry | Edit, Delete, Files, Schedule Task (Websites adds Crawl). Files opens a project's Documents tab, or the Files page with a list of the files linked to that client or website (link them in File or Folder Properties) |
 | Clients, Projects, Websites | the background | New Client, New Project or New Website |

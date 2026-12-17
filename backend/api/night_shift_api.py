@@ -82,8 +82,8 @@ def post_schedule(task_id: int):
 
 @night_shift_bp.route("/kinds", methods=["GET"])
 def get_kinds():
-    """What can be scheduled: features that take one prompt, and the kinds
-    their own pages schedule."""
+    """What can be scheduled: features with the settings each takes, and the
+    kinds their own pages schedule."""
     from backend.services import schedulable
 
     return success_response({"kinds": schedulable.catalog()})
@@ -91,12 +91,15 @@ def get_kinds():
 
 @night_shift_bp.route("/jobs", methods=["POST"])
 def post_job():
-    """Save a job to run later: ``when`` is ``night_shift`` or ``at`` with ``at``.
+    """Save a job: ``when`` is ``night_shift``, ``at`` with ``at``, ``now`` to
+    start it at once, or ``hold`` to keep it with no time.
 
     One of three bodies:
     * ``feature`` + ``prompt`` (+ ``options``, ``count``): a feature from
       GET /kinds, described in one line.
-    * ``tool`` + ``arguments``: a chat tool call.
+    * ``tool`` + ``arguments`` (+ ``count``): a chat tool call.
+      With ``new_file`` either of these numbers the file it writes when one of
+      that name exists, instead of replacing it.
     * ``type`` (a hand-off kind) + ``request`` (the body its start route
       takes), with ``variant``, ``path`` and ``name``: what a feature's own
       page sends.
@@ -110,19 +113,24 @@ def post_job():
         except (TypeError, ValueError):
             return error_response("at must be an ISO date and time", status_code=400)
     try:
+        count = max(1, min(int(data.get("count") or 1), 20))
+    except (TypeError, ValueError):
+        return error_response("count must be a whole number", status_code=400)
+    try:
         if data.get("feature"):
-            try:
-                count = max(1, min(int(data.get("count") or 1), 20))
-            except (TypeError, ValueError):
-                return error_response("count must be a whole number", status_code=400)
             options = data.get("options") if isinstance(data.get("options"), dict) else None
             jobs = [night_shift.schedule_feature(data["feature"], str(data.get("prompt") or ""), when, at,
-                                                 options, by_person=True) for _ in range(count)]
+                                                 options, by_person=True,
+                                                 name=str(data.get("name") or ""),
+                                                 new_file=bool(data.get("new_file"))) for _ in range(count)]
             return success_response({**jobs[0], "jobs": jobs})
         if data.get("tool"):
             arguments = data.get("arguments") if isinstance(data.get("arguments"), dict) else {}
-            return success_response(night_shift.schedule_tool_call(
-                str(data["tool"]), arguments, str(data.get("name") or ""), when, at, by_person=True))
+            jobs = [night_shift.schedule_tool_call(
+                str(data["tool"]), arguments, str(data.get("name") or ""), when, at, by_person=True,
+                new_file=bool(data.get("new_file")))
+                for _ in range(count)]
+            return success_response({**jobs[0], "jobs": jobs})
         return success_response(night_shift.create_handoff_job(
             data.get("type"), str(data.get("name") or ""), data.get("request"), data.get("variant"), when, at,
             data.get("path")))

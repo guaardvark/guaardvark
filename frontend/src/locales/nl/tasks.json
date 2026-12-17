@@ -109,8 +109,8 @@
   },
   "clear": {
     "none": "Geen taken om te wissen",
-    "title": "Alle taken verwijderen",
-    "description": "Elke taak wordt verwijderd, ook taken die door een filter verborgen zijn.",
+    "title": "Verwijder alle Taken van de planner",
+    "description": "Elke Taak die is gemaakt met Nieuwe Taak, de schema-knoppen of chat wordt verwijderd, inclusief die die door een filter worden verborgen. Batches, nummers en films die op hun eigen pagina's zijn gemaakt, blijven staan.",
     "keeps": "uitvoerbestanden die al zijn weggeschreven",
     "tasksFact": "Taken",
     "onScreen": "Op het scherm",

@@ -166,8 +166,10 @@ def _read_tool_job(data: dict) -> dict:
     result = data.get("result") if isinstance(data.get("result"), dict) else {}
     ended = {"done": "completed", "failed": "failed"}.get(str(data.get("status") or ""))
     output = result.get("output")
+    if isinstance(output, dict):
+        output = output.get("summary")
     summary = output if isinstance(output, str) else ""
-    return {"ended": ended, "percent": None,
+    return {"ended": ended, "percent": data.get("progress"),
             "summary": summary.strip()[:400] or ("Done" if ended == "completed" else ""),
             "error": result.get("error"), "metadata": result.get("metadata") or {}, "tool": data.get("tool")}
 
@@ -272,7 +274,7 @@ HANDOFFS: dict[str, Handoff] = {
         label="Tool", page="/tools",
         starts={"run": "/api/tools/execute"},
         id_keys=("job_id",), always={"as_job": True},
-        status="/api/tools/jobs/{id}",
+        status="/api/tools/jobs/{id}", cancel="/api/tools/jobs/{id}/stop",
         read=_read_tool_job,
     ),
 }

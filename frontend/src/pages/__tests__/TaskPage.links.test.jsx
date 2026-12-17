@@ -39,10 +39,12 @@ vi.mock("../../api", () => ({
 vi.mock("../../api/jobsService", () => ({
   listJobs: vi.fn(async () => ({ jobs: [] })),
   cancelJob: vi.fn(),
-  JOB_KINDS: { VIDEO_GEN: "video_gen" },
-  JOB_KINDS_FOR_MEDIA_PANEL: ["video_gen", "music_video", "video_render", "image_batch"],
+  pauseJob: vi.fn(),
+  resumeJob: vi.fn(),
+  getJobSettings: vi.fn(async () => ({ fields: [] })),
+  JOB_KINDS_FOR_JOBS_PAGE: ["video_gen", "image_batch"],
 }));
-vi.mock("../../api/taskService", () => ({ processTaskQueue: vi.fn() }));
+vi.mock("../../api/taskService", () => ({ processTaskQueue: vi.fn(), startTask: vi.fn() }));
 vi.mock("../../contexts/StatusContext", () => ({
   useStatus: () => ({ activeModel: "m", isLoadingModel: false, modelError: null }),
 }));
@@ -54,9 +56,6 @@ vi.mock("../../components/layout/PageLayout", () => ({
       {children}
     </div>
   ),
-}));
-vi.mock("../../components/cards/TaskCard", () => ({
-  default: ({ task }) => <div>{task.name}</div>,
 }));
 vi.mock("../../components/modals/TaskActionModal", () => ({
   default: ({ open, taskData, defaults }) =>

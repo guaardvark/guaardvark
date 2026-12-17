@@ -34,7 +34,7 @@ const changed = async (promise) => {
   return out;
 };
 
-// A schedule choice as the API takes it: { when } or { when: "at", at: ISO }.
+// When a job runs, as the API takes it: { when } or { when: "at", at: ISO }.
 const whenBody = ({ when, at }) => (when === WHEN.AT ? { when, at: new Date(at).toISOString() } : { when });
 
 export const getNightShiftStatus = () => call("/status");
@@ -55,9 +55,11 @@ export const setNightShiftOrder = (ids) => changed(call("/order", "POST", { ids 
 export const createScheduledBatch = ({ type, variant, name, request, path }, choice) =>
   changed(call("/jobs", "POST", { type, variant, name, request, path, ...whenBody(choice) }));
 
-// Save a chat tool call to run later.
-export const scheduleTool = ({ tool, arguments: args, name }, choice) =>
-  changed(call("/jobs", "POST", { tool, arguments: args, name, ...whenBody(choice) }));
+// Save a new job from the Jobs page: a feature with its prompt and options, a
+// chat tool call, or a feature page's own request. It starts now, waits for its
+// time or is held, as `choice` says; a file it writes never replaces one that
+// is already there.
+export const createJob = (body, choice) => changed(call("/jobs", "POST", { ...body, new_file: true, ...whenBody(choice) }));
 
 // Change a job that has not started: its name, or the request it will send.
 // Refused with the reason when the request could not run, or once it started.
@@ -67,7 +69,3 @@ export const updateScheduledJob = (taskId, { name, request, variant }) =>
 // What can be scheduled: features that take one prompt, and the kinds their
 // own pages schedule (backend/services/schedulable.py).
 export const getScheduleKinds = async () => (await call("/kinds")).kinds || [];
-
-// Schedule a feature from one prompt; `count` saves that many separate jobs.
-export const scheduleFeature = ({ feature, prompt, count, options }, choice) =>
-  changed(call("/jobs", "POST", { feature, prompt, count, options, ...whenBody(choice) }));
