@@ -9,7 +9,8 @@ asked for is there. A row that nearly copies an earlier one is left out, and
 one shorter than the description's own "at least 200 words" is asked for again
 with that said, as the page generator does. When the rows are long texts the
 model first lists what each will be about, the page generator's topics: left to
-itself it returns to the same few subjects. Rows go to the file as they arrive, so a run that stops
+itself it returns to the same few subjects. A long table whose first column
+names things gets its names the same way. Rows go to the file as they arrive, so a run that stops
 early keeps what it has.
 """
 
@@ -53,6 +54,11 @@ LENGTH_TRIES = 4
 # Ideas asked for at a time, and how many earlier ones the model is shown.
 IDEAS_PART = 25
 SHOWN_IDEAS = 150
+# A table longer than this whose first column holds names gets them from a list.
+NAMED_ROWS = 50
+SHOWN_NAMES = 1500
+# Lists in a row without a new idea before the model is taken to have no more.
+EMPTY_LISTS = 3
 
 _LEAST_WORDS = re.compile(
     r"(?:\bat\s+least|\bminimum(?:\s+of)?|\bno\s+(?:less|fewer)\s+than|\bmin\.?)\s+(\d{2,4})[\s-]+words?\b"
@@ -69,6 +75,7 @@ class Table:
     size_bytes: int = 0
     stopped: bool = False
     least_words: int = 0               # the length the description asks of each row's text
+    repeated: int = 0                  # rows with a name an earlier row has, where names were to differ
     under_length: int = 0              # rows taken although shorter than that
     problem: Optional[str] = None      # why it has fewer rows than asked for
     preview: str = ""
@@ -97,7 +104,7 @@ def _key(row: List[str]) -> str:
 
 
 def _prompt(description: str, filename: str, total: int, want: int, headers: bool, table: Table,
-            came_short: int = 0, ideas: Optional[List[str]] = None) -> str:
+            came_short: int = 0, ideas: Optional[List[str]] = None, named: bool = False) -> str:
     done = len(table.rows)
     whole = want >= total
     lines = ["Generate a CSV file based on these specifications." if whole
@@ -118,16 +125,18 @@ def _prompt(description: str, filename: str, total: int, want: int, headers: boo
         else:
             lines += ["", f"Write no header row. Every row has {table.width} column(s), like this one:",
                       _text([table.rows[0]]).strip()]
-    if done and not ideas:
+    if done and (named or not ideas):
         # As CSV: the model writes its rows the way these look.
         shown = [_text([[cell[:SHOWN_CHARS] for cell in row]]).strip() for row in table.rows[-SHOWN_ROWS:]]
         lines += ["", "The last rows of the table so far. Go on with new ones in the same form, with different content:",
                   *shown]
         first = list(dict.fromkeys(row[0].strip() for row in table.rows[-SHOWN_FIRST:]))
-        if len(table.rows) > SHOWN_ROWS and table.width > 1 and max(map(len, first)) <= 60:
+        if not named and len(table.rows) > SHOWN_ROWS and table.width > 1 and max(map(len, first)) <= 60:
             lines += ["", "First column values already used. Use others, unless the description calls for repeats:",
                       "; ".join(first)]
-    if ideas:
+    if ideas and named:
+        lines += ["", "Write one row for each of these, in this order, with it as the first column:", *ideas]
+    elif ideas:
         lines += ["", "Write one row for each of these, in this order. They say what a row is about; they are not a "
                   "column:",
                   *(f"- {idea}" for idea in ideas)]
@@ -156,6 +165,7 @@ class _Ideas:
         self._words: List[frozenset] = []
         self._waiting: List[str] = []
         self._off = False
+        self._empty = 0
 
     def _more(self, want: int) -> None:
         lines = [f"A table of {self._total} rows is being written from this description:", "", self._description, "",
@@ -177,6 +187,11 @@ class _Ideas:
             self._used.append(idea)
             self._waiting.append(idea)
 
+    @property
+    def off(self) -> bool:
+        """The model has no more to give."""
+        return self._off and not self._waiting
+
     def next(self, count: int, remaining: int) -> List[str]:
         """Up to ``count`` ideas for the next rows; [] when the model gives none."""
         if len(self._waiting) < count and not self._off:
@@ -185,11 +200,47 @@ class _Ideas:
                 self._more(max(5, min(IDEAS_PART, remaining)))
             except Exception as e:  # noqa: BLE001 - the rows can be written without them
                 logger.warning("No ideas for the next CSV rows: %s", e)
-            self._off = len(self._waiting) == before
+            self._empty = self._empty + 1 if len(self._waiting) == before else 0
+            self._off = self._empty >= EMPTY_LISTS
+            if not self._waiting and not self._off:
+                return self.next(count, remaining)
         return self._waiting[:count]
 
     def done(self, written: List[str]) -> None:
         self._waiting = [idea for idea in self._waiting if idea not in written]
+
+
+class _Names(_Ideas):
+    """Values for the first column of a table that names things, none used twice."""
+
+    def __init__(self, ask: Callable[..., str], description: str, total: int, table: Table) -> None:
+        super().__init__(ask, description, total)
+        self._column = table.columns[0] if table.columns else "first column"
+        self._used = [row[0].strip() for row in table.rows]
+        self._taken = {name.lower() for name in self._used}
+
+    def _more(self, want: int) -> None:
+        want = max(want, IDEAS_PART) * 2
+        lines = [f"A table of {self._total} rows is being written from this description:", "", self._description, "",
+                 f"Do not write the table. List {want} new values for its \"{self._column}\" column, one per line, "
+                 "nothing else. Every one names something different; a new size, color or wording of the same thing "
+                 "does not count. Go into less common kinds and corners of the subject not covered yet."]
+        lines += ["", "These are taken:", "; ".join(self._used[-SHOWN_NAMES:])]
+        for line in self._ask("\n".join(lines), want * 45).split("\n"):
+            name = _BULLET.sub("", line).strip().strip("*\",")
+            if not name or name.endswith(":") or len(name) > 60 or name.lower() in self._taken:
+                continue
+            self._taken.add(name.lower())
+            self._used.append(name)
+            self._waiting.append(name)
+
+
+def _names_things(table: Table) -> bool:
+    """Whether the first column tells the rows apart by name: text, not numbers
+    or dates, and different in every row so far."""
+    first = [row[0].strip() for row in table.rows]
+    return (table.width > 1 and len(first) >= 5 and len({name.lower() for name in first}) == len(first)
+            and all(len(name) <= 60 and sum(c.isalpha() for c in name) > len(name) / 2 for name in first))
 
 
 class _Copies:
@@ -303,6 +354,8 @@ def write_table(ask: Callable[..., str], parse: Callable[[str], Tuple[List[List[
     came_short = 0        # words in the longest row of a part that was all too short
     length_tries = 0
     ideas = _Ideas(ask, description, row_count)
+    names_differ = False  # every row was to have its own name
+    named = False         # the subjects are names for the first column
     long_text = table.least_words >= COPY_MIN_WORDS and row_count > 1
     last_part: List[List[str]] = []
     most = LENGTH_PART if table.least_words >= COPY_MIN_WORDS else MAX_PART
@@ -313,13 +366,16 @@ def write_table(ask: Callable[..., str], parse: Callable[[str], Tuple[List[List[
             table.stopped = True
             break
         want = min(part, row_count - len(table.rows))
-        subjects = ideas.next(want, row_count - len(table.rows)) if long_text else []
+        subjects = ideas.next(want, row_count - len(table.rows)) if long_text or named else []
+        if named and ideas.off:
+            # No new names left: the rest of the rows may repeat some.
+            named = False
         want = len(subjects) or want
         problem = None
         rows: List[List[str]] = []
         width = 0
         try:
-            reply = ask(_prompt(description, filename, row_count, want, headers, table, came_short, subjects),
+            reply = ask(_prompt(description, filename, row_count, want, headers, table, came_short, subjects, named),
                         RUNAWAY * _expected_chars(table, want))
         except Exception as e:  # noqa: BLE001 - a slow or dropped call is tried again, smaller
             problem = f"the model call failed: {e}"
@@ -357,7 +413,13 @@ def write_table(ask: Callable[..., str], parse: Callable[[str], Tuple[List[List[
                 table.width, table.columns = width, header
             fresh, problem = _new_rows(data, width, table, seen, copies, last_part)
             rows = data
-            ideas.done([about[_key(row)] for row in fresh if _key(row) in about] or subjects)
+            if named:
+                given = {name.lower() for name in subjects}
+                fresh = [row for row in fresh if row[0].strip().lower() in given]
+                problem = problem or (None if fresh else "the model did not write the rows it was given")
+                ideas.done(subjects)
+            else:
+                ideas.done([about[_key(row)] for row in fresh if _key(row) in about] or subjects)
         if problem:
             table.problem = problem
             failed += 1
@@ -367,7 +429,7 @@ def write_table(ask: Callable[..., str], parse: Callable[[str], Tuple[List[List[
             continue
 
         failed, table.problem, last_part = 0, None, rows
-        fresh = fresh[:row_count - len(table.rows)]
+        fresh = fresh[:min(row_count - len(table.rows), 2 * want)]
         first = not table.rows
         text = _text(([table.columns] if first and table.columns else []) + fresh)
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -378,7 +440,12 @@ def write_table(ask: Callable[..., str], parse: Callable[[str], Tuple[List[List[
         if len(table.preview) <= 500:
             table.preview += text
         part = max(1, min(most, int(PART_CHARS * len(fresh) / max(1, len(text)))))
-        long_text = long_text or sum(map(_words, fresh)) >= COPY_MIN_WORDS * len(fresh)
+        if first and not long_text and row_count > NAMED_ROWS and _names_things(table):
+            names_differ = named = True
+            ideas = _Names(ask, description, row_count, table)
+        long_text = long_text or not names_differ and sum(map(_words, fresh)) >= COPY_MIN_WORDS * len(fresh)
         if progress:
             progress(len(table.rows), row_count)
+    if names_differ:
+        table.repeated = len(table.rows) - len({row[0].strip().lower() for row in table.rows})
     return table

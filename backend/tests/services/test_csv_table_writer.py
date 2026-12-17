@@ -174,3 +174,20 @@ def test_one_column_rows_run_together_on_a_line_are_parted(tmp_path):
     reply = '"The duck waits.",","The \\"slow\\" elf, tired, naps.","Santa rolls."'.replace('\\\\"', '"').replace('\\"', '"')
     _table, rows = _write(tmp_path, Model("text\nfirst one\nsecond one", reply), 5)
     assert [r[0] for r in rows[3:]] == ["The duck waits.", 'The "slow" elf, tired, naps.', "Santa rolls."]
+
+
+def test_a_long_table_of_names_gets_new_names_before_its_rows(tmp_path):
+    class Shop(Model):
+        def __call__(self, prompt, most_chars):
+            if "Do not write the table" in prompt:
+                self.idea_prompts.append(prompt)
+                n = len(self.idea_prompts)
+                return "" if n > 2 else "\n".join(f"{i}. Tool {chr(65 + n)}{chr(65 + i % 26)}{chr(65 + i // 26)}" for i in range(50))
+            self.prompts.append(prompt)
+            given = prompt.partition("with it as the first column:\n")[2].partition("\n\n")[0]
+            names = given.split("\n") if given else [f"Hammer {chr(65 + i)}" for i in range(10)]
+            return "\n".join(([] if given else ["name,price"]) + [f"{name},5" for name in names])
+
+    table, rows = _write(tmp_path, Shop(), 100)
+    assert len(table.rows) == 100
+    assert len({row[0] for row in rows[1:]}) == 100
