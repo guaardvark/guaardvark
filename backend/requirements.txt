@@ -28,7 +28,6 @@ celery==5.7.0
 # redis-py 8 speaks RESP3 and needs a Redis server of 6.0 or newer.
 kombu==5.7.0
 redis==8.1.0
-eventlet==0.41.2
 # Cron expressions for scheduled tasks (backend/api/task_scheduler_api.py).
 croniter==7.0.0
 
@@ -58,7 +57,7 @@ beautifulsoup4==4.15.0
 lxml==6.1.3
 pypdf==6.21.4
 requests==2.34.2
-# Transitive dependencies (Flask, requests, llama-index-core, mcp, eventlet and others)
+# Transitive dependencies (Flask, requests, llama-index-core, mcp and others)
 # named only to hold a security floor: unnamed, an existing venv keeps whatever release
 # it already has.
 Werkzeug>=3.1.9
