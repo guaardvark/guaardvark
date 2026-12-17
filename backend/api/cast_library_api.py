@@ -140,6 +140,16 @@ def _shown_path(path):
     return display_path(path) if path else path
 
 
+def _sheet_model_fields(s: Subject, base_id: str, base_prof: dict) -> dict:
+    try:
+        from backend.services.media_model_registry import get_profile, subject_sheet_model_id
+        sheet_id = subject_sheet_model_id(s)
+        prof = base_prof if sheet_id == base_id else (get_profile(sheet_id) or {})
+    except Exception:
+        sheet_id, prof = base_id, base_prof
+    return {"sheet_model_id": sheet_id, "sheet_model_name": prof.get("name")}
+
+
 def _serialize(s: Subject) -> dict:
     try:
         from backend.services.media_model_registry import (
@@ -183,6 +193,9 @@ def _serialize(s: Subject) -> dict:
         # Media model registry — LoRA train/inference base (Z-Image default; SDXL legacy)
         "base_model_id": base_id,
         "base_model_name": base_prof.get("name"),
+        # The model that draws the sheet without a LoRA: "Draw sheet with",
+        # else the train base (#583).
+        **_sheet_model_fields(s, base_id, base_prof),
         "lora_format": base_prof.get("lora_format"),
         "train_ready": bool(base_prof.get("train_ready")),
         "train_status_note": base_prof.get("train_status_note"),
