@@ -6,9 +6,13 @@
  * pool exhaustion when users click through sidebar items quickly.
  *
  * How it works:
- * 1. Monkey-patches window.fetch to track all in-flight requests with timestamps
+ * 1. Monkey-patches window.fetch to track in-flight GET/HEAD requests with timestamps
  * 2. On route change, aborts requests older than GRACE_MS (new page's fetches survive)
  * 3. Exempt requests: Socket.IO, persistent flag, long-running operations
+ * 4. Never tracked: anything that changes something (POST, PUT, PATCH, DELETE).
+ *    Aborting one does not stop the server from carrying it out; it only
+ *    makes the page lose the answer, so a save or a delete followed by a
+ *    click on the navigation looked failed while it had in fact happened.
  *
  * Usage in App.jsx:
  *   import useNavigationCancel from './hooks/useNavigationCancel';
@@ -51,9 +55,19 @@ function isExempt(url) {
   return EXEMPT_PATTERNS.some(pattern => url.includes(pattern));
 }
 
+// Only reads are safe to drop on navigation.
+const CANCELLABLE_METHODS = new Set(['GET', 'HEAD']);
+
+function requestMethod(input, init) {
+  const method = init?.method
+    || (typeof Request !== 'undefined' && input instanceof Request ? input.method : null)
+    || 'GET';
+  return String(method).toUpperCase();
+}
+
 let isPatched = false;
 
-function patchFetch() {
+export function patchFetch() {
   if (isPatched) return;
   isPatched = true;
 
@@ -62,8 +76,8 @@ function patchFetch() {
   window.fetch = function patchedFetch(input, init = {}) {
     const url = typeof input === 'string' ? input : input?.url || '';
 
-    // Don't track exempt requests
-    if (isExempt(url)) {
+    // Don't track exempt requests, nor any request that changes something
+    if (isExempt(url) || !CANCELLABLE_METHODS.has(requestMethod(input, init))) {
       return originalFetch.call(this, input, init);
     }
 
