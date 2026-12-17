@@ -20,8 +20,7 @@ import ThumbUpOutlinedIcon from "@mui/icons-material/ThumbUpOutlined";
 import ThumbDownOutlinedIcon from "@mui/icons-material/ThumbDownOutlined";
 import SecurityIcon from "@mui/icons-material/Security";
 import Tooltip from "@mui/material/Tooltip";
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-import { a11yDark } from "react-syntax-highlighter/dist/esm/styles/prism";
+import CodeHighlighter from "../common/CodeHighlighter";
 import { BASE_URL } from "../../api/apiClient";
 import { ActionButton } from "../settings/ui";
 import { guardedMediaSrc } from "../../utils/assetGuard";
@@ -324,13 +323,12 @@ const ToolCallCard = ({
               
               {/* Specialized Renderers */}
               {toolName.includes("execute_python") && (result?.output || outputChunks) ? (
-                <SyntaxHighlighter
+                <CodeHighlighter
                   language="python"
-                  style={a11yDark}
                   customStyle={{ fontSize: "0.6rem", margin: 0, borderRadius: 4 }}
                 >
                   {result?.output || outputChunks}
-                </SyntaxHighlighter>
+                </CodeHighlighter>
               ) : toolName.includes("csv") && result?.output ? (
                 <CSVTable csvString={result.output} />
               ) : (

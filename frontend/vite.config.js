@@ -234,7 +234,10 @@ const VENDOR_CHUNKS = Object.fromEntries([
   ...['@mui/material', '@mui/icons-material', '@emotion/react', '@emotion/styled'].map((n) => [n, 'mui']),
   ['react-router-dom', 'routing'],
   ...['axios', 'socket.io-client'].map((n) => [n, 'api']),
-  ...['zustand', 'react-grid-layout', 'react-markdown', 'react-syntax-highlighter'].map((n) => [n, 'utils']),
+  ...['zustand', 'react-grid-layout', 'react-markdown'].map((n) => [n, 'utils']),
+  // react-syntax-highlighter is not listed: it is loaded on demand with its
+  // grammars (src/components/common/CodeHighlighter.jsx), and a manual chunk
+  // here would pull it back into the first page's download.
 ]);
 
 // Production bundles drop console.debug calls; error, warn and log stay.

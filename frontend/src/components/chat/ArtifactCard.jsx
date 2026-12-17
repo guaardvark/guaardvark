@@ -32,11 +32,9 @@ import TerminalIcon from "@mui/icons-material/Terminal";
 import DescriptionIcon from "@mui/icons-material/Description";
 import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
 import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-import { a11yDark } from "react-syntax-highlighter/dist/esm/styles/prism";
+import { CHAT_MARKDOWN_COMPONENTS, CHAT_REMARK_PLUGINS } from "./chatMarkdown";
+import CodeHighlighter from "../common/CodeHighlighter";
 import { BASE_URL } from "../../api/apiClient";
-import { guardedMediaSrc } from "../../utils/assetGuard";
 import copyText from "../../utils/copyText";
 import { useUiTranslation } from "../../i18n";
 
@@ -175,23 +173,8 @@ const MarkdownBody = ({ text }) => (
     }}
   >
     <ReactMarkdown
-      remarkPlugins={[remarkGfm]}
-      components={{
-        // Offline-first: never load a remote image URL from generated markdown.
-        img: (props) => <img {...props} src={guardedMediaSrc(props.src)} alt={props.alt || ""} />,
-        code({ inline, className, children, ...props }) {
-          const match = /language-(\w+)/.exec(className || "");
-          return !inline && match ? (
-            <SyntaxHighlighter style={a11yDark} language={match[1]} PreTag="div" {...props}>
-              {String(children).replace(/\n$/, "")}
-            </SyntaxHighlighter>
-          ) : (
-            <code className={className} {...props}>
-              {children}
-            </code>
-          );
-        },
-      }}
+      remarkPlugins={CHAT_REMARK_PLUGINS}
+      components={CHAT_MARKDOWN_COMPONENTS}
     >
       {text}
     </ReactMarkdown>
@@ -209,14 +192,13 @@ const ArtifactBody = ({ fileType, content }) => {
   const language = CODE_LANGUAGES[fileType];
   if (language) {
     return (
-      <SyntaxHighlighter
+      <CodeHighlighter
         language={language}
-        style={a11yDark}
         customStyle={{ fontSize: "0.7rem", margin: 0, borderRadius: 4 }}
         wrapLongLines
       >
         {content}
-      </SyntaxHighlighter>
+      </CodeHighlighter>
     );
   }
   return <PlainText text={content} />;

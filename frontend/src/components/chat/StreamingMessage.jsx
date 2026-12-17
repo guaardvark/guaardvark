@@ -16,9 +16,7 @@ import {
 } from "@mui/material";
 import { BrandLogo } from "../branding";
 import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-import { a11yDark } from "react-syntax-highlighter/dist/esm/styles/prism";
+import { CHAT_MARKDOWN_COMPONENTS, CHAT_REMARK_PLUGINS } from "./chatMarkdown";
 import { useAppStore } from "../../stores/useAppStore";
 import { BASE_URL } from "../../api/apiClient";
 import ToolCallCard from "./ToolCallCard";
@@ -95,6 +93,11 @@ const StreamingMessage = forwardRef(({ chatService, sessionId, onComplete, onSeg
   const onCompleteRef = useRef(onComplete);
   const onSegmentRef = useRef(onSegment);
   const contentRef = useRef(content);
+  // Tokens that arrived since the last frame. The reply re-renders (markdown
+  // and all) when content changes, so tokens are applied at most once per
+  // animation frame rather than one render per token.
+  const pendingTokensRef = useRef({ reset: false, text: "" });
+  const tokenFrameRef = useRef(null);
   const toolCallsRef = useRef(toolCalls);
   const thinkingTextRef = useRef("");
   const agentStepsRef = useRef([]);
@@ -122,7 +125,8 @@ const StreamingMessage = forwardRef(({ chatService, sessionId, onComplete, onSeg
 
   useImperativeHandle(ref, () => ({
     getPartialState: () => ({
-      content: contentRef.current,
+      // Includes tokens that arrived but are not on screen yet.
+      content: (pendingTokensRef.current.reset ? "" : contentRef.current) + pendingTokensRef.current.text,
       toolCalls: toolCallsRef.current,
       images: imagesRef.current || [],
       agentThinkingSteps: agentStepsRef.current,
@@ -143,6 +147,26 @@ const StreamingMessage = forwardRef(({ chatService, sessionId, onComplete, onSeg
     }
     mountedRef.current = true;
     debugLog('[StreamingMessage] MOUNTED + listeners attaching for this chatService instance; mountedRef=true');
+
+    const cancelTokenFrame = () => {
+      if (tokenFrameRef.current !== null) {
+        cancelAnimationFrame(tokenFrameRef.current);
+        tokenFrameRef.current = null;
+      }
+    };
+    // Put the held tokens on screen now.
+    const flushTokens = () => {
+      cancelTokenFrame();
+      const { reset, text } = pendingTokensRef.current;
+      if (!reset && !text) return;
+      pendingTokensRef.current = { reset: false, text: "" };
+      setContent((prev) => (reset ? "" : prev) + text);
+    };
+    // Forget the held tokens: the content is about to be replaced.
+    const dropTokens = () => {
+      cancelTokenFrame();
+      pendingTokensRef.current = { reset: false, text: "" };
+    };
 
     // The message a finished turn, or a finished plan step, becomes.
     const buildResult = (data, isTruncated, isSynthesized, finalThinking) => {
@@ -359,7 +383,16 @@ const StreamingMessage = forwardRef(({ chatService, sessionId, onComplete, onSeg
       setStatus("streaming");
       setReasoningExpanded(false);
       // reset: the text streamed so far was the model's reasoning, not the answer.
-      setContent((prev) => (data.reset ? "" : prev) + (data.content || ""));
+      const held = pendingTokensRef.current;
+      pendingTokensRef.current = data.reset
+        ? { reset: true, text: data.content || "" }
+        : { reset: held.reset, text: held.text + (data.content || "") };
+      if (tokenFrameRef.current === null) {
+        tokenFrameRef.current = requestAnimationFrame(() => {
+          tokenFrameRef.current = null;
+          if (mountedRef.current) flushTokens();
+        });
+      }
     });
 
     chatService.onComplete((data) => {
@@ -390,7 +423,10 @@ const StreamingMessage = forwardRef(({ chatService, sessionId, onComplete, onSeg
         setReasoningText(finalThinking);
       }
       if (data.response) {
+        dropTokens();
         setContent(data.response);
+      } else {
+        flushTokens();
       }
       if (data.token_usage && (data.token_usage.input_tokens || data.token_usage.output_tokens)) {
         setTokenUsage(data.token_usage);
@@ -413,6 +449,7 @@ const StreamingMessage = forwardRef(({ chatService, sessionId, onComplete, onSeg
       if (onSegmentRef.current) {
         onSegmentRef.current(buildResult(data, data.truncated === true, isSynthesized, finalThinking));
       }
+      dropTokens();
       setContent("");
       setToolCalls([]);
       setImages([]);
@@ -483,6 +520,7 @@ const StreamingMessage = forwardRef(({ chatService, sessionId, onComplete, onSeg
     return () => {
       debugLog('[StreamingMessage] useEffect CLEANUP running: set mountedRef=false; calling chatService.cleanup()');
       mountedRef.current = false;
+      cancelTokenFrame();
       chatService.cleanup();
       debugLog('[StreamingMessage] useEffect CLEANUP done');
     };
@@ -748,28 +786,8 @@ const StreamingMessage = forwardRef(({ chatService, sessionId, onComplete, onSeg
               },
             }}
           >
-            <ReactMarkdown remarkPlugins={[remarkGfm]}
-              components={{
-                // Offline-first: never load a remote image URL from message markdown.
-                img: (props) => <img {...props} src={guardedMediaSrc(props.src)} alt={props.alt || ""} />,
-                code({ inline, className, children, ...props }) {
-                  const match = /language-(\w+)/.exec(className || "");
-                  return !inline && match ? (
-                    <SyntaxHighlighter
-                      style={a11yDark}
-                      language={match[1]}
-                      PreTag="div"
-                      {...props}
-                    >
-                      {String(children).replace(/\n$/, "")}
-                    </SyntaxHighlighter>
-                  ) : (
-                    <code className={className} {...props}>
-                      {children}
-                    </code>
-                  );
-                },
-              }}
+            <ReactMarkdown remarkPlugins={CHAT_REMARK_PLUGINS}
+              components={CHAT_MARKDOWN_COMPONENTS}
             >
               {content}
             </ReactMarkdown>
