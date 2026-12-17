@@ -140,6 +140,16 @@ def _shown_path(path):
     return display_path(path) if path else path
 
 
+def _sheet_model_fields(s: Subject, base_id: str, base_prof: dict) -> dict:
+    try:
+        from backend.services.media_model_registry import get_profile, subject_sheet_model_id
+        sheet_id = subject_sheet_model_id(s)
+        prof = base_prof if sheet_id == base_id else (get_profile(sheet_id) or {})
+    except Exception:
+        sheet_id, prof = base_id, base_prof
+    return {"sheet_model_id": sheet_id, "sheet_model_name": prof.get("name")}
+
+
 def _serialize(s: Subject) -> dict:
     try:
         from backend.services.media_model_registry import (
@@ -156,6 +166,10 @@ def _serialize(s: Subject) -> dict:
         "id": s.id, "kind": s.kind, "name": s.name,
         "description": s.description,
         "ref_image_paths": s.ref_image_paths or [],
+        # Where the shown cover comes from ({"ref_index"} or {"sample_id"}), or
+        # None when the card falls back to the first reference photo.
+        "cover": _cover_info(s),
+        "cover_image_path": getattr(s, "cover_image_path", None),
         "trigger_word": s.trigger_word,
         "voice_id": s.voice_id,
         "lora_path": s.lora_path,
@@ -183,6 +197,9 @@ def _serialize(s: Subject) -> dict:
         # Media model registry — LoRA train/inference base (Z-Image default; SDXL legacy)
         "base_model_id": base_id,
         "base_model_name": base_prof.get("name"),
+        # The model that draws the sheet without a LoRA: "Draw sheet with",
+        # else the train base (#583).
+        **_sheet_model_fields(s, base_id, base_prof),
         "lora_format": base_prof.get("lora_format"),
         "train_ready": bool(base_prof.get("train_ready")),
         "train_status_note": base_prof.get("train_status_note"),
@@ -424,13 +441,91 @@ def update_subject(subject_id):
     return jsonify(_serialize(s))
 
 
-@bp.get("/subjects/<int:subject_id>/preview")
-def subject_preview(subject_id):
-    """Serve a thumbnail for a Subject — its first existing reference image.
-    Used by the character picker UI. Falls back to 404 if no image is on disk."""
+def _cover_choices(s: Subject) -> dict:
+    """Paths a member's cover may point at, each with where it comes from: its
+    reference photos ({"ref_index": i}) and its finished samples ({"sample_id": id})."""
+    out: dict = {}
+    for i, p in enumerate(s.ref_image_paths or []):
+        if p and p not in out:
+            out[p] = {"ref_index": i}
+    rows = (SubjectSample.query
+            .filter(SubjectSample.subject_id == s.id, SubjectSample.status == "done",
+                    SubjectSample.image_path.isnot(None))
+            .order_by(SubjectSample.index).all())
+    for r in rows:
+        if r.image_path not in out:
+            out[r.image_path] = {"sample_id": r.id}
+    return out
+
+
+def _cover_file(s: Subject) -> str | None:
+    """The file the chosen cover leads to, or None when none is chosen, it is no
+    longer one of the member's own images, or the file is gone."""
+    p = getattr(s, "cover_image_path", None)
+    if not p or p not in _cover_choices(s):
+        return None
+    return _resolve_ref_path(p)
+
+
+def _cover_info(s: Subject) -> dict | None:
+    p = getattr(s, "cover_image_path", None)
+    if not p:
+        return None
+    src = _cover_choices(s).get(p)
+    return dict(src) if src and _resolve_ref_path(p) else None
+
+
+@bp.put("/subjects/<int:subject_id>/cover")
+def set_subject_cover(subject_id: int):
+    """Choose the image that represents a member (#582).
+
+    Body: {"ref_index": n}, {"sample_id": n} or {"path": "..."} sets it; {} or
+    {"clear": true} goes back to the first reference photo. Only one of the
+    member's own reference photos or finished samples is accepted, and only one
+    the image routes can serve, so the cover can never name another file."""
     s = db.session.get(Subject, subject_id)
     if s is None:
         return jsonify({"error": "not_found"}), 404
+    body = request.get_json(silent=True) or {}
+    choices = _cover_choices(s)
+    path = None
+    if "ref_index" in body:
+        refs = s.ref_image_paths or []
+        try:
+            i = int(body["ref_index"])
+        except (TypeError, ValueError):
+            i = -1
+        path = refs[i] if 0 <= i < len(refs) else None
+    elif "sample_id" in body:
+        row = db.session.get(SubjectSample, body.get("sample_id"))
+        path = row.image_path if (row is not None and row.subject_id == s.id) else None
+    elif "path" in body:
+        path = body.get("path")
+    elif body.get("clear") or not body:
+        s.cover_image_path = None
+        db.session.commit()
+        return jsonify(_serialize(s))
+    if not path or path not in choices or not _resolve_ref_path(path):
+        return jsonify({
+            "error": "not_member_image",
+            "message": "The cover must be one of this member's reference photos or finished samples.",
+        }), 400
+    s.cover_image_path = path
+    db.session.commit()
+    return jsonify(_serialize(s))
+
+
+@bp.get("/subjects/<int:subject_id>/preview")
+def subject_preview(subject_id):
+    """Serve a thumbnail for a Subject: its chosen cover, else its first existing
+    reference image. Used by the library cards, the member page and the
+    character picker. Falls back to 404 if no image is on disk."""
+    s = db.session.get(Subject, subject_id)
+    if s is None:
+        return jsonify({"error": "not_found"}), 404
+    cover = _cover_file(s)
+    if cover:
+        return send_file(cover, max_age=3600)
     for p in (s.ref_image_paths or []):
         resolved = _resolve_ref_path(p)
         if resolved:
@@ -472,6 +567,8 @@ def delete_subject_ref(subject_id: int, index: int):
     removed = paths.pop(index)
     # Reassign (not in-place mutate) so SQLAlchemy flags the JSON column dirty.
     s.ref_image_paths = paths
+    if s.cover_image_path == removed and removed not in paths:
+        s.cover_image_path = None
     db.session.commit()
 
     # Best-effort disk cleanup of the Cast Library's own copy only, so a
@@ -976,7 +1073,9 @@ def dispatch_train(subject_id: int):
     train_cfg = settings_for_subject(s)
     base_id = train_cfg.get("base_model_id")
     try:
-        missing = train_base_missing_message(assert_train_ready(base_id))
+        # The member's own field, when it holds a base, wins over Settings.
+        from_member = bool((s.training_settings_json or {}).get("base_model_id"))
+        missing = train_base_missing_message(assert_train_ready(base_id, from_member=from_member))
         if missing:
             prof = get_profile(base_id) or {}
             return jsonify({
@@ -1093,6 +1192,9 @@ def delete_sample(subject_id: int, sample_id: int):
     row = db.session.get(SubjectSample, sample_id)
     if row is None or row.subject_id != subject_id:
         return jsonify({"error": "not_found"}), 404
+    s = db.session.get(Subject, subject_id)
+    if s is not None and row.image_path and s.cover_image_path == row.image_path:
+        s.cover_image_path = None
     db.session.delete(row)
     db.session.commit()
     return "", 204

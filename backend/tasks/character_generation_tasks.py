@@ -69,12 +69,13 @@ def _resolve_cast_still_route(subject, lora_paths: list[str] | None = None) -> d
     """Decide offline Z-Image vs Comfy FLUX/SDXL for Cast stills.
 
     Prefers LoRA sidecar base when generating with a trained adapter; otherwise
-    the subject's train/inference base from media_model_registry.
+    the subject's sheet model (``subject_sheet_model_id``: "Draw sheet with",
+    else the train base).
     """
     from backend.services.media_model_registry import (
         get_profile,
         resolve_inference_for_loras,
-        subject_base_model_id,
+        subject_sheet_model_id,
     )
     # Single source of truth for the Z-Image→ComfyUI opt-in flag — the same
     # function character_still_pipeline and batch_image_generator delegate to.
@@ -125,7 +126,9 @@ def _resolve_cast_still_route(subject, lora_paths: list[str] | None = None) -> d
                 e,
             )
 
-    base_id = subject_base_model_id(subject)
+    # Without a LoRA the sheet is drawn with the member's "Draw sheet with",
+    # which defaults to its "Train LoRA on" base (#583).
+    base_id = subject_sheet_model_id(subject)
     profile = get_profile(base_id) or {}
     profile_family = profile.get("family") or "zimage"
     if profile_family == "zimage" and _zimage_via_comfyui_enabled():

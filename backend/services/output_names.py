@@ -23,10 +23,22 @@ _TOOL_FILES = {
 _NUMBERED = re.compile(r"^(?P<stem>.*?)-(?P<n>\d{1,3})$")
 
 
+def _exists_in(folder: str, name: str) -> bool:
+    """Whether ``folder`` holds a file called ``name``. A name that would lead
+    outside the folder is never looked up: the tools write only a bare file
+    name there, so such a name cannot collide, and the answer must not tell
+    the caller what exists elsewhere on disk."""
+    root = os.path.realpath(folder)
+    path = os.path.realpath(os.path.join(root, name))
+    if not path.startswith(root + os.sep):
+        return False
+    return os.path.exists(path)
+
+
 def free_name(folder: str, name: str, taken: Iterable[str] = ()) -> str:
     """``name``, or its next numbered form when a file in ``folder`` or ``taken`` has it."""
     used = set(taken)
-    if name not in used and not os.path.exists(os.path.join(folder, name)):
+    if name not in used and not _exists_in(folder, name):
         return name
     base, ext = os.path.splitext(name)
     m = _NUMBERED.match(base)
@@ -34,7 +46,7 @@ def free_name(folder: str, name: str, taken: Iterable[str] = ()) -> str:
     while True:
         n += 1
         candidate = f"{stem}-{n}{ext}"
-        if candidate not in used and not os.path.exists(os.path.join(folder, candidate)):
+        if candidate not in used and not _exists_in(folder, candidate):
             return candidate
 
 

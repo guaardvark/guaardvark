@@ -26,3 +26,21 @@ export function GenerateButtonsHelp({ subject }) {
     </Typography>
   );
 }
+
+// What a Train LoRA button trains on, from the counts the page already has:
+// N reference photos + M approved, finished samples (#581). Both buttons run
+// the same training; ``sameRun`` adds that to the second one.
+export function trainTooltip(t, refCount, approvedCount, { sameRun = false } = {}) {
+  const text = t('cast.trainingData.trainTooltip', {
+    images: t('cast.trainingSetImages', { count: refCount }),
+    samples: t('cast.generate.approvedSamples', { count: approvedCount }),
+  });
+  return sameRun ? `${text} ${t('cast.generate.trainSameRun')}` : text;
+}
+
+// Plan / Re-plan: Re-plan throws the sheet away, approved samples too (#581).
+export function planTooltip(t, subject) {
+  return subject?.bible
+    ? t('cast.generate.replanTooltip', { button: t(generateButtonKey(subject)) })
+    : t('cast.generate.planTooltip', { button: t(generateButtonKey(subject)) });
+}
