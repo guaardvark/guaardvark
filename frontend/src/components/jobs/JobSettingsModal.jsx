@@ -9,7 +9,7 @@ import PropTypes from "prop-types";
 import { Alert, LinearProgress } from "@mui/material";
 import JobEditorDialog from "./JobEditorDialog";
 import JobFields from "./JobFields";
-import { changedNames, formOf, problemWith, writeFields } from "./jobFields";
+import { changedNames, formOf, problemWith, writeFields } from "./fieldValues";
 import { Hint } from "../settings/ui/SettingsCluster";
 import { getJobSettings } from "../../api/jobsService";
 import { formatUiError } from "../../utils/uiError";

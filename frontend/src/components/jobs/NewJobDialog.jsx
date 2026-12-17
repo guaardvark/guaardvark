@@ -15,7 +15,7 @@ import ImageJobModal from "./ImageJobModal";
 import JobEditorDialog, { fieldSx } from "./JobEditorDialog";
 import JobFields from "./JobFields";
 import VideoJobModal from "./VideoJobModal";
-import { formOf, problemWith, writeFields } from "./jobFields";
+import { formOf, problemWith, writeFields } from "./fieldValues";
 import { IMAGE_TOOL } from "./imageJob";
 import { VIDEO_TOOL } from "./videoJob";
 import TaskActionModal from "../modals/TaskActionModal";

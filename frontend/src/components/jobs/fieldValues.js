@@ -1,4 +1,4 @@
-// frontend/src/components/jobs/jobFields.js
+// frontend/src/components/jobs/fieldValues.js
 //
 // A job's settings as form fields: what a field shows, what the person's text
 // means, and the request that results. The fields come from the backend

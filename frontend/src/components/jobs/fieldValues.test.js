@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changedNames, formOf, hintOf, labelOf, problemWith, writeFields } from "./jobFields";
+import { changedNames, formOf, hintOf, labelOf, problemWith, writeFields } from "./fieldValues";
 
 const t = (key, values) => `${key}:${values.field}`;
 const FIELDS = [

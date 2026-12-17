@@ -1,13 +1,13 @@
 // frontend/src/components/jobs/JobFields.jsx
 //
-// A job's settings drawn from their descriptions (jobFields.js): long text and
+// A job's settings drawn from their descriptions (fieldValues.js): long text and
 // lists across the dialog, short values in a grid, switches in one line.
 import React from "react";
 import PropTypes from "prop-types";
 import { Box, MenuItem, TextField } from "@mui/material";
 import SettingChip from "../settings/ui/SettingChip";
 import { fieldSx } from "./JobEditorDialog";
-import { hintOf, labelOf } from "./jobFields";
+import { hintOf, labelOf } from "./fieldValues";
 import { useUiTranslation } from "../../i18n";
 
 const WIDE = new Set(["text", "list", "json"]);
