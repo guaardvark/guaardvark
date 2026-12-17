@@ -830,9 +830,13 @@ class Folder(db.Model):
             "notes": self.notes,
             "created_at": iso_local(self.created_at),
             "updated_at": iso_local(self.updated_at),
-            "subfolder_count": self.subfolders.count() if self.subfolders else 0,
-            "document_count": self.documents.count() if self.documents else 0,
-            "indexed_document_count": sum(1 for d in self.documents if d.index_status == 'INDEXED') if self.documents else 0,
+            # Counted in SQL. The indexed count iterated self.documents, which
+            # loaded every document row of the folder (file content included)
+            # to count them; "if self.documents" was always true for the
+            # dynamic relationship's query.
+            "subfolder_count": self.subfolders.count(),
+            "document_count": self.documents.count(),
+            "indexed_document_count": self.documents.filter_by(index_status="INDEXED").count(),
         }
 
     def to_dict_light(self):
