@@ -16,7 +16,9 @@ point where the next message starts. First word at any length: about 0.7 s.
 Tool choice was measured on gemma4:12b, 39 requests x 2 seeds: 75 of 78 right
 this way, 73 of 78 with everything in the system prompt.
 
-``GUAARDVARK_STEADY_PROMPT=0`` puts everything back in the system prompt.
+Off unless ``GUAARDVARK_STEADY_PROMPT=1``: on gemma4:12b, 35 of 72 follow-up questions about current
+information got a tool call Ollama could not parse this way, 0 of 72 with everything in the system prompt
+(2026-12-17). The engine now asks for such a call again, but the layout has to stop causing them first.
 """
 
 import logging
@@ -32,7 +34,7 @@ _NOT_STEADY = frozenset({"save_memory"})
 
 
 def enabled() -> bool:
-    return os.environ.get("GUAARDVARK_STEADY_PROMPT", "1").strip().lower() not in ("0", "false", "no", "off")
+    return os.environ.get("GUAARDVARK_STEADY_PROMPT", "0").strip().lower() not in ("0", "false", "no", "off")
 
 
 def split_tools(selected: Iterable[str], core: Iterable[str], registered: Iterable[str]) -> Tuple[List[str], List[str]]:

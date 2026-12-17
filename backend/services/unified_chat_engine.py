@@ -65,6 +65,29 @@ _ANSWER_AFTER_REASONING_NUDGE = (
     "Your reasoning for this turn is complete. Do not reason further: write the "
     "final answer for the user now, as plain visible text."
 )
+# Ollama parses a model's own tool-call format and refuses the whole reply when
+# the model gets it slightly wrong: gemma4:12b wrote call:web_search(query: "...")
+# for call:web_search{...}, "expected '{' in tool call (status code: 500)". The
+# text of the reply is lost, so it is asked for again with this as a last system
+# message: 15 of 15 such replies came back as readable calls, 8 of 15 when the
+# same request was just sent again (2026-12-17).
+_UNREADABLE_CALL_RE = re.compile(r"tool[ _-]?call", re.IGNORECASE)
+_UNREADABLE_CALL_RETRIES = 2
+_UNREADABLE_CALL_NUDGE = (
+    "Your last tool call could not be read. Write it again in exactly this form, with nothing else:\n"
+    "<tool_call>\n<tool>tool_name</tool>\n<param_name>value</param_name>\n</tool_call>"
+)
+_UNREADABLE_CALL_MESSAGE = (
+    "The model tried to use a tool but wrote the request in a form that could not be read, "
+    "and did so again when asked to repeat it. Please send your message again."
+)
+
+
+def _unreadable_call(error_str: str) -> bool:
+    """Whether Ollama refused a reply because it could not parse the tool call in it."""
+    return "status code: 500" in error_str and bool(_UNREADABLE_CALL_RE.search(error_str))
+
+
 # Shown instead of the reasoning when the repeat also yields nothing.
 _REASONING_ONLY_FALLBACK_TEXT = (
     "The model produced reasoning but no final answer. Please try again, or turn "
@@ -166,6 +189,21 @@ _LIVE_SEARCH_NOTE = (
     "anything that changes), call web_search before you answer. Passages from the "
     "person's documents and what you remember are not current."
 )
+
+
+_ASKS_THE_DATE_RE = re.compile(
+    r"\b(?:today|tonight|tomorrow|yesterday|what (?:day|date|year|month|time)|(?:day|date) is it)\b", re.IGNORECASE)
+
+
+def _today_note() -> str:
+    """Told with a current-information question: a model that does not know the date searched for
+    "2024 season" in December 2026 and called a game from three weeks before the last one."""
+    return (
+        f"Today is {time.strftime('%A, %B %d, %Y')}. When search results carry dates (\"2 days ago\", "
+        "\"Nov 23\"), work out which is the newest and answer from that one."
+    )
+
+
 _LIVE_SEARCH_NUDGE = (
     "This reply called no tool, and web search is available. If the user's message asks "
     "for current information, call web_search now with a short query for what they asked; "
@@ -3844,12 +3882,15 @@ class UnifiedChatEngine:
             from backend.utils.settings_utils import web_access_block_reason
             _live_web_block = web_access_block_reason("look up current information")
             context_parts.append(
-                _WEB_OFF_NOTE.format(reason=_live_web_block) if _live_web_block else _LIVE_SEARCH_NOTE
+                _WEB_OFF_NOTE.format(reason=_live_web_block) if _live_web_block
+                else f"{_today_note()} {_LIVE_SEARCH_NOTE}"
             )
         # Nearest the message: 18 of 24 code questions right on gemma4:12b, 15
         # ahead of the other context (2026-12-17).
         if code_nudge:
             context_parts.append(code_nudge)
+        if _ASKS_THE_DATE_RE.search(message or ""):
+            context_parts.append(f"It is {time.strftime('%A, %B %d, %Y, %I:%M %p')} on this computer.")
         if context_parts:
             user_content = "\n\n".join(context_parts) + f"\n\nUser message: {message}"
 
@@ -4048,6 +4089,8 @@ class UnifiedChatEngine:
                         getattr(self.llm, "model", ""),
                         has_media=has_media,
                     )
+                elif _unreadable_call(error_str):
+                    friendly_error = _UNREADABLE_CALL_MESSAGE
                 elif "connection" in error_str.lower() or "refused" in error_str.lower():
                     friendly_error = "Cannot connect to Ollama. Is the Ollama service running?"
                 else:
@@ -4816,6 +4859,11 @@ class UnifiedChatEngine:
                 kb_block = f"{_KB_SECONDARY_LABEL}\n{held_rag_context}\n\n"
                 held_rag_context = ""
 
+            searched_web = any(
+                (tc.get("tool_name") if isinstance(tc, dict) else getattr(tc, "tool_name", None)) == "web_search"
+                for s in steps[-1:] for tc in (s.get("tool_calls") or []))
+            web_note = f"{_today_note()}\n\n" if searched_web else ""
+
             ollama_messages.append({
                 "role": "user",
                 "content": (
@@ -4823,6 +4871,7 @@ class UnifiedChatEngine:
                     f"{realtime_nudge}"
                     f"{continuity_block}"
                     f"Latest tool results:\n{observation_text}\n\n"
+                    f"{web_note}"
                     f"{kb_block}"
                     # The message that asked is the first to go when the window
                     # is pruned; without it the model answered a question nobody
@@ -6699,6 +6748,17 @@ class UnifiedChatEngine:
                     messages, emit_fn, session_id, emit_tokens=emit_tokens,
                     max_tokens=max_tokens, iteration=iteration,
                 )
+            if _unreadable_call(error_str) and not is_aborted(session_id):
+                asked = sum(m.get("content") == _UNREADABLE_CALL_NUDGE for m in messages)
+                if asked < _UNREADABLE_CALL_RETRIES:
+                    logger.warning(f"{model_name} wrote a tool call Ollama could not parse; asking for it again: {error_str}")
+                    if accumulated and emit_tokens:
+                        emit_fn("chat:token", {"content": "", "reset": True, "session_id": session_id})
+                    return self._call_llm_streaming(
+                        list(messages) + [{"role": "system", "content": _UNREADABLE_CALL_NUDGE}],
+                        emit_fn, session_id, emit_tokens=emit_tokens,
+                        max_tokens=max_tokens, iteration=iteration, _full_window_retry=_full_window_retry,
+                    )
             # Ollama serialization crash: thinking model output contains XML
             # that breaks Go's JSON encoder.  Retry with sanitized messages.
             if "invalid character" in error_str and is_thinking_model:
@@ -7367,6 +7427,15 @@ class UnifiedChatEngine:
     # analysis in which a keyword is incidental.
     _REALTIME_MAX_CHARS = 600
 
+    # "Who won the last Steelers game?" has none of the keywords; unsearched, the
+    # model made up an opponent and a score. A question naming a year is history.
+    _LAST_EVENT_RE = re.compile(
+        r"\b(?:last|latest|next|most recent|last night'?s|yesterday'?s)\s+(?:[\w'.&-]+\s+){0,4}"
+        r"(?:game|match|fight|race(?! condition)|playoffs?|election|standings)\b(?! (?:we|i|you)\b)"
+        r"|\b(?:price|value) of (?:[\w'-]+\s+){1,4}(?:today|now|this week)\b"
+        r"|\bwho(?:'s| is| are)? (?:winning|leading|in first place)\b"
+    )
+
     @staticmethod
     def _is_realtime_query(message: str) -> bool:
         """Return True if the message asks about current/real-time information.
@@ -7376,7 +7445,10 @@ class UnifiedChatEngine:
         msg_lower = message.lower()
         if UnifiedChatEngine._REALTIME_BLOCKER_RE.search(msg_lower):
             return False
-        return bool(UnifiedChatEngine._REALTIME_KEYWORD_RE.search(msg_lower))
+        if UnifiedChatEngine._REALTIME_KEYWORD_RE.search(msg_lower):
+            return True
+        return bool(UnifiedChatEngine._LAST_EVENT_RE.search(msg_lower)
+                    and not re.search(r"\b(?:1[0-9]|20)\d\d\b", msg_lower))
 
     # Words that may mean live data where _REALTIME_KEYWORD_RE has no match;
     # with needs_live_data not off, a message with one is put to the model.

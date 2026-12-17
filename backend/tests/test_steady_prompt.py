@@ -18,7 +18,7 @@ def test_every_message_gets_the_same_steady_tools():
     assert more_second == ["fetch_url"]
 
 
-@pytest.mark.parametrize("value, on", [(None, True), ("1", True), ("0", False), ("off", False)])
+@pytest.mark.parametrize("value, on", [(None, False), ("1", True), ("0", False), ("off", False)])
 def test_the_switch(monkeypatch, value, on):
     monkeypatch.delenv("GUAARDVARK_STEADY_PROMPT", raising=False)
     if value is not None:
