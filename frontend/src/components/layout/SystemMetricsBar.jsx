@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import { Box, Typography, useTheme } from "@mui/material";
 import { useSnackbar } from "../common/SnackbarProvider";
 import * as apiService from "../../api";
 import AlertSnackbar from "../common/AlertSnackbar";
 import { METRICS_POLL_INTERVAL_MS } from "../../config";
+import usePolling from "../../hooks/usePolling";
 import { useUiTranslation } from "../../i18n";
 
 const getBarColor = (val, isTemp = false) => {
@@ -27,29 +28,26 @@ const SystemMetricsBar = () => {
   const handleCloseSnackbar = () =>
     setSnackbar((prev) => ({ ...prev, open: false }));
 
-  useEffect(() => {
-    let isMounted = true;
-    const fetchMetrics = async () => {
-      try {
-        const data = await apiService.getSystemMetrics();
-        if (!data || data.error) {
-          throw new Error(data?.error || "Failed to fetch system metrics.");
-        }
-        if (isMounted) setMetrics(data);
-      } catch (err) {
-        console.error("SystemMetricsBar:", err);
-        if (!err.message.includes("fetch")) {
-          showMessage(t("layout.systemMetrics.fetchFailed", { message: err.message }), "error");
-        }
+  // One error message per run of failures, not one per poll.
+  const failingRef = useRef(false);
+  const fetchMetrics = useCallback(async () => {
+    try {
+      const data = await apiService.getSystemMetrics();
+      if (!data || data.error) {
+        throw new Error(data?.error || "Failed to fetch system metrics.");
       }
-    };
-    fetchMetrics();
-    const id = setInterval(fetchMetrics, Math.max(METRICS_POLL_INTERVAL_MS, 500));
-    return () => {
-      isMounted = false;
-      clearInterval(id);
-    };
-  }, [showMessage]);
+      failingRef.current = false;
+      setMetrics(data);
+    } catch (err) {
+      console.error("SystemMetricsBar:", err);
+      if (!failingRef.current && !err.message.includes("fetch")) {
+        showMessage(t("layout.systemMetrics.fetchFailed", { message: err.message }), "error");
+      }
+      failingRef.current = true;
+    }
+  }, [showMessage, t]);
+
+  usePolling(fetchMetrics, { intervalMs: METRICS_POLL_INTERVAL_MS });
 
   const MetricRow = ({ label, value, isTemp = false }) => {
     const safeValue = value !== null && value !== undefined && !isNaN(value) ? value : null;
