@@ -76,7 +76,7 @@ def vision_syncs(monkeypatch):
     monkeypatch.setattr(cast_identity_manager, "sync_identity_from_refs", fake_sync)
     monkeypatch.setattr(lora_train_dispatch, "dispatch_lora_train",
                         lambda sid: {"job_id": "test-job", "dispatched": True})
-    monkeypatch.setattr(media_model_registry, "assert_train_ready", lambda base: {"id": base})
+    monkeypatch.setattr(media_model_registry, "assert_train_ready", lambda base, **_kw: {"id": base})
     monkeypatch.setattr(character_captioner, "ensure_subject_image_captions",
                         lambda *a, **k: {"written": 0})
     return calls

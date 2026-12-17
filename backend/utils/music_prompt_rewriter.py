@@ -36,7 +36,7 @@ from typing import Optional, TypedDict
 import requests
 
 from backend.config import OLLAMA_BASE_URL
-from backend.utils.ollama_resource_manager import think_payload
+from backend.utils.ollama_resource_manager import request_options, think_payload
 from backend.utils.llm_service import get_saved_active_model_name
 
 logger = logging.getLogger(__name__)
@@ -146,7 +146,6 @@ def rewrite_music_prompt(
     chosen_model = model or get_saved_active_model_name() or "gemma4:e4b"
     options = {
         "temperature": 0.3,  # Low — we want consistent tag output, not creative drift
-        "num_ctx": 2048,     # Plenty for the system prompt + a short user line
     }
     if temperature is not None:
         options["temperature"] = float(temperature)
@@ -160,7 +159,7 @@ def rewrite_music_prompt(
         chosen_model = turn.model
         options.update(turn.options)
         if turn.num_ctx:
-            options["num_ctx"] = min(options["num_ctx"], int(turn.num_ctx))
+            options["num_ctx"] = int(turn.num_ctx)
         extra["keep_alive"] = turn.keep_alive
         status = turn.status
         if turn.on_cpu:
@@ -183,7 +182,7 @@ def rewrite_music_prompt(
         # is parseable JSON without us having to strip ```json fences.
         "format": "json",
         "stream": False,
-        "options": options,
+        "options": request_options(chosen_model, **options),
         **extra,
         **think_payload(chosen_model),
     }

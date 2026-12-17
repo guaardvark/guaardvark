@@ -127,6 +127,9 @@ def _director_chat(timeout_s: float, **kwargs) -> Any:
     """
     import httpx
     import ollama
+    from backend.utils.ollama_resource_manager import request_options
+    if kwargs.get("model") and isinstance(kwargs.get("options"), dict):
+        kwargs["options"] = request_options(kwargs["model"], **kwargs["options"])
     timeout = httpx.Timeout(timeout_s, connect=min(timeout_s, DIRECTOR_CONNECT_TIMEOUT_S))
     with ollama.Client(timeout=timeout) as client:
         return client.chat(**kwargs)
@@ -142,7 +145,8 @@ def _is_timeout(exc: BaseException) -> bool:
 
 def _options(n: int, sampling: Optional[dict] = None) -> dict:
     n = max(1, n)
-    opts = {"temperature": 0.68, "num_ctx": 4096, "num_predict": min(3072, 180 * n + 512)}
+    # num_ctx is left to _director_chat, which sizes it for the model.
+    opts = {"temperature": 0.68, "num_predict": min(3072, 180 * n + 512)}
     if sampling:
         # Sampling-profile knobs override temperature etc.; window/budget stay authoritative
         # (num_predict sized to N is the JSON-truncation fix).

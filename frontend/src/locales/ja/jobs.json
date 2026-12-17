@@ -87,7 +87,6 @@
     "windowStart": "夜間シフトの開始時刻",
     "windowEnd": "夜間シフトの終了時刻",
     "rule": "マシンを誰も操作しない状態が{{minutes}}分続くと開始し、ジョブを1件ずつ実行します",
-    "count_other": "{{count}}件のジョブ",
     "pauseChip": "一時停止中",
     "pauseHelp": "一時停止中、夜間シフトは何も開始しません。時刻を指定したジョブは引き続き実行されます。",
     "state": {
@@ -99,13 +98,6 @@
     "holdReason": "まだ開始しません：{{reason}}。",
     "noDesktopIdle": "この環境ではデスクトップのアイドル時間を取得できないため、Guaardvark内での操作だけを、誰かがマシンを使っているものとみなします。",
     "loadFailed": "スケジュールを読み込めませんでした：{{error}}",
-    "empty": "予約されているものはありません。ここの「ジョブを予約」、各機能のページの「夜間シフトに追加」、またはチャットの /schedule を使ってください。",
-    "col": {
-      "name": "ジョブ",
-      "kind": "種類",
-      "when": "実行時期",
-      "created": "作成日時"
-    },
     "kind": {
       "images": "画像",
       "video": "ビデオ",
@@ -133,11 +125,7 @@
     "dragLabel": "{{name}}を移動します。上下の矢印キーで位置を変更できます。",
     "runNow": "今すぐ実行",
     "runNowNamed": "{{name}}を今すぐ実行",
-    "changeWhen": "実行時期を変更",
-    "changeWhenNamed": "{{name}}の実行時期を変更",
-    "editNamed": "{{name}}を編集",
     "remove": "削除",
-    "removeNamed": "{{name}}を削除",
     "removeTitle": "この予約済みジョブを削除しますか？",
     "removeDescription": "{{name}}は実行されなくなります。",
     "removeKeeps": "他のジョブですでに作成されたファイルはそのまま残ります。",
@@ -150,8 +138,8 @@
     "atField": "日付と時刻",
     "atPast": "これから先の時刻を選んでください。",
     "atConfirm": "予約",
-    "added": "夜間シフトに追加しました。ジョブページの「予約済み」に表示されます。",
-    "addedAt": "{{time}}に予約しました。ジョブページの「予約済み」に表示されます。",
+    "added": "夜間シフトに追加されました。ジョブページにあります。",
+    "addedAt": "{{time}}にスケジュールされました。ジョブページにあります。",
     "addFailed": "ジョブを予約できませんでした：{{error}}",
     "notForFiles": "予約できるのは入力したプロンプトです。CSVやブループリントのアップロードはすぐに開始されます。",
     "summary": "{{since}}以降：{{done}}件完了",
@@ -159,25 +147,15 @@
     "summaryMore_other": "ほか{{count}}件はジョブページにあります",
     "footer_other": "{{count}}件を予約済み",
     "footerHelp": "夜間シフトまたは指定時刻を待っているジョブです。ジョブページを開きます。",
-    "cardTitle": "予約済み",
     "whenLabel": "実行時期",
     "whenNow": "今すぐ",
-    "scheduleJob": "ジョブを予約",
-    "scheduleJobHelp": "機能を選び、内容を説明して、実行するタイミングを指定します。",
-    "pauseJob": "一時停止：時刻なしでリストに残します。「実行時期を変更」または「今すぐ実行」で再開します。",
-    "pauseJobNamed": "{{name}}を一時停止",
-    "placeInLine": "夜間シフト、#{{place}}"
+    "placeInLine": "夜間シフト、#{{place}}",
+    "runningChip": "夜間シフト実行中",
+    "holdHelp": "時間なしで保存されました。実行するか時間を指定するまでリストに残ります。"
   },
   "schedule": {
-    "title": "ジョブを予約",
-    "intro": "作成するものを選び、内容を説明してください。ここに保存され、後で作成されます。夜間シフト、または指定した時刻に実行されます。",
     "feature": "作成するもの",
     "prompt": "内容の説明",
-    "count": "数量",
-    "countHelp": "それぞれが個別のジョブとして保存されます。",
-    "defaults": "その機能の現在のデフォルト設定で実行します。モデル、サイズなどの設定を指定するには、その機能のページから予約してください：",
-    "openPage": "{{page}}を開く",
-    "onPages": "各機能のページから予約するもの：",
     "loadFailed": "機能の一覧を読み込めませんでした：{{error}}"
   },
   "jobEditor": {
@@ -193,12 +171,11 @@
     "seed": "シード",
     "randomSeed": "ランダム",
     "negative": "ネガティブプロンプト",
-    "runAgainWhen": "再実行",
-    "runAgainHelp": "この設定で新しいジョブを保存します。このジョブは実行時の状態のままリストに残ります。",
-    "runAgainNow": "今すぐ再実行",
-    "scheduleAgain": "再度予約",
+    "runAgainWhen": "新しいジョブとして実行",
+    "runAgainHelp": "これらの設定で新しいジョブを保存します。現在のジョブは、実行済みの状態とファイルと共にリストに残ります。",
     "needsPrompt": "ジョブにはプロンプトが必要です。",
-    "needsName": "ジョブには名前が必要です。"
+    "needsName": "ジョブには名前が必要です。",
+    "asNew": "+ 新規"
   },
   "videoJob": {
     "role": {
@@ -276,23 +253,78 @@
       "failedSub": "開いて原因を確認し、再実行してください。"
     },
     "filter": {
-      "history": "履歴",
+      "all": "すべてのジョブ",
       "scheduled": "予約済み",
       "active": "実行中",
       "completed": "完了",
       "failed": "失敗またはキャンセル"
     },
     "allKinds": "すべての種類",
-    "layouts": {
-      "queue": "キューをジョブの横に表示",
-      "wide": "予約済みを上に表示"
+    "showMore": "もっと見る ({{count}})",
+    "partFailed": "一部のジョブを表示できませんでした: {{error}}"
+  },
+  "newJob": {
+    "namePlaceholder": "プロンプトから命名される新しいジョブ",
+    "nameHelp": "空欄の場合、プロンプトから名前が自動で設定されます。",
+    "count": "個数",
+    "countHelp": "それぞれが個別のジョブとして保存されます。",
+    "start": "開始",
+    "save": "保存",
+    "onPages": "これらには独自のページが必要です:",
+    "project": {
+      "heading": "プロジェクト、クライアント、またはウェブサイト用",
+      "text": "テキスト",
+      "code": "コードファイル",
+      "csv": "ウェブページ (CSVファイル)"
     }
   },
-  "card": {
-    "runNow": "今すぐ実行",
-    "at": "{{time}}に実行",
-    "held": "保留中",
-    "startedAt": "{{time}}に開始",
-    "created": "{{time}}に追加"
+  "fields": {
+    "fromPrompt": "プロンプトから作成",
+    "onePerLine": "1行につき1つ",
+    "needed": "{{field}}が必要です。",
+    "notNumber": "{{field}}は数値である必要があります。",
+    "notJson": "{{field}}は有効なJSONではありません。",
+    "atLeast": "{{field}}は{{min}}以上である必要があります。",
+    "atMost": "{{field}}は{{max}}以下である必要があります。"
+  },
+  "settings": {
+    "adjust": "編集して再実行",
+    "openPage": "ページを開く",
+    "loadFailed": "設定を読み込めませんでした: {{error}}",
+    "none": "このジョブには設定が保存されていません。"
+  },
+  "row": {
+    "stop": "停止",
+    "stopNamed": "{{name}} を停止",
+    "moreNamed": "{{name}} の詳細",
+    "settings": "設定を見る",
+    "again": "設定を見る、+ 新規",
+    "hold": "保留",
+    "stopTitle": "このジョブを停止しますか？",
+    "stopDescription": "{{name}} を停止します。現在作成中の内容は失われます。",
+    "stopKeeps": "書き込み済みのファイル"
+  },
+  "rowStatus": {
+    "queued": "待機中",
+    "running": "実行中",
+    "paused": "一時停止中",
+    "completed": "完了",
+    "failed": "失敗",
+    "cancelled": "キャンセル済み"
+  },
+  "kinds": {
+    "audio": "音声またはサウンド",
+    "render": "レンダリング",
+    "videoAnalysis": "ビデオスタイル分析",
+    "selfImprovement": "自己改善",
+    "experiment": "実験",
+    "publish": "公開",
+    "csv": "CSVテーブル",
+    "file": "書き込み済みファイル",
+    "code": "コードファイル",
+    "speech": "ナレーション",
+    "research": "ウェブリサーチ",
+    "agentTask": "エージェント画面タスク",
+    "animation": "アニメーション"
   }
 }

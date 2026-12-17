@@ -6,6 +6,16 @@ import pytest
 
 from backend.utils import gpu_metrics as gm
 
+
+@pytest.fixture(autouse=True)
+def _fresh_metrics_reading():
+    """The metrics route keeps a reading for a second; each test takes its own."""
+    from backend.api import diagnostics_api as da
+
+    da._metrics_cache.update(at=0.0, data=None)
+    yield
+    da._metrics_cache.update(at=0.0, data=None)
+
 WARNING = "WARNING: AMD GPU device(s) is/are in a low-power state. Check power control/runtime_status\n\n"
 DGPU = {
     "Temperature (Sensor edge) (C)": "28.0",

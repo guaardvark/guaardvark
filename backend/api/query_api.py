@@ -688,8 +688,9 @@ def handle_generatecsv_command(args_string: str, session_id: str):
     
     try:
         # Import generation API and CSV formatting utilities
-        from flask import url_for
-        import requests
+        # requests is imported at module level. A local import here made it a
+        # local name for the whole function, so the bulk path above raised
+        # UnboundLocalError before reaching the request.
         
         # Call the enhanced generation API with CSV formatting
         generation_endpoint_url = "http://localhost:5000/api/generate/from_command"

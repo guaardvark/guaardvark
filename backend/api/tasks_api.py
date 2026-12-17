@@ -312,6 +312,9 @@ def create_task():
         prompt_text = data.get("prompt_text")
         model_name = data.get("model_name")
         output_filename = data.get("output_filename")
+        if output_filename and data.get("new_file"):
+            from backend.services.output_names import for_task
+            output_filename = for_task(db.session, str(output_filename))
         priority = data.get("priority", 2)  # Default to Medium priority
         logger.debug(f"Task request output filename provided={bool(output_filename)}")
         # New: optional due_date for scheduling

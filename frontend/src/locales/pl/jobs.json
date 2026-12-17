@@ -87,9 +87,6 @@
     "windowStart": "Nocna zmiana zaczyna się o",
     "windowEnd": "Nocna zmiana kończy się o",
     "rule": "startuje po {{minutes}} min bez nikogo przy komputerze, jedno zlecenie naraz",
-    "count_few": "{{count}} zlecenia",
-    "count_many": "{{count}} zleceń",
-    "count_one": "{{count}} zlecenie",
     "pauseChip": "Wstrzymano",
     "pauseHelp": "Gdy jest wstrzymana, nocna zmiana niczego nie uruchamia. Zlecenia ustawione na konkretną godzinę nadal się wykonują.",
     "state": {
@@ -101,13 +98,6 @@
     "holdReason": "Jeszcze nie startuje: {{reason}}.",
     "noDesktopIdle": "Czas bezczynności pulpitu nie jest tu dostępny, więc tylko aktywność w Guaardvark świadczy o tym, że ktoś jest przy komputerze.",
     "loadFailed": "Nie udało się odczytać harmonogramu: {{error}}",
-    "empty": "Nic nie zaplanowano. Użyj tutaj opcji Zaplanuj zlecenie, opcji Dodaj do nocnej zmiany na stronie funkcji albo /schedule na czacie.",
-    "col": {
-      "name": "Zlecenie",
-      "kind": "Rodzaj",
-      "when": "Kiedy",
-      "created": "Utworzono"
-    },
     "kind": {
       "images": "Obrazy",
       "video": "Wideo",
@@ -135,11 +125,7 @@
     "dragLabel": "Przenieś {{name}}. Strzałki w górę i w dół zmieniają jego miejsce.",
     "runNow": "Uruchom teraz",
     "runNowNamed": "Uruchom teraz {{name}}",
-    "changeWhen": "Zmień termin",
-    "changeWhenNamed": "Zmień termin uruchomienia {{name}}",
-    "editNamed": "Edytuj {{name}}",
     "remove": "Usuń",
-    "removeNamed": "Usuń {{name}}",
     "removeTitle": "Usunąć to zaplanowane zlecenie?",
     "removeDescription": "{{name}} nie zostanie uruchomione.",
     "removeKeeps": "Pliki utworzone już przez inne zlecenia zostają na swoim miejscu.",
@@ -152,38 +138,28 @@
     "atField": "Data i godzina",
     "atPast": "Wybierz godzinę, która jeszcze nie minęła.",
     "atConfirm": "Zaplanuj",
-    "added": "Dodano do nocnej zmiany. Znajdziesz je na stronie Zlecenia w sekcji Zaplanowane.",
-    "addedAt": "Zaplanowano na {{time}}. Znajdziesz je na stronie Zlecenia w sekcji Zaplanowane.",
+    "added": "Dodano do nocnej zmiany. Znajduje się na stronie Zlecenia.",
+    "addedAt": "Zaplanowano na {{time}}. Znajduje się na stronie Zlecenia.",
     "addFailed": "Nie udało się zaplanować zlecenia: {{error}}",
     "notForFiles": "Planowanie przyjmuje wpisane prompty. Przesłany plik CSV lub blueprint uruchamia się od razu.",
     "summary": "Od {{since}}: ukończone {{done}}",
     "summaryWithFailed": "Od {{since}}: ukończone {{done}}, nieudane {{failed}}",
+    "summaryMore_one": "Jeszcze {{count}} na stronie Zlecenia",
     "summaryMore_few": "Jeszcze {{count}} na stronie Zlecenia",
     "summaryMore_many": "Jeszcze {{count}} na stronie Zlecenia",
-    "summaryMore_one": "Jeszcze {{count}} na stronie Zlecenia",
+    "footer_one": "{{count}} zaplanowane",
     "footer_few": "{{count}} zaplanowane",
     "footer_many": "{{count}} zaplanowanych",
-    "footer_one": "{{count}} zaplanowane",
     "footerHelp": "Zlecenia czekające na nocną zmianę lub na ustaloną godzinę. Otwiera stronę Zlecenia.",
-    "cardTitle": "Zaplanowane",
     "whenLabel": "Kiedy",
     "whenNow": "Teraz",
-    "scheduleJob": "Zaplanuj zlecenie",
-    "scheduleJobHelp": "Wybierz funkcję, opisz zadanie i wskaż, kiedy ma się wykonać.",
-    "pauseJob": "Wstrzymaj: zostaw na liście bez terminu. Zmień termin lub Uruchom teraz uruchamia je ponownie.",
-    "pauseJobNamed": "Wstrzymaj {{name}}",
-    "placeInLine": "Nocna zmiana, #{{place}}"
+    "placeInLine": "Nocna zmiana, #{{place}}",
+    "runningChip": "Nocna zmiana włączona",
+    "holdHelp": "Zapisano bez czasu. Pozostaje na liście, dopóki go nie uruchomisz lub nie przypiszesz mu czasu."
   },
   "schedule": {
-    "title": "Zaplanuj zlecenie",
-    "intro": "Wybierz, co utworzyć, i opisz to. Zostanie zapisane tutaj i wykonane później: na nocnej zmianie lub o ustawionej godzinie.",
     "feature": "Co utworzyć",
     "prompt": "Opisz to",
-    "count": "Ile",
-    "countHelp": "Każde jest zapisywane jako osobne zlecenie.",
-    "defaults": "Używa bieżących ustawień domyślnych tej funkcji. Aby wybrać model, rozmiar i inne ustawienia, zaplanuj je z jej strony:",
-    "openPage": "otwórz {{page}}",
-    "onPages": "Planowane z własnych stron:",
     "loadFailed": "Nie udało się odczytać listy funkcji: {{error}}"
   },
   "jobEditor": {
@@ -199,12 +175,11 @@
     "seed": "Ziarno",
     "randomSeed": "Losowe",
     "negative": "Negatywny prompt",
-    "runAgainWhen": "Uruchom ponownie",
-    "runAgainHelp": "Zapisuje nowe zlecenie z tymi ustawieniami. To zostaje na liście w takim stanie, w jakim się wykonało.",
-    "runAgainNow": "Uruchom ponownie teraz",
-    "scheduleAgain": "Zaplanuj ponownie",
+    "runAgainWhen": "Uruchom jako nowe zlecenie",
+    "runAgainHelp": "Zapisuje nowe zlecenie z tymi ustawieniami. To zlecenie pozostaje na liście jako wykonane, wraz z plikiem.",
     "needsPrompt": "Zlecenie wymaga promptu.",
-    "needsName": "Zlecenie wymaga nazwy."
+    "needsName": "Zlecenie wymaga nazwy.",
+    "asNew": "+ Nowe"
   },
   "videoJob": {
     "role": {
@@ -212,15 +187,15 @@
       "i2v": "Wideo z obrazu",
       "ref2v": "Wideo z referencji"
     },
+    "references_one": "{{count}} referencja",
     "references_few": "{{count}} referencje",
     "references_many": "{{count}} referencji",
-    "references_one": "{{count}} referencja",
     "withSound": "z dźwiękiem",
     "concept": "Koncepcja storyboardu",
     "firstFrame": "Pierwsza klatka",
+    "firstFrames_one": "Pierwsza klatka",
     "firstFrames_few": "Pierwsza z {{count}} klatek",
     "firstFrames_many": "Pierwsza z {{count}} klatek",
-    "firstFrames_one": "Pierwsza klatka",
     "lastFrame": "Ostatnia klatka",
     "activeModel": "Aktywny model wideo",
     "modelLocked": "Ustawiany na stronie Wideo",
@@ -249,12 +224,12 @@
   },
   "imageJob": {
     "kind": "Obraz",
+    "kindMany_one": "{{count}} obraz",
     "kindMany_few": "{{count}} obrazy",
     "kindMany_many": "{{count}} obrazów",
-    "kindMany_one": "{{count}} obraz",
+    "cast_one": "{{count}} postać z Obsady",
     "cast_few": "{{count}} postacie z Obsady",
     "cast_many": "{{count}} postaci z Obsady",
-    "cast_one": "{{count}} postać z Obsady",
     "auto": "Auto",
     "autoNamed": "Auto ({{model}})",
     "modelLocked": "Ustawiany na stronie Obrazy",
@@ -276,43 +251,98 @@
   },
   "summary": {
     "seconds": "{{seconds}} s",
+    "clips_one": "{{count}} klip",
     "clips_few": "{{count}} klipy",
     "clips_many": "{{count}} klipów",
-    "clips_one": "{{count}} klip",
+    "pictures_one": "{{count}} obraz",
     "pictures_few": "{{count}} obrazy",
-    "pictures_many": "{{count}} obrazów",
-    "pictures_one": "{{count}} obraz"
+    "pictures_many": "{{count}} obrazów"
   },
   "page": {
     "tiles": {
       "scheduled": "Zaplanowane",
       "scheduledSub": "dziś w nocy: {{night}}, o godzinie: {{timed}}, wstrzymane: {{held}}",
       "running": "W trakcie",
+      "runningSub_one": "{{count}} czeka za nim w kolejce",
       "runningSub_few": "{{count}} czekają za nim w kolejce",
       "runningSub_many": "{{count}} czeka za nim w kolejce",
-      "runningSub_one": "{{count}} czeka za nim w kolejce",
       "doneToday": "Ukończone dziś",
       "failedToday": "Nieudane dziś",
       "failedSub": "Otwórz jedno, aby zobaczyć przyczynę, i uruchom je ponownie."
     },
     "filter": {
-      "history": "Historia",
+      "all": "Wszystkie zlecenia",
       "scheduled": "Zaplanowane",
       "active": "W trakcie",
-      "completed": "Ukończone",
+      "completed": "Zakończone",
       "failed": "Nieudane lub anulowane"
     },
     "allKinds": "Wszystkie rodzaje",
-    "layouts": {
-      "queue": "Kolejka obok zleceń",
-      "wide": "Zaplanowane u góry"
+    "showMore": "Pokaż więcej ({{count}})",
+    "partFailed": "Niektórych zleceń nie można było wyświetlić: {{error}}"
+  },
+  "newJob": {
+    "namePlaceholder": "Nowe zlecenie, nazwane z promptu",
+    "nameHelp": "Jeśli zostanie puste, nazwa zostanie pobrana z promptu.",
+    "count": "Ile",
+    "countHelp": "Każde jest zapisywane jako osobne zlecenie.",
+    "start": "Start",
+    "save": "Zapisz",
+    "onPages": "Te wymagają własnej strony:",
+    "project": {
+      "heading": "Dla projektu, klienta lub strony internetowej",
+      "text": "Tekst",
+      "code": "Plik Kod",
+      "csv": "Strony internetowe (plik CSV)"
     }
   },
-  "card": {
-    "runNow": "Uruchom teraz",
-    "at": "Uruchomienie {{time}}",
-    "held": "Wstrzymane",
-    "startedAt": "Rozpoczęto {{time}}",
-    "created": "Dodano {{time}}"
+  "fields": {
+    "fromPrompt": "Wygenerowane z promptu",
+    "onePerLine": "Jedno na linię",
+    "needed": "{{field}} jest wymagane.",
+    "notNumber": "{{field}} musi być liczbą.",
+    "notJson": "{{field}} nie jest poprawnym JSONem.",
+    "atLeast": "{{field}} musi wynosić co najmniej {{min}}.",
+    "atMost": "{{field}} musi wynosić maksymalnie {{max}}."
+  },
+  "settings": {
+    "adjust": "Edytuj i uruchom ponownie",
+    "openPage": "Otwórz jego stronę",
+    "loadFailed": "Nie można było odczytać ustawień: {{error}}",
+    "none": "To zadanie nie posiadało żadnych ustawień."
+  },
+  "row": {
+    "stop": "Zatrzymaj",
+    "stopNamed": "Zatrzymaj {{name}}",
+    "moreNamed": "Więcej dla {{name}}",
+    "settings": "Zobacz ustawienia",
+    "again": "Zobacz ustawienia, + Nowe",
+    "hold": "Wstrzymaj",
+    "stopTitle": "Zatrzymać to zadanie?",
+    "stopDescription": "{{name}} zostanie teraz zatrzymane. To, co jest tworzone w tej chwili, zostanie utracone.",
+    "stopKeeps": "pliki już zapisane"
+  },
+  "rowStatus": {
+    "queued": "W kolejce",
+    "running": "W trakcie",
+    "paused": "Wstrzymane",
+    "completed": "Zakończone",
+    "failed": "Błąd",
+    "cancelled": "Anulowane"
+  },
+  "kinds": {
+    "audio": "Głos lub dźwięk",
+    "render": "Renderowanie",
+    "videoAnalysis": "Analiza stylu wideo",
+    "selfImprovement": "Samodoskonalenie",
+    "experiment": "Eksperyment",
+    "publish": "Publikowanie",
+    "csv": "Tabela CSV",
+    "file": "Zapisany plik",
+    "code": "Plik Kod",
+    "speech": "Narracja",
+    "research": "Badania internetowe",
+    "agentTask": "Zadanie Ekran agenta",
+    "animation": "Animacja"
   }
 }

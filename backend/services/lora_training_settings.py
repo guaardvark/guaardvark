@@ -82,6 +82,19 @@ def normalize_training_settings(raw: dict | None) -> dict[str, Any]:
     }
 
 
+def _sheet_model(value: Any) -> str | None:
+    """A "Draw sheet with" choice as stored: a sheet base's profile id, or None
+    for "same as Train LoRA on"."""
+    if not value:
+        return None
+    try:
+        from backend.services.media_model_registry import MEMBER_SHEET_MODEL_CHOICES, get_profile
+        p = get_profile(str(value))
+        return p["id"] if p and p["id"] in MEMBER_SHEET_MODEL_CHOICES else None
+    except Exception:
+        return None
+
+
 def merge_training_settings(existing: dict | None, raw: dict | None) -> dict[str, Any]:
     """Return a subject's stored settings with the hyperparameters from ``raw``.
 
@@ -96,6 +109,14 @@ def merge_training_settings(existing: dict | None, raw: dict | None) -> dict[str
     # The Cast form does not send these two; a stored choice survives its saves.
     kept = {k: merged[k] for k in ("lora_targets", "base_storage") if merged.get(k)}
     merged.update(normalize_training_settings({**kept, **(raw if isinstance(raw, dict) else {})}))
+    # "Draw sheet with" (#583): set when sent, cleared when sent empty, kept
+    # when a writer that does not know it leaves it out.
+    if isinstance(raw, dict) and "sheet_model_id" in raw:
+        sheet = _sheet_model(raw.get("sheet_model_id"))
+        if sheet:
+            merged["sheet_model_id"] = sheet
+        else:
+            merged.pop("sheet_model_id", None)
     return merged
 
 
@@ -109,4 +130,7 @@ def settings_for_subject(subject) -> dict[str, Any]:
         # defaults: the base's recipe applies, as it does for a new subject.
         for k in _PRE_RECIPE_FORM_DEFAULTS:
             raw.pop(k, None)
-    return normalize_training_settings(raw)
+    out = normalize_training_settings(raw)
+    # The page reads "Draw sheet with" from here; None = same as Train LoRA on.
+    out["sheet_model_id"] = _sheet_model(raw.get("sheet_model_id"))
+    return out

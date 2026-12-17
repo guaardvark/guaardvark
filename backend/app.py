@@ -807,15 +807,29 @@ def _initialize_app_components(app):
                     app.logger.error(f"Error in Celery progress polling: {e}")
                     time.sleep(5)
         
-        polling_thread = threading.Thread(target=poll_celery_progress, daemon=True)
-        polling_thread.start()
-        app.logger.info("Started Celery progress polling thread")
+        # The poller/reaper and the relays below serve the pages connected to
+        # this server's Socket.IO. A Celery worker builds this app too (inside
+        # its first task that needs it), where they found no page to tell and
+        # ran a second reaper over the same progress files; a one-shot flask
+        # command exits before they do anything.
+        from backend.utils.process_role import one_shot_command as _one_shot
+        _serves_pages = (
+            os.environ.get("CELERY_WORKER_MODE", "false").lower() != "true"
+            and not _one_shot()
+        )
+
+        if _serves_pages:
+            polling_thread = threading.Thread(target=poll_celery_progress, daemon=True)
+            polling_thread.start()
+            app.logger.info("Started Celery progress polling thread")
+        else:
+            app.logger.info("Not a web server process: progress poller and relays not started")
 
         # Redis pub/sub relay: Celery workers publish progress to Redis,
         # this thread subscribes and re-emits via SocketIO
         # Guard: only start one relay thread per process
         app._redis_healthy = True
-        if not getattr(app, '_redis_relay_started', False):
+        if _serves_pages and not getattr(app, '_redis_relay_started', False):
             app._redis_relay_started = True
 
             def relay_redis_progress():
@@ -895,7 +909,7 @@ def _initialize_app_components(app):
                 target=live_changes.relay_forever, args=(socketio, app.logger), daemon=True
             ).start()
             app.logger.info("Started Redis progress, preview and change relay threads")
-        else:
+        elif _serves_pages:
             app.logger.info("Redis progress relay thread already running, skipping")
 
     except Exception as e:
@@ -1358,13 +1372,33 @@ try:
             # missing ones. For columns added after the base schema was stamped,
             # we reconcile them here so legacy databases catch up. Same pattern
             # as _ensure_document_folder_column() in backup_service.py.
+            #
+            # Every column of the schema is read once here; each check below
+            # was its own information_schema round trip (about 65 at every
+            # start of the server and of each Celery worker).
+            from sqlalchemy import text as _sa_text
+            try:
+                _existing_cols = {
+                    (row[0], row[1]) for row in db.session.execute(_sa_text(
+                        "SELECT table_name, column_name FROM information_schema.columns "
+                        "WHERE table_schema = current_schema()"
+                    ))
+                }
+            except Exception as cols_err:
+                app.logger.warning(f"Could not read the schema's columns; column reconcile skipped: {cols_err}")
+                _existing_cols = None
+                try:
+                    db.session.rollback()
+                except Exception:
+                    pass
+
+            def _column_missing(table: str, column: str) -> bool:
+                # Unknown (the read failed) counts as present: nothing is altered blind.
+                return _existing_cols is not None and (table, column) not in _existing_cols
+
             try:
                 from sqlalchemy import text as _sa_text
-                existing = db.session.execute(_sa_text(
-                    "SELECT column_name FROM information_schema.columns "
-                    "WHERE table_name = 'tasks' AND column_name = 'result'"
-                )).fetchone()
-                if existing is None:
+                if _column_missing("tasks", "result"):
                     app.logger.warning("Adding missing tasks.result column (legacy DB)")
                     db.session.execute(_sa_text("ALTER TABLE tasks ADD COLUMN result TEXT"))
                     db.session.commit()
@@ -1378,11 +1412,7 @@ try:
             # Same pattern for llm_sessions.mode (added 2026-05-05 for agent-mode).
             try:
                 from sqlalchemy import text as _sa_text
-                existing = db.session.execute(_sa_text(
-                    "SELECT column_name FROM information_schema.columns "
-                    "WHERE table_name = 'llm_sessions' AND column_name = 'mode'"
-                )).fetchone()
-                if existing is None:
+                if _column_missing("llm_sessions", "mode"):
                     app.logger.warning("Adding missing llm_sessions.mode column (legacy DB)")
                     db.session.execute(_sa_text(
                         "ALTER TABLE llm_sessions ADD COLUMN mode VARCHAR(20) "
@@ -1469,11 +1499,7 @@ try:
             ):
                 try:
                     from sqlalchemy import text as _sa_text
-                    existing = db.session.execute(_sa_text(
-                        "SELECT column_name FROM information_schema.columns "
-                        "WHERE table_name = :t AND column_name = :c"
-                    ), {"t": _tbl, "c": _col}).fetchone()
-                    if existing is None:
+                    if _column_missing(_tbl, _col):
                         app.logger.warning(f"Adding missing {_tbl}.{_col} column (legacy DB)")
                         db.session.execute(_sa_text(_ddl))
                         db.session.commit()
@@ -1499,19 +1525,26 @@ try:
                 except Exception:
                     pass
 
-            try:
-                from sqlalchemy import text as _sa_text
-                db.session.execute(_sa_text(
-                    "CREATE INDEX IF NOT EXISTS ix_publish_records_scheduled_at "
-                    "ON publish_records (scheduled_at)"
-                ))
-                db.session.commit()
-            except Exception as idx_err:
-                app.logger.warning(f"publish_records.scheduled_at index skipped: {idx_err}")
+            for _idx_name, _idx_sql in (
+                ("publish_records.scheduled_at",
+                 "CREATE INDEX IF NOT EXISTS ix_publish_records_scheduled_at "
+                 "ON publish_records (scheduled_at)"),
+                # Chat history pages and the session list read a session's
+                # messages in time order (models.LLMMessage).
+                ("llm_messages (session_id, timestamp)",
+                 "CREATE INDEX IF NOT EXISTS ix_llm_messages_session_ts "
+                 "ON llm_messages (session_id, timestamp)"),
+            ):
                 try:
-                    db.session.rollback()
-                except Exception:
-                    pass
+                    from sqlalchemy import text as _sa_text
+                    db.session.execute(_sa_text(_idx_sql))
+                    db.session.commit()
+                except Exception as idx_err:
+                    app.logger.warning(f"{_idx_name} index skipped: {idx_err}")
+                    try:
+                        db.session.rollback()
+                    except Exception:
+                        pass
 
             # Feedback rows learned to name a reply and carry what they taught
             # (2026-09-22). Additive, nullable; legacy rows keep working.
@@ -1529,11 +1562,7 @@ try:
             ):
                 try:
                     from sqlalchemy import text as _sa_text
-                    existing = db.session.execute(_sa_text(
-                        "SELECT column_name FROM information_schema.columns "
-                        "WHERE table_name = 'tool_feedback' AND column_name = :c"
-                    ), {"c": _col}).fetchone()
-                    if existing is None:
+                    if _column_missing("tool_feedback", _col):
                         app.logger.warning(f"Adding missing tool_feedback.{_col} column (legacy DB)")
                         db.session.execute(_sa_text(_ddl))
                         db.session.commit()
@@ -1578,11 +1607,7 @@ try:
             ):
                 try:
                     from sqlalchemy import text as _sa_text
-                    existing = db.session.execute(_sa_text(
-                        "SELECT column_name FROM information_schema.columns "
-                        "WHERE table_name = 'agent_memories' AND column_name = :c"
-                    ), {"c": _col}).fetchone()
-                    if existing is None:
+                    if _column_missing("agent_memories", _col):
                         app.logger.warning(f"Adding missing agent_memories.{_col} column (legacy DB)")
                         db.session.execute(_sa_text(_ddl))
                         db.session.commit()
@@ -2205,14 +2230,38 @@ def health_check():
         app.logger.debug("gpu fault state unavailable for /health", exc_info=True)
     return jsonify(payload), 200
 
-@app.route("/api/health/db")
-def health_db():
+# Every open tab asks for this every 10 s (HealthContext). Each check opened a
+# fresh engine and connection and parsed the migration scripts, for a revision
+# that only changes when Guaardvark is updated and restarted. A good answer is
+# kept for a minute; anything else is checked again after a few seconds so a
+# database that comes back shows up quickly.
+_HEALTH_DB_KEEP_OK_S = 60.0
+_HEALTH_DB_KEEP_OTHER_S = 5.0
+_health_db_cache = {"at": 0.0, "answer": None}
+_health_db_lock = threading.Lock()
+
+
+def _health_db_answer() -> tuple:
     from backend.utils import migration_utils
 
     status = migration_utils.get_health()
     if status.get("status") == "db_unreachable":
-        return jsonify({**status, "message": f"Database unreachable: {status.get('error')}"}), 503
-    return jsonify(status), 200
+        return {**status, "message": f"Database unreachable: {status.get('error')}"}, 503
+    return status, 200
+
+
+@app.route("/api/health/db")
+def health_db():
+    with _health_db_lock:
+        answer = _health_db_cache["answer"]
+        if answer is not None:
+            keep = _HEALTH_DB_KEEP_OK_S if answer[0].get("status") == "ok" else _HEALTH_DB_KEEP_OTHER_S
+            if time.monotonic() - _health_db_cache["at"] < keep:
+                return jsonify(answer[0]), answer[1]
+        answer = _health_db_answer()
+        _health_db_cache["answer"] = answer
+        _health_db_cache["at"] = time.monotonic()
+    return jsonify(answer[0]), answer[1]
 
 
 @app.route("/api/health/frontend")
@@ -2388,13 +2437,28 @@ def get_version():
     }), 200
 
 
+# One client (and its connection pool) for the health poll, instead of a new
+# pool on every request. Dropped after a failure, so a changed REDIS_URL or a
+# restarted server is picked up on the next poll.
+_health_redis_client = None
+
+
 @app.route("/api/health/redis")
 def health_redis():
+    global _health_redis_client
     try:
-        redis_client = _ensure_redis_client()
-        redis_client.ping()
+        if _health_redis_client is None:
+            redis_url = os.environ.get(
+                "CELERY_BROKER_URL",
+                os.environ.get("REDIS_URL", "redis://localhost:6379/0"),
+            )
+            _health_redis_client = redis.from_url(
+                redis_url, socket_connect_timeout=3, socket_timeout=3
+            )
+        _health_redis_client.ping()
         return jsonify({"status": "up"}), 200
     except Exception as exc:
+        _health_redis_client = None
         return jsonify({"status": "down", "error": str(exc)}), 503
 
 

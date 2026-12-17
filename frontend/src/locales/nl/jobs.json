@@ -87,8 +87,6 @@
     "windowStart": "Nachtdienst begint om",
     "windowEnd": "Nachtdienst eindigt om",
     "rule": "begint na {{minutes}} min zonder iemand achter de machine, één taak tegelijk",
-    "count_one": "{{count}} taak",
-    "count_other": "{{count}} taken",
     "pauseChip": "Gepauzeerd",
     "pauseHelp": "Zolang de nachtdienst gepauzeerd is, start hij niets. Taken met een vast tijdstip draaien gewoon.",
     "state": {
@@ -100,13 +98,6 @@
     "holdReason": "Start nog niet: {{reason}}.",
     "noDesktopIdle": "De inactieve tijd van het bureaublad is hier niet beschikbaar, dus alleen activiteit in Guaardvark telt als iemand achter de machine.",
     "loadFailed": "De planning kon niet worden gelezen: {{error}}",
-    "empty": "Er is niets gepland. Gebruik hier Een taak plannen, Aan nachtdienst toevoegen op de pagina van een functie, of /schedule in de chat.",
-    "col": {
-      "name": "Taak",
-      "kind": "Soort",
-      "when": "Wanneer",
-      "created": "Aangemaakt"
-    },
     "kind": {
       "images": "Afbeeldingen",
       "video": "Video",
@@ -134,11 +125,7 @@
     "dragLabel": "{{name}} verplaatsen. Met pijl omhoog en omlaag verander je de plek.",
     "runNow": "Nu uitvoeren",
     "runNowNamed": "{{name}} nu uitvoeren",
-    "changeWhen": "Tijdstip wijzigen",
-    "changeWhenNamed": "Wijzigen wanneer {{name}} draait",
-    "editNamed": "{{name}} bewerken",
     "remove": "Verwijderen",
-    "removeNamed": "{{name}} verwijderen",
     "removeTitle": "Deze geplande taak verwijderen?",
     "removeDescription": "{{name}} wordt niet uitgevoerd.",
     "removeKeeps": "Bestanden die al door andere taken zijn gemaakt, blijven waar ze zijn.",
@@ -151,8 +138,8 @@
     "atField": "Datum en tijd",
     "atPast": "Kies een tijdstip dat nog moet komen.",
     "atConfirm": "Plannen",
-    "added": "Toegevoegd aan de nachtdienst. Je vindt hem op de pagina Taken onder Gepland.",
-    "addedAt": "Gepland voor {{time}}. Je vindt hem op de pagina Taken onder Gepland.",
+    "added": "Toegevoegd aan de nachtdienst. Het staat op de Taken-pagina.",
+    "addedAt": "Gepland voor {{time}}. Het staat op de Taken-pagina.",
     "addFailed": "De taak kon niet worden gepland: {{error}}",
     "notForFiles": "Plannen werkt met getypte prompts. Een upload van een CSV of blauwdruk start meteen.",
     "summary": "Sinds {{since}}: {{done}} klaar",
@@ -162,25 +149,15 @@
     "footer_one": "{{count}} gepland",
     "footer_other": "{{count}} gepland",
     "footerHelp": "Taken die wachten op de nachtdienst of op een vast tijdstip. Opent de pagina Taken.",
-    "cardTitle": "Gepland",
     "whenLabel": "Wanneer",
     "whenNow": "Nu",
-    "scheduleJob": "Een taak plannen",
-    "scheduleJobHelp": "Kies een functie, beschrijf wat je wilt en zeg wanneer het moet draaien.",
-    "pauseJob": "Pauzeren: in de lijst houden zonder tijdstip. Tijdstip wijzigen of Nu uitvoeren start hem weer.",
-    "pauseJobNamed": "{{name}} pauzeren",
-    "placeInLine": "Nachtdienst, #{{place}}"
+    "placeInLine": "Nachtdienst, #{{place}}",
+    "runningChip": "Nachtdienst aan",
+    "holdHelp": "Opgeslagen zonder tijd. Het blijft in de lijst staan tot je het uitvoert of een tijd geeft."
   },
   "schedule": {
-    "title": "Een taak plannen",
-    "intro": "Kies wat je wilt maken en beschrijf het. Het wordt hier opgeslagen en later gemaakt: in de nachtdienst, of op het tijdstip dat je instelt.",
     "feature": "Wat maken",
     "prompt": "Beschrijf het",
-    "count": "Hoeveel",
-    "countHelp": "Elk exemplaar wordt als eigen taak opgeslagen.",
-    "defaults": "Draait met de huidige standaardwaarden van die functie. Plan het vanaf de eigen pagina voor het model, het formaat en andere instellingen:",
-    "openPage": "{{page}} openen",
-    "onPages": "Gepland vanaf hun eigen pagina's:",
     "loadFailed": "De lijst met functies kon niet worden gelezen: {{error}}"
   },
   "jobEditor": {
@@ -196,12 +173,11 @@
     "seed": "Seed",
     "randomSeed": "Willekeurig",
     "negative": "Negatieve prompt",
-    "runAgainWhen": "Opnieuw uitvoeren",
-    "runAgainHelp": "Slaat een nieuwe taak op met deze instellingen. Deze taak blijft in de lijst staan zoals hij is uitgevoerd.",
-    "runAgainNow": "Nu opnieuw uitvoeren",
-    "scheduleAgain": "Opnieuw plannen",
+    "runAgainWhen": "Uitvoeren als nieuwe taak",
+    "runAgainHelp": "Slaat een nieuwe taak op met deze instellingen. Deze blijft in de lijst staan zoals uitgevoerd, met het bijbehorende bestand.",
     "needsPrompt": "De taak heeft een prompt nodig.",
-    "needsName": "De taak heeft een naam nodig."
+    "needsName": "De taak heeft een naam nodig.",
+    "asNew": "+ Nieuw"
   },
   "videoJob": {
     "role": {
@@ -286,23 +262,78 @@
       "failedSub": "Open er een om te zien waarom, en voer hem opnieuw uit."
     },
     "filter": {
-      "history": "Geschiedenis",
+      "all": "Alle taken",
       "scheduled": "Gepland",
       "active": "Bezig",
-      "completed": "Voltooid",
+      "completed": "Klaar",
       "failed": "Mislukt of geannuleerd"
     },
     "allKinds": "Alle soorten",
-    "layouts": {
-      "queue": "Wachtrij naast taken",
-      "wide": "Gepland bovenaan"
+    "showMore": "Toon meer ({{count}})",
+    "partFailed": "Sommige taken konden niet worden weergegeven: {{error}}"
+  },
+  "newJob": {
+    "namePlaceholder": "Nieuwe taak, genaamd vanuit de prompt",
+    "nameHelp": "Als dit leeg blijft, wordt het naar de prompt vernoemd.",
+    "count": "Hoeveel",
+    "countHelp": "Elk wordt opgeslagen als een eigen taak.",
+    "start": "Start",
+    "save": "Opslaan",
+    "onPages": "Deze hebben hun eigen pagina nodig:",
+    "project": {
+      "heading": "Voor een project, klant of website",
+      "text": "Tekst",
+      "code": "Codebestand",
+      "csv": "Webpagina's (CSV-bestand)"
     }
   },
-  "card": {
-    "runNow": "Nu uitvoeren",
-    "at": "Draait {{time}}",
-    "held": "In de wacht",
-    "startedAt": "Gestart {{time}}",
-    "created": "Toegevoegd {{time}}"
+  "fields": {
+    "fromPrompt": "Gemaakt vanuit de prompt",
+    "onePerLine": "Eén per regel",
+    "needed": "{{field}} is nodig.",
+    "notNumber": "{{field}} moet een getal zijn.",
+    "notJson": "{{field}} is geen geldige JSON.",
+    "atLeast": "{{field}} moet {{min}} of meer zijn.",
+    "atMost": "{{field}} moet {{max}} of minder zijn."
+  },
+  "settings": {
+    "adjust": "Bewerken en opnieuw uitvoeren",
+    "openPage": "Open de pagina ervan",
+    "loadFailed": "De instellingen konden niet worden gelezen: {{error}}",
+    "none": "Deze taak had geen instellingen."
+  },
+  "row": {
+    "stop": "Stop",
+    "stopNamed": "Stop {{name}}",
+    "moreNamed": "Meer voor {{name}}",
+    "settings": "Bekijk instellingen",
+    "again": "Bekijk instellingen, + Nieuw",
+    "hold": "Pauzeren",
+    "stopTitle": "Deze taak stoppen?",
+    "stopDescription": "{{name}} stopt nu. Wat er op dit moment wordt gemaakt, gaat verloren.",
+    "stopKeeps": "bestanden die al zijn geschreven"
+  },
+  "rowStatus": {
+    "queued": "In wachtrij",
+    "running": "Bezig",
+    "paused": "Pauze",
+    "completed": "Klaar",
+    "failed": "Fout",
+    "cancelled": "Geannuleerd"
+  },
+  "kinds": {
+    "audio": "Stem of geluid",
+    "render": "Renderen",
+    "videoAnalysis": "Video-stijl analyse",
+    "selfImprovement": "Zelfverbetering",
+    "experiment": "Experiment",
+    "publish": "Publiceren",
+    "csv": "CSV-tabel",
+    "file": "Geschreven bestand",
+    "code": "Codebestand",
+    "speech": "Vertelling",
+    "research": "Webonderzoek",
+    "agentTask": "Agenten-scherm taak",
+    "animation": "Animatie"
   }
 }

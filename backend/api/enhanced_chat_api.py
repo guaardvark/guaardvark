@@ -2538,8 +2538,9 @@ Context: {context_info.get('total_contexts', 0)} conversation contexts available
             elif any(ext in message_lower for ext in ['.kt', 'kotlin']):
                 file_type = "kt"
 
-            # Generate filename
-            import re
+            # Generate filename (re is imported at module level; a local import
+            # here made re a local name and the CSV check above raised
+            # UnboundLocalError on every call)
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
             filename_match = re.search(r'(?:called|named|as)\s+["\']?([a-zA-Z0-9_\-\.]+)["\']?', message_lower)
             if filename_match:
@@ -5348,45 +5349,52 @@ def list_chat_sessions():
 
         sessions = query.order_by(LLMSession.created_at.desc()).offset(offset).limit(limit).all()
 
+        # Counts, last activity, size and the first user and assistant lines
+        # for the whole page in two queries. They were five queries per
+        # session (251 for the default page of 50).
+        ids = [session.id for session in sessions]
+        stats = {}
+        firsts = {}
+        if ids:
+            for sid, count, last, chars in db.session.query(
+                LLMMessage.session_id,
+                func.count(LLMMessage.id),
+                func.max(LLMMessage.timestamp),
+                func.sum(func.length(LLMMessage.content)),
+            ).filter(LLMMessage.session_id.in_(ids)).group_by(LLMMessage.session_id):
+                stats[sid] = (count, last, chars)
+
+            # The earliest message per (session, role); 101 characters are
+            # enough to tell whether a preview needs its ellipsis.
+            first_rank = func.row_number().over(
+                partition_by=(LLMMessage.session_id, LLMMessage.role),
+                order_by=(LLMMessage.timestamp.asc(), LLMMessage.id.asc()),
+            ).label("rank")
+            ranked = db.session.query(
+                LLMMessage.session_id.label("sid"),
+                LLMMessage.role.label("role"),
+                func.substr(LLMMessage.content, 1, 101).label("head"),
+                first_rank,
+            ).filter(
+                LLMMessage.session_id.in_(ids),
+                LLMMessage.role.in_(("user", "assistant")),
+            ).subquery()
+            for sid, role, head in db.session.query(
+                ranked.c.sid, ranked.c.role, ranked.c.head
+            ).filter(ranked.c.rank == 1):
+                firsts[(sid, role)] = head
+
+        def _clip(text, size):
+            if not text:
+                return ""
+            return text[:size] + "..." if len(text) > size else text
+
         results = []
         for session in sessions:
-            msg_count = db.session.query(func.count(LLMMessage.id)).filter(
-                LLMMessage.session_id == session.id
-            ).scalar()
-
-            # Get first user message as preview
-            first_msg = db.session.query(LLMMessage.content).filter(
-                LLMMessage.session_id == session.id,
-                LLMMessage.role == "user"
-            ).order_by(LLMMessage.timestamp.asc()).first()
-
-            preview = ""
-            if first_msg and first_msg[0]:
-                preview = first_msg[0][:100]
-                if len(first_msg[0]) > 100:
-                    preview += "..."
-
-            # Get first assistant response as secondary preview
-            first_response = db.session.query(LLMMessage.content).filter(
-                LLMMessage.session_id == session.id,
-                LLMMessage.role == "assistant"
-            ).order_by(LLMMessage.timestamp.asc()).first()
-
-            response_preview = ""
-            if first_response and first_response[0]:
-                response_preview = first_response[0][:80]
-                if len(first_response[0]) > 80:
-                    response_preview += "..."
-
-            # Get last activity timestamp
-            last_msg = db.session.query(func.max(LLMMessage.timestamp)).filter(
-                LLMMessage.session_id == session.id
-            ).scalar()
-
-            # Get total content size (approximate)
-            total_size = db.session.query(func.sum(func.length(LLMMessage.content))).filter(
-                LLMMessage.session_id == session.id
-            ).scalar() or 0
+            msg_count, last_msg, total_size = stats.get(session.id, (0, None, 0))
+            total_size = total_size or 0
+            preview = _clip(firsts.get((session.id, "user")), 100)
+            response_preview = _clip(firsts.get((session.id, "assistant")), 80)
 
             results.append({
                 "session_id": session.id,

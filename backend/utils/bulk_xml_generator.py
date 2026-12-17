@@ -12,7 +12,7 @@ from datetime import datetime
 from typing import Dict, List, Optional
 from xml.dom import minidom
 
-from backend.utils.bulk_csv_generator import BulkCSVGenerator, GenerationTask
+from backend.utils.bulk_csv_generator import BulkCSVGenerator, ContentRow, GenerationTask
 
 logger = logging.getLogger(__name__)
 

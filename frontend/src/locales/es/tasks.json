@@ -109,8 +109,8 @@
   },
   "clear": {
     "none": "No hay tareas para limpiar",
-    "title": "Eliminar todas las tareas",
-    "description": "Se eliminan todas las tareas, incluidas las que oculta un filtro.",
+    "title": "Eliminar todas las Tareas del planificador",
+    "description": "Cada Tarea creada con Nueva Tarea, los botones de programación o el chat se eliminan, incluyendo aquellas que un filtro esté ocultando. Los lotes, canciones y películas creados en sus propias páginas permanecen.",
     "keeps": "los archivos de salida ya escritos",
     "tasksFact": "Tareas",
     "onScreen": "En pantalla",

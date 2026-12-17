@@ -77,10 +77,11 @@ def _style_clause(style: Optional[str]) -> str:
 
 
 def _options(n: int) -> dict:
-    """Ollama sampling/window options. ``num_predict`` is sized to the item count so a
-    large batch doesn't truncate mid-array (the bug that bit the music director)."""
+    """Ollama sampling options. ``num_predict`` is sized to the item count so a
+    large batch doesn't truncate mid-array (the bug that bit the music director).
+    The window is added by ``request_options`` at the call."""
     n = max(1, n)
-    return {"temperature": 0.7, "num_ctx": 4096, "num_predict": min(4096, 220 * n + 512)}
+    return {"temperature": 0.7, "num_predict": min(4096, 220 * n + 512)}
 
 
 def _parse_prompts(content: str, n: int) -> list[str]:
@@ -118,13 +119,13 @@ def _chat_json(system: str, user: str, *, model: str, n: int) -> str:
     """Single Ollama JSON-mode chat call. Returns raw content ('' on any failure)."""
     try:
         import ollama
-        from backend.utils.ollama_resource_manager import think_payload
+        from backend.utils.ollama_resource_manager import request_options, think_payload
         resolved = _resolve_model(model or DEFAULT_DIRECTOR_MODEL)
         resp = ollama.chat(
             model=resolved,
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
             format="json",
-            options=_options(n),
+            options=request_options(resolved, **_options(n)),
             **think_payload(resolved),
         )
         # ollama-lib returns a dict-like / object with message.content.

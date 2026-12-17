@@ -27,7 +27,7 @@ import { useUiTranslation } from "../../i18n";
 
 const FALLBACK_RATIOS = ["16:9", "9:16", "1:1"];
 
-const VideoJobModal = ({ open, task, onClose, onSaved, onRemove }) => {
+const VideoJobModal = ({ open, task, onClose, onSaved, onRemove, onPromptChange, header, footer }) => {
   const { t } = useUiTranslation();
   const job = useMemo(() => (task ? readVideoJob(task) : null), [task]);
   const [models, setModels] = useState(null);
@@ -138,6 +138,9 @@ const VideoJobModal = ({ open, task, onClose, onSaved, onRemove }) => {
       onClose={onClose}
       onSaved={onSaved}
       onRemove={onRemove}
+      countable
+      header={header}
+      footer={footer}
     >
       {({ readOnly }) => (
         <>
@@ -156,7 +159,10 @@ const VideoJobModal = ({ open, task, onClose, onSaved, onRemove }) => {
               size="small"
               label={manyPrompts ? t("jobs.jobEditor.prompts") : job.storyboard ? t("jobs.videoJob.concept") : t("jobs.jobEditor.prompt")}
               value={fields.prompts}
-              onChange={(e) => set({ prompts: e.target.value })}
+              onChange={(e) => {
+                set({ prompts: e.target.value });
+                onPromptChange?.(e.target.value);
+              }}
               slotProps={{ input: { readOnly }, htmlInput: { "data-testid": "video-job-prompt" } }}
               sx={fieldSx}
             />
@@ -318,6 +324,10 @@ VideoJobModal.propTypes = {
   onClose: PropTypes.func.isRequired,
   onSaved: PropTypes.func,
   onRemove: PropTypes.func,
+  // New Job: what to make and the links around it, and the prompt as it is typed.
+  onPromptChange: PropTypes.func,
+  header: PropTypes.node,
+  footer: PropTypes.node,
 };
 
 export default VideoJobModal;

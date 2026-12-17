@@ -44,7 +44,7 @@ export const createLongTake = async ({ brief, durationS, style, speedProfile, ke
 //          segments?: [{index, motion}],
 //          settings?: {speed_profile?, keyframe_model?, subject_ids?, nest_zoom?, nest_anchor?: [x, y], shift_step?, size?,
 //                      video_adapters?: [{id, strength?}], video_text_encoder?, image_loras?: [{id, strength?}],
-//                      pin_strength?, pin_strength_low?, pin_soften?, pin_grain?, detail_sigma? (null: off),
+//                      pin_strength?, pin_strength_low?, pin_soften?, pin_grain?, detail_sigma? (null: back to the default),
 //                      seam_report?: "basic" | "extended"} }
 export const patchLongTakePlan = async (id, patch) => (await axios.patch(`${BASE}/${id}/plan`, patch)).data;
 

@@ -208,7 +208,7 @@
     "title": "Joins (experimental)",
     "titleChanged_one": "Joins (experimental): {{count}} setting changed",
     "titleChanged_other": "Joins (experimental): {{count}} settings changed",
-    "intro": "Settings for the points where the take passes through a keyframe. All are off on a new take. In the first test renders, on a zoom, a keyframe strength of 0.7 gave the smoothest joins. Changing one sends the take back to render.",
+    "intro": "Settings for the points where the take passes through a keyframe. A new take uses a keyframe strength of 0.7, which gave the smoothest joins in test renders and still landed on the keyframes; the others are off. Set the strength to 1 for exact keyframes. Emptying a field puts it back. Changing one sends the take back to render.",
     "fields": {
       "pin_strength": {
         "label": "Keyframe strength",

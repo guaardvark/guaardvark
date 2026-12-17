@@ -324,6 +324,9 @@ class GenerationError:
     retry_count: int = 0
     can_retry: bool = True
 
+MAX_FAILURES_IN_A_ROW = 25
+
+
 class BulkCSVGenerator:
     """High-performance CSV content generator with enhanced features"""
 
@@ -2383,11 +2386,18 @@ Generate the CSV row now:"""
 
         # Main generation loop with tracking
         generation_round = 0
-        max_rounds = 20  # Safety limit
+        # Each round makes at least one attempt, and a row is given up after
+        # max_replacement_attempts, so the loop ends by itself; this is its ceiling.
+        # A fixed number of rounds ended long jobs at that many batches.
+        max_rounds = target_count * self.row_tracker.max_replacement_attempts + 1
+        # Attempts failed since the last row that worked. A model that has stopped
+        # answering ends the job instead of being asked five times for every row.
+        failures_at_last_row = 0
+        gave_up = False
 
         logger.debug(f"Entering bulk CSV generation loop (max_rounds={max_rounds})")
 
-        while generation_round < max_rounds:
+        while generation_round < max_rounds and not gave_up:
             generation_round += 1
 
             # Check if we're done
@@ -2446,6 +2456,13 @@ Generate the CSV row now:"""
 
             # Generate content for this batch
             for seq_num, unique_id in batch:
+                if self.row_tracker.total_validation_failures - failures_at_last_row >= MAX_FAILURES_IN_A_ROW:
+                    self._log_error(f"Stopping after {MAX_FAILURES_IN_A_ROW} failed rows in a row")
+                    gave_up = True
+                    break
+                if self._check_cancelled():
+                    break
+
                 # Find corresponding task
                 record = self.row_tracker.records[unique_id]
                 task = next((t for t in tasks if t.item_id == record.original_task_id), None)
@@ -2525,6 +2542,7 @@ Generate the CSV row now:"""
                             generation_time_ms=generation_time_ms
                         )
 
+                        failures_at_last_row = self.row_tracker.total_validation_failures
                         self.generated_count += 1
                         self._update_progress(
                             f"Generated {self.generated_count}/{target_count} rows",
