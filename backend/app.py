@@ -807,15 +807,29 @@ def _initialize_app_components(app):
                     app.logger.error(f"Error in Celery progress polling: {e}")
                     time.sleep(5)
         
-        polling_thread = threading.Thread(target=poll_celery_progress, daemon=True)
-        polling_thread.start()
-        app.logger.info("Started Celery progress polling thread")
+        # The poller/reaper and the relays below serve the pages connected to
+        # this server's Socket.IO. A Celery worker builds this app too (inside
+        # its first task that needs it), where they found no page to tell and
+        # ran a second reaper over the same progress files; a one-shot flask
+        # command exits before they do anything.
+        from backend.utils.process_role import one_shot_command as _one_shot
+        _serves_pages = (
+            os.environ.get("CELERY_WORKER_MODE", "false").lower() != "true"
+            and not _one_shot()
+        )
+
+        if _serves_pages:
+            polling_thread = threading.Thread(target=poll_celery_progress, daemon=True)
+            polling_thread.start()
+            app.logger.info("Started Celery progress polling thread")
+        else:
+            app.logger.info("Not a web server process: progress poller and relays not started")
 
         # Redis pub/sub relay: Celery workers publish progress to Redis,
         # this thread subscribes and re-emits via SocketIO
         # Guard: only start one relay thread per process
         app._redis_healthy = True
-        if not getattr(app, '_redis_relay_started', False):
+        if _serves_pages and not getattr(app, '_redis_relay_started', False):
             app._redis_relay_started = True
 
             def relay_redis_progress():
@@ -895,7 +909,7 @@ def _initialize_app_components(app):
                 target=live_changes.relay_forever, args=(socketio, app.logger), daemon=True
             ).start()
             app.logger.info("Started Redis progress, preview and change relay threads")
-        else:
+        elif _serves_pages:
             app.logger.info("Redis progress relay thread already running, skipping")
 
     except Exception as e:
@@ -1358,13 +1372,33 @@ try:
             # missing ones. For columns added after the base schema was stamped,
             # we reconcile them here so legacy databases catch up. Same pattern
             # as _ensure_document_folder_column() in backup_service.py.
+            #
+            # Every column of the schema is read once here; each check below
+            # was its own information_schema round trip (about 65 at every
+            # start of the server and of each Celery worker).
+            from sqlalchemy import text as _sa_text
+            try:
+                _existing_cols = {
+                    (row[0], row[1]) for row in db.session.execute(_sa_text(
+                        "SELECT table_name, column_name FROM information_schema.columns "
+                        "WHERE table_schema = current_schema()"
+                    ))
+                }
+            except Exception as cols_err:
+                app.logger.warning(f"Could not read the schema's columns; column reconcile skipped: {cols_err}")
+                _existing_cols = None
+                try:
+                    db.session.rollback()
+                except Exception:
+                    pass
+
+            def _column_missing(table: str, column: str) -> bool:
+                # Unknown (the read failed) counts as present: nothing is altered blind.
+                return _existing_cols is not None and (table, column) not in _existing_cols
+
             try:
                 from sqlalchemy import text as _sa_text
-                existing = db.session.execute(_sa_text(
-                    "SELECT column_name FROM information_schema.columns "
-                    "WHERE table_name = 'tasks' AND column_name = 'result'"
-                )).fetchone()
-                if existing is None:
+                if _column_missing("tasks", "result"):
                     app.logger.warning("Adding missing tasks.result column (legacy DB)")
                     db.session.execute(_sa_text("ALTER TABLE tasks ADD COLUMN result TEXT"))
                     db.session.commit()
@@ -1378,11 +1412,7 @@ try:
             # Same pattern for llm_sessions.mode (added 2026-05-05 for agent-mode).
             try:
                 from sqlalchemy import text as _sa_text
-                existing = db.session.execute(_sa_text(
-                    "SELECT column_name FROM information_schema.columns "
-                    "WHERE table_name = 'llm_sessions' AND column_name = 'mode'"
-                )).fetchone()
-                if existing is None:
+                if _column_missing("llm_sessions", "mode"):
                     app.logger.warning("Adding missing llm_sessions.mode column (legacy DB)")
                     db.session.execute(_sa_text(
                         "ALTER TABLE llm_sessions ADD COLUMN mode VARCHAR(20) "
@@ -1467,11 +1497,7 @@ try:
             ):
                 try:
                     from sqlalchemy import text as _sa_text
-                    existing = db.session.execute(_sa_text(
-                        "SELECT column_name FROM information_schema.columns "
-                        "WHERE table_name = :t AND column_name = :c"
-                    ), {"t": _tbl, "c": _col}).fetchone()
-                    if existing is None:
+                    if _column_missing(_tbl, _col):
                         app.logger.warning(f"Adding missing {_tbl}.{_col} column (legacy DB)")
                         db.session.execute(_sa_text(_ddl))
                         db.session.commit()
@@ -1534,11 +1560,7 @@ try:
             ):
                 try:
                     from sqlalchemy import text as _sa_text
-                    existing = db.session.execute(_sa_text(
-                        "SELECT column_name FROM information_schema.columns "
-                        "WHERE table_name = 'tool_feedback' AND column_name = :c"
-                    ), {"c": _col}).fetchone()
-                    if existing is None:
+                    if _column_missing("tool_feedback", _col):
                         app.logger.warning(f"Adding missing tool_feedback.{_col} column (legacy DB)")
                         db.session.execute(_sa_text(_ddl))
                         db.session.commit()
@@ -1583,11 +1605,7 @@ try:
             ):
                 try:
                     from sqlalchemy import text as _sa_text
-                    existing = db.session.execute(_sa_text(
-                        "SELECT column_name FROM information_schema.columns "
-                        "WHERE table_name = 'agent_memories' AND column_name = :c"
-                    ), {"c": _col}).fetchone()
-                    if existing is None:
+                    if _column_missing("agent_memories", _col):
                         app.logger.warning(f"Adding missing agent_memories.{_col} column (legacy DB)")
                         db.session.execute(_sa_text(_ddl))
                         db.session.commit()
