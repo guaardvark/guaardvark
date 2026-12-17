@@ -3472,6 +3472,10 @@ class UnifiedChatEngine:
             or options.get("file_generation") in ("offered", "started")
         )
         withheld_tools = _MEDIA_CREATE_TOOLS if _withholds_media_tools(message) else frozenset()
+        # What this message needs beyond the steady system prompt goes with the
+        # message (steady_prompt); None keeps it all in the system prompt.
+        from backend.services import steady_prompt
+        turn_notes: Optional[List[str]] = [] if steady_prompt.enabled() and not _skip_tools else None
 
         if _skip_tools:
             selected_tools = []
@@ -3584,10 +3588,22 @@ class UnifiedChatEngine:
             except Exception as _cc_err:
                 logger.debug(f"context tools not offered: {_cc_err}")
 
-            tool_list = build_concise_tool_list(self.registry, selected_tools)
             mcp_section = build_mcp_inventory_for_prompt(selected_tools)
-            if mcp_section:
-                tool_list = tool_list + "\n" + mcp_section
+            if turn_notes is not None and allowed_tools is None:
+                steady_tools, more_tools = steady_prompt.split_tools(
+                    selected_tools, CORE_TOOLS, self.registry.list_tools())
+                tool_list = build_concise_tool_list(self.registry, steady_tools)
+                more = build_concise_tool_list(self.registry, more_tools)
+                if mcp_section:
+                    more = more + "\n" + mcp_section
+                if more.strip():
+                    from backend.services.chat_prompt_blocks import CHAT_IMAGE_TOOL_EXAMPLE
+                    example = CHAT_IMAGE_TOOL_EXAMPLE if "generate_image" in more_tools else ""
+                    turn_notes.append(f"{steady_prompt.MORE_TOOLS_HEADER}\n{more}{example}")
+            else:
+                tool_list = build_concise_tool_list(self.registry, selected_tools)
+                if mcp_section:
+                    tool_list = tool_list + "\n" + mcp_section
 
         _t = self._stage_done("tool_selection", _t)
         brain_state = getattr(self, "_brain_state", None)
@@ -3611,6 +3627,7 @@ class UnifiedChatEngine:
                 skip_tools=_skip_tools,
                 tool_list=tool_list,
                 is_voice_message=getattr(self, "_is_voice_message", False),
+                **({"turn_notes": turn_notes} if turn_notes is not None else {}),
             )
             # The brain state built the memory block; take the ids it used so
             # feedback on this reply can reach those memories.
@@ -3627,6 +3644,7 @@ class UnifiedChatEngine:
                 message=message,
                 session_id=session_id,
                 options=options,
+                turn_notes=turn_notes,
             )
 
         _t = self._stage_done("system_prompt", _t)
@@ -3703,8 +3721,12 @@ class UnifiedChatEngine:
         except Exception as _cards_err:
             logger.debug(f"context cards left out: {_cards_err}")
         hold_rag_for_code = False
+        code_nudge = ""
         if "search_codebase" in (selected_tools or []) and _asks_about_code(message):
-            ollama_messages.append({"role": "system", "content": _code_search_nudge()})
+            if turn_notes is None:
+                ollama_messages.append({"role": "system", "content": _code_search_nudge()})
+            else:
+                code_nudge = _code_search_nudge()
             hold_rag_for_code = bool(rag_context)
         # Held back for a code question's first prompt; attached after a code
         # search has run (see _KB_SECONDARY_LABEL).
@@ -3717,7 +3739,7 @@ class UnifiedChatEngine:
 
         # Dynamic context as user message (CLI/runtime context + RAG + web results)
         user_content = message
-        context_parts = []
+        context_parts = list(turn_notes or [])
         interface_context = self._format_interface_context(options)
         if interface_context:
             context_parts.append(interface_context)
@@ -3824,6 +3846,10 @@ class UnifiedChatEngine:
             context_parts.append(
                 _WEB_OFF_NOTE.format(reason=_live_web_block) if _live_web_block else _LIVE_SEARCH_NOTE
             )
+        # Nearest the message: 18 of 24 code questions right on gemma4:12b, 15
+        # ahead of the other context (2026-12-17).
+        if code_nudge:
+            context_parts.append(code_nudge)
         if context_parts:
             user_content = "\n\n".join(context_parts) + f"\n\nUser message: {message}"
 
@@ -3868,6 +3894,13 @@ class UnifiedChatEngine:
             if options.get("camera_frame_age_s") is not None:
                 self._prov["camera_frame_age_s"] = options["camera_frame_age_s"]
         ollama_messages.append(user_msg)
+        # The same system prompt starts the next message; a turn with its own
+        # history or tools says nothing about that one.
+        self._steady_system = (
+            ollama_messages[0]["content"]
+            if turn_notes is not None and options.get("tool_names") is None
+            and not isinstance(options.get("history"), list) else None
+        )
 
         # 5. Save user message to DB (with image metadata if present)
         extra = None
@@ -7005,7 +7038,8 @@ class UnifiedChatEngine:
             logger.debug("previous reply's tools unavailable for %s", session_id, exc_info=True)
             return True
 
-    def _load_history(self, session_id: str, limit: Optional[int] = 20) -> List[Dict[str, str]]:
+    def _load_history(self, session_id: str, limit: Optional[int] = 20,
+                      leave_out_arrived: bool = True) -> List[Dict[str, str]]:
         """Load conversation history from DB (thread-safe with app context).
 
         ``limit=None``: the running summary and every message after it
@@ -7025,7 +7059,7 @@ class UnifiedChatEngine:
                 # turn sends it as the new message, so history leaves it out.
                 from backend.services import chat_memory
                 from backend.services.chat_turn import arrived_question
-                arrived = arrived_question(session_id)
+                arrived = arrived_question(session_id) if leave_out_arrived else None
                 summary = chat_memory.latest_summary(session_id)
                 if limit is None:
                     messages, more = chat_memory.tail_messages(
@@ -7469,8 +7503,12 @@ class UnifiedChatEngine:
         message: str = "",
         session_id: str = None,
         options: Optional[Dict[str, Any]] = None,
+        turn_notes: Optional[List[str]] = None,
     ) -> str:
         """Build the system prompt with rules and tool definitions.
+
+        With ``turn_notes``, the memories and desktop state are added to that
+        list, to go with the message, and left out of the prompt.
 
         ``options["system_prompt"]`` replaces the rules/persona block so a host
         can run its own persona through the engine's tool loop.
@@ -7529,6 +7567,10 @@ class UnifiedChatEngine:
                     desktop_block = f"\n\nAgent virtual screen state:\n{desktop}"
         except Exception:
             pass  # Agent display not running — no impact on chat
+
+        if turn_notes is not None:
+            turn_notes.extend(b.strip() for b in (memory_block, desktop_block) if b.strip())
+            memory_block = desktop_block = ""
 
         from backend.services.chat_prompt_blocks import build_chat_tools_prompt_tail
 
@@ -7927,9 +7969,55 @@ You are a private, local AI assistant running on the user's own hardware. There 
             if getattr(self, "_render_time", None) is not None or gpu_job_running():
                 return
             from backend.config import get_chat_keep_alive
-            chat_memory.schedule(self.app, session_id, self.llm, keep_alive=get_chat_keep_alive())
+            chat_memory.schedule(self.app, session_id, self.llm, keep_alive=get_chat_keep_alive(),
+                                 then=self._read_ahead_step(session_id))
         except Exception as e:
             logger.debug(f"Conversation summary not scheduled for {session_id}: {e}")
+
+    def _read_ahead_step(self, session_id: str) -> Optional[Callable[[], Any]]:
+        """What reads this conversation ahead for its next message (steady_prompt), None when the turn
+        just answered does not show how that message will start."""
+        system = getattr(self, "_steady_system", None)
+        if not system:
+            return None
+        import copy
+        from backend.config import get_chat_keep_alive
+        from backend.services import sampling_profiles, steady_prompt
+        from backend.services.chat_turn import arrived_question
+        from backend.utils.ollama_resource_manager import model_supports_thinking, think_off_value
+
+        # A copy: the next message may start on this engine while the read runs.
+        engine = copy.copy(self)
+        model = getattr(self.llm, "model", "") or ""
+        answered = arrived_question(session_id)
+
+        def _run():
+            if arrived_question(session_id) not in (None, answered):
+                return  # the next message is already here
+            with engine.app.app_context():
+                # Every message counts here, also the one just answered.
+                history = engine._load_history(session_id, limit=None, leave_out_arrived=False)
+            if not history or history[-1]["role"] == "user":
+                return
+            messages = [{"role": "system", "content": system}] + [
+                {"role": m["role"] if m["role"] in ("user", "system") else "assistant", "content": m["content"]}
+                for m in history
+            ]
+            request: Dict[str, Any] = {}
+            thinks = model_supports_thinking(model)
+            if thinks:
+                messages = engine._sanitize_messages_for_thinking_model(messages)
+                if getattr(engine, "_think", None) is not None:
+                    request["think"] = True if engine._think else think_off_value(model)
+            request.update(
+                model=model, messages=_template_safe(model, messages), keep_alive=get_chat_keep_alive(),
+                options=sampling_profiles.profile_options(
+                    sampling_profiles.DEFAULT_PROFILE, num_ctx=engine._chat_context_window(),
+                    extra={"num_keep": -1}),
+            )
+            steady_prompt.read_ahead(request)
+
+        return _run
 
     def _normalize_parameters(self, params: Dict[str, Any], tool_name: Optional[str] = None) -> Dict[str, Any]:
         """Normalize tool parameters - coerce string values using tool schema when available."""

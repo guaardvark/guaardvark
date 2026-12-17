@@ -554,6 +554,7 @@ class BrainState:
         agent_name: str = "",
         agent_prompt: str = "",
         screen: bool = False,
+        turn_notes: Optional[List[str]] = None,
     ) -> str:
         """Canonical system prompt builder for all tiers.
 
@@ -570,6 +571,9 @@ class BrainState:
             agent_name, agent_prompt: agent role, a configured agent's name
                 and instructions
             screen: agent role, the run works the agent's virtual screen
+            turn_notes: chat role, a list that takes the memories, desktop
+                state, budget and facts, to go with the message instead of in
+                the prompt (steady_prompt)
         """
         if context and role == "chat":
             role = context
@@ -635,6 +639,10 @@ class BrainState:
                 pass
 
         voice_suffix = self._VOICE_INSTRUCTION if is_voice_message else ""
+
+        if turn_notes is not None and role == "chat":
+            turn_notes.extend(b.strip() for b in (memory_block, desktop_block, budget_block, facts_block) if b.strip())
+            memory_block = desktop_block = budget_block = facts_block = ""
 
         filled_prefix = (
             prefix

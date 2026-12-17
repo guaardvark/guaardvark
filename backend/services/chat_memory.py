@@ -171,8 +171,9 @@ def summarize_if_due(app, session_id: str, model: str, num_ctx: int, keep_alive=
     return True
 
 
-def schedule(app, session_id: str, llm, keep_alive=None) -> None:
-    """Run :func:`summarize_if_due` for ``session_id`` in the background, once at a time."""
+def schedule(app, session_id: str, llm, keep_alive=None, then=None) -> None:
+    """Run :func:`summarize_if_due` for ``session_id`` in the background, once at a time, and
+    ``then`` after it: a fold changes the start of the next prompt."""
     if app is None or llm is None or not session_id:
         return
     existing = _running.get(session_id)
@@ -190,6 +191,11 @@ def schedule(app, session_id: str, llm, keep_alive=None) -> None:
             summarize_if_due(app, session_id, model, num_ctx, keep_alive=keep_alive)
         except Exception as exc:  # noqa: BLE001 - memory upkeep never breaks a chat
             logger.warning(f"Conversation summary for {session_id} failed: {exc}")
+        try:
+            if then is not None:
+                then()
+        except Exception as exc:  # noqa: BLE001 - only the next reply's start is slower
+            logger.debug(f"Read-ahead for {session_id} skipped: {exc}")
         finally:
             _running.pop(session_id, None)
 
