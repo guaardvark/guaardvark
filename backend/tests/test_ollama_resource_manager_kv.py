@@ -16,6 +16,13 @@ GPU16_RESOURCES = {
     "ram_total_mb": 60000.0,
 }
 
+
+@pytest.fixture(autouse=True)
+def _no_reranker(monkeypatch):
+    # Whether the search reranker is installed on this machine decides no test here.
+    monkeypatch.setattr(orm, "_search_room_mb", lambda: 0.0)
+
+
 # An 11.9B Q4_K_M model with 7206 MiB of weights and a very large native context.
 GEMMA4_12B_INFO = {
     "size_mb": 7206.0,
@@ -480,10 +487,6 @@ class _Weakrefable(SimpleNamespace):
 
 
 class TestDecideNumCtx:
-    @pytest.fixture(autouse=True)
-    def _no_reranker(self, monkeypatch):
-        monkeypatch.setattr(orm, "_search_room_mb", lambda: 0.0)
-
     def test_gemma4_12b_reaches_the_ceiling_on_16gb_card(self):
         with patch.object(orm, "get_model_info", return_value=GEMMA4_12B_INFO), \
              patch.object(orm, "get_system_resources", return_value=GPU16_RESOURCES):
