@@ -11,10 +11,9 @@ import {
 } from '@mui/material';
 import { InfoOutlined } from '@mui/icons-material';
 import { listCastLibrary } from '../../api/productionService';
-import { subjectMayHavePreview, trainingStatusLabel } from './CastLibraryView';
+import { subjectMayHavePreview, subjectPreviewUrl, trainingStatusLabel } from './CastLibraryView';
 import { useUiTranslation } from '../../i18n';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
 
 /**
  * CharacterPicker component for selecting trained subjects.
@@ -117,7 +116,7 @@ const CharacterPicker = ({
                 avatar={
                   <Avatar
                     alt={s.name}
-                    src={hasError ? undefined : `${API_BASE}/cast-library/subjects/${s.id}/preview`}
+                    src={hasError ? undefined : subjectPreviewUrl(s)}
                     slotProps={{ img: { onError: () => setImgErrors(prev => ({ ...prev, [s.id]: true })) } }}
                   >
                     {getInitials(s.name)}
@@ -188,7 +187,7 @@ const CharacterPicker = ({
               {!hasError ? (
                 <Box
                   component="img"
-                  src={`${API_BASE}/cast-library/subjects/${s.id}/preview`}
+                  src={subjectPreviewUrl(s)}
                   alt={s.name}
                   onError={() => setImgErrors(prev => ({ ...prev, [s.id]: true }))}
                   sx={{

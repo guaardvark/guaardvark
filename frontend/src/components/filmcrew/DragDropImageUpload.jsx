@@ -2,11 +2,13 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { formatUiError } from "../../utils/uiError";
 import {
   Box, Typography, Chip, IconButton, LinearProgress, Alert,
-  Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Button,
+  Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Button, Tooltip,
 } from "@mui/material";
 import CloudUploadIcon from "@mui/icons-material/CloudUpload";
 import ImageIcon from "@mui/icons-material/Image";
 import CloseIcon from "@mui/icons-material/Close";
+import StarIcon from "@mui/icons-material/Star";
+import StarBorderIcon from "@mui/icons-material/StarBorder";
 import axios from "axios";
 import { useUiTranslation } from "../../i18n";
 
@@ -97,6 +99,9 @@ function ExtraThumb({ src, name, status }) {
  *   Each: { key, src, name, status?: { label, color } }
  * @param {(path: string, index: number) => ({label, color}|null)} [getPathStatus]
  *   Status chip for each existing ref path (trained / training / ref).
+ * @param {number|null} [coverIndex] — index of the ref chosen as the member's cover.
+ * @param {(index: number|null) => void} [onSetCover] — shows a star on each ref
+ *   that makes it the cover; the filled star goes back to the default (null).
  */
 const DragDropImageUpload = React.forwardRef(function DragDropImageUpload(
   {
@@ -107,6 +112,8 @@ const DragDropImageUpload = React.forwardRef(function DragDropImageUpload(
     helperText,
     extraItems = [],
     getPathStatus,
+    coverIndex = null,
+    onSetCover,
   },
   ref,
 ) {
@@ -386,6 +393,25 @@ const DragDropImageUpload = React.forwardRef(function DragDropImageUpload(
                     name={p.split("/").pop()}
                     status={status}
                   />
+                  {subjectId && typeof onSetCover === "function" && (
+                    <Tooltip title={idx === coverIndex ? t("filmCrew.upload.coverOn") : t("filmCrew.upload.coverSet")}>
+                      <IconButton
+                        size="small"
+                        aria-label={idx === coverIndex ? t("filmCrew.upload.coverOn") : t("filmCrew.upload.coverSet")}
+                        aria-pressed={idx === coverIndex}
+                        onClick={(e) => { e.stopPropagation(); onSetCover(idx === coverIndex ? null : idx); }}
+                        sx={{
+                          position: "absolute", top: -8, left: -8,
+                          bgcolor: "background.paper",
+                          "&:hover": { bgcolor: "background.paper" },
+                        }}
+                      >
+                        {idx === coverIndex
+                          ? <StarIcon sx={{ fontSize: 14, color: "warning.main" }} />
+                          : <StarBorderIcon sx={{ fontSize: 14 }} />}
+                      </IconButton>
+                    </Tooltip>
+                  )}
                   {subjectId && (
                     <IconButton
                       size="small"

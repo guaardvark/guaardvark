@@ -42,7 +42,8 @@
     "alreadyTraining": "Already training.",
     "trainFailed": "Failed to start training.",
     "cancelTrainFailed": "Failed to cancel training.",
-    "cancelGenerateFailed": "Failed to cancel generation."
+    "cancelGenerateFailed": "Failed to cancel generation.",
+    "coverFailed": "Could not set the cover."
   },
   "overview": {
     "syncConfirm": "Sync identity from photos rewrites the identity bible, replacing your unsaved edits to it. Continue?",
@@ -129,6 +130,9 @@
     "trainsOn": "Trains on your {{images}} + {{samples}}. On success, approved gens promote to Training Data. Takes hours on a 16GB GPU; runs in the background.",
     "approvedSamples_one": "{{count}} approved sample",
     "approvedSamples_other": "{{count}} approved samples",
+    "coverSet": "Use as cover",
+    "coverClear": "Stop using as cover",
+    "coverChip": "Cover",
     "drawnWithSheetModel": "Drawn with {{model}}, this character's \"Draw sheet with\" model",
     "planTooltip": "Plans the shots of a reference sheet without drawing them. {{button}} draws them.",
     "replanTooltip": "Discards this sheet, approved samples too, and plans a new one. To add shots, use {{button}}.",

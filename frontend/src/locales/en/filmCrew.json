@@ -216,7 +216,9 @@
     "cancel": "Cancel",
     "deleting": "Deleting…",
     "delete": "Delete",
-    "uploading": "Uploading photos… {{percent}}%"
+    "uploading": "Uploading photos… {{percent}}%",
+    "coverSet": "Use as cover",
+    "coverOn": "This is the cover. Click to go back to the first photo."
   },
   "refProcessing": {
     "queued_one": "Waiting to read {{count}} photo",

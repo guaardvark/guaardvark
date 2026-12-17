@@ -120,6 +120,13 @@ export const getCastSubjectDetail = async (id, { includeSamples = false } = {}) 
   return response.data; // { subject, samples? }
 };
 
+// Choose a member's cover: { ref_index } or { sample_id }; {} goes back to the
+// first reference photo. Returns the updated subject.
+export const setSubjectCover = async (id, choice = {}) => {
+  const response = await axios.put(`${API_BASE}/cast-library/subjects/${id}/cover`, choice);
+  return response.data;
+};
+
 export const updateCastSubject = async (id, patch) => {
   const response = await axios.patch(`${API_BASE}/cast-library/subjects/${id}`, patch);
   return response.data;

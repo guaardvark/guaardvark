@@ -3454,6 +3454,10 @@ class Subject(db.Model):
     bible = db.Column(db.Text, nullable=True)
     # Optional LoRA hyperparameters (resolution, rank, steps, learning_rate).
     training_settings_json = db.Column(db.JSON, nullable=True)
+    # The image the member's card and page show: one of its own reference photos
+    # or finished samples (the API refuses anything else). NULL, or a file that
+    # is gone, falls back to the first reference photo.
+    cover_image_path = db.Column(db.String(1024), nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=db.func.now())
     updated_at = db.Column(db.DateTime, nullable=False, default=db.func.now(), onupdate=db.func.now())
 

@@ -42,7 +42,20 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
  * A subject from a source that does not list its references is still tried.
  */
 export const subjectMayHavePreview = (subject) =>
+  Boolean(subject?.cover) ||
   !Array.isArray(subject?.ref_image_paths) || subject.ref_image_paths.length > 0;
+
+/**
+ * The preview URL for a subject. The route serves the chosen cover, else the
+ * first reference image, and is cached for an hour, so the URL changes with
+ * the cover to show a new choice at once.
+ */
+export const subjectPreviewUrl = (subject) => {
+  const base = `${API_BASE}/cast-library/subjects/${subject.id}/preview`;
+  const c = subject?.cover;
+  if (!c) return base;
+  return `${base}?cover=${c.sample_id != null ? `s${c.sample_id}` : `r${c.ref_index}`}`;
+};
 
 // Thumbnail with graceful fallback to the subject's initials when there is no
 // reference image (none listed, or the listed file is gone and the request fails).
@@ -54,7 +67,7 @@ export const SubjectThumb = ({ subject }) => {
                display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
       <Typography variant="h4" sx={{ color: "text.disabled" }}>{initials}</Typography>
       {!failed && subjectMayHavePreview(subject) && (
-        <Box component="img" src={`${API_BASE}/cast-library/subjects/${subject.id}/preview`}
+        <Box component="img" src={subjectPreviewUrl(subject)}
              onError={() => setFailed(true)} alt={subject.name}
              sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
       )}
