@@ -24,7 +24,7 @@ vi.mock("../../api", () => ({
   getProjects: vi.fn(async () => [{ id: 7, name: "Launch", description: "" }]),
   getWebsites: vi.fn(async () => [{ id: 5, url: "https://example.com" }]),
   getTasks: vi.fn(async () => [
-    { id: 11, name: "Write copy", status: "pending", type: "file_generation", created_at: "2026-10-01T00:00:00" },
+    { id: 11, name: "Write copy", status: "waiting", type: "file_generation", created_at: "2026-10-01T00:00:00" },
   ]),
   getAvailableModels: vi.fn(async () => []),
   getWebsite: vi.fn(),
