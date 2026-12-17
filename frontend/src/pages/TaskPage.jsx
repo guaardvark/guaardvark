@@ -1,85 +1,59 @@
 // frontend/src/pages/TaskPage.jsx
-// Jobs: scheduler tasks the person creates, plus media jobs (video, music
-// video, image batch, and a live editor render). Finished batches stay listed.
+// Jobs: every job of every kind in one card, with the night shift over it.
+// Scheduler tasks come from /api/tasks; batches, songs, films, training and
+// the rest come from /api/jobs. Clicking a job opens the settings it ran with.
 
-import { formatUiError } from "../utils/uiError";
-import ActionButton from "../components/settings/ui/ActionButton";
-import ChoiceChips from "../components/settings/ui/ChoiceChips";
-import ConfirmActionDialog from "../components/settings/ui/ConfirmActionDialog";
-import DashboardStrip, { DashboardTile } from "../components/settings/ui/DashboardStrip";
-import SettingsPanel from "../components/settings/ui/SettingsPanel";
-import {
-  Alert,
-  Box,
-  Chip,
-  ListItemIcon,
-  ListItemText,
-  Menu,
-  MenuItem as MuiMenuItem,
-  Alert as MuiAlert,
-  Paper,
-  Snackbar,
-} from "@mui/material";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-
+import { Alert, Box, Chip, MenuItem, Paper, Snackbar, TextField } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
-import PlayArrowIcon from "@mui/icons-material/PlayArrow";
-import CodeIcon from "@mui/icons-material/Code";
-import TableChartIcon from "@mui/icons-material/TableChart";
-import ClearAllIcon from "@mui/icons-material/ClearAll";
 import AssignmentOutlined from "@mui/icons-material/AssignmentOutlined";
-import DescriptionIcon from "@mui/icons-material/Description";
-import {
-  cancelJob,
-  createTask,
-  deleteTask,
-  getProjects,
-  getTasks,
-  updateTask,
-  duplicateTask,
-  getClients,
-  getWebsite,
-} from "../api";
-import { TASK_PARAMS } from "../utils/entityLinks";
-import { processTaskQueue } from "../api/taskService";
-import { useStatus } from "../contexts/StatusContext";
-import { useUnifiedProgress } from "../contexts/UnifiedProgressContext";
-import TaskCard from "../components/cards/TaskCard";
-import TaskActionModal from "../components/modals/TaskActionModal";
-import PageLayout from "../components/layout/PageLayout";
-import EntityContextMenu from "../components/common/EntityContextMenu";
-import useContextMenu from "../hooks/useContextMenu";
-import EmptyState from "../components/common/EmptyState";
-import { ContextualLoader } from "../components/common/LoadingStates";
+import PlayArrowIcon from "@mui/icons-material/PlayArrow";
+import { createTask, deleteTask, getClients, getProjects, getTasks, getWebsite, updateTask } from "../api";
+import { cancelJob, JOB_KINDS_FOR_JOBS_PAGE, listJobs, pauseJob, resumeJob } from "../api/jobsService";
+import { scheduleJob, setNightShiftOrder, WHEN } from "../api/nightShiftService";
+import { processTaskQueue, startTask } from "../api/taskService";
 import { CardWorkspace } from "../components/board";
-import ScheduledJobsCard from "../components/jobs/ScheduledJobsCard";
+import EmptyState from "../components/common/EmptyState";
+import EntityContextMenu from "../components/common/EntityContextMenu";
+import { ContextualLoader } from "../components/common/LoadingStates";
+import ImageJobModal from "../components/jobs/ImageJobModal";
+import { isImageJob } from "../components/jobs/imageJob";
+import JobSettingsModal from "../components/jobs/JobSettingsModal";
+import JobsTable from "../components/jobs/JobsTable";
+import { GROUPS, jobRows, matchesStatus, sortRows } from "../components/jobs/jobRows";
+import { isFormJob, jobSummary } from "../components/jobs/jobSummary";
+import NewJobDialog from "../components/jobs/NewJobDialog";
+import NightShiftStrip from "../components/jobs/NightShiftStrip";
+import { AtTimeDialog, toLocalInput } from "../components/jobs/ScheduleButton";
 import VideoJobModal from "../components/jobs/VideoJobModal";
 import { isVideoJob } from "../components/jobs/videoJob";
-import ImageJobModal from "../components/jobs/ImageJobModal";
-import MediaJobsPanel from "../components/jobs/MediaJobsPanel";
-import { isImageJob } from "../components/jobs/imageJob";
-import { jobKind, jobSummary, kindLabel } from "../components/jobs/jobSummary";
-import { scheduleJob, WHEN } from "../api/nightShiftService";
-import useNightShift, { scheduledCount } from "../hooks/useNightShift";
+import PageLayout from "../components/layout/PageLayout";
+import TaskActionModal from "../components/modals/TaskActionModal";
+import ActionButton from "../components/settings/ui/ActionButton";
+import ConfirmActionDialog from "../components/settings/ui/ConfirmActionDialog";
+import DashboardStrip, { DashboardTile } from "../components/settings/ui/DashboardStrip";
+import { useStatus } from "../contexts/StatusContext";
+import useContextMenu from "../hooks/useContextMenu";
+import useNightShift from "../hooks/useNightShift";
 import { useUiTranslation } from "../i18n";
+import { TASK_PARAMS } from "../utils/entityLinks";
 import { parseServerTime } from "../utils/serverTime";
+import { formatUiError } from "../utils/uiError";
 
-// The status filter chips; the ids stay the ones filtered on.
-// The statuses each filter chip and dashboard tile counts.
-const STATUS_GROUPS = {
-  // Everything that has started or ended: the Scheduled card lists the rest.
-  history: ["pending", "queued", "in-progress", "running", "processing", "paused", "completed", "complete",
-    "failed", "error", "cancelled", "canceled"],
-  scheduled: ["waiting"],
-  active: ["pending", "queued", "in-progress", "running", "processing", "paused"],
-  completed: ["completed", "complete"],
-  failed: ["failed", "error", "cancelled", "canceled"],
-};
+const PER_KIND = 50;
+const PAGE = 60;
+// While something runs the list is re-read often; otherwise now and then, for
+// jobs started from chat or another page.
+const BUSY_POLL_MS = 10000;
+const IDLE_POLL_MS = 60000;
 
-// Removed TaskStatusChip - now handled in TaskCard component
+const STATUS_FILTERS = ["all", "scheduled", "active", "completed", "failed"];
 
-// Removed table-related functions and constants - now using card-based layout
+const isActive = (row) => GROUPS.active.includes(row.status);
+
+const errorText = (err, fallback) =>
+  formatUiError(err?.response?.data?.error) || err?.message || fallback || String(err);
 
 const TaskPage = () => {
   const { t } = useUiTranslation();
@@ -104,131 +78,94 @@ const TaskPage = () => {
     [setSearchParams],
   );
   const { activeModel, isLoadingModel, modelError } = useStatus();
-  useUnifiedProgress();
+  const nightShift = useNightShift();
 
-  // State management
   const [tasks, setTasks] = useState([]);
-  const [availableProjects, setAvailableProjects] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
+  const [jobs, setJobs] = useState([]);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState(null);
-  // The delete waiting for ConfirmActionDialog: { title, description, facts?, confirmLabel, run }.
-  const [pendingConfirm, setPendingConfirm] = useState(null);
-  // Projects or models that could not be loaded: the project filter and the
-  // task form's model list are empty then, so say why.
-  const [lookupErrors, setLookupErrors] = useState({});
-  const noteLookup = (key, err) =>
-    setLookupErrors((prev) => {
-      const next = { ...prev };
-      if (err) next[key] = err;
-      else delete next[key];
-      return next;
-    });
-  const [feedback, setFeedback] = useState({
-    open: false,
-    message: "",
-    severity: "info",
-  });
-  const [queueOrder, setQueueOrder] = useState([]);
+  const [jobsError, setJobsError] = useState(null);
+  const [projects, setProjects] = useState([]);
+  const [projectsError, setProjectsError] = useState(null);
+  const [isSaving, setIsSaving] = useState(false);
   const [isProcessingQueue, setIsProcessingQueue] = useState(false);
+  const [feedback, setFeedback] = useState({ open: false, message: "", severity: "info" });
+  // What waits for ConfirmActionDialog: { title, description, facts?, keeps, confirmLabel, run }.
+  const [pendingConfirm, setPendingConfirm] = useState(null);
 
-  // Task creation state
-  const [showTaskForm, setShowTaskForm] = useState(false);
-  const [editingTask, setEditingTask] = useState(null);
-  const [mediaJob, setMediaJob] = useState(null);
-  const [createDefaults, setCreateDefaults] = useState(null);
-  const [tasksLoaded, setTasksLoaded] = useState(false);
+  const [opened, setOpened] = useState(null); // the row whose settings are open
+  const [newJob, setNewJob] = useState(null); // { type?, defaults? } while New Job is open
+  const [atRow, setAtRow] = useState(null);
+
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [kindFilter, setKindFilter] = useState("all");
+  const [limit, setLimit] = useState(PAGE);
 
   // The linked client and website: undefined while loading, null if not found.
   const [linkedClient, setLinkedClient] = useState(undefined);
   const [linkedWebsite, setLinkedWebsite] = useState(undefined);
 
-  // New Job menu state
-  const [newTaskMenuAnchor, setNewTaskMenuAnchor] = useState(null);
+  const menu = useContextMenu();
 
-  // Filter state
-  const [statusFilter, setStatusFilter] = useState('history');
-  const [typeFilter, setTypeFilter] = useState('all');
+  const say = useCallback((message, severity = "success") => setFeedback({ open: true, message, severity }), []);
 
-  // Right-click menu; fields and dialogs keep the browser's own menu.
-  const pageMenu = useContextMenu();
-  const contextItem = pageMenu.payload;
-  const handleContextMenu = (e, task = null) => pageMenu.open(e, task);
-
-  const nightShift = useNightShift();
-
-  const [mediaJobs, setMediaJobs] = useState([]);
-
-  // Fetch tasks. Only the newest fetch may fill the list: the 10 s poll or a
-  // delayed refresh for the old project filter can answer after the chip was removed.
-  const tasksRequestRef = useRef(0);
+  // Only the newest fetch may fill the list: a poll or a delayed refresh for the
+  // old project filter can answer after the chip was removed.
+  const tasksRequest = useRef(0);
   const fetchTasks = useCallback(async () => {
-    const mine = ++tasksRequestRef.current;
-    const stale = () => mine !== tasksRequestRef.current;
-    setIsLoading(true);
-    setError(null);
+    const mine = ++tasksRequest.current;
+    const stale = () => mine !== tasksRequest.current;
     try {
       const result = await getTasks(projectFilter);
       if (stale()) return;
-      if (result.error) {
-        setError(result.error);
-      } else {
+      if (result.error) setError(formatUiError(result.error));
+      else {
         setTasks(result);
-        // Extract queue order from tasks - include pending and queued tasks
-        const pendingTasks = result
-          .filter((task) => task.status === "pending" || task.status === "queued")
-          .sort(
-            (a, b) =>
-              a.priority - b.priority ||
-              new Date(a.created_at) - new Date(b.created_at)
-          );
-        setQueueOrder(pendingTasks.map((task) => task.id));
+        setError(null);
       }
     } catch (err) {
       if (!stale()) setError(err.message);
     } finally {
-      if (!stale()) {
-        setIsLoading(false);
-        setTasksLoaded(true);
-      }
+      if (!stale()) setLoaded(true);
     }
   }, [projectFilter]);
-  // Delayed refreshes use the filter on screen when they fire.
-  const fetchTasksRef = useRef(fetchTasks);
-  useEffect(() => {
-    fetchTasksRef.current = fetchTasks;
-  }, [fetchTasks]);
-  const refreshSoon = useCallback(() => {
-    setTimeout(() => fetchTasksRef.current(), 1000);
-  }, []);
 
-  // Fetch projects
-  const fetchProjects = useCallback(async () => {
+  const fetchJobs = useCallback(async () => {
     try {
-      const result = await getProjects();
-      if (!result.error) {
-        setAvailableProjects(result);
-        noteLookup("projects", null);
-      } else {
-        noteLookup("projects", t("tasks.lookup.projectsFailed", { error: formatUiError(result.error) }));
-      }
+      const result = await listJobs({ kinds: JOB_KINDS_FOR_JOBS_PAGE, limit: PER_KIND, perKind: true });
+      setJobs(result?.jobs || []);
+      setJobsError(null);
     } catch (err) {
-      console.error("Failed to fetch projects:", err);
-      noteLookup(
-        "projects",
-        t("tasks.lookup.projectsFailed", { error: formatUiError(err) || t("tasks.lookup.requestFailed") }),
-      );
+      setJobsError(errorText(err));
     }
   }, []);
 
-  // Load data on component mount
-  useEffect(() => {
-    fetchProjects();
-  }, [fetchProjects]);
+  const refreshRef = useRef(null);
+  refreshRef.current = () => Promise.all([fetchTasks(), fetchJobs(), nightShift.refresh()]);
+  const refresh = useCallback(() => refreshRef.current(), []);
+  // The scheduler takes a job a moment after it is released.
+  const refreshSoon = useCallback(() => setTimeout(() => refreshRef.current(), 1000), []);
 
   useEffect(() => {
     fetchTasks();
   }, [fetchTasks]);
+  useEffect(() => {
+    fetchJobs();
+  }, [fetchJobs]);
+
+  const fetchProjects = useCallback(async () => {
+    try {
+      const result = await getProjects();
+      if (result.error) throw new Error(formatUiError(result.error));
+      setProjects(result);
+      setProjectsError(null);
+    } catch (err) {
+      setProjectsError(t("tasks.lookup.projectsFailed", { error: formatUiError(err) || t("tasks.lookup.requestFailed") }));
+    }
+  }, [t]);
+  useEffect(() => {
+    fetchProjects();
+  }, [fetchProjects]);
 
   useEffect(() => {
     if (!clientFilter) {
@@ -264,487 +201,247 @@ const TaskPage = () => {
     };
   }, [websiteFilter]);
 
-  // ?new=1: a new task for the linked project, client or website, once their names are known.
+  // ?new=1: a new job for the linked project, client or website, once their names are known.
   useEffect(() => {
     if (!wantsNewTask) return;
     if ((clientFilter && linkedClient === undefined) || (websiteFilter && linkedWebsite === undefined)) return;
-    setEditingTask(null);
-    setCreateDefaults({
-      project_id: projectFilter ? Number(projectFilter) : linkedWebsite?.project?.id ?? undefined,
-      client_id: clientFilter ? Number(clientFilter) : linkedWebsite?.client_id ?? undefined,
-      client_name: linkedClient?.name ?? linkedWebsite?.client?.name ?? undefined,
-      website_id: websiteFilter ? Number(websiteFilter) : undefined,
+    setNewJob({
+      type: "file_generation",
+      defaults: {
+        project_id: projectFilter ? Number(projectFilter) : linkedWebsite?.project?.id ?? undefined,
+        client_id: clientFilter ? Number(clientFilter) : linkedWebsite?.client_id ?? undefined,
+        client_name: linkedClient?.name ?? linkedWebsite?.client?.name ?? undefined,
+        website_id: websiteFilter ? Number(websiteFilter) : undefined,
+      },
     });
-    setShowTaskForm(true);
     dropParams(TASK_PARAMS.create);
   }, [wantsNewTask, clientFilter, websiteFilter, projectFilter, linkedClient, linkedWebsite, dropParams]);
 
-  // ?taskId=: open that task once the list is in.
+  const rows = useMemo(() => sortRows(jobRows(tasks, jobs, t)), [tasks, jobs, t]);
+
+  // ?taskId=: open that job once the list is in.
   useEffect(() => {
-    if (!taskIdParam || !tasksLoaded) return;
-    const task = tasks.find((t) => String(t.id) === String(taskIdParam));
-    if (task) {
-      handleEditTask(task);
-    } else {
-      setFeedback({ open: true, message: t("tasks.notFound", { id: taskIdParam }), severity: "warning" });
-    }
+    if (!taskIdParam || !loaded) return;
+    const row = rows.find((item) => item.id === `task:${taskIdParam}`);
+    if (row) setOpened(row);
+    else say(t("tasks.notFound", { id: taskIdParam }), "warning");
     dropParams(TASK_PARAMS.taskId);
-  }, [taskIdParam, tasksLoaded, tasks, dropParams]);
+  }, [taskIdParam, loaded, rows, dropParams, say, t]);
 
-  // Auto-refresh when tasks are running
+  const busy = rows.some((row) => row.status === "running" || row.status === "queued");
   useEffect(() => {
-    const hasRunningTasks = tasks.some(t =>
-      ['queued', 'in-progress', 'running', 'processing'].includes(t.status?.toLowerCase())
-    );
-    if (!hasRunningTasks) return;
-    const interval = setInterval(() => { fetchTasks(); }, 10000);
-    return () => clearInterval(interval);
-  }, [tasks, fetchTasks]);
+    const timer = setInterval(() => {
+      if (!document.hidden) refreshRef.current();
+    }, busy ? BUSY_POLL_MS : IDLE_POLL_MS);
+    return () => clearInterval(timer);
+  }, [busy]);
 
-  // Process queue
+  // --- what is on screen ---------------------------------------------------
+
+  const linked = Boolean(projectFilter || clientFilter || websiteFilter);
+  const inScope = useMemo(() => rows.filter((row) => {
+    if (!linked) return true;
+    const task = row.task;
+    if (!task) return false;
+    // Older tasks carry only the client's name or the website's URL.
+    if (clientFilter && !(String(task.client_id ?? task.client_info?.id ?? "") === String(clientFilter)
+      || (linkedClient?.name && task.client_name === linkedClient.name))) return false;
+    if (websiteFilter && !(String(task.website_id ?? task.website_info?.id ?? "") === String(websiteFilter)
+      || (linkedWebsite?.url && task.target_website === linkedWebsite.url))) return false;
+    return true;
+  }), [rows, linked, clientFilter, websiteFilter, linkedClient, linkedWebsite]);
+
+  const matching = inScope.filter((row) => matchesStatus(row, statusFilter) && (kindFilter === "all" || row.kind === kindFilter));
+  const shown = matching.slice(0, limit);
+
+  const entityFilterLabel = [
+    projectFilter && t("tasks.filter.project", {
+      name: projects.find((p) => String(p.id) === String(projectFilter))?.name || `#${projectFilter}`,
+    }),
+    clientFilter && t("tasks.filter.client", { name: linkedClient?.name || `#${clientFilter}` }),
+    websiteFilter && t("tasks.filter.website", { url: linkedWebsite?.url || `#${websiteFilter}` }),
+  ].filter(Boolean).join(" · ");
+
+  const countIn = (filter) => inScope.filter((row) => matchesStatus(row, filter)).length;
+  const kindsPresent = [...new Map(inScope.map((row) => [row.kind, row.kindLabel]))]
+    .sort((a, b) => a[1].localeCompare(b[1]));
+
+  const scheduledTotal = countIn("scheduled");
+  const queuedCount = inScope.filter((row) => row.status === "queued").length;
+  const runningCount = inScope.filter((row) => row.status === "running").length;
+  const dayStart = new Date().setHours(0, 0, 0, 0);
+  const endedToday = (status) => inScope.filter((row) => row.status === status && row.time >= dayStart).length;
+  const doneToday = endedToday("completed");
+  const failedToday = endedToday("failed");
+
+  const nightById = useMemo(() => Object.fromEntries(
+    [...(nightShift.status?.waiting || []), ...(nightShift.status?.at || [])].map((row) => [row.id, row])), [nightShift.status]);
+
+  // Waiting for a start nothing has asked for yet; a job with a job_id is already on its way.
+  const unstarted = tasks.filter((task) =>
+    ["pending", "queued"].includes(task.status) && !task.job_id && !task.cron_expression);
+
+  // --- actions ----------------------------------------------------------------
+
+  // Runs a change, then re-reads the list; a refusal is said and the list re-read all the same.
+  const act = async (work, done) => {
+    try {
+      await work();
+      if (done) say(done);
+    } catch (err) {
+      say(errorText(err), "error");
+    }
+    await refresh();
+  };
+
   const processQueue = async () => {
     setIsProcessingQueue(true);
     try {
       await processTaskQueue();
-      setFeedback({
-        open: true,
-        message: t("tasks.queue.started"),
-        severity: "success",
-      });
-      // Refresh tasks to show updated statuses
+      say(t("tasks.queue.started"));
       refreshSoon();
     } catch (err) {
-      setFeedback({
-        open: true,
-        message: t("tasks.queue.failed", { error: err.message }),
-        severity: "error",
-      });
+      say(t("tasks.queue.failed", { error: err.message }), "error");
     } finally {
       setIsProcessingQueue(false);
     }
   };
 
-  // Task form handlers
-  const handleCloseTaskForm = () => {
-    setShowTaskForm(false);
-    setEditingTask(null);
-    setCreateDefaults(null);
-  };
-
-  const handleEditTask = (task) => {
-    // Video and image jobs have their own editors: the general form knows none of their settings.
-    if (isVideoJob(task) || isImageJob(task)) {
-      setMediaJob(task);
-      return;
-    }
-    setCreateDefaults(null);
-    setEditingTask(task);
-    setShowTaskForm(true);
-  };
-
-  const handleTaskCreated = (task) => {
-    // Task created and job started successfully
-    setShowTaskForm(false);
-    setEditingTask(null);
-    setFeedback({
-      open: true,
-      message: task.message || t("tasks.created"),
-      severity: "success",
-    });
-    fetchTasks();
-  };
-
-  const handleTaskSave = async (taskId, taskData) => {
+  const saveTask = async (taskId, data) => {
     setIsSaving(true);
-    let result = null;
     try {
-      if (taskId) {
-        // Update existing task
-        result = await updateTask(taskId, taskData);
-        if (result?.error) {
-          throw new Error(result.error);
-        }
-        setFeedback({
-          open: true,
-          message: t("tasks.updated"),
-          severity: "success",
-        });
-      } else {
-        // Create new task
-        result = await createTask(taskData);
-        if (result?.error) {
-          throw new Error(result.error);
-        }
-        setFeedback({
-          open: true,
-          message: t("tasks.created"),
-          severity: "success",
-        });
-      }
-      fetchTasks();
-      // BUG FIX #2: Always return a valid result object
-      return result || { success: true, id: taskId };
+      const result = taskId ? await updateTask(taskId, data) : await createTask(data);
+      if (result?.error) throw new Error(formatUiError(result.error));
+      say(t(taskId ? "tasks.updated" : "tasks.created"));
+      refresh();
+      return result || { id: taskId };
     } catch (err) {
-      setFeedback({
-        open: true,
-        message: t("tasks.saveFailed", { error: err.message }),
-        severity: "error",
-      });
+      say(t("tasks.saveFailed", { error: err.message }), "error");
       throw err;
     } finally {
       setIsSaving(false);
     }
   };
 
-  const handleTaskDeleted = () => {
-    setShowTaskForm(false);
-    setEditingTask(null);
-    setFeedback({
-      open: true,
-      message: t("tasks.deleted"),
-      severity: "success",
-    });
-    fetchTasks();
-  };
-
-  const handleTaskDuplicated = (result) => {
-    setShowTaskForm(false);
-    setEditingTask(null);
-    setFeedback({
-      open: true,
-      message: t("tasks.duplicatedWithId", { id: result?.data?.new_task_id || result?.new_task_id }),
-      severity: "success",
-    });
-    fetchTasks();
-  };
-
-  const handleQuickTaskAction = (actionId) => {
-    // The three job types the form offers (Text, Code file, CSV file) and
-    // whether "Start when created" begins on.
-    const actionMap = {
-      "csv_generation": { type: "file_generation", name: "CSV Generation", autoStart: true },
-      "code_task": { type: "code_generation", name: "Code Generation", autoStart: false },
-      "text_task": { type: "content_generation", name: "Text job", autoStart: true },
-    };
-
-    const action = actionMap[actionId];
-    if (action) {
-      // Set up the editing task with pre-filled data
-      setCreateDefaults(null);
-      setEditingTask({
-        name: action.name,
-        type: action.type,
-        description: "",
-        auto_start_job: action.autoStart,
-      });
-      setShowTaskForm(true);
-    }
-  };
-
-  // Action handlers for task management
-  const handleDuplicateTask = async (taskId, event) => {
-    // BUG FIX #3: Safely check if event exists and has stopPropagation method
-    if (event && typeof event.stopPropagation === 'function') {
-      event.stopPropagation(); // Prevent row click
-    }
-
+  const runRow = async (row) => {
     try {
-      const result = await duplicateTask(taskId);
-      if (result?.error) {
-        throw new Error(result.error);
+      if (row.status === "waiting") {
+        await scheduleJob(row.task.id, { when: WHEN.NOW });
+      } else {
+        const result = await startTask(row.task.id);
+        if (result?.error) throw new Error(formatUiError(result.error));
       }
-      setFeedback({
-        open: true,
-        message: t("tasks.duplicated"),
-        severity: "success",
-      });
-      fetchTasks(); // Refresh task list
+      say(t("tasks.start.started", { name: row.title }));
     } catch (err) {
-      setFeedback({
-        open: true,
-        message: t("tasks.duplicateFailed", { error: err.message }),
-        severity: "error",
-      });
+      say(t("tasks.start.failed", { error: errorText(err) }), "error");
     }
+    refresh();
+    refreshSoon();
   };
 
-  // Asks with ConfirmActionDialog; deleteTaskConfirmed runs on confirm.
-  const handleDeleteTask = (taskId, taskName, event) => {
-    // BUG FIX #4: Safely check if event exists and has stopPropagation method
-    if (event && typeof event.stopPropagation === 'function') {
-      event.stopPropagation(); // Prevent row click
-    }
-    setPendingConfirm({
-      title: t("tasks.delete.title"),
-      description: t("tasks.delete.description", { name: taskName || t("tasks.delete.thisTask") }),
-      keeps: t("tasks.delete.keeps"),
-      confirmLabel: t("tasks.delete.confirm"),
-      run: () => deleteTaskConfirmed(taskId),
-    });
-  };
+  const canStop = (row) => isActive(row) && (row.task ? Boolean(row.task.job_id) : Boolean(row.job.cancellable));
 
-  const deleteTaskConfirmed = async (taskId) => {
-    try {
-      const result = await deleteTask(taskId);
-      if (result?.error) {
-        throw new Error(result.error);
-      }
-      setFeedback({
-        open: true,
-        message: t("tasks.deleted"),
-        severity: "success",
-      });
-      fetchTasks(); // Refresh task list
-    } catch (err) {
-      setFeedback({
-        open: true,
-        message: t("tasks.deleteFailed", { error: err.message }),
-        severity: "error",
-      });
-    }
-  };
+  const stopRow = (row) => setPendingConfirm({
+    title: t("jobs.row.stopTitle"),
+    description: t("jobs.row.stopDescription", { name: row.title }),
+    keeps: t("jobs.row.stopKeeps"),
+    confirmLabel: t("jobs.row.stop"),
+    run: () => act(async () => {
+      const result = await cancelJob(row.id);
+      if (!result?.cancelled) throw new Error(result?.reason || t("tasks.media.cancelRefused"));
+    }, t("tasks.stop.stopped", { name: row.title })),
+  });
 
-  // The Scheduled card names a job by its row; the task list has the full record.
-  const handleEditScheduled = (row) => {
-    const task = tasks.find((item) => item.id === row.id);
-    if (task) handleEditTask(task);
-  };
+  // Pause keeps a batch and its finished clips; a running one stops after the clip in progress.
+  const pauseRow = (row, paused) => act(async () => {
+    const result = await (paused ? pauseJob(row.id) : resumeJob(row.id));
+    if (!(paused ? result?.paused : result?.resumed)) throw new Error(result?.reason || t("tasks.video.pauseRefused"));
+  }, t(paused ? (row.status === "running" ? "tasks.video.pausing" : "tasks.video.paused") : "tasks.video.resumed"));
 
-  const handleRemoveScheduled = (row) => {
-    setPendingConfirm({
-      title: t("jobs.nightShift.removeTitle"),
-      description: t("jobs.nightShift.removeDescription", { name: row.name }),
-      keeps: t("jobs.nightShift.removeKeeps"),
-      confirmLabel: t("jobs.nightShift.remove"),
-      run: async () => {
-        await deleteTaskConfirmed(row.id);
-        nightShift.refresh();
-      },
-    });
-  };
+  const deleteOne = (row) => act(async () => {
+    const result = await deleteTask(row.task.id);
+    if (result?.error) throw new Error(formatUiError(result.error));
+  }, t("tasks.deleted"));
 
-  const handleStartSingleTask = async (taskId, task) => {
-    if (!taskId || !task) {
-      setFeedback({
-        open: true,
-        message: t("tasks.start.invalid"),
-        severity: "error",
-      });
-      return;
-    }
+  const confirmDelete = (row) => setPendingConfirm(row.status === "waiting" ? {
+    title: t("jobs.nightShift.removeTitle"),
+    description: t("jobs.nightShift.removeDescription", { name: row.title }),
+    keeps: t("jobs.nightShift.removeKeeps"),
+    confirmLabel: t("jobs.nightShift.remove"),
+    run: () => deleteOne(row),
+  } : {
+    title: t("tasks.delete.title"),
+    description: t("tasks.delete.description", { name: row.title }),
+    keeps: t("tasks.delete.keeps"),
+    confirmLabel: t("tasks.delete.confirm"),
+    run: () => deleteOne(row),
+  });
 
-    try {
-      setFeedback({
-        open: true,
-        message: t("tasks.start.starting", { name: task.name || t("tasks.start.unnamed") }),
-        severity: "info",
-      });
-
-      // BUG FIX #5: Better error handling for dynamic import and API call
-      try {
-        if (task.status === "waiting") {
-          // A scheduled job is released the way the Scheduled card's Run now does it.
-          await scheduleJob(taskId, { when: WHEN.NOW });
-        } else {
-          const { startTask } = await import('../api');
-          if (typeof startTask !== 'function') {
-            throw new Error('startTask is not a function');
-          }
-          const result = await startTask(taskId);
-          if (result?.error) {
-            throw new Error(result.error);
-          }
-        }
-      } catch (importError) {
-        console.error('Failed to start task:', importError);
-        throw new Error(t("tasks.start.failed", { error: importError.message }));
-      }
-
-      setFeedback({
-        open: true,
-        message: t("tasks.start.started", { name: task.name || t("tasks.start.unnamed") }),
-        severity: "success",
-      });
-
-      // Refresh tasks to show updated statuses
-      refreshSoon();
-    } catch (err) {
-      setFeedback({
-        open: true,
-        message: t("tasks.start.failed", { error: err.message }),
-        severity: "error",
-      });
-    }
-  };
-
-  const handleStopTask = async (task) => {
-    if (!task?.job_id) {
-      setFeedback({
-        open: true,
-        message: t("tasks.stop.noJob"),
-        severity: "warning",
-      });
-      return;
-    }
-    try {
-      await cancelJob(task.job_id);
-      setFeedback({
-        open: true,
-        message: t("tasks.stop.stopped", { name: task.name || t("tasks.start.unnamed") }),
-        severity: "success",
-      });
-      refreshSoon();
-    } catch (err) {
-      setFeedback({
-        open: true,
-        message: t("tasks.stop.failed", { error: formatUiError(err) || err.message }),
-        severity: "error",
-      });
-    }
-  };
-
-  const handleClearAllTasks = async () => {
-    if (tasks.length === 0) {
-      setFeedback({
-        open: true,
-        message: t("tasks.clear.none"),
-        severity: "info",
-      });
-      return;
-    }
-
-    const facts = [{ label: t("tasks.clear.tasksFact"), value: tasks.length }];
-    if (sortedTasks.length !== tasks.length) {
-      facts.push({ label: t("tasks.clear.onScreen"), value: sortedTasks.length });
-    }
-    setPendingConfirm({
-      title: t("tasks.clear.title"),
-      description: t("tasks.clear.description"),
-      facts,
-      keeps: t("tasks.clear.keeps"),
-      confirmLabel: t("tasks.clear.confirm"),
-      run: clearAllTasksConfirmed,
-    });
-  };
-
-  const clearAllTasksConfirmed = async () => {
-    try {
+  const confirmDeleteAll = () => setPendingConfirm({
+    title: t("tasks.clear.title"),
+    description: t("tasks.clear.description"),
+    facts: [{ label: t("tasks.clear.tasksFact"), value: tasks.length }],
+    keeps: t("tasks.clear.keeps"),
+    confirmLabel: t("tasks.clear.confirm"),
+    run: () => act(async () => {
       setIsSaving(true);
-      setFeedback({
-        open: true,
-        message: t("tasks.clear.clearing"),
-        severity: "info",
-      });
+      try {
+        const results = await Promise.all(tasks.map((task) => deleteTask(task.id)));
+        const refused = results.find((result) => result?.error);
+        if (refused) throw new Error(t("tasks.clear.failed", { error: formatUiError(refused.error) }));
+      } finally {
+        setIsSaving(false);
+      }
+    }, t("tasks.clear.done", { count: tasks.length })),
+  });
 
-      // Delete all tasks
-      const deletePromises = tasks.map(task => deleteTask(task.id));
-      await Promise.all(deletePromises);
-
-      setFeedback({
-        open: true,
-        message: t("tasks.clear.done", { count: tasks.length }),
-        severity: "success",
-      });
-      
-      // Refresh tasks to show empty state
-      fetchTasks();
-    } catch (err) {
-      setFeedback({
-        open: true,
-        message: t("tasks.clear.failed", { error: err.message }),
-        severity: "error",
-      });
-    } finally {
-      setIsSaving(false);
-    }
+  const menuFor = (row) => {
+    const { task, job } = row;
+    const waiting = row.status === "waiting";
+    const timed = waiting && !task.cron_expression;
+    const pausable = job?.metadata?.pausable;
+    const resumable = job?.metadata?.resumable;
+    return [
+      {
+        label: t(waiting ? "tasks.menu.edit" : isActive(row) ? "jobs.row.settings" : "jobs.row.again"),
+        onClick: () => setOpened(row),
+      },
+      timed && { label: t("jobs.nightShift.runNow"), onClick: () => runRow(row), dividerBefore: true },
+      task && row.status === "queued" && !task.job_id && { label: t("tasks.menu.start"), onClick: () => runRow(row) },
+      timed && task.schedule_type !== WHEN.NIGHT_SHIFT && {
+        label: t("jobs.nightShift.add"), onClick: () => act(() => scheduleJob(task.id, { when: WHEN.NIGHT_SHIFT })),
+      },
+      timed && { label: t("jobs.nightShift.atMenu"), onClick: () => setAtRow(row) },
+      timed && [WHEN.NIGHT_SHIFT, WHEN.AT].includes(task.schedule_type) && {
+        label: t("jobs.row.hold"), onClick: () => act(() => scheduleJob(task.id, { when: WHEN.HOLD })),
+      },
+      pausable && { label: t("tasks.video.pause"), onClick: () => pauseRow(row, true) },
+      resumable && {
+        label: t(job.metadata.pause_requested ? "tasks.video.keepGoing" : "tasks.video.resume"),
+        onClick: () => pauseRow(row, false),
+      },
+      canStop(row) && { label: t("jobs.row.stop"), onClick: () => stopRow(row), dividerBefore: true },
+      task && !isActive(row) && {
+        label: t(waiting ? "jobs.nightShift.remove" : "common.delete"),
+        onClick: () => confirmDelete(row),
+        dividerBefore: true,
+        color: "error.main",
+      },
+    ];
   };
 
-  const handleCloseFeedback = (event, reason) => {
-    if (reason === "clickaway") return;
-    setFeedback((prev) => ({ ...prev, open: false }));
-  };
-
-  // Sort and filter tasks for card view
-  const sortedTasks = useMemo(() => {
-    let filtered = [...tasks];
-
-    // Status filter
-    filtered = filtered.filter((task) => STATUS_GROUPS[statusFilter]?.includes(task.status?.toLowerCase()));
-
-    // Kind filter
-    if (typeFilter !== 'all') {
-      filtered = filtered.filter((task) => jobKind(task) === typeFilter);
-    }
-
-    // Client / website from a link. Older tasks carry only the name or URL.
-    if (clientFilter) {
-      filtered = filtered.filter((t) =>
-        String(t.client_id ?? t.client_info?.id ?? "") === String(clientFilter) ||
-        (linkedClient?.name && t.client_name === linkedClient.name));
-    }
-    if (websiteFilter) {
-      filtered = filtered.filter((t) =>
-        String(t.website_id ?? t.website_info?.id ?? "") === String(websiteFilter) ||
-        (linkedWebsite?.url && t.target_website === linkedWebsite.url));
-    }
-
-    // What is running comes first, then the night's line in its order, then the newest.
-    const group = (task) => {
-      const status = task.status?.toLowerCase();
-      return STATUS_GROUPS.active.includes(status) ? 0 : status === "waiting" ? 1 : 2;
-    };
-    return filtered.sort((a, b) =>
-      group(a) - group(b)
-      || (group(a) === 1 ? (a.queue_rank ?? Infinity) - (b.queue_rank ?? Infinity) : 0)
-      || new Date(b.last_run_at || b.created_at) - new Date(a.last_run_at || a.created_at));
-  }, [tasks, statusFilter, typeFilter, clientFilter, websiteFilter, linkedClient, linkedWebsite]);
-
-  const entityFilterLabel = [
-    projectFilter &&
-      t("tasks.filter.project", {
-        name: availableProjects.find((p) => String(p.id) === String(projectFilter))?.name || `#${projectFilter}`,
-      }),
-    clientFilter && t("tasks.filter.client", { name: linkedClient?.name || `#${clientFilter}` }),
-    websiteFilter && t("tasks.filter.website", { url: linkedWebsite?.url || `#${websiteFilter}` }),
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
-  const statusOf = (task) => task.status?.toLowerCase();
-  const countIn = (group) => tasks.filter((task) => STATUS_GROUPS[group].includes(statusOf(task))).length;
-  const queuedCount = tasks.filter((task) => ["pending", "queued"].includes(statusOf(task))).length;
-  // Media jobs (video and image batches, music videos, renders) are not Task rows;
-  // count the running ones a task is not already following. The Media jobs card loads them.
-  const followedBatches = new Set(tasks
-    .map((task) => task.handler_config?.handoff?.batch_id)
-    .filter(Boolean)
-    .map(String));
-  const runningMediaCount = mediaJobs.filter((job) =>
-    job.status === "running" && !followedBatches.has(String(job.native_id))).length;
-  const runningCount = countIn("active") - queuedCount + runningMediaCount;
-  // tasks.updated_at is UTC; the backend sends it with its offset.
-  const dayStart = new Date().setHours(0, 0, 0, 0);
-  const endedToday = (group) => tasks.filter((task) =>
-    STATUS_GROUPS[group].includes(statusOf(task))
-    && parseServerTime(task.updated_at, "utc")?.getTime() >= dayStart).length;
-  const doneToday = endedToday("completed");
-  const failedToday = tasks.filter((task) =>
-    ["failed", "error"].includes(statusOf(task))
-    && parseServerTime(task.updated_at, "utc")?.getTime() >= dayStart).length;
-  const scheduledTotal = scheduledCount(nightShift.status);
-  const statusOptions = ["history", "scheduled", "active", "completed", "failed"].map((value) => ({
-    value,
-    label: `${t(`jobs.page.filter.${value}`)} ${countIn(value) + (value === "active" ? runningMediaCount : 0)}`,
-  }));
-  // One chip per kind of job that is in the list.
-  const kindsPresent = [...new Set(tasks.map(jobKind))];
-  const typeOptions = [
-    { value: "all", label: t("jobs.page.allKinds") },
-    ...kindsPresent
-      .map((kind) => ({ value: kind, label: kindLabel(kind, t) }))
-      .sort((a, b) => a.label.localeCompare(b.label)),
-  ];
-  const taskById = new Map(tasks.map((task) => [task.id, task]));
+  const closeOpened = () => setOpened(null);
+  const openedTask = opened?.task || null;
+  const editor = !opened ? null
+    : openedTask && isVideoJob(openedTask) ? "video"
+      : openedTask && isImageJob(openedTask) ? "image"
+        : openedTask && isFormJob(openedTask) ? "form" : "settings";
+  const removeOpened = openedTask ? () => {
+    const row = opened;
+    closeOpened();
+    confirmDelete(row);
+  } : undefined;
+  const taskModalProps = { onSave: saveTask, isSaving, onTaskCreated: refreshSoon };
 
   return (
     <PageLayout
@@ -752,77 +449,48 @@ const TaskPage = () => {
       variant="standard"
       actions={
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-          {queueOrder.length > 0 && (
-            <ActionButton startIcon={<PlayArrowIcon />} onClick={processQueue} loading={isProcessingQueue} disabled={isLoading}>
-              {t("tasks.runQueue", { count: queueOrder.length })}
+          {unstarted.length > 0 && (
+            <ActionButton startIcon={<PlayArrowIcon />} onClick={processQueue} loading={isProcessingQueue}>
+              {t("tasks.runQueue", { count: unstarted.length })}
             </ActionButton>
           )}
-          <ActionButton
-            startIcon={<AddIcon />}
-            onClick={(e) => setNewTaskMenuAnchor(e.currentTarget)}
-            disabled={isLoading || isSaving}
-          >
+          <ActionButton startIcon={<AddIcon />} onClick={() => setNewJob({})} disabled={isSaving} data-testid="new-job">
             {t("tasks.newJob")}
           </ActionButton>
-          <Menu
-            anchorEl={newTaskMenuAnchor}
-            open={Boolean(newTaskMenuAnchor)}
-            onClose={() => setNewTaskMenuAnchor(null)}
-          >
-            <MuiMenuItem onClick={() => { setNewTaskMenuAnchor(null); handleQuickTaskAction("text_task"); }}>
-              <ListItemIcon><DescriptionIcon fontSize="small" /></ListItemIcon>
-              <ListItemText>{t("tasks.newMenu.text")}</ListItemText>
-            </MuiMenuItem>
-            <MuiMenuItem onClick={() => { setNewTaskMenuAnchor(null); handleQuickTaskAction("code_task"); }}>
-              <ListItemIcon><CodeIcon fontSize="small" /></ListItemIcon>
-              <ListItemText>{t("tasks.newMenu.code")}</ListItemText>
-            </MuiMenuItem>
-            <MuiMenuItem onClick={() => { setNewTaskMenuAnchor(null); handleQuickTaskAction("csv_generation"); }}>
-              <ListItemIcon><TableChartIcon fontSize="small" /></ListItemIcon>
-              <ListItemText>{t("tasks.newMenu.csv")}</ListItemText>
-            </MuiMenuItem>
-          </Menu>
         </Box>
       }
       modelStatus
       activeModel={isLoadingModel ? t("common.loading") : modelError ? t("common.error") : activeModel}
     >
       <Box
-        onContextMenu={(e) => handleContextMenu(e, null)}
-        sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}
+        onContextMenu={(e) => menu.open(e, null)}
+        sx={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}
       >
         <Snackbar
           open={feedback.open}
           autoHideDuration={4000}
-          onClose={handleCloseFeedback}
+          onClose={(_event, reason) => reason !== "clickaway" && setFeedback((prev) => ({ ...prev, open: false }))}
           anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
         >
-          <MuiAlert
-            onClose={handleCloseFeedback}
-            severity={feedback.severity || "info"}
-            sx={{ width: "100%" }}
+          <Alert
+            onClose={() => setFeedback((prev) => ({ ...prev, open: false }))}
+            severity={feedback.severity}
             variant="filled"
+            sx={{ width: "100%" }}
           >
             {feedback.message}
-          </MuiAlert>
+          </Alert>
         </Snackbar>
 
-        {error && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {error}
-          </Alert>
-        )}
-        {Object.keys(lookupErrors).length > 0 && (
+        {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+        {jobsError && <Alert severity="error" sx={{ mb: 2 }}>{t("jobs.page.partFailed", { error: jobsError })}</Alert>}
+        {projectsError && (
           <Alert
             severity="warning"
             sx={{ mb: 2 }}
-            action={
-              <ActionButton kind="link" onClick={() => fetchProjects()}>
-                {t("common.retry")}
-              </ActionButton>
-            }
+            action={<ActionButton kind="link" onClick={fetchProjects}>{t("common.retry")}</ActionButton>}
           >
-            {Object.values(lookupErrors).join(". ")}.
+            {projectsError}.
           </Alert>
         )}
 
@@ -841,34 +509,39 @@ const TaskPage = () => {
           onClose={() => setPendingConfirm(null)}
         />
 
-        {[["video", VideoJobModal, isVideoJob], ["image", ImageJobModal, isImageJob]].map(([kind, Editor, fits]) => (
-          <Editor
-            key={kind}
-            open={Boolean(mediaJob) && fits(mediaJob)}
-            task={mediaJob && fits(mediaJob) ? mediaJob : null}
-            onClose={() => setMediaJob(null)}
-            onSaved={() => {
-              fetchTasks();
-              nightShift.refresh();
-            }}
-            onRemove={(task) => {
-              setMediaJob(null);
-              handleRemoveScheduled(task);
-            }}
-          />
-        ))}
-
-        {/* Enhanced Task Action Modal */}
-        <TaskActionModal
-          open={showTaskForm}
-          onClose={handleCloseTaskForm}
-          taskData={editingTask}
-          defaults={editingTask ? null : createDefaults}
-          onSave={handleTaskSave}
-          isSaving={isSaving}
-          onTaskCreated={handleTaskCreated}
-          onTaskDeleted={handleTaskDeleted}
-          onTaskDuplicated={handleTaskDuplicated}
+        {editor === "video" && (
+          <VideoJobModal open task={openedTask} onClose={closeOpened} onSaved={refresh} onRemove={removeOpened} />
+        )}
+        {editor === "image" && (
+          <ImageJobModal open task={openedTask} onClose={closeOpened} onSaved={refresh} onRemove={removeOpened} />
+        )}
+        {editor === "settings" && (
+          <JobSettingsModal row={opened} onClose={closeOpened} onSaved={refresh} onRemove={removeOpened} />
+        )}
+        {editor === "form" && (
+          <TaskActionModal open taskData={openedTask} onClose={closeOpened} {...taskModalProps} />
+        )}
+        <NewJobDialog
+          open={Boolean(newJob)}
+          initialType={newJob?.type}
+          defaults={newJob?.defaults}
+          onClose={() => setNewJob(null)}
+          onSaved={() => {
+            say(t("tasks.created"));
+            refresh();
+            refreshSoon();
+          }}
+          taskModalProps={taskModalProps}
+        />
+        <AtTimeDialog
+          open={Boolean(atRow)}
+          initial={atRow?.task?.due_date ? toLocalInput(parseServerTime(atRow.task.due_date, "utc")) : undefined}
+          onClose={() => setAtRow(null)}
+          onPick={(at) => {
+            const row = atRow;
+            setAtRow(null);
+            act(() => scheduleJob(row.task.id, { when: WHEN.AT, at }));
+          }}
         />
 
         <DashboardStrip>
@@ -905,184 +578,119 @@ const TaskPage = () => {
           />
         </DashboardStrip>
 
-        {/* The job list and the video batches are cards on the shared board. */}
         <CardWorkspace
           boardKey="jobs"
-          version={3}
-          presets={[
-            {
-              id: "queue",
-              label: t("jobs.page.layouts.queue"),
-              layout: {
-                scheduled: { x: 0, y: 0, w: 80, h: 70 },
-                video: { x: 0, y: 70, w: 80, h: 30 },
-                jobs: { x: 80, y: 0, w: 95, h: 100 },
-              },
-            },
-            {
-              id: "wide",
-              label: t("jobs.page.layouts.wide"),
-              layout: {
-                scheduled: { x: 0, y: 0, w: 175, h: 50 },
-                jobs: { x: 0, y: 50, w: 115, h: 90 },
-                video: { x: 115, y: 50, w: 60, h: 90 },
-              },
-            },
-          ]}
-          cards={[
-            {
-              id: "jobs",
-              title: t("tasks.title"),
-              layout: { x: 80, y: 0, w: 95, h: 100 },
-              body: (
-                <Box sx={{ p: 1.5 }}>
-        <Box sx={{ display: "flex", gap: 1, mb: 2, flexWrap: "wrap", alignItems: "center" }}>
-          {entityFilterLabel && (
-            <Chip
-              label={entityFilterLabel}
-              size="small"
-              color="primary"
-              onDelete={() => dropParams(TASK_PARAMS.project, TASK_PARAMS.client, TASK_PARAMS.website)}
-            />
-          )}
-          <Box data-native-contextmenu data-testid="task-status-filter">
-            <ChoiceChips
-              ariaLabel={t("tasks.filter.status")}
-              options={statusOptions}
-              value={statusFilter}
-              onChange={setStatusFilter}
-            />
-          </Box>
-          <Box data-native-contextmenu data-testid="task-type-filter">
-            <ChoiceChips
-              ariaLabel={t("tasks.typeFilter.label")}
-              options={typeOptions}
-              value={typeFilter}
-              onChange={setTypeFilter}
-            />
-          </Box>
-        </Box>
-
-        {/* Tasks Display */}
-        {isLoading ? (
-          <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", py: 6 }}>
-            <ContextualLoader loading message={t("tasks.loading")} showProgress={false} inline />
-          </Box>
-        ) : sortedTasks.length === 0 ? (
-          <Paper sx={{ p: 4, textAlign: "center", borderRadius: 3 }}>
-            <EmptyState
-              icon={<AssignmentOutlined />}
-              title={tasks.length === 0 ? t("tasks.emptyTitle") : t("tasks.emptyFilteredTitle")}
-              description={tasks.length === 0 ? t("tasks.emptyDescription") : t("tasks.emptyFilteredDescription")}
-            />
-            {tasks.length > 0 && (
-              <Box sx={{ mt: 2 }}>
-                <ActionButton onClick={() => { setStatusFilter("history"); setTypeFilter("all"); }}>
-                  {t("tasks.clearFilters")}
-                </ActionButton>
-              </Box>
-            )}
-          </Paper>
-        ) : (
-          <>
-            {/* Task Cards Grid */}
-            <Box
-              sx={{
-                display: "grid",
-                // Sized by the card it sits in, not by the window.
-                gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))",
-                gap: 1.25,
-                mb: 2,
-              }}
-            >
-              {sortedTasks.map((task) => (
-                <div key={task.id} onContextMenu={(e) => handleContextMenu(e, task)}>
-                  <TaskCard
-                    task={task}
-                    onEdit={handleEditTask}
-                    onStartJob={handleStartSingleTask}
-                    onStopJob={handleStopTask}
-                  />
-                </div>
-              ))}
-            </Box>
-          </>
-        )}
-
-        {tasks.length > 0 && !isLoading && (
-          <Box sx={{ mt: 2 }}>
-            <SettingsPanel
-              danger
-              title={t("tasks.clear.title")}
-              description={t("tasks.clear.description")}
-            >
-              <Box>
-                <ActionButton
-                  kind="destructive"
-                  startIcon={<ClearAllIcon />}
-                  onClick={handleClearAllTasks}
-                  disabled={isSaving}
-                >
-                  {t("tasks.clearAll")}
-                </ActionButton>
-              </Box>
-            </SettingsPanel>
-          </Box>
-        )}
-                </Box>
-              ),
-            },
-            {
-              id: "scheduled",
-              title: t("jobs.nightShift.cardTitle"),
-              layout: { x: 0, y: 0, w: 80, h: 70 },
-              body: (
-                <ScheduledJobsCard
+          version={4}
+          cards={[{
+            id: "jobs",
+            title: t("tasks.title"),
+            layout: { x: 0, y: 0, w: 175, h: 100 },
+            body: (
+              <Box sx={{ p: 1.5 }}>
+                <NightShiftStrip
                   status={nightShift.status}
                   error={nightShift.error}
-                  refresh={nightShift.refresh}
-                  onEdit={handleEditScheduled}
-                  canEdit={(row) => isVideoJob(taskById.get(row.id)) || isImageJob(taskById.get(row.id))}
-                  describe={(row) => (taskById.has(row.id) ? jobSummary(taskById.get(row.id), t) : null)}
-                  onRemove={handleRemoveScheduled}
-                  onChanged={fetchTasks}
+                  act={act}
+                  titleOf={(job) => {
+                    const task = tasks.find((item) => item.id === job.id);
+                    return task ? jobSummary(task, t).title : null;
+                  }}
                 />
-              ),
-            },
-            {
-              id: "video",
-              title: t("tasks.media.title"),
-              layout: { x: 0, y: 70, w: 80, h: 30 },
-              body: <MediaJobsPanel embedded onJobsChange={setMediaJobs} />,
-            },
-          ]}
-        />
+                <Box sx={{ display: "flex", gap: 1, mb: 1, flexWrap: "wrap", alignItems: "center" }}>
+                  <TextField
+                    select
+                    size="small"
+                    label={t("tasks.filter.status")}
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    data-testid="job-status-filter"
+                    sx={{ minWidth: 170 }}
+                  >
+                    {STATUS_FILTERS.map((value) => (
+                      <MenuItem key={value} value={value}>{`${t(`jobs.page.filter.${value}`)} (${countIn(value)})`}</MenuItem>
+                    ))}
+                  </TextField>
+                  <TextField
+                    select
+                    size="small"
+                    label={t("tasks.typeFilter.label")}
+                    value={kindsPresent.some(([kind]) => kind === kindFilter) ? kindFilter : "all"}
+                    onChange={(e) => setKindFilter(e.target.value)}
+                    data-testid="job-type-filter"
+                    sx={{ minWidth: 170 }}
+                  >
+                    <MenuItem value="all">{t("jobs.page.allKinds")}</MenuItem>
+                    {kindsPresent.map(([kind, label]) => <MenuItem key={kind} value={kind}>{label}</MenuItem>)}
+                  </TextField>
+                  {entityFilterLabel && (
+                    <Chip
+                      label={entityFilterLabel}
+                      size="small"
+                      color="primary"
+                      onDelete={() => dropParams(TASK_PARAMS.project, TASK_PARAMS.client, TASK_PARAMS.website)}
+                    />
+                  )}
+                </Box>
 
+                {!loaded ? (
+                  <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
+                    <ContextualLoader loading message={t("tasks.loading")} showProgress={false} inline />
+                  </Box>
+                ) : matching.length === 0 ? (
+                  <Paper sx={{ p: 4, textAlign: "center", borderRadius: 3 }}>
+                    <EmptyState
+                      icon={<AssignmentOutlined />}
+                      title={inScope.length === 0 ? t("tasks.emptyTitle") : t("tasks.emptyFilteredTitle")}
+                      description={inScope.length === 0 ? t("tasks.emptyDescription") : t("tasks.emptyFilteredDescription")}
+                    />
+                    {inScope.length > 0 && (
+                      <Box sx={{ mt: 2 }}>
+                        <ActionButton onClick={() => { setStatusFilter("all"); setKindFilter("all"); }}>
+                          {t("tasks.clearFilters")}
+                        </ActionButton>
+                      </Box>
+                    )}
+                  </Paper>
+                ) : (
+                  <JobsTable
+                    rows={shown}
+                    night={nightById}
+                    onOpen={setOpened}
+                    onRun={runRow}
+                    onStop={stopRow}
+                    onMenu={menu.open}
+                    onReorder={(ids) => act(() => setNightShiftOrder(ids))}
+                    canStop={canStop}
+                  />
+                )}
+
+                {loaded && (matching.length > shown.length || tasks.length > 0) && (
+                  <Box sx={{ display: "flex", justifyContent: "space-between", mt: 1.5 }}>
+                    {matching.length > shown.length ? (
+                      <ActionButton onClick={() => setLimit((n) => n + PAGE)}>
+                        {t("jobs.page.showMore", { count: matching.length - shown.length })}
+                      </ActionButton>
+                    ) : <span />}
+                    {tasks.length > 0 && (
+                      <ActionButton kind="link" onClick={confirmDeleteAll} disabled={isSaving}>
+                        {t("tasks.clear.title")}
+                      </ActionButton>
+                    )}
+                  </Box>
+                )}
+              </Box>
+            ),
+          }]}
+        />
       </Box>
 
-        <EntityContextMenu
-          anchorPosition={pageMenu.anchorPosition}
-          onClose={pageMenu.close}
-          actions={contextItem ? [
-            {
-              label: t("tasks.menu.start"),
-              onClick: () => handleStartSingleTask(contextItem.id, contextItem),
-              disabled: ['in-progress', 'running', 'processing', 'completed', 'complete', 'queued'].includes(contextItem.status?.toLowerCase()),
-            },
-            {
-              label: t("tasks.menu.cancel"),
-              onClick: () => handleStopTask(contextItem),
-              disabled: !['in-progress', 'running', 'processing', 'queued'].includes(contextItem.status?.toLowerCase()) || !contextItem.job_id,
-            },
-            { label: t("tasks.menu.edit"), onClick: () => handleEditTask(contextItem), dividerBefore: true },
-            { label: t("tasks.menu.duplicate"), onClick: () => handleDuplicateTask(contextItem.id) },
-            { label: t("common.delete"), onClick: () => handleDeleteTask(contextItem.id, contextItem.name), dividerBefore: true, color: 'error.main' },
-          ] : [
-            { label: t("tasks.menu.newText"), icon: <DescriptionIcon fontSize="small" />, onClick: () => handleQuickTaskAction("text_task") },
-            { label: t("tasks.menu.newCode"), icon: <CodeIcon fontSize="small" />, onClick: () => handleQuickTaskAction("code_task") },
-            { label: t("tasks.menu.newCsv"), icon: <TableChartIcon fontSize="small" />, onClick: () => handleQuickTaskAction("csv_generation") },
-          ]}
-        />
+      <EntityContextMenu
+        anchorPosition={menu.anchorPosition}
+        onClose={menu.close}
+        actions={menu.payload ? menuFor(menu.payload) : [
+          { label: t("tasks.newJob"), icon: <AddIcon fontSize="small" />, onClick: () => setNewJob({}) },
+        ]}
+      />
     </PageLayout>
   );
 };

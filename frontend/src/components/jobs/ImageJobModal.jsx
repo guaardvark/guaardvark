@@ -29,7 +29,7 @@ const getJson = async (path) => {
   return body?.data ?? body;
 };
 
-const ImageJobModal = ({ open, task, onClose, onSaved, onRemove }) => {
+const ImageJobModal = ({ open, task, onClose, onSaved, onRemove, onPromptChange, header, footer }) => {
   const { t } = useUiTranslation();
   const job = useMemo(() => (task ? readImageJob(task) : null), [task]);
   const [catalog, setCatalog] = useState(null); // { models, auto_model }
@@ -127,6 +127,9 @@ const ImageJobModal = ({ open, task, onClose, onSaved, onRemove }) => {
       onClose={onClose}
       onSaved={onSaved}
       onRemove={onRemove}
+      countable
+      header={header}
+      footer={footer}
     >
       {({ readOnly }) => (
         <>
@@ -138,7 +141,10 @@ const ImageJobModal = ({ open, task, onClose, onSaved, onRemove }) => {
             size="small"
             label={job.kind === "batch" ? t("jobs.jobEditor.prompts") : t("jobs.jobEditor.prompt")}
             value={fields.prompts}
-            onChange={(e) => set({ prompts: e.target.value })}
+            onChange={(e) => {
+                set({ prompts: e.target.value });
+                onPromptChange?.(e.target.value);
+              }}
             slotProps={{ input: { readOnly: readOnly || !promptsEditable(job) }, htmlInput: { "data-testid": "image-job-prompt" } }}
             sx={fieldSx}
           />
@@ -254,6 +260,10 @@ ImageJobModal.propTypes = {
   onClose: PropTypes.func.isRequired,
   onSaved: PropTypes.func,
   onRemove: PropTypes.func,
+  // New Job: what to make and the links around it, and the prompt as it is typed.
+  onPromptChange: PropTypes.func,
+  header: PropTypes.node,
+  footer: PropTypes.node,
 };
 
 export default ImageJobModal;

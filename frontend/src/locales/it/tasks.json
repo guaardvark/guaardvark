@@ -109,8 +109,8 @@
   },
   "clear": {
     "none": "Nessun lavoro da eliminare",
-    "title": "Elimina tutti i lavori",
-    "description": "Ogni lavoro viene eliminato, compresi quelli nascosti da un filtro.",
+    "title": "Elimina tutti i Lavori del pianificatore",
+    "description": "Ogni Lavoro creato con Nuovo Lavoro, i pulsanti di pianificazione o la chat viene eliminato, inclusi quelli nascosti da un filtro. Batch, canzoni e film creati nelle loro pagine dedicate rimangono.",
     "keeps": "file di output già scritti",
     "tasksFact": "Lavori",
     "onScreen": "Sullo schermo",

@@ -34,6 +34,9 @@ WAITING = "waiting"
 NIGHT_SHIFT = "night_shift"
 AT = "at"
 SCHEDULED_TYPES = (NIGHT_SHIFT, AT)
+# The other choices for a job being saved: start it, or keep it with no time.
+NOW = "now"
+HOLD = "hold"
 
 WINDOW_KEY = "night_shift_window"
 PAUSED_KEY = "night_shift_paused"
@@ -449,14 +452,15 @@ def create_handoff_job(task_type: str, name: str, request_body: dict, variant: O
                        path: Optional[dict] = None) -> dict:
     """Save a job as a held row: the body its page would have sent now is
     sent when the job is released. ``path`` fills the ``{name}`` parts of the
-    kind's start route (the Cast member a training run is for). ``at`` is
-    naive UTC."""
+    kind's start route (the Cast member a training run is for). ``when`` is a
+    scheduled type, ``now`` to start it at once or ``hold`` to keep it with no
+    time. ``at`` is naive UTC."""
     from backend.services import job_handoff
 
     request_body = request_body if request_body is not None else {}
     variant, path = job_handoff.check_request(task_type, request_body, variant, path)
-    if when not in SCHEDULED_TYPES:
-        raise ValueError(f"when must be one of {SCHEDULED_TYPES}")
+    if when not in (*SCHEDULED_TYPES, NOW, HOLD):
+        raise ValueError(f"when must be one of {(*SCHEDULED_TYPES, NOW, HOLD)}")
     if when == AT and at is None:
         raise ValueError("a time is required")
     config: dict = {"request": request_body, "variant": variant}
@@ -480,36 +484,54 @@ def create_handoff_job(task_type: str, name: str, request_body: dict, variant: O
         s.commit()
     finally:
         s.close()
+    # The row is saved waiting with no time, which is what a held job is.
+    if when == HOLD:
+        return {"task_id": int(task_id), "when": when, "queue_rank": None}
+    if when == NOW:
+        if not release(int(task_id)):
+            raise ValueError(f"job {task_id} was saved on hold because it could not be started; see the backend log")
+        return {"task_id": int(task_id), "when": when, "queue_rank": None}
     return schedule(int(task_id), when, at)
 
 
 def schedule_tool_call(tool: str, arguments: dict, name: str, when: str,
-                       at: Optional[datetime.datetime] = None, by_person: bool = False) -> dict:
+                       at: Optional[datetime.datetime] = None, by_person: bool = False,
+                       new_file: bool = False) -> dict:
     """Save a chat tool call to run later. Refuses a tool that is not on the
     schedulable list, and one that needs a person's approval each time unless
-    a person is the one scheduling it (``by_person``: the Jobs page)."""
-    from backend.services import schedulable
+    a person is the one scheduling it (``by_person``: the Jobs page).
+    ``new_file`` numbers the file it writes instead of replacing one."""
+    from backend.services import output_names, schedulable
 
     if tool not in schedulable.SCHEDULABLE_TOOLS:
         raise ValueError(f"{tool!r} cannot be scheduled; the tools that can: "
                          f"{', '.join(sorted(schedulable.SCHEDULABLE_TOOLS))}")
     if tool in schedulable.PERSON_ONLY_TOOLS and not by_person:
         raise ValueError(f"{tool} needs your approval when it runs, so it cannot be scheduled from chat or an MCP client. "
-                         "Schedule it yourself: Jobs page, Scheduled card, Schedule a job.")
+                         "Schedule it yourself: Jobs page, New Job.")
+    if new_file:
+        s = _session()
+        try:
+            arguments = output_names.for_tool(s, tool, arguments)
+        finally:
+            s.close()
     schedulable.check_arguments(tool, arguments)
     return create_handoff_job("tool_call", name or schedulable.tool_job_name(tool, arguments),
                               schedulable.tool_request(tool, arguments), None, when, at)
 
 
 def schedule_feature(feature: str, prompt: str, when: str, at: Optional[datetime.datetime] = None,
-                     options: Optional[dict] = None, by_person: bool = False) -> dict:
-    """Schedule a feature from one prompt (backend/services/schedulable.py)."""
+                     options: Optional[dict] = None, by_person: bool = False, name: str = "",
+                     new_file: bool = False) -> dict:
+    """Schedule a feature from one prompt (backend/services/schedulable.py).
+    ``name`` replaces the name made from the prompt."""
     from backend.services import schedulable
 
     job = schedulable.feature_job(feature, prompt, options)
+    job["name"] = name.strip() or job["name"]
     if job["type"] == "tool_call":
         req = job["request"]
-        return schedule_tool_call(req["tool_name"], req["parameters"], job["name"], when, at, by_person)
+        return schedule_tool_call(req["tool_name"], req["parameters"], job["name"], when, at, by_person, new_file)
     return create_handoff_job(job["type"], job["name"], job["request"], job["variant"], when, at)
 
 

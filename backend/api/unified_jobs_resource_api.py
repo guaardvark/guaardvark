@@ -13,6 +13,7 @@ coexist; consumers can adopt /api/jobs/* on their own schedule.
 Endpoints:
     GET  /api/jobs              List with filters: kind, status, limit, since
     GET  /api/jobs/<id>         Detail for one job (id="kind:native_id")
+    GET  /api/jobs/<id>/settings  What the job was made with, as form fields
     GET  /api/jobs/active       Currently in-flight (terminal jobs excluded)
     GET  /api/jobs/summary      Counts per (kind, status) for dashboard chips
     GET  /api/jobs/queue        The job arbiter's line (job order setting)
@@ -330,6 +331,77 @@ _COLLECTORS = {
 }
 
 
+def _collect_audio(*, since, limit) -> Iterable[Job]:
+    """Songs, voice clips and sound effects, from the records the Audio Foundry keeps on disk."""
+    from backend.services.job_registry import adapt_audio
+    from backend.services.job_settings import audio_jobs_dir, read_audio_job
+
+    files = sorted(audio_jobs_dir().glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+    for path in files[:limit]:
+        record = read_audio_job(path.stem)
+        if record and record.get("id"):
+            job = adapt_audio(record)
+            if not since or _sortable_time(job.finished_at or job.started_at) >= since:
+                yield job
+
+
+def _collect_upscale(*, since, limit) -> Iterable[Job]:
+    from backend.services.job_registry import adapt_upscale
+    from backend.services.upscale_supervisor import get_supervisor
+
+    for record in reversed(get_supervisor().merge_job_list([])[-limit:]):
+        job = adapt_upscale(record)
+        if not since or _sortable_time(job.finished_at or job.started_at) >= since:
+            yield job
+
+
+def _collect_production(*, since, limit) -> Iterable[Job]:
+    from backend.models import Production, db
+    from backend.services.job_registry import adapt_production
+
+    q = db.session.query(Production).order_by(Production.updated_at.desc())
+    if since:
+        q = q.filter(Production.updated_at >= _naive_local(since))
+    for row in q.limit(limit).all():
+        yield adapt_production(row)
+
+
+def _collect_lora_train(*, since, limit) -> Iterable[Job]:
+    """Cast members' last training runs. A member whose LoRA was only imported has none."""
+    from backend.models import Subject, db
+    from backend.services.job_registry import adapt_lora_train
+
+    q = (db.session.query(Subject)
+         .filter(Subject.training_status.notin_(("untrained", "")))
+         .filter((Subject.training_status != "trained") | Subject.last_trained_at.isnot(None))
+         .order_by(Subject.updated_at.desc()))
+    if since:
+        q = q.filter(Subject.updated_at >= _naive_local(since))
+    for row in q.limit(limit).all():
+        yield adapt_lora_train(row)
+
+
+def _collect_swarm(*, since, limit) -> Iterable[Job]:
+    from backend.services.job_registry import adapt_swarm, list_swarms
+
+    for row in list_swarms(limit):
+        if row.get("swarm_id"):
+            job = adapt_swarm(row)
+            if not since or _sortable_time(job.finished_at or job.started_at) >= since:
+                yield job
+
+
+# Kinds listed only when a request names them. Their running work already shows
+# in the all-kinds list as a progress entry, which would count it twice there.
+_NAMED_COLLECTORS = {
+    JobKind.AUDIO: _collect_audio,
+    JobKind.UPSCALE: _collect_upscale,
+    JobKind.PRODUCTION: _collect_production,
+    JobKind.LORA_TRAIN: _collect_lora_train,
+    JobKind.SWARM: _collect_swarm,
+}
+
+
 _EARLIEST = datetime.min.replace(tzinfo=timezone.utc)
 
 
@@ -417,6 +489,9 @@ def list_jobs():
         status   comma-separated JobStatus values (default = no filter)
         since    ISO 8601 timestamp; only jobs updated/created after (default = none)
         limit    cap per-kind row pull (default 100, max 500)
+        per_kind 1 keeps up to ``limit`` jobs of every kind; otherwise the
+                 merged list is cut to ``limit``, where one busy kind can
+                 crowd out the rest
 
     Returns a dict with `jobs` (list of Job dicts) and `total` (length).
     Sort order: most-recently-updated first across all kinds.
@@ -433,7 +508,7 @@ def list_jobs():
 
     jobs: list[Job] = []
     for kind in kinds:
-        collector = _COLLECTORS.get(kind)
+        collector = _COLLECTORS.get(kind) or _NAMED_COLLECTORS.get(kind)
         if collector is None:
             continue
         try:
@@ -445,7 +520,8 @@ def list_jobs():
 
     # Most recent activity first: finished_at if terminal, else started_at.
     jobs.sort(key=lambda j: _sortable_time(j.finished_at or j.started_at), reverse=True)
-    jobs = jobs[:limit]
+    if request.args.get("per_kind") not in ("1", "true"):
+        jobs = jobs[:limit]
 
     return jsonify({
         "jobs": [j.to_dict() for j in jobs],
@@ -475,7 +551,7 @@ def active_jobs():
 
     active = []
     for kind in kinds:
-        collector = _COLLECTORS.get(kind)
+        collector = _COLLECTORS.get(kind) or _NAMED_COLLECTORS.get(kind)
         if collector is None:
             continue
         try:
@@ -695,6 +771,26 @@ def resume_job_route(job_id: str):
     """Let a paused video batch run again; it goes to the back of the line and
     renders the clips it has not finished."""
     return _set_paused(job_id, False)
+
+
+@unified_jobs_resource_bp.route("/<path:job_id>/settings", methods=["GET"])
+def job_settings_route(job_id: str):
+    """What a job was made with, for the Jobs page's editor: ``fields`` with
+    their values, ``job`` to save it again as a new one, ``adjust`` for the
+    page that opens with it filled in (backend/services/job_settings.py)."""
+    from backend.services.job_settings import settings_for
+
+    try:
+        kind, native_id = parse_job_id(job_id)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    try:
+        found = settings_for(kind, native_id)
+    except (TypeError, ValueError):
+        found = None
+    if found is None:
+        return jsonify({"error": f"Job not found: {job_id}"}), 404
+    return jsonify({"id": job_id, **found}), 200
 
 
 @unified_jobs_resource_bp.route("/<path:job_id>", methods=["GET"])

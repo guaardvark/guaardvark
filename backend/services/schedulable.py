@@ -1,6 +1,6 @@
 """What can be scheduled from one line of text, and when "tonight at 3" is.
 
-The Jobs page's "Schedule a job" form and the chat tool ``schedule_job`` both
+The Jobs page's New Job form and the chat tool ``schedule_job`` both
 take a feature and a prompt. ``FEATURES`` declares, once, how each feature
 turns that into a job the night shift can hold (backend/services/night_shift.py):
 most run the feature's own chat tool with the prompt as its main argument.
@@ -29,7 +29,7 @@ class Feature:
     """One thing a person can schedule by describing it.
 
     ``tool`` is the chat tool run at the scheduled time, with the prompt as
-    ``param``. ``extra`` adds the arguments that tool requires beyond the
+    ``param`` (for a hand-off kind, the request field it fills). ``extra`` adds the arguments that tool requires beyond the
     prompt (a file name). ``kind`` instead names a hand-off kind
     (backend/services/job_handoff.py) and ``body`` builds its request.
     ``words`` are how a chat message names the feature. ``person_only``
@@ -57,18 +57,18 @@ FEATURES: dict[str, Feature] = {f.id: f for f in (
     Feature("video", "Video clip", "/video", "What happens in the clip",
             tool="generate_video", words=("video", "videos", "clip", "clips")),
     Feature("infographic", "Infographic", "/infographic", "What the infographic explains",
-            kind="infographic", body=lambda p: {"scene": p, "quantity": 1},
+            kind="infographic", param="scene", body=lambda p: {"scene": p, "quantity": 1},
             words=("infographic", "infographics")),
     Feature("music", "Instrumental song", "/audio", "The sound: genre, instruments, mood, tempo",
-            kind="music", body=lambda p: {"style_prompt": p, "duration_s": 60, "instrumental_only": True},
+            kind="music", param="style_prompt", body=lambda p: {"style_prompt": p, "duration_s": 60, "instrumental_only": True},
             words=("song", "songs", "music", "track", "beat", "jingle")),
     Feature("speech", "Narration", "/audio", "The words to speak",
             tool="generate_speech", param="text", words=("narration", "voiceover", "voice-over", "speech")),
     Feature("varkvid", "VarkVid explainer", "/varkvid", "What the video explains, or its script",
-            kind="varkvid", body=lambda p: {"brief": p},
+            kind="varkvid", param="brief", body=lambda p: {"brief": p},
             words=("varkvid", "explainer video", "narrated video")),
     Feature("film_crew", "Film Crew production", "/film-crew", "The screenplay or scene list",
-            kind="film_crew",
+            kind="film_crew", param="script_text",
             body=lambda p: {"name": (p.strip().splitlines() or ["Film"])[0][:80], "script_text": p},
             words=("film crew", "short film", "screenplay")),
     Feature("file", "Written file", "/file-generation", "What the file should contain",
@@ -185,7 +185,7 @@ def feature_job(feature_id: str, prompt: str, options: Optional[dict] = None) ->
     if not prompt:
         raise ValueError(f"{feature.label} needs a prompt: {feature.hint.lower()}")
     options = {k: v for k, v in (options or {}).items() if v is not None}
-    name = f"{feature.label}: {prompt[:70]}"
+    name = f"{feature.label}: {' '.join(prompt.split())[:70].rstrip()}"
     if feature.kind:
         return {"type": feature.kind, "variant": None, "request": {**feature.body(prompt), **options},
                 "name": name}
@@ -193,12 +193,39 @@ def feature_job(feature_id: str, prompt: str, options: Optional[dict] = None) ->
     return {"type": "tool_call", "variant": None, "request": tool_request(feature.tool, arguments), "name": name}
 
 
+def feature_fields(feature: Feature) -> list[dict]:
+    """The settings a feature takes besides its prompt, as form fields
+    (backend/services/job_fields.py). What the feature fills in from the prompt
+    (a file name) is optional; what it presets shows as the default."""
+    from backend.services.job_fields import kind_fields, tool_fields
+
+    fixed = UNATTENDED_ARGUMENTS.get(feature.tool or "", {})
+    from_prompt = set(feature.extra("") if feature.extra else {})
+    preset = {}
+    if feature.body:
+        probe, other = feature.body("a"), feature.body("b")
+        from_prompt |= {k for k in probe if probe[k] != other[k]}
+        preset = {k: v for k, v in probe.items() if probe[k] == other[k]}
+    out = []
+    for spec in tool_fields(feature.tool) if feature.tool else kind_fields(feature.kind):
+        name = spec["name"]
+        if name == feature.param or name in fixed:
+            continue
+        if name in from_prompt:
+            spec = {**spec, "required": False, "default": None, "from_prompt": True}
+        elif name in preset:
+            spec = {**spec, "default": preset[name]}
+        out.append(spec)
+    return out
+
+
 def catalog() -> list[dict]:
     """The features and kinds a page can offer, for GET /api/night-shift/kinds."""
     from backend.services.job_handoff import HANDOFFS
 
     return [{"id": f.id, "label": f.label, "page": f.page, "hint": f.hint,
-             "tool": f.tool, "kind": f.kind or "tool_call"} for f in FEATURES.values()] + [
+             "tool": f.tool, "kind": f.kind or "tool_call", "param": f.param,
+             "fields": feature_fields(f)} for f in FEATURES.values()] + [
         {"id": f"page:{key}", "label": kind.label, "page": kind.page, "hint": None, "tool": None,
          "kind": key, "page_only": True}
         for key, kind in HANDOFFS.items()

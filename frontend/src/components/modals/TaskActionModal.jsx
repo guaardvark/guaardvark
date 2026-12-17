@@ -1,6 +1,8 @@
 // frontend/src/components/modals/TaskActionModal.jsx
 // New job and edit dialog for Text, Code file and CSV file jobs. A new job
-// starts when created, or waits for Start, the night shift or a set time.
+// starts when created, waits for the night shift or a set time, or is held. A
+// waiting job is changed in place, a finished one is saved as a new job, and a
+// running one is shown as it is.
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
@@ -25,7 +27,6 @@ import CloseIcon from "@mui/icons-material/Close";
 import DownloadIcon from "@mui/icons-material/Download";
 import ActionButton from "../settings/ui/ActionButton";
 import ChoiceChips from "../settings/ui/ChoiceChips";
-import SettingChip from "../settings/ui/SettingChip";
 import StatusPill from "../settings/ui/StatusPill";
 import { Cluster, Hint } from "../settings/ui/SettingsCluster";
 import * as apiService from "../../api";
@@ -35,6 +36,8 @@ import { formatUiError } from "../../utils/uiError";
 import { useUnifiedProgress } from "../../contexts/UnifiedProgressContext";
 import { translate, uiLocale, useUiTranslation } from "../../i18n";
 import { AtTimeDialog } from "../jobs/ScheduleButton";
+import { jobPhase } from "../jobs/JobEditorDialog";
+import { TEXT_JOB_TYPES } from "../jobs/jobSummary";
 import { scheduleJob, WHEN } from "../../api/nightShiftService";
 
 const TEXT_TYPE = "content_generation";
@@ -47,7 +50,7 @@ const taskTypes = () => [
 
 // Saved jobs of these types run on the same prompt-in, text-out runner as Text,
 // so the form shows them as Text and keeps their stored type unless it is changed.
-const RUNS_AS_TEXT = new Set(["content_generation", "bulk_content_generation", "data_analysis", "website_analysis", "custom"]);
+const RUNS_AS_TEXT = TEXT_JOB_TYPES;
 
 /** The type chip a job's stored type is shown under. */
 export const formType = (type) => (RUNS_AS_TEXT.has(type) ? TEXT_TYPE : type || "file_generation");
@@ -97,6 +100,8 @@ const TaskActionModal = ({
   isSaving,
   onTaskCreated, // New callback for when task is created and job started
   defaults = null, // New task only: { project_id, client_id, client_name, website_id } to start from
+  header = null, // New Job's choice of what to make, in place of this form's own type chips
+  onPromptChange,
 }) => {
   const { t } = useUiTranslation();
   const [formData, setFormData] = useState({
@@ -113,10 +118,9 @@ const TaskActionModal = ({
     
     // File generation specific fields
     page_count: 50,
-    auto_start_job: true,
   });
 
-  // When a new job runs: now, in the night shift, or at a time ({ when, at }).
+  // When a new job runs: now, in the night shift, at a time ({ when, at }), or held.
   const [runWhen, setRunWhen] = useState({ when: WHEN.NOW });
   const [atOpen, setAtOpen] = useState(false);
 
@@ -166,6 +170,9 @@ const TaskActionModal = ({
   // Editing needs a saved task. taskData without an id is a template (New Job's
   // quick actions): the form opens in create mode with its values filled in.
   const isEditMode = Boolean(taskData?.id);
+  const phase = isEditMode ? jobPhase(taskData) : "draft";
+  // Saving makes a new job: from the empty form, or from a finished job's settings.
+  const makesNew = phase === "draft" || phase === "finished";
   const isFileGeneration = formData.type === "file_generation";
   const isCodeGeneration = formData.type === "code_generation";
   const isText = formType(formData.type) === TEXT_TYPE;
@@ -315,38 +322,21 @@ const TaskActionModal = ({
           model_name: taskData.model_name || "",
           prompt_rule_id: taskData.prompt_rule_id || workflowConfig.prompt_rule_id || null,
           page_count: taskData.page_count || workflowConfig.page_count || 50,
-          auto_start_job: false, // Don't auto-start for existing tasks
+          client_id: taskData.client_id ?? null,
+          website_id: taskData.website_id ?? null,
         });
 
         // Populate FileGenerationPage-specific fields from workflow_config
-        if (workflowConfig.items && Array.isArray(workflowConfig.items)) {
-          setBatchItems(workflowConfig.items.join('\n'));
-        }
-        if (workflowConfig.insert_content) {
-          setInsertContent(workflowConfig.insert_content);
-        }
-        if (workflowConfig.insert_position) {
-          setInsertPosition(workflowConfig.insert_position);
-        }
-        if (workflowConfig.client_website) {
-          setClientWebsite(workflowConfig.client_website);
-        }
-        // Enhanced CSV generation parameters
-        if (workflowConfig.client_notes) {
-          setClientNotes(workflowConfig.client_notes);
-        }
-        if (workflowConfig.competitor_url) {
-          setCompetitorUrl(workflowConfig.competitor_url);
-        }
-        if (workflowConfig.target_word_count) {
-          setTargetWordCount(workflowConfig.target_word_count);
-        }
-        if (workflowConfig.concurrent_workers) {
-          setConcurrentWorkers(workflowConfig.concurrent_workers);
-        }
-        if (workflowConfig.batch_size) {
-          setBatchSize(workflowConfig.batch_size);
-        }
+        // Every one is set, so nothing stays from the job opened before this one.
+        setBatchItems(Array.isArray(workflowConfig.items) ? workflowConfig.items.join('\n') : "");
+        setInsertContent(workflowConfig.insert_content || "");
+        setInsertPosition(workflowConfig.insert_position || "none");
+        setClientWebsite(workflowConfig.client_website || "");
+        setClientNotes(workflowConfig.client_notes || "");
+        setCompetitorUrl(workflowConfig.competitor_url || "");
+        setTargetWordCount(workflowConfig.target_word_count || 1000);
+        setConcurrentWorkers(workflowConfig.concurrent_workers || 3);
+        setBatchSize(workflowConfig.batch_size || 10);
         setMoreOpen(Boolean(
           (workflowConfig.insert_position && workflowConfig.insert_position !== "none")
           || workflowConfig.insert_content
@@ -370,7 +360,6 @@ const TaskActionModal = ({
           model_name: "",
           prompt_rule_id: null,
           page_count: 50,
-          auto_start_job: template.auto_start_job ?? true,
           client_id: defaults?.client_id ?? null,
           website_id: defaults?.website_id ?? null,
         });
@@ -523,12 +512,12 @@ const TaskActionModal = ({
 
   // Validation function
   const validateForm = () => {
-    if (!formData.name.trim()) {
+    if (!formData.name.trim() && !(phase === "draft" && formData.description.trim())) {
       return t("dialogs.taskAction.errors.nameRequired");
     }
     
     // A saved job of a retired type that never had a prompt can still be renamed.
-    const promptOptional = isEditMode && RUNS_AS_TEXT.has(formData.type) && formData.type !== TEXT_TYPE
+    const promptOptional = phase === "waiting" && RUNS_AS_TEXT.has(formData.type) && formData.type !== TEXT_TYPE
       && !taskData?.prompt_text && !taskData?.description;
     if (isText && !promptOptional && !formData.description.trim()) {
       return t("dialogs.taskAction.errors.promptRequired");
@@ -596,7 +585,8 @@ const TaskActionModal = ({
 
     // Prepare task payload
     const taskPayload = {
-      name: formData.name.trim(),
+      // A new job nothing named goes by the start of its prompt.
+      name: formData.name.trim() || formData.description.trim().replace(/\s+/g, " ").slice(0, 80),
       description: formData.description.trim(),
       type: formData.type,
       project_id: finalProjectId || null,
@@ -615,7 +605,7 @@ const TaskActionModal = ({
     // The server keeps prompt_rule_id inside the job's stored workflow_config.
     if (!isFormType) delete taskPayload.prompt_rule_id;
     // Links to the client and website records; the update endpoint does not take them.
-    if (!isEditMode) {
+    if (makesNew) {
       if (formData.client_id) taskPayload.client_id = formData.client_id;
       if (formData.website_id) taskPayload.website_id = formData.website_id;
     }
@@ -638,23 +628,30 @@ const TaskActionModal = ({
         concurrent_workers: concurrentWorkers,
         batch_size: batchSize,
       };
-      taskPayload.workflow_config = JSON.stringify(workflowConfig);
+      // A new job made from a finished one keeps what that job saved and this form does not show.
+      taskPayload.workflow_config = JSON.stringify({ ...(isEditMode ? taskData.workflow_config_parsed : null), ...workflowConfig });
+    } else if (isEditMode && makesNew && taskData.workflow_config_parsed) {
+      taskPayload.workflow_config = JSON.stringify({
+        ...taskData.workflow_config_parsed, prompt_rule_id: formData.prompt_rule_id,
+      });
     }
+    // Its file is numbered rather than written over an earlier job's.
+    if (makesNew) taskPayload.new_file = true;
 
     // A new job this form starts itself (below) is created queued. Both task
     // schedulers run any pending job with no job_id within seconds, so a
     // pending create followed by the start ran the job twice.
-    const scheduled = !isEditMode && runWhen.when !== WHEN.NOW;
-    const startsHere = !isEditMode && !scheduled && formData.auto_start_job;
+    const scheduled = makesNew && (runWhen.when === WHEN.NIGHT_SHIFT || runWhen.when === WHEN.AT);
+    const startsHere = makesNew && runWhen.when === WHEN.NOW;
     if (startsHere) taskPayload.status = "queued";
-    // Held: for the night shift or a time, or with "Start when created" off.
-    // A waiting job is started only by the scheduler, Start or Run now.
-    else if (!isEditMode) taskPayload.status = "waiting";
+    // Held, or kept for the night shift or a time. A waiting job is started
+    // only by the scheduler or Run now.
+    else if (makesNew) taskPayload.status = "waiting";
 
     try {
       let createdTask;
       
-      if (isEditMode) {
+      if (!makesNew) {
         createdTask = await onSave(formData.id, taskPayload);
       } else {
         createdTask = await onSave(null, taskPayload);
@@ -696,7 +693,7 @@ const TaskActionModal = ({
 
       onClose();
     } catch (err) {
-      setFormError(isEditMode ? t("dialogs.taskAction.errors.updateFailed", { error: err.message }) : t("dialogs.taskAction.errors.createFailed", { error: err.message }));
+      setFormError(!makesNew ? t("dialogs.taskAction.errors.updateFailed", { error: err.message }) : t("dialogs.taskAction.errors.createFailed", { error: err.message }));
     }
   };
 
@@ -764,6 +761,8 @@ const TaskActionModal = ({
     : "neutral";
 
   const anyActionInProgress = isSaving || isCreatingJob;
+  // A job that has started can no longer change.
+  const locked = anyActionInProgress || phase === "started";
 
   const modelField = (
     <FormControl fullWidth margin="dense">
@@ -773,7 +772,7 @@ const TaskActionModal = ({
         name="model_name"
         value={formData.model_name}
         onChange={handleInputChange}
-        disabled={anyActionInProgress || isLoadingModels}
+        disabled={locked || isLoadingModels}
         label={t("dialogs.taskAction.model")}
       >
         <MenuItem value="">
@@ -836,6 +835,9 @@ const TaskActionModal = ({
         )}
 
         <Stack spacing={2.5} sx={{ mt: 1 }}>
+          {phase === "started" && <Alert severity="info">{t("jobs.jobEditor.started")}</Alert>}
+          {taskData?.error_message && <Alert severity="error">{taskData.error_message}</Alert>}
+          {header}
           <Cluster label={t("dialogs.taskAction.identity")}>
             <TextField
               fullWidth
@@ -844,10 +846,11 @@ const TaskActionModal = ({
               name="name"
               value={formData.name}
               onChange={handleInputChange}
-              disabled={anyActionInProgress}
-              required
+              disabled={locked}
+              required={phase !== "draft"}
+              helperText={phase === "draft" ? t("jobs.newJob.nameHelp") : undefined}
             />
-            <ChoiceChips
+            {!header && <ChoiceChips
               ariaLabel={t("dialogs.taskAction.taskType")}
               options={taskTypes().map((type) => ({ value: type.value, label: type.label }))}
               value={formType(formData.type)}
@@ -857,8 +860,8 @@ const TaskActionModal = ({
                 type: value === TEXT_TYPE && RUNS_AS_TEXT.has(prev.type) ? prev.type : value,
                 output_filename: newOutputFilename(prev, value),
               }))}
-              disabled={anyActionInProgress}
-            />
+              disabled={locked}
+            />}
             <Hint>
               {taskTypes().find((type) => type.value === formType(formData.type))?.description}
             </Hint>
@@ -868,8 +871,11 @@ const TaskActionModal = ({
               label={isFileGeneration ? t("dialogs.taskAction.description") : t("dialogs.taskAction.prompt")}
               name="description"
               value={formData.description}
-              onChange={handleInputChange}
-              disabled={anyActionInProgress}
+              onChange={(e) => {
+                handleInputChange(e);
+                onPromptChange?.(e.target.value);
+              }}
+              disabled={locked}
               required={!isFileGeneration}
               placeholder={isFileGeneration ? "" : t(isCodeGeneration ? "dialogs.taskAction.codePromptPlaceholder" : "dialogs.taskAction.textPromptPlaceholder")}
               helperText={isFileGeneration ? t("dialogs.taskAction.csvDescriptionHelp") : ""}
@@ -910,7 +916,7 @@ const TaskActionModal = ({
                   }}
                 />
               )}
-              disabled={anyActionInProgress || isLoadingProjects}
+              disabled={locked || isLoadingProjects}
             />
             {isFormType && (
               <Autocomplete
@@ -950,7 +956,7 @@ const TaskActionModal = ({
                     </Box>
                   </Box>
                 )}
-                disabled={anyActionInProgress || isLoadingRules}
+                disabled={locked || isLoadingRules}
               />
             )}
             {isFileGeneration && (
@@ -994,7 +1000,7 @@ const TaskActionModal = ({
                     </Box>
                   </Box>
                 )}
-                disabled={anyActionInProgress || isLoadingWebsites}
+                disabled={locked || isLoadingWebsites}
               />
             )}
           </Cluster>
@@ -1009,7 +1015,7 @@ const TaskActionModal = ({
                   name="client_name"
                   value={formData.client_name}
                   onChange={handleInputChange}
-                  disabled={anyActionInProgress}
+                  disabled={locked}
                   helperText={t("dialogs.taskAction.clientNameHelp")}
                 />
                 <TextField
@@ -1019,7 +1025,7 @@ const TaskActionModal = ({
                   name="target_website"
                   value={formData.target_website}
                   onChange={handleInputChange}
-                  disabled={anyActionInProgress}
+                  disabled={locked}
                   placeholder="https://example.com"
                   helperText={t("dialogs.taskAction.targetWebsiteHelp")}
                 />
@@ -1031,7 +1037,7 @@ const TaskActionModal = ({
                   type="number"
                   value={formData.page_count}
                   onChange={handleInputChange}
-                  disabled={anyActionInProgress}
+                  disabled={locked}
                   helperText={pageCountHelp(t, formData.page_count, batchItems)}
                   slotProps={{
                     htmlInput: { min: 1, max: 1000 }
@@ -1045,7 +1051,7 @@ const TaskActionModal = ({
                   rows={4}
                   value={batchItems}
                   onChange={(e) => setBatchItems(e.target.value)}
-                  disabled={anyActionInProgress}
+                  disabled={locked}
                   placeholder={t("dialogs.taskAction.itemsPlaceholder")}
                   helperText={t("dialogs.taskAction.itemsHelp")}
                 />
@@ -1058,7 +1064,7 @@ const TaskActionModal = ({
               name="output_filename"
               value={formData.output_filename}
               onChange={handleInputChange}
-              disabled={anyActionInProgress}
+              disabled={locked}
               required={!isText}
               helperText={isCodeGeneration
                 ? t("dialogs.taskAction.outputFilenameHelp")
@@ -1082,7 +1088,7 @@ const TaskActionModal = ({
 
           {isFileGeneration && (
             <Box>
-              <ActionButton onClick={() => setMoreOpen((openNow) => !openNow)} disabled={anyActionInProgress}>
+              <ActionButton onClick={() => setMoreOpen((openNow) => !openNow)} disabled={locked}>
                 {moreOpen ? t("dialogs.taskAction.hideMore") : t("dialogs.taskAction.more")}
               </ActionButton>
               {moreOpen && (
@@ -1093,7 +1099,7 @@ const TaskActionModal = ({
                     label={t("dialogs.taskAction.clientWebsite")}
                     value={clientWebsite}
                     onChange={(e) => setClientWebsite(e.target.value)}
-                    disabled={anyActionInProgress}
+                    disabled={locked}
                     placeholder="https://client-website.com"
                     helperText={t("dialogs.taskAction.clientWebsiteHelp")}
                   />
@@ -1107,7 +1113,7 @@ const TaskActionModal = ({
                     ]}
                     value={insertPosition}
                     onChange={setInsertPosition}
-                    disabled={anyActionInProgress}
+                    disabled={locked}
                   />
                   {insertPosition !== "none" && (
                     <TextField
@@ -1118,7 +1124,7 @@ const TaskActionModal = ({
                       rows={3}
                       value={insertContent}
                       onChange={(e) => setInsertContent(e.target.value)}
-                      disabled={anyActionInProgress}
+                      disabled={locked}
                       placeholder={t("dialogs.taskAction.insertPlaceholder")}
                       helperText={t("dialogs.taskAction.insertHelp")}
                     />
@@ -1129,7 +1135,7 @@ const TaskActionModal = ({
                     label={t("dialogs.taskAction.competitorUrl")}
                     value={competitorUrl}
                     onChange={(e) => setCompetitorUrl(e.target.value)}
-                    disabled={anyActionInProgress}
+                    disabled={locked}
                     placeholder="https://competitor-website.com"
                     helperText={t("dialogs.taskAction.competitorHelp")}
                   />
@@ -1140,7 +1146,7 @@ const TaskActionModal = ({
                     type="number"
                     value={targetWordCount}
                     onChange={(e) => setTargetWordCount(parseInt(e.target.value, 10) || 1000)}
-                    disabled={anyActionInProgress}
+                    disabled={locked}
                     helperText={t("dialogs.taskAction.wordCountHelp")}
                     slotProps={{
                       htmlInput: { min: 100, max: 5000 }
@@ -1154,7 +1160,7 @@ const TaskActionModal = ({
                     rows={3}
                     value={clientNotes}
                     onChange={(e) => setClientNotes(e.target.value)}
-                    disabled={anyActionInProgress}
+                    disabled={locked}
                     placeholder={t("dialogs.taskAction.clientNotesPlaceholder")}
                     helperText={t("dialogs.taskAction.clientNotesHelp")}
                   />
@@ -1165,7 +1171,7 @@ const TaskActionModal = ({
                     type="number"
                     value={concurrentWorkers}
                     onChange={(e) => setConcurrentWorkers(parseInt(e.target.value, 10) || 3)}
-                    disabled={anyActionInProgress}
+                    disabled={locked}
                     helperText={t("dialogs.taskAction.workersHelp")}
                     slotProps={{
                       htmlInput: { min: 1, max: 10 }
@@ -1178,7 +1184,7 @@ const TaskActionModal = ({
                     type="number"
                     value={batchSize}
                     onChange={(e) => setBatchSize(parseInt(e.target.value, 10) || 10)}
-                    disabled={anyActionInProgress}
+                    disabled={locked}
                     helperText={t("dialogs.taskAction.batchSizeHelp")}
                     slotProps={{
                       htmlInput: { min: 1, max: 50 }
@@ -1189,9 +1195,9 @@ const TaskActionModal = ({
             </Box>
           )}
 
-          {!isEditMode && (
+          {makesNew && (
             <Box data-testid="task-when">
-              <Hint sx={{ display: "block", mb: 0.5 }}>{t("jobs.nightShift.whenLabel")}</Hint>
+              <Hint sx={{ display: "block", mb: 0.5 }}>{t(isEditMode ? "jobs.jobEditor.runAgainWhen" : "jobs.nightShift.whenLabel")}</Hint>
               <ChoiceChips
                 ariaLabel={t("jobs.nightShift.whenLabel")}
                 options={[
@@ -1201,10 +1207,11 @@ const TaskActionModal = ({
                     value: WHEN.AT,
                     label: runWhen.when === WHEN.AT ? new Date(runWhen.at).toLocaleString(uiLocale()) : t("jobs.nightShift.atMenu"),
                   },
+                  { value: WHEN.HOLD, label: t("jobs.nightShift.when.held"), tooltip: t("jobs.nightShift.holdHelp") },
                 ]}
                 value={runWhen.when}
                 onChange={(next) => (next === WHEN.AT ? setAtOpen(true) : setRunWhen({ when: next }))}
-                disabled={anyActionInProgress}
+                disabled={locked}
               />
               <AtTimeDialog
                 open={atOpen}
@@ -1217,15 +1224,6 @@ const TaskActionModal = ({
             </Box>
           )}
 
-          {!isEditMode && runWhen.when === WHEN.NOW && (
-            <SettingChip
-              label={t("dialogs.taskAction.autoStartChip")}
-              on={Boolean(formData.auto_start_job)}
-              onToggle={(next) => setFormData((prev) => ({ ...prev, auto_start_job: next }))}
-              tooltip={t("dialogs.taskAction.autoStart")}
-              disabled={anyActionInProgress}
-            />
-          )}
         </Stack>
       </DialogContent>
 
@@ -1241,13 +1239,19 @@ const TaskActionModal = ({
           <ActionButton kind="link" onClick={onClose} disabled={anyActionInProgress}>
             {isEditMode ? t("dialogs.shared.close") : t("dialogs.shared.cancel")}
           </ActionButton>
-          <ActionButton kind="primary" onClick={handleCreateTask} loading={anyActionInProgress}>
-            {isEditMode
-              ? t("dialogs.taskAction.saveChanges")
-              : runWhen.when === WHEN.NOW && formData.auto_start_job
-                ? t("dialogs.taskAction.createAndStart")
-                : t("dialogs.taskAction.createTask")}
-          </ActionButton>
+          {phase !== "started" && (
+            <ActionButton
+              kind="primary"
+              onClick={handleCreateTask}
+              loading={anyActionInProgress}
+              tooltip={phase === "finished" ? t("jobs.jobEditor.runAgainHelp") : ""}
+              data-testid="task-save"
+            >
+              {phase === "waiting" ? t("dialogs.taskAction.saveChanges")
+                : phase === "finished" ? t("jobs.jobEditor.asNew")
+                  : t(runWhen.when === WHEN.NOW ? "jobs.newJob.start" : runWhen.when === WHEN.HOLD ? "jobs.newJob.save" : "jobs.nightShift.atConfirm")}
+            </ActionButton>
+          )}
         </Box>
       </DialogActions>
     </Dialog>

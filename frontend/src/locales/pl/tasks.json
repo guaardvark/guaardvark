@@ -109,8 +109,8 @@
   },
   "clear": {
     "none": "Brak zleceń do usunięcia",
-    "title": "Usuń wszystkie zlecenia",
-    "description": "Każde zlecenie zostanie usunięte, także te ukryte przez filtr.",
+    "title": "Usuń wszystkie Zlecenia harmonogramu",
+    "description": "Każde Zlecenie utworzone za pomocą Nowe Zlecenie, przycisków harmonogramu lub Czat zostanie usunięte, w tym te, które są ukryte przez filtr. Partie, utwory i filmy utworzone na ich własnych stronach pozostaną.",
     "keeps": "już zapisane pliki wynikowe",
     "tasksFact": "Zlecenia",
     "onScreen": "Na ekranie",
@@ -125,9 +125,9 @@
     "queued": "{{count}} W kolejce",
     "running": "{{count}} W trakcie"
   },
+  "runQueue_one": "Uruchom {{count}} zlecenie",
   "runQueue_few": "Uruchom {{count}} zleceń",
   "runQueue_many": "Uruchom {{count}} zleceń",
-  "runQueue_one": "Uruchom {{count}} zlecenie",
   "clearAll": "Wyczyść wszystko",
   "newJob": "Nowe zadanie",
   "newMenu": {
