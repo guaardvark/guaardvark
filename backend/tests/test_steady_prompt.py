@@ -26,23 +26,66 @@ def test_the_switch(monkeypatch, value, on):
     assert steady_prompt.enabled() is on
 
 
-def test_memories_go_with_the_message():
+NOTES = "Operating notes:\n- Answer in metric units"
+TRUCK = "Known facts:\n- Drives a 2019 truck\n\nOperating notes:\n- Answer in metric units"
+
+
+@pytest.fixture
+def stamp(monkeypatch):
+    held = {"value": "one"}
+    monkeypatch.setattr(steady_prompt, "_memory_stamp", lambda: held["value"])
+    steady_prompt._PINNED.clear()
+    yield held
+    steady_prompt._PINNED.clear()
+
+
+def test_a_chat_keeps_its_memories_at_the_top(stamp):
+    assert steady_prompt.pin_memories("s", None, NOTES) == (NOTES, "")
+    assert steady_prompt.pin_memories("s", None, TRUCK) == (NOTES, "Known facts:\n- Drives a 2019 truck")
+    assert steady_prompt.pin_memories("s", None, "") == (NOTES, "")
+    assert steady_prompt.pin_memories("other", None, TRUCK) == (TRUCK, "")
+
+
+def test_an_edited_or_deleted_memory_is_not_repeated(stamp):
+    steady_prompt.pin_memories("s", None, TRUCK)
+    stamp["value"] = "two"
+    assert steady_prompt.pin_memories("s", None, NOTES) == (NOTES, "")
+
+
+def test_a_memory_of_several_lines_stays_whole():
+    assert steady_prompt._not_in("Facts:\n- a", "Facts:\n- a\n- b\n  more b") == "Facts:\n- b\n  more b"
+
+
+def test_the_prompt_does_not_change_between_messages(stamp):
     BrainState.reset()
     try:
         state = BrainState.get_instance()
         state.system_prompts = {"chat": "PREFIX\n\n{MEMORY_BLOCK}{DESKTOP_STATE}"}
         state._app = None
         prompts, notes = [], []
-        for memory in ("- likes tea", "- drives a truck"):
+        for memory in (NOTES, TRUCK):
             turn_notes = []
             with patch("backend.api.memory_api.get_memories_for_context", return_value=memory):
-                prompts.append(state.get_system_prompt("chat", tool_list="- web_search()", turn_notes=turn_notes))
+                prompts.append(state.get_system_prompt("chat", session_id="s", tool_list="- web_search()", turn_notes=turn_notes))
             notes.append(turn_notes)
-        assert prompts[0] == prompts[1]
-        assert "likes tea" not in prompts[0]
-        assert notes[0][0] == "- likes tea" and notes[1][0] == "- drives a truck"
+        assert prompts[0] == prompts[1] and "metric units" in prompts[0]
+        assert notes == [[], ["Known facts:\n- Drives a 2019 truck"]]
     finally:
         BrainState.reset()
+
+
+def test_the_engines_own_prompt_does_not_change_either(stamp):
+    from backend.services.unified_chat_engine import UnifiedChatEngine
+    engine = UnifiedChatEngine.__new__(UnifiedChatEngine)
+    engine.app = None
+    prompts, notes = [], []
+    for memory in (NOTES, TRUCK):
+        turn_notes = []
+        with patch("backend.api.memory_api.get_memories_for_context", return_value=memory):
+            prompts.append(engine._build_system_prompt("RULES", "- web_search()", session_id="s", turn_notes=turn_notes))
+        notes.append(turn_notes)
+    assert prompts[0] == prompts[1] and "metric units" in prompts[0]
+    assert notes == [[], ["Known facts:\n- Drives a 2019 truck"]]
 
 
 REQUEST = {"model": "m:1", "messages": [{"role": "system", "content": "s"}], "options": {"num_ctx": 8192}}

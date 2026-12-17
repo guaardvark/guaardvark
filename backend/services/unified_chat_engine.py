@@ -4162,9 +4162,11 @@ class UnifiedChatEngine:
                 # no tool was even attempted this turn (steps is per turn).
                 # skip_nudges also arrives from the chat UI on its document-upload
                 # notice turn, where there is nothing to search for.
+                from backend.tools.records_tools import asks_for_records
+                _asks_records = "find_records" in (selected_tools or []) and asks_for_records(message)
                 _claims = not steps and self._claims_unrun_search(final_text, session_id)
                 _unlooked = (not steps and not _skip_tools
-                             and bool(_LOOKUP_REQUEST_RE.search(selection_text)))
+                             and (bool(_LOOKUP_REQUEST_RE.search(selection_text)) or _asks_records))
                 _unsearched_gap = (not steps and not _skip_tools
                                    and "search_knowledge_base" in (selected_tools or [])
                                    and bool(_UNSEARCHED_GAP_RE.search(final_text)))
@@ -7579,8 +7581,8 @@ class UnifiedChatEngine:
     ) -> str:
         """Build the system prompt with rules and tool definitions.
 
-        With ``turn_notes``, the memories and desktop state are added to that
-        list, to go with the message, and left out of the prompt.
+        With ``turn_notes``, memories the chat did not start with are added to
+        that list, to go with the message, and the prompt stays the same.
 
         ``options["system_prompt"]`` replaces the rules/persona block so a host
         can run its own persona through the engine's tool loop.
@@ -7641,8 +7643,14 @@ class UnifiedChatEngine:
             pass  # Agent display not running — no impact on chat
 
         if turn_notes is not None:
-            turn_notes.extend(b.strip() for b in (memory_block, desktop_block) if b.strip())
-            memory_block = desktop_block = ""
+            import contextlib
+
+            from backend.services.steady_prompt import pin_memories
+            with (self.app.app_context() if self.app is not None else contextlib.nullcontext()):
+                pinned, more = pin_memories(session_id, getattr(self, "_project_id", None), memory_block.strip())
+            memory_block = f"\n\n{pinned}" if pinned else ""
+            if more:
+                turn_notes.append(more)
 
         from backend.services.chat_prompt_blocks import build_chat_tools_prompt_tail
 

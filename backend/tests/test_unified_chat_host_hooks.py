@@ -219,6 +219,8 @@ class TestIntercepts:
 
 class TestNudges:
     def test_realtime_disclaimer_is_prepended_by_default(self, monkeypatch):
+        import backend.utils.settings_utils as su
+        monkeypatch.setattr(su, "web_access_block_reason", lambda action: None)
         e = _engine(monkeypatch, reply="Sunny.")
         _, events = _run(e, "what is the weather today in Akron", {})
         assert _complete(events)["response"].startswith("Note: I was unable to verify")
@@ -289,6 +291,9 @@ class TestEscalation:
         class _Advisor:
             def is_available(self):
                 return True
+
+            def network_refusal(self):
+                return None
 
             def escalate(self, message, history):
                 asked.append(message)
