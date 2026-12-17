@@ -31,6 +31,6 @@
   "install": {
     "script": "scripts/setup.sh",
     "installed_when": ["node_modules/.bin/zg", "cache/models/**/model.safetensors"],
-    "downloads": "The @zvec/zvec-grep npm package pinned by package-lock.json, and the local code embedding model potion-code-16m-v2 into cache/models. Needs Node.js 22 or newer."
+    "downloads": "The @zvec/zvec-grep npm package pinned by package-lock.json, and the local code embedding model potion-code-16m-v2 into cache/models. Then connects it to chat and indexes this checkout on the CPU (about a minute). Needs Node.js 22 or newer."
   }
 }

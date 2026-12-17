@@ -146,3 +146,15 @@ def test_proxy_preserves_parameter_constraints():
     assert proxy.parameters["mode"].default == "fast"
     assert (proxy.parameters["limit"].minimum, proxy.parameters["limit"].maximum) == (1, 50)
     assert proxy.parameters["tags"].items == "string"
+
+
+@pytest.mark.parametrize("query, searched", [
+    ("Where in Guaardvark's code is the GPU booked?", "Where is the GPU booked?"),
+    ("Which frontend file in Guaardvark renders the chat input?", "Which frontend file renders the chat input?"),
+    ("GuaardvarkCelery.send_task", "GuaardvarkCelery.send_task"),
+    ("guaardvark_model_paths.yaml", "guaardvark_model_paths.yaml"),
+    ("Guaardvark", "Guaardvark"),
+])
+def test_the_products_own_name_is_left_out_of_a_checkout_search(query, searched, tmp_path):
+    assert cst._without_own_name(cst._default_root(), query) == searched
+    assert cst._without_own_name(str(tmp_path), query) == query, "another project's search is sent as asked"
