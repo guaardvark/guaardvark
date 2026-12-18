@@ -170,4 +170,22 @@ class CreateScreensTest {
         rule.onNodeWithTag("trackedResults").assertDoesNotExist()
         rule.onNodeWithTag("openMedia").assertDoesNotExist()
     }
+
+    @Test fun aFailedCardOffersTryAgainWithItsPrompt() {
+        val failed = Tracked("ImageBatch_3", "a harbor at dusk", status = "failed", failure = CreateFailure("ComfyUI was not running"), again = "a harbor at dusk\nthe same harbor at night")
+        var retried: Tracked? = null
+        rule.setContent { WithWebStrings { ImageCreateContent(CreateCommon(tracked = listOf(failed)), imageState, CommonActions(retry = { retried = it }), {}, {}, CreateNav()) } }
+        rule.onNodeWithTag("trackedRetry").performClick()
+        assertEquals("a harbor at dusk\nthe same harbor at night", retried?.again)
+        rule.onNodeWithText("Activity").assertExists()
+    }
+
+    @Test fun aCardThatCannotBeRepeatedOrWasCancelledHasNoTryAgain() {
+        val fromPhoto = Tracked("VideoBatch_1", "IMG_0042.jpg", status = "failed", failure = CreateFailure("Out of memory"))
+        val cancelled = Tracked("ImageBatch_4", "a harbor at dusk", status = "cancelled", again = "a harbor at dusk")
+        rule.setContent { WithWebStrings { ImageCreateContent(CreateCommon(tracked = listOf(fromPhoto, cancelled)), imageState, CommonActions(), {}, {}, CreateNav()) } }
+        rule.onNodeWithTag("trackedRetry").assertDoesNotExist()
+        // Only the failed one leads to Activity; a cancelled job has nothing more there.
+        rule.onNodeWithText("Activity").assertExists()
+    }
 }

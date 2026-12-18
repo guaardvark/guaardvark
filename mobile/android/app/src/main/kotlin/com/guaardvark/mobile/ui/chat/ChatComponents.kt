@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
@@ -36,7 +37,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.text.style.TextOverflow
 import com.guaardvark.mobile.ui.theme.GxStatus
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -200,8 +200,23 @@ private fun SelfAnalysis(a: JsonObject) {
     if (valid.isEmpty() && invalid.isEmpty()) return
     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(tr("chat.selfAnalysis.checked"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.CenterVertically))
-        valid.forEach { AssistChip(onClick = {}, label = { Text(it, fontFamily = FontFamily.Monospace) }) }
-        invalid.forEach { AssistChip(onClick = {}, label = { Text(tr("chat.selfAnalysis.notFound", "ref" to it)) }) }
+        valid.forEach { LabelTag(it, mono = true) }
+        invalid.forEach { LabelTag(tr("chat.selfAnalysis.notFound", "ref" to it)) }
+    }
+}
+
+/** A word that describes something (a status, a checked name): it looks like a tag, not a button, because a tap does nothing. */
+@Composable
+private fun LabelTag(text: String, mono: Boolean = false) {
+    androidx.compose.material3.Surface(
+        shape = RoundedCornerShape(8.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = Color.Transparent,
+    ) {
+        Text(
+            text, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium,
+            fontFamily = if (mono) FontFamily.Monospace else null, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -389,7 +404,7 @@ fun PlanCardView(plan: PlanDto, actions: PlanActions) {
                     if (plan.revision > 1) tr("chat.plan.titleRevision", "revision" to plan.revision) else tr("chat.plan.title"),
                     style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f),
                 )
-                AssistChip(onClick = {}, label = { Text(status) })
+                LabelTag(status)
             }
             if (editing) {
                 OutlinedTextField(goal, { goal = it }, Modifier.fillMaxWidth(), label = { Text(tr("chat.plan.goal")) })

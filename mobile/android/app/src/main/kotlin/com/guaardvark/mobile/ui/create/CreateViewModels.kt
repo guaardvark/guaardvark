@@ -79,6 +79,8 @@ data class Tracked(
     val results: List<FileDto> = emptyList(),
     /** How many files that folder holds, shown or not. */
     val resultsTotal: Int = 0,
+    /** The prompt as it was sent, for Retry on a failed card; null where the job cannot be repeated from the card (a video from photos). */
+    val again: String? = null,
 ) {
     val finished: Boolean get() = status in TERMINAL
     val succeeded: Boolean get() = status == "completed" || status == "done"
@@ -328,13 +330,14 @@ class ImageCreateViewModel @Inject constructor(store: MachineStore, connections:
     fun generate() = viewModelScope.launch {
         val prompts = promptsToSend()
         if (prompts.isEmpty() || common.value.submitting || _state.value.needsInstall != null) return@launch
+        val sent = common.value.prompt
         common.update { it.copy(submitting = true, failure = null, error = null, notice = null, queued = false, outcomeUnknown = false) }
         val body = imageRequest(prompts, _state.value.options)
         val route = "/api/batch-image/generate/prompts"
         val q = sendOrQueue(route, body, prompts.first()) { c -> c.on(c.create, route) { generateImages(body) }.data } ?: return@launch
         _state.update { it.copy(warnings = q.validation?.warnings.orEmpty()) }
         common.update { it.copy(submitting = false, prompt = "") }
-        track(Tracked(q.batchId, prompts.first(), detail = null), { c, t ->
+        track(Tracked(q.batchId, prompts.first(), detail = null, again = sent), { c, t ->
             val s = c.on(c.create, "/api/batch-image/status") { imageStatus(t.id) }.data ?: return@track t
             t.copy(
                 status = s.status, percent = s.percent,
@@ -465,7 +468,7 @@ class VideoCreateViewModel @Inject constructor(
             else c.on(c.create, route) { generateVideoFromImages(body) }.data
         } ?: return@launch
         common.update { it.copy(submitting = false, prompt = if (refs.isEmpty()) "" else it.prompt, notice = q.gpu?.message) }
-        track(Tracked(q.batchId, text.lineSequence().firstOrNull { it.isNotBlank() }?.trim() ?: s.startImages.first().name), { c, t ->
+        track(Tracked(q.batchId, text.lineSequence().firstOrNull { it.isNotBlank() }?.trim() ?: s.startImages.first().name, again = text.takeIf { refs.isEmpty() }), { c, t ->
             val st = c.on(c.create, "/api/batch-video/status") { videoStatus(t.id) }.data ?: return@track t
             t.copy(
                 status = st.status, percent = st.percent?.toInt(),
@@ -534,6 +537,8 @@ internal fun startingMusicModel(current: String, models: List<AudioModelDto>): S
 class SoundFormMemory @Inject constructor() {
     var kind: SoundKind = SoundKind.MUSIC
     var options: SoundOptions = SoundOptions()
+    /** The style prompt (or the text to speak), kept as the web page keeps its drafts. */
+    var prompt: String = ""
 }
 
 /** AudioFoundryPage's Music, FX and Voice tabs (voice cloning stays in the web UI behind its consent steps). */
@@ -548,7 +553,12 @@ class SoundCreateViewModel @Inject constructor(
     private val _state = MutableStateFlow(SoundCreateState(kind = memory.kind, options = memory.options))
     val state: StateFlow<SoundCreateState> = _state.asStateFlow()
 
-    init { remakeFrom(saved) {} }
+    init {
+        // The kept draft first, so a remake (Adjust or Retry on a song) replaces it.
+        if (memory.prompt.isNotBlank()) setPrompt(memory.prompt)
+        remakeFrom(saved) {}
+        viewModelScope.launch { common.collect { memory.prompt = it.prompt } }
+    }
 
     override suspend fun loadOptions() {
         guarded { c ->
@@ -602,10 +612,10 @@ class SoundCreateViewModel @Inject constructor(
         val jobId = (r["job_id"] as? JsonPrimitive)?.contentOrNull
         if (jobId == null) {
             // Short work answers inline with the registered document (finishWithResult).
-            track(Tracked(r.hashCode().toString(), prompt, status = "done", documentId = audioDocumentId(r)), { _, t -> t }, everyMs = 0)
+            track(Tracked(r.hashCode().toString(), prompt, status = "done", documentId = audioDocumentId(r), again = prompt), { _, t -> t }, everyMs = 0)
             return@launch
         }
-        track(Tracked(jobId, prompt), { c, t ->
+        track(Tracked(jobId, prompt, again = prompt), { c, t ->
             val j = c.on(c.create, "/api/audio-foundry/jobs") { audioJob(t.id) }
             t.copy(
                 status = j.status,

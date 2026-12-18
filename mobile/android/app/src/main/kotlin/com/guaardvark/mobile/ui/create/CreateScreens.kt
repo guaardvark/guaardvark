@@ -114,6 +114,8 @@ data class CommonActions(
     val cancel: (String) -> Unit = {},
     val dismissTracked: (String) -> Unit = {},
     val refresh: () -> Unit = {},
+    /** A failed card's Try again: its prompt back in the box, sent again. */
+    val retry: (Tracked) -> Unit = {},
 )
 
 private val PLUGIN_NAMES = mapOf("comfyui" to "ComfyUI", "audio_foundry" to "Audio Foundry", "upscaling" to "Upscaling")
@@ -242,6 +244,7 @@ private fun TrackedResult(t: Tracked, nav: CreateNav) {
     MediaStrip(items, Modifier.testTag("trackedResults"), more = (t.resultsTotal - items.size).coerceAtLeast(0), onMore = nav.openMedia)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TrackedRow(t: Tracked, actions: CommonActions, nav: CreateNav) {
     Card(Modifier.fillMaxWidth().padding(top = 8.dp).testTag("tracked-${t.id}")) {
@@ -267,11 +270,14 @@ private fun TrackedRow(t: Tracked, actions: CommonActions, nav: CreateNav) {
                 f.action?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
             if (t.succeeded) TrackedResult(t, nav)
-            Row {
+            FlowRow {
                 if (!t.finished) TextButton(onClick = { actions.cancel(t.id) }) { Text(tr("common.cancel")) }
                 // With the result on the card, Media is for the rest of the library; Activity is for work still going or gone wrong.
                 if (t.succeeded) TextButton(onClick = nav.openMedia, modifier = Modifier.testTag("openMedia")) { Text(stringResource(R.string.create_open_media)) }
-                if (!t.succeeded) TextButton(onClick = nav.openActivity) { Text(stringResource(R.string.create_open_activity)) }
+                val failed = t.finished && !t.succeeded && t.status != "cancelled"
+                if (failed && t.again != null) TextButton(onClick = { actions.retry(t) }, modifier = Modifier.testTag("trackedRetry")) { Text(tr("common.retry")) }
+                // Activity has the details of work still going or gone wrong; a cancelled job has nothing more to show there.
+                if (!t.succeeded && t.status != "cancelled") TextButton(onClick = nav.openActivity) { Text(stringResource(R.string.create_open_activity)) }
                 t.failure?.startPlugin?.let { id -> TextButton(onClick = { actions.startPlugin(id) }) { Text(stringResource(R.string.create_start_plugin, pluginName(id))) } }
                 if (t.finished) TextButton(onClick = { actions.dismissTracked(t.id) }) { Text(tr("common.dismiss")) }
             }
@@ -312,7 +318,7 @@ fun ImageCreateScreen(nav: CreateNav, vm: ImageCreateViewModel = hiltViewModel()
     val common by vm.commonState.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
     WithMachineMedia(common, vm) {
-        ImageCreateContent(common, state, CommonActions(vm::setPrompt, { vm.generate() }, { vm.startPlugin(it) }, vm::dismiss, { vm.cancel(it) }, vm::dismissTracked, { vm.pull() }),
+        ImageCreateContent(common, state, CommonActions(vm::setPrompt, { vm.generate() }, { vm.startPlugin(it) }, vm::dismiss, { vm.cancel(it) }, vm::dismissTracked, { vm.pull() }, { t -> vm.dismissTracked(t.id); vm.setPrompt(t.again.orEmpty()); vm.generate() }),
             vm::setOptions, vm::setPerLine, nav)
     }
 }
@@ -421,7 +427,7 @@ fun VideoCreateScreen(nav: CreateNav, vm: VideoCreateViewModel = hiltViewModel()
     val state by vm.state.collectAsStateWithLifecycle()
     val (camera, photos) = rememberPhotoInputs { vm.addPhoto(it) }
     WithMachineMedia(common, vm) {
-        VideoCreateContent(common, state, CommonActions(vm::setPrompt, { vm.generate() }, { vm.startPlugin(it) }, vm::dismiss, { vm.cancel(it) }, vm::dismissTracked, { vm.pull() }),
+        VideoCreateContent(common, state, CommonActions(vm::setPrompt, { vm.generate() }, { vm.startPlugin(it) }, vm::dismiss, { vm.cancel(it) }, vm::dismissTracked, { vm.pull() }, { t -> vm.dismissTracked(t.id); vm.setPrompt(t.again.orEmpty()); vm.generate() }),
             vm::setOptions, camera, photos, vm::removePhoto, nav)
     }
 }
@@ -498,7 +504,7 @@ fun SoundCreateScreen(nav: CreateNav, vm: SoundCreateViewModel = hiltViewModel()
     val common by vm.commonState.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
     WithMachineMedia(common, vm) {
-        SoundCreateContent(common, state, CommonActions(vm::setPrompt, { vm.generate() }, { vm.startPlugin(it) }, vm::dismiss, { vm.cancel(it) }, vm::dismissTracked, { vm.pull() }),
+        SoundCreateContent(common, state, CommonActions(vm::setPrompt, { vm.generate() }, { vm.startPlugin(it) }, vm::dismiss, { vm.cancel(it) }, vm::dismissTracked, { vm.pull() }, { t -> vm.dismissTracked(t.id); vm.setPrompt(t.again.orEmpty()); vm.generate() }),
             SoundActions(vm::setKind, vm::setOptions, { vm.arrange() }, vm::editArrangement), nav)
     }
 }
