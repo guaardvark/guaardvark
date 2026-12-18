@@ -381,6 +381,8 @@ _stop_counts: Dict[str, int] = {}
 # Mark of the newest turn begun on each session; a stopped turn whose mark is
 # lower has been replaced by a newer message.
 _newest_turn_marks: Dict[str, int] = {}
+# session -> threads inside a turn right now, for stop_all_turns().
+_running_turns: Dict[str, int] = {}
 _abort_lock = threading.Lock()
 # Per thread: (session_id, mark) of each turn the thread is running, innermost last.
 _turn_local = threading.local()
@@ -675,6 +677,22 @@ def set_abort_flag(session_id: str):
     _decline_waiting_approval(session_id)
 
 
+def stop_all_turns() -> List[str]:
+    """Stop every chat turn running now, on every session (the kill switch).
+    Returns the sessions that had one."""
+    with _abort_lock:
+        sessions = [sid for sid, n in _running_turns.items() if n > 0]
+    for sid in sessions:
+        set_abort_flag(sid)
+    return sessions
+
+
+def running_turn_count() -> int:
+    """How many sessions have a chat turn running now."""
+    with _abort_lock:
+        return sum(1 for n in _running_turns.values() if n > 0)
+
+
 def begin_new_turn(session_id: str) -> int:
     """Stop the turns already running on a session and open a new one.
 
@@ -710,6 +728,8 @@ def begin_turn(session_id: str, mark: Optional[int] = None) -> None:
             mark = _stop_counts.get(session_id, 0)
             _newest_turn_marks[session_id] = max(_newest_turn_marks.get(session_id, 0), mark)
     stack.append((session_id, mark))
+    with _abort_lock:
+        _running_turns[session_id] = _running_turns.get(session_id, 0) + 1
 
 
 def end_turn(session_id: str) -> None:
@@ -718,6 +738,12 @@ def end_turn(session_id: str) -> None:
     for i in range(len(stack) - 1, -1, -1):
         if stack[i][0] == session_id:
             del stack[i]
+            with _abort_lock:
+                left = _running_turns.get(session_id, 0) - 1
+                if left > 0:
+                    _running_turns[session_id] = left
+                else:
+                    _running_turns.pop(session_id, None)
             return
 
 
