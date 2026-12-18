@@ -7672,7 +7672,8 @@ class UnifiedChatEngine:
             import contextlib
 
             from backend.services.steady_prompt import pin_memories
-            with (self.app.app_context() if self.app is not None else contextlib.nullcontext()):
+            app = getattr(self, "app", None)
+            with (app.app_context() if app is not None else contextlib.nullcontext()):
                 pinned, more = pin_memories(session_id, getattr(self, "_project_id", None), memory_block.strip())
             memory_block = f"\n\n{pinned}" if pinned else ""
             if more:

@@ -15,9 +15,11 @@ the assistant's last offer, which tools are registered). It returns a frozen
   live data, memory capture).
 
 Only legacy mode exists: ``route`` is ``legacy_route`` and ``route_source`` is
-``"rule"``. Nothing dispatches on the decision yet. AgentBrain builds one per
-turn, passes it to the engine as ``options["turn"]`` and writes it to the
-decision telemetry (``decision_telemetry``). The characterization corpus in
+``"rule"``. AgentBrain builds one per turn and runs the branch it names
+(``AgentBrain.process`` holds no matchers of its own); the engine's intercepts
+still test their own patterns, which this module mirrors. The decision is
+passed to the engine as ``options["turn"]`` and written to the decision
+telemetry (``decision_telemetry``). The characterization corpus in
 ``backend/tests/fixtures/turn_router/legacy_corpus.json`` pins ``legacy_route``
 to what the chain does; a change to either side shows up there.
 
@@ -349,14 +351,17 @@ def _text_sha(text: str) -> str:
 # Legacy route: today's chain, in its order
 # ---------------------------------------------------------------------------
 
-def legacy_route(message: str, options: Optional[Mapping[str, Any]], facts: Mapping[str, Any]
-                 ) -> Tuple[Route, Dict[str, Any]]:
-    """The route AgentBrain.process, then the engine's intercepts, give this turn.
+def legacy_route(message: str, options: Optional[Mapping[str, Any]], facts: Mapping[str, Any],
+                 skip: FrozenSet[str] = frozenset()) -> Tuple[Route, Dict[str, Any]]:
+    """The route this turn takes: the branch AgentBrain.process runs, then the
+    engine's intercepts.
 
-    Mirrors AgentBrain.process: slash or direct tool, the screen-direct gate,
-    force_tier 3, Tier 1 reflexes, the vision branch, a bare yes to a pending
-    offer, social small talk, deliberation, else Tier 2. Every Tier 2 branch
-    runs the engine's intercepts (see :func:`_engine`).
+    In order: slash or direct tool, the screen-direct gate, force_tier 3,
+    Tier 1 reflexes, the vision branch, a bare yes to a pending offer, social
+    small talk, deliberation, else Tier 2. Every Tier 2 branch runs the
+    engine's intercepts (see :func:`_engine`). ``skip`` names brain branches
+    that already turned the message down at run time ("direct_tool",
+    "screen_task", "reflex"); the route is then the next one in order.
     """
     from backend.services import agent_brain as ab
 
@@ -366,10 +371,10 @@ def legacy_route(message: str, options: Optional[Mapping[str, Any]], facts: Mapp
     tools = facts["tools"]
     force_tier = facts["force_tier"]
 
-    if facts["slash_tool"] and facts["slash_tool"] in tools:
+    if "direct_tool" not in skip and facts["slash_tool"] and facts["slash_tool"] in tools:
         return Route.DIRECT_TOOL, {"handler": "brain", "tool": facts["slash_tool"]}
 
-    if (not force_tier and facts["screen_active"]
+    if ("screen_task" not in skip and not force_tier and facts["screen_active"]
             and not ab.is_pure_image_request(msg, opts) and facts["screen_drivable"]):
         if not ab.NO_SCREEN_CONTEXT.match(stripped):
             return Route.SCREEN_TASK, {"handler": "brain", "tier": 0}
@@ -377,7 +382,7 @@ def legacy_route(message: str, options: Optional[Mapping[str, Any]], facts: Mapp
     if force_tier == 3:
         return _deliberate(msg, opts, facts, via="force_tier")
 
-    if facts["reflexes_loaded"] and facts["reflex"]:
+    if "reflex" not in skip and facts["reflexes_loaded"] and facts["reflex"]:
         return Route.MEDIA_CONTROL, {"handler": "reflex", "tier": 1, "tool": facts["reflex"]}
 
     has_image = facts["has_image"]
