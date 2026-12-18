@@ -175,8 +175,10 @@ class CollectedReply:
     def result(self) -> Dict[str, Any]:
         payload = self.complete or {}
         out = {"response": payload.get("response") or ""}
+        # aborted: a newer message stopped this turn and the text is not an
+        # answer. pending_media: renders still running, to follow by job.
         for key in ("iterations", "request_id", "message_id", "provenance", "generated_images",
-                    "generated_videos", "files"):
+                    "generated_videos", "files", "aborted", "pending_media"):
             if payload.get(key) is not None:
                 out[key] = payload[key]
         if self.declined:
@@ -245,6 +247,29 @@ def run_turn_sync(app, *, session_id: str, message: str, options: Optional[Dict[
     return reply.result()
 
 
+# A prepared prompt (explain this code, resolve this conflict) is answered by
+# the chat model and nothing else: its text is material, not a request, so no
+# shortcut reads it as "draw ..." and nothing in it is filed as a memory.
+ANSWER_ONLY_OPTIONS = {"skip_tools": True, "skip_direct_intercepts": True, "skip_memory_capture": True}
+
+
+def answer_engine(app) -> Tuple[Any, Any]:
+    """(engine, brain_state) for an answer-only reply: the brain's model and
+    tool registry when it is ready, else the engine the app runs without the
+    brain (GUAARDVARK_AGENT_BRAIN=false). Raises TurnFailed when neither is."""
+    from backend.services.unified_chat_engine import UnifiedChatEngine
+
+    brain_state = getattr(app, "brain_state", None)
+    if brain_state and brain_state.is_ready:
+        return UnifiedChatEngine(tool_registry=brain_state.tool_registry, llm_instance=brain_state.llm,
+                                 max_iterations=1), brain_state
+    _brain, engine, error = build_router(app)
+    if engine is None:
+        raise TurnFailed(error or "the chat engine is not ready")
+    engine.max_iterations = 1
+    return engine, None
+
+
 def ask_once(app, *, session_id: str, message: str, use_rag: bool = True,
              system_prompt: Optional[str] = None, project_id=None,
              log_tag: str = "ASK_ONCE") -> str:
@@ -255,18 +280,14 @@ def ask_once(app, *, session_id: str, message: str, use_rag: bool = True,
     window, the saved memories and the history rules are the chat's own.
     ``system_prompt`` replaces the chat's system prompt. Raises TurnFailed.
     """
-    from backend.services.unified_chat_engine import UnifiedChatEngine, begin_new_turn
+    from backend.services.unified_chat_engine import begin_new_turn
 
-    brain_state = getattr(app, "brain_state", None)
-    if not (brain_state and brain_state.is_ready):
-        raise TurnFailed("the chat engine is not ready")
-    options: Dict[str, Any] = {"use_rag": bool(use_rag), "skip_tools": True, "skip_memory_capture": True}
+    engine, brain_state = answer_engine(app)
+    options: Dict[str, Any] = {"use_rag": bool(use_rag), **ANSWER_ONLY_OPTIONS}
     if system_prompt:
         options["system_prompt"] = system_prompt
     turn_mark = begin_new_turn(session_id)
     emit_fn, reply = collecting_emit(make_session_emit(session_id, turn_mark, log_tag), session_id)
-    engine = UnifiedChatEngine(tool_registry=brain_state.tool_registry, llm_instance=brain_state.llm,
-                               max_iterations=1)
     run_chat_turn(
         session_id=session_id, turn_mark=turn_mark, emit_fn=emit_fn, is_voice_message=False,
         body=lambda: engine.chat(session_id=session_id, message=message, options=options,
@@ -298,7 +319,19 @@ def route_turn(
     log_tag: str = "UNIFIED_API",
 ) -> None:
     """Route one turn: plan mode first, then slash shortcuts, then the brain
-    (or the legacy engine)."""
+    (or the legacy engine). A caller that sends a prepared prompt
+    (options["answer_only"]) gets the chat model's reply and no routing."""
+    if options.get("answer_only"):
+        try:
+            answer, brain_state = answer_engine(app)
+        except TurnFailed as e:
+            emit_fn("chat:error", {"error": str(e), "session_id": session_id})
+            return
+        answer.chat(session_id=session_id, message=message, options={**options, **ANSWER_ONLY_OPTIONS},
+                    emit_fn=emit_fn, app=app, project_id=project_id, brain_state=brain_state,
+                    skip_tools=True)
+        return
+
     # Plan mode sits in front of everything that can act, the no-model slash
     # shortcut included. The flag comes from the session row, never the client.
     if options.get("plan_mode") and not options.get("plan_step"):

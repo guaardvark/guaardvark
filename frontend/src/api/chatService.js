@@ -23,8 +23,13 @@ const CODE_ONLY_PROMPT =
  * instead of over the socket (POST /chat/unified with wait). For a caller
  * that wants the reply as a value: the Code Editor assistant, and the chat
  * page while its socket is down. Resolves to { success, data: { response } }.
+ *
+ * answerOnly is for a prepared prompt (the Code Editor's, which carries whole
+ * files): the chat model answers it and nothing else happens. No shortcut
+ * reads the file's text as a request, no tool runs, nothing is filed as a
+ * memory, and earlier prompts of the session are not sent again.
  */
-const waitedTurn = async (sessionId, message, { useRag = true, projectId = null, systemPrompt = null, signal = null } = {}) => {
+const waitedTurn = async (sessionId, message, { useRag = true, projectId = null, systemPrompt = null, signal = null, answerOnly = false } = {}) => {
   const response = await fetch(`${BASE_URL}/chat/unified`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -33,7 +38,11 @@ const waitedTurn = async (sessionId, message, { useRag = true, projectId = null,
       message,
       wait: true,
       ...(projectId ? { project_id: projectId } : {}),
-      options: { use_rag: useRag, ...(systemPrompt ? { system_prompt: systemPrompt } : {}) },
+      options: {
+        use_rag: useRag,
+        ...(systemPrompt ? { system_prompt: systemPrompt } : {}),
+        ...(answerOnly ? { answer_only: true, history: [] } : {}),
+      },
     }),
     ...(signal ? { signal } : {}),
   });
@@ -72,7 +81,7 @@ export const sendQuery = async (
     const data = await waitedTurn(
       validatedInput.session_id || null,
       validatedInput.prompt,
-      { projectId: validatedInput.project_id || null, systemPrompt: rulesCutoff ? CODE_ONLY_PROMPT : null }
+      { projectId: validatedInput.project_id || null, systemPrompt: rulesCutoff ? CODE_ONLY_PROMPT : null, answerOnly: true }
     );
 
     if (typeof data === "object" && data !== null && data.error) {
