@@ -404,6 +404,8 @@
     <string name="work_keep_going">Keep going</string>
     <string name="batch_stop_question">Stop this batch while it renders?</string>
     <string name="media_position">Place in the file</string>
+    <string name="media_load_failed">Could not load this file from the machine.</string>
+    <string name="media_cant_play">This phone can\'t play this file.</string>
     <string name="support_title">Support Guaardvark</string>
     <string name="support_body">Guaardvark is open source and written by one developer. A rating on Google Play or a star on GitHub helps other people find it, and the project page on GitHub lists the ways to back the work.</string>
     <string name="support_star">Star it on GitHub</string>

@@ -430,6 +430,8 @@
         <item quantity="other">Usunąć %1$d dokumenty z maszyny? Tego nie można cofnąć.</item>
     </plurals>
     <string name="media_position">Miejsce w pliku</string>
+    <string name="media_load_failed">Nie udało się wczytać tego pliku z maszyny.</string>
+    <string name="media_cant_play">Ten telefon nie może odtworzyć tego pliku.</string>
     <string name="support_title">Wesprzyj Guaardvark</string>
     <string name="support_body">Guaardvark ma otwarty kod i pisze go jeden programista. Ocena w Google Play albo gwiazdka na GitHubie pomaga innym go znaleźć, a strona projektu na GitHubie podaje sposoby wsparcia tej pracy.</string>
     <string name="support_star">Daj gwiazdkę na GitHubie</string>

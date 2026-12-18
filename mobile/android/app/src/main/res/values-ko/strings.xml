@@ -391,6 +391,8 @@
         <item quantity="other">문서 %1$d개를 머신에서 삭제할까요? 되돌릴 수 없습니다.</item>
     </plurals>
     <string name="media_position">재생 위치</string>
+    <string name="media_load_failed">머신에서 이 파일을 불러오지 못했습니다.</string>
+    <string name="media_cant_play">이 휴대폰에서는 이 파일을 재생할 수 없습니다.</string>
     <string name="support_title">Guaardvark 응원하기</string>
     <string name="support_body">Guaardvark는 오픈 소스이며 개발자 한 명이 만들고 있습니다. Google Play 평점이나 GitHub 별은 다른 사람들이 찾는 데 도움이 되고, GitHub의 프로젝트 페이지에 작업을 후원하는 방법이 나와 있습니다.</string>
     <string name="support_star">GitHub에서 별 주기</string>

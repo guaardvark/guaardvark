@@ -417,6 +417,8 @@
         <item quantity="other">Excluir estes %1$d documentos da máquina? Não é possível desfazer.</item>
     </plurals>
     <string name="media_position">Posição no arquivo</string>
+    <string name="media_load_failed">Não foi possível carregar este arquivo da máquina.</string>
+    <string name="media_cant_play">Este celular não consegue reproduzir este arquivo.</string>
     <string name="support_title">Apoie o Guaardvark</string>
     <string name="support_body">O Guaardvark é de código aberto e escrito por um único desenvolvedor. Uma avaliação no Google Play ou uma estrela no GitHub ajuda outras pessoas a encontrá-lo, e a página do projeto no GitHub mostra as formas de apoiar o trabalho.</string>
     <string name="support_star">Dar uma estrela no GitHub</string>

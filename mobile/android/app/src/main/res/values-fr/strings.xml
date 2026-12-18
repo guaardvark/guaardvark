@@ -417,6 +417,8 @@
         <item quantity="other">Supprimer ces %1$d documents de la machine ? Action irréversible.</item>
     </plurals>
     <string name="media_position">Position dans le fichier</string>
+    <string name="media_load_failed">Impossible de charger ce fichier depuis la machine.</string>
+    <string name="media_cant_play">Ce téléphone ne peut pas lire ce fichier.</string>
     <string name="support_title">Soutenir Guaardvark</string>
     <string name="support_body">Guaardvark est open source et écrit par un seul développeur. Une note sur Google Play ou une étoile sur GitHub aide d\'autres personnes à le trouver, et la page du projet sur GitHub indique les façons de soutenir ce travail.</string>
     <string name="support_star">Lui donner une étoile sur GitHub</string>

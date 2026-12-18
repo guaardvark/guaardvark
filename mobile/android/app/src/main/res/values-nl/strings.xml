@@ -404,6 +404,8 @@
         <item quantity="other">Deze %1$d documenten van de machine verwijderen? Dit kan niet ongedaan worden gemaakt.</item>
     </plurals>
     <string name="media_position">Plaats in het bestand</string>
+    <string name="media_load_failed">Dit bestand kon niet van de machine worden geladen.</string>
+    <string name="media_cant_play">Deze telefoon kan dit bestand niet afspelen.</string>
     <string name="support_title">Steun Guaardvark</string>
     <string name="support_body">Guaardvark is open source en wordt door één ontwikkelaar geschreven. Een beoordeling op Google Play of een ster op GitHub helpt anderen het te vinden, en op de projectpagina op GitHub staat hoe je het werk kunt steunen.</string>
     <string name="support_star">Geef een ster op GitHub</string>

@@ -417,6 +417,8 @@
         <item quantity="other">¿Eliminar estos %1$d documentos del equipo? No se puede deshacer.</item>
     </plurals>
     <string name="media_position">Posición en el archivo</string>
+    <string name="media_load_failed">No se pudo cargar este archivo desde la máquina.</string>
+    <string name="media_cant_play">Este teléfono no puede reproducir este archivo.</string>
     <string name="support_title">Apoya a Guaardvark</string>
     <string name="support_body">Guaardvark es de código abierto y lo escribe un solo desarrollador. Una valoración en Google Play o una estrella en GitHub ayuda a que otras personas lo encuentren, y la página del proyecto en GitHub indica las formas de apoyar el trabajo.</string>
     <string name="support_star">Darle una estrella en GitHub</string>

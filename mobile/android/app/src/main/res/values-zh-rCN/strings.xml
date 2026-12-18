@@ -391,6 +391,8 @@
         <item quantity="other">从机器上删除 %1$d 个文档？此操作无法撤销。</item>
     </plurals>
     <string name="media_position">播放位置</string>
+    <string name="media_load_failed">无法从机器加载此文件。</string>
+    <string name="media_cant_play">此手机无法播放此文件。</string>
     <string name="support_title">支持 Guaardvark</string>
     <string name="support_body">Guaardvark 是开源项目，由一位开发者编写。在 Google Play 上评分或在 GitHub 上点星，都能帮助更多人发现它；GitHub 上的项目页面列出了支持这项工作的方式。</string>
     <string name="support_star">在 GitHub 上点星</string>

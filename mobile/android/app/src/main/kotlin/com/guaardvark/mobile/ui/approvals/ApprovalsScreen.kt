@@ -347,14 +347,15 @@ private fun HeldDetail(s: ScanDto, busy: Boolean, actions: ApprovalActions) {
     }
 }
 
-/** A platform id as its owner writes the name ("youtube" is YouTube); an unknown one gets a capital. */
+/** A platform id as its owner writes the name ("youtube" is YouTube); an unknown one reads as words with a capital. */
 internal fun platformName(id: String): String = when (id.lowercase()) {
     "youtube" -> "YouTube"
     "wordpress" -> "WordPress"
     "tiktok" -> "TikTok"
     "linkedin" -> "LinkedIn"
     "x", "twitter" -> "X"
-    else -> id.replaceFirstChar { it.titlecase() }
+    "discord", "discord_webhook" -> "Discord"
+    else -> id.replace('_', ' ').replaceFirstChar { it.titlecase() }
 }
 
 /** One file attached to a post, read from its media ref: the document it came from, its kind, its file name and its alt text. */

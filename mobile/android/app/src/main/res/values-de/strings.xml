@@ -404,6 +404,8 @@
         <item quantity="other">Diese %1$d Dokumente vom Rechner löschen? Das lässt sich nicht rückgängig machen.</item>
     </plurals>
     <string name="media_position">Stelle in der Datei</string>
+    <string name="media_load_failed">Die Datei konnte nicht vom Rechner geladen werden.</string>
+    <string name="media_cant_play">Dieses Telefon kann diese Datei nicht abspielen.</string>
     <string name="support_title">Guaardvark unterstützen</string>
     <string name="support_body">Guaardvark ist Open Source und wird von einem einzelnen Entwickler geschrieben. Eine Bewertung bei Google Play oder ein Stern auf GitHub hilft anderen, es zu finden, und die Projektseite auf GitHub nennt die Wege, die Arbeit zu unterstützen.</string>
     <string name="support_star">Auf GitHub einen Stern geben</string>

@@ -430,6 +430,8 @@
         <item quantity="other">Удалить %1$d документа с машины? Это нельзя отменить.</item>
     </plurals>
     <string name="media_position">Место в файле</string>
+    <string name="media_load_failed">Не удалось загрузить этот файл с машины.</string>
+    <string name="media_cant_play">Этот телефон не может воспроизвести этот файл.</string>
     <string name="support_title">Поддержать Guaardvark</string>
     <string name="support_body">Guaardvark — проект с открытым кодом, его пишет один разработчик. Оценка в Google Play или звезда на GitHub помогает другим его найти, а на странице проекта на GitHub перечислены способы поддержать работу.</string>
     <string name="support_star">Поставить звезду на GitHub</string>

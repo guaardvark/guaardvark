@@ -417,6 +417,8 @@
         <item quantity="other">Eliminare questi %1$d documenti dalla macchina? Non si può annullare.</item>
     </plurals>
     <string name="media_position">Posizione nel file</string>
+    <string name="media_load_failed">Impossibile caricare questo file dalla macchina.</string>
+    <string name="media_cant_play">Questo telefono non può riprodurre questo file.</string>
     <string name="support_title">Sostieni Guaardvark</string>
     <string name="support_body">Guaardvark è open source ed è scritto da un solo sviluppatore. Una valutazione su Google Play o una stella su GitHub aiuta altre persone a trovarlo, e la pagina del progetto su GitHub elenca i modi per sostenere il lavoro.</string>
     <string name="support_star">Metti una stella su GitHub</string>
