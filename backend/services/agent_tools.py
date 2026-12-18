@@ -658,7 +658,10 @@ class ToolRegistry:
                 success=False,
                 error=f"Tool '{tool_name}' not found in registry"
             )
-        
+
+        from backend.services.execution_context_tracker import record_tool_call
+        record_tool_call(tool_name, tool)
+
         # 1. Parameter recovery: fix common LLM mistakes before validation.
         expected_all = list(tool.parameters.keys())
         expected_required = [name for name, param in tool.parameters.items() if param.required]

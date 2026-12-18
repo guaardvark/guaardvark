@@ -42,9 +42,9 @@ logger = logging.getLogger(__name__)
 
 # Bumped when what the mapper produces changes, so maps built by older code
 # are rebuilt rather than served.
-MAPPER_VERSION = f"4.{facts_mod.FACTS_VERSION}.{index_mod.INDEX_VERSION}"
+MAPPER_VERSION = f"5.{facts_mod.FACTS_VERSION}.{index_mod.INDEX_VERSION}"
 
-LIVENESS_KINDS = frozenset({"runtime-zombie", "contextual-discovery", "hot-path-spike"})
+LIVENESS_KINDS = frozenset({"runtime-zombie", "contextual-discovery", "hot-path-spike", "never-fired"})
 
 
 # ── Paths ───────────────────────────────────────────────────────────────────
@@ -148,8 +148,17 @@ def is_current(payload: Optional[dict], key: dict) -> bool:
 
 # ── Liveness (written by the 12-hour audit, merged into every snapshot) ─────
 
-def write_liveness(root: str | Path, findings: list[dict], stats: dict) -> None:
-    write_json_atomic(liveness_path(root), {"generated_at": time.time(), "findings": findings, "stats": stats})
+def write_liveness(root: str | Path, findings: list[dict], stats: dict, fired: dict | None = None) -> None:
+    write_json_atomic(liveness_path(root), {"generated_at": time.time(), "findings": findings,
+                                            "stats": stats, "fired": fired or {}})
+
+
+def read_fired(root: str | Path) -> dict:
+    """What the last audit saw run (liveness.fired_symbols), or {}. A map
+    build counts these as callers: a route that ran has a client somewhere."""
+    data = _read_json(liveness_path(root)) or {}
+    fired = data.get("fired")
+    return fired if isinstance(fired, dict) else {}
 
 
 def merge_liveness(root: str | Path, payload: dict) -> dict:
@@ -177,7 +186,7 @@ def build(root: str | Path) -> dict:
     root = Path(root).resolve()
     key = current_key(root)  # taken first: an edit during the build leaves the map stale
     t0 = time.time()
-    smap = codebase_map(root, with_index=True)
+    smap = codebase_map(root, with_index=True, fired=read_fired(root))
     elapsed = time.time() - t0
     payload = smap.to_dict()
     payload["cache_key"] = key

@@ -342,7 +342,7 @@ def test_a_map_without_task_starts_keeps_zombies_low():
     hits = [_hit("task:jobs.import_folder", "backend.services.live_mod", "x",
                  now - _dt.timedelta(days=35), static_reach=True)]
     res = liveness.analyze(hits, smap, window_days=30, now=now)
-    assert [f.severity for f in res["findings"]] == [Severity.LOW]
+    assert [f.severity for f in res["findings"] if f.kind == FindingKind.RUNTIME_ZOMBIE] == [Severity.LOW]
 
 
 def test_a_registered_celery_task_counts_as_registry_live():

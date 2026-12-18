@@ -158,7 +158,17 @@ class View:
             bits.append(f"subsystem: {meta['subsystem']}")
         if nm.get("lifecycle"):
             bits.append(f"lifecycle: {nm['lifecycle']}")
-        return f"{rel} — " + ", ".join(bits)
+        line = f"{rel} — " + ", ".join(bits)
+        reach = nm.get("reach") or {}
+        total = sum(reach.values())
+        if total:
+            words = {"ghost": "only behind routes nothing calls", "script": "only run by hand",
+                     "tests": "only used by tests", "none": "referenced nowhere"}
+            rest = [f"{reach[t]} {words[t]}" for t in ("ghost", "script", "tests", "none") if reach.get(t)]
+            line += (f"\n  Reached from a real surface (a called route, a tool, a schedule, startup, the CLI): "
+                     f"{reach.get('surface', 0)} of {total} lines" + (f"; {', '.join(rest)}" if rest else "")
+                     + ". Ask findings <this path> for the definitions.")
+        return line
 
     # -- definitions ------------------------------------------------------------
     def defs_in(self, rel: str) -> dict[str, list]:
@@ -475,7 +485,14 @@ def q_route(v: View, arg: str) -> str:
         out.add(f"  {','.join(r['methods'])} {r['path']} → {r['file']}:{r['line']} {r['function']}()")
     keys = {_norm_route(r["path"]) for r in routes}
     callers = []
-    for c in reach.get("callers", []):
+    judged = all("clients" in r for r in routes)
+    if judged:
+        # The map already decided who calls each route (a helper's prefix is
+        # not a caller of a path none of its call sites passes).
+        places = {p for r in routes for p in (r["clients"].get("frontend") or ())}
+        by_place = {f"{c['file']}:{c['line']}": c for c in reach.get("callers", [])}
+        callers = [by_place.get(p) or {"file": p, "line": "", "raw": ""} for p in sorted(places)]
+    for c in ([] if judged else reach.get("callers", [])):
         norm, pre = _caller_key(c)
         if norm in keys or (pre and any(k.startswith(norm + "/") or k == norm for k in keys)):
             callers.append(c)
@@ -484,9 +501,21 @@ def q_route(v: View, arg: str) -> str:
     elif reach.get("frontend_sources") is False:
         out.add("Frontend callers: not checked, this tree has no frontend/src (a Docker backend container carries none)")
     else:
-        out.add("Frontend callers: none found (it may be called by scripts, MCP, the CLI or another service)")
+        out.add("Frontend callers: none found")
     for c in callers[:12]:
-        out.add(f"  {c['file']}:{c['line']}  {_short(c['raw'], 80)}")
+        where = f"{c['file']}:{c['line']}" if c["line"] != "" else c["file"]
+        out.add(f"  {where}  {_short(c['raw'], 80)}".rstrip())
+    others: dict[str, set] = {}
+    for r in routes:
+        for kind, places in (r.get("clients") or {}).items():
+            if kind != "frontend":
+                others.setdefault(kind, set()).update(places)
+    for kind in sorted(others):
+        out.add(f"Called from {kind}: " + ", ".join(sorted(others[kind])[:6]))
+    if any("clients" in r for r in routes) and not callers and not others:
+        named = sorted({k for r in routes for k in (r.get("named_in") or {})})
+        out.add("No caller found in the web UI, mobile app, CLI, plugins, scripts, backend or agent skills"
+                + (f" (named only in: {', '.join(named)})" if named else "") + ".")
     pages = sorted(p for p, eps in reach.get("page_endpoints", {}).items() if any(e["path"] in keys for e in eps))
     if pages:
         out.add("Pages that reach it: " + ", ".join(pages[:10]))

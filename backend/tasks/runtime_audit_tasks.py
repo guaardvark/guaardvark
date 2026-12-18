@@ -131,6 +131,33 @@ def _ensure_reconcile_deps():
         dispatch_finding = _df
 
 
+def _mcp_tool_calls() -> set:
+    """Names of tools called over MCP, from the MCP server's audit log (it
+    runs tools in its own process, so they never reach symbol_hits)."""
+    import json
+
+    names: set = set()
+    try:
+        from backend.mcp.audit import audit_log_path
+        path = audit_log_path()
+        for candidate in (path, path.with_name(path.name + ".1")):
+            if not candidate.is_file():
+                continue
+            with candidate.open("r", encoding="utf-8", errors="ignore") as fh:
+                for line in fh:
+                    if '"tools/call"' not in line:
+                        continue
+                    try:
+                        rec = json.loads(line)
+                    except ValueError:
+                        continue
+                    if rec.get("method") == "tools/call" and rec.get("target"):
+                        names.add(str(rec["target"]))
+    except Exception:
+        logger.debug("reconcile_and_emit: reading the MCP audit log failed (non-fatal)", exc_info=True)
+    return names
+
+
 def _reconcile_and_emit_impl():
     from pathlib import Path
 
@@ -167,13 +194,14 @@ def _reconcile_and_emit_impl():
     db.session.commit()
 
     # 4. Liveness consensus findings (advisory; never dispatchable).
-    liveness_result = liveness_mod.analyze(hits, payload)
+    liveness_result = liveness_mod.analyze(hits, payload, mcp_tools=_mcp_tool_calls())
     liveness_findings = [f.to_dict() for f in liveness_result["findings"]]
 
     # 5. Store them on their own, then in the snapshot. Both writes are atomic,
     #    and every later rebuild merges the stored liveness back in.
     try:
-        store.write_liveness(root, liveness_findings, liveness_result["stats"])
+        store.write_liveness(root, liveness_findings, liveness_result["stats"],
+                             fired=liveness_result.get("fired"))
         store.merge_liveness(root, payload)
         store.write_json_atomic(store.snapshot_path(root), payload)
     except Exception as e:

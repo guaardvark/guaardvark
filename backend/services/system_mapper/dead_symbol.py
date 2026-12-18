@@ -175,8 +175,9 @@ def analyze(root: Path, extra_excludes: frozenset[str] = frozenset(), corpus=Non
             findings.append(Finding(
                 kind=FindingKind.DEAD_SYMBOL,
                 severity=Severity.INFO,
-                summary=f"{stats['dead_symbols'] - _MAX_FINDINGS} additional "
-                        f"dead-symbol candidates suppressed (cap={_MAX_FINDINGS})",
+                summary=f"{stats['dead_symbols'] - _MAX_FINDINGS} more functions are referenced "
+                        f"nowhere; every one is listed file by file under stranded-code "
+                        f"(tier \"none\")",
                 paths=[],
                 evidence={"total": stats["dead_symbols"], "shown": _MAX_FINDINGS, "key": "rollup"},
             ))
