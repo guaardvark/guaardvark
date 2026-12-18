@@ -2488,12 +2488,13 @@ def list_batch_generations():
         completed_batch_ids = [b.batch_id for b in batches if b.status == "completed"]
         folder_cache = {}
         if completed_batch_ids:
-            # Folders are stored at /Images/<batch_id> (batch_name defaults to batch_id)
-            folder_paths = [f"/Images/{bid}" for bid in completed_batch_ids]
+            # A batch's folder is Images/<batch_id> (batch_name defaults to batch_id). Registration
+            # stores folder paths without a leading slash; older records may carry one.
+            folder_paths = [p for bid in completed_batch_ids for p in (f"Images/{bid}", f"/Images/{bid}")]
             folders = Folder.query.filter(Folder.path.in_(folder_paths)).all()
-            path_to_folder = {f.path: f for f in folders}
+            path_to_folder = {f.path.lstrip("/"): f for f in folders}
             for bid in completed_batch_ids:
-                folder = path_to_folder.get(f"/Images/{bid}")
+                folder = path_to_folder.get(f"Images/{bid}")
                 if folder:
                     folder_cache[bid] = folder
 
