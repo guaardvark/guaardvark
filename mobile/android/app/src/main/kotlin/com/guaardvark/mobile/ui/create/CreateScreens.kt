@@ -7,6 +7,19 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import com.guaardvark.mobile.ui.gallery.rememberMachineMedia
+import com.guaardvark.mobile.ui.gallery.LocalMachineMedia
+import com.guaardvark.mobile.ui.gallery.InlineMedia
+import com.guaardvark.mobile.ui.editor.EditorThumb
+import com.guaardvark.mobile.net.thumbnailPath
+import com.guaardvark.mobile.net.downloadPath
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -86,6 +99,8 @@ import java.io.File
 /** Where a create screen sends the person: Media, Activity, a web UI page, a machine's key. */
 data class CreateNav(
     val openMedia: () -> Unit = {},
+    /** Opens one file in the Media page's viewer. */
+    val openFile: (com.guaardvark.mobile.net.FileDto) -> Unit = {},
     val openActivity: () -> Unit = {},
     val openWeb: (String) -> Unit = {},
     val addKey: () -> Unit = {},
@@ -212,6 +227,42 @@ fun FailureCard(f: CreateFailure, starting: Boolean, actions: CommonActions, nav
     }
 }
 
+/** The machine's image loader and client for what a create screen shows from the machine (finished renders). */
+@Composable
+private fun WithMachineMedia(common: CreateCommon, vm: CreateViewModelBase, content: @Composable () -> Unit) {
+    val media = rememberMachineMedia(common.machine?.id, remember(common.machine) { vm.client() })
+    CompositionLocalProvider(LocalMachineMedia provides media, content = content)
+}
+
+/**
+ * What a finished job made: a sound plays in place with Save and Share; pictures and videos show as
+ * stills, and a tap opens that file in the Media page's viewer.
+ */
+@Composable
+private fun TrackedResult(t: Tracked, nav: CreateNav) {
+    val sound = t.documentId
+    if (sound != null) {
+        InlineMedia("audio", downloadPath(sound), t.label, null)
+        return
+    }
+    if (t.results.isEmpty()) return
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("trackedResults"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        t.results.forEach { f ->
+            val kind = f.media ?: "image"
+            Box(
+                Modifier.size(RESULT_THUMB).clickable(role = Role.Button, onClickLabel = stringResource(R.string.media_full_screen)) { nav.openFile(f) }
+                    .semantics { contentDescription = f.title ?: f.filename }.testTag("trackedResult-${f.intId}"),
+                contentAlignment = Alignment.Center,
+            ) {
+                EditorThumb(f.intId, kind, RESULT_THUMB, thumbnailUrl = thumbnailPath(f, 320))
+                if (kind == "video") Icon(Icons.Default.PlayCircle, null, Modifier.size(36.dp), tint = Color.White)
+            }
+        }
+    }
+}
+
+private val RESULT_THUMB = 120.dp
+
 @Composable
 private fun TrackedRow(t: Tracked, actions: CommonActions, nav: CreateNav) {
     Card(Modifier.fillMaxWidth().padding(top = 8.dp).testTag("tracked-${t.id}")) {
@@ -236,10 +287,12 @@ private fun TrackedRow(t: Tracked, actions: CommonActions, nav: CreateNav) {
                 Text(f.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 f.action?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
+            if (t.succeeded) TrackedResult(t, nav)
             Row {
                 if (!t.finished) TextButton(onClick = { actions.cancel(t.id) }) { Text(tr("common.cancel")) }
+                // With the result on the card, Media is for the rest of the library; Activity is for work still going or gone wrong.
                 if (t.succeeded) TextButton(onClick = nav.openMedia, modifier = Modifier.testTag("openMedia")) { Text(stringResource(R.string.create_open_media)) }
-                TextButton(onClick = nav.openActivity) { Text(stringResource(R.string.create_open_activity)) }
+                if (!t.succeeded) TextButton(onClick = nav.openActivity) { Text(stringResource(R.string.create_open_activity)) }
                 t.failure?.startPlugin?.let { id -> TextButton(onClick = { actions.startPlugin(id) }) { Text(stringResource(R.string.create_start_plugin, pluginName(id))) } }
                 if (t.finished) TextButton(onClick = { actions.dismissTracked(t.id) }) { Text(tr("common.dismiss")) }
             }
@@ -279,8 +332,10 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
 fun ImageCreateScreen(nav: CreateNav, vm: ImageCreateViewModel = hiltViewModel()) {
     val common by vm.commonState.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
-    ImageCreateContent(common, state, CommonActions(vm::setPrompt, { vm.generate() }, { vm.startPlugin(it) }, vm::dismiss, { vm.cancel(it) }, vm::dismissTracked, { vm.pull() }),
-        vm::setOptions, vm::setPerLine, nav)
+    WithMachineMedia(common, vm) {
+        ImageCreateContent(common, state, CommonActions(vm::setPrompt, { vm.generate() }, { vm.startPlugin(it) }, vm::dismiss, { vm.cancel(it) }, vm::dismissTracked, { vm.pull() }),
+            vm::setOptions, vm::setPerLine, nav)
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -386,8 +441,10 @@ fun VideoCreateScreen(nav: CreateNav, vm: VideoCreateViewModel = hiltViewModel()
     val common by vm.commonState.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
     val (camera, photos) = rememberPhotoInputs { vm.addPhoto(it) }
-    VideoCreateContent(common, state, CommonActions(vm::setPrompt, { vm.generate() }, { vm.startPlugin(it) }, vm::dismiss, { vm.cancel(it) }, vm::dismissTracked, { vm.pull() }),
-        vm::setOptions, camera, photos, vm::removePhoto, nav)
+    WithMachineMedia(common, vm) {
+        VideoCreateContent(common, state, CommonActions(vm::setPrompt, { vm.generate() }, { vm.startPlugin(it) }, vm::dismiss, { vm.cancel(it) }, vm::dismissTracked, { vm.pull() }),
+            vm::setOptions, camera, photos, vm::removePhoto, nav)
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -461,8 +518,10 @@ fun VideoCreateContent(
 fun SoundCreateScreen(nav: CreateNav, vm: SoundCreateViewModel = hiltViewModel()) {
     val common by vm.commonState.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
-    SoundCreateContent(common, state, CommonActions(vm::setPrompt, { vm.generate() }, { vm.startPlugin(it) }, vm::dismiss, { vm.cancel(it) }, vm::dismissTracked, { vm.pull() }),
-        SoundActions(vm::setKind, vm::setOptions, { vm.arrange() }, vm::editArrangement), nav)
+    WithMachineMedia(common, vm) {
+        SoundCreateContent(common, state, CommonActions(vm::setPrompt, { vm.generate() }, { vm.startPlugin(it) }, vm::dismiss, { vm.cancel(it) }, vm::dismissTracked, { vm.pull() }),
+            SoundActions(vm::setKind, vm::setOptions, { vm.arrange() }, vm::editArrangement), nav)
+    }
 }
 
 data class SoundActions(

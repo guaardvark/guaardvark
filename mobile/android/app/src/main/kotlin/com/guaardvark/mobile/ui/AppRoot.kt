@@ -455,8 +455,10 @@ private fun AppNavHost(
     openWork: (String, String) -> Unit,
     addKeyCurrent: () -> Unit,
 ) {
+    val viewer = com.guaardvark.mobile.ui.gallery.viewerRequest(androidx.compose.ui.platform.LocalContext.current)
     val createNav = CreateNav(
         openMedia = { showWorkspace(Workspaces.LIBRARY, "media") },
+        openFile = { f -> viewer.ask(f); showWorkspace(Workspaces.LIBRARY, "media") },
         openActivity = { showWorkspace(Workspaces.ACTIVITY, "jobs") },
         openWeb = { path -> nav.navigate(Routes.webPath(path)) },
         addKey = addKeyCurrent,

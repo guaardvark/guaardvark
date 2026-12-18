@@ -37,6 +37,7 @@ import com.guaardvark.mobile.net.audioDocumentId
 import com.guaardvark.mobile.net.buildPrompts
 import com.guaardvark.mobile.net.imageRequest
 import com.guaardvark.mobile.net.kokoroVoices
+import com.guaardvark.mobile.net.FileDto
 import com.guaardvark.mobile.net.planRequest
 import com.guaardvark.mobile.net.soundRequest
 import com.guaardvark.mobile.net.uploadFile
@@ -60,6 +61,9 @@ import javax.inject.Inject
 
 private const val REMAKE_APPLIED = "remakeApplied"
 
+/** How many of a batch's files the card shows; the rest are a tap away in Media. */
+const val RESULTS_SHOWN = 8
+
 /** One queued batch or job followed on the create screen until it ends. */
 data class Tracked(
     val id: String,
@@ -71,6 +75,8 @@ data class Tracked(
     val failure: CreateFailure? = null,
     /** The audio document a finished sound job registered. */
     val documentId: Int? = null,
+    /** What a finished image or video batch made, read from its library folder. */
+    val results: List<FileDto> = emptyList(),
 ) {
     val finished: Boolean get() = status in TERMINAL
     val succeeded: Boolean get() = status == "completed" || status == "done"
@@ -244,8 +250,26 @@ abstract class CreateViewModelBase(
                 }
                 common.update { s -> s.copy(tracked = s.tracked.map { if (it.id == cur.id) cur else it }) }
             }
+            val root = resultsRoot
+            if (cur.succeeded && root != null) {
+                val c = client() ?: return@launch
+                // A batch files its output in <root>/<batch id>; a folder that was renamed or moved leaves the card as it was.
+                val made = try {
+                    c.on(c.library, "/api/files/browse") {
+                        browse(path = "$root/${cur.id}", fields = "media", mediaOnly = "1", sortBy = "name", sortDir = "asc", limit = RESULTS_SHOWN)
+                    }.data?.documents.orEmpty()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: GxError) {
+                    emptyList()
+                }
+                if (made.isNotEmpty()) common.update { s -> s.copy(tracked = s.tracked.map { if (it.id == cur.id) it.copy(results = made) else it }) }
+            }
         }
     }
+
+    /** The library folder a batch's output goes under, for showing it on the card; null where a job says what it made itself. */
+    protected open val resultsRoot: String? = null
 
     fun dismissTracked(id: String) = common.update { s -> s.copy(tracked = s.tracked.filterNot { it.id == id }) }
 }
@@ -315,6 +339,8 @@ class ImageCreateViewModel @Inject constructor(store: MachineStore, connections:
     }
 
     fun cancel(id: String) = viewModelScope.launch { guarded { c -> c.on(c.create, "/api/batch-image/cancel") { cancelImages(id) } } }
+
+    override val resultsRoot = "/Images"
 }
 
 // ---------------------------------------------------------------------------
@@ -444,6 +470,8 @@ class VideoCreateViewModel @Inject constructor(
     }
 
     fun cancel(id: String) = viewModelScope.launch { guarded { c -> c.on(c.create, "/api/batch-video/cancel") { cancelVideo(id) } } }
+
+    override val resultsRoot = "/Videos"
 
     companion object {
         const val IMAGES_FOLDER = "/Images"

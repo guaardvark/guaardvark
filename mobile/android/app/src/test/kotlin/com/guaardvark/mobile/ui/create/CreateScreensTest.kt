@@ -141,4 +141,28 @@ class CreateScreensTest {
         assertEquals(1, ran)
         assertTrue(UpscaleSource("clip.mov").video)
     }
+
+    @Test fun aFinishedBatchShowsWhatItMadeAndOpensIt() {
+        val made = listOf(
+            com.guaardvark.mobile.net.FileDto(kotlinx.serialization.json.JsonPrimitive(125), "ImageGen_001.png", media = "image"),
+            com.guaardvark.mobile.net.FileDto(kotlinx.serialization.json.JsonPrimitive(126), "ImageGen_002.png", media = "image"),
+        )
+        val done = Tracked("ImageBatch_1", "a harbor at dusk", status = "completed", results = made)
+        var opened: Int? = null
+        rule.setContent {
+            WithWebStrings { ImageCreateContent(CreateCommon(tracked = listOf(done)), imageState, CommonActions(), {}, {}, CreateNav(openFile = { opened = it.intId })) }
+        }
+        rule.onNodeWithTag("trackedResults").assertExists()
+        rule.onNodeWithTag("trackedResult-126").performClick()
+        assertEquals(126, opened)
+        rule.onNodeWithTag("openMedia").assertExists()
+        rule.onNodeWithText("Activity").assertDoesNotExist()
+    }
+
+    @Test fun aRunningBatchStillLeadsToActivity() {
+        val running = Tracked("ImageBatch_2", "a harbor at dusk", status = "running", percent = 40)
+        rule.setContent { WithWebStrings { ImageCreateContent(CreateCommon(tracked = listOf(running)), imageState, CommonActions(), {}, {}, CreateNav()) } }
+        rule.onNodeWithTag("trackedResults").assertDoesNotExist()
+        rule.onNodeWithTag("openMedia").assertDoesNotExist()
+    }
 }
