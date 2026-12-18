@@ -70,6 +70,9 @@ class ApprovalsViewModel @Inject constructor(
         return connections.client(m)
     }
 
+    /** The selected machine's client once a read has found it, for the media on a post. */
+    fun clientNow(): GxClient? = _state.value.machine?.let { connections.client(it) }
+
     /** Pull to refresh: every list on the page, read again. */
     fun pull() = pulls.pull { refresh().join() }
 

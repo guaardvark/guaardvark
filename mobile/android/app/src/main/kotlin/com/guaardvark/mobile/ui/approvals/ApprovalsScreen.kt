@@ -50,6 +50,20 @@ import com.guaardvark.mobile.ui.common.RefusalNotice
 import com.guaardvark.mobile.ui.common.StrongAuthResult
 import com.guaardvark.mobile.ui.common.errorText
 import com.guaardvark.mobile.ui.common.rememberStrongAuth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import com.guaardvark.mobile.net.downloadPath
+import com.guaardvark.mobile.ui.gallery.InlineMedia
+import com.guaardvark.mobile.ui.gallery.LocalMachineMedia
+import com.guaardvark.mobile.ui.gallery.MediaActionBar
+import com.guaardvark.mobile.ui.gallery.rememberMachineMedia
+import com.guaardvark.mobile.ui.gallery.rememberMediaActions
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -117,7 +131,10 @@ fun ApprovalsScreen(onOpenWeb: () -> Unit, onAddKey: (String) -> Unit, vm: Appro
         addKey = { state.machine?.let { onAddKey(it.id) } },
         clearMessage = vm::clearMessage,
     )
-    ApprovalsContent(state, actions.copy(refresh = { vm.pull() }), refreshing)
+    val media = rememberMachineMedia(state.machine?.id, remember(state.machine) { vm.clientNow() })
+    CompositionLocalProvider(LocalMachineMedia provides media) {
+        ApprovalsContent(state, actions.copy(refresh = { vm.pull() }), refreshing)
+    }
     authMessage?.let { msg ->
         AlertDialog(onDismissRequest = { authMessage = null }, text = { Text(msg) },
             confirmButton = { TextButton(onClick = { authMessage = null }) { Text(stringResource(android.R.string.ok)) } })
@@ -198,7 +215,7 @@ private fun PublishCard(p: PublishDto, state: ApprovalsState, actions: ApprovalA
             Text(p.body ?: tr("approvals.noText"), style = MaterialTheme.typography.bodyMedium)
             p.scheduledAt?.let { Text(tr("approvals.publishes.scheduledAt", "when" to localTime(it)), style = MaterialTheme.typography.labelSmall) }
             if (p.aiDisclosure) Text(tr("approvals.publishes.aiLabel"), style = MaterialTheme.typography.labelSmall)
-            if (p.mediaRefs.isNotEmpty()) Text(tr("approvals.publishes.mediaItems", "count" to p.mediaRefs.size), style = MaterialTheme.typography.labelSmall)
+            PublishMedia(p)
             p.requestedBy?.let { Text(tr("approvals.publishes.requestedBy", "source" to it, "when" to (p.createdAt?.let(::localTime) ?: "")), style = MaterialTheme.typography.labelSmall) }
             HorizontalDivider()
             Text(
@@ -211,8 +228,9 @@ private fun PublishCard(p: PublishDto, state: ApprovalsState, actions: ApprovalA
                     Text(if (busy) tr("approvals.working") else tr("approvals.publishes.approve"))
                 }
                 OutlinedButton(onClick = actions.openWeb, enabled = !busy) { Text(tr("approvals.publishes.edit")) }
+                // One way to stop a post waiting here: Reject, which asks first and keeps a reason.
+                // The machine's Cancel does the same to a waiting post, so it is not offered twice.
                 TextButton(onClick = { rejecting = true }, enabled = !busy) { Text(tr("approvals.publishes.reject"), color = MaterialTheme.colorScheme.error) }
-                TextButton(onClick = { actions.cancelPublish(p) }, enabled = !busy) { Text(tr("approvals.publishes.cancel")) }
             }
         }
     }
@@ -343,4 +361,55 @@ internal fun platformName(id: String): String = when (id.lowercase()) {
     "linkedin" -> "LinkedIn"
     "x", "twitter" -> "X"
     else -> id.replaceFirstChar { it.titlecase() }
+}
+
+/** One file attached to a post, read from its media ref: the document it came from and what kind it is. */
+internal data class PostMedia(val documentId: Int?, val kind: String, val name: String)
+
+internal fun postMedia(refs: List<JsonElement>): List<PostMedia> = refs.mapNotNull { e ->
+    val o = e as? JsonObject ?: return@mapNotNull null
+    val mime = (o["mime"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+    val kind = when {
+        mime.startsWith("video/") -> "video"
+        mime.startsWith("audio/") -> "audio"
+        else -> "image"
+    }
+    val path = (o["path"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+    PostMedia((o["document_id"] as? JsonPrimitive)?.intOrNull, kind, path.substringAfterLast('/').ifBlank { kind })
+}
+
+/**
+ * What the post will carry, shown before Approve: pictures at the card's width, video and sound in the
+ * app's shared player, each with Save and Share. A file the machine cannot name by document shows its name.
+ */
+@Composable
+private fun PublishMedia(p: PublishDto) {
+    val items = remember(p.mediaRefs) { postMedia(p.mediaRefs) }
+    if (items.isEmpty()) return
+    val media = LocalMachineMedia.current
+    Column(Modifier.fillMaxWidth().testTag("publishMedia-${p.id}"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items.forEach { m ->
+            val id = m.documentId
+            when {
+                id == null -> Text(m.name, style = MaterialTheme.typography.labelSmall)
+                m.kind == "image" -> Column {
+                    val loader = media.loader
+                    if (loader != null) {
+                        AsyncImage(
+                            model = media.model("api/files/thumbnail?document_id=$id&size=640"), contentDescription = m.name,
+                            imageLoader = loader, contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).clip(RoundedCornerShape(12.dp)),
+                        )
+                    } else {
+                        Text(m.name, style = MaterialTheme.typography.labelSmall)
+                    }
+                    MediaActionBar(rememberMediaActions("image", downloadPath(id), m.name, null))
+                }
+                else -> InlineMedia(
+                    m.kind, downloadPath(id), m.name, null,
+                    poster = if (m.kind == "video") "api/files/thumbnail?document_id=$id&size=640" else null,
+                )
+            }
+        }
+    }
 }
