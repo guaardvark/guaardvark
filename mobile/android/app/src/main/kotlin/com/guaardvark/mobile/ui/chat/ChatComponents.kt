@@ -1,5 +1,9 @@
 package com.guaardvark.mobile.ui.chat
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.semantics
@@ -20,9 +24,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material3.Icon
@@ -46,6 +53,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,14 +61,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -77,6 +92,7 @@ import com.guaardvark.mobile.i18n.tr
 import com.guaardvark.mobile.net.EditStep
 import com.guaardvark.mobile.net.PLAN_STEP_KINDS
 import com.guaardvark.mobile.net.PlanDto
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -109,7 +125,9 @@ fun UserBubble(item: ChatItem.User) {
         ) {
             item.imageUrls.forEach { MachineImage(it, null) }
             if (item.localImages > 0) Text(tr("chat.input.imagesSelected", "count" to item.localImages), style = MaterialTheme.typography.labelSmall)
-            if (item.text.isNotEmpty()) SelectionContainer { MarkdownText(item.text, MaterialTheme.colorScheme.onPrimaryContainer) }
+            if (item.text.isNotEmpty()) SelectionContainer {
+                MarkdownText(item.text, MaterialTheme.colorScheme.onPrimaryContainer, linkColor = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
         }
     }
 }
@@ -153,6 +171,7 @@ fun AssistantTurn(
         turn.toolCalls.forEach { tc -> ToolCard(tc, onAnswer) }
         val (text, inline) = splitImages(turn.content)
         if (text.isNotEmpty()) SelectionContainer { MarkdownText(text, MaterialTheme.colorScheme.onSurface) }
+        if (turn.finished && text.isNotEmpty()) ReplyActionBar(turn.requestId, text)
         val madeFrom = remember(turn.toolCalls) { turn.toolCalls.firstNotNullOfOrNull { toolSubject(it.params) } }
         (inline + turn.media).distinctBy { it.url }.forEach { Media(it, madeFrom) }
         turn.plan?.let { PlanCardView(it, plan) }
@@ -480,36 +499,163 @@ fun MachineImage(url: String, alt: String?) {
     )
 }
 
+internal const val CODE_DISPLAY_LIMIT = 8_000
+private const val COPY_CONFIRM_MS = 2_000L
+
+private fun copyToClipboard(context: Context, label: String, text: String) {
+    (context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)
+        ?.setPrimaryClip(ClipData.newPlainText(label, text))
+}
+
 @Composable
-private fun CodeBlock(text: String) {
-    Box(
-        Modifier.fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(6.dp))
-            .horizontalScroll(rememberScrollState())
-            .padding(8.dp),
+private fun CopyAction(
+    copied: Boolean,
+    label: String,
+    tag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tint = MaterialTheme.colorScheme.onSurfaceVariant
+    val shown = if (copied) tr("chat.message.copied") else label
+    Row(
+        modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(role = Role.Button, onClickLabel = shown, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(text.take(8000), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+        Icon(
+            if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            tint = tint,
+        )
+        Text(shown, style = MaterialTheme.typography.labelSmall, color = tint)
     }
 }
 
-/**
- * Enough Markdown for chat replies: code fences, headings, bullets, **bold**
- * and `code`. Anything else shows as written.
- */
 @Composable
-fun MarkdownText(text: String, color: androidx.compose.ui.graphics.Color) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        text.split("```").forEachIndexed { i, block ->
-            if (i % 2 == 1) {
-                CodeBlock(block.substringAfter('\n', block).trimEnd())
-            } else if (block.isNotBlank()) {
-                Text(inline(block.trim('\n')), color = color, style = MaterialTheme.typography.bodyMedium)
+private fun ReplyActionBar(key: Any?, text: String) {
+    val context = LocalContext.current
+    var copied by remember(key, text) { mutableStateOf(false) }
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(COPY_CONFIRM_MS)
+            copied = false
+        }
+    }
+    Row(Modifier.fillMaxWidth().testTag("replyActions"), horizontalArrangement = Arrangement.Start) {
+        CopyAction(
+            copied = copied,
+            label = tr("chat.message.copy"),
+            tag = "replyCopy",
+            onClick = { copyToClipboard(context, "reply", text); copied = true },
+        )
+    }
+}
+
+/** Splits a fenced block into its optional language tag and code body. */
+internal fun splitCodeFence(block: String): Pair<String?, String> {
+    val nl = block.indexOf('\n')
+    if (nl < 0) return null to block.trim()
+    val lang = block.substring(0, nl).trim().takeWhile { !it.isWhitespace() }.take(32).ifBlank { null }
+    return lang to block.substring(nl + 1).trimEnd()
+}
+
+@Composable
+internal fun CodeBlock(text: String, language: String? = null) {
+    val context = LocalContext.current
+    val truncated = text.length > CODE_DISPLAY_LIMIT
+    val shown = if (truncated) text.take(CODE_DISPLAY_LIMIT) else text
+    var copied by remember(text) { mutableStateOf(false) }
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(COPY_CONFIRM_MS)
+            copied = false
+        }
+    }
+    Column(
+        Modifier.fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(6.dp))
+            .testTag("codeBlock"),
+    ) {
+        DisableSelection {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    language.orEmpty(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).then(if (language != null) Modifier.testTag("codeLanguage") else Modifier),
+                )
+                CopyAction(
+                    copied = copied,
+                    label = tr("chat.message.copy"),
+                    tag = "codeCopy",
+                    onClick = { copyToClipboard(context, language ?: "code", text); copied = true },
+                )
+            }
+        }
+        Box(
+            Modifier.fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(start = 10.dp, end = 10.dp, bottom = 8.dp),
+        ) {
+            Text(shown, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("codeBody"))
+        }
+        if (truncated) {
+            DisableSelection {
+                Text(
+                    stringResource(R.string.chat_code_truncated, CODE_DISPLAY_LIMIT),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp).testTag("codeTruncated"),
+                )
             }
         }
     }
 }
 
-private fun inline(block: String): AnnotatedString = buildAnnotatedString {
+/**
+ * Enough Markdown for chat replies: code fences, headings, bullets, **bold**,
+ * `code`, [text](url) and bare https:// links. Anything else shows as written.
+ */
+@Composable
+fun MarkdownText(
+    text: String,
+    color: androidx.compose.ui.graphics.Color,
+    linkColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary,
+) {
+    val uriHandler = LocalUriHandler.current
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        text.split("```").forEachIndexed { i, block ->
+            if (i % 2 == 1) {
+                val (language, code) = splitCodeFence(block)
+                CodeBlock(code, language)
+            } else if (block.isNotBlank()) {
+                Text(
+                    inline(block.trim('\n'), linkColor) { url -> runCatching { uriHandler.openUri(url) } },
+                    color = color,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+    }
+}
+
+private fun inline(
+    block: String,
+    linkColor: androidx.compose.ui.graphics.Color,
+    onOpenUrl: (String) -> Unit,
+): AnnotatedString = buildAnnotatedString {
+    val linkStyles = TextLinkStyles(style = SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
     block.lines().forEachIndexed { n, raw ->
         if (n > 0) append('\n')
         // A rule between sections ("---") is a break here, not three dashes.
@@ -522,9 +668,22 @@ private fun inline(block: String): AnnotatedString = buildAnnotatedString {
         for (m in INLINE.findAll(line)) {
             append(line.substring(i, m.range.first))
             when {
-                m.groupValues[1].isNotEmpty() -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(m.groupValues[1]) }
-                m.groupValues[2].isNotEmpty() -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) { append(m.groupValues[2]) }
-                else -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(m.groupValues[3]) }
+                m.groupValues[1].isNotEmpty() -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) { append(m.groupValues[1]) }
+                m.groupValues[3].isNotEmpty() -> {
+                    val url = m.groupValues[3]
+                    withLink(LinkAnnotation.Url(url, linkStyles) { onOpenUrl(url) }) { append(m.groupValues[2]) }
+                }
+                m.groupValues[4].isNotEmpty() -> {
+                    val (url, tail) = trimBareUrl(m.groupValues[4])
+                    if (url.length > "https://".length) {
+                        withLink(LinkAnnotation.Url(url, linkStyles) { onOpenUrl(url) }) { append(url) }
+                        append(tail)
+                    } else {
+                        append(m.groupValues[4])
+                    }
+                }
+                m.groupValues[5].isNotEmpty() -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(m.groupValues[5]) }
+                else -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(m.groupValues[6]) }
             }
             i = m.range.last + 1
         }
@@ -533,10 +692,30 @@ private fun inline(block: String): AnnotatedString = buildAnnotatedString {
     }
 }
 
+private val TRAILING_URL_PUNCT = setOf('.', ',', ';', ':', '!', '?', '\'', '"')
+
+/** Strips sentence punctuation and unmatched closing parens off the end of a bare URL. */
+internal fun trimBareUrl(raw: String): Pair<String, String> {
+    var end = raw.length
+    while (end > 0) {
+        val c = raw[end - 1]
+        if (c in TRAILING_URL_PUNCT) {
+            end--
+        } else if (c == ')' && raw.substring(0, end).count { it == ')' } > raw.substring(0, end).count { it == '(' }) {
+            end--
+        } else {
+            break
+        }
+    }
+    return raw.substring(0, end) to raw.substring(end)
+}
+
 private val RULE = Regex("""^\s*([-*_])(\s*\1){2,}\s*$""")
 
-/** Bold, code, then italic between single asterisks that hug their words (so "2 * 3 * 4" stays as written). */
-private val INLINE = Regex("""\*\*(.+?)\*\*|`([^`]+)`|(?<![*\w])\*(?![\s*])([^*\n]+?)(?<![\s*])\*(?![*\w])""")
+/** Inline code, [text](url), bare https:// URL, bold, then italic between word-hugging asterisks. */
+private val INLINE = Regex(
+    """`([^`]+)`|\[([^\]]+)]\((https?://(?:[^\s()]+|\([^\s()]*\))+)\)|(https://[^\s<>]+)|\*\*(.+?)\*\*|(?<![*\w])\*(?![\s*])([^*\n]+?)(?<![\s*])\*(?![*\w])""",
+)
 
 /** A message cut down to one plain line for a list row: no markdown marks, rules or line breaks. */
 fun plainPreview(text: String): String = text

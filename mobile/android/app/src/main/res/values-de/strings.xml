@@ -115,6 +115,7 @@
     <string name="chat_delete_body">Diesen Chat und seine Nachrichten auf dem Rechner löschen?</string>
     <string name="chat_stream_gap">Die Verbindung ist während dieser Antwort abgebrochen; der vollständige Text kommt, sobald sie fertig ist.</string>
     <string name="chat_stopped">Gestoppt.</string>
+    <string name="chat_code_truncated">Die ersten %1$,d Zeichen werden angezeigt. Kopieren kopiert den gesamten Block.</string>
     <string name="approval_answered_approved">Freigegeben.</string>
     <string name="approval_answered_always">Freigegeben; dieses Werkzeug läuft ab jetzt ohne Nachfrage.</string>
     <string name="approval_answered_rejected">Abgelehnt.</string>
@@ -570,6 +571,10 @@
     <string name="pair_confirm_addresses">Verbindet sich mit:</string>
     <string name="pair_confirm_pair">Koppeln</string>
     <string name="pair_confirm_nothing">Es gibt keinen Kopplungscode zum Verwenden. Scanne den QR-Code auf deinem Rechner.</string>
+    <string name="pair_confirm_away_title">Adresse für unterwegs für %1$s hinzufügen?</string>
+    <string name="pair_confirm_away_title_unnamed">Adresse für unterwegs hinzufügen?</string>
+    <string name="pair_confirm_away_body">Auf diesem Telefon wurde ein Code für unterwegs geöffnet. Füge ihn nur hinzu, wenn du ihn selbst von der Seite Remote Access deines eigenen Rechners gescannt hast: Die App prüft vor dem Speichern, ob die Adresse zu deinem Rechner gehört. Es wird nichts gesendet, bevor du auf Hinzufügen tippst.</string>
+    <string name="pair_confirm_away_add">Hinzufügen</string>
     <string name="pair_open_tailscale">Tailscale öffnen</string>
     <!-- A swarm with no agent running. -->
     <string name="swarm_free">Frei</string>

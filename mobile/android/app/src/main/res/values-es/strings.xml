@@ -115,6 +115,7 @@
     <string name="chat_delete_body">¿Eliminar este chat y sus mensajes en la máquina?</string>
     <string name="chat_stream_gap">La conexión se cortó durante esta respuesta; el texto completo llegará cuando termine.</string>
     <string name="chat_stopped">Detenido.</string>
+    <string name="chat_code_truncated">Mostrando los primeros %1$,d caracteres. Copiar copia el bloque completo.</string>
     <string name="approval_answered_approved">Aprobado.</string>
     <string name="approval_answered_always">Aprobado; a partir de ahora esta herramienta se ejecuta sin preguntar.</string>
     <string name="approval_answered_rejected">Rechazado.</string>
@@ -586,6 +587,10 @@
     <string name="pair_confirm_addresses">Se conectará a:</string>
     <string name="pair_confirm_pair">Vincular</string>
     <string name="pair_confirm_nothing">No hay ningún código de vinculación que usar. Escanea el código QR de tu máquina.</string>
+    <string name="pair_confirm_away_title">¿Añadir dirección para fuera de casa para %1$s?</string>
+    <string name="pair_confirm_away_title_unnamed">¿Añadir dirección para fuera de casa?</string>
+    <string name="pair_confirm_away_body">Se abrió un código para fuera de casa en este teléfono. Añádelo solo si lo escaneaste tú desde la página Remote Access de tu propia máquina: la app comprobará que la dirección pertenece a tu máquina antes de guardarla. No se envía nada hasta que toques Añadir.</string>
+    <string name="pair_confirm_away_add">Añadir</string>
     <string name="pair_open_tailscale">Abrir Tailscale</string>
     <!-- A swarm with no agent running. -->
     <string name="swarm_free">Libre</string>

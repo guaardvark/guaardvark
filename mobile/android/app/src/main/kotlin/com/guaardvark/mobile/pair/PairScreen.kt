@@ -148,7 +148,7 @@ fun PairScreen(onPaired: (String) -> Unit, onTypeInstead: () -> Unit, vm: PairVi
 }
 
 @Composable
-private fun problemText(problem: PairingInvite.Problem): String = stringResource(
+internal fun problemText(problem: PairingInvite.Problem): String = stringResource(
     when (problem) {
         PairingInvite.Problem.NOT_A_PAIRING_CODE -> R.string.pair_not_a_code
         PairingInvite.Problem.NEWER_VERSION -> R.string.pair_newer_version

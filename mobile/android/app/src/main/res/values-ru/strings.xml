@@ -115,6 +115,7 @@
     <string name="chat_delete_body">Удалить этот чат и его сообщения на машине?</string>
     <string name="chat_stream_gap">Во время этого ответа соединение прервалось; полный текст появится, когда ответ завершится.</string>
     <string name="chat_stopped">Остановлено.</string>
+    <string name="chat_code_truncated">Показаны первые %1$,d символов. Кнопка «Копировать» копирует весь блок.</string>
     <string name="approval_answered_approved">Одобрено.</string>
     <string name="approval_answered_always">Одобрено; теперь этот инструмент запускается без запроса.</string>
     <string name="approval_answered_rejected">Отклонено.</string>
@@ -602,6 +603,10 @@
     <string name="pair_confirm_addresses">Подключение будет выполнено к:</string>
     <string name="pair_confirm_pair">Привязать</string>
     <string name="pair_confirm_nothing">Нет кода привязки. Отсканируйте QR-код на машине.</string>
+    <string name="pair_confirm_away_title">Добавить адрес для доступа вне дома для %1$s?</string>
+    <string name="pair_confirm_away_title_unnamed">Добавить адрес для доступа вне дома?</string>
+    <string name="pair_confirm_away_body">На этом телефоне открыт код для доступа вне дома. Добавляйте его, только если вы сами отсканировали его со страницы Remote Access своей машины: перед сохранением приложение проверит, что этот адрес принадлежит вашей машине. Ничего не отправляется, пока вы не нажмете «Добавить».</string>
+    <string name="pair_confirm_away_add">Добавить</string>
     <string name="pair_open_tailscale">Открыть Tailscale</string>
     <!-- A swarm with no agent running. -->
     <string name="swarm_free">Свободен</string>

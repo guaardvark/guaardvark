@@ -115,6 +115,7 @@
     <string name="chat_delete_body">Deze chat en de berichten erin verwijderen op de machine?</string>
     <string name="chat_stream_gap">De verbinding viel weg tijdens dit antwoord; de volledige tekst komt binnen zodra het klaar is.</string>
     <string name="chat_stopped">Gestopt.</string>
+    <string name="chat_code_truncated">Alleen de eerste %1$,d tekens worden getoond. Kopiëren kopieert het hele blok.</string>
     <string name="approval_answered_approved">Goedgekeurd.</string>
     <string name="approval_answered_always">Goedgekeurd; deze tool draait voortaan zonder te vragen.</string>
     <string name="approval_answered_rejected">Geweigerd.</string>
@@ -570,6 +571,10 @@
     <string name="pair_confirm_addresses">Er wordt verbinding gemaakt met:</string>
     <string name="pair_confirm_pair">Koppelen</string>
     <string name="pair_confirm_nothing">Er is geen koppelcode om te gebruiken. Scan de QR-code op je machine.</string>
+    <string name="pair_confirm_away_title">Adres voor onderweg toevoegen voor %1$s?</string>
+    <string name="pair_confirm_away_title_unnamed">Adres voor onderweg toevoegen?</string>
+    <string name="pair_confirm_away_body">Op deze telefoon is een code voor onderweg geopend. Voeg deze alleen toe als je de code zelf hebt gescand vanaf de pagina Remote Access van je eigen machine: de app controleert eerst of het adres van je machine is voordat het wordt opgeslagen. Er wordt niets verzonden totdat je op Toevoegen drukt.</string>
+    <string name="pair_confirm_away_add">Toevoegen</string>
     <string name="pair_open_tailscale">Tailscale openen</string>
     <!-- A swarm with no agent running. -->
     <string name="swarm_free">Vrij</string>

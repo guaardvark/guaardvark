@@ -115,6 +115,7 @@
     <string name="chat_delete_body">Eliminare questa chat e i suoi messaggi sulla macchina?</string>
     <string name="chat_stream_gap">La connessione è caduta durante questa risposta; il testo completo arriva quando è terminata.</string>
     <string name="chat_stopped">Interrotta.</string>
+    <string name="chat_code_truncated">Visualizzati i primi %1$,d caratteri. Copia copia l\'intero blocco.</string>
     <string name="approval_answered_approved">Approvato.</string>
     <string name="approval_answered_always">Approvato; d\'ora in poi questo strumento viene eseguito senza chiedere.</string>
     <string name="approval_answered_rejected">Rifiutato.</string>
@@ -586,6 +587,10 @@
     <string name="pair_confirm_addresses">Si collegherà a:</string>
     <string name="pair_confirm_pair">Associa</string>
     <string name="pair_confirm_nothing">Non c\'è alcun codice di associazione da usare. Scansiona il codice QR sulla tua macchina.</string>
+    <string name="pair_confirm_away_title">Aggiungere l\'indirizzo per quando sei fuori casa per %1$s?</string>
+    <string name="pair_confirm_away_title_unnamed">Aggiungere l\'indirizzo per quando sei fuori casa?</string>
+    <string name="pair_confirm_away_body">Su questo telefono è stato aperto un codice per l\'accesso fuori casa. Aggiungilo solo se lo hai scansionato tu dalla pagina Remote Access della tua macchina: l\'app verificherà che l\'indirizzo appartenga alla tua macchina prima di salvarlo. Nulla viene inviato finché non premi Aggiungi.</string>
+    <string name="pair_confirm_away_add">Aggiungi</string>
     <string name="pair_open_tailscale">Apri Tailscale</string>
     <!-- A swarm with no agent running. -->
     <string name="swarm_free">Libero</string>

@@ -115,6 +115,7 @@
     <string name="chat_delete_body">Delete this chat and its messages on the machine?</string>
     <string name="chat_stream_gap">The connection dropped during this reply; the full text arrives when it finishes.</string>
     <string name="chat_stopped">Stopped.</string>
+    <string name="chat_code_truncated">Showing the first %1$,d characters. Copy copies the whole block.</string>
     <string name="approval_answered_approved">Approved.</string>
     <string name="approval_answered_always">Approved; this tool runs without asking from now on.</string>
     <string name="approval_answered_rejected">Rejected.</string>
@@ -570,6 +571,10 @@
     <string name="pair_confirm_addresses">It will connect to:</string>
     <string name="pair_confirm_pair">Pair</string>
     <string name="pair_confirm_nothing">There is no pairing code to use. Scan the QR code on your machine.</string>
+    <string name="pair_confirm_away_title">Add away-from-home address for %1$s?</string>
+    <string name="pair_confirm_away_title_unnamed">Add away-from-home address?</string>
+    <string name="pair_confirm_away_body">An away-from-home code was opened on this phone. Add it only if you scanned it yourself from your own machine\'s Remote Access page: the app will check that the address belongs to your machine before saving it. Nothing is sent until you press Add.</string>
+    <string name="pair_confirm_away_add">Add</string>
     <string name="pair_open_tailscale">Open Tailscale</string>
     <!-- A swarm with no agent running. -->
     <string name="swarm_free">Free</string>

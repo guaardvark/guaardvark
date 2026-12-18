@@ -65,9 +65,10 @@
             </intent-filter>
         </activity>
 
-        <!-- A machine's pairing QR read by the phone's own camera app (guaardvark://pair?…). It shows
-             nothing itself: it hands the link to the app's confirmation screen, where nothing is sent
-             anywhere until the person presses Pair. Its own task, so every link arrives afresh. -->
+        <!-- A machine's pairing or away QR read by the phone's own camera app (guaardvark://pair?…
+             or guaardvark://away?…). It shows nothing itself: it hands the link to the app's
+             confirmation screen, where nothing is sent anywhere until the person confirms. Its own
+             task, so every link arrives afresh. -->
         <activity
             android:name=".pair.PairLinkActivity"
             android:exported="true"
@@ -80,6 +81,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="${pairScheme}" android:host="pair" />
+                <data android:scheme="${pairScheme}" android:host="away" />
             </intent-filter>
         </activity>
 

@@ -56,6 +56,7 @@ fun PairConfirmScreen(onPaired: (String) -> Unit, onCancel: () -> Unit, vm: Pair
     val state by vm.state.collectAsStateWithLifecycle()
     val name = remember { deviceName(context) }
     val invite = vm.offered
+    val awayInvite = vm.offeredAway
     fun localNetworkAllowed() = Build.VERSION.SDK_INT < API_37 || granted(context, LOCAL_NETWORK_PERMISSION)
     val localNetworkLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         vm.continueAfterLocalNetwork(name)
@@ -73,34 +74,67 @@ fun PairConfirmScreen(onPaired: (String) -> Unit, onCancel: () -> Unit, vm: Pair
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         when (val s = state) {
-            is PairViewModel.State.Scanning -> if (invite == null) {
-                Text(stringResource(if (vm.offeredProblem) R.string.pair_not_a_code else R.string.pair_confirm_nothing))
-                OutlinedButton(onClick = { vm.decline(); onCancel() }) { Text(tr("common.cancel")) }
-            } else {
-                Text(
-                    if (invite.machineName.isBlank()) stringResource(R.string.pair_confirm_title_unnamed)
-                    else stringResource(R.string.pair_confirm_title, invite.machineName),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.testTag("pairConfirmTitle"),
-                )
-                Text(stringResource(R.string.pair_confirm_body), style = MaterialTheme.typography.bodyMedium)
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(R.string.pair_confirm_addresses), style = MaterialTheme.typography.labelLarge)
-                        invite.addresses.forEach { Text(it.apiBase.toString(), style = MaterialTheme.typography.bodyMedium) }
+            is PairViewModel.State.Scanning -> when {
+                s.notice != null -> {
+                    Text(problemText(s.notice), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("pairError"))
+                    OutlinedButton(onClick = onCancel) { Text(tr("common.cancel")) }
+                }
+                invite != null -> {
+                    Text(
+                        if (invite.machineName.isBlank()) stringResource(R.string.pair_confirm_title_unnamed)
+                        else stringResource(R.string.pair_confirm_title, invite.machineName),
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.testTag("pairConfirmTitle"),
+                    )
+                    Text(stringResource(R.string.pair_confirm_body), style = MaterialTheme.typography.bodyMedium)
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(stringResource(R.string.pair_confirm_addresses), style = MaterialTheme.typography.labelLarge)
+                            invite.addresses.forEach { Text(it.apiBase.toString(), style = MaterialTheme.typography.bodyMedium) }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(onClick = { vm.confirm(name, localNetworkAllowed()) }, modifier = Modifier.testTag("pairConfirm")) {
+                            Text(stringResource(R.string.pair_confirm_pair))
+                        }
+                        OutlinedButton(onClick = { vm.decline(); onCancel() }, modifier = Modifier.testTag("pairCancel")) {
+                            Text(tr("common.cancel"))
+                        }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = { vm.confirm(name, localNetworkAllowed()) }, modifier = Modifier.testTag("pairConfirm")) {
-                        Text(stringResource(R.string.pair_confirm_pair))
+                awayInvite != null -> {
+                    Text(
+                        if (awayInvite.machineName.isBlank()) stringResource(R.string.pair_confirm_away_title_unnamed)
+                        else stringResource(R.string.pair_confirm_away_title, awayInvite.machineName),
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.testTag("pairConfirmTitle"),
+                    )
+                    Text(stringResource(R.string.pair_confirm_away_body), style = MaterialTheme.typography.bodyMedium)
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(stringResource(R.string.pair_confirm_addresses), style = MaterialTheme.typography.labelLarge)
+                            Text(awayInvite.remote.apiBase.toString(), style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
-                    OutlinedButton(onClick = { vm.decline(); onCancel() }, modifier = Modifier.testTag("pairCancel")) {
-                        Text(tr("common.cancel"))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(onClick = { vm.confirm(name, localNetworkAllowed()) }, modifier = Modifier.testTag("pairConfirm")) {
+                            Text(stringResource(R.string.pair_confirm_away_add))
+                        }
+                        OutlinedButton(onClick = { vm.decline(); onCancel() }, modifier = Modifier.testTag("pairCancel")) {
+                            Text(tr("common.cancel"))
+                        }
                     }
+                }
+                else -> {
+                    Text(vm.offeredProblem?.let { problemText(it) } ?: stringResource(R.string.pair_confirm_nothing))
+                    OutlinedButton(onClick = { vm.decline(); onCancel() }) { Text(tr("common.cancel")) }
                 }
             }
-            is PairViewModel.State.NeedsLocalNetwork, is PairViewModel.State.Pairing, is PairViewModel.State.AddingAway,
-            is PairViewModel.State.Done -> {
+            is PairViewModel.State.AddingAway -> {
+                CircularProgressIndicator()
+                Text(stringResource(R.string.pair_away_adding))
+            }
+            is PairViewModel.State.NeedsLocalNetwork, is PairViewModel.State.Pairing, is PairViewModel.State.Done -> {
                 CircularProgressIndicator()
                 val machine = (s as? PairViewModel.State.Pairing)?.machineName.orEmpty()
                 Text(if (machine.isBlank()) stringResource(R.string.pair_working) else stringResource(R.string.pair_working_with, machine))
