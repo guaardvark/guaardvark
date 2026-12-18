@@ -5108,6 +5108,29 @@ def get_chat_stats():
         logger.error(f"Error getting stats: {e}")
         return error_response(str(e), 500)
 
+def _save_message(session_id: str, role: str, content: str, project_id: int = None,
+                  extra_data: dict = None) -> Optional[int]:
+    """Write one chat message row. Returns its id, or None when it was not saved."""
+    from backend.models import db, LLMMessage
+    from backend.utils.db_utils import safe_db_commit, safe_db_rollback
+
+    if not session_id or not role or not content:
+        logger.warning(f"Invalid message data: session_id={session_id}, role={role}, "
+                       f"content_length={len(content) if content else 0}")
+        return None
+    try:
+        message = LLMMessage(session_id=session_id, project_id=project_id, role=role,
+                             content=content, extra_data=extra_data, timestamp=datetime.now())
+        db.session.add(message)
+        if safe_db_commit(f"save_message_{session_id}"):
+            return message.id
+        logger.error(f"Failed to commit message for session {session_id}")
+    except Exception as db_error:
+        logger.error(f"Database error saving message for session {session_id}: {db_error}")
+        safe_db_rollback(f"save_message_{session_id}")
+    return None
+
+
 @enhanced_chat_bp.route("/<session_id>/history", methods=["GET"])
 def get_chat_history(session_id: str):
     """Get chat history for a session"""
@@ -5260,9 +5283,10 @@ def clear_all_chat_history():
         deleted_sessions = db.session.query(LLMSession).delete()
         db.session.commit()
 
-        # Clear all in-memory chat manager caches
-        chat_manager = get_chat_manager()
-        chat_manager.chat_engines.clear()
+        # Clear the in-memory caches of the older chat manager, when one was built.
+        chat_manager = _chat_manager
+        if chat_manager is not None:
+            chat_manager.chat_engines.clear()
         if hasattr(chat_manager, 'session_memories'):
             chat_manager.session_memories.clear()
         if hasattr(chat_manager, 'session_messages'):
@@ -5436,10 +5460,9 @@ def delete_chat_session(session_id):
         db.session.delete(session)
         db.session.commit()
 
-        # Evict from in-memory cache
-        chat_manager = get_chat_manager()
-        if session_id in chat_manager.chat_engines:
-            del chat_manager.chat_engines[session_id]
+        # Evict from the older chat manager's cache, when one was built.
+        if _chat_manager is not None and session_id in _chat_manager.chat_engines:
+            del _chat_manager.chat_engines[session_id]
 
         logger.info(f"Deleted session {session_id}: {deleted_messages} messages removed")
 
@@ -5529,7 +5552,6 @@ def vision_analyze_image():
             analysis_result = process_pasted_image(image_data, user_message)
 
             # Save the user message with image indicator to chat history
-            chat_manager = get_chat_manager()
             image_message = f"[Image uploaded: {image_file.filename}]"
             if user_message:
                 image_message += f" {user_message}"
@@ -5540,7 +5562,7 @@ def vision_analyze_image():
                 'imageFileName': permanent_filename,
                 'messageType': 'image_upload'
             }
-            chat_manager._save_message(session_id, 'user', image_message, project_id=project_id, extra_data=user_extra_data)
+            _save_message(session_id, 'user', image_message, project_id=project_id, extra_data=user_extra_data)
 
             # Save the AI response with image metadata
             if analysis_result.get('analysis_successful'):
@@ -5552,7 +5574,7 @@ def vision_analyze_image():
                     'imageAnalysis': True,
                     'analysisDetails': analysis_result.get('analysis_details', {})
                 }
-                chat_manager._save_message(session_id, 'assistant', chat_response, project_id=project_id, extra_data=assistant_extra_data)
+                _save_message(session_id, 'assistant', chat_response, project_id=project_id, extra_data=assistant_extra_data)
 
                 return success_response({
                     "type": "vision_analysis",
@@ -5565,7 +5587,7 @@ def vision_analyze_image():
                 })
             else:
                 error_response_text = analysis_result.get('chat_response', 'Image analysis failed.')
-                chat_manager._save_message(session_id, 'assistant', error_response_text, project_id=project_id)
+                _save_message(session_id, 'assistant', error_response_text, project_id=project_id)
 
                 return success_response({
                     "type": "vision_analysis",
