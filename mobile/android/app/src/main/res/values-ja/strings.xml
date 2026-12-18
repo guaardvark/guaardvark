@@ -554,6 +554,10 @@
     <string name="pair_confirm_addresses">接続先:</string>
     <string name="pair_confirm_pair">ペアリング</string>
     <string name="pair_confirm_nothing">使用できるペアリングコードがありません。マシンのQRコードを読み取ってください。</string>
+    <string name="pair_confirm_away_title">%1$sの外出先用のアドレスを追加しますか？</string>
+    <string name="pair_confirm_away_title_unnamed">外出先用のアドレスを追加しますか？</string>
+    <string name="pair_confirm_away_body">このスマートフォンで外出先用のコードが開かれました。お使いのマシンの「Remote Access」ページからご自身で読み取った場合にのみ追加してください。アプリはそのアドレスがお使いのマシンのものであることを確認してから保存します。「追加」を押すまで何も送信されません。</string>
+    <string name="pair_confirm_away_add">追加</string>
     <string name="pair_open_tailscale">Tailscaleを開く</string>
     <!-- A swarm with no agent running. -->
     <string name="swarm_free">空き</string>

@@ -586,6 +586,10 @@
     <string name="pair_confirm_addresses">O app vai se conectar a:</string>
     <string name="pair_confirm_pair">Parear</string>
     <string name="pair_confirm_nothing">Não há código de pareamento para usar. Leia o código QR na sua máquina.</string>
+    <string name="pair_confirm_away_title">Adicionar endereço para fora de casa para %1$s?</string>
+    <string name="pair_confirm_away_title_unnamed">Adicionar endereço para fora de casa?</string>
+    <string name="pair_confirm_away_body">Um código para fora de casa foi aberto neste telefone. Adicione somente se você mesmo o leu na página Remote Access da sua própria máquina: o app vai verificar se o endereço pertence à sua máquina antes de salvá-lo. Nada é enviado até você pressionar Adicionar.</string>
+    <string name="pair_confirm_away_add">Adicionar</string>
     <string name="pair_open_tailscale">Abrir o Tailscale</string>
     <!-- A swarm with no agent running. -->
     <string name="swarm_free">Livre</string>

@@ -570,6 +570,10 @@
     <string name="pair_confirm_addresses">It will connect to:</string>
     <string name="pair_confirm_pair">Pair</string>
     <string name="pair_confirm_nothing">There is no pairing code to use. Scan the QR code on your machine.</string>
+    <string name="pair_confirm_away_title">Add away-from-home address for %1$s?</string>
+    <string name="pair_confirm_away_title_unnamed">Add away-from-home address?</string>
+    <string name="pair_confirm_away_body">An away-from-home code was opened on this phone. Add it only if you scanned it yourself from your own machine\'s Remote Access page: the app will check that the address belongs to your machine before saving it. Nothing is sent until you press Add.</string>
+    <string name="pair_confirm_away_add">Add</string>
     <string name="pair_open_tailscale">Open Tailscale</string>
     <!-- A swarm with no agent running. -->
     <string name="swarm_free">Free</string>

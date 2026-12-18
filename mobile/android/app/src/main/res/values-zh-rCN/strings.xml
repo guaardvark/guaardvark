@@ -554,6 +554,10 @@
     <string name="pair_confirm_addresses">将连接到：</string>
     <string name="pair_confirm_pair">配对</string>
     <string name="pair_confirm_nothing">没有可用的配对码。请扫描您机器上的 QR 码。</string>
+    <string name="pair_confirm_away_title">要为 %1$s 添加外出时使用的地址吗？</string>
+    <string name="pair_confirm_away_title_unnamed">要添加外出时使用的地址吗？</string>
+    <string name="pair_confirm_away_body">此手机上打开了一个外出访问码。只有当它是您亲自从自己机器的 Remote Access 页面扫描的，才应添加：应用会在保存前验证该地址是否属于您的机器。在您按下“添加”之前不会发送任何内容。</string>
+    <string name="pair_confirm_away_add">添加</string>
     <string name="pair_open_tailscale">打开 Tailscale</string>
     <!-- A swarm with no agent running. -->
     <string name="swarm_free">空闲</string>

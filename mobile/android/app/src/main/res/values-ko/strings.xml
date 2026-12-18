@@ -554,6 +554,10 @@
     <string name="pair_confirm_addresses">연결할 주소:</string>
     <string name="pair_confirm_pair">페어링</string>
     <string name="pair_confirm_nothing">사용할 페어링 코드가 없습니다. 머신의 QR 코드를 스캔하세요.</string>
+    <string name="pair_confirm_away_title">%1$s의 외출용 주소를 추가하시겠습니까?</string>
+    <string name="pair_confirm_away_title_unnamed">외출용 주소를 추가하시겠습니까?</string>
+    <string name="pair_confirm_away_body">이 휴대폰에서 외출용 코드가 열렸습니다. 내 머신의 Remote Access 페이지에서 직접 스캔한 코드일 때만 추가하세요. 앱이 해당 주소가 내 머신의 주소인지 확인한 뒤 저장합니다. 추가를 누르기 전에는 아무것도 전송되지 않습니다.</string>
+    <string name="pair_confirm_away_add">추가</string>
     <string name="pair_open_tailscale">Tailscale 열기</string>
     <!-- A swarm with no agent running. -->
     <string name="swarm_free">비어 있음</string>

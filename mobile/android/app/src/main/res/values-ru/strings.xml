@@ -602,6 +602,10 @@
     <string name="pair_confirm_addresses">Подключение будет выполнено к:</string>
     <string name="pair_confirm_pair">Привязать</string>
     <string name="pair_confirm_nothing">Нет кода привязки. Отсканируйте QR-код на машине.</string>
+    <string name="pair_confirm_away_title">Добавить адрес для доступа вне дома для %1$s?</string>
+    <string name="pair_confirm_away_title_unnamed">Добавить адрес для доступа вне дома?</string>
+    <string name="pair_confirm_away_body">На этом телефоне открыт код для доступа вне дома. Добавляйте его, только если вы сами отсканировали его со страницы Remote Access своей машины: перед сохранением приложение проверит, что этот адрес принадлежит вашей машине. Ничего не отправляется, пока вы не нажмете «Добавить».</string>
+    <string name="pair_confirm_away_add">Добавить</string>
     <string name="pair_open_tailscale">Открыть Tailscale</string>
     <!-- A swarm with no agent running. -->
     <string name="swarm_free">Свободен</string>

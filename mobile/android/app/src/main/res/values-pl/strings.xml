@@ -602,6 +602,10 @@
     <string name="pair_confirm_addresses">Połączy się z:</string>
     <string name="pair_confirm_pair">Sparuj</string>
     <string name="pair_confirm_nothing">Nie ma kodu parowania do użycia. Zeskanuj kod QR na swojej maszynie.</string>
+    <string name="pair_confirm_away_title">Dodać adres do użytku poza domem dla %1$s?</string>
+    <string name="pair_confirm_away_title_unnamed">Dodać adres do użytku poza domem?</string>
+    <string name="pair_confirm_away_body">Na tym telefonie otwarto kod do użytku poza domem. Dodaj go tylko wtedy, gdy kod pochodzi ze strony Remote Access Twojej własnej maszyny i został zeskanowany przez Ciebie: przed zapisaniem aplikacja sprawdzi, czy ten adres należy do Twojej maszyny. Nic nie zostanie wysłane, dopóki nie naciśniesz Dodaj.</string>
+    <string name="pair_confirm_away_add">Dodaj</string>
     <string name="pair_open_tailscale">Otwórz Tailscale</string>
     <!-- A swarm with no agent running. -->
     <string name="swarm_free">Wolne</string>
