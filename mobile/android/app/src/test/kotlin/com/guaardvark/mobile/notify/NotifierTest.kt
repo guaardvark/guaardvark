@@ -3,13 +3,19 @@ package com.guaardvark.mobile.notify
 import android.app.NotificationManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.guaardvark.mobile.applyOpenIntent
 import com.guaardvark.mobile.data.AppSettings
+import com.guaardvark.mobile.data.MachineStore
 import com.guaardvark.mobile.data.SavedMachine
 import com.guaardvark.mobile.fixture
 import com.guaardvark.mobile.jobs.parseJobEvent
 import com.guaardvark.mobile.net.MachineAddress
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,12 +28,19 @@ import org.robolectric.annotation.Config
 class NotifierTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val nm = context.getSystemService(NotificationManager::class.java)
+    private val store = MachineStore(context)
     private val machine = SavedMachine(id = "m1", name = "Studio box", addresses = listOf(MachineAddress("192.168.1.20")))
+    private val other = SavedMachine(id = "m2", name = "Render box", addresses = listOf(MachineAddress("192.168.1.21")))
     private val done = parseJobEvent(fixture("events/job_event_done.json"))!!
 
     init {
         shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         Notifier.createChannels(context)
+    }
+
+    @After
+    fun tearDown() = runBlocking {
+        store.machines.first().forEach { store.remove(it.id) }
     }
 
     @Test fun channelsExist() {
@@ -46,7 +59,48 @@ class NotifierTest {
         assertEquals("the label holds the prompt or a file name", "Finished: A job", n.publicVersion.extras.getString("android.title"))
         val intent = shadowOf(n.contentIntent).savedIntent
         assertEquals("jobs", intent.getStringExtra(Notifier.EXTRA_ROUTE))
-        assertEquals(setOf(Notifier.EXTRA_ROUTE), intent.extras!!.keySet())
+        assertEquals(machine.id, intent.getStringExtra(Notifier.EXTRA_MACHINE_ID))
+        assertEquals(setOf(Notifier.EXTRA_ROUTE, Notifier.EXTRA_MACHINE_ID), intent.extras!!.keySet())
+    }
+
+    @Test fun twoMachinesKeepDistinctPendingIntentsForTheSameRoute() {
+        Notifier.post(context, machine, NotificationRequest.ApprovalsWaiting(1, 0), AppSettings())
+        Notifier.post(context, other, NotificationRequest.ApprovalsWaiting(2, 0), AppSettings())
+        val byMachine = shadowOf(nm).allNotifications.associateBy {
+            shadowOf(it.contentIntent).savedIntent.getStringExtra(Notifier.EXTRA_MACHINE_ID)
+        }
+        assertEquals(setOf(machine.id, other.id), byMachine.keys)
+        val firstPi = shadowOf(byMachine.getValue(machine.id).contentIntent)
+        val secondPi = shadowOf(byMachine.getValue(other.id).contentIntent)
+        assertNotEquals(firstPi.requestCode, secondPi.requestCode)
+        assertEquals("approvals", firstPi.savedIntent.getStringExtra(Notifier.EXTRA_ROUTE))
+        assertEquals("approvals", secondPi.savedIntent.getStringExtra(Notifier.EXTRA_ROUTE))
+        assertNotEquals(
+            Notifier.openRequestCode("jobs", machine.id),
+            Notifier.openRequestCode("approvals", machine.id),
+        )
+    }
+
+    @Test fun openingANotificationSelectsItsMachineBeforeNavigatingAndIgnoresUnknownIds() = runBlocking {
+        store.upsert(machine)
+        store.upsert(other)
+        store.select(machine.id)
+
+        val intentForOther = shadowOf(Notifier.openIntent(context, "approvals", other.id)).savedIntent
+        var routeOpened: String? = null
+        var selectedWhenNavigating: String? = null
+        applyOpenIntent(intentForOther, store) { route ->
+            routeOpened = route
+            selectedWhenNavigating = runBlocking { store.selectedId.first() }
+        }
+        assertEquals("approvals", routeOpened)
+        assertEquals(other.id, selectedWhenNavigating)
+
+        val intentForRemoved = shadowOf(Notifier.openIntent(context, "jobs", "removed-id")).savedIntent
+        var secondRoute: String? = null
+        applyOpenIntent(intentForRemoved, store) { secondRoute = it }
+        assertEquals("jobs", secondRoute)
+        assertEquals("an id that is no longer saved is ignored", other.id, store.selectedId.first())
     }
 
     @Test fun aChannelTurnedOffPostsNothing() {

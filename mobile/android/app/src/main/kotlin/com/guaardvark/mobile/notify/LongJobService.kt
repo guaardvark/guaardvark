@@ -54,7 +54,7 @@ class LongJobService : Service() {
         val jobId = intent.getStringExtra(EXTRA_JOB) ?: return START_NOT_STICKY.also { stopSelf() }
         val label = Notifier.kindName(this, intent.getStringExtra(EXTRA_KIND).orEmpty())
         ServiceCompat.startForeground(
-            this, ONGOING_ID, ongoing(label, null),
+            this, ONGOING_ID, ongoing(label, null, machineId),
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
         )
         follow?.cancel()
@@ -100,17 +100,17 @@ class LongJobService : Service() {
         if (Notifier.canPost(this)) {
             job.progress?.let { lastProgress = it }
             @Suppress("MissingPermission")
-            androidx.core.app.NotificationManagerCompat.from(this).notify(ONGOING_ID, ongoing(label, lastProgress))
+            androidx.core.app.NotificationManagerCompat.from(this).notify(ONGOING_ID, ongoing(label, lastProgress, machine.id))
         }
         return false
     }
 
-    private fun ongoing(label: String, progress: Double?) = Notifier.builder(this, Notifier.CHANNEL_FOLLOW)
+    private fun ongoing(label: String, progress: Double?, machineId: String) = Notifier.builder(this, Notifier.CHANNEL_FOLLOW)
         .setContentTitle(getString(R.string.notify_following, label))
         .setOngoing(true)
         .setOnlyAlertOnce(true)
         .setProgress(100, progress?.toInt() ?: 0, progress == null)
-        .setContentIntent(Notifier.openIntent(this, "jobs", ONGOING_ID))
+        .setContentIntent(Notifier.openIntent(this, "jobs", machineId))
         .addAction(0, getString(R.string.notify_stop_following),
             android.app.PendingIntent.getService(this, 1, Intent(this, LongJobService::class.java).setAction(ACTION_STOP),
                 android.app.PendingIntent.FLAG_IMMUTABLE))

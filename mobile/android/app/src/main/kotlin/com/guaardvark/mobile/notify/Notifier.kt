@@ -43,6 +43,9 @@ object Notifier {
     /** The screen a tap opens (MainActivity reads it; no secrets ever go in an Intent). */
     const val EXTRA_ROUTE = "gx_route"
 
+    /** The saved machine's local id from MachineStore (never a key or address). */
+    const val EXTRA_MACHINE_ID = "gx_machine_id"
+
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannels(
@@ -62,10 +65,23 @@ object Notifier {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
             NotificationManagerCompat.from(context).areNotificationsEnabled()
 
-    fun openIntent(context: Context, route: String, requestCode: Int): PendingIntent =
+    /** Distinct PendingIntent request code per machine and route so two machines do not overwrite each other. */
+    fun openRequestCode(route: String, machineId: String?): Int =
+        31 * (machineId?.hashCode() ?: 0) + route.hashCode()
+
+    fun openIntent(
+        context: Context,
+        route: String,
+        machineId: String? = null,
+        requestCode: Int = openRequestCode(route, machineId),
+    ): PendingIntent =
         PendingIntent.getActivity(
-            context, requestCode,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(EXTRA_ROUTE, route),
+            context,
+            requestCode,
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(EXTRA_ROUTE, route)
+                .apply { if (machineId != null) putExtra(EXTRA_MACHINE_ID, machineId) },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
@@ -95,7 +111,7 @@ object Notifier {
             .setContentText(text)
             .setAutoCancel(true)
             .setSilent(quiet)
-            .setContentIntent(openIntent(context, route, id))
+            .setContentIntent(openIntent(context, route, machine.id))
             .build()
         @Suppress("MissingPermission")
         NotificationManagerCompat.from(context).notify(id, n)
@@ -141,7 +157,7 @@ object Notifier {
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(public)
-            .setContentIntent(openIntent(context, "jobs", id))
+            .setContentIntent(openIntent(context, "jobs", machine.id))
             .build()
         @Suppress("MissingPermission")
         NotificationManagerCompat.from(context).notify(id, child)
@@ -166,7 +182,7 @@ object Notifier {
             .setAutoCancel(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(builder(context, CHANNEL_JOBS).setContentTitle(machine.name).setContentText(tally).build())
-            .setContentIntent(openIntent(context, "jobs", summaryId))
+            .setContentIntent(openIntent(context, "jobs", machine.id))
             .build()
         @Suppress("MissingPermission")
         NotificationManagerCompat.from(context).notify(summaryId, summary)

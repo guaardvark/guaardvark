@@ -50,7 +50,7 @@ class VoiceService : Service() {
             .setContentTitle(getString(R.string.voice_listening_title))
             .setContentText(getString(R.string.voice_listening_text))
             .setOngoing(true)
-            .setContentIntent(Notifier.openIntent(this, "voice", ONGOING_ID))
+            .setContentIntent(Notifier.openIntent(this, "voice", requestCode = ONGOING_ID))
             .addAction(0, getString(R.string.voice_stop), stop)
             .build()
         try {

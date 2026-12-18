@@ -1,5 +1,6 @@
 package com.guaardvark.mobile
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -10,31 +11,64 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.guaardvark.mobile.data.AppSettings
+import com.guaardvark.mobile.data.MachineStore
 import com.guaardvark.mobile.i18n.I18n
 import com.guaardvark.mobile.i18n.LocalI18n
+import com.guaardvark.mobile.notify.Notifier
 import com.guaardvark.mobile.ui.AppRoot
 import com.guaardvark.mobile.ui.machines.CurrentMachineViewModel
 import com.guaardvark.mobile.ui.theme.GxTheme
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+/**
+ * Applies a notification or shortcut intent: selects its saved machine first (ignoring an id that
+ * is no longer saved), then passes the route to navigation.
+ */
+internal suspend fun applyOpenIntent(
+    intent: Intent?,
+    store: MachineStore,
+    onRoute: (String) -> Unit,
+) {
+    val route = intent?.getStringExtra(Notifier.EXTRA_ROUTE) ?: return
+    val machineId = intent.getStringExtra(Notifier.EXTRA_MACHINE_ID)
+    if (!machineId.isNullOrBlank()) {
+        store.selectIfSaved(machineId)
+    }
+    onRoute(route)
+}
 
 /** The only activity. AppCompat so the per-app language works below Android 13 too. */
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
     @Inject lateinit var i18n: I18n
     @Inject lateinit var appLock: com.guaardvark.mobile.lock.AppLock
+    @Inject lateinit var store: MachineStore
 
     private val current: CurrentMachineViewModel by viewModels()
 
     /** The screen a notification asked for; only a route name, never data. */
     private val pendingRoute = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    private var openJob: Job? = null
 
-    override fun onNewIntent(intent: android.content.Intent) {
+    private fun handleOpenIntent(intent: Intent?) {
+        if (intent?.getStringExtra(Notifier.EXTRA_ROUTE) == null) return
+        openJob?.cancel()
+        openJob = lifecycleScope.launch {
+            applyOpenIntent(intent, store) { pendingRoute.value = it }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        pendingRoute.value = intent.getStringExtra(com.guaardvark.mobile.notify.Notifier.EXTRA_ROUTE)
+        setIntent(intent)
+        handleOpenIntent(intent)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -42,7 +76,7 @@ class MainActivity : AppCompatActivity() {
         installSplashScreen().setKeepOnScreenCondition { current.settings.value == null }
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        pendingRoute.value = intent?.getStringExtra(com.guaardvark.mobile.notify.Notifier.EXTRA_ROUTE)
+        if (savedInstanceState == null) handleOpenIntent(intent)
         setContent {
             val route by pendingRoute.collectAsStateWithLifecycle()
             val settings by current.settings.collectAsStateWithLifecycle()
