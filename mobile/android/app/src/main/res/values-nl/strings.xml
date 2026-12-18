@@ -547,6 +547,7 @@
     <string name="pair_newer_version">Deze code is gemaakt door een nieuwere Guaardvark. Werk de app bij en scan de code opnieuw.</string>
     <string name="pair_no_address">Deze code bevat geen adres dat deze telefoon kan gebruiken. Toon een nieuwe code op je machine en scan die.</string>
     <string name="pair_away_adding">Adres voor onderweg toevoegen…</string>
+    <string name="pair_away_added">Adres voor onderweg toegevoegd.</string>
     <string name="pair_away_no_machine">Deze code voegt een adres voor onderweg toe aan een computer waarmee deze telefoon al is gekoppeld, en deze telefoon is niet met die computer gekoppeld. Scan in plaats daarvan de koppelcode op de Remote Access-pagina van die computer.</string>
     <string name="pair_away_not_proven">Het adres in deze code heeft niet aangetoond dat het jouw computer is en is daarom niet toegevoegd. Open Remote Access op de computer en scan de code van het scherm van die computer zelf.</string>
     <string name="pair_working">Koppelen…</string>

@@ -579,6 +579,7 @@
     <string name="pair_newer_version">Ten kod utworzyła nowsza wersja Guaardvark. Zaktualizuj aplikację i zeskanuj go ponownie.</string>
     <string name="pair_no_address">Ten kod nie zawiera adresu, którego ten telefon może użyć. Pokaż nowy kod na swojej maszynie i zeskanuj właśnie ten.</string>
     <string name="pair_away_adding">Dodawanie adresu do użytku poza domem…</string>
+    <string name="pair_away_added">Dodano adres do użytku poza domem.</string>
     <string name="pair_away_no_machine">Ten kod dodaje adres do użytku poza domem do komputera, z którym ten telefon jest już sparowany, a ten telefon nie jest sparowany z tym komputerem. Zeskanuj zamiast tego kod parowania na jego stronie Remote Access.</string>
     <string name="pair_away_not_proven">Adres z tego kodu nie wykazał, że jest Twoim komputerem, więc nie został dodany. Otwórz Remote Access na komputerze i zeskanuj kod z jego własnego ekranu.</string>
     <string name="pair_working">Parowanie…</string>

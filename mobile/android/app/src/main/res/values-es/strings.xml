@@ -563,6 +563,7 @@
     <string name="pair_newer_version">Este código lo creó un Guaardvark más reciente. Actualiza la app y vuelve a escanearlo.</string>
     <string name="pair_no_address">Este código no tiene ninguna dirección que este teléfono pueda usar. Muestra un código nuevo en tu máquina y escanea ese.</string>
     <string name="pair_away_adding">Añadiendo la dirección para fuera de casa…</string>
+    <string name="pair_away_added">Dirección para fuera de casa añadida.</string>
     <string name="pair_away_no_machine">Este código añade una dirección para fuera de casa a un equipo con el que este teléfono ya está emparejado, y este teléfono no está emparejado con ese equipo. Escanea en su lugar el código de emparejamiento de su página Remote Access.</string>
     <string name="pair_away_not_proven">La dirección de este código no demostró ser tu equipo, así que no se añadió. Abre Remote Access en el equipo y escanea el código desde su propia pantalla.</string>
     <string name="pair_working">Vinculando…</string>

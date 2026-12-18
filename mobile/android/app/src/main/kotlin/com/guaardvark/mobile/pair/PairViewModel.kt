@@ -31,7 +31,7 @@ class PairViewModel @Inject constructor(
         /** A machine's second code was read: its Tailscale address is being checked and added. */
         data object AddingAway : State
         data class Failed(val error: GxError) : State
-        data class Done(val machineId: String) : State
+        data class Done(val machineId: String, val awayAdded: Boolean = false) : State
     }
 
     private val _state = MutableStateFlow<State>(State.Scanning())
@@ -124,7 +124,7 @@ class PairViewModel @Inject constructor(
             _state.value = try {
                 val machine = paired.addAwayAddress(invite)
                 connections.probe(machine)
-                State.Done(machine.id)
+                State.Done(machine.id, awayAdded = true)
             } catch (e: PairingInvite.Invalid) {
                 lastRejected = raw
                 State.Scanning(e.problem)

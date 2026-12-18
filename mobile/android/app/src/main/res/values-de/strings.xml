@@ -547,6 +547,7 @@
     <string name="pair_newer_version">Dieser Code stammt von einem neueren Guaardvark. Aktualisiere die App und scanne ihn dann erneut.</string>
     <string name="pair_no_address">Dieser Code enthält keine Adresse, die dieses Telefon nutzen kann. Zeige auf deinem Rechner einen neuen Code an und scanne diesen.</string>
     <string name="pair_away_adding">Adresse für unterwegs wird hinzugefügt…</string>
+    <string name="pair_away_added">Adresse für unterwegs hinzugefügt.</string>
     <string name="pair_away_no_machine">Dieser Code fügt einem Rechner, mit dem dieses Telefon bereits gekoppelt ist, eine Adresse für unterwegs hinzu, und dieses Telefon ist mit diesem Rechner nicht gekoppelt. Scanne stattdessen den Kopplungscode auf seiner Seite „Remote Access“.</string>
     <string name="pair_away_not_proven">Die Adresse in diesem Code hat nicht nachgewiesen, dass sie dein Rechner ist, und wurde deshalb nicht hinzugefügt. Öffne „Remote Access“ auf dem Rechner und scanne den Code von dessen eigenem Bildschirm.</string>
     <string name="pair_working">Koppelt…</string>

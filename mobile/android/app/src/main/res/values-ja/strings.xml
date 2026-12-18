@@ -531,6 +531,7 @@
     <string name="pair_newer_version">このコードは、より新しいGuaardvarkで作成されました。アプリを更新してから、もう一度読み取ってください。</string>
     <string name="pair_no_address">このコードには、このスマートフォンで使えるアドレスがありません。マシンで新しいコードを表示し、それを読み取ってください。</string>
     <string name="pair_away_adding">外出先用のアドレスを追加しています…</string>
+    <string name="pair_away_added">外出先用のアドレスを追加しました。</string>
     <string name="pair_away_no_machine">このコードは、このスマートフォンがすでにペアリングしているマシンに外出先用のアドレスを追加するものですが、このスマートフォンはそのマシンとペアリングされていません。代わりに、そのマシンの Remote Access ページにあるペアリングコードをスキャンしてください。</string>
     <string name="pair_away_not_proven">このコードのアドレスがあなたのマシンであることを確認できなかったため、追加しませんでした。マシンで Remote Access を開き、その画面に表示されたコードをスキャンしてください。</string>
     <string name="pair_working">ペアリング中…</string>

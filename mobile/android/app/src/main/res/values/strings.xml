@@ -547,6 +547,7 @@
     <string name="pair_newer_version">This code was made by a newer Guaardvark. Update the app, then scan it again.</string>
     <string name="pair_no_address">This code has no address this phone can use. Show a new code on your machine and scan that one.</string>
     <string name="pair_away_adding">Adding the away-from-home address…</string>
+    <string name="pair_away_added">Away-from-home address added.</string>
     <string name="pair_away_no_machine">This code adds an away-from-home address to a machine this phone is already paired with, and this phone is not paired with that machine. Scan the pairing code on its Remote Access page instead.</string>
     <string name="pair_away_not_proven">The address in this code did not show that it is your machine, so it was not added. Open Remote Access on the machine and scan the code from its own screen.</string>
     <string name="pair_working">Pairing…</string>

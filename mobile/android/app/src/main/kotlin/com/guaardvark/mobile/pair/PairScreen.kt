@@ -73,7 +73,12 @@ fun deviceName(context: Context): String =
  * read on the phone and dropped; typing the address stays available throughout.
  */
 @Composable
-fun PairScreen(onPaired: (String) -> Unit, onTypeInstead: () -> Unit, vm: PairViewModel = hiltViewModel()) {
+fun PairScreen(
+    onPaired: (String) -> Unit,
+    onTypeInstead: () -> Unit,
+    onAwayAdded: (String) -> Unit = onPaired,
+    vm: PairViewModel = hiltViewModel(),
+) {
     val context = LocalContext.current
     val state by vm.state.collectAsStateWithLifecycle()
     var cameraAllowed by remember { mutableStateOf(granted(context, Manifest.permission.CAMERA)) }
@@ -95,7 +100,7 @@ fun PairScreen(onPaired: (String) -> Unit, onTypeInstead: () -> Unit, vm: PairVi
     }
     LaunchedEffect(state) {
         when (val s = state) {
-            is PairViewModel.State.Done -> onPaired(s.machineId)
+            is PairViewModel.State.Done -> if (s.awayAdded) onAwayAdded(s.machineId) else onPaired(s.machineId)
             is PairViewModel.State.NeedsLocalNetwork -> localNetworkLauncher.launch(LOCAL_NETWORK_PERMISSION)
             else -> Unit
         }
