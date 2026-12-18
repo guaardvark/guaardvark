@@ -7,7 +7,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -45,7 +47,7 @@ class ChatReadingPolishTest {
                 MarkdownText("```kotlin\nfun greet() = \"hi\"\n```", Color.Black)
             }
         }
-        rule.onNodeWithTag("codeLanguage").assertTextEquals("kotlin")
+        rule.onNodeWithTag("codeLanguage").assertTextEquals("Kotlin")
         rule.onNodeWithTag("codeCopy").performClick()
         rule.onNodeWithText("Copied").assertExists()
         assertEquals("fun greet() = \"hi\"", clipboardText())
@@ -56,11 +58,12 @@ class ChatReadingPolishTest {
         val full = "x".repeat(CODE_DISPLAY_LIMIT) + "END_OF_BLOCK"
         rule.setContent {
             WithWebStrings {
-                CodeBlock(full, "python")
+                CodeBlock(full, "py")
             }
         }
-        rule.onNodeWithTag("codeLanguage").assertTextEquals("python")
-        rule.onNodeWithTag("codeTruncated").assertExists()
+        rule.onNodeWithTag("codeLanguage").assertTextEquals("Python")
+        rule.onNodeWithTag("codeTruncated")
+            .assertTextEquals("Showing the first 8,000 characters. Copy takes all of it.")
         rule.onNodeWithText("END_OF_BLOCK", substring = true).assertDoesNotExist()
         rule.onNodeWithTag("codeCopy").performClick()
         rule.onNodeWithText("Copied").assertExists()
@@ -68,7 +71,7 @@ class ChatReadingPolishTest {
     }
 
     @Test
-    fun markdownAndBareHttpsLinksOpenInBrowser() {
+    fun markdownAndBareHttpAndHttpsLinksOpenInBrowser() {
         val opened = mutableListOf<String>()
         val handler = object : UriHandler {
             override fun openUri(uri: String) {
@@ -81,13 +84,18 @@ class ChatReadingPolishTest {
                     Column {
                         MarkdownText("Read [the guide](https://example.org/guide) now.", Color.Black)
                         MarkdownText("Or visit https://example.org/docs.", Color.Black)
+                        MarkdownText("Local page: http://example.org/status).", Color.Black)
                     }
                 }
             }
         }
         rule.onNodeWithText("Read the guide now.").performFirstLinkClick()
         rule.onNodeWithText("Or visit https://example.org/docs.").performFirstLinkClick()
-        assertEquals(listOf("https://example.org/guide", "https://example.org/docs"), opened)
+        rule.onNodeWithText("Local page: http://example.org/status).").performFirstLinkClick()
+        assertEquals(
+            listOf("https://example.org/guide", "https://example.org/docs", "http://example.org/status"),
+            opened,
+        )
     }
 
     @Test
@@ -137,11 +145,48 @@ class ChatReadingPolishTest {
     }
 
     @Test
-    fun codeFenceAndUrlHelpersHandleEdgeCases() {
+    fun synthesizedLabelIsNotTappableAndReplyCopySitsAtEnd() {
+        val turn = ChatTurn(
+            requestId = "r3",
+            status = TurnStatus.ERROR,
+            content = "Partial reply text.",
+            truncated = true,
+            synthesized = true,
+            error = "Model stopped.",
+        )
+        rule.setContent {
+            WithWebStrings {
+                AssistantTurn(turn, onAnswer = { _, _, _ -> }, plan = PlanActions())
+            }
+        }
+        rule.onNodeWithTag("synthesizedLabel").assertHasNoClickAction()
+        val limitBounds = rule.onNodeWithText("Response reached the output limit.").getUnclippedBoundsInRoot()
+        val errorBounds = rule.onNodeWithTag("turnError").getUnclippedBoundsInRoot()
+        val copyBounds = rule.onNodeWithTag("replyActions").getUnclippedBoundsInRoot()
+        assertTrue(copyBounds.top >= limitBounds.bottom)
+        assertTrue(copyBounds.top >= errorBounds.bottom)
+    }
+
+    @Test
+    fun codeFenceLanguageNamesAndUrlHelpersHandleEdgeCases() {
         assertEquals("kotlin" to "val x = 1", splitCodeFence("kotlin\nval x = 1\n"))
         assertEquals(null to "plain", splitCodeFence("\nplain\n"))
         assertEquals(null to "one line", splitCodeFence("one line"))
+        assertEquals("Python", codeLanguageName("py"))
+        assertEquals("Shell", codeLanguageName("sh"))
+        assertEquals("Bash", codeLanguageName("bash"))
+        assertEquals("TypeScript", codeLanguageName("tsx"))
+        assertEquals("JavaScript", codeLanguageName("js"))
+        assertEquals("JSON", codeLanguageName("jsonc"))
+        assertEquals("Kotlin", codeLanguageName("kt"))
+        assertEquals("YAML", codeLanguageName("yml"))
+        assertEquals("HTML", codeLanguageName("html"))
+        assertEquals("CSS", codeLanguageName("css"))
+        assertEquals("SQL", codeLanguageName("sql"))
+        assertEquals("zig", codeLanguageName("zig"))
+        assertEquals(null, codeLanguageName("   "))
         assertEquals("https://example.org/a" to ".", trimBareUrl("https://example.org/a."))
+        assertEquals("http://example.org/a" to ".", trimBareUrl("http://example.org/a."))
         assertEquals("https://example.org/Foo_(bar)" to ").", trimBareUrl("https://example.org/Foo_(bar))."))
         assertTrue(trimBareUrl("https://example.org/a?x=1&y=2").second.isEmpty())
     }

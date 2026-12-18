@@ -115,7 +115,7 @@
     <string name="chat_delete_body">Удалить этот чат и его сообщения на машине?</string>
     <string name="chat_stream_gap">Во время этого ответа соединение прервалось; полный текст появится, когда ответ завершится.</string>
     <string name="chat_stopped">Остановлено.</string>
-    <string name="chat_code_truncated">Показаны первые %1$,d символов. Кнопка «Копировать» копирует весь блок.</string>
+    <string name="chat_code_truncated">Показаны первые %1$,d символов. Кнопка «Копировать» берёт всё.</string>
     <string name="approval_answered_approved">Одобрено.</string>
     <string name="approval_answered_always">Одобрено; теперь этот инструмент запускается без запроса.</string>
     <string name="approval_answered_rejected">Отклонено.</string>

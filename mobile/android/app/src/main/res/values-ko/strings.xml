@@ -115,7 +115,7 @@
     <string name="chat_delete_body">머신에서 이 채팅과 메시지를 삭제하시겠습니까?</string>
     <string name="chat_stream_gap">이 답변 도중 연결이 끊겼습니다. 답변이 끝나면 전체 텍스트가 표시됩니다.</string>
     <string name="chat_stopped">중지됨.</string>
-    <string name="chat_code_truncated">처음 %1$,d자만 표시합니다. 복사를 누르면 전체 블록이 복사됩니다.</string>
+    <string name="chat_code_truncated">처음 %1$,d자만 표시합니다. 복사를 누르면 전체를 가져옵니다.</string>
     <string name="approval_answered_approved">승인됨.</string>
     <string name="approval_answered_always">승인됨. 이제부터 이 도구는 묻지 않고 실행됩니다.</string>
     <string name="approval_answered_rejected">거부됨.</string>
