@@ -9,7 +9,7 @@ from pathlib import Path
 import typer
 from rich.markdown import Markdown
 
-from llx.client import get_client, LlxError
+from llx.client import get_client, LlxError, long_request_timeout
 from llx.config import save_session, get_last_session_id, load_sessions
 from llx.global_opts import get_global_json, get_global_server
 from llx.theme import make_console
@@ -134,7 +134,10 @@ def chat(
 
 
 def _chat_sync(session_id: str, message: str, no_rag: bool, server: str | None, json_out: bool, project_id: int | None = None, project_root: str | None = None):
-    """Send chat via synchronous /api/enhanced-chat endpoint."""
+    """Send the message and wait for the reply: the same chat turn the
+    streaming path starts (tools, memories, plan mode), answered in one
+    response. A tool that needs approval is declined, since nothing here can
+    show the card; use the streaming chat for those."""
     try:
         client = get_client(server)
         start_time = time.time()
@@ -142,7 +145,8 @@ def _chat_sync(session_id: str, message: str, no_rag: bool, server: str | None, 
         body = {
             "session_id": session_id,
             "message": message,
-            "use_rag": not no_rag,
+            "wait": True,
+            "options": {"use_rag": not no_rag, "agent_screen_active": False},
         }
         if project_id:
             body["project_id"] = project_id
@@ -154,13 +158,13 @@ def _chat_sync(session_id: str, message: str, no_rag: bool, server: str | None, 
                 from llx.working_memory import empty_working_memory
                 mem = empty_working_memory()
                 populate_project_context(mem, Path(project_root))
-                body["context"] = build_ctx("", mem)
-                body["cli_working_memory"] = mem
+                body["options"]["context"] = build_ctx("", mem)
+                body["options"]["cli_working_memory"] = mem
             except Exception:
                 pass
 
         with working("Thinking…", console=console, enabled=not json_out):
-            data = client.post("/api/enhanced-chat", json=body)
+            data = client.post("/api/chat/unified", json=body, timeout=long_request_timeout("chat"))
 
         elapsed = time.time() - start_time
 
