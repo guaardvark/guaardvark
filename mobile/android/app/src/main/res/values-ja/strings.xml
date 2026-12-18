@@ -115,7 +115,7 @@
     <string name="chat_delete_body">このチャットとそのメッセージをマシンから削除しますか？</string>
     <string name="chat_stream_gap">この返信の途中で接続が切れました。完了すると全文が届きます。</string>
     <string name="chat_stopped">停止しました。</string>
-    <string name="chat_code_truncated">最初の%1$,d文字を表示しています。「コピー」でブロック全体をコピーできます。</string>
+    <string name="chat_code_truncated">最初の%1$,d文字を表示しています。「コピー」で全体を取得します。</string>
     <string name="approval_answered_approved">承認しました。</string>
     <string name="approval_answered_always">承認しました。今後、このツールは確認なしで実行されます。</string>
     <string name="approval_answered_rejected">却下しました。</string>
@@ -531,6 +531,7 @@
     <string name="pair_newer_version">このコードは、より新しいGuaardvarkで作成されました。アプリを更新してから、もう一度読み取ってください。</string>
     <string name="pair_no_address">このコードには、このスマートフォンで使えるアドレスがありません。マシンで新しいコードを表示し、それを読み取ってください。</string>
     <string name="pair_away_adding">外出先用のアドレスを追加しています…</string>
+    <string name="pair_away_added">外出先用のアドレスを追加しました。</string>
     <string name="pair_away_no_machine">このコードは、このスマートフォンがすでにペアリングしているマシンに外出先用のアドレスを追加するものですが、このスマートフォンはそのマシンとペアリングされていません。代わりに、そのマシンの Remote Access ページにあるペアリングコードをスキャンしてください。</string>
     <string name="pair_away_not_proven">このコードのアドレスがあなたのマシンであることを確認できなかったため、追加しませんでした。マシンで Remote Access を開き、その画面に表示されたコードをスキャンしてください。</string>
     <string name="pair_working">ペアリング中…</string>

@@ -115,7 +115,7 @@
     <string name="chat_delete_body">Excluir este chat e as mensagens dele na máquina?</string>
     <string name="chat_stream_gap">A conexão caiu durante esta resposta; o texto completo chega quando ela terminar.</string>
     <string name="chat_stopped">Interrompido.</string>
-    <string name="chat_code_truncated">Mostrando os primeiros %1$,d caracteres. Copiar copia o bloco inteiro.</string>
+    <string name="chat_code_truncated">Mostrando os primeiros %1$,d caracteres. Copiar pega tudo.</string>
     <string name="approval_answered_approved">Aprovado.</string>
     <string name="approval_answered_always">Aprovado; de agora em diante esta ferramenta é executada sem perguntar.</string>
     <string name="approval_answered_rejected">Rejeitado.</string>
@@ -563,6 +563,7 @@
     <string name="pair_newer_version">Este código foi criado por um Guaardvark mais novo. Atualize o app e leia o código de novo.</string>
     <string name="pair_no_address">Este código não tem um endereço que este telefone possa usar. Exiba um novo código na sua máquina e leia esse.</string>
     <string name="pair_away_adding">Adicionando o endereço para fora de casa…</string>
+    <string name="pair_away_added">Endereço para fora de casa adicionado.</string>
     <string name="pair_away_no_machine">Este código adiciona um endereço para fora de casa a um computador com o qual este telefone já está pareado, e este telefone não está pareado com esse computador. Escaneie o código de pareamento na página Remote Access dele.</string>
     <string name="pair_away_not_proven">O endereço neste código não comprovou ser o seu computador, por isso não foi adicionado. Abra o Remote Access no computador e escaneie o código na tela dele.</string>
     <string name="pair_working">Pareando…</string>

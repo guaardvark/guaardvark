@@ -115,7 +115,7 @@
     <string name="chat_delete_body">Supprimer ce chat et ses messages sur la machine ?</string>
     <string name="chat_stream_gap">La connexion a été coupée pendant cette réponse ; le texte complet arrive quand elle se termine.</string>
     <string name="chat_stopped">Arrêté.</string>
-    <string name="chat_code_truncated">Affichage des %1$,d premiers caractères. Copier copie tout le bloc.</string>
+    <string name="chat_code_truncated">Affichage des %1$,d premiers caractères. Copier prend tout.</string>
     <string name="approval_answered_approved">Approuvé.</string>
     <string name="approval_answered_always">Approuvé ; cet outil s\'exécute désormais sans demander.</string>
     <string name="approval_answered_rejected">Rejeté.</string>
@@ -563,6 +563,7 @@
     <string name="pair_newer_version">Ce code a été créé par un Guaardvark plus récent. Mettez l\'application à jour, puis scannez-le à nouveau.</string>
     <string name="pair_no_address">Ce code ne contient aucune adresse utilisable par ce téléphone. Affichez un nouveau code sur votre machine et scannez celui-là.</string>
     <string name="pair_away_adding">Ajout de l\'adresse hors de la maison…</string>
+    <string name="pair_away_added">Adresse hors de la maison ajoutée.</string>
     <string name="pair_away_no_machine">Ce code ajoute une adresse hors de la maison à une machine avec laquelle ce téléphone est déjà appairé, et ce téléphone n\'est pas appairé avec cette machine. Scannez plutôt le code d\'appairage de sa page Remote Access.</string>
     <string name="pair_away_not_proven">L\'adresse de ce code n\'a pas prouvé qu\'elle est votre machine ; elle n\'a donc pas été ajoutée. Ouvrez Remote Access sur la machine et scannez le code sur son propre écran.</string>
     <string name="pair_working">Association…</string>

@@ -24,6 +24,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,8 +33,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -51,6 +55,8 @@ import com.guaardvark.mobile.R
 import com.guaardvark.mobile.data.MachineStatusEntity
 import com.guaardvark.mobile.data.SavedMachine
 import com.guaardvark.mobile.i18n.tr
+import com.guaardvark.mobile.net.AwayInvite
+import com.guaardvark.mobile.pair.PairInbox
 import com.guaardvark.mobile.ui.agent.AgentScreen
 import com.guaardvark.mobile.ui.approvals.ApprovalsScreen
 import com.guaardvark.mobile.ui.chat.ChatScreen
@@ -208,6 +214,14 @@ fun AppRoot(
     var tabId by rememberSaveable { mutableStateOf("dashboard") }
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     var createOpen by rememberSaveable { mutableStateOf(false) }
+    var pairConfirmIsAway by rememberSaveable(backStack?.id) {
+        mutableStateOf(
+            route == Routes.PAIR_CONFIRM &&
+                PairInbox.peek()?.let { AwayInvite.isAwayCode(it) && AwayInvite.parse(it).isSuccess } == true
+        )
+    }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     val workspace = Workspaces.byId(workspaceId)
     val deep = route in Routes.DEEP
 
@@ -306,10 +320,11 @@ fun AppRoot(
     ) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
+            snackbarHost = { SnackbarHost(snackbar) },
             topBar = {
                 Column {
                     ShellTopBar(
-                        title = screenTitle(route, workspace),
+                        title = screenTitle(route, workspace, pairConfirmIsAway),
                         onBack = if (deep) ({ nav.popBackStack(); Unit }) else null,
                         onMenu = { createOpen = false; menuOpen = true },
                         trailing = {
@@ -372,6 +387,8 @@ fun AppRoot(
                         openStudio = ::openStudio,
                         openWork = ::openWork,
                         addKeyCurrent = { machine?.let { nav.navigate(Routes.machine(it.id)) } },
+                        onPairConfirmAway = { pairConfirmIsAway = it },
+                        onShowMessage = { msg -> scope.launch { snackbar.showSnackbar(msg) } },
                     )
                 }
             }
@@ -384,11 +401,11 @@ fun AppRoot(
 }
 
 @Composable
-private fun screenTitle(route: String?, workspace: Workspace): String = when (route) {
+internal fun screenTitle(route: String?, workspace: Workspace, pairConfirmIsAway: Boolean = false): String = when (route) {
     Routes.CHAT -> tr("navigation.items.chat")
     Routes.ADD -> stringResource(R.string.machine_add)
     Routes.PAIR -> stringResource(R.string.pair_scan)
-    Routes.PAIR_CONFIRM -> stringResource(R.string.machine_add)
+    Routes.PAIR_CONFIRM -> stringResource(if (pairConfirmIsAway) R.string.pair_away_title else R.string.machine_add)
     Routes.MACHINES, Routes.MACHINE -> stringResource(R.string.machines_title)
     Routes.SETTINGS -> stringResource(R.string.app_settings)
     Routes.PROJECT -> tr("navigation.items.projects")
@@ -454,7 +471,10 @@ private fun AppNavHost(
     openStudio: (String, String) -> Unit,
     openWork: (String, String) -> Unit,
     addKeyCurrent: () -> Unit,
+    onPairConfirmAway: (Boolean) -> Unit,
+    onShowMessage: (String) -> Unit,
 ) {
+    val awayAddedText = stringResource(R.string.pair_away_added)
     val createNav = CreateNav(
         openMedia = { showWorkspace(Workspaces.LIBRARY, "media") },
         openActivity = { showWorkspace(Workspaces.ACTIVITY, "jobs") },
@@ -498,12 +518,22 @@ private fun AppNavHost(
         composable(Routes.PAIR_CONFIRM) {
             com.guaardvark.mobile.pair.PairConfirmScreen(
                 onPaired = { id -> nav.navigate(Routes.machine(id)) { popUpTo(Routes.HOME) } },
+                onAwayAdded = { id ->
+                    onShowMessage(awayAddedText)
+                    nav.navigate(Routes.machine(id)) { popUpTo(Routes.HOME) }
+                },
+                onScanAgain = { nav.navigate(Routes.PAIR) { popUpTo(Routes.PAIR_CONFIRM) { inclusive = true } } },
                 onCancel = { nav.popBackStack() },
+                onAwayMode = onPairConfirmAway,
             )
         }
         composable(Routes.PAIR) {
             com.guaardvark.mobile.pair.PairScreen(
                 onPaired = { id -> nav.navigate(Routes.machine(id)) { popUpTo(Routes.HOME) } },
+                onAwayAdded = { id ->
+                    onShowMessage(awayAddedText)
+                    nav.navigate(Routes.machine(id)) { popUpTo(Routes.HOME) }
+                },
                 onTypeInstead = { nav.popBackStack() },
             )
         }

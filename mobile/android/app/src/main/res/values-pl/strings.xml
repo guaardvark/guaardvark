@@ -115,7 +115,7 @@
     <string name="chat_delete_body">Usunąć ten czat i jego wiadomości na maszynie?</string>
     <string name="chat_stream_gap">Połączenie zostało przerwane w trakcie tej odpowiedzi; pełny tekst pojawi się, gdy będzie gotowa.</string>
     <string name="chat_stopped">Zatrzymano.</string>
-    <string name="chat_code_truncated">Wyświetlono pierwsze %1$,d znaków. Kopiuj kopiuje cały blok.</string>
+    <string name="chat_code_truncated">Wyświetlono pierwsze %1$,d znaków. Kopiuj pobiera całość.</string>
     <string name="approval_answered_approved">Zatwierdzono.</string>
     <string name="approval_answered_always">Zatwierdzono; od teraz to narzędzie działa bez pytania.</string>
     <string name="approval_answered_rejected">Odrzucono.</string>
@@ -579,6 +579,7 @@
     <string name="pair_newer_version">Ten kod utworzyła nowsza wersja Guaardvark. Zaktualizuj aplikację i zeskanuj go ponownie.</string>
     <string name="pair_no_address">Ten kod nie zawiera adresu, którego ten telefon może użyć. Pokaż nowy kod na swojej maszynie i zeskanuj właśnie ten.</string>
     <string name="pair_away_adding">Dodawanie adresu do użytku poza domem…</string>
+    <string name="pair_away_added">Dodano adres do użytku poza domem.</string>
     <string name="pair_away_no_machine">Ten kod dodaje adres do użytku poza domem do komputera, z którym ten telefon jest już sparowany, a ten telefon nie jest sparowany z tym komputerem. Zeskanuj zamiast tego kod parowania na jego stronie Remote Access.</string>
     <string name="pair_away_not_proven">Adres z tego kodu nie wykazał, że jest Twoim komputerem, więc nie został dodany. Otwórz Remote Access na komputerze i zeskanuj kod z jego własnego ekranu.</string>
     <string name="pair_working">Parowanie…</string>

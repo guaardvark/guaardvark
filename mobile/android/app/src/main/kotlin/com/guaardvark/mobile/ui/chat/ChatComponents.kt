@@ -171,13 +171,17 @@ fun AssistantTurn(
         turn.toolCalls.forEach { tc -> ToolCard(tc, onAnswer) }
         val (text, inline) = splitImages(turn.content)
         if (text.isNotEmpty()) SelectionContainer { MarkdownText(text, MaterialTheme.colorScheme.onSurface) }
-        if (turn.finished && text.isNotEmpty()) ReplyActionBar(turn.requestId, text)
         val madeFrom = remember(turn.toolCalls) { turn.toolCalls.firstNotNullOfOrNull { toolSubject(it.params) } }
         (inline + turn.media).distinctBy { it.url }.forEach { Media(it, madeFrom) }
         turn.plan?.let { PlanCardView(it, plan) }
         if (turn.streamGap) Text(stringResource(R.string.chat_stream_gap), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
         if (turn.truncated) Text(tr("chat.message.outputLimit"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
-        if (turn.synthesized) AssistChip(onClick = {}, label = { Text(tr("chat.synthesized.label")) })
+        if (turn.synthesized) Text(
+            tr("chat.synthesized.label"),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("synthesizedLabel"),
+        )
         if (turn.verified == false) Text(tr("chat.message.unverified"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.testTag("unverified"))
         turn.webSearchOffer?.let { Text(tr("chat.webSearchOffer.enableHint"), style = MaterialTheme.typography.labelSmall) }
         turn.selfAnalysis?.let { SelfAnalysis(it) }
@@ -185,6 +189,7 @@ fun AssistantTurn(
         if (turn.status == TurnStatus.ERROR) {
             Text(tr("chat.streaming.error", "error" to (turn.error ?: "")), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("turnError"))
         }
+        if (turn.finished && text.isNotEmpty()) ReplyActionBar(turn.requestId, text)
     }
 }
 
@@ -565,9 +570,46 @@ internal fun splitCodeFence(block: String): Pair<String?, String> {
     return lang to block.substring(nl + 1).trimEnd()
 }
 
+private val CODE_LANGUAGE_NAMES = mapOf(
+    "py" to "Python",
+    "python" to "Python",
+    "python3" to "Python",
+    "sh" to "Shell",
+    "shell" to "Shell",
+    "zsh" to "Shell",
+    "bash" to "Bash",
+    "ts" to "TypeScript",
+    "tsx" to "TypeScript",
+    "typescript" to "TypeScript",
+    "js" to "JavaScript",
+    "jsx" to "JavaScript",
+    "mjs" to "JavaScript",
+    "cjs" to "JavaScript",
+    "javascript" to "JavaScript",
+    "json" to "JSON",
+    "jsonc" to "JSON",
+    "json5" to "JSON",
+    "kt" to "Kotlin",
+    "kts" to "Kotlin",
+    "kotlin" to "Kotlin",
+    "yml" to "YAML",
+    "yaml" to "YAML",
+    "html" to "HTML",
+    "htm" to "HTML",
+    "css" to "CSS",
+    "sql" to "SQL",
+)
+
+/** Maps common code-fence tags to readable language names, falling back to the raw tag. */
+internal fun codeLanguageName(tag: String?): String? {
+    val clean = tag?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    return CODE_LANGUAGE_NAMES[clean.lowercase(java.util.Locale.US)] ?: clean
+}
+
 @Composable
 internal fun CodeBlock(text: String, language: String? = null) {
     val context = LocalContext.current
+    val displayLanguage = codeLanguageName(language)
     val truncated = text.length > CODE_DISPLAY_LIMIT
     val shown = if (truncated) text.take(CODE_DISPLAY_LIMIT) else text
     var copied by remember(text) { mutableStateOf(false) }
@@ -588,18 +630,18 @@ internal fun CodeBlock(text: String, language: String? = null) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    language.orEmpty(),
+                    displayLanguage.orEmpty(),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).then(if (language != null) Modifier.testTag("codeLanguage") else Modifier),
+                    modifier = Modifier.weight(1f).then(if (displayLanguage != null) Modifier.testTag("codeLanguage") else Modifier),
                 )
                 CopyAction(
                     copied = copied,
                     label = tr("chat.message.copy"),
                     tag = "codeCopy",
-                    onClick = { copyToClipboard(context, language ?: "code", text); copied = true },
+                    onClick = { copyToClipboard(context, displayLanguage ?: "code", text); copied = true },
                 )
             }
         }
@@ -625,7 +667,7 @@ internal fun CodeBlock(text: String, language: String? = null) {
 
 /**
  * Enough Markdown for chat replies: code fences, headings, bullets, **bold**,
- * `code`, [text](url) and bare https:// links. Anything else shows as written.
+ * `code`, [text](url) and bare http(s):// links. Anything else shows as written.
  */
 @Composable
 fun MarkdownText(
@@ -675,7 +717,7 @@ private fun inline(
                 }
                 m.groupValues[4].isNotEmpty() -> {
                     val (url, tail) = trimBareUrl(m.groupValues[4])
-                    if (url.length > "https://".length) {
+                    if (url.substringAfter("://", "").isNotEmpty()) {
                         withLink(LinkAnnotation.Url(url, linkStyles) { onOpenUrl(url) }) { append(url) }
                         append(tail)
                     } else {
@@ -712,9 +754,9 @@ internal fun trimBareUrl(raw: String): Pair<String, String> {
 
 private val RULE = Regex("""^\s*([-*_])(\s*\1){2,}\s*$""")
 
-/** Inline code, [text](url), bare https:// URL, bold, then italic between word-hugging asterisks. */
+/** Inline code, [text](url), bare http(s):// URL, bold, then italic between word-hugging asterisks. */
 private val INLINE = Regex(
-    """`([^`]+)`|\[([^\]]+)]\((https?://(?:[^\s()]+|\([^\s()]*\))+)\)|(https://[^\s<>]+)|\*\*(.+?)\*\*|(?<![*\w])\*(?![\s*])([^*\n]+?)(?<![\s*])\*(?![*\w])""",
+    """`([^`]+)`|\[([^\]]+)]\((https?://(?:[^\s()]+|\([^\s()]*\))+)\)|(https?://[^\s<>]+)|\*\*(.+?)\*\*|(?<![*\w])\*(?![\s*])([^*\n]+?)(?<![\s*])\*(?![*\w])""",
 )
 
 /** A message cut down to one plain line for a list row: no markdown marks, rules or line breaks. */
