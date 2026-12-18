@@ -44,6 +44,8 @@ class _LLM:
 
 def _engine(monkeypatch, reply="Final answer.", tools=("web_search", "generate_csv", "generate_image")):
     """An engine built without ``__init__``; every network/DB path is a stub."""
+    # The tests read tools from the system prompt; the steady prompt layout moves them.
+    monkeypatch.setenv("GUAARDVARK_STEADY_PROMPT", "0")
     e = uce.UnifiedChatEngine.__new__(uce.UnifiedChatEngine)
     e.registry = _Registry(tools)
     e.llm = _LLM()

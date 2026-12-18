@@ -39,6 +39,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
+from functools import lru_cache
 from typing import Any, Callable, Dict, FrozenSet, Mapping, Optional, Tuple
 
 logger = logging.getLogger(__name__)
@@ -662,11 +663,20 @@ def compute_triggers(message: str, options: Optional[Mapping[str, Any]], facts: 
     return tuple(fired), tuple(candidates)
 
 
+@lru_cache(maxsize=64)
+def _pattern_route(message: str):
+    """AgentRouter's pattern-table match for a message. Cached: one turn asks
+    for it from the browser's preview and again when the turn is decided.
+    Treat the result as read-only."""
+    from backend.services.agent_router import get_agent_router
+    return get_agent_router().route(message)
+
+
 def _file_card_match(message: str) -> bool:
     """AgentRouter's file-generation or code-generation match that opens the chat page's file card."""
     try:
-        from backend.services.agent_router import RouteType, get_agent_router
-        decision = get_agent_router().route(message)
+        from backend.services.agent_router import RouteType
+        decision = _pattern_route(message)
     except Exception as e:
         logger.debug("file-card trigger skipped: %s", e)
         return False
@@ -847,6 +857,93 @@ def direct_turn(message: str, tool_name: str, *, surface: Any = None, request_id
     except Exception as e:
         logger.debug("direct turn not recorded: %s", e)
         return None
+
+
+# ---------------------------------------------------------------------------
+# The browser's preview (POST /api/tools/route)
+# ---------------------------------------------------------------------------
+
+# A message that names the agent or the screen is left to the chat, which
+# reaches the agent screen through AgentBrain. Whole words only: "Agents" (a
+# workspace) and "screenshot" are not requests to drive the desktop.
+_NAMES_AGENT_OR_SCREEN_RE = re.compile(r"\b(?:agent|screen)\b", re.IGNORECASE)
+
+
+def browser_route(message: str, context: Optional[Mapping[str, Any]] = None, *, app=None, state=None
+                  ) -> Dict[str, Any]:
+    """What the chat page is told about a message before it sends it.
+
+    ``turn`` is the decision the turn will get, computed dry by
+    :func:`route_turn` from what the page passes in ``context``:
+    ``session_id``, ``agent_screen_active`` (or ``session_mode`` "agent"),
+    ``has_image`` and, for a caller that has them, the request ``options``.
+    It is None while the brain is not ready. ``route`` is the hint the page
+    acts on: the file card AgentRouter's pattern table matches, or
+    ``agent_loop``. An agent-loop hint carries ``execute_via`` "unified"
+    unless the message asks for the agent or MCP by name: only those run the
+    older agent loop (/api/tools/route-and-execute); the rest are sent as
+    ordinary chat turns.
+    """
+    from backend.services.agent_router import RouteType, is_explicit_agent_request
+
+    ctx = context if isinstance(context, Mapping) else {}
+    options = dict(ctx.get("options") or {}) if isinstance(ctx.get("options"), Mapping) else {}
+    if ctx.get("agent_screen_active") or ctx.get("session_mode") == "agent":
+        options["agent_screen_active"] = True
+
+    ready = state is not None and bool(getattr(state, "is_ready", False))
+    turn = None
+    if ready:
+        try:
+            turn = route_turn(
+                message, options, surface=Surface.WEB, session_id=ctx.get("session_id"),
+                image_data=True if ctx.get("has_image") else None, app=app, state=state, dry=True,
+            )
+        except Exception as e:
+            logger.debug("turn preview skipped: %s", e)
+
+    about_screen = turn is not None and "screen" in turn.triggers
+    if ready and (about_screen or _NAMES_AGENT_OR_SCREEN_RE.search(message or "")):
+        lower = (message or "").lower()
+        route = {
+            "route_type": RouteType.AGENT_LOOP.value,
+            "tool_name": "agent_task_execute" if "execute" in lower or "do" in lower else None,
+            "tool_params": {},
+            "confidence": 0.75,
+            "reasoning": "The agent screen is active, or the message is about the screen or the agent",
+            "suggested_mode": "agent",
+            "execute_via": "unified",
+        }
+    else:
+        decision = _pattern_route(message)
+        unified = (decision.route_type == RouteType.AGENT_LOOP
+                   and not is_explicit_agent_request(message, decision))
+        route = {
+            "route_type": decision.route_type.value,
+            "tool_name": decision.tool_name,
+            "tool_params": decision.tool_params,
+            "confidence": decision.confidence,
+            "reasoning": decision.reasoning,
+            "suggested_mode": getattr(decision, "suggested_mode", None),
+            "execute_via": "unified" if unified else None,
+        }
+
+    return {"route": route, "turn": turn_summary(turn) if turn is not None else None}
+
+
+def turn_summary(turn: TurnDecision) -> Dict[str, Any]:
+    """A decision as a client may see it: the route and why, no message text."""
+    args = turn.route_args
+    return {
+        "route": turn.route.value,
+        "handler": args.get("handler"),
+        "tool": args.get("tool"),
+        "candidates": [r.value for r in turn.candidates],
+        "triggers": list(turn.triggers),
+        "side_effect": turn.side_effect,
+        "route_source": turn.route_source,
+        "router_version": turn.router_version,
+    }
 
 
 # ---------------------------------------------------------------------------

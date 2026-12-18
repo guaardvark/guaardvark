@@ -430,8 +430,12 @@ def route_message():
             "tool_name": "generate_bulk_csv",
             "confidence": 0.8,
             "reasoning": "Matched pattern: bulk_csv"
-        }
+        },
+        "turn": {"route": "chat", "handler": "engine", ...}
     }
+
+    "turn" is the turn router's decision for the message (None until the
+    brain is ready); see turn_router.browser_route.
     """
     try:
         data = request.get_json()
@@ -450,77 +454,18 @@ def route_message():
                 "error": "message is required"
             }), 400
 
-        # Prefer AgentBrain (sole canonical per PHASE2 + built arch) for awareness (memory/lessons/facts/budget/STA).
-        # Fall back to legacy agent_router only as bridge for /tools/route compat (will be removed).
-        # See: agent_brain.py:AgentBrain.process, brain_state.py, memory_contract, useAgentRouter hook.
-        route = None
+        # One router answers: the decision the turn will get, and the hint
+        # the chat page acts on before it sends the message.
+        from backend.services import turn_router
+        state = None
         try:
             from backend.services.brain_state import BrainState
-            from backend.services.agent_brain import AgentBrain
-            bs = BrainState.get_instance() if hasattr(BrainState, 'get_instance') else None
-            if bs and getattr(bs, 'is_ready', False):
-                # Thin decision preview leveraging brain logic (screen flags, vision patterns, tiers) without full execution cost.
-                # Full routing + awareness happens in unified_chat_api → brain.process (with budget/memory/lessons).
-                brain = AgentBrain(state=bs)
-                screen_active = bool(context.get("agent_screen_active") or context.get("session_mode") == "agent")
-                # Reuse brain's classification where possible (avoids duplicating hard regex here).
-                is_vision = getattr(brain, '_is_vision_task', lambda m, i=None: False)(message, None) if hasattr(brain, '_is_vision_task') else False
-                # Whole words only: "Agents" (a workspace) and "screenshot" are
-                # not requests to drive the desktop. Substring matching sent a
-                # plain file request to the screen-agent loop (2026-09-05).
-                asks_for_agent = bool(re.search(r"\b(?:agent|screen)\b", message, re.I))
-                if screen_active or is_vision or asks_for_agent:
-                    # execute_via "unified": this preview is a hint for unified
-                    # chat (AgentBrain), not a decision /route-and-execute can
-                    # act on. That endpoint routes again through the legacy
-                    # router, which treats "what is an agent?" as plain chat.
-                    route = type('obj', (object,), {
-                        'route_type': type('rt', (object,), {'value': 'agent_loop'})(),
-                        'tool_name': 'agent_task_execute' if 'execute' in message.lower() or 'do' in message.lower() else None,
-                        'tool_params': {},
-                        'confidence': 0.75,
-                        'reasoning': 'Routed via AgentBrain (screen_active or vision/STA path; lean on memory/lessons/budget)',
-                        'suggested_mode': 'agent',
-                        'execute_via': 'unified',
-                    })()
+            state = BrainState.get_instance()
         except Exception:
-            pass  # fallthrough to legacy bridge
-
-        if route is None:
-            from backend.services.agent_router import (
-                RouteType,
-                is_explicit_agent_request,
-                route_message as do_route,
-            )
-            decision = do_route(message, context)
-            # Only an explicit agent request keeps the legacy loop; an
-            # agent-loop match on an ordinary question goes to unified chat.
-            execute_via = None
-            if (decision.route_type == RouteType.AGENT_LOOP
-                    and not is_explicit_agent_request(message, decision)):
-                execute_via = 'unified'
-            route = type('obj', (object,), {
-                'route_type': type('rt', (object,), {'value': decision.route_type.value})(),
-                'tool_name': decision.tool_name,
-                'tool_params': decision.tool_params,
-                'confidence': decision.confidence,
-                'reasoning': decision.reasoning + ' (legacy bridge; migrate to AgentBrain)',
-                'suggested_mode': getattr(decision, 'suggested_mode', None),
-                'execute_via': execute_via,
-            })()
-
-        return jsonify({
-            "success": True,
-            "route": {
-                "route_type": route.route_type.value,
-                "tool_name": route.tool_name,
-                "tool_params": route.tool_params,
-                "confidence": route.confidence,
-                "reasoning": route.reasoning,
-                "suggested_mode": route.suggested_mode,
-                "execute_via": route.execute_via,
-            }
-        })
+            logger.debug("route preview without the brain", exc_info=True)
+        answer = turn_router.browser_route(
+            message, context, app=current_app._get_current_object(), state=state)
+        return jsonify({"success": True, **answer})
 
     except Exception as e:
         logger.error(f"Failed to route message: {e}", exc_info=True)

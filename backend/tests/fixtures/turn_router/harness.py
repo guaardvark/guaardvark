@@ -212,6 +212,22 @@ def router_turn(row: Dict[str, Any], image_dir: str):
         )
 
 
+def preview_outcome(row: Dict[str, Any], image_dir: str) -> Dict[str, Any]:
+    """The decision POST /api/tools/route reports for the row, as route,
+    handler and tool. The page passes what it knows of the turn in context."""
+    from backend.services.agent_brain import AgentBrain
+    from backend.services.turn_router import browser_route
+
+    with environment(row, image_dir) as env:
+        state = make_state(env)
+        context = {"session_id": SESSION_ID, "has_image": bool(env["image"]),
+                   "options": dict(row.get("options") or {})}
+        with mock.patch.object(type(state), "is_ready", True, create=True), \
+                mock.patch.object(AgentBrain, "_screen_drivable", lambda self: bool(env["screen_drivable"])):
+            turn = browser_route(row["message"], context, state=state)["turn"]
+    return _outcome(turn["route"], turn["handler"] or "engine", turn["tool"])
+
+
 # Callers of _run_direct_tool_execution, by the handler that took the turn.
 _DIRECT_CALLERS = {
     "process": ("direct_tool", "brain"),

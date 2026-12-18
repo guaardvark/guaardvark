@@ -43,6 +43,16 @@ def test_todays_chain_gives_the_recorded_route(row, image_dir):
     assert harness.chain_outcome(row, image_dir) == row["expected"]
 
 
+# The browser cannot force a tier; every other row previews as it routes.
+PREVIEW_ROWS = [r for r in ROWS if not harness.row_env(r)["force_tier"]]
+
+
+@pytest.mark.parametrize("row", PREVIEW_ROWS, ids=[r["id"] for r in PREVIEW_ROWS])
+def test_the_browser_preview_reports_the_recorded_route(row, image_dir):
+    expected = {k: v for k, v in row["expected"].items() if k in ("route", "handler", "tool")}
+    assert harness.preview_outcome(row, image_dir) == expected
+
+
 @pytest.mark.parametrize("row", ROWS, ids=IDS)
 def test_the_route_came_from_a_trigger(row, image_dir):
     turn = harness.router_turn(row, image_dir)
