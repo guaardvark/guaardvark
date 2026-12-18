@@ -520,11 +520,26 @@ internal fun startingMusicModel(current: String, models: List<AudioModelDto>): S
         ?: current
 }
 
+/**
+ * The Sound screen's last kind and options while the app runs, so leaving the screen and coming back
+ * keeps the song's settings (the web page saves them the same way). Nothing is written to disk.
+ */
+@javax.inject.Singleton
+class SoundFormMemory @Inject constructor() {
+    var kind: SoundKind = SoundKind.MUSIC
+    var options: SoundOptions = SoundOptions()
+}
+
 /** AudioFoundryPage's Music, FX and Voice tabs (voice cloning stays in the web UI behind its consent steps). */
 @HiltViewModel
-class SoundCreateViewModel @Inject constructor(store: MachineStore, connections: Connections, queue: GenerationQueue, saved: SavedStateHandle) :
-    CreateViewModelBase(store, connections, CreateSurface.SOUND, queue) {
-    private val _state = MutableStateFlow(SoundCreateState())
+class SoundCreateViewModel @Inject constructor(
+    store: MachineStore,
+    connections: Connections,
+    queue: GenerationQueue,
+    saved: SavedStateHandle,
+    private val memory: SoundFormMemory,
+) : CreateViewModelBase(store, connections, CreateSurface.SOUND, queue) {
+    private val _state = MutableStateFlow(SoundCreateState(kind = memory.kind, options = memory.options))
     val state: StateFlow<SoundCreateState> = _state.asStateFlow()
 
     init { remakeFrom(saved) {} }
@@ -538,8 +553,15 @@ class SoundCreateViewModel @Inject constructor(store: MachineStore, connections:
         }
     }
 
-    fun setKind(k: SoundKind) = _state.update { it.copy(kind = k, arrangement = null) }
-    fun setOptions(o: SoundOptions) = _state.update { it.copy(options = o, arrangement = if (o.musicModel != it.options.musicModel) null else it.arrangement) }
+    fun setKind(k: SoundKind) {
+        memory.kind = k
+        _state.update { it.copy(kind = k, arrangement = null) }
+    }
+
+    fun setOptions(o: SoundOptions) {
+        memory.options = o
+        _state.update { it.copy(options = o, arrangement = if (o.musicModel != it.options.musicModel) null else it.arrangement) }
+    }
     fun editArrangement(a: ArrangementDto?) = _state.update { it.copy(arrangement = a) }
 
     /** ACE-Step 1.5: ask the planner first (nothing renders); the person reads and edits the plan, then Generate renders it. */
