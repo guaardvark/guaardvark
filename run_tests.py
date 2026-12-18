@@ -13,24 +13,10 @@ def _ensure_llama_index() -> None:
 
         return
     except Exception:
-        print("[preflight] llama_index missing; attempting install...")
-        subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "pip",
-                "install",
-                "llama-index==0.12.43",
-                "llama-index-llms-ollama==0.6.2",
-                "llama-index-readers-file==0.4.9",
-            ],
-            check=False,
-        )
-    try:
-        import llama_index
-    except Exception:
+        # Never install here: a pinned version in this file drifts from
+        # backend/requirements.txt and would replace the product's own.
         print(
-            "llama_index could not be installed; install backend/requirements.txt and run again."
+            "llama_index is not importable; install backend/requirements.txt and run again."
         )
         sys.exit(1)
 

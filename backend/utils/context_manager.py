@@ -417,6 +417,11 @@ class ContextManager:
             if file_path.exists():
                 file_path.unlink()
     
+    def clear_all(self) -> None:
+        """Clear every session's context, in memory and on disk."""
+        for session_id in list(self.context_windows):
+            self.clear_session(session_id)
+
     def cleanup_old_sessions(self, days_old: int = 7) -> None:
         """Clean up old sessions"""
         cutoff_time = datetime.now() - timedelta(days=days_old)
