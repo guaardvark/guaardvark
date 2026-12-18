@@ -642,4 +642,5 @@
     <string name="settings_voice_on_phone">Czat głosowy i jego ustawienia są przechowywane osobno na każdym urządzeniu. Na tym telefonie są w narzędziu Głos.</string>
     <string name="settings_new_key_body">Wyświetlany tylko raz. Ten telefon ma go już zapisanego dla tego komputera. Wklej go na każdym innym urządzeniu lub w przeglądarce, które mają korzystać z tej instalacji; skrypty wysyłają go w nagłówku X-API-Key.</string>
     <string name="settings_phone_key">Klucz tego telefonu do tego komputera</string>
+    <string name="media_page_of">%1$d z %2$d</string>
 </resources>

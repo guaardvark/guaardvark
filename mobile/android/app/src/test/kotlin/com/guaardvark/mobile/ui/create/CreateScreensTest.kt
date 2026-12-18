@@ -147,16 +147,21 @@ class CreateScreensTest {
             com.guaardvark.mobile.net.FileDto(kotlinx.serialization.json.JsonPrimitive(125), "ImageGen_001.png", media = "image"),
             com.guaardvark.mobile.net.FileDto(kotlinx.serialization.json.JsonPrimitive(126), "ImageGen_002.png", media = "image"),
         )
-        val done = Tracked("ImageBatch_1", "a harbor at dusk", status = "completed", results = made)
-        var opened: Int? = null
+        val done = Tracked("ImageBatch_1", "a harbor at dusk", status = "completed", results = made, resultsTotal = 5)
+        var media = 0
         rule.setContent {
-            WithWebStrings { ImageCreateContent(CreateCommon(tracked = listOf(done)), imageState, CommonActions(), {}, {}, CreateNav(openFile = { opened = it.intId })) }
+            WithWebStrings { ImageCreateContent(CreateCommon(tracked = listOf(done)), imageState, CommonActions(), {}, {}, CreateNav(openMedia = { media++ })) }
         }
         rule.onNodeWithTag("trackedResults").assertExists()
-        rule.onNodeWithTag("trackedResult-126").performClick()
-        assertEquals(126, opened)
         rule.onNodeWithTag("openMedia").assertExists()
         rule.onNodeWithText("Activity").assertDoesNotExist()
+        // The batch made 5; the card shows 2 and says how many more, which opens Media.
+        rule.onNodeWithTag("mediaStripMore").performClick()
+        assertEquals(1, media)
+        // A still opens full screen over the create screen, at that file, and the card stays.
+        rule.onNodeWithTag("mediaStripItem-1").performClick()
+        rule.onNodeWithTag("fullScreenPager").assertExists()
+        rule.onNodeWithText("2 of 2").assertExists()
     }
 
     @Test fun aRunningBatchStillLeadsToActivity() {

@@ -7,19 +7,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import com.guaardvark.mobile.ui.gallery.MediaStrip
+import com.guaardvark.mobile.ui.gallery.KitItem
 import com.guaardvark.mobile.ui.gallery.rememberMachineMedia
 import com.guaardvark.mobile.ui.gallery.LocalMachineMedia
-import com.guaardvark.mobile.ui.gallery.InlineMedia
-import com.guaardvark.mobile.ui.editor.EditorThumb
 import com.guaardvark.mobile.net.thumbnailPath
 import com.guaardvark.mobile.net.downloadPath
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -99,8 +93,6 @@ import java.io.File
 /** Where a create screen sends the person: Media, Activity, a web UI page, a machine's key. */
 data class CreateNav(
     val openMedia: () -> Unit = {},
-    /** Opens one file in the Media page's viewer. */
-    val openFile: (com.guaardvark.mobile.net.FileDto) -> Unit = {},
     val openActivity: () -> Unit = {},
     val openWeb: (String) -> Unit = {},
     val addKey: () -> Unit = {},
@@ -235,33 +227,20 @@ private fun WithMachineMedia(common: CreateCommon, vm: CreateViewModelBase, cont
 }
 
 /**
- * What a finished job made: a sound plays in place with Save and Share; pictures and videos show as
- * stills, and a tap opens that file in the Media page's viewer.
+ * What a finished job made, by the media kit's one rule: a sound plays in place; pictures and videos
+ * show as stills that open full screen over this screen, so Back returns to the card with the batch
+ * and the prompt still here. "N more" opens Media for a batch larger than the card shows.
  */
 @Composable
 private fun TrackedResult(t: Tracked, nav: CreateNav) {
     val sound = t.documentId
-    if (sound != null) {
-        InlineMedia("audio", downloadPath(sound), t.label, null)
-        return
+    val items = if (sound != null) listOf(KitItem("audio", downloadPath(sound), "", prompt = t.label))
+    else t.results.mapNotNull { f ->
+        val id = f.intId ?: return@mapNotNull null
+        KitItem(f.media ?: "image", downloadPath(id), f.title ?: f.filename, still = thumbnailPath(f, 640), prompt = f.prompt ?: t.label)
     }
-    if (t.results.isEmpty()) return
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("trackedResults"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        t.results.forEach { f ->
-            val kind = f.media ?: "image"
-            Box(
-                Modifier.size(RESULT_THUMB).clickable(role = Role.Button, onClickLabel = stringResource(R.string.media_full_screen)) { nav.openFile(f) }
-                    .semantics { contentDescription = f.title ?: f.filename }.testTag("trackedResult-${f.intId}"),
-                contentAlignment = Alignment.Center,
-            ) {
-                EditorThumb(f.intId, kind, RESULT_THUMB, thumbnailUrl = thumbnailPath(f, 320))
-                if (kind == "video") Icon(Icons.Default.PlayCircle, null, Modifier.size(36.dp), tint = Color.White)
-            }
-        }
-    }
+    MediaStrip(items, Modifier.testTag("trackedResults"), more = (t.resultsTotal - items.size).coerceAtLeast(0), onMore = nav.openMedia)
 }
-
-private val RESULT_THUMB = 120.dp
 
 @Composable
 private fun TrackedRow(t: Tracked, actions: CommonActions, nav: CreateNav) {
@@ -556,7 +535,7 @@ fun SoundCreateContent(common: CreateCommon, state: SoundCreateState, actions: C
         below = {
             if (state.kind == SoundKind.MUSIC && !o.instrumental && !state.ace15) {
                 OutlinedTextField(o.lyrics, { sound.options(o.copy(lyrics = it)) }, Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 100.dp).testTag("lyrics"),
-                    label = { Text(tr("audio.music.lyrics")) })
+                    label = { Text(tr("audio.music.lyrics")) }, supportingText = { Text(tr("audio.music.lyricsEmptyInstrumental")) })
             }
             if (state.needsService && !state.plugin.running && state.models.isNotEmpty() && common.failure == null) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
@@ -581,7 +560,7 @@ fun SoundCreateContent(common: CreateCommon, state: SoundCreateState, actions: C
                         sound.options(o.copy(musicModel = m.id))
                     }
                 }
-                SwitchRow(tr("images.details.rows.instrumental"), o.instrumental) { sound.options(o.copy(instrumental = it)) }
+                SwitchRow(tr("audio.music.instrumentalOnly"), o.instrumental) { sound.options(o.copy(instrumental = it)) }
                 SectionLabel(stringResource(R.string.create_duration, o.musicSeconds))
                 val r = SoundOptions.MUSIC_SECONDS
                 Slider(o.musicSeconds.toFloat(), { sound.options(o.copy(musicSeconds = (it / SoundOptions.MUSIC_STEP).toInt() * SoundOptions.MUSIC_STEP)) },

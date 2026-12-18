@@ -21,12 +21,3 @@ class ViewerRequest @Inject constructor() {
 
     fun take(): FileDto? = file.value.also { file.value = null }
 }
-
-@dagger.hilt.EntryPoint
-@dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent::class)
-interface ViewerRequestEntryPoint {
-    fun viewerRequest(): ViewerRequest
-}
-
-fun viewerRequest(context: android.content.Context): ViewerRequest =
-    dagger.hilt.android.EntryPointAccessors.fromApplication(context.applicationContext, ViewerRequestEntryPoint::class.java).viewerRequest()

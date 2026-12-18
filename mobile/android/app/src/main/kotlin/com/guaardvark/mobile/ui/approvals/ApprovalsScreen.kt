@@ -50,18 +50,12 @@ import com.guaardvark.mobile.ui.common.RefusalNotice
 import com.guaardvark.mobile.ui.common.StrongAuthResult
 import com.guaardvark.mobile.ui.common.errorText
 import com.guaardvark.mobile.ui.common.rememberStrongAuth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import coil3.compose.AsyncImage
 import com.guaardvark.mobile.net.downloadPath
-import com.guaardvark.mobile.ui.gallery.InlineMedia
+import com.guaardvark.mobile.ui.gallery.MediaStrip
+import com.guaardvark.mobile.ui.gallery.KitItem
 import com.guaardvark.mobile.ui.gallery.LocalMachineMedia
-import com.guaardvark.mobile.ui.gallery.MediaActionBar
 import com.guaardvark.mobile.ui.gallery.rememberMachineMedia
-import com.guaardvark.mobile.ui.gallery.rememberMediaActions
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.JsonObject
@@ -363,53 +357,37 @@ internal fun platformName(id: String): String = when (id.lowercase()) {
     else -> id.replaceFirstChar { it.titlecase() }
 }
 
-/** One file attached to a post, read from its media ref: the document it came from and what kind it is. */
-internal data class PostMedia(val documentId: Int?, val kind: String, val name: String)
+/** One file attached to a post, read from its media ref: the document it came from, its kind, its file name and its alt text. */
+internal data class PostMedia(val documentId: Int?, val kind: String, val name: String, val alt: String? = null)
 
 internal fun postMedia(refs: List<JsonElement>): List<PostMedia> = refs.mapNotNull { e ->
     val o = e as? JsonObject ?: return@mapNotNull null
-    val mime = (o["mime"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+    fun text(key: String) = (o[key] as? JsonPrimitive)?.contentOrNull
+    val mime = text("mime").orEmpty()
     val kind = when {
         mime.startsWith("video/") -> "video"
         mime.startsWith("audio/") -> "audio"
         else -> "image"
     }
-    val path = (o["path"] as? JsonPrimitive)?.contentOrNull.orEmpty()
-    PostMedia((o["document_id"] as? JsonPrimitive)?.intOrNull, kind, path.substringAfterLast('/').ifBlank { kind })
+    val path = text("path").orEmpty()
+    PostMedia((o["document_id"] as? JsonPrimitive)?.intOrNull, kind, path.substringAfterLast('/').ifBlank { kind }, text("alt_text")?.trim()?.ifEmpty { null })
 }
 
 /**
- * What the post will carry, shown before Approve: pictures at the card's width, video and sound in the
- * app's shared player, each with Save and Share. A file the machine cannot name by document shows its name.
+ * What the post will carry, shown before Approve by the media kit's rule: one file at the card's
+ * width, several as a row of stills; a tap opens them full screen over this page. A file the machine
+ * cannot name by document shows its file name.
  */
 @Composable
 private fun PublishMedia(p: PublishDto) {
-    val items = remember(p.mediaRefs) { postMedia(p.mediaRefs) }
-    if (items.isEmpty()) return
-    val media = LocalMachineMedia.current
+    val files = remember(p.mediaRefs) { postMedia(p.mediaRefs) }
+    if (files.isEmpty()) return
+    val items = files.mapNotNull { m ->
+        val id = m.documentId ?: return@mapNotNull null
+        KitItem(m.kind, downloadPath(id), m.alt.orEmpty(), still = if (m.kind == "audio") null else "api/files/thumbnail?document_id=$id&size=640")
+    }
     Column(Modifier.fillMaxWidth().testTag("publishMedia-${p.id}"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.forEach { m ->
-            val id = m.documentId
-            when {
-                id == null -> Text(m.name, style = MaterialTheme.typography.labelSmall)
-                m.kind == "image" -> Column {
-                    val loader = media.loader
-                    if (loader != null) {
-                        AsyncImage(
-                            model = media.model("api/files/thumbnail?document_id=$id&size=640"), contentDescription = m.name,
-                            imageLoader = loader, contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).clip(RoundedCornerShape(12.dp)),
-                        )
-                    } else {
-                        Text(m.name, style = MaterialTheme.typography.labelSmall)
-                    }
-                    MediaActionBar(rememberMediaActions("image", downloadPath(id), m.name, null))
-                }
-                else -> InlineMedia(
-                    m.kind, downloadPath(id), m.name, null,
-                    poster = if (m.kind == "video") "api/files/thumbnail?document_id=$id&size=640" else null,
-                )
-            }
-        }
+        MediaStrip(items)
+        files.filter { it.documentId == null }.forEach { Text(it.name, style = MaterialTheme.typography.labelSmall) }
     }
 }

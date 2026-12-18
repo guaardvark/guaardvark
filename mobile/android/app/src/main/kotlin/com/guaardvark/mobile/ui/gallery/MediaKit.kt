@@ -9,6 +9,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -230,19 +236,50 @@ fun InlineMedia(kind: String, path: String, caption: String?, prompt: String?, m
 
 /** The Media page's player over the whole screen for one file, with the same action row along the bottom. */
 @Composable
-fun FullScreenPlayer(kind: String, path: String, title: String, prompt: String?, onClose: () -> Unit) {
+fun FullScreenPlayer(kind: String, path: String, title: String, prompt: String?, onClose: () -> Unit) =
+    FullScreenPager(listOf(KitItem(kind, path, title, prompt = prompt)), 0, onClose)
+
+/** One file for the kit: its kind (image, video or audio), its path on the machine, a title, a still for lists, and its prompt. */
+data class KitItem(val kind: String, val path: String, val title: String, val still: String? = null, val prompt: String? = null)
+
+/**
+ * Files over the whole screen, swiped between, each with the kit's action row. It opens over the
+ * screen it was called from, so Back or Close returns there with nothing lost.
+ */
+@Composable
+fun FullScreenPager(items: List<KitItem>, start: Int, onClose: () -> Unit) {
+    if (items.isEmpty()) return
     val media = LocalMachineMedia.current
     var chrome by rememberSaveable { mutableStateOf(true) }
+    var zoomed by remember { mutableStateOf(false) }
     var barPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
-    val actions = rememberMediaActions(kind, path, nameOfPath(path), prompt)
+    val pager = rememberPagerState(initialPage = start.coerceIn(0, items.lastIndex)) { items.size }
+    val current = items[pager.currentPage.coerceIn(0, items.lastIndex)]
+    val actions = rememberMediaActions(current.kind, current.path, nameOfPath(current.path), current.prompt)
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black).testTag("fullScreenPlayer")) {
-            if (media.client != null) {
-                MediaPlayer(
-                    media, media.url(path), null, audio = kind == "audio", chrome = chrome, onChrome = { chrome = it },
-                    controlsBottomPad = with(density) { barPx.toDp() } + 4.dp,
-                )
+            HorizontalPager(pager, Modifier.fillMaxSize().testTag("fullScreenPager"), userScrollEnabled = !zoomed) { page ->
+                val item = items[page]
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    val loader = media.loader
+                    when {
+                        item.kind == "image" && loader != null ->
+                            ZoomableImage(media.model(item.path), item.title, loader, onTap = { chrome = !chrome }) { if (page == pager.currentPage) zoomed = it }
+                        // A neighbour being swiped past shows its still; the player starts once the page settles.
+                        media.client != null && page == pager.settledPage ->
+                            MediaPlayer(
+                                media, media.url(item.path), null, audio = item.kind == "audio", chrome = chrome, onChrome = { chrome = it },
+                                controlsBottomPad = with(density) { barPx.toDp() } + 4.dp,
+                            )
+                        item.still != null && loader != null ->
+                            coil3.compose.AsyncImage(
+                                model = media.model(item.still), contentDescription = null, imageLoader = loader,
+                                contentScale = androidx.compose.ui.layout.ContentScale.Fit, modifier = Modifier.fillMaxSize(),
+                            )
+                        else -> Icon(Icons.Default.PlayCircle, null, Modifier.size(64.dp), tint = Color.White)
+                    }
+                }
             }
             AnimatedVisibility(chrome, Modifier.align(Alignment.TopCenter), enter = fadeIn(), exit = fadeOut()) {
                 Row(
@@ -251,10 +288,16 @@ fun FullScreenPlayer(kind: String, path: String, title: String, prompt: String?,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = onClose) { Icon(Icons.Default.Close, tr("common.close"), tint = Color.White) }
-                    Text(title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Text(current.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    if (items.size > 1) {
+                        Text(
+                            stringResource(R.string.media_page_of, pager.currentPage + 1, items.size), color = Color.White,
+                            style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp).testTag("fullScreenPosition"),
+                        )
+                    }
                 }
             }
-            AnimatedVisibility(chrome || kind == "audio", Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(chrome || current.kind == "audio", Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
                 MediaActionBar(
                     actions,
                     Modifier.background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000)))).safeDrawingPadding()
@@ -265,3 +308,70 @@ fun FullScreenPlayer(kind: String, path: String, title: String, prompt: String?,
         }
     }
 }
+
+/**
+ * Files shown inside a card or list, by one rule: a single file at the card's width with the action
+ * row under it, several as a row of stills (with "N more" when [more] files exist beyond them). A
+ * tap opens [FullScreenPager] over the current screen at that file.
+ */
+@Composable
+fun MediaStrip(items: List<KitItem>, modifier: Modifier = Modifier, more: Int = 0, onMore: (() -> Unit)? = null) {
+    if (items.isEmpty()) return
+    val media = LocalMachineMedia.current
+    var open by rememberSaveable { mutableStateOf<Int?>(null) }
+    val one = items.singleOrNull()
+    if (one != null && more == 0) {
+        if (one.kind == "image") {
+            Column(modifier.fillMaxWidth().testTag("mediaStrip"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val loader = media.loader
+                if (loader != null) {
+                    coil3.compose.AsyncImage(
+                        model = media.model(one.still ?: one.path), contentDescription = one.title, imageLoader = loader,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).clip(RoundedCornerShape(14.dp))
+                            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.media_full_screen)) { open = 0 }
+                            .testTag("mediaStripItem-0"),
+                    )
+                } else {
+                    Text(one.title, style = MaterialTheme.typography.labelSmall)
+                }
+                MediaActionBar(rememberMediaActions("image", one.path, nameOfPath(one.path), one.prompt))
+            }
+        } else {
+            InlineMedia(one.kind, one.path, one.title.ifBlank { null }, one.prompt, modifier.testTag("mediaStrip"), poster = one.still)
+        }
+    } else {
+        Row(
+            modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("mediaStrip"),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items.forEachIndexed { i, item ->
+                Box(
+                    Modifier.size(STRIP_THUMB).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                        .clickable(role = Role.Button, onClickLabel = stringResource(R.string.media_full_screen)) { open = i }
+                        .semantics { contentDescription = item.title }.testTag("mediaStripItem-$i"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val loader = media.loader
+                    if (item.still != null && loader != null) {
+                        coil3.compose.AsyncImage(
+                            model = media.model(item.still), contentDescription = null, imageLoader = loader,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    if (item.kind != "image") Icon(if (item.kind == "audio") Icons.Outlined.GraphicEq else Icons.Default.PlayCircle, null, Modifier.size(36.dp), tint = Color.White)
+                }
+            }
+            if (more > 0) {
+                Box(
+                    Modifier.size(STRIP_THUMB).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                        .let { if (onMore != null) it.clickable(role = Role.Button, onClick = onMore) else it }.testTag("mediaStripMore"),
+                    contentAlignment = Alignment.Center,
+                ) { Text(tr("dashboard.approvals.more", "count" to more), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center) }
+            }
+        }
+    }
+    open?.let { i -> FullScreenPager(items, i) { open = null } }
+}
+
+private val STRIP_THUMB = 120.dp

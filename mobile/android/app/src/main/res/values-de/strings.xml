@@ -606,4 +606,5 @@
     <string name="settings_voice_on_phone">Sprachchat und seine Einstellungen werden pro Gerät gespeichert. Auf diesem Telefon findest du sie im Werkzeug Sprache.</string>
     <string name="settings_new_key_body">Wird nur einmal angezeigt. Dieses Telefon hat ihn für diesen Rechner bereits gespeichert. Füge ihn auf jedem anderen Gerät oder Browser ein, der diese Installation nutzen soll; Skripte senden ihn im Header X-API-Key.</string>
     <string name="settings_phone_key">Der Schlüssel dieses Telefons für diesen Rechner</string>
+    <string name="media_page_of">%1$d von %2$d</string>
 </resources>

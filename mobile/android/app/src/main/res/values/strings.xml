@@ -606,4 +606,5 @@
     <string name="settings_new_key_body">Shown once. This phone already keeps it for this machine. Paste it on any other device or browser that should use this install; scripts send it in the X-API-Key header.</string>
     <string name="settings_phone_key">This phone\'s key for this machine</string>
     <string name="settings_access_signed_in_phone">This phone has the key for %1$s and can run protected actions. The key is stored encrypted on this phone only.</string>
+    <string name="media_page_of">%1$d of %2$d</string>
 </resources>

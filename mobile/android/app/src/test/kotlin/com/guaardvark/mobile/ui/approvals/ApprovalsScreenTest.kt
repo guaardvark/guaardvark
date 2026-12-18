@@ -82,16 +82,18 @@ class ApprovalsScreenTest {
         val withMedia = publishes.first().copy(mediaRefs = refs)
         show(state().copy(publishes = Section(listOf(withMedia), null, false)), ApprovalActions())
         rule.onNodeWithTag("publishMedia-${withMedia.id}").assertExists()
-        rule.onNodeWithTag("inlineMedia").assertExists()
+        // Two files the machine can name: a row of stills that opens them full screen on this page.
+        rule.onNodeWithTag("mediaStripItem-1").performClick()
+        rule.onNodeWithTag("fullScreenPager").assertExists()
         rule.onNodeWithText("loose.png").assertExists()
         rule.onNodeWithText("3 media item(s)").assertDoesNotExist()
     }
 
     @Test fun mediaRefsReadAsKindAndDocument() {
         val refs = kotlinx.serialization.json.Json.parseToJsonElement(
-            """[{"path": "/a/b/song.wav", "mime": "audio/wav", "document_id": 7}, {"mime": "image/jpeg"}, "junk"]""",
+            """[{"path": "/a/b/song.wav", "mime": "audio/wav", "document_id": 7, "alt_text": " Opening theme "}, {"mime": "image/jpeg"}, "junk"]""",
         ) as kotlinx.serialization.json.JsonArray
-        assertEquals(listOf(PostMedia(7, "audio", "song.wav"), PostMedia(null, "image", "image")), postMedia(refs))
+        assertEquals(listOf(PostMedia(7, "audio", "song.wav", "Opening theme"), PostMedia(null, "image", "image")), postMedia(refs))
     }
 
     @Test fun refusedSectionShowsTheBackendTextAndTheKey() {

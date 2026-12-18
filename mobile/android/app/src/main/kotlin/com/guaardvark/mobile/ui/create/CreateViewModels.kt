@@ -77,6 +77,8 @@ data class Tracked(
     val documentId: Int? = null,
     /** What a finished image or video batch made, read from its library folder. */
     val results: List<FileDto> = emptyList(),
+    /** How many files that folder holds, shown or not. */
+    val resultsTotal: Int = 0,
 ) {
     val finished: Boolean get() = status in TERMINAL
     val succeeded: Boolean get() = status == "completed" || status == "done"
@@ -254,16 +256,20 @@ abstract class CreateViewModelBase(
             if (cur.succeeded && root != null) {
                 val c = client() ?: return@launch
                 // A batch files its output in <root>/<batch id>; a folder that was renamed or moved leaves the card as it was.
-                val made = try {
+                val folder = try {
                     c.on(c.library, "/api/files/browse") {
                         browse(path = "$root/${cur.id}", fields = "media", mediaOnly = "1", sortBy = "name", sortDir = "asc", limit = RESULTS_SHOWN)
-                    }.data?.documents.orEmpty()
+                    }.data
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: GxError) {
-                    emptyList()
+                    null
                 }
-                if (made.isNotEmpty()) common.update { s -> s.copy(tracked = s.tracked.map { if (it.id == cur.id) it.copy(results = made) else it }) }
+                val made = folder?.documents.orEmpty()
+                if (made.isNotEmpty()) {
+                    val total = maxOf(folder?.totalDocuments ?: 0, made.size)
+                    common.update { s -> s.copy(tracked = s.tracked.map { if (it.id == cur.id) it.copy(results = made, resultsTotal = total) else it }) }
+                }
             }
         }
     }

@@ -623,4 +623,5 @@
     <string name="settings_voice_on_phone">La chat vocale e le sue impostazioni sono conservate per dispositivo. Su questo telefono sono nello strumento Voce.</string>
     <string name="settings_new_key_body">Mostrata una sola volta. Questo telefono la conserva già per questa macchina. Incollala su qualsiasi altro dispositivo o browser che deve usare questa installazione; gli script la inviano nell\'intestazione X-API-Key.</string>
     <string name="settings_phone_key">La chiave di questo telefono per questa macchina</string>
+    <string name="media_page_of">%1$d di %2$d</string>
 </resources>

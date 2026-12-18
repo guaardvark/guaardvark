@@ -588,4 +588,5 @@
     <string name="settings_voice_on_phone">음성 채팅과 그 설정은 기기마다 저장됩니다. 이 휴대폰에서는 음성 도구에 있습니다.</string>
     <string name="settings_new_key_body">한 번만 표시됩니다. 이 휴대폰은 이미 이 머신용으로 저장해 두었습니다. 이 설치를 사용할 다른 기기나 브라우저에 붙여넣으세요. 스크립트는 X-API-Key 헤더로 보냅니다.</string>
     <string name="settings_phone_key">이 머신용 이 휴대폰의 키</string>
+    <string name="media_page_of">%1$d / %2$d</string>
 </resources>

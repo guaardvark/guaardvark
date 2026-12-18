@@ -588,4 +588,5 @@
     <string name="settings_voice_on_phone">语音聊天及其设置按设备分别保存。在此手机上，它们位于语音工具中。</string>
     <string name="settings_new_key_body">仅显示一次。此手机已为这台机器保存了它。请将它粘贴到任何需要使用此安装的其他设备或浏览器中；脚本会通过 X-API-Key 请求头发送它。</string>
     <string name="settings_phone_key">此手机用于这台机器的密钥</string>
+    <string name="media_page_of">%1$d / %2$d</string>
 </resources>
