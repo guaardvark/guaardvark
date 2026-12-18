@@ -96,42 +96,6 @@ export const sendQuery = async (
   }
 };
 
-export const sendCommandToQueryApi = async (
-  commandText,
-  sessionId = null,
-  projectId = null
-) => {
-  debugLog("chatService: Sending command to /api/query", {
-    commandLength: commandText?.length || 0,
-    sessionId,
-    projectId,
-  });
-  try {
-    const payload = {
-      prompt: commandText,
-      session_id: sessionId,
-      ...(projectId && { project_id: projectId }),
-    };
-    const response = await fetch(`${BASE_URL}/query`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const data = await handleResponse(response);
-    if (data && typeof data === "object" && data.error) {
-      throw new Error(data.error.message || data.error);
-    }
-    return data;
-  } catch (err) {
-    console.error(
-      "chatService: Error sending command to /api/query:",
-      err.message,
-      err.data || ""
-    );
-    throw new Error(err.message || translate("messages.chat.sendCommandFailed"));
-  }
-};
-
 // Enhanced chat service with session context management
 class EnhancedChatService {
   constructor() {
@@ -367,85 +331,6 @@ class EnhancedChatService {
     }
 
     context.lastUpdate = Date.now();
-  }
-
-  /**
-   * Fallback to basic chat API
-   */
-  async _fallbackToBasicChat(sessionId, message, projectId, signal) {
-    debugLog('chatService: Starting fallback to basic chat API', { sessionId, projectId });
-    
-    const debugId = `fallback-${Date.now()}`;
-    const response = await fetch(`${BASE_URL}/simple-chat`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "text/event-stream",
-      },
-      body: JSON.stringify({
-        message: message,
-        session_id: sessionId,
-        project_id: projectId,
-        debug_id: debugId
-      }),
-      ...(signal ? { signal } : {}),
-    });
-
-    if (!response.ok) {
-      console.error('chatService: Basic chat API error:', response.status, response.statusText);
-      throw new Error(translate("messages.chat.apiError", { status: response.status }));
-    }
-
-    debugLog('chatService: Basic chat API response received, processing stream');
-
-    // Handle streaming response
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let content = '';
-    let chunkCount = 0;
-
-    // eslint-disable-next-line no-constant-condition
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) {
-        debugLog('chatService: Stream completed', { chunkCount });
-        break;
-      }
-
-      chunkCount++;
-      const chunk = decoder.decode(value);
-      const lines = chunk.split('\n');
-
-      for (const line of lines) {
-        if (line.startsWith('data: ')) {
-          try {
-            const data = JSON.parse(line.substring(6));
-            if (data.delta) {
-              content += data.delta;
-            }
-          } catch (e) {
-            debugLog('chatService: Failed to parse streaming data', {
-              lineLength: line.length,
-            });
-          }
-        }
-      }
-    }
-
-    debugLog('chatService: Fallback chat completed', { 
-      contentLength: content.length,
-      debugId: debugId
-    });
-
-    // Update local context
-    this._updateSessionContext(sessionId, message, content);
-
-    return {
-      success: true,
-      content: content,
-      enhanced: false,
-      fallback: true
-    };
   }
 }
 
