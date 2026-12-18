@@ -115,6 +115,7 @@
     <string name="chat_delete_body">要删除机器上的这个对话及其消息吗？</string>
     <string name="chat_stream_gap">这条回复生成期间连接中断；回复完成后会显示完整文本。</string>
     <string name="chat_stopped">已停止。</string>
+    <string name="chat_code_truncated">仅显示前 %1$,d 个字符。点击“复制”可复制整段内容。</string>
     <string name="approval_answered_approved">已批准。</string>
     <string name="approval_answered_always">已批准；此工具今后运行时不再询问。</string>
     <string name="approval_answered_rejected">已拒绝。</string>

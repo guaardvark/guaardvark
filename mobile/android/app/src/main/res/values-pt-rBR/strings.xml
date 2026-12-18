@@ -115,6 +115,7 @@
     <string name="chat_delete_body">Excluir este chat e as mensagens dele na máquina?</string>
     <string name="chat_stream_gap">A conexão caiu durante esta resposta; o texto completo chega quando ela terminar.</string>
     <string name="chat_stopped">Interrompido.</string>
+    <string name="chat_code_truncated">Mostrando os primeiros %1$,d caracteres. Copiar copia o bloco inteiro.</string>
     <string name="approval_answered_approved">Aprovado.</string>
     <string name="approval_answered_always">Aprovado; de agora em diante esta ferramenta é executada sem perguntar.</string>
     <string name="approval_answered_rejected">Rejeitado.</string>
