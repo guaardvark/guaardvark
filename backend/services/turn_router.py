@@ -663,11 +663,22 @@ def compute_triggers(message: str, options: Optional[Mapping[str, Any]], facts: 
     return tuple(fired), tuple(candidates)
 
 
-@lru_cache(maxsize=64)
 def _pattern_route(message: str):
-    """AgentRouter's pattern-table match for a message. Cached: one turn asks
-    for it from the browser's preview and again when the turn is decided.
+    """AgentRouter's pattern-table match for a message. Cached for ordinary
+    messages: one turn asks for it from the browser's preview and again when
+    the turn is decided. A long paste is matched each time and not kept.
     Treat the result as read-only."""
+    if len(message or "") > _PATTERN_CACHE_MAX_CHARS:
+        from backend.services.agent_router import get_agent_router
+        return get_agent_router().route(message)
+    return _cached_pattern_route(message)
+
+
+_PATTERN_CACHE_MAX_CHARS = 2000
+
+
+@lru_cache(maxsize=64)
+def _cached_pattern_route(message: str):
     from backend.services.agent_router import get_agent_router
     return get_agent_router().route(message)
 
@@ -813,7 +824,18 @@ def _route_turn(message, options, *, surface, request_id, session_id, image_data
         force_tier=force_tier, screen_drivable=screen_drivable, is_voice_message=is_voice_message,
     )
     route, route_args = legacy_route(message, options, facts)
-    triggers, candidates = compute_triggers(message, options, facts)
+    # The route is decided. What follows describes the turn (telemetry, the
+    # chat path's settings); a fault in it must not cost the turn its route.
+    try:
+        triggers, candidates = compute_triggers(message, options, facts)
+    except Exception as e:
+        logger.warning("turn triggers not computed: %s", e, exc_info=True)
+        triggers, candidates = (), tuple(dict.fromkeys((Route.CHAT, route)))
+    try:
+        flags = compute_flags(message, options, facts, route, route_args)
+    except Exception as e:
+        logger.warning("turn flags not computed: %s", e, exc_info=True)
+        flags = {}
     if route not in candidates:
         logger.debug("turn route %s came from no trigger (%s)", route.value, ",".join(triggers))
     turn = TurnDecision(
@@ -825,7 +847,7 @@ def _route_turn(message, options, *, surface, request_id, session_id, image_data
         legacy_route=route,
         candidates=candidates,
         triggers=triggers,
-        flags=compute_flags(message, options, facts, route, route_args),
+        flags=flags,
         facts=facts,
         answers={},
         side_effect=side_effect_for(route, route_args),
@@ -902,7 +924,16 @@ def browser_route(message: str, context: Optional[Mapping[str, Any]] = None, *, 
         except Exception as e:
             logger.debug("turn preview skipped: %s", e)
 
-    about_screen = turn is not None and "screen" in turn.triggers
+    if turn is not None:
+        about_screen = "screen" in turn.triggers
+    else:
+        # No decision could be built: the same test, made here.
+        about_screen = bool(options.get("agent_screen_active"))
+        try:
+            from backend.services.agent_brain import VISION_PATTERNS
+            about_screen = about_screen or bool(VISION_PATTERNS.search(message or ""))
+        except Exception as e:
+            logger.debug("screen test skipped in the preview: %s", e)
     if ready and (about_screen or _NAMES_AGENT_OR_SCREEN_RE.search(message or "")):
         lower = (message or "").lower()
         route = {
@@ -932,14 +963,14 @@ def browser_route(message: str, context: Optional[Mapping[str, Any]] = None, *, 
 
 
 def turn_summary(turn: TurnDecision) -> Dict[str, Any]:
-    """A decision as a client may see it: the route and why, no message text."""
+    """A decision as a client may see it: the route and what it would do. No
+    message text, and no triggers: those say things about the session (whether
+    its last reply held an offer) that the caller did not send."""
     args = turn.route_args
     return {
         "route": turn.route.value,
         "handler": args.get("handler"),
         "tool": args.get("tool"),
-        "candidates": [r.value for r in turn.candidates],
-        "triggers": list(turn.triggers),
         "side_effect": turn.side_effect,
         "route_source": turn.route_source,
         "router_version": turn.router_version,

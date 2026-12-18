@@ -468,7 +468,11 @@ class AgentBrain:
             except Exception as de:
                 logger.warning(f"[AGENT_BRAIN] Direct tool exec via temp engine failed for {tool_name}: {de} — will fall through")
                 skipped.add("direct_tool")
-                route, args = self._brain_branch(turn, message, options, image_data, skipped)
+                try:
+                    route, args = self._brain_branch(turn, message, options, image_data, skipped)
+                except Exception as e:
+                    logger.warning(f"[AGENT_BRAIN] could not decide again after the direct tool failed: {e}")
+                    route, args = self._brain_branch(None, message, options, image_data, skipped)
 
         begin_turn(session_id)
         try:
@@ -540,6 +544,20 @@ class AgentBrain:
             # asked for by the message. _deliberate itself answers from Tier 2
             # when no tools are registered.
             via = str(args.get("via") or "")
+            # With the accepted_offer question switched on, a reply to the
+            # assistant's offer is put to the chat model before a deliberation
+            # signal in it ("sure, first search and then summarize") is acted on.
+            if via.startswith("deliberation") and not image_data and self._offer_question_on():
+                offer = self._accepted_offer(session_id, message, options, app)
+                if offer:
+                    tier_used = 2
+                    route_intent = "accepted_offer"
+                    budget.charge(1, 2, "accepted offer")
+                    return self._instinct(
+                        session_id, message, {**(options or {}), "accepted_offer": offer},
+                        emit_fn, app, project_id=project_id,
+                        is_voice_message=is_voice_message, budget=budget,
+                    )
             if via:
                 tier_used = 3
                 budget.charge(1, 3, "forced Tier 3" if via.startswith("force_tier") else "deliberation signal")
@@ -560,7 +578,11 @@ class AgentBrain:
             # picture or a screen request is never read as an acceptance.
             if not is_vision:
                 offer = None
-                if brain_route == tr.Route.ACCEPTED_OFFER.value or self._offer_question_on():
+                if brain_route == tr.Route.ACCEPTED_OFFER.value:
+                    # The decision read the offer; reading the chat again could
+                    # give a different answer than the one the route came from.
+                    offer = (getattr(turn, "facts", None) or {}).get("pending_offer")
+                elif self._offer_question_on():
                     offer = self._accepted_offer(session_id, message, options, app)
                 if offer:
                     tier_used = 2
