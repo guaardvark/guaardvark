@@ -12,6 +12,34 @@ import { translate } from "../i18n";
 // what validateChatInput accepts for a session id.
 export const CODE_EDITOR_SESSION_ID = "codeEditorAssistant";
 
+// The system prompt for a request that asks for the saved rules to be left out.
+const CODE_ONLY_PROMPT =
+  "You are an expert code assistant. Analyze, generate, and improve code efficiently.\n" +
+  "Focus on code quality, best practices, and practical solutions.\n" +
+  "Provide concise, actionable code recommendations.";
+
+/**
+ * One chat turn on the engine the chat page uses, answered in the response
+ * instead of over the socket (POST /chat/unified with wait). For a caller
+ * that wants the reply as a value: the Code Editor assistant, and the chat
+ * page while its socket is down. Resolves to { success, data: { response } }.
+ */
+const waitedTurn = async (sessionId, message, { useRag = true, projectId = null, systemPrompt = null, signal = null } = {}) => {
+  const response = await fetch(`${BASE_URL}/chat/unified`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      ...(sessionId ? { session_id: sessionId } : {}),
+      message,
+      wait: true,
+      ...(projectId ? { project_id: projectId } : {}),
+      options: { use_rag: useRag, ...(systemPrompt ? { system_prompt: systemPrompt } : {}) },
+    }),
+    ...(signal ? { signal } : {}),
+  });
+  return handleResponse(response);
+};
+
 export const sendQuery = async (
   inputText,
   tags = [],
@@ -41,28 +69,11 @@ export const sendQuery = async (
       session_id: sessionId
     }, { skipSecurityChecks: isCodeContent });
 
-    // Prepare payload with validated data
-    const payload = {
-      prompt: validatedInput.prompt,
-      tags: validatedInput.tags,
-      timestamp: Date.now(),
-      client_version: '3.0',
-      bypassRules: rulesCutoff
-    };
-
-    if (validatedInput.project_id) payload.project_id = validatedInput.project_id;
-    if (validatedInput.session_id) payload.session_id = validatedInput.session_id;
-
-    const response = await fetch(`${BASE_URL}/query`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Client-Version": "3.0"
-      },
-      body: JSON.stringify(payload),
-    });
-
-    const data = await handleResponse(response);
+    const data = await waitedTurn(
+      validatedInput.session_id || null,
+      validatedInput.prompt,
+      { projectId: validatedInput.project_id || null, systemPrompt: rulesCutoff ? CODE_ONLY_PROMPT : null }
+    );
 
     if (typeof data === "object" && data !== null && data.error) {
       throw new Error(data.error);
@@ -136,7 +147,6 @@ class EnhancedChatService {
   async sendEnhancedMessage(sessionId, message, options = {}) {
     const {
       useRag = true,
-      debugMode = false,
       projectId = null,
       rulesCutoff = false,
       requestId = `${sessionId}_${Date.now()}_${Math.random()}`,
@@ -175,26 +185,17 @@ class EnhancedChatService {
       let result = null;
       let enhancedSuccess = false;
 
-      // Try enhanced chat API first
+      // The same turn the socket path starts, answered in the response.
+      let turnError = null;
       try {
-        debugLog('chatService: Trying enhanced chat API');
-        const response = await fetch(`${BASE_URL}/enhanced-chat`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            session_id: sessionId,
-            message: message,
-            use_rag: useRag,
-            debug: debugMode,
-            project_id: projectId,
-            request_id: requestId,
-            bypassRules: rulesCutoff
-          }),
-          ...(signal ? { signal } : {}),
+        debugLog('chatService: Sending a waited turn to the chat engine');
+        const data = await waitedTurn(sessionId, message, {
+          useRag,
+          projectId,
+          systemPrompt: rulesCutoff ? CODE_ONLY_PROMPT : null,
+          signal,
         });
 
-        const data = await handleResponse(response);
-        
         if (data.success) {
           enhancedSuccess = true;
           debugLog('chatService: Enhanced chat API succeeded');
@@ -224,14 +225,13 @@ class EnhancedChatService {
         // A stopped or timed-out turn is over: sending the message again to the
         // basic route would post it twice, on a request nothing can stop.
         if (signal?.aborted || enhancedError?.name === 'AbortError') throw enhancedError;
-        debugLog('chatService: Enhanced chat API failed, will try fallback', enhancedError);
+        turnError = enhancedError;
       }
 
-      // Only use fallback if enhanced API completely failed
+      // One engine answers. A failure is reported, not papered over with a
+      // reply from a weaker path that knows no memories or tools.
       if (!enhancedSuccess) {
-        debugLog('chatService: Using fallback to basic chat API');
-        result = await this._fallbackToBasicChat(sessionId, message, projectId, signal);
-        result.requestId = requestId;
+        throw turnError || new Error(translate("messages.chat.sendQueryFailed"));
       }
 
       // Cache the result
