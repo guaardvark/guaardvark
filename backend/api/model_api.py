@@ -868,6 +868,9 @@ def set_embedding_model():
                 # either would be searched with the new model.
                 idx_svc.empty_vector_tables(embed_dim)
                 idx_svc._record_index_embedding_model()
+                # The new model's width, so a fresh process finds it without
+                # loading the model (#599).
+                idx_svc._remember_embed_dim(model_name, embed_dim)
                 # The new model's index starts empty: record the prompts a new index
                 # uses for it before the documents are queued (config.EMBEDDING_PROMPTS).
                 from backend.services.embedding_prompts import record_declared_prompts
