@@ -106,8 +106,9 @@ class FakeRegistry:
 def all_tool_names() -> set:
     from backend.services.slash_command_executor import SLASH_COMMAND_TOOL_MAP
     from backend.services.turn_router import ROUTING_TOOLS
-    from backend.services.unified_chat_engine import WORKSTATION_TOOLS
-    return set(ROUTING_TOOLS) | set(SLASH_COMMAND_TOOL_MAP.values()) | set(WORKSTATION_TOOLS)
+    from backend.services.unified_chat_engine import SCHEDULE_TOOLS, WORKSTATION_TOOLS
+    return (set(ROUTING_TOOLS) | set(SLASH_COMMAND_TOOL_MAP.values()) | set(WORKSTATION_TOOLS)
+            | set(SCHEDULE_TOOLS))
 
 
 def make_state(env: Dict[str, Any]):
@@ -216,6 +217,7 @@ _DIRECT_CALLERS = {
     "process": ("direct_tool", "brain"),
     "_try_image_generate_retry": ("image_retry", "engine"),
     "_try_image_edit_retry": ("edit_retry", "engine"),
+    "_try_schedule_direct": ("direct_tool", "engine"),
     "_try_named_image_direct": ("named_image", "engine"),
     "_try_music_video_direct": ("music_video", "engine"),
     "_try_film_crew_direct": ("film_crew", "engine"),
@@ -264,6 +266,8 @@ def chain_outcome(row: Dict[str, Any], image_dir: str) -> Dict[str, Any]:
     def usage_notice(self, session_id, emit_fn, request_id, user_message, text):
         caller = sys._getframe(1).f_code.co_name
         route, handler = _DIRECT_CALLERS.get(caller, ("unexpected_notice", caller))
+        if caller == "_try_schedule_direct":
+            raise RouteTaken(route, handler)  # /schedule answered with its usage text
         tool = "generate_music_video" if route == "music_video" else "start_film_crew"
         raise RouteTaken(route, handler, tool=tool)
 

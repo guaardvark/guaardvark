@@ -1,12 +1,13 @@
-"""Characterization: the turn router's legacy route is the handler today's chain picks.
+"""Characterization: the turn router's route is the handler that takes the turn.
 
 Each row of backend/tests/fixtures/turn_router/legacy_corpus.json is run twice:
 through ``turn_router.route_turn(dry=True)`` and through the real
-``AgentBrain.process`` and engine intercepts with every handler stubbed
-(harness.chain_outcome). Both must give the recorded route. A failure in the
-chain test means the chain changed; a failure in the router test alone means
-the router no longer mirrors it. Either way, update the other side or the
-corpus deliberately, never one to hide the other.
+``AgentBrain.process`` and ``UnifiedChatEngine._run_chat`` with every handler
+stubbed (harness.chain_outcome). Both must give the recorded route. The brain
+and the engine run the branch the router's decision names, so a failure in
+the chain test means a handler other than the named one took the turn; a
+failure in the router test means the rules changed. Change the rules and the
+corpus together and deliberately, never one to hide the other.
 """
 from __future__ import annotations
 

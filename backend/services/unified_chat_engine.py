@@ -3389,88 +3389,11 @@ class UnifiedChatEngine:
         from backend.utils.agent_output_parser import parse_tool_calls_xml, format_tool_result_for_llm, failure_text
         _t = getattr(self, "_turn_t0", None) or time.perf_counter()
 
-        # A host that supplies its own routing (options["skip_direct_intercepts"])
-        # bypasses the pattern-matched shortcuts and lets the model choose. So
-        # does a question about Guaardvark's own code: "where is /imagine
-        # handled?" is not a request for a picture.
-        _asks_about_self = False
-        try:
-            from backend.services.self_analysis import asks_about_self
-            _asks_about_self = asks_about_self(message, options)
-        except Exception:
-            logger.debug("self-question check skipped", exc_info=True)
-        if not options.get("skip_direct_intercepts") and not _asks_about_self:
-            # 0. Slash / explicit direct-tool intercept — bypass LLM (e.g. /imagine → generate_image)
-            if isinstance(options, dict) and not options.get("direct_tool"):
-                ws_hit = match_workstation_direct(message)
-                if ws_hit:
-                    tool_name, params = ws_hit
-                    options = {**options, "direct_tool": tool_name, "direct_tool_params": params}
-            direct_result = self._try_direct_tool(message, session_id, options, emit_fn, request_id)
-            if direct_result is not None:
-                return direct_result
-
-            # 0b. Retry after GPU-busy image gen — re-invoke generate_image with pending prompt
-            retry_result = self._try_image_generate_retry(message, session_id, options, emit_fn, request_id)
-            if retry_result is not None:
-                return retry_result
-
-            # 0b2. Retry after GPU-busy image edit — re-invoke edit_image (skip LLM; model may be evicted)
-            edit_retry = self._try_image_edit_retry(message, session_id, options, emit_fn, request_id)
-            if edit_retry is not None:
-                return edit_retry
-
-            # /schedule: save a job for later, or show the schedule.
-            schedule_result = self._try_schedule_direct(message, session_id, emit_fn, request_id, options)
-            if schedule_result is not None:
-                return schedule_result
-
-            # 0c. Direct media command intercept — bypass LLM for simple media actions
-            media_result = self._try_media_direct(message, session_id, emit_fn, request_id)
-            if media_result is not None:
-                return media_result
-
-            # Named photo tools first: identity / background / outpaint must not
-            # fall through to generic edit_image ("put" matches both).
-            named_photo = self._try_named_image_direct(
-                message, session_id, emit_fn, request_id, options,
-            )
-            if named_photo is not None:
-                return named_photo
-
-            # Image-edit intercept: an attached image + an edit instruction ("put a cowboy
-            # hat on this character") deterministically calls edit_image, bypassing the
-            # small local model's unreliable tool choice (gemma4 tends to DESCRIBE the
-            # image rather than call the tool). 'What is this?'-style messages have no edit
-            # verb and fall through to the normal vision/describe path.
-            edit_result = self._try_image_edit_direct(message, session_id, emit_fn, request_id, options)
-            if edit_result is not None:
-                return edit_result
-
-            # Music-video / Film Crew create-and-plan. Must run BEFORE generate_video:
-            # "make a music video" matches the generic video create-verb.
-            mv_result = self._try_music_video_direct(message, session_id, emit_fn, request_id, options)
-            if mv_result is not None:
-                return mv_result
-            fc_result = self._try_film_crew_direct(message, session_id, emit_fn, request_id, options)
-            if fc_result is not None:
-                return fc_result
-
-            # Natural language VIDEO generation ("generate a video of ...") → direct
-            # generate_video. Must run BEFORE the image intercept: "video of" is also in
-            # IMAGE_GEN_INTENT_KEYWORDS, so the image path would otherwise swallow it.
-            video_result = self._try_video_generate_direct(message, session_id, emit_fn, request_id, options)
-            if video_result is not None:
-                return video_result
-
-            # Natural language image generation (e.g. "generate an image of an ostrich",
-            # "draw a cat", "picture of a sunset") → direct generate_image. Mirrors the
-            # reliable _try_image_edit_direct path so small models never get a chance to
-            # describe instead of calling the tool, and the selected /imagemodel is forced
-            # via inject_chat_image_model inside the runner.
-            gen_result = self._try_image_generate_direct(message, session_id, emit_fn, request_id, options)
-            if gen_result is not None:
-                return gen_result
+        # A shortcut takes the turn without the chat model when the turn's
+        # decision names one (a slash command, "pause", "draw a cat").
+        shortcut_result = self._run_shortcut(message, session_id, options, emit_fn, request_id)
+        if shortcut_result is not None:
+            return shortcut_result
 
         # The chat model has this turn, so the conversation has moved off the last picture,
         # and a "try again" offered after a failed render applied to the turn before this one.
@@ -5136,6 +5059,131 @@ class UnifiedChatEngine:
          lambda m: {"level": m.group(1).lower()}),
     ]
 
+    # ── Shortcuts: turns that end without the chat model ───────────────────
+    # turn_router decides which shortcut, if any, takes a turn. The methods
+    # below run one: each returns its result, or None when it cannot take the
+    # message after all. Called with ``routed`` (the decision's route_args)
+    # they do not test the message again; called without it they apply the
+    # rule themselves.
+
+    def _run_shortcut(self, message: str, session_id: str, options: Dict[str, Any],
+                      emit_fn: Callable, request_id: str) -> Optional[Dict[str, Any]]:
+        """Run the shortcut the turn's decision names; None when the chat model
+        has the turn. A host that supplies its own routing
+        (options["skip_direct_intercepts"]) gets no shortcut. A shortcut that
+        turns the message down is skipped and the next one the same rules give
+        is tried, as the chain of shortcuts did."""
+        if options.get("skip_direct_intercepts"):
+            return None
+        from backend.services import chat_decisions
+        from backend.services import turn_router as tr
+
+        image = bool(getattr(self, "_image_data", None))
+        facts, hit = self._shortcut_decision(message, session_id, options, image)
+        # The image_intent question (off unless switched on) is put to the chat
+        # model by the edit and new-picture shortcuts themselves. While it is
+        # on, those two apply their own rule, each in its place in the order:
+        # edit ahead of music video, Film Crew, video and new picture; new
+        # picture last. A turn no shortcut may take is not put to them.
+        after_edit = (tr.Route.MUSIC_VIDEO, tr.Route.FILM_CREW, tr.Route.VIDEO, tr.Route.NEW_IMAGE)
+        asks_model: Optional[bool] = None
+        asked: set = set()
+        declined: set = set()
+
+        def decide_again(route):
+            declined.add(route.value)
+            return tr.engine_shortcut(message, options, facts, image=image, skip=frozenset(declined))
+
+        while True:
+            route, args = hit if hit is not None else (None, {})
+            if route is None or route is tr.Route.EDIT_IMAGE or route in after_edit:
+                if asks_model is None:
+                    asks_model = (chat_decisions.mode("image_intent") != "off"
+                                  and tr.shortcuts_allowed(message, options))
+                if asks_model and "edit" not in asked:
+                    asked.add("edit")
+                    result = self._try_image_edit_direct(message, session_id, emit_fn, request_id, options)
+                    if result is not None:
+                        return result
+                    if route is tr.Route.EDIT_IMAGE:
+                        hit = decide_again(route)
+                        continue
+                if asks_model and (route is None or route is tr.Route.NEW_IMAGE):
+                    if "new" in asked:
+                        return None
+                    asked.add("new")
+                    result = self._try_image_generate_direct(message, session_id, emit_fn, request_id, options)
+                    if result is not None or route is None:
+                        return result
+                    hit = decide_again(route)
+                    continue
+            if route is None:
+                return None
+            result = self._shortcut(route, args, message, session_id, options, emit_fn, request_id)
+            if result is not None:
+                return result
+            hit = decide_again(route)
+
+    def _shortcut_decision(self, message: str, session_id: str, options: Dict[str, Any], image: bool):
+        """(facts, hit): ``hit`` is the (route, route_args) of the shortcut that
+        takes this turn, or None when the chat model does.
+
+        The decision AgentBrain made (options["turn"]) is used when it sent
+        this message to the engine. A turn that arrives without one (no brain
+        in front, or a brain branch that fell through to here) is decided by
+        the same rules, turn_router.engine_shortcut."""
+        from backend.services import turn_router as tr
+        from backend.services.decision_telemetry import text_sha256
+
+        turn = options.get("turn") if isinstance(options, dict) else None
+        facts = getattr(turn, "facts", None)
+        if not (isinstance(facts, dict) and "tools" in facts
+                and facts.get("message_sha256") == text_sha256(message or "")):
+            turn = None
+            facts = tr.shortcut_facts(message, options, session_id=session_id,
+                                      registry=getattr(self, "registry", None))
+        args = getattr(turn, "route_args", None) or {}
+        if turn is not None and args.get("handler") == "engine" and bool(args.get("image")) == image:
+            return facts, (None if turn.route in tr.CHAT_MODEL_ROUTES else (turn.route, args))
+        return facts, tr.engine_shortcut(message, options, facts, image=image)
+
+    def _shortcut(self, route, args: Dict[str, Any], message: str, session_id: str,
+                  options: Dict[str, Any], emit_fn: Callable, request_id: str) -> Optional[Dict[str, Any]]:
+        """Run the shortcut for ``route``."""
+        from backend.services.turn_router import Route
+
+        if route in (Route.WORKSTATION, Route.DIRECT_TOOL):
+            if args.get("command") == "schedule":
+                return self._try_schedule_direct(message, session_id, emit_fn, request_id, options)
+            if route is Route.WORKSTATION:
+                # The whole message is a workstation command: it runs as a direct tool.
+                command = match_workstation_direct(message)
+                if not command:
+                    return None
+                options = {**options, "direct_tool": command[0], "direct_tool_params": command[1]}
+            return self._try_direct_tool(message, session_id, options, emit_fn, request_id)
+        if route is Route.IMAGE_RETRY:
+            return self._try_image_generate_retry(message, session_id, options, emit_fn, request_id, routed=args)
+        if route is Route.EDIT_RETRY:
+            return self._try_image_edit_retry(message, session_id, options, emit_fn, request_id, routed=args)
+        if route is Route.MEDIA_CONTROL:
+            return self._try_media_direct(message, session_id, emit_fn, request_id)
+        if route is Route.NAMED_IMAGE:
+            # Identity, background removal and outpaint come before the generic
+            # edit in the router's order ("put" matches both).
+            return self._try_named_image_direct(message, session_id, emit_fn, request_id, options, routed=args)
+        if route is Route.EDIT_IMAGE:
+            return self._try_image_edit_direct(message, session_id, emit_fn, request_id, options, routed=args)
+        if route is Route.MUSIC_VIDEO:
+            return self._try_music_video_direct(message, session_id, emit_fn, request_id, options, routed=args)
+        if route is Route.FILM_CREW:
+            return self._try_film_crew_direct(message, session_id, emit_fn, request_id, options, routed=args)
+        if route is Route.VIDEO:
+            return self._try_video_generate_direct(message, session_id, emit_fn, request_id, options, routed=args)
+        if route is Route.NEW_IMAGE:
+            return self._try_image_generate_direct(message, session_id, emit_fn, request_id, options, routed=args)
+        return None
+
     def _try_direct_tool(
         self,
         message: str,
@@ -5177,12 +5225,14 @@ class UnifiedChatEngine:
         options: Dict[str, Any],
         emit_fn: Callable,
         request_id: str,
+        routed: Optional[Dict[str, Any]] = None,
     ) -> Optional[Dict[str, Any]]:
         """After GPU-busy failure, 'try again' re-invokes generate_image with stored prompt."""
         pending = _SESSION_PENDING_IMAGE_PROMPT.get(session_id)
-        if not pending or not _is_image_retry_message(message, pending):
+        if not pending:
             return None
-        if not self.registry.get_tool("generate_image"):
+        if routed is None and not (_is_image_retry_message(message, pending)
+                                   and self.registry.get_tool("generate_image")):
             return None
         params = {"prompt": pending, "model": resolve_chat_image_model()}
         if isinstance(options, dict):
@@ -5199,12 +5249,13 @@ class UnifiedChatEngine:
         options: Dict[str, Any],
         emit_fn: Callable,
         request_id: str,
+        routed: Optional[Dict[str, Any]] = None,
     ) -> Optional[Dict[str, Any]]:
         """After GPU-busy edit failure, 'try again' re-invokes edit_image with stored params."""
         pending = _SESSION_PENDING_IMAGE_EDIT.get(session_id)
-        if not pending or not _is_image_retry_message(message):
+        if not pending:
             return None
-        if not self.registry.get_tool("edit_image"):
+        if routed is None and not (_is_image_retry_message(message) and self.registry.get_tool("edit_image")):
             return None
         img_path = pending.get("image") or _SESSION_LAST_EDIT.get(session_id)
         if not img_path or not os.path.exists(img_path):
@@ -5787,14 +5838,8 @@ class UnifiedChatEngine:
             return img_path
         return None
 
-    def _try_named_image_direct(self, message: str, session_id: str,
-                                emit_fn: Callable, request_id: str,
-                                options: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
-        """Identity / background-remove / outpaint intercepts. Run before generic edit."""
-        img_path = self._chat_image_source(session_id, message)
-        if not img_path:
-            return None
-
+    def _named_image_tool(self, message: str) -> Optional[str]:
+        """The named photo tool the message asks for, when it is registered."""
         named_identity = user_wants_identity_generate(message)
         points_at_photo = (
             not named_identity
@@ -5802,7 +5847,28 @@ class UnifiedChatEngine:
             and asks_for_person_in_photo(message)
         )
         if (named_identity or points_at_photo) and self.registry.get_tool("generate_identity"):
-            prompt = photo_person_prompt(message) if points_at_photo else identity_prompt_from_message(message)
+            return "generate_identity"
+        if user_wants_background_remove(message) and self.registry.get_tool("remove_background"):
+            return "remove_background"
+        if user_wants_outpaint(message) and self.registry.get_tool("outpaint_image"):
+            return "outpaint_image"
+        return None
+
+    def _try_named_image_direct(self, message: str, session_id: str,
+                                emit_fn: Callable, request_id: str,
+                                options: Optional[Dict[str, Any]] = None,
+                                routed: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+        """Identity, background removal or outpaint on the picture at hand."""
+        img_path = self._chat_image_source(session_id, message)
+        if not img_path:
+            return None
+        tool = routed.get("tool") if routed is not None else self._named_image_tool(message)
+
+        if tool == "generate_identity":
+            # A request that names the identity tool carries its own scene; one
+            # that points at the person in the photo is rewritten around them.
+            prompt = (identity_prompt_from_message(message) if user_wants_identity_generate(message)
+                      else photo_person_prompt(message))
             logger.info("Identity direct: generate_identity(prompt=%r)", prompt[:80])
             return self._run_direct_tool_execution(
                 "generate_identity",
@@ -5810,7 +5876,7 @@ class UnifiedChatEngine:
                 session_id, emit_fn, request_id, message, options,
             )
 
-        if user_wants_background_remove(message) and self.registry.get_tool("remove_background"):
+        if tool == "remove_background":
             logger.info("Background-remove direct: remove_background")
             return self._run_direct_tool_execution(
                 "remove_background",
@@ -5818,7 +5884,7 @@ class UnifiedChatEngine:
                 session_id, emit_fn, request_id, message, options,
             )
 
-        if user_wants_outpaint(message) and self.registry.get_tool("outpaint_image"):
+        if tool == "outpaint_image":
             pad = parse_outpaint_pad(message)
             instruction = (message or "").strip()
             logger.info("Outpaint direct: outpaint_image pad=%s", pad)
@@ -5831,7 +5897,8 @@ class UnifiedChatEngine:
 
     def _try_image_edit_direct(self, message: str, session_id: str,
                                emit_fn: Callable, request_id: str,
-                               options: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+                               options: Optional[Dict[str, Any]] = None,
+                               routed: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
         """Attached image + an edit instruction → call edit_image DIRECTLY.
 
         Small local models (gemma4) reliably DESCRIBE an attached image instead of
@@ -5845,20 +5912,21 @@ class UnifiedChatEngine:
         last = None if attached else _SESSION_LAST_EDIT.get(session_id)
         if last and not os.path.exists(last):
             last = None
-        focus = session_id in _SESSION_IMAGE_FOCUS
-        wants_edit = user_wants_image_edit(
-            message,
-            has_recent_image=attached or bool(last and focus),
-            has_stale_image=bool(last and not focus),
-        )
-        decided = self._image_intent(message, has_image=self._session_picture(session_id), rule_edit=wants_edit,
-                                     rule_new=user_wants_image_generation(message))
-        if decided is not None:
-            wants_edit = decided == "edit_image" and bool(attached or last)
-        if not wants_edit:
-            return None
-        if not self.registry.get_tool("edit_image"):
-            return None
+        if routed is None:
+            focus = session_id in _SESSION_IMAGE_FOCUS
+            wants_edit = user_wants_image_edit(
+                message,
+                has_recent_image=attached or bool(last and focus),
+                has_stale_image=bool(last and not focus),
+            )
+            decided = self._image_intent(message, has_image=self._session_picture(session_id),
+                                         rule_edit=wants_edit, rule_new=user_wants_image_generation(message))
+            if decided is not None:
+                wants_edit = decided == "edit_image" and bool(attached or last)
+            if not wants_edit:
+                return None
+            if not self.registry.get_tool("edit_image"):
+                return None
         img_path = self._materialize_attached_image() if attached else last
         followup = not attached
         if not img_path:
@@ -5982,7 +6050,8 @@ class UnifiedChatEngine:
 
     def _try_image_generate_direct(self, message: str, session_id: str,
                                    emit_fn: Callable, request_id: str,
-                                   options: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+                                   options: Optional[Dict[str, Any]] = None,
+                                   routed: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
         """Natural language request for a brand new image (generate/draw/create/make an image...)
         → call generate_image DIRECTLY (bypass LLM tool selection).
 
@@ -5994,23 +6063,24 @@ class UnifiedChatEngine:
         """
         if not message or not message.strip():
             return None
-        wants_new = user_wants_image_generation(message)
-        if getattr(self, "_decide_ctx", None) is not None:
-            _attached = bool(getattr(self, "_image_data", None))
-            _last = None if _attached else _SESSION_LAST_EDIT.get(session_id)
-            _focus = session_id in _SESSION_IMAGE_FOCUS
-            _rule_edit = user_wants_image_edit(
-                message, has_recent_image=_attached or bool(_last and _focus),
-                has_stale_image=bool(_last and not _focus),
-            ) if (_attached or (_last and os.path.exists(_last))) else False
-            decided = self._image_intent(message, has_image=self._session_picture(session_id),
-                                         rule_edit=_rule_edit, rule_new=wants_new)
-            if decided is not None:
-                wants_new = decided == "new_image"
-        if not wants_new:
-            return None
-        if not self.registry.get_tool("generate_image"):
-            return None
+        if routed is None:
+            wants_new = user_wants_image_generation(message)
+            if getattr(self, "_decide_ctx", None) is not None:
+                _attached = bool(getattr(self, "_image_data", None))
+                _last = None if _attached else _SESSION_LAST_EDIT.get(session_id)
+                _focus = session_id in _SESSION_IMAGE_FOCUS
+                _rule_edit = user_wants_image_edit(
+                    message, has_recent_image=_attached or bool(_last and _focus),
+                    has_stale_image=bool(_last and not _focus),
+                ) if (_attached or (_last and os.path.exists(_last))) else False
+                decided = self._image_intent(message, has_image=self._session_picture(session_id),
+                                             rule_edit=_rule_edit, rule_new=wants_new)
+                if decided is not None:
+                    wants_new = decided == "new_image"
+            if not wants_new:
+                return None
+            if not self.registry.get_tool("generate_image"):
+                return None
 
         from backend.services.image_prompt_sanitize import sanitize_image_prompt
         # Strip "generate an image of…" chrome so the engine gets pure visual text
@@ -6061,7 +6131,8 @@ class UnifiedChatEngine:
 
     def _try_video_generate_direct(self, message: str, session_id: str,
                                    emit_fn: Callable, request_id: str,
-                                   options: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+                                   options: Optional[Dict[str, Any]] = None,
+                                   routed: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
         """Natural language request for a new video ("generate a video of ...")
         → call generate_video DIRECTLY (bypass LLM tool selection).
 
@@ -6071,9 +6142,8 @@ class UnifiedChatEngine:
         """
         if not message or not message.strip():
             return None
-        if not user_wants_video_generation(message):
-            return None
-        if not self.registry.get_tool("generate_video"):
+        if routed is None and not (user_wants_video_generation(message)
+                                   and self.registry.get_tool("generate_video")):
             return None
 
         prompt = _VIDEO_CHROME_RE.sub("", message).strip() or message.strip()
@@ -6143,20 +6213,22 @@ class UnifiedChatEngine:
 
     def _try_music_video_direct(self, message: str, session_id: str,
                                 emit_fn: Callable, request_id: str,
-                                options: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+                                options: Optional[Dict[str, Any]] = None,
+                                routed: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
         """Start a music-video plan. Does not approve or render clips."""
         from backend.tools.video_pipeline_tools import (
             parse_music_video_nl, wants_music_video,
         )
         if not message or not message.strip():
             return None
-        is_slash = bool(re.match(r"^\s*/music-video\b", message, re.IGNORECASE))
-        if not is_slash and not wants_music_video(message):
-            return None
-        if not is_slash and _media_requires_explicit_command():
-            return None
-        if not self.registry.get_tool("generate_music_video"):
-            return None
+        if routed is None:
+            is_slash = bool(re.match(r"^\s*/music-video\b", message, re.IGNORECASE))
+            if not is_slash and not wants_music_video(message):
+                return None
+            if not is_slash and _media_requires_explicit_command():
+                return None
+            if not self.registry.get_tool("generate_music_video"):
+                return None
         parsed = parse_music_video_nl(message)
         if not parsed.get("song") or not parsed.get("style_prompt"):
             return self._pipeline_usage_notice(
@@ -6174,20 +6246,22 @@ class UnifiedChatEngine:
 
     def _try_film_crew_direct(self, message: str, session_id: str,
                               emit_fn: Callable, request_id: str,
-                              options: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+                              options: Optional[Dict[str, Any]] = None,
+                              routed: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
         """Start a Film Crew production. Does not render shots."""
         from backend.tools.video_pipeline_tools import (
             parse_film_crew_nl, wants_film_crew,
         )
         if not message or not message.strip():
             return None
-        is_slash = bool(re.match(r"^\s*/film-crew\b", message, re.IGNORECASE))
-        if not is_slash and not wants_film_crew(message):
-            return None
-        if not is_slash and _media_requires_explicit_command():
-            return None
-        if not self.registry.get_tool("start_film_crew"):
-            return None
+        if routed is None:
+            is_slash = bool(re.match(r"^\s*/film-crew\b", message, re.IGNORECASE))
+            if not is_slash and not wants_film_crew(message):
+                return None
+            if not is_slash and _media_requires_explicit_command():
+                return None
+            if not self.registry.get_tool("start_film_crew"):
+                return None
         parsed = parse_film_crew_nl(message)
         if not parsed.get("script_text"):
             return self._pipeline_usage_notice(

@@ -74,17 +74,19 @@ def _engine(monkeypatch, reply="Final answer.", tools=("web_search", "generate_c
 
     e._save_message = _save
 
-    def _direct(message, session_id, options, emit_fn, request_id):
+    # Every shortcut declines, so each turn reaches the chat model; "direct"
+    # counts the shortcuts the turn was offered to.
+    def _direct(*args, **kwargs):
         e.calls["direct"] += 1
         return None
 
-    e._try_direct_tool = _direct
     for name in (
+        "_try_direct_tool",
         "_try_image_generate_retry", "_try_image_edit_retry", "_try_media_direct",
         "_try_image_edit_direct", "_try_music_video_direct", "_try_film_crew_direct",
         "_try_video_generate_direct", "_try_image_generate_direct",
     ):
-        setattr(e, name, lambda *a, **k: None)
+        setattr(e, name, _direct)
 
     def _llm(messages, emit_fn, session_id, emit_tokens=True, max_tokens=768, iteration=1):
         e.calls["llm_messages"].append(list(messages))
@@ -209,7 +211,7 @@ class TestIntercepts:
     def test_direct_intercepts_run_by_default(self, monkeypatch):
         e = _engine(monkeypatch)
         _run(e, "draw a cat", {})
-        assert e.calls["direct"] == 1
+        assert e.calls["direct"] == 1  # the new-picture shortcut, and no other
 
     def test_direct_intercepts_skipped_on_request(self, monkeypatch):
         e = _engine(monkeypatch)
