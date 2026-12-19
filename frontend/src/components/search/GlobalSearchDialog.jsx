@@ -3,7 +3,7 @@
 // useGlobalSearchStore. Pages and settings answer as you type; files, media
 // and memories are local API calls made once typing pauses, and a slow or
 // failed one never holds up the rest.
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Box,
@@ -51,6 +51,7 @@ const GlobalSearchDialog = () => {
   const navigate = useNavigate();
   const open = useGlobalSearchStore((state) => state.open);
   const closeSearch = useGlobalSearchStore((state) => state.closeSearch);
+  const focusRequest = useGlobalSearchStore((state) => state.focusRequest);
   const profile = useAppStore((state) => state.profile);
   const navChrome = useAppStore((state) => state.navChrome) || NAV_CHROME.SOFTWARE;
   const catalog = useMemo(() => visibleSearchCatalog(profile, navChrome), [profile, navChrome]);
@@ -62,6 +63,21 @@ const GlobalSearchDialog = () => {
   // reply for "ups" never replaces the one for "upscale".
   const requestRef = useRef(0);
   const listRef = useRef(null);
+  const fieldRef = useRef(null);
+
+  // The dialog's focus trap can take focus for its own container after the
+  // field's autoFocus, so the field is focused again once the dialog has
+  // opened, and whenever search is asked for while it is already open.
+  const focusField = useCallback(() => {
+    const field = fieldRef.current;
+    if (!field) return;
+    field.focus();
+    field.select();
+  }, []);
+
+  useEffect(() => {
+    if (open) focusField();
+  }, [focusRequest, open, focusField]);
 
   const query = text.trim();
 
@@ -144,11 +160,15 @@ const GlobalSearchDialog = () => {
       onClose={close}
       fullWidth
       maxWidth="sm"
-      slotProps={{ paper: { "aria-label": t("search.dialogLabel"), sx: { alignSelf: "flex-start", mt: "10vh" } } }}
+      slotProps={{
+        paper: { "aria-label": t("search.dialogLabel"), sx: { alignSelf: "flex-start", mt: "10vh" } },
+        transition: { onEntered: focusField },
+      }}
     >
       <Box sx={{ p: 1.5, borderBottom: 1, borderColor: "divider" }}>
         <TextField
           autoFocus
+          inputRef={fieldRef}
           fullWidth
           size="small"
           value={text}

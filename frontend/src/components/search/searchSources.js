@@ -13,10 +13,13 @@ import { SETTINGS_INDEX } from "./settingsIndex";
 
 export const SEARCH_GROUPS = Object.freeze(["pages", "settings", "files", "media", "memories"]);
 
-// The one dialog's open state, so any page or menu can open it.
+// The one dialog's open state, so any page or menu can open it. Every open
+// request, even while it is already open, bumps focusRequest so the dialog
+// puts the cursor back in its field.
 export const useGlobalSearchStore = create((set) => ({
   open: false,
-  openSearch: () => set({ open: true }),
+  focusRequest: 0,
+  openSearch: () => set((state) => ({ open: true, focusRequest: state.focusRequest + 1 })),
   closeSearch: () => set({ open: false }),
 }));
 
