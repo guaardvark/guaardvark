@@ -3745,6 +3745,12 @@ def prepare_video_model(model_id: str, interpolation: int = 1) -> tuple[bool, st
     (comfyui_down_failure). A ComfyUI the user runs themselves (the card's
     GUAARDVARK_COMFYUI_EXTERNAL switch) is never started here either.
     """
+    # A model added in another backend process since this one started.
+    try:
+        from backend.services.user_video_models import sync_user_catalog
+        sync_user_catalog()
+    except Exception as e:  # noqa: BLE001 - the preflight below still names what is missing
+        logger.debug("user video catalog not re-read: %s", e)
     ready, err = preflight_video_model(model_id)
     if not ready and "ComfyUI" not in (err or ""):
         return ready, err

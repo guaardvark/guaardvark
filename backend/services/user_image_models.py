@@ -706,8 +706,48 @@ def unregister_entry(generator, model_id: str) -> None:
         generator.hidden_models.discard(model_id)
 
 
+def _catalog_stamp():
+    """What changes when the catalog file is rewritten, or None without one."""
+    try:
+        st = user_catalog_path().stat()
+    except OSError:
+        return None
+    return (st.st_mtime_ns, st.st_size)
+
+
+def sync_user_catalog(generator) -> bool:
+    """Bring ``generator`` in line with the catalog file when it was rewritten
+    since this process last read it. True when it was read again.
+
+    The catalog is one file and every backend process (the web server, each
+    Celery worker) keeps its own generator, so a LoRA added or removed in one
+    is otherwise unknown to the others until they restart. Costs one stat."""
+    stamp = _catalog_stamp()
+    if getattr(generator, "_user_catalog_stamp", False) == stamp:
+        return False
+    with _CATALOG_LOCK:
+        stamp = _catalog_stamp()
+        want = {mid: entry for mid, entry in (_read_catalog().get("models") or {}).items()
+                if is_user_model_id(mid) and isinstance(entry, dict)}
+        have = dict(getattr(generator, "user_entries", {}) or {})
+        for mid in have:
+            if mid not in want:
+                unregister_entry(generator, mid)
+        for mid, entry in want.items():
+            if have.get(mid) == entry:
+                continue
+            try:
+                register_entry(generator, mid, entry)
+            except Exception as e:  # noqa: BLE001 - one bad row must not hide the rest
+                logger.error("user image model %s failed to register: %s", mid, e)
+        generator._user_catalog_stamp = stamp
+    _forget_license_index()
+    return True
+
+
 def load_user_catalog(generator) -> int:
     """Register every persisted entry. Safe at construction; a bad entry is skipped."""
+    generator._user_catalog_stamp = _catalog_stamp()
     catalog = _read_catalog()
     n = 0
     for mid, entry in (catalog.get("models") or {}).items():
@@ -743,6 +783,7 @@ def add_user_model(generator, **kwargs) -> tuple[str, dict]:
         register_entry(generator, mid, entry)
         catalog["models"][mid] = entry
         _write_catalog(catalog)
+        generator._user_catalog_stamp = _catalog_stamp()
         _forget_license_index()
     return mid, entry
 
@@ -760,6 +801,7 @@ def remove_user_model(generator, model_id: str, *, delete_files: bool = False) -
             raise KeyError(f"Unknown user model '{model_id}'")
         unregister_entry(generator, model_id)
         _write_catalog(catalog)
+        generator._user_catalog_stamp = _catalog_stamp()
         _forget_license_index()
     removed = []
     if delete_files and entry.get("role") == "lora" and not entry.get("shared_with"):

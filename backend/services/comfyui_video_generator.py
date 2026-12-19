@@ -792,7 +792,9 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
         Returns (list of {filename, strength}, None) or (None, message).
         """
         from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY, is_model_installed, lora_expert
-        from backend.services.user_video_models import DEFAULT_ADAPTER_STRENGTH
+        from backend.services.user_video_models import DEFAULT_ADAPTER_STRENGTH, sync_user_catalog
+        # A LoRA added in another backend process since this one started.
+        sync_user_catalog()
         # Same reading as the image path: ``scale`` is an alias, ``strength`` wins.
         from backend.services.user_image_models import _adapter_strength
 

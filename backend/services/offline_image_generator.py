@@ -4900,6 +4900,13 @@ def get_image_generator() -> OfflineImageGenerator:
     global _generator_instance
     if _generator_instance is None:
         _generator_instance = OfflineImageGenerator()
+    else:
+        # Another backend process may have added or removed a model or LoRA.
+        try:
+            from backend.services.user_image_models import sync_user_catalog
+            sync_user_catalog(_generator_instance)
+        except Exception as e:  # noqa: BLE001 - a stale list beats no generator
+            logger.debug("user image catalog not re-read: %s", e)
     return _generator_instance
 
 

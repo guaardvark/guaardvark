@@ -435,6 +435,7 @@ def add_user_model(**kwargs) -> tuple[str, dict, list]:
         problems = register_video_model(mid, entry, replace=is_user_model_id(mid) and mid in VIDEO_MODEL_REGISTRY)
         catalog["models"][mid] = entry
         _write_catalog(catalog)
+        _mark_catalog_seen()
         _forget_license_index()
     return mid, entry, problems
 
@@ -452,6 +453,7 @@ def remove_user_model(model_id: str, *, delete_files: bool = False) -> dict:
             raise KeyError(f"Unknown user model '{model_id}'")
         VIDEO_MODEL_REGISTRY.pop(model_id, None)
         _write_catalog(catalog)
+        _mark_catalog_seen()
         _forget_license_index()
     removed_files = []
     skipped_shared = []
@@ -480,10 +482,50 @@ def remove_user_model(model_id: str, *, delete_files: bool = False) -> dict:
     }
 
 
+# The catalog file as this process last read or wrote it (False before the first read).
+_catalog_seen = False
+
+
+def _catalog_stamp():
+    """What changes when the catalog file is rewritten, or None without one."""
+    try:
+        st = user_catalog_path().stat()
+    except OSError:
+        return None
+    return (st.st_mtime_ns, st.st_size)
+
+
+def sync_user_catalog() -> bool:
+    """Bring this process's registry in line with the catalog file when it was
+    rewritten since the last read. True when it was read again.
+
+    The catalog is one file and every backend process (the web server, each
+    Celery worker) holds its own registry, so a model or LoRA added or removed
+    in one is otherwise unknown to the others until they restart. Costs one stat."""
+    if _catalog_seen == _catalog_stamp():
+        return False
+    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+    with _CATALOG_LOCK:
+        kept = set((_read_catalog().get("models") or {}))
+        for mid in [m for m, e in VIDEO_MODEL_REGISTRY.items() if is_user_model_id(m) and e.get("user") and m not in kept]:
+            VIDEO_MODEL_REGISTRY.pop(mid, None)
+        load_user_catalog()
+    _forget_license_index()
+    return True
+
+
+def _mark_catalog_seen() -> None:
+    """This process just wrote the catalog: its registry already matches it."""
+    global _catalog_seen
+    _catalog_seen = _catalog_stamp()
+
+
 def load_user_catalog() -> list:
     """Register every persisted user entry. Safe at import; corrupt file is skipped."""
     from backend.services.video_model_registry import register_video_model, VIDEO_MODEL_REGISTRY
 
+    global _catalog_seen
+    _catalog_seen = _catalog_stamp()
     catalog = _read_catalog()
     problems = []
     for mid, entry in (catalog.get("models") or {}).items():

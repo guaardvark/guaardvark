@@ -16,6 +16,19 @@ ENCODER_KEY = "video_text_encoder"
 MAX_ADAPTERS = 8
 
 
+def _registry() -> dict:
+    """The video model registry, holding the person's LoRAs and text encoders
+    as their catalog file has them now: another backend process may have
+    added or removed one since this one started."""
+    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+    try:
+        from backend.services.user_video_models import sync_user_catalog
+        sync_user_catalog()
+    except Exception:  # noqa: BLE001 - a stale registry still answers
+        pass
+    return VIDEO_MODEL_REGISTRY
+
+
 def clean_adapters(value: Any) -> list:
     """``[{"id", "strength"?}]`` from what a request sent (ids or dicts).
 
@@ -54,7 +67,7 @@ def _registry_id(ref: str, kind: str) -> str:
     """The registry id a person's ``ref`` names: an id as written, else the
     one entry of ``kind`` ("lora" or "encoder") with that name, case ignored.
     Anything else is returned as written, for ``problem`` to refuse by name."""
-    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+    VIDEO_MODEL_REGISTRY = _registry()
     if ref in VIDEO_MODEL_REGISTRY:
         return ref
     named = [mid for mid, entry in VIDEO_MODEL_REGISTRY.items()
@@ -108,7 +121,8 @@ def _applies(entry: dict, model: str) -> bool:
 
 def adapters_for(model: str, picks: Iterable) -> list:
     """The picks that are LoRAs for ``model``, in the order they were picked."""
-    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY, speed_profile_loras
+    from backend.services.video_model_registry import speed_profile_loras
+    VIDEO_MODEL_REGISTRY = _registry()
     owned = speed_profile_loras(model)
     out = []
     for row in picks or []:
@@ -121,7 +135,7 @@ def adapters_for(model: str, picks: Iterable) -> list:
 
 def text_encoder_for(model: str, encoder_id: Optional[str]) -> Optional[str]:
     """``encoder_id`` when it is a text encoder the person added for ``model``."""
-    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+    VIDEO_MODEL_REGISTRY = _registry()
     eid = (encoder_id or "").strip()
     entry = VIDEO_MODEL_REGISTRY.get(eid) or {}
     if eid and entry.get("type") == "encoder" and entry.get("user") and model in (entry.get("applies_to") or []):
@@ -133,7 +147,8 @@ def problem(adapters: Any, encoder_id: Any, models: Iterable[str]) -> Optional[s
     """Why a choice cannot be saved for a video that renders with ``models``,
     in a sentence for the person, or None. Each pick must be installed and made
     for at least one of the models."""
-    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY, is_model_installed
+    from backend.services.video_model_registry import is_model_installed
+    VIDEO_MODEL_REGISTRY = _registry()
     models = [m for m in models if m]
     names = ", ".join((VIDEO_MODEL_REGISTRY.get(m) or {}).get("name") or m for m in models) or "this video's model"
     try:
