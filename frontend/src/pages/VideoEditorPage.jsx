@@ -88,9 +88,9 @@ const DEFAULT_VE_LAYOUT = [
   { i: "media",       x: 0,   y: 0,  w: 32,  h: 46, minW: 16, minH: 14 },
   { i: "preview",     x: 32,  y: 0,  w: 111, h: 46, minW: 30, minH: 14 },
   { i: "options",     x: 143, y: 0,  w: 32,  h: 46, minW: 16, minH: 14 },
-  { i: "bin",         x: 0,   y: 46, w: 70,  h: 46, minW: 26, minH: 12 },
-  { i: "arrangement", x: 70,  y: 46, w: 105, h: 46, minW: 26, minH: 12 },
-  { i: "text",        x: 0,   y: 92, w: 175, h: 46, minW: 40, minH: 14 },
+  { i: "bin",         x: 0,   y: 46, w: 40,  h: 46, minW: 26, minH: 12 },
+  { i: "arrangement", x: 40,  y: 46, w: 85,  h: 46, minW: 26, minH: 12 },
+  { i: "text",        x: 125, y: 46, w: 50,  h: 46, minW: 30, minH: 14 },
 ];
 const veCardTitles = () => ({
   media: translate("videoEditor.cards.media"),

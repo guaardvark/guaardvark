@@ -116,8 +116,8 @@ const TextOverlayCard = ({ videos = [], loading = false, onRendered }) => {
       : t("videoTextOverlay.preview");
 
   return (
-    <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2, p: 1.5, height: "100%", overflow: "auto", alignContent: "flex-start" }}>
-      <Stack spacing={2} sx={{ flex: "1 1 300px", minWidth: 260 }}>
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 2, p: 1.5, height: "100%", overflow: "auto" }}>
+      <Stack spacing={2}>
         <FormControl variant="filled" fullWidth size="small">
           <InputLabel>{t("videoTextOverlay.pickVideo")}</InputLabel>
           <Select
@@ -220,13 +220,13 @@ const TextOverlayCard = ({ videos = [], loading = false, onRendered }) => {
         </Button>
       </Stack>
 
-      <Box sx={{ flex: "1 1 300px", minWidth: 260 }}>
+      <Box>
         <Typography variant="subtitle1" sx={{ fontWeight: "bold", mb: 1 }}>{heading}</Typography>
         {result ? (
           <Stack spacing={1.5}>
             <Typography variant="body2" sx={{ opacity: 0.7 }}>{result.filename}</Typography>
             <Box sx={{ borderRadius: 2, overflow: "hidden", bgcolor: "#000" }}>
-              <video key={result.id} src={result.full_url} controls autoPlay style={{ width: "100%", display: "block" }} />
+              <video key={result.id} src={result.full_url} controls style={{ width: "100%", display: "block" }} />
             </Box>
             <Box sx={{ display: "flex", gap: 1 }}>
               <Button variant="outlined" size="small" onClick={() => window.open(result.full_url, "_blank")}>
