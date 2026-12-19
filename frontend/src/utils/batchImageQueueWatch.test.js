@@ -3,6 +3,7 @@ import {
   batchToResume,
   createGalleryRefresher,
   diffImageQueue,
+  diffVideoQueue,
   imageProcessEvents,
   overlayLiveCounts,
   queueDiffNeedsRefresh,
@@ -118,6 +119,69 @@ describe("createGalleryRefresher", () => {
     vi.advanceTimersByTime(5000);
     expect(reload).not.toHaveBeenCalled();
     expect(libraryEvents).toBe(0);
+  });
+});
+
+// /batch-video/queue rows: the same statuses, but clips counted in completed_videos.
+const videoRow = (batch_id, status, completed_videos = 0, extra = {}) => ({
+  batch_id, status, completed_videos, total_videos: 3, failed_videos: 0, is_running: status === "running", ...extra,
+});
+
+describe("diffVideoQueue", () => {
+  it("reports nothing on the first poll", () => {
+    expect(diffVideoQueue(null, [videoRow("V1", "running", 1)])).toEqual({ finished: [], grew: [], appeared: [] });
+  });
+
+  it("sees a video batch finish, a clip land and a new batch appear", () => {
+    const prev = [videoRow("V1", "running", 2), videoRow("V2", "running", 0)];
+    const next = [videoRow("V1", "completed", 3), videoRow("V2", "running", 1), videoRow("V3", "queued")];
+    expect(diffVideoQueue(prev, next)).toEqual({ finished: ["V1"], grew: ["V2"], appeared: ["V3"] });
+  });
+
+  it("counts clips, not images", () => {
+    // Video rows carry no completed_images, so the image diff would miss a landed clip.
+    const prev = [videoRow("V1", "running", 0)];
+    const next = [videoRow("V1", "running", 1)];
+    expect(diffImageQueue(prev, next).grew).toEqual([]);
+    expect(diffVideoQueue(prev, next).grew).toEqual(["V1"]);
+  });
+
+  it("stays quiet for a paused or unchanged batch and a finish seen before", () => {
+    const rows = [videoRow("V1", "paused", 1), videoRow("V2", "error", 0)];
+    expect(queueDiffNeedsRefresh(diffVideoQueue(rows, rows.map((r) => ({ ...r }))))).toBe(false);
+  });
+});
+
+describe("createGalleryRefresher with video rows", () => {
+  let reload;
+  let refresher;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    reload = vi.fn();
+    refresher = createGalleryRefresher({ reload, diff: diffVideoQueue, delayMs: 1500 });
+  });
+
+  afterEach(() => {
+    refresher.cancel();
+    vi.useRealTimers();
+  });
+
+  it("reloads the library once when a video batch finishes, without a library notice to call", () => {
+    refresher.observeQueue([videoRow("V1", "running", 2)]);
+    refresher.observeQueue([videoRow("V1", "completed", 3)]);
+    expect(() => vi.advanceTimersByTime(1500)).not.toThrow();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("reloads when a batch is queued and not again while the queue stands still", () => {
+    refresher.observeQueue([]);
+    refresher.observeQueue([videoRow("V2", "queued")]);
+    vi.advanceTimersByTime(1500);
+    refresher.observeQueue([videoRow("V2", "queued")]);
+    refresher.observeQueue([videoRow("V2", "queued")]);
+    vi.advanceTimersByTime(5000);
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });
 

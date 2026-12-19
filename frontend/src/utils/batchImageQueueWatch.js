@@ -1,19 +1,14 @@
 // What the Image Gen gallery has to follow between polls of /batch-image/queue and
 // image_generation progress events: batches that finished, grew, or appeared from
-// somewhere else (chat, MCP, another tab).
+// somewhere else (chat, MCP, another tab). Video Gen follows /batch-video/queue the
+// same way through diffVideoQueue.
 
 export const ACTIVE_IMAGE_BATCH_STATUSES = new Set(['queued', 'pending', 'running']);
 export const TERMINAL_IMAGE_BATCH_STATUSES = new Set(['completed', 'error', 'cancelled']);
 const TERMINAL_PROCESS_STATUSES = new Set(['complete', 'end', 'error', 'cancelled']);
 
-/**
- * Compare two queue snapshots.
- * @param {Array<object>|null} prev  rows from the previous poll; null before the first
- * @param {Array<object>} next       rows from this poll
- * @returns {{finished: string[], grew: string[], appeared: string[]}} batch ids;
- *          all empty on the first poll, which the mount-time history load covers
- */
-export function diffImageQueue(prev, next) {
+// Image and video queue rows differ only in what they count.
+function diffQueue(prev, next, countKey) {
   const out = { finished: [], grew: [], appeared: [] };
   if (!Array.isArray(prev)) return out;
   const before = new Map(prev.map((q) => [q.batch_id, q]));
@@ -25,11 +20,30 @@ export function diffImageQueue(prev, next) {
     }
     if (TERMINAL_IMAGE_BATCH_STATUSES.has(q.status) && !TERMINAL_IMAGE_BATCH_STATUSES.has(old.status)) {
       out.finished.push(q.batch_id);
-    } else if ((q.completed_images ?? 0) > (old.completed_images ?? 0)) {
+    } else if ((q[countKey] ?? 0) > (old[countKey] ?? 0)) {
       out.grew.push(q.batch_id);
     }
   });
   return out;
+}
+
+/**
+ * Compare two queue snapshots.
+ * @param {Array<object>|null} prev  rows from the previous poll; null before the first
+ * @param {Array<object>} next       rows from this poll
+ * @returns {{finished: string[], grew: string[], appeared: string[]}} batch ids;
+ *          all empty on the first poll, which the mount-time history load covers
+ */
+export function diffImageQueue(prev, next) {
+  return diffQueue(prev, next, 'completed_images');
+}
+
+/**
+ * diffImageQueue for /batch-video/queue rows, which count `completed_videos`.
+ * Video batches end with the same statuses as image batches.
+ */
+export function diffVideoQueue(prev, next) {
+  return diffQueue(prev, next, 'completed_videos');
 }
 
 /** True when a queue diff means the gallery and the image library are out of date. */
@@ -40,12 +54,15 @@ export function queueDiffNeedsRefresh(diff) {
 /**
  * Turns queue polls and progress events into Recent Batches reloads: at most one
  * per `delayMs` window while images land, plus a library notice once a batch has
- * finished (its images enter the library on completion).
- * @param {{reload: () => void, notifyLibrary: () => void, delayMs: number}} opts
+ * finished (its images enter the library on completion). A reload never feeds the
+ * queue, so it cannot set off another one.
+ * @param {{reload: () => void, notifyLibrary?: () => void, delayMs?: number,
+ *          diff?: (prev: Array<object>|null, next: Array<object>) => object}} opts
+ *        `diff` defaults to diffImageQueue; pass diffVideoQueue for video rows
  * @returns {{observeQueue: (rows: Array<object>) => object, schedule: (o?: {library?: boolean}) => void,
  *            knownBatchIds: () => Set<string>, cancel: () => void}}
  */
-export function createGalleryRefresher({ reload, notifyLibrary, delayMs }) {
+export function createGalleryRefresher({ reload, notifyLibrary, delayMs = 1500, diff: diffRows = diffImageQueue }) {
   let timer = null;
   let library = false;
   let lastRows = null;
@@ -57,14 +74,14 @@ export function createGalleryRefresher({ reload, notifyLibrary, delayMs }) {
       timer = null;
       library = false;
       reload();
-      if (notify) notifyLibrary();
+      if (notify) notifyLibrary?.();
     }, delayMs);
   };
   return {
     schedule,
     /** Feed one queue poll (rows as shown); returns what changed since the last one. */
     observeQueue(rows) {
-      const diff = diffImageQueue(lastRows, rows);
+      const diff = diffRows(lastRows, rows);
       lastRows = rows;
       if (queueDiffNeedsRefresh(diff)) schedule({ library: diff.finished.length > 0 });
       return diff;

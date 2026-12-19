@@ -59,12 +59,15 @@ import ScheduleButton from "../components/jobs/ScheduleButton";
 import { createScheduledBatch, WHEN } from "../api/nightShiftService";
 import { useModelDownloadsStore, useModelsChanged } from "../stores/useModelDownloadsStore";
 import GpuGateBanner from "../components/common/GpuGateBanner";
+import ResultsList, { RESULTS_KEY_ATTR } from "../components/results/ResultsList";
 
 const UpscalingModelsModal = lazyWithReload(() =>
   import("../components/modals/UpscalingModelsModal")
 );
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
+// How often the job list looks for new jobs while none is running.
+const JOBS_IDLE_POLL_MS = 10000;
 
 const TARGET_PRESETS = {
   "4k": { label: "4K (3840px)", width: 3840 },
@@ -437,6 +440,19 @@ const UpscalingPage = ({ embedded = false }) => {
     fetchJobs();
     startPolling();
   }, [serviceAvailable, fetchJobs, startPolling]);
+
+  // The job list follows itself: while nothing runs, a slow check picks up jobs
+  // started from chat or another tab, and any active job turns the fast poll on.
+  useEffect(() => {
+    if (!serviceAvailable) return undefined;
+    const id = setInterval(() => {
+      if (!pollingRef.current && !document.hidden) fetchJobs();
+    }, JOBS_IDLE_POLL_MS);
+    return () => clearInterval(id);
+  }, [serviceAvailable, fetchJobs]);
+  useEffect(() => {
+    if (serviceAvailable && jobs.some((j) => j.status === "pending" || j.status === "running")) startPolling();
+  }, [jobs, serviceAvailable, startPolling]);
 
   // --- Drag & Drop ---
   const handleDragOver = useCallback((e) => {
@@ -1407,24 +1423,22 @@ const UpscalingPage = ({ embedded = false }) => {
             title: t("upscaling.jobs.title"),
             layout: { x: 65, y: 44, w: 110, h: 42 },
             body: (
-              <Box sx={cardBodySx}>
-          <Card sx={{ boxShadow: 2, borderRadius: 2 }}>
-            <CardContent sx={{ p: 3 }}>
+              // Only the job list scrolls; Clear finished stays above it. The list
+              // follows the jobs on its own, so there is no refresh button.
+              <Box sx={{ ...cardBodySx, display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
+          <Card sx={{ boxShadow: 2, borderRadius: 2, display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
+            <CardContent sx={{ p: 3, display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
               <Stack direction="row" sx={{ justifyContent: "flex-end", alignItems: "center", mb: 2 }}>
-                <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                  <Button
-                    size="small"
-                    onClick={handleClearFinished}
-                    disabled={finishedCount === 0}
-                  >
-                    {finishedCount > 0 ? t("upscaling.jobs.clearFinishedCount", { count: finishedCount }) : t("upscaling.jobs.clearFinished")}
-                  </Button>
-                  <IconButton size="small" onClick={fetchJobs}>
-                    <RefreshIcon />
-                  </IconButton>
-                </Stack>
+                <Button
+                  size="small"
+                  onClick={handleClearFinished}
+                  disabled={finishedCount === 0}
+                >
+                  {finishedCount > 0 ? t("upscaling.jobs.clearFinishedCount", { count: finishedCount }) : t("upscaling.jobs.clearFinished")}
+                </Button>
               </Stack>
 
+              <ResultsList>
               {jobs.length === 0 ? (
                 <Typography variant="body2" sx={{ color: "text.secondary", textAlign: "center", py: 4 }}>
                   {t("upscaling.jobs.empty")}
@@ -1436,7 +1450,7 @@ const UpscalingPage = ({ embedded = false }) => {
                     const done = job.frames_done || 0;
                     const total = job.frames_total || 0;
                     return (
-                    <Card key={job.job_id} variant="outlined">
+                    <Card key={job.job_id} variant="outlined" {...{ [RESULTS_KEY_ATTR]: job.job_id }}>
                       <CardContent sx={{ pb: 1 }}>
                         <Stack
                           direction="row"
@@ -1564,6 +1578,7 @@ const UpscalingPage = ({ embedded = false }) => {
                   })}
                 </Stack>
               )}
+              </ResultsList>
             </CardContent>
           </Card>
               </Box>

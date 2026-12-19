@@ -46,6 +46,7 @@ import InfographicModelsModal from '../modals/InfographicModelsModal';
 import { useSnackbar } from '../common/SnackbarProvider';
 import { useModelsChanged } from '../../stores/useModelDownloadsStore';
 import useImageBatchQueue, { POLLABLE_STATUSES } from '../../hooks/useImageBatchQueue';
+import { createGalleryRefresher } from '../../utils/batchImageQueueWatch';
 import { clampQuantity, parseImageSeed } from '../../utils/batchImageSettings';
 import { uiLocale, useUiTranslation } from '../../i18n';
 import { deleteImageBatch } from '../../api/imageBatchService';
@@ -234,8 +235,25 @@ const InfographicGenerator = () => {
 
   useEffect(() => { loadHistory(); }, [loadHistory]);
 
+  // Recent infographics follow every infographic batch, not only the open one: one
+  // finishing behind it, or queued from chat or a schedule, shows up without a click.
+  const historyRefresherRef = useRef(null);
+  if (!historyRefresherRef.current) {
+    historyRefresherRef.current = createGalleryRefresher({
+      reload: loadHistory,
+      notifyLibrary: () => window.dispatchEvent(new Event('images-updated')),
+    });
+  }
+  useEffect(() => () => historyRefresherRef.current.cancel(), []);
+
   const currentRunning = !!currentBatch && POLLABLE_STATUSES.has(currentBatch.status);
-  const { queue, fetchQueue, clearCompleted } = useImageBatchQueue({ keepWatching: currentRunning });
+  const { queue, fetchQueue, clearCompleted } = useImageBatchQueue({
+    // Image Gen batches share the queue; only infographics change this list.
+    onRows: (rows) => historyRefresherRef.current.observeQueue(rows.filter((q) => q.kind === 'infographic')),
+    keepWatching: currentRunning,
+    // The slow poll stays on with nothing listed, so a batch queued elsewhere is seen.
+    watchIdle: true,
+  });
 
   // Opened while an infographic is already rendering or waiting (queued here
   // before a reload, by a schedule, or from chat): show that one.
@@ -641,7 +659,6 @@ const InfographicGenerator = () => {
                 onHideBatch={hideBatch}
                 onOpenBatch={openBatch}
                 onOpenImage={setLightboxIndex}
-                onRefreshHistory={loadHistory}
                 queue={queue}
                 results={results}
               />

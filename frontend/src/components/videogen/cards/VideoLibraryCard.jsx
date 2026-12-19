@@ -16,6 +16,7 @@ import {
   LinearProgress,
 } from "@mui/material";
 import BatchLibraryGrid from "../BatchLibraryGrid";
+import ResultsList from "../../results/ResultsList";
 import QualityFlagsPill from "../QualityFlagsPill";
 import LipSyncPill from "../LipSyncPill";
 import VlmReviewPill from "../VlmReviewPill";
@@ -425,7 +426,6 @@ function VideoLibraryCard({
   confirmCancelBatch,
   confirmDeleteVideo,
   currentResults,
-  fetchBatches,
   handleAdjustRetry,
   handleApproveClip,
   handleCancelBatch,
@@ -448,7 +448,7 @@ function VideoLibraryCard({
   const { t } = useUiTranslation();
   const batchMenu = useContextMenu();
   return (
-    <Box sx={{ p: 1.5, display: "flex", flexDirection: "column", gap: 2 }}>
+    <Box sx={{ p: 1.5, display: "flex", flexDirection: "column", gap: 2, flex: 1, minHeight: 0 }}>
       {queue.length > 0 && (
         <QueueStrip
           queue={queue}
@@ -477,35 +477,38 @@ function VideoLibraryCard({
           setConfirmAction={setConfirmAction}
         />
       )}
-      <Box>
+      {/* The library. Only this list scrolls; it reloads itself as batches finish
+          or are queued, so there is no refresh button. BatchLibraryGrid draws
+          more cards as its end comes into view. */}
+      <Box sx={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 200 }}>
         <Box sx={sectionHeadSx}>
           <Typography variant="overline" noWrap sx={{ ...sectionTitleSx, flex: 1 }}>
             {t("videoGenerator.library.title")}
           </Typography>
-          <ToolIcon title={t("videoGenerator.library.refresh")} onClick={fetchBatches}>
-            <RefreshIcon fontSize="small" />
-          </ToolIcon>
         </Box>
-        <BatchLibraryGrid
-          batches={batches}
-          onOpen={openBatch}
-          onOpenMenu={batchMenu.open}
-          onDelete={requestDeleteBatch}
-          statusLabel={batchStatusLabel}
-        />
+        {/* Top padding: the scroll area would clip the first row's hover lift. */}
+        <ResultsList sx={{ pt: 0.75 }}>
+          <BatchLibraryGrid
+            batches={batches}
+            onOpen={openBatch}
+            onOpenMenu={batchMenu.open}
+            onDelete={requestDeleteBatch}
+            statusLabel={batchStatusLabel}
+          />
+          {batches.length === 0 && (
+            <Box sx={{ textAlign: "center", py: 4 }}>
+              <VideoIcon sx={{ fontSize: 48, color: "text.disabled", mb: 1 }} />
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                {t("videoGenerator.library.empty")}
+              </Typography>
+            </Box>
+          )}
+        </ResultsList>
         <EntityContextMenu
           anchorPosition={batchMenu.anchorPosition}
           onClose={batchMenu.close}
           actions={batchMenu.isOpen ? batchMenuActions(batchMenu.payload) : []}
         />
-        {batches.length === 0 && (
-          <Box sx={{ textAlign: "center", py: 4 }}>
-            <VideoIcon sx={{ fontSize: 48, color: "text.disabled", mb: 1 }} />
-            <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              {t("videoGenerator.library.empty")}
-            </Typography>
-          </Box>
-        )}
       </Box>
     </Box>
   );

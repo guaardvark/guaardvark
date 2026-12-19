@@ -2490,7 +2490,6 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   confirmCancelBatch={actions.confirmCancelBatch}
                   confirmDeleteVideo={actions.confirmDeleteVideo}
                   currentResults={currentResults}
-                  fetchBatches={actions.fetchBatches}
                   handleAdjustRetry={actions.handleAdjustRetry}
                   handleApproveClip={actions.handleApproveClip}
                   handleCancelBatch={actions.handleCancelBatch}

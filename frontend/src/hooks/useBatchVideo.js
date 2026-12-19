@@ -3,6 +3,7 @@ import { openSocket } from "../api/sharedSocket";
 import { handleResponse } from "../api/apiClient";
 import { formatUiError } from "../utils/uiError";
 import { translate } from "../i18n";
+import { createGalleryRefresher, diffVideoQueue } from "../utils/batchImageQueueWatch";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
 const ACTIVE_STATUSES = new Set(["queued", "pending", "running"]);
@@ -10,6 +11,8 @@ const TERMINAL_STATUSES = new Set(["completed", "error", "cancelled"]);
 const STATUS_POLL_MS = 2000;
 // Queue and list polls: this many misses in a row is an outage, said once.
 const POLL_FAILURES_BEFORE_NOTICE = 3;
+// Library reloads the queue asks for are folded into one per this window.
+const LIBRARY_REFRESH_MS = 1500;
 
 // Every poll parses into new objects. Keeping the old one when the content is the
 // same stops a poll that found nothing new from re-rendering the whole page.
@@ -48,6 +51,8 @@ export function useBatchVideo({ setError, setSuccess, computedParams } = {}) {
   const activeBatchIdRef = useRef(null);
   const listFailuresRef = useRef(0);
   const queueFailuresRef = useRef(0);
+  // Set once fetchBatches exists, below.
+  const libraryRefresherRef = useRef(null);
 
   useEffect(() => {
     activeBatchIdRef.current = activeBatchId;
@@ -83,6 +88,14 @@ export function useBatchVideo({ setError, setSuccess, computedParams } = {}) {
     }
   }, []);
 
+  if (!libraryRefresherRef.current) {
+    libraryRefresherRef.current = createGalleryRefresher({
+      reload: fetchBatches,
+      diff: diffVideoQueue,
+      delayMs: LIBRARY_REFRESH_MS,
+    });
+  }
+
   const fetchQueue = useCallback(async () => {
     try {
       const res = await fetch(`${API_BASE}/batch-video/queue`);
@@ -90,6 +103,9 @@ export function useBatchVideo({ setError, setSuccess, computedParams } = {}) {
       queueFailuresRef.current = 0;
       if (data.success) {
         const next = data.data.queue || [];
+        // Any batch finishing, gaining a clip or being queued (here, from chat or
+        // a schedule) reloads the library, not only the one that is open.
+        libraryRefresherRef.current?.observeQueue(next);
         setQueue((prev) => keepIfUnchanged(prev, next));
       }
     } catch (e) {
@@ -190,6 +206,7 @@ export function useBatchVideo({ setError, setSuccess, computedParams } = {}) {
       pollTokenRef.current += 1;
       stopPolling();
       if (queuePollingRef.current) clearInterval(queuePollingRef.current);
+      libraryRefresherRef.current?.cancel();
     };
   }, [fetchBatches, fetchQueue, stopPolling]);
 

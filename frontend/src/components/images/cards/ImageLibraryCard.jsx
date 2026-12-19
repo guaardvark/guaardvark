@@ -20,7 +20,6 @@ import {
 } from '@mui/material';
 import {
   Visibility,
-  Refresh as RefreshIcon,
   Image as ImageIcon,
   ViewList as ViewListIcon,
   ViewModule as ViewModuleIcon,
@@ -32,11 +31,14 @@ import BatchHistoryCard from '../BatchHistoryCard';
 import BatchHistoryRow from '../BatchHistoryRow';
 import BatchQueuePanel from '../BatchQueuePanel';
 import BatchSamplingNotice from '../BatchSamplingNotice';
+import ResultsList, { RESULTS_KEY_ATTR } from '../../results/ResultsList';
 import { TERMINAL_BATCH_STATUSES } from '../../../hooks/useImageBatchQueue';
 import { useUiTranslation } from '../../../i18n';
 import { API_BASE, HISTORY_PAGE, encodeFilename } from "../imageGenPage";
 
 const sectionHeadSx = { display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.75, minHeight: 30 };
+// The list keeps at least this much room when the sections above it run long.
+const listMinHeight = 200;
 const sectionTitleSx = { color: 'text.secondary', lineHeight: 1.6, flex: 1, minWidth: 0 };
 
 // Recent batches as rows or as the thumbnail grid; the choice is kept per browser.
@@ -103,7 +105,7 @@ function ImageLibraryCard({
   });
   const finished = activeBatch && ['completed', 'error', 'cancelled'].includes(activeBatch.status);
   return (
-    <Box sx={{ p: 1.5, display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <Box sx={{ p: 1.5, display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minHeight: 0 }}>
     {queue.length > 0 && (
       <Box>
         <BatchQueuePanel dense queue={queue} onClearCompleted={handleClearCompletedQueue} onCancel={cancelQueued} />
@@ -239,8 +241,9 @@ function ImageLibraryCard({
         </Box>
       )
     }
-    {/* Recent batches, as rows or thumbnails. */}
-    <Box>
+    {/* Recent batches, as rows or thumbnails. Only this list scrolls; it reloads
+        itself as batches finish, so there is no refresh button. */}
+    <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: listMinHeight }}>
         <Stack direction="row" sx={sectionHeadSx}>
           <Typography variant="overline" noWrap sx={sectionTitleSx}>
             {t('imagesBatch.history.title')}
@@ -253,9 +256,6 @@ function ImageLibraryCard({
                 </IconButton>
               </Tooltip>
             )}
-            <IconButton size="small" onClick={loadBatchHistory} title={t('imagesBatch.history.refresh')} aria-label={t('imagesBatch.history.refresh')}>
-              <RefreshIcon fontSize="small" />
-            </IconButton>
             <ToggleButtonGroup
               size="small"
               exclusive
@@ -273,28 +273,29 @@ function ImageLibraryCard({
           </Stack>
         </Stack>
 
-        <Box>
+        <ResultsList
+          hasMore={liveBatchHistory.length > historyShown}
+          onLoadMore={() => setHistoryShown((n) => n + HISTORY_PAGE)}
+          itemCount={shownBatches.length}
+          moreLabel={t('imagesBatch.history.showMore', { count: Math.min(HISTORY_PAGE, liveBatchHistory.length - historyShown) })}
+        >
           {batchView === 'rows' ? (
             <Box>
               {shownBatches.map((batch) => (
-                <BatchHistoryRow key={batch.batch_id} {...batchProps(batch)} />
+                <Box key={batch.batch_id} {...{ [RESULTS_KEY_ATTR]: batch.batch_id }}>
+                  <BatchHistoryRow {...batchProps(batch)} />
+                </Box>
               ))}
             </Box>
           ) : (
-            <Grid container spacing={2}>
+            // Top padding: the scroll area would clip the first row's hover lift.
+            <Grid container spacing={2} sx={{ pt: 0.5 }}>
               {shownBatches.map((batch) => (
-                <Grid key={batch.batch_id} size={{ xs: 6, sm: 4, md: 3 }}>
+                <Grid key={batch.batch_id} size={{ xs: 6, sm: 4, md: 3 }} {...{ [RESULTS_KEY_ATTR]: batch.batch_id }}>
                   <BatchHistoryCard {...batchProps(batch)} />
                 </Grid>
               ))}
             </Grid>
-          )}
-          {liveBatchHistory.length > historyShown && (
-            <Box sx={{ textAlign: 'center', mt: 1.5 }}>
-              <Button size="small" onClick={() => setHistoryShown((n) => n + HISTORY_PAGE)}>
-                {t('imagesBatch.history.showMore', { count: Math.min(HISTORY_PAGE, liveBatchHistory.length - historyShown) })}
-              </Button>
-            </Box>
           )}
 
           {historyError && (
@@ -314,7 +315,7 @@ function ImageLibraryCard({
               </Typography>
             </Box>
           )}
-        </Box>
+        </ResultsList>
     </Box>
     </Box>
   );

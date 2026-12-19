@@ -75,7 +75,7 @@ import { uiLocale, useUiTranslation } from '../i18n';
 import ScheduleButton from '../components/jobs/ScheduleButton';
 import { createScheduledBatch, WHEN } from '../api/nightShiftService';
 
-// Recent Batches cards drawn at first and per Show more.
+// Recent Batches cards drawn at first and each time the end of the list shows.
 import useStableCallbacks from '../hooks/useStableCallbacks';
 import { API_BASE, HISTORY_PAGE, encodeFilename } from '../components/images/imageGenPage';
 import ImagePromptCard from "../components/images/cards/ImagePromptCard";

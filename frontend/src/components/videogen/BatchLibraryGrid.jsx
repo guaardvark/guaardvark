@@ -16,6 +16,7 @@ import {
 import { useUiTranslation } from "../../i18n";
 import { formatVideoStamp } from "../../utils/videoBatchStamp";
 import useGrowingList, { growMarkerStyle } from "../../hooks/useGrowingList";
+import { RESULTS_KEY_ATTR } from "../results/ResultsList";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
 
@@ -39,7 +40,7 @@ function BatchLibraryGrid({ batches, onOpen, onOpenMenu, onDelete, statusLabel }
         // full prompt. Cap defensively so a long name can't push the card down.
         const label = rawName.length > 42 ? rawName.slice(0, 41).trimEnd() + '…' : rawName;
         return (
-        <Grid key={b.batch_id} size={{ xs: 6, sm: 4, md: 3 }}>
+        <Grid key={b.batch_id} size={{ xs: 6, sm: 4, md: 3 }} {...{ [RESULTS_KEY_ATTR]: b.batch_id }}>
           <Box
             onClick={() => onOpen(b)}
             onContextMenu={(e) => onOpenMenu(e, b)}

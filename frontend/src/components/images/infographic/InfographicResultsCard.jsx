@@ -6,7 +6,6 @@ import React, { memo, useMemo, useState } from 'react';
 import {
   Alert,
   Box,
-  Button,
   Chip,
   Grid,
   IconButton,
@@ -20,7 +19,6 @@ import {
 import {
   Close as CloseIcon,
   Download,
-  Refresh as RefreshIcon,
   Settings as AdjustIcon,
   ViewList as ViewListIcon,
   ViewModule as ViewModuleIcon,
@@ -28,13 +26,14 @@ import {
 import BatchHistoryCard from '../BatchHistoryCard';
 import BatchHistoryRow from '../BatchHistoryRow';
 import BatchQueuePanel from '../BatchQueuePanel';
+import ResultsList, { RESULTS_KEY_ATTR } from '../../results/ResultsList';
 import { POLLABLE_STATUSES, TERMINAL_BATCH_STATUSES } from '../../../hooks/useImageBatchQueue';
 import { useUiTranslation } from '../../../i18n';
 
 const sectionHeadSx = { display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.75, minHeight: 30 };
 const sectionTitleSx = { color: 'text.secondary', lineHeight: 1.6, flex: 1, minWidth: 0 };
 
-// Recent infographics shown before "Show more".
+// Recent infographics drawn at first, and added each time the end of the list shows.
 const HISTORY_PAGE = 12;
 
 // Recent infographics as rows or thumbnails; the choice is kept per browser.
@@ -68,7 +67,6 @@ function InfographicResultsCard({
   onHideBatch,
   onOpenBatch,
   onOpenImage,
-  onRefreshHistory,
   queue,
   results,
 }) {
@@ -114,7 +112,7 @@ function InfographicResultsCard({
   const shownHistory = history.slice(0, shown);
 
   return (
-    <Box sx={{ p: 1.5, display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <Box sx={{ p: 1.5, display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minHeight: 0 }}>
       {queue.length > 0 && (
         <Box>
           <BatchQueuePanel dense queue={queue} onCancel={onCancel} onClearCompleted={onClearCompleted} />
@@ -224,15 +222,13 @@ function InfographicResultsCard({
         </Box>
       )}
 
-      {/* Recent infographics, as rows or thumbnails. */}
-      <Box>
+      {/* Recent infographics, as rows or thumbnails. Only this list scrolls; it
+          reloads itself as batches finish, so there is no refresh button. */}
+      <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 200 }}>
         <Box sx={sectionHeadSx}>
           <Typography variant="overline" noWrap sx={sectionTitleSx}>
             {t('images.infographic.recent')}
           </Typography>
-          <IconButton size="small" onClick={onRefreshHistory} title={t('imagesBatch.history.refresh')} aria-label={t('imagesBatch.history.refresh')}>
-            <RefreshIcon fontSize="small" />
-          </IconButton>
           <ToggleButtonGroup
             size="small"
             exclusive
@@ -249,33 +245,36 @@ function InfographicResultsCard({
           </ToggleButtonGroup>
         </Box>
 
-        {history.length === 0 && (
-          <Typography variant="body2" sx={{ color: 'text.secondary', textAlign: 'center', py: 3 }}>
-            {currentBatchId ? t('images.infographic.noRecent') : t('images.infographic.previewEmpty')}
-          </Typography>
-        )}
-        {view === 'rows' ? (
-          <Box>
-            {shownHistory.map((batch) => (
-              <BatchHistoryRow key={batch.batch_id} {...batchProps(batch)} />
-            ))}
-          </Box>
-        ) : (
-          <Grid container spacing={1.5}>
-            {shownHistory.map((batch) => (
-              <Grid key={batch.batch_id} size={{ xs: 6, sm: 4, md: 3 }}>
-                <BatchHistoryCard {...batchProps(batch)} />
-              </Grid>
-            ))}
-          </Grid>
-        )}
-        {history.length > shown && (
-          <Box sx={{ textAlign: 'center', mt: 1.5 }}>
-            <Button size="small" onClick={() => setShown((n) => n + HISTORY_PAGE)}>
-              {t('imagesBatch.history.showMore', { count: Math.min(HISTORY_PAGE, history.length - shown) })}
-            </Button>
-          </Box>
-        )}
+        <ResultsList
+          hasMore={history.length > shown}
+          onLoadMore={() => setShown((n) => n + HISTORY_PAGE)}
+          itemCount={shownHistory.length}
+          moreLabel={t('imagesBatch.history.showMore', { count: Math.min(HISTORY_PAGE, history.length - shown) })}
+        >
+          {history.length === 0 && (
+            <Typography variant="body2" sx={{ color: 'text.secondary', textAlign: 'center', py: 3 }}>
+              {currentBatchId ? t('images.infographic.noRecent') : t('images.infographic.previewEmpty')}
+            </Typography>
+          )}
+          {view === 'rows' ? (
+            <Box>
+              {shownHistory.map((batch) => (
+                <Box key={batch.batch_id} {...{ [RESULTS_KEY_ATTR]: batch.batch_id }}>
+                  <BatchHistoryRow {...batchProps(batch)} />
+                </Box>
+              ))}
+            </Box>
+          ) : (
+            // Top padding: the scroll area would clip the first row's hover lift.
+            <Grid container spacing={1.5} sx={{ pt: 0.5 }}>
+              {shownHistory.map((batch) => (
+                <Grid key={batch.batch_id} size={{ xs: 6, sm: 4, md: 3 }} {...{ [RESULTS_KEY_ATTR]: batch.batch_id }}>
+                  <BatchHistoryCard {...batchProps(batch)} />
+                </Grid>
+              ))}
+            </Grid>
+          )}
+        </ResultsList>
       </Box>
     </Box>
   );
