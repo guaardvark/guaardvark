@@ -177,11 +177,18 @@ def not_started(task_name: str, app, exc: BaseException) -> Optional[TaskNotStar
 
 class GuaardvarkCelery(Celery):
     """Celery whose send_task, and so every apply_async, delay, group and
-    chain, raises TaskNotStarted when Redis did not take the task."""
+    chain, raises TaskNotStarted when Redis did not take the task, and starts
+    the on-demand worker (backend/services/research_worker.py) a task's queue
+    needs before sending it there."""
 
     def send_task(self, name, *args, **kwargs):
+        from backend.services import research_worker
+
         try:
-            return super().send_task(name, *args, **kwargs)
+            return research_worker.wake_for_send(
+                self, name, kwargs,
+                lambda options: super(GuaardvarkCelery, self).send_task(name, *args, **options),
+            )
         except Exception as exc:
             failure = not_started(name, self, exc)
             if failure is None or failure is exc:

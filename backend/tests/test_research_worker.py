@@ -38,7 +38,7 @@ def test_every_routed_queue_has_a_worker():
     from backend.celery_app import celery
 
     text = (REPO / "start_celery.sh").read_text()
-    consumed = {rw.QUEUE}
+    consumed = set(rw.SPECS)
     for queues in re.findall(r'^start_worker "[a-z_]+" "([a-z_,]+)"', text, re.MULTILINE):
         consumed.update(queues.split(","))
     routed = {route["queue"] for route in celery.conf.task_routes.values()}
@@ -81,7 +81,7 @@ def test_the_oom_adjustment_only_goes_up_and_stays_off_when_switched_off(tmp_pat
 
 
 def _fake_spawn(root, started):
-    def spawn(r):
+    def spawn(r, spec=rw.RESEARCH):
         pid = 4242 + len(started)
         started.append(pid)
         (r / "pids").mkdir(parents=True, exist_ok=True)
@@ -93,7 +93,7 @@ def _fake_spawn(root, started):
 def test_dispatch_starts_the_worker_once_and_sends_each_time(tmp_path):
     started, sent = [], []
     with patch.object(rw, "_spawn", side_effect=_fake_spawn(tmp_path, started)), \
-         patch.object(rw, "_is_research_worker", side_effect=lambda pid: pid in started):
+         patch.object(rw, "_is_worker", side_effect=lambda pid, spec=rw.RESEARCH: pid in started):
         rw.dispatch(lambda: sent.append(1), root=tmp_path)
         rw.dispatch(lambda: sent.append(2), root=tmp_path)
     assert started == [4242]
@@ -103,7 +103,7 @@ def test_dispatch_starts_the_worker_once_and_sends_each_time(tmp_path):
 def test_a_dead_worker_is_started_again(tmp_path):
     started = []
     with patch.object(rw, "_spawn", side_effect=_fake_spawn(tmp_path, started)), \
-         patch.object(rw, "_is_research_worker", return_value=False):
+         patch.object(rw, "_is_worker", return_value=False):
         rw.dispatch(lambda: None, root=tmp_path)
         rw.dispatch(lambda: None, root=tmp_path)
     assert len(started) == 2
@@ -235,3 +235,96 @@ def test_the_research_log_is_served_by_read_logs():
     from backend.tools import workstation_tools as wt
 
     assert wt._LOG_WRITERS[rw.LOG_NAME] == "backend/services/research_worker.py"
+
+
+# ---- the render worker ---------------------------------------------------------
+
+@pytest.mark.parametrize("task_name", [
+    "long_shot.keyframes", "long_shot.segments", "long_shot.join", "long_shot.make", "long_shot.bridge",
+    "lora_trainer.train_lora", "production.run_storyboard_artist", "production.run_editor",
+    "production.regen_storyboard_shot", "character.generate_samples", "character.regen_sample",
+    "music_video.run_clip_generator", "video_render_tasks.render_timeline_task",
+])
+def test_long_renders_go_to_the_render_queue(task_name):
+    assert _queue_of(task_name) == rw.RENDER.queue == "render"
+
+
+@pytest.mark.parametrize("task_name", [
+    "long_shot.plan", "production.run_screenwriter", "character.process_refs",
+    "lora_trainer.reap_stuck_training", "backend.tasks.task_scheduler_celery.check_scheduled_tasks",
+])
+def test_short_stages_stay_on_main(task_name):
+    assert _queue_of(task_name) == "default"
+
+
+def test_the_render_worker_keeps_the_gpu_priority_and_oom_score(tmp_path):
+    env = rw.worker_env(tmp_path, base={
+        "CUDA_VISIBLE_DEVICES": "", "GUAARDVARK_OOM_SCORE_ADJ": "500", rw.ENV_MARKER: "1",
+    }, spec=rw.RENDER)
+    assert env[rw.RENDER.env_marker] == "1" and rw.ENV_MARKER not in env
+    assert "CUDA_VISIBLE_DEVICES" not in env
+    assert env["GUAARDVARK_OOM_SCORE_ADJ"] == "500"
+    assert rw.worker_env(tmp_path, base={"CUDA_VISIBLE_DEVICES": "1"}, spec=rw.RENDER)["CUDA_VISIBLE_DEVICES"] == "1"
+    argv = rw.worker_argv(tmp_path, rw.RENDER)
+    assert "--queues=render" in argv and "--hostname=render@%h" in argv
+    assert f"--logfile={tmp_path / 'logs' / 'celery_render.log'}" in argv
+
+
+def _app(broker="redis://localhost:6379/0", route="render"):
+    app = MagicMock()
+    app.conf.broker_url = broker
+    app.amqp.router.route.return_value = {"queue": route}
+    return app
+
+
+def test_a_send_to_the_render_queue_starts_its_worker_first(tmp_path, monkeypatch):
+    monkeypatch.setattr(rw, "checkout_root", lambda: tmp_path)
+    order = []
+    with patch.object(rw, "ensure_running", side_effect=lambda root, spec: order.append(("start", spec.queue))):
+        rw.wake_for_send(_app(), "long_shot.segments", {"args": [1]},
+                         lambda options: order.append(("send", options["queue"])))
+    assert order == [("start", "render"), ("send", "render")]
+
+
+def test_a_render_whose_worker_cannot_start_goes_to_main(tmp_path, monkeypatch):
+    monkeypatch.setattr(rw, "checkout_root", lambda: tmp_path)
+    sent = []
+    with patch.object(rw, "ensure_running", side_effect=rw.WorkerStartError("no python")):
+        rw.wake_for_send(_app(), "long_shot.segments", {}, lambda options: sent.append(options["queue"]))
+    assert sent == ["default"]
+
+
+def test_other_queues_and_in_memory_brokers_start_nothing(tmp_path, monkeypatch):
+    monkeypatch.setattr(rw, "checkout_root", lambda: tmp_path)
+    sent = []
+    with patch.object(rw, "ensure_running") as start:
+        rw.wake_for_send(_app(route="default"), "x", {"a": 1}, lambda options: sent.append(options))
+        rw.wake_for_send(_app(broker="memory://"), "long_shot.segments", {}, lambda options: sent.append(options))
+    start.assert_not_called()
+    assert sent == [{"a": 1}, {}]
+
+
+def test_a_dead_worker_with_queued_work_is_started_again(tmp_path):
+    started = []
+    with patch.object(rw, "running_pid", return_value=None), \
+         patch.object(rw, "_queue_length", side_effect=lambda app, queue: 2 if queue == "render" else 0), \
+         patch.object(rw, "ensure_running", side_effect=lambda root, spec: started.append(spec.queue)):
+        assert rw.wake_waiting(MagicMock(), tmp_path) == ["render"]
+    assert started == ["render"]
+
+
+def test_the_launch_lock_is_reentrant_within_a_thread(tmp_path):
+    with rw._launch_lock(tmp_path, rw.RENDER):
+        with rw._launch_lock(tmp_path, rw.RENDER):
+            pass
+
+
+def test_start_scripts_do_not_count_the_render_worker():
+    for script in ("start_celery.sh", "start.sh"):
+        assert "--queues=render*) continue" in (REPO / script).read_text(), script
+
+
+def test_the_render_log_is_served_by_read_logs():
+    from backend.tools import workstation_tools as wt
+
+    assert wt._LOG_WRITERS[rw.RENDER.log_name] == "backend/services/research_worker.py"

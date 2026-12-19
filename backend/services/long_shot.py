@@ -1212,6 +1212,19 @@ def mark_running(project_id: str, stage: str, task_id: Optional[str] = None) -> 
     return p
 
 
+def claimed_by(project_id: str, task_id: Optional[str]) -> bool:
+    """Whether the task ``task_id`` still holds the take: it is running under
+    the claim start_stage recorded for that task. A task run without an id
+    (called directly, not through Celery) is not checked."""
+    if not task_id:
+        return True
+    try:
+        p = load(project_id)
+    except LongShotError:
+        return False
+    return p.get("status") == "running" and p.get("task_id") == task_id
+
+
 def start_stage(project_id: str, stage: str, task: str, *args) -> str:
     """Claim ``stage`` and queue its Celery task; returns the task id. The id
     is chosen here so the claim records it before a worker can start."""

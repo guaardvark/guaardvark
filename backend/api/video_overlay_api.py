@@ -281,7 +281,6 @@ def render_timeline_endpoint():
         celery.send_task(
             task_name,
             args=(payload, str(output_path), job_id),
-            queue="default",
         )
     except TaskNotStarted as e:
         mark_progress_not_started(job_id, e)

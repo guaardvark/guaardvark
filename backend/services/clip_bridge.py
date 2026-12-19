@@ -522,6 +522,18 @@ def default_prompt(first: str, last: str) -> str:
     return "One continuous shot with smooth, steady motion from the first picture to the last."
 
 
+def claimed_by(bridge_id: str, task_id: Optional[str]) -> bool:
+    """Whether the task ``task_id`` still holds the bridge's run (``start``
+    recorded it). A task run without an id is not checked."""
+    if not task_id:
+        return True
+    try:
+        b = load(bridge_id)
+    except BridgeError:
+        return False
+    return b.get("status") == "running" and b.get("task_id") == task_id
+
+
 def run(bridge_id: str) -> Dict[str, Any]:
     """Render the bridge and the joined video. Called by the worker that
     holds the run ``start`` recorded."""

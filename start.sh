@@ -3406,11 +3406,13 @@ vader_step 10 "Starting enhanced Celery workers..."
 if [ -f "$SCRIPT_DIR/start_celery.sh" ]; then
     _vader_run "$LOGS_DIR/celery.log" -- bash "$SCRIPT_DIR/start_celery.sh" || true
     # Only workers whose cwd is this checkout count — another install on the
-    # same machine must neither satisfy this check nor lend its PID. Nor does
-    # the research worker, which autoresearch starts and stops on its own.
+    # same machine must neither satisfy this check nor lend its PID. Nor do
+    # the research and render workers, which start and stop on their own.
     CELERY_PID=""
     for _pid in $(pgrep -f "celery -A backend.celery_app.celery worker" 2>/dev/null); do
-        ps -p "$_pid" -o args= 2>/dev/null | grep -q -- "--queues=research" && continue
+        case "$(ps -p "$_pid" -o args= 2>/dev/null)" in
+            *--queues=research*|*--queues=render*) continue ;;
+        esac
         _ours "$_pid" cwd && { CELERY_PID="$_pid"; break; }
     done
     if [ -n "$CELERY_PID" ]; then

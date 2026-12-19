@@ -29,14 +29,16 @@ own_celery_pids() {  # $1 = worker | beat
   done
 }
 
-# The research worker (backend/services/research_worker.py) is started by the
-# backend when an autoresearch run is queued and stops itself once idle. It is
-# not one of the workers this script starts, so it never counts as "already
-# running" here: that would skip starting main and training.
+# The research and render workers (backend/services/research_worker.py) are
+# started on demand, when an autoresearch run or a long render is queued, and
+# stop themselves once idle. They are not workers this script starts, so they
+# never count as "already running" here: that would skip starting main and training.
 own_started_worker_pids() {
   local pid
   for pid in $(own_celery_pids worker); do
-    ps -p "$pid" -o args= 2>/dev/null | grep -q -- "--queues=research" && continue
+    case "$(ps -p "$pid" -o args= 2>/dev/null)" in
+      *--queues=research*|*--queues=render*) continue ;;
+    esac
     echo "$pid"
   done
 }
@@ -247,14 +249,14 @@ fi
 
 vader_info "Starting workers..."
 
-# SINGLE-GPU INVARIANT: all GPU-bearing queues live on ONE worker so the in-process
-# JobOperationGate (a 1-slot mutex that can't arbitrate across worker PIDs) is authoritative.
-# Previously `generation`/`default` (video renders) ran on main while `training_gpu` (LoRA)
-# ran on the training worker — two separate PIDs could each launch a GPU task and OOM the
-# 16GB card. training_gpu now rides on main. The training worker's `training` queue takes the
-# CPU pipeline steps and the LLM fine-tunes, whose trainer runs as a subprocess holding the
-# cross-process GPU lease (backend/services/training_runner.py), so it waits for main's GPU work.
-# main's max-memory-per-child bumped to 4GB since it now carries the heavy GPU/LoRA work.
+# GPU sharing between processes: the in-process JobOperationGate cannot see other PIDs, so
+# GPU work that can run beside work in another process (the backend's image and video jobs,
+# the render worker's long renders and trainings, the training worker's fine-tunes, whose
+# trainer subprocess is backend/services/training_runner.py) takes gpu_session's
+# cross-process lease (gpu_resource_coordinator) and waits its turn. Long renders run on the
+# on-demand render worker (backend/services/research_worker.py), not here, so main stays
+# free for the scheduler, health ping, indexing and outreach. training_gpu still rides on
+# main; main's max-memory-per-child is 4GB for what GPU work it still carries.
 start_worker "main" "health,default,indexing,generation,training_gpu" 1 4096000
 
 start_worker "training" "training" 1 4096000
@@ -277,7 +279,7 @@ else
   own_started_worker_pids | while read pid; do
     vader_detail "PID $pid: $(ps -p $pid -o command= | cut -c1-100)"
   done
-  vader_detail "Autoresearch runs start their own worker (queue: research) and stop it when done"
+  vader_detail "Autoresearch runs and long renders start their own workers (queues: research, render) and stop them when done"
   
   vader_info "Log files:"
   for logfile in "$LOGS_DIR"/celery_*.log; do

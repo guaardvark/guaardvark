@@ -179,8 +179,8 @@ services:
       ollama:
         condition: service_started
     # The API, the two Celery workers start_celery.sh runs natively with the
-    # same queues, and beat for the scheduled jobs. An autoresearch run's worker (queue research) is started in
-    # this container on demand by backend/services/research_worker.py.
+    # same queues, and beat for the scheduled jobs. The workers for autoresearch runs (queue research) and
+    # long renders (queue render) are started in this container on demand by backend/services/research_worker.py.
     command: >
       sh -c "
         cd /app &&

@@ -10,6 +10,7 @@ from backend.celery_dispatch import (
 )
 from backend.services import research_worker
 from backend.services.research_worker import QUEUE as RESEARCH_QUEUE
+from backend.services.research_worker import RENDER as RENDER_WORKER
 
 # Under memory pressure the kernel must kill THIS worker, never the desktop
 # (2026-08-04 client box lockups). Early, before any heavy allocation.
@@ -113,19 +114,35 @@ def create_celery_app():
             'training.import_ollama': {'queue': 'training'},
             'training.full_pipeline': {'queue': 'training'},
             'training.*': {'queue': 'training'},
+            # Long renders and trainings run on the render worker, started on
+            # demand (backend/services/research_worker.py), so the main worker
+            # keeps the scheduler, health ping, indexing and outreach going while
+            # one runs. Exact names win over the globs below; the short stages
+            # of the same pipelines (a Long Take's plan, Film Crew's writing,
+            # reading a Cast subject's photos) stay on main.
+            'long_shot.keyframes': {'queue': RENDER_WORKER.queue},
+            'long_shot.segments': {'queue': RENDER_WORKER.queue},
+            'long_shot.join': {'queue': RENDER_WORKER.queue},
+            'long_shot.make': {'queue': RENDER_WORKER.queue},
+            'long_shot.bridge': {'queue': RENDER_WORKER.queue},
+            'lora_trainer.train_lora': {'queue': RENDER_WORKER.queue},
+            'production.run_storyboard_artist': {'queue': RENDER_WORKER.queue},
+            'production.run_editor': {'queue': RENDER_WORKER.queue},
+            'production.regen_storyboard_shot': {'queue': RENDER_WORKER.queue},
+            'character.generate_samples': {'queue': RENDER_WORKER.queue},
+            'character.regen_sample': {'queue': RENDER_WORKER.queue},
             'maintenance.daily_backup': {'queue': 'default'},
             'backend.celery_tasks_isolated.*': {'queue': 'default'},
             'backend.tasks.*': {'queue': 'default'},
             'social_outreach.*': {'queue': 'default'},
             'memory.*': {'queue': 'default'},
-            # Custom-named like production.* — explicit route so the per-clip
-            # tail-call dispatch can't fall to the unconsumed 'celery' queue.
-            'music_video.*': {'queue': 'default'},
+            # Custom-named, so routed explicitly: the per-clip tail-call dispatch
+            # must not fall to the unconsumed 'celery' queue.
+            'music_video.*': {'queue': RENDER_WORKER.queue},
             'video_style.*': {'queue': 'default'},
             'long_shot.*': {'queue': 'default'},
-            # video_render_tasks.* were dispatched to an unconsumed 'renders' queue;
-            # route explicitly so send_task(..., queue=...) overrides still land on main.
-            'video_render_tasks.*': {'queue': 'default'},
+            # Editor timeline renders (ffmpeg or MLT), started from the Video Editor.
+            'video_render_tasks.*': {'queue': RENDER_WORKER.queue},
             # google_indexing.* tasks use custom names (not backend.tasks.*), so
             # they need their own route — without it the on-demand
             # google_indexing.submit_batch_for_site dispatched via .delay() falls
@@ -604,7 +621,8 @@ def create_celery_app():
         logger.info("RAG Autoresearch Celery tasks registered successfully")
     except ImportError as e:
         logger.warning(f"Could not import autoresearch tasks: {e}")
-    # Idle exit and CPU priority of the research worker; nothing in any other process.
+    # The check that restarts an on-demand worker with queued work, and inside
+    # the research or render worker its idle exit and CPU priority.
     research_worker.install(celery_app)
 
     try:
