@@ -69,7 +69,16 @@ def describe(tool: BaseTool, p: Dict[str, Any]) -> str:
         lines.append(f"Motion: {long_shot._take_motion(plan)}")
         if plan.get("look"):
             lines.append(f"Look: {plan['look']}")
-        lines += [f"Note: {note}" for note in plan.get("notes") or []]
+        lines += [f"Note: {note}" for note in long_shot.plan_notes(plan)]
+        if plan.get("move") == "follow":
+            lines.append("Follow sources: " + " → ".join(k["source"] for k in plan["keyframes"]))
+            if plan.get("subject"):
+                lines.append(f"Character: {plan['subject']}")
+        for seg in plan.get("segments", []):
+            if any(field in seg for field in ("frames", "direction", "ease")):
+                frames = seg.get("frames", layout["frames_per_segment"] - 1)
+                lines.append(f"Stretch {seg['index'] + 1}: {frames / layout['fps']:g} s, "
+                             f"{seg.get('direction', plan.get('move'))}, easing {seg.get('ease', 'linear')}")
         lines.append("Keyframes:")
         lines += [f"  {k.get('t', 0):g} s [{k.get('status')}] {k.get('frame', '')}" for k in plan.get("keyframes") or []]
         waiting = [k for k in plan["keyframes"] if k.get("status") != "done" or not k.get("path")]
@@ -81,10 +90,15 @@ def describe(tool: BaseTool, p: Dict[str, Any]) -> str:
                 estimate = long_shot.render_estimate(p["settings"], int(layout.get("total_frames") or 0))
                 lines.append(f"Next: long_take_step(take_id=\"{p['id']}\", action=\"render\") renders the take. "
                              + _estimate_line(estimate))
+    if p.get("versions"):
+        lines.append(f"Saved render versions: {len(p['versions'])}")
     if p.get("final_path"):
         rel = long_shot.Path(p["final_path"]).resolve().relative_to(long_shot.project_dir(p["id"]).resolve())
         stale = " (rendered before the plan last changed)" if p.get("final_stale") else ""
         lines.append(f"Video{stale}: {_link(tool, f'/api/long-shot/{pid}/file/{rel.as_posix()}')}")
+        for row in ((p.get("seams") or {}).get("extended") or {}).get("rows", []):
+            if row.get("flags"):
+                lines.append(f"Review frame {row['frame']}: {', '.join(row['flags'])}")
         jumps = [j for j in (p.get("seams") or {}).get("hardest_jumps") or [] if j.get("flagged")]
         if jumps:
             lines.append("Hardest jumps, at frame: " + ", ".join(f"{j['frame']} ({j['ratio']}x)" for j in jumps))

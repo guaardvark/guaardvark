@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom";
 // frontend/src/pages/VideoEditorPage.jsx
 //
 // Bin-driven Video Editor — drop B-roll into the Bin, pick a song, hit Plan,
@@ -510,6 +511,16 @@ const VideoEditorPage = () => {
     });
     clearPlanResult();
   }, [commitTimeline, clearPlanResult]);
+
+  // Wait for the existing editor project before adding a local Long Take copy.
+  const incoming = useLocation().state?.longTakeClip;
+  const imported = useRef(null);
+  useEffect(() => {
+    if (!currentProjectId || !incoming?.id || imported.current === incoming.id) return;
+    imported.current = incoming.id;
+    handleBinAdd({ clipId: "doc" + incoming.id, documentId: incoming.id, filename: incoming.filename,
+      kind: "video", keptRanges: null, durationSeconds: null });
+  }, [currentProjectId, incoming, handleBinAdd]);
 
   const handleBinAddMany = useCallback((clips) => {
     commitTimeline((prev) => {

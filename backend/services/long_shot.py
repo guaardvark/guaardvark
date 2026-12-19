@@ -47,6 +47,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from backend.services import long_take_history as history, long_take_timeline as timeline
+
 logger = logging.getLogger(__name__)
 
 SEGMENT_MODEL = "wan22-14b-i2v"
@@ -372,12 +374,12 @@ Answer with JSON only:
 
 def _choreographer_user(brief: str, layout: Dict[str, Any], style: Optional[str],
                         start_caption: Optional[str], end_caption: Optional[str] = None) -> str:
-    times = [round(i * layout["segment_s"], 2) for i in range(layout["keyframes"])]
+    times = layout.get("keyframe_times") or [round(i * layout["segment_s"], 2) for i in range(layout["keyframes"])]
     lines = [
         f"Brief: {brief.strip()}",
         f"Length: {layout['total_s']} seconds, one continuous shot.",
         f"Keyframes: exactly {layout['keyframes']}, at t = {', '.join(str(t) for t in times)} seconds.",
-        f"Segments: exactly {layout['segments']}, each {layout['segment_s']} seconds, keyframe i to keyframe i+1.",
+        f"Segments: exactly {layout['segments']}, from keyframe i to keyframe i+1 at the listed times.",
     ]
     if style:
         lines.append(f"Look the person asked for: {style.strip()}")
@@ -574,7 +576,7 @@ def choreograph(brief: str, layout: Dict[str, Any], *, style: Optional[str] = No
         for seg, turned in zip(data["segments"], turns):
             if turned and isinstance(seg, dict):
                 seg["turn"] = True
-    times = [round(i * layout["segment_s"], 2) for i in range(layout["keyframes"])]
+    times = layout.get("keyframe_times") or [round(i * layout["segment_s"], 2) for i in range(layout["keyframes"])]
     turned_to = place_turn(chat_model, data) if any(turns) else None
     move = str(data.get("move") or "other").strip().lower()
     move = move if move in MOVES else "other"
@@ -1171,6 +1173,12 @@ def current(project_id: str) -> Dict[str, Any]:
 def _begin(project: Dict[str, Any], stage: str, task_id: Optional[str] = None) -> None:
     if project.get("status") == "running":
         raise LongShotError(f"the {project['stage']} stage is still running")
+    if project.get("plan"):
+        history.remember_render(project, project["updated_at"])
+        if stage in ("plan", "keyframes"):
+            history.record(project)
+        else:
+            project["redo"] = []
     project.update(status="running", stage=stage, stage_started_at=time.time(), error=None, task_id=task_id)
     save(project)
 
@@ -1187,6 +1195,8 @@ def _end(project: Dict[str, Any], *, error: Optional[str] = None, status: Option
     project["status"] = "failed" if error else (status or "ready")
     project["error"] = error
     project["stage_started_at"] = None
+    if not error and status == "done":
+        history.remember_render(project, _now())
     save(project)
     return True
 
@@ -1319,21 +1329,15 @@ def _run_plan(p: Dict[str, Any]) -> Dict[str, Any]:
                 notes.append(f"The supplied closing picture is not built from the keyframe before it: a "
                              f"{plan['move'].replace('_', ' ')} is built forward from its opening, so the last "
                              "stretch may not join it cleanly.")
-        if not KEYFRAME_BUILDERS.get(plan["move"]):
-            if any(k["source"] == "edit" for k in plan["keyframes"]):
-                fill_edit_changes(plan)
-                notes.append("Each keyframe after the first is an edit of the one before it, so the subject stays "
-                             "the same. An edit changes one thing; read each keyframe's change before rendering.")
-            elif plan["move"] == "follow" and _chain(p) == "auto":
-                notes.append("A follow keeps its character the same by editing each keyframe from the one before, "
-                             "which needs MOSS-Image Edit. It is not installed, so each keyframe is drawn on its "
-                             "own and the character may differ between them; install it under Models.")
-            else:
-                notes.append(f"A {plan['move'].replace('_', ' ')} has no keyframe builder yet: each keyframe is "
-                             "rendered on its own, so the world and the subject may differ between them. Editing "
-                             "each keyframe from the one before keeps them the same.")
+        if any(k["source"] == "edit" for k in plan["keyframes"]):
+            fill_edit_changes(plan)
         plan["notes"] = notes
         plan["motion"] = _take_motion(plan)
+        if old and timeline.custom(old):
+            for prev, new in zip(old["segments"], plan["segments"]):
+                if "frames" in prev:
+                    new["frames"] = prev["frames"]
+            timeline.apply_time({**p, "plan": plan})
         p["plan"] = plan
         p["title"] = plan.get("title") or p["brief"][:60]
         _out_of_date(p)
@@ -1358,6 +1362,8 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
     p = current(project_id)
     if p.get("status") == "running":
         raise LongShotError(f"the {p.get('stage')} stage is running")
+    history.remember_render(p, p["updated_at"])
+    history.record(p)
     if isinstance(patch.get("brief"), str) and patch["brief"].strip():
         p["brief"] = patch["brief"].strip()
     plan = p.get("plan") or {}
@@ -1422,6 +1428,10 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
         if chain_asked:
             p["settings"]["keyframe_chain"] = chain_asked
         plan["move"] = move_asked or old_move
+        if old_move != plan["move"]:
+            for seg in plan["segments"]:
+                seg.pop("direction", None)
+                seg.pop("ease", None)
         sources = keyframe_sources(plan["move"], len(plan["keyframes"]), resolve_chain(_chain(p), plan["move"]))
         for i, k in enumerate(plan["keyframes"]):
             if k["source"] == "file":
@@ -1434,6 +1444,19 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
                 stale_kf.add(i)
         if plan["move"] != old_move:
             stale_seg.update(range(len(plan["segments"])))
+    if "follow_subject" in patch:
+        subject = patch["follow_subject"]
+        if plan["move"] != "follow" or not isinstance(subject, str) or not 1 <= len(subject.strip()) <= 200:
+            raise LongShotError("Describe the Follow character in 1 to 200 characters")
+        subject = " ".join(subject.split())
+        if subject != plan.get("subject"):
+            plan["subject"] = subject
+            for i, key in enumerate(plan["keyframes"]):
+                if key["source"] == "edit":
+                    stale_kf.add(i)
+                    key.pop("edit_check", None)
+                    if key["status"] == "done":
+                        key["status"] = "stale"
     if "nest_zoom" in asked or "nest_anchor" in asked:
         zoom = _nest_zoom(asked["nest_zoom"]) if "nest_zoom" in asked else p["settings"].get("nest_zoom")
         anchor = _nest_anchor(asked["nest_anchor"]) if "nest_anchor" in asked else p["settings"].get("nest_anchor")
@@ -1492,9 +1515,12 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
             # An edit's change and a track's background are written from the
             # frame text; a new text gets new ones unless a change is given.
             k.pop("change", None)
+            k.pop("change_kind", None)
+            k.pop("manual_change", None)
             k.pop("background", None)
         if isinstance(row.get("change"), str):
             k["change"] = row["change"].strip() or None
+            k["manual_change"] = bool(k["change"])
             if row.get("change_kind") in EDIT_KINDS:
                 k["change_kind"] = row["change_kind"]
         if row.get("source") in ("nest", "render", "file", "edit"):
@@ -1509,14 +1535,22 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
                 raise LongShotError(f"keyframe {i}: file not found")
             # Named by time, not only by slot: keyframes move between slots.
             dst = (project_dir(p["id"]) / "keyframes"
-                   / f"k{i:02d}_file_{time.time_ns() // 1_000_000}{src.suffix.lower() or '.png'}")
+                   / f"k{i:02d}_file_{time.time_ns()}{src.suffix.lower() or '.png'}")
             shutil.copyfile(src, dst)
             k.update(source="file", path=str(dst))
+        if k["source"] != "nest":
+            leg = i if plan.get("move") == "push_in" else i - 1
+            if 0 <= leg < len(plan["segments"]):
+                plan["segments"][leg].pop("direction", None)
+                plan["segments"][leg].pop("ease", None)
         if k["source"] == "file" and k.get("path"):
             k["status"] = "done"
         else:
             k.update(status="pending", error=None)
+        k.pop("edit_check", None)
         stale_kf.add(i)
+        if i + 1 < len(plan["keyframes"]) and ("frame" in row or row.get("path")):
+            _forget_transition(plan["keyframes"][i + 1])
     for row in patch.get("segments") or []:
         i = int(row.get("index", -1))
         if not 0 <= i < len(plan["segments"]):
@@ -1528,12 +1562,21 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
             if turn != plan["segments"][i].get("turn"):
                 plan["segments"][i]["turn"] = turn
                 stale_seg.add(i)
+        if any(field in row for field in ("frames", "direction", "ease")):
+            timeline.edit(p, row, stale_kf, stale_seg)
         if "seed" in row:
             plan["segments"][i]["seed"] = int(row["seed"]) if row["seed"] not in (None, "") else None
         # A single pass reads the take's motion text; a stretch note reaches the
         # render only where that text is still made from the notes.
         if not _one_prompt(p["settings"]) or not plan.get("motion") or "seed" in row:
             stale_seg.add(i)
+    if timeline.custom(plan) or "keyframe_times" in p["layout"]:
+        if not _one_prompt(p["settings"]):
+            raise LongShotError("Camera timing requires a single prompt")
+        timeline.apply_time(p)
+        for seg in plan["segments"]:
+            if seg.get("turn") and (seg.get("direction") or seg.get("ease")):
+                raise LongShotError("Remove the direction or easing override before adding a turn")
     # A nested keyframe is built from its neighbour, so it changes when that one does.
     changed = True
     while changed:
@@ -1577,6 +1620,7 @@ def _drop_picture(p: Dict[str, Any], path: Optional[str]) -> bool:
     used = {k.get("path") for k in p["plan"]["keyframes"]} | {p.get("start_image"), p.get("end_image")}
     if any(u and Path(u).resolve() == target for u in used):
         return False
+    history.preserve_picture(p, target, base)
     target.unlink()
     return True
 
@@ -1603,6 +1647,8 @@ def edit_keyframes(project_id: str, *, order: Optional[List[int]] = None, insert
     plan = p.get("plan") or {}
     if not plan:
         raise LongShotError("plan the shot first")
+    history.remember_render(p, p["updated_at"])
+    history.record(p)
     old_kf, old_seg = plan["keyframes"], plan["segments"]
     n = len(old_kf)
     model = p["settings"].get("segment_model") or SEGMENT_MODEL
@@ -1642,7 +1688,7 @@ def edit_keyframes(project_id: str, *, order: Optional[List[int]] = None, insert
     layout = layout_for_segments(len(row) - 1, model)
 
     old_neighbour = {j: _nest_neighbour(plan, j) for j in range(n)}
-    chain_edit = resolve_chain(_chain(p), plan.get("move") or "other") == "edit"
+    chain_edit = effective_chain(p) == "edit"
     keyframes = []
     for j in row:
         if j is not None:
@@ -1653,7 +1699,7 @@ def edit_keyframes(project_id: str, *, order: Optional[List[int]] = None, insert
         if picture:
             src = Path(picture)
             dst = (project_dir(project_id) / "keyframes"
-                   / f"k_file_{time.time_ns() // 1_000_000}{src.suffix.lower() or '.png'}")
+                   / f"k_file_{time.time_ns()}{src.suffix.lower() or '.png'}")
             shutil.copyfile(src, dst)
             k.update(source="file", path=str(dst), status="done")
         keyframes.append(k)
@@ -1692,12 +1738,14 @@ def edit_keyframes(project_id: str, *, order: Optional[List[int]] = None, insert
             stale.add(pos)
         elif k["source"] == "edit":
             if pos == 0:
+                _forget_transition(k)
                 # The first keyframe has nothing to be edited from: its
                 # picture stands on its own.
                 k["source"] = "render"
                 if k["status"] == "stale" and k.get("path"):
                     k["status"] = "done"
             elif row[pos - 1] is None or row[pos - 1] != j - 1:
+                _forget_transition(k)
                 stale.add(pos)
         elif k["source"] == "nest":
             if neighbour is None:
@@ -1723,13 +1771,15 @@ def edit_keyframes(project_id: str, *, order: Optional[List[int]] = None, insert
             if 0 <= i < len(segments) and segments[i]["status"] == "done":
                 segments[i]["status"] = "stale"
 
+    p["layout"] = layout
+    p["duration_s"] = round(layout["segments"] * layout["segment_s"], 3)
+    if timeline.custom(plan):
+        timeline.apply_time(p)
     if removed is not None:
         for key in ("start_image", "end_image"):
             if p.get(key) and p[key] == removed.get("path"):
                 p[key] = None
         _drop_picture(p, removed.get("path"))
-    p["layout"] = layout
-    p["duration_s"] = round(layout["segments"] * layout["segment_s"], 3)
     _out_of_date(p)
     return save(p)
 
@@ -2017,6 +2067,23 @@ def _chain(p: Dict[str, Any]) -> str:
     return (p.get("settings") or {}).get("keyframe_chain") or "draw"
 
 
+def effective_chain(project: Dict[str, Any]) -> str:
+    """The actual recipe survives changes in what models are installed."""
+    plan = project.get("plan") or {}
+    sources = {k["source"] for k in plan.get("keyframes", [])[1:]} & {"render", "edit"}
+    if len(sources) == 1:
+        return "edit" if "edit" in sources else "draw"
+    return resolve_chain(_chain(project), plan.get("move") or "other")
+
+
+def plan_notes(plan: Dict[str, Any]) -> List[str]:
+    """Older projects stored chain advice that went stale on edit or restore."""
+    return [note for note in plan.get("notes") or [] if not (
+        note.startswith(("Each keyframe after the first is an edit of the one before it,",
+                         "A follow keeps its character the same by editing each keyframe"))
+        or "has no keyframe builder yet: each keyframe is rendered on its own" in note)]
+
+
 def _built_from(plan: Dict[str, Any], i: int) -> Optional[int]:
     """The keyframe keyframe ``i`` is made from (nested, edited or held), or None."""
     source = plan["keyframes"][i].get("source")
@@ -2056,6 +2123,27 @@ cartoon duck with a red scarf'; empty when the shot has none",
             "change": "one or two sentences: the change, for the editor"}]}"""
 
 
+FOLLOW_EDITS = """
+This is a follow shot. Maintain a single recognizable character as the camera travels with them.
+Describe permanent appearance, proportions, clothing and distinctive details in subject. Omit the room,
+position and action. Respect an existing subject description and any hand-written changes.
+For each requested transition use the actual previous picture description. When the character enters
+a new place, prioritize replacing the surroundings over changing the pose. When staying in one place,
+advance the action with one visible change. A jump onto furniture or a step up is a pose change.
+Do not ask the still editor to move the camera. Use the motion and times only to understand the action.
+"""
+
+
+def _forget_transition(key):
+    """A generated instruction describes one specific pair, not just its destination."""
+    if key.get("source") != "edit":
+        return
+    key.pop("edit_check", None)
+    if not key.get("manual_change"):
+        key.pop("change", None)
+        key.pop("change_kind", None)
+
+
 def fill_edit_changes(plan: Dict[str, Any], model: Optional[str] = None) -> Dict[str, Any]:
     """Write the change of every edited keyframe that has none, and the
     subject the edits keep, with the chat model. A keyframe the answer leaves
@@ -2065,11 +2153,17 @@ def fill_edit_changes(plan: Dict[str, Any], model: Optional[str] = None) -> Dict
         return plan
     from backend.services.music_video_director import _director_candidates
     chat_model = _director_candidates(model)[0]
-    user = json.dumps({"look": plan.get("look") or "", "camera": plan.get("camera") or "",
-                       "keyframes": [{"keyframe": k["index"], "frame": k["frame"]} for k in plan["keyframes"]]},
-                      indent=1)
+    context = {"look": plan.get("look") or "", "camera": plan.get("camera") or "",
+               "keyframes": [{"keyframe": k["index"], "frame": k["frame"]} for k in plan["keyframes"]]}
+    system = EDIT_CHANGES_SYSTEM
+    if plan.get("move") == "follow":
+        system += FOLLOW_EDITS
+        context.update(subject=plan.get("subject", ""), motion=_take_motion(plan),
+                       requested=[k["index"] for k in todo])
+        for row, key in zip(context["keyframes"], plan["keyframes"]):
+            row.update(seconds=key.get("t"), source=key["source"], change=key.get("change"))
     try:
-        data = json.loads(_chat_json(chat_model, EDIT_CHANGES_SYSTEM, user))
+        data = json.loads(_chat_json(chat_model, system, json.dumps(context, indent=1)))
     except (ValueError, LongShotError) as e:
         logger.info("long shot: edit changes not written by %s: %s", chat_model, e)
         data = {}
@@ -2114,6 +2208,26 @@ def edit_instruction(subject: str, change: str, kind: str, look: str) -> str:
     return keep + " ".join((change or "").split()).rstrip() + style
 
 
+def keyframe_instruction(plan: Dict[str, Any], key: Dict[str, Any]) -> str:
+    """The same instruction for Studio review and for the actual image editor."""
+    subject = plan.get("subject") or ""
+    change = key.get("change") or key["frame"]
+    kind = key.get("change_kind") or "other"
+    look = plan.get("look") or ""
+    if plan.get("move") != "follow":
+        return edit_instruction(subject, change, kind, look)
+    # A pose change may move the character vertically or across the picture.
+    # Requiring the previous screen position would contradict a step or jump.
+    keep = f"Keep the identity, proportions and distinctive details of {subject or 'the main character'}. "
+    if kind == "place":
+        keep += "Keep the character’s pose, size and position in the frame. Replace only the surroundings. "
+    elif kind == "pose":
+        keep += "Keep the surroundings and camera angle unchanged. Allow the character to move into the new pose. "
+    elif kind in ("expression", "object"):
+        keep += "Keep the surroundings, framing and body position unchanged. "
+    return edit_instruction("", keep + change, kind, look)
+
+
 def picture_difference(a: str, b: str, width: int = 128) -> float:
     """Mean gray difference (0-255) between two pictures, both scaled to ``width``."""
     from PIL import Image, ImageChops, ImageStat
@@ -2153,8 +2267,7 @@ def _edit_still(p: Dict[str, Any], src_path: str, k: Dict[str, Any], plan: Dict[
         raise LongShotError("edited keyframes are made by MOSS-Image Edit, which is not installed. Install it "
                             "under Models, or set the take to draw each keyframe.")
     kind = k.get("change_kind") or "other"
-    instruction = edit_instruction(plan.get("subject") or "", k.get("change") or k["frame"], kind,
-                                   plan.get("look") or "")
+    instruction = keyframe_instruction(plan, k)
     size = Image.open(src_path).size
     tries = EDIT_TRIES if kind == "place" else 1
     best = None
@@ -2233,7 +2346,7 @@ def _run_keyframes(p: Dict[str, Any], only: Optional[List[int]]) -> Dict[str, An
             k.update(status="running", error=None)
             _checkpoint(p)
             _set_phase(project_id, f"keyframe {i}")
-            out = str(kdir / f"k{i:02d}_{int(time.time())}.png")
+            out = str(kdir / f"k{i:02d}_{time.time_ns()}.png")
             seed = int(p["settings"]["seed"]) + 1000 + i
             started = time.time()
             try:
@@ -2248,7 +2361,9 @@ def _run_keyframes(p: Dict[str, Any], only: Optional[List[int]]) -> Dict[str, An
                     elif k["source"] == "hold":
                         path = shutil.copyfile(src["path"], out)
                     else:
-                        path = _nest_still(p, src["path"], _built_prompt(plan, k), out, seed)
+                        direction = plan["segments"][min(i, j)].get("direction", plan["move"])
+                        context = {**p, "plan": {**plan, "move": direction}}
+                        path = _nest_still(context, src["path"], _built_prompt(plan, k), out, seed)
                 else:
                     path = _render_still(p, _keyframe_prompt(plan, k), out, seed)
                 k.update(path=path, status="done", render_s=round(time.time() - started, 1))
@@ -2256,6 +2371,7 @@ def _run_keyframes(p: Dict[str, Any], only: Optional[List[int]]) -> Dict[str, An
                 k.update(status="failed", error=str(e)[:500])
                 _checkpoint(p)
                 raise
+            _out_of_date(p)
             # Segments touching this keyframe were made from the old picture.
             for j in (i - 1, i):
                 if 0 <= j < len(plan["segments"]) and plan["segments"][j]["status"] == "done":
@@ -2338,7 +2454,7 @@ def _render_clip(*, model: str, prompt: str, frames: int, pinned: List[Dict[str,
     if not result.success or not result.video_path:
         raise LongShotError(result.error or "the render produced no video")
     produced = resolve_generated_video_path(result, out_dir)
-    final = out_dir / f"{label}_{int(time.time())}.mp4"
+    final = out_dir / f"{label}_{time.time_ns()}.mp4"
     shutil.copyfile(produced, final)
     return str(final)
 
@@ -2409,20 +2525,23 @@ def turn_pins(plan: Dict[str, Any], layout: Dict[str, Any]) -> List[Dict[str, An
     """The extra pins every stretch's quick turn needs, frames of the whole take."""
     step = int(layout["frames_per_segment"]) - 1
     out = []
+    offset = 0
     for seg in plan["segments"]:
+        gap = seg.get("frames", step)
+        origin, offset = offset, offset + gap
         if not seg.get("turn"):
             continue
         i = int(seg["index"])
-        start, end = turn_frames(seg["turn"], step, float(layout["fps"]))
-        out += [{"path": plan["keyframes"][i]["path"], "frame": i * step + start},
-                {"path": plan["keyframes"][i + 1]["path"], "frame": i * step + end}]
+        start, end = turn_frames(seg["turn"], gap, float(layout["fps"]))
+        out += [{"path": plan["keyframes"][i]["path"], "frame": origin + start},
+                {"path": plan["keyframes"][i + 1]["path"], "frame": origin + end}]
     return out
 
 
 def render_take(*, keyframes: List[str], prompts: List[str], settings: Dict[str, Any], out_dir: Path,
                 owner: str, frames_per_segment: int, on_segment=None, only: Optional[List[int]] = None,
                 existing: Optional[List[Optional[str]]] = None, on_phase=None, should_stop=None,
-                extra_pins: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+                extra_pins: Optional[List[Dict[str, Any]]] = None, pin_frames=None) -> Dict[str, Any]:
     """Render one continuous take through ``keyframes``, one ``prompts`` entry
     per gap between them. Shared by long-shot projects and the production
     pipelines (Film Crew scenes, music-video sections).
@@ -2451,8 +2570,13 @@ def render_take(*, keyframes: List[str], prompts: List[str], settings: Dict[str,
     seams = [i * step for i in range(1, n)]
 
     if engine == "single_pass":
-        total = n * step + 1
-        pinned = [{"path": k, "frame": i * step} for i, k in enumerate(keyframes)]
+        positions = pin_frames or [i * step for i in range(n + 1)]
+        if len(positions) != len(keyframes) or positions[0] != 0 or any(
+                b <= a or b % 4 for a, b in zip(positions, positions[1:])):
+            raise LongShotError("Invalid keyframe timing")
+        total = positions[-1] + 1
+        seams = positions[1:-1]
+        pinned = [{"path": k, "frame": frame} for k, frame in zip(keyframes, positions)]
         if extra_pins:
             pinned = sorted(pinned + [{**x, "exact": True} for x in extra_pins], key=lambda x: x["frame"])
         shaped = None
@@ -2515,7 +2639,7 @@ def render_take(*, keyframes: List[str], prompts: List[str], settings: Dict[str,
             for j in range(i + 1, n):
                 if j not in only:
                     clips[j] = None
-    out = str(out_dir / f"take_{int(time.time())}.mp4")
+    out = str(out_dir / f"take_{time.time_ns()}.mp4")
     joined = join_clips([c for c in clips if c], out, blend_frames=int(settings.get("blend_frames") or 0),
                         drop_leading=max(1, hand))
     return {"engine": engine, "path": out, "segments": clips, "interpolated": False, "seams": joined["seams"],
@@ -2691,15 +2815,15 @@ def nested_transforms(paths: List[str]) -> Optional[List[Any]]:
     return out if len(signs) == 1 else None
 
 
-def halfway_keyframe(a_path: str, b_path: str, M, dst: str, feather: int = 24) -> str:
+def halfway_keyframe(a_path: str, b_path: str, M, dst: str, feather: int = 24, fraction: float = 0.5) -> str:
     """The view halfway along the zoom from keyframe a to keyframe b: the
     enlarged one fills the frame, the shrunk one (sharper) covers its part."""
     import cv2
     import numpy as np
     a, b = cv2.imread(a_path), cv2.imread(b_path)
     h, w = a.shape[:2]
-    Ma = _sim_power(M, 0.5)
-    Mb = cv2.invertAffineTransform(_sim_power(M, 0.5))
+    Ma = _sim_power(M, fraction)
+    Mb = cv2.invertAffineTransform(_sim_power(M, 1 - fraction))
     wa = cv2.warpAffine(a, Ma, (w, h), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REFLECT)
     wb = cv2.warpAffine(b, Mb, (w, h), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REFLECT)
     grows_a = _sim_parts(M)[0] > 1  # a is enlarged on the way to b
@@ -2988,7 +3112,11 @@ def _run_segments(p: Dict[str, Any], only: Optional[List[int]]) -> Dict[str, Any
         # character stands still while its background slides, and a turn's
         # holds are pinned as given, so neither gets them.
         tracked = KEYFRAME_BUILDERS.get(plan.get("move") or "") == "track_from_first"
-        if single and s.get("even_push", True) and not turns and not tracked:
+        positions = None
+        if single and timeline.custom(plan):
+            keyframes, prompts, positions = timeline.prepare(
+                p, prompts, project_dir(project_id) / "keyframes" / "halfway")
+        elif single and s.get("even_push", True) and not turns and not tracked:
             from backend.services.video_model_registry import model_capabilities
             lt = model_capabilities(s.get("segment_model") or SEGMENT_MODEL).get("long_take") or {}
             halfway = project_dir(project_id) / "keyframes" / "halfway"
@@ -3017,7 +3145,7 @@ def _run_segments(p: Dict[str, Any], only: Optional[List[int]]) -> Dict[str, Any
             owner=project_id, frames_per_segment=fps_seg, on_segment=None if dense else on_segment,
             only=None if dense else only, existing=None if dense else [seg.get("path") for seg in plan["segments"]],
             on_phase=lambda phase: _set_phase(project_id, phase), should_stop=lambda: not _owns(p),
-            extra_pins=turns or None,
+            extra_pins=turns or None, pin_frames=positions,
         )
         if take["segments"] is None:
             for seg in plan["segments"]:
@@ -3046,7 +3174,7 @@ def _run_segments(p: Dict[str, Any], only: Optional[List[int]]) -> Dict[str, Any
         p["final_stale"] = False
         p["render"] = {"engine": take["engine"], "seconds": round(time.time() - started, 1),
                        "interpolated": take["interpolated"], "seam_frames": take["seams"],
-                       "halfway_pins": dense["added"] if dense else 0, "retime": retime,
+                       "halfway_pins": len(keyframes) - len(plan["keyframes"]), "retime": retime,
                        "prompt": take["prompt"], "speed_profile": s.get("speed_profile")}
         if joins:
             p["render"]["joins"] = joins
@@ -3283,7 +3411,7 @@ def _run_join(p: Dict[str, Any], blend_frames: Optional[int]) -> Dict[str, Any]:
             raise LongShotError(f"segments not ready: {', '.join(str(i) for i in not_ready)}")
         k = int(s.get("blend_frames") or 0) if blend_frames is None else int(blend_frames)
         hand = int(s.get("handoff_frames") or 9) if s.get("engine") == "handoff" else 1
-        out = str(project_dir(project_id) / f"long_shot_{int(time.time())}.mp4")
+        out = str(project_dir(project_id) / f"long_shot_{time.time_ns()}.mp4")
         joined = join_clips([g["path"] for g in segs], out, blend_frames=k, drop_leading=hand)
         p["raw_path"] = out
         sigma = float(s.get("tone_sigma") or 0)

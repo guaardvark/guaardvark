@@ -72,3 +72,9 @@ export const makeLongTakeKeyframes = async (id, only) =>
   (await axios.post(`${BASE}/${id}/keyframes`, only ? { only } : {})).data;
 
 export const renderLongTake = async (id) => (await axios.post(`${BASE}/${id}/segments`, {})).data;
+
+export const changeLongTakeHistory = async (id, action, version) =>
+  (await axios.post(`${BASE}/${id}/history`, { action, version })).data;
+
+export const forkLongTake = async (id, body) =>
+  (await axios.post(`${BASE}/${id}/fork`, body)).data;

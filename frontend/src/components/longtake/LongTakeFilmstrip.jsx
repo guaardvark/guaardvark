@@ -21,7 +21,7 @@ const GAP_WIDTH = 136;
 
 const STATUS_COLOR = { done: "success", stale: "warning", running: "info", failed: "error" };
 
-const seconds = (value) => String(Math.round(Number(value) * 10) / 10);
+const seconds = (value) => String(Math.round(Number(value) * 100) / 100);
 
 const clamp = (lines) => ({
   display: "-webkit-box",
@@ -194,7 +194,7 @@ const LongTakeFilmstrip = ({ keyframes: takeKeyframes, segments: takeSegments, s
                   <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, opacity: 0.7 }}>
                     <Box sx={{ flex: 1, height: "1px", bgcolor: "text.secondary" }} />
                     <Typography variant="caption" sx={{ fontWeight: "bold" }}>
-                      {t("longTake.strip.stretch", { seconds: seconds(segmentSeconds) })}
+                      {t("longTake.strip.stretch", { seconds: seconds((takeKeyframes[i + 1]?.t - takeKeyframes[i]?.t) || segmentSeconds) })}
                     </Typography>
                     <EastIcon sx={{ fontSize: 14 }} />
                   </Box>

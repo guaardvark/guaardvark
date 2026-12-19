@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom";
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { formatUiError } from "../utils/uiError";
 import { dispatchWarning } from "../api/taskQueue";
@@ -49,7 +50,8 @@ const FilmCrewPage = () => {
   // A step the backend saved but could not queue ({dispatched: false,
   // warning}); shown on the production it belongs to.
   const [notice, setNotice] = useState(null);
-  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const draft = useLocation().state?.longTakeDraft;
+  const [createDialogOpen, setCreateDialogOpen] = useState(Boolean(draft));
   const [regenPolling, setRegenPolling] = useState(false);
 
   // Tracks the last requested production id so a slow detail-fetch can't
@@ -315,6 +317,7 @@ const FilmCrewPage = () => {
         )}
 
       <CreateProductionDialog 
+        initialDraft={draft}
         open={createDialogOpen}
         onClose={() => setCreateDialogOpen(false)}
         onCreated={handleCreateProduction}

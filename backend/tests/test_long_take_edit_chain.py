@@ -187,3 +187,63 @@ def test_track_canvas_keeps_the_character_and_paints_where_it_stood(tmp_path, mo
     assert s[100, 315] > 200 and s[100, 160] == 0  # the strip that came into view is painted, the character is not
     assert o[100, 64] > 200  # where the slid copy stood (96 px to the left) is painted
     assert c[100, 64].mean() < 200  # and no longer holds the character's white
+
+
+def test_follow_uses_current_sources_and_discards_legacy_advice(takes, editor):
+    from backend.api.long_shot_api import _view
+    p = _planned("follow", ["file", "edit", "edit"])
+    p["plan"]["notes"] = ["A follow has no keyframe builder yet: each keyframe is rendered on its own.",
+                          "Keep the opening wide."]
+    editor["installed"] = False
+    view = _view(p)
+    assert view["keyframe_chain_effective"] == "edit"
+    assert view["plan"]["notes"] == ["Keep the opening wide."]
+    assert len(p["plan"]["notes"]) == 2
+    assert long_shot.effective_chain(_planned("follow", ["file", "render", "render"])) == "draw"
+
+
+def test_follow_subject_and_pose_controls(takes, editor):
+    p = _planned("follow", ["file", "edit", "edit"])
+    p["plan"]["keyframes"][1].update(change="A tiled kitchen replaces the hall.", change_kind="place")
+    p["plan"]["keyframes"][2].update(change="Step up onto the counter.", change_kind="pose")
+    long_shot.save(p)
+    out = long_shot.update_plan(p["id"], {"follow_subject": "the duck with a red scarf"})
+    plan = out["plan"]
+    first, kitchen, step = plan["keyframes"]
+    assert [first["status"], kitchen["status"], step["status"]] == ["done", "stale", "stale"]
+    assert first["path"] == "/k0.png"
+    assert "position in the frame" in long_shot.keyframe_instruction(plan, kitchen)
+    instruction = long_shot.keyframe_instruction(plan, step)
+    assert "red scarf" in instruction and "Step up onto the counter" in instruction
+    assert "same place in" not in instruction and "same pose" not in instruction
+    with pytest.raises(long_shot.LongShotError):
+        long_shot.update_plan(p["id"], {"follow_subject": " "})
+
+
+def test_follow_insertion_replans_only_generated_transitions(takes, editor):
+    p = _planned("follow", ["file", "edit", "edit"])
+    p["plan"]["keyframes"][1].update(change="Replace the old room.", change_kind="place")
+    p["plan"]["keyframes"][2].update(change="Smile.", change_kind="expression", manual_change=True)
+    long_shot.save(p)
+    out = long_shot.edit_keyframes(p["id"], insert={"at": 1, "frame": "Doorway"})
+    keys = out["plan"]["keyframes"]
+    assert keys[1]["source"] == "edit" and "change" not in keys[2]
+    out = long_shot.edit_keyframes(p["id"], insert={"at": 3, "frame": "Garden"})
+    assert out["plan"]["keyframes"][-1]["change"] == "Smile."
+
+
+def test_follow_planner_receives_actual_times_and_subject(monkeypatch, takes, editor):
+    plan = _planned("follow", ["file", "edit", "edit"])["plan"]
+    plan.update(subject="the duck")
+    plan["keyframes"][1].update(t=3.75, change="Take a step.")
+    def answer(model, system, user):
+        data = json.loads(user)
+        assert "follow shot" in system
+        assert data["requested"] == [2] and data["subject"] == "the duck"
+        assert data["keyframes"][1]["seconds"] == 3.75
+        return json.dumps({"subject": "wrong", "edits": [{"keyframe": 2, "kind": "pose", "change": "Sit."}]})
+
+    monkeypatch.setattr(long_shot, "_chat_json", answer)
+    monkeypatch.setattr("backend.services.music_video_director._director_candidates", lambda m: ["m"])
+    long_shot.fill_edit_changes(plan)
+    assert plan["subject"] == "the duck" and plan["keyframes"][2]["change"] == "Sit."

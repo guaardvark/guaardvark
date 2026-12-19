@@ -7,14 +7,16 @@ GET   /api/long-shot                      recent long shots, the length limits w
                                           whether the Lightning LoRAs are installed, the zoom range, the range of each
                                           join setting, the image models and Cast Library members keyframes can render with
 GET   /api/long-shot/<id>                 the project, with file URLs, its render estimate and the running stage's heartbeat
-PATCH /api/long-shot/<id>/plan            edit brief, motion, camera, look, keyframes[], segments[] (motion, seed,
+PATCH /api/long-shot/<id>/plan            edit brief, motion, camera, look, keyframes[], segments[] (motion, seed, frames, direction, ease,
                                           turn: {start_s, length_s} or null for a quick camera turn),
-                                          move, settings.{speed_profile, keyframe_model, keyframe_chain ("auto" | "draw" | "edit"),
+                                          move, follow_subject, settings.{speed_profile, keyframe_model, keyframe_chain ("auto" | "draw" | "edit"),
                                           subject_ids, nest_zoom, nest_anchor,
                                           shift_step, prompt_schedule, size, and the join settings:
                                           pin_strength, pin_strength_low, pin_soften, pin_grain, detail_sigma,
                                           seam_report, and
                                           window: {length?, overlap?, fuse?, schedule?, freenoise?} or null}
+POST  /api/long-shot/<id>/history         {action: undo, redo, restore or delete, version?: id}
+POST  /api/long-shot/<id>/fork            {mode: range, start, end} or {mode: continue, brief, duration_s}
 POST  /api/long-shot/<id>/stop            stop the running stage and release the take
 DELETE /api/long-shot/<id>                delete the take and its folder
 POST  /api/long-shot/<id>/keyframes/reorder   {order: [i]} current indices in their new order
@@ -88,6 +90,15 @@ def _row_final_url(row: Dict[str, Any]) -> Optional[str]:
 def _view(p: Dict[str, Any]) -> Dict[str, Any]:
     pid = p["id"]
     view = dict(p)
+    view["can_undo"] = bool(view.pop("undo", []))
+    view["can_redo"] = bool(view.pop("redo", []))
+    view["versions"] = [
+        {"id": v["id"], "number": v.get("number"), "created_at": v["created_at"], "url": _url(pid, state["final_path"]),
+         "current": state["final_path"] == p.get("final_path"), "seed": state["settings"].get("seed"),
+         "size": long_shot._canvas_names(state["settings"])[1], "duration_s": state["duration_s"],
+         "seconds": (state.get("render") or {}).get("seconds")}
+        for v in reversed(p.get("versions", [])) for state in [v["state"]]
+    ]
     view["final_url"] = _url(pid, p.get("final_path"))
     view["start_image_url"] = _url(pid, p.get("start_image"))
     view["end_image_url"] = _url(pid, p.get("end_image"))
@@ -104,12 +115,12 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
     plan = p.get("plan")
     if plan:
         plan = dict(plan)
+        plan["notes"] = long_shot.plan_notes(plan)
         plan["motion"] = long_shot._take_motion(p["plan"])
         plan["keyframes"] = [
             {**k, "url": _url(pid, k.get("path")), "can_nest": long_shot._nest_neighbour(p["plan"], i) is not None,
              # What an edited keyframe sends the editor, whole, so it can be read before it renders.
-             "edit_instruction": long_shot.edit_instruction(
-                 plan.get("subject") or "", k["change"], k.get("change_kind") or "other", plan.get("look") or "")
+             "edit_instruction": long_shot.keyframe_instruction(plan, k)
              if k.get("source") == "edit" and k.get("change") else None}
             for i, k in enumerate(plan["keyframes"])
         ]
@@ -117,8 +128,7 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
         view["plan"] = plan
     settings = p.get("settings") or {}
     # How this take's keyframes are made now: "edit" or "draw" (keyframe_chain "auto" resolved for its move).
-    view["keyframe_chain_effective"] = long_shot.resolve_chain(
-        settings.get("keyframe_chain"), (p.get("plan") or {}).get("move") or "other") if p.get("plan") else None
+    view["keyframe_chain_effective"] = long_shot.effective_chain(p) if plan else None
     view["lightning_installed"] = _lightning_installed(settings.get("segment_model"))
     # Set when nested keyframes are painted by another model than the one chosen.
     nests = any(k.get("source") == "nest" for k in (p.get("plan") or {}).get("keyframes") or [])
@@ -237,6 +247,30 @@ def delete(pid):
     except long_shot.LongShotError as e:
         return _error(e, 404 if str(e) == "unknown long shot" else 409)
     return jsonify({"deleted": pid})
+
+
+@bp.post("/<pid>/fork")
+def fork(pid):
+    from backend.services.long_take_timeline import fork as make_draft
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"error": "A draft request is required"}), 400
+    try:
+        return jsonify(_view(make_draft(pid, body))), 201
+    except long_shot.LongShotError as e:
+        return _error(e)
+
+
+@bp.post("/<pid>/history")
+def history(pid):
+    from backend.services.long_take_history import change
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"error": "A history action is required"}), 400
+    try:
+        return jsonify(_view(change(pid, body.get("action"), body.get("version"))))
+    except long_shot.LongShotError as e:
+        return _error(e, 409 if "running" in str(e) else 400)
 
 
 @bp.post("/<pid>/stop")

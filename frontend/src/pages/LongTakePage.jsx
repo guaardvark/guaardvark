@@ -40,6 +40,10 @@ import { CardWorkspace } from "../components/board";
 import EntityContextMenu from "../components/common/EntityContextMenu";
 import ConfirmPopover from "../components/common/ConfirmPopover";
 import MediaPickerDialog from "../components/common/MediaPickerDialog";
+import CameraPreview from "../components/longtake/CameraPreview";
+import FollowBuilder from "../components/longtake/FollowBuilder";
+import ForkTake from "../components/longtake/ForkTake";
+import RenderReview from "../components/longtake/RenderReview";
 import LongTakeFilmstrip from "../components/longtake/LongTakeFilmstrip";
 import LongTakeJoinSettings from "../components/longtake/LongTakeJoinSettings";
 import { orderAfterMove } from "../components/longtake/keyframeOrder";
@@ -47,9 +51,11 @@ import VideoLoraPanel, { loraChoicePayload, offeredFor, useVideoModelRows } from
 import ImageLoraPanel, { imageLoraPayload, useImageLoraRows, useKeyframeLoraFamilies } from "../components/images/ImageLoraPanel";
 import useContextMenu from "../hooks/useContextMenu";
 import {
+  changeLongTakeHistory,
   createLongTake,
   deleteLongTake,
   deleteLongTakeKeyframe,
+  forkLongTake,
   getLongTake,
   insertLongTakeKeyframe,
   listLongTakes,
@@ -88,7 +94,7 @@ const clock = (totalSeconds) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
-const trimSeconds = (value) => String(Math.round(Number(value) * 10) / 10);
+const trimSeconds = (value) => String(Math.round(Number(value) * 100) / 100);
 
 const pictureName = (doc) => doc?.filename || doc?.title || doc?.name || `#${doc?.id}`;
 
@@ -217,8 +223,12 @@ const TurnDialog = ({ dialog, onClose, onSubmit }) => {
 const TextDialog = ({ dialog, onClose, onSubmit }) => {
   const { t } = useUiTranslation();
   const [value, setValue] = useState("");
+  const [kind, setKind] = useState("other");
   useEffect(() => {
-    if (dialog) setValue(dialog.value || "");
+    if (dialog) {
+      setValue(dialog.value || "");
+      setKind(dialog.changeKind || "other");
+    }
   }, [dialog]);
   const text = value.trim();
   return (
@@ -237,13 +247,23 @@ const TextDialog = ({ dialog, onClose, onSubmit }) => {
           onChange={(e) => setValue(e.target.value)}
           sx={{ mt: 0.5 }}
         />
+        {dialog?.kind === "change" && (
+          <TextField select fullWidth size="small" sx={{ mt: 1.5 }} label={t("longTake.follow.kind")}
+            value={kind} onChange={(e) => setKind(e.target.value)}>
+            {["place", "pose", "object", "expression", "other"].map((type) =>
+              <MenuItem key={type} value={type}>{t("longTake.follow." + type)}</MenuItem>)}
+          </TextField>
+        )}
         {dialog?.note && (
-          <Typography variant="caption" sx={{ display: "block", mt: 1, opacity: 0.7 }}>{dialog.note}</Typography>
+          <Typography variant="caption" sx={{ display: "block", mt: 1, opacity: 0.7 }}>
+            {dialog.kind === "change" && (kind !== dialog.changeKind || value !== dialog.value)
+              ? t("longTake.dialogs.changeNoteEmpty") : dialog.note}
+          </Typography>
         )}
       </DialogContent>
       <DialogActions>
         <Button color="inherit" onClick={onClose}>{t("common.cancel")}</Button>
-        <Button variant="contained" disabled={!text} onClick={() => onSubmit(text)}>
+        <Button variant="contained" disabled={!text} onClick={() => onSubmit(text, kind)}>
           {dialog?.submitLabel}
         </Button>
       </DialogActions>
@@ -270,6 +290,7 @@ const LongTakePage = () => {
   const [newSize, setNewSize] = useState("full");
   // null until the backend says whether the Lightning LoRAs are on disk.
   const [lightningInstalled, setLightningInstalled] = useState(null);
+  const [tool, setTool] = useState(null);
   const [take, setTake] = useState(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -599,14 +620,27 @@ const LongTakePage = () => {
 
   const maxKeyframes = Math.round(limits.max_s / segmentS) + 1;
 
+  // Edits preserve the length of stretches whose two endpoints stay together.
+  const afterEdit = (at, insert) => {
+    const order = keyframes.map((k) => k.index);
+    if (insert) order.splice(at, 0, null);
+    else order.splice(at, 1);
+    const times = [0];
+    order.slice(1).forEach((b, i) => {
+      const a = order[i];
+      const span = a != null && b === a + 1 ? keyframes[b].t - keyframes[a].t : segmentS;
+      times.push(times[i] + span);
+    });
+    return times;
+  };
   const openInsert = (k, at) =>
     setTextDialog({
       kind: "insert",
       at,
       value: k.frame || "",
-      title: t("longTake.dialogs.insertTitle", { seconds: trimSeconds(at * segmentS) }),
+      title: t("longTake.dialogs.insertTitle", { seconds: trimSeconds(afterEdit(at, true)[at]) }),
       label: t("longTake.dialogs.descriptionLabel"),
-      note: t("longTake.dialogs.insertNote", { seconds: trimSeconds(keyframes.length * segmentS) }),
+      note: t("longTake.dialogs.insertNote", { seconds: trimSeconds(afterEdit(at, true).at(-1)) }),
       submitLabel: t("longTake.dialogs.insert"),
     });
 
@@ -640,16 +674,7 @@ const LongTakePage = () => {
         ? [{
           label: t("longTake.menu.editChange"),
           disabled: locked,
-          onClick: () =>
-            setTextDialog({
-              kind: "change",
-              index: k.index,
-              value: k.change || "",
-              title: t("longTake.dialogs.changeTitle", { number: k.index + 1, previous: k.index }),
-              label: t("longTake.dialogs.changeLabel"),
-              note: k.edit_instruction ? t("longTake.dialogs.changeNote", { instruction: k.edit_instruction }) : t("longTake.dialogs.changeNoteEmpty"),
-              submitLabel: t("longTake.dialogs.save"),
-            }),
+          onClick: () => editChange(k),
         }]
         : []),
       {
@@ -690,11 +715,22 @@ const LongTakePage = () => {
     ];
   };
 
-  const submitText = async (text) => {
+  const editChange = (k) => setTextDialog({
+    kind: "change",
+    index: k.index,
+    value: k.change || "",
+    changeKind: k.change_kind || "other",
+    title: t("longTake.dialogs.changeTitle", { number: k.index + 1, previous: k.index }),
+    label: t("longTake.dialogs.changeLabel"),
+    note: k.edit_instruction ? t("longTake.dialogs.changeNote", { instruction: k.edit_instruction }) : t("longTake.dialogs.changeNoteEmpty"),
+    submitLabel: t("longTake.dialogs.save"),
+  });
+
+  const submitText = async (text, changeKind) => {
     const d = textDialog;
     setTextDialog(null);
     if (d.kind === "frame") await apply(() => patchLongTakePlan(take.id, { keyframes: [{ index: d.index, frame: text }] }));
-    else if (d.kind === "change") await apply(() => patchLongTakePlan(take.id, { keyframes: [{ index: d.index, change: text }] }));
+    else if (d.kind === "change") await apply(() => patchLongTakePlan(take.id, { keyframes: [{ index: d.index, change: text, change_kind: changeKind }] }));
     else if (d.kind === "motion") await apply(() => patchLongTakePlan(take.id, { segments: [{ index: d.index, motion: text }] }));
     else await apply(() => insertLongTakeKeyframe(take.id, { at: d.at, frame: text }));
   };
@@ -706,7 +742,7 @@ const LongTakePage = () => {
       kind: "motion",
       index,
       value: seg.motion || "",
-      title: t("longTake.dialogs.motionTitle", { from: trimSeconds(index * segmentS), to: trimSeconds((index + 1) * segmentS) }),
+      title: t("longTake.dialogs.motionTitle", { from: trimSeconds(keyframes[index].t), to: trimSeconds(keyframes[index + 1].t) }),
       label: t("longTake.dialogs.motionLabel"),
       submitLabel: t("longTake.dialogs.save"),
     });
@@ -719,8 +755,8 @@ const LongTakePage = () => {
       index,
       turn: seg.turn || null,
       fallback: turnDefault,
-      seconds: trimSeconds(segmentS),
-      title: t("longTake.turn.title", { from: trimSeconds(index * segmentS), to: trimSeconds((index + 1) * segmentS) }),
+      seconds: keyframes[index + 1].t - keyframes[index].t,
+      title: t("longTake.turn.title", { from: trimSeconds(keyframes[index].t), to: trimSeconds(keyframes[index + 1].t) }),
     });
   };
   const submitTurn = async (turn) => {
@@ -758,7 +794,8 @@ const LongTakePage = () => {
 
   const finalUrl = longTakeFileUrl(take?.final_url);
   // The list holds the newest takes; one opened by link may be older.
-  const pickerRows = take && !takes.some((row) => row.id === take.id) ? [take, ...takes] : takes;
+  const pickerRows = take && !takes.some((row) => row.id === take.id) ? [take, ...takes]
+    : takes.map((row) => row.id === take?.id ? take : row);
 
   const speedSwitch = (
     <Box>
@@ -1148,6 +1185,11 @@ const LongTakePage = () => {
                     <Typography variant="caption" sx={{ display: "block", mt: 0.5, opacity: 0.7 }}>
                       {t(chain === "edit" ? "longTake.chain.editHelp" : "longTake.chain.drawHelp")}
                     </Typography>
+                    {plan.move === "follow" && keyframes.some((k) => k.source === "edit") && (
+                      <FollowBuilder key={JSON.stringify([take.id, plan.subject])} plan={plan} disabled={locked}
+                        onChange={editChange} onSubject={(follow_subject) =>
+                          apply(() => patchLongTakePlan(take.id, { follow_subject }))} />
+                    )}
                     {chain === "edit" && !editInfo.installed && (
                       <Typography variant="caption" color="warning.main" sx={{ display: "block", mt: 0.5 }}>
                         {t("longTake.chain.missing")}
@@ -1244,8 +1286,36 @@ const LongTakePage = () => {
     </Box>
   );
 
+  const finishTool = async (call) => {
+    if (await apply(call)) {
+      setTool(null);
+      refreshList();
+    }
+  };
+  const fork = async (body) => {
+    const draft = await apply(() => forkLongTake(take.id, body));
+    if (draft?.id) {
+      setTool(null);
+      openTake(draft.id);
+      refreshList();
+    }
+  };
+  const changeHistory = (action, version) => finishTool(() => changeLongTakeHistory(take.id, action, version));
   const playerCard = (
     <Box sx={{ p: 1.5, height: "100%", display: "flex", flexDirection: "column", gap: 1, boxSizing: "border-box" }}>
+      {plan && <Stack direction="row" gap={0.5} flexWrap="wrap" alignItems="center">
+        <Button size="small" onClick={() => setTool("preview")}>{t("longTake.tools.preview")}</Button>
+        {(!notesArePrompts || (finalUrl && !take.final_stale)) &&
+          <Button size="small" disabled={locked} onClick={() => setTool("fork")}>{t("longTake.tools.fork")}</Button>}
+        {(finalUrl || take.versions?.length > 0) && <Button size="small" onClick={() => { videoRef.current?.pause(); setTool("review"); }}>
+          {t("longTake.tools.review")}</Button>}
+        {["undo", "redo"].map((action) => <Button key={action} size="small" disabled={locked || !take["can_" + action]}
+          onClick={() => changeHistory(action)}>{t("longTake.tools." + action)}</Button>)}
+        <FormControlLabel sx={{ ml: 0 }} control={<Checkbox size="small" disabled={locked}
+          checked={take.settings.seam_report === "extended"} onChange={(_, checked) =>
+            apply(() => patchLongTakePlan(take.id, { settings: { seam_report: checked ? "extended" : "basic" } }))} />}
+          label={<Typography variant="caption">{t("longTake.tools.extended")}</Typography>} />
+      </Stack>}
       {finalUrl ? (
         <>
           <Box sx={{ flex: 1, minHeight: 0, borderRadius: 2, overflow: "hidden", bgcolor: "#000" }}>
@@ -1310,6 +1380,17 @@ const LongTakePage = () => {
 
   return (
     <PageLayout title={t("longTake.title")} subtitle={t("longTake.subtitle")}>
+      {plan && tool && <Dialog open maxWidth="lg" fullWidth onClose={() => setTool(null)}>
+        <DialogTitle>{t("longTake.tools." + tool)}</DialogTitle>
+        <DialogContent dividers>
+          {error && <Alert severity="error">{error}</Alert>}
+          {tool === "fork" ? <ForkTake take={take} limits={limits} locked={locked} create={fork} /> :
+            tool === "preview" ? <CameraPreview key={take.id} take={take} locked={locked} nest={nest} shift={shift}
+            save={(patch) => finishTool(() => patchLongTakePlan(take.id, patch))} /> :
+            <RenderReview key={finalUrl} take={take} locked={locked} history={changeHistory} />}
+        </DialogContent>
+        <DialogActions><Button onClick={() => setTool(null)}>{t("longTake.tools.close")}</Button></DialogActions>
+      </Dialog>}
       <CardWorkspace
         boardKey="long-take"
         version={2}
@@ -1375,7 +1456,7 @@ const LongTakePage = () => {
           deleteFor
             ? t(deleteFor.hasFile ? "longTake.dialogs.deleteWithFile" : "longTake.dialogs.deleteNoFile", {
               number: deleteFor.index + 1,
-              seconds: trimSeconds((keyframes.length - 2) * segmentS),
+              seconds: trimSeconds(afterEdit(deleteFor.index, false).at(-1)),
             })
             : ""
         }

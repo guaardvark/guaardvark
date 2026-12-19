@@ -45,7 +45,7 @@ import {
   ExpandMore as ExpandMoreIcon,
   EditNote as WriteIcon,
 } from "@mui/icons-material";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import Ace15TextCounter from "../components/audio/Ace15TextCounter";
 import ScheduleRequestButton from "../components/jobs/ScheduleRequestButton";
 import PromptWandButton from "../components/common/PromptWandButton";
@@ -477,7 +477,8 @@ const AudioFoundryPage = () => {
   const { t, language: uiLanguage } = useUiTranslation();
   const opening = useOpeningSettings(SAVED_SETTINGS_PAGE, SETTING_DEFAULTS);
   const drafts = useOpeningSettings(DRAFTS_PAGE, DRAFT_DEFAULTS);
-  const [activeTab, setActiveTab] = useState([0, 1, 2].includes(opening.activeTab) ? opening.activeTab : 0);
+  const takeDraft = useLocation().state?.longTakeDraft;
+  const [activeTab, setActiveTab] = useState(takeDraft ? 2 : [0, 1, 2].includes(opening.activeTab) ? opening.activeTab : 0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   // Set with an error that Commercial-safe models can lift once a license is confirmed.
@@ -2858,6 +2859,9 @@ const AudioFoundryPage = () => {
                 {activeTab === 2 && (
                   <Stack spacing={3}>
                     <Typography variant="h6" sx={{ fontWeight: "bold" }}>{t("audio.fx.title")}</Typography>
+                    {takeDraft && <Button onClick={() => setFxPrompt(takeDraft.text)}>
+                      {t("longTake.tools.useDraft", { title: takeDraft.title, duration: takeDraft.duration })}
+                    </Button>}
                     <TextField
                       select
                       size="small"

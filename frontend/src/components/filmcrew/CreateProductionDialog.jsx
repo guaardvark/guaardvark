@@ -32,10 +32,10 @@ import {
 
 const API_BASE = '/api';
 
-const CreateProductionDialog = ({ open, onClose, onCreated }) => {
+const CreateProductionDialog = ({ open, onClose, onCreated, initialDraft }) => {
   const { t } = useUiTranslation();
-  const [name, setName] = useState('');
-  const [scriptText, setScriptText] = useState('');
+  const [name, setName] = useState(initialDraft?.title || '');
+  const [scriptText, setScriptText] = useState(initialDraft?.text || '');
   const [projectId, setProjectId] = useState(null);
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(false);

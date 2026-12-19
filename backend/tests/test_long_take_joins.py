@@ -101,13 +101,13 @@ def test_pin_strength_softens_only_the_keyframes_between_the_ends(keyframes, ren
 
 
 def test_low_noise_strength_alone_keeps_the_high_noise_pins_hard(keyframes, rendered, tmp_path):
-    _take(keyframes, tmp_path, pin_strength_low=0.2)
+    _take(keyframes, tmp_path, pin_strength=1.0, pin_strength_low=0.2)
     assert rendered[0]["pinned"][1] == {"path": keyframes[1], "frame": 40, "strength_low": 0.2}
 
 
 def test_prepared_pins_are_written_at_the_video_size(keyframes, rendered, tmp_path):
     big = [_picture(tmp_path / f"big{i}.png", i, (W * 2, H * 2)) for i in range(3)]
-    take = _take(big, tmp_path, pin_soften=0.8)
+    take = _take(big, tmp_path, pin_strength=1.0, pin_soften=0.8)
     pins = rendered[0]["pinned"]
     assert [p["frame"] for p in pins] == [0, 40, 80] and all("strength" not in p for p in pins)
     for pin, src in zip(pins, big):
@@ -205,7 +205,8 @@ def test_default_take_is_finished_as_before(project, clip, monkeypatch):
     p = long_shot.run_segments(project)
     assert p["status"] == "done", p.get("error")
     assert p["final_path"] == p["raw_path"]                      # nothing ran on it (tone is off in this take)
-    assert "joins" not in p["render"] and "extended" not in p["seams"]
+    assert p["render"]["joins"] == {"pins": {"pin_strength": 0.7}}
+    assert "extended" not in p["seams"]
     assert set(p["seams"]) == {"blend_frames", "flag_ratio", "frames", "rows", "hardest_jumps"}
 
 
