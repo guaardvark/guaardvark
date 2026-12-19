@@ -67,6 +67,7 @@ import { CardWorkspace } from "../components/board";
 import ScheduleRequestButton from "../components/jobs/ScheduleRequestButton";
 import { useUiTranslation, translate, Trans } from "../i18n";
 import PageLayout from "../components/layout/PageLayout";
+import { PagePrimaryAction } from "../components/layout/PageStatus";
 import { useSnackbar } from "../components/common/SnackbarProvider";
 import EntityContextMenu from "../components/common/EntityContextMenu";
 import useContextMenu from "../hooks/useContextMenu";
@@ -581,17 +582,19 @@ const SwarmPage = () => {
           >
             {t("swarm.header.createPlan")}
           </Button>
-          <Button
-            variant="contained"
-            startIcon={<LaunchIcon />}
-            onClick={() => (setDirtyTreeSeen(false), setLaunchOpen(true))}
-            disabled={!serviceOnline}
-          >
-            {t("swarm.header.launchSwarm")}
-          </Button>
         </Stack>
       }
     >
+      <PagePrimaryAction>
+        <Button
+          variant="contained"
+          startIcon={<LaunchIcon />}
+          onClick={() => (setDirtyTreeSeen(false), setLaunchOpen(true))}
+          disabled={!serviceOnline}
+        >
+          {t("swarm.header.launchSwarm")}
+        </Button>
+      </PagePrimaryAction>
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>
           {error}

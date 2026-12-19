@@ -29,6 +29,7 @@ import { AtTimeDialog, toLocalInput } from "../components/jobs/ScheduleButton";
 import VideoJobModal from "../components/jobs/VideoJobModal";
 import { isVideoJob } from "../components/jobs/videoJob";
 import PageLayout from "../components/layout/PageLayout";
+import { PagePrimaryAction } from "../components/layout/PageStatus";
 import TaskActionModal from "../components/modals/TaskActionModal";
 import ActionButton from "../components/settings/ui/ActionButton";
 import ConfirmActionDialog from "../components/settings/ui/ConfirmActionDialog";
@@ -454,14 +455,16 @@ const TaskPage = () => {
               {t("tasks.runQueue", { count: unstarted.length })}
             </ActionButton>
           )}
-          <ActionButton startIcon={<AddIcon />} onClick={() => setNewJob({})} disabled={isSaving} data-testid="new-job">
-            {t("tasks.newJob")}
-          </ActionButton>
         </Box>
       }
       modelStatus
       activeModel={isLoadingModel ? t("common.loading") : modelError ? t("common.error") : activeModel}
     >
+      <PagePrimaryAction>
+        <ActionButton startIcon={<AddIcon />} onClick={() => setNewJob({})} disabled={isSaving} data-testid="new-job">
+          {t("tasks.newJob")}
+        </ActionButton>
+      </PagePrimaryAction>
       <Box
         onContextMenu={(e) => menu.open(e, null)}
         sx={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}

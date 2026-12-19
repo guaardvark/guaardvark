@@ -25,6 +25,7 @@ import {
   ListItemText,
 } from "@mui/material";
 import PageLayout from "../components/layout/PageLayout";
+import { PagePrimaryAction } from "../components/layout/PageStatus";
 import UploadFileIcon from "@mui/icons-material/UploadFile";
 import AddPhotoAlternateIcon from "@mui/icons-material/AddPhotoAlternate";
 import CloseIcon from "@mui/icons-material/Close";
@@ -2028,6 +2029,11 @@ const MusicVideoPage = () => {
 
   return (
     <PageLayout title={t("musicVideo.page.title")} subtitle={t("musicVideo.page.subtitle")}>
+      <PagePrimaryAction>
+        <Button variant="contained" onClick={handleCreate} disabled={busy || gpuSubmitBlocked}>
+          {busy ? <CircularProgress size={20} /> : (hasActiveGeneration ? t("musicVideo.create.addToQueue") : t("musicVideo.create.submit"))}
+        </Button>
+      </PagePrimaryAction>
 
       {/* Three cards on the shared board: start a video, the videos made, and the one that is open. */}
       <CardWorkspace
@@ -2412,9 +2418,6 @@ const MusicVideoPage = () => {
 
               {error && <Alert severity="error" onClose={() => setError(null)}>{formatUiError(error)}</Alert>}
               <GpuGateBanner gpuBusy={gpuBusy} blockReason={blockReason} blockDetail={blockDetail} queueMode needsGpu="musicVideo" />
-              <Button variant="contained" onClick={handleCreate} disabled={busy || gpuSubmitBlocked}>
-                {busy ? <CircularProgress size={20} /> : (hasActiveGeneration ? t("musicVideo.create.addToQueue") : t("musicVideo.create.submit"))}
-              </Button>
               {hasActiveGeneration && (
                 <Typography variant="caption" sx={{ color: "text.secondary", mt: 0.5 }}>
                   {t("musicVideo.create.queueHint")}

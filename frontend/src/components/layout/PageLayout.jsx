@@ -204,8 +204,8 @@ const PageLayout = ({
                 </ToggleButtonGroup>
               )}
               {/* The page's main action, set apart from the other buttons so it is always in one place. */}
-              <Box ref={setPrimarySlot} sx={{ display: "flex", mr: 10, "&:empty": { display: "none" } }} />
-              <Box ref={setActionsSlot} sx={{ display: "contents" }} />
+              <Box ref={setPrimarySlot} data-slot="primary" sx={{ display: "flex", mr: 10, "&:empty": { display: "none" } }} />
+              <Box ref={setActionsSlot} data-slot="actions" sx={{ display: "contents" }} />
               {actions}
               {modelStatus && activeModel && (
                 <Chip
