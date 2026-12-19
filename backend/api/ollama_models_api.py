@@ -1,8 +1,9 @@
 """Manage Chat Models: the curated Ollama catalog, Install (pull) and Delete.
 
-Every call goes to the local Ollama only, except Check for updates, which reads
-manifests from Ollama's library when a person asks; see
-backend/services/ollama_model_catalog.py and ollama_update_check.py.
+Every call goes to the local Ollama only, except Check for updates and the
+lookup and search, which read Ollama's library when a person asks; see
+backend/services/ollama_model_catalog.py, ollama_update_check.py and
+ollama_lookup.py.
 """
 
 import logging
@@ -93,6 +94,49 @@ def check_updates():
     except Exception as exc:  # noqa: BLE001
         logger.error("Checking Ollama models for updates failed: %s", exc, exc_info=True)
         return _fail(str(exc) or "The check did not finish.", 500, "CHECK_FAILED")
+
+
+@ollama_models_bp.route("/lookup", methods=["GET"])
+def lookup():
+    """What Ollama's library has for ?ref= (a name or link): its tags, sizes,
+    fit here and the tag to install. Only when a person searches; a name that
+    is not one is refused before anything is sent. Network Access off answers 409."""
+    from backend.services import ollama_lookup
+    from backend.utils import network_access as na
+    ref = request.args.get("ref", "")
+    try:
+        return jsonify({"success": True, "data": ollama_lookup.lookup_model(ref)})
+    except omc.ModelRefError as exc:
+        return _fail(str(exc), 400, "INVALID_MODEL")
+    except ollama_lookup.NotLookedUp as exc:
+        return _fail(str(exc), 400, "NOT_LOOKED_UP")
+    except na.NetworkAccessBlocked:
+        raise
+    except ollama_lookup.LookupFailed as exc:
+        return _fail(str(exc), 502, "LOOKUP_FAILED")
+    except Exception as exc:  # noqa: BLE001
+        logger.error("Looking up %r on Ollama failed: %s", ref[:100], exc, exc_info=True)
+        return _fail("The lookup did not finish.", 500, "LOOKUP_FAILED")
+
+
+@ollama_models_bp.route("/search", methods=["GET"])
+def search():
+    """Models on ollama.com matching ?q=. Only when a person searches.
+    Network Access off answers 409."""
+    from backend.services import ollama_lookup
+    from backend.utils import network_access as na
+    query = request.args.get("q", "")
+    try:
+        return jsonify({"success": True, "data": {"results": ollama_lookup.search_models(query)}})
+    except na.NetworkAccessBlocked:
+        raise
+    except ollama_lookup.LookupFailed as exc:
+        return _fail(str(exc), 502, "SEARCH_FAILED")
+    except ValueError as exc:
+        return _fail(str(exc), 400, "INVALID_QUERY")
+    except Exception as exc:  # noqa: BLE001
+        logger.error("Searching Ollama for %r failed: %s", query[:100], exc, exc_info=True)
+        return _fail("The search did not finish.", 500, "SEARCH_FAILED")
 
 
 @ollama_models_bp.route("/pull-status", methods=["GET"])

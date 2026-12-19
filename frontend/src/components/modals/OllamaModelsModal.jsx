@@ -1,10 +1,12 @@
 // frontend/src/components/modals/OllamaModelsModal.jsx
 // Manage Chat Models: a curated list of Ollama models (tracked catalog, never
-// fetched at runtime), the models already in the local Ollama, and a field for
-// any other Ollama name or ollama.com / huggingface.co link. Installs go
-// through the local Ollama's pull; the shared download store follows them, so
-// the dialog can close mid-download and the bottom bar shows the progress.
-// Check for updates asks Ollama's library for newer builds, only when pressed.
+// fetched at runtime), the models already in the local Ollama, and a search
+// for any other model: a name, words, or an ollama.com / huggingface.co link.
+// Ollama names are looked up in Ollama's library first (OllamaLookupDialog);
+// Hugging Face names are not. Installs go through the local Ollama's pull; the
+// shared download store follows them, so the dialog can close mid-download and
+// the bottom bar shows the progress. Check for updates and the search ask
+// Ollama's library only when pressed.
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
   Dialog,
@@ -43,6 +45,7 @@ import {
 } from "../models/CommercialBlock";
 import { useDownloadStatus, useModelDownloadsStore, useModelsChanged } from "../../stores/useModelDownloadsStore";
 import { offerNetworkAccess } from "../../api/networkAccess";
+import OllamaLookupDialog from "./OllamaLookupDialog";
 
 const IDLE_DOWNLOAD = {
   is_downloading: false,
@@ -88,11 +91,13 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
   const [fitTarget, setFitTarget] = useState(null);
   const [removeTarget, setRemoveTarget] = useState(null);
   const [removeBusy, setRemoveBusy] = useState(false);
-  // "Add your own": the text typed, and the name the backend read it as.
+  // "Add your own": the text typed; a Hugging Face name it was read as (not
+  // looked up, so Install is offered here); the text the lookup dialog shows.
   const [customText, setCustomText] = useState("");
   const [customName, setCustomName] = useState(null);
   const [customError, setCustomError] = useState(null);
   const [checking, setChecking] = useState(false);
+  const [lookupQuery, setLookupQuery] = useState(null);
   // Check for updates: running, and the line that says how it went.
   const [updateBusy, setUpdateBusy] = useState(false);
   const [updateResult, setUpdateResult] = useState(null);
@@ -135,6 +140,7 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
       setCustomText("");
       setCustomName(null);
       setCustomError(null);
+      setLookupQuery(null);
       setUpdateResult(null);
     }
   }, [open, fetchModels, refreshDownload]);
@@ -224,20 +230,41 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
     }
   };
 
-  const checkCustom = async () => {
+  // Words open the search at once. A name or link is read here first, with no
+  // network: one that is not a name is refused, a Hugging Face name gets
+  // Install beside the field, and an Ollama name opens the lookup.
+  const searchCustom = async () => {
     const text = customText.trim();
     if (!text) return;
-    setChecking(true);
     setCustomError(null);
     setCustomName(null);
+    if (/\s/.test(text) && !/^ollama\s+(run|pull)\s+\S+$/i.test(text)) {
+      setLookupQuery(text);
+      return;
+    }
+    setChecking(true);
     try {
       const res = await axios.post("/api/ollama-models/normalize", { model: text });
-      setCustomName(res.data?.data?.model || null);
+      const name = res.data?.data?.model || null;
+      if (name && name.startsWith("hf.co/")) setCustomName(name);
+      else if (name) setLookupQuery(text);
     } catch (err) {
       setCustomError(errorText(err, t("models.ollamaModels.custom.invalid")));
     } finally {
       setChecking(false);
     }
+  };
+
+  // Install from the lookup: the found tag, with the same fit question as a
+  // pick. The field is cleared only once the download starts, so a cancelled
+  // question keeps the text.
+  const installFound = async (tag) => {
+    const row = { name: tag.name, fit: tag.fit, need_gb: tag.need_gb, size_gb: tag.size_gb, fromLookup: true };
+    if (ASK_FIRST.has(row.fit)) {
+      setFitTarget(row);
+      return;
+    }
+    if (await startPull(row.name, { sizeGb: row.size_gb })) setCustomText("");
   };
 
   const installCustom = async () => {
@@ -468,7 +495,7 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
           </Typography>
         )}
 
-        {/* Add your own: a name or a link, checked by the backend before Install. */}
+        {/* Add your own: words, a name or a link; Install only for what the lookup found. */}
         <Box sx={{ mb: 2, p: 1.5, border: 1, borderColor: "divider", borderRadius: 1 }}>
           <Typography variant="subtitle2" sx={{ mb: 1 }}>
             {t("models.ollamaModels.custom.title")}
@@ -478,7 +505,7 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
               size="small"
               sx={{ flex: "1 1 320px" }}
               label={t("models.ollamaModels.custom.label")}
-              placeholder="qwen3.5:9b · hf.co/user/repo:Q4_K_M · https://ollama.com/library/…"
+              placeholder="qwen3.5 · coding · hf.co/user/repo:Q4_K_M · https://ollama.com/library/…"
               value={customText}
               onChange={(e) => {
                 setCustomText(e.target.value);
@@ -488,14 +515,14 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();
-                  checkCustom();
+                  searchCustom();
                 }
               }}
               error={Boolean(customError)}
               helperText={
                 customError ||
                 (customName
-                  ? t("models.ollamaModels.custom.willInstall", { name: customName })
+                  ? t("models.ollamaModels.custom.hfNotChecked", { name: customName })
                   : t("models.ollamaModels.custom.help"))
               }
               slotProps={{ htmlInput: { maxLength: 300, spellCheck: false, "data-testid": "ollama-custom-model" } }}
@@ -512,8 +539,8 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
                 {t("dialogs.shared.install")}
               </Button>
             ) : (
-              <ActionButton onClick={checkCustom} loading={checking} disabled={!customText.trim()} sx={{ mt: 0.5 }}>
-                {t("models.ollamaModels.custom.check")}
+              <ActionButton onClick={searchCustom} loading={checking} disabled={!customText.trim()} sx={{ mt: 0.5 }}>
+                {t("models.ollamaModels.custom.search")}
               </ActionButton>
             )}
           </Box>
@@ -594,6 +621,13 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
         <Button onClick={onClose}>{t("dialogs.shared.close")}</Button>
       </DialogActions>
 
+      <OllamaLookupDialog
+        open={Boolean(lookupQuery)}
+        query={lookupQuery || ""}
+        onClose={() => setLookupQuery(null)}
+        onInstall={installFound}
+        installDisabled={isDownloading || !online}
+      />
       <ConfirmActionDialog
         open={Boolean(fitTarget)}
         reversible
@@ -617,10 +651,10 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
         ]}
         confirmLabel={t("models.ollamaModels.fitWarn.installAnyway")}
         onClose={() => setFitTarget(null)}
-        onConfirm={() => {
+        onConfirm={async () => {
           const target = fitTarget;
           setFitTarget(null);
-          if (target) startPull(target.name, { sizeGb: target.size_gb });
+          if (target && (await startPull(target.name, { sizeGb: target.size_gb })) && target.fromLookup) setCustomText("");
         }}
       />
       <ConfirmActionDialog

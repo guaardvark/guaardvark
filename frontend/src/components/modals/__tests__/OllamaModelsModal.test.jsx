@@ -155,7 +155,9 @@ describe("Manage Chat Models", () => {
     expect(axios.post).toHaveBeenCalledWith("/api/ollama-models/normalize", {
       model: "https://huggingface.co/unsloth/Qwen3-8B-GGUF/blob/main/Qwen3-8B-Q4_K_M.gguf",
     });
-    expect(screen.getByText("Install will download hf.co/unsloth/Qwen3-8B-GGUF:Q4_K_M through Ollama.")).toBeInTheDocument();
+    // A Hugging Face name is not looked up, and the field says so.
+    expect(screen.getByText(/hf.co\/unsloth\/Qwen3-8B-GGUF:Q4_K_M is a Hugging Face name, so it is not looked up first/)).toBeInTheDocument();
+    expect(axios.get).not.toHaveBeenCalledWith("/api/ollama-models/lookup", expect.anything());
     const box = field.closest("div.MuiBox-root");
     await act(async () => {
       fireEvent.click(within(box).getByRole("button", { name: "Install" }));
@@ -170,10 +172,47 @@ describe("Manage Chat Models", () => {
     const field = screen.getByTestId("ollama-custom-model");
     fireEvent.change(field, { target: { value: "https://evil.example/model" } });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Check" }));
+      fireEvent.click(screen.getByRole("button", { name: "Search" }));
     });
     expect(screen.getByText("Only links to ollama.com or huggingface.co are accepted.")).toBeInTheDocument();
     expect(axios.post).not.toHaveBeenCalledWith("/api/ollama-models/pull", expect.anything());
+    expect(axios.get).not.toHaveBeenCalledWith("/api/ollama-models/lookup", expect.anything());
+  });
+
+  it("looks an Ollama name up before offering Install", async () => {
+    axios.post.mockImplementation(async (url, body) => {
+      if (url === "/api/ollama-models/normalize") return { data: { success: true, data: { model: "qwen3.5:latest" } } };
+      if (url === "/api/ollama-models/pull") return { data: { success: true, data: { model: body.model } } };
+      return { data: { success: false } };
+    });
+    axios.get.mockImplementation(async (url) => {
+      if (url === "/api/ollama-models") return { data: list };
+      if (url === "/api/ollama-models/lookup") {
+        return {
+          data: {
+            success: true,
+            data: {
+              name: "qwen3.5", ref: "qwen3.5:latest", exists: true, requested_tag: null, description: "", capabilities: [],
+              license: null, tags: [{ tag: "9b", name: "qwen3.5:9b", size_gb: 6.6, need_gb: 6.9, fit: "gpu", main: true }],
+              fits: { "9b": "fits" }, suggested_tag: "9b", install_tag: "9b", install_tag_exists: true, machine: {},
+            },
+          },
+        };
+      }
+      return { data: IDLE };
+    });
+    await openModal();
+    const field = screen.getByTestId("ollama-custom-model");
+    fireEvent.change(field, { target: { value: "qwen3.5" } });
+    await act(async () => {
+      fireEvent.keyDown(field, { key: "Enter" });
+    });
+    expect(axios.get).toHaveBeenCalledWith("/api/ollama-models/lookup", { params: { ref: "qwen3.5" } });
+    const lookup = screen.getByRole("dialog", { name: "Find a model on Ollama" });
+    await act(async () => {
+      fireEvent.click(within(lookup).getByRole("button", { name: "Install qwen3.5:9b" }));
+    });
+    expect(axios.post).toHaveBeenLastCalledWith("/api/ollama-models/pull", { model: "qwen3.5:9b", update: false });
   });
 
   it("checks for updates only when asked and says what it found", async () => {

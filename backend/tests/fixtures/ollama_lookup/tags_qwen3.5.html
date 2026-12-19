@@ -1,0 +1,3849 @@
+
+<!doctype html>
+<html class="h-full overflow-y-scroll">
+  <head>
+    <title>Tags · qwen3.5</title>
+<meta charset="utf-8" />
+    <meta name="description" content="Qwen 3.5 is a family of open-source multimodal models that delivers exceptional utility and performance."/>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta property="og:title" content="Tags · qwen3.5" />
+    <meta property="og:description" content="Qwen 3.5 is a family of open-source multimodal models that delivers exceptional utility and performance." />
+    <meta property="og:url" content="https://ollama.com/library/qwen3.5/tags" />
+    <meta property="og:image" content="https://ollama.com/public/og.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="628" />
+    <meta property="og:image:alt" content="Ollama's black-and-white logo" />
+    <meta property="og:type" content="website" />
+<meta name="robots" content="index, follow" />
+<meta property="twitter:card" content="summary" />
+    <meta property="twitter:title" content="Tags · qwen3.5" />
+    <meta property="twitter:description" content="Qwen 3.5 is a family of open-source multimodal models that delivers exceptional utility and performance." />
+    <meta property="twitter:site" content="ollama" />
+<meta property="twitter:image:src" content="https://ollama.com/public/og-twitter.png" />
+    <meta property="twitter:image:width" content="1200" />
+    <meta property="twitter:image:height" content="628" />
+    <meta property="twitter:image:alt" content="Ollama's black-and-white logo" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link rel="icon" type="image/png" sizes="16x16" href="/public/icon-16x16.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/public/icon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/public/icon-48x48.png" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/public/icon-64x64.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/public/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/public/android-chrome-icon-192x192.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/public/android-chrome-icon-512x512.png" />
+<link href="/public/tailwind.css?v=e0e6cce429e22934dc8e9290da28d76e" rel="stylesheet" />
+    <link href="/public/vendor/prism/prism.css?v=e0e6cce429e22934dc8e9290da28d76e" rel="stylesheet" />
+</head>
+<body
+    class="
+      antialiased
+      bg-white
+      min-h-screen
+      w-full
+      m-0
+      flex
+      flex-col
+    "
+    hx-on:keydown="
+      if (event.target.tagName === 'INPUT' || event.target.tagName === 'TEXTAREA') {
+        // Ignore key events in input fields.
+        return;
+      }
+      if ((event.metaKey && event.key === 'k') || event.key === '/') {
+        const sp = htmx.find('#search') || htmx.find('#form-input') || htmx.find('#filter');
+        if (sp) {
+          event.preventDefault();
+          sp.focus();
+        }
+      }
+    "
+  >
+<header class="group/header sticky top-0 z-40 flex h-header shrink-0 items-center gap-6 whitespace-nowrap bg-white px-5 text-lg leading-6 tracking-tight text-black sm:px-8 md:max-lg:gap-4 md:max-lg:text-sm lg:max-xl:has-[#search]:gap-4 lg:max-xl:has-[#search]:text-sm">
+  <a href="/" aria-label="Ollama home" class="flex-none"><img src="/public/ollama-nav.png" alt="Ollama" width="37" height="43" class="h-auto w-[37px]" /></a>
+  <nav aria-label="Main navigation" class="ml-3 hidden items-center gap-7 md:flex md:max-lg:gap-5 max-lg:group-has-[#search]/header:hidden">
+    <details name="nav-menu" class="group relative">
+      <summary class="inline-flex cursor-pointer list-none items-center gap-2 underline-offset-4 hover:underline [&::-webkit-details-marker]:hidden">
+        Meet Ollama
+</summary>
+      <div class="absolute -left-3 top-8 flex min-w-48 flex-col rounded-2xl border border-warm-ink/15 bg-white p-2 shadow-menu">
+        <a href="/use-cases/coding" class="rounded-lg px-2.5 py-2 text-warm-ink hover:bg-warm-soft">Ollama for Coding</a>
+        <a href="/use-cases/security" class="rounded-lg px-2.5 py-2 text-warm-ink hover:bg-warm-soft">Ollama for Security</a>
+      </div>
+    </details>
+<a href="https://docs.ollama.com" class="underline-offset-4 hover:underline">Docs</a>
+  <a href="/search" class="underline-offset-4 hover:underline">Models</a>
+  <a href="/pricing" class="underline-offset-4 hover:underline">Pricing</a>
+</nav>
+  <div class="flex min-w-0 flex-1 justify-center whitespace-normal">
+<div class="relative w-full max-w-md">
+<form action="/search" autocomplete="off">
+  <div 
+    class="relative flex w-full appearance-none bg-black/5 border border-neutral-100 items-center rounded-full"
+    hx-on:focusout="
+      if (!this.contains(event.relatedTarget)) {
+        const searchPreview = document.querySelector('#searchpreview');
+        if (searchPreview) {
+          htmx.addClass('#searchpreview', 'hidden');
+        }
+      }
+    "
+  >
+  <span id="searchIcon" class="pl-2 text-2xl text-neutral-500">
+</span>
+  <input
+    id="search"
+    hx-get="/search"
+    hx-trigger="keyup changed delay:100ms, focus"
+    hx-target="#searchpreview"
+    hx-swap="innerHTML"
+    name="q"
+    class="resize-none rounded-full border-0 py-2.5 bg-transparent text-sm w-full placeholder:text-neutral-500 focus:outline-hidden focus:ring-0"
+    placeholder="Search models"
+    autocomplete="off"
+    hx-on:keydown="
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        window.location.href = '/search?q=' + encodeURIComponent(this.value);
+        return;
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        this.value = '';
+        this.blur();
+        htmx.addClass('#searchpreview', 'hidden');
+        return;
+      }
+      if (event.key === 'Tab') { 
+        htmx.addClass('#searchpreview', 'hidden');
+        return;
+      }
+      if (event.key === 'ArrowDown') {
+        let first = document.querySelector('#search-preview-list a:first-of-type');
+        first?.focus();
+        event.preventDefault();
+      }
+      if (event.key === 'ArrowUp') {
+        let last = document.querySelector('#view-all-link');
+        last?.focus();
+        event.preventDefault();
+      }
+      htmx.removeClass('#searchpreview', 'hidden');
+    "
+    hx-on:focus="
+      htmx.removeClass('#searchpreview', 'hidden')
+    "
+  />
+</form>
+<div id="searchpreview" class="hidden absolute left-0 right-0 top-12 z-50" style="width: calc(100% + 2px); margin-left: -1px;"></div>
+</div>
+</div>
+</div>
+  <a href="https://github.com/ollama/ollama" class="hidden items-center gap-1.5 text-[17px] lg:inline-flex max-xl:group-has-[#search]/header:hidden">
+<span class="sr-only">Ollama on GitHub</span>
+    <span class="tabular-nums">190.7K</span> <span class="sr-only">stars</span>
+  </a>
+<a href="/signin" class="hidden underline-offset-4 hover:underline md:inline max-lg:group-has-[#search]/header:hidden">Sign in</a>
+    <div class="hidden items-center gap-2.5 tracking-normal md:flex max-lg:group-has-[#search]/header:hidden">
+      <a href="/contact-sales" aria-label="Talk to us about Ollama Enterprise" class="inline-flex h-10 items-center rounded-full px-4 text-[15px] md:max-lg:text-sm text-neutral-900 ring-1 ring-inset ring-black/15 hover:ring-black/30">Talk to us</a>
+      <a href="/download" aria-label="Download Ollama" class="inline-flex h-10 items-center rounded-full bg-neutral-900 px-4 text-[15px] md:max-lg:text-sm text-white hover:bg-black hover:text-white">Download</a>
+    </div>
+<div class="flex items-center md:hidden max-lg:group-has-[#search]/header:flex">
+    <input
+      type="checkbox"
+      id="menu"
+      aria-label="Toggle menu"
+      class="peer sr-only"
+      onchange="if (!this.checked) document.getElementById('mobile-meet-ollama').open = false"
+    />
+    <label for="menu" aria-label="Open menu" class="block cursor-pointer peer-checked:hidden peer-focus-visible:outline-2">
+</label>
+    <label for="menu" aria-label="Close menu" class="fixed right-5 top-5 z-50 hidden cursor-pointer peer-checked:block peer-focus-visible:outline-2 sm:right-8">
+</label>
+    <div class="fixed inset-0 z-40 hidden overflow-y-auto bg-white peer-checked:block">
+      <nav aria-label="Mobile navigation" class="flex flex-col gap-5 whitespace-normal px-5 pb-8 pt-[5.5rem] text-3xl underline-offset-4 sm:px-8 [&_:is(a,input)]:hover:underline [&_:is(a,input)]:focus-visible:underline [&_:is(a,input)]:active:underline">
+<details id="mobile-meet-ollama" class="group">
+          <summary class="flex cursor-pointer list-none items-center justify-between hover:underline focus-visible:underline [&::-webkit-details-marker]:hidden">
+            Meet Ollama
+</summary>
+          <div class="mt-4 flex flex-col gap-4 pl-4 text-2xl text-warm-sub">
+            <a href="/use-cases/coding">Ollama for Coding</a>
+            <a href="/use-cases/security">Ollama for Security</a>
+          </div>
+        </details>
+<a href="https://docs.ollama.com" class="underline-offset-4 hover:underline">Docs</a>
+  <a href="/search" class="underline-offset-4 hover:underline">Models</a>
+  <a href="/pricing" class="underline-offset-4 hover:underline">Pricing</a>
+<a href="/signin">Sign in</a>
+          <a href="/contact-sales" aria-label="Talk to us about Ollama Enterprise">Talk to us</a>
+          <a href="/download" aria-label="Download Ollama">Download</a>
+</nav>
+    </div>
+  </div>
+</header>
+<div class="mx-auto flex w-full max-w-[52rem] flex-col px-6 py-10 md:py-24 lg:px-8">
+	<div class="flex flex-col space-y-3">
+    <div class="flex items-center min-w-0">
+        <div class="flex items-center min-w-0 space-x-2">
+            <div class="flex items-center min-w-0">
+<span class="text-xl tracking-tight sm:text-[28px] min-w-0 truncate font-medium leading-normal text-black decoration-2">
+                    <a  href="/library/qwen3.5" title="qwen3.5" class="underline-offset-[5px] hover:underline">qwen3.5</a>
+                </span>
+</div>
+        </div>
+    </div>
+<div class="flex flex-col space-y-2">
+      <div class="flex flex-col space-y-2">
+          <p class="flex space-x-5 text-[13px] font-medium text-neutral-500">
+<span class="flex items-center">
+<span >30.3M</span>
+                  <span class="hidden sm:flex">&nbsp;Downloads</span>
+                </span>
+<span class="flex items-center" title="Oct 13, 2026 5:35 PM UTC">
+<span class="hidden sm:flex">Updated&nbsp;</span>
+                      <span >2 months ago</span>
+                  </span>
+</p>
+      </div>
+      <div id="summary" class="flex flex-col gap-2">
+          <h2 id="summary-display" class="break-words text-neutral-800">
+              <span id="summary-content">
+Qwen 3.5 is a family of open-source multimodal models that delivers exceptional utility and performance.
+</span>
+</h2>
+          <div id="summary-edit-form" class="hidden">
+              <form
+                  class="w-full text-sm"
+                  hx-post="/library/qwen3.5"
+                  hx-target="#summary-content"
+                  hx-swap="innerHTML"
+                  hx-on::after-request="
+                      htmx.removeClass('#summary-display', 'hidden');
+                      htmx.addClass('#summary-edit-form', 'hidden');
+                  "
+              >
+                  <textarea
+                      id="summary-textarea"
+                      maxlength="255"
+                      class="w-full relative px-1 py-1 resize-none overflow-y-hidden rounded-md border border-neutral-200 focus:border-blue-400 focus:outline-hidden focus:ring-3 focus:ring-blue-300/75 placeholder:text-gray-400 placeholder:text-[15px]"
+                      name="summary"
+                      rows="1"
+                      placeholder="Add a summary"
+                      oninput="this.style.height='auto'; this.style.height=this.scrollHeight+'px';"
+                      onfocus="
+                              this.style.height='auto'; this.style.height=this.scrollHeight+'px';
+                              var temp_value=this.value; this.value=''; this.value=temp_value;
+                      "
+                      onkeydown="
+                              if ((event.metaKey || event.ctrlKey) && (event.keyCode === 13 || event.which === 13)) {
+                                      event.preventDefault();
+                                      htmx.trigger(this.closest('form'), 'submit');
+                              }
+                              else if (event.keyCode === 13 || event.which === 13) {
+                                      event.preventDefault();
+                              }
+                      "
+                  >Qwen 3.5 is a family of open-source multimodal models that delivers exceptional utility and performance.</textarea>
+                  <div class="space-x-2 flex justify-end">
+                      <button
+                          type="button"
+                          class="underline text-[13px] text-neutral-500 cursor-pointer"
+                          hx-on:click="
+                              htmx.removeClass('#summary-display', 'hidden');
+                              htmx.addClass('#summary-edit-form', 'hidden');
+                          "
+                      >
+                          Cancel
+                      </button>
+                      <input type="submit" value="Save changes" class="underline text-[13px] cursor-pointer">
+                  </div>
+              </form>
+          </div>
+      </div>
+      <div class="mb-0 flex flex-wrap gap-2">
+<span class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">vision</span>
+<span class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span>
+<span class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
+<span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">0.8b</span>
+<span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">2b</span>
+<span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">4b</span>
+<span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">9b</span>
+<span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">27b</span>
+<span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">35b</span>
+<span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">122b</span>
+</div>
+</div>
+  </div>
+<section class="w-full max-w-full mt-8 mb-4 md:mt-16 md:mb-2">
+<div class="overflow-hidden rounded-lg border border-neutral-200">
+      <div class="min-w-full divide-y divide-gray-200">
+        <div class="items-center grid bg-neutral-50 px-4 py-3 text-xs grid-cols-12 text-neutral-900">
+          <p class="col-span-6 hidden md:block">Name</p>
+          <p class="block col-span-6 md:hidden">72 models</p>
+          <p class="col-span-2 hidden md:block">Size / Usage</p>
+          <p class="col-span-2 hidden md:block">Context</p>
+          <p class="col-span-2 hidden md:block">Input</p>
+        </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:latest" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:latest</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    fdf5fd4cd409</span> • 6.6GB - 7.6GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:latest" class="group-hover:underline">qwen3.5:latest</a>
+<input class="command hidden" value="qwen3.5:latest" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">6.6GB - 7.6GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">fdf5fd4cd409</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:0.8b" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:0.8b</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    6a061203ed02</span> • 1.2GB - 1.3GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:0.8b" class="group-hover:underline">qwen3.5:0.8b</a>
+<input class="command hidden" value="qwen3.5:0.8b" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">1.2GB - 1.3GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">6a061203ed02</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:2b" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:2b</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    0b28bbb3449d</span> • 2.7GB - 3.1GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:2b" class="group-hover:underline">qwen3.5:2b</a>
+<input class="command hidden" value="qwen3.5:2b" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">2.7GB - 3.1GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">0b28bbb3449d</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:4b" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:4b</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    492e37dc6907</span> • 3.3GB - 4.0GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:4b" class="group-hover:underline">qwen3.5:4b</a>
+<input class="command hidden" value="qwen3.5:4b" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">3.3GB - 4.0GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">492e37dc6907</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:9b" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:9b</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-blue-500 text-blue-600">latest</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    fdf5fd4cd409</span> • 6.6GB - 7.6GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:9b" class="group-hover:underline">qwen3.5:9b</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-blue-500 text-blue-600">latest</span>
+<input class="command hidden" value="qwen3.5:9b" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">6.6GB - 7.6GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">fdf5fd4cd409</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:27b" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:27b</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    1476e7035481</span> • 17GB - 20GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:27b" class="group-hover:underline">qwen3.5:27b</a>
+<input class="command hidden" value="qwen3.5:27b" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">17GB - 20GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">1476e7035481</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:35b" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:35b</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    154688af885e</span> • 22GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:35b" class="group-hover:underline">qwen3.5:35b</a>
+<input class="command hidden" value="qwen3.5:35b" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">22GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">154688af885e</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:122b" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:122b</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    8b9d11d807c5</span> • 81GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    9 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    9 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:122b" class="group-hover:underline">qwen3.5:122b</a>
+<input class="command hidden" value="qwen3.5:122b" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">81GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">8b9d11d807c5</span>&nbsp;·&nbsp;9 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:0.8b-mlx" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:0.8b-mlx</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    12f40a7f8473</span> • 1.2GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    3 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    3 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:0.8b-mlx" class="group-hover:underline">qwen3.5:0.8b-mlx</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:0.8b-mlx" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">1.2GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">12f40a7f8473</span>&nbsp;·&nbsp;3 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:0.8b-mlx-bf16" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:0.8b-mlx-bf16</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    95fbaba894b5</span> • 1.7GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    8 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    8 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:0.8b-mlx-bf16" class="group-hover:underline">qwen3.5:0.8b-mlx-bf16</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:0.8b-mlx-bf16" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">1.7GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">95fbaba894b5</span>&nbsp;·&nbsp;8 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:0.8b-mtp-q8_0" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:0.8b-mtp-q8_0</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    de63045f2975</span> • 1.3GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:0.8b-mtp-q8_0" class="group-hover:underline">qwen3.5:0.8b-mtp-q8_0</a>
+<input class="command hidden" value="qwen3.5:0.8b-mtp-q8_0" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">1.3GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">de63045f2975</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:0.8b-mxfp8" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:0.8b-mxfp8</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    12f40a7f8473</span> • 1.2GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    3 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    3 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:0.8b-mxfp8" class="group-hover:underline">qwen3.5:0.8b-mxfp8</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:0.8b-mxfp8" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">1.2GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">12f40a7f8473</span>&nbsp;·&nbsp;3 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:0.8b-nvfp4" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:0.8b-nvfp4</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    6d2b253cfc04</span> • 1.0GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    8 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    8 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:0.8b-nvfp4" class="group-hover:underline">qwen3.5:0.8b-nvfp4</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:0.8b-nvfp4" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">1.0GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">6d2b253cfc04</span>&nbsp;·&nbsp;8 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:0.8b-q8_0" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:0.8b-q8_0</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    7c00f78aed0f</span> • 1.0GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:0.8b-q8_0" class="group-hover:underline">qwen3.5:0.8b-q8_0</a>
+<input class="command hidden" value="qwen3.5:0.8b-q8_0" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">1.0GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">7c00f78aed0f</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:0.8b-bf16" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:0.8b-bf16</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    53aad6f8ef31</span> • 1.8GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:0.8b-bf16" class="group-hover:underline">qwen3.5:0.8b-bf16</a>
+<input class="command hidden" value="qwen3.5:0.8b-bf16" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">1.8GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">53aad6f8ef31</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:2b-mlx" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:2b-mlx</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    9dd89c688f18</span> • 3.1GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    3 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    3 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:2b-mlx" class="group-hover:underline">qwen3.5:2b-mlx</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:2b-mlx" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">3.1GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">9dd89c688f18</span>&nbsp;·&nbsp;3 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:2b-mlx-bf16" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:2b-mlx-bf16</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    1bd0618256e3</span> • 4.4GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    8 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    8 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:2b-mlx-bf16" class="group-hover:underline">qwen3.5:2b-mlx-bf16</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:2b-mlx-bf16" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">4.4GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">1bd0618256e3</span>&nbsp;·&nbsp;8 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:2b-mtp-q4_K_M" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:2b-mtp-q4_K_M</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    f64538b732a5</span> • 2.6GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:2b-mtp-q4_K_M" class="group-hover:underline">qwen3.5:2b-mtp-q4_K_M</a>
+<input class="command hidden" value="qwen3.5:2b-mtp-q4_K_M" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">2.6GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">f64538b732a5</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:2b-mtp-q8_0" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:2b-mtp-q8_0</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    d9ed436b38f7</span> • 3.3GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:2b-mtp-q8_0" class="group-hover:underline">qwen3.5:2b-mtp-q8_0</a>
+<input class="command hidden" value="qwen3.5:2b-mtp-q8_0" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">3.3GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">d9ed436b38f7</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:2b-mxfp8" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:2b-mxfp8</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    9dd89c688f18</span> • 3.1GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    3 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    3 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:2b-mxfp8" class="group-hover:underline">qwen3.5:2b-mxfp8</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:2b-mxfp8" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">3.1GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">9dd89c688f18</span>&nbsp;·&nbsp;3 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:2b-nvfp4" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:2b-nvfp4</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    0ab1f7a1e882</span> • 2.5GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    8 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    8 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:2b-nvfp4" class="group-hover:underline">qwen3.5:2b-nvfp4</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:2b-nvfp4" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">2.5GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">0ab1f7a1e882</span>&nbsp;·&nbsp;8 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:2b-q4_K_M" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:2b-q4_K_M</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    1e2d21a4f03a</span> • 1.9GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:2b-q4_K_M" class="group-hover:underline">qwen3.5:2b-q4_K_M</a>
+<input class="command hidden" value="qwen3.5:2b-q4_K_M" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">1.9GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">1e2d21a4f03a</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:2b-q8_0" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:2b-q8_0</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    0689d44085e0</span> • 2.7GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:2b-q8_0" class="group-hover:underline">qwen3.5:2b-q8_0</a>
+<input class="command hidden" value="qwen3.5:2b-q8_0" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">2.7GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">0689d44085e0</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:2b-bf16" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:2b-bf16</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    48e5fa2a680f</span> • 4.6GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:2b-bf16" class="group-hover:underline">qwen3.5:2b-bf16</a>
+<input class="command hidden" value="qwen3.5:2b-bf16" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">4.6GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">48e5fa2a680f</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:4b-mlx" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:4b-mlx</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    61aa3858e9d3</span> • 4.0GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    7 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    7 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:4b-mlx" class="group-hover:underline">qwen3.5:4b-mlx</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:4b-mlx" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">4.0GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">61aa3858e9d3</span>&nbsp;·&nbsp;7 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:4b-mlx-bf16" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:4b-mlx-bf16</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    7a3f49fa6b40</span> • 9.1GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    8 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    8 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:4b-mlx-bf16" class="group-hover:underline">qwen3.5:4b-mlx-bf16</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:4b-mlx-bf16" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">9.1GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">7a3f49fa6b40</span>&nbsp;·&nbsp;8 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:4b-mtp-q4_K_M" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:4b-mtp-q4_K_M</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    1a672101e149</span> • 4.1GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:4b-mtp-q4_K_M" class="group-hover:underline">qwen3.5:4b-mtp-q4_K_M</a>
+<input class="command hidden" value="qwen3.5:4b-mtp-q4_K_M" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">4.1GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">1a672101e149</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:4b-mtp-q8_0" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:4b-mtp-q8_0</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    477fe1aa30c7</span> • 6.0GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:4b-mtp-q8_0" class="group-hover:underline">qwen3.5:4b-mtp-q8_0</a>
+<input class="command hidden" value="qwen3.5:4b-mtp-q8_0" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">6.0GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">477fe1aa30c7</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:4b-mxfp8" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:4b-mxfp8</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    77653d4d1b88</span> • 5.6GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    3 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    3 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:4b-mxfp8" class="group-hover:underline">qwen3.5:4b-mxfp8</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:4b-mxfp8" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">5.6GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">77653d4d1b88</span>&nbsp;·&nbsp;3 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:4b-nvfp4" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:4b-nvfp4</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    61aa3858e9d3</span> • 4.0GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    8 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    8 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:4b-nvfp4" class="group-hover:underline">qwen3.5:4b-nvfp4</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:4b-nvfp4" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">4.0GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">61aa3858e9d3</span>&nbsp;·&nbsp;8 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:4b-q4_K_M" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:4b-q4_K_M</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    d8b0f5e9760c</span> • 3.3GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:4b-q4_K_M" class="group-hover:underline">qwen3.5:4b-q4_K_M</a>
+<input class="command hidden" value="qwen3.5:4b-q4_K_M" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">3.3GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">d8b0f5e9760c</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:4b-q8_0" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:4b-q8_0</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    e15635ee9312</span> • 5.2GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:4b-q8_0" class="group-hover:underline">qwen3.5:4b-q8_0</a>
+<input class="command hidden" value="qwen3.5:4b-q8_0" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">5.2GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">e15635ee9312</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:4b-bf16" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:4b-bf16</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    530cc2ae9e85</span> • 9.3GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:4b-bf16" class="group-hover:underline">qwen3.5:4b-bf16</a>
+<input class="command hidden" value="qwen3.5:4b-bf16" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">9.3GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">530cc2ae9e85</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:9b-mlx" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:9b-mlx</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    203e30078279</span> • 8.9GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    7 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    7 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:9b-mlx" class="group-hover:underline">qwen3.5:9b-mlx</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:9b-mlx" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">8.9GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">203e30078279</span>&nbsp;·&nbsp;7 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:9b-mlx-bf16" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:9b-mlx-bf16</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    1adfd61eea4f</span> • 19GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    8 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    8 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:9b-mlx-bf16" class="group-hover:underline">qwen3.5:9b-mlx-bf16</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:9b-mlx-bf16" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">19GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">1adfd61eea4f</span>&nbsp;·&nbsp;8 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:9b-mtp-nvfp4" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:9b-mtp-nvfp4</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    a010df198560</span> • 7.6GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:9b-mtp-nvfp4" class="group-hover:underline">qwen3.5:9b-mtp-nvfp4</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:9b-mtp-nvfp4" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">7.6GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">a010df198560</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:9b-mtp-q4_K_M" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:9b-mtp-q4_K_M</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    bf0f1496db06</span> • 9.0GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:9b-mtp-q4_K_M" class="group-hover:underline">qwen3.5:9b-mtp-q4_K_M</a>
+<input class="command hidden" value="qwen3.5:9b-mtp-q4_K_M" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">9.0GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">bf0f1496db06</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:9b-mtp-q8_0" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:9b-mtp-q8_0</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    cebff225d719</span> • 13GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:9b-mtp-q8_0" class="group-hover:underline">qwen3.5:9b-mtp-q8_0</a>
+<input class="command hidden" value="qwen3.5:9b-mtp-q8_0" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">13GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">cebff225d719</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:9b-mxfp8" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:9b-mxfp8</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    19c108424cec</span> • 11GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    3 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    3 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:9b-mxfp8" class="group-hover:underline">qwen3.5:9b-mxfp8</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:9b-mxfp8" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">11GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">19c108424cec</span>&nbsp;·&nbsp;3 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:9b-nvfp4" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:9b-nvfp4</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    8218177ac78e</span> • 7.2GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:9b-nvfp4" class="group-hover:underline">qwen3.5:9b-nvfp4</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:9b-nvfp4" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">7.2GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">8218177ac78e</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:9b-q4_K_M" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:9b-q4_K_M</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    56671c2ab938</span> • 6.6GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:9b-q4_K_M" class="group-hover:underline">qwen3.5:9b-q4_K_M</a>
+<input class="command hidden" value="qwen3.5:9b-q4_K_M" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">6.6GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">56671c2ab938</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:9b-q8_0" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:9b-q8_0</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    a8ee95bc3592</span> • 10GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:9b-q8_0" class="group-hover:underline">qwen3.5:9b-q8_0</a>
+<input class="command hidden" value="qwen3.5:9b-q8_0" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">10GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">a8ee95bc3592</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:9b-bf16" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:9b-bf16</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    5c513fbbcfa8</span> • 19GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:9b-bf16" class="group-hover:underline">qwen3.5:9b-bf16</a>
+<input class="command hidden" value="qwen3.5:9b-bf16" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">19GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">5c513fbbcfa8</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:27b-coding-mxfp8" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:27b-coding-mxfp8</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    cbcaee837654</span> • 30GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    3 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    3 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:27b-coding-mxfp8" class="group-hover:underline">qwen3.5:27b-coding-mxfp8</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:27b-coding-mxfp8" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">30GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">cbcaee837654</span>&nbsp;·&nbsp;3 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:27b-coding-nvfp4" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:27b-coding-nvfp4</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    d57ac1bd5340</span> • 20GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    8 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    8 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:27b-coding-nvfp4" class="group-hover:underline">qwen3.5:27b-coding-nvfp4</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:27b-coding-nvfp4" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">20GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">d57ac1bd5340</span>&nbsp;·&nbsp;8 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:27b-coding-bf16" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:27b-coding-bf16</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    0a4075181a1f</span> • 55GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    8 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    8 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:27b-coding-bf16" class="group-hover:underline">qwen3.5:27b-coding-bf16</a>
+<input class="command hidden" value="qwen3.5:27b-coding-bf16" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">55GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">0a4075181a1f</span>&nbsp;·&nbsp;8 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:27b-int4" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:27b-int4</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    06964f7d5387</span> • 16GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    8 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    8 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:27b-int4" class="group-hover:underline">qwen3.5:27b-int4</a>
+<input class="command hidden" value="qwen3.5:27b-int4" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">16GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">06964f7d5387</span>&nbsp;·&nbsp;8 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:27b-int8" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:27b-int8</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    be0e0062ecdc</span> • 30GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    8 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    8 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:27b-int8" class="group-hover:underline">qwen3.5:27b-int8</a>
+<input class="command hidden" value="qwen3.5:27b-int8" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">30GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">be0e0062ecdc</span>&nbsp;·&nbsp;8 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:27b-mlx" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:27b-mlx</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    41eb9db48b39</span> • 20GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    7 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    7 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:27b-mlx" class="group-hover:underline">qwen3.5:27b-mlx</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:27b-mlx" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">20GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">41eb9db48b39</span>&nbsp;·&nbsp;7 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:27b-mlx-bf16" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:27b-mlx-bf16</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    821db087c439</span> • 55GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    8 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    8 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:27b-mlx-bf16" class="group-hover:underline">qwen3.5:27b-mlx-bf16</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:27b-mlx-bf16" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">55GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">821db087c439</span>&nbsp;·&nbsp;8 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:27b-mtp-q4_K_M" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:27b-mtp-q4_K_M</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    06687a8bf737</span> • 21GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:27b-mtp-q4_K_M" class="group-hover:underline">qwen3.5:27b-mtp-q4_K_M</a>
+<input class="command hidden" value="qwen3.5:27b-mtp-q4_K_M" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">21GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">06687a8bf737</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:27b-mxfp8" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:27b-mxfp8</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    3ce4a5647be1</span> • 30GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    3 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    3 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:27b-mxfp8" class="group-hover:underline">qwen3.5:27b-mxfp8</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:27b-mxfp8" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">30GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">3ce4a5647be1</span>&nbsp;·&nbsp;3 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:27b-nvfp4" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:27b-nvfp4</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    41eb9db48b39</span> • 20GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    8 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    8 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:27b-nvfp4" class="group-hover:underline">qwen3.5:27b-nvfp4</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:27b-nvfp4" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">20GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">41eb9db48b39</span>&nbsp;·&nbsp;8 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:27b-q4_K_M" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:27b-q4_K_M</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    64ae5b1d651f</span> • 17GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:27b-q4_K_M" class="group-hover:underline">qwen3.5:27b-q4_K_M</a>
+<input class="command hidden" value="qwen3.5:27b-q4_K_M" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">17GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">64ae5b1d651f</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:27b-q8_0" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:27b-q8_0</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    59b47cf42256</span> • 30GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:27b-q8_0" class="group-hover:underline">qwen3.5:27b-q8_0</a>
+<input class="command hidden" value="qwen3.5:27b-q8_0" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">30GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">59b47cf42256</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:27b-bf16" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:27b-bf16</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    c5bbf5f39766</span> • 56GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:27b-bf16" class="group-hover:underline">qwen3.5:27b-bf16</a>
+<input class="command hidden" value="qwen3.5:27b-bf16" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">56GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">c5bbf5f39766</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:35b-a3b" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:35b-a3b</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    154688af885e</span> • 22GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:35b-a3b" class="group-hover:underline">qwen3.5:35b-a3b</a>
+<input class="command hidden" value="qwen3.5:35b-a3b" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">22GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">154688af885e</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:35b-a3b-coding-mxfp8" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:35b-a3b-coding-mxfp8</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    058a0c9f18b2</span> • 37GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    3 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    3 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:35b-a3b-coding-mxfp8" class="group-hover:underline">qwen3.5:35b-a3b-coding-mxfp8</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:35b-a3b-coding-mxfp8" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">37GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">058a0c9f18b2</span>&nbsp;·&nbsp;3 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:35b-a3b-coding-nvfp4" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:35b-a3b-coding-nvfp4</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    6e73b30f8f1c</span> • 22GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    8 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    8 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:35b-a3b-coding-nvfp4" class="group-hover:underline">qwen3.5:35b-a3b-coding-nvfp4</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:35b-a3b-coding-nvfp4" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">22GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">6e73b30f8f1c</span>&nbsp;·&nbsp;8 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:35b-a3b-coding-bf16" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:35b-a3b-coding-bf16</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    37b8d012f58e</span> • 70GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    8 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    8 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:35b-a3b-coding-bf16" class="group-hover:underline">qwen3.5:35b-a3b-coding-bf16</a>
+<input class="command hidden" value="qwen3.5:35b-a3b-coding-bf16" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">70GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">37b8d012f58e</span>&nbsp;·&nbsp;8 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:35b-a3b-int4" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:35b-a3b-int4</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    39a73d8a124d</span> • 20GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    8 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    8 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:35b-a3b-int4" class="group-hover:underline">qwen3.5:35b-a3b-int4</a>
+<input class="command hidden" value="qwen3.5:35b-a3b-int4" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">20GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">39a73d8a124d</span>&nbsp;·&nbsp;8 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:35b-a3b-int8" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:35b-a3b-int8</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    fc565b23657b</span> • 38GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    8 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    8 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:35b-a3b-int8" class="group-hover:underline">qwen3.5:35b-a3b-int8</a>
+<input class="command hidden" value="qwen3.5:35b-a3b-int8" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">38GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">fc565b23657b</span>&nbsp;·&nbsp;8 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:35b-a3b-mlx-bf16" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:35b-a3b-mlx-bf16</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    f6555d933b86</span> • 70GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    8 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    8 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:35b-a3b-mlx-bf16" class="group-hover:underline">qwen3.5:35b-a3b-mlx-bf16</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:35b-a3b-mlx-bf16" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">70GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">f6555d933b86</span>&nbsp;·&nbsp;8 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:35b-a3b-mtp-q4_K_M" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:35b-a3b-mtp-q4_K_M</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    80df2b8514d6</span> • 24GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:35b-a3b-mtp-q4_K_M" class="group-hover:underline">qwen3.5:35b-a3b-mtp-q4_K_M</a>
+<input class="command hidden" value="qwen3.5:35b-a3b-mtp-q4_K_M" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">24GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">80df2b8514d6</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:35b-a3b-mxfp8" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:35b-a3b-mxfp8</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    16b03b99d8bb</span> • 37GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    3 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    3 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:35b-a3b-mxfp8" class="group-hover:underline">qwen3.5:35b-a3b-mxfp8</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:35b-a3b-mxfp8" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">37GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">16b03b99d8bb</span>&nbsp;·&nbsp;3 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:35b-a3b-nvfp4" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:35b-a3b-nvfp4</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    fb2d58ab6d45</span> • 22GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    8 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    8 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:35b-a3b-nvfp4" class="group-hover:underline">qwen3.5:35b-a3b-nvfp4</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:35b-a3b-nvfp4" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">22GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">fb2d58ab6d45</span>&nbsp;·&nbsp;8 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:35b-a3b-q4_K_M" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:35b-a3b-q4_K_M</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    72aac7c28be8</span> • 22GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:35b-a3b-q4_K_M" class="group-hover:underline">qwen3.5:35b-a3b-q4_K_M</a>
+<input class="command hidden" value="qwen3.5:35b-a3b-q4_K_M" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">22GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">72aac7c28be8</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:35b-a3b-q8_0" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:35b-a3b-q8_0</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    1fa6ef720fcb</span> • 39GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:35b-a3b-q8_0" class="group-hover:underline">qwen3.5:35b-a3b-q8_0</a>
+<input class="command hidden" value="qwen3.5:35b-a3b-q8_0" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">39GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">1fa6ef720fcb</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:35b-a3b-bf16" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:35b-a3b-bf16</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    ff8224b615b5</span> • 72GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    2 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    2 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:35b-a3b-bf16" class="group-hover:underline">qwen3.5:35b-a3b-bf16</a>
+<input class="command hidden" value="qwen3.5:35b-a3b-bf16" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">72GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">ff8224b615b5</span>&nbsp;·&nbsp;2 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:35b-mlx" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:35b-mlx</span>
+                    </span>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    fb2d58ab6d45</span> • 22GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    7 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    7 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:35b-mlx" class="group-hover:underline">qwen3.5:35b-mlx</a>
+<span class="ml-2 inline-flex items-center rounded-full px-2 py-px text-xs font-medium border border-neutral-600 text-neutral-600">MLX</span>
+<input class="command hidden" value="qwen3.5:35b-mlx" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">22GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">fb2d58ab6d45</span>&nbsp;·&nbsp;7 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:122b-a10b" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:122b-a10b</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    8b9d11d807c5</span> • 81GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    9 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    9 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:122b-a10b" class="group-hover:underline">qwen3.5:122b-a10b</a>
+<input class="command hidden" value="qwen3.5:122b-a10b" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">81GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">8b9d11d807c5</span>&nbsp;·&nbsp;9 months ago
+              </div>
+            </div>
+          </div>
+<div class="group px-4 py-3">
+<a href="/library/qwen3.5:122b-a10b-q4_K_M" class="md:hidden flex flex-col space-y-[6px] group">
+              <div class="flex items-center font-medium">
+                <div class="flex items-center justify-between w-full">
+                  <div>
+                    <span class="group-hover:underline">qwen3.5:122b-a10b-q4_K_M</span>
+                    </span>
+</div>              
+</div>
+              </div>
+              <div class="flex flex-col text-neutral-500 text-[13px]">
+                <span>
+                  <span class="font-mono">
+                    8b9d11d807c5</span> • 81GB • 256K context window  •
+                  <span class="hidden sm:inline">
+                    Text, Image input • 
+                    9 months ago
+                  </span>
+                </span>
+                  <div class="flex sm:hidden">
+                    Text, Image input • 
+                    9 months ago
+                  </div>
+                </span>
+              </div>
+            </a>
+<div class="hidden md:flex flex-col space-y-[6px]">
+              <div class="grid grid-cols-12 items-center">
+                <span class="flex items-center font-medium col-span-6 group text-sm">
+                  <a href="/library/qwen3.5:122b-a10b-q4_K_M" class="group-hover:underline">qwen3.5:122b-a10b-q4_K_M</a>
+<input class="command hidden" value="qwen3.5:122b-a10b-q4_K_M" />
+                  <button 
+                    class="hidden group-hover:inline-flex ml-1.5 text-neutral-500 hover:text-black items-center"
+                    onclick="copyToClipboard(this)"
+                  >
+</button>
+                </span>
+<p  class="col-span-2 text-neutral-500 text-[13px]">81GB</p>
+<p class="col-span-2 text-neutral-500 text-[13px]">256K</p>
+                <div class="col-span-2 text-neutral-500 text-[13px] ">
+                  Text, Image
+</div>
+              </div>
+              <div class="flex text-neutral-500 text-xs items-center">
+                <span class="font-mono text-[11px]">8b9d11d807c5</span>&nbsp;·&nbsp;9 months ago
+              </div>
+            </div>
+          </div>
+</div>
+    </div>
+</section>
+</div>
+<footer class="mt-auto underline-offset-4">
+  <div class="flex flex-col items-center justify-center px-4 py-4 md:flex-row md:justify-between md:px-6 md:py-3.5 lg:px-gutter">
+    <div class="order-2 mt-2 text-sm text-neutral-500 md:order-1 md:mt-0 md:text-xs">&copy; 2026 Ollama</div>
+    <ul data-footer-links class="order-1 flex flex-wrap items-center justify-center text-sm text-neutral-500 md:order-2 md:gap-x-6 md:text-xs">
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="/blog" class="hover:underline">Blog</a>
+      </li>
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="https://docs.ollama.com" class="hover:underline">Docs</a>
+      </li>
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="https://github.com/ollama/ollama" class="hover:underline">GitHub</a>
+      </li>
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="https://discord.com/invite/ollama" class="hover:underline">Discord</a>
+      </li>
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="https://twitter.com/ollama" class="hover:underline">X (Twitter)</a>
+      </li>
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="/support" class="hover:underline">Support</a>
+      </li>
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="/contact-sales" class="hover:underline">Talk to us</a>
+      </li>
+      <li class="mx-2 my-1 md:hidden">
+        <a href="https://lu.ma/ollama" class="hover:underline">Meetups</a>
+      </li>
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="https://jobs.ashbyhq.com/ollama" class="hover:underline">Careers</a>
+      </li>
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="/privacy" class="hover:underline">Privacy</a>
+      </li>
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="/terms" class="hover:underline">Terms</a>
+      </li>
+    </ul>
+  </div>
+</footer>
+<span class="hidden" id="end_of_template"></span>
+  </body>
+</html>
