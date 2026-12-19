@@ -224,8 +224,17 @@ private fun KillSwitchDialog(state: StatusUiState, actions: StatusActions) {
                 }
                 state.killResult?.let { r ->
                     Text(tr("backups.killSwitch.killResults"), style = MaterialTheme.typography.titleSmall)
-                    Text(if (r.totalFailed > 0) tr("backups.killSwitch.killedWithFailures", "count" to r.totalKilled, "failed" to r.totalFailed)
-                        else tr("backups.killSwitch.killed", "count" to r.totalKilled), modifier = Modifier.testTag("killResult"))
+                    // KillSwitchModal's line: a machine that stops chat replies and unloads models says how many of each.
+                    val failures = if (r.totalFailed > 0) tr("backups.killSwitch.killedWithFailures", "count" to r.totalKilled, "failed" to r.totalFailed) else null
+                    Text(
+                        r.stoppedChats?.let { chats ->
+                            tr("backups.killSwitch.modelWorkStopped", "chats" to chats, "models" to r.unloadedModels.size) +
+                                (if (r.unloadedModels.isNotEmpty()) " (" + r.unloadedModels.joinToString(", ") + ")" else "") +
+                                r.modelWorkErrors.joinToString("") { " $it" } + (failures?.let { " $it" } ?: "")
+                        } ?: failures ?: tr("backups.killSwitch.killed", "count" to r.totalKilled),
+                        color = if (r.modelWorkErrors.isNotEmpty()) MaterialTheme.colorScheme.error else androidx.compose.ui.graphics.Color.Unspecified,
+                        modifier = Modifier.testTag("killResult"),
+                    )
                     r.webAccess?.let { w ->
                         Text(
                             (if (w.allowWebSearch == false) tr("backups.killSwitch.webAccessOff")

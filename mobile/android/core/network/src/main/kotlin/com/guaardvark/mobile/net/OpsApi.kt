@@ -194,6 +194,12 @@ data class KillResultDto(
     @SerialName("failed_processes") val failedProcesses: List<ProcessDto> = emptyList(),
     @SerialName("total_killed") val totalKilled: Int = 0,
     @SerialName("total_failed") val totalFailed: Int = 0,
+    /** Chat replies the kill switch stopped; null from a machine whose kill switch does not stop them yet. */
+    @SerialName("stopped_chats") val stoppedChats: Int? = null,
+    /** Ollama models it unloaded, by name. */
+    @SerialName("unloaded_models") val unloadedModels: List<String> = emptyList(),
+    /** Why stopping chats or unloading models failed, in the machine's words. */
+    @SerialName("model_work_errors") val modelWorkErrors: List<String> = emptyList(),
     val error: String? = null,
 )
 

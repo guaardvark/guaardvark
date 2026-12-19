@@ -52,7 +52,7 @@ class StatusScreenTest {
                 StatusContent(StatusUiState(killOpen = true, systemStatus = status, killResult = result), StatusActions(killAll = { killed++ }))
             }
         }
-        rule.onNodeWithText("Active LLM Processes: 2", substring = true).assertExists()
+        rule.onNodeWithText("Chat replies in progress: 2", substring = true).assertExists()
         rule.onNodeWithTag("killResult").assertExists()
         rule.onNodeWithText("Successfully killed 1 processes").assertExists()
         rule.onNodeWithText("The running agent task was stopped.", substring = true).assertExists()
@@ -62,5 +62,12 @@ class StatusScreenTest {
         rule.onNodeWithText("Not touched: documents, chats, media and settings.").assertExists()
         rule.onNodeWithTag("killConfirm").performClick()
         assertTrue(killed == 1)
+    }
+
+    @Test fun killResultCountsChatsAndModels() {
+        val status = decode<SystemStatusEnvelope>("system_status.json").systemStatus
+        val result = decode<KillResultDto>("kill_result_model_work.json")
+        rule.setContent { WithWebStrings { StatusContent(StatusUiState(killOpen = true, systemStatus = status, killResult = result), StatusActions()) } }
+        rule.onNodeWithText("Chat replies stopped: 2. Models unloaded: 1. (gemma4:12b)").assertExists()
     }
 }
