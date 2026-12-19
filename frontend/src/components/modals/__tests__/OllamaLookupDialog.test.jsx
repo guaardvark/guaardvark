@@ -46,8 +46,8 @@ const NOT_FOUND = {
 // ollama.com/search?q=quartzwombat lists no model (recorded 2026-12-19).
 let lookupAnswer;
 beforeEach(() => {
-  axios.get.mockReset();
-  axios.get.mockImplementation(async (url) => {
+  axios.post.mockReset();
+  axios.post.mockImplementation(async (url) => {
     if (url === "/api/ollama-models/lookup") return { data: { success: true, data: lookupAnswer } };
     if (url === "/api/ollama-models/search") return { data: { success: true, data: { results: [] } } };
     return { data: { success: false } };
@@ -64,10 +64,10 @@ describe("Find a model on Ollama", () => {
     lookupAnswer = NOT_FOUND;
     const onInstall = vi.fn();
     await openDialog("quartzwombat", { onInstall });
-    expect(axios.get).toHaveBeenCalledWith("/api/ollama-models/lookup", { params: { ref: "quartzwombat" } });
+    expect(axios.post).toHaveBeenCalledWith("/api/ollama-models/lookup", { ref: "quartzwombat" });
     expect(screen.getByText("The Ollama library has no model named quartzwombat.")).toBeInTheDocument();
     // ollama.com is searched for similar names; it has none.
-    expect(axios.get).toHaveBeenCalledWith("/api/ollama-models/search", { params: { q: "quartzwombat" } });
+    expect(axios.post).toHaveBeenCalledWith("/api/ollama-models/search", { q: "quartzwombat" });
     expect(screen.getByText("Nothing on Ollama matches that.")).toBeInTheDocument();
     const install = screen.getByRole("button", { name: "Install" });
     expect(install).toBeDisabled();
@@ -110,7 +110,7 @@ describe("Find a model on Ollama", () => {
       status: 409,
       data: { error: "Network Access is off.", code: "network_access_off", needed: "internet", purpose: "model-lookup", mode: "off", host: "ollama.com" },
     };
-    axios.get.mockImplementationOnce(async () => {
+    axios.post.mockImplementationOnce(async () => {
       throw refused;
     });
     const offered = vi.fn();

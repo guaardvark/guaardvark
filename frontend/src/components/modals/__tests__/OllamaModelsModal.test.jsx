@@ -157,7 +157,7 @@ describe("Manage Chat Models", () => {
     });
     // A Hugging Face name is not looked up, and the field says so.
     expect(screen.getByText(/hf.co\/unsloth\/Qwen3-8B-GGUF:Q4_K_M is a Hugging Face name, so it is not looked up first/)).toBeInTheDocument();
-    expect(axios.get).not.toHaveBeenCalledWith("/api/ollama-models/lookup", expect.anything());
+    expect(axios.post).not.toHaveBeenCalledWith("/api/ollama-models/lookup", expect.anything());
     const box = field.closest("div.MuiBox-root");
     await act(async () => {
       fireEvent.click(within(box).getByRole("button", { name: "Install" }));
@@ -176,17 +176,13 @@ describe("Manage Chat Models", () => {
     });
     expect(screen.getByText("Only links to ollama.com or huggingface.co are accepted.")).toBeInTheDocument();
     expect(axios.post).not.toHaveBeenCalledWith("/api/ollama-models/pull", expect.anything());
-    expect(axios.get).not.toHaveBeenCalledWith("/api/ollama-models/lookup", expect.anything());
+    expect(axios.post).not.toHaveBeenCalledWith("/api/ollama-models/lookup", expect.anything());
   });
 
   it("looks an Ollama name up before offering Install", async () => {
     axios.post.mockImplementation(async (url, body) => {
       if (url === "/api/ollama-models/normalize") return { data: { success: true, data: { model: "qwen3.5:latest" } } };
       if (url === "/api/ollama-models/pull") return { data: { success: true, data: { model: body.model } } };
-      return { data: { success: false } };
-    });
-    axios.get.mockImplementation(async (url) => {
-      if (url === "/api/ollama-models") return { data: list };
       if (url === "/api/ollama-models/lookup") {
         return {
           data: {
@@ -199,6 +195,10 @@ describe("Manage Chat Models", () => {
           },
         };
       }
+      return { data: { success: false } };
+    });
+    axios.get.mockImplementation(async (url) => {
+      if (url === "/api/ollama-models") return { data: list };
       return { data: IDLE };
     });
     await openModal();
@@ -207,7 +207,7 @@ describe("Manage Chat Models", () => {
     await act(async () => {
       fireEvent.keyDown(field, { key: "Enter" });
     });
-    expect(axios.get).toHaveBeenCalledWith("/api/ollama-models/lookup", { params: { ref: "qwen3.5" } });
+    expect(axios.post).toHaveBeenCalledWith("/api/ollama-models/lookup", { ref: "qwen3.5" });
     const lookup = screen.getByRole("dialog", { name: "Find a model on Ollama" });
     await act(async () => {
       fireEvent.click(within(lookup).getByRole("button", { name: "Install qwen3.5:9b" }));

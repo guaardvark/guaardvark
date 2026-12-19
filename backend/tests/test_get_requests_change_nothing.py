@@ -26,6 +26,7 @@ import backend.models as models
 from backend.api import batch_video_generation_api, enhanced_chat_api, memory_api, swarm_api
 from backend.api.diagnostics_api import diagnostics_bp
 from backend.api.interconnector_api import interconnector_bp
+from backend.api.ollama_models_api import ollama_models_bp
 from backend.services.system_mapper import tool_graph
 
 POST_ONLY = (
@@ -33,6 +34,8 @@ POST_ONLY = (
     "/api/meta/diagnostics/export",
     "/api/meta/quality-scorecard",
     "/api/interconnector/nodes/<node_id>/heartbeat",
+    "/api/ollama-models/lookup",
+    "/api/ollama-models/search",
 )
 
 
@@ -50,7 +53,7 @@ def _fail(what):
 
 
 def test_routes_that_run_the_model_or_write_take_post_only():
-    client = _client(diagnostics_bp, interconnector_bp)
+    client = _client(diagnostics_bp, interconnector_bp, ollama_models_bp)
     methods = {rule.rule: rule.methods for rule in client.application.url_map.iter_rules()}
     for path in POST_ONLY:
         assert "POST" in methods[path], path

@@ -96,14 +96,15 @@ def check_updates():
         return _fail(str(exc) or "The check did not finish.", 500, "CHECK_FAILED")
 
 
-@ollama_models_bp.route("/lookup", methods=["GET"])
+@ollama_models_bp.route("/lookup", methods=["POST"])
 def lookup():
-    """What Ollama's library has for ?ref= (a name or link): its tags, sizes,
+    """What Ollama's library has for the body's ref (a name or link): its tags, sizes,
     fit here and the tag to install. Only when a person searches; a name that
     is not one is refused before anything is sent. Network Access off answers 409."""
     from backend.services import ollama_lookup
     from backend.utils import network_access as na
-    ref = request.args.get("ref", "")
+    ref = (request.get_json(silent=True) or {}).get("ref", "")
+    ref = ref if isinstance(ref, str) else ""
     try:
         return jsonify({"success": True, "data": ollama_lookup.lookup_model(ref)})
     except omc.ModelRefError as exc:
@@ -119,13 +120,14 @@ def lookup():
         return _fail("The lookup did not finish.", 500, "LOOKUP_FAILED")
 
 
-@ollama_models_bp.route("/search", methods=["GET"])
+@ollama_models_bp.route("/search", methods=["POST"])
 def search():
-    """Models on ollama.com matching ?q=. Only when a person searches.
+    """Models on ollama.com matching the body's q. Only when a person searches.
     Network Access off answers 409."""
     from backend.services import ollama_lookup
     from backend.utils import network_access as na
-    query = request.args.get("q", "")
+    query = (request.get_json(silent=True) or {}).get("q", "")
+    query = query if isinstance(query, str) else ""
     try:
         return jsonify({"success": True, "data": {"results": ollama_lookup.search_models(query)}})
     except na.NetworkAccessBlocked:

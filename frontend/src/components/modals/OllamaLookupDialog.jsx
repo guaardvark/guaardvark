@@ -62,7 +62,7 @@ const OllamaLookupDialog = ({ open, query, onClose, onInstall, installDisabled =
   const requestRef = useRef(0);
 
   const runSearch = useCallback(async (q, request) => {
-    const res = await axios.get("/api/ollama-models/search", { params: { q } });
+    const res = await axios.post("/api/ollama-models/search", { q });
     if (request !== requestRef.current) return;
     setResults(res.data?.data?.results || []);
   }, []);
@@ -83,7 +83,7 @@ const OllamaLookupDialog = ({ open, query, onClose, onInstall, installDisabled =
           await runSearch(value, request);
           return;
         }
-        const res = await axios.get("/api/ollama-models/lookup", { params: { ref: value } });
+        const res = await axios.post("/api/ollama-models/lookup", { ref: value });
         if (request !== requestRef.current) return;
         const found = res.data?.data || null;
         setLookup(found);
@@ -317,7 +317,12 @@ const OllamaLookupDialog = ({ open, query, onClose, onInstall, installDisabled =
             <Typography variant="body2" role="status" sx={{ mb: 1 }}>
               {lookup.suggested_tag
                 ? t("models.ollamaModels.lookup.found", { count: tags.length, name: lookup.name, tag: lookup.suggested_tag })
-                : t("models.ollamaModels.lookup.foundNoPick", { count: tags.length, name: lookup.name })}
+                : t(
+                    tags.some((tag) => tag.size_gb > 0)
+                      ? "models.ollamaModels.lookup.foundNoPick"
+                      : "models.ollamaModels.lookup.foundNoSizes",
+                    { count: tags.length, name: lookup.name },
+                  )}
             </Typography>
             {missingTag && (
               <Typography variant="body2" sx={{ mb: 1, color: "warning.main" }}>
