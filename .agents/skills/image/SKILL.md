@@ -22,6 +22,7 @@ Read `setup` first if the backend or the `comfyui` plugin state is unknown.
 - **Consistent character**: pass `subject_ids=[<cast id>]` as its own array. Never put the
   trigger word alone in the prompt and expect the LoRA to load. Find ids with
   `GET /api/cast-library` (see the cast skill).
+- **A style or object LoRA** the user added: pass `loras` (ids or names, optional `:strength`; see the models skill). It loads beside Cast LoRAs when `subject_ids` are given.
 - On-image text: quote the exact words in double quotes inside the prompt.
 - The tool returns the image URL (`/api/outputs/generated_images/<file>.png`, relative to the
   backend), the model that ran, steps, seed and whether a Cast LoRA was applied. Show the URL

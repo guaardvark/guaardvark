@@ -34,6 +34,7 @@ Never pass a step count below the model's `min_steps`; the server raises it and 
 - `prompt`: scene, subject, motion, style, and any spoken lines (H3 speaks them).
 - `model`, `duration_s` (clamped to the model), `aspect_ratio` (one the model declares),
   `style` (cinematic, realistic, anime, 3d_animation, ...), `num_inference_steps`, `speed_profile`.
+- `loras` (ids or names from Manage Video Models, optional `:strength`) and `text_encoder`: the user's own, for the model that renders; see the models skill.
 - `audio: true` forces a soundtrack-capable model (H3) and fails on a silent family.
 - `first_image` / `last_image`: document id or path; last frame needs a first+last mode model.
 - `reference_images` (up to 9), `reference_clips` (up to 3, 2-15 s, their own sound left out) and

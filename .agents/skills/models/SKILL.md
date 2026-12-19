@@ -50,10 +50,12 @@ the product never phones home on its own. Always confirm the size and the licens
   on `/generate/text` (`scale` is read the same way as for images). Leave the strength out to use
   the LoRA's own strength from its catalog entry (0.7 for LoRAs added in Manage Video Models);
   send a number to override it.
+- MCP tools: `generate_image`, `edit_image`, `inpaint_image`, `outpaint_image`, `generate_video` and `bridge_clips` take `loras`, a comma-separated list of LoRA ids or names, each optionally followed by `:strength` (`"user-zimage-ink-wash:0.7"`). `generate_video` and `bridge_clips` also take `text_encoder`. A LoRA that is not installed, or was made for another model than the one that renders, is refused with a sentence to relay. An edit takes the LoRAs of its editing model: Qwen-Image-Edit LoRAs on Qwen-Image-Edit (LoRAs trained on Qwen-Image 1.0 are added as these), FLUX.1 LoRAs on Kontext, MOSS-Image LoRAs on MOSS-Image Edit.
+- CLI: `guaardvark images generate --lora <id>[:strength]`, `guaardvark videos generate --lora ... --text-encoder ...`, `guaardvark bridge make --lora ...`; repeat `--lora` for more.
 - Trigger words: each LoRA row in `GET $B/api/batch-image/models` (`adapters`) and the image
   Look-up response carry `trigger_words`, the ones its card (`instance_prompt`) or file header
-  declares; often empty. Nothing adds them to a prompt: tell the user what they are, and put one
-  in the prompt only when the user asks.
+  declares; often empty. The REST routes add nothing to a prompt: tell the user what they are, and put one
+  in the prompt only when the user asks. `generate_image` with `loras` puts the words the prompt lacks in front of it and returns the prompt it used.
 - A trained Cast LoRA is different: it rides on `subject_ids` (the cast skill).
 
 ## Rules
