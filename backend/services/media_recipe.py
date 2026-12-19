@@ -234,6 +234,7 @@ def _image_recipe(doc, meta: Dict[str, Any]) -> Dict[str, Any]:
     _row(rows, "preset", None if preset in (None, "auto") else preset)
     if cfg.get("castSubjectIds"):
         _row(rows, "cast", len(cfg["castSubjectIds"]))
+    _row(rows, "lora_strength", meta.get("lora_strength"))
     if cfg.get("directorEnabled") or params.get("director_mode"):
         _row(rows, "director", True)
     _row(rows, "batch", batch_id)

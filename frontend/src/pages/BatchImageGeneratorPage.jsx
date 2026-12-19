@@ -264,6 +264,8 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
 
   // Character casting: selected subject ids whose LoRA + trigger get applied.
   const [castSubjectIds, setCastSubjectIds] = useState([]);
+  // Cast LoRA strength for this render; null = the Settings value (not sent).
+  const [castLoraStrength, setCastLoraStrength] = useState(null);
 
   // Pre-cast a character when arriving from the Cast Library "Generate" button
   // (/batch-images?character=<id>).
@@ -1267,6 +1269,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           quantity,
           params,
           castSubjectIds,
+          castLoraStrength,
           seedText,
           // Every pick, kept so a reload restores picks for other families too.
           selectedAdapters,
@@ -1285,6 +1288,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           ...(typedSeed != null ? { seed: typedSeed } : {}),
           // Cast characters: backend resolves these to LoRA paths + trigger.
           subject_ids: castSubjectIds,
+          ...(castLocked && castLoraStrength != null ? { lora_strength: castLoraStrength } : {}),
           adapters: sentAdapterIds.map((id) => ({ id })),
           // Picked LoRAs are not swapped for a cast member the prompt happens to name.
           ...(sentAdapterIds.length ? { auto_cast: false } : {}),
@@ -1453,6 +1457,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           setParams((prev) => ({ ...prev, sampling_model: null, ...cfg.params }));
         }
         if (Array.isArray(cfg.castSubjectIds)) setCastSubjectIds(cfg.castSubjectIds);
+        setCastLoraStrength(typeof cfg.castLoraStrength === 'number' ? cfg.castLoraStrength : null);
         setSeedText(typeof cfg.seedText === 'string' ? cfg.seedText : '');
         if (Array.isArray(cfg.selectedAdapters)) setSelectedAdapters(cfg.selectedAdapters);
         setSelectedEncoders(
@@ -1525,6 +1530,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           setBatchItems(typed);
           setQuantity(1);
           setSeedText(meta.seed_used != null ? String(meta.seed_used) : '');
+          if (typeof meta.lora_strength === 'number') setCastLoraStrength(meta.lora_strength);
           setSuccess(t('imagesBatch.retry.loadedImage', { name }));
         }
       }
@@ -1846,6 +1852,8 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 blueprintFileInputRef={blueprintFileInputRef}
                 cancelGeneration={actions.cancelGeneration}
                 castSubjectIds={castSubjectIds}
+                castLoraStrength={castLoraStrength}
+                setCastLoraStrength={setCastLoraStrength}
                 csvFile={csvFile}
                 downloadTemplate={actions.downloadTemplate}
                 family={family}

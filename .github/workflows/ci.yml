@@ -417,13 +417,16 @@ jobs:
             backend/tests/api/test_cast_planned_samples.py \
             backend/tests/api/test_cast_cover_image.py \
             backend/tests/services/test_cast_sheet_model_field.py \
+            backend/tests/services/test_embed_dim_without_loading.py \
             backend/tests/api/test_train_base_message.py \
             backend/tests/services/test_cast_lora_selection.py \
             backend/tests/services/test_cast_lora_strength_setting.py \
+            backend/tests/services/test_cast_lora_strength_per_render.py \
             backend/tests/services/test_cast_planner_installed_model.py \
             backend/tests/test_search_code_budget_and_globs.py \
             backend/tests/test_search_codebase_scope.py \
             backend/tests/api/test_chat_export_api.py \
+            backend/tests/api/test_image_regenerate_adapters.py \
             backend/tests/test_voice_clip_withdraw_delete.py \
             backend/tests/test_voice_language_default_api.py \
             backend/tests/test_audio_foundry_cover_api.py \
