@@ -11,6 +11,7 @@ from rich.spinner import Spinner
 from llx.client import get_client, LlxError
 from llx.global_opts import get_global_json, get_global_server
 from llx.theme import make_console
+from llx.video_loras import ENCODER_HELP, VIDEO_GEN_LORA_HELP, picks
 from llx import output
 
 console = make_console()
@@ -95,6 +96,8 @@ def _build_gen_params(
     motion: Optional[float],
     seed: Optional[int],
     frames_only: bool,
+    lora: Optional[list] = None,
+    text_encoder: Optional[str] = None,
 ) -> dict:
     """Build generation parameters. Anything not typed is left out, so the API
     uses the model's own value for it: guidance ranges differ per model, and a
@@ -118,6 +121,10 @@ def _build_gen_params(
         params["model"] = model
     if seed is not None:
         params["seed"] = seed
+    if picks(lora):
+        params["adapters"] = picks(lora)
+    if (text_encoder or "").strip():
+        params["text_encoder"] = text_encoder.strip()
     return params
 
 
@@ -173,6 +180,8 @@ def videos_generate(
     guidance: float = typer.Option(None, "--guidance", help="Guidance scale (default: the model's own)"),
     motion: float = typer.Option(None, "--motion", help="Motion strength (default: the model's own)"),
     seed: int = typer.Option(None, "--seed", help="Random seed for reproducibility"),
+    lora: list[str] = typer.Option(None, "--lora", help=VIDEO_GEN_LORA_HELP),
+    text_encoder: str = typer.Option(None, "--text-encoder", help=ENCODER_HELP),
     frames_only: bool = typer.Option(False, "--frames-only", help="Generate frames without combining"),
     wait: bool = typer.Option(False, "--wait", "-w", help="Wait for completion with progress"),
     save: Path = typer.Option(None, "--save", help="With --wait: download the finished clip to this file"),
@@ -186,7 +195,8 @@ def videos_generate(
     try:
         api_client = get_client(server)
         body = {"prompts": [prompt] * count}
-        body.update(_build_gen_params(model, duration, fps, width, height, steps, guidance, motion, seed, frames_only))
+        body.update(_build_gen_params(model, duration, fps, width, height, steps, guidance, motion, seed, frames_only,
+                                      lora, text_encoder))
 
         data = api_client.post("/api/batch-video/generate/text", json=body)
         result = data.get("data", data)
@@ -225,6 +235,8 @@ def videos_from_image(
     guidance: float = typer.Option(None, "--guidance", help="Guidance scale (default: the model's own)"),
     motion: float = typer.Option(None, "--motion", help="Motion strength (default: the model's own)"),
     seed: int = typer.Option(None, "--seed", help="Random seed for reproducibility"),
+    lora: list[str] = typer.Option(None, "--lora", help=VIDEO_GEN_LORA_HELP),
+    text_encoder: str = typer.Option(None, "--text-encoder", help=ENCODER_HELP),
     frames_only: bool = typer.Option(False, "--frames-only", help="Generate frames without combining"),
     wait: bool = typer.Option(False, "--wait", "-w", help="Wait for completion with progress"),
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
@@ -244,7 +256,8 @@ def videos_from_image(
     try:
         api_client = get_client(server)
         body = {"image_paths": [str(img.resolve())] * count}
-        body.update(_build_gen_params(model, duration, fps, width, height, steps, guidance, motion, seed, frames_only))
+        body.update(_build_gen_params(model, duration, fps, width, height, steps, guidance, motion, seed, frames_only,
+                                      lora, text_encoder))
 
         data = api_client.post("/api/batch-video/generate/image", json=body)
         result = data.get("data", data)

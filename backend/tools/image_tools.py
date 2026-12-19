@@ -304,6 +304,20 @@ class ImageGeneratorTool(BaseTool):
             required=False,
             default="auto",
         ),
+        "loras": ToolParameter(
+            name="loras",
+            type="string",
+            description=(
+                "Optional LoRAs the user added in Manage Image Models (a style, an object, a look): "
+                "ids or names, comma-separated, each optionally followed by :strength "
+                "(\"user-zimage-ink-wash:0.7\"). A LoRA must be installed and made for the model "
+                "that renders; one that is not is refused. With 'auto' the picture renders on the "
+                "model Auto resolves to, so name the model the LoRA is for when they differ. They "
+                "load beside Cast LoRAs when subject_ids are given, and each LoRA's trigger words "
+                "are added to the prompt when it lacks them."
+            ),
+            required=False,
+        ),
         "wait_for_result": ToolParameter(
             name="wait_for_result",
             type="bool",
@@ -333,10 +347,41 @@ class ImageGeneratorTool(BaseTool):
     def __init__(self):
         super().__init__()
 
+    def _picked_loras(self, loras, prompt: str, model: str, subject_ids: list) -> tuple:
+        """What ``loras`` asks for, checked: (picks, cast extras, prompt, None) or
+        (.., message). ``picks`` (``[{"id", "strength"?}]``) go to the batch
+        route, which checks them against the model that renders; with a cast,
+        ``extras`` (``{"path", "strength"}`` each) load beside the cast's LoRAs.
+        The prompt comes back with the trigger words it lacked."""
+        from backend.services import image_lora_choices as choices
+        try:
+            picks = choices.from_refs(loras)
+        except ValueError as e:
+            return [], [], prompt, str(e).replace(choices.IMAGE_LORAS_KEY, "loras")
+        if not picks:
+            return [], [], prompt, None
+        entries = getattr(choices._generator(), "user_entries", {}) or {}
+        extras = []
+        if subject_ids:
+            families, refusal = choices.request_families(model, subject_ids, default_family=None)
+            problem = refusal or choices.problem(picks, families)
+            if problem:
+                return [], [], prompt, problem.replace(" keyframes.", ".")
+            family = families[0] if families else None
+            extras, problem = choices.resolved(picks, family)
+            if problem:
+                return [], [], prompt, problem
+        else:
+            # Auto renders on the model the batch route resolves; the words of
+            # a LoRA belong to the family it was added for either way.
+            family = choices.model_lora_family(model) or next(
+                iter((entries.get(picks[0]["id"]) or {}).get("applies_to") or []), None)
+        return picks, extras, choices.with_trigger_words(prompt, picks, family), None
+
     def execute(self, prompt: str, style: str = "realistic",
                 width: int = 1024, height: int = 1024,
                 model: str = "auto", subject_ids=None, wait_for_result: bool = True,
-                **kwargs) -> ToolResult:
+                loras=None, **kwargs) -> ToolResult:
         """Chat/CLI stills — cast LoRA path when subject_ids resolve; else stills_pipeline.
 
         With ``wait_for_result=False`` the prompt goes through the batch image
@@ -383,10 +428,39 @@ class ImageGeneratorTool(BaseTool):
             except (TypeError, ValueError):
                 seed = None
 
+        if remote and loras not in (None, "", [], ()):
+            # The LoRAs are read from the backend's own catalog: the call runs there.
+            arguments = {
+                "prompt": prompt, "style": style, "width": width, "height": height, "model": model,
+                "subject_ids": sid_list or None, "wait_for_result": wait_for_result, "loras": loras,
+                **{k: kwargs.get(k) for k in ("steps", "guidance", "guidance_scale", "negative_prompt",
+                                             "negative", "seed", "rewrite_prompt", "enhance")},
+            }
+            return run_tool_in_backend(
+                self.name, {k: v for k, v in arguments.items() if v is not None},
+                read_timeout=self.MAX_WAIT_S + 60,
+            )
+        lora_picks, cast_extras, prompt, lora_err = self._picked_loras(loras, prompt, model, sid_list)
+        if lora_err:
+            return ToolResult(success=False, error=lora_err)
+
         logger.info(
-            "ImageGeneratorTool: %sx%s model=%s subject_ids=%s wait=%s prompt=%r",
-            width, height, model, sid_list, wait_for_result, (prompt or "")[:100],
+            "ImageGeneratorTool: %sx%s model=%s subject_ids=%s loras=%s wait=%s prompt=%r",
+            width, height, model, sid_list, [p["id"] for p in lora_picks], wait_for_result,
+            (prompt or "")[:100],
         )
+        if lora_picks and not sid_list:
+            # The batch route owns the checks for picked LoRAs (the family of
+            # the model that renders, what Auto resolves to), so the picture
+            # renders as a batch of one and this call waits for it.
+            return self._queue(
+                prompt, style=style, width=width, height=height, model=model,
+                subject_ids=sid_list, negative_prompt=negative,
+                steps=kwargs.get("steps"),
+                guidance=kwargs.get("guidance") or kwargs.get("guidance_scale"),
+                via_http=False, wait=wait_for_result, enhance=enhance,
+                adapters=lora_picks, seed=seed, should_stop=_chat_stop_check(),
+            )
         if remote or not wait_for_result:
             # Outside the backend process (an MCP server) the render must not
             # happen here: hand it to the backend over HTTP, and wait there if asked.
@@ -429,6 +503,7 @@ class ImageGeneratorTool(BaseTool):
                         keep_pipeline=False,
                         image_model=model,
                         should_stop=should_stop,
+                        extra_loras=cast_extras or None,
                     )
                     results = [still]
                     cast_used = True
@@ -570,9 +645,14 @@ class ImageGeneratorTool(BaseTool):
     def _queue(self, prompt: str, *, style: str, width: int, height: int, model: str,
                subject_ids: list, negative_prompt: str, steps=None, guidance=None,
                via_http: bool = False, wait: bool = False,
-               rewrite_prompt: bool = False, enhance: Optional[str] = None) -> ToolResult:
+               rewrite_prompt: bool = False, enhance: Optional[str] = None,
+               adapters: Optional[list] = None, seed: Optional[int] = None,
+               should_stop=None) -> ToolResult:
         """Enqueue one prompt on the batch image generator: in-process inside the
-        backend, over HTTP from anywhere else. Returns at once unless ``wait``."""
+        backend, over HTTP from anywhere else. Returns at once unless ``wait``.
+
+        ``adapters`` are the person's LoRA picks; with them the batch is built
+        by the route's own intake (queue_prompts_batch), which checks them."""
         from backend.services.stills_defaults import resolve_stills_defaults
         sampling = resolve_stills_defaults(model, width=width, height=height, steps=steps, guidance=guidance)
         params = {
@@ -597,9 +677,26 @@ class ImageGeneratorTool(BaseTool):
         # The rungs the batch route takes; director goes as director_mode above.
         if str(enhance or "").strip().lower() in ("none", "picks", "offline"):
             params["enhance"] = str(enhance).strip().lower()
+        if adapters:
+            params["adapters"] = list(adapters)
+            if seed is not None:
+                params["seed"] = seed
         notes: list = []
         try:
-            if via_http:
+            if adapters and not via_http:
+                from backend.api.batch_image_generation_api import BatchRequestError, queue_prompts_batch
+                try:
+                    data = queue_prompts_batch({"prompts": [prompt], **params})
+                except BatchRequestError as e:
+                    return ToolResult(success=False, error=str(e),
+                                      metadata={"failure": e.failure} if e.failure else {})
+                batch_id = data["batch_id"]
+                served = data.get("parameters") or {}
+                sampling.update({k: v for k, v in served.items()
+                                 if k in ("steps", "steps_requested", "steps_notice")})
+                model = served.get("model") or model
+                notes = [str(w) for w in (data.get("validation") or {}).get("warnings") or []]
+            elif via_http:
                 data = _http_json("POST", "/api/batch-image/generate/prompts",
                                   {"prompts": [prompt], **params})
                 batch_id = data["batch_id"]
@@ -618,7 +715,7 @@ class ImageGeneratorTool(BaseTool):
             logger.error("ImageGeneratorTool queue failed: %s", e, exc_info=True)
             return _failed("Could not queue the image", e)
         if wait:
-            return self._wait_http(batch_id, prompt, sampling)
+            return self._wait_http(batch_id, prompt, sampling, should_stop=should_stop)
         cast_line = (
             f"Cast LoRA: ON subject_ids={list(subject_ids)}" if subject_ids
             else "Cast LoRA: OFF (pass subject_ids=[id] for trained cast characters)"
@@ -654,14 +751,20 @@ class ImageGeneratorTool(BaseTool):
         )
 
 
-    def _wait_http(self, batch_id: str, prompt: str, sampling: dict | None = None) -> ToolResult:
-        """Poll the backend for a queued batch and return the finished file."""
+    def _wait_http(self, batch_id: str, prompt: str, sampling: dict | None = None,
+                   should_stop=None) -> ToolResult:
+        """Poll the backend for a queued batch and return the finished file.
+        ``should_stop`` (a chat turn's Stop) cancels the batch and ends the wait."""
         import time as _time
         deadline = _time.monotonic() + self.MAX_WAIT_S
         status_tool = GenerationStatusTool()
         status_tool.set_context(dict(self._context))
         while _time.monotonic() < deadline:
             _time.sleep(self.POLL_INTERVAL_S)
+            if should_stop is not None and should_stop():
+                from backend.services.batch_image_generator import cancel_batch
+                cancel_batch(batch_id)
+                return ToolResult(success=False, error=_RENDER_STOPPED, metadata={"stopped": True})
             result = status_tool.execute(batch_id=batch_id)
             if not result.success:
                 return result
@@ -2116,6 +2219,26 @@ class VideoGeneratorTool(BaseTool):
             ),
             required=False,
         ),
+        "loras": ToolParameter(
+            name="loras",
+            type="string",
+            description=(
+                "Optional video LoRAs stacked on the clip: ids or names from Manage Video Models, "
+                "comma-separated, each optionally followed by :strength (\"user-film-grain:0.5\"). "
+                "A LoRA must be installed and made for the model that renders; one that is not is "
+                "refused. Without a strength it renders at its own."
+            ),
+            required=False,
+        ),
+        "text_encoder": ToolParameter(
+            name="text_encoder",
+            type="string",
+            description=(
+                "Optional text encoder the person added in Manage Video Models (id or name), used "
+                "in place of the one the model ships with. Refused when it is not for that model."
+            ),
+            required=False,
+        ),
         "wait_for_result": ToolParameter(
             name="wait_for_result",
             type="boolean",
@@ -2270,13 +2393,35 @@ class VideoGeneratorTool(BaseTool):
                 params["enhance_prompt"] = False
         return params, None
 
+    @staticmethod
+    def resolve_loras(model_id: str, loras, text_encoder) -> tuple:
+        """The batch's ``adapters`` and ``text_encoder`` for what the caller
+        named, checked as the Video page's picks are: ({...}, None) holding only
+        what was asked, or (None, message)."""
+        from backend.services import video_adapter_choices as choices
+        try:
+            adapters = choices.adapters_from_refs(loras)
+        except ValueError as e:
+            return None, str(e).replace(choices.ADAPTERS_KEY, "loras")
+        encoder = choices.encoder_from_ref(text_encoder)
+        problem = choices.problem(adapters, encoder or None, [model_id])
+        if problem:
+            return None, problem + "."
+        picked = {}
+        if adapters:
+            picked["adapters"] = adapters
+        if encoder:
+            picked["text_encoder"] = encoder
+        return picked, None
+
     def execute(self, prompt: str, duration_frames: int = 49,
                 num_inference_steps=None, wait_for_result: bool = False,
                 model: Optional[str] = None, aspect_ratio: Optional[str] = None,
                 duration_s=None, audio: bool = False, first_image: Optional[str] = None,
                 last_image: Optional[str] = None, reference_images=None,
                 reference_audio=None, speed_profile: Optional[str] = None,
-                style: Optional[str] = None, reference_clips=None, **kwargs) -> ToolResult:
+                style: Optional[str] = None, reference_clips=None, loras=None,
+                text_encoder: Optional[str] = None, **kwargs) -> ToolResult:
         import time as _time
 
         # The wait counts model preflight and queueing too, so the answer beats the
@@ -2296,6 +2441,7 @@ class VideoGeneratorTool(BaseTool):
                 "first_image": first_image, "last_image": last_image, "reference_images": reference_images,
                 "reference_clips": reference_clips, "reference_audio": reference_audio,
                 "speed_profile": speed_profile, "style": style,
+                "loras": loras, "text_encoder": text_encoder,
             }
             return run_tool_in_backend(
                 self.name, {k: v for k, v in arguments.items() if v is not None},
@@ -2316,6 +2462,10 @@ class VideoGeneratorTool(BaseTool):
         )
         if err:
             return ToolResult(success=False, error=err)
+        picked, err = self.resolve_loras(params["model"], loras, text_encoder)
+        if err:
+            return ToolResult(success=False, error=err)
+        params.update(picked)
         # The chat and project the clip is made for travel with the batch to its Documents row.
         params["metadata"].update({k: self._context[k] for k in ("chat_session_id", "project_id")
                                    if (self._context or {}).get(k) not in (None, "")})
@@ -2494,6 +2644,44 @@ class VideoGeneratorTool(BaseTool):
             return _failed("Video generation failed", e)
 
 
+_EDIT_LORAS_HELP = (
+    "Optional LoRAs the user added in Manage Image Models, stacked on the editing model: ids or "
+    "names, comma-separated, each optionally followed by :strength (\"user-flux-ink-wash:0.7\"). "
+)
+# The LoRA family each editing backend's graph stacks (image_edit_api.ENGINE_LORA_FAMILY).
+_EDIT_BACKEND_ENGINE = {"qwen": "qwen-image-edit", "kontext": "flux-kontext-dev", "moss": "moss-image-edit"}
+
+
+def _edit_loras_parameter(takes: str) -> ToolParameter:
+    return ToolParameter(
+        name="loras", type="string", required=False, default="",
+        description=_EDIT_LORAS_HELP + takes + " A LoRA that is not installed, or made for another model, is refused.",
+    )
+
+
+def _named_edit_loras(kwargs: dict, family) -> tuple:
+    """The LoRAs an edit stacks: the Image Edit page's picks (``_loras``,
+    already resolved), else the ones the caller named in ``loras``, checked as
+    the page's are. ``family`` is the LoRA family the edit's graph stacks, or
+    a callable giving it, asked only when LoRAs were named.
+    (``{"path", "strength"}`` each or None, None), or (None, message)."""
+    if kwargs.get("_loras"):
+        return kwargs["_loras"], None
+    refs = kwargs.get("loras")
+    if refs in (None, "", [], ()):
+        return None, None
+    from backend.api.image_edit_api import resolve_picks
+    from backend.services import image_lora_choices as choices
+    try:
+        picks = choices.from_refs(refs)
+    except ValueError as e:
+        return None, str(e).replace(choices.IMAGE_LORAS_KEY, "loras")
+    loras, refused = resolve_picks(picks, family() if callable(family) else family)
+    if refused:
+        return None, refused[0].replace("Switch them off and run it again.", "Leave loras out and run it again.")
+    return loras or None, None
+
+
 class EditImageTool(BaseTool):
     """Edit an EXISTING image from a natural-language instruction.
 
@@ -2569,6 +2757,9 @@ class EditImageTool(BaseTool):
             description="Optional third reference; same rules as reference_image_2.",
             required=False, default="",
         ),
+        "loras": _edit_loras_parameter(
+            "Qwen-Image-Edit takes Qwen-Image-Edit LoRAs, FLUX.1 Kontext takes FLUX.1 LoRAs and "
+            "MOSS-Image Edit takes MOSS-Image LoRAs; an img2img pass takes none."),
         "wait_for_result": _wait_for_result_param(),
     }
 
@@ -2763,6 +2954,7 @@ class EditImageTool(BaseTool):
             return _forward_tool_job(self, {
                 "instruction": instruction, "image": image, "steps": steps, "model": model, "seed": seed,
                 "reference_image_2": reference_image_2, "reference_image_3": reference_image_3,
+                "loras": kwargs.get("loras") or None,
             }, wait_for_result)
         inputs = self._edit_inputs(image, reference_image_2, reference_image_3)
         if isinstance(inputs, ToolResult):
@@ -2772,13 +2964,20 @@ class EditImageTool(BaseTool):
         backend = self._edit_backend(self._effective_model(model), len(extra))
         if isinstance(backend, ToolResult):
             return backend
-        # The Image Edit page's LoRA picks, already resolved to library files.
-        loras = kwargs.get("_loras") or None
+        loras, lora_err = _named_edit_loras(kwargs, lambda: self._backend_lora_family(backend))
+        if lora_err:
+            return ToolResult(success=False, error=lora_err)
         # The area painted on that page, as the two mask files the graph reads.
         mask = kwargs.get("_mask") or None
         return _run_or_queue(self, lambda: self._edit(
             src, extra, instruction=instruction, steps=steps, model=model, seed=seed, loras=loras, mask=mask,
         ))
+
+    @staticmethod
+    def _backend_lora_family(backend: str) -> Optional[str]:
+        """The LoRA family the graph of an edit backend stacks, or None."""
+        from backend.api.image_edit_api import ENGINE_LORA_FAMILY
+        return ENGINE_LORA_FAMILY.get(_EDIT_BACKEND_ENGINE.get(backend, ""))
 
     def _edit_inputs(self, image: str, reference_image_2: str = "", reference_image_3: str = ""):
         """(source path, extra reference paths), or the ToolResult that refuses them."""
@@ -3233,6 +3432,7 @@ class InpaintImageTool(BaseTool):
             description=_EDIT_STEPS_PARAM,
             required=False, default=None,
         ),
+        "loras": _edit_loras_parameter("They follow the editing model, as in edit_image."),
         "wait_for_result": _wait_for_result_param(),
     }
 
@@ -3241,6 +3441,7 @@ class InpaintImageTool(BaseTool):
         if is_mcp_transport(self):
             return _forward_tool_job(self, {
                 "instruction": instruction, "image": image, "steps": steps, "model": kwargs.get("model"),
+                "loras": kwargs.get("loras") or None,
             }, wait_for_result)
         model = kwargs.get("model") or "auto"
         edit = _edit_tool_for(self)
@@ -3251,8 +3452,11 @@ class InpaintImageTool(BaseTool):
         backend = edit._edit_backend(edit._effective_model(model))
         if isinstance(backend, ToolResult):
             return backend
+        loras, lora_err = _named_edit_loras(kwargs, lambda: edit._backend_lora_family(backend))
+        if lora_err:
+            return ToolResult(success=False, error=lora_err)
         return _run_or_queue(self, lambda: edit._edit(
-            src, extra, instruction=instruction, steps=steps, model=model,
+            src, extra, instruction=instruction, steps=steps, model=model, loras=loras,
         ))
 
 
@@ -3294,6 +3498,9 @@ class OutpaintImageTool(BaseTool):
             name="seed", type="int", required=False, default=None,
             description="Seed for the fill. Omit for the model's fixed default (42); another seed gives another take.",
         ),
+        "loras": _edit_loras_parameter(
+            "The fill runs on Qwen-Image-Edit when installed (Qwen-Image-Edit LoRAs), else on FLUX.1 "
+            "Kontext (FLUX.1 LoRAs)."),
         "wait_for_result": _wait_for_result_param(),
     }
 
@@ -3304,6 +3511,7 @@ class OutpaintImageTool(BaseTool):
             return _forward_tool_job(self, {
                 "image": image, "instruction": instruction, "left": left, "right": right,
                 "top": top, "bottom": bottom, "steps": steps, "seed": seed,
+                "loras": kwargs.get("loras") or None,
             }, wait_for_result)
         found = _edit_tool_for(self)._resolve_image_ref(image)
         if not found.path:
@@ -3325,8 +3533,10 @@ class OutpaintImageTool(BaseTool):
             "Show the same scene in a wider shot, continuing it past the edges with matching "
             "lighting, perspective and style. Keep everything already in the picture unchanged."
         )
-        # The Image Edit page's LoRA picks, already resolved to library files.
-        loras = kwargs.get("_loras") or None
+        from backend.api.image_edit_api import _expand_lora_family
+        loras, lora_err = _named_edit_loras(kwargs, _expand_lora_family)
+        if lora_err:
+            return ToolResult(success=False, error=lora_err)
         return _run_or_queue(self, lambda: self._outpaint(src, pad, fill, steps, seed=seed, loras=loras))
 
     @staticmethod
@@ -3442,6 +3652,7 @@ class GenerateIdentityTool(BaseTool):
             name="seed", type="int", required=False, default=None,
             description="Render seed; the same seed and settings give the same picture (default 42).",
         ),
+        "loras": _edit_loras_parameter("The new picture renders on FLUX.1 dev, so these are FLUX.1 LoRAs."),
         "others": ToolParameter(
             name="others", type="bool", required=False, default=False,
             description=(
@@ -3621,8 +3832,12 @@ class GenerateIdentityTool(BaseTool):
                 overrides["weight"] = record["weight"]
             seed = 42 if seed in (None, "") else int(seed)
             # The Image Edit page's LoRA picks, already resolved to library files.
-            if kwargs.get("_loras"):
-                overrides["loras"] = kwargs["_loras"]
+            from backend.api.image_edit_api import IDENTITY_LORA_FAMILY
+            loras, lora_err = _named_edit_loras(kwargs, IDENTITY_LORA_FAMILY)
+            if lora_err:
+                return ToolResult(success=False, error=lora_err)
+            if loras:
+                overrides["loras"] = loras
             gpu_wait = _chat_gpu_wait()
             ComfyUIImageGenerator().generate_with_identity(
                 image_path=src, prompt=prompt, output_path=output_path,

@@ -92,6 +92,17 @@ class BridgeClipsTool(BaseTool):
             name="size", type="string", required=False, enum=["quick", "draft", "full"],
             description="Optional. Left out, the smallest size offered for clip A's shape is used.",
         ),
+        "loras": ToolParameter(
+            name="loras", type="string", required=False,
+            description="Optional video LoRAs stacked on the bridge: ids or names from Manage Video Models, "
+                        "comma-separated, each optionally followed by :strength. A LoRA must be installed and "
+                        "made for the bridge's video model (Wan 2.2 image-to-video); one that is not is refused.",
+        ),
+        "text_encoder": ToolParameter(
+            name="text_encoder", type="string", required=False,
+            description="Optional text encoder added in Manage Video Models (id or name), used in place of the "
+                        "model's own. Refused when it is not for the bridge's video model.",
+        ),
         "bridge_id": ToolParameter(
             name="bridge_id", type="string", required=False,
             description="An existing bridge to read or stop, instead of starting one.",
@@ -105,11 +116,11 @@ class BridgeClipsTool(BaseTool):
 
     def execute(self, clip_a: Optional[str] = None, clip_b: Optional[str] = None, prompt: Optional[str] = None,
                 size: Optional[str] = None, bridge_id: Optional[str] = None, action: Optional[str] = "status",
-                **kwargs) -> ToolResult:
+                loras: Optional[str] = None, text_encoder: Optional[str] = None, **kwargs) -> ToolResult:
         if is_mcp_transport(self):
             # The bridge and the render queue belong to the backend process.
             arguments = {"clip_a": clip_a, "clip_b": clip_b, "prompt": prompt, "size": size,
-                         "bridge_id": bridge_id, "action": action}
+                         "bridge_id": bridge_id, "action": action, "loras": loras, "text_encoder": text_encoder}
             return run_tool_in_backend(self.name, {k: v for k, v in arguments.items() if v is not None})
         from backend.api.clip_bridge_api import start_bridge
         from backend.services import clip_bridge
@@ -124,8 +135,12 @@ class BridgeClipsTool(BaseTool):
             else:
                 if not clip_a or not clip_b:
                     return ToolResult(success=False, error="clip_a and clip_b are both needed to start a bridge")
+                from backend.services import video_adapter_choices as picks
                 b = start_bridge({"clip_a": clip_a, "clip_b": clip_b, "prompt": prompt,
-                                  "size": str(size).strip().lower() if size else None}, mcp=is_mcp_caller(self))
+                                  "size": str(size).strip().lower() if size else None,
+                                  picks.ADAPTERS_KEY: picks.adapters_from_refs(loras),
+                                  picks.ENCODER_KEY: picks.encoder_from_ref(text_encoder)},
+                                 mcp=is_mcp_caller(self))
         except (clip_bridge.BridgeError, ValueError) as e:
             return ToolResult(success=False, error=str(e))
         except Exception as e:  # noqa: BLE001

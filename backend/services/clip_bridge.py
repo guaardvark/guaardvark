@@ -30,7 +30,7 @@ from math import gcd
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from backend.services import long_shot
+from backend.services import long_shot, video_adapter_choices
 
 logger = logging.getLogger(__name__)
 
@@ -163,13 +163,14 @@ def estimate(width: int, height: int, speed: Optional[str] = None) -> Optional[D
 
 
 def choices() -> Dict[str, Any]:
-    """What the form offers: sizes by shape with an estimate each, and how
-    much of each clip the bridge holds on to."""
+    """What the form offers: the video model the bridge renders on (its LoRAs
+    and text encoders are the ones a person can add), sizes by shape with an
+    estimate each, and how much of each clip the bridge holds on to."""
     s = spec()
     sizes = {ratio: {size: {"width": wh[0], "height": wh[1], "estimate": estimate(wh[0], wh[1])}
                      for size, wh in by_size.items()} for ratio, by_size in canvases().items()}
     fps = int(s.get("fps") or 16)
-    return {"sizes": sizes, "fps": fps, "frames": s["frames"], "seconds": round(s["frames"] / fps, 1),
+    return {"model": MODEL, "sizes": sizes, "fps": fps, "frames": s["frames"], "seconds": round(s["frames"] / fps, 1),
             "lead_frames": s["lead_frames"], "tail_frames": s["tail_frames"],
             "min_clip_s": round(max(s["lead_frames"], s["tail_frames"]) / fps, 2)}
 
@@ -187,11 +188,18 @@ def _clip(path: str, name: Optional[str], document_id: Optional[int], cut: Optio
 
 def create(clip_a: str, clip_b: str, *, prompt: Optional[str] = None, size: Optional[str] = None,
            a_end: Optional[float] = None, b_start: Optional[float] = None, seed: Optional[int] = None,
-           names: Optional[Dict[str, Any]] = None, even_tone: bool = False) -> Dict[str, Any]:
+           names: Optional[Dict[str, Any]] = None, even_tone: bool = False,
+           adapters: Any = None, text_encoder: Any = None) -> Dict[str, Any]:
     """Record a bridge from the end of ``clip_a`` (or ``a_end`` seconds into
     it) to the start of ``clip_b`` (or ``b_start`` seconds into it). The
     bridge takes clip A's shape; ``size`` is one the shape is offered at.
-    ``even_tone`` smooths brightness and color across the joined video."""
+    ``even_tone`` smooths brightness and color across the joined video.
+    ``adapters`` (LoRAs, ``[{"id", "strength"?}]``) and ``text_encoder`` are
+    the person's own, for the bridge's video model; they are kept on the
+    record under the keys a long take keeps them."""
+    problem = video_adapter_choices.problem(adapters, text_encoder or None, [MODEL])
+    if problem:
+        raise BridgeError(problem)
     names = names or {}
     a = _clip(clip_a, names.get("a_name"), names.get("a_document_id"), a_end, "a")
     b = _clip(clip_b, names.get("b_name"), names.get("b_document_id"), b_start, "b")
@@ -213,6 +221,7 @@ def create(clip_a: str, clip_b: str, *, prompt: Optional[str] = None, size: Opti
         "tone_sigma": EVEN_TONE_SIGMA if even_tone else 0.0,
         "estimate": estimate(width, height), "bridge_path": None, "joined_path": None, "report": None,
     }
+    video_adapter_choices.store(bridge, adapters, text_encoder)
     return save(bridge)
 
 
@@ -600,7 +609,8 @@ def _render(b: Dict[str, Any], folder: Path) -> Dict[str, Any]:
     started = time.time()
     clip = long_shot._render_clip(
         model=MODEL, prompt=prompt, frames=frames, pinned=pinned,
-        settings={"width": b["width"], "height": b["height"], "fps": fps, "speed_profile": b.get("speed_profile")},
+        settings={"width": b["width"], "height": b["height"], "fps": fps, "speed_profile": b.get("speed_profile"),
+                  **{k: b[k] for k in (video_adapter_choices.ADAPTERS_KEY, video_adapter_choices.ENCODER_KEY) if b.get(k)}},
         seed=int(b.get("seed") or DEFAULT_SEED), out_dir=folder / "render", owner=bid, label="bridge",
         interpolation=plan["multiplier"], on_phase=phase, should_stop=stopped)
     render_s = round(time.time() - started, 1)

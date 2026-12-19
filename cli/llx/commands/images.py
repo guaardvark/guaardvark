@@ -6,6 +6,7 @@ import typer
 from llx.client import get_client, LlxError
 from llx.global_opts import get_global_json, get_global_server
 from llx.theme import make_console
+from llx.video_loras import IMAGE_GEN_LORA_HELP, picks
 from llx import output
 
 console = make_console()
@@ -77,6 +78,7 @@ def images_generate(
     steps: int = typer.Option(None, "--steps", help="Inference steps (default: model native)"),
     seed: int = typer.Option(None, "--seed", help="Seed for the first image; each next image uses the next number"),
     negative: str = typer.Option(None, "--negative", help="What to keep out of the image"),
+    lora: list[str] = typer.Option(None, "--lora", help=IMAGE_GEN_LORA_HELP),
     wait: bool = typer.Option(False, "--wait", "-w", help="Wait for the images, showing progress"),
     save: Path = typer.Option(None, "--save", help="With --wait: download the result here (a file for one image, a folder for several)"),
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
@@ -119,6 +121,8 @@ def images_generate(
             body["seed"] = seed
         if negative:
             body["negative_prompt"] = negative
+        if picks(lora):
+            body["adapters"] = picks(lora)
 
         data = api_client.post("/api/batch-image/generate/prompts", json=body)
         result = data.get("data", data)

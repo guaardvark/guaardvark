@@ -3,9 +3,10 @@
 // Make the footage between two library videos: pick clip A and clip B, a
 // size, and optionally say what happens between them. Shows the render's
 // progress with Stop, then the joined video. A bridge that is still rendering
-// when the dialog is opened again is picked back up.
+// when the dialog is opened again is picked back up. The person's LoRAs and
+// text encoder for the bridge's video model are offered as on the Video page.
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Box,
@@ -26,6 +27,7 @@ import {
 } from "@mui/material";
 import MediaPickerDialog from "../common/MediaPickerDialog";
 import PromptWandButton from "../common/PromptWandButton";
+import VideoLoraPanel, { loraChoicePayload, offeredFor, useVideoModelRows } from "./VideoLoraPanel";
 import {
   bridgeFileUrl,
   createBridge,
@@ -81,6 +83,9 @@ const BridgeClipsDialog = ({ open, onClose }) => {
   const [prompt, setPrompt] = useState("");
   const [size, setSize] = useState("quick");
   const [evenTone, setEvenTone] = useState(false);
+  const [loraChoice, setLoraChoice] = useState({ adapters: [], text_encoder: "" });
+  const { rows: videoModelRows } = useVideoModelRows(open);
+  const loraModels = useMemo(() => (choices?.model ? [choices.model] : []), [choices?.model]);
   const [pickerFor, setPickerFor] = useState(null);
   const [bridge, setBridge] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -143,7 +148,10 @@ const BridgeClipsDialog = ({ open, onClose }) => {
     setBusy(true);
     setError("");
     try {
-      setBridge(await createBridge({ clipA: clipA.id, clipB: clipB.id, prompt: prompt.trim(), size: chosen, evenTone }));
+      setBridge(await createBridge({
+        clipA: clipA.id, clipB: clipB.id, prompt: prompt.trim(), size: chosen, evenTone,
+        loras: loraChoicePayload(loraChoice, offeredFor(videoModelRows, loraModels)),
+      }));
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -256,6 +264,17 @@ const BridgeClipsDialog = ({ open, onClose }) => {
                 <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
                   {t("clipBridge.evenToneHelp")}
                 </Typography>
+                {loraModels.length ? (
+                  <VideoLoraPanel
+                    models={loraModels}
+                    rows={videoModelRows}
+                    value={loraChoice}
+                    onChange={setLoraChoice}
+                    disabled={busy}
+                    title={t("videoGenerator.loras.title")}
+                    sx={{ mt: 1.5 }}
+                  />
+                ) : null}
               </Box>
             ) : null}
             {recent.length ? (

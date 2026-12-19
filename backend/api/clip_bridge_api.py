@@ -10,6 +10,8 @@ POST   /api/clip-bridge                 start one
       "size": "quick",     # optional: one of the sizes clip A's shape is offered at
       "a_end": null,       # optional: seconds into clip A where the bridge leaves from
       "b_start": null,     # optional: seconds into clip B where the bridge arrives
+      "video_adapters": [{"id", "strength"?}],  # optional: the person's LoRAs for the bridge's video model
+      "video_text_encoder": "<id>",             # optional: their text encoder for it
     }
 POST   /api/clip-bridge/write           write the prompt from the person's words and the two end pictures
     body: {"clip_a", "clip_b", "prompts": ["what happens"], "a_end", "b_start",
@@ -33,6 +35,7 @@ from typing import Any, Dict, Optional, Tuple
 from flask import Blueprint, jsonify, request, send_file
 
 from backend.services import clip_bridge
+from backend.services.video_adapter_choices import ADAPTERS_KEY, ENCODER_KEY
 
 logger = logging.getLogger(__name__)
 
@@ -100,6 +103,7 @@ def start_bridge(body: Dict[str, Any], mcp: bool = False) -> Dict[str, Any]:
     made = clip_bridge.create(
         a, b, prompt=body.get("prompt"), size=body.get("size") or None, a_end=seconds("a_end"),
         b_start=seconds("b_start"), seed=body.get("seed"), even_tone=bool(body.get("even_tone")),
+        adapters=body.get(ADAPTERS_KEY), text_encoder=body.get(ENCODER_KEY),
         names={"a_name": a_info["name"], "a_document_id": a_info["document_id"],
                "b_name": b_info["name"], "b_document_id": b_info["document_id"]})
     return clip_bridge.start(made["id"])

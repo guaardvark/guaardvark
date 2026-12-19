@@ -6,6 +6,7 @@ from llx import output
 from llx.client import LlxError, get_client
 from llx.global_opts import get_global_json, get_global_server
 from llx.theme import make_console
+from llx.video_loras import ENCODER_HELP, VIDEO_GEN_LORA_HELP, lora_settings
 
 console = make_console()
 bridge_app = typer.Typer(help="Bridge two videos with about five seconds of new footage", no_args_is_help=True)
@@ -62,11 +63,14 @@ def bridge_make(
     size: str = typer.Option(None, "--size", help="quick, draft or full, where clip A's shape is offered at it"),
     a_end: float = typer.Option(None, "--a-end", help="Seconds into clip A where the bridge leaves from (default: its end)"),
     b_start: float = typer.Option(None, "--b-start", help="Seconds into clip B where the bridge arrives (default: its start)"),
+    lora: list[str] = typer.Option(None, "--lora", help=VIDEO_GEN_LORA_HELP),
+    text_encoder: str = typer.Option(None, "--text-encoder", help=ENCODER_HELP),
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
     json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
     """Start a bridge between two videos (GPU)."""
-    body = {"clip_a": clip_a, "clip_b": clip_b, "prompt": prompt, "size": size, "a_end": a_end, "b_start": b_start}
+    body = {"clip_a": clip_a, "clip_b": clip_b, "prompt": prompt, "size": size, "a_end": a_end, "b_start": b_start,
+            **lora_settings(lora, text_encoder)}
     _run(json_out, lambda: _client(server).post("/api/clip-bridge", json={k: v for k, v in body.items() if v is not None}))
     if not (json_out or get_global_json() or output.is_pipe()):
         console.print("[llx.dim]Rendering. Follow it with: guaardvark bridge status <bridge>[/llx.dim]")

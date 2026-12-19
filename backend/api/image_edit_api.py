@@ -217,9 +217,18 @@ def _resolve_loras(mode: str, body: Dict[str, Any]):
     picks = [p for p in picks if (p.get("id") if isinstance(p, dict) else p)]
     if not picks:
         return [], None
+    return resolve_picks(picks, _run_lora_family(mode, body))
+
+
+def resolve_picks(picks: List[Any], family: Optional[str]):
+    """(LoRAs as ``{"path", "strength"}``, None) for picks (ids, or ``{"id",
+    "strength"?}``) on an edit whose graph stacks ``family``'s LoRAs, or
+    (None, (message, status)). The page's runs and the edit tools' ``loras``
+    argument are checked here alike."""
+    if not picks:
+        return [], None
     if len(picks) > MAX_LORAS:
         return None, (f"At most {MAX_LORAS} LoRAs stack on one edit.", 400)
-    family = _run_lora_family(mode, body)
     if not family:
         return None, ("This edit does not take LoRAs. Switch them off and run it again.", 400)
     gen = _user_models()
