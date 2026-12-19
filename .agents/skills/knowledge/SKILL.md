@@ -1,7 +1,7 @@
 ---
 name: knowledge
 description: >-
-  Answer from the user's own indexed documents with Guaardvark's local RAG, browse and read indexed files section by section, remember facts across sessions, and process or fetch new material. Use when the user asks what their documents say, wants a source-cited answer from their files, says "remember this", or asks to index a PDF, DOCX, spreadsheet, image or URL.
+  Answer from the user's own indexed documents with Guaardvark's local RAG, browse and read indexed files section by section, remember facts across sessions, and process or fetch new material. Use when the user asks what their documents say, wants a source-cited answer from their files, says "remember this", asks to index a PDF, DOCX, spreadsheet, image or URL, or wants a folder on the machine read where it is.
 ---
 
 # Knowledge with Guaardvark (MCP tools)
@@ -26,6 +26,12 @@ Everything here is the `guaardvark` MCP server. All retrieval is local (Ollama e
 Pattern: `summarize_corpus` or `list_documents` → `search_knowledge_base` → read the exact section with `get_document_outline` + `read_document_section` before quoting.
 
 For a question about the whole of one long document, and for anything that needs the live web beyond a single fetch, use the `research` skill (`scan`, `web_search`, `analyze_website`).
+
+## Folders read where they are
+
+The user can let Guaardvark read a folder in place, without copying it into uploads. Adding a folder is their consent to read it and everything under it, so add one only when the user names the folder and asks.
+
+`B=${GUAARDVARK_URL:-http://localhost:5000}`. `GET $B/api/library/folders` lists them. `POST $B/api/library/folders {"path": "/abs/path/to/folder", "label": "Contracts"}` adds one, `POST $B/api/library/folders/<id>/rescan` reads it again after files changed, and `DELETE $B/api/library/folders/<id>` stops reading it (the folder and its files are left alone). A refused path comes back with the reason; relay it.
 
 ## Remember
 

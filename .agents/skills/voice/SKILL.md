@@ -1,16 +1,12 @@
 ---
 name: voice
 description: >-
-  Narration and text-to-speech on the user's machine through Guaardvark's Audio Foundry
-  (Chatterbox, Kokoro, Piper) and consent-gated voice cloning from a reference clip. Use
-  when the user wants a voiceover, narration of a script, a spoken line, or "make it sound
-  like this voice".
+  Narration and text-to-speech on the user's machine through Guaardvark's Audio Foundry (Chatterbox, Kokoro, Piper) and consent-gated voice cloning from a reference clip. Use when the user wants a voiceover, narration of a script, a spoken line, or "make it sound like this voice".
 ---
 
 # Voice with Guaardvark
 
-Read `setup` first. Expressive voices need the `audio_foundry` plugin running;
-Piper works without it. `B=${GUAARDVARK_URL:-http://localhost:5000}`.
+Read `setup` first. Expressive voices need the `audio_foundry` plugin running; Piper works without it. `B=${GUAARDVARK_URL:-http://localhost:5000}`.
 
 ## Which engine
 
@@ -24,11 +20,7 @@ Piper works without it. `B=${GUAARDVARK_URL:-http://localhost:5000}`.
 
 ## Speak a line or a script
 
-Over MCP, call `generate_speech` (`text` up to 3000 characters, optional `voice` such as
-`af_heart`, `engine` auto | kokoro | chatterbox, and for Chatterbox `emotion`, `exaggeration`,
-`cfg_weight`, `temperature`, `seed` and `chatterbox_model` english | multilingual | turbo); it
-waits and returns the file with a download link. Cloning is not offered over MCP. The CLI has
-the same options: `guaardvark audio tts "..." --emotion sad --seed 7`. Without MCP, use REST:
+Over MCP, call `generate_speech` (`text` up to 3000 characters, optional `voice` such as `af_heart`, `engine` auto | kokoro | chatterbox, and for Chatterbox `emotion`, `exaggeration`, `cfg_weight`, `temperature`, `seed` and `chatterbox_model` english | multilingual | turbo); it waits and returns the file with a download link. Cloning is not offered over MCP. The CLI has the same options: `guaardvark audio tts "..." --emotion sad --seed 7`. Without MCP, use REST:
 
 ```bash
 curl -s -X POST $B/api/audio-foundry/generate/voice -H 'Content-Type: application/json' -d '{
@@ -41,11 +33,8 @@ curl -s -X POST $B/api/audio-foundry/generate/voice -H 'Content-Type: applicatio
   "chatterbox_model": "turbo"   # optional install: performs [laugh], [sigh] and other reactions
 }'
 ```
-- Short text returns the file directly (`path`, `document_id`). With `"async": true` or long
-  text you get `202 {"job_id"}`: poll `GET $B/api/audio-foundry/jobs/<job_id>` until `status`
-  is `done`; the result has `path` and `document_id`. Cancel: `POST .../jobs/<job_id>/cancel`.
-- Multi-section narration with pauses: `POST $B/api/voice/narrate`
-  `{"script": "...", "engine": "kokoro", "voice": "...", "pause_between_sections": 0.6, "output_format": "wav"}`.
+- Short text returns the file directly (`path`, `document_id`). With `"async": true` or long text you get `202 {"job_id"}`: poll `GET $B/api/audio-foundry/jobs/<job_id>` until `status` is `done`; the result has `path` and `document_id`. Cancel: `POST .../jobs/<job_id>/cancel`.
+- Multi-section narration with pauses: `POST $B/api/voice/narrate` `{"script": "...", "engine": "kokoro", "voice": "...", "pause_between_sections": 0.6, "output_format": "wav"}`.
 - Piper only: `POST $B/api/voice/text-to-speech {"text", "voice": "libritts"}` returns `audio_url`.
 
 ## Script markup
@@ -59,15 +48,20 @@ The text may carry tags; they are never spoken. Full list: `docs/VOICE_MARKUP_GU
 
 ## Clone a voice (consent-gated)
 
-1. The reference must go through the upload route; that is what records consent. Arbitrary
-   file paths are refused with 403.
+1. The reference must go through the upload route; that is what records consent. Arbitrary file paths are refused with 403.
    ```bash
    curl -s -X POST $B/api/audio-foundry/voice-clips/upload -F file=@/abs/path/ref.wav -F name="Narrator sample"
    ```
    The response gives the stored path. `GET $B/api/audio-foundry/voice-clips` lists clips.
 2. Generate with `"backend": "chatterbox", "reference_clip_path": "<that path>"`.
-3. Before uploading, ask whether the voice belongs to the user or someone who consented. Do not
-   clone a public figure or anyone who has not agreed. Refuse politely if unclear.
+3. Before uploading, ask whether the voice belongs to the user or someone who consented. Do not clone a public figure or anyone who has not agreed. Refuse politely if unclear.
+
+## Saved voices, languages and the system voice
+
+- A saved voice is a clip the user recorded or imported and confirmed consent for. `GET $B/api/audio-foundry/voices` lists them under `saved`; each is named `clone:<clip file>` and passed as `voice` (MCP) or `voice_id` (REST). `PATCH $B/api/audio-foundry/voice-clips/<clip_id> {"name": "..."}` renames one without changing its id.
+- Languages: Chatterbox Multilingual speaks 23 (`chatterbox.multilingual.languages` in the same answer, each with a `code` and whether it is `available`); Kokoro's voices cover 9, and a Kokoro voice reads in its own language. Over REST, `"language": "de"` with no voice needs Chatterbox Multilingual installed, and some languages need their pack as well; a refusal names what to install. Write the text in the language to be spoken.
+- A default voice per language: `POST $B/api/audio-foundry/voice-clips/<clip_id>/language-default {"language": "de", "default": true}`. A request that names that language and no voice is then spoken in it. A language has one default, so this takes it from the voice that had it.
+- The system voice is what speaks when a caller names none: `GET $B/api/audio-foundry/system-voice`, and `POST` with `{"voice": "<id>"}` to set it (an empty id clears it). These two are the user's settings: change them when asked, not to make one request work.
 
 ## Rules
 

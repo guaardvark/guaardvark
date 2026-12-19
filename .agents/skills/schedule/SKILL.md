@@ -1,7 +1,7 @@
 ---
 name: schedule
 description: >-
-  Queue Guaardvark work to run later instead of now: on the night shift, when the machine is left alone at night, or at a set time. Use when the user says schedule, queue for tonight, overnight, on the night shift, at 3am, tomorrow morning or in 2 hours about something to make or run, asks what is scheduled or what runs tonight, or wants a scheduled job removed, moved, paused or started now.
+  Queue Guaardvark work to run later instead of now: on the night shift, when the machine is left alone at night, or at a set time. Use when the user says schedule, queue for tonight, overnight, on the night shift, at 3am, tomorrow morning or in 2 hours about something to make or run, asks what is scheduled or what runs tonight, wants a scheduled job removed, moved, paused or started now, or wants a running batch paused and resumed later.
 ---
 
 # Scheduling and the night shift with Guaardvark
@@ -33,6 +33,15 @@ Every call takes `action`; `job` is the job number as an integer.
 | `run_now` with `job` | start it now |
 | `pause` with `job` | keep it listed with no time |
 | `move` with `job` and `when` | `when: "at"` with `time` (as in `schedule_job`) for another time; `when: "night_shift"` to put it back on the night shift |
+
+## Pause and resume a batch that is already running
+
+A video batch can be held without losing it. Job ids are `<kind>:<id>` as `GET $B/api/jobs` lists them (`GET $B/api/jobs/active` for what is running now).
+
+- `POST $B/api/jobs/<job id>/pause` holds a video batch after the clip in progress finishes, or holds a scheduled job.
+- `POST $B/api/jobs/<job id>/resume` lets it run again: it goes to the back of the line and renders the clips it has not finished.
+
+Both answer 200 either way; read `paused` or `resumed` in the body, and when it is false relay `reason`, since not every kind of job can be paused. `B=${GUAARDVARK_URL:-http://localhost:5000}`.
 
 ## Without MCP: REST
 

@@ -1,7 +1,7 @@
 ---
 name: music
 description: >-
-  Generate full songs with vocals or instrumentals (ACE-Step) and sound effects or ambience (Stable Audio Open) on the user's GPU through Guaardvark's Audio Foundry. Use when the user asks for a song, a beat, a jingle, background music, or a sound effect, made locally with no subscription.
+  Generate full songs with vocals or instrumentals (ACE-Step) and sound effects or ambience (Stable Audio Open) on the user's GPU through Guaardvark's Audio Foundry. Use when the user asks for a song, lyrics or a song written from an idea, a beat, a jingle, background music, a cover of their own recording, a song re-sung in their saved voice, or a sound effect, made locally with no subscription.
 ---
 
 # Music and sound effects with Guaardvark
@@ -26,6 +26,34 @@ curl -s -X POST $B/api/audio-foundry/generate/music -H 'Content-Type: applicatio
 - `lyrics` with `[verse]` / `[chorus]` / `[bridge]` markers; omit or set `instrumental_only: true`.
 - `duration_s` up to 240. Always send `"async": true` for anything over a few seconds.
 - Response `202 {"job_id"}` → poll `GET $B/api/audio-foundry/jobs/<job_id>`; done when `status` is `done`, with `path`, `document_id`, `duration_s`, `seed`. Reuse the seed to reproduce a take.
+
+## Words and arrangement before any audio
+
+None of these render audio.
+
+- `POST $B/api/audio-foundry/write-song {"description": "a slow song about leaving a small town", "structure": ["verse", "chorus", "verse", "chorus", "bridge", "chorus"], "language": "en", "instrumental": false}` has the local chat model write a `title`, a `style` caption and `lyrics`. `"mode": "rewrite"` with `style` and `lyrics` reworks what the user already has. `fallback: true` with a `reason` means the chat model did not answer and the text is a stand-in: say so.
+- `POST $B/api/audio-foundry/polish-song {"style": "...", "lyrics": "...", "instrumental": false}` returns tempo, key, meter, language and length for ACE-Step 1.5 and leaves the style and words as typed. Values the user already gave (`bpm`, `keyscale`, `timesignature`, `vocal_language`, `duration_s`) are kept.
+- `POST $B/api/audio-foundry/plan-music` is ACE-Step 1.5's own planner (above); `rewrite-music-prompt` is the tag writer for v1.
+
+Show the words to the user before generating. They are the user's song, and a render is minutes.
+
+## Cover a recording (ACE-Step 1.5)
+
+Send the generate request with `"model": "ace-step-1.5"`, `"cover_document_id": <library document id of the recording>` and the new sound in `style_prompt`; `"cover_strength"` (0 to 1) is how closely it follows the recording. The cover runs at the recording's length. Only a recording in the user's library is read: a path of your own is ignored, and any other model answers 400. Ask whose recording it is before covering someone else's song.
+
+## Sing it in my voice (experimental, off by default)
+
+Re-sings a library song's vocal in one of the user's saved voices. `GET $B/api/audio-foundry/sing/setting` says whether it is `enabled` and whether the separator model is `installed`. While it is off the start route answers 403 `feature_disabled`: tell the user it is switched on in Settings → Voice, and do not switch it on yourself.
+
+```bash
+curl -s -X POST $B/api/audio-foundry/sing -H 'Content-Type: application/json' -d '{"document_id": 77, "voice_id": "clone:my-voice.wav", "keep_melody": true}'
+```
+
+It answers 202 with a job id for the usual job polling. `voice_id` must be a saved voice with a consent record (403 `needs_consent` otherwise), and a missing separator answers 400 `needs_install` naming the model; nothing downloads on its own.
+
+## How a song was made, and making it again
+
+`GET $B/api/media/recipe/<document_id>` returns the recipe of a library file: the settings it was made with. `GET $B/api/media/audio?limit=60` lists the audio library. `POST $B/api/media/regenerate {"document_id": 77, "same_seed": true}` queues the same request again; `same_seed: false` gives a new take. Use the recipe to answer "what prompt made this" instead of guessing.
 
 ## A sound effect or ambience
 
