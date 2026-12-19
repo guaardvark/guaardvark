@@ -9,6 +9,7 @@ import { debugLog } from "../utils/debugLog";
 import { translate } from "../i18n";
 import { getCameraSessionEngine } from "../contexts/cameraSessionEngine";
 import { markTurn, noteTurn } from "../utils/turnTimeline";
+import { noteTurnSent } from "./stoppedTurns";
 
 const API_BASE = BASE_URL.replace(/\/api$/, "");
 
@@ -108,6 +109,7 @@ class UnifiedChatService {
     const json = await handleResponse(response);
     debugLog('[UnifiedChatService] sendMessage ACK received, response=', json);
     markTurn("requestAcked");
+    noteTurnSent(sessionId, json?.request_id);
     if (cameraFrame) {
       camera.markSeen(cameraFrame.capturedAt);
       noteTurn("cameraFrame", true);

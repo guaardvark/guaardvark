@@ -26,6 +26,7 @@ import ThinkingCard from "./ThinkingCard";
 import AgentThinkingTrail, { withStepFollowup, withStepOutcome } from "./AgentThinkingTrail";
 import ImageLightbox from "../images/ImageLightbox";
 import { debugLog } from "../../utils/debugLog";
+import { isStoppedTurn } from "../../api/stoppedTurns";
 import { offerNetworkAccess } from "../../api/networkAccess";
 import { useUiTranslation, uiLocale } from "../../i18n";
 
@@ -399,6 +400,11 @@ const StreamingMessage = forwardRef(({ chatService, sessionId, onComplete, onSeg
       console.debug(`[SOCKET-CHAT] RECV chat:complete (StreamingMessage cb) session=${data.session_id} hasResponse=${!!data.response}`);
       if (!mountedRef.current || data.session_id !== sessionIdRef.current) {
         debugLog('[StreamingMessage] onComplete IGNORED (not mounted or session mismatch): got=', data.session_id, 'expected=', sessionIdRef.current);
+        return;
+      }
+      if (isStoppedTurn(data.request_id)) {
+        // The stopped turn's own ending, arriving after this bubble opened.
+        debugLog('[StreamingMessage] onComplete IGNORED (stopped turn):', data.request_id);
         return;
       }
       debugLog('[StreamingMessage] RECEIVED chat:complete: responseLen=', (data.response||'').length, 'steps=', (data.steps||[]).length, 'agentStepsRefAtComplete=', agentStepsRef.current.length, 'session=', data.session_id);

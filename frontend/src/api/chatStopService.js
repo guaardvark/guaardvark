@@ -8,6 +8,7 @@
  */
 import { BASE_URL, handleResponse } from "./apiClient";
 import { translate } from "../i18n";
+import { noteTurnStopped } from "./stoppedTurns";
 
 const post = (url) =>
   fetch(url, { method: "POST" }).then((res) => handleResponse(res, { quiet: true }));
@@ -18,6 +19,8 @@ const post = (url) =>
  * a message naming what could not be stopped.
  */
 export async function stopChatTurn(sessionId) {
+  // Its chat:complete may still arrive; no bubble should take it.
+  if (sessionId) noteTurnStopped(sessionId);
   const results = await Promise.allSettled([
     sessionId
       ? post(`${BASE_URL}/chat/unified/${encodeURIComponent(sessionId)}/abort`)

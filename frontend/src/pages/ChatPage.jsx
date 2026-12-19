@@ -49,6 +49,7 @@ import { useAgentRouter } from "../hooks/useAgentRouter";
 import { routeAndExecute } from "../api/toolsService";
 import UnifiedChatService, { steerAgent } from "../api/unifiedChatService";
 import { stopChatTurn } from "../api/chatStopService";
+import { isStoppedTurn } from "../api/stoppedTurns";
 import { formatUiError } from "../utils/uiError";
 import StreamingMessage from "../components/chat/StreamingMessage";
 import { useUnifiedProgress } from "../contexts/UnifiedProgressContext";
@@ -341,7 +342,7 @@ const ChatPage = () => {
     const socket = socketRef?.current;
     if (!socket || !sessionId) return;
     const handleComplete = (data) => {
-      if (!data || data.session_id !== sessionId) return;
+      if (!data || data.session_id !== sessionId || isStoppedTurn(data.request_id)) return;
       debugLog('[ChatPage] RAW-SOCKET chat:complete safety net: clearing isSending/isStreamingMessage for session=', data.session_id);
       setIsStreamingMessage(false);
       setIsSending(false);
