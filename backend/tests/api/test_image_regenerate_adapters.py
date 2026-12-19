@@ -101,3 +101,22 @@ def test_the_batch_request_takes_the_rendered_adapters():
     # queue_prompts_batch records them as params["adapters"]; the factories forward
     # only request fields, so without the field they would never reach retry_data.
     assert "adapters" in _BATCH_REQUEST_PARAMS
+
+
+def test_a_plain_image_still_sends_its_prompt():
+    # #595 review: every image without a recorded cast strength lost its prompt.
+    meta = {**META, "prompt": "a lighthouse at dusk"}
+    meta.pop("subject_ids", None)
+    meta.pop("lora_strength", None)
+    for same_seed in (True, False):
+        body = image_regenerate_body(meta, {"params": {"ui_config": {}}}, same_seed=same_seed)
+        assert body.get("prompts") and body["prompts"][0]
+        assert "lora_strength" not in body
+
+
+def test_a_cast_image_without_a_recorded_strength_still_sends_its_prompt():
+    meta = {**META, "prompt": "a portrait", "subject_ids": [2]}
+    meta.pop("lora_strength", None)
+    body = image_regenerate_body(meta, {"params": {"ui_config": {"subject_ids": [2]}}}, same_seed=True)
+    assert body.get("prompts") and body["prompts"][0]
+    assert "lora_strength" not in body

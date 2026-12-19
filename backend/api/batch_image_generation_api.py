@@ -435,6 +435,21 @@ def _resolve_subject_ids_from_prompts(prompts: Any) -> list[int]:
     return found
 
 
+def _cast_lora_strength(raw) -> Optional[float]:
+    """The Cast LoRA strength a request set, clamped to the Settings range
+    (0 to 1.5); None when it set none, so the Settings value applies."""
+    if raw is None or raw == "":
+        return None
+    try:
+        val = float(raw)
+    except (TypeError, ValueError):
+        raise ValueError("lora_strength must be a number") from None
+    if val != val:  # NaN
+        raise ValueError("lora_strength must be a number")
+    from backend.services.cast_lock import _MAX_STRENGTH, _MIN_STRENGTH
+    return round(max(_MIN_STRENGTH, min(_MAX_STRENGTH, val)), 2)
+
+
 def _apply_character_casting(data: Dict[str, Any], params: Dict[str, Any]) -> None:
     """Resolve cast `subject_ids` for batch stills.
 
@@ -520,6 +535,9 @@ def _apply_character_casting(data: Dict[str, Any], params: Dict[str, Any]) -> No
 
     params["subject_ids"] = trained_ids
     params["loras"] = loras
+    strength = _cast_lora_strength(data.get("lora_strength"))
+    if strength is not None and trained_ids:
+        params["lora_strength"] = strength
     if auto_resolved:
         params.setdefault("_cast_warnings", []).append(
             f"auto-resolved cast from prompt: {trained_ids}"
@@ -1045,6 +1063,32 @@ def keyframe_lora_families():
     return success_response({
         "families": [{"id": f, "label": choices.family_label(f)} for f in families],
         "reason": reason,
+    })
+
+
+@batch_image_bp.route("/cast-lora-strength", methods=["GET"])
+def cast_lora_strength_start():
+    """The Cast LoRA strength a render of these members starts at: the
+    Settings value for their LoRA's family, shared out when several stack.
+
+    Query: ``subject_ids`` (comma-separated Cast ids), ``model`` (the picked
+    image model, default Auto). Answers ``{"strength", "family", "min", "max"}``;
+    strength is null when no member has a LoRA."""
+    from backend.services.cast_lock import _MAX_STRENGTH, _MIN_STRENGTH
+    from backend.services.character_still_pipeline import cast_strength_start
+    ids = [int(x) for x in (request.args.get("subject_ids") or "").split(",") if x.strip().isdigit()]
+    model = (request.args.get("model") or "").strip() or None
+    start = None
+    if ids:
+        try:
+            start = cast_strength_start(ids, None if (model or "auto").lower() == "auto" else model)
+        except Exception as e:  # noqa: BLE001
+            logger.warning("Cast LoRA strength start not read: %s", e)
+    return success_response({
+        "strength": (start or {}).get("strength"),
+        "family": (start or {}).get("family"),
+        "min": _MIN_STRENGTH,
+        "max": _MAX_STRENGTH,
     })
 
 

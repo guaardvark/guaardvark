@@ -341,6 +341,7 @@
       "negative_prompt": "Negative prompt",
       "preset": "Content preset",
       "cast": "Cast characters",
+      "lora_strength": "Cast LoRA strength",
       "director": "Director rewrite",
       "batch": "Batch",
       "title": "Title",

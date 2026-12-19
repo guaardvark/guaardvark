@@ -118,6 +118,103 @@ def _loras_and_lock(
     return paths, lock
 
 
+
+def _cast_route(paths: list, subjs: list) -> tuple[dict, Optional[str]]:
+    """Family and engine a cast render takes: from the LoRA files, with the
+    first member's explicit train base winning. The error is set only when the
+    files' family cannot be read and there is no member to fall back on."""
+    from backend.services.media_model_registry import (
+        get_profile,
+        resolve_inference_for_loras,
+        subject_base_model_id,
+    )
+    route: dict[str, Any] = {
+        "family": "zimage",
+        "inference_engine": "offline",
+        "offline_model_key": "zimage-turbo",
+        "comfy_model_tag": None,
+        "base_model_id": "zimage-turbo",
+    }
+    path_route: dict[str, Any] | None = None
+    if paths:
+        try:
+            path_route = resolve_inference_for_loras(list(paths))
+            route = path_route
+        except Exception as e:
+            if not subjs:
+                return route, str(e)
+    # Explicit train base on the subject wins (fixes missing LoRA sidecar → false
+    # sdxl-legacy when the character was trained on Z-Image).
+    if subjs:
+        try:
+            raw = getattr(subjs[0], "training_settings_json", None) or {}
+            explicit = None
+            if isinstance(raw, dict):
+                explicit = raw.get("base_model_id") or raw.get("base_model")
+            if explicit:
+                profile = get_profile(str(explicit)) or {}
+                if profile:
+                    route = {
+                        "family": profile.get("family") or "zimage",
+                        "inference_engine": profile.get("inference_engine") or "offline",
+                        "offline_model_key": _offline_key_for(profile),
+                        "comfy_model_tag": profile.get("comfy_model_tag"),
+                        "base_model_id": profile.get("id") or explicit,
+                    }
+            elif not path_route:
+                base_id = subject_base_model_id(subjs[0])
+                profile = get_profile(base_id) or {}
+                route = {
+                    "family": profile.get("family") or "zimage",
+                    "inference_engine": profile.get("inference_engine") or "offline",
+                    "offline_model_key": _offline_key_for(profile),
+                    "comfy_model_tag": profile.get("comfy_model_tag"),
+                    "base_model_id": profile.get("id") or base_id,
+                }
+        except Exception:
+            pass
+
+    return route, None
+
+
+def _strength_model(route: dict) -> str:
+    """The model name the strength is looked up by for ``route``."""
+    return (
+        route.get("offline_model_key")
+        or route.get("comfy_model_tag")
+        or (route.get("family") or "").lower()
+        or "zimage-turbo"
+    )
+
+
+def cast_strength_start(subject_ids: Sequence[int], image_model: Optional[str] = None) -> Optional[dict]:
+    """The Cast LoRA strength a render of these members starts at, as
+    render_character_still would use it with no strength given: the Settings
+    value for the LoRA's family, shared out when several LoRAs stack.
+
+    Returns {"strength", "family"} or None when no member has a LoRA."""
+    from backend.services.cast_lock import resolve_lora_strength, stacked_lora_strength
+    subjs = _subjects_from_ids(subject_ids)
+    if not subjs:
+        return None
+    paths: list[str] = []
+    try:
+        from backend.services.cast_lora_selection import select_cast_loras, selected_lora_paths
+        selection = select_cast_loras(subjs, image_model)
+        if not selection.legacy:
+            subjs = selection.subjects
+            paths = list(selected_lora_paths(selection))
+    except Exception as e:  # noqa: BLE001 - a refusal is the render's to report
+        log.debug("cast strength start: selection skipped (%s)", e)
+    if not paths:
+        paths = [s.lora_path for s in subjs if getattr(s, "lora_path", None)]
+    if not paths:
+        return None
+    route, _ = _cast_route(paths, subjs)
+    model = _strength_model(route)
+    strength = stacked_lora_strength(model, resolve_lora_strength(model, None), len(paths))
+    return {"strength": round(float(strength), 2), "family": (route.get("family") or "").lower()}
+
 def render_character_still(
     prompt: str,
     *,
@@ -249,57 +346,14 @@ def render_character_still(
         if row.get("strength") is not None:
             extra_scales[extra_path] = float(row["strength"])
 
-    route: dict[str, Any] = {
-        "family": "zimage",
-        "inference_engine": "offline",
-        "offline_model_key": "zimage-turbo",
-        "comfy_model_tag": None,
-        "base_model_id": "zimage-turbo",
-    }
-    path_route: dict[str, Any] | None = None
-    if paths:
-        try:
-            path_route = resolve_inference_for_loras(list(paths))
-            route = path_route
-        except Exception as e:
-            if not subjs:
-                return StillResult(
-                    success=False,
-                    error=f"LoRA family resolve failed: {e}",
-                    prompt_used=final_prompt,
-                    metadata={"source": source, "loras": paths},
-                )
-    # Explicit train base on the subject wins (fixes missing LoRA sidecar → false
-    # sdxl-legacy when the character was trained on Z-Image).
-    if subjs:
-        try:
-            raw = getattr(subjs[0], "training_settings_json", None) or {}
-            explicit = None
-            if isinstance(raw, dict):
-                explicit = raw.get("base_model_id") or raw.get("base_model")
-            if explicit:
-                profile = get_profile(str(explicit)) or {}
-                if profile:
-                    route = {
-                        "family": profile.get("family") or "zimage",
-                        "inference_engine": profile.get("inference_engine") or "offline",
-                        "offline_model_key": _offline_key_for(profile),
-                        "comfy_model_tag": profile.get("comfy_model_tag"),
-                        "base_model_id": profile.get("id") or explicit,
-                    }
-            elif not path_route:
-                base_id = subject_base_model_id(subjs[0])
-                profile = get_profile(base_id) or {}
-                route = {
-                    "family": profile.get("family") or "zimage",
-                    "inference_engine": profile.get("inference_engine") or "offline",
-                    "offline_model_key": _offline_key_for(profile),
-                    "comfy_model_tag": profile.get("comfy_model_tag"),
-                    "base_model_id": profile.get("id") or base_id,
-                }
-        except Exception:
-            pass
-
+    route, route_error = _cast_route(paths, subjs)
+    if route_error:
+        return StillResult(
+            success=False,
+            error=f"LoRA family resolve failed: {route_error}",
+            prompt_used=final_prompt,
+            metadata={"source": source, "loras": paths},
+        )
     family = (route.get("family") or "zimage").lower()
     engine = (route.get("inference_engine") or "offline").lower()
     if family == "zimage":
@@ -308,12 +362,7 @@ def render_character_still(
         # operator opts in via GUAARDVARK_ZIMAGE_USE_COMFYUI=1.
         engine = "comfy" if _zimage_via_comfyui_enabled() else "offline"
 
-    strength_model = (
-        route.get("offline_model_key")
-        or route.get("comfy_model_tag")
-        or family
-        or "zimage-turbo"
-    )
+    strength_model = _strength_model(route)
     strength = resolve_lora_strength(strength_model, lora_strength)
     if lora_strength is None:
         # A strength the caller set is used as given; the default is shared out
