@@ -4,6 +4,7 @@
 // the Art Director arranges everything, Render produces a .mlt + .mp4.
 // Refine in Shotcut if needed. See plans/video-editor-bin-autoedit-vision.md.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Box,
   Typography,
@@ -13,6 +14,8 @@ import {
   Chip,
   CircularProgress,
   Tooltip,
+  Menu,
+  MenuItem,
 } from "@mui/material";
 import {
   PlayArrow as PlayIcon,
@@ -24,8 +27,11 @@ import {
   RocketLaunch as QuickRenderIcon,
 } from "@mui/icons-material";
 import VerticalIcon from "@mui/icons-material/StayCurrentPortrait";
+import ViewQuiltIcon from "@mui/icons-material/ViewQuilt";
 import ShareExportDialog from "../components/share/ShareExportDialog";
 import PageLayout from "../components/layout/PageLayout";
+import { PagePrimaryAction } from "../components/layout/PageStatus";
+import { usePageHeaderSlot } from "../components/layout/pageHeaderSlot";
 import GpuGateBanner from "../components/common/GpuGateBanner";
 import useJobsGate from "../hooks/useJobsGate";
 import ProjectBar from "../components/videoeditor/ProjectBar";
@@ -78,10 +84,37 @@ import { useUiTranslation, translate, uiLocale } from "../i18n";
 const LAYOUT_VERSION = 4;
 
 // Default card placement on a ~175-col grid (10px units). Three across the top
-// (library / preview / properties) and three across the bottom (bin / controls /
-// arrangement) — the familiar NLE layout, but every card is draggable/resizable.
+// (library / preview / properties) and three across the bottom (bin /
+// arrangement / text) — the familiar NLE layout, but every card is draggable/resizable.
 // Each row's widths sum to COLS_COUNT (175) so there's no right-edge gap, and the
 // two row heights fill the ~calc(100vh-96px) canvas.
+// The header's Layout button. This page's board is a bare CardBoard (tiled edge to edge), so it
+// offers the one choice a CardWorkspace menu has here: putting the cards back where they start.
+const LayoutMenuButton = ({ onReset }) => {
+  const { t } = useUiTranslation();
+  const slot = usePageHeaderSlot("actions");
+  const [anchor, setAnchor] = useState(null);
+  if (!slot) return null;
+  return createPortal(
+    <>
+      <Button
+        size="small"
+        color="inherit"
+        aria-haspopup="menu"
+        startIcon={<ViewQuiltIcon fontSize="small" />}
+        onClick={(e) => setAnchor(e.currentTarget)}
+        sx={{ textTransform: "none", opacity: 0.8, "&:hover": { opacity: 1 } }}
+      >
+        {t("layout.board.layout")}
+      </Button>
+      <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
+        <MenuItem onClick={() => { setAnchor(null); onReset(); }}>{t("layout.board.resetLayout")}</MenuItem>
+      </Menu>
+    </>,
+    slot,
+  );
+};
+
 // Padding of the box the board scrolls in.
 const BOARD_BOX_PAD_PX = 4;
 const DEFAULT_VE_LAYOUT = [
@@ -405,6 +438,13 @@ const VideoEditorPage = () => {
     setCardColors(next);
     saveLayoutState(layout, next, minimizedCards);
   }, [cardColors, layout, minimizedCards, saveLayoutState]);
+
+  const handleResetLayout = useCallback(() => {
+    setLayout(DEFAULT_VE_LAYOUT);
+    setCardColors({});
+    setMinimizedCards({});
+    saveLayoutState(DEFAULT_VE_LAYOUT, {}, {});
+  }, [saveLayoutState]);
 
   const handleToggleMinimize = useCallback((cardId) => {
     gestures.beginToggle(cardId);
@@ -828,7 +868,7 @@ const VideoEditorPage = () => {
 
             <GpuGateBanner gpuBlocked={gpuBlocked} blockReason={blockReason} blockDetail={blockDetail} />
 
-            {/* Toolbar under the preview — Plan / Render / Open in Shotcut */}
+            {/* Toolbar under the preview — play, save state, Open in Shotcut (Plan and Render are in the page header) */}
             <Stack
               direction="row"
               spacing={1}
@@ -850,54 +890,6 @@ const VideoEditorPage = () => {
                 </Tooltip>
               )}
               <Box sx={{ flexGrow: 1 }} />
-              <Tooltip title={t("videoEditor.page.planTooltip")}>
-                <span>
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    startIcon={planJob.planning ? <CircularProgress size={16} /> : <PlanIcon />}
-                    onClick={handlePlan}
-                    disabled={!canPlan}
-                  >
-                    {planJob.planning && !quickRenderPending
-                      ? t("videoEditor.page.planning", { percent: Math.round((planJob.progress || 0) * 100) })
-                      : t("videoEditor.page.plan")}
-                  </Button>
-                </span>
-              </Tooltip>
-              <Tooltip title={planJob.result ? t("videoEditor.page.renderTooltip") : t("videoEditor.page.planFirst")}>
-                <span>
-                  <Button
-                    size="small"
-                    variant="contained"
-                    startIcon={rendering ? <CircularProgress size={18} color="inherit" /> : <RenderIcon />}
-                    onClick={handleRender}
-                    disabled={!planJob.result || rendering || quickRenderPending || gpuBlocked}
-                  >
-                    {rendering ? t("videoEditor.page.rendering") : t("videoEditor.page.render")}
-                  </Button>
-                </span>
-              </Tooltip>
-              <Tooltip title={t("videoEditor.page.quickRenderTooltip")}>
-                <span>
-                  <Button
-                    size="small"
-                    variant="contained"
-                    color="secondary"
-                    startIcon={
-                      (planJob.planning || rendering) && quickRenderPending
-                        ? <CircularProgress size={18} color="inherit" />
-                        : <QuickRenderIcon />
-                    }
-                    onClick={handleQuickRender}
-                    disabled={!canPlan || rendering || quickRenderPending || gpuBlocked}
-                  >
-                    {quickRenderPending
-                      ? (rendering ? t("videoEditor.page.rendering") : t("videoEditor.page.planning", { percent: Math.round((planJob.progress || 0) * 100) }))
-                      : t("videoEditor.page.quickRender")}
-                  </Button>
-                </span>
-              </Tooltip>
               {renderResult?.rendered_mp4_doc_id && (
                 <Button
                   size="small"
@@ -995,6 +987,59 @@ const VideoEditorPage = () => {
 
   return (
     <PageLayout title={t("videoEditor.page.title")} subtitle={t("videoEditor.page.subtitle")}>
+      <PagePrimaryAction>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          <Tooltip title={t("videoEditor.page.planTooltip")}>
+            <span>
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={planJob.planning ? <CircularProgress size={16} /> : <PlanIcon />}
+                onClick={handlePlan}
+                disabled={!canPlan}
+              >
+                {planJob.planning && !quickRenderPending
+                  ? t("videoEditor.page.planning", { percent: Math.round((planJob.progress || 0) * 100) })
+                  : t("videoEditor.page.plan")}
+              </Button>
+            </span>
+          </Tooltip>
+          <Tooltip title={t("videoEditor.page.quickRenderTooltip")}>
+            <span>
+              <Button
+                size="small"
+                variant="outlined"
+                color="secondary"
+                startIcon={
+                  (planJob.planning || rendering) && quickRenderPending
+                    ? <CircularProgress size={18} color="inherit" />
+                    : <QuickRenderIcon />
+                }
+                onClick={handleQuickRender}
+                disabled={!canPlan || rendering || quickRenderPending || gpuBlocked}
+              >
+                {quickRenderPending
+                  ? (rendering ? t("videoEditor.page.rendering") : t("videoEditor.page.planning", { percent: Math.round((planJob.progress || 0) * 100) }))
+                  : t("videoEditor.page.quickRender")}
+              </Button>
+            </span>
+          </Tooltip>
+          <Tooltip title={planJob.result ? t("videoEditor.page.renderTooltip") : t("videoEditor.page.planFirst")}>
+            <span>
+              <Button
+                size="small"
+                variant="contained"
+                startIcon={rendering ? <CircularProgress size={18} color="inherit" /> : <RenderIcon />}
+                onClick={handleRender}
+                disabled={!planJob.result || rendering || quickRenderPending || gpuBlocked}
+              >
+                {rendering ? t("videoEditor.page.rendering") : t("videoEditor.page.render")}
+              </Button>
+            </span>
+          </Tooltip>
+        </Stack>
+      </PagePrimaryAction>
+      <LayoutMenuButton onReset={handleResetLayout} />
       {/* Project File menu (New/Open/Save/Save As/Rename) + dirty indicator.
           Named projects persist per-project; the card layout below stays global. */}
       <ProjectBar

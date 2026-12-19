@@ -618,10 +618,10 @@ const FileGenerationPage = () => {
         >
           {isGeneratingBatch ? (
             <CircularProgress size={20} color="inherit" />
-        ) : (
-          t("fileGeneration.page.start")
-        )}
-      </Button>
+          ) : (
+            t("fileGeneration.page.start")
+          )}
+        </Button>
       </PagePrimaryAction>
         {singleFileFeedback.open && (
           <Snackbar

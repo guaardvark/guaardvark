@@ -876,7 +876,7 @@ const UpscalingPage = ({ embedded = false }) => {
             : twoPass
               ? t("upscaling.submit.twoPass", { action: upscaleAction })
               : upscaleAction}
-          </Button>
+        </Button>
       </PagePrimaryAction>
       <PageStatus>
         <StatusChip

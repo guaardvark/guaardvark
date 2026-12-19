@@ -38,6 +38,8 @@ import useContextMenu from '../hooks/useContextMenu';
 import useServerSyncedForm from '../hooks/useServerSyncedForm';
 import useUnsavedChangesGuard from '../hooks/useUnsavedChangesGuard';
 import { CardWorkspace } from '../components/board';
+import PageLayout from '../components/layout/PageLayout';
+import PageStatus from '../components/layout/PageStatus';
 import { translate, useUiTranslation, Trans } from '../i18n';
 
 const ImageModelsModal = React.lazy(() => import('../components/modals/ImageModelsModal'));
@@ -892,6 +894,7 @@ const CastMemberPage = () => {
     }));
 
   return (
+    <PageLayout title={subject.name}>
     <Box
       sx={{
         // AppLayout clips with overflow:hidden — this page must own scrolling
@@ -903,7 +906,8 @@ const CastMemberPage = () => {
         boxSizing: 'border-box',
       }}
     >
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+      {/* The header's status area takes the title's place: back arrow, name and badges. */}
+      <PageStatus>
         <IconButton onClick={() => navigate('/cast')} aria-label={t('cast.page.backAria')}><ArrowBackIcon /></IconButton>
         <Typography variant="h5" sx={{ fontWeight: 600 }}>{subject.name}</Typography>
         <Chip label={subject.kind} size="small" variant="outlined" />
@@ -927,7 +931,7 @@ const CastMemberPage = () => {
           />
         </Tooltip>
         {polling && <CircularProgress size={18} sx={{ ml: 1 }} />}
-      </Box>
+      </PageStatus>
 
       <RefProcessingStatus record={refProcessing} sx={{ maxWidth: 480, mb: 1 }} />
 
@@ -1774,6 +1778,7 @@ const CastMemberPage = () => {
         )}
       </React.Suspense>
     </Box>
+    </PageLayout>
   );
 };
 

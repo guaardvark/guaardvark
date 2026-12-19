@@ -17,6 +17,14 @@ const KNOWN_EXCEPTIONS = {
   "LongTakePage.jsx": "rewrite in progress on another branch",
 };
 
+// Pages the rule applies to only in part, with the reason.
+const NO_PRIMARY = {
+  "CastMemberPage.jsx": "a character's page has no single main job; its buttons belong to the card they act on",
+};
+const NO_LAYOUT_BUTTON = {
+  "StickyNotesPage.jsx": "a free-form note board with its own layout-mode control",
+};
+
 const PAGES = [
   "SwarmPage.jsx",
   "TaskPage.jsx",
@@ -41,10 +49,16 @@ const PAGES = [
   "VideoGeneratorPage.jsx",
 ];
 
-// Every listed page must also carry a Layout button: a card board (CardWorkspace) or a Reset button, both portal into the actions slot.
-const LAYOUT_PAGES = PAGES;
+// Every listed page must also carry a Layout button: a card board (CardWorkspace), a Reset button, or the Video Editor's own Layout menu; all portal into the actions slot.
+const LAYOUT_SOURCE = /<CardWorkspace|<ResetSettingsButton|<LayoutMenuButton/;
 
-const read = (name) => fs.readFileSync(path.join(PAGES_DIR, name), "utf8");
+// The page source without comments ({/* */} blocks, whole-line // and /* */ comments), so a commented-out button does not count. Strings like "image/*" are left alone.
+const stripComments = (code) =>
+  code
+    .replace(/\{\s*\/\*[\s\S]*?\*\/\s*\}/g, "")
+    .replace(/^[ \t]*\/\*[\s\S]*?\*\/[ \t]*$/gm, "")
+    .replace(/^[ \t]*\/\/.*$/gm, "");
+const read = (name) => stripComments(fs.readFileSync(path.join(PAGES_DIR, name), "utf8"));
 
 describe("header slots", () => {
   it("puts the primary action and the layout button in their own slots", () => {
@@ -69,16 +83,17 @@ describe("header slots", () => {
 
 describe("pages keep their main action in the header", () => {
   PAGES.forEach((name) => {
-    const run = KNOWN_EXCEPTIONS[name] ? it.skip : it;
+    const run = KNOWN_EXCEPTIONS[name] || NO_PRIMARY[name] ? it.skip : it;
     run(`${name} renders its main action through PagePrimaryAction`, () => {
-      expect(read(name)).toMatch(/<PagePrimaryAction>/);
+      // Exactly one: a page with two primaries fails. A page whose button depends on its mode still has one element.
+      expect(read(name).match(/<PagePrimaryAction>/g) || []).toHaveLength(1);
     });
   });
 
-  LAYOUT_PAGES.forEach((name) => {
-    const run = KNOWN_EXCEPTIONS[name] ? it.skip : it;
+  PAGES.forEach((name) => {
+    const run = KNOWN_EXCEPTIONS[name] || NO_LAYOUT_BUTTON[name] ? it.skip : it;
     run(`${name} has a Layout button in the header's actions slot`, () => {
-      expect(read(name)).toMatch(/<CardWorkspace|<ResetSettingsButton/);
+      expect(read(name)).toMatch(LAYOUT_SOURCE);
     });
   });
 });
