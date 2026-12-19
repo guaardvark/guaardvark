@@ -216,7 +216,7 @@ const TextOverlayCard = ({ videos = [], loading = false, onRendered }) => {
           onClick={handleRender}
           sx={{ py: 1.2, borderRadius: 2 }}
         >
-          {rendering ? t("videoTextOverlay.rendering") : t("videoTextOverlay.render")}
+          {rendering ? t("videoTextOverlay.rendering") : t("videoTextOverlay.renderText")}
         </Button>
       </Stack>
 

@@ -194,7 +194,6 @@ const ConnectionsPage = () => {
     }
   }, []);
   // One card per family: its connections.
-  // One card per family: its connections, and Add connection for its providers.
   const familyCard = (family) => {
     const own = connections.filter((conn) => conn.family === family);
     return (

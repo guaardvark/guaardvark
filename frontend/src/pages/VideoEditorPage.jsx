@@ -83,11 +83,6 @@ import { useUiTranslation, translate, uiLocale } from "../i18n";
 // a stale, messy hand-dragged layout shadows the default forever).
 const LAYOUT_VERSION = 4;
 
-// Default card placement on a ~175-col grid (10px units). Three across the top
-// (library / preview / properties) and three across the bottom (bin /
-// arrangement / text) — the familiar NLE layout, but every card is draggable/resizable.
-// Each row's widths sum to COLS_COUNT (175) so there's no right-edge gap, and the
-// two row heights fill the ~calc(100vh-96px) canvas.
 // The header's Layout button. This page's board is a bare CardBoard (tiled edge to edge), so it
 // offers the one choice a CardWorkspace menu has here: putting the cards back where they start.
 const LayoutMenuButton = ({ onReset }) => {
@@ -117,6 +112,11 @@ const LayoutMenuButton = ({ onReset }) => {
 
 // Padding of the box the board scrolls in.
 const BOARD_BOX_PAD_PX = 4;
+// Default card placement on a ~175-col grid (10px units). Three across the top
+// (library / preview / properties) and three across the bottom (bin /
+// arrangement / text) — the familiar NLE layout, but every card is draggable/resizable.
+// Each row's widths sum to COLS_COUNT (175) so there's no right-edge gap, and the
+// two row heights fill the ~calc(100vh-96px) canvas.
 const DEFAULT_VE_LAYOUT = [
   { i: "media",       x: 0,   y: 0,  w: 32,  h: 46, minW: 16, minH: 14 },
   { i: "preview",     x: 32,  y: 0,  w: 111, h: 46, minW: 30, minH: 14 },
