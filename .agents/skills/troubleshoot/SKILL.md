@@ -19,7 +19,7 @@ Work from the outside in: is it running, is it whole, what is it doing, what doe
 | the same answer's `disk_version` against `version` | equal | different: an update was installed and the old code is still running |
 | `GET $B/api/health/db` | `status` ok, `db_revision` equal to `head` | the database is behind the code: the user restarts with `./start.sh`, which checks migrations before it starts |
 | `GET $B/api/health/frontend` | a current build | the web page is blank or old: the answer says what the build folder holds and when the last build was tried |
-| `GET $B/api/meta/llm-ready` | `ready: true` with the `model` | chat has no model loaded: see section 4 |
+| `GET $B/api/meta/llm-ready` | `ready: true` with the `model` | chat has no model loaded: check the `ollama` plugin in section 2, and the chat models in the `models` skill |
 
 `guaardvark status` prints all of this at a glance (server, chat model, workers, GPU, MCP), and `guaardvark health` is the one-line version.
 
@@ -32,7 +32,7 @@ Work from the outside in: is it running, is it whole, what is it doing, what doe
 ## 3. What is it doing
 
 - `inspect_gpu` (MCP), or `GET $B/api/gpu/memory/status`: what holds the card, how much is free, who has the exclusive lock. A render that "will not start" is usually waiting for another job; a failure with "out of memory" is two heavy models at once or a size too big for the card.
-- `GET $B/api/jobs/active` lists what is running now; `GET $B/api/jobs?limit=20` lists recent jobs with their status. `get_generation_status` (MCP) reads one job by the id a tool returned, with its stage and its error.
+- `GET $B/api/jobs/active` lists what is running now; `GET $B/api/jobs?limit=20` lists recent jobs with their status. `get_generation_status(batch_id="<id>")` (MCP) reads one job by the id a tool returned, with its stage and its error.
 - A job that has not moved: read its plugin's log before calling it stuck. Long steps (a model loading, a first render after a model switch) look idle from outside.
 
 ## 4. What does it say

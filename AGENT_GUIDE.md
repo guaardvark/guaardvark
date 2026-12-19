@@ -70,6 +70,9 @@ These stop for the user by design. Do not call the releasing route without a cle
 | Swarm merge | `POST /api/swarm/merge` | diffs reviewed, or the user asked for auto-merge |
 | Long take: plan agreed | `long_take_step(action="render")`, `POST /api/long-shot/<id>/segments` | the camera move, the keyframes, and the render time the status reports |
 | Explainer: plan agreed | `render_varkvid`, `POST /api/varkvid/runs/<id>/render` | the script and the picture of every shot |
+| Restore from a backup | `POST /api/backups/restore` | which backup, its date, and that everything made since is lost |
+| Extension install | `POST /api/extensions/<id>/install` | the repository, the download size, and that a restart follows |
+| The voice team's microphone | `POST /api/plugins/mcbeak/start`, `/api/mcbeak/listening` | that this machine will be listening |
 | Any restart of a plugin or the backend | `POST /api/plugins/<id>/restart` | what is running now and will die |
 
 Outreach never posts from an agent: drafts queue, the user approves in the Studio.
@@ -139,6 +142,12 @@ Declared next to the models in the registry; the skills repeat them. The ones th
 | it made tonight, at a set time, or the schedule read or changed | `schedule` | MCP `schedule_job`, `scheduled_jobs`; REST `/api/night-shift` |
 | music played, paused or turned down on the Guaardvark machine; its screen driven | `desktop` | MCP `media_play`, `media_control`, …; `gui_*` only where the owner allows |
 | GPU, logs, plugins, sync, autoresearch, infographic | `ops` | MCP `inspect_gpu`, `read_logs`; REST `/api/plugins`, … |
+| a hands-free voice team of coding assistants (Mr. McBeak), a job the team does together | `voice-team` | REST `/api/mcbeak`; `mcbeak` |
+| a client, project or website added, changed or crawled | `workspace` | REST `/api/clients`, `/api/projects`, `/api/websites` |
+| a standing rule for chat, a saved prompt, a lesson | `rules` | REST `/api/rules`, `/api/lessons` |
+| a backup made, kept or restored | `backup` | REST `/api/backups` |
+| an extension installed, or what is loaded | `extensions` | REST `/api/extensions`, `/api/settings/profile` |
+| a terminal command for it, or no MCP connection | `cli` | `guaardvark` |
 | something is broken, stuck, slow or missing | `troubleshoot` | health routes, `guaardvark doctor`, `inspect_gpu`, `read_logs` |
 | is it done yet | any | MCP `get_generation_status` |
 | stop a render that is queued or running | any | MCP `cancel_generation` |

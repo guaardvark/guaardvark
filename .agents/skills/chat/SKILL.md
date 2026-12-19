@@ -10,7 +10,7 @@ Guaardvark has its own assistant: the chat the owner uses in the Studio, running
 
 ## It is off until the owner turns it on
 
-The tool is offered only when the owner switched on **Chat with Guaardvark** under Settings → Agents → Outside agents. If `ask_guaardvark` is not in your tool list, that switch is off: say so, and say where it is. `GET ${GUAARDVARK_URL:-http://localhost:5000}/api/settings/outside_agents` shows the three switches. Do not turn one on yourself, by the route or by editing `data/config/mcp.json`; an agent that connected before the switch was turned on sees the tool after it reconnects.
+The tool is offered only when the owner switched on **Chat with Guaardvark** under Settings → Agents → Outside agents. If `ask_guaardvark` is not in your tool list, read the switches: when `chat` is false, say so and say where it is; when it is true, the owner turned it on after you connected, and reconnecting brings the tool. `GET ${GUAARDVARK_URL:-http://localhost:5000}/api/settings/outside_agents` shows the three switches. Do not turn one on yourself, by the route or by editing `data/config/mcp.json`; an agent that connected before the switch was turned on sees the tool after it reconnects.
 
 ## Use
 
@@ -18,7 +18,7 @@ The tool is offered only when the owner switched on **Chat with Guaardvark** und
 - `session_id`: leave it out to start a conversation. Every answer ends with the session id; pass it back to continue that conversation, so Guaardvark keeps the thread.
 - `wait_seconds`: 5 to 100, default 90.
 
-A reply can take a minute or more: the local model may be loading, or a render may hold the GPU. When it is not ready in time the tool says Guaardvark is still writing. Call again with the same `session_id` and no `message` to read it. Do not send the message again and do not send a new one: a new message stops the turn that is still running.
+A reply can take a minute or more: the local model may be loading, or a render may hold the GPU. When it is not ready in time the tool says Guaardvark is still writing, and gives the session id. Call again with the same `session_id` and no `message` to read it. Do not send the message again and do not send a new one: a new message stops the turn that is still running.
 
 ## What it can and cannot do in these turns
 

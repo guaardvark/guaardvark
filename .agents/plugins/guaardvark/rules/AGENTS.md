@@ -34,6 +34,12 @@ Every generation, training, sync or swarm request runs through its matching skil
 | it made tonight, at a set time, or the schedule read or changed | `schedule` | MCP `schedule_job`, `scheduled_jobs`; REST `/api/night-shift` |
 | music played, paused or turned down on the Guaardvark machine; its screen driven | `desktop` | MCP `media_play`, `media_control`, …; `gui_*` only where the owner allows |
 | GPU, logs, plugins, sync, autoresearch, an infographic | `ops` | MCP `inspect_gpu`, `read_logs`; REST `/api/plugins`, … |
+| a hands-free voice team of coding assistants (Mr. McBeak), a job the team does together | `voice-team` | REST `/api/mcbeak`; `mcbeak` |
+| a client, project or website added, changed or crawled | `workspace` | REST `/api/clients`, `/api/projects`, `/api/websites` |
+| a standing rule for chat, a saved prompt, a lesson | `rules` | REST `/api/rules`, `/api/lessons` |
+| a backup made, kept or restored | `backup` | REST `/api/backups` |
+| an extension installed, or what is loaded | `extensions` | REST `/api/extensions`, `/api/settings/profile` |
+| a terminal command for it, or no MCP connection | `cli` | `guaardvark` |
 | something is broken, stuck, slow or missing | `troubleshoot` | health routes, `guaardvark doctor`, `inspect_gpu`, `read_logs` |
 | is a queued render done | any of the above | MCP `get_generation_status` |
 | stop a queued or running render | any of the above | MCP `cancel_generation` |

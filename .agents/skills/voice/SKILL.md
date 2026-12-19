@@ -1,7 +1,7 @@
 ---
 name: voice
 description: >-
-  Narration and text-to-speech on the user's machine through Guaardvark's Audio Foundry (Chatterbox, Kokoro, Piper) and consent-gated voice cloning from a reference clip. Use when the user wants a voiceover, narration of a script, a spoken line, or "make it sound like this voice".
+  Narration and text-to-speech on the user's machine through Guaardvark's Audio Foundry (Chatterbox, Kokoro, Piper) and consent-gated voice cloning from a reference clip. Use when the user wants a voiceover, narration of a script, a spoken line, "make it sound like this voice", or a recording transcribed to text.
 ---
 
 # Voice with Guaardvark
@@ -62,6 +62,12 @@ The text may carry tags; they are never spoken. Full list: `docs/VOICE_MARKUP_GU
 - Languages: Chatterbox Multilingual speaks 23 (`chatterbox.multilingual.languages` in the same answer, each with a `code` and whether it is `available`); Kokoro's voices cover 9, and a Kokoro voice reads in its own language. Over REST, `"language": "de"` with no voice needs Chatterbox Multilingual installed, and some languages need their pack as well; a refusal names what to install. Write the text in the language to be spoken.
 - A default voice per language: `POST $B/api/audio-foundry/voice-clips/<clip_id>/language-default {"language": "de", "default": true}`. A request that names that language and no voice is then spoken in it. A language has one default, so this takes it from the voice that had it.
 - The system voice is what speaks when a caller names none: `GET $B/api/audio-foundry/system-voice`, and `POST` with `{"voice": "<id>"}` to set it (an empty id clears it). These two are the user's settings: change them when asked, not to make one request work.
+
+## Speech to text, and voice chat
+
+- Transcribe a recording on this machine: `curl -s -X POST $B/api/voice/speech-to-text -F audio=@/abs/path/recording.wav`. The answer carries the words in `text`; a recording with no speech answers 400 "No speech detected in audio". It is rate-limited, since the Studio's voice chat sends one request per utterance: transcribe files one after another, not in parallel.
+- `GET $B/api/voice/speech-model` shows the speech recognition model in use and the installed ones it can be set to; `POST` with `{"model": "<id>"}` chooses one. Only an installed model is accepted and nothing downloads.
+- Voice chat in the Studio is the user talking to Guaardvark with a microphone; an agent does not hold that conversation. To talk to Guaardvark as text, use the `chat` skill. For a team of assistants the user speaks to hands-free, use the `voice-team` skill.
 
 ## Rules
 

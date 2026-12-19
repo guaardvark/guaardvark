@@ -68,6 +68,9 @@ Start with `setup`: it checks the backend, the plugins and the models, and lists
 | [models](models/SKILL.md) | add a Hugging Face model or LoRA from a link, list what is installed |
 | [schedule](schedule/SKILL.md) | queue work for the night shift or a set time |
 | [chat](chat/SKILL.md) | talk to Guaardvark's own chat, where the owner switched it on |
+| [voice-team](voice-team/SKILL.md) | Mr. McBeak: a hands-free voice team of coding assistants, and jobs they do together |
+| [workspace](workspace/SKILL.md) | projects, clients and websites: create, update, crawl a sitemap |
+| [rules](rules/SKILL.md) | the standing rules chat follows, saved prompts, lessons |
 | [knowledge](knowledge/SKILL.md) | answers from the user's indexed documents, Guaardvark's records, memory |
 | [research](research/SKILL.md) | web search, reading a page, an SEO look at a page, long sources read whole |
 | [content](content/SKILL.md) | written files, CSV tables, WordPress pages and bulk import files |
@@ -76,6 +79,9 @@ Start with `setup`: it checks the backend, the plugins and the models, and lists
 | [outreach](outreach/SKILL.md) | supervised social drafts that never post without approval |
 | [desktop](desktop/SKILL.md) | the media player; screen and app control where the owner allows it |
 | [ops](ops/SKILL.md) | GPU, logs, plugins, sync to other machines, autoresearch, infographics |
+| [backup](backup/SKILL.md) | make, pin, download and restore backups |
+| [extensions](extensions/SKILL.md) | install a catalogued extension; which extensions and profile are loaded |
+| [cli](cli/SKILL.md) | the `guaardvark` command, for checks and scripts or when MCP is not connected |
 | [troubleshoot](troubleshoot/SKILL.md) | find why something is broken, stuck, slow or missing, and what fixes it |
 
 Every skill states the MCP tool or REST route it uses; nothing here invents an endpoint.

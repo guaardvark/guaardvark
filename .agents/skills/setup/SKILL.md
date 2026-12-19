@@ -53,6 +53,9 @@ If the backend is not reachable, tell the user to start it from the Guaardvark c
 | swarm | parallel coding agents in git worktrees from a plan file |
 | knowledge | the user's indexed documents, Guaardvark's records, memory |
 | chat | talk to Guaardvark's own chat, where the owner switched it on |
+| voice-team | Mr. McBeak: a hands-free voice team of coding assistants, and jobs they do together |
+| workspace | projects, clients and websites: create, update, crawl a sitemap |
+| rules | the standing rules chat follows, saved prompts, lessons |
 | research | web search, reading a page, an SEO look at a page, long sources read part by part |
 | content | written files, CSV tables, WordPress pages and bulk import files from the local LLM |
 | code | code search, repository map, self-improvement status |
@@ -60,4 +63,7 @@ If the backend is not reachable, tell the user to start it from the Guaardvark c
 | schedule | queue work for the night shift or a set time; read and change the schedule |
 | desktop | the media player; screen, keyboard and app control where the owner allows it |
 | ops | GPU, logs, Celery, plugins, Interconnector sync, autoresearch, infographics |
+| backup | make, pin, download and restore backups |
+| extensions | install a catalogued extension; which extensions and profile are loaded |
+| cli | the `guaardvark` command, for checks and scripts or when MCP is not connected |
 | troubleshoot | find why something is broken, stuck, slow or missing, and what fixes it |

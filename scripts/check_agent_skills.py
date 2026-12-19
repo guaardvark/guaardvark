@@ -38,7 +38,9 @@ MAX_DESCRIPTION = 1024
 
 # Route prefixes a skill may name that are served outside backend/api
 # (a plugin's own service behind the backend's proxy).
-EXTERNAL_PREFIXES = ()
+EXTERNAL_PREFIXES = (
+    "/api/mcbeak",  # Mr. McBeak, an extension in its own repository
+)
 
 # Tools registered for Guaardvark's chat that the MCP server does not offer by
 # default; a skill may name them, none has to. Categories come from
