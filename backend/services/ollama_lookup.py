@@ -88,7 +88,8 @@ def _get(url: str, params: Optional[Dict[str, str]] = None) -> requests.Response
             raise blocked from exc
         raise LookupFailed("Could not connect to ollama.com.") from exc
     except requests.exceptions.RequestException as exc:
-        raise LookupFailed(f"ollama.com could not be read: {exc.__class__.__name__}.") from exc
+        logger.info("ollama.com request failed: %s", exc.__class__.__name__)
+        raise LookupFailed("ollama.com could not be read.") from exc
 
 
 # --- HTML reading ------------------------------------------------------------
@@ -443,6 +444,12 @@ def lookup_model(ref: str) -> Dict[str, Any]:
     suggested = _suggest(tags)
     if install_tag is None:
         install_tag = suggested
+    # No tag rows could be read at all: ask the registry for latest, so Install
+    # is still offered for a model that exists.
+    guessed_latest = False
+    if install_tag is None and site["found"] and not tag_rows:
+        install_tag = "latest"
+        guessed_latest = True
 
     install_exists: Optional[bool] = None
     if install_tag and (site["found"] or typed_tag):
@@ -464,7 +471,7 @@ def lookup_model(ref: str) -> Dict[str, Any]:
     exists = bool(site["found"] or install_exists)
     if not exists:
         tags = []
-    elif suggested is None and typed_tag and install_exists:
+    elif suggested is None and (typed_tag or guessed_latest) and install_exists:
         suggested = _suggest(tags)
     tags.sort(key=lambda t: (not t["main"], t["size_bytes"] or 0, t["tag"]))
 

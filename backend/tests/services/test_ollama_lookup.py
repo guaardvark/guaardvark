@@ -163,6 +163,27 @@ def test_lookup_lists_tags_when_bare_name_has_no_latest(pin, site, monkeypatch):
     assert tags["27b"]["size_bytes"] == 17_500_000_000 + 900_000_000 + 500
 
 
+def test_lookup_tries_latest_when_no_tag_rows_can_be_read(pin, site):
+    pin(na.INTERNET)
+    # A model page whose markup yields no tag rows, and no tags page.
+    page = b'<html><head><meta name="description" content="A model page."></head><body>nothing to read</body></html>'
+    site.answers = {
+        f"{SITE}/library/qwen3.5": FakeResponse(200, page),
+        f"{REGISTRY}/library/qwen3.5/manifests/latest": FakeResponse(200, _page("manifest_qwen3.5_latest.json")),
+    }
+
+    result = ol.lookup_model("qwen3.5")
+    assert result["exists"] is True
+    assert result["install_tag"] == "latest"
+    assert result["install_tag_exists"] is True
+    assert result["suggested_tag"] == "latest"
+    assert [t["tag"] for t in result["tags"]] == ["latest"]
+    assert result["tags"][0]["size_bytes"] > 0
+    # Still one manifest for the lookup.
+    manifest_calls = [c["url"] for c in site.calls if c["url"].startswith(REGISTRY)]
+    assert manifest_calls == [f"{REGISTRY}/library/qwen3.5/manifests/latest"]
+
+
 def test_fits_marks_too_big_for_vram(pin, site):
     pin(na.INTERNET)
     # The registry's qwen3.5:latest manifest, served for 9b: the tags page lists
@@ -241,7 +262,7 @@ def test_invalid_name_refused_before_any_request(pin, site):
 
     app = Flask(__name__)
     app.register_blueprint(ollama_models_bp)
-    resp = app.test_client().get("/api/ollama-models/lookup", query_string={"ref": "a b"})
+    resp = app.test_client().post("/api/ollama-models/lookup", json={"ref": "a b"})
     assert resp.status_code == 400
     assert resp.get_json()["error"]["code"] == "INVALID_MODEL"
     assert site.calls == []
@@ -265,8 +286,8 @@ def test_blocked_when_network_access_off(pin, site):
     app.register_blueprint(ollama_models_bp)
     app.register_error_handler(na.NetworkAccessBlocked, na.error_response)
     client = app.test_client()
-    for resp in (client.get("/api/ollama-models/lookup", query_string={"ref": "qwen3.5"}),
-                 client.get("/api/ollama-models/search", query_string={"q": "qwen"})):
+    for resp in (client.post("/api/ollama-models/lookup", json={"ref": "qwen3.5"}),
+                 client.post("/api/ollama-models/search", json={"q": "qwen"})):
         assert resp.status_code == 409
         body = resp.get_json()
         assert body["code"] == "network_access_off"

@@ -298,6 +298,8 @@
       "found_other": "Found {{name}} with {{count}} tags. Recommended for this machine: {{tag}}.",
       "foundNoPick_one": "Found {{name}} with {{count}} tag. None of them fits this machine well.",
       "foundNoPick_other": "Found {{name}} with {{count}} tags. None of them fits this machine well.",
+      "foundNoSizes_one": "Found {{name}} with {{count}} tag. Its size could not be read from ollama.com, so there is no recommendation.",
+      "foundNoSizes_other": "Found {{name}} with {{count}} tags. Their sizes could not be read from ollama.com, so there is no recommendation.",
       "noSuchTag": "{{name}} has no tag {{tag}}. Pick one below.",
       "requestedMacOnly": "{{name}} is an MLX build, which Ollama runs only on Apple Silicon Macs. Pick another tag below.",
       "requestedCloud": "{{name}} runs on Ollama's servers, not on this machine, so it is not offered here. Pick another tag below.",

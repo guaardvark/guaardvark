@@ -1,267 +1,12 @@
-
 <!doctype html>
-<html class="h-full overflow-y-scroll">
-  <head>
-    <title>qwen · Ollama</title>
-<meta charset="utf-8" />
-    <meta name="description" content="Search for models on Ollama."/>
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta property="og:title" content="qwen · Ollama" />
-    <meta property="og:description" content="Search for models on Ollama." />
-    <meta property="og:url" content="https://ollama.com/search" />
-    <meta property="og:image" content="https://ollama.com/public/og.png" />
-    <meta property="og:image:type" content="image/png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="628" />
-    <meta property="og:image:alt" content="Ollama's black-and-white logo" />
-    <meta property="og:type" content="website" />
-<meta name="robots" content="index, follow" />
-<meta property="twitter:card" content="summary" />
-    <meta property="twitter:title" content="qwen · Ollama" />
-    <meta property="twitter:description" content="Search for models on Ollama." />
-    <meta property="twitter:site" content="ollama" />
-<meta property="twitter:image:src" content="https://ollama.com/public/og-twitter.png" />
-    <meta property="twitter:image:width" content="1200" />
-    <meta property="twitter:image:height" content="628" />
-    <meta property="twitter:image:alt" content="Ollama's black-and-white logo" />
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<link rel="icon" type="image/png" sizes="16x16" href="/public/icon-16x16.png" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/public/icon-32x32.png" />
-    <link rel="icon" type="image/png" sizes="48x48" href="/public/icon-48x48.png" />
-    <link rel="icon" type="image/png" sizes="64x64" href="/public/icon-64x64.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/public/apple-touch-icon.png" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/public/android-chrome-icon-192x192.png" />
-    <link rel="icon" type="image/png" sizes="512x512" href="/public/android-chrome-icon-512x512.png" />
-<link href="/public/tailwind.css?v=e0e6cce429e22934dc8e9290da28d76e" rel="stylesheet" />
-    <link href="/public/vendor/prism/prism.css?v=e0e6cce429e22934dc8e9290da28d76e" rel="stylesheet" />
+<html>
+<head>
+<title>qwen · Ollama</title>
+<meta name="description" content="Search for models on Ollama."/>
+<meta property="og:description" content="Search for models on Ollama." />
 </head>
-<body
-    class="
-      antialiased
-      bg-white
-      min-h-screen
-      w-full
-      m-0
-      flex
-      flex-col
-    "
-    hx-on:keydown="
-      if (event.target.tagName === 'INPUT' || event.target.tagName === 'TEXTAREA') {
-        // Ignore key events in input fields.
-        return;
-      }
-      if ((event.metaKey && event.key === 'k') || event.key === '/') {
-        const sp = htmx.find('#search') || htmx.find('#form-input') || htmx.find('#filter');
-        if (sp) {
-          event.preventDefault();
-          sp.focus();
-        }
-      }
-    "
-  >
-<header class="group/header sticky top-0 z-40 flex h-header shrink-0 items-center gap-6 whitespace-nowrap bg-white px-5 text-lg leading-6 tracking-tight text-black sm:px-8 md:max-lg:gap-4 md:max-lg:text-sm lg:max-xl:has-[#search]:gap-4 lg:max-xl:has-[#search]:text-sm">
-  <a href="/" aria-label="Ollama home" class="flex-none"><img src="/public/ollama-nav.png" alt="Ollama" width="37" height="43" class="h-auto w-[37px]" /></a>
-  <nav aria-label="Main navigation" class="ml-3 hidden items-center gap-7 md:flex md:max-lg:gap-5 max-lg:group-has-[#search]/header:hidden">
-    <details name="nav-menu" class="group relative">
-      <summary class="inline-flex cursor-pointer list-none items-center gap-2 underline-offset-4 hover:underline [&::-webkit-details-marker]:hidden">
-        Meet Ollama
-</summary>
-      <div class="absolute -left-3 top-8 flex min-w-48 flex-col rounded-2xl border border-warm-ink/15 bg-white p-2 shadow-menu">
-        <a href="/use-cases/coding" class="rounded-lg px-2.5 py-2 text-warm-ink hover:bg-warm-soft">Ollama for Coding</a>
-        <a href="/use-cases/security" class="rounded-lg px-2.5 py-2 text-warm-ink hover:bg-warm-soft">Ollama for Security</a>
-      </div>
-    </details>
-<a href="https://docs.ollama.com" class="underline-offset-4 hover:underline">Docs</a>
-  <a href="/search" class="underline-offset-4 hover:underline">Models</a>
-  <a href="/pricing" class="underline-offset-4 hover:underline">Pricing</a>
-</nav>
-  <div class="flex min-w-0 flex-1 justify-center whitespace-normal"></div>
-  <a href="https://github.com/ollama/ollama" class="hidden items-center gap-1.5 text-[17px] lg:inline-flex max-xl:group-has-[#search]/header:hidden">
-<span class="sr-only">Ollama on GitHub</span>
-    <span class="tabular-nums">190.7K</span> <span class="sr-only">stars</span>
-  </a>
-<a href="/signin" class="hidden underline-offset-4 hover:underline md:inline max-lg:group-has-[#search]/header:hidden">Sign in</a>
-    <div class="hidden items-center gap-2.5 tracking-normal md:flex max-lg:group-has-[#search]/header:hidden">
-      <a href="/contact-sales" aria-label="Talk to us about Ollama Enterprise" class="inline-flex h-10 items-center rounded-full px-4 text-[15px] md:max-lg:text-sm text-neutral-900 ring-1 ring-inset ring-black/15 hover:ring-black/30">Talk to us</a>
-      <a href="/download" aria-label="Download Ollama" class="inline-flex h-10 items-center rounded-full bg-neutral-900 px-4 text-[15px] md:max-lg:text-sm text-white hover:bg-black hover:text-white">Download</a>
-    </div>
-<div class="flex items-center md:hidden max-lg:group-has-[#search]/header:flex">
-    <input
-      type="checkbox"
-      id="menu"
-      aria-label="Toggle menu"
-      class="peer sr-only"
-      onchange="if (!this.checked) document.getElementById('mobile-meet-ollama').open = false"
-    />
-    <label for="menu" aria-label="Open menu" class="block cursor-pointer peer-checked:hidden peer-focus-visible:outline-2">
-</label>
-    <label for="menu" aria-label="Close menu" class="fixed right-5 top-5 z-50 hidden cursor-pointer peer-checked:block peer-focus-visible:outline-2 sm:right-8">
-</label>
-    <div class="fixed inset-0 z-40 hidden overflow-y-auto bg-white peer-checked:block">
-      <nav aria-label="Mobile navigation" class="flex flex-col gap-5 whitespace-normal px-5 pb-8 pt-[5.5rem] text-3xl underline-offset-4 sm:px-8 [&_:is(a,input)]:hover:underline [&_:is(a,input)]:focus-visible:underline [&_:is(a,input)]:active:underline">
-<details id="mobile-meet-ollama" class="group">
-          <summary class="flex cursor-pointer list-none items-center justify-between hover:underline focus-visible:underline [&::-webkit-details-marker]:hidden">
-            Meet Ollama
-</summary>
-          <div class="mt-4 flex flex-col gap-4 pl-4 text-2xl text-warm-sub">
-            <a href="/use-cases/coding">Ollama for Coding</a>
-            <a href="/use-cases/security">Ollama for Security</a>
-          </div>
-        </details>
-<a href="https://docs.ollama.com" class="underline-offset-4 hover:underline">Docs</a>
-  <a href="/search" class="underline-offset-4 hover:underline">Models</a>
-  <a href="/pricing" class="underline-offset-4 hover:underline">Pricing</a>
-<a href="/signin">Sign in</a>
-          <a href="/contact-sales" aria-label="Talk to us about Ollama Enterprise">Talk to us</a>
-          <a href="/download" aria-label="Download Ollama">Download</a>
-</nav>
-    </div>
-  </div>
-</header>
-<main class="w-full px-5 pb-16 text-ink sm:px-6">
-  <form
-    class="mx-auto max-w-[44rem] xl:grid xl:max-w-none xl:grid-cols-[minmax(0,1fr)_minmax(0,44rem)_minmax(23.25rem,1fr)] xl:grid-rows-[auto_1fr]"
-    hx-get="/search"
-    hx-target="#searchresults"
-    hx-trigger="submit, keyup changed delay:100ms from:[name=q], search"
-    hx-include="[name=q], [name=c], [name=o], [name=s]"
-    hx-replace-url="true"
-    hx-on:change="
-      const size = this.querySelector('[name=s]');
-      if (this.querySelector('[value=cloud]:checked')) size.value = '';
-      document.getElementById('filters-count').textContent = [...this.querySelectorAll('input[name=c]:checked')].filter(i => i.value).length + (size.value ? 1 : 0) || '';
-    "
-  >
-    <input type="checkbox" id="filters-toggle" class="peer sr-only">
-<div class="flex h-[5.75rem] items-center gap-1.5 xl:col-start-2 xl:row-start-1">
-      <h1 class="sr-only">Models</h1>
-      <div class="flex h-[3.25rem] min-w-0 flex-1 items-center rounded-full bg-fill pr-1.5 text-muted">
-        <label for="form-input" class="flex h-full min-w-0 flex-1 cursor-text items-center gap-3 pl-[1.125rem]">
-<input
-            id="form-input"
-            name="q"
-            type="search"
-            value="qwen"
-            class="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-base text-ink placeholder:text-muted focus:outline-hidden focus:ring-0"
-            placeholder="Search models"
-            aria-label="Search models"
-            autofocus
-            autocomplete="off"
-            spellcheck="false"
-          />
-        </label>
-<div id="search-sort-control" class="relative flex-none">
-<label id="search-sort-native" class="relative flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-body font-medium text-secondary hover:bg-hover hover:text-ink has-[:focus-visible]:bg-hover max-sm:px-2.5">
-<select id="search-sort" hx-get="/search" name="o" aria-label="Sort" class="cursor-pointer appearance-none border-0 bg-transparent bg-none p-0 text-body font-medium text-current [field-sizing:content] focus:outline-hidden focus:ring-0 max-sm:absolute max-sm:inset-0 max-sm:opacity-0">
-    <option value="popular" >Popular</option>
-    <option value="newest" >Newest</option>
-    <option value="name" >Name</option>
-    <option value="price" >Price</option>
-    <option value="context" >Context</option>
-  </select>
-</label>
-<button hidden id="search-sort-button" type="button" tabindex="0" aria-label="Sort: Popular" aria-haspopup="menu" aria-expanded="false" aria-controls="search-sort-menu" class="flex h-10 items-center gap-1.5 rounded-full px-3.5 text-body font-medium text-secondary hover:bg-hover hover:text-ink aria-expanded:bg-hover max-sm:px-2.5">
-<span id="search-sort-label" class="hidden sm:inline">Popular</span>
-</button>
-<div hidden id="search-sort-menu" role="menu" aria-label="Sort models" class="absolute right-0 top-full z-50 mt-1 w-44 rounded-2xl border border-line bg-white p-1.5 shadow-lg">
-  <button type="button" role="menuitemradio" aria-checked="true" data-value="popular" tabindex="-1" class="group flex min-h-10 w-full items-center justify-between gap-4 rounded-xl px-3 py-2 text-left text-ui text-secondary hover:bg-hover focus:bg-hover">
-    <span>Popular</span>
-</button>
-  <button type="button" role="menuitemradio" aria-checked="false" data-value="newest" tabindex="-1" class="group flex min-h-10 w-full items-center justify-between gap-4 rounded-xl px-3 py-2 text-left text-ui text-secondary hover:bg-hover focus:bg-hover">
-    <span>Newest</span>
-</button>
-  <button type="button" role="menuitemradio" aria-checked="false" data-value="name" tabindex="-1" class="group flex min-h-10 w-full items-center justify-between gap-4 rounded-xl px-3 py-2 text-left text-ui text-secondary hover:bg-hover focus:bg-hover">
-    <span>Name</span>
-</button>
-  <button type="button" role="menuitemradio" aria-checked="false" data-value="price" tabindex="-1" class="group flex min-h-10 w-full items-center justify-between gap-4 rounded-xl px-3 py-2 text-left text-ui text-secondary hover:bg-hover focus:bg-hover">
-    <span>Price</span>
-</button>
-  <button type="button" role="menuitemradio" aria-checked="false" data-value="context" tabindex="-1" class="group flex min-h-10 w-full items-center justify-between gap-4 rounded-xl px-3 py-2 text-left text-ui text-secondary hover:bg-hover focus:bg-hover">
-    <span>Context</span>
-</button>
-</div>
-</div>
-</div>
-      <label for="filters-toggle" aria-label="Filters" class="relative grid size-11 flex-none cursor-pointer select-none place-items-center rounded-full hover:bg-hover xl:hidden">
-<span id="filters-count" class="absolute right-0 top-0 grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-full bg-ink px-1 text-[0.6875rem] font-semibold tabular-nums text-white empty:hidden"></span>
-      </label>
-    </div>
-<div class="group mb-6 hidden peer-checked:block xl:sticky xl:top-header xl:col-start-3 xl:row-span-2 xl:row-start-1 xl:mb-0 xl:ml-[2.75rem] xl:block xl:max-h-[calc(100vh-var(--spacing-header))] xl:w-[20.5rem] xl:self-start xl:overflow-y-auto xl:px-1 xl:pb-8 xl:pt-[1.625rem] xl:[scrollbar-width:none]">
-<h2 class="sr-only">Filters</h2>
-<div class="flex flex-col gap-8">
-  <fieldset>
-    <legend class="sr-only">Where</legend>
-    <div class="group/where relative isolate grid h-10 grid-cols-3">
-      <span aria-hidden="true" class="absolute inset-y-0 left-0 -z-10 w-1/3 rounded-full border border-black/25 bg-white transition-transform duration-300 ease-[cubic-bezier(0.2,0,0,1)] group-has-[[value=local]:checked]/where:translate-x-full group-has-[[value=cloud]:checked]/where:translate-x-[200%]"></span>
-<label class="flex cursor-pointer items-center justify-center gap-1.5 rounded-full text-body font-semibold text-muted transition-colors hover:text-ink has-[:checked]:text-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-black/10">
-        <input hx-get="/search" type="radio" name="c" value="" checked class="sr-only">Any</label>
-<label class="flex cursor-pointer items-center justify-center gap-1.5 rounded-full text-body font-semibold text-muted transition-colors hover:text-ink has-[:checked]:text-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-black/10">
-        <input hx-get="/search" type="radio" name="c" value="local"  class="sr-only">Local</label>
-<label class="flex cursor-pointer items-center justify-center gap-1.5 rounded-full text-body font-semibold text-muted transition-colors hover:text-ink has-[:checked]:text-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-black/10">
-        <input hx-get="/search" type="radio" name="c" value="cloud"  class="sr-only">Cloud</label>
-</div>
-  </fieldset>
-  <fieldset>
-    <legend class="mb-3 text-body font-medium">Capabilities</legend>
-    <div class="grid grid-cols-2 gap-2">
-<label class="flex h-10 cursor-pointer items-center gap-2.5 rounded-full border-[0.5px] border-outline pl-3.5 pr-4 text-body font-medium hover:bg-hover has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:checked]:hover:bg-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-black/10">
-        <input hx-get="/search" type="checkbox" name="c" value="tools"  class="sr-only">Tools
-      </label>
-<label class="flex h-10 cursor-pointer items-center gap-2.5 rounded-full border-[0.5px] border-outline pl-3.5 pr-4 text-body font-medium hover:bg-hover has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:checked]:hover:bg-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-black/10">
-        <input hx-get="/search" type="checkbox" name="c" value="thinking"  class="sr-only">Thinking
-      </label>
-<label class="flex h-10 cursor-pointer items-center gap-2.5 rounded-full border-[0.5px] border-outline pl-3.5 pr-4 text-body font-medium hover:bg-hover has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:checked]:hover:bg-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-black/10">
-        <input hx-get="/search" type="checkbox" name="c" value="vision"  class="sr-only">Vision
-      </label>
-<label class="flex h-10 cursor-pointer items-center gap-2.5 rounded-full border-[0.5px] border-outline pl-3.5 pr-4 text-body font-medium hover:bg-hover has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:checked]:hover:bg-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-black/10">
-        <input hx-get="/search" type="checkbox" name="c" value="embedding"  class="sr-only">Embedding
-      </label>
-<label class="flex h-10 cursor-pointer items-center gap-2.5 rounded-full border-[0.5px] border-outline pl-3.5 pr-4 text-body font-medium hover:bg-hover has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:checked]:hover:bg-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-black/10">
-        <input hx-get="/search" type="checkbox" name="c" value="decision"  class="sr-only">Decision
-      </label>
-</div>
-  </fieldset>
-  <fieldset class="group-has-[[value=cloud]:checked]:hidden">
-    <legend class="mb-3 text-body font-medium">Download size</legend>
-    <select id="search-size" hx-get="/search" name="s" aria-label="Download size" class="h-10 w-full cursor-pointer rounded-full border-[0.5px] border-outline bg-white bg-[position:right_1rem_center] pl-4 pr-10 text-body font-medium focus:border-black/30 focus:ring-0">
-      <option value="" selected>Any size</option>
-      <option value="8" >Up to 8 GB</option>
-      <option value="16" >Up to 16 GB</option>
-      <option value="32" >Up to 32 GB</option>
-      <option value="64" >Up to 64 GB</option>
-      <option value="over64" >Over 64 GB</option>
-    </select>
-  </fieldset>
-</div>
-<button type="button" id="filters-done" class="mt-8 h-10 w-full rounded-full bg-ink text-body font-medium text-white xl:hidden" hx-on:click="document.getElementById('filters-toggle').checked = false; document.getElementById('searchresults').scrollIntoView()">Show 20+ models</button>
-    </div>
-<div
-      id="searchresults"
-      class="min-w-0 scroll-mt-24 xl:col-start-2 xl:row-start-2"
-      hx-on::after-swap="
-        const count = this.querySelector('[data-result-count]');
-        const total = Number(count.dataset.resultCount);
-        document.getElementById('filters-done').textContent = 'Show ' + total.toLocaleString('en-US') + (count.dataset.hasMore === 'true' ? '+' : '') + (total === 1 ? ' model' : ' models');
-const title = this.querySelector('[data-seo=title]');
-        const description = this.querySelector('[data-seo=description]');
-if (title) {
-          document.title = title.textContent;
-        }
-        if (title && description) {
-          document.querySelector('meta[property=\'og:title\']').setAttribute('content', title.textContent);
-          document.querySelector('meta[property=\'og:description\']').setAttribute('content', description.textContent);
-document.querySelector('meta[property=\'twitter:title\']').setAttribute('content', title.textContent);
-          document.querySelector('meta[property=\'twitter:description\']').setAttribute('content', description.textContent);
-document.querySelector('meta[name=\'description\']').setAttribute('content', description.textContent);
-        }
-      "
-    >
-<div hidden data-seo="title">qwen · Ollama</div>
-<div hidden data-seo="description">Search for models on Ollama.</div>
-<div hidden data-result-count="20" data-has-more="true"></div>
-<ul role="list" class="overflow-hidden rounded-3xl border-[0.5px] border-line">
-<li  class="border-t-[0.5px] border-line first:border-t-0">
-  <a href="/library/qwen3.8" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+<body>
+<a href="/library/qwen3.8" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
     <div class="flex min-w-0 items-baseline gap-2.5">
       <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="qwen3.8">
         <span >qwen3.8</span>
@@ -277,9 +22,7 @@ document.querySelector('meta[name=\'description\']').setAttribute('content', des
       <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">27b</span>
     </div>
   </a>
-</li>
-<li  class="border-t-[0.5px] border-line first:border-t-0">
-  <a href="/library/qwen4" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+<a href="/library/qwen4" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
     <div class="flex min-w-0 items-baseline gap-2.5">
       <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="qwen4">
         <span >qwen4</span>
@@ -294,9 +37,7 @@ document.querySelector('meta[name=\'description\']').setAttribute('content', des
       <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1"><span >8 tags</span></span>
     </div>
   </a>
-</li>
-<li  class="border-t-[0.5px] border-line first:border-t-0">
-  <a href="/library/qwen3.8-flash-next" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+<a href="/library/qwen3.8-flash-next" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
     <div class="flex min-w-0 items-baseline gap-2.5">
       <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="qwen3.8-flash-next">
         <span >qwen3.8-flash-next</span>
@@ -311,9 +52,7 @@ document.querySelector('meta[name=\'description\']').setAttribute('content', des
       <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1"><span >6 tags</span></span>
     </div>
   </a>
-</li>
-<li  class="border-t-[0.5px] border-line first:border-t-0">
-  <a href="/library/qwen3.5" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+<a href="/library/qwen3.5" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
     <div class="flex min-w-0 items-baseline gap-2.5">
       <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="qwen3.5">
         <span >qwen3.5</span>
@@ -335,9 +74,7 @@ document.querySelector('meta[name=\'description\']').setAttribute('content', des
       <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">122b</span>
     </div>
   </a>
-</li>
-<li  class="border-t-[0.5px] border-line first:border-t-0">
-  <a href="/library/qwen3.6" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+<a href="/library/qwen3.6" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
     <div class="flex min-w-0 items-baseline gap-2.5">
       <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="qwen3.6">
         <span >qwen3.6</span>
@@ -354,9 +91,7 @@ document.querySelector('meta[name=\'description\']').setAttribute('content', des
       <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">35b</span>
     </div>
   </a>
-</li>
-<li  class="border-t-[0.5px] border-line first:border-t-0">
-  <a href="/library/qwen3" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+<a href="/library/qwen3" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
     <div class="flex min-w-0 items-baseline gap-2.5">
       <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="qwen3">
         <span >qwen3</span>
@@ -379,9 +114,7 @@ document.querySelector('meta[name=\'description\']').setAttribute('content', des
       <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">235b</span>
     </div>
   </a>
-</li>
-<li  class="border-t-[0.5px] border-line first:border-t-0">
-  <a href="/library/qwen2.5" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+<a href="/library/qwen2.5" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
     <div class="flex min-w-0 items-baseline gap-2.5">
       <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="qwen2.5">
         <span >qwen2.5</span>
@@ -403,9 +136,7 @@ document.querySelector('meta[name=\'description\']').setAttribute('content', des
       <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">72b</span>
     </div>
   </a>
-</li>
-<li  class="border-t-[0.5px] border-line first:border-t-0">
-  <a href="/library/qwen3-coder" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+<a href="/library/qwen3-coder" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
     <div class="flex min-w-0 items-baseline gap-2.5">
       <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="qwen3-coder">
         <span >qwen3-coder</span>
@@ -422,9 +153,7 @@ document.querySelector('meta[name=\'description\']').setAttribute('content', des
       <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">480b</span>
     </div>
   </a>
-</li>
-<li  class="border-t-[0.5px] border-line first:border-t-0">
-  <a href="/library/qwen2.5-coder" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+<a href="/library/qwen2.5-coder" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
     <div class="flex min-w-0 items-baseline gap-2.5">
       <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="qwen2.5-coder">
         <span >qwen2.5-coder</span>
@@ -445,9 +174,7 @@ document.querySelector('meta[name=\'description\']').setAttribute('content', des
       <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">32b</span>
     </div>
   </a>
-</li>
-<li  class="border-t-[0.5px] border-line first:border-t-0">
-  <a href="/library/qwen3-vl" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+<a href="/library/qwen3-vl" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
     <div class="flex min-w-0 items-baseline gap-2.5">
       <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="qwen3-vl">
         <span >qwen3-vl</span>
@@ -468,9 +195,7 @@ document.querySelector('meta[name=\'description\']').setAttribute('content', des
       <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">235b</span>
     </div>
   </a>
-</li>
-<li  class="border-t-[0.5px] border-line first:border-t-0">
-  <a href="/library/qwen3-embedding" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+<a href="/library/qwen3-embedding" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
     <div class="flex min-w-0 items-baseline gap-2.5">
       <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="qwen3-embedding">
         <span >qwen3-embedding</span>
@@ -488,9 +213,7 @@ document.querySelector('meta[name=\'description\']').setAttribute('content', des
       <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">8b</span>
     </div>
   </a>
-</li>
-<li  class="border-t-[0.5px] border-line first:border-t-0">
-  <a href="/library/qwen2.5vl" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+<a href="/library/qwen2.5vl" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
     <div class="flex min-w-0 items-baseline gap-2.5">
       <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="qwen2.5vl">
         <span >qwen2.5vl</span>
@@ -509,9 +232,7 @@ document.querySelector('meta[name=\'description\']').setAttribute('content', des
       <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">72b</span>
     </div>
   </a>
-</li>
-<li  class="border-t-[0.5px] border-line first:border-t-0">
-  <a href="/library/qwen" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+<a href="/library/qwen" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
     <div class="flex min-w-0 items-baseline gap-2.5">
       <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="qwen">
         <span >qwen</span>
@@ -532,9 +253,7 @@ document.querySelector('meta[name=\'description\']').setAttribute('content', des
       <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">110b</span>
     </div>
   </a>
-</li>
-<li  class="border-t-[0.5px] border-line first:border-t-0">
-  <a href="/library/qwen2" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+<a href="/library/qwen2" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
     <div class="flex min-w-0 items-baseline gap-2.5">
       <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="qwen2">
         <span >qwen2</span>
@@ -553,9 +272,7 @@ document.querySelector('meta[name=\'description\']').setAttribute('content', des
       <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">72b</span>
     </div>
   </a>
-</li>
-<li  class="border-t-[0.5px] border-line first:border-t-0">
-  <a href="/library/qwen3-coder-next" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+<a href="/library/qwen3-coder-next" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
     <div class="flex min-w-0 items-baseline gap-2.5">
       <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="qwen3-coder-next">
         <span >qwen3-coder-next</span>
@@ -570,9 +287,7 @@ document.querySelector('meta[name=\'description\']').setAttribute('content', des
       <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1"><span >3 tags</span></span>
     </div>
   </a>
-</li>
-<li  class="border-t-[0.5px] border-line first:border-t-0">
-  <a href="/library/qwen3-next" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+<a href="/library/qwen3-next" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
     <div class="flex min-w-0 items-baseline gap-2.5">
       <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="qwen3-next">
         <span >qwen3-next</span>
@@ -588,9 +303,7 @@ document.querySelector('meta[name=\'description\']').setAttribute('content', des
       <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">80b</span>
     </div>
   </a>
-</li>
-<li  class="border-t-[0.5px] border-line first:border-t-0">
-  <a href="/library/qwen2-math" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+<a href="/library/qwen2-math" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
     <div class="flex min-w-0 items-baseline gap-2.5">
       <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="qwen2-math">
         <span >qwen2-math</span>
@@ -606,9 +319,7 @@ document.querySelector('meta[name=\'description\']').setAttribute('content', des
       <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">72b</span>
     </div>
   </a>
-</li>
-<li  class="border-t-[0.5px] border-line first:border-t-0">
-  <a href="/library/mimo-v2.6" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+<a href="/library/mimo-v2.6" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
     <div class="flex min-w-0 items-baseline gap-2.5">
       <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="mimo-v2.6">
         <span >mimo-v2.6</span>
@@ -624,9 +335,7 @@ document.querySelector('meta[name=\'description\']').setAttribute('content', des
       <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">9b</span>
     </div>
   </a>
-</li>
-<li  class="border-t-[0.5px] border-line first:border-t-0">
-  <a href="/library/pplx-decider-flash" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+<a href="/library/pplx-decider-flash" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
     <div class="flex min-w-0 items-baseline gap-2.5">
       <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="pplx-decider-flash">
         <span >pplx-decider-flash</span>
@@ -642,9 +351,7 @@ document.querySelector('meta[name=\'description\']').setAttribute('content', des
       <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">4b</span>
     </div>
   </a>
-</li>
-<li  class="border-t-[0.5px] border-line first:border-t-0">
-  <a href="/library/pplx-decider" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+<a href="/library/pplx-decider" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
     <div class="flex min-w-0 items-baseline gap-2.5">
       <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="pplx-decider">
         <span >pplx-decider</span>
@@ -660,59 +367,5 @@ document.querySelector('meta[name=\'description\']').setAttribute('content', des
       <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">27b</span>
     </div>
   </a>
-</li>
-<li
-  hx-get="/search?page=2&q=qwen"
-  hx-trigger="revealed"
-  hx-swap="outerHTML"
-  hx-target="this"
-  hx-include="[name=c], [name=o], [name=s]"
-  hx-replace-url="false"
-></li>
-</ul>
-</div>
-  </form>
-</main>
-<footer class="mt-auto underline-offset-4">
-  <div class="flex flex-col items-center justify-center px-4 py-4 md:flex-row md:justify-between md:px-6 md:py-3.5 lg:px-gutter">
-    <div class="order-2 mt-2 text-sm text-neutral-500 md:order-1 md:mt-0 md:text-xs">&copy; 2026 Ollama</div>
-    <ul data-footer-links class="order-1 flex flex-wrap items-center justify-center text-sm text-neutral-500 md:order-2 md:gap-x-6 md:text-xs">
-      <li class="mx-2 my-1 md:mx-0 md:my-0">
-        <a href="/blog" class="hover:underline">Blog</a>
-      </li>
-      <li class="mx-2 my-1 md:mx-0 md:my-0">
-        <a href="https://docs.ollama.com" class="hover:underline">Docs</a>
-      </li>
-      <li class="mx-2 my-1 md:mx-0 md:my-0">
-        <a href="https://github.com/ollama/ollama" class="hover:underline">GitHub</a>
-      </li>
-      <li class="mx-2 my-1 md:mx-0 md:my-0">
-        <a href="https://discord.com/invite/ollama" class="hover:underline">Discord</a>
-      </li>
-      <li class="mx-2 my-1 md:mx-0 md:my-0">
-        <a href="https://twitter.com/ollama" class="hover:underline">X (Twitter)</a>
-      </li>
-      <li class="mx-2 my-1 md:mx-0 md:my-0">
-        <a href="/support" class="hover:underline">Support</a>
-      </li>
-      <li class="mx-2 my-1 md:mx-0 md:my-0">
-        <a href="/contact-sales" class="hover:underline">Talk to us</a>
-      </li>
-      <li class="mx-2 my-1 md:hidden">
-        <a href="https://lu.ma/ollama" class="hover:underline">Meetups</a>
-      </li>
-      <li class="mx-2 my-1 md:mx-0 md:my-0">
-        <a href="https://jobs.ashbyhq.com/ollama" class="hover:underline">Careers</a>
-      </li>
-      <li class="mx-2 my-1 md:mx-0 md:my-0">
-        <a href="/privacy" class="hover:underline">Privacy</a>
-      </li>
-      <li class="mx-2 my-1 md:mx-0 md:my-0">
-        <a href="/terms" class="hover:underline">Terms</a>
-      </li>
-    </ul>
-  </div>
-</footer>
-<span class="hidden" id="end_of_template"></span>
-  </body>
+</body>
 </html>
