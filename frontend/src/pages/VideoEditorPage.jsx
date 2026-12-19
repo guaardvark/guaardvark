@@ -35,6 +35,7 @@ import OverlayLayer from "../components/videoeditor/OverlayLayer";
 import BinPanel from "../components/videoeditor/BinPanel";
 import ArrangementPreview from "../components/videoeditor/ArrangementPreview";
 import OptionsPanel from "../components/videoeditor/OptionsPanel";
+import TextOverlayCard from "../components/videoeditor/TextOverlayCard";
 import PlanStatusPanel from "../components/videoeditor/PlanStatusPanel";
 import { usePlanJob } from "../components/videoeditor/usePlanJob";
 import { useTimelineHistory } from "../components/videoeditor/useTimelineHistory";
@@ -74,7 +75,7 @@ import { useUiTranslation, translate, uiLocale } from "../i18n";
 // Bumped whenever DEFAULT_VE_LAYOUT changes shape — a saved layout from an older
 // version is discarded so everyone picks up the improved tiling once (otherwise
 // a stale, messy hand-dragged layout shadows the default forever).
-const LAYOUT_VERSION = 3;
+const LAYOUT_VERSION = 4;
 
 // Default card placement on a ~175-col grid (10px units). Three across the top
 // (library / preview / properties) and three across the bottom (bin / controls /
@@ -89,6 +90,7 @@ const DEFAULT_VE_LAYOUT = [
   { i: "options",     x: 143, y: 0,  w: 32,  h: 46, minW: 16, minH: 14 },
   { i: "bin",         x: 0,   y: 46, w: 70,  h: 46, minW: 26, minH: 12 },
   { i: "arrangement", x: 70,  y: 46, w: 105, h: 46, minW: 26, minH: 12 },
+  { i: "text",        x: 0,   y: 92, w: 175, h: 46, minW: 40, minH: 14 },
 ];
 const veCardTitles = () => ({
   media: translate("videoEditor.cards.media"),
@@ -96,6 +98,7 @@ const veCardTitles = () => ({
   options: translate("videoEditor.cards.options"),
   bin: translate("videoEditor.cards.bin"),
   arrangement: translate("videoEditor.cards.arrangement"),
+  text: translate("videoEditor.cards.text"),
 });
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
@@ -757,6 +760,13 @@ const VideoEditorPage = () => {
     e.dataTransfer.effectAllowed = "copy";
   };
 
+  // A rendered caption is a new video Document: pull it into the media list.
+  const handleTextRendered = useCallback(() => {
+    listVideoDocuments().then(setMediaLibrary).catch((e) => {
+      console.error("VideoEditorPage: media refresh failed:", e);
+    });
+  }, []);
+
   // Each card's body. The card chrome (title bar, drag handle, minimize, color)
   // comes from DashboardCardWrapper — these just fill the card.
   const renderCardBody = (cardId) => {
@@ -967,6 +977,15 @@ const VideoEditorPage = () => {
               <ArrangementPreview arrangement={planJob.result?.arrangement} />
             </Box>
           </Box>
+        );
+
+      case "text":
+        return (
+          <TextOverlayCard
+            videos={mediaLibrary}
+            loading={loadingMedia}
+            onRendered={handleTextRendered}
+          />
         );
 
       default:

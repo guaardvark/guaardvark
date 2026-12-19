@@ -27,7 +27,6 @@ import ExtensionIcon from "@mui/icons-material/Extension";
 import HubIcon from "@mui/icons-material/Hub";
 import HiveIcon from "@mui/icons-material/Hive";
 import CampaignIcon from "@mui/icons-material/Campaign";
-import TextFieldsIcon from "@mui/icons-material/TextFields";
 import GifBoxIcon from "@mui/icons-material/GifBox";
 import QueueIcon from "@mui/icons-material/Queue";
 import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
@@ -217,16 +216,6 @@ export const CORE_NAV_CATALOG = Object.freeze([
     menu: "Studio",
     workspace: "studio",
     stripOrder: 60,
-  }),
-  page({
-    id: "video-text",
-    path: "/video-text-overlay",
-    label: "Video Text",
-    icon: <TextFieldsIcon />,
-    sidebarGroup: "Studio",
-    menu: "Studio",
-    workspace: "studio",
-    stripOrder: 70,
   }),
   page({
     id: "video-gif",

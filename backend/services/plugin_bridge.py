@@ -55,7 +55,6 @@ ROUTE_PLUGIN_MAP: Dict[str, List[str]] = {
     "/batch-images": [],
     "/video": ["comfyui"],
     "/video-editor": ["video_editor"],
-    "/video-text-overlay": ["video_editor"],
     "/audio": ["audio_foundry"],
     "/training": ["lora_trainer"],
     "/film-crew": ["comfyui", "video_editor", "ollama"],
