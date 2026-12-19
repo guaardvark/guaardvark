@@ -35,7 +35,8 @@ _ENDED = {"completed": "completed", "complete": "completed", "done": "completed"
 
 # The chat tool whose scheduled call is followed as a batch once it has
 # queued one, so the row ends when the render does and not when it is queued.
-_TOOL_BATCH_KIND = {"generate_video": "video_batch", "generate_image": "image_batch"}
+_TOOL_BATCH_KIND = {"generate_video": "video_batch", "generate_image": "image_batch",
+                    "long_take_step": "long_take"}
 
 
 def _dig(data: Any, path: Optional[str]) -> Any:
@@ -162,6 +163,32 @@ def _read_film_crew(data: dict) -> dict:
             "error": blob.get("message") or blob.get("error")}
 
 
+def _read_long_take(data: dict) -> dict:
+    """A scheduled long take render, read from the take itself. Progress is
+    the time spent against the take's own render estimate, as its page shows
+    it. A take that ends up in another stage, or back to ready, had its render
+    replaced by something a person did, so the row is cancelled, not failed."""
+    import time
+
+    status, stage = str(data.get("status") or ""), str(data.get("stage") or "")
+    if status == "running" and stage == "segments":
+        estimate = float((data.get("estimate") or {}).get("seconds") or 0)
+        started = float(data.get("stage_started_at") or 0)
+        percent = min(99, 100 * (time.time() - started) / estimate) if estimate and started else None
+        phase = (data.get("heartbeat") or {}).get("phase")
+        return {"ended": None, "percent": percent, "summary": f"Rendering ({phase})" if phase else "Rendering",
+                "error": None}
+    if status == "done" and stage in ("segments", "join"):
+        return {"ended": "completed", "percent": 100, "summary": "The take is rendered", "error": None}
+    if status == "failed":
+        return {"ended": "failed", "percent": None, "summary": "The render failed", "error": data.get("error")}
+    if status == "stopped":
+        return {"ended": "cancelled", "percent": None, "summary": "The render was stopped", "error": None}
+    what = f"the {stage} stage started on it" if status == "running" else "it was changed"
+    return {"ended": "cancelled", "percent": None, "summary": f"The take's render was replaced: {what}",
+            "error": None}
+
+
 def _read_tool_job(data: dict) -> dict:
     result = data.get("result") if isinstance(data.get("result"), dict) else {}
     ended = {"done": "completed", "failed": "failed"}.get(str(data.get("status") or ""))
@@ -248,6 +275,16 @@ HANDOFFS: dict[str, Handoff] = {
                 "render": "/api/production/{prod_id}/storyboard/approve"},
         id_keys=("id", "production_id"), id_from_path="prod_id", empty_body=True,
         status="/api/production/{id}", read=_read_film_crew,
+    ),
+    # The render of a long take whose plan and keyframes are already made: the
+    # Render take button's route, so a person approves the plan by day and the
+    # hour on the GPU runs at night.
+    "long_take": Handoff(
+        label="Long take render", page="/long-take",
+        starts={"render": "/api/long-shot/{take_id}/segments"},
+        path_params=("take_id",), id_from_path="take_id", empty_body=True,
+        status="/api/long-shot/{id}", cancel="/api/long-shot/{id}/stop",
+        read=_read_long_take,
     ),
     # A brief planned and rendered in one job, or the VarkVid page's plan rendered as it is.
     "varkvid": Handoff(

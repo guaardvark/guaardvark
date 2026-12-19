@@ -98,7 +98,7 @@ FEATURES: dict[str, Feature] = {f.id: f for f in (
 # shell commands, posting) are not run unattended whatever asks for it.
 SCHEDULABLE_TOOLS = frozenset(f.tool for f in FEATURES.values() if f.tool) | {
     "generate_animation", "generate_music_video", "generate_bulk_csv", "index_document",
-    "generate_varkvid", "render_varkvid", "revise_varkvid",
+    "generate_varkvid", "render_varkvid", "revise_varkvid", "long_take_step",
     "analyze_website", "outreach_draft_post",
 }
 PERSON_ONLY_TOOLS = frozenset(f.tool for f in FEATURES.values() if f.tool and f.person_only)

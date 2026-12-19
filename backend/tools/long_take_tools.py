@@ -322,6 +322,9 @@ class LongTakeStepTool(BaseTool):
         except Exception as e:  # noqa: BLE001
             logger.exception("long_take_step failed")
             return ToolResult(success=False, error=str(e))
-        return ToolResult(success=True, output=describe(self, p),
-                          metadata={"take_id": p["id"], "status": p.get("status"), "stage": p.get("stage"),
-                                    "studio_url": f"/long-take?take={p['id']}"})
+        metadata = {"take_id": p["id"], "status": p.get("status"), "stage": p.get("stage"),
+                    "studio_url": f"/long-take?take={p['id']}"}
+        if action == "render":
+            # A scheduled render is followed until the take is rendered (job_handoff).
+            metadata.update(batch_id=p["id"], queued=True)
+        return ToolResult(success=True, output=describe(self, p), metadata=metadata)

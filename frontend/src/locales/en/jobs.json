@@ -113,7 +113,8 @@
       "tool_call": "Tool",
       "music": "Song",
       "film_crew": "Film Crew",
-      "varkvid": "VarkVid"
+      "varkvid": "VarkVid",
+      "long_take": "Long take"
     },
     "when": {
       "night": "Night shift",

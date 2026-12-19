@@ -114,6 +114,8 @@
   "actions": {
     "makeKeyframes": "Make keyframes",
     "renderTake": "Render take",
+    "scheduleRender": "Render it tonight or at a time you choose",
+    "scheduledName": "Render long take: {{name}}",
     "keyframesNeeded_one": "{{count}} keyframe still needs its picture.",
     "keyframesNeeded_other": "{{count}} keyframes still need their pictures.",
     "keyframesReady": "Every keyframe has its picture.",

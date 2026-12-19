@@ -46,6 +46,7 @@ import ForkTake from "../components/longtake/ForkTake";
 import RenderReview from "../components/longtake/RenderReview";
 import LongTakeFilmstrip from "../components/longtake/LongTakeFilmstrip";
 import LongTakeJoinSettings from "../components/longtake/LongTakeJoinSettings";
+import ScheduleRequestButton from "../components/jobs/ScheduleRequestButton";
 import { orderAfterMove } from "../components/longtake/keyframeOrder";
 import VideoLoraPanel, { loraChoicePayload, offeredFor, useVideoModelRows } from "../components/videogen/VideoLoraPanel";
 import ImageLoraPanel, { imageLoraPayload, useImageLoraRows, useKeyframeLoraFamilies } from "../components/images/ImageLoraPanel";
@@ -1261,6 +1262,16 @@ const LongTakePage = () => {
                     <Button variant="contained" disabled={locked || needPicture > 0} onClick={() => apply(() => renderLongTake(take.id))}>
                       {t("longTake.actions.renderTake")}
                     </Button>
+                    <ScheduleRequestButton
+                      disabled={locked || needPicture > 0}
+                      tooltip={t("longTake.actions.scheduleRender")}
+                      job={() => ({
+                        type: "long_take",
+                        name: t("longTake.actions.scheduledName", { name: take.title || take.brief?.slice(0, 60) || take.id }),
+                        path: { take_id: take.id },
+                        request: {},
+                      })}
+                    />
                   </Box>
                 ) : (
                   !running && (

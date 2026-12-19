@@ -14,7 +14,7 @@ Do not also call the generate tool. This tool saves the job and the scheduler ru
 
 - `feature` + `prompt`: what to make and the one text it works from. Features: `image`, `video`, `infographic`, `music` (an instrumental song), `speech`, `varkvid`, `film_crew`, `file`, `csv`, `code`, `research`, `agent_task`.
 - `options`: extra arguments for that feature's tool, such as `{"model": "wan22-5b", "duration_s": 5}` for video or `{"seconds": 60}` for music. Use the fields the matching skill documents.
-- Or `tool` + `arguments`, to schedule one tool call exactly as that tool takes it: `analyze_website`, `codegen`, `generate_animation`, `generate_bulk_csv`, `generate_csv`, `generate_file`, `generate_image`, `generate_music_video`, `generate_speech`, `generate_varkvid`, `generate_video`, `index_document`, `outreach_draft_post`, `render_varkvid`, `revise_varkvid`, `web_search`.
+- Or `tool` + `arguments`, to schedule one tool call exactly as that tool takes it: `analyze_website`, `codegen`, `generate_animation`, `generate_bulk_csv`, `generate_csv`, `generate_file`, `generate_image`, `generate_music_video`, `generate_speech`, `generate_varkvid`, `generate_video`, `index_document`, `long_take_step`, `outreach_draft_post`, `render_varkvid`, `revise_varkvid`, `web_search`.
 - `when`: `night_shift` (the default) or `at` with `time`: `2026-03-14T06:30`, `in 2 hours`, `tomorrow at 9am`, `18:30`. A clock time without a day is the next time the clock reads it.
 - `count`: 1 to 20 separate jobs, all from the same prompt. For jobs that should differ, save one job per prompt.
 
@@ -58,5 +58,6 @@ curl -s -X POST $B/api/night-shift/jobs -H 'Content-Type: application/json' -d '
 - Scheduled is not started and not done. Say "saved as job N for tonight", never "rendering".
 - Scheduling is not approval. A scheduled music video still stops at its approval gate and a scheduled Film Crew production at casting, and nothing scheduled trains on a face, downloads a model or posts.
 - An explainer is the exception to know: `feature: "varkvid"` plans and renders in one job with no stop for review. When the user wants to see the plan first, make it now with `generate_varkvid` (review), get their yes, and schedule `tool: "render_varkvid"` with `arguments: {"run_id": "..."}`. Scheduling `tool: "generate_varkvid"` without `"review": false` in its arguments only writes the plan.
+- A long take works the same way: plan and keyframes now, the user's yes, then `tool: "long_take_step"` with `arguments: {"take_id": "...", "action": "render"}`. The job is followed until the take is rendered.
 - When the user asks why nothing ran overnight, read `scheduled_jobs` (or `/status`) and report its reason: the window was closed, someone was at the machine, or the shift is paused. Do not guess.
 - The night window and the pause of the whole shift are the user's settings. Do not change them unasked.

@@ -9,7 +9,7 @@ import { isImageJob, readImageJob } from "./imageJob";
 
 const HANDOFF_KINDS = new Set([
   "infographic", "cast_lora", "model_training", "music_video", "music", "upscale", "swarm", "lesson_replay",
-  "film_crew", "varkvid", "tool_call",
+  "film_crew", "varkvid", "long_take", "tool_call",
 ]);
 
 // Saved jobs of these types run on one prompt-in, text-out runner; the Text
@@ -29,6 +29,7 @@ const TOOL_KEYS = {
   agent_task_execute: "jobs.kinds.agentTask", launch_swarm: "jobs.nightShift.kind.swarm",
   submit_improvement: "jobs.kinds.selfImprovement", generate_varkvid: "jobs.nightShift.kind.varkvid",
   generate_music_video: "jobs.nightShift.kind.music_video", generate_animation: "jobs.kinds.animation",
+  long_take_step: "jobs.nightShift.kind.long_take",
 };
 
 const toolOf = (task) => {
