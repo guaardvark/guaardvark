@@ -69,9 +69,13 @@ const REVEAL_FRAMES = 90;
 const LIVE_REPO_PREFIX = '/__repo__';
 
 // Where a search hit sits below the searched folder ('' when directly in it).
+// folder_path names the file's Library folder; its storage path's directory
+// is only a fallback (generated media is stored in an images/ subdirectory).
 const trimSlashes = (path) => String(path || '').replace(/^\/+|\/+$/g, '');
-const folderBelow = (filePath, base) => {
-  const folder = trimSlashes(filePath).split('/').slice(0, -1).join('/');
+const folderBelow = (file, base) => {
+  const folder = file.folder_path !== undefined
+    ? trimSlashes(file.folder_path)
+    : trimSlashes(file.path).split('/').slice(0, -1).join('/');
   const root = trimSlashes(base);
   if (!root) return folder;
   if (folder === root) return '';
@@ -993,9 +997,9 @@ const FolderContents = ({
                     )}
                     <Typography variant="body2" noWrap sx={{ flex: 1 }}>
                       {isFolder ? item.name : item.filename}
-                      {!isFolder && activeQuery && folderBelow(item.path, listingPath) && (
+                      {!isFolder && activeQuery && folderBelow(item, listingPath) && (
                         <Typography component="span" variant="caption" sx={{ color: 'text.secondary', ml: 1 }}>
-                          {folderBelow(item.path, listingPath)}
+                          {folderBelow(item, listingPath)}
                         </Typography>
                       )}
                     </Typography>

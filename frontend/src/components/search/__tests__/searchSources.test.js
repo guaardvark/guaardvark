@@ -89,7 +89,7 @@ describe("matchScore", () => {
 describe("searchFiles", () => {
   beforeEach(() => axios.get.mockReset());
 
-  it("searches every folder for files that are not media and opens their folder on the Files page", async () => {
+  it("searches every folder for files that are not media and opens their folder on the Files page (path fallback when folder_path is missing)", async () => {
     axios.get.mockResolvedValue({
       data: { data: { documents: [{ id: 7, filename: "spec.pdf", path: "Projects/Specs/spec.pdf" }] } },
     });
@@ -101,6 +101,32 @@ describe("searchFiles", () => {
     expect(hits).toEqual([
       { group: "files", id: "files:7", label: "spec.pdf", sublabel: "Projects/Specs", to: "/documents?open=%2FProjects%2FSpecs" },
     ]);
+  });
+
+  it("opens the folder the file belongs to, not the directory it is stored in", async () => {
+    axios.get.mockResolvedValue({
+      data: {
+        data: {
+          documents: [{
+            id: 12,
+            filename: "ImageGen_001.png",
+            path: "Images/ImageBatch_030/images/ImageGen_001.png",
+            folder_path: "Images/ImageBatch_030",
+          }],
+        },
+      },
+    });
+    const [hit] = await searchFiles("ImageGen", { mediaOnly: true });
+    expect(hit.sublabel).toBe("Images/ImageBatch_030");
+    expect(hit.to).toBe("/images?open=%2FImages%2FImageBatch_030");
+  });
+
+  it("treats a null folder_path as the top level even when the path has directories", async () => {
+    axios.get.mockResolvedValue({
+      data: { data: { documents: [{ id: 5, filename: "b.txt", path: "stored/b.txt", folder_path: null }] } },
+    });
+    const [hit] = await searchFiles("b");
+    expect(hit).toMatchObject({ to: "/documents", sublabel: translate("search.topLevel") });
   });
 
   it("asks for media only and opens media on the Media page", async () => {

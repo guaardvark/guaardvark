@@ -16,6 +16,7 @@ from flask import Blueprint, current_app, jsonify, request, send_file
 from sqlalchemy.exc import SQLAlchemyError
 
 from sqlalchemy import false as sa_false, func as sa_func, literal as sa_literal, or_ as sa_or
+from sqlalchemy.orm import selectinload
 
 from backend.celery_dispatch import TaskNotStarted
 from backend.config import GUAARDVARK_PROJECT_NAME
@@ -437,6 +438,10 @@ def browse_folder():
         else:
             folder_q = folder_q.order_by(folder_sort_col.asc())
             doc_q = doc_q.order_by(doc_sort_col.asc())
+        if use_light:
+            # Light rows carry folder_path; one query for the page's folders,
+            # not one per document (a recursive search spans many folders).
+            doc_q = doc_q.options(selectinload(DBDocument.folder))
 
         # Combined pagination: folders come first, then documents
         if limit > 0:

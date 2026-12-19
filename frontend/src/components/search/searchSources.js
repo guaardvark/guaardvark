@@ -142,9 +142,13 @@ export function searchSettings(q) {
   );
 }
 
-// A Library file's path is its folder's path plus its own name.
-const folderOf = (path) => {
-  const parts = String(path || "").split("/").filter(Boolean);
+// The Library folder a file belongs to. The browse row's folder_path names it;
+// the storage path need not (generated media sits in an images/ subdirectory
+// of its folder), so the path's directory is only a fallback for an older
+// backend that does not send folder_path.
+const folderOfDoc = (doc) => {
+  if (doc.folder_path !== undefined) return String(doc.folder_path || "").replace(/^\/+|\/+$/g, "");
+  const parts = String(doc.path || "").split("/").filter(Boolean);
   return parts.slice(0, -1).join("/");
 };
 
@@ -163,7 +167,7 @@ export async function searchFiles(q, { mediaOnly = false, limit = 20 } = {}) {
   const page = mediaOnly ? "/images" : "/documents";
   const group = mediaOnly ? "media" : "files";
   return documents.map((doc) => {
-    const folder = folderOf(doc.path);
+    const folder = folderOfDoc(doc);
     return {
       group,
       id: `${group}:${doc.id}`,

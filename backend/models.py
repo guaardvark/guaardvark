@@ -1041,7 +1041,11 @@ class Document(db.Model):
         }
 
     def to_dict_light(self):
-        """Lightweight serialization - no content, no relationship loads, no JSON parsing"""
+        """Lightweight serialization - no content, no JSON parsing. folder_path is
+        the Library folder the file belongs to, which ``path`` need not name:
+        generated media is stored in a subdirectory (``<folder>/images/<file>``).
+        The folder is a many-to-one load, answered from the session's identity
+        map when already loaded; listings eager-load it."""
         return {
             "id": self.id,
             "filename": self.filename,
@@ -1051,6 +1055,7 @@ class Document(db.Model):
             "index_status": self.index_status,
             "is_code_file": self.is_code_file,
             "folder_id": self.folder_id,
+            "folder_path": self.folder.path if self.folder_id is not None and self.folder is not None else None,
             "uploaded_at": iso_local(self.uploaded_at),
             "updated_at": iso_local(self.updated_at),
         }
