@@ -188,8 +188,10 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
     setUpdateResult(null);
     try {
       const res = await axios.post("/api/ollama-models/check-updates");
-      const checked = res.data?.data?.models || [];
       const failed = res.data?.data?.errors || [];
+      // Rows of failed models are carried over from the last check; count only fresh answers.
+      const failedNames = new Set(failed.map((e) => e.name));
+      const checked = (res.data?.data?.models || []).filter((m) => !failedNames.has(m.name));
       const found = checked.filter((m) => m.update_available).length;
       let text;
       if (!checked.length && failed.length) {

@@ -261,3 +261,74 @@ def test_listing_shows_latest_check_date(ollama_tags):
     listing = omc.build_listing(in_use={})
     assert listing["catalog_refreshed_at"] == "2026-11-29"
     assert listing["models"]
+
+
+def _write_saved(path, checked_at, models):
+    path.write_text(json.dumps({"checked_at": checked_at, "models": models, "errors": []}), encoding="utf-8")
+
+
+def test_failed_check_keeps_previous_date_and_rows(pin, ollama_tags, registry):
+    pin(na.INTERNET)
+    ollama_tags[:] = [_tag("gemma4:12b", "9" * 64, modified_at="2026-12-01T10:00:00-05:00")]
+    path = ouc.saved_path()
+    _write_saved(path, "2026-12-10T09:30:00-05:00",
+                 [{"name": "gemma4:12b", "tag": "12b", "latest_digest": "sha256:" + "e" * 64,
+                   "update_available": True}])
+    before = path.read_text(encoding="utf-8")
+    # The registry cannot be reached: every lookup fails.
+    down = requests.exceptions.ConnectionError("name resolution failed")
+    registry.answers.update({
+        f"{REGISTRY}/library/qwen3.5/manifests/4b": down,
+        f"{REGISTRY}/library/gemma4/manifests/12b": down,
+        f"{REGISTRY}/library/qwen3.5/manifests/9b": down,
+    })
+
+    result = ouc.check_updates()
+
+    assert result["models"] == []
+    assert {e["name"] for e in result["errors"]} == {"qwen3.5:4b", "gemma4:12b", "qwen3.5:9b"}
+    assert all(e["error"] == "Could not connect to registry.ollama.ai." for e in result["errors"])
+    assert path.read_text(encoding="utf-8") == before
+    listing = omc.build_listing(in_use={})
+    assert listing["catalog_refreshed_at"] == "2026-12-10"
+    assert {r["name"]: r for r in listing["models"]}["gemma4:12b"]["update_available"] is True
+
+
+def test_partial_failure_carries_forward_failed_rows(pin, ollama_tags, registry):
+    pin(na.INTERNET)
+    ollama_tags[:] = [
+        _tag("gemma4:12b", "9" * 64, modified_at="2026-12-01T10:00:00-05:00"),
+        _tag("qwen3.5:4b", _sha(QWEN4)),
+    ]
+    path = ouc.saved_path()
+    earlier_gemma = {"name": "gemma4:12b", "tag": "12b", "catalog_digest": "sha256:" + "9" * 64,
+                     "latest_digest": "sha256:" + "e" * 64, "installed_digest": "sha256:" + "9" * 64,
+                     "update_available": True, "size_bytes": 8 * GB}
+    _write_saved(path, "2026-12-10T09:30:00-05:00", [earlier_gemma])
+    registry.answers.update({
+        f"{REGISTRY}/library/qwen3.5/manifests/4b": FakeResponse(200, QWEN4),
+        f"{REGISTRY}/library/gemma4/manifests/12b": requests.exceptions.ReadTimeout("read timed out"),
+        f"{REGISTRY}/library/qwen3.5/manifests/9b": FakeResponse(200, QWEN4),
+    })
+
+    result = ouc.check_updates()
+
+    assert [e["name"] for e in result["errors"]] == ["gemma4:12b"]
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    assert saved["checked_at"] == result["checked_at"]
+    rows = {m["name"]: m for m in saved["models"]}
+    assert set(rows) == {"qwen3.5:4b", "qwen3.5:9b", "gemma4:12b"}
+    # The failed model keeps its earlier row and the time that row was read.
+    assert rows["gemma4:12b"] == {**earlier_gemma, "checked_at": "2026-12-10T09:30:00-05:00"}
+    assert rows["qwen3.5:4b"]["update_available"] is False
+
+    listing = omc.build_listing(in_use={})
+    assert listing["catalog_refreshed_at"] == result["checked_at"][:10]
+    by_name = {r["name"]: r for r in listing["models"]}
+    assert by_name["gemma4:12b"]["update_available"] is True
+    assert by_name["qwen3.5:4b"]["update_available"] is False
+
+    # Installed after the earlier check but before this one: the carried row's
+    # own time is what counts, so the newer build is not offered again.
+    ollama_tags[0] = _tag("gemma4:12b", "7" * 64, modified_at="2026-12-11T10:00:00-05:00")
+    assert {r["name"]: r for r in omc.build_listing(in_use={})["models"]}["gemma4:12b"]["update_available"] is False

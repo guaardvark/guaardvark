@@ -472,9 +472,12 @@ def build_listing(in_use: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     checked_at, checked = _saved_check(catalog["refreshed_at"])
 
     def has_update(name: str, installed: Optional[str], digest: str) -> bool:
-        latest = checked.get(name, {}).get("latest_digest")
+        row = checked.get(name, {})
+        latest = row.get("latest_digest")
+        # A row carried over from an earlier check keeps that check's time.
+        when = row.get("checked_at") if isinstance(row.get("checked_at"), str) else checked_at
         return update_available(installed, digest, catalog["refreshed_at"], tags,
-                                latest if isinstance(latest, str) else None, checked_at)
+                                latest if isinstance(latest, str) else None, when)
 
     rows: List[Dict[str, Any]] = []
     catalog_installed = set()

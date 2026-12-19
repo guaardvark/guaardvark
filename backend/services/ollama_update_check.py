@@ -155,7 +155,9 @@ def check_updates() -> Dict[str, Any]:
 
     Raises NetworkAccessBlocked before anything is sent when Network Access
     does not reach the registry. A model whose lookup fails goes in
-    ``errors`` and the rest are still checked. The result is saved.
+    ``errors`` and the rest are still checked. The result is saved when at
+    least one model answered, with the earlier rows of the failed ones
+    (each keeps its own ``checked_at``); when none did, nothing is saved.
     """
     na.require(REGISTRY_HOST, PURPOSE)
     catalog = omc.load_catalog()
@@ -185,8 +187,24 @@ def check_updates() -> Dict[str, Any]:
         "errors": errors,
         "skipped": skipped,
     }
+    # Nothing answered: keep the last good check and its date.
+    if not models:
+        return result
+    _carry_forward(result)
     _save(result)
     return result
+
+
+def _carry_forward(result: Dict[str, Any]) -> None:
+    """Keep the last good row of each model that failed this time, with the
+    time it was checked, so an update found earlier is still offered."""
+    failed = {e["name"] for e in result["errors"]}
+    previous = load_saved()
+    if not failed or not previous:
+        return
+    for row in previous["models"]:
+        if row["name"] in failed:
+            result["models"].append({**row, "checked_at": row.get("checked_at") or previous["checked_at"]})
 
 
 def _save(result: Dict[str, Any]) -> None:
