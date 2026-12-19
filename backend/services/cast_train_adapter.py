@@ -313,6 +313,50 @@ def _run_weights_install(spec: dict[str, Any]) -> None:
         stop.set()
 
 
+def _folder_bytes(folders) -> int:
+    """Bytes under ``folders``, partial ``.incomplete`` downloads included."""
+    n = 0
+    for folder in folders:
+        for dirpath, _dirs, files in os.walk(folder):
+            for f in files:
+                path = os.path.join(dirpath, f)
+                try:
+                    if not os.path.islink(path):
+                        n += os.path.getsize(path)
+                except OSError:
+                    pass
+    return n
+
+
+def _watch_download(repo: str, folders, total_bytes: int, stop: threading.Event,
+                    interval: float = 1.5) -> None:
+    """Report the bytes landing in ``folders`` on the running install job.
+
+    Counts growth from the first read, so files already on disk are not progress.
+    Progress never goes backwards and stays under 100 until the install ends.
+    """
+    baseline = _folder_bytes(folders)
+    last_t, last_bytes = time.time(), 0
+    speed = 0.0
+    while not stop.wait(interval):
+        got = max(0, _folder_bytes(folders) - baseline)
+        now = time.time()
+        if now > last_t:
+            rate = (got - last_bytes) / (now - last_t) / 1e6
+            # Smoothed, so one slow read does not swing the number.
+            speed = rate if speed == 0.0 else 0.6 * speed + 0.4 * rate
+        last_t, last_bytes = now, got
+        with _lock:
+            job = _installs.get(repo)
+            if not job or job.get("state") != "running":
+                return
+            percent = min(99, int(100 * got / total_bytes)) if total_bytes else 0
+            job["progress"] = max(job.get("progress") or 0, percent)
+            job["downloaded_gb"] = round(got / 1e9, 2)
+            job["total_gb"] = round(total_bytes / 1e9, 2)
+            job["speed_mbps"] = round(max(0.0, speed), 1)
+
+
 def _run_comfy_models_install(spec: dict[str, Any]) -> None:
     """Fetch the ComfyUI registry models a base trains from that are not installed,
     each to where its registry entry puts it."""
@@ -323,7 +367,12 @@ def _run_comfy_models_install(spec: dict[str, Any]) -> None:
     repo = spec["hf_repo"]
     todo = [mid for mid in spec["comfy_models"] if not is_model_installed(mid)]
     total_gb = sum(float(VIDEO_MODEL_REGISTRY[mid].get("size_gb") or 0) for mid in todo) or 1.0
-    done_gb = 0.0
+    folders = [resolve_entry_dir(VIDEO_MODEL_REGISTRY[mid]) for mid in todo]
+    stop = threading.Event()
+    # hf_hub_download stages `.incomplete` files under the target folder, so the
+    # folders watched here see the bytes while a single large file is fetched.
+    threading.Thread(target=_watch_download, args=(repo, folders, int(total_gb * 1e9), stop),
+                     daemon=True, name="cast-train-files-progress").start()
     try:
         for mid in todo:
             entry = VIDEO_MODEL_REGISTRY[mid]
@@ -333,11 +382,6 @@ def _run_comfy_models_install(spec: dict[str, Any]) -> None:
             download_entry_files(entry, folder)
             if not is_model_installed(mid):
                 raise RuntimeError(f"the download finished without {entry.get('name') or mid}")
-            done_gb += float(entry.get("size_gb") or 0)
-            with _lock:
-                job = _installs.get(repo)
-                if job and job.get("state") == "running":
-                    job["progress"] = min(99, int(100 * done_gb / total_gb))
         with _lock:
             _installs[repo] = {"state": "done", "progress": 100, "error": None, "finished_at": time.time()}
         logger.info("Cast training files: %s installed", spec.get("name"))
@@ -347,6 +391,8 @@ def _run_comfy_models_install(spec: dict[str, Any]) -> None:
             _installs[repo] = {"state": "failed", "progress": None,
                                "error": f"{e.__class__.__name__}: {str(e)[:200]}",
                                "finished_at": time.time()}
+    finally:
+        stop.set()
 
 
 def _run_install(spec: dict[str, Any]) -> None:

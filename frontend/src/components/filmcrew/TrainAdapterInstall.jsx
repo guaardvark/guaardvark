@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, LinearProgress, Typography } from '@mui/material';
 import { getTrainAdapterStatus, installTrainAdapter } from '../../api/productionService';
 import { useUiTranslation } from '../../i18n';
+import { offerNetworkAccess } from '../../api/networkAccess';
 
 // The train base's training adapter: says whether it is on this machine and
 // offers the one download that fetches it. Renders nothing for a base that
@@ -9,6 +10,7 @@ import { useUiTranslation } from '../../i18n';
 export default function TrainAdapterInstall({ baseModelId }) {
   const { t } = useUiTranslation();
   const [status, setStatus] = useState(null);
+  const [startError, setStartError] = useState('');
   const timer = useRef(null);
 
   const load = useCallback(async () => {
@@ -50,6 +52,12 @@ export default function TrainAdapterInstall({ baseModelId }) {
   if (trainer && status.files_installed) missingText = t('cast.trainingData.trainerMissing', trainerText);
   else if (trainer) missingText = `${filesText} ${t('cast.trainingData.trainerAlso', trainerText)}`;
   const progress = status.install?.progress ?? 0;
+  const gb = (n) => Number(n || 0).toFixed(1);
+  const { downloaded_gb: doneGb, total_gb: totalGb, speed_mbps: speed } = status.install || {};
+  const sizeLine = doneGb > 0 && totalGb > 0
+    ? t('cast.trainingData.downloadLine', { done: gb(doneGb), total: gb(totalGb) })
+      + (speed > 0 ? ` · ${t('cast.trainingData.downloadSpeed', { speed: Math.round(speed) })}` : '')
+    : '';
   const runningText = status.install?.step === 'trainer' && trainer
     ? t('cast.trainingData.trainerInstalling', { name: trainer.name, progress })
     : t('cast.trainingData.adapterInstalling', { name, progress });
@@ -63,9 +71,14 @@ export default function TrainAdapterInstall({ baseModelId }) {
   }
 
   const start = async () => {
+    setStartError('');
     try {
       setStatus(await installTrainAdapter(baseModelId));
-    } catch {
+    } catch (err) {
+      // Network Access refusals offer their own way through.
+      if (offerNetworkAccess(err, start)) return;
+      const reason = err?.response?.data?.error;
+      setStartError(typeof reason === 'string' ? reason : reason?.message || err?.message || '');
       load();
     }
   };
@@ -81,7 +94,17 @@ export default function TrainAdapterInstall({ baseModelId }) {
       )}
     >
       {running ? runningText : missingText}
-      {running && <LinearProgress variant="determinate" value={progress} sx={{ mt: 1 }} />}
+      {running && (
+        <LinearProgress variant={progress > 0 ? 'determinate' : 'indeterminate'} value={progress} sx={{ mt: 1 }} />
+      )}
+      {running && sizeLine && (
+        <Typography variant="caption" sx={{ display: 'block', mt: 0.5 }}>{sizeLine}</Typography>
+      )}
+      {startError && !running && (
+        <Typography variant="caption" color="error" sx={{ display: 'block', mt: 0.5 }}>
+          {t('cast.trainingData.adapterFailed', { error: startError })}
+        </Typography>
+      )}
       {status.install?.state === 'failed' && (
         <Typography variant="caption" color="error" sx={{ display: 'block', mt: 0.5 }}>
           {t('cast.trainingData.adapterFailed', { error: status.install.error })}

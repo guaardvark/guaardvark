@@ -1,0 +1,53 @@
+"""The MOSS-Image training files install reports progress while one large file downloads."""
+import sys
+import threading
+import types
+
+import pytest
+
+try:
+    from backend.services import cast_train_adapter as cta
+except Exception:
+    pytest.skip("Backend modules not available", allow_module_level=True)
+
+
+def test_progress_moves_while_single_entry_downloads(tmp_path, monkeypatch):
+    repo = "org/moss"
+    registry = {"big": {"name": "Big encoder", "size_gb": 0.02}}  # 20 MB declared
+    state = {"installed": False}
+    seen = []
+
+    def fake_download(_entry, folder):
+        part = folder / "enc.safetensors.incomplete"
+        for _ in range(4):
+            with open(part, "ab") as fh:
+                fh.write(b"x" * 5_000_000)
+            threading.Event().wait(0.25)
+            with cta._lock:
+                seen.append(dict(cta._installs[repo]))
+        part.rename(folder / "enc.safetensors")
+        state["installed"] = True
+
+    fake = types.SimpleNamespace(
+        VIDEO_MODEL_REGISTRY=registry,
+        download_entry_files=fake_download,
+        is_model_installed=lambda mid: state["installed"],
+        resolve_entry_dir=lambda e: tmp_path,
+    )
+    monkeypatch.setitem(sys.modules, "backend.services.video_model_registry", fake)
+
+    spec = {"hf_repo": repo, "name": "MOSS", "comfy_models": ["big"]}
+    cta._installs[repo] = {"state": "running", "progress": 0, "error": None}
+    real_watch = cta._watch_download
+    monkeypatch.setattr(cta, "_watch_download",
+                        lambda r, f, t, stop, interval=1.5: real_watch(r, f, t, stop, interval=0.05))
+
+    cta._run_comfy_models_install(spec)
+
+    progress = [s["progress"] for s in seen]
+    assert any(0 < p < 100 for p in progress), progress
+    assert progress == sorted(progress)
+    assert max(progress) <= 99
+    assert any(s.get("downloaded_gb", 0) > 0 for s in seen)
+    assert cta._installs[repo]["state"] == "done"
+    assert cta._installs[repo]["progress"] == 100
