@@ -26,11 +26,13 @@ Guaardvark is a self-hosted AI studio on the user's own GPU: image, video, music
 | an answer from their documents, a memory | `knowledge` | MCP `search_knowledge_base`, `find_records`, `save_memory`, … |
 | an answer from the web, a page read or checked for SEO, a long report read whole | `research` | MCP `web_search`, `fetch_url`, `analyze_website`, `scan` |
 | a written file, a CSV table, WordPress pages | `content` | MCP `generate_file`, `generate_csv`, `generate_bulk_csv`, … |
+| Guaardvark's own chat asked a question or held in conversation | `chat` | MCP `ask_guaardvark` (off until the owner switches it on) |
 | where something is implemented, a repo map | `code` | MCP `search_codebase`, `get_repository_map`, … |
 | a reply drafted for a social thread | `outreach` | MCP `outreach_draft_post` (never posts) |
 | it made tonight, at a set time, or the schedule read or changed | `schedule` | MCP `schedule_job`, `scheduled_jobs`; REST `/api/night-shift` |
 | music played, paused or turned down on the Guaardvark machine; its screen driven | `desktop` | MCP `media_play`, `media_control`, …; `gui_*` only where the owner allows |
 | GPU, logs, plugins, sync, autoresearch, an infographic | `ops` | MCP `inspect_gpu`, `read_logs`; REST `/api/plugins`, … |
+| something is broken, stuck, slow or missing | `troubleshoot` | health routes, `guaardvark doctor`, `inspect_gpu`, `read_logs` |
 | is a queued render done | any of the above | MCP `get_generation_status` |
 | stop a queued or running render | any of the above | MCP `cancel_generation` |
 

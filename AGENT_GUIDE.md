@@ -133,11 +133,13 @@ Declared next to the models in the registry; the skills repeat them. The ones th
 | an answer from their documents, a memory | `knowledge` | MCP `search_knowledge_base`, `find_records`, `save_memory`, … |
 | an answer from the web, a page read or checked for SEO, a long report read whole | `research` | MCP `web_search`, `fetch_url`, `analyze_website`, `scan` |
 | a written file, a CSV table, WordPress pages | `content` | MCP `generate_file`, `generate_csv`, `generate_bulk_csv`, … |
+| Guaardvark's own chat asked a question or held in conversation | `chat` | MCP `ask_guaardvark` (off until the owner switches it on) |
 | where something is implemented, a repo map | `code` | MCP `search_codebase`, `get_repository_map`, … |
 | a reply drafted for a social thread | `outreach` | MCP `outreach_draft_post` (never posts) |
 | it made tonight, at a set time, or the schedule read or changed | `schedule` | MCP `schedule_job`, `scheduled_jobs`; REST `/api/night-shift` |
 | music played, paused or turned down on the Guaardvark machine; its screen driven | `desktop` | MCP `media_play`, `media_control`, …; `gui_*` only where the owner allows |
 | GPU, logs, plugins, sync, autoresearch, infographic | `ops` | MCP `inspect_gpu`, `read_logs`; REST `/api/plugins`, … |
+| something is broken, stuck, slow or missing | `troubleshoot` | health routes, `guaardvark doctor`, `inspect_gpu`, `read_logs` |
 | is it done yet | any | MCP `get_generation_status` |
 | stop a render that is queued or running | any | MCP `cancel_generation` |
 | what can this box do | `setup` | health, plugins, models, `inspect_gpu` |
@@ -150,6 +152,7 @@ Declared next to the models in the registry; the skills repeat them. The ones th
 - Do not substitute a model, size, duration or engine and present it as what was asked.
 - Do not claim a render is done because the call returned; the status route decides.
 - Do not paste the user's files, prompts or outputs into any external service.
+- Do not turn on an Outside agents switch (chat, self-improvement fixes, screen tasks), by its route or by editing `data/config/mcp.json`. They are the owner's, in Settings; when one is off, say what it would open and where it is.
 - Do not invent a route or a field. If the skill does not name it, it is not there.
 
 ---

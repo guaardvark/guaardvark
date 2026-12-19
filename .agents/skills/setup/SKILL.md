@@ -24,7 +24,7 @@ If the backend is not reachable, tell the user to start it from the Guaardvark c
    guaardvark mcp doctor       # self-test + stale-config scan
    guaardvark mcp list-tools   # what is exposed right now
    ```
-   Restart the client after installing so it re-reads its MCP config. A client that works better with a short tool list can start one named slice of the server: `guaardvark mcp serve --toolset media` (or `knowledge`, `research`, `code`, `content`, `ops`, `desktop`; `all` is the default), or set `GUAARDVARK_MCP_TOOLSET`. A tool missing from your list may be in another toolset, or held back by the owner's policy in `data/config/mcp.json` (desktop control, shell and browser tools are off unless allowed there); `guaardvark mcp list-tools` shows what is offered. Say which it is instead of working around it.
+   Restart the client after installing so it re-reads its MCP config. A client that works better with a short tool list can start one named slice of the server: `guaardvark mcp serve --toolset media` (or `knowledge`, `research`, `code`, `content`, `ops`, `desktop`; `all` is the default), or set `GUAARDVARK_MCP_TOOLSET`. A tool missing from your list may be in another toolset, or held back by the owner's policy in `data/config/mcp.json` (desktop control, shell and browser tools are off unless allowed there); `guaardvark mcp list-tools` shows what is offered. Say which it is instead of working around it. Three things are off for every outside agent until the owner turns each on under Settings → Agents → Outside agents: chatting with Guaardvark's own chat (`ask_guaardvark`), starting self-improvement fixes (`submit_improvement`) and running screen tasks (`agent_task_execute`). `GET /api/settings/outside_agents` shows the switches; they are the owner's, so never turn one on yourself.
 2. **REST** for everything the MCP policy does not expose (voice cloning, sound effects, upscaling, batches, cast/LoRA training, swarm launch, interconnector, plugins). Use `curl` against the backend URL. Responses are wrapped as `{"success": bool, "data": {...}, "message": str}` on most routes; a few older routes return the bare object. Read `data` when it is present.
 
 ## Before generating anything
@@ -52,6 +52,7 @@ If the backend is not reachable, tell the user to start it from the Guaardvark c
 | models | add any Hugging Face model or LoRA from a URL |
 | swarm | parallel coding agents in git worktrees from a plan file |
 | knowledge | the user's indexed documents, Guaardvark's records, memory |
+| chat | talk to Guaardvark's own chat, where the owner switched it on |
 | research | web search, reading a page, an SEO look at a page, long sources read part by part |
 | content | written files, CSV tables, WordPress pages and bulk import files from the local LLM |
 | code | code search, repository map, self-improvement status |
@@ -59,3 +60,4 @@ If the backend is not reachable, tell the user to start it from the Guaardvark c
 | schedule | queue work for the night shift or a set time; read and change the schedule |
 | desktop | the media player; screen, keyboard and app control where the owner allows it |
 | ops | GPU, logs, Celery, plugins, Interconnector sync, autoresearch, infographics |
+| troubleshoot | find why something is broken, stuck, slow or missing, and what fixes it |

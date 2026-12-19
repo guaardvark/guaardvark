@@ -48,14 +48,14 @@ VERBS = (
     "update", "delete", "start", "cancel", "make", "bridge", "render", "revise", "analyze",
     "schedule", "scheduled", "inspect", "map", "swarm", "outreach", "request", "web", "fetch",
     "index", "process", "summarize", "find", "media", "gui", "app", "clipboard", "check", "verify",
-    "recall", "self", "system", "long",
+    "recall", "self", "system", "long", "ask", "submit", "agent",
 )
 # Backticked words shaped like a tool name that are request fields or ids.
 NOT_TOOLS = {
     "get_started", "read_only", "save_recipe", "list_all", "delete_files", "save_to_disk",
     "search_type", "start_image", "start_line", "start_s", "media_id", "app_name",
     "request_id", "index_name", "web_search_enabled", "update_available", "remove_bg",
-    "generate_samples", "process_name", "render_mp4", "long_take", "bridge_id", "bridge_url",
+    "generate_samples", "process_name", "render_mp4", "long_take", "bridge_id", "bridge_url", "agent_tasks", "agent_task", "agent_control", "agent_mode_start", "agent_mode_stop",
 }
 
 

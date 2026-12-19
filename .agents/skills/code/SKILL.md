@@ -1,7 +1,7 @@
 ---
 name: code
 description: >-
-  Code intelligence over repositories Guaardvark has indexed: semantic code search, exact-text search, file listing, PageRank repository map, import dependency graph, reading one class or function, analysis and generated rewrites, plus the System Mapper and self-improvement status. Use when the user asks where something is implemented, how modules depend on each other, or wants an architecture map of an indexed repo.
+  Code intelligence over repositories Guaardvark has indexed: semantic code search, exact-text search, file listing, PageRank repository map, import dependency graph, reading one class or function, analysis and generated rewrites, plus the System Mapper, self-improvement status and, where the owner allows it, a fix request to the self-improvement engine. Use when the user asks where something is implemented, how modules depend on each other, or wants an architecture map of an indexed repo.
 ---
 
 # Code intelligence with Guaardvark (MCP tools)
@@ -32,7 +32,15 @@ description: >-
 3. Read the exact code (`read_code` / `read_ast_node`) before answering; quote file and line.
 4. Edits: make them with your own editor tools in the user's checkout; `verify_change` afterwards.
 
+## Asking the self-improvement engine for a fix: `submit_improvement`
+
+Offered only when the owner switched on **Start self-improvement fixes** under Settings → Agents → Outside agents (`GET /api/settings/outside_agents` shows it). If the tool is not in your list, the switch is off: say so and do not turn it on yourself.
+
+- `description`: what to investigate and fix, with the symptom and where it shows. `target_files`: optional paths to focus on. `priority`: `low`, `medium` or `high`.
+- The engine works on Guaardvark's own code and stages its fix for the owner's review; nothing is merged by this call. Check `self_improvement_status` first: when the engine is locked, switched off or already running, the tool refuses with that reason, and you relay it.
+- Use it for a defect in Guaardvark itself. A change in the user's own project is yours to make with your own editor tools.
+
 ## Rules
 
 - These tools read Guaardvark's index, which can lag the working tree; when it matters, read the file from disk too.
-- `map_codebase`, `system_map_query` and `self_improvement_status` are read-only here. Dispatching a fix to the self-improvement engine is done in the Studio, on purpose.
+- `map_codebase`, `system_map_query` and `self_improvement_status` are read-only. Dispatching a fix is the owner's to allow: it is done in the Studio unless they switched `submit_improvement` on for outside agents.

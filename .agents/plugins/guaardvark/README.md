@@ -4,7 +4,7 @@ Drive a self-hosted Guaardvark AI studio from Antigravity: local image, video, m
 
 ## What is Included
 
-- **23 Agent Skills**:
+- **25 Agent Skills**:
   - `guaardvark-setup`: Health, plugins, models, GPU inspection.
   - `guaardvark-image`: Text-to-image, instruction edits, background cut-out, inpaint/outpaint, consistent characters.
   - `guaardvark-3d`: One picture or Cast sample to a textured 3D model (.glb), TRELLIS.2 on your GPU.
@@ -21,12 +21,14 @@ Drive a self-hosted Guaardvark AI studio from Antigravity: local image, video, m
   - `guaardvark-models`: Onboard Hugging Face checkpoints, LoRAs, and registry models.
   - `guaardvark-swarm`: Parallel coding swarms in isolated git worktrees with deterministic merging.
   - `guaardvark-schedule`: Queue work for the night shift or a set time; read and change the schedule.
+  - `guaardvark-chat`: Talk to Guaardvark's own chat, where you switched it on for outside agents.
   - `guaardvark-knowledge`: Local RAG over indexed documents, semantic search, memory across chats.
   - `guaardvark-research`: Web search, page reading, an SEO look at a page, long sources read part by part.
   - `guaardvark-content`: Written files, CSV tables, WordPress pages and bulk import files from the local LLM.
   - `guaardvark-code`: Semantic code search, repository map, import dependency graph.
   - `guaardvark-outreach`: Supervised social draft queue with human review.
   - `guaardvark-desktop`: The media player; screen and app control where you allow it.
+  - `guaardvark-troubleshoot`: Find why something is broken, stuck, slow or missing, and what fixes it.
   - `guaardvark-ops`: VRAM inspection, task logs, Celery workers, service lifecycle.
 - **MCP Server (`guaardvark`)**: the tools of your local Guaardvark, under its default-deny policy (desktop, shell and browser tools stay hidden unless you allowlist them).
 - **Rules (`rules/AGENTS.md`)**: Operating contract, mandatory preflight, GPU tier limits, and decision protocols.

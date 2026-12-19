@@ -1,7 +1,7 @@
 ---
 name: desktop
 description: >-
-  Play, pause, skip and set the volume of music on the machine that runs Guaardvark, and, only where the owner has switched it on, see and drive the screen of Guaardvark's agent display: screenshots, clicks, typing, hotkeys, launching and focusing apps, the clipboard. Use when the user says play some music, pause, next track, turn it down, what is playing, or asks the agent to click through an app or web page on the Guaardvark machine.
+  Play, pause, skip and set the volume of music on the machine that runs Guaardvark, and, only where the owner has switched it on, see and drive the screen of Guaardvark's agent display: screenshots, clicks, typing, hotkeys, launching and focusing apps, the clipboard, or a whole task handed to Guaardvark's screen agent. Use when the user says play some music, pause, next track, turn it down, what is playing, or asks the agent to click through an app or web page on the Guaardvark machine.
 ---
 
 # The media player and desktop control with Guaardvark (MCP tools)
@@ -37,9 +37,19 @@ When the tools are present:
 - `gui_hotkey` takes keys as a list: `["ctrl", "l"]`.
 - `clipboard_get` reads whatever the user last copied. Read it only when the task needs it, and do not repeat its contents back unasked.
 
+## Hand a whole task to the screen agent: `agent_task_execute`
+
+Offered only when the owner switched on **Run agent screen tasks** under Settings → Agents → Outside agents (`GET /api/settings/outside_agents` shows it). If it is not in your list, the switch is off: say so and do not turn it on yourself.
+
+- `task`: the job in plain words, with the app or page and what counts as done ("open the Jobs page and read the first row"). Guaardvark's own screen agent looks at the agent display and works the mouse and keyboard until the task is done or it gives up.
+- The call returns a job id (`tooljob_...`) at once. Poll `get_generation_status(batch_id=...)`: `done` carries what the agent reports, `failed` carries why. A task runs for minutes.
+- One task at a time: a second one while the first runs is refused. Do not give it a task that buys, sends, posts, deletes or signs in; the rules below apply to a task you hand over as much as to a click you make.
+
+Prefer this to a long chain of `gui_click` calls of your own: the screen agent sees every step, and the user can watch it in the Studio's Agent Screen.
+
 ## Rules
 
 - One action, one check. A click that changed nothing is reported as that, not retried five times.
 - Stop and ask before anything that buys, sends, posts or deletes. Screen control does not carry the user's approval for what is on the screen.
 - Signing in is the user's to do. Open the page, stop at the sign-in form and hand over; do not type credentials even when the user offers them in chat.
-- A task that needs many steps on a web page is usually better done in the Studio's own agent, which the user can watch. Offer that.
+- A task that needs many steps on a web page is better handed to the screen agent (`agent_task_execute`, where allowed) or done in the Studio's own agent, which the user can watch.

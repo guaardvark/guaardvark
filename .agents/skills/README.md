@@ -67,6 +67,7 @@ Start with `setup`: it checks the backend, the plugins and the models, and lists
 | [cast](cast/SKILL.md) | the same character, place or prop across renders; LoRA training |
 | [models](models/SKILL.md) | add a Hugging Face model or LoRA from a link, list what is installed |
 | [schedule](schedule/SKILL.md) | queue work for the night shift or a set time |
+| [chat](chat/SKILL.md) | talk to Guaardvark's own chat, where the owner switched it on |
 | [knowledge](knowledge/SKILL.md) | answers from the user's indexed documents, Guaardvark's records, memory |
 | [research](research/SKILL.md) | web search, reading a page, an SEO look at a page, long sources read whole |
 | [content](content/SKILL.md) | written files, CSV tables, WordPress pages and bulk import files |
@@ -75,8 +76,11 @@ Start with `setup`: it checks the backend, the plugins and the models, and lists
 | [outreach](outreach/SKILL.md) | supervised social drafts that never post without approval |
 | [desktop](desktop/SKILL.md) | the media player; screen and app control where the owner allows it |
 | [ops](ops/SKILL.md) | GPU, logs, plugins, sync to other machines, autoresearch, infographics |
+| [troubleshoot](troubleshoot/SKILL.md) | find why something is broken, stuck, slow or missing, and what fixes it |
 
 Every skill states the MCP tool or REST route it uses; nothing here invents an endpoint.
+
+Three things stay off for outside agents until the owner turns each on under Settings → Agents → Outside agents: chatting with Guaardvark's own chat, starting self-improvement fixes, and running screen tasks. The `chat`, `code` and `desktop` skills say what each one opens.
 
 ## Keeping them true
 
