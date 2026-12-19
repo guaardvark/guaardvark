@@ -23,7 +23,6 @@ Private and local addresses are refused, also after a redirect. Do not try to ro
 | `analyze_website` | `url` (a bare domain gets https://): an SEO report on one public page, computed without a model: title and meta description with their lengths checked against 30-60 and 120-160 characters, word count, reading time, readability, https. `analysis_type`: `full`, `seo`, `structure` or `content` |
 | `scan` | reads a whole long source part by part for one question and returns what it found with line numbers or pages. `source` is a code path, an indexed document's filename as `list_documents` prints it, or a kept result (`R3`); `question` is a full question. Slow: one model call per part |
 | `read_result` | more of an earlier result that was cut short. When a result says it is kept as `R3`, pass `id: "R3"` with `start_line`, or `pattern` to list matching lines |
-| `note` | keeps a finding in the notes for this chat: the fact, where it is, what is still to check. About 1,500 characters; rewrite shorter with `replace: true` when full |
 
 ## Pattern
 

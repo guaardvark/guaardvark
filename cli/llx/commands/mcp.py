@@ -121,7 +121,7 @@ def _run_mcp_json(args: list[str]) -> int:
 
 # The names live in backend/mcp/config.py (TOOLSETS); the server lists them when given a wrong one.
 _TOOLSET_HELP = (
-    "Serve one named toolset of at most 15 tools, such as media, knowledge or code, or all "
+    "Serve one named toolset, such as media, knowledge or code, or all "
     "(default: GUAARDVARK_MCP_TOOLSET, then data/config/mcp.json, then all)"
 )
 

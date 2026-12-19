@@ -9,7 +9,6 @@ from backend.mcp import config as mcp_config
 from backend.mcp import tools_adapter
 from backend.mcp.config import (
     ALL_TOOLSET,
-    MAX_TOOLSET_SIZE,
     TOOLSET_ENV,
     TOOLSETS,
     MCPConfig,
@@ -20,10 +19,10 @@ from backend.mcp.config import (
 from backend.services.agent_tools import BaseTool, ToolResult
 
 
-def test_every_named_toolset_stays_small_and_distinct():
+def test_every_named_toolset_is_filled_and_distinct():
     assert ALL_TOOLSET not in TOOLSETS
     for name, toolset in TOOLSETS.items():
-        assert 0 < len(toolset.tools) <= MAX_TOOLSET_SIZE, name
+        assert toolset.tools, name
         assert len(set(toolset.tools)) == len(toolset.tools), name
         assert toolset.summary, name
 

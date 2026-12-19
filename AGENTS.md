@@ -42,6 +42,36 @@ Guaardvark is a self-hosted AI studio on the user's own GPU: image, video, music
 | is a queued render done | any of the above | MCP `get_generation_status` |
 | stop a queued or running render | any of the above | MCP `cancel_generation` |
 
+## Every MCP tool
+
+The table above names the tool a request usually starts with. This one names every tool the server can serve and the skill that documents it, so nothing is found only by reading the raw tool list. Read the skill before the first call.
+
+| Skill | MCP tools |
+|---|---|
+| `image` | `generate_image`, `edit_image`, `remove_background`, `outpaint_image` |
+| `3d` | `generate_3d_model` |
+| `video` | `generate_video`, `generate_animation` |
+| `music-video` | `generate_music_video` |
+| `film-crew` | `start_film_crew` |
+| `explainer` | `generate_varkvid`, `render_varkvid`, `revise_varkvid` |
+| `long-take` | `generate_long_take`, `long_take_step`, `bridge_clips` |
+| `video-editor` | `make_gif`, `analyze_video_style` |
+| `voice` | `generate_speech` |
+| `music` | `generate_music` |
+| `knowledge` | `search_knowledge_base`, `list_documents`, `get_document_outline`, `read_document_section`, `summarize_corpus`, `index_document`, `process_file`, `save_memory`, `search_memory`, `update_memory`, `delete_memory` |
+| `workspace` | `find_records` |
+| `research` | `web_search`, `fetch_url`, `analyze_website`, `scan`, `read_result` |
+| `content` | `generate_file`, `generate_csv`, `generate_bulk_csv`, `generate_wordpress_content`, `generate_enhanced_wordpress_content` |
+| `code` | `search_codebase`, `search_code`, `read_code`, `list_code_files`, `list_code_repositories`, `read_ast_node`, `get_repository_map`, `get_dependency_graph`, `analyze_code`, `codegen`, `verify_change`, `check_inbound_change`, `map_codebase`, `system_map_query`, `self_improvement_status`, `submit_improvement` (owner's switch) |
+| `outreach` | `outreach_status`, `outreach_list_queue`, `outreach_draft_post`, `outreach_reject_draft`, `request_publish` |
+| `schedule` | `schedule_job`, `scheduled_jobs` |
+| `desktop` | `media_play`, `media_control`, `media_volume`, `media_status`; only where the owner allows them: `gui_screenshot`, `gui_click`, `gui_type`, `gui_hotkey`, `gui_locate_image`, `app_launch`, `app_focus`, `app_list`, `clipboard_get`, `clipboard_set`, `agent_task_execute` (owner's switch) |
+| `chat` | `ask_guaardvark` (owner's switch) |
+| `ops` | `inspect_gpu`, `read_logs`, `swarm_status` |
+| any render skill | `get_generation_status`, `cancel_generation` |
+
+A tool marked "owner's switch" or "where the owner allows" is missing from the tool list until the person turns it on; say so instead of looking for another way. A server started with `--toolset` serves one slice of this table: `media`, `knowledge`, `research`, `code`, `content`, `ops` or `desktop`.
+
 Setup, one line each:
 
 - Claude Code: `/plugin marketplace add guaardvark/guaardvark` then `/plugin install guaardvark@guaardvark`, or from the checkout `guaardvark mcp install --skills`.

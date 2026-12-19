@@ -13,7 +13,8 @@ without importing the backend, so it runs anywhere, and fails when:
   * a skill folder is missing from one of the lists that route agents to it
     (the setup skill, the skills README, AGENTS.md, AGENT_GUIDE.md, the
     Antigravity plugin's rules), or the Antigravity plugin does not link it;
-  * a tool the MCP server offers by default is named by no skill.
+  * a tool in one of the MCP server's toolsets is named by no skill, or is
+    missing from the tool index in AGENTS.md or the Antigravity plugin's rules.
 
 Usage:
     python3 scripts/check_agent_skills.py            # exit 1 on any problem
@@ -34,6 +35,8 @@ ROUTERS = {
     "AGENT_GUIDE.md": ROOT / "AGENT_GUIDE.md",
     "Antigravity plugin rules": ROOT / ".agents" / "plugins" / "guaardvark" / "rules" / "AGENTS.md",
 }
+# The lists that must name every tool in a toolset, not only route to the skills.
+TOOL_INDEXES = ("AGENTS.md", "Antigravity plugin rules")
 MAX_DESCRIPTION = 1024
 
 # Route prefixes a skill may name that are served outside backend/api
@@ -237,6 +240,12 @@ def main():
     for tool in sorted(toolset - named_tools):
         if tool in tools:
             problems.append(f"no skill names `{tool}`, which the MCP server offers in a toolset")
+
+    for label in TOOL_INDEXES:
+        text = ROUTERS[label].read_text()
+        for tool in sorted(toolset & tools):
+            if f"`{tool}`" not in text:
+                problems.append(f"{label}: the tool index leaves out `{tool}`")
 
     for line in problems:
         print(f"FAIL  {line}")

@@ -17,7 +17,7 @@ use_mcp_sdk()  # mcp below must be the SDK; see backend/tests/_mcp_sdk.py
 
 from backend.mcp import config as mcp_config  # noqa: E402
 from backend.mcp import tools_adapter  # noqa: E402
-from backend.mcp.config import DEFAULT_ALLOW_TOOLS, DEFAULT_DENY_CATEGORIES, MCPConfig  # noqa: E402
+from backend.mcp.config import DEFAULT_ALLOW_TOOLS, DEFAULT_DENY_CATEGORIES, TOOLSETS, MCPConfig  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -53,6 +53,17 @@ def test_no_tool_of_a_denied_category_is_exposed_by_default(registry, exposed):
     assert leaked == []
     for name in ("gui_click", "gui_type", "app_launch", "system_command", "execute_python",
                  "browser_execute_js", "agent_task_execute", "mcp_execute"):
+        assert name in registry.list_tools() and name not in exposed, name
+
+
+def test_every_tool_a_client_is_given_sits_in_a_named_toolset(exposed):
+    """A client narrowed to a toolset must be able to reach every job by picking the right one."""
+    housed = {name for toolset in TOOLSETS.values() for name in toolset.tools}
+    assert sorted(exposed - housed) == []
+
+
+def test_tools_that_need_a_chat_of_their_own_are_not_given_to_clients(registry, exposed):
+    for name in ("note", "recall_conversation"):
         assert name in registry.list_tools() and name not in exposed, name
 
 

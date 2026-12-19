@@ -54,7 +54,10 @@ DEFAULT_ALLOW_TOOLS: List[str] = ["update_memory", "delete_memory"]
 # turn router; a client choosing between two names for one operation gains
 # nothing. search_context and read_context read the chat's page store, which
 # is off by default; they are chat's until offering them to clients is decided.
-DEFAULT_DENY_TOOLS: List[str] = ["inpaint_image", "search_context", "read_context"]
+# note and recall_conversation work on the chat they are called in, and an MCP
+# call has none, so either would only ever answer with a refusal.
+DEFAULT_DENY_TOOLS: List[str] = ["inpaint_image", "search_context", "read_context",
+                                 "note", "recall_conversation"]
 
 # What a person can switch on for outside agents in Settings (Outside agents),
 # each off until they do: the switch, then the tools it offers MCP clients.
@@ -69,22 +72,25 @@ OUTSIDE_AGENT_SWITCHES: Dict[str, Tuple[str, ...]] = {
 
 
 class Toolset(NamedTuple):
-    """A named slice of the exposed tools, for a client that wants one focused server."""
+    """A named slice of the exposed tools, for a client that wants one kind of work."""
     summary: str
     tools: Tuple[str, ...]
 
 
 # Toolsets narrow the server after the policy above has applied: a tool the
 # policy hides stays hidden, so on a stock install ``desktop`` serves only the
-# media player tools. "all" is everything the policy exposes. Each named set
-# stays at or under MAX_TOOLSET_SIZE; a tool may sit in more than one.
+# media player tools. "all" is everything the policy exposes. Every tool the
+# policy can expose sits in at least one named set, and may sit in more.
 TOOLSETS: Dict[str, Toolset] = {
     "media": Toolset(
-        "images, 3D models, video, songs, speech and Film Crew productions rendered on this machine",
+        "images, 3D models, video, long takes, explainers, GIFs, songs, speech and Film Crew "
+        "productions rendered on this machine",
         ("generate_image", "edit_image", "outpaint_image", "remove_background",
-         "generate_3d_model", "generate_animation", "generate_video", "generate_music_video", "analyze_video_style",
+         "generate_3d_model", "generate_animation", "generate_video", "generate_music_video",
+         "generate_long_take", "long_take_step", "bridge_clips", "generate_varkvid",
+         "render_varkvid", "revise_varkvid", "make_gif", "analyze_video_style",
          "start_film_crew", "generate_music", "generate_speech", "get_generation_status",
-         "cancel_generation", "schedule_job"),
+         "cancel_generation", "schedule_job", "scheduled_jobs"),
     ),
     "knowledge": Toolset(
         "the user's indexed documents, Guaardvark's records and memory",
@@ -94,7 +100,7 @@ TOOLSETS: Dict[str, Toolset] = {
     ),
     "research": Toolset(
         "web search, page fetching and reading long sources part by part",
-        ("web_search", "fetch_url", "analyze_website", "scan", "note", "read_result"),
+        ("web_search", "fetch_url", "analyze_website", "scan", "read_result"),
     ),
     "code": Toolset(
         "code search, reading and analysis over indexed repositories, and the System Map",
@@ -118,11 +124,10 @@ TOOLSETS: Dict[str, Toolset] = {
         "the media player and, where mcp.json allows them, desktop and app control",
         ("media_play", "media_control", "media_volume", "media_status", "gui_screenshot",
          "gui_click", "gui_type", "gui_hotkey", "gui_locate_image", "app_launch", "app_focus",
-         "app_list", "agent_task_execute"),
+         "app_list", "clipboard_get", "clipboard_set", "agent_task_execute"),
     ),
 }
 ALL_TOOLSET = "all"
-MAX_TOOLSET_SIZE = 15
 TOOLSET_ENV = "GUAARDVARK_MCP_TOOLSET"
 
 
