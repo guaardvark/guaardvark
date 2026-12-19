@@ -28,7 +28,7 @@ import { Folder, Code } from 'lucide-react';
 import axios from 'axios';
 import { TableVirtuoso, VirtuosoGrid } from 'react-virtuoso';
 import { useSnackbar } from '../common/SnackbarProvider';
-import { API_BASE, getFileIcon, getFileIconSmall, FolderIndexIndicator, formatBytes, formatDate, getItemKey } from './fileUtils.jsx';
+import { API_BASE, getFileIcon, getFileIconSmall, FolderIndexIndicator, formatBytes, formatDate, getItemKey, samePath } from './fileUtils.jsx';
 import MediaView from './MediaView';
 import { folderHasVisualMedia } from './folderViewPolicy';
 import { useUiTranslation } from '../../i18n';
@@ -63,6 +63,8 @@ const LARGE_GRID_COMPONENTS = { Item: LargeGridItemWrapper, List: GridListWrappe
 
 // Typing pauses this long before a folder search is sent.
 const SEARCH_DEBOUNCE_MS = 250;
+// Frames spent bringing a revealed folder into view while the list measures itself.
+const REVEAL_FRAMES = 90;
 // Paths of the live repository mount (files_api.py LIVE_REPO_PREFIX).
 const LIVE_REPO_PREFIX = '/__repo__';
 
@@ -120,6 +122,13 @@ const FolderContents = ({
   const rafRef = useRef(null);
   const virtuosoRef = useRef(null);
   const pendingRevealRef = useRef(null);
+  const revealRunRef = useRef({ cancelled: true });
+  // The folder to reveal when the listing arrives, handed to the freshly
+  // mounted list as its starting position (only for the view it was made in).
+  const [mountReveal, setMountReveal] = useState(null);
+  // Read by the fetch, so switching views does not refetch.
+  const viewModeRef = useRef(viewMode);
+  viewModeRef.current = viewMode;
   const loadedPathRef = useRef(null);
   // Bumped by every fresh listing; an answer for an older one is dropped.
   const requestSeqRef = useRef(0);
@@ -230,8 +239,10 @@ const FolderContents = ({
   // Initial fetch and refresh on path/sort/refreshKey changes
   const fetchInitial = useCallback(async () => {
     const seq = ++requestSeqRef.current;
+    revealRunRef.current.cancelled = true;
     try {
       setLoading(true);
+      setMountReveal(null);
       setError(null);
       const pathToFetch = currentPath || folder.path;
       const params = new URLSearchParams({
@@ -252,12 +263,15 @@ const FolderContents = ({
       const data = response.data.data;
 
       const newFiles = (data.documents || []).map(f => ({ ...f, filename: f.filename || f.name, itemType: 'file' }));
+      const newFolders = (data.folders || []).map(f => ({ ...f, itemType: 'folder' }));
       // Search results are not the folder's listing; a pending reveal waits for that.
       loadedPathRef.current = activeQuery ? null : pathToFetch;
-      setItems({
-        folders: (data.folders || []).map(f => ({ ...f, itemType: 'folder' })),
-        files: newFiles,
-      });
+      const pending = activeQuery ? null : pendingRevealRef.current;
+      const revealIndex = pending
+        ? [...newFolders, ...newFiles].findIndex((item) => samePath(item.path, pending.path))
+        : -1;
+      setMountReveal(revealIndex >= 0 ? { index: revealIndex, view: viewModeRef.current } : null);
+      setItems({ folders: newFolders, files: newFiles });
       setHasMore(data.has_more ?? false);
       setTotalItems((data.total_folders ?? 0) + (data.total_documents ?? 0));
 
@@ -713,25 +727,69 @@ const FolderContents = ({
     pendingRevealRef.current = revealPath ? { path: revealPath, extraPages: 0 } : null;
   }, [revealPath]);
 
-  // Scroll the folder we came back from to the middle; if it sits past the
-  // first page, load up to three more pages looking for it, then give up.
+  // Bring row `index` inside the list's visible area. A list that has just
+  // mounted has not measured itself yet and drops a scroll request, and the
+  // grid guesses row heights, so check the rendered row each frame and nudge
+  // until it sits in view, for a bounded number of frames.
+  const bringIntoView = useCallback((index) => {
+    revealRunRef.current.cancelled = true;
+    const run = { cancelled: false };
+    revealRunRef.current = run;
+    let frame = 0;
+    let steady = 0;
+    const step = () => {
+      if (run.cancelled) return;
+      const handle = virtuosoRef.current;
+      const scroller = contentAreaRef.current?.querySelector('[data-virtuoso-scroller]');
+      const row = scroller?.querySelector(`[data-index="${index}"]`);
+      if (handle && (!scroller || scroller.clientHeight === 0 || !row)) {
+        handle.scrollToIndex({ index, align: 'center' });
+        steady = 0;
+      } else if (row) {
+        const box = scroller.getBoundingClientRect();
+        // The list view's sticky header covers the top of the scroller.
+        const head = scroller.querySelector('thead');
+        const top = box.top + (head ? head.getBoundingClientRect().height : 0);
+        const r = row.getBoundingClientRect();
+        if (r.top >= top && r.bottom <= box.bottom) {
+          steady += 1;
+          if (steady >= 3) return;
+        } else {
+          scroller.scrollTop += (r.top + r.bottom) / 2 - (top + box.bottom) / 2;
+          steady = 0;
+        }
+      }
+      frame += 1;
+      if (frame < REVEAL_FRAMES) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }, []);
+
+  useEffect(() => () => { revealRunRef.current.cancelled = true; }, []);
+
+  // A list made for one view does not start at the reveal in another.
+  useEffect(() => {
+    revealRunRef.current.cancelled = true;
+    setMountReveal((prev) => (prev && prev.view !== viewMode ? null : prev));
+  }, [viewMode]);
+
+  // Bring the folder we came back from into view; if it sits past the first
+  // page, load up to three more pages looking for it, then give up.
   useEffect(() => {
     const pending = pendingRevealRef.current;
     if (!pending || loading || loadingMore) return;
     if (loadedPathRef.current !== (currentPath || folder.path)) return;
-    const index = [...items.folders, ...items.files].findIndex((item) => item.path === pending.path);
+    const index = [...items.folders, ...items.files].findIndex((item) => samePath(item.path, pending.path));
     if (index >= 0) {
       pendingRevealRef.current = null;
-      requestAnimationFrame(() => {
-        virtuosoRef.current?.scrollToIndex({ index, align: 'center' });
-      });
+      bringIntoView(index);
     } else if (hasMore && pending.extraPages < 3) {
       pending.extraPages += 1;
       loadMore();
     } else {
       pendingRevealRef.current = null;
     }
-  }, [loading, loadingMore, items, hasMore, currentPath, folder.path, loadMore]);
+  }, [loading, loadingMore, items, hasMore, currentPath, folder.path, loadMore, bringIntoView]);
 
   const setSearchText = (text) => setSearchInput({ path: listingPath, text });
 
@@ -874,6 +932,7 @@ const FolderContents = ({
           ref={virtuosoRef}
           style={{ height: '100%', width: '100%', cursor: 'default' }}
           data={allSortedItems}
+          initialTopMostItemIndex={mountReveal?.view === 'list' ? { index: mountReveal.index, align: 'center' } : undefined}
           overscan={50}
           fixedItemHeight={36}
           endReached={() => {
@@ -1052,6 +1111,7 @@ const FolderContents = ({
         ref={virtuosoRef}
         style={{ height: '100%', width: '100%' }}
         totalCount={allGridItems.length}
+        initialTopMostItemIndex={mountReveal?.view === 'grid' ? { index: mountReveal.index, align: 'center' } : undefined}
         overscan={50}
         components={largeCards ? LARGE_GRID_COMPONENTS : GRID_COMPONENTS}
         endReached={() => {

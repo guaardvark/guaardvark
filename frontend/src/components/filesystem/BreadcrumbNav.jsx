@@ -2,7 +2,7 @@
 // Ubuntu-style breadcrumb navigation for file system
 
 import React from "react";
-import { Box, Breadcrumbs, IconButton, Link, Tooltip, Typography } from "@mui/material";
+import { Box, Breadcrumbs, Button, Link, Typography } from "@mui/material";
 import {
   ArrowBack as ArrowBackIcon,
   NavigateNext as NavigateNextIcon,
@@ -53,19 +53,15 @@ const BreadcrumbNav = ({ currentPath, onNavigate, rootPath = "/" }) => {
         minHeight: 48,
       }}
     >
-      <Tooltip title={t("files.breadcrumb.back")}>
-        <span>
-          <IconButton
-            size="small"
-            onClick={handleBack}
-            disabled={atRoot}
-            aria-label={t("files.breadcrumb.back")}
-            sx={{ mr: 1 }}
-          >
-            <ArrowBackIcon fontSize="small" />
-          </IconButton>
-        </span>
-      </Tooltip>
+      <Button
+        size="small"
+        onClick={handleBack}
+        disabled={atRoot}
+        startIcon={<ArrowBackIcon fontSize="small" />}
+        sx={{ mr: 1, minWidth: 0, flexShrink: 0, textTransform: "none" }}
+      >
+        {t("files.breadcrumb.back")}
+      </Button>
       <Breadcrumbs
         separator={<NavigateNextIcon fontSize="small" sx={{ color: "text.secondary" }} />}
         sx={{ flexGrow: 1 }}

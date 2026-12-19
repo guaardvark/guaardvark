@@ -462,3 +462,21 @@ export const validateName = (name, type = 'name') => {
 export const getItemKey = (item, type) => {
   return `${type}-${item.id}`;
 };
+
+// Folder paths come back from /api/files/browse as "Images/batch" while the
+// breadcrumb builds "/Images/batch"; compare them without the slashes.
+export const samePath = (a, b) => (
+  String(a || '').replace(/^\/+|\/+$/g, '') === String(b || '').replace(/^\/+|\/+$/g, '')
+);
+
+// Going up from `from` to its ancestor `to`: the child of `to` we came out of,
+// spelled like `to`. Null when `from` is not below `to`.
+export const childToward = (to, from) => {
+  const base = String(to || '').replace(/^\/+|\/+$/g, '');
+  const below = String(from || '').replace(/^\/+|\/+$/g, '');
+  if (base && !below.startsWith(`${base}/`)) return null;
+  const next = below.slice(base ? base.length + 1 : 0).split('/')[0];
+  if (!next) return null;
+  const lead = String(to || '').startsWith('/') ? '/' : '';
+  return `${lead}${base ? `${base}/` : ''}${next}`;
+};

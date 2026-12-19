@@ -54,6 +54,20 @@ describe('BreadcrumbNav', () => {
     expect(onNavigate).toHaveBeenCalledWith('/Projects/Foo');
   });
 
+  it('Back shows its name next to the arrow', () => {
+    render(
+      <BreadcrumbNav currentPath="/Projects/Foo/shots" rootPath="/Projects/Foo" onNavigate={vi.fn()} />,
+    );
+    expect(screen.getByRole('button', { name: 'Back' })).toHaveTextContent('Back');
+  });
+
+  it('Back from a folder listed without a leading slash goes to the window root', () => {
+    const onNavigate = vi.fn();
+    render(<BreadcrumbNav currentPath="Images/ImageBatch_030" rootPath="Images" onNavigate={onNavigate} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(onNavigate).toHaveBeenCalledWith('/Images');
+  });
+
   it('Back is disabled at the window root', () => {
     render(
       <BreadcrumbNav currentPath="/Projects/Foo" rootPath="/Projects/Foo" onNavigate={vi.fn()} />,

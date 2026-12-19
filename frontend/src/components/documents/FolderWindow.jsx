@@ -10,15 +10,8 @@ import FolderContents from './FolderContents';
 import CodeRepoDashboard from './CodeRepoDashboard';
 import BreadcrumbNav from '../filesystem/BreadcrumbNav';
 import { persistListingView, readStoredListingView } from './folderViewPolicy';
+import { childToward, samePath } from './fileUtils.jsx';
 import { useUiTranslation } from '../../i18n';
-
-// When going up from `from` to its ancestor `to`, the child of `to` we came out of.
-const childToward = (to, from) => {
-  const base = to.replace(/\/+$/, '');
-  if (!from.startsWith(`${base}/`)) return null;
-  const next = from.slice(base.length + 1).split('/')[0];
-  return next ? `${base}/${next}` : null;
-};
 
 const FolderWindow = React.forwardRef(({
   _id,
@@ -108,7 +101,7 @@ const FolderWindow = React.forwardRef(({
 
   // Handle navigation within folder window (for subfolder double-clicks and breadcrumb clicks)
   const handleNavigateToPath = (newPath) => {
-    if (newPath === currentPath) return;
+    if (samePath(newPath, currentPath)) return;
     setRevealPath(childToward(newPath, currentPath));
     setCurrentPath(newPath);
     fallBackFromGallery();
