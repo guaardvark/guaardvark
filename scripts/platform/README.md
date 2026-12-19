@@ -1,9 +1,6 @@
 # scripts/platform/ — detect-then-route launcher pattern
 
-**Status: wired.** `start.sh` sources `detect.sh`, calls `detect_platform()`, then sources
-`$GUAARDVARK_PLATFORM_BACKEND` (`linux.sh` or `macos.sh`). Both backends implement the shared
-interface; Linux also provides `ensure_node_npm` and auto-installs Python 3.12 on Ubuntu 22.04 /
-24.04 / 26.04+ (apt when the system already carries 3.12, otherwise uv).
+**Status: wired.** `start.sh` sources `detect.sh`, calls `detect_platform()`, then sources `$GUAARDVARK_PLATFORM_BACKEND` (`linux.sh` or `macos.sh`). Both backends implement the shared interface; Linux also provides `ensure_node_npm` and auto-installs Python 3.12 on Ubuntu 22.04 / 24.04 / 26.04+ (apt when the system already carries 3.12, otherwise uv) and on Fedora (dnf). System packages go through `scripts/lib/pkg_install.sh`: callers name Debian packages and `gv_sys_install` maps them for dnf on Fedora and derivatives.
 
 ## Why this shape (vs 3 separate start.sh files)
 ~90% of `start.sh` is platform-agnostic (venv, pip, migrations, Flask/Celery/frontend, health,
@@ -15,7 +12,7 @@ This extends the pattern `scripts/install_pytorch.sh` already uses (arch-branchi
 | File | Role |
 |------|------|
 | `detect.sh` | `detect_platform()` → sets `GUAARDVARK_OS/_ARCH/_ACCEL/_IS_WSL` + picks the backend. Pure detection. |
-| `linux.sh` | Linux backend (x86_64 + Pi-arm64 + WSL). apt or uv + systemctl; Node via apt or `~/.local/node`. |
+| `linux.sh` | Linux backend (x86_64 + Pi-arm64 + WSL + Fedora). apt, dnf or uv + systemctl; Node via apt, dnf or `~/.local/node`. |
 | `macos.sh` | macOS backend (Apple Silicon primary, Intel untested). Homebrew + brew services; no systemd/sudoers/nvidia. |
 | `hardware_policy.platform_profile()` | the auto-detected "machine config" — ONE brain shared by bash + Python when present. |
 

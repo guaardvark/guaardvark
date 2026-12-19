@@ -164,6 +164,7 @@ if command_exists redis-server; then
 else
     echo -e "  ${WARNING} redis-server not found (optional but recommended)"
     echo -e "     Install: sudo apt-get install redis-server (Ubuntu/Debian)"
+    echo -e "              sudo dnf install valkey valkey-compat-redis (Fedora)"
     echo -e "              brew install redis (macOS)"
     WARNINGS=$((WARNINGS + 1))
 fi
