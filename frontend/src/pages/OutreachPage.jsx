@@ -33,6 +33,7 @@ import {
   Typography,
 } from "@mui/material";
 import PageLayout from "../components/layout/PageLayout";
+import { PagePrimaryAction } from "../components/layout/PageStatus";
 import CloseIcon from "@mui/icons-material/Close";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import SendIcon from "@mui/icons-material/Send";
@@ -1061,6 +1062,17 @@ const OutreachPage = () => {
 
   return (
     <PageLayout title={t("outreach.header.title")}>
+      <PagePrimaryAction>
+        <Tooltip title={t("outreach.queue.newTooltip")}>
+          <Button size="small" variant="contained" startIcon={<AddIcon />} onClick={(e) => setNewAnchor(e.currentTarget)} sx={{ textTransform: "none" }}>
+            {t("outreach.queue.new")}
+          </Button>
+        </Tooltip>
+        <Menu anchorEl={newAnchor} open={Boolean(newAnchor)} onClose={() => setNewAnchor(null)}>
+          <MenuItem onClick={() => { setNewAnchor(null); openNewDraft(); }}>{t("outreach.queue.newDraft")}</MenuItem>
+          <MenuItem onClick={() => { setNewAnchor(null); setComposingPost(true); }}>{t("outreach.queue.newPost")}</MenuItem>
+        </Menu>
+      </PagePrimaryAction>
       {/* Status bar: the two switches, and how much has gone out. */}
       <Paper sx={{ px: 1.5, py: 1, mb: 1.5 }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
@@ -1162,15 +1174,6 @@ const OutreachPage = () => {
                     />
                   ))}
                   <Box sx={{ flex: 1 }} />
-                  <Tooltip title={t("outreach.queue.newTooltip")}>
-                    <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={(e) => setNewAnchor(e.currentTarget)} sx={{ textTransform: "none", py: 0.25 }}>
-                      {t("outreach.queue.new")}
-                    </Button>
-                  </Tooltip>
-                  <Menu anchorEl={newAnchor} open={Boolean(newAnchor)} onClose={() => setNewAnchor(null)}>
-                    <MenuItem onClick={() => { setNewAnchor(null); openNewDraft(); }}>{t("outreach.queue.newDraft")}</MenuItem>
-                    <MenuItem onClick={() => { setNewAnchor(null); setComposingPost(true); }}>{t("outreach.queue.newPost")}</MenuItem>
-                  </Menu>
                 </Stack>
                 {view === "history" ? (
                   <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", mb: 1, flexWrap: "wrap", rowGap: 0.5 }}>

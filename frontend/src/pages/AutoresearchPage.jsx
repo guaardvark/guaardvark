@@ -4,6 +4,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import PageLayout from "../components/layout/PageLayout";
+import { PagePrimaryAction } from "../components/layout/PageStatus";
 import {
   Box,
   Typography,
@@ -510,6 +511,19 @@ const AutoresearchPage = () => {
         </Button>
       }
     >
+      <PagePrimaryAction>
+        <Button
+          variant="contained"
+          size="small"
+          startIcon={
+            starting ? <CircularProgress size={16} /> : <ScienceIcon />
+          }
+          onClick={handleResearchTonight}
+          disabled={starting || Boolean(activeRun)}
+        >
+          {t("autoresearch.run.researchTonight")}
+        </Button>
+      </PagePrimaryAction>
       {/* --- Code keeps (PendingFixes staged by the director) --- */}
       <CodeKeepsTable keeps={codeKeeps} onDecide={handleCodeKeep} />
 
@@ -565,16 +579,6 @@ const AutoresearchPage = () => {
               htmlInput: { min: 1, max: 12, step: 1 }
             }}
           />
-          <Button
-            variant="contained"
-            startIcon={
-              starting ? <CircularProgress size={16} /> : <ScienceIcon />
-            }
-            onClick={handleResearchTonight}
-            disabled={starting || Boolean(activeRun)}
-          >
-            {t("autoresearch.run.researchTonight")}
-          </Button>
           <Button
             variant="outlined"
             color="warning"

@@ -9,6 +9,7 @@ import {
   Chip,
   CircularProgress,
   Link,
+  ListSubheader,
   Menu,
   MenuItem,
   Snackbar,
@@ -24,6 +25,7 @@ import LockOpenIcon from "@mui/icons-material/LockOpen";
 
 import ConnectionModal from "../components/modals/ConnectionModal";
 import PageLayout from "../components/layout/PageLayout";
+import { PagePrimaryAction } from "../components/layout/PageStatus";
 import { CardWorkspace } from "../components/board";
 import {
   deleteConnection,
@@ -78,7 +80,7 @@ const ConnectionsPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [feedback, setFeedback] = useState({ open: false, message: "", severity: "info" });
-  // The Add connection menu that is open: { family, el }.
+  // The element the Add connection menu is anchored to, while it is open.
   const [addAnchor, setAddAnchor] = useState(null);
   const [modal, setModal] = useState({ open: false, connection: null, spec: null });
   const [testingId, setTestingId] = useState(null);
@@ -191,10 +193,9 @@ const ConnectionsPage = () => {
       setFeedback({ open: true, message: e.message, severity: "error" });
     }
   }, []);
-
+  // One card per family: its connections.
   // One card per family: its connections, and Add connection for its providers.
   const familyCard = (family) => {
-    const specs = providers.filter((spec) => spec.family === family);
     const own = connections.filter((conn) => conn.family === family);
     return (
       <Box sx={{ p: 1.5 }}>
@@ -223,37 +224,6 @@ const ConnectionsPage = () => {
             </CardContent>
           </Card>
         )}
-
-        <Box sx={{ mb: 2 }}>
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={(e) => setAddAnchor({ family, el: e.currentTarget })}
-            disabled={!specs.length}
-          >
-            {t("connections.page.addConnection")}
-          </Button>
-          <Menu
-            anchorEl={addAnchor?.family === family ? addAnchor.el : null}
-            open={addAnchor?.family === family}
-            onClose={() => setAddAnchor(null)}
-          >
-            {specs.map((spec) => (
-              <MenuItem
-                key={spec.provider}
-                onClick={() => {
-                  setModal({ open: true, connection: null, spec });
-                  setAddAnchor(null);
-                }}
-              >
-                {spec.label}
-                {spec.review_required && (
-                  <Chip label={t("connections.page.appReview")} size="small" sx={{ ml: 1 }} />
-                )}
-              </MenuItem>
-            ))}
-          </Menu>
-        </Box>
 
         {loading ? (
           <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
@@ -420,6 +390,44 @@ const ConnectionsPage = () => {
 
   return (
     <PageLayout title={t("connections.page.title")} variant="standard">
+      <PagePrimaryAction>
+        <Button
+          variant="contained"
+          size="small"
+          startIcon={<AddIcon />}
+          onClick={(e) => setAddAnchor(e.currentTarget)}
+          disabled={!providers.length}
+        >
+          {t("connections.page.addConnection")}
+        </Button>
+        <Menu
+          anchorEl={addAnchor}
+          open={Boolean(addAnchor)}
+          onClose={() => setAddAnchor(null)}
+        >
+          {families().flatMap((f) => {
+            const familySpecs = providers.filter((spec) => spec.family === f.key);
+            if (!familySpecs.length) return [];
+            return [
+              <ListSubheader key={`family-${f.key}`}>{f.label}</ListSubheader>,
+              ...familySpecs.map((spec) => (
+                <MenuItem
+                  key={spec.provider}
+                  onClick={() => {
+                    setModal({ open: true, connection: null, spec });
+                    setAddAnchor(null);
+                  }}
+                >
+                  {spec.label}
+                  {spec.review_required && (
+                    <Chip label={t("connections.page.appReview")} size="small" sx={{ ml: 1 }} />
+                  )}
+                </MenuItem>
+              )),
+            ];
+          })}
+        </Menu>
+      </PagePrimaryAction>
       <Typography variant="body2" sx={{ color: "text.secondary", mb: 1.5 }}>
         {t("connections.page.intro")}
       </Typography>

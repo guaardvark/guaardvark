@@ -56,6 +56,7 @@ import {
 
 import { useNavigate } from "react-router-dom";
 import PageLayout from "../components/layout/PageLayout";
+import { PagePrimaryAction } from "../components/layout/PageStatus";
 import ClosedNotesDrawer from "../components/notes/ClosedNotesDrawer";
 import DashboardCardWrapper from "../components/dashboard/DashboardCardWrapper";
 import TextInputDialog from "../components/common/TextInputDialog";
@@ -1135,13 +1136,6 @@ const StickyNotesPage = () => {
             </IconButton>
           </Tooltip>
 
-          {/* Add note */}
-          <Tooltip title={t("notes.toolbar.addNoteTooltip")}>
-            <IconButton aria-label={t("notes.toolbar.addNote")} onClick={handleAddNote} size="small" sx={{ ml: 1 }}>
-              <Add fontSize="small" />
-            </IconButton>
-          </Tooltip>
-
           <Tooltip title={t("notes.toolbar.closedNotes")}>
             <IconButton
               aria-label={t("notes.toolbar.closedNotes")}
@@ -1196,6 +1190,13 @@ const StickyNotesPage = () => {
         </>
       }
     >
+      <PagePrimaryAction>
+        <Tooltip title={t("notes.toolbar.addNoteTooltip")}>
+          <IconButton aria-label={t("notes.toolbar.addNote")} onClick={handleAddNote} size="small" color="primary">
+            <Add fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      </PagePrimaryAction>
       <Box
         sx={{
           flex: 1,
