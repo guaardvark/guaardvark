@@ -1065,6 +1065,12 @@ class SubmitImprovementTool(BaseTool):
             return planned
         if not description:
             return ToolResult(success=False, error="description is required")
+        from backend.utils.backend_http import is_mcp_transport, run_tool_in_backend
+        if is_mcp_transport(self):
+            # An outside agent's request (Settings -> Outside agents): the engine,
+            # its lock and its queue live in the backend.
+            return run_tool_in_backend(self.name, {k: kwargs[k] for k in ("description", "target_files", "priority")
+                                                   if kwargs.get(k) not in (None, "", [])})
         try:
             from backend.services.self_improvement_service import get_self_improvement_service
             svc = get_self_improvement_service()

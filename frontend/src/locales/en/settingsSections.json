@@ -68,6 +68,26 @@
       "nothing_to_forget": "This install was never counted"
     }
   },
+  "outsideAgents": {
+    "label": "Outside agents",
+    "help": "Coding agents you connect over MCP (Claude Code, Codex, Cursor and others) get the everyday tools: pictures, video, music, your documents, search. These three go further, so each is off until you turn it on.",
+    "chat": {
+      "chip": "Chat with Guaardvark",
+      "tooltip": "On: a connected agent can talk to Guaardvark's own chat, which answers with your documents, memory and tools. Each conversation is saved in your chat history. Tools that need your approval are declined."
+    },
+    "self_improvement": {
+      "chip": "Start self-improvement fixes",
+      "tooltip": "On: a connected agent can ask the self-improvement engine to investigate and fix something in Guaardvark's code. The fix is staged for your review, as one you ask for yourself is."
+    },
+    "agent_tasks": {
+      "chip": "Run agent screen tasks",
+      "tooltip": "On: a connected agent can give the screen agent a task to carry out with the mouse and keyboard on the agent display."
+    },
+    "reconnect": "An agent that is already connected sees a change the next time it connects.",
+    "notSaved": "The outside agents setting was not saved",
+    "savedOn": "Turned on. Agents see it the next time they connect.",
+    "savedOff": "Turned off. Agents lose it the next time they connect."
+  },
   "tips": {
     "label": "Tips",
     "help": "A short “Did you know” card at the bottom left, at most one per visit, about something the interface can do. Saved in this browser.",

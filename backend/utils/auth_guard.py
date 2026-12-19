@@ -534,6 +534,8 @@ MUTATION_PROTECTED_PREFIXES = (
     '/api/settings/network_access',
     '/api/settings/web_access',
     '/api/settings/model_code_network',
+    # What outside agents may do on this machine is the person's to switch.
+    '/api/settings/outside_agents',
     # Turning Commercial-safe models off lets non-commercial weights install and run.
     '/api/settings/commercial_safe_models',
     # Switching the inbound guard off, or approving a change it held, lets code in.

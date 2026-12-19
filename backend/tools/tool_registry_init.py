@@ -848,6 +848,22 @@ def register_schedule_tools() -> List[str]:
     return registered
 
 
+def register_outside_agent_tools() -> List[str]:
+    """Register the tools only an outside agent is offered (Settings -> Outside agents)."""
+    global _tool_categories
+    registered = []
+    try:
+        from backend.tools.outside_agent_tools import AskGuaardvarkTool
+
+        tool = AskGuaardvarkTool()
+        register_tool(tool)
+        registered.append(tool.name)
+        _tool_categories[tool.name] = "outside_agents"
+    except Exception as e:
+        logger.error(f"Failed to register outside agent tools: {e}")
+    return registered
+
+
 def register_outreach_tools() -> List[str]:
     """Register social outreach tools (chat-callable wrappers around the
     /api/social-outreach/* endpoints)."""
@@ -1025,6 +1041,7 @@ def initialize_all_tools() -> ToolRegistry:
     _registered_tools.extend(register_schedule_tools())
     _registered_tools.extend(register_connection_tools())
     _registered_tools.extend(register_workstation_tools())
+    _registered_tools.extend(register_outside_agent_tools())
 
     # Get the registry for status reporting
     registry = get_tool_registry()

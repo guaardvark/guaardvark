@@ -620,6 +620,39 @@ def forget_install_counter_route():
     return success_response(install_counter.forget())
 
 
+def _outside_agents_payload() -> dict:
+    from backend.mcp import config as mcp_config
+
+    return {"switches": mcp_config.outside_agents(),
+            "tools": {switch: list(tools) for switch, tools in mcp_config.OUTSIDE_AGENT_SWITCHES.items()}}
+
+
+@settings_bp.route("/outside_agents", methods=["GET"])
+def get_outside_agents_route():
+    """What outside agents (MCP clients) may do beyond the default tools: the
+    three switches, all off on a new install, and the tools each one offers
+    (backend/mcp/config.py OUTSIDE_AGENT_SWITCHES)."""
+    return success_response(_outside_agents_payload())
+
+
+@settings_bp.route("/outside_agents", methods=["POST"])
+def set_outside_agents_route():
+    """Turn switches on or off. Body: any of {"chat", "self_improvement",
+    "agent_tasks"}, each true or false. Kept in data/config/mcp.json; an MCP
+    client sees the change when its server next starts. Protected: this machine
+    or the key (auth_guard.MUTATION_PROTECTED_PREFIXES)."""
+    from backend.mcp import config as mcp_config
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not data:
+        return error_response("Send chat, self_improvement or agent_tasks, each true or false.", status_code=400)
+    try:
+        mcp_config.set_outside_agents(data)
+    except ValueError as e:
+        return error_response(str(e), status_code=400)
+    return success_response(_outside_agents_payload())
+
+
 @settings_bp.route("/llm_debug", methods=["GET"])
 def get_llm_debug():
     enabled = False

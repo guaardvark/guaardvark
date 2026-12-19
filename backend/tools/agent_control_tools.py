@@ -112,6 +112,33 @@ class AgentModeStopTool(BaseTool):
             return ToolResult(success=False, error=str(e))
 
 
+def _start_in_backend(tool_name: str, task: str) -> ToolResult:
+    """Start a screen task for an outside agent (Settings -> Outside agents) as
+    a job in the backend, where the agent display and the screen agent are. A
+    task runs for minutes, longer than an MCP call waits, so the answer is the
+    job id get_generation_status reads."""
+    from backend.utils.backend_http import CALLER_TRANSPORT_FIELD, BackendError, request_json
+
+    try:
+        body = request_json(
+            "POST", "/api/tools/execute",
+            payload={"tool_name": tool_name, "parameters": {"task": task}, "as_job": True,
+                     "title": f"Agent task: {task[:80]}", CALLER_TRANSPORT_FIELD: "mcp"},
+        ).body or {}
+    except BackendError as e:
+        return ToolResult(success=False, error=str(e), metadata={"backend_error": e.kind})
+    job = body.get("data") if isinstance(body.get("data"), dict) else {}
+    job_id = job.get("job_id")
+    if not job_id:
+        return ToolResult(success=False, error="The backend did not start the task.")
+    return ToolResult(
+        success=True,
+        output=(f"Agent task started as job {job_id}. It works on the agent display with the mouse and "
+                f"keyboard; follow it with get_generation_status(batch_id=\"{job_id}\")."),
+        metadata={"job_id": job_id, "status_tool": "get_generation_status"},
+    )
+
+
 class AgentTaskExecuteTool(BaseTool):
     name = "agent_task_execute"
     extra_arguments = ("args", "param_name")
@@ -141,6 +168,10 @@ class AgentTaskExecuteTool(BaseTool):
                     break
         if not task:
             return ToolResult(success=False, error="Task description is required")
+
+        from backend.utils.backend_http import is_mcp_transport
+        if is_mcp_transport(self):
+            return _start_in_backend(self.name, task)
 
         try:
             _ensure_agent_display()

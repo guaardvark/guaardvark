@@ -46,6 +46,7 @@ import LanguageSetting from "../components/settings/LanguageSetting";
 import JobOrderSetting from "../components/settings/JobOrderSetting";
 import CommercialSafeSetting from "../components/settings/CommercialSafeSetting";
 import InstallCounterSetting from "../components/settings/InstallCounterSetting";
+import OutsideAgentsSetting from "../components/settings/OutsideAgentsSetting";
 import UpdatesPanel from "../components/settings/UpdatesPanel";
 import NetworkAccessSection from "../components/settings/NetworkAccessSection";
 import RemoteAccessSection from "../components/settings/RemoteAccessSection";
@@ -3725,6 +3726,7 @@ const SettingsPage = () => {
           )}
         </Line>
       </Cluster>
+      <OutsideAgentsSetting showMessage={showMessage} />
       <Cluster
         label={t("settings.agentsPanel.socialAccounts")}
         help={t("settings.agentsPanel.socialAccountsHelp")}

@@ -56,6 +56,18 @@ DEFAULT_ALLOW_TOOLS: List[str] = ["update_memory", "delete_memory"]
 # is off by default; they are chat's until offering them to clients is decided.
 DEFAULT_DENY_TOOLS: List[str] = ["inpaint_image", "search_context", "read_context"]
 
+# What a person can switch on for outside agents in Settings (Outside agents),
+# each off until they do: the switch, then the tools it offers MCP clients.
+# The switches are ``server.outside_agents`` in mcp.json. ask_guaardvark is
+# offered by its own ``offered()``; the other two carry flags the policy hides,
+# so a switch that is on adds them to ``allow``.
+OUTSIDE_AGENT_SWITCHES: Dict[str, Tuple[str, ...]] = {
+    "chat": ("ask_guaardvark",),
+    "self_improvement": ("submit_improvement",),
+    "agent_tasks": ("agent_task_execute",),
+}
+
+
 class Toolset(NamedTuple):
     """A named slice of the exposed tools, for a client that wants one focused server."""
     summary: str
@@ -72,13 +84,13 @@ TOOLSETS: Dict[str, Toolset] = {
         ("generate_image", "edit_image", "outpaint_image", "remove_background",
          "generate_3d_model", "generate_animation", "generate_video", "generate_music_video", "analyze_video_style",
          "start_film_crew", "generate_music", "generate_speech", "get_generation_status",
-         "cancel_generation", "schedule_job", "scheduled_jobs"),
+         "cancel_generation", "schedule_job"),
     ),
     "knowledge": Toolset(
         "the user's indexed documents, Guaardvark's records and memory",
         ("search_knowledge_base", "list_documents", "get_document_outline", "read_document_section",
          "summarize_corpus", "index_document", "process_file", "find_records",
-         "save_memory", "search_memory", "update_memory", "delete_memory"),
+         "save_memory", "search_memory", "update_memory", "delete_memory", "ask_guaardvark"),
     ),
     "research": Toolset(
         "web search, page fetching and reading long sources part by part",
@@ -100,13 +112,13 @@ TOOLSETS: Dict[str, Toolset] = {
     "ops": Toolset(
         "GPU state, logs, render status and cancel, scheduled jobs, swarms and self-improvement status",
         ("inspect_gpu", "read_logs", "get_generation_status", "cancel_generation", "schedule_job",
-         "scheduled_jobs", "swarm_status", "self_improvement_status"),
+         "scheduled_jobs", "swarm_status", "self_improvement_status", "submit_improvement"),
     ),
     "desktop": Toolset(
         "the media player and, where mcp.json allows them, desktop and app control",
         ("media_play", "media_control", "media_volume", "media_status", "gui_screenshot",
          "gui_click", "gui_type", "gui_hotkey", "gui_locate_image", "app_launch", "app_focus",
-         "app_list"),
+         "app_list", "agent_task_execute"),
     ),
 }
 ALL_TOOLSET = "all"
@@ -412,6 +424,9 @@ def _apply_file(cfg: MCPConfig, raw: Any) -> None:
                 setattr(cfg.tools, key, flag)
     if "toolset" in tools:
         _set_toolset(cfg, tools["toolset"], "server.tools.toolset in data/config/mcp.json")
+    for switch, on in _outside_agents_of(raw).items():
+        if on:
+            cfg.tools.allow = list(dict.fromkeys([*cfg.tools.allow, *OUTSIDE_AGENT_SWITCHES[switch]]))
 
     resources = _table(server, "resources", "server.resources")
     for key in ("outputs_enabled", "outputs_root_files", "image_batches_enabled"):
@@ -444,6 +459,77 @@ def _apply_file(cfg: MCPConfig, raw: Any) -> None:
                            "keeping the default", limit)
 
 
+def _file_path() -> Path | None:
+    """The mcp.json this process reads: ``GUAARDVARK_MCP_CONFIG`` when set
+    (None for "none" or empty), else ``data/config/mcp.json``."""
+    env_config = os.environ.get(CONFIG_ENV)
+    if env_config is None:
+        return _config_path()
+    if env_config.strip().lower() in ("", "none"):
+        return None
+    return Path(env_config).expanduser()
+
+
+def _outside_agents_of(raw: Any) -> Dict[str, bool]:
+    """The Outside agents switches a parsed mcp.json sets; a switch is on only when it is true."""
+    server = raw.get("server") if isinstance(raw, dict) else None
+    table = server.get("outside_agents") if isinstance(server, dict) else None
+    table = table if isinstance(table, dict) else {}
+    return {switch: table.get(switch) is True for switch in OUTSIDE_AGENT_SWITCHES}
+
+
+def outside_agents() -> Dict[str, bool]:
+    """Which Outside agents switches are on, read from mcp.json now. All off
+    when there is no file or it cannot be read."""
+    path = _file_path()
+    if path is None or not path.exists():
+        return {switch: False for switch in OUTSIDE_AGENT_SWITCHES}
+    try:
+        with path.open("r") as fh:
+            return _outside_agents_of(json.load(fh))
+    except (json.JSONDecodeError, OSError) as exc:
+        logger.warning("Could not read the outside agents switches from %s (%s); all off", path, exc)
+        return {switch: False for switch in OUTSIDE_AGENT_SWITCHES}
+
+
+def set_outside_agents(changes: Dict[str, bool]) -> Dict[str, bool]:
+    """Turn Outside agents switches on or off in mcp.json and return them all.
+    Everything else in the file is kept. Raises ValueError for an unknown
+    switch, a value that is not true or false, or a file that cannot be
+    changed safely (unreadable, or switched off with GUAARDVARK_MCP_CONFIG)."""
+    for switch, value in changes.items():
+        if switch not in OUTSIDE_AGENT_SWITCHES:
+            raise ValueError(f"Unknown switch {switch!r}: one of {', '.join(OUTSIDE_AGENT_SWITCHES)}.")
+        if not isinstance(value, bool):
+            raise ValueError(f"{switch} is true or false.")
+    path = _file_path()
+    if path is None:
+        raise ValueError(f"{CONFIG_ENV} switches the MCP config file off, so there is nowhere to keep this.")
+    raw: Any = {}
+    if path.exists():
+        try:
+            with path.open("r") as fh:
+                raw = json.load(fh)
+        except (json.JSONDecodeError, OSError) as exc:
+            raise ValueError(f"{path} could not be read ({exc}); fix or remove it first.") from exc
+        if not isinstance(raw, dict):
+            raise ValueError(f"{path} is not a JSON object; fix or remove it first.")
+    server = raw.get("server")
+    if not isinstance(server, dict):
+        server = raw["server"] = {}
+    table = server.get("outside_agents")
+    if not isinstance(table, dict):
+        table = server["outside_agents"] = {}
+    table.update(changes)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    staged = path.with_name(path.name + ".tmp")
+    with staged.open("w") as fh:
+        json.dump(raw, fh, indent=2)
+        fh.write("\n")
+    os.replace(staged, path)
+    return _outside_agents_of(raw)
+
+
 def load_config(toolset: str | None = None) -> MCPConfig:
     """
     Load MCP config. Precedence (lowest → highest):
@@ -456,18 +542,12 @@ def load_config(toolset: str | None = None) -> MCPConfig:
     Missing keys are fine; we fill with defaults.
     """
     cfg = MCPConfig()
-    env_config = os.environ.get(CONFIG_ENV)
-    if env_config is None:
-        path: Path | None = _config_path()
-    elif env_config.strip().lower() in ("", "none"):
-        path = None
-    else:
-        path = Path(env_config).expanduser()
-        if not path.exists():
-            # A file named on purpose usually tightens the defaults; say so
-            # when it is not there instead of serving the defaults quietly.
-            logger.warning("%s names %s, which does not exist; using the built-in defaults",
-                           CONFIG_ENV, path)
+    path = _file_path()
+    if path is not None and os.environ.get(CONFIG_ENV) is not None and not path.exists():
+        # A file named on purpose usually tightens the defaults; say so
+        # when it is not there instead of serving the defaults quietly.
+        logger.warning("%s names %s, which does not exist; using the built-in defaults",
+                       CONFIG_ENV, path)
 
     if path is not None and path.exists():
         # A broken config file must not stop the server: whatever cannot be

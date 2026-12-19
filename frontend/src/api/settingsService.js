@@ -1135,6 +1135,30 @@ export const setInstallCounter = async (enabled) => {
   }
 };
 
+export const getOutsideAgents = async () => {
+  try {
+    const response = await fetch(`${BASE_URL}/settings/outside_agents`);
+    return await handleResponse(response);
+  } catch (err) {
+    console.error("settingsService: Error getting the outside agents switches:", err.message);
+    return { error: err.message };
+  }
+};
+
+export const setOutsideAgents = async (changes) => {
+  try {
+    const response = await fetch(`${BASE_URL}/settings/outside_agents`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(changes),
+    });
+    return await handleResponse(response);
+  } catch (err) {
+    console.error("settingsService: Error setting the outside agents switches:", err.message);
+    return { error: err.message };
+  }
+};
+
 export const forgetInstallCounter = async () => {
   try {
     const response = await fetch(`${BASE_URL}/settings/install_counter/forget`, { method: "POST" });
