@@ -49,7 +49,12 @@ vi.mock("axios", () => ({
     }),
   },
 }));
-vi.mock("../../common/SnackbarProvider", () => ({ useSnackbar: () => ({ showMessage: () => {} }) }));
+// One snackbar for the whole run, as the real provider's showMessage is stable;
+// a new one each render would refetch the listing on every render.
+vi.mock("../../common/SnackbarProvider", () => {
+  const snackbar = { showMessage: () => {} };
+  return { useSnackbar: () => snackbar };
+});
 vi.mock("../DesktopCards", () => ({
   ThumbFileBody: () => null,
   ThumbFolderBody: () => null,

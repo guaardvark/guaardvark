@@ -87,7 +87,9 @@ describe("matchScore", () => {
 });
 
 describe("searchFiles", () => {
-  beforeEach(() => axios.get.mockReset());
+  beforeEach(() => {
+    axios.get.mockReset();
+  });
 
   it("searches every folder for files that are not media and opens their folder on the Files page (path fallback when folder_path is missing)", async () => {
     axios.get.mockResolvedValue({
@@ -143,7 +145,9 @@ describe("searchFiles", () => {
 });
 
 describe("searchMemories", () => {
-  beforeEach(() => axios.get.mockReset());
+  beforeEach(() => {
+    axios.get.mockReset();
+  });
 
   it("asks for active memories, shows a lesson's title rather than its JSON and opens Agent Memory searched for the query", async () => {
     axios.get.mockResolvedValue({

@@ -22,7 +22,12 @@ vi.mock("axios", () => ({
     }),
   },
 }));
-vi.mock("../../common/SnackbarProvider", () => ({ useSnackbar: () => ({ showMessage: () => {} }) }));
+// One snackbar for the whole run, as the real provider's showMessage is stable;
+// a new one each render would refetch the listing on every render.
+vi.mock("../../common/SnackbarProvider", () => {
+  const snackbar = { showMessage: () => {} };
+  return { useSnackbar: () => snackbar };
+});
 vi.mock("../DesktopCards", () => ({
   ThumbFileBody: () => null,
   ThumbFolderBody: () => null,
@@ -35,7 +40,9 @@ const folder = { id: 1, name: "Root", path: "/Root" };
 const browseCalls = () => axios.get.mock.calls.map(([url]) => new URLSearchParams(url.split("?")[1]));
 
 describe("FolderContents search", () => {
-  beforeEach(() => axios.get.mockClear());
+  beforeEach(() => {
+    axios.get.mockClear();
+  });
 
   it("searches the folder and the folders inside it, and clearing brings the listing back", async () => {
     render(<FolderContents folder={folder} currentPath="/Root" viewMode="list" />);

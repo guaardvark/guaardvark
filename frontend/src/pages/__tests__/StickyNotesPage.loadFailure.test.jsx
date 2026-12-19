@@ -11,6 +11,12 @@ vi.mock("../../components/layout/PageLayout", () => ({
     </div>
   ),
 }));
+// The real header slot comes from PageLayout, mocked above; show the header button in place.
+vi.mock("../../components/layout/PageStatus", () => ({
+  default: () => null,
+  PagePrimaryAction: ({ children }) => <div>{children}</div>,
+  StatusChip: () => null,
+}));
 vi.mock("../../components/notes/ClosedNotesDrawer", () => ({ default: () => null }));
 vi.mock("../../contexts/LayoutContext", () => {
   const layout = {
