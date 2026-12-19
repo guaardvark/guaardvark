@@ -87,8 +87,6 @@
     "windowStart": "El turno de noche empieza a las",
     "windowEnd": "El turno de noche termina a las",
     "rule": "empieza tras {{minutes}} min sin nadie en la máquina, una tarea a la vez",
-    "count_one": "{{count}} tarea",
-    "count_other": "{{count}} tareas",
     "pauseChip": "En pausa",
     "pauseHelp": "Mientras está en pausa, el turno de noche no inicia nada. Las tareas fijadas para una hora se ejecutan igualmente.",
     "state": {
@@ -100,13 +98,6 @@
     "holdReason": "Aún no empieza: {{reason}}.",
     "noDesktopIdle": "Aquí no se puede saber cuánto tiempo lleva inactivo el escritorio, así que solo la actividad en Guaardvark cuenta como que hay alguien en la máquina.",
     "loadFailed": "No se pudo leer la programación: {{error}}",
-    "empty": "No hay nada programado. Usa Programar una tarea aquí, Añadir al turno de noche en la página de una función, o /schedule en el chat.",
-    "col": {
-      "name": "Tarea",
-      "kind": "Tipo",
-      "when": "Cuándo",
-      "created": "Creada"
-    },
     "kind": {
       "images": "Imágenes",
       "video": "Video",
@@ -134,11 +125,7 @@
     "dragLabel": "Mover {{name}}. Las flechas arriba y abajo cambian su posición.",
     "runNow": "Ejecutar ahora",
     "runNowNamed": "Ejecutar {{name}} ahora",
-    "changeWhen": "Cambiar cuándo",
-    "changeWhenNamed": "Cambiar cuándo se ejecuta {{name}}",
-    "editNamed": "Editar {{name}}",
     "remove": "Quitar",
-    "removeNamed": "Quitar {{name}}",
     "removeTitle": "¿Quitar esta tarea programada?",
     "removeDescription": "{{name}} no se ejecutará.",
     "removeKeeps": "Los archivos que ya crearon otras tareas se quedan donde están.",
@@ -151,8 +138,8 @@
     "atField": "Fecha y hora",
     "atPast": "Elige una hora que aún no haya pasado.",
     "atConfirm": "Programar",
-    "added": "Añadida al turno de noche. Está en la página Tareas, en Programadas.",
-    "addedAt": "Programada para {{time}}. Está en la página Tareas, en Programadas.",
+    "added": "Añadido al turno nocturno. Está en la página de Tareas.",
+    "addedAt": "Programado para {{time}}. Está en la página de Tareas.",
     "addFailed": "No se pudo programar la tarea: {{error}}",
     "notForFiles": "La programación admite prompts escritos. Subir un CSV o un plano empieza ahora.",
     "summary": "Desde {{since}}: {{done}} hechas",
@@ -162,25 +149,15 @@
     "footer_one": "{{count}} programada",
     "footer_other": "{{count}} programadas",
     "footerHelp": "Tareas que esperan al turno de noche o a una hora fijada. Abre la página Tareas.",
-    "cardTitle": "Programadas",
     "whenLabel": "Cuándo",
     "whenNow": "Ahora",
-    "scheduleJob": "Programar una tarea",
-    "scheduleJobHelp": "Elige una función, descríbela y di cuándo debe ejecutarse.",
-    "pauseJob": "Pausar: la mantiene en la lista sin hora. Cambiar cuándo o Ejecutar ahora la reanuda.",
-    "pauseJobNamed": "Pausar {{name}}",
-    "placeInLine": "Turno de noche, n.º {{place}}"
+    "placeInLine": "Turno de noche, n.º {{place}}",
+    "runningChip": "Turno nocturno activo",
+    "holdHelp": "Guardado sin hora. Se queda en la lista hasta que lo ejecutes o le asignes una."
   },
   "schedule": {
-    "title": "Programar una tarea",
-    "intro": "Elige qué crear y descríbelo. Se guarda aquí y se crea más tarde: en el turno de noche o a la hora que fijes.",
     "feature": "Qué crear",
     "prompt": "Descríbelo",
-    "count": "Cuántos",
-    "countHelp": "Cada uno se guarda como una tarea propia.",
-    "defaults": "Se ejecuta con los valores predeterminados actuales de esa función. Para el modelo, el tamaño y otros ajustes, prográmalo desde su página:",
-    "openPage": "abrir {{page}}",
-    "onPages": "Se programan desde sus propias páginas:",
     "loadFailed": "No se pudo leer la lista de funciones: {{error}}"
   },
   "jobEditor": {
@@ -196,12 +173,11 @@
     "seed": "Semilla",
     "randomSeed": "Aleatoria",
     "negative": "Prompt negativo",
-    "runAgainWhen": "Ejecutar de nuevo",
-    "runAgainHelp": "Guarda una tarea nueva con estos ajustes. Esta se queda en la lista tal como se ejecutó.",
-    "runAgainNow": "Ejecutar de nuevo ahora",
-    "scheduleAgain": "Programar de nuevo",
+    "runAgainWhen": "Ejecutar como una nueva Tarea",
+    "runAgainHelp": "Guarda una nueva Tarea con estos ajustes. Esta se queda en la lista como se ejecutó, con su archivo.",
     "needsPrompt": "La tarea necesita un prompt.",
-    "needsName": "La tarea necesita un nombre."
+    "needsName": "La tarea necesita un nombre.",
+    "asNew": "+ Nueva"
   },
   "videoJob": {
     "role": {
@@ -286,23 +262,78 @@
       "failedSub": "Abre una para ver por qué y vuelve a ejecutarla."
     },
     "filter": {
-      "history": "Historial",
+      "all": "Todas las Tareas",
       "scheduled": "Programadas",
       "active": "En ejecución",
-      "completed": "Completadas",
+      "completed": "Terminadas",
       "failed": "Fallidas o canceladas"
     },
     "allKinds": "Todos los tipos",
-    "layouts": {
-      "queue": "Cola junto a las tareas",
-      "wide": "Programadas arriba"
+    "showMore": "Mostrar más ({{count}})",
+    "partFailed": "Algunas Tareas no pudieron listarse: {{error}}"
+  },
+  "newJob": {
+    "namePlaceholder": "Nueva Tarea, nombrada desde el prompt",
+    "nameHelp": "Si se deja vacío, se nombra a partir del prompt.",
+    "count": "¿Cuántas?",
+    "countHelp": "Cada una se guarda como su propia Tarea.",
+    "start": "Iniciar",
+    "save": "Guardar",
+    "onPages": "Estas necesitan su propia página:",
+    "project": {
+      "heading": "Para un proyecto, cliente o sitio web",
+      "text": "Texto",
+      "code": "Archivo de Código",
+      "csv": "Páginas web (archivo CSV)"
     }
   },
-  "card": {
-    "runNow": "Ejecutar ahora",
-    "at": "Se ejecuta {{time}}",
-    "held": "En espera",
-    "startedAt": "Iniciada {{time}}",
-    "created": "Añadida {{time}}"
+  "fields": {
+    "fromPrompt": "Creado desde el prompt",
+    "onePerLine": "Uno por línea",
+    "needed": "{{field}} es necesario.",
+    "notNumber": "{{field}} debe ser un número.",
+    "notJson": "{{field}} no es un JSON válido.",
+    "atLeast": "{{field}} debe ser {{min}} o más.",
+    "atMost": "{{field}} debe ser {{max}} o menos."
+  },
+  "settings": {
+    "adjust": "Editar y ejecutar de nuevo",
+    "openPage": "Abrir su página",
+    "loadFailed": "No se pudieron leer los ajustes: {{error}}",
+    "none": "Este trabajo no tiene ajustes."
+  },
+  "row": {
+    "stop": "Detener",
+    "stopNamed": "Detener {{name}}",
+    "moreNamed": "Más de {{name}}",
+    "settings": "Ver ajustes",
+    "again": "Ver ajustes, + Nuevo",
+    "hold": "Poner en espera",
+    "stopTitle": "¿Detener este trabajo?",
+    "stopDescription": "{{name}} se detendrá ahora. Lo que está creando en este momento se perderá.",
+    "stopKeeps": "archivos ya escritos"
+  },
+  "rowStatus": {
+    "queued": "En cola",
+    "running": "Ejecutando",
+    "paused": "Pausado",
+    "completed": "Finalizado",
+    "failed": "Error",
+    "cancelled": "Cancelado"
+  },
+  "kinds": {
+    "audio": "Voz o sonido",
+    "render": "Renderizado",
+    "videoAnalysis": "Análisis de estilo de video",
+    "selfImprovement": "Auto-mejora",
+    "experiment": "Experimento",
+    "publish": "Publicación",
+    "csv": "Tabla CSV",
+    "file": "Archivo escrito",
+    "code": "Archivo de Código",
+    "speech": "Narración",
+    "research": "Investigación web",
+    "agentTask": "Tarea de Pantalla del agente",
+    "animation": "Animación"
   }
 }

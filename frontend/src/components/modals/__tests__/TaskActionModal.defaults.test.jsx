@@ -33,7 +33,7 @@ describe("TaskActionModal defaults for a new task", () => {
     expect(screen.getByLabelText(/Target Website/)).toHaveValue("https://example.com");
 
     fireEvent.change(screen.getByLabelText(/Job name/), { target: { name: "name", value: "Site copy" } });
-    fireEvent.click(screen.getByRole("button", { name: /Create/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     const [id, payload] = onSave.mock.calls[0];

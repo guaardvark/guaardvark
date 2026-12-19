@@ -87,8 +87,6 @@
     "windowStart": "Il turno di notte inizia alle",
     "windowEnd": "Il turno di notte finisce alle",
     "rule": "parte dopo {{minutes}} min senza nessuno alla macchina, un lavoro alla volta",
-    "count_one": "{{count}} lavoro",
-    "count_other": "{{count}} lavori",
     "pauseChip": "In pausa",
     "pauseHelp": "In pausa, il turno di notte non avvia nulla. I lavori impostati a un orario vengono comunque eseguiti.",
     "state": {
@@ -100,13 +98,6 @@
     "holdReason": "Non parte ancora: {{reason}}.",
     "noDesktopIdle": "Il tempo di inattività del desktop non è disponibile qui, quindi solo l'attività in Guaardvark indica che c'è qualcuno alla macchina.",
     "loadFailed": "Impossibile leggere la pianificazione: {{error}}",
-    "empty": "Nulla di pianificato. Usa Pianifica un lavoro qui, Aggiungi al turno di notte nella pagina di una funzione, oppure /schedule in chat.",
-    "col": {
-      "name": "Lavoro",
-      "kind": "Tipo",
-      "when": "Quando",
-      "created": "Creato"
-    },
     "kind": {
       "images": "Immagini",
       "video": "Video",
@@ -134,11 +125,7 @@
     "dragLabel": "Sposta {{name}}. Le frecce su e giù ne cambiano la posizione.",
     "runNow": "Esegui ora",
     "runNowNamed": "Esegui {{name}} ora",
-    "changeWhen": "Cambia quando",
-    "changeWhenNamed": "Cambia quando viene eseguito {{name}}",
-    "editNamed": "Modifica {{name}}",
     "remove": "Rimuovi",
-    "removeNamed": "Rimuovi {{name}}",
     "removeTitle": "Rimuovere questo lavoro pianificato?",
     "removeDescription": "{{name}} non verrà eseguito.",
     "removeKeeps": "I file già creati da altri lavori restano dove sono.",
@@ -151,8 +138,8 @@
     "atField": "Data e ora",
     "atPast": "Scegli un orario che non sia già passato.",
     "atConfirm": "Pianifica",
-    "added": "Aggiunto al turno di notte. Si trova nella pagina Lavori, sotto Pianificati.",
-    "addedAt": "Pianificato per il {{time}}. Si trova nella pagina Lavori, sotto Pianificati.",
+    "added": "Aggiunto al turno di notte. Si trova nella pagina Lavori.",
+    "addedAt": "Pianificato per {{time}}. Si trova nella pagina Lavori.",
     "addFailed": "Impossibile pianificare il lavoro: {{error}}",
     "notForFiles": "La pianificazione accetta prompt scritti. Un caricamento CSV o blueprint parte subito.",
     "summary": "Da {{since}}: {{done}} completati",
@@ -162,25 +149,15 @@
     "footer_one": "{{count}} pianificato",
     "footer_other": "{{count}} pianificati",
     "footerHelp": "Lavori in attesa del turno di notte o di un orario impostato. Apre la pagina Lavori.",
-    "cardTitle": "Pianificati",
     "whenLabel": "Quando",
     "whenNow": "Ora",
-    "scheduleJob": "Pianifica un lavoro",
-    "scheduleJobHelp": "Scegli una funzione, descrivila e indica quando deve essere eseguita.",
-    "pauseJob": "Pausa: lo tiene nell'elenco senza orario. Cambia quando o Esegui ora lo fanno ripartire.",
-    "pauseJobNamed": "Metti in pausa {{name}}",
-    "placeInLine": "Turno di notte, #{{place}}"
+    "placeInLine": "Turno di notte, #{{place}}",
+    "runningChip": "Turno di notte attivo",
+    "holdHelp": "Salvato senza un orario. Rimane nella lista finché non lo esegui o gli ne assegni uno."
   },
   "schedule": {
-    "title": "Pianifica un lavoro",
-    "intro": "Scegli cosa creare e descrivilo. Viene salvato qui e creato più tardi: nel turno di notte o all'orario che imposti.",
     "feature": "Cosa creare",
     "prompt": "Descrivilo",
-    "count": "Quanti",
-    "countHelp": "Ognuno viene salvato come lavoro a sé.",
-    "defaults": "Usa i valori predefiniti attuali di quella funzione. Per modello, dimensione e altre impostazioni, pianificalo dalla sua pagina:",
-    "openPage": "apri {{page}}",
-    "onPages": "Pianificati dalle loro pagine:",
     "loadFailed": "Impossibile leggere l'elenco delle funzioni: {{error}}"
   },
   "jobEditor": {
@@ -196,12 +173,11 @@
     "seed": "Seed",
     "randomSeed": "Casuale",
     "negative": "Prompt negativo",
-    "runAgainWhen": "Esegui di nuovo",
-    "runAgainHelp": "Salva un nuovo lavoro con queste impostazioni. Questo resta nell'elenco così come è stato eseguito.",
-    "runAgainNow": "Esegui di nuovo ora",
-    "scheduleAgain": "Pianifica di nuovo",
+    "runAgainWhen": "Esegui come nuovo lavoro",
+    "runAgainHelp": "Salva un nuovo lavoro con queste impostazioni. Questo rimane nella lista come eseguito, con il suo file.",
     "needsPrompt": "Il lavoro richiede un prompt.",
-    "needsName": "Il lavoro richiede un nome."
+    "needsName": "Il lavoro richiede un nome.",
+    "asNew": "+ Nuovo"
   },
   "videoJob": {
     "role": {
@@ -286,23 +262,78 @@
       "failedSub": "Aprine uno per vedere il motivo ed eseguilo di nuovo."
     },
     "filter": {
-      "history": "Cronologia",
+      "all": "Tutti i lavori",
       "scheduled": "Pianificati",
       "active": "In esecuzione",
-      "completed": "Completati",
+      "completed": "Fatto",
       "failed": "Falliti o annullati"
     },
     "allKinds": "Tutti i tipi",
-    "layouts": {
-      "queue": "Coda accanto ai lavori",
-      "wide": "Pianificati in alto"
+    "showMore": "Mostra altri ({{count}})",
+    "partFailed": "Alcuni lavori non sono stati elencati: {{error}}"
+  },
+  "newJob": {
+    "namePlaceholder": "Nuovo lavoro, nominato dal prompt",
+    "nameHelp": "Se lasciato vuoto, viene nominato in base al prompt.",
+    "count": "Quanti",
+    "countHelp": "Ognuno viene salvato come un lavoro separato.",
+    "start": "Avvia",
+    "save": "Salva",
+    "onPages": "Questi necessitano della propria pagina:",
+    "project": {
+      "heading": "Per un progetto, cliente o sito web",
+      "text": "Testo",
+      "code": "File Codice",
+      "csv": "Pagine del sito web (file CSV)"
     }
   },
-  "card": {
-    "runNow": "Esegui ora",
-    "at": "Esecuzione: {{time}}",
-    "held": "In sospeso",
-    "startedAt": "Avviato {{time}}",
-    "created": "Aggiunto {{time}}"
+  "fields": {
+    "fromPrompt": "Creato dal prompt",
+    "onePerLine": "Uno per riga",
+    "needed": "{{field}} è necessario.",
+    "notNumber": "{{field}} deve essere un numero.",
+    "notJson": "{{field}} non è un JSON valido.",
+    "atLeast": "{{field}} deve essere {{min}} o superiore.",
+    "atMost": "{{field}} deve essere {{max}} o inferiore."
+  },
+  "settings": {
+    "adjust": "Modifica ed esegui di nuovo",
+    "openPage": "Apri la sua pagina",
+    "loadFailed": "Impossibile leggere le Impostazioni: {{error}}",
+    "none": "Questo lavoro non ha impostazioni."
+  },
+  "row": {
+    "stop": "Ferma",
+    "stopNamed": "Ferma {{name}}",
+    "moreNamed": "Altro per {{name}}",
+    "settings": "Vedi Impostazioni",
+    "again": "Vedi Impostazioni, + Nuovo",
+    "hold": "Metti in attesa",
+    "stopTitle": "Fermare questo lavoro?",
+    "stopDescription": "{{name}} si ferma ora. Quello che sta creando in questo momento andrà perso.",
+    "stopKeeps": "file già scritti"
+  },
+  "rowStatus": {
+    "queued": "In coda",
+    "running": "In esecuzione",
+    "paused": "In pausa",
+    "completed": "Fatto",
+    "failed": "Fallito",
+    "cancelled": "Annullato"
+  },
+  "kinds": {
+    "audio": "Voce o suono",
+    "render": "Render",
+    "videoAnalysis": "Analisi stile video",
+    "selfImprovement": "Auto-miglioramento",
+    "experiment": "Esperimento",
+    "publish": "Pubblicazione",
+    "csv": "Tabella CSV",
+    "file": "File scritto",
+    "code": "File Codice",
+    "speech": "Narrazione",
+    "research": "Ricerca web",
+    "agentTask": "Compito Schermata Agente",
+    "animation": "Animazione"
   }
 }

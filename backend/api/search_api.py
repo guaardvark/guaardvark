@@ -1,91 +1,65 @@
-# backend/api/search_api.py   Version 1.1 (Enhanced debug logging + null source handling)
-
 import logging
-import os
 
-from flask import Blueprint, current_app, jsonify, request
-from llama_index.core import (StorageContext, VectorStoreIndex,
-                              load_index_from_storage)
-from llama_index.core.query_engine import RetrieverQueryEngine
+from flask import Blueprint, jsonify, request
 
-from backend.config import STORAGE_DIR
 from backend.models import Document, db
 from backend.services.metadata_service import (get_docs_by_project,
                                                get_docs_by_tag)
 
-# Use centralized query engine utilities
-from backend.utils.query_engine_wrapper import get_query_engine
-
 search_bp = Blueprint("search", __name__, url_prefix="/api/search")
 logger = logging.getLogger("backend.api.search_api")
 
-# Configuration - use the imported STORAGE_DIR from config
-# STORAGE_DIR is imported from backend.config (removed hardcoded override)
+_ANSWER_PASSAGES = 3
+_PASSAGE_CHARS = 600
 
-# Removed duplicate get_query_engine function - using centralized wrapper instead
+
+def _passage(chunk: dict) -> str:
+    meta = chunk.get("metadata") or {}
+    text = str(meta.get("original_text") or chunk.get("text") or "").strip()
+    return text[:_PASSAGE_CHARS] + ("…" if len(text) > _PASSAGE_CHARS else "")
+
 
 @search_bp.route("/semantic", methods=["POST"])
 def search_semantic():
-    data = request.get_json()
-    query = data.get("query")
+    """The passages of the knowledge index that best match a query.
+
+    Uses the retrieval chat uses (indexing_service.search_with_llamaindex).
+    Body: query, optional limit (1 to 20, default 5) and project_id. Returns
+    ``answer``, the best passages as text, and ``sources``: each source's
+    metadata with ``content``, ``filename`` and ``score``.
+    """
+    data = request.get_json(silent=True) or {}
+    query = (data.get("query") or "").strip()
     if not query:
         return jsonify({"error": "Query is required"}), 400
     try:
-        # Use centralized query engine from utils
-        storage_context = StorageContext.from_defaults(persist_dir=STORAGE_DIR)
-        index = load_index_from_storage(storage_context)
-        query_engine = get_query_engine(index)
-        
-        if not query_engine:
-            logger.error("Failed to create query engine from centralized wrapper")
-            return jsonify({"error": "Query engine initialization failed"}), 500
-        
-        result = query_engine.query(query)
+        limit = max(1, min(int(data.get("limit") or 5), 20))
+    except (TypeError, ValueError):
+        limit = 5
+    project_id = data.get("project_id")
+    try:
+        from backend.services.indexing_service import search_with_llamaindex
 
-        if not result or not result.source_nodes:
-            logger.warning("Semantic query returned no source nodes.")
-            return (
-                jsonify(
-                    {
-                        "answer": str(result.response) if result else None,
-                        "sources": [],
-                        "debug": "No source documents matched this query.",
-                    }
-                ),
-                200,
-            )
-
-        return (
-            jsonify(
-                {
-                    "answer": str(result.response),
-                    "sources": [n.metadata for n in result.source_nodes],
-                }
-            ),
-            200,
-        )
-
+        chunks = search_with_llamaindex(query, max_chunks=limit, project_id=project_id) or []
     except Exception as e:
-        err_msg = str(e)
-        # Friendly message when vector index was built with different embedding dimensions (e.g. 384 vs 4096)
-        if "not aligned" in err_msg or "dim 0" in err_msg or ("4096" in err_msg and "384" in err_msg):
-            logger.warning(
-                "Semantic search failed due to embedding dimension mismatch. "
-                "Suggest user reset/rebuild index: %s",
-                err_msg[:200],
-            )
-            return (
-                jsonify(
-                    {
-                        "error": "Vector index was built with a different embedding model. "
-                        "Please use Settings to reset/rebuild the index and re-upload documents.",
-                        "details": err_msg[:500],
-                    }
-                ),
-                503,
-            )
         logger.error(f"Semantic search failed: {e}", exc_info=True)
-        return jsonify({"error": "Semantic search failed.", "details": err_msg}), 500
+        return jsonify({"error": "Semantic search failed.", "details": str(e)}), 500
+
+    if not chunks:
+        return jsonify({"answer": None, "sources": [],
+                        "debug": "No source documents matched this query."}), 200
+    sources = []
+    for chunk in chunks:
+        meta = dict(chunk.get("metadata") or {})
+        meta.pop("original_text", None)
+        sources.append({**meta, "content": _passage(chunk), "score": chunk.get("score"),
+                        "filename": meta.get("source_filename")})
+    answer = "\n\n".join(
+        f"{src.get('filename') or 'Document'}"
+        + (f" ({src['heading_path']})" if src.get("heading_path") else "")
+        + f": {src['content']}"
+        for src in sources[:_ANSWER_PASSAGES])
+    return jsonify({"answer": answer, "sources": sources}), 200
 
 
 @search_bp.route("/by-tag/<tag>", methods=["GET"])

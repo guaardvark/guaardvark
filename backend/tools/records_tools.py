@@ -60,6 +60,32 @@ def _norm_kind(kind: Optional[str]) -> Optional[str]:
     return k if k in KINDS else None
 
 
+def _kind_named(name: Optional[str]) -> Optional[str]:
+    """The kind a name such as "projects" or "my projects" stands for, None when it is a real name.
+    Models asked "how many projects do I have" send name="projects"."""
+    words = re.sub(r"^(?:(?:all|my|our|the|your|of)\s+)+", "", (name or "").strip().lower())
+    return _norm_kind(words) if words else None
+
+
+_KIND_WORDS = "|".join(sorted(
+    (w.replace("_", r"[\s_]") for w in set(KINDS[1:]) | set(_KIND_ALIASES)), key=len, reverse=True))
+_WHOSE = r"(?:(?:all|of|the)\s+)*(?:my|our)\s+(?:\w+\s+)?"
+_I_HAVE = (r"(?:(?:do|did|have)\s+(?:i|we)\s+(?:\w+\s+)?(?:have|got|own|made|make|created?|add(?:ed)?|upload(?:ed)?|saved?)"
+           r"|are\s+(?:there\s+)?in\s+guaardvark)")
+_RECORDS_QUESTION_RE = re.compile(
+    rf"\b(?:list|show(?:\s+me)?|count|how\s+many(?:\s+of)?|what\s+are|which\s+are)\s+{_WHOSE}(?:{_KIND_WORDS})\b"
+    rf"|\b(?:how\s+many|which|what)\s+(?:\w+\s+)?(?:{_KIND_WORDS})\s+{_I_HAVE}\b"
+    rf"|\bdo\s+(?:i|we)\s+have\s+(?:any\s+)?(?:{_KIND_WORDS})\b",
+    re.IGNORECASE,
+)
+
+
+def asks_for_records(message: str) -> bool:
+    """The user asks which records they have or how many: "list my clients", "how many projects do I
+    have in Guaardvark". Only a lookup can answer it, and it is not about Guaardvark's code."""
+    return bool(_RECORDS_QUESTION_RE.search(message or ""))
+
+
 def _like(text: str) -> str:
     escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     return f"%{escaped}%"
@@ -146,8 +172,18 @@ class FindRecordsTool(BaseTool):
         except (TypeError, ValueError):
             limit = 25
         name = (name or "").strip() or None
+        asked_kind = _kind_named(name)
+        kind_word = name if asked_kind and resolved in ("all", asked_kind) else None
+        if kind_word:
+            resolved, name = asked_kind, None
         try:
-            return self._run(resolved, name, (project or "").strip() or None, limit)
+            result = self._run(resolved, name, (project or "").strip() or None, limit)
+            if kind_word and resolved != "all" and result.success:
+                # A record really called that is still found.
+                others = _elsewhere(kind_word, resolved)
+                if others:
+                    result.output += f"\nThe word '{kind_word}' is also in the name of: {others}."
+            return result
         except Exception as e:
             logger.error("find_records failed: %s", e, exc_info=True)
             return ToolResult(success=False, error=f"Could not read Guaardvark's records: {e}")
@@ -196,9 +232,11 @@ class FindRecordsTool(BaseTool):
         if not count:
             hint = ""
             if name:
+                in_all = _LISTERS[k](None, project_row, 0)[0]
+                hint = f" It has {in_all} {_title(k).lower()}{scope} in all."
                 others = _elsewhere(name, k)
                 if others:
-                    hint = f" The name does appear in: {others}. Try kind='all'."
+                    hint += f" The name does appear in: {others}. Try kind='all'."
             return ToolResult(success=True, output=f"No {_title(k).lower()}{named}{scope} in Guaardvark.{hint}")
         out = [f"GUAARDVARK {_title(k).upper()}{named}{scope} — {count} found"
                + (f", showing {len(lines)}" if count > len(lines) else "")]

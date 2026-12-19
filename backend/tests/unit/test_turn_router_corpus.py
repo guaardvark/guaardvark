@@ -1,12 +1,13 @@
-"""Characterization: the turn router's legacy route is the handler today's chain picks.
+"""Characterization: the turn router's route is the handler that takes the turn.
 
 Each row of backend/tests/fixtures/turn_router/legacy_corpus.json is run twice:
 through ``turn_router.route_turn(dry=True)`` and through the real
-``AgentBrain.process`` and engine intercepts with every handler stubbed
-(harness.chain_outcome). Both must give the recorded route. A failure in the
-chain test means the chain changed; a failure in the router test alone means
-the router no longer mirrors it. Either way, update the other side or the
-corpus deliberately, never one to hide the other.
+``AgentBrain.process`` and ``UnifiedChatEngine._run_chat`` with every handler
+stubbed (harness.chain_outcome). Both must give the recorded route. The brain
+and the engine run the branch the router's decision names, so a failure in
+the chain test means a handler other than the named one took the turn; a
+failure in the router test means the rules changed. Change the rules and the
+corpus together and deliberately, never one to hide the other.
 """
 from __future__ import annotations
 
@@ -40,6 +41,16 @@ def test_router_gives_the_recorded_route(row, image_dir):
 @pytest.mark.parametrize("row", ROWS, ids=IDS)
 def test_todays_chain_gives_the_recorded_route(row, image_dir):
     assert harness.chain_outcome(row, image_dir) == row["expected"]
+
+
+# The browser cannot force a tier; every other row previews as it routes.
+PREVIEW_ROWS = [r for r in ROWS if not harness.row_env(r)["force_tier"]]
+
+
+@pytest.mark.parametrize("row", PREVIEW_ROWS, ids=[r["id"] for r in PREVIEW_ROWS])
+def test_the_browser_preview_reports_the_recorded_route(row, image_dir):
+    expected = {k: v for k, v in row["expected"].items() if k in ("route", "handler", "tool")}
+    assert harness.preview_outcome(row, image_dir) == expected
 
 
 @pytest.mark.parametrize("row", ROWS, ids=IDS)

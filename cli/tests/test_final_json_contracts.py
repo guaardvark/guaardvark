@@ -22,8 +22,8 @@ class _FakeClient:
             return {"message": "started"}
         if endpoint == "/api/meta/rules/import":
             return {"created": 1, "updated": 0, "skipped": 0}
-        if endpoint == "/api/enhanced-chat":
-            return {"data": {"response": "hello"}}
+        if endpoint == "/api/chat/unified":
+            return {"success": True, "data": {"response": "hello"}}
         if endpoint == "/api/rules":
             return {"data": {"id": 3, "name": "r1"}}
         return {"success": True}

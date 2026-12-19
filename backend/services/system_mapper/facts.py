@@ -17,9 +17,25 @@ Python facts (all line numbers 1-based):
                  importlib.import_module / __import__ calls with a resolvable
                  name are imports too ("dynamic"); an f-string ending in a dot
                  ("pkg.providers.{name}") names every module under it ("prefix")
-    defs         [{name, qualname, kind, line, end, decorated, doc}] for
-                 module-level functions and classes and the methods of those
-                 classes; closures and classes inside functions are left out
+    defs         [{name, qualname, kind, line, end, decorated, decorators, doc}]
+                 for module-level functions and classes and the methods of
+                 those classes; closures and classes inside functions are left
+                 out. decorators holds each decorator's dotted name
+                 ("bp.route", "staticmethod"). A function of CLONE_MIN_LINES
+                 lines or more also carries "shape": a hash of its body with
+                 local names and literal values taken out, equal for two
+                 functions that differ only in those
+    scopes       {qualname: {names, attrs, strings}} for what each definition
+                 refers to: "" is module-level code, "<main>" the body of
+                 ``if __name__ == "__main__":`` (its line range is in "main").
+                 names are identifiers loaded, attrs are "base.attr" ("" as
+                 base when the receiver is not a plain name), strings are
+                 constants that could name something: an identifier, a dotted
+                 module, "module:function", or "file.py" out of a longer string
+    urls         [[line, caller, text]] for string constants, f-strings and
+                 "a" + b concatenations holding "/api/", docstrings left out.
+                 A module-level string constant used in one is substituted;
+                 any other substituted value reads "{x}"
     calls        [[line, caller, callee]]: caller is the qualname of the
                  enclosing definition ("" at module level), callee the dotted
                  text of what is called ("os.path.join", "self.save",
@@ -77,12 +93,17 @@ from pathlib import Path
 from typing import Any
 
 # Bumped when the shape of the facts changes, so a stored cache is not reused.
-FACTS_VERSION = 11
+FACTS_VERSION = 12
 
 PY_SUFFIXES = (".py",)
 JS_SUFFIXES = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs")
 
 _IDENT_STRING = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,79}$")
+_MODULE_FUNCTION_STRING = re.compile(r"^([A-Za-z_][\w.]*):([A-Za-z_]\w*)$")
+_PY_FILE_IN_STRING = re.compile(r"([A-Za-z_]\w*\.py)\b")
+
+# A function shorter than this carries no clone hash: short bodies repeat by chance.
+CLONE_MIN_LINES = 10
 _DOTTED_STRING = re.compile(r"^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+$")
 _WORD = re.compile(r"[A-Za-z][a-z]+|[A-Z]+(?![a-z])|[a-z]+")
 _TOKEN_SOURCE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -163,8 +184,60 @@ def _str_value(node) -> str | None:
     return None
 
 
+def _shape(body: list) -> str:
+    """A hash of statements with local names and literal values taken out, so
+    two functions that differ only in variable names and constants share it.
+    Attribute names, call keywords and the statement structure are kept."""
+    import hashlib
+
+    out: list[str] = []
+    stack: list = list(reversed(body))
+    while stack:
+        node = stack.pop()
+        if isinstance(node, str):
+            out.append(node)
+            continue
+        if isinstance(node, ast.Name):
+            out.append("N")
+            continue
+        if isinstance(node, ast.arg):
+            out.append("A")
+            continue
+        if isinstance(node, ast.Constant):
+            out.append(type(node.value).__name__)
+            continue
+        out.append(type(node).__name__)
+        if isinstance(node, ast.Attribute):
+            out.append(node.attr)
+        elif isinstance(node, ast.keyword):
+            out.append(node.arg or "**")
+        stack.append(")")
+        stack.extend(reversed([c for c in ast.iter_child_nodes(node) if not isinstance(c, ast.expr_context)]))
+    return hashlib.sha1(" ".join(out).encode()).hexdigest()[:16]
+
+
+def _body_without_doc(body: list) -> list:
+    if body and isinstance(body[0], ast.Expr) and _str_value(body[0].value) is not None:
+        return body[1:]
+    return body
+
+
+def _is_main_guard(test: ast.expr) -> bool:
+    """``__name__ == "__main__"`` in either order."""
+    if not (isinstance(test, ast.Compare) and len(test.comparators) == 1):
+        return False
+    sides = [test.left, test.comparators[0]]
+    return (any(isinstance(x, ast.Name) and x.id == "__name__" for x in sides)
+            and any(_str_value(x) == "__main__" for x in sides))
+
+
 class _PyCollector(ast.NodeVisitor):
     def __init__(self) -> None:
+        self.scopes: dict[str, dict[str, set]] = {}
+        self.urls: list[list] = []
+        self.main: list[int] | None = None
+        self._docstrings: set[int] = set()
+        self._in_concat = 0
         self.imports: list[dict] = []
         self.defs: list[dict] = []
         self.calls: list[list] = []
@@ -194,6 +267,13 @@ class _PyCollector(ast.NodeVisitor):
                 return qual
         return ""
 
+    def _scope_refs(self) -> dict[str, set]:
+        qual = self._caller()
+        scope = self.scopes.get(qual)
+        if scope is None:
+            scope = self.scopes[qual] = {"names": set(), "attrs": set(), "strings": set()}
+        return scope
+
     def _qual(self, name: str) -> str:
         if not self._stack:
             return name
@@ -214,8 +294,14 @@ class _PyCollector(ast.NodeVisitor):
                 "line": node.lineno,
                 "end": getattr(node, "end_lineno", node.lineno),
                 "decorated": bool(node.decorator_list),
+                "decorators": [_dotted(d.func if isinstance(d, ast.Call) else d) or "?"
+                               for d in node.decorator_list],
                 "doc": _doc_line(node),
             })
+            if getattr(node, "end_lineno", node.lineno) - node.lineno + 1 >= CLONE_MIN_LINES:
+                body = _body_without_doc(node.body)
+                if len(body) >= 3:
+                    self.defs[-1]["shape"] = _shape(body)
         # Decorators and default values run where the def statement runs.
         for child in node.decorator_list:
             self.visit(child)
@@ -228,10 +314,56 @@ class _PyCollector(ast.NodeVisitor):
                 self.visit(arg.annotation)
         if node.returns is not None:
             self.visit(node.returns)
+        self._note_docstring(node)
         self._stack.append(("hidden" if hidden else "function", qual))
         for stmt in node.body:
             self.visit(stmt)
         self._stack.pop()
+
+    def _note_docstring(self, node) -> None:
+        body = getattr(node, "body", None)
+        if body and isinstance(body[0], ast.Expr) and _str_value(body[0].value) is not None:
+            self._docstrings.add(id(body[0].value))
+
+    def visit_Module(self, node: ast.Module) -> None:
+        self._note_docstring(node)
+        self.generic_visit(node)
+
+    def _text(self, node) -> str | None:
+        """The text a string expression builds, with "{x}" for what is only
+        known at run time; None when ``node`` is not string-shaped."""
+        if isinstance(node, ast.Constant):
+            return node.value if isinstance(node.value, str) else None
+        if isinstance(node, ast.Name):
+            return self._str_consts.get(node.id)
+        if isinstance(node, ast.JoinedStr):
+            parts = []
+            for v in node.values:
+                if isinstance(v, ast.Constant) and isinstance(v.value, str):
+                    parts.append(v.value)
+                elif isinstance(v, ast.FormattedValue) and isinstance(v.value, ast.Name) \
+                        and v.value.id in self._str_consts:
+                    parts.append(self._str_consts[v.value.id])
+                else:
+                    parts.append("{x}")
+            return "".join(parts)
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+            left, right = self._text(node.left), self._text(node.right)
+            if left is None and right is None:
+                return None
+            return (left if left is not None else "{x}") + (right if right is not None else "{x}")
+        return None
+
+    def _note_url(self, line: int, text: str | None) -> None:
+        if text and "/api/" in text and len(text) <= 400:
+            self.urls.append([line, self._caller(), text])
+
+    def visit_BinOp(self, node: ast.BinOp) -> None:
+        if isinstance(node.op, ast.Add) and not self._in_concat:
+            self._note_url(node.lineno, self._text(node))
+        self._in_concat += 1
+        self.generic_visit(node)
+        self._in_concat -= 1
 
     visit_FunctionDef = _visit_function
     visit_AsyncFunctionDef = _visit_function
@@ -249,11 +381,14 @@ class _PyCollector(ast.NodeVisitor):
                 "line": node.lineno,
                 "end": getattr(node, "end_lineno", node.lineno),
                 "decorated": bool(node.decorator_list),
+                "decorators": [_dotted(d.func if isinstance(d, ast.Call) else d) or "?"
+                               for d in node.decorator_list],
                 "doc": _doc_line(node),
             })
             self._tool_class(node, qual)
         for child in node.decorator_list + node.bases + [kw.value for kw in node.keywords]:
             self.visit(child)
+        self._note_docstring(node)
         self._stack.append(("hidden" if hidden else "class", qual))
         for stmt in node.body:
             self.visit(stmt)
@@ -350,23 +485,57 @@ class _PyCollector(ast.NodeVisitor):
             for stmt in node.orelse:
                 self.visit(stmt)
             return
+        if not self._stack and _is_main_guard(node.test):
+            # What a hand-run `python file.py` does, apart from what importing does.
+            self.main = [node.lineno, getattr(node, "end_lineno", node.lineno)]
+            self._stack.append(("function", "<main>"))
+            for stmt in node.body:
+                self.visit(stmt)
+            self._stack.pop()
+            for stmt in node.orelse:
+                self.visit(stmt)
+            return
         self.generic_visit(node)
 
     # -- references, calls, assignments --------------------------------------
     def visit_Name(self, node: ast.Name) -> None:
         if isinstance(node.ctx, ast.Load):
             self.refs.add(node.id)
+            self._scope_refs()["names"].add(node.id)
 
     def visit_Attribute(self, node: ast.Attribute) -> None:
         self.refs.add(node.attr)
+        base = node.value.id if isinstance(node.value, ast.Name) else ""
+        self._scope_refs()["attrs"].add(f"{base}.{node.attr}")
         self.generic_visit(node)
 
     def visit_Constant(self, node: ast.Constant) -> None:
         if isinstance(node.value, str):
-            if _IDENT_STRING.match(node.value):
-                self.strings.add(node.value)
-            elif len(node.value) <= 120 and _DOTTED_STRING.match(node.value):
-                self.dotted.setdefault(node.value, getattr(node, "lineno", 0))
+            value = node.value
+            if id(node) in self._docstrings:
+                return
+            if _IDENT_STRING.match(value):
+                self.strings.add(value)
+                self._scope_refs()["strings"].add(value)
+            elif len(value) <= 120 and _DOTTED_STRING.match(value):
+                self.dotted.setdefault(value, getattr(node, "lineno", 0))
+                self._scope_refs()["strings"].add(value)
+            elif len(value) <= 120 and _MODULE_FUNCTION_STRING.match(value):
+                self._scope_refs()["strings"].add(value)
+            if ".py" in value and len(value) <= 400:
+                self._scope_refs()["strings"].update(_PY_FILE_IN_STRING.findall(value))
+            if not self._in_concat:
+                self._note_url(getattr(node, "lineno", 0), value)
+
+    def visit_JoinedStr(self, node: ast.JoinedStr) -> None:
+        text = self._text(node) or ""
+        if not self._in_concat:
+            self._note_url(node.lineno, text)
+        if ".py" in text and len(text) <= 400:
+            self._scope_refs()["strings"].update(_PY_FILE_IN_STRING.findall(text))
+        for v in node.values:
+            if not isinstance(v, ast.Constant):
+                self.visit(v)
 
     def visit_Call(self, node: ast.Call) -> None:
         callee = _dotted(node.func)
@@ -523,7 +692,8 @@ def python_facts_from_text(text: str) -> dict:
         return {"lang": "py", "error": f"{type(exc).__name__}: {exc}", "lines": lines,
                 "doc": "", "imports": [], "defs": [], "calls": [], "refs": set(),
                 "strings": set(), "dotted": {}, "exports": set(), "routes": [], "blueprint": False,
-                "tasks": [], "task_sends": [], "tool_classes": [], "tokens": tokens_of(text)}
+                "tasks": [], "task_sends": [], "tool_classes": [], "scopes": {}, "urls": [],
+                "main": None, "tokens": tokens_of(text)}
     collector = _PyCollector()
     collector.visit(tree)
     routes = []
@@ -547,6 +717,9 @@ def python_facts_from_text(text: str) -> dict:
         "tasks": collector.tasks,
         "task_sends": collector.task_sends,
         "tool_classes": collector.tool_classes,
+        "scopes": collector.scopes,
+        "urls": collector.urls,
+        "main": collector.main,
         "tokens": tokens_of(text),
     }
 

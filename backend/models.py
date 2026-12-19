@@ -830,9 +830,13 @@ class Folder(db.Model):
             "notes": self.notes,
             "created_at": iso_local(self.created_at),
             "updated_at": iso_local(self.updated_at),
-            "subfolder_count": self.subfolders.count() if self.subfolders else 0,
-            "document_count": self.documents.count() if self.documents else 0,
-            "indexed_document_count": sum(1 for d in self.documents if d.index_status == 'INDEXED') if self.documents else 0,
+            # Counted in SQL. The indexed count iterated self.documents, which
+            # loaded every document row of the folder (file content included)
+            # to count them; "if self.documents" was always true for the
+            # dynamic relationship's query.
+            "subfolder_count": self.subfolders.count(),
+            "document_count": self.documents.count(),
+            "indexed_document_count": self.documents.filter_by(index_status="INDEXED").count(),
         }
 
     def to_dict_light(self):
@@ -1106,6 +1110,10 @@ class LLMMessage(db.Model):
         CheckConstraint(
             role.in_(["user", "assistant", "system"]), name="ck_message_role"
         ),
+        # A session's messages in time order: history pages, the session list's
+        # counts and first lines. Existing databases get it from the schema
+        # reconcile in backend/app.py.
+        db.Index("ix_llm_messages_session_ts", "session_id", "timestamp"),
     )
 
     def __repr__(self):
@@ -3446,6 +3454,10 @@ class Subject(db.Model):
     bible = db.Column(db.Text, nullable=True)
     # Optional LoRA hyperparameters (resolution, rank, steps, learning_rate).
     training_settings_json = db.Column(db.JSON, nullable=True)
+    # The image the member's card and page show: one of its own reference photos
+    # or finished samples (the API refuses anything else). NULL, or a file that
+    # is gone, falls back to the first reference photo.
+    cover_image_path = db.Column(db.String(1024), nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=db.func.now())
     updated_at = db.Column(db.DateTime, nullable=False, default=db.func.now(), onupdate=db.func.now())
 

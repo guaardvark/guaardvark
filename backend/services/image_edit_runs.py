@@ -41,6 +41,10 @@ _waiting: "deque[str]" = deque()
 _work: Dict[str, tuple] = {}
 _loaded = False
 _worker: Optional[threading.Thread] = None
+# Millisecond part of the newest run id handed out or read back. Runs list by
+# id, and several takes added at once land in the same millisecond, where the
+# random tail of the id decided their order.
+_last_stamp = 0
 
 
 class RunsBusy(RuntimeError):
@@ -88,6 +92,22 @@ def _load() -> None:
             record.update(status="failed", error=INTERRUPTED, interrupted=True, finished=time.time())
             _save(record)
         _runs[record["id"]] = record
+        _note_stamp(record["id"])
+
+
+def _note_stamp(run_id: str) -> None:
+    global _last_stamp
+    head = run_id[:13]
+    if head.isdigit():
+        _last_stamp = max(_last_stamp, int(head))
+
+
+def _new_run_id() -> str:
+    """An id that sorts after every id already made. Call under _lock."""
+    stamp = max(int(time.time() * 1000), _last_stamp + 1)
+    run_id = f"{stamp:013d}_{uuid.uuid4().hex[:6]}"
+    _note_stamp(run_id)
+    return run_id
 
 
 def _view(record: Dict[str, Any]) -> Dict[str, Any]:
@@ -114,7 +134,7 @@ def create(*, mode: str, request: Dict[str, Any], sources: List[str], title: str
         if sum(1 for r in _runs.values() if r["status"] in ACTIVE) >= MAX_ACTIVE:
             raise RunsBusy(f"{MAX_ACTIVE} edits are already waiting or rendering. Add this one when some have finished.")
         record = {
-            "id": f"{int(time.time() * 1000):013d}_{uuid.uuid4().hex[:6]}",
+            "id": _new_run_id(),
             "created": time.time(), "status": "queued", "mode": mode, "title": title, "tool": tool,
             "request": request, "sources": list(sources),
             "job_id": None, "result": None, "output": None, "error": None, "finished": None,

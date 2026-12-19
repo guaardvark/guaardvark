@@ -90,13 +90,33 @@ def _overlap(a: List[float], b: List[float]) -> float:
 
 
 def _measure(image_path: str, people: List[List[str]]) -> Optional[Dict[str, Any]]:
+    return _run_worker({"image": os.path.abspath(image_path),
+                        "people": [[os.path.abspath(p) for p in photos] for photos in people]})
+
+
+def score_photos_against_others(photos: List[str]) -> Optional[List[Optional[float]]]:
+    """Each photo's face against the mean of the other photos' faces, in order
+    (None for a photo with no readable face), or None when it cannot be scored.
+
+    The most typical photo of a person scores highest; an odd angle or light
+    scores lower."""
+    measured = _run_worker({"photos": [os.path.abspath(p) for p in photos]})
+    if measured is None:
+        return None
+    scores = measured.get("photo_scores")
+    if not isinstance(scores, list) or len(scores) != len(photos):
+        logger.warning("likeness: photo scores do not match the photos: %r", scores)
+        return None
+    return scores
+
+
+def _run_worker(job: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     root = _model_root()
     if root is None:
         logger.info("likeness: antelopev2 is not installed; no score")
         return None
     from backend.services.comfyui_update_service import comfyui_python
-    job = {"root": root, "image": os.path.abspath(image_path),
-           "people": [[os.path.abspath(p) for p in photos] for photos in people]}
+    job = {"root": root, **job}
     try:
         done = subprocess.run(
             [str(comfyui_python()), "-I", str(_WORKER)], input=json.dumps(job),

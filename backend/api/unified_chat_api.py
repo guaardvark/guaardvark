@@ -5,6 +5,7 @@ Response streamed via Socket.IO events.
 """
 
 import logging
+import time
 import threading
 import uuid
 from pathlib import Path
@@ -243,8 +244,15 @@ def _camera_frame_options(camera_frame_id) -> dict:
 def unified_chat():
     """
     POST /api/chat/unified
-    Body: { session_id, message, options: { use_rag, chat_mode } }
+    Body: { session_id, message, options: { use_rag, chat_mode }, wait? }
     Returns immediate ack; actual response streamed via Socket.IO.
+
+    With ``wait: true`` the request holds until the turn answers and returns
+    the reply as ``data.response`` (the same turn, for a caller with no
+    socket: a script, ``guaardvark chat --no-stream``). ``wait_timeout``
+    (seconds, default 900) bounds the hold; the turn keeps running past it
+    and its reply is in the history. Approval cards are declined, since the
+    caller cannot show one.
     """
     data = request.get_json(silent=True)
     if not data:
@@ -349,6 +357,10 @@ def unified_chat():
         return jsonify({"success": False, "error": router_error}), 503
 
     emit_fn = make_session_emit(session_id, turn_mark)
+    waited_reply = None
+    if data.get("wait"):
+        from backend.services.chat_turn import collecting_emit
+        emit_fn, waited_reply = collecting_emit(emit_fn, session_id)
 
     # Save the attached pictures for chat history, one URL per picture in
     # attach order, ``None`` where a save failed so the positions stay
@@ -426,6 +438,29 @@ def unified_chat():
                      "or /new for a fresh session.",
             "request_id": request_id,
         }), 409
+
+    if waited_reply is not None:
+        try:
+            wait_s = max(1.0, min(float(data.get("wait_timeout") or 900), 3600.0))
+        except (TypeError, ValueError):
+            wait_s = 900.0
+        deadline = time.monotonic() + wait_s
+        while not waited_reply.done.wait(timeout=1.0):
+            if not thread.is_alive() or time.monotonic() >= deadline:
+                break
+        if waited_reply.error:
+            return jsonify({"success": False, "error": waited_reply.error,
+                            "request_id": request_id, "session_id": session_id}), 500
+        if waited_reply.complete is None:
+            running = thread.is_alive()
+            return jsonify({
+                "success": False,
+                "error": ("The reply is still being written; read it from the chat history when it is done."
+                          if running else "The turn ended without a reply."),
+                "still_running": running, "request_id": request_id, "session_id": session_id,
+            }), 504 if running else 500
+        return jsonify({"success": True, "request_id": request_id, "session_id": session_id,
+                        "data": waited_reply.result()})
 
     return jsonify({
         "success": True,

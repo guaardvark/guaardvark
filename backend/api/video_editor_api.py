@@ -123,18 +123,11 @@ def _resolve_document(doc_id: Any) -> Optional[str]:
     """Resolve a Document row by id to its absolute path. Returns None if missing."""
     if not doc_id:
         return None
-    try:
-        from backend.models import Document  # local import — avoid cycle on module load
-    except ImportError:
-        return None
-    doc = Document.query.get(doc_id)
-    if not doc:
-        return None
-    path = getattr(doc, "file_path", None) or doc.path or doc.filename
-    if not path:
-        return None
-    p = Path(path)
-    return str(p.resolve() if p.is_absolute() else (Path.cwd() / p).resolve())
+    # Document.path is stored relative to its storage root; the shared
+    # resolver knows the roots and checks the file is there.
+    from backend.services.document_path_resolver import resolve_by_id
+    found = resolve_by_id(doc_id)
+    return str(found) if found else None
 
 
 def _expand_paths(payload: dict[str, Any]) -> dict[str, Any]:

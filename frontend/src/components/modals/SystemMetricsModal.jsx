@@ -11,6 +11,7 @@ import { useSnackbar } from "../common/SnackbarProvider";
 import * as apiService from "../../api";
 import AlertSnackbar from "../common/AlertSnackbar";
 import { METRICS_POLL_INTERVAL_MS } from "../../config";
+import usePolling from "../../hooks/usePolling";
 import { translate, useUiTranslation } from "../../i18n";
 
 const MIN_WIDTH = 210;
@@ -169,56 +170,50 @@ const SystemMetricsModal = ({ open, onClose }) => {
   const handleCloseSnackbar = () =>
     setSnackbar((prev) => ({ ...prev, open: false }));
 
-  useEffect(() => {
-    let isMounted = true;
-    const fetchMetrics = async () => {
-      try {
-        const data = await apiService.getSystemMetrics();
-        if (!data || data.error) {
-          throw new Error(data?.error || translate("dialogs.systemMetrics.fetchFailed"));
-        }
-        if (isMounted) {
-          setMetrics(data);
-
-          // Update GPU history buffer
-          if (data.gpu_percent !== null || data.gpu_mem !== null) {
-            setGpuHistory((prev) => {
-              const updated = [
-                ...prev,
-                { utl: data.gpu_percent ?? 0, mem: data.gpu_mem ?? 0 },
-              ];
-              return updated.slice(-MAX_HISTORY_POINTS);
-            });
-          }
-
-          // Update CPU history buffer
-          if (data.cpu_percent !== null || data.cpu_mem !== null) {
-            setCpuHistory((prev) => {
-              const updated = [
-                ...prev,
-                { utl: data.cpu_percent ?? 0, mem: data.cpu_mem ?? 0 },
-              ];
-              return updated.slice(-MAX_HISTORY_POINTS);
-            });
-          }
-        }
-      } catch (err) {
-        console.error("SystemMetricsModal:", err);
-        if (!err.message.includes("fetch")) {
-          showMessage(translate("dialogs.systemMetrics.fetchFailedWithError", { error: err.message }), "error");
-        }
+  // One error message per run of failures, not one per poll.
+  const failingRef = useRef(false);
+  const fetchMetrics = useCallback(async () => {
+    try {
+      const data = await apiService.getSystemMetrics();
+      if (!data || data.error) {
+        throw new Error(data?.error || translate("dialogs.systemMetrics.fetchFailed"));
       }
-    };
+      failingRef.current = false;
+      setMetrics(data);
 
-    if (open) {
-      fetchMetrics();
-      const id = setInterval(fetchMetrics, Math.max(METRICS_POLL_INTERVAL_MS, 500));
-      return () => {
-        isMounted = false;
-        clearInterval(id);
-      };
+      // Update GPU history buffer
+      if (data.gpu_percent !== null || data.gpu_mem !== null) {
+        setGpuHistory((prev) => {
+          const updated = [
+            ...prev,
+            { utl: data.gpu_percent ?? 0, mem: data.gpu_mem ?? 0 },
+          ];
+          return updated.slice(-MAX_HISTORY_POINTS);
+        });
+      }
+
+      // Update CPU history buffer
+      if (data.cpu_percent !== null || data.cpu_mem !== null) {
+        setCpuHistory((prev) => {
+          const updated = [
+            ...prev,
+            { utl: data.cpu_percent ?? 0, mem: data.cpu_mem ?? 0 },
+          ];
+          return updated.slice(-MAX_HISTORY_POINTS);
+        });
+      }
+    } catch (err) {
+      console.error("SystemMetricsModal:", err);
+      if (!failingRef.current && !err.message.includes("fetch")) {
+        showMessage(translate("dialogs.systemMetrics.fetchFailedWithError", { error: err.message }), "error");
+      }
+      failingRef.current = true;
     }
-  }, [open, showMessage]);
+  }, [showMessage]);
+
+  // Polls only while open, never overlapping a slow answer, and not at all in
+  // a hidden tab (hooks/usePolling.js).
+  usePolling(fetchMetrics, { intervalMs: METRICS_POLL_INTERVAL_MS, enabled: open });
 
   const scale = Math.max(0.7, Math.min(1.8, size.w / DEFAULT_WIDTH));
   const barHeight = Math.max(7, Math.round(9 * scale));

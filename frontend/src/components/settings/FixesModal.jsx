@@ -29,8 +29,7 @@ import {
   Refresh as RefreshIcon,
   BugReport as BugReportIcon,
 } from "@mui/icons-material";
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-import { a11yDark } from "react-syntax-highlighter/dist/esm/styles/prism";
+import CodeHighlighter from "../common/CodeHighlighter";
 import { selfImprovementService } from "../../api/selfImprovementService";
 import { FindingList } from "./InboundFindingList";
 import { translate, useUiTranslation } from "../../i18n";
@@ -527,14 +526,13 @@ export default function FixesModal({ open, onClose, showMessage }) {
                       border: 1, borderColor: "divider", borderRadius: 1, overflow: "hidden",
                       maxHeight: 340,
                     }}>
-                      <SyntaxHighlighter
+                      <CodeHighlighter
                         language="diff"
-                        style={a11yDark}
                         customStyle={{ margin: 0, fontSize: "0.75rem", maxHeight: 340 }}
                         wrapLongLines
                       >
                         {selected.proposed_diff || t("settingsAccess.fixes.diffUnavailable")}
-                      </SyntaxHighlighter>
+                      </CodeHighlighter>
                     </Box>
                   </Box>
 

@@ -14,6 +14,12 @@
 -keep,allowobfuscation,allowshrinking class retrofit2.Response
 -keep,allowobfuscation,allowshrinking class kotlin.coroutines.Continuation
 
+# GxClient creates every API interface when it is built, including ones no screen calls yet
+# (LongTakeApi, VideoGifApi). Retrofit's own rule keeps an interface only while one of its
+# methods is used, so R8 removed those two and GxClient's constructor threw ClassCastException
+# in release builds: a crash at launch once a machine was paired, and pairing itself failed.
+-keepclasseswithmembers,allowobfuscation interface com.guaardvark.mobile.** { @retrofit2.http.* <methods>; }
+
 # Optional classes named by libraries but absent on Android.
 -dontwarn org.slf4j.**
 -dontwarn org.json.**

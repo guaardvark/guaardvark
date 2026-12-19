@@ -27,7 +27,6 @@
     "backend/services/ollama_chat_model.py",
     "backend/api/unified_chat_api.py",
     "backend/api/enhanced_chat_api.py",
-    "backend/api/simple_chat_api.py",
     "backend/api/chat_sessions_api.py",
     "backend/api/tools_api.py",
     "backend/socketio_events.py",
@@ -37,12 +36,21 @@
     "backend/utils/inline_reasoning.py",
     "backend/utils/intent_classifier.py",
     "backend/utils/request_phrases.py",
-    "backend/utils/conversation_logger.py",
     "backend/utils/context_*.py",
     "backend/utils/prompt_*.py",
     "backend/utils/response_*.py",
     "backend/utils/capability_awareness.py",
-    "backend/rule_utils.py"
+    "backend/rule_utils.py",
+    "backend/services/chat_memory.py",
+    "backend/services/context_budget.py",
+    "backend/services/context_cards.py",
+    "backend/services/steady_prompt.py",
+    "backend/services/chat_decisions.py",
+    "backend/services/chat_media_followup.py",
+    "backend/services/render_time_chat.py",
+    "backend/services/self_analysis.py",
+    "backend/utils/chat_file_context.py",
+    "backend/utils/tool_markup.py"
    ]
   },
   {
@@ -144,7 +152,15 @@
     "frontend/src/hooks/useKeyboardForwarding.js",
     "scripts/agent_*.py",
     "scripts/start_agent_display.sh",
-    "scripts/xfce_template/*"
+    "scripts/xfce_template/*",
+    "backend/services/demonstration_lessons.py",
+    "backend/services/lesson_hand_actions.py",
+    "backend/services/lesson_transcript.py",
+    "backend/services/live_camera_store.py",
+    "backend/api/camera_api.py",
+    "frontend/src/contexts/CameraSessionContext.jsx",
+    "frontend/src/contexts/cameraSessionEngine.js",
+    "frontend/src/pages/AgentScreenPage.jsx"
    ]
   },
   {
@@ -153,7 +169,19 @@
    "globs": [
     "backend/tools/*",
     "backend/services/agent_tools.py",
-    "backend/tools/tool_registry_init.py"
+    "backend/tools/tool_registry_init.py",
+    "backend/services/file_undo.py",
+    "backend/api/agent_undo_api.py",
+    "backend/services/outcome_verifier.py",
+    "backend/services/run_taint.py",
+    "backend/services/web_provenance.py",
+    "backend/services/code_sandbox.py",
+    "backend/services/csv_table_writer.py",
+    "backend/services/output_names.py",
+    "backend/services/browser_runtime.py",
+    "backend/api/agent_browser_api.py",
+    "frontend/src/api/agentUndoService.js",
+    "frontend/src/components/tools/*"
    ]
   },
   {
@@ -211,7 +239,16 @@
     "scripts/rag_validation/*",
     "scripts/fix_vector_store.py",
     "scripts/cleanup_stale_indexing.py",
-    "scripts/tune_postgres_for_rag.sh"
+    "scripts/tune_postgres_for_rag.sh",
+    "backend/services/page_store.py",
+    "backend/services/page_sync.py",
+    "backend/tasks/page_store_tasks.py",
+    "backend/services/index_profile_builds.py",
+    "backend/tasks/index_profile_tasks.py",
+    "backend/services/embedding_prompts.py",
+    "backend/utils/gpu_embedding_plugin.py",
+    "backend/utils/page_ocr.py",
+    "backend/nltk_data.py"
    ]
   },
   {
@@ -270,7 +307,9 @@
     "backend/api/meta_api.py",
     "frontend/src/pages/RulesPage.jsx",
     "frontend/src/api/ruleService.js",
-    "scripts/run_lesson_reconciler.py"
+    "scripts/run_lesson_reconciler.py",
+    "backend/services/agent_knowledge.py",
+    "backend/services/shipped_bundles.py"
    ]
   },
   {
@@ -300,7 +339,33 @@
     "frontend/src/utils/batchImage*.js",
     "frontend/src/utils/imageEditOps.js",
     "frontend/src/api/infographicService.js",
-    "scripts/migrate_batch_images.py"
+    "scripts/migrate_batch_images.py",
+    "backend/api/image_edit_api.py",
+    "backend/api/image_to_3d_api.py",
+    "backend/services/face_reference.py",
+    "backend/services/likeness_score.py",
+    "backend/services/comfyui_zimage_lora.py",
+    "backend/services/krea2_lora.py",
+    "backend/services/text_encoder_check.py",
+    "backend/utils/model_file_integrity.py",
+    "backend/services/ideogram_caption.py",
+    "backend/services/ideogram4_caption_prompt.py",
+    "backend/services/prompt_wand.py",
+    "backend/services/media_recipe.py",
+    "backend/api/media_recipe_api.py",
+    "backend/services/upscaling_license.py",
+    "backend/services/overlay_record_repair.py",
+    "backend/services/face_check_worker.py",
+    "backend/services/likeness_worker.py",
+    "frontend/src/api/imageEditService.js",
+    "frontend/src/api/imageTo3dService.js",
+    "frontend/src/api/imageBatchService.js",
+    "frontend/src/api/promptWandService.js",
+    "frontend/src/api/mediaRecipeService.js",
+    "frontend/src/pages/ImageEditPage.jsx",
+    "frontend/src/pages/ImageTo3DPage.jsx",
+    "frontend/src/components/viewer/*",
+    "frontend/src/components/media/*"
    ]
   },
   {
@@ -331,7 +396,21 @@
     "frontend/src/constants/videoGeneratorPresets.js",
     "frontend/src/hooks/useBatchVideo.js",
     "scripts/bench_video_render.py",
-    "scripts/video_*.py"
+    "scripts/video_*.py",
+    "backend/services/video_to_gif.py",
+    "backend/api/video_gif_api.py",
+    "backend/utils/social_export.py",
+    "backend/utils/made_with.py",
+    "backend/services/pan2_prompt_compiler.py",
+    "backend/services/video_adapter_choices.py",
+    "backend/services/comfyui_prompt_owner.py",
+    "backend/services/interrupt_requests.py",
+    "backend/services/comfyui_version.py",
+    "backend/services/lip_sync_worker.py",
+    "frontend/src/api/videoGifService.js",
+    "frontend/src/pages/VideoToGifPage.jsx",
+    "frontend/src/components/share/*",
+    "frontend/src/api/shareExportService.js"
    ]
   },
   {
@@ -342,7 +421,8 @@
     "backend/api/varkvid_api.py",
     "backend/tests/test_varkvid.py",
     "frontend/src/pages/VarkVidPage.jsx",
-    "frontend/src/api/varkvidService.js"
+    "frontend/src/api/varkvidService.js",
+    "frontend/src/components/varkvid/*"
    ]
   },
   {
@@ -397,7 +477,23 @@
     "frontend/src/utils/replySpeech.js",
     "frontend/src/utils/extractSpeakableText.js",
     "frontend/src/config/voiceDefaults.js",
-    "frontend/public/vad*"
+    "frontend/public/vad*",
+    "backend/services/audio_engines.py",
+    "backend/api/audio_engines_api.py",
+    "backend/services/comfyui_audio_runner.py",
+    "backend/services/comfyui_audio_workflows.py",
+    "backend/services/song_writer.py",
+    "backend/services/song_polisher.py",
+    "backend/services/song_recipe.py",
+    "backend/services/song_names.py",
+    "backend/services/audio_key_estimate.py",
+    "backend/services/audio_foundry_removal.py",
+    "backend/services/sing_in_voice.py",
+    "backend/services/vocal_separation/*",
+    "backend/services/system_voice.py",
+    "frontend/src/api/savedVoicesService.js",
+    "frontend/src/api/singInVoiceService.js",
+    "frontend/src/api/coverRecordingService.js"
    ]
   },
   {
@@ -412,7 +508,10 @@
     "backend/tasks/production_swarm_tasks.py",
     "frontend/src/pages/FilmCrewPage.jsx",
     "frontend/src/components/filmcrew/*",
-    "frontend/src/api/productionService.js"
+    "frontend/src/api/productionService.js",
+    "backend/services/film_render_plan.py",
+    "backend/services/film_talking_shots.py",
+    "backend/services/lip_sync_score.py"
    ]
   },
   {
@@ -446,7 +545,8 @@
     "scripts/test_lora_oneshot.py",
     "scripts/pretrain_gate.py",
     "scripts/caption_dataset.py",
-    "scripts/eval_identity_methods.py"
+    "scripts/eval_identity_methods.py",
+    "frontend/src/components/cast/Cast3DModels.jsx"
    ]
   },
   {
@@ -476,7 +576,8 @@
     "plugins/swarm/*",
     "frontend/src/pages/SwarmPage.jsx",
     "frontend/src/components/swarm/*",
-    "frontend/src/api/swarmService.js"
+    "frontend/src/api/swarmService.js",
+    "backend/services/worktree_agent.py"
    ]
   },
   {
@@ -540,7 +641,11 @@
     "frontend/src/hooks/useGpuIntent.js",
     "frontend/src/utils/comfyUiLink.js",
     "scripts/verify_gpu_stack.sh",
-    "scripts/install_pytorch.sh"
+    "scripts/install_pytorch.sh",
+    "backend/utils/alloc_conf.py",
+    "backend/utils/gpu_metrics.py",
+    "backend/utils/gpu_visibility.py",
+    "backend/utils/process_role.py"
    ]
   },
   {
@@ -564,7 +669,9 @@
     "frontend/src/hooks/useHfModelLookup.js",
     "frontend/src/utils/hfUrl.js",
     "scripts/model_capability_report.py",
-    "scripts/validate_native_toolcalls.py"
+    "scripts/validate_native_toolcalls.py",
+    "frontend/src/stores/useModelDownloadsStore.js",
+    "frontend/src/components/models/CommercialBlock.jsx"
    ]
   },
   {
@@ -596,7 +703,8 @@
     "frontend/src/components/selfImprovement/*",
     "frontend/src/api/selfImprovementService.js",
     "frontend/src/api/claudeAdvisorService.js",
-    "frontend/src/hooks/useUncleNotifications.js"
+    "frontend/src/hooks/useUncleNotifications.js",
+    "backend/services/pending_fix_review.py"
    ]
   },
   {
@@ -667,7 +775,8 @@
     "frontend/src/pages/OutreachPage.jsx",
     "frontend/src/components/social/*",
     "frontend/src/api/outreachService.js",
-    "plugins/discord/*"
+    "plugins/discord/*",
+    "frontend/src/components/outreach/*"
    ]
   },
   {
@@ -714,7 +823,9 @@
     "frontend/src/components/website/*",
     "frontend/src/api/websiteService.js",
     "frontend/src/api/wordpressService.js",
-    "frontend/src/api/searchConsoleService.js"
+    "frontend/src/api/searchConsoleService.js",
+    "backend/utils/bing_search.py",
+    "frontend/src/components/websites/WebsitesTabs.jsx"
    ]
   },
   {
@@ -754,7 +865,24 @@
     "frontend/src/hooks/useJobsGate.js",
     "frontend/src/utils/jobPreviewUrls.js",
     "scripts/cleanup_stuck_progress_jobs.py",
-    "start_celery.sh"
+    "start_celery.sh",
+    "backend/services/night_shift.py",
+    "backend/api/night_shift_api.py",
+    "backend/services/schedulable.py",
+    "backend/services/cron_schedule.py",
+    "backend/services/csv_job.py",
+    "backend/services/footer_jobs.py",
+    "backend/services/idle_services.py",
+    "backend/utils/idle_release.py",
+    "backend/utils/celery_inspect.py",
+    "backend/utils/proc_alive.py",
+    "backend/utils/live_changes.py",
+    "backend/tasks/progress_cleanup_tasks.py",
+    "backend/services/diagnostic_runs.py",
+    "backend/utils/isolated_env.py",
+    "frontend/src/api/nightShiftService.js",
+    "frontend/src/api/liveChanges.js",
+    "frontend/src/api/sharedSocket.js"
    ]
   },
   {
@@ -808,7 +936,9 @@
     "frontend/src/utils/htmlRenderer.js",
     "scripts/bulk_import_docs.py",
     "scripts/clean_csv_files.py",
-    "scripts/archive_ingest/*"
+    "scripts/archive_ingest/*",
+    "backend/services/library_service.py",
+    "backend/api/library_api.py"
    ]
   },
   {
@@ -928,7 +1058,14 @@
     "frontend/src/pages/ToolsPage.jsx",
     "frontend/src/components/system/*",
     "frontend/src/contexts/HealthContext.jsx",
-    "frontend/src/contexts/StatusContext.jsx"
+    "frontend/src/contexts/StatusContext.jsx",
+    "backend/utils/child_network.py",
+    "backend/utils/outbound_policy.py",
+    "backend/utils/frontend_serve.py",
+    "backend/utils/changelog_section.py",
+    "frontend/src/api/networkAccess.js",
+    "frontend/networkAccessGate.js",
+    "frontend/src/components/power/*"
    ]
   },
   {
@@ -956,7 +1093,8 @@
     "frontend/src/config.js",
     "frontend/src/test/*",
     "frontend/vite.config.js",
-    "frontend/*.config.js"
+    "frontend/*.config.js",
+    "frontend/src/components/board/*"
    ]
   },
   {
@@ -971,7 +1109,10 @@
    "description": "The extension seam: client and market verticals that plug pages, routes and services into the stock product.",
    "globs": [
     "extensions/*",
-    "frontend/src/extensions.js"
+    "frontend/src/extensions.js",
+    "backend/services/extension_installer.py",
+    "backend/api/extensions_api.py",
+    "frontend/src/api/extensionsService.js"
    ]
   },
   {
@@ -984,6 +1125,72 @@
     "run_tests.py",
     "conftest.py",
     "docker/*"
+   ]
+  },
+  {
+   "name": "long take and clip bridge",
+   "description": "One continuous camera move rendered as chained segments, and the footage that joins the end of one clip to the start of another: projects, keyframes, seams, the bridge writer, their pages and routes.",
+   "globs": [
+    "backend/services/long_shot.py",
+    "backend/api/long_shot_api.py",
+    "backend/tasks/long_shot_tasks.py",
+    "backend/services/long_take_seams.py",
+    "backend/services/clip_bridge.py",
+    "backend/api/clip_bridge_api.py",
+    "backend/services/bridge_writer.py",
+    "frontend/src/pages/LongTakePage.jsx",
+    "frontend/src/components/longtake/*",
+    "frontend/src/api/longTakeService.js",
+    "frontend/src/api/clipBridgeService.js"
+   ]
+  },
+  {
+   "name": "video style",
+   "description": "Measures the look of a reference video (cuts, motion, color) and turns it into a reusable recipe for new renders.",
+   "globs": [
+    "backend/services/video_style/*",
+    "backend/api/video_style_api.py",
+    "backend/tasks/video_style_tasks.py"
+   ]
+  },
+  {
+   "name": "remote access",
+   "description": "Reaching this machine's Studio from a phone or another computer: pairing, the proxy and its allowed routes, TLS, Tailscale, the Remote Access page.",
+   "globs": [
+    "plugins/remote_access/*",
+    "backend/api/remote_access_api.py",
+    "frontend/src/api/remoteAccess.js",
+    "frontend/src/pages/RemoteAccessPage.jsx"
+   ]
+  },
+  {
+   "name": "updates and install",
+   "description": "Checking for and applying a new release, verifying its signature, the opt-in install counter, problem reports, frontend build status and the packaged installers.",
+   "globs": [
+    "backend/services/update_service.py",
+    "backend/api/update_api.py",
+    "backend/utils/release_verify.py",
+    "backend/services/install_counter.py",
+    "backend/tasks/install_counter_tasks.py",
+    "backend/services/problem_report.py",
+    "backend/utils/frontend_build_status.py",
+    "packaging/*",
+    "frontend/src/api/updateService.js",
+    "frontend/src/api/reportService.js"
+   ]
+  },
+  {
+   "name": "desktop app",
+   "description": "The Electron shell that starts and shows the Studio on Windows (through WSL) and Linux.",
+   "globs": [
+    "desktop/*"
+   ]
+  },
+  {
+   "name": "mobile app",
+   "description": "The Android app and its build-time tools.",
+   "globs": [
+    "mobile/*"
    ]
   },
   {

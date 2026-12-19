@@ -98,7 +98,7 @@ class ShareUploadService : Service() {
         if (Notifier.canPost(this)) {
             val n = Notifier.builder(this, Notifier.CHANNEL_TRANSFERS)
                 .setContentTitle(title).setContentText(text).setAutoCancel(true)
-                .setContentIntent(Notifier.openIntent(this, route, DONE_ID + machineId.hashCode())).build()
+                .setContentIntent(Notifier.openIntent(this, route, machineId)).build()
             @Suppress("MissingPermission")
             NotificationManagerCompat.from(this).notify(DONE_ID + machineId.hashCode(), n)
         }

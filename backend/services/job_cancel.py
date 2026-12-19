@@ -303,6 +303,22 @@ def _cancel_video_analysis(native_id: str) -> bool:
     return jobs.request_cancel(str(native_id))
 
 
+def _cancel_audio(native_id: str) -> bool:
+    """Cancel an Audio Foundry job through its plugin; a stopped plugin has none running."""
+    from backend.utils.backend_http import BackendError, request_json
+    try:
+        request_json("POST", f"/api/audio-foundry/jobs/{native_id}/cancel", own_backend=True)
+        return True
+    except BackendError as e:
+        logger.warning("cancel_audio: %s failed (%s)", native_id, e)
+        return False
+
+
+def _cancel_upscale(native_id: str) -> bool:
+    from backend.services.upscale_supervisor import get_supervisor
+    return get_supervisor().cancel(str(native_id)) is not None
+
+
 CANCEL_DISPATCH: dict[JobKind, Callable[[str], bool]] = {
     JobKind.TASK: _cancel_task,
     JobKind.WEBSITE: _cancel_task,  # website_* runs are Task rows; native_id is the Task id
@@ -318,6 +334,8 @@ CANCEL_DISPATCH: dict[JobKind, Callable[[str], bool]] = {
     JobKind.VIDEO_ANALYSIS: _cancel_video_analysis,
     JobKind.VIDEO_RENDER: _cancel_video_render,
     JobKind.LORA_TRAIN: _cancel_lora_train,
+    JobKind.AUDIO: _cancel_audio,
+    JobKind.UPSCALE: _cancel_upscale,
     JobKind.UNIFIED_PROGRESS: _cancel_unified_progress,
 }
 

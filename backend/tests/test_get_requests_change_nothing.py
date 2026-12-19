@@ -26,14 +26,12 @@ import backend.models as models
 from backend.api import batch_video_generation_api, enhanced_chat_api, memory_api, swarm_api
 from backend.api.diagnostics_api import diagnostics_bp
 from backend.api.interconnector_api import interconnector_bp
-from backend.api.simple_chat_api import simple_chat_bp
 from backend.services.system_mapper import tool_graph
 
 POST_ONLY = (
     "/api/meta/test-llm",
     "/api/meta/diagnostics/export",
     "/api/meta/quality-scorecard",
-    "/api/simple-chat/health",
     "/api/interconnector/nodes/<node_id>/heartbeat",
 )
 
@@ -52,7 +50,7 @@ def _fail(what):
 
 
 def test_routes_that_run_the_model_or_write_take_post_only():
-    client = _client(diagnostics_bp, simple_chat_bp, interconnector_bp)
+    client = _client(diagnostics_bp, interconnector_bp)
     methods = {rule.rule: rule.methods for rule in client.application.url_map.iter_rules()}
     for path in POST_ONLY:
         assert "POST" in methods[path], path
@@ -100,7 +98,6 @@ def chat_db(monkeypatch, tmp_path):
 
 @pytest.mark.parametrize("method", ["GET", "HEAD"])
 def test_reading_chat_history_counts_deletes_nothing(chat_db, monkeypatch, method):
-    monkeypatch.setattr(enhanced_chat_api, "get_chat_manager", _fail("clearing the chat manager"))
     client = _client(enhanced_chat_api.enhanced_chat_bp)
     response = client.open("/api/enhanced-chat/history/all", method=method)
     assert response.status_code == 200
@@ -108,8 +105,6 @@ def test_reading_chat_history_counts_deletes_nothing(chat_db, monkeypatch, metho
 
 
 def test_delete_still_clears_chat_history(chat_db, monkeypatch):
-    manager = SimpleNamespace(chat_engines={})
-    monkeypatch.setattr(enhanced_chat_api, "get_chat_manager", lambda: manager)
     client = _client(enhanced_chat_api.enhanced_chat_bp)
     assert client.delete("/api/enhanced-chat/history/all").status_code == 200
     assert chat_db == ["delete", "delete", "commit"]

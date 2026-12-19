@@ -16,6 +16,13 @@ GPU16_RESOURCES = {
     "ram_total_mb": 60000.0,
 }
 
+
+@pytest.fixture(autouse=True)
+def _no_reranker(monkeypatch):
+    # Whether the search reranker is installed on this machine decides no test here.
+    monkeypatch.setattr(orm, "_search_room_mb", lambda: 0.0)
+
+
 # An 11.9B Q4_K_M model with 7206 MiB of weights and a very large native context.
 GEMMA4_12B_INFO = {
     "size_mb": 7206.0,

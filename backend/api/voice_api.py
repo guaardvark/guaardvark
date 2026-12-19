@@ -342,6 +342,33 @@ class AudioCache:
 # Global audio cache instance
 audio_cache = AudioCache()
 
+
+def _running_chat_turns() -> int:
+    try:
+        from backend.services.unified_chat_engine import running_turn_count
+        return running_turn_count()
+    except Exception:
+        return 0
+
+
+def _stop_model_work() -> dict:
+    """What the kill switch does to model work: every running chat reply is
+    stopped and Ollama's loaded models are unloaded. Never raises."""
+    out = {"stopped_chats": 0, "unloaded_models": []}
+    try:
+        from backend.services.unified_chat_engine import stop_all_turns
+        out["stopped_chats"] = len(stop_all_turns())
+    except Exception as e:
+        logger.error(f"Kill switch could not stop running chats: {e}")
+        out["chat_error"] = str(e)
+    try:
+        from backend.services.gpu_resource_coordinator import unload_ollama_models
+        out["unloaded_models"] = list((unload_ollama_models() or {}).get("models_unloaded") or [])
+    except Exception as e:
+        logger.error(f"Kill switch could not unload Ollama models: {e}")
+        out["unload_error"] = str(e)
+    return out
+
 class ProcessMonitor:
     """Monitor and manage LLM processes to prevent system overload."""
     
@@ -384,7 +411,7 @@ class ProcessMonitor:
                 "memory_available_gb": memory.available / (1024**3),
                 "disk_percent": disk.percent,
                 "disk_free_gb": disk.free / (1024**3),
-                "active_processes": len(self.active_processes),
+                "active_processes": len(self.active_processes) + _running_chat_turns(),
                 "system_overloaded": (
                     cpu_percent > self.max_cpu_percent or 
                     memory.percent > self.max_memory_percent
@@ -554,7 +581,9 @@ def kill_all_llm_processes():
         # Get system status before killing
         before_status = process_monitor.get_system_status()
         
-        # Kill all processes
+        # Stop running chat replies and unload the models, then any process
+        # that registered itself with the monitor.
+        model_work = _stop_model_work()
         result = process_monitor.kill_all_llm_processes()
         
         # Get system status after killing
@@ -568,8 +597,12 @@ def kill_all_llm_processes():
 
         return jsonify({
             "status": "success",
-            "message": "All LLM processes terminated; Network Access set to This machine only",
+            "message": (f"Stopped {model_work['stopped_chats']} running chat reply(ies) and unloaded "
+                        f"{len(model_work['unloaded_models'])} model(s); Network Access set to This machine only"),
             "web_access": web_off,
+            "stopped_chats": model_work["stopped_chats"],
+            "unloaded_models": model_work["unloaded_models"],
+            "model_work_errors": [model_work[k] for k in ("chat_error", "unload_error") if k in model_work],
             "killed_processes": result["killed_processes"],
             "failed_processes": result["failed_processes"],
             "total_killed": result["total_killed"],

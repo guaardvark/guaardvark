@@ -115,6 +115,7 @@
     <string name="chat_delete_body">要删除机器上的这个对话及其消息吗？</string>
     <string name="chat_stream_gap">这条回复生成期间连接中断；回复完成后会显示完整文本。</string>
     <string name="chat_stopped">已停止。</string>
+    <string name="chat_code_truncated">仅显示前 %1$,d 个字符。点击“复制”可获取全部内容。</string>
     <string name="approval_answered_approved">已批准。</string>
     <string name="approval_answered_always">已批准；此工具今后运行时不再询问。</string>
     <string name="approval_answered_rejected">已拒绝。</string>
@@ -390,6 +391,8 @@
         <item quantity="other">从机器上删除 %1$d 个文档？此操作无法撤销。</item>
     </plurals>
     <string name="media_position">播放位置</string>
+    <string name="media_load_failed">无法从机器加载此文件。</string>
+    <string name="media_cant_play">此手机无法播放此文件。</string>
     <string name="support_title">支持 Guaardvark</string>
     <string name="support_body">Guaardvark 是开源项目，由一位开发者编写。在 Google Play 上评分或在 GitHub 上点星，都能帮助更多人发现它；GitHub 上的项目页面列出了支持这项工作的方式。</string>
     <string name="support_star">在 GitHub 上点星</string>
@@ -530,6 +533,7 @@
     <string name="pair_newer_version">此配对码由更新版本的 Guaardvark 生成。请更新应用后再次扫描。</string>
     <string name="pair_no_address">此配对码中没有这部手机可用的地址。请在机器上显示新的配对码，然后扫描新码。</string>
     <string name="pair_away_adding">正在添加外出时使用的地址…</string>
+    <string name="pair_away_added">已添加外出时使用的地址。</string>
     <string name="pair_away_no_machine">此二维码用于给这部手机已配对的电脑添加外出时使用的地址，而这部手机尚未与那台电脑配对。请改为扫描那台电脑 Remote Access 页面上的配对二维码。</string>
     <string name="pair_away_not_proven">此二维码中的地址未能证明它是你的电脑，因此没有添加。请在电脑上打开 Remote Access，并扫描它自己屏幕上的二维码。</string>
     <string name="pair_working">正在配对…</string>
@@ -554,6 +558,10 @@
     <string name="pair_confirm_addresses">将连接到：</string>
     <string name="pair_confirm_pair">配对</string>
     <string name="pair_confirm_nothing">没有可用的配对码。请扫描您机器上的 QR 码。</string>
+    <string name="pair_confirm_away_title">要为 %1$s 添加外出时使用的地址吗？</string>
+    <string name="pair_confirm_away_title_unnamed">要添加外出时使用的地址吗？</string>
+    <string name="pair_confirm_away_body">此手机上打开了一个外出访问码。只有当它是您亲自从自己机器的 Remote Access 页面扫描的，才应添加：应用会在保存前验证该地址是否属于您的机器。在您按下“添加”之前不会发送任何内容。</string>
+    <string name="pair_confirm_away_add">添加</string>
     <string name="pair_open_tailscale">打开 Tailscale</string>
     <!-- A swarm with no agent running. -->
     <string name="swarm_free">空闲</string>
@@ -583,4 +591,5 @@
     <string name="settings_voice_on_phone">语音聊天及其设置按设备分别保存。在此手机上，它们位于语音工具中。</string>
     <string name="settings_new_key_body">仅显示一次。此手机已为这台机器保存了它。请将它粘贴到任何需要使用此安装的其他设备或浏览器中；脚本会通过 X-API-Key 请求头发送它。</string>
     <string name="settings_phone_key">此手机用于这台机器的密钥</string>
+    <string name="media_page_of">%1$d / %2$d</string>
 </resources>

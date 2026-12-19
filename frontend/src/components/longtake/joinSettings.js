@@ -1,7 +1,7 @@
 // The settings that work on a long take's joins, the points where it passes
 // through a pinned keyframe (JOIN_SETTINGS in backend/services/long_shot.py).
 // The backend gives each one's range: { min, max, off, whole }, where "off" is
-// the value that leaves the take as it renders without the setting.
+// the value a new take starts with and an emptied field returns to.
 export const JOIN_KEYS = [
   "pin_strength",
   "pin_strength_low",

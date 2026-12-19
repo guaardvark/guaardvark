@@ -140,9 +140,9 @@ def _write_route(p, prefix, path, fn):
     )
 
 
-def test_ghost_endpoints_capped_with_rollup(tmp_path):
+def test_uncalled_routes_are_all_reported_one_finding_per_file(tmp_path):
     from backend.services.system_mapper import reachability
-    # 30 backend routes, no frontend callers at all.
+    # 30 backend routes in 30 files, no caller anywhere.
     fe = tmp_path / "frontend" / "src"
     fe.mkdir(parents=True, exist_ok=True)
     (fe / "noop.js").write_text("// no api calls here\n")
@@ -152,13 +152,12 @@ def test_ghost_endpoints_capped_with_rollup(tmp_path):
     result = reachability.analyze(tmp_path)
     ghosts = [f for f in result["findings"]
               if f.kind == FindingKind.GHOST_ENDPOINT]
-    # <= 25 LOW + 1 INFO rollup = 26 max
-    assert len(ghosts) <= 26
+    # Nothing is held back behind a cap or a rollup.
+    assert len(ghosts) == 30
+    assert all(f.severity == Severity.LOW for f in ghosts)
+    assert {r["path"] for f in ghosts for r in f.evidence["routes"]} == {f"/api/thing{i}" for i in range(30)}
     assert result["stats"]["ghost_endpoints_total"] == 30
-    assert result["stats"]["ghost_endpoints_shown"] == 25
-    rollups = [f for f in ghosts if f.severity == Severity.INFO]
-    assert len(rollups) == 1
-    assert "additional ghost endpoints suppressed" in rollups[0].summary
+    assert result["stats"]["ghost_routes"] == 30
 
 
 def test_filter_findings_helper():

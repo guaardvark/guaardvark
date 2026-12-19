@@ -37,6 +37,8 @@ LONG_REQUEST_SECONDS = {
     "generate_csv": 1800.0,
     # Above the backend's own 600 s wait on Audio Foundry, so its answer arrives.
     "generate_audio": 660.0,
+    # Above the backend's own 900 s hold on a waited chat turn.
+    "chat": 930.0,
 }
 
 

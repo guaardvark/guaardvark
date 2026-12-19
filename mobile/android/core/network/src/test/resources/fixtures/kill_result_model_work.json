@@ -1,0 +1,23 @@
+{
+ "status": "success",
+ "message": "Stopped 2 running chat reply(ies) and unloaded 1 model(s); Network Access set to This machine only",
+ "web_access": {
+  "allow_web_search": false,
+  "agent_browser": {
+   "task_stopped": true,
+   "browser_closed": 1
+  }
+ },
+ "killed_processes": [],
+ "failed_processes": [],
+ "total_killed": 0,
+ "total_failed": 0,
+ "before_status": {},
+ "after_status": {},
+ "timestamp": "2026-10-29T12:00:00",
+ "stopped_chats": 2,
+ "unloaded_models": [
+  "gemma4:12b"
+ ],
+ "model_work_errors": []
+}

@@ -385,8 +385,8 @@ class AgentBrain:
             # engine adopts this ctx and asks its shadow questions at the end.
             from backend.services.chat_decisions import turn_context
             options.setdefault("_decide_ctx", turn_context(request_id, None))
-        self._decide_turn(session_id, message, options, app, image_data, force_tier,
-                          is_voice_message, request_id)
+        turn = self._decide_turn(session_id, message, options, app, image_data, force_tier,
+                                 is_voice_message, request_id)
         tier_used = 0
         tools_called: List[str] = []
         tool_params_log: List[Dict] = []
@@ -424,74 +424,63 @@ class AgentBrain:
         if _agent_mode:
             emit_fn = _emit_with_step_budget(emit_fn, budget)
 
+        # The turn was decided once, above (turn_router). What follows runs the
+        # branch the decision names; it holds no matchers of its own. A branch
+        # that turns the message down (a direct tool that raises, a screen
+        # loop that declines, a reflex that fails) is skipped and the turn is
+        # decided again without it, which is the next branch the old chain
+        # would have tried.
+        from backend.services import turn_router as tr
+        skipped: set = set()
+        route, args = self._brain_branch(turn, message, options, image_data, skipped)
+
         # === Direct slash / direct_tool bypass (e.g. /imagine) ===
-        # Must short-circuit BEFORE any LLM or tier routing. This avoids the
-        # chat model being involved at all (prevents the Ollama EOF / reload
-        # storms seen when image gen evicts the LLM and then continuation tries
-        # to speak). The legacy direct path does correct history + emits.
-        try:
-            from backend.services.slash_command_executor import resolve_slash_direct_tool
-            tool_name, params = resolve_slash_direct_tool(options)
-            if tool_name and getattr(self.state, 'tool_registry', None):
-                tool = self.state.tool_registry.get_tool(tool_name)
-                if tool:
-                    logger.info(f"[AGENT_BRAIN] Direct slash/direct-tool: {tool_name} (bypassing LLM)")
-                    try:
-                        from backend.services.unified_chat_engine import UnifiedChatEngine
-                        from backend.utils.llm_service import get_llm_for_startup
-                        # LLM instance only for engine construction; direct exec does not call it
-                        llm = None
-                        try:
-                            llm = get_llm_for_startup()
-                        except Exception:
-                            pass  # some directs don't need it
-                        temp_engine = UnifiedChatEngine(
-                            tool_registry=self.state.tool_registry,
-                            llm_instance=llm or object()  # dummy if none
-                        )
-                        if app:
-                            temp_engine.app = app
-                        temp_engine._project_id = project_id
-                        rid = str(uuid.uuid4())
-                        display = message or f"/{ (options or {}).get('slash_command', tool_name) }"
-                        # Execute with the caller's emit_fn so UI sees tool_call/result/image/complete
-                        return temp_engine._run_direct_tool_execution(
-                            tool_name, params, session_id, emit_fn, rid, display, options or {}
-                        )
-                    except Exception as de:
-                        logger.warning(f"[AGENT_BRAIN] Direct tool exec via temp engine failed for {tool_name}: {de} — will fall through")
-        except Exception as _de:
-            logger.debug(f"[AGENT_BRAIN] Direct tool precheck skipped: {_de}")
-
-        # Agent screen gate — when nobody is actively watching the virtual
-        # screen, vision models should behave like any other model (ReACT +
-        # tools) instead of clicking through Firefox for every request.
-        _screen_active = bool(options and options.get("agent_screen_active", False))
-
-        # For pure image generation requests (draw/create/generate image etc.),
-        # force the standard tool-calling path (LLM must output generate_image tool call)
-        # so that the selected /imagemodel is respected via injection, and behavior
-        # is consistent with direct /imagine. Skip gemma-direct even if screen active.
-        force_standard_image = is_pure_image_request(message, options)
+        # Runs before any LLM or tier routing, so the chat model is not
+        # involved at all (image generation evicting the model and the
+        # continuation then trying to speak caused Ollama reload storms).
+        if route is tr.Route.DIRECT_TOOL and args.get("handler") == "brain":
+            tool_name = args.get("tool")
+            try:
+                from backend.services.slash_command_executor import resolve_slash_direct_tool
+                from backend.services.unified_chat_engine import UnifiedChatEngine
+                from backend.utils.llm_service import get_llm_for_startup
+                _resolved, params = resolve_slash_direct_tool(options)
+                logger.info(f"[AGENT_BRAIN] Direct slash/direct-tool: {tool_name} (bypassing LLM)")
+                # LLM instance only for engine construction; direct exec does not call it
+                llm = None
+                try:
+                    llm = get_llm_for_startup()
+                except Exception:
+                    pass  # some directs don't need it
+                temp_engine = UnifiedChatEngine(
+                    tool_registry=self.state.tool_registry,
+                    llm_instance=llm or object()  # dummy if none
+                )
+                if app:
+                    temp_engine.app = app
+                temp_engine._project_id = project_id
+                rid = str(uuid.uuid4())
+                display = message or f"/{ (options or {}).get('slash_command', tool_name) }"
+                # Execute with the caller's emit_fn so UI sees tool_call/result/image/complete
+                return temp_engine._run_direct_tool_execution(
+                    tool_name, params, session_id, emit_fn, rid, display, options or {}
+                )
+            except Exception as de:
+                logger.warning(f"[AGENT_BRAIN] Direct tool exec via temp engine failed for {tool_name}: {de} — will fall through")
+                skipped.add("direct_tool")
+                try:
+                    route, args = self._brain_branch(turn, message, options, image_data, skipped)
+                except Exception as e:
+                    logger.warning(f"[AGENT_BRAIN] could not decide again after the direct tool failed: {e}")
+                    route, args = self._brain_branch(None, message, options, image_data, skipped)
 
         begin_turn(session_id)
         try:
-            # -- Gemma4 direct path: no chains, no routing, no bloated prompts --
-            # Gemma4 has native vision + pointing + tool use. Just send it the
-            # user's message with a screenshot and let it decide what to do.
-            # Gated on _screen_active — inactive screen = fall through to
-            # normal tier routing so the model uses tools like web_search and
-            # analyze_website instead of emitting JSON click actions.
-            # Direct screen path for ANY brain the loop can drive with: the
-            # active model itself when it can see and point, or the active
-            # model deciding with a borrowed eye when it cannot. The old gate
-            # tested the literal string "gemma4", which excluded every other
-            # model from the screen — including one whose name contained
-            # "gemma4" and had no vision at all.
-            if (not force_tier
-                    and _screen_active
-                    and not force_standard_image
-                    and self._screen_drivable()):
+            # -- Screen task: the active model drives the agent screen (or
+            # decides with a borrowed eye when it cannot see). The decision
+            # sends a turn here only while someone is watching the screen and
+            # the request is not a plain picture request.
+            if route is tr.Route.SCREEN_TASK and args.get("handler") == "brain":
                 logger.debug(
                     f"[EMIT-HANDOFF][BRAIN] entering _screen_direct session={session_id} "
                     f"emit_fn_id={id(emit_fn)} threadlocal_get? (will log inside ACS if used)"
@@ -505,21 +494,12 @@ class AgentBrain:
                 if result is not None:
                     tier_used = result.get("tier", 2)
                     return result
-                # None means Gemma4 direct couldn't handle it — fall through to legacy
-
-            # Force tier if requested (e.g., agent_chat_api always uses Tier 3)
-            if force_tier == 3:
-                tier_used = 3
-                budget.charge(1, 3, "forced Tier 3")
-                return self._deliberate(
-                    session_id, message, options, emit_fn, app,
-                    project_id=project_id, image_data=image_data,
-                    image_url=image_url, is_voice_message=is_voice_message,
-                    budget=budget, request_id=request_id,
-                )
+                # None means the screen path did not take it: decide again without it.
+                skipped.add("screen_task")
+                route, args = self._brain_branch(turn, message, options, image_data, skipped)
 
             # -- Tier 1: Reflexes (<1ms check, <100ms execute) --
-            if self.state.health.reflexes_loaded:
+            if route is tr.Route.MEDIA_CONTROL and args.get("handler") == "reflex":
                 reflex_match = self.state.match_reflex(message)
                 if reflex_match:
                     reflex_action, match = reflex_match
@@ -557,43 +537,65 @@ class AgentBrain:
                     )
                     escalated_from = 1
                     escalation_reason = f"reflex '{reflex_action.name}' failed"
+                skipped.add("reflex")
+                route, args = self._brain_branch(turn, message, options, image_data, skipped)
 
-            # -- Vision routing. Two triggers:
-            #    (1) image_data present — user pasted an image. It rides on the
-            #        user message whatever the prompt; the screen prompt is used
-            #        only when the message is about the screen. A pasted picture
-            #        otherwise gets the chat prompt, so it is read against the
-            #        conversation instead of under screen-control rules.
-            #    (2) vision-sounding text ("click the Firefox button") AND the
-            #        agent screen is being watched. Without the screen, those
-            #        requests route through normal Instinct so the model can
-            #        explain that nothing is being viewed, rather than
-            #        silently attempting clicks on a screen nobody sees.
-            _screen_viewer_open = bool(options and options.get("screen_viewer_open", False))
-            if self._is_vision_task(message, image_data) and (image_data or _screen_active or _screen_viewer_open):
-                tier_used = 2  # Vision goes through Tier 2 with vision prompt
-                budget.charge(1, 2, "vision routing")
-                return self._instinct(
+            # -- Tier 3: the multi-step agent loop, forced by the caller or
+            # asked for by the message. _deliberate itself answers from Tier 2
+            # when no tools are registered.
+            via = str(args.get("via") or "")
+            # With the accepted_offer question switched on, a reply to the
+            # assistant's offer is put to the chat model before a deliberation
+            # signal in it ("sure, first search and then summarize") is acted on.
+            if via.startswith("deliberation") and not image_data and self._offer_question_on():
+                offer = self._accepted_offer(session_id, message, options, app)
+                if offer:
+                    tier_used = 2
+                    route_intent = "accepted_offer"
+                    budget.charge(1, 2, "accepted offer")
+                    return self._instinct(
+                        session_id, message, {**(options or {}), "accepted_offer": offer},
+                        emit_fn, app, project_id=project_id,
+                        is_voice_message=is_voice_message, budget=budget,
+                    )
+            if via:
+                tier_used = 3
+                budget.charge(1, 3, "forced Tier 3" if via.startswith("force_tier") else "deliberation signal")
+                return self._deliberate(
                     session_id, message, options, emit_fn, app,
                     project_id=project_id, image_data=image_data,
                     image_url=image_url, is_voice_message=is_voice_message,
-                    prompt_key=vision_prompt_key(message, image_data), budget=budget,
+                    budget=budget, request_id=request_id,
                 )
 
-            # -- "Yes" to the assistant's own offer: do it, with tools --
-            offer = self._accepted_offer(session_id, message, options, app)
-            if offer:
-                tier_used = 2
-                route_intent = "accepted_offer"
-                budget.charge(1, 2, "accepted offer")
-                return self._instinct(
-                    session_id, message, {**(options or {}), "accepted_offer": offer},
-                    emit_fn, app, project_id=project_id,
-                    is_voice_message=is_voice_message, budget=budget,
-                )
+            brain_route = str(args.get("brain_route") or tr.Route.CHAT.value)
+            prompt_role = str(args.get("prompt_role") or "chat")
+            is_vision = bool(image_data) or prompt_role != "chat"
+
+            # -- "Yes" to the assistant's own offer: do it, with tools. With the
+            # accepted_offer question switched on, a longer reply ("sure, but
+            # only PDFs") is put to the chat model here too; a turn with a
+            # picture or a screen request is never read as an acceptance.
+            if not is_vision:
+                offer = None
+                if brain_route == tr.Route.ACCEPTED_OFFER.value:
+                    # The decision read the offer; reading the chat again could
+                    # give a different answer than the one the route came from.
+                    offer = (getattr(turn, "facts", None) or {}).get("pending_offer")
+                elif self._offer_question_on():
+                    offer = self._accepted_offer(session_id, message, options, app)
+                if offer:
+                    tier_used = 2
+                    route_intent = "accepted_offer"
+                    budget.charge(1, 2, "accepted offer")
+                    return self._instinct(
+                        session_id, message, {**(options or {}), "accepted_offer": offer},
+                        emit_fn, app, project_id=project_id,
+                        is_voice_message=is_voice_message, budget=budget,
+                    )
 
             # -- Social / conversational (Tier 2, skip_tools, real LLM) --
-            if SOCIAL_TIER2_PATTERNS.fullmatch(message.strip()):
+            if brain_route == tr.Route.SOCIAL.value:
                 tier_used = 2
                 route_intent = "social"
                 budget.charge(1, 2, "social tier2 skip_tools")
@@ -603,34 +605,19 @@ class AgentBrain:
                     skip_tools=True, budget=budget, intent="social",
                 )
 
-            # -- Check if Tier 3 is needed --
-            # Not inside a step of an approved plan: the plan already did the
-            # deliberating, and Tier 3 cannot show the approval cards a plan
-            # run may need.
-            if not (options or {}).get("plan_step") and self._needs_deliberation(message):
-                tier_used = 3
-                budget.charge(1, 3, "deliberation signal")
-                return self._deliberate(
-                    session_id, message, options, emit_fn, app,
-                    project_id=project_id, image_data=image_data,
-                    image_url=image_url, is_voice_message=is_voice_message,
-                    budget=budget, request_id=request_id,
-                )
-
-            # -- Default: Tier 2 (single-shot with tools) --
+            # -- Tier 2 (single-shot with tools). A pasted picture rides on the
+            # message; the screen prompt is used only when the message is
+            # about the screen (prompt_role). The engine has already emitted
+            # and saved its reply when this returns, so nothing escalates
+            # from here: a Tier 3 run now would answer twice.
             tier_used = 2
-            budget.charge(1, 2, "default tier 2")
-            result = self._instinct(
+            budget.charge(1, 2, "vision routing" if prompt_role != "chat" else "default tier 2")
+            return self._instinct(
                 session_id, message, options, emit_fn, app,
                 project_id=project_id, image_data=image_data,
                 image_url=image_url, is_voice_message=is_voice_message,
-                budget=budget,
+                prompt_key=prompt_role, budget=budget,
             )
-
-            # Tier 2 cannot escalate from here: the engine has already emitted
-            # and saved its reply, so a Tier 3 run now would answer twice.
-            # Escalation has to be decided inside the engine before it replies.
-            return result
 
         except Exception as e:
             logger.error(f"AgentBrain.process error: {e}", exc_info=True)
@@ -1036,7 +1023,7 @@ class AgentBrain:
         # block, then emit; streaming each token live would leak reasoning.
         # Two attempts: right after a vision-heavy action loop, Ollama occasionally
         # returns a zero-chunk stream on the first call. A second try resolves it.
-        from backend.utils.ollama_resource_manager import think_payload
+        from backend.utils.ollama_resource_manager import request_options, think_payload
         client = ollama.Client(
             timeout=_httpx.Timeout(connect=5.0, read=25.0, write=25.0, pool=25.0),
         )
@@ -1053,7 +1040,7 @@ class AgentBrain:
                     messages=messages,
                     stream=True,
                     keep_alive="10m",
-                    options={"num_ctx": 4096, "num_predict": 800, "temperature": 0.6},
+                    options=request_options(self.state.active_model, num_predict=800, temperature=0.6),
                     **think_payload(self.state.active_model),
                 )
                 for chunk in stream:
@@ -1691,8 +1678,8 @@ class AgentBrain:
         """Build the turn's TurnDecision (turn_router, legacy mode) and hand it to
         the engine as options["turn"]; route_turn also writes its telemetry row.
 
-        The route below is still chosen by this method's own chain, which the
-        decision reproduces; nothing dispatches on it yet. Never raises.
+        process() runs the branch this decision names. Never raises: a turn
+        whose decision could not be built is answered as plain chat.
         """
         try:
             from backend.services.turn_router import route_turn
@@ -1703,11 +1690,29 @@ class AgentBrain:
                 is_voice_message=is_voice_message,
             )
         except Exception as e:
-            logger.debug(f"turn decision skipped: {e}")
+            logger.warning(f"turn decision failed; answering as plain chat: {e}", exc_info=True)
             return None
         if isinstance(options, dict):
             options["turn"] = turn
         return turn
+
+    @staticmethod
+    def _offer_question_on() -> bool:
+        from backend.services import chat_decisions
+        return chat_decisions.mode("accepted_offer") != "off"
+
+    @staticmethod
+    def _brain_branch(turn, message, options, image_data, skipped):
+        """(route, route_args) for the turn: the decision's own, or, once a
+        branch in ``skipped`` has turned the message down, the route the same
+        rules give without it. Plain chat when there is no decision."""
+        from backend.services import turn_router as tr
+        if turn is None:
+            return tr.Route.CHAT, {"handler": "engine", "tier": 2, "brain_route": tr.Route.CHAT.value,
+                                   "prompt_role": "chat", "image": bool(image_data)}
+        if not skipped:
+            return turn.route, turn.route_args
+        return tr.legacy_route(message, options, turn.facts, skip=frozenset(skipped))
 
     # Historical name; the path is no longer Gemma-specific.
     _gemma4_direct = None  # rebound below the class body

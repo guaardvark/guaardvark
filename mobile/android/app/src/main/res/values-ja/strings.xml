@@ -115,6 +115,7 @@
     <string name="chat_delete_body">このチャットとそのメッセージをマシンから削除しますか？</string>
     <string name="chat_stream_gap">この返信の途中で接続が切れました。完了すると全文が届きます。</string>
     <string name="chat_stopped">停止しました。</string>
+    <string name="chat_code_truncated">最初の%1$,d文字を表示しています。「コピー」で全体を取得します。</string>
     <string name="approval_answered_approved">承認しました。</string>
     <string name="approval_answered_always">承認しました。今後、このツールは確認なしで実行されます。</string>
     <string name="approval_answered_rejected">却下しました。</string>
@@ -390,6 +391,8 @@
         <item quantity="other">%1$d 件のドキュメントをマシンから削除しますか? 元に戻せません。</item>
     </plurals>
     <string name="media_position">再生位置</string>
+    <string name="media_load_failed">このファイルをマシンから読み込めませんでした。</string>
+    <string name="media_cant_play">この端末ではこのファイルを再生できません。</string>
     <string name="support_title">Guaardvark を応援する</string>
     <string name="support_body">Guaardvark はオープンソースで、ひとりの開発者が書いています。Google Play での評価や GitHub のスターがあると、他の人が見つけやすくなります。開発を支援する方法は、GitHub のプロジェクトページに載っています。</string>
     <string name="support_star">GitHub でスターを付ける</string>
@@ -530,6 +533,7 @@
     <string name="pair_newer_version">このコードは、より新しいGuaardvarkで作成されました。アプリを更新してから、もう一度読み取ってください。</string>
     <string name="pair_no_address">このコードには、このスマートフォンで使えるアドレスがありません。マシンで新しいコードを表示し、それを読み取ってください。</string>
     <string name="pair_away_adding">外出先用のアドレスを追加しています…</string>
+    <string name="pair_away_added">外出先用のアドレスを追加しました。</string>
     <string name="pair_away_no_machine">このコードは、このスマートフォンがすでにペアリングしているマシンに外出先用のアドレスを追加するものですが、このスマートフォンはそのマシンとペアリングされていません。代わりに、そのマシンの Remote Access ページにあるペアリングコードをスキャンしてください。</string>
     <string name="pair_away_not_proven">このコードのアドレスがあなたのマシンであることを確認できなかったため、追加しませんでした。マシンで Remote Access を開き、その画面に表示されたコードをスキャンしてください。</string>
     <string name="pair_working">ペアリング中…</string>
@@ -554,6 +558,10 @@
     <string name="pair_confirm_addresses">接続先:</string>
     <string name="pair_confirm_pair">ペアリング</string>
     <string name="pair_confirm_nothing">使用できるペアリングコードがありません。マシンのQRコードを読み取ってください。</string>
+    <string name="pair_confirm_away_title">%1$sの外出先用のアドレスを追加しますか？</string>
+    <string name="pair_confirm_away_title_unnamed">外出先用のアドレスを追加しますか？</string>
+    <string name="pair_confirm_away_body">このスマートフォンで外出先用のコードが開かれました。お使いのマシンの「Remote Access」ページからご自身で読み取った場合にのみ追加してください。アプリはそのアドレスがお使いのマシンのものであることを確認してから保存します。「追加」を押すまで何も送信されません。</string>
+    <string name="pair_confirm_away_add">追加</string>
     <string name="pair_open_tailscale">Tailscaleを開く</string>
     <!-- A swarm with no agent running. -->
     <string name="swarm_free">空き</string>
@@ -583,4 +591,5 @@
     <string name="settings_voice_on_phone">音声チャットとその設定はデバイスごとに保存されます。このスマートフォンでは音声ツールにあります。</string>
     <string name="settings_new_key_body">一度だけ表示されます。このスマートフォンはこのマシン用にすでに保存しています。このインストールを使う他のデバイスやブラウザーに貼り付けてください。スクリプトは X-API-Key ヘッダーで送信します。</string>
     <string name="settings_phone_key">このマシン用のこのスマートフォンのキー</string>
+    <string name="media_page_of">%1$d / %2$d</string>
 </resources>

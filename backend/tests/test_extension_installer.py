@@ -75,6 +75,25 @@ def test_fresh_install_clones_sets_up_links_and_asks_for_restart(env):
     assert rebuilds == [root]
 
 
+def test_setup_runs_without_inherited_offline_flags(env, monkeypatch):
+    root, entry, _ = env
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    monkeypatch.setenv("TRANSFORMERS_OFFLINE", "1")
+    monkeypatch.setenv("PIP_NO_INDEX", "1")
+    (entry_repo := Path(entry.repo)).joinpath("setup.sh").write_text(
+        '#!/bin/bash\necho "${HF_HUB_OFFLINE:-unset} ${TRANSFORMERS_OFFLINE:-unset} '
+        '${PIP_NO_INDEX:-unset} $FAKE_ENV" > setup-ran\n')
+    _git(entry_repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qam", "env")
+    sha = subprocess.run(["git", "-C", str(entry_repo), "rev-parse", "HEAD"],
+                         capture_output=True, text=True, check=True).stdout.strip()
+    monkeypatch.setitem(installer.CATALOG, "fake", installer.CatalogEntry(
+        **{**entry.__dict__, "ref": sha}))
+    _install(root)
+
+    ran = (entry.checkout_dir / "setup-ran").read_text().split()
+    assert ran == ["unset", "unset", "unset", "from-catalog"]
+
+
 def test_missing_library_is_a_warning_naming_the_package(env):
     root, _, _ = env
     _install(root)

@@ -3,7 +3,9 @@
 Pairs every backend `@bp.route('/api/...')` (and `@app.route(...)`) with the
 frontend file(s) that hit that path via fetch / axios / apiClient. Surfaces:
 
-  * GHOST_ENDPOINT       — a backend route nothing in the frontend calls
+  * GHOST_ENDPOINT       — backend routes no client calls: not the web UI,
+                           the mobile app, the CLI, a plugin, a script,
+                           other backend code, or an agent skill
   * GHOST_API_CALLER     — a frontend call to a path the backend doesn't serve
   * URL_PATH_COLLISION   — two backend files registering the same exact path
   * URL_PREFIX_COLLISION — two backend files sharing /api/foo/* where a
@@ -31,6 +33,18 @@ matched as written.
 
 Each page under frontend/src/pages is linked to the endpoints its own code and
 the modules it imports call (`page_endpoints`).
+
+Every route carries ``clients``: who calls it, by kind ("frontend", "mobile",
+"cli", "plugins", "scripts", "desktop", "extensions", "backend", "agent") with
+up to five places each ("runtime" when the hit record saw it run and no caller
+is found in the tree), and ``named_in`` for mentions that are not calls
+(tests, documentation, a table of paths such as an access list). A frontend
+call from a file the app never loads is not a client. Non-frontend clients
+are found from the "/api/..." strings they hold: Python string expressions
+(facts ``urls``) and the text of Kotlin, shell, JavaScript and agent-skill
+files. A file that builds its URLs in one helper from a prefix and passes the
+rest of the path as an argument (``post("/review", …)``) is matched on the two
+parts. Uncalled routes are reported once per file, with every route listed.
 
 A tree without frontend/src (the backend container of a Docker install, which
 carries no frontend sources, or a backend-only repository) has no callers to
@@ -518,9 +532,194 @@ def _page_endpoints(corpus, callers: list[dict], norm_routes: dict[str, list[dic
     return out
 
 
+# ── Clients other than the web UI ───────────────────────────────────────────
+
+_API_TEXT = re.compile(r"""/api/[^\s"'`)\],;#\\|<>]*(?:<[^>\s]*>[^\s"'`)\],;#\\|<>]*)*""")
+_OTHER_PARAMS = re.compile(r"\{[^{}]*\}|%[sd]|\$[A-Za-z_]\w*")
+_TEXT_CLIENT_SUFFIXES = (".kt", ".kts", ".sh", ".bash", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs",
+                         ".md", ".yml", ".yaml", ".service", ".ps1", ".bat", ".html", ".txt", ".json")
+_MAX_CLIENT_FILE = 1_500_000
+# A Python file that lists this many paths at module level holds a table of
+# routes (an access list, a proxy map), not calls.
+_TABLE_PATHS = 15
+REAL_CLIENT_KINDS = ("frontend", "mobile", "cli", "plugins", "scripts", "desktop", "extensions",
+                     "backend", "agent")
+
+
+def client_kind(rel: str) -> tuple[str, bool]:
+    """(kind, whether a mention in this file is a call) for a file that names
+    an API path."""
+    from .corpus import is_test_path
+
+    parts = rel.split("/")
+    top, name = parts[0], parts[-1]
+    if is_test_path(rel) or "livecheck" in rel:
+        return "tests", False
+    if name == "SKILL.md" or name in ("AGENT_GUIDE.md", "AGENTS.md") or top in (".agents", ".claude-plugin"):
+        return "agent", True
+    if name.endswith((".md", ".txt", ".json", ".html")):
+        return "docs", False
+    if top == "frontend":
+        return "frontend", True
+    if top == "mobile" and not name.endswith((".kt", ".kts")):
+        return "tests", False           # fixture and contract tools, not the app
+    if top in ("mobile", "cli", "plugins", "scripts", "desktop", "extensions", "backend"):
+        return top, True
+    return "scripts", True
+
+
+def _candidate(text: str) -> tuple[str, bool] | None:
+    """(normalized path, is a prefix) for one "/api/..." occurrence."""
+    text = _OTHER_PARAMS.sub("<param>", text)
+    path = _path_part(text)
+    trailing = path.endswith("/") or path.endswith("<param>") and not path.endswith("/<param>")
+    norm = _normalize(path)
+    if sum(1 for seg in norm.split("/")[2:] if seg and seg != "<param>") < 1:
+        return None
+    return norm, trailing
+
+
+def _other_clients(corpus) -> tuple[dict, dict, dict]:
+    """Paths named outside the web UI's own HTTP calls.
+
+    Returns ({kind: {path: {file}}}, the same for prefixes (a path that ends
+    where more is appended), {file: text} for the helper match)."""
+    from .corpus import is_test_path
+
+    exact: dict[str, dict[str, set]] = defaultdict(lambda: defaultdict(set))
+    prefixes: dict[str, dict[str, set]] = defaultdict(lambda: defaultdict(set))
+    texts: dict[str, str] = {}
+
+    def note(kind: str, rel: str, raw: str) -> None:
+        for m in _API_TEXT.findall(raw):
+            cand = _candidate(m)
+            if cand:
+                (prefixes if cand[1] else exact)[kind][cand[0]].add(rel)
+
+    for rel in corpus.python_files():
+        f = corpus.facts[rel]
+        urls = f.get("urls") or []
+        if not urls:
+            continue
+        kind, calls = client_kind(rel)
+        declared = {u[2] for u in urls if u[1] == ""}
+        table = len(declared) >= _TABLE_PATHS
+        for _line, caller, text in urls:
+            if not calls or (caller == "" and table):
+                note("table" if calls else kind, rel, text)
+            else:
+                note(kind, rel, text)
+    code = set(corpus.files)
+    for rel in corpus.all_files:
+        if rel.endswith(".py") or not rel.lower().endswith(_TEXT_CLIENT_SUFFIXES):
+            continue
+        if rel in code and rel.startswith("frontend/src/") and is_test_path(rel):
+            continue
+        try:
+            path = corpus.root / rel
+            if path.stat().st_size > _MAX_CLIENT_FILE:
+                continue
+            text = path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        kind, calls = client_kind(rel)
+        if calls and rel.lower().endswith((".kt", ".kts", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs")):
+            texts[rel] = text
+        if "/api/" in text:
+            note(kind, rel, text)
+    for rel in corpus.python_files():
+        kind, calls = client_kind(rel)
+        if calls and kind != "backend":
+            try:
+                texts[rel] = (corpus.root / rel).read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                pass
+    return exact, prefixes, texts
+
+
+def _helper_pattern(rest: list[str]) -> re.Pattern:
+    """The rest of a route's path, quoted on its own: "/materials/pick"."""
+    body = "/".join(r"(?:\$\{[^}]*\}|\{[^}]*\}|\$\w+|%s)" if seg == "<param>" else re.escape(seg)
+                    for seg in rest)
+    return re.compile("[`'\"]/" + body + r"/?(?:[`'\"?]|\$\{)")
+
+
+def _route_clients(routes: list[dict], norm_calls: dict, called_prefixes: list[str],
+                   passed_calls: dict, corpus, loaded: set[str] | None,
+                   fired: set[tuple[str, str]] = frozenset()) -> None:
+    """Set ``clients`` and ``named_in`` on every route. ``fired`` holds the
+    (module, function) pairs the runtime record saw run: such a route has a
+    client somewhere even when none is found in the tree ("runtime")."""
+    exact, prefixes, texts = _other_clients(corpus) if corpus is not None else ({}, {}, {})
+    segment_files: dict[str, set[str]] = defaultdict(set)
+    for rel, text in texts.items():
+        if loaded is not None and rel.startswith("frontend/src/") and rel not in loaded:
+            continue
+        for seg in set(re.findall(r"/([a-z][a-z0-9_-]{2,40})(?=[/`'\"$?{ ])", text)):
+            segment_files[seg].add(rel)
+    passed_parts = [(p.split("/"), calls) for p, calls in passed_calls.items()]
+
+    def is_loaded(rel: str) -> bool:
+        return loaded is None or rel in loaded
+
+    for r in routes:
+        norm = _normalize(r["path"])
+        parts = norm.split("/")
+        clients: dict[str, set[str]] = defaultdict(set)
+        named: dict[str, set[str]] = defaultdict(set)
+
+        front = list(norm_calls.get(norm, ()))
+        for p_parts, calls in passed_parts:
+            if _route_takes(parts, p_parts):
+                front += calls
+        for prefix in called_prefixes:
+            if norm == prefix or norm.startswith(prefix + "/"):
+                # A helper whose call sites pass literal paths is judged by
+                # those (above), not by its prefix.
+                front += [c for c in norm_calls.get(prefix, ()) if not c.get("passed") or norm == prefix]
+        for c in front:
+            where = f"{c['file']}:{c['line']}"
+            (clients["frontend"] if is_loaded(c["file"]) else named["frontend file the app never loads"]).add(where)
+
+        for table, as_prefix in ((exact, False), (prefixes, True)):
+            for kind, by_path in table.items():
+                for path, files in by_path.items():
+                    c_parts = path.split("/")
+                    if as_prefix:
+                        # "/api/x/" + id: one more segment, and a variable one.
+                        hit = (len(parts) == len(c_parts) + 1 and parts[-1] == "<param>"
+                               and _route_takes(parts[:-1], c_parts)) or _route_takes(parts, c_parts)
+                    else:
+                        hit = _route_takes(parts, c_parts)
+                    if not hit:
+                        continue
+                    files = {f for f in files if f != r["file"]}
+                    if kind == "frontend":
+                        clients["frontend"] |= {f for f in files if is_loaded(f)}
+                    elif kind in REAL_CLIENT_KINDS:
+                        clients[kind] |= files
+                    else:
+                        named[kind] |= files
+
+        if not any(clients.values()) and len(parts) >= 4 and parts[1] == "api" and parts[2] != "<param>":
+            rest = parts[3:]
+            if any(seg != "<param>" for seg in rest):
+                pattern = _helper_pattern(rest)
+                for rel in segment_files.get(parts[2], ()):
+                    if pattern.search(texts[rel]):
+                        kind = client_kind(rel)[0]
+                        clients[kind].add(rel)
+
+        if not any(clients.values()) and (r["file"][:-3].replace("/", "."), r["function"]) in fired:
+            clients["runtime"].add("ran on this install; no caller found in the tree")
+        r["clients"] = {k: sorted(v)[:5] for k, v in clients.items() if v}
+        r["named_in"] = {k: sorted(v)[:5] for k, v in named.items() if v}
+
+
 # ── Orchestration ───────────────────────────────────────────────────────────
 
-def analyze(root: Path, extra_excludes: frozenset[str] = frozenset(), corpus=None) -> dict[str, Any]:
+def analyze(root: Path, extra_excludes: frozenset[str] = frozenset(), corpus=None,
+            fired: dict | None = None) -> dict[str, Any]:
     from .corpus import Corpus
 
     root = Path(root).resolve()
@@ -607,13 +806,11 @@ def analyze(root: Path, extra_excludes: frozenset[str] = frozenset(), corpus=Non
                                  f"{b['file']}:{b['line']} {b['path']}"] for a, b in pairs[:5]]},
         ))
 
-    # 3. GHOST_ENDPOINT: route exists, no caller normalizes to it.
-    # Collect candidates first, sort by path, then emit at most GHOST_LIMIT (LOW)
-    # plus one INFO rollup if there are more — keeps the findings panel signal-rich.
-    called_paths = set(norm_calls.keys())
+    # 3. GHOST_ENDPOINT: routes no client calls. Every route gets its clients
+    # (the web UI, the mobile app, the CLI, plugins, scripts, other backend
+    # code, agent skills); the uncalled ones are reported once per file, all
+    # of them listed, so nothing is hidden behind a cap.
     called_prefixes = sorted(prefix_calls)
-    passed_parts = [p.split("/") for p in passed_calls]
-    ghost_candidates: list[tuple[str, list[str], list[str]]] = []
     if not frontend_sources:
         findings.append(Finding(
             kind=FindingKind.FRONTEND_NOT_MAPPED,
@@ -624,43 +821,36 @@ def analyze(root: Path, extra_excludes: frozenset[str] = frozenset(), corpus=Non
             paths=[],
             evidence={"key": "frontend-not-mapped", "routes": len(routes)},
         ))
-    for norm_path, route_list in (norm_routes.items() if frontend_sources else ()):
-        if norm_path in called_paths:
+    loaded = None
+    if corpus is not None and frontend_sources:
+        from .surface_reach import frontend_loaded
+        loaded = frontend_loaded(corpus)
+    fired_routes = {tuple(x) for x in (fired or {}).get("routes") or ()}
+    _route_clients(routes, norm_calls, called_prefixes, passed_calls, corpus, loaded, fired_routes)
+    ghost_by_file: dict[str, list[dict]] = defaultdict(list)
+    routes_by_file: dict[str, int] = defaultdict(int)
+    ghost_paths: set[str] = set()
+    for r in routes:
+        routes_by_file[r["file"]] += 1
+        if not frontend_sources or r["clients"] or r["path"].startswith("/socket.io"):
             continue
-        route_parts = norm_path.split("/")
-        if any(_route_takes(route_parts, p) for p in passed_parts):
-            continue
-        if any(norm_path == p or norm_path.startswith(p + "/") for p in called_prefixes):
-            continue
-        # Skip socket.io and known internal-only patterns
-        if norm_path.startswith("/socket.io"):
-            continue
-        files = sorted({r["file"] for r in route_list})
-        methods = sorted({m for r in route_list for m in r["methods"]})
-        ghost_candidates.append((norm_path, files, methods))
-
-    ghost_candidates.sort(key=lambda t: t[0])
-    GHOST_LIMIT = 25
-    ghost_total = len(ghost_candidates)
-    for norm_path, files, methods in ghost_candidates[:GHOST_LIMIT]:
+        ghost_by_file[r["file"]].append(r)
+        ghost_paths.add(_normalize(r["path"]))
+    for file, ghosts in sorted(ghost_by_file.items()):
+        ghosts.sort(key=lambda r: (r["path"], r["methods"]))
+        shown = "; ".join(f"{'/'.join(r['methods'])} {r['path']}" for r in ghosts[:4])
+        more = f"; and {len(ghosts) - 4} more" if len(ghosts) > 4 else ""
         findings.append(Finding(
             kind=FindingKind.GHOST_ENDPOINT,
             severity=Severity.LOW,
-            summary=f"{norm_path} — backend route with no frontend caller",
-            paths=files,
-            evidence={"route": norm_path, "methods": methods, "key": norm_path},
+            summary=(f"{len(ghosts)} of {routes_by_file[file]} routes in {file} have no caller "
+                     f"in the web UI, mobile app, CLI, plugins, scripts or backend: {shown}{more}"),
+            paths=[file],
+            evidence={"key": file, "total_routes": routes_by_file[file],
+                      "routes": [{"path": r["path"], "methods": r["methods"], "function": r["function"],
+                                  "line": r["line"], "named_in": r.get("named_in") or {}} for r in ghosts]},
         ))
-    ghost_shown = min(ghost_total, GHOST_LIMIT)
-    if ghost_total > GHOST_LIMIT:
-        findings.append(Finding(
-            kind=FindingKind.GHOST_ENDPOINT,
-            severity=Severity.INFO,
-            summary=(f"{ghost_total - GHOST_LIMIT} additional ghost endpoints "
-                     f"suppressed (ask system_map_query for a route to see its callers)"),
-            paths=[],
-            evidence={"suppressed": ghost_total - GHOST_LIMIT,
-                      "shown": ghost_shown, "total": ghost_total, "key": "rollup"},
-        ))
+    ghost_total = len(ghost_paths)
 
     # 4. GHOST_API_CALLER: frontend hits a path the backend doesn't serve.
     # A URL with no fixed segment after /api (`${BASE_URL}/${path}`) names no
@@ -721,7 +911,10 @@ def analyze(root: Path, extra_excludes: frozenset[str] = frozenset(), corpus=Non
             "pages_linked": len(page_endpoints),
             "ghost_endpoints": sum(1 for f in findings if f.kind == FindingKind.GHOST_ENDPOINT),
             "ghost_endpoints_total": ghost_total,
-            "ghost_endpoints_shown": ghost_shown,
+            "ghost_endpoints_shown": ghost_total,
+            "ghost_routes": sum(len(v) for v in ghost_by_file.values()),
+            "routes_by_client": {k: sum(1 for r in routes if k in r.get("clients", {}))
+                                 for k in REAL_CLIENT_KINDS},
             "ghost_callers": sum(1 for f in findings if f.kind == FindingKind.GHOST_API_CALLER),
             "path_collisions": sum(1 for f in findings if f.kind == FindingKind.URL_PATH_COLLISION),
             "prefix_collisions": sum(1 for f in findings if f.kind == FindingKind.URL_PREFIX_COLLISION),

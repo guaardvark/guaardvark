@@ -115,6 +115,7 @@
     <string name="chat_delete_body">Excluir este chat e as mensagens dele na máquina?</string>
     <string name="chat_stream_gap">A conexão caiu durante esta resposta; o texto completo chega quando ela terminar.</string>
     <string name="chat_stopped">Interrompido.</string>
+    <string name="chat_code_truncated">Mostrando os primeiros %1$,d caracteres. Copiar pega tudo.</string>
     <string name="approval_answered_approved">Aprovado.</string>
     <string name="approval_answered_always">Aprovado; de agora em diante esta ferramenta é executada sem perguntar.</string>
     <string name="approval_answered_rejected">Rejeitado.</string>
@@ -416,6 +417,8 @@
         <item quantity="other">Excluir estes %1$d documentos da máquina? Não é possível desfazer.</item>
     </plurals>
     <string name="media_position">Posição no arquivo</string>
+    <string name="media_load_failed">Não foi possível carregar este arquivo da máquina.</string>
+    <string name="media_cant_play">Este celular não consegue reproduzir este arquivo.</string>
     <string name="support_title">Apoie o Guaardvark</string>
     <string name="support_body">O Guaardvark é de código aberto e escrito por um único desenvolvedor. Uma avaliação no Google Play ou uma estrela no GitHub ajuda outras pessoas a encontrá-lo, e a página do projeto no GitHub mostra as formas de apoiar o trabalho.</string>
     <string name="support_star">Dar uma estrela no GitHub</string>
@@ -562,6 +565,7 @@
     <string name="pair_newer_version">Este código foi criado por um Guaardvark mais novo. Atualize o app e leia o código de novo.</string>
     <string name="pair_no_address">Este código não tem um endereço que este telefone possa usar. Exiba um novo código na sua máquina e leia esse.</string>
     <string name="pair_away_adding">Adicionando o endereço para fora de casa…</string>
+    <string name="pair_away_added">Endereço para fora de casa adicionado.</string>
     <string name="pair_away_no_machine">Este código adiciona um endereço para fora de casa a um computador com o qual este telefone já está pareado, e este telefone não está pareado com esse computador. Escaneie o código de pareamento na página Remote Access dele.</string>
     <string name="pair_away_not_proven">O endereço neste código não comprovou ser o seu computador, por isso não foi adicionado. Abra o Remote Access no computador e escaneie o código na tela dele.</string>
     <string name="pair_working">Pareando…</string>
@@ -586,6 +590,10 @@
     <string name="pair_confirm_addresses">O app vai se conectar a:</string>
     <string name="pair_confirm_pair">Parear</string>
     <string name="pair_confirm_nothing">Não há código de pareamento para usar. Leia o código QR na sua máquina.</string>
+    <string name="pair_confirm_away_title">Adicionar endereço para fora de casa para %1$s?</string>
+    <string name="pair_confirm_away_title_unnamed">Adicionar endereço para fora de casa?</string>
+    <string name="pair_confirm_away_body">Um código para fora de casa foi aberto neste telefone. Adicione somente se você mesmo o leu na página Remote Access da sua própria máquina: o app vai verificar se o endereço pertence à sua máquina antes de salvá-lo. Nada é enviado até você pressionar Adicionar.</string>
+    <string name="pair_confirm_away_add">Adicionar</string>
     <string name="pair_open_tailscale">Abrir o Tailscale</string>
     <!-- A swarm with no agent running. -->
     <string name="swarm_free">Livre</string>
@@ -618,4 +626,5 @@
     <string name="settings_voice_on_phone">O chat de voz e as configurações dele são guardados por dispositivo. Neste celular eles ficam na ferramenta Voz.</string>
     <string name="settings_new_key_body">Mostrada só uma vez. Este celular já a guarda para esta máquina. Cole-a em qualquer outro dispositivo ou navegador que deva usar esta instalação; scripts a enviam no cabeçalho X-API-Key.</string>
     <string name="settings_phone_key">A chave deste celular para esta máquina</string>
+    <string name="media_page_of">%1$d de %2$d</string>
 </resources>

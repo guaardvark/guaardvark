@@ -115,6 +115,7 @@
     <string name="chat_delete_body">Deze chat en de berichten erin verwijderen op de machine?</string>
     <string name="chat_stream_gap">De verbinding viel weg tijdens dit antwoord; de volledige tekst komt binnen zodra het klaar is.</string>
     <string name="chat_stopped">Gestopt.</string>
+    <string name="chat_code_truncated">Alleen de eerste %1$,d tekens worden getoond. Kopiëren neemt alles mee.</string>
     <string name="approval_answered_approved">Goedgekeurd.</string>
     <string name="approval_answered_always">Goedgekeurd; deze tool draait voortaan zonder te vragen.</string>
     <string name="approval_answered_rejected">Geweigerd.</string>
@@ -403,6 +404,8 @@
         <item quantity="other">Deze %1$d documenten van de machine verwijderen? Dit kan niet ongedaan worden gemaakt.</item>
     </plurals>
     <string name="media_position">Plaats in het bestand</string>
+    <string name="media_load_failed">Dit bestand kon niet van de machine worden geladen.</string>
+    <string name="media_cant_play">Deze telefoon kan dit bestand niet afspelen.</string>
     <string name="support_title">Steun Guaardvark</string>
     <string name="support_body">Guaardvark is open source en wordt door één ontwikkelaar geschreven. Een beoordeling op Google Play of een ster op GitHub helpt anderen het te vinden, en op de projectpagina op GitHub staat hoe je het werk kunt steunen.</string>
     <string name="support_star">Geef een ster op GitHub</string>
@@ -546,6 +549,7 @@
     <string name="pair_newer_version">Deze code is gemaakt door een nieuwere Guaardvark. Werk de app bij en scan de code opnieuw.</string>
     <string name="pair_no_address">Deze code bevat geen adres dat deze telefoon kan gebruiken. Toon een nieuwe code op je machine en scan die.</string>
     <string name="pair_away_adding">Adres voor onderweg toevoegen…</string>
+    <string name="pair_away_added">Adres voor onderweg toegevoegd.</string>
     <string name="pair_away_no_machine">Deze code voegt een adres voor onderweg toe aan een computer waarmee deze telefoon al is gekoppeld, en deze telefoon is niet met die computer gekoppeld. Scan in plaats daarvan de koppelcode op de Remote Access-pagina van die computer.</string>
     <string name="pair_away_not_proven">Het adres in deze code heeft niet aangetoond dat het jouw computer is en is daarom niet toegevoegd. Open Remote Access op de computer en scan de code van het scherm van die computer zelf.</string>
     <string name="pair_working">Koppelen…</string>
@@ -570,6 +574,10 @@
     <string name="pair_confirm_addresses">Er wordt verbinding gemaakt met:</string>
     <string name="pair_confirm_pair">Koppelen</string>
     <string name="pair_confirm_nothing">Er is geen koppelcode om te gebruiken. Scan de QR-code op je machine.</string>
+    <string name="pair_confirm_away_title">Adres voor onderweg toevoegen voor %1$s?</string>
+    <string name="pair_confirm_away_title_unnamed">Adres voor onderweg toevoegen?</string>
+    <string name="pair_confirm_away_body">Op deze telefoon is een code voor onderweg geopend. Voeg deze alleen toe als je de code zelf hebt gescand vanaf de pagina Remote Access van je eigen machine: de app controleert eerst of het adres van je machine is voordat het wordt opgeslagen. Er wordt niets verzonden totdat je op Toevoegen drukt.</string>
+    <string name="pair_confirm_away_add">Toevoegen</string>
     <string name="pair_open_tailscale">Tailscale openen</string>
     <!-- A swarm with no agent running. -->
     <string name="swarm_free">Vrij</string>
@@ -601,4 +609,5 @@
     <string name="settings_voice_on_phone">Spraakchat en de instellingen ervan worden per apparaat bewaard. Op deze telefoon staan ze in het hulpmiddel Stem.</string>
     <string name="settings_new_key_body">Wordt één keer getoond. Deze telefoon bewaart hem al voor deze machine. Plak hem op elk ander apparaat of elke browser die deze installatie moet gebruiken; scripts sturen hem mee in de header X-API-Key.</string>
     <string name="settings_phone_key">De sleutel van deze telefoon voor deze machine</string>
+    <string name="media_page_of">%1$d van %2$d</string>
 </resources>

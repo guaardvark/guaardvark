@@ -542,6 +542,9 @@ class WebSearchTool(BaseTool):
     open_world = True
     reads_outside = "web search results"
     read_only = True
+    # Five results run to about 2,500 characters. Cut at the default 500, the
+    # model saw the first one and made up the rest (2026-12-17).
+    observation_chars = 4000
     description = (
         "Search the web: returns a ranked list of titles, snippets and URLs for a query, and a "
         "source field naming the service that answered. Use this for open-ended research or when "

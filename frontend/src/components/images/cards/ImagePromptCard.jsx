@@ -24,6 +24,7 @@ import {
   ListAlt as PreviewIcon,
 } from '@mui/icons-material';
 import CharacterPicker from '../../filmcrew/CharacterPicker';
+import CastStrengthSlider from '../CastStrengthSlider';
 import { POLLABLE_STATUSES } from '../../../hooks/useImageBatchQueue';
 import DeferredPromptField from '../DeferredPromptField';
 import PromptTokenCounter from '../PromptTokenCounter';
@@ -67,6 +68,7 @@ function ImagePromptCard({
   blueprintFileInputRef,
   cancelGeneration,
   castSubjectIds,
+  castLoraStrength,
   csvFile,
   downloadTemplate,
   fileInputRef,
@@ -89,6 +91,7 @@ function ImagePromptCard({
   queue,
   setBatchItems,
   setCastSubjectIds,
+  setCastLoraStrength,
   setInputMode,
   setLookAndFeel,
   setNegativePrompt,
@@ -134,11 +137,23 @@ function ImagePromptCard({
       {typed && (
         <CharacterPicker
           value={castSubjectIds}
-          onChange={setCastSubjectIds}
+          onChange={(ids) => {
+            // Another cast starts again from its Settings value.
+            setCastSubjectIds(ids);
+            setCastLoraStrength?.(null);
+          }}
           onlyTrained
           compact
           label={t('imagesBatch.cast.title')}
           help={t('imagesBatch.cast.help')}
+        />
+      )}
+      {typed && castSubjectIds?.length > 0 && setCastLoraStrength && (
+        <CastStrengthSlider
+          subjectIds={castSubjectIds}
+          model={params?.model}
+          value={castLoraStrength ?? null}
+          onChange={setCastLoraStrength}
         />
       )}
 

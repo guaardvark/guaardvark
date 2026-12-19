@@ -459,11 +459,11 @@ def _previous_shots_block(shots: list[dict]) -> str:
 def _json_chat(*, ollama, model: str, system: str, user: str, num_predict: int, num_ctx: int | None,
                temperature: float) -> Any:
     """One JSON-mode chat for a continuity step; the parsed answer, or None."""
-    from backend.utils.ollama_resource_manager import think_payload
+    from backend.utils.ollama_resource_manager import request_options, think_payload
     resp = ollama.chat(
         model=model, format="json",
         messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
-        options={"temperature": temperature, "num_ctx": num_ctx or 8192, "num_predict": num_predict},
+        options=request_options(model, temperature=temperature, num_ctx=num_ctx, num_predict=num_predict),
         **think_payload(model),
     )
     try:

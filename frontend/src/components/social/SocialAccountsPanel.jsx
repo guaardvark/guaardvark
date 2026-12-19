@@ -79,11 +79,12 @@ const statusLabels = () => ({
 const formatWhen = (iso) =>
   iso ? new Date(iso).toLocaleString(uiLocale()) : translate("social.accounts.never");
 
-const BROWSER_TONE = { signed_in: "ok", signed_out: "neutral", unknown: "warn" };
+const BROWSER_TONE = { signed_in: "ok", signed_out: "neutral", refused: "error", unknown: "warn" };
 
 const browserStateLabels = () => ({
   signed_in: translate("social.accounts.browser.signedIn"),
   signed_out: translate("social.accounts.browser.signedOut"),
+  refused: translate("social.accounts.browser.refused"),
   unknown: translate("social.accounts.browser.unknown"),
 });
 
@@ -308,7 +309,9 @@ const SocialAccountsPanel = ({ onNavigate }) => {
               {t("social.accounts.browser.outreach")}
             </ActionButton>
             <ActionButton loading={signingIn === account.platform} onClick={() => handleBrowserSignIn(account)}>
-              {account.state === "signed_in" ? t("social.accounts.browser.signInAgain") : t("social.accounts.browser.signIn")}
+              {account.state === "signed_in" || account.state === "refused"
+                ? t("social.accounts.browser.signInAgain")
+                : t("social.accounts.browser.signIn")}
             </ActionButton>
           </>
         }
@@ -326,6 +329,7 @@ const SocialAccountsPanel = ({ onNavigate }) => {
             )}
           </Line>
           {account.state === "signed_in" && <Hint>{t("social.accounts.browser.signedInHint", { label })}</Hint>}
+          {account.state === "refused" && <Hint>{t("social.accounts.browser.refusedHint", { label })}</Hint>}
           {account.state === "unknown" && <Hint>{t("social.accounts.browser.unknownHint")}</Hint>}
           {account.state === "signed_in" && account.session_expires_at && (
             <Hint>{t("social.accounts.browser.sessionLasts", { label, when: formatWhen(account.session_expires_at) })}</Hint>

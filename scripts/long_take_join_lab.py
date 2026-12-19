@@ -78,11 +78,13 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_BRIEF = ("A slow, steady push in along a forest path toward an old stone well in the distance, "
                  "morning mist between the trunks, soft low light.")
 JOIN_KEYS = ("pin_strength", "pin_strength_low", "pin_soften", "pin_grain", "detail_sigma")
-OFF = {key: None for key in JOIN_KEYS}
+# Every setting at the value that leaves the take as it renders without it
+# (a new take starts with a softer keyframe strength; the lab compares to exact pins).
+OFF = {"pin_strength": 1.0, "pin_strength_low": None, "pin_soften": 0.0, "pin_grain": 0.0, "detail_sigma": 0}
 
 # Rendered on the GPU, one render each: (name, what it tries, settings).
 GPU_VARIANTS = [
-    ("baseline", "the take as it renders today", {}),
+    ("baseline", "every join setting off: keyframes pinned exactly", {}),
     ("baseline_again", "the same again: how much two identical renders differ", {}),
     ("pin_soft", "keyframes between the ends pinned at 0.7", {"pin_strength": 0.7}),
     ("detail_free", "the detail pass is not shown the keyframes between the ends", {"pin_strength_low": 0.0}),

@@ -28,7 +28,7 @@ import requests
 
 from backend.config import OLLAMA_BASE_URL
 from backend.utils.llm_service import get_saved_active_model_name
-from backend.utils.ollama_resource_manager import think_payload
+from backend.utils.ollama_resource_manager import request_options, think_payload
 from plugins.audio_foundry.backends.music_prompt_facts import (
     LANGUAGE_CODES,
     canonical_key,
@@ -110,7 +110,7 @@ def _ask_model(style: str, tags: List[str], lyrics: str, model: str) -> Optional
         "messages": [{"role": "system", "content": _SYSTEM_PROMPT}, {"role": "user", "content": user}],
         "format": "json",
         "stream": False,
-        "options": {"temperature": 0, "seed": 7, "top_k": 1, "num_ctx": 4096},
+        "options": request_options(model, temperature=0, seed=7, top_k=1),
         **think_payload(model),
     }
     try:

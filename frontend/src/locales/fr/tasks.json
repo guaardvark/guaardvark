@@ -109,8 +109,8 @@
   },
   "clear": {
     "none": "Aucune tâche à supprimer",
-    "title": "Supprimer toutes les tâches",
-    "description": "Toutes les tâches sont supprimées, y compris celles masquées par un filtre.",
+    "title": "Supprimer toutes les Tâches du planificateur",
+    "description": "Chaque Tâche créée avec Nouvelle Tâche, les boutons de planification ou le chat est supprimée, y compris celles masquées par un filtre. Les lots, chansons et films créés sur leurs propres pages restent.",
     "keeps": "les fichiers de sortie déjà écrits",
     "tasksFact": "Tâches",
     "onScreen": "À l'écran",

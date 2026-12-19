@@ -7,19 +7,23 @@ session are declared in ``platforms.POLICIES`` (``sign_in``).
 
 Whether the browser is signed in is read from its profile's cookie store, a
 file on this machine; nothing is fetched. A session the platform has since
-ended on its side still reads as signed in until the browser next visits, and
-the posters then refuse with "not signed in", so the state here is what the
-browser holds, not a promise the platform will accept it.
+ended on its side still reads as signed in until something reads the platform
+with it: a reader that sees the platform refuse the session calls
+``mark_session_refused``, and the account then reads as ``refused`` until the
+session cookies change (a new sign-in) or a read with them succeeds.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import os
 import shutil
 import sqlite3
 import tempfile
 import time
+from pathlib import Path
 from typing import Optional
 
 from backend.services.social_outreach import platforms
@@ -45,9 +49,9 @@ def _cookie_store() -> Optional[str]:
     return path if os.path.isfile(path) else None
 
 
-def _session_rows(names: set[str]) -> Optional[list[tuple[str, str, int]]]:
-    """(host, name, expiry) of the cookies called ``names``, or None when the
-    store cannot be read. Read from a copy: a running Firefox locks the file."""
+def _session_rows(names: set[str]) -> Optional[list[tuple[str, str, int, str]]]:
+    """(host, name, expiry, value) of the cookies called ``names``, or None when
+    the store cannot be read. Read from a copy: a running Firefox locks the file."""
     store = _cookie_store()
     if store is None:
         return []
@@ -62,7 +66,7 @@ def _session_rows(names: set[str]) -> Optional[list[tuple[str, str, int]]]:
         try:
             marks = ",".join("?" for _ in names)
             return conn.execute(
-                f"SELECT host, name, expiry FROM moz_cookies WHERE name IN ({marks})",
+                f"SELECT host, name, expiry, value FROM moz_cookies WHERE name IN ({marks})",
                 sorted(names),
             ).fetchall()
         finally:
@@ -87,6 +91,77 @@ def _sign_in_platforms() -> dict[str, platforms.PlatformPolicy]:
     }
 
 
+# Sessions a platform refused, by platform: {"fingerprint", "at"}. Written by
+# the reader process (the Celery worker), read by the Accounts dialog.
+_REFUSED_RELPATH = Path("data") / "social_outreach" / "refused_sessions.json"
+
+
+def _refused_path() -> Path:
+    root = os.environ.get("GUAARDVARK_ROOT") or Path(__file__).resolve().parents[3]
+    return Path(root) / _REFUSED_RELPATH
+
+
+def _read_refused() -> dict:
+    try:
+        data = json.loads(_refused_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _write_refused(data: dict) -> None:
+    path = _refused_path()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data), encoding="utf-8")
+        os.replace(tmp, path)
+    except OSError as e:
+        logger.warning("could not record refused sessions: %s", e)
+
+
+def _fingerprint(policy: platforms.PlatformPolicy, rows) -> Optional[str]:
+    """A hash of the platform's session cookie values, or None without them.
+    Only the hash is stored, never the cookies."""
+    sign_in = policy.sign_in
+    values = sorted(
+        f"{name}={value}"
+        for host, name, _expiry, value in rows or []
+        if name in sign_in.session_cookies and host_matches(host.lstrip("."), sign_in.cookie_host)
+    )
+    if not values:
+        return None
+    return hashlib.sha256("\n".join(values).encode("utf-8")).hexdigest()
+
+
+def _current_fingerprint(platform: str) -> Optional[str]:
+    policy = _sign_in_platforms().get(platform)
+    if policy is None:
+        return None
+    return _fingerprint(policy, _session_rows(set(policy.sign_in.session_cookies)))
+
+
+def mark_session_refused(platform: str) -> None:
+    """The platform refused the session the agent browser holds now."""
+    fingerprint = _current_fingerprint(platform)
+    if fingerprint is None:
+        return
+    data = _read_refused()
+    if (data.get(platform) or {}).get("fingerprint") == fingerprint:
+        return
+    data[platform] = {"fingerprint": fingerprint, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    _write_refused(data)
+    logger.warning("%s refused the agent browser's sign-in; the Accounts dialog now says so", platform)
+
+
+def mark_session_accepted(platform: str) -> None:
+    """A read with the browser's session succeeded: forget an earlier refusal."""
+    data = _read_refused()
+    if platform in data:
+        data.pop(platform)
+        _write_refused(data)
+
+
 def _posts_as(name: str) -> Optional[dict]:
     """The account a platform's posts are held to, and the setting naming it."""
     if name != "facebook":
@@ -101,6 +176,7 @@ def accounts() -> list[dict]:
     listed = _sign_in_platforms()
     names = {cookie for p in listed.values() for cookie in p.sign_in.session_cookies}
     rows = _session_rows(names)
+    refused = _read_refused()
     now = time.time()
     out = []
     for name, policy in listed.items():
@@ -110,13 +186,16 @@ def accounts() -> list[dict]:
         else:
             live = {
                 cookie: _expiry_seconds(expiry)
-                for host, cookie, expiry in rows
+                for host, cookie, expiry, _value in rows
                 if cookie in sign_in.session_cookies
                 and host_matches(host.lstrip("."), sign_in.cookie_host)
                 and (not expiry or _expiry_seconds(expiry) > now)
             }
             signed_in = all(cookie in live for cookie in sign_in.session_cookies)
             state = "signed_in" if signed_in else "signed_out"
+            mark = refused.get(name) or {}
+            if signed_in and mark.get("fingerprint") and mark["fingerprint"] == _fingerprint(policy, rows):
+                state = "refused"
             ends = [v for v in live.values() if v] if signed_in else []
             expires = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(min(ends))) if ends else None
         out.append({

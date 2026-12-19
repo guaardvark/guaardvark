@@ -65,6 +65,9 @@ def about_self(message: str, options: Optional[Dict[str, Any]] = None) -> bool:
                 return bool(_CODE.search(text))
         except OSError:
             pass
+    from backend.tools.records_tools import asks_for_records
+    if asks_for_records(text):
+        return False  # "how many projects do I have in Guaardvark": the user's records
     if _SELF.search(text) and _CODE.search(text):
         return True
     # "Where do you ..." alone is often a general question ("how do you say

@@ -259,8 +259,8 @@ class EnhancedContextCSVGenerator:
                     doc_analysis = {
                         "id": doc.id,
                         "filename": doc.filename,
-                        "file_type": doc.file_type,
-                        "upload_date": doc.created_at.isoformat(),
+                        "file_type": doc.type,
+                        "upload_date": doc.uploaded_at.isoformat() if doc.uploaded_at else None,
                         "content_summary": self._summarize_document_content(query_result),
                         "extracted_keywords": self._extract_doc_keywords(query_result)
                     }

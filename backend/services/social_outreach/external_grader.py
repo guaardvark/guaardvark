@@ -30,7 +30,7 @@ from typing import Optional
 import requests
 
 from backend.services.decision_evidence import check_counts_as_independent
-from backend.utils.ollama_resource_manager import think_payload
+from backend.utils.ollama_resource_manager import request_options, think_payload
 
 logger = logging.getLogger(__name__)
 
@@ -309,7 +309,7 @@ def grade_draft_externally(
                     {"role": "system", "content": system},
                     {"role": "user", "content": user_msg},
                 ],
-                "options": {"temperature": 0.1, "num_ctx": 4096},
+                "options": request_options(model, temperature=0.1),
                 "format": "json",
                 **think_payload(model),
             },
@@ -403,7 +403,7 @@ def score_thread_relevance(
                     {"role": "system", "content": RELEVANCE_SYSTEM},
                     {"role": "user", "content": user_msg},
                 ],
-                "options": {"temperature": 0.1, "num_ctx": 4096},
+                "options": request_options(model, temperature=0.1),
                 "format": "json",
                 **think_payload(model),
             },

@@ -800,6 +800,26 @@ def subject_base_model_id(subject) -> str:
     return get_cast_train_base_setting()
 
 
+
+
+# Bases a member's sheet may be drawn with while it has no LoRA (#583).
+MEMBER_SHEET_MODEL_CHOICES = ("zimage-turbo", "flux-dev", "sdxl-legacy")
+
+
+def subject_sheet_model_id(subject) -> str:
+    """Model that draws this member's reference sheet while it has no LoRA.
+
+    The member's optional "Draw sheet with" (``sheet_model_id`` in
+    ``training_settings_json``); unset, unknown or not a sheet choice, it is the
+    "Train LoRA on" base (:func:`subject_base_model_id`), so a member stored
+    before the field existed draws as it did."""
+    raw = getattr(subject, "training_settings_json", None) or {}
+    if isinstance(raw, dict) and raw.get("sheet_model_id"):
+        p = get_profile(str(raw["sheet_model_id"]))
+        if p and p["id"] in MEMBER_SHEET_MODEL_CHOICES:
+            return p["id"]
+    return subject_base_model_id(subject)
+
 def _license_pairs(profile: dict[str, Any]) -> list:
     """The profile's base model and, where it has one, its training adapter."""
     pairs = [(profile, profile["name"])]
@@ -815,8 +835,32 @@ def license_entries():
         yield from _license_pairs(profile)
 
 
-def assert_train_ready(base_model_id: str) -> dict[str, Any]:
-    """Return profile or raise ValueError if training cannot run."""
+# The bases the member page's own "Train base" field offers
+# (frontend/src/pages/CastMemberPage.jsx, Training Data tab).
+MEMBER_TRAIN_BASE_CHOICES = (ZIMAGE_TURBO, FLUX_DEV, SDXL_LEGACY)
+
+
+def trainable_base_names(among: Optional[tuple] = None) -> list[str]:
+    """Names of the bases a Cast LoRA can be trained on here, in registry order:
+    a LoRA-base role, a ready trainer and no licence block. ``among`` limits
+    them to those ids (the choices one field offers)."""
+    out = []
+    for p in sorted(MEDIA_MODEL_REGISTRY.values(), key=lambda q: q.get("order", 0)):
+        if among is not None and p["id"] not in among:
+            continue
+        if "lora_train" not in (p.get("roles") or []) or not p.get("train_ready"):
+            continue
+        if model_license.first_block_reason(_license_pairs(p)):
+            continue
+        out.append(p["name"])
+    return out
+
+
+def assert_train_ready(base_model_id: str, *, from_member: bool = False) -> dict[str, Any]:
+    """Return profile or raise ValueError if training cannot run.
+
+    ``from_member``: the base came from the member's own "Train base" field,
+    which wins over Settings, so the message points there instead."""
     p = get_profile(base_model_id)
     if not p:
         raise ValueError(f"Unknown train base: {base_model_id}")
@@ -829,11 +873,17 @@ def assert_train_ready(base_model_id: str) -> dict[str, Any]:
         raise ValueError(blocked)
     if not p.get("train_ready"):
         note = p.get("train_status_note") or "Trainer not ready for this base."
-        raise ValueError(
-            f"Character training for '{p['name']}' is not ready yet. {note} "
-            f"Use Settings → Media models → Cast train base → '{ZIMAGE_TURBO}' "
-            f"(default) or '{SDXL_LEGACY}' (legacy)."
-        )
+        def _choices(among=None):
+            return " or ".join(f"'{n}'" for n in trainable_base_names(among)) or "a trainable base"
+        if from_member:
+            trainable = _choices(MEMBER_TRAIN_BASE_CHOICES)
+            where = (
+                f"This member's own Train base (Training Data tab) is set to "
+                f"'{p['name']}' and is used instead of Settings. Set it to {trainable} there."
+            )
+        else:
+            where = f"Use Settings → Media models → Cast train base → {_choices()}."
+        raise ValueError(f"Character training for '{p['name']}' is not ready yet. {note} {where}")
     return p
 
 

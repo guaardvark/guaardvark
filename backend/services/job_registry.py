@@ -925,6 +925,179 @@ def _parse_iso(text):
         return None
 
 
+def _from_epoch(value) -> datetime | None:
+    try:
+        return datetime.fromtimestamp(float(value)).astimezone() if value else None
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+
+
+def _epoch_job(kind: JobKind, native_id: str, status: JobStatus, label: str, started, finished, **more) -> Job:
+    """A Job for a record that keeps its times as epoch seconds."""
+    start = _from_epoch(started)
+    end = _from_epoch(finished) if status.is_terminal else None
+    return Job(id=f"{kind.value}:{native_id}", kind=kind, native_id=native_id, status=status, label=label,
+               started_at=start, finished_at=end, duration_s=_compute_duration(start, end), **more)
+
+
+_AUDIO_STATUS = {"queued": JobStatus.PENDING, "running": JobStatus.RUNNING, "done": JobStatus.COMPLETED,
+                 "error": JobStatus.FAILED, "cancelled": JobStatus.CANCELLED}
+
+
+def adapt_audio(record: dict) -> Job:
+    """An Audio Foundry job record (its own file, so it reads with the plugin stopped) → Job."""
+    status = _AUDIO_STATUS.get(record.get("status"), JobStatus.PENDING)
+    params = record.get("params") if isinstance(record.get("params"), dict) else {}
+    said = params.get("title") or params.get("style_prompt") or params.get("text") or params.get("prompt")
+    done = record.get("progress") if isinstance(record.get("progress"), dict) else {}
+    total = done.get("total") or 0
+    result = record.get("result") if isinstance(record.get("result"), dict) else {}
+    return _epoch_job(
+        JobKind.AUDIO, str(record["id"]), status, " ".join(str(said or record.get("intent") or "Audio").split())[:120],
+        record.get("started_at") or record.get("created_at"), record.get("finished_at"),
+        progress=round(100 * (done.get("current") or 0) / total, 1) if total and status.is_active else None,
+        cancellable=status.is_active, error_message=record.get("error"),
+        metadata={"intent": record.get("intent"), "model": params.get("model") or params.get("backend"),
+                  "document_id": result.get("document_id")},
+    )
+
+
+def _load_audio(native_id):
+    from backend.services.job_settings import read_audio_job
+    return read_audio_job(str(native_id))
+
+
+def adapt_upscale(job: dict) -> Job:
+    """An upscale (upscale_supervisor.UpscaleJob.to_dict) → Job."""
+    status = map_status(JobKind.UPSCALE, job.get("status"))
+    try:
+        progress = round(100 * float(job.get("progress") or 0), 1) if status.is_active else None
+    except (TypeError, ValueError):
+        progress = None
+    name = str(job.get("input_path") or "").replace("\\", "/").rsplit("/", 1)[-1]
+    return _epoch_job(
+        JobKind.UPSCALE, str(job["job_id"]), status, name or "Upscale",
+        job.get("started_at") or job.get("created_at"), job.get("completed_at"),
+        progress=progress, cancellable=status.is_active, error_message=job.get("error"),
+        metadata={"model": job.get("model"), "item_count": job.get("item_count")},
+    )
+
+
+def _load_upscale(native_id):
+    from backend.services.upscale_supervisor import get_supervisor
+    return get_supervisor().get_job(str(native_id))
+
+
+# A production waits for a person at casting and at approval.
+_PRODUCTION_WAITS = ("casting", "awaiting_approval")
+
+
+def adapt_production(row) -> Job:
+    """A Film Crew production → Job."""
+    stage = str(row.current_stage or "")
+    word = str(row.status or "").lower()
+    if word.startswith("failed") or stage == "failed":
+        status = JobStatus.FAILED
+    elif word.startswith("cancelled") or stage == "cancelled":
+        status = JobStatus.CANCELLED
+    elif stage == "complete" or word == "complete":
+        status = JobStatus.COMPLETED
+    elif stage in _PRODUCTION_WAITS:
+        status = JobStatus.PAUSED
+    else:
+        status = JobStatus.PENDING if stage == "draft" else JobStatus.RUNNING
+    started = _local(row.created_at)
+    finished = _local(row.updated_at) if status.is_terminal else None
+    blob = row.error_blob if isinstance(row.error_blob, dict) else {}
+    return Job(
+        id=f"production:{row.id}", kind=JobKind.PRODUCTION, native_id=row.id, status=status, label=row.name,
+        started_at=started, finished_at=finished, duration_s=_compute_duration(started, finished),
+        # Stopped from its own page, which knows which of its stages can be.
+        cancellable=False, error_message=blob.get("message") or blob.get("error"),
+        metadata={"current_stage": stage, "project_id": row.project_id},
+    )
+
+
+def _load_production(native_id):
+    from backend.models import Production, db
+    return db.session.get(Production, int(native_id))
+
+
+_LORA_STATUS = {"trained": JobStatus.COMPLETED, "failed": JobStatus.FAILED, "queued": JobStatus.PENDING,
+                "training": JobStatus.RUNNING}
+
+
+def adapt_lora_train(subject) -> Job:
+    """A Cast member's last training run → Job. The member keeps one run, so
+    an earlier one is not listed."""
+    status = _LORA_STATUS.get(subject.training_status, JobStatus.PENDING)
+    finished = None
+    if status == JobStatus.COMPLETED:
+        finished = _utc(subject.last_trained_at)
+    elif status.is_terminal:
+        finished = _local(subject.updated_at)
+    return Job(
+        id=f"lora_train:{subject.id}", kind=JobKind.LORA_TRAIN, native_id=subject.id, status=status,
+        label=subject.name, started_at=None if status.is_terminal else _local(subject.updated_at),
+        finished_at=finished, cancellable=status == JobStatus.RUNNING,
+        error_message=subject.training_error if status == JobStatus.FAILED else None,
+        metadata={"subject_id": subject.id, "lora_version": subject.lora_version},
+    )
+
+
+def _load_lora_train(native_id):
+    from backend.models import Subject, db
+    return db.session.get(Subject, int(native_id))
+
+
+def list_swarms(limit: int = 50) -> list[dict]:
+    """Swarm runs: the ones the service is tracking, then finished ones from
+    their result files, which read with the service stopped."""
+    from backend.api.swarm_api import _proxy_get
+    from backend.services.guarded_code_service import default_repo_root
+
+    saved = {}
+    for path in sorted((default_repo_root() / ".swarm-worktrees").glob("*/result.json"), reverse=True)[:limit]:
+        try:
+            data = json.loads(path.read_text())
+            saved[str(data.get("swarm_id") or path.parent.name)] = data
+        except (OSError, ValueError, AttributeError):
+            continue
+    data, code = _proxy_get("/swarm/status", timeout=2, params={})
+    live = data.get("swarms") if code == 200 and isinstance(data, dict) else None
+    out = {}
+    for row in live or []:
+        if isinstance(row, dict) and row.get("swarm_id"):
+            out[str(row["swarm_id"])] = {**saved.get(str(row["swarm_id"]), {}), **row, "live": True}
+    return list({**saved, **out}.values())[:limit]
+
+
+def load_swarm(native_id: str) -> Optional[dict]:
+    return next((row for row in list_swarms() if str(row.get("swarm_id")) == str(native_id)), None)
+
+
+_SWARM_STATUS = {"completed": JobStatus.COMPLETED, "complete": JobStatus.COMPLETED, "merged": JobStatus.COMPLETED,
+                 "failed": JobStatus.FAILED, "cancelled": JobStatus.CANCELLED, "not_started": JobStatus.PENDING,
+                 "pending": JobStatus.PENDING}
+
+
+def adapt_swarm(row: dict) -> Job:
+    word = str(row.get("status") or "").lower()
+    tasks = [t for t in row.get("tasks") or [] if isinstance(t, dict)]
+    if row.get("live"):
+        status = _SWARM_STATUS.get(word, JobStatus.RUNNING)
+    else:
+        # A result file is written when the run ends; it names no overall state.
+        ended = {str(t.get("status") or "") for t in tasks}
+        status = JobStatus.FAILED if tasks and ended <= {"failed", "cancelled"} else JobStatus.COMPLETED
+    plan = str(row.get("plan_path") or "").replace("\\", "/").rsplit("/", 1)[-1]
+    return _epoch_job(
+        JobKind.SWARM, str(row["swarm_id"]), status, plan or str(row["swarm_id"]),
+        row.get("started_at"), row.get("completed_at"), error_message=row.get("error"),
+        metadata={"tasks": len(tasks)},
+    )
+
+
 # Per-kind (loader, adapter) pairs. Add a new kind here + a single adapter
 # function and the rest of the system (API resource, socket emitter,
 # Tasks/Jobs page) picks it up automatically.
@@ -943,6 +1116,11 @@ REGISTRY: dict[JobKind, tuple[LoaderFn, AdapterFn]] = {
     JobKind.VIDEO_RENDER: (_load_video_render, adapt_video_render_live),
     JobKind.IMAGE_BATCH: (_load_image_batch, adapt_image_batch),
     JobKind.VIDEO_ANALYSIS: (_load_video_analysis, adapt_video_analysis),
+    JobKind.AUDIO: (_load_audio, adapt_audio),
+    JobKind.UPSCALE: (_load_upscale, adapt_upscale),
+    JobKind.PRODUCTION: (_load_production, adapt_production),
+    JobKind.LORA_TRAIN: (_load_lora_train, adapt_lora_train),
+    JobKind.SWARM: (load_swarm, adapt_swarm),
 }
 
 

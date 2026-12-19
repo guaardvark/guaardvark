@@ -4,8 +4,7 @@ Guaardvark Mobile is a remote control for a Guaardvark machine: the computer tha
 Guaardvark's models, generators, documents and jobs. The phone runs no models and stores none;
 everything stays on the machine. Every page of the web UI is reachable from the app's menu.
 
-**This version works on your home network only.** The phone and the machine have to be on the
-same home network (Wi-Fi or wired). Away from home the app cannot reach the machine.
+**At home and away.** On the same home network (Wi-Fi or wired) the app reaches the machine directly. To use it away from home, turn on Remote access in the machine's Settings and scan its QR code with the app: the phone then connects through Tailscale, nothing is opened to the internet, and the phone gets its own token that the machine can revoke. A machine added by address without the QR code works on the home network only.
 
 ## What is native and what opens the web UI
 
@@ -59,8 +58,7 @@ same home network (Wi-Fi or wired). Away from home the app cannot reach the mach
 
 [PARITY.md](PARITY.md) lists every page and exactly which of its parts are native.
 
-Native screens use the web UI's own words (its translation files, all 12 languages) wherever
-the web UI has the string; strings only the app has are in English.
+Native screens use the web UI's own words (its translation files, all 12 languages) wherever the web UI has the string; strings only the app has are translated into the same 12 languages in `app/src/main/res/values-*/strings.xml`.
 
 ## Setup on your home network
 

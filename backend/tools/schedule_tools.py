@@ -131,7 +131,7 @@ class ScheduleJobTool(BaseTool):
             if spec.person_only:
                 return ToolResult(success=False, error=(
                     f"{spec.label} needs your approval when it runs, so it cannot be scheduled from chat or an MCP client. "
-                    f"Schedule it yourself: Jobs page, Scheduled card, Schedule a job."))
+                    f"Schedule it yourself: Jobs page, New Job."))
             if spec.tool and is_mcp_caller(self) and _withheld_from_mcp(spec.tool):
                 return ToolResult(success=False, error=(
                     f"{spec.tool} is not offered to MCP clients on this install, so it cannot be scheduled "
@@ -145,7 +145,7 @@ class ScheduleJobTool(BaseTool):
             if tool in schedulable.PERSON_ONLY_TOOLS:
                 return ToolResult(success=False, error=(
                     f"{tool} needs your approval when it runs, so it cannot be scheduled from chat or an MCP client. "
-                    "Schedule it yourself: Jobs page, Scheduled card, Schedule a job."))
+                    "Schedule it yourself: Jobs page, New Job."))
             if is_mcp_caller(self) and _withheld_from_mcp(tool):
                 return ToolResult(success=False, error=(
                     f"{tool} is not offered to MCP clients on this install, so it cannot be scheduled from one."))

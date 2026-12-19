@@ -58,8 +58,8 @@ def test_resolve_js_url():
 def test_base_url_caller_resolves_no_ghost(tmp_path):
     root = _fake_repo(tmp_path)
     result = reachability.analyze(root)
-    ghosts = {f.evidence.get("route") for f in result["findings"]
-              if f.kind == FindingKind.GHOST_ENDPOINT}
+    ghosts = {r["path"] for f in result["findings"] if f.kind == FindingKind.GHOST_ENDPOINT
+              for r in f.evidence["routes"]}
     # /api/widgets has a resolved caller → not a ghost endpoint
     assert "/api/widgets" not in ghosts
 

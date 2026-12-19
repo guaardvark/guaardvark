@@ -15,6 +15,7 @@ before.
 from __future__ import annotations
 
 import contextlib
+import json
 import logging
 import os
 import queue
@@ -103,6 +104,7 @@ class UpscaleJob:
     service_job_id: Optional[str] = None
     service_job: Dict[str, Any] = field(default_factory=dict)
     created_at: float = field(default_factory=time.time)
+    finished_at: Optional[float] = None
     cancel: threading.Event = field(default_factory=threading.Event)
     on_complete: Optional[Callable[["UpscaleJob"], None]] = None
 
@@ -122,9 +124,9 @@ class UpscaleJob:
             "frames_total": 0,
             "created_at": self.created_at,
             "started_at": None,
-            "completed_at": None,
+            "completed_at": self.finished_at,
         }
-        base.update(self.service_job or {})
+        base.update({k: v for k, v in (self.service_job or {}).items() if v is not None or k not in base})
         base.update({
             "job_id": self.id,
             "status": self.status if self.status != "waiting" else "pending",
@@ -134,12 +136,65 @@ class UpscaleJob:
         return base
 
 
+def _history_path() -> str:
+    from backend import config
+
+    return os.path.join(config.STORAGE_DIR, "upscale_jobs.json")
+
+
+# What is kept of a job between restarts: the request it ran with and how it ended.
+_KEPT = ("id", "kind", "path", "payload", "model", "vram_mb", "label", "status", "message", "error",
+         "service_job_id", "service_job", "created_at", "finished_at")
+
+
 class UpscaleSupervisor:
     def __init__(self) -> None:
         self._jobs: "OrderedDict[str, UpscaleJob]" = OrderedDict()
         self._queue: "queue.Queue[UpscaleJob]" = queue.Queue()
         self._lock = threading.Lock()
         self._worker: Optional[threading.Thread] = None
+        self._save_lock = threading.Lock()
+        self._restore()
+
+    # ---- history ---------------------------------------------------------------
+
+    def _restore(self) -> None:
+        """Read the jobs of earlier runs. One that had not ended did not survive
+        the restart: its queue was in memory."""
+        try:
+            with open(_history_path(), encoding="utf-8") as f:
+                rows = json.load(f)
+        except (OSError, ValueError):
+            return
+        for row in rows if isinstance(rows, list) else []:
+            try:
+                job = UpscaleJob(**{k: row[k] for k in _KEPT if k in row})
+            except (TypeError, KeyError):
+                continue
+            if job.status not in _TERMINAL:
+                job.status, job.error = "failed", "Guaardvark restarted before this upscale finished"
+                job.message, job.finished_at = job.error, job.finished_at or job.created_at
+            self._jobs[job.id] = job
+
+    def _save(self) -> None:
+        with self._lock:
+            rows = [{k: getattr(j, k) for k in _KEPT} for j in self._jobs.values()]
+        path = _history_path()
+        try:
+            with self._save_lock:
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                tmp = f"{path}.tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(rows, f, default=str)
+                os.replace(tmp, path)
+        except OSError as e:
+            logger.warning("Upscale history was not saved: %s", e)
+
+    def request_of(self, job_id: str) -> Optional[tuple[str, Dict[str, Any]]]:
+        """(kind, the request the job ran with), or None for a job not known here."""
+        with self._lock:
+            job = self._jobs.get(job_id)
+            return (job.kind, dict(job.payload)) if job is not None else None
 
     # ---- what a job needs ----------------------------------------------------
 
@@ -218,6 +273,7 @@ class UpscaleSupervisor:
         with self._lock:
             self._jobs[job.id] = job
             self._trim_locked()
+        self._save()
         self._progress_create(job)
         self._queue.put(job)
         self._start_worker()
@@ -418,6 +474,7 @@ class UpscaleSupervisor:
             done = [k for k, j in self._jobs.items() if j.status in _TERMINAL]
             for k in done:
                 del self._jobs[k]
+        self._save()
         return len(done)
 
     def active_count(self) -> int:
@@ -469,7 +526,7 @@ class UpscaleSupervisor:
             except Exception as e:  # noqa: BLE001
                 logger.error("upscale %s finished but its result was not filed: %s", job.id, e)
                 status, error = "failed", f"Upscaled, but the result was not filed: {e}"
-        job.status, job.error = status, error
+        job.status, job.error, job.finished_at = status, error, time.time()
         job.message = {"completed": f"Upscaled {job.label}", "cancelled": "Cancelled"}.get(status, error or "Failed")
         try:
             from backend.utils.unified_progress_system import get_unified_progress
@@ -483,6 +540,7 @@ class UpscaleSupervisor:
                 ups.error_process(job.id, job.message)
         except Exception:  # noqa: BLE001
             pass
+        self._save()
         logger.info("upscale %s %s%s", job.id, status, f": {error}" if error else "")
 
 

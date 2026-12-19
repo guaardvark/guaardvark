@@ -24,14 +24,29 @@ import { landingRouteFor } from "./config/profile";
 import { NAV_CHROME, navChromeWidth } from "./config/navCatalog";
 import { extensionRoutes, extensionHeaders, extensionLandingRoute } from "./extensions";
 import lazyWithReload from "./utils/lazyWithReload";
+import { useUiTranslation } from "./i18n";
 
 import TrainingFloater from "./components/agent/TrainingFloater";
 import FirstRunProfileDialog from "./components/modals/FirstRunProfileDialog";
 
-// Eagerly loaded — core navigation targets
-import DashboardPage from "./pages/DashboardPage";
-import ChatPage from "./pages/ChatPage";
 import NotFoundPage from "./pages/NotFoundPage";
+
+// The dashboard and the chat were part of the first download on every page.
+// They load on demand like the rest; the page this tab opened on starts
+// loading together with the app rather than after its first render, and the
+// chat (the page most visits end up on) follows once the browser is idle.
+const loadDashboardPage = () => import("./pages/DashboardPage");
+const loadChatPage = () => import("./pages/ChatPage");
+const DashboardPage = lazyWithReload(loadDashboardPage);
+const ChatPage = lazyWithReload(loadChatPage);
+if (typeof window !== "undefined") {
+  const openedOn = window.location.pathname;
+  const early = openedOn === "/" || openedOn.startsWith("/dashboard")
+    ? loadDashboardPage
+    : openedOn.startsWith("/chat") ? loadChatPage : null;
+  // A failed early load is retried, and reported, by the route itself.
+  early?.().catch(() => {});
+}
 
 // Lazy-loaded — loaded on demand when route is visited
 const SettingsPage = lazyWithReload(() => import("./pages/SettingsPage"));
@@ -119,6 +134,15 @@ function UncleNotificationListener() {
   return null;
 }
 
+const PageLoading = () => {
+  const { t } = useUiTranslation();
+  return (
+    <Box sx={{ flexGrow: 1, display: "flex", justifyContent: "center", alignItems: "center" }}>
+      <CircularProgress size={28} aria-label={t("common.loading")} />
+    </Box>
+  );
+};
+
 const AppLayout = ({ children }) => {
   // Cancel pending API requests on navigation — prevents DB pool exhaustion
   useNavigationCancel();
@@ -177,7 +201,11 @@ const AppLayout = ({ children }) => {
           {/* A page that crashes keeps the shell around it. Every boundary
               below clears on a route change without remounting the page. */}
           <ErrorResetContext.Provider value={pathname}>
-            <ErrorBoundary>{children}</ErrorBoundary>
+            {/* A page whose code is still loading waits here, inside the
+                shell, so the navigation and footer stay on screen. */}
+            <ErrorBoundary>
+              <Suspense fallback={<PageLoading />}>{children}</Suspense>
+            </ErrorBoundary>
           </ErrorResetContext.Provider>
         </Box>
         <ProgressFooterBar />
@@ -228,6 +256,17 @@ const AppContainer = () => {
   // Only one of the floating viewer and the /agent-screen window shows.
   useAgentScreenPopoutSync();
   useFileDropGuard();
+
+  // Fetch the chat page's code while nothing else is happening.
+  React.useEffect(() => {
+    const prefetch = () => loadChatPage().catch(() => {});
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(prefetch, { timeout: 5000 });
+      return () => window.cancelIdleCallback?.(id);
+    }
+    const id = setTimeout(prefetch, 2000);
+    return () => clearTimeout(id);
+  }, []);
 
   React.useEffect(() => {
     fetchSystemInfo();

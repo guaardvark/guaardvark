@@ -77,6 +77,8 @@ class _Job:
     finished_mono: Optional[float] = None
     gpu_wait_note: Optional[str] = None
     gpu_wait_mono: Optional[float] = None
+    # How far the work is, 0-100, for work that says (note_progress).
+    progress: Optional[float] = None
     # Set by request_stop; the job's own work reads it through stop_requested.
     stop: bool = False
     # ToolResult.to_dict() of the finished run.
@@ -95,6 +97,7 @@ class _Job:
             "tool": self.tool,
             "status": status,
             "note": note,
+            "progress": self.progress,
             "created": self.created,
             "elapsed_s": round(end - self.created_mono, 1),
             "result": dict(self.result) if self.result is not None else None,
@@ -140,6 +143,17 @@ def request_stop(job_id: str) -> bool:
         job.stop = True
     logger.info("tool job %s asked to stop", job_id)
     return True
+
+
+def note_progress(percent: float, message: str) -> None:
+    """How far this thread's work is, for its footer entry and, in a job, its reader."""
+    job = getattr(_current, "job", None)
+    if job is not None:
+        job.progress = round(max(0.0, min(100.0, float(percent))), 1)
+    from backend.services import footer_jobs
+    entry = footer_jobs.current()
+    if entry is not None:
+        entry.update(message, int(percent))
 
 
 def note_gpu_wait(reason: str) -> None:
