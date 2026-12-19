@@ -25,6 +25,31 @@ if [ -n "${GUAARDVARK_PROGRESS_FILE:-}" ] && [ ! -t 0 ] && [ -n "$_GV_REAL_SUDO"
         GUAARDVARK_REAL_SUDO="$_GV_REAL_SUDO" GUAARDVARK_SUDO_REFUSED="$GV_SUDO_REFUSED_FILE" \
             "$_GV_SUDO_LIB_DIR/sudo_no_prompt/sudo" "$@"
     }
+elif [ -n "$_GV_REAL_SUDO" ]; then
+    # Terminal mode: sudo behaves as usual, but a call that is about to ask for
+    # a password is noted in .start_cache/sudo-asked.log (time | file:line | args)
+    # so the step that asks can be named. Calls that skip this function (exec sudo,
+    # gv_sudo_external, subprocesses) are not seen.
+    GV_SUDO_ASKED_FILE="$(cd "$_GV_SUDO_LIB_DIR/../.." && pwd)/.start_cache/sudo-asked.log"
+    sudo() {
+        local _a _nonint=0
+        for _a in "$@"; do
+            case "$_a" in
+                --non-interactive) _nonint=1; break ;;
+                --) break ;;
+                -[!-]*n*) _nonint=1; break ;;
+                -*) ;;
+                *) break ;;
+            esac
+        done
+        if [ "$_nonint" = 0 ] && [ "${_GV_SUDO_SKIP_LOG:-0}" != 1 ] \
+            && ! "$_GV_REAL_SUDO" -n true 2>/dev/null; then
+            mkdir -p "$(dirname "$GV_SUDO_ASKED_FILE")" 2>/dev/null || true
+            printf '%s | %s:%s | %s\n' "$(date -Is)" "${BASH_SOURCE[1]:-?}" "${BASH_LINENO[0]:-0}" "$*" \
+                >> "$GV_SUDO_ASKED_FILE" 2>/dev/null || true
+        fi
+        "$_GV_REAL_SUDO" "$@"
+    }
 fi
 
 gv_sudo_external() {

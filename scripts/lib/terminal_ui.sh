@@ -1567,12 +1567,20 @@ _vader_sudo_v() {
         sleep 0.2
         : > "$_VADER_DIR/boot.reset"
     fi
+    # Note which step asks (the sudo() wrapper in sudo_no_prompt.sh skips its own note for this call).
+    local _asked_dir
+    _asked_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null && pwd)/.start_cache"
+    mkdir -p "$_asked_dir" 2>/dev/null || true
+    printf '%s | %s:%s | -v %s\n' "$(date -Is)" "${BASH_SOURCE[1]:-?}" "${BASH_LINENO[0]:-0}" "$reason" \
+        >> "$_asked_dir/sudo-asked.log" 2>/dev/null || true
+    _GV_SUDO_SKIP_LOG=1
     if [ -n "$reason" ]; then
         sudo -v -p "  Password for %u to ${reason}: "
     else
         sudo -v
     fi
     local rc=$?
+    _GV_SUDO_SKIP_LOG=0
     if [ -n "${_VADER_DIR:-}" ]; then
         printf '0\n' > "$_VADER_DIR/boot.hold"
     fi
