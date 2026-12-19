@@ -1,6 +1,7 @@
 #!/bin/bash
 # scripts/lib/apt_install.sh — apt-get install that survives empty package lists.
 # Sourced by start.sh (which scripts/platform/linux.sh relies on) and start_postgres.sh.
+# Also loads scripts/lib/pkg_install.sh (dnf on Fedora, gv_sys_install).
 #
 # Fresh cloud, container and minimal server images ship with no apt package
 # lists, so a bare `apt-get install` answers "Unable to locate package" for
@@ -26,3 +27,6 @@ gv_apt_install() {
     $as_root apt-get update -qq || return 1
     $as_root apt-get install -y "$@"
 }
+
+# shellcheck source=scripts/lib/pkg_install.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/pkg_install.sh"

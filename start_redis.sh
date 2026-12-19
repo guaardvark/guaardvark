@@ -24,6 +24,9 @@ ENV_FILE="$SCRIPT_DIR/.env"
 # file" prompt. Guaardvark's settings live in their own file, which a systemd
 # drop-in loads after the packaged one (`--include`, so the password is never a
 # command-line argument).
+# Debian/Ubuntu layout by default; select_redis_layout switches to Fedora's Valkey.
+REDIS_UNIT="redis-server"
+REDIS_USER="redis"
 REDIS_CONF="/etc/redis/redis.conf"
 GV_REDIS_CONF="/etc/redis/guaardvark.conf"
 GV_REDIS_DROPIN="/etc/systemd/system/redis-server.service.d/guaardvark.conf"
@@ -37,6 +40,29 @@ REDIS_PID_FILE="$PIDS_DIR/redis.pid"
 REDIS_ALT_DIR="${REDIS_ALT_DIR:-$SCRIPT_DIR/data/redis-broker}"
 
 command_exists() { command -v "$1" >/dev/null 2>&1; }
+
+# shellcheck source=scripts/lib/apt_install.sh
+. "$SCRIPT_DIR/scripts/lib/apt_install.sh"   # gv_pkg_manager, gv_sys_install
+
+# Fedora 41+ ships Valkey (valkey.service, /etc/valkey, user valkey); its
+# valkey-compat-redis package adds the redis-cli/redis-server commands and a
+# redis.service alias. The same password file and drop-in scheme applies there.
+select_redis_layout() {
+  if [ -d /run/systemd/system ] && command_exists systemctl \
+     && systemctl cat redis-server.service >/dev/null 2>&1; then
+    return 0
+  fi
+  [ "$(gv_pkg_manager)" = apt ] && return 0   # Debian's own valkey-server package is not handled here
+  if { [ -d /run/systemd/system ] && command_exists systemctl \
+       && systemctl cat valkey.service >/dev/null 2>&1; } || [ -f /etc/valkey/valkey.conf ]; then
+    REDIS_UNIT="valkey"
+    REDIS_USER="valkey"
+    REDIS_CONF="/etc/valkey/valkey.conf"
+    GV_REDIS_CONF="/etc/valkey/guaardvark.conf"
+    GV_REDIS_DROPIN="/etc/systemd/system/valkey.service.d/guaardvark.conf"
+  fi
+}
+select_redis_layout
 
 # ─── Helper: extract Redis password from .env ────────────────────────────────
 
@@ -158,7 +184,7 @@ redis_conf_password() {
 # The packaged unit's ExecStart, read from the unit file the package ships.
 vendor_redis_execstart() {
   local frag
-  frag=$(systemctl show -p FragmentPath --value redis-server.service 2>/dev/null)
+  frag=$(systemctl show -p FragmentPath --value "${REDIS_UNIT}.service" 2>/dev/null)
   [ -n "$frag" ] && [ -f "$frag" ] || return 1
   grep -m1 -E '^ExecStart=' "$frag" | cut -d= -f2-
 }
@@ -194,7 +220,7 @@ requirepass $pass
 stop-writes-on-bgsave-error no"
   if [ "$(read_redis_file "$GV_REDIS_CONF")" != "$want_conf" ]; then
     printf '%s\n' "$want_conf" | sudo -n tee "$GV_REDIS_CONF" >/dev/null || return 1
-    sudo -n chown redis:redis "$GV_REDIS_CONF" 2>/dev/null
+    sudo -n chown "$REDIS_USER:$REDIS_USER" "$GV_REDIS_CONF" 2>/dev/null
     sudo -n chmod 640 "$GV_REDIS_CONF"
     changed=0
   fi
@@ -262,7 +288,7 @@ redis_accepts_password() {  # $1 = password, $2 = port
 
 system_redis_unit_present() {
   [ -d /run/systemd/system ] && command_exists systemctl \
-    && systemctl cat redis-server.service >/dev/null 2>&1
+    && systemctl cat "${REDIS_UNIT}.service" >/dev/null 2>&1
 }
 
 write_redis_pid() {
@@ -460,7 +486,7 @@ fi
 # config; move them out once (needs sudo without a prompt, so it is retried on
 # later starts until it can run).
 if [ -n "$REDIS_PASS" ] && [ ! -f "$GV_REDIS_DROPIN" ] && [ ! -f "$GV_LEGACY_CHECKED" ] \
-   && system_redis_unit_present; then
+   && [ "$REDIS_UNIT" = redis-server ] && system_redis_unit_present; then
   migrate_legacy_redis_conf || true
 fi
 # After a redis-server upgrade that changes the packaged ExecStart, rewrite the
@@ -470,11 +496,11 @@ if [ -f "$GV_REDIS_DROPIN" ] && system_redis_unit_present \
   _gv_pass=$(conf_requirepass "$GV_REDIS_CONF")
   if [ -n "$_gv_pass" ] && write_guaardvark_redis_conf "$_gv_pass"; then
     REDIS_CONF_WRITTEN=1
-    vader_info "Updated $GV_REDIS_DROPIN for the installed redis-server."
+    vader_info "Updated $GV_REDIS_DROPIN for the installed $REDIS_UNIT."
   fi
 fi
-if [ "$REDIS_CONF_WRITTEN" = 1 ] && systemctl is-active --quiet redis-server 2>/dev/null; then
-  sudo -n systemctl restart redis-server >/dev/null 2>&1 && sleep 1
+if [ "$REDIS_CONF_WRITTEN" = 1 ] && systemctl is-active --quiet "$REDIS_UNIT" 2>/dev/null; then
+  sudo -n systemctl restart "$REDIS_UNIT" >/dev/null 2>&1 && sleep 1
   REDIS_CONF_WRITTEN=0
 fi
 
@@ -534,7 +560,19 @@ fi
 if ! command_exists redis-server; then
   vader_info "redis-server not found. Installing Redis..."
   may_download "Redis" || exit 1
-  if command_exists apt-get; then
+  if [ "$(gv_pkg_manager)" = dnf ]; then
+    # shellcheck disable=SC2046  # openssl (for the password) only when missing
+    if gv_sys_install redis-server $(command_exists openssl || echo openssl) >/dev/null 2>&1 && command_exists redis-server; then
+      vader_success "Valkey installed (the Redis-compatible server Fedora ships)."
+      select_redis_layout
+    else
+      vader_error "Failed to install Valkey. Install manually: $(gv_pkg_hint redis-server)"
+      exit 1
+    fi
+  elif [ "$(gv_pkg_manager)" = rpm-ostree ]; then
+    gv_sys_install redis-server
+    exit 1
+  elif command_exists apt-get; then
     sudo apt-get update -qq >/dev/null 2>&1
     if sudo apt-get install -y redis-server >/dev/null 2>&1; then
       vader_success "Redis installed."
@@ -569,7 +607,7 @@ if [ -z "$REDIS_PASS" ]; then
   elif system_redis_unit_present && [ ! -f "$GV_REDIS_DROPIN" ]; then
     # The system service cannot be configured without sudo: it would keep
     # running without a password, so do not claim one in .env.
-    vader_warn "Cannot configure the redis-server service (no sudo). Redis will run without auth."
+    vader_warn "Cannot configure the $REDIS_UNIT service (no sudo). Redis will run without auth."
     if redis_port_listening "$PORT"; then
       vader_warn "Port $PORT already in use — will use an alternate local broker port."
       start_redis_alt_port && exit 0
@@ -599,16 +637,20 @@ fi
 # it started with; after a config write it must restart, or it stays
 # passwordless until the next boot while .env is rewritten to match it.
 if [ "$REDIS_CONF_WRITTEN" = 1 ] && system_redis_unit_present \
-   && systemctl is-active --quiet redis-server 2>/dev/null; then
+   && systemctl is-active --quiet "$REDIS_UNIT" 2>/dev/null; then
   vader_info "Restarting redis service to load the new config..."
-  sudo -n systemctl restart redis-server >/dev/null 2>&1 && sleep 1
+  sudo -n systemctl restart "$REDIS_UNIT" >/dev/null 2>&1 && sleep 1
 fi
 
 if command_exists systemctl; then
   vader_info "Attempting to start redis service via systemctl..."
-  if systemctl --user start redis-server >/dev/null 2>&1 || sudo -n systemctl start redis-server >/dev/null 2>&1; then
+  if systemctl --user start "$REDIS_UNIT" >/dev/null 2>&1 || sudo -n systemctl start "$REDIS_UNIT" >/dev/null 2>&1; then
     sleep 2
     if command_exists redis-cli && sync_env_to_reachable_broker "$REDIS_PASS"; then
+      # apt enables redis-server on install; Fedora leaves Valkey disabled.
+      if [ "$REDIS_UNIT" = valkey ] && ! systemctl is-enabled --quiet valkey 2>/dev/null; then
+        sudo -n systemctl enable valkey >/dev/null 2>&1 && vader_success "Valkey enabled to start on boot."
+      fi
       vader_success "Redis service started via systemctl."
       exit 0
     fi

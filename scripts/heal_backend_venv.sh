@@ -88,16 +88,16 @@ ensure_python_headers() {
         return 0
     fi
     log "Python dev headers missing (Python.h) — native wheels (evdev) cannot build."
-    if command -v apt-get >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
-        log "Installing python3.12-dev + python3.12-venv via apt..."
-        GV_APT_SUDO="sudo -n" gv_apt_install python3.12-dev python3.12-venv >> "$LOG_FILE" 2>&1 || true
+    if { [ "$(gv_pkg_manager)" = apt ] || [ "$(gv_pkg_manager)" = dnf ]; } && sudo -n true 2>/dev/null; then
+        log "Installing $(gv_pkg_names python3.12-dev python3.12-venv | sed 's/ / + /') via $(gv_pkg_manager)..."
+        GV_APT_SUDO="sudo -n" gv_sys_install python3.12-dev python3.12-venv >> "$LOG_FILE" 2>&1 || true
         inc=$("$VENV_PYTHON" -c 'import sysconfig; print(sysconfig.get_paths()["include"])' 2>/dev/null || true)
         if [ -n "$inc" ] && [ -f "$inc/Python.h" ]; then
             log "Python dev headers installed."
             return 0
         fi
     fi
-    log "WARNING: could not install headers automatically. Run: sudo apt-get install -y python3.12-dev python3.12-venv"
+    log "WARNING: could not install headers automatically. Run: $(gv_pkg_hint python3.12-dev python3.12-venv)"
     return 0   # non-fatal here — the pip step below fails loudly if it matters
 }
 
@@ -131,7 +131,7 @@ pip_install_req() {
     tail -n 30 "$scratch"
     if grep -q "Python\.h: No such file or directory" "$scratch"; then
         log "ERROR: a native wheel build needs Python dev headers."
-        log "Fix:   sudo apt-get install -y python3.12-dev python3.12-venv   — then re-run this script."
+        log "Fix:   $(gv_pkg_hint python3.12-dev python3.12-venv)   — then re-run this script."
     fi
     log "ERROR: pip install -r $(basename "$req") FAILED — nothing from this file was installed. Full output: $scratch"
     exit 1

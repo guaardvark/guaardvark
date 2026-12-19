@@ -610,7 +610,7 @@ check_with_cache() {
 
 check_python_version() {
     if ! command_exists "$PYTHON_CMD"; then
-        vader_error "$PYTHON_CMD not found. Install via: apt-get install -y python3 python3-venv python3-dev python3-pip"
+        vader_error "$PYTHON_CMD not found. Install via: $(gv_pkg_hint python3 python3-venv python3-dev python3-pip)"
         return 1
     fi
     local ver
@@ -631,7 +631,9 @@ check_python_version() {
     case "${GUAARDVARK_OS:-linux}/${GUAARDVARK_ARCH:-x86_64}" in
         macos/*) py_hint="macOS: 'brew install python@3.12', then re-run with 'PYTHON_CMD=python3.12 ./start.sh'." ;;
         */arm64) py_hint="Raspberry Pi / ARM (no apt python3.12): 'uv python install 3.12' (or pyenv), then 'PYTHON_CMD=\$(uv python find 3.12) ./start.sh'." ;;
-        *)       py_hint="On Ubuntu 26.04+ ./start.sh installs Python 3.12 automatically (uv). Manual: 'sudo apt-get install -y python3.12 python3.12-venv python3.12-dev' or uv python install 3.12." ;;
+        *)       py_hint="On Ubuntu 26.04+ ./start.sh installs Python 3.12 automatically (uv). Manual: 'sudo apt-get install -y python3.12 python3.12-venv python3.12-dev' or uv python install 3.12."
+                 [ "$(gv_pkg_manager)" = dnf ] \
+                     && py_hint="On Fedora ./start.sh installs Python 3.12 automatically. Manual: '$(gv_pkg_hint python3.12-dev python3.12-venv)', then re-run with 'PYTHON_CMD=python3.12 ./start.sh'." ;;
     esac
     if [ "$major" -ne 3 ] || [ "$minor" -lt 12 ]; then
         vader_error "Python 3.12 is required (found $ver). $py_hint"
@@ -646,7 +648,7 @@ check_python_version() {
 
 check_node_version() {
     if ! command_exists node; then
-        vader_error "node not found. Install via: sudo apt-get install -y nodejs"
+        vader_error "node not found. Install via: $(gv_pkg_hint nodejs)"
         return 1
     fi
     local ver
@@ -664,7 +666,7 @@ check_node_version() {
 
 check_npm() {
     if ! command_exists npm; then
-        vader_error "npm not found. Install via: sudo apt-get install -y npm"
+        vader_error "npm not found. Install via: $(gv_pkg_hint npm)"
         return 1
     fi
 }
@@ -742,7 +744,7 @@ launch_browser_app() {
             vader_warn "No browser found. Open manually: $url"
         else
             vader_warn "Firefox not found. Cannot launch in app mode."
-            vader_info "Install Firefox: sudo apt-get install -y firefox"
+            vader_info "Install Firefox: $(gv_pkg_hint firefox)"
         fi
         return 1
     fi
@@ -1597,10 +1599,10 @@ pip_install_requirements() {
         if [ "$devheaders_fixed" -eq 0 ] \
            && grep -q "Python\.h: No such file or directory" <<< "$attempt_out"; then
             vader_warn "pip failed building a native wheel: Python dev headers missing (Python.h)."
-            if command_exists apt-get; then
-                vader_info "Auto-fix: installing python3.12-dev via apt, then retrying $(basename "$req")..."
+            if [ "$(gv_pkg_manager)" = apt ] || [ "$(gv_pkg_manager)" = dnf ]; then
+                vader_info "Auto-fix: installing $(gv_pkg_names python3.12-dev) via $(gv_pkg_manager), then retrying $(basename "$req")..."
                 _vader_sudo_v "install the Python 3.12 headers" || true
-                _vader_run "$SETUP_LOG" -- gv_apt_install python3.12-dev python3.12-venv || true
+                _vader_run "$SETUP_LOG" -- gv_sys_install python3.12-dev python3.12-venv || true
                 devheaders_fixed=1
                 continue
             fi
@@ -1610,10 +1612,10 @@ pip_install_requirements() {
         if [ "$compiler_fixed" -eq 0 ] \
            && grep -qE "$PIP_NO_COMPILER_RE" <<< "$attempt_out"; then
             vader_warn "pip failed building a native wheel: no C compiler or kernel headers on this system."
-            if command_exists apt-get; then
-                vader_info "Auto-fix: installing build-essential via apt, then retrying $(basename "$req")..."
+            if [ "$(gv_pkg_manager)" = apt ] || [ "$(gv_pkg_manager)" = dnf ]; then
+                vader_info "Auto-fix: installing $(gv_pkg_names build-essential) via $(gv_pkg_manager), then retrying $(basename "$req")..."
                 _vader_sudo_v "install a C compiler" || true
-                _vader_run "$SETUP_LOG" -- gv_apt_install build-essential || true
+                _vader_run "$SETUP_LOG" -- gv_sys_install build-essential || true
                 compiler_fixed=1
                 continue
             fi
@@ -2064,14 +2066,14 @@ if ollama_flag_on "${GUAARDVARK_OLLAMA_EXTERNAL:-}" \
 fi
 if ! command_exists "ollama"; then
     vader_warn "ollama command line tool not found."
-    if command_exists apt-get && [ "$FAST_START" -ne 1 ] && [ "$OLLAMA_INSTALL_WANTED" -eq 1 ] \
+    if { [ "$(gv_pkg_manager)" = apt ] || [ "$(gv_pkg_manager)" = dnf ]; } && [ "$FAST_START" -ne 1 ] && [ "$OLLAMA_INSTALL_WANTED" -eq 1 ] \
        && gv_may_download "Ollama (ollama.com/install.sh)"; then
         # Ollama installer's tarball is zstd-compressed — extraction silently fails on minimal images without it.
         progress_info "Installing Ollama"
         _vader_sudo_v "install Ollama" || true
         if ! command_exists zstd; then
             vader_info "Installing zstd (required by ollama installer)..."
-            gv_apt_install zstd >>"$SETUP_LOG" 2>&1 || vader_warn "zstd install failed; ollama install likely will too."
+            gv_sys_install zstd >>"$SETUP_LOG" 2>&1 || vader_warn "zstd install failed; ollama install likely will too."
         fi
         # Judge the result by the binary, not the installer's exit code: the
         # installer puts ollama in place and starts its service before it fetches
@@ -2116,7 +2118,18 @@ _ffmpeg_libs_missing() {
     [ -x "$ldc" ] && ! "$ldc" -p 2>/dev/null | grep -q 'libavcodec\.so\.'
 }
 if ! command_exists ffmpeg || _ffmpeg_libs_missing; then
-    if command_exists apt-get && [ "$FAST_START" -ne 1 ] && gv_may_download "FFmpeg"; then
+    if [ "$(gv_pkg_manager)" = dnf ] && [ "$FAST_START" -ne 1 ] && gv_may_download "FFmpeg"; then
+        # Fedora's own build (ffmpeg-free); a full ffmpeg from RPM Fusion, if present, already passed the check above.
+        vader_info "Installing FFmpeg (voice features and audio file I/O need it)"
+        progress_info "Installing FFmpeg"
+        _vader_sudo_v "install ffmpeg" || true
+        if _vader_run "$SETUP_LOG" -- gv_sys_install ffmpeg; then
+            vader_success "FFmpeg installed successfully"
+        else
+            vader_warn "FFmpeg installation failed. Voice features will be unavailable."
+            VOICE_AVAILABLE=0
+        fi
+    elif command_exists apt-get && [ "$FAST_START" -ne 1 ] && gv_may_download "FFmpeg"; then
         vader_info "Installing FFmpeg (voice features and audio file I/O need it)"
         progress_info "Installing FFmpeg"
         _vader_sudo_v "install ffmpeg" || true
@@ -2127,6 +2140,7 @@ if ! command_exists ffmpeg || _ffmpeg_libs_missing; then
             VOICE_AVAILABLE=0
         fi
     else
+        [ "$(gv_pkg_manager)" = rpm-ostree ] && _gv_immutable_notice ffmpeg
         vader_warn "FFmpeg or its shared libraries not found. Voice features and audio file I/O will be unavailable until FFmpeg is installed."
         VOICE_AVAILABLE=0
     fi
@@ -2136,8 +2150,14 @@ fi
 # libportaudio2 for its microphone), installed with the same one password
 # prompt as FFmpeg. An extension added after the first install (the Plugins
 # page, `guaardvark extensions add`) gets its packages at the next start.
+# Manifests name Debian packages; on Fedora they go through gv_dnf_names.
 _extension_apt_missing() {
-    command_exists python3 && command_exists dpkg-query || return 0
+    command_exists python3 || return 0
+    case "$(gv_pkg_manager)" in
+        apt) command_exists dpkg-query || return 0 ;;
+        dnf) command_exists rpm || return 0 ;;
+        *)   return 0 ;;
+    esac
     python3 - "$SCRIPT_DIR/extensions" "${GUAARDVARK_EXTENSIONS:-}" <<'PY' | while read -r pkg; do
 import json, pathlib, re, sys
 root, only = pathlib.Path(sys.argv[1]), {x.strip() for x in sys.argv[2].split(",") if x.strip()}
@@ -2155,25 +2175,33 @@ for manifest in sorted(root.glob("[!_]*/extension.json")):
             seen.add(pkg)
             print(pkg)
 PY
-        dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "install ok installed" || echo "$pkg"
+        if [ "$(gv_pkg_manager)" = dnf ]; then
+            for _rpm in $(gv_dnf_names "$pkg"); do
+                rpm -q --quiet --whatprovides "$_rpm" 2>/dev/null || echo "$_rpm"
+            done
+        else
+            dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "install ok installed" || echo "$pkg"
+        fi
     done
 }
-if command_exists apt-get && [ -d "$SCRIPT_DIR/extensions" ]; then
+if { [ "$(gv_pkg_manager)" = apt ] || [ "$(gv_pkg_manager)" = dnf ]; } && [ -d "$SCRIPT_DIR/extensions" ]; then
     _EXT_APT_MISSING="$(_extension_apt_missing | tr '\n' ' ')"
     _EXT_APT_MISSING="${_EXT_APT_MISSING% }"
     if [ -n "$_EXT_APT_MISSING" ]; then
+        _ext_pm_install="sudo apt-get install -y" _ext_pm_hint="sudo apt install"
+        [ "$(gv_pkg_manager)" = dnf ] && _ext_pm_install="sudo dnf install -y" _ext_pm_hint="sudo dnf install"
         if [ "$FAST_START" -ne 1 ] && gv_may_download "packages extensions need ($_EXT_APT_MISSING)"; then
             vader_info "Installing packages extensions need: $_EXT_APT_MISSING"
             progress_info "Installing extension packages"
             _vader_sudo_v "install packages extensions need" || true
             # shellcheck disable=SC2086  # validated package names, one word each
-            if _vader_run "$SETUP_LOG" -- sudo apt-get install -y $_EXT_APT_MISSING; then
+            if _vader_run "$SETUP_LOG" -- $_ext_pm_install $_EXT_APT_MISSING; then
                 vader_success "Extension packages installed ($_EXT_APT_MISSING)"
             else
-                vader_warn "Could not install $_EXT_APT_MISSING (see $SETUP_LOG). Install them with: sudo apt install $_EXT_APT_MISSING"
+                vader_warn "Could not install $_EXT_APT_MISSING (see $SETUP_LOG). Install them with: $_ext_pm_hint $_EXT_APT_MISSING"
             fi
         else
-            vader_warn "Extensions need packages that are not installed: $_EXT_APT_MISSING. Install them with: sudo apt install $_EXT_APT_MISSING"
+            vader_warn "Extensions need packages that are not installed: $_EXT_APT_MISSING. Install them with: $_ext_pm_hint $_EXT_APT_MISSING"
         fi
     fi
 fi
@@ -2415,13 +2443,26 @@ vader_step 6 "Ensuring Ollama service is running..."
 # This runs alongside the first-run setup phase so sudo is already expected
 OLLAMA_SUDOERS="/etc/sudoers.d/ollama-guaardvark"
 GPU_SUDOERS="/etc/sudoers.d/gpu-guaardvark"
+# /etc/sudoers.d is 0750 on Fedora, so a plain -f cannot see the files in it and
+# the setup below would ask for a password on every start. There, ask sudo
+# without a prompt whether the rule's command is allowed (or the file exists).
+_sudoers_file_present() {  # $1 = file, $2... = a command its rule allows
+    local f="$1"
+    shift
+    [ -f "$f" ] && return 0
+    [ -x "$(dirname "$f")" ] && return 1
+    { [ $# -gt 0 ] && sudo -n -l "$@" >/dev/null 2>&1; } || sudo -n sh -c 'test -f "$1"' _ "$f" 2>/dev/null
+}
+_OLLAMA_RULE_CMD="$(command -v systemctl 2>/dev/null || echo systemctl) start ollama"
+_GPU_RULE_CMD="$(command -v nvidia-smi 2>/dev/null || echo nvidia-smi) -pm 1"
 
 # Ask once, with the reason in the prompt and the board paused, then use the
 # cached timestamp (sudo -n): a bare sudo here would prompt under the board,
 # where the prompt is painted over.
 _sudoers_setup_ready=0
-if { { [ "$OLLAMA_AVAILABLE" -eq 1 ] && [ ! -f "$OLLAMA_SUDOERS" ] && [ -f "/etc/systemd/system/ollama.service" ]; } \
-     || { command_exists nvidia-smi && [ ! -f "$GPU_SUDOERS" ]; }; } && command_exists sudo; then
+# shellcheck disable=SC2086  # rule commands split into words on purpose
+if { { [ "$OLLAMA_AVAILABLE" -eq 1 ] && ! _sudoers_file_present "$OLLAMA_SUDOERS" $_OLLAMA_RULE_CMD && [ -f "/etc/systemd/system/ollama.service" ]; } \
+     || { command_exists nvidia-smi && ! _sudoers_file_present "$GPU_SUDOERS" $_GPU_RULE_CMD; }; } && command_exists sudo; then
     if sudo -n true 2>/dev/null; then
         _sudoers_setup_ready=1
     elif [ -t 0 ]; then
@@ -2431,7 +2472,8 @@ if { { [ "$OLLAMA_AVAILABLE" -eq 1 ] && [ ! -f "$OLLAMA_SUDOERS" ] && [ -f "/etc
     [ "$_sudoers_setup_ready" -eq 1 ] || vader_info "Skipped one-time Ollama/GPU control setup (no password given); it is offered again next start."
 fi
 
-if [ "$_sudoers_setup_ready" -eq 1 ] && [ "$OLLAMA_AVAILABLE" -eq 1 ] && [ ! -f "$OLLAMA_SUDOERS" ]; then
+# shellcheck disable=SC2086
+if [ "$_sudoers_setup_ready" -eq 1 ] && [ "$OLLAMA_AVAILABLE" -eq 1 ] && ! _sudoers_file_present "$OLLAMA_SUDOERS" $_OLLAMA_RULE_CMD; then
     OLLAMA_BIN=$(command -v ollama 2>/dev/null)
     SYSTEMCTL_BIN=$(command -v systemctl 2>/dev/null)
     if [ -n "$SYSTEMCTL_BIN" ] && [ -f "/etc/systemd/system/ollama.service" ]; then
@@ -2439,7 +2481,7 @@ if [ "$_sudoers_setup_ready" -eq 1 ] && [ "$OLLAMA_AVAILABLE" -eq 1 ] && [ ! -f 
         CURRENT_USER=$(whoami)
         SUDOERS_LINE="$CURRENT_USER ALL=(ALL) NOPASSWD: $SYSTEMCTL_BIN start ollama, $SYSTEMCTL_BIN stop ollama, $SYSTEMCTL_BIN restart ollama, $SYSTEMCTL_BIN status ollama, $SYSTEMCTL_BIN is-active ollama"
         echo "$SUDOERS_LINE" | sudo -n tee "$OLLAMA_SUDOERS" > /dev/null 2>&1
-        if [ -f "$OLLAMA_SUDOERS" ]; then
+        if _sudoers_file_present "$OLLAMA_SUDOERS"; then
             sudo -n chmod 440 "$OLLAMA_SUDOERS" 2>/dev/null
             if sudo -n visudo -c -f "$OLLAMA_SUDOERS" >/dev/null 2>&1; then
                 vader_success "Ollama passwordless control configured"
@@ -2454,14 +2496,15 @@ if [ "$_sudoers_setup_ready" -eq 1 ] && [ "$OLLAMA_AVAILABLE" -eq 1 ] && [ ! -f 
 fi
 
 # Set up passwordless nvidia-smi for GPU power management (one-time)
-if [ "$_sudoers_setup_ready" -eq 1 ] && command_exists nvidia-smi && [ ! -f "$GPU_SUDOERS" ]; then
+# shellcheck disable=SC2086
+if [ "$_sudoers_setup_ready" -eq 1 ] && command_exists nvidia-smi && ! _sudoers_file_present "$GPU_SUDOERS" $_GPU_RULE_CMD; then
     NVIDIA_SMI_BIN=$(command -v nvidia-smi 2>/dev/null)
     if [ -n "$NVIDIA_SMI_BIN" ]; then
         vader_info "Setting up passwordless GPU power management (one-time)..."
         CURRENT_USER=$(whoami)
         GPU_SUDOERS_LINE="$CURRENT_USER ALL=(ALL) NOPASSWD: $NVIDIA_SMI_BIN -pl *, $NVIDIA_SMI_BIN -pm *"
         echo "$GPU_SUDOERS_LINE" | sudo -n tee "$GPU_SUDOERS" > /dev/null 2>&1
-        if [ -f "$GPU_SUDOERS" ]; then
+        if _sudoers_file_present "$GPU_SUDOERS"; then
             sudo -n chmod 440 "$GPU_SUDOERS" 2>/dev/null
             if sudo -n visudo -c -f "$GPU_SUDOERS" >/dev/null 2>&1; then
                 vader_success "GPU passwordless power management configured"
@@ -2862,7 +2905,12 @@ else
             if [ -f "$WHISPER_DIR/Makefile" ] || [ -f "$WHISPER_DIR/CMakeLists.txt" ]; then
                 vader_info "Whisper.cpp not built. Building from source..."
                 if ! command_exists cmake || ! command_exists make || ! command_exists gcc; then
-                    if command_exists apt-get && gv_may_download "the build tools for Whisper.cpp (cmake, build-essential)"; then
+                    if [ "$(gv_pkg_manager)" = dnf ] && gv_may_download "the build tools for Whisper.cpp (cmake, gcc, make)"; then
+                        gv_sys_install cmake build-essential >>"$SETUP_LOG" 2>&1 || {
+                            vader_warn "Cannot install build dependencies. Install via Settings > Voice later."
+                            VOICE_AVAILABLE=0
+                        }
+                    elif command_exists apt-get && gv_may_download "the build tools for Whisper.cpp (cmake, build-essential)"; then
                         sudo apt-get update && sudo apt-get install -y cmake build-essential 2>/dev/null || {
                             vader_warn "Cannot install build dependencies. Install via Settings > Voice later."
                             VOICE_AVAILABLE=0

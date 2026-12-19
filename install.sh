@@ -49,6 +49,14 @@ ensure_git() {
             sudo -n apt-get install -y git \
                 || fail "Could not install git non-interactively. Install it manually and re-run."
         fi
+    elif command -v dnf >/dev/null 2>&1 && [ ! -e /run/ostree-booted ]; then
+        if ( : < /dev/tty ) 2>/dev/null; then
+            sudo dnf install -y git < /dev/tty \
+                || fail "Could not install git. Install it manually (sudo dnf install -y git) and re-run."
+        else
+            sudo -n dnf install -y git \
+                || fail "Could not install git non-interactively. Install it manually and re-run."
+        fi
     else
         fail "git is required. Install it with your package manager and re-run."
     fi
