@@ -104,6 +104,7 @@ RESEARCH = WorkerSpec(
 # A render was started by a person and is worth as much as anything else here,
 # so it keeps the default CPU priority and OOM score. When its worker cannot be
 # started the task goes to the main worker, as every render did before.
+# It writes logs/celery_render.log.
 RENDER = WorkerSpec(
     queue="render", env_marker="GUAARDVARK_RENDER_WORKER", hide_gpu=False, nice_increment=0,
     oom_score_adj=None, fallback_queue="default",
