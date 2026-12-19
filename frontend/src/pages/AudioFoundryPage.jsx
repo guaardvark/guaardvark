@@ -51,6 +51,7 @@ import ScheduleRequestButton from "../components/jobs/ScheduleRequestButton";
 import PromptWandButton from "../components/common/PromptWandButton";
 import { rewriteMusicPrompts } from "../api/promptWandService";
 import PageLayout from "../components/layout/PageLayout";
+import { PagePrimaryAction } from "../components/layout/PageStatus";
 import WaveformPlayer from "../components/audio/WaveformPlayer";
 import axios from "axios";
 import { openSocket } from "../api/sharedSocket";
@@ -1803,6 +1804,76 @@ const AudioFoundryPage = () => {
       }
     >
       <ResetSettingsButton onReset={resetSettings} disabled={loading} />
+      <PagePrimaryAction>
+        {activeTab === 0 && (
+          <Button
+            variant="contained"
+            size="small"
+            startIcon={loading ? <CircularProgress size={20} color="inherit" /> : <MagicIcon />}
+            disabled={loading || !voiceText}
+            onClick={() => generateAudio("voice")}
+            sx={{ backgroundColor: "#9c27b0", "&:hover": { backgroundColor: "#7b1fa2" } }}
+          >
+            {loading ? t("audio.voice.synthesizing") : t("audio.voice.generate")}
+          </Button>
+        )}
+        {/* Music 1.5: the planner arranges, or the polisher sets values, before compose; v1 and Music 3 compose from the style box as it reads. */}
+        {activeTab === 1 && (
+          isAce15 && !direct && !arrangement ? (
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={arranging ? <CircularProgress size={20} color="inherit" /> : <MagicIcon />}
+              disabled={arranging || loading}
+              onClick={arrangeMusic}
+              sx={{ backgroundColor: "#2196f3", "&:hover": { backgroundColor: "#1976d2" } }}
+            >
+              {arranging ? t("audio.music.arranging") : t("audio.music.arrange")}
+            </Button>
+          ) : ace15Polish && !polished ? (
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={musicPolishing ? <CircularProgress size={20} color="inherit" /> : <MagicIcon />}
+              disabled={musicPolishing || loading || !musicExtra.trim()}
+              onClick={polishSong}
+              sx={{ backgroundColor: "#2196f3", "&:hover": { backgroundColor: "#1976d2" } }}
+            >
+              {musicPolishing ? t("audio.music.polishing") : t("audio.music.polishPreview")}
+            </Button>
+          ) : (
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={loading ? <CircularProgress size={20} color="inherit" /> : <MusicIcon />}
+              disabled={
+                loading ||
+                (direct
+                  ? !musicExtra.trim()
+                  : isAce15
+                    ? !arrangement?.caption?.trim()
+                    : !composeMusicIntent(musicGenres, musicMoods, musicInstruments, musicExtra))
+              }
+              onClick={generateMusic}
+              sx={{ backgroundColor: "#2196f3", "&:hover": { backgroundColor: "#1976d2" } }}
+            >
+              {loading ? t("audio.music.composing") : t("audio.music.compose")}
+            </Button>
+          )
+        )}
+        {activeTab === 2 && (
+          <Button
+            variant="contained"
+            size="small"
+            startIcon={loading ? <CircularProgress size={20} color="inherit" /> : <FxIcon />}
+            disabled={loading || !fxPrompt || !!fxUnavailableReason}
+            onClick={() => generateAudio("fx")}
+            sx={{ backgroundColor: "#ff9800", "&:hover": { backgroundColor: "#e68a00" } }}
+          >
+            {loading ? t("audio.fx.generating") : t("audio.fx.generate")}
+          </Button>
+        )}
+      </PagePrimaryAction>
       <Box>
         <DashboardStrip>
           <DashboardTile
@@ -2237,16 +2308,6 @@ const AudioFoundryPage = () => {
                         />
                       </Stack>
                     )}
-                    <Button
-                      variant="contained"
-                      size="large"
-                      startIcon={loading ? <CircularProgress size={20} color="inherit" /> : <MagicIcon />}
-                      disabled={loading || !voiceText}
-                      onClick={() => generateAudio("voice")}
-                      sx={{ py: 1.5, borderRadius: 2, backgroundColor: "#9c27b0", "&:hover": { backgroundColor: "#7b1fa2" } }}
-                    >
-                      {loading ? t("audio.voice.synthesizing") : t("audio.voice.generate")}
-                    </Button>
                   </Stack>
                 )}
 
@@ -2781,49 +2842,6 @@ const AudioFoundryPage = () => {
                       </Paper>
                     )}
 
-                    {/* 1.5: the planner arranges, or the polisher sets values, before compose.
-                        v1 and Music 3 compose from the style box as it reads. */}
-                    {isAce15 && !direct && !arrangement ? (
-                      <Button
-                        variant="contained"
-                        size="large"
-                        startIcon={arranging ? <CircularProgress size={20} color="inherit" /> : <MagicIcon />}
-                        disabled={arranging || loading}
-                        onClick={arrangeMusic}
-                        sx={{ py: 1.5, borderRadius: 2, backgroundColor: "#2196f3", "&:hover": { backgroundColor: "#1976d2" } }}
-                      >
-                        {arranging ? t("audio.music.arranging") : t("audio.music.arrange")}
-                      </Button>
-                    ) : ace15Polish && !polished ? (
-                      <Button
-                        variant="contained"
-                        size="large"
-                        startIcon={musicPolishing ? <CircularProgress size={20} color="inherit" /> : <MagicIcon />}
-                        disabled={musicPolishing || loading || !musicExtra.trim()}
-                        onClick={polishSong}
-                        sx={{ py: 1.5, borderRadius: 2, backgroundColor: "#2196f3", "&:hover": { backgroundColor: "#1976d2" } }}
-                      >
-                        {musicPolishing ? t("audio.music.polishing") : t("audio.music.polishPreview")}
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="contained"
-                        size="large"
-                        startIcon={loading ? <CircularProgress size={20} color="inherit" /> : <MusicIcon />}
-                        disabled={
-                          loading ||
-                          (direct
-                            ? !musicExtra.trim()
-                            : isAce15
-                              ? !arrangement?.caption?.trim()
-                              : !composeMusicIntent(musicGenres, musicMoods, musicInstruments, musicExtra))
-                        }
-                        onClick={generateMusic}
-                        sx={{ py: 1.5, borderRadius: 2, backgroundColor: "#2196f3", "&:hover": { backgroundColor: "#1976d2" } }}
-                      >
-                        {loading ? t("audio.music.composing") : t("audio.music.compose")}
-                      </Button>
-                    )}
                     <Box>
                       <ScheduleRequestButton job={scheduledSong} disabled={loading} />
                     </Box>
@@ -2885,16 +2903,6 @@ const AudioFoundryPage = () => {
                         sx={{ color: "#ff9800" }}
                       />
                     </Box>
-                    <Button
-                      variant="contained"
-                      size="large"
-                      startIcon={loading ? <CircularProgress size={20} color="inherit" /> : <FxIcon />}
-                      disabled={loading || !fxPrompt || !!fxUnavailableReason}
-                      onClick={() => generateAudio("fx")}
-                      sx={{ py: 1.5, borderRadius: 2, backgroundColor: "#ff9800", "&:hover": { backgroundColor: "#e68a00" } }}
-                    >
-                      {loading ? t("audio.fx.generating") : t("audio.fx.generate")}
-                    </Button>
                   </Stack>
                 )}
 
