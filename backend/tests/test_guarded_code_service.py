@@ -56,6 +56,22 @@ def test_apply_exact_replacement_creates_backup_and_verifies(tmp_path, monkeypat
     assert result.verification["return_code"] == 0
 
 
+def test_browse_repo_path_skips_links_that_leave_the_repository(tmp_path, monkeypatch):
+    from backend.services.guarded_code_service import browse_repo_path
+
+    repo = tmp_path / "repo"
+    (repo / "backend").mkdir(parents=True)
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    (repo / "old-checkout").symlink_to(outside, target_is_directory=True)
+    monkeypatch.setenv("GUAARDVARK_ROOT", str(repo))
+    monkeypatch.setenv("GUAARDVARK_MODE", "test")
+
+    listing = browse_repo_path("")
+
+    assert [folder["name"] for folder in listing["folders"]] == ["backend"]
+
+
 def test_browse_repo_path_filters_excluded_directories(tmp_path, monkeypatch):
     from backend.services.guarded_code_service import browse_repo_path
 

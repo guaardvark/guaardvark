@@ -452,7 +452,11 @@ def browse_repo_path(path: str = "", repo_root: str | Path | None = None) -> dic
     folders = []
     files = []
     for child in sorted(directory.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower())):
-        child_rel = _normalized_relative(child, root)
+        try:
+            child_rel = _normalized_relative(child, root)
+        except ValueError:
+            # A link that leads outside the repository is not part of it.
+            continue
         if forbidden_path_reason(child_rel):
             continue
         try:
