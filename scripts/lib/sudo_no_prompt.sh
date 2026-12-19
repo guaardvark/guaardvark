@@ -31,17 +31,27 @@ elif [ -n "$_GV_REAL_SUDO" ]; then
     # so the step that asks can be named. Calls that skip this function (exec sudo,
     # gv_sudo_external, subprocesses) are not seen.
     GV_SUDO_ASKED_FILE="$(cd "$_GV_SUDO_LIB_DIR/../.." && pwd)/.start_cache/sudo-asked.log"
-    sudo() {
-        local _a _nonint=0
-        for _a in "$@"; do
-            case "$_a" in
-                --non-interactive) _nonint=1; break ;;
-                --) break ;;
-                -[!-]*n*) _nonint=1; break ;;
+    # True when the leading sudo options include -n / --non-interactive. Options that
+    # take a value (-u -p -g -C -h -r -t -T) consume the next word; scanning stops at
+    # the first non-option word or `--`.
+    _gv_sudo_is_noninteractive() {
+        while [ $# -gt 0 ]; do
+            case "$1" in
+                --non-interactive) return 0 ;;
+                --) return 1 ;;
+                --*) ;;
+                -*n*) return 0 ;;
+                -[upgChrtT]) shift ;;
                 -*) ;;
-                *) break ;;
+                *) return 1 ;;
             esac
+            shift
         done
+        return 1
+    }
+    sudo() {
+        local _nonint=0
+        _gv_sudo_is_noninteractive "$@" && _nonint=1
         if [ "$_nonint" = 0 ] && [ "${_GV_SUDO_SKIP_LOG:-0}" != 1 ] \
             && ! "$_GV_REAL_SUDO" -n true 2>/dev/null; then
             mkdir -p "$(dirname "$GV_SUDO_ASKED_FILE")" 2>/dev/null || true

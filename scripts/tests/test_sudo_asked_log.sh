@@ -35,4 +35,13 @@ grep -q "| ${BASH_SOURCE[0]}:${CALL_LINE} | apt-get install x\$" "$LOG" \
 
 sudo -n apt-get install y 2>/dev/null
 [ "$(wc -l < "$LOG")" = 1 ] || fail "sudo -n apt-get added a line"
+sudo -nS true 2>/dev/null
+sudo -u postgres -n psql 2>/dev/null
+[ "$(wc -l < "$LOG")" = 1 ] || fail "-nS or -u postgres -n added a line"
+
+PIN_LINE=$((LINENO + 1))
+sudo -p "enter pin" apt-get install z || fail "wrapper changed the exit code"
+[ "$(wc -l < "$LOG")" = 2 ] || fail "sudo -p did not log: $(cat "$LOG")"
+tail -n 1 "$LOG" | grep -q "| ${BASH_SOURCE[0]}:${PIN_LINE} | -p enter pin apt-get install z\$" \
+    || fail "bad -p log line: $(tail -n 1 "$LOG")"
 echo "PASS"
