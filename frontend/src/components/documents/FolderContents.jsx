@@ -63,6 +63,8 @@ const LARGE_GRID_COMPONENTS = { Item: LargeGridItemWrapper, List: GridListWrappe
 
 // Typing pauses this long before a folder search is sent.
 const SEARCH_DEBOUNCE_MS = 250;
+// Paths of the live repository mount (files_api.py LIVE_REPO_PREFIX).
+const LIVE_REPO_PREFIX = '/__repo__';
 
 // Where a search hit sits below the searched folder ('' when directly in it).
 const trimSlashes = (path) => String(path || '').replace(/^\/+|\/+$/g, '');
@@ -122,13 +124,19 @@ const FolderContents = ({
   // Bumped by every fresh listing; an answer for an older one is dropped.
   const requestSeqRef = useRef(0);
 
-  // The search box searches this folder and every folder inside it. What was
-  // typed belongs to the folder it was typed in: moving to another folder
-  // (Back, a breadcrumb) shows that folder's plain listing again.
+  // The search box searches this folder and every folder inside it. Moving to
+  // another folder (Back, a breadcrumb) forgets what was typed; the path check
+  // keeps the new folder from being searched for it in the meantime.
   const listingPath = currentPath || folder.path;
+  // The live repository mount is read from disk, and its listing has no search.
+  const canSearch = folder?.source_type !== 'live_repo' && !String(listingPath).startsWith(LIVE_REPO_PREFIX);
   const [searchInput, setSearchInput] = useState({ path: null, text: '' });
   const [searchSent, setSearchSent] = useState({ path: null, q: '' });
-  const searchText = searchInput.path === listingPath ? searchInput.text : '';
+  const searchText = canSearch && searchInput.path === listingPath ? searchInput.text : '';
+  useEffect(() => {
+    setSearchInput({ path: null, text: '' });
+    setSearchSent({ path: null, q: '' });
+  }, [listingPath]);
   useEffect(() => {
     const q = searchText.trim();
     const timer = setTimeout(() => setSearchSent({ path: listingPath, q }), q ? SEARCH_DEBOUNCE_MS : 0);
@@ -766,12 +774,12 @@ const FolderContents = ({
     </Box>
   );
 
-  const withSearch = (body) => (
+  const withSearch = (body) => (!canSearch ? body : (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
       {searchBar}
       <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>{body}</Box>
     </Box>
-  );
+  ));
 
   if (loading) {
     return withSearch(

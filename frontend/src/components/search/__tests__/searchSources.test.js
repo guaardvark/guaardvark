@@ -119,18 +119,23 @@ describe("searchFiles", () => {
 describe("searchMemories", () => {
   beforeEach(() => axios.get.mockReset());
 
-  it("shows a lesson's title rather than its JSON and opens Agent Memory searched for the query", async () => {
+  it("asks for active memories, shows a lesson's title rather than its JSON and opens Agent Memory searched for the query", async () => {
     axios.get.mockResolvedValue({
       data: {
         memories: [
-          { id: 1, content: JSON.stringify({ title: "Render at 720p first", steps: ["a"] }) },
-          { id: 2, content: "Prefers  short\nanswers" },
+          { id: 1, type: "lesson", content: JSON.stringify({ title: "Render at 720p first", steps: ["a"] }) },
+          { id: 2, type: "fact", content: "Prefers  short\nanswers" },
+          { id: 3, source: "lesson_summary", content: JSON.stringify({ steps: ["b"] }) },
         ],
       },
     });
     const hits = await searchMemories("render");
-    expect(axios.get).toHaveBeenCalledWith("/api/memory", { params: { search: "render", limit: "8" } });
-    expect(hits.map((hit) => hit.label)).toEqual(["Render at 720p first", "Prefers short answers"]);
+    expect(axios.get).toHaveBeenCalledWith("/api/memory", { params: { search: "render", status: "active", limit: "8" } });
+    expect(hits.map((hit) => hit.label)).toEqual([
+      "Render at 720p first",
+      "Prefers short answers",
+      translate("settingsMemory.untitledLesson"),
+    ]);
     expect(hits[0].to).toBe("/agents/memory?search=render");
   });
 });

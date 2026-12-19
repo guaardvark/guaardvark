@@ -59,6 +59,7 @@ describe("GlobalSearchDialog", () => {
     // Pages answer as you type, before any request is made.
     expect(screen.getByRole("option", { name: /Video Gen/ })).toBeInTheDocument();
     expect(await screen.findByText("Files unavailable")).toBeInTheDocument();
+    expect(screen.getByRole("listbox")).not.toHaveTextContent("Files unavailable");
     expect(screen.getByRole("option", { name: /Video Gen/ })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Pages" })).toBeInTheDocument();
   });
@@ -69,7 +70,9 @@ describe("GlobalSearchDialog", () => {
     type("api key");
     expect(screen.getByRole("option", { name: /API key and access/ })).toBeInTheDocument();
     await waitFor(() => expect(axios.get).toHaveBeenCalled());
-    expect(screen.getAllByText("Searching…").length).toBeGreaterThan(0);
+    expect(screen.getByText("Searching files…")).toBeInTheDocument();
+    // State lines are not rows in the result list.
+    expect(screen.getByRole("listbox")).not.toHaveTextContent("Searching");
   });
 
   it("opens the highlighted hit with Enter and closes", async () => {
@@ -79,6 +82,16 @@ describe("GlobalSearchDialog", () => {
     fireEvent.keyDown(field(), { key: "Enter" });
     expect(screen.getByTestId("where")).toHaveTextContent("/upscaling");
     expect(useGlobalSearchStore.getState().open).toBe(false);
+  });
+
+  it("starts empty after closing with a query typed", () => {
+    axios.get.mockReturnValue(new Promise(() => {}));
+    renderDialog();
+    type("video");
+    fireEvent.keyDown(field(), { key: "Escape" });
+    expect(useGlobalSearchStore.getState().open).toBe(false);
+    act(() => useGlobalSearchStore.setState({ open: true }));
+    expect(field()).toHaveValue("");
   });
 
   it("moves through hits with the arrow keys", () => {

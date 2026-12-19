@@ -5,7 +5,11 @@
   "resultsLabel": "Search results",
   "hint": "Type a page, a setting, a file name or something you told the agent to remember. Use the arrow keys and Enter to open a result.",
   "noResults": "Nothing found.",
-  "searching": "Searching…",
+  "searchingGroup": {
+    "files": "Searching files…",
+    "media": "Searching media…",
+    "memories": "Searching memories…"
+  },
   "topLevel": "Top level",
   "settingsSublabel": "Settings",
   "memorySublabel": "Agent memory",

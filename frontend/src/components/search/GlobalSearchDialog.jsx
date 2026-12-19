@@ -66,10 +66,6 @@ const GlobalSearchDialog = () => {
   const query = text.trim();
 
   useEffect(() => {
-    if (open) setText("");
-  }, [open]);
-
-  useEffect(() => {
     setActive(0);
     const request = ++requestRef.current;
     if (!open || query.length < MIN_REMOTE_LENGTH) {
@@ -116,9 +112,15 @@ const GlobalSearchDialog = () => {
     listRef.current?.querySelector(`#${optionId(activeIndex)}`)?.scrollIntoView?.({ block: "nearest" });
   }, [activeIndex]);
 
+  // The query goes when the dialog closes, so the next open starts empty.
+  const close = () => {
+    setText("");
+    closeSearch();
+  };
+
   const openHit = (hit) => {
     if (!hit) return;
-    closeSearch();
+    close();
     navigate(hit.to);
   };
 
@@ -139,7 +141,7 @@ const GlobalSearchDialog = () => {
   return (
     <Dialog
       open={open}
-      onClose={closeSearch}
+      onClose={close}
       fullWidth
       maxWidth="sm"
       slotProps={{ paper: { "aria-label": t("search.dialogLabel"), sx: { alignSelf: "flex-start", mt: "10vh" } } }}
@@ -174,74 +176,74 @@ const GlobalSearchDialog = () => {
         />
       </Box>
 
-      <Box
-        id={LIST_ID}
-        ref={listRef}
-        role="listbox"
-        aria-label={t("search.resultsLabel")}
-        sx={{ maxHeight: "60vh", overflowY: "auto", py: 0.5 }}
-      >
+      {/* Only options and their group labels sit in the listbox; the hint and
+          each group's state (searching, unavailable) are plain text beside it. */}
+      <Box sx={{ maxHeight: "60vh", overflowY: "auto", py: 0.5 }}>
         {!query && (
           <Typography variant="body2" sx={{ color: "text.secondary", px: 2, py: 1.5 }}>
             {t("search.hint")}
           </Typography>
         )}
-        {query && !anything && groups.every((entry) => entry.status !== "failed") && (
-          <Typography variant="body2" sx={{ color: "text.secondary", px: 2, py: 1.5 }}>
-            {t("search.noResults")}
-          </Typography>
-        )}
-        {groups.map(({ group, status, hits, start }) => {
-          if (status === "idle" || (status === "done" && hits.length === 0)) return null;
-          return (
-            <Box key={group} role="group" aria-label={t(`search.groups.${group}`)} sx={{ pb: 0.5 }}>
-              <Typography
-                variant="caption"
-                component="div"
-                sx={{ px: 2, pt: 1, pb: 0.25, color: "text.secondary", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em" }}
-              >
-                {t(`search.groups.${group}`)}
-              </Typography>
-              {status === "loading" && (
-                <Typography variant="body2" sx={{ color: "text.secondary", px: 2, py: 0.5 }}>
-                  {t("search.searching")}
+        <Box id={LIST_ID} ref={listRef} role="listbox" aria-label={t("search.resultsLabel")}>
+          {groups.map(({ group, hits, start }) => {
+            if (hits.length === 0) return null;
+            const headingId = `global-search-group-${group}`;
+            return (
+              <Box key={group} role="group" aria-labelledby={headingId} sx={{ pb: 0.5 }}>
+                <Typography
+                  id={headingId}
+                  variant="caption"
+                  component="div"
+                  sx={{ px: 2, pt: 1, pb: 0.25, color: "text.secondary", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em" }}
+                >
+                  {t(`search.groups.${group}`)}
                 </Typography>
-              )}
-              {status === "failed" && (
-                <Typography variant="body2" sx={{ color: "text.secondary", px: 2, py: 0.5 }}>
-                  {t(`search.unavailable.${group}`)}
-                </Typography>
-              )}
-              {hits.map((hit, offset) => {
-                const position = start + offset;
-                const selected = position === activeIndex;
-                return (
-                  <ListItemButton
-                    key={hit.id}
-                    id={optionId(position)}
-                    role="option"
-                    aria-selected={selected}
-                    selected={selected}
-                    onMouseMove={() => {
-                      if (!selected) setActive(position);
-                    }}
-                    onClick={() => openHit(hit)}
-                    sx={{ px: 2, py: 0.5, display: "block" }}
-                  >
-                    <Typography variant="body2" noWrap>
-                      {hit.label}
-                    </Typography>
-                    {hit.sublabel && (
-                      <Typography variant="caption" noWrap component="div" sx={{ color: "text.secondary" }}>
-                        {hit.sublabel}
+                {hits.map((hit, offset) => {
+                  const position = start + offset;
+                  const selected = position === activeIndex;
+                  return (
+                    <ListItemButton
+                      key={hit.id}
+                      id={optionId(position)}
+                      role="option"
+                      aria-selected={selected}
+                      selected={selected}
+                      onMouseMove={() => {
+                        if (!selected) setActive(position);
+                      }}
+                      onClick={() => openHit(hit)}
+                      sx={{ px: 2, py: 0.5, display: "block" }}
+                    >
+                      <Typography variant="body2" noWrap>
+                        {hit.label}
                       </Typography>
-                    )}
-                  </ListItemButton>
-                );
-              })}
-            </Box>
-          );
-        })}
+                      {hit.sublabel && (
+                        <Typography variant="caption" noWrap component="div" sx={{ color: "text.secondary" }}>
+                          {hit.sublabel}
+                        </Typography>
+                      )}
+                    </ListItemButton>
+                  );
+                })}
+              </Box>
+            );
+          })}
+        </Box>
+        <Box role="status" aria-live="polite">
+          {query && !anything && groups.every((entry) => entry.status !== "failed") && (
+            <Typography variant="body2" sx={{ color: "text.secondary", px: 2, py: 1.5 }}>
+              {t("search.noResults")}
+            </Typography>
+          )}
+          {groups.map(({ group, status }) => {
+            if (status !== "loading" && status !== "failed") return null;
+            return (
+              <Typography key={group} variant="body2" sx={{ color: "text.secondary", px: 2, py: 0.5 }}>
+                {t(status === "loading" ? `search.searchingGroup.${group}` : `search.unavailable.${group}`)}
+              </Typography>
+            );
+          })}
+        </Box>
       </Box>
     </Dialog>
   );

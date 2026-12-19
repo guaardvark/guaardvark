@@ -36,6 +36,7 @@ import copyText from "../../utils/copyText";
 import { handleResponse } from "../../api/apiClient";
 import { formatUiError } from "../../utils/uiError";
 import { translate, uiLocale, useUiTranslation } from "../../i18n";
+import { parseLesson } from "./memoryLesson";
 
 // Compact spreadsheet-style timestamp: "MM/DD HH:MM:SS". Full ISO available
 // on hover via title attribute for forensic detail.
@@ -71,28 +72,6 @@ const requestJson = async (url, init) => {
 // rows (total); the footer shows that count with a Load more button while
 // rows remain.
 const PAGE_SIZE = 100;
-
-// Parse a lesson's JSON content: a lesson_summary memory, or a type "lesson"
-// row holding the same {title, steps} JSON (lessons shipped in a bundle).
-// Returns null if the content isn't valid JSON — caller falls back to generic
-// rendering so malformed lessons are still visible (and editable via the
-// plain text dialog).
-const parseLesson = (memory) => {
-  const isSummary = memory?.source === "lesson_summary";
-  if (!isSummary && memory?.type !== "lesson") return null;
-  try {
-    const parsed = JSON.parse(memory.content);
-    if (!parsed || typeof parsed !== "object") return null;
-    if (!isSummary && !Array.isArray(parsed.steps)) return null;
-    return {
-      title: (parsed.title || translate("settingsMemory.untitledLesson")).toString(),
-      stepCount: Array.isArray(parsed.steps) ? parsed.steps.length : 0,
-      paramCount: Array.isArray(parsed.parameters) ? parsed.parameters.length : 0,
-    };
-  } catch {
-    return null;
-  }
-};
 
 // Words too common to tell two memories apart.
 const COMMON_WORDS = new Set([

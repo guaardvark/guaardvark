@@ -54,6 +54,23 @@ describe("FolderContents search", () => {
     await waitFor(() => expect(screen.getByTestId("virtuoso")).toHaveTextContent("top.txt"));
   });
 
+  it("forgets the search when the window moves to another folder and back", async () => {
+    const { rerender } = render(<FolderContents folder={folder} currentPath="/Root" viewMode="list" />);
+    const box = await screen.findByRole("textbox", { name: "Search this folder and the folders inside it" });
+    fireEvent.change(box, { target: { value: "match" } });
+    rerender(<FolderContents folder={folder} currentPath="/Root/a" viewMode="list" />);
+    rerender(<FolderContents folder={folder} currentPath="/Root" viewMode="list" />);
+    await waitFor(() => expect(screen.getByTestId("virtuoso")).toHaveTextContent("top.txt"));
+    expect(screen.getByRole("textbox", { name: "Search this folder and the folders inside it" })).toHaveValue("");
+  });
+
+  it("offers no search in the live repository mount, whose listing ignores it", async () => {
+    const repo = { id: "repo:.", name: "Code", path: "/__repo__", source_type: "live_repo" };
+    render(<FolderContents folder={repo} currentPath="/__repo__/backend" viewMode="list" />);
+    await waitFor(() => expect(screen.getByTestId("virtuoso")).toBeInTheDocument());
+    expect(screen.queryByRole("textbox", { name: "Search this folder and the folders inside it" })).toBeNull();
+  });
+
   it("Escape in the box clears the search", async () => {
     render(<FolderContents folder={folder} currentPath="/Root" viewMode="list" />);
     const box = await screen.findByRole("textbox", { name: "Search this folder and the folders inside it" });

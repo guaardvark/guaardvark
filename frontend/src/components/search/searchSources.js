@@ -8,6 +8,7 @@ import { buildNavCatalog, filterCatalog, hrefForItem, NAV_CHROME } from "../../c
 import { extensionNavGroups } from "../../extensions";
 import { translate } from "../../i18n";
 import { navigationLabel } from "../../i18n/navigation";
+import { parseLesson } from "../settings/memoryLesson";
 import { SETTINGS_INDEX } from "./settingsIndex";
 
 export const SEARCH_GROUPS = Object.freeze(["pages", "settings", "files", "media", "memories"]);
@@ -171,30 +172,20 @@ export async function searchFiles(q, { mediaOnly = false, limit = 20 } = {}) {
   });
 }
 
-// A lesson memory's content is JSON with a title; anything else is its text.
-const memoryText = (content) => {
-  const text = String(content || "");
-  if (text.startsWith("{")) {
-    try {
-      const parsed = JSON.parse(text);
-      if (parsed && typeof parsed.title === "string" && parsed.title) return parsed.title;
-    } catch {
-      // Not JSON after all: show it as written.
-    }
-  }
-  return text;
-};
-
 const shorten = (text, max) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
 
-/** Agent memories whose text or tags match `q`; a hit opens Agent Memory searched for `q`. */
+/**
+ * Active agent memories whose text or tags match `q`, the ones Agent Memory
+ * lists by default; a hit opens Agent Memory searched for `q`. A lesson shows
+ * its title, as it does there.
+ */
 export async function searchMemories(q, { limit = 8 } = {}) {
-  const response = await axios.get("/api/memory", { params: { search: q, limit: String(limit) } });
+  const response = await axios.get("/api/memory", { params: { search: q, status: "active", limit: String(limit) } });
   const memories = response?.data?.memories || [];
   return memories.map((memory) => ({
     group: "memories",
     id: `memory:${memory.id}`,
-    label: shorten(memoryText(memory.content).replace(/\s+/g, " ").trim(), 90),
+    label: shorten((parseLesson(memory)?.title ?? String(memory.content || "")).replace(/\s+/g, " ").trim(), 90),
     sublabel: translate("search.memorySublabel"),
     to: `/agents/memory?search=${encodeURIComponent(q)}`,
   }));
