@@ -199,6 +199,7 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
       } else {
         text = found ? t("models.ollamaModels.updatesFound", { count: found }) : t("models.ollamaModels.upToDate");
         if (failed.length) text = `${text}. ${t("models.ollamaModels.someNotChecked", { count: failed.length })}`;
+        if (res.data?.data?.installed_unreadable && !found) text = t("models.ollamaModels.installedUnreadable");
       }
       setUpdateResult({ text, error: !checked.length && failed.length > 0 });
       fetchModels();

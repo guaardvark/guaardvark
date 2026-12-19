@@ -186,6 +186,8 @@ def check_updates() -> Dict[str, Any]:
         "models": models,
         "errors": errors,
         "skipped": skipped,
+        # Local Ollama was off: only the picks were compared, no installed model was.
+        "installed_unreadable": not ollama["online"],
     }
     # Nothing answered: keep the last good check and its date.
     if not models:

@@ -21,7 +21,8 @@ MASK = "••••"
 # "tokens" is left out: it is a count (max_tokens), not a credential.
 _SECRET_WORDS = frozenset({
     "key", "keys", "token", "secret", "secrets", "password", "passwords", "apikey",
-    "authorization", "bearer", "cookie",
+    "authorization", "bearer", "cookie", "cookies", "credential", "credentials", "auth",
+    "passwd", "passphrase",
 })
 _SECRET_KEYS = frozenset({"api_key", "apikey"})
 _WORD = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|\d+")

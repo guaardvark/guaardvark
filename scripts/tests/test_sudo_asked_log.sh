@@ -30,7 +30,7 @@ CALL_LINE=$((LINENO + 1))
 sudo apt-get install x || fail "wrapper changed the exit code"
 [ -f "$LOG" ] || fail "no log written"
 [ "$(wc -l < "$LOG")" = 1 ] || fail "expected one line, got: $(cat "$LOG")"
-grep -q "| ${BASH_SOURCE[0]}:${CALL_LINE} | apt-get install x\$" "$LOG" \
+grep -q "| ${BASH_SOURCE[0]}:${CALL_LINE} | apt-get\$" "$LOG" \
     || fail "log line does not name this file and line ${CALL_LINE}: $(cat "$LOG")"
 
 sudo -n apt-get install y 2>/dev/null
@@ -42,6 +42,13 @@ sudo -u postgres -n psql 2>/dev/null
 PIN_LINE=$((LINENO + 1))
 sudo -p "enter pin" apt-get install z || fail "wrapper changed the exit code"
 [ "$(wc -l < "$LOG")" = 2 ] || fail "sudo -p did not log: $(cat "$LOG")"
-tail -n 1 "$LOG" | grep -q "| ${BASH_SOURCE[0]}:${PIN_LINE} | -p enter pin apt-get install z\$" \
+tail -n 1 "$LOG" | grep -q "| ${BASH_SOURCE[0]}:${PIN_LINE} | apt-get\$" \
     || fail "bad -p log line: $(tail -n 1 "$LOG")"
+
+# Arguments, including a password inside a psql -c string, are never logged.
+SECRET_LINE=$((LINENO + 1))
+sudo -u postgres psql -c "ALTER USER gv WITH PASSWORD 'secret'" || fail "wrapper changed the exit code"
+! grep -q secret "$LOG" || fail "a password reached the log: $(cat "$LOG")"
+tail -n 1 "$LOG" | grep -q "| ${BASH_SOURCE[0]}:${SECRET_LINE} | psql\$" \
+    || fail "bad psql log line: $(tail -n 1 "$LOG")"
 echo "PASS"

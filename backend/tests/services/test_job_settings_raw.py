@@ -21,24 +21,33 @@ def test_raw_request_masks_secrets_and_truncates_blobs():
         "keyframes": [1, 2, 3],
         "keyscale": "C major",
         "monkey": "kept",
-        "nested": {"auth": {"refresh_token": "r"}, "images": [{"data": blob}]},
+        "nested": {"session": {"refresh_token": "r"}, "images": [{"data": blob}]},
         "empty_key": "",
         "api_keys": ["k1", "k2"],
         "Authorization": "Bearer abc",
         "Cookie": "session=1",
         "has_key": False,
+        "credentials": {"user": "u"},
+        "auth": "x",
+        "passwd": "p",
+        "passphrase": "pp",
+        "cookies": "c=1",
+        "oauth_provider": "kept",
         "max_tokens": 512,
     }
     out = mask_and_trim(saved)
     assert out["prompt"] == "a red bicycle"
     for key in ("api_key", "apiKey", "hf_token", "DB_PASSWORD", "client_secret"):
         assert out[key] == MASK
-    assert out["nested"]["auth"]["refresh_token"] == MASK
+    assert out["nested"]["session"]["refresh_token"] == MASK
     assert out["keyframes"] == [1, 2, 3]
     assert out["keyscale"] == "C major"
     assert out["monkey"] == "kept"
     assert out["empty_key"] == ""
     assert out["api_keys"] == MASK and out["Authorization"] == MASK and out["Cookie"] == MASK
+    for key in ("credentials", "auth", "passwd", "passphrase", "cookies"):
+        assert out[key] == MASK
+    assert out["oauth_provider"] == "kept"
     # A flag is not a credential, and a token count is not either.
     assert out["has_key"] is False
     assert out["max_tokens"] == 512

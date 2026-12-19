@@ -20,11 +20,13 @@ const ExactRequest = ({ value, jobId, testId }) => {
   const [fetched, setFetched] = useState(undefined);
   const [error, setError] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
 
   useEffect(() => {
     setFetched(undefined);
     setError(null);
     setCopied(false);
+    setCopyFailed(false);
   }, [jobId, value]);
 
   const shown = value !== undefined ? value : fetched;
@@ -47,13 +49,33 @@ const ExactRequest = ({ value, jobId, testId }) => {
   if (value === null || (value === undefined && !jobId)) return null;
 
   const text = shown == null ? "" : JSON.stringify(shown, null, 2);
+  // navigator.clipboard needs https or localhost; on a plain-http LAN address fall back to a selected hidden textarea.
+  const copyWithSelection = () => {
+    const box = document.createElement("textarea");
+    box.value = text;
+    box.setAttribute("readonly", "");
+    box.style.position = "fixed";
+    box.style.opacity = "0";
+    document.body.appendChild(box);
+    box.select();
+    try {
+      return document.execCommand("copy");
+    } catch {
+      return false;
+    } finally {
+      document.body.removeChild(box);
+    }
+  };
   const copy = async () => {
+    let ok = false;
     try {
       await navigator.clipboard.writeText(text);
-      setCopied(true);
+      ok = true;
     } catch {
-      setCopied(false);
+      ok = copyWithSelection();
     }
+    setCopied(ok);
+    setCopyFailed(!ok);
   };
 
   return (
@@ -90,6 +112,7 @@ const ExactRequest = ({ value, jobId, testId }) => {
                 <ActionButton onClick={copy} data-testid={`${testId}-exact-copy`}>
                   {copied ? t("jobs.settings.copied") : t("jobs.settings.copy")}
                 </ActionButton>
+                {copyFailed && <Hint sx={{ color: "error.main" }}>{t("jobs.settings.copyUnavailable")}</Hint>}
               </Box>
             </>
           )}

@@ -92,7 +92,7 @@ def check_updates():
         raise
     except Exception as exc:  # noqa: BLE001
         logger.error("Checking Ollama models for updates failed: %s", exc, exc_info=True)
-        return _fail(f"Could not check for updates: {exc}", 500, "CHECK_FAILED")
+        return _fail(str(exc) or "The check did not finish.", 500, "CHECK_FAILED")
 
 
 @ollama_models_bp.route("/pull-status", methods=["GET"])

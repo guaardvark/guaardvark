@@ -264,6 +264,7 @@
     "updatesFound_other": "{{count}} updates found",
     "upToDate": "Everything is up to date",
     "checkFailed": "Could not reach Ollama: {{reason}}",
+    "installedUnreadable": "Your installed models could not be read because Ollama is not running; only the picks were checked.",
     "checkNoAnswer": "the check did not finish",
     "someNotChecked_one": "{{count}} model could not be checked.",
     "someNotChecked_other": "{{count}} models could not be checked.",

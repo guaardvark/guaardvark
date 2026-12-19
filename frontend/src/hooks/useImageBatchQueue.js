@@ -93,9 +93,13 @@ export default function useImageBatchQueue({ onRows, onStalled, keepWatching = f
   const pollIntervalMs = anythingRunning ? 2500 : 15000;
   useEffect(() => {
     if (!shouldPoll) return undefined;
-    const id = setInterval(fetchQueue, pollIntervalMs);
+    // The slow idle poll skips hidden tabs; a running batch keeps its fast poll.
+    const id = setInterval(() => {
+      if (!anythingRunning && document.hidden) return;
+      fetchQueue();
+    }, pollIntervalMs);
     return () => clearInterval(id);
-  }, [shouldPoll, pollIntervalMs, fetchQueue]);
+  }, [shouldPoll, anythingRunning, pollIntervalMs, fetchQueue]);
 
   return { queue, fetchQueue, clearCompleted };
 }

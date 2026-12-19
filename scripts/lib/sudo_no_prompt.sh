@@ -27,7 +27,7 @@ if [ -n "${GUAARDVARK_PROGRESS_FILE:-}" ] && [ ! -t 0 ] && [ -n "$_GV_REAL_SUDO"
     }
 elif [ -n "$_GV_REAL_SUDO" ]; then
     # Terminal mode: sudo behaves as usual, but a call that is about to ask for
-    # a password is noted in .start_cache/sudo-asked.log (time | file:line | args)
+    # a password is noted in .start_cache/sudo-asked.log (time | file:line | command word, never the arguments)
     # so the step that asks can be named. Calls that skip this function (exec sudo,
     # gv_sudo_external, subprocesses) are not seen.
     GV_SUDO_ASKED_FILE="$(cd "$_GV_SUDO_LIB_DIR/../.." && pwd)/.start_cache/sudo-asked.log"
@@ -49,13 +49,29 @@ elif [ -n "$_GV_REAL_SUDO" ]; then
         done
         return 1
     }
+    # Prints the command word of a sudo call: the first non-option word after the
+    # sudo options (same scan as above). Arguments are never logged, since they can
+    # carry passwords (psql -c "ALTER USER ... PASSWORD ...").
+    _gv_sudo_command_word() {
+        while [ $# -gt 0 ]; do
+            case "$1" in
+                --) shift; break ;;
+                --*) ;;
+                -[upgChrtT]) shift ;;
+                -*) ;;
+                *) break ;;
+            esac
+            shift
+        done
+        printf '%s' "${1:--}"
+    }
     sudo() {
         local _nonint=0
         _gv_sudo_is_noninteractive "$@" && _nonint=1
         if [ "$_nonint" = 0 ] && [ "${_GV_SUDO_SKIP_LOG:-0}" != 1 ] \
             && ! "$_GV_REAL_SUDO" -n true 2>/dev/null; then
             mkdir -p "$(dirname "$GV_SUDO_ASKED_FILE")" 2>/dev/null || true
-            printf '%s | %s:%s | %s\n' "$(date -Is)" "${BASH_SOURCE[1]:-?}" "${BASH_LINENO[0]:-0}" "$*" \
+            printf '%s | %s:%s | %s\n' "$(date -Is)" "${BASH_SOURCE[1]:-?}" "${BASH_LINENO[0]:-0}" "$(_gv_sudo_command_word "$@")" \
                 >> "$GV_SUDO_ASKED_FILE" 2>/dev/null || true
         fi
         "$_GV_REAL_SUDO" "$@"

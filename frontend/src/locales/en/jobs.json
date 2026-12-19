@@ -308,7 +308,8 @@
     "exactRequestHelp": "Everything this job was sent, as it was saved. Passwords and keys are hidden, and very long text such as a pasted picture is left out.",
     "exactRequestFailed": "The request could not be read: {{error}}",
     "copy": "Copy",
-    "copied": "Copied"
+    "copied": "Copied",
+    "copyUnavailable": "Copy is not available here; select the text instead."
   },
   "row": {
     "stop": "Stop",

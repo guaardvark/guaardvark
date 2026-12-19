@@ -367,7 +367,7 @@ def _run_comfy_models_install(spec: dict[str, Any]) -> None:
     repo = spec["hf_repo"]
     todo = [mid for mid in spec["comfy_models"] if not is_model_installed(mid)]
     total_gb = sum(float(VIDEO_MODEL_REGISTRY[mid].get("size_gb") or 0) for mid in todo) or 1.0
-    folders = [resolve_entry_dir(VIDEO_MODEL_REGISTRY[mid]) for mid in todo]
+    folders = list(dict.fromkeys(resolve_entry_dir(VIDEO_MODEL_REGISTRY[mid]) for mid in todo))
     stop = threading.Event()
     # hf_hub_download stages `.incomplete` files under the target folder, so the
     # folders watched here see the bytes while a single large file is fetched.
