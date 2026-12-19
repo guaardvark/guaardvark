@@ -120,7 +120,10 @@
     "columnSize": "Size",
     "codeRepository": "Code Repository",
     "itemCount_one": "{{count}} item",
-    "itemCount_other": "{{count}} items"
+    "itemCount_other": "{{count}} items",
+    "search": "Search this folder and the folders inside it",
+    "clearSearch": "Clear search",
+    "noMatches": "No files in this folder or the folders inside it match \"{{query}}\"."
   },
   "mediaView": {
     "selectFile": "Select a file",

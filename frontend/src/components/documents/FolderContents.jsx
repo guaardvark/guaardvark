@@ -18,7 +18,12 @@ import {
   TableHead,
   TableRow,
   TableSortLabel,
+  TextField,
+  InputAdornment,
+  IconButton,
 } from '@mui/material';
+import SearchIcon from '@mui/icons-material/Search';
+import CloseIcon from '@mui/icons-material/Close';
 import { Folder, Code } from 'lucide-react';
 import axios from 'axios';
 import { TableVirtuoso, VirtuosoGrid } from 'react-virtuoso';
@@ -55,6 +60,19 @@ GridListWrapper.displayName = 'GridListWrapper';
 
 const GRID_COMPONENTS = { Item: GridItemWrapper, List: GridListWrapper };
 const LARGE_GRID_COMPONENTS = { Item: LargeGridItemWrapper, List: GridListWrapper };
+
+// Typing pauses this long before a folder search is sent.
+const SEARCH_DEBOUNCE_MS = 250;
+
+// Where a search hit sits below the searched folder ('' when directly in it).
+const trimSlashes = (path) => String(path || '').replace(/^\/+|\/+$/g, '');
+const folderBelow = (filePath, base) => {
+  const folder = trimSlashes(filePath).split('/').slice(0, -1).join('/');
+  const root = trimSlashes(base);
+  if (!root) return folder;
+  if (folder === root) return '';
+  return folder.startsWith(`${root}/`) ? folder.slice(root.length + 1) : folder;
+};
 
 const FolderContents = ({
   folder,
@@ -101,6 +119,23 @@ const FolderContents = ({
   const virtuosoRef = useRef(null);
   const pendingRevealRef = useRef(null);
   const loadedPathRef = useRef(null);
+  // Bumped by every fresh listing; an answer for an older one is dropped.
+  const requestSeqRef = useRef(0);
+
+  // The search box searches this folder and every folder inside it. What was
+  // typed belongs to the folder it was typed in: moving to another folder
+  // (Back, a breadcrumb) shows that folder's plain listing again.
+  const listingPath = currentPath || folder.path;
+  const [searchInput, setSearchInput] = useState({ path: null, text: '' });
+  const [searchSent, setSearchSent] = useState({ path: null, q: '' });
+  const searchText = searchInput.path === listingPath ? searchInput.text : '';
+  useEffect(() => {
+    const q = searchText.trim();
+    const timer = setTimeout(() => setSearchSent({ path: listingPath, q }), q ? SEARCH_DEBOUNCE_MS : 0);
+    return () => clearTimeout(timer);
+  }, [searchText, listingPath]);
+  // Clearing the box shows the listing at once; a new query waits for the pause.
+  const activeQuery = searchText.trim() && searchSent.path === listingPath ? searchSent.q : '';
 
   // Sorting state - load from localStorage
   const [orderBy, setOrderBy] = useState(() => {
@@ -133,6 +168,7 @@ const FolderContents = ({
 
   // Fetch folder contents based on currentPath (supports subfolder navigation and pagination)
   const fetchContents = useCallback(async (append = false) => {
+    const seq = requestSeqRef.current;
     try {
       if (append) {
         setLoadingMore(true);
@@ -151,7 +187,12 @@ const FolderContents = ({
         sort_dir: order,
       });
       if (mediaOnly) params.set('media_only', '1');
+      if (activeQuery) {
+        params.set('recursive', '1');
+        params.set('q', activeQuery);
+      }
       const response = await axios.get(`${API_BASE}/browse?${params.toString()}`);
+      if (seq !== requestSeqRef.current) return;
       const data = response.data.data;
 
       const newFolders = (data.folders || []).map(f => ({ ...f, itemType: 'folder' }));
@@ -169,16 +210,18 @@ const FolderContents = ({
       setHasMore(data.has_more ?? false);
       setTotalItems((data.total_folders ?? 0) + (data.total_documents ?? 0));
     } catch (err) {
+      if (seq !== requestSeqRef.current) return;
       setError('documents.folder.loadFailed');
       showMessage?.(t('documents.folder.loadFailed'), 'error');
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) setLoading(false);
       setLoadingMore(false);
     }
-  }, [currentPath, folder.path, showMessage, orderBy, order, items.folders.length, items.files.length, mediaOnly]);
+  }, [currentPath, folder.path, showMessage, orderBy, order, items.folders.length, items.files.length, mediaOnly, activeQuery]);
 
   // Initial fetch and refresh on path/sort/refreshKey changes
   const fetchInitial = useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     try {
       setLoading(true);
       setError(null);
@@ -192,11 +235,17 @@ const FolderContents = ({
         sort_dir: order,
       });
       if (mediaOnly) params.set('media_only', '1');
+      if (activeQuery) {
+        params.set('recursive', '1');
+        params.set('q', activeQuery);
+      }
       const response = await axios.get(`${API_BASE}/browse?${params.toString()}`);
+      if (seq !== requestSeqRef.current) return;
       const data = response.data.data;
 
       const newFiles = (data.documents || []).map(f => ({ ...f, filename: f.filename || f.name, itemType: 'file' }));
-      loadedPathRef.current = pathToFetch;
+      // Search results are not the folder's listing; a pending reveal waits for that.
+      loadedPathRef.current = activeQuery ? null : pathToFetch;
       setItems({
         folders: (data.folders || []).map(f => ({ ...f, itemType: 'folder' })),
         files: newFiles,
@@ -209,12 +258,13 @@ const FolderContents = ({
         onMediaDetected(folderHasVisualMedia(newFiles));
       }
     } catch (err) {
+      if (seq !== requestSeqRef.current) return;
       setError('documents.folder.loadFailed');
       showMessage?.(t('documents.folder.loadFailed'), 'error');
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) setLoading(false);
     }
-  }, [currentPath, folder.path, showMessage, orderBy, order, mediaOnly]);
+  }, [currentPath, folder.path, showMessage, orderBy, order, mediaOnly, activeQuery]);
 
   useEffect(() => {
     fetchInitial();
@@ -246,6 +296,10 @@ const FolderContents = ({
           sort_dir: order,
         });
         if (mediaOnly) params.set('media_only', '1');
+        if (activeQuery) {
+          params.set('recursive', '1');
+          params.set('q', activeQuery);
+        }
         const response = await axios.get(`${API_BASE}/browse?${params.toString()}`);
         if (!alive) return;
         const documents = response.data?.data?.documents || [];
@@ -279,7 +333,7 @@ const FolderContents = ({
       alive = false;
       clearInterval(timer);
     };
-  }, [loading, items.files, items.folders.length, currentPath, folder.path, mediaOnly, orderBy, order]);
+  }, [loading, items.files, items.folders.length, currentPath, folder.path, mediaOnly, orderBy, order, activeQuery]);
 
   // Optimistic removal listener: instantly drop deleted items from this window's local list
   // when deletes happen anywhere (desktop or other windows). Keys use getItemKey format.
@@ -671,8 +725,56 @@ const FolderContents = ({
     }
   }, [loading, loadingMore, items, hasMore, currentPath, folder.path, loadMore]);
 
+  const setSearchText = (text) => setSearchInput({ path: listingPath, text });
+
+  // The search box stays in place above every state of the listing, so it
+  // keeps focus while results load.
+  const searchBar = (
+    <Box sx={{ px: 1, py: 0.5, borderBottom: 1, borderColor: 'divider', flexShrink: 0 }}>
+      <TextField
+        size="small"
+        fullWidth
+        value={searchText}
+        onChange={(e) => setSearchText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && searchText) {
+            e.preventDefault();
+            e.stopPropagation();
+            setSearchText('');
+          }
+        }}
+        placeholder={t('documents.folder.search')}
+        slotProps={{
+          input: {
+            startAdornment: (
+              <InputAdornment position="start">
+                <SearchIcon sx={{ fontSize: 16 }} />
+              </InputAdornment>
+            ),
+            endAdornment: searchText ? (
+              <InputAdornment position="end">
+                <IconButton size="small" aria-label={t('documents.folder.clearSearch')} onClick={() => setSearchText('')}>
+                  <CloseIcon sx={{ fontSize: 16 }} />
+                </IconButton>
+              </InputAdornment>
+            ) : null,
+            sx: { fontSize: '0.8rem' },
+          },
+          htmlInput: { 'aria-label': t('documents.folder.search'), autoComplete: 'off', spellCheck: false },
+        }}
+      />
+    </Box>
+  );
+
+  const withSearch = (body) => (
+    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+      {searchBar}
+      <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>{body}</Box>
+    </Box>
+  );
+
   if (loading) {
-    return (
+    return withSearch(
       <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', p: 3 }}>
         <CircularProgress size={32} />
       </Box>
@@ -680,7 +782,7 @@ const FolderContents = ({
   }
 
   if (error) {
-    return (
+    return withSearch(
       <Box sx={{ p: 2 }}>
         <Alert severity="error">{t(error)}</Alert>
       </Box>
@@ -688,7 +790,7 @@ const FolderContents = ({
   }
 
   if (items.folders.length === 0 && items.files.length === 0) {
-    return (
+    return withSearch(
       <Box
         sx={{ p: 3, textAlign: 'center', minHeight: '200px', cursor: 'default' }}
         onContextMenu={handleBackgroundContextMenu}
@@ -702,7 +804,7 @@ const FolderContents = ({
         }}
       >
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          {t('documents.folder.empty')}
+          {activeQuery ? t('documents.folder.noMatches', { query: activeQuery }) : t('documents.folder.empty')}
         </Typography>
       </Box>
     );
@@ -712,7 +814,7 @@ const FolderContents = ({
   if (viewMode === 'list') {
     const allSortedItems = [...items.folders, ...items.files];
 
-    return (
+    return withSearch(
       <Box
         ref={contentAreaRef}
         tabIndex={0}
@@ -824,6 +926,11 @@ const FolderContents = ({
                     )}
                     <Typography variant="body2" noWrap sx={{ flex: 1 }}>
                       {isFolder ? item.name : item.filename}
+                      {!isFolder && activeQuery && folderBelow(item.path, listingPath) && (
+                        <Typography component="span" variant="caption" sx={{ color: 'text.secondary', ml: 1 }}>
+                          {folderBelow(item.path, listingPath)}
+                        </Typography>
+                      )}
                     </Typography>
                     {isFolder && item.is_repository && (
                       <Tooltip title={t('documents.folder.codeRepository')}>
@@ -861,7 +968,7 @@ const FolderContents = ({
 
   // Media view — large preview + thumbnail strip
   if (viewMode === 'media') {
-    return (
+    return withSearch(
       <MediaView
         items={items}
         folder={folder}
@@ -875,7 +982,7 @@ const FolderContents = ({
   // Grid view - Virtualized
   const allGridItems = [...items.folders, ...items.files];
 
-  return (
+  return withSearch(
     <Box
       ref={contentAreaRef}
       tabIndex={0}
