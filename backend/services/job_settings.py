@@ -8,11 +8,16 @@ and returns::
                            /api/night-shift/jobs makes the job again
      "adjust": {...} | None,  {path, query}: the page that made it, opened with
                            these settings filled in
-     "page": str | None}   the page the work shows on
+     "page": str | None,   the page the work shows on
+     "request_raw": ...}   the request as the job saved it, every key, with
+                           credentials masked and long blobs left out
+                           (backend/services/job_request_view.py)
 
 A kind whose start request is known has ``job`` and is edited on the Jobs
-page. A kind with too much to its form for that (a render batch made on its
-own page) has ``adjust``. The rest can be read here and started on ``page``.
+page; a finished image or video batch made on its own page is one, its saved
+settings turned back into the request that page sends. A kind with too much
+to its form for that has ``adjust``. The rest can be read here and started on
+``page``. A kind that keeps nothing answers ``no_settings: "kind"``.
 """
 
 from __future__ import annotations
@@ -23,14 +28,25 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 from backend.services.job_fields import kind_fields, tool_fields, with_values
+from backend.services.job_request_view import mask_and_trim
 from backend.services.job_types import JobKind
 
 logger = logging.getLogger(__name__)
 
+_FROM_JOB = object()
+
+# Read-only fields show prose whole; only a blob this long is left out.
+_FIELD_MAX_STR = 64 * 1024
+
 
 def _answer(fields: list, *, job: Optional[dict] = None, adjust: Optional[dict] = None,
-            page: Optional[str] = None) -> dict:
-    return {"fields": fields, "job": job, "adjust": adjust, "page": page}
+            page: Optional[str] = None, raw: Any = _FROM_JOB) -> dict:
+    """``raw`` is the request as saved; by default the job's own request."""
+    out = {"fields": fields, "job": job, "adjust": adjust, "page": page}
+    source = (job or {}).get("request") if raw is _FROM_JOB else raw
+    if source is not None:
+        out["request_raw"] = mask_and_trim(source)
+    return out
 
 
 def _as_dict(value: Any) -> dict:
@@ -48,8 +64,9 @@ def _filled(values: dict) -> dict:
         isinstance(v, list) and all(i in (None, [], "") for i in v))}
 
 
-def _read_only(values: dict, page: Optional[str], adjust: Optional[dict] = None) -> dict:
-    return _answer(with_values([], _filled(values)), page=page, adjust=adjust)
+def _read_only(values: dict, page: Optional[str], adjust: Optional[dict] = None, raw: Any = _FROM_JOB) -> dict:
+    shown = mask_and_trim(_filled(values), max_str=_FIELD_MAX_STR)
+    return _answer(with_values([], shown), page=page, adjust=adjust, raw=values if raw is _FROM_JOB else raw)
 
 
 # --- Task rows ------------------------------------------------------------------
@@ -80,7 +97,7 @@ def _task(native_id: str) -> Optional[dict]:
     values = {"description": row.description, "prompt_text": row.prompt_text, "model_name": row.model_name,
               "output_filename": row.output_filename, "target_website": row.target_website,
               "client_name": row.client_name, **config}
-    return _read_only(values, page)
+    return _read_only(values, page, raw=config or values)
 
 
 # --- render batches made on their own pages ----------------------------------------
@@ -104,17 +121,108 @@ def _batch_values(saved: dict) -> dict:
     return {**out, **params}
 
 
-def _batch(saved: Optional[dict], batch_id: str, page: str) -> dict:
+def image_batch_request(saved: Optional[dict]) -> Optional[dict]:
+    """The POST /api/batch-image/generate/prompts body a batch's saved settings
+    (``retry_data``) came from, or None for a batch that kept too little.
+
+    The Image page keeps a copy of its form (``ui_config``), so the body is
+    rebuilt as that page builds it (BatchImageGeneratorPage), over the
+    settings the batch recorded. A batch without one sends those settings."""
+    saved = saved if isinstance(saved, dict) else {}
+    prompts = saved.get("prompts")
+    if saved.get("mode", "text") != "text" or not isinstance(prompts, list) or not prompts:
+        return None
+    params = _as_dict(saved.get("params"))
+    recorded = {k: v for k, v in params.items() if v is not None}
+    cfg = _as_dict(params.get("ui_config"))
+    # A chat or tool call leaves a note there instead of the page's form.
+    if "params" not in cfg and "batchItems" not in cfg:
+        return {"prompts": list(prompts), **recorded}
+    recorded.pop("ui_config", None)
+    body: dict = {**recorded, **_as_dict(cfg.get("params"))}
+    seed = str(cfg.get("seedText") or "").strip()
+    if seed.isdigit():
+        body["seed"] = int(seed)
+    body["subject_ids"] = list(cfg.get("castSubjectIds") or [])
+    # The LoRAs at the strength the batch rendered them, else as the form sent them.
+    adapters = params.get("adapters") or [{"id": a} for a in cfg.get("adapters") or [] if a]
+    body["adapters"] = list(adapters)
+    if adapters:
+        body["auto_cast"] = False
+    if cfg.get("textEncoders"):
+        body["text_encoders"] = list(cfg["textEncoders"])
+    body["negative_prompt"] = cfg.get("negativePrompt") or ""
+    body["ui_config"] = cfg
+    body["prompts"] = list(prompts)
+    return body
+
+
+# Render options the video routes read from the top of the body and write into
+# the batch's metadata (batch_video_generation_api._render_params).
+_VIDEO_TOP_LEVEL_OPTIONS = ("upscale", "teacache_threshold", "feta_weight", "high_consistency", "steps_explicit")
+
+
+def video_batch_request(saved: Optional[dict]) -> Optional[tuple[str, dict]]:
+    """(variant, body) of the Video page's start route that makes a batch
+    with these saved settings (``retry_data``) again, or None for a batch the
+    routes cannot take back this way (a reference board, no saved inputs)."""
+    saved = saved if isinstance(saved, dict) else {}
+    params = _as_dict(saved.get("params"))
+    if not params.get("model") or params.get("item_metadata"):
+        return None
+    body = {k: v for k, v in params.items() if k not in ("enhance_level", "metadata")}
+    body["enhance"] = params.get("enhance_level") or None
+    meta = dict(_as_dict(params.get("metadata")))
+    for key in _VIDEO_TOP_LEVEL_OPTIONS:
+        if key in meta:
+            body[key] = meta.pop(key)
+    if meta.pop("lip_sync", None):
+        body["lip_sync"] = True
+        body["lip_sync_check"] = bool(meta.pop("lip_sync_check", False))
+    # Named again from the prompt it is sent with.
+    meta.pop("display_name", None)
+    if meta:
+        body["metadata"] = meta
+    if saved.get("mode") == "text" and saved.get("prompts"):
+        return "text", {"prompts": list(saved["prompts"]), **body}
+    if saved.get("mode") == "image" and saved.get("image_paths"):
+        prompt = saved.get("prompt") or params.get("prompt") or ""
+        return "image", {"image_paths": list(saved["image_paths"]), **body, "prompt": prompt}
+    return None
+
+
+# The fields a re-run batch always shows, set or not.
+_BATCH_FIELDS = {
+    "text": [{"name": "prompts", "type": "list", "required": True, "default": [], "description": ""}],
+    "image": [{"name": "prompt", "type": "text", "required": False, "default": "", "description": ""}],
+    "prompts": [{"name": "prompts", "type": "list", "required": True, "default": [], "description": ""}],
+}
+
+
+def _batch(saved: Optional[dict], batch_id: str, page: str, job: Optional[dict] = None) -> dict:
     if not saved:
-        return _answer([], page=page)
-    return _read_only(_batch_values(saved), page, adjust={"path": page, "query": {"retry": batch_id}})
+        return _answer([], page=page, raw=None)
+    adjust = {"path": page, "query": {"retry": batch_id}}
+    if job is None:
+        return _read_only(_batch_values(saved), page, adjust=adjust, raw=saved)
+    fields = with_values(_BATCH_FIELDS.get(job["variant"], []), _filled(job["request"]))
+    return _answer(fields, job=job, adjust=adjust, page=page, raw=saved)
+
+
+def _rerun_job(kind: str, variant: str, request: dict) -> dict:
+    # The page's copy of its form no longer matches a request once it is edited.
+    return {"type": kind, "variant": variant, "request": request, "path": {}, "stale_on_edit": ["ui_config"]}
 
 
 def _video_gen(native_id: str) -> Optional[dict]:
     from backend.services.batch_video_generator import get_batch_video_generator
 
     status = get_batch_video_generator().get_batch_status(str(native_id))
-    return None if status is None else _batch(status.retry_data, str(native_id), "/video")
+    if status is None:
+        return None
+    again = video_batch_request(status.retry_data)
+    job = _rerun_job("video_batch", *again) if again else None
+    return _batch(status.retry_data, str(native_id), "/video", job)
 
 
 def _image_batch(native_id: str) -> Optional[dict]:
@@ -123,8 +231,11 @@ def _image_batch(native_id: str) -> Optional[dict]:
     status = get_batch_image_generator().find_batch_status(str(native_id))
     if status is None:
         return None
-    page = "/infographic" if getattr(status, "kind", None) == "infographic" else "/batch-images"
-    return _batch(status.retry_data, str(native_id), page)
+    if getattr(status, "kind", None) == "infographic":
+        return _batch(status.retry_data, str(native_id), "/infographic")
+    body = image_batch_request(status.retry_data)
+    return _batch(status.retry_data, str(native_id), "/batch-images",
+                  _rerun_job("image_batch", "prompts", body) if body else None)
 
 
 # --- the other kinds ----------------------------------------------------------------
@@ -170,7 +281,8 @@ def _audio(native_id: str) -> Optional[dict]:
         arguments = {_SPEECH_ARGUMENTS[k]: v for k, v in _filled(params).items() if k in _SPEECH_ARGUMENTS}
         return _answer(with_values(tool_fields("generate_speech"), arguments),
                        job={"type": "tool_call", "variant": None, "path": {},
-                            "request": {"tool_name": "generate_speech", "parameters": arguments}}, page="/audio")
+                            "request": {"tool_name": "generate_speech", "parameters": arguments}}, page="/audio",
+                       raw=params)
     return _read_only(params, "/audio", adjust=_audio_adjust(record))
 
 
@@ -193,13 +305,14 @@ def _upscale(native_id: str) -> Optional[dict]:
     payload = get_supervisor().request_of(str(native_id))
     if payload is None:
         return None
-    kind, request = payload
+    kind, saved = payload
     if kind != "video":
-        return _read_only(request, "/upscaling")
+        return _read_only(saved, "/upscaling")
     # The output path is worked out again, so a new job does not replace this one's file.
-    request = {k: v for k, v in request.items() if k != "output_path"}
+    request = {k: v for k, v in saved.items() if k != "output_path"}
     return _answer(with_values(kind_fields("upscale"), request),
-                   job={"type": "upscale", "variant": "video", "request": request, "path": {}}, page="/upscaling")
+                   job={"type": "upscale", "variant": "video", "request": request, "path": {}}, page="/upscaling",
+                   raw=saved)
 
 
 def _production(native_id: str) -> Optional[dict]:
@@ -288,6 +401,41 @@ def _swarm(native_id: str) -> Optional[dict]:
         {k: row.get(k) for k in ("plan_path", "repo_path", "flight_mode", "max_agents", "auto_merge")}, "/swarm")
 
 
+def _video_render(native_id: str) -> Optional[dict]:
+    """A live render. A batch clip's request is its batch's; any other render
+    (an editor export, a music video clip) shows what its entry was opened with."""
+    from backend.services.job_registry import _event_additional, _load_video_render
+
+    event = _load_video_render(str(native_id))
+    if event is None:
+        return None
+    additional = _event_additional(event)
+    batch_id = additional.get("batch_id")
+    if batch_id and not additional.get("fallback"):
+        found = _video_gen(str(batch_id))
+        if found is not None:
+            return found
+    return _read_only({k: v for k, v in additional.items() if k != "fallback"}, None)
+
+
+def _batch_csv(native_id: str) -> Optional[dict]:
+    """A CSV batch is started as a scheduler row of the same number
+    (generation_api.generate_batch_csv_route); its settings are that row's."""
+    from backend.models import Task, db
+
+    row = db.session.get(Task, int(native_id)) if str(native_id).isdigit() else None
+    if row is None or not str(row.type or "").startswith("batch_csv"):
+        return _no_settings()
+    return _task(str(native_id))
+
+
+def _no_settings() -> dict:
+    return {**_answer([], raw=None), "no_settings": "kind"}
+
+
+# Kinds that keep nothing a job was started with: a progress entry, a demo step.
+_NO_SETTINGS = frozenset({JobKind.UNIFIED_PROGRESS, JobKind.DEMO})
+
 _READERS: dict[JobKind, Callable[[str], Optional[dict]]] = {
     JobKind.TASK: _task,
     JobKind.OUTREACH: _task,
@@ -305,11 +453,13 @@ _READERS: dict[JobKind, Callable[[str], Optional[dict]]] = {
     JobKind.EXPERIMENT: _experiment,
     JobKind.VIDEO_ANALYSIS: _video_analysis,
     JobKind.SWARM: _swarm,
+    JobKind.VIDEO_RENDER: _video_render,
+    JobKind.BATCH_CSV: _batch_csv,
 }
 
 
 def settings_for(kind: JobKind, native_id: str) -> Optional[dict]:
     """The job's settings, or None when the job or its record is gone. A kind
-    that keeps no settings answers with no fields."""
+    that keeps no settings answers with no fields and ``no_settings``."""
     read = _READERS.get(kind)
-    return _answer([]) if read is None else read(native_id)
+    return _no_settings() if read is None else read(native_id)

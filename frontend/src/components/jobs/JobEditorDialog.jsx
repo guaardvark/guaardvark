@@ -16,6 +16,7 @@ import ChoiceChips from "../settings/ui/ChoiceChips";
 import StatusPill from "../settings/ui/StatusPill";
 import { Cluster, Hint } from "../settings/ui/SettingsCluster";
 import { AtTimeDialog, toLocalInput } from "./ScheduleButton";
+import ExactRequest from "./ExactRequest";
 import {
   createJob,
   scheduleJob,
@@ -104,11 +105,14 @@ Frame.propTypes = { url: PropTypes.string, name: PropTypes.string, label: PropTy
  * @param {node}     [header]        shown above the fields (New Job's choice of what to make)
  * @param {node}     [footer]        shown under them
  * @param {{to:string,label:string}} [outputLink]  where a started job's output shows
+ * @param {*}        [exactRequest]  the request as saved (request_raw); left out, a scheduler
+ *                                   row's is read when the block is opened; null shows none
+ * @param {string}   [againLabel]    the words on a finished job's save, in place of "+ New"
  * @param {function} children        ({ readOnly }) => the editor's fields
  */
 const JobEditorDialog = ({
   open, task, testId, kindLine, settingsDirty, problem, buildRequest, asNewJob, adjustLink, outputLink,
-  countable = false, header, footer, onClose, onSaved, onRemove, children,
+  exactRequest, againLabel, countable = false, header, footer, onClose, onSaved, onRemove, children,
 }) => {
   const { t } = useUiTranslation();
   const [name, setName] = useState("");
@@ -215,6 +219,14 @@ const JobEditorDialog = ({
 
         {children({ readOnly })}
 
+        {!draft && (
+          <ExactRequest
+            value={exactRequest}
+            jobId={exactRequest === undefined && task.id != null ? `task:${task.id}` : undefined}
+            testId={testId}
+          />
+        )}
+
         {draft && countable && (
           <TextField
             size="small"
@@ -316,7 +328,7 @@ const JobEditorDialog = ({
             >
               {draft
                 ? t(choice.when === WHEN.NOW ? "jobs.newJob.start" : choice.when === WHEN.HOLD ? "jobs.newJob.save" : "jobs.nightShift.atConfirm")
-                : t("jobs.jobEditor.asNew")}
+                : againLabel || t("jobs.jobEditor.asNew")}
             </ActionButton>
           )}
         </Box>
@@ -349,6 +361,8 @@ JobEditorDialog.propTypes = {
   header: PropTypes.node,
   footer: PropTypes.node,
   outputLink: PropTypes.shape({ to: PropTypes.string.isRequired, label: PropTypes.string.isRequired }),
+  exactRequest: PropTypes.any,
+  againLabel: PropTypes.string,
   onClose: PropTypes.func.isRequired,
   onSaved: PropTypes.func,
   onRemove: PropTypes.func,

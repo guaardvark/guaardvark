@@ -2,8 +2,10 @@
 //
 // Any job opened from the Jobs page that has no editor of its own: its exact
 // settings (GET /api/jobs/<id>/settings). A job that can be started from its
-// saved request is edited here; a render batch made on its own page opens that
-// page filled in; the rest are shown as they ran.
+// saved request is edited here, a finished image or video batch included (it
+// runs again as a new job); a render batch the Jobs page cannot remake opens
+// its page filled in; the rest are shown as they ran. Every one shows the
+// request it was saved with under "Exact request".
 import React, { useEffect, useMemo, useState } from "react";
 import PropTypes from "prop-types";
 import { Alert, LinearProgress } from "@mui/material";
@@ -54,11 +56,14 @@ const JobSettingsModal = ({ row, onClose, onSaved, onRemove }) => {
   const fields = settings?.fields || [];
   const job = settings?.job || null;
   const isTool = job?.type === "tool_call";
+  const isBatch = job?.type === "image_batch" || job?.type === "video_batch";
   const base = (isTool ? job?.request?.parameters : job?.request) || {};
   const changed = changedNames(fields, form);
 
   const buildRequest = () => {
     const written = writeFields(base, fields, form);
+    // Parts of the request that only held for it as it was sent (a page's copy of its form).
+    if (changed.length) (job.stale_on_edit || []).forEach((key) => delete written[key]);
     return isTool ? { ...job.request, parameters: written } : written;
   };
 
@@ -74,7 +79,11 @@ const JobSettingsModal = ({ row, onClose, onSaved, onRemove }) => {
       asNewJob={job ? (request, name) => (isTool
         ? { tool: request.tool_name, arguments: request.parameters, name }
         : { type: job.type, variant: job.variant, path: job.path, request, name }) : undefined}
-      adjustLink={settings?.adjust ? { to: pathWith(settings.adjust), label: t("jobs.settings.adjust") } : null}
+      adjustLink={settings?.adjust ? {
+        to: pathWith(settings.adjust), label: t(job ? "jobs.settings.adjustOnPage" : "jobs.settings.adjust"),
+      } : null}
+      againLabel={isBatch ? t("jobs.settings.runAgain") : undefined}
+      exactRequest={settings?.request_raw ?? null}
       outputLink={settings?.page ? { to: settings.page, label: t("jobs.settings.openPage") } : null}
       onClose={onClose}
       onSaved={onSaved}
@@ -84,7 +93,9 @@ const JobSettingsModal = ({ row, onClose, onSaved, onRemove }) => {
         <>
           {loadError && <Alert severity="error" sx={{ py: 0 }}>{t("jobs.settings.loadFailed", { error: loadError })}</Alert>}
           {!settings && !loadError && <LinearProgress />}
-          {settings && fields.length === 0 && <Hint>{t("jobs.settings.none")}</Hint>}
+          {settings && fields.length === 0 && (
+            <Hint>{t(settings.no_settings === "kind" ? "jobs.settings.noneForKind" : "jobs.settings.none")}</Hint>
+          )}
           {fields.length > 0 && (
             <JobFields
               fields={fields}

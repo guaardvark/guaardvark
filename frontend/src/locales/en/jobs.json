@@ -300,7 +300,15 @@
     "adjust": "Edit and run again",
     "openPage": "Open its page",
     "loadFailed": "The settings could not be read: {{error}}",
-    "none": "This job kept no settings."
+    "none": "This job kept no settings.",
+    "adjustOnPage": "Open its page filled in",
+    "runAgain": "Run again",
+    "noneForKind": "This kind of job does not keep the settings it was started with.",
+    "exactRequest": "Exact request",
+    "exactRequestHelp": "Everything this job was sent, as it was saved. Passwords and keys are hidden, and very long text such as a pasted picture is left out.",
+    "exactRequestFailed": "The request could not be read: {{error}}",
+    "copy": "Copy",
+    "copied": "Copied"
   },
   "row": {
     "stop": "Stop",
