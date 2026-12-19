@@ -133,6 +133,11 @@ jobs:
       - name: No machine-specific paths
         run: bash scripts/check_portable.sh
 
+      # Every route and tool an agent skill names must exist in the source,
+      # and every skill must be in the tables that route agents to it.
+      - name: Agent skills match the code
+        run: python3 scripts/check_agent_skills.py
+
       # docs/MODEL_LICENCES.md is generated from the licence records in the
       # model tables; a table change without the regenerated page fails here.
       - name: Model licences page matches the model tables
