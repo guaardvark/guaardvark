@@ -595,3 +595,17 @@ def test_lora_named_for_its_style_takes_its_family_from_the_card():
         hf_repo="org/ink-wash-lora", has_model_index=False,
     )
     assert unnamed[0]["family"] == "zimage" and unnamed[0]["reason"] == "lora-default"
+
+
+def test_video_lora_named_for_its_style_matches_as_a_lora_once_its_header_is_read():
+    src = "wan2.2-14b-i2v-city.safetensors"
+    by_name = umf.match_families(
+        domain="video", files=[{"src": src}], src=None,
+        hf_repo="quarterturn/wan2.2-14b-i2v-city-the-animation", has_model_index=False,
+    )
+    assert by_name[0]["role"] == "generation"
+    by_header = umf.match_families(
+        domain="video", files=[{"src": src}], src=None,
+        hf_repo="quarterturn/wan2.2-14b-i2v-city-the-animation", has_model_index=False, role="lora",
+    )
+    assert by_header[0]["role"] == "lora" and by_header[0]["like"] == "wan22-14b-i2v"

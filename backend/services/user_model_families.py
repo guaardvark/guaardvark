@@ -1082,7 +1082,7 @@ def match_families(
     if domain == "video":
         names = _role_names(files, src)
         blob = " ".join(names + [hf_repo or ""]).lower()
-        role = _guess_role(blob, domain)
+        role = role or _guess_role(blob, domain)
     matches = []
 
     if domain == "image":

@@ -115,18 +115,55 @@ def suggest_role_and_like(files: list, src: str | None = None, hf_repo: str = ""
     return top.get("role"), top.get("like")
 
 
-def preview_hf_url(url: str) -> dict:
-    """Parse a paste and list the repo's weight files. Does not download."""
+# A repo listing more weight files than this is not read file by file.
+HEADER_PREVIEW_MAX_FILES = 6
+
+
+def _headers_say_lora(hf_repo: str, revision: str, files: list, src: str | None) -> bool:
+    """True when the pasted file, or every weight file listed, is an adapter
+    by its header on the Hub. An unread header counts as not one."""
+    from backend.services import text_encoder_check as te_check
+    names = [src] if src else [f.get("src") or "" for f in files]
+    names = [n for n in names if n.lower().endswith(".safetensors")]
+    if not names or len(names) > HEADER_PREVIEW_MAX_FILES or (not src and len(names) != len(files)):
+        return False
+    for name in names:
+        tensors = te_check.hf_tensors(hf_repo, name, revision)
+        if not tensors or te_check.classify(tensors) != "lora":
+            return False
+    return True
+
+
+def preview_hf_url(url: str, *, read_headers: bool = True) -> dict:
+    """Parse a paste and list the repo's weight files. Does not download.
+
+    With ``read_headers``, a paste whose names read as a model is checked
+    against its file header: a LoRA named for its style alone ("city.safetensors")
+    is suggested as a LoRA, not as a model to render with."""
     inspected = inspect_hf_repo(url)
-    matches = match_families(
-        domain="video",
-        files=inspected["files"],
-        src=inspected.get("src"),
-        hf_repo=inspected["hf_repo"],
-        has_model_index=inspected.get("has_model_index") or False,
-        pipeline_tag=inspected.get("pipeline_tag"),
-        index_class=inspected.get("index_class"),
-    )
+
+    def _matches(role: str | None = None) -> list:
+        return match_families(
+            domain="video",
+            files=inspected["files"],
+            src=inspected.get("src"),
+            hf_repo=inspected["hf_repo"],
+            has_model_index=inspected.get("has_model_index") or False,
+            pipeline_tag=inspected.get("pipeline_tag"),
+            index_class=inspected.get("index_class"),
+            role=role,
+        )
+
+    matches = _matches()
+    top_wired = next((m for m in matches if m.get("wired")), None)
+    if (read_headers and top_wired and top_wired.get("role") == "generation"
+            and not any(not m.get("wired") for m in matches) and not inspected.get("has_model_index")
+            and not top_wired.get("shipped")
+            and _headers_say_lora(inspected["hf_repo"], inspected.get("revision") or "main",
+                                  inspected["files"], inspected.get("src"))):
+        as_lora = _matches("lora")
+        if any(m.get("wired") and m.get("role") == "lora" for m in as_lora):
+            matches = as_lora
     wired = [m for m in matches if m.get("wired")]
     unwired = [m for m in matches if not m.get("wired")]
     top = (unwired or wired or [None])[0]
