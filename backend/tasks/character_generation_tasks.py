@@ -26,8 +26,95 @@ from pathlib import Path
 
 from celery import Celery
 from flask import current_app
+from sqlalchemy import text
+from sqlalchemy.exc import OperationalError, PendingRollbackError
 
 log = logging.getLogger(__name__)
+
+# A database that drops its connections (Postgres restarting, #576) shows up as
+# one of these at the next query or commit of a sheet's shot.
+_DB_OUTAGE = (OperationalError, PendingRollbackError)
+# How long a sheet waits for the database to come back before it stops, and how
+# often it tries. The restarts seen in #576 took a few seconds.
+DB_OUTAGE_WINDOW_S = 120.0
+DB_OUTAGE_STEP_S = 5.0
+_sleep = time.sleep
+
+
+class _SheetDatabaseGone(RuntimeError):
+    """The database stayed unreachable for longer than DB_OUTAGE_WINDOW_S."""
+
+
+def _image_landed(path: str, since: float) -> bool:
+    """An image written for this shot: there, not empty, and not an older
+    sheet's file at the same path."""
+    try:
+        st = Path(path).stat()
+    except OSError:
+        return False
+    return st.st_size > 0 and st.st_mtime >= since - 1.0
+
+
+def _recover_shot_after_db_outage(row_id: int, output_path: str, *, shot_started: float,
+                                  may_retry: bool, error: Exception) -> str | None:
+    """Roll back, wait for the database, and settle the shot that was in flight.
+
+    Returns "done" (its image landed and is recorded now), "pending" (no image;
+    it goes back to pending for one more try), "failed" (no image on its second
+    try), "cancelled" (the user cancelled it meanwhile), or None when the
+    database is still gone after DB_OUTAGE_WINDOW_S.
+    """
+    from backend.models import db, SubjectSample
+
+    deadline = time.monotonic() + DB_OUTAGE_WINDOW_S
+    started = time.monotonic()
+    log.warning("Character Generator: database unreachable during sample row %s (%s); "
+                "waiting up to %d s", row_id, str(error).splitlines()[0][:160],
+                int(DB_OUTAGE_WINDOW_S))
+    while True:
+        try:
+            db.session.rollback()
+            db.session.execute(text("SELECT 1"))
+            row = db.session.get(SubjectSample, row_id)
+            if row is None or row.status == "cancelled":
+                outcome = "cancelled"
+            elif _image_landed(output_path, shot_started):
+                row.image_path = output_path
+                row.status = "done"
+                outcome = "done"
+            elif may_retry:
+                row.status = "pending"
+                outcome = "pending"
+            else:
+                row.status = "failed"
+                outcome = "failed"
+            db.session.commit()
+            log.warning("Character Generator: database back after %.0f s; sample row %s %s",
+                        time.monotonic() - started, row_id, outcome)
+            return outcome
+        except _DB_OUTAGE as again:
+            if time.monotonic() >= deadline:
+                log.error("Character Generator: database still unreachable after %d s (%s)",
+                          int(DB_OUTAGE_WINDOW_S), str(again).splitlines()[0][:160])
+                return None
+            log.warning("Character Generator: database still unreachable after %.0f s; "
+                        "trying again in %d s", time.monotonic() - started, int(DB_OUTAGE_STEP_S))
+            _sleep(DB_OUTAGE_STEP_S)
+
+
+def _close_rows_after_outage(row_ids: list[int]) -> None:
+    """Mark the run's pending and generating rows failed, as the GPU-busy path
+    does. Best effort: the database may still be gone."""
+    from backend.models import db, SubjectSample
+    try:
+        db.session.rollback()
+        for rid in row_ids:
+            row = db.session.get(SubjectSample, rid)
+            if row is not None and row.status in ("pending", "generating"):
+                row.status = "failed"
+        db.session.commit()
+    except Exception as e:  # noqa: BLE001
+        log.error("Character Generator: could not close the sheet's rows after the outage: %s", e)
 
 
 # ── helpers ────────────────────────────────────────────────────────────────────
@@ -723,155 +810,204 @@ def generate_samples(subject_id: int, job_id: str | None = None, use_lora: bool 
             require_fit=True,
             cross_process=True,
         ):
-            for idx, row in enumerate(sample_rows):
-                # Cooperative cancel: API marks pending/generating → cancelled and/or
-                # flips the unified-progress job. Stop before starting the next shot.
-                db.session.expire_all()
-                fresh = db.session.get(SubjectSample, row.id)
-                if fresh is None or fresh.status == "cancelled" or job_is_cancelled(job_id):
-                    cancelled = True
-                    log.info(
-                        "Character Generator: cancel detected before sample %d/%d — stopping",
-                        idx + 1, total,
-                    )
-                    break
-                row = fresh
-
-                output_path = _sample_image_path(subject_id, row.index)
-                seed = random.randint(1, 2 ** 31 - 1)
-                row.status = "generating"
-                row.seed = seed
-                db.session.commit()
-
-                pct = int(((idx) / total) * 100) if total else 0
-                if job_id:
-                    try:
-                        get_unified_progress().update_process(
-                            job_id, max(5, pct),
-                            f"Generating sample {idx+1}/{total} ({row.angle or 'shot'})"
-                        )
-                    except Exception:
-                        pass
-
-                width, height = _aspect_for_row(row)
-                shot_started = time.monotonic()
+            # Ids and indexes up front: after a database outage the row objects
+            # are expired, and reading them would need the database again.
+            queue = [(r.id, r.index) for r in sample_rows]
+            retried: set[int] = set()
+            idx = -1
+            while idx + 1 < len(queue):
+                idx += 1
+                row_id, row_index = queue[idx]
+                done_before, failed_before = done_count, failed_count
+                shot_started = time.time()
                 try:
-                    prompt_txt = (row.image_prompt or subject.name or "").strip()
-                    if face_photo:
-                        from backend.services.cast_face_from_photos import photo_prompt
-                        prompt_txt = photo_prompt(subject, row)
-                    log.info(
-                        "Character Generator: render sample %s/%s subject=%s use_lora=%s "
-                        "loras=%s prompt=%r",
-                        idx + 1, total, subject_id, bool(loras_for_gen),
-                        [Path(p).name for p in loras_for_gen],
-                        prompt_txt[:220],
-                    )
-                    _render_cast_still(
-                        route=route,
-                        prompt=prompt_txt,
-                        loras=loras_for_gen,
-                        output_path=output_path,
-                        seed=seed,
-                        width=width,
-                        height=height,
-                        offline_gen=offline_gen,
-                        comfy_gen=comfy_gen,
-                        subject=subject,
-                        use_lora=bool(loras_for_gen),
-                        should_stop=_sample_stop_check(row.id, job_id),
-                        face_photo=face_photo,
-                    )
-                    if face_photo:
-                        try:
-                            from backend.services.cast_face_from_photos import record_shot_seconds
-                            record_shot_seconds(time.monotonic() - shot_started)
-                        except Exception:  # noqa: BLE001 — only the time line uses it
-                            pass
-                    # Cancel may have landed while sampling — don't overwrite cancelled.
-                    db.session.refresh(row)
-                    if row.status == "cancelled" or job_is_cancelled(job_id):
+                    # Cooperative cancel: API marks pending/generating → cancelled and/or
+                    # flips the unified-progress job. Stop before starting the next shot.
+                    db.session.expire_all()
+                    fresh = db.session.get(SubjectSample, row_id)
+                    if fresh is None or fresh.status == "cancelled" or job_is_cancelled(job_id):
                         cancelled = True
                         log.info(
-                            "Character Generator: cancel detected after sample %d — stopping",
-                            row.index,
+                            "Character Generator: cancel detected before sample %d/%d — stopping",
+                            idx + 1, total,
                         )
                         break
-                    row.image_path = output_path
-                    # Vision: one regen on angle mismatch, then relabel to observed.
-                    try:
-                        _verify_angle_relabel_regen(
-                            row=row,
-                            subject=subject,
-                            output_path=output_path,
-                            route=route,
-                            loras=loras_for_gen,
-                            use_lora=bool(loras_for_gen),
-                            offline_gen=offline_gen,
-                            comfy_gen=comfy_gen,
-                            face_photo=face_photo,
-                        )
-                    except Exception as _ve:  # noqa: BLE001
-                        log.warning(
-                            "Character Generator: angle verify failed for sample %d: %s",
-                            row.index, _ve,
-                        )
-                    row.status = "done"
-                    done_count += 1
-                    # Textfile caption: identity-core + variation (not invented bible dump).
-                    try:
-                        from backend.services.cast_identity_manager import (
-                            recompose_sample_prompt,
-                        )
-                        cap = recompose_sample_prompt(
-                            row,
-                            trigger=(subject.trigger_word or subject.name or "").strip(),
-                            class_token=class_tok,
-                            identity_marks=id_marks,
-                            include_bible=False,
-                            bible="",
-                        ).strip()
-                        if not cap:
-                            cap = (row.image_prompt or subject.name or "").strip()
-                        if cap:
-                            Path(output_path).with_suffix(".txt").write_text(
-                                cap + "\n", encoding="utf-8"
-                            )
-                    except Exception as _se:  # noqa: BLE001
-                        log.warning(
-                            "Character Generator: caption sidecar failed for sample %d: %s",
-                            row.index, _se,
-                        )
-                    log.info(
-                        "Character Generator: sample %d/%d done (%s) angle=%s",
-                        row.index + 1, len(sample_rows), output_path, row.angle,
-                    )
-                except Exception as exc:
-                    db.session.refresh(row)
-                    if row.status == "cancelled" or job_is_cancelled(job_id):
-                        cancelled = True
-                        log.info(
-                            "Character Generator: cancel interrupted sample %d — stopping (%s)",
-                            row.index, exc,
-                        )
-                        break
-                    row.status = "failed"
-                    failed_count += 1
-                    log.error("Character Generator: sample %d failed: %s", row.index, exc)
-                finally:
+                    row = fresh
+
+                    output_path = _sample_image_path(subject_id, row.index)
+                    seed = random.randint(1, 2 ** 31 - 1)
+                    row.status = "generating"
+                    row.seed = seed
                     db.session.commit()
 
-                if cancelled:
-                    break
+                    pct = min(99, int(((idx) / total) * 100)) if total else 0
+                    if job_id:
+                        try:
+                            get_unified_progress().update_process(
+                                job_id, max(5, pct),
+                                f"Generating sample {idx+1}/{total} ({row.angle or 'shot'})"
+                            )
+                        except Exception:
+                            pass
 
-                if job_id:
+                    width, height = _aspect_for_row(row)
+                    render_started = time.monotonic()
                     try:
-                        get_unified_progress().update_process(
-                            job_id, int(((idx + 1) / total) * 100),
-                            f"Sample {idx+1}/{total} complete"
+                        prompt_txt = (row.image_prompt or subject.name or "").strip()
+                        if face_photo:
+                            from backend.services.cast_face_from_photos import photo_prompt
+                            prompt_txt = photo_prompt(subject, row)
+                        log.info(
+                            "Character Generator: render sample %s/%s subject=%s use_lora=%s "
+                            "loras=%s prompt=%r",
+                            idx + 1, total, subject_id, bool(loras_for_gen),
+                            [Path(p).name for p in loras_for_gen],
+                            prompt_txt[:220],
                         )
-                    except Exception:
-                        pass
+                        _render_cast_still(
+                            route=route,
+                            prompt=prompt_txt,
+                            loras=loras_for_gen,
+                            output_path=output_path,
+                            seed=seed,
+                            width=width,
+                            height=height,
+                            offline_gen=offline_gen,
+                            comfy_gen=comfy_gen,
+                            subject=subject,
+                            use_lora=bool(loras_for_gen),
+                            should_stop=_sample_stop_check(row.id, job_id),
+                            face_photo=face_photo,
+                        )
+                        if face_photo:
+                            try:
+                                from backend.services.cast_face_from_photos import record_shot_seconds
+                                record_shot_seconds(time.monotonic() - render_started)
+                            except Exception:  # noqa: BLE001 — only the time line uses it
+                                pass
+                        # Cancel may have landed while sampling — don't overwrite cancelled.
+                        db.session.refresh(row)
+                        if row.status == "cancelled" or job_is_cancelled(job_id):
+                            cancelled = True
+                            log.info(
+                                "Character Generator: cancel detected after sample %d — stopping",
+                                row.index,
+                            )
+                            break
+                        row.image_path = output_path
+                        # Vision: one regen on angle mismatch, then relabel to observed.
+                        try:
+                            _verify_angle_relabel_regen(
+                                row=row,
+                                subject=subject,
+                                output_path=output_path,
+                                route=route,
+                                loras=loras_for_gen,
+                                use_lora=bool(loras_for_gen),
+                                offline_gen=offline_gen,
+                                comfy_gen=comfy_gen,
+                                face_photo=face_photo,
+                            )
+                        except Exception as _ve:  # noqa: BLE001
+                            log.warning(
+                                "Character Generator: angle verify failed for sample %d: %s",
+                                row.index, _ve,
+                            )
+                        row.status = "done"
+                        done_count += 1
+                        # Textfile caption: identity-core + variation (not invented bible dump).
+                        try:
+                            from backend.services.cast_identity_manager import (
+                                recompose_sample_prompt,
+                            )
+                            cap = recompose_sample_prompt(
+                                row,
+                                trigger=(subject.trigger_word or subject.name or "").strip(),
+                                class_token=class_tok,
+                                identity_marks=id_marks,
+                                include_bible=False,
+                                bible="",
+                            ).strip()
+                            if not cap:
+                                cap = (row.image_prompt or subject.name or "").strip()
+                            if cap:
+                                Path(output_path).with_suffix(".txt").write_text(
+                                    cap + "\n", encoding="utf-8"
+                                )
+                        except Exception as _se:  # noqa: BLE001
+                            log.warning(
+                                "Character Generator: caption sidecar failed for sample %d: %s",
+                                row.index, _se,
+                            )
+                        log.info(
+                            "Character Generator: sample %d/%d done (%s) angle=%s",
+                            row.index + 1, len(sample_rows), output_path, row.angle,
+                        )
+                    except _DB_OUTAGE:
+                        raise
+                    except Exception as exc:
+                        db.session.refresh(row)
+                        if row.status == "cancelled" or job_is_cancelled(job_id):
+                            cancelled = True
+                            log.info(
+                                "Character Generator: cancel interrupted sample %d — stopping (%s)",
+                                row.index, exc,
+                            )
+                            break
+                        row.status = "failed"
+                        failed_count += 1
+                        log.error("Character Generator: sample %d failed: %s", row.index, exc)
+                    finally:
+                        db.session.commit()
+
+                    if cancelled:
+                        break
+
+                    if job_id:
+                        try:
+                            get_unified_progress().update_process(
+                                job_id, min(100, int(((idx + 1) / total) * 100)),
+                                f"Sample {idx+1}/{total} complete"
+                            )
+                        except Exception:
+                            pass
+
+                except _DB_OUTAGE as db_err:
+                    # The database dropped the connection mid-shot (#576). Roll back,
+                    # wait for it, then record the shot if its image landed; if not,
+                    # put it back to pending and render it once more at the end.
+                    done_count, failed_count = done_before, failed_before
+                    output_path = _sample_image_path(subject_id, row_index)
+                    outcome = _recover_shot_after_db_outage(
+                        row_id, output_path, shot_started=shot_started,
+                        may_retry=row_id not in retried, error=db_err,
+                    )
+                    if outcome is None:
+                        raise _SheetDatabaseGone(
+                            f"The database was unreachable for more than "
+                            f"{int(DB_OUTAGE_WINDOW_S)} s during sample {row_index + 1}; "
+                            f"the sheet stopped with {done_count} done."
+                        ) from db_err
+                    if outcome == "done":
+                        done_count += 1
+                    elif outcome == "pending":
+                        retried.add(row_id)
+                        queue.append((row_id, row_index))
+                    elif outcome == "failed":
+                        failed_count += 1
+                    continue
+    except _SheetDatabaseGone as exc:
+        # The database stayed away past the window: end the job with the reason and
+        # close its rows as the GPU-busy path does, so the page stops showing a run.
+        log.error("Character Generator: %s", exc)
+        _close_rows_after_outage([r for r, _ in queue])
+        if job_id:
+            try:
+                get_unified_progress().error_process(job_id, str(exc))
+            except Exception:
+                pass
+        return {"subject_id": subject_id, "done": done_count, "failed": failed_count,
+                "total": len(sample_rows), "error": str(exc)}
     except GpuBusyError as exc:
         # The GPU could not be claimed (another job holds it, or the model does
         # not fit): nothing rendered. Close the rows and the job with the reason

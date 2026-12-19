@@ -425,6 +425,7 @@ jobs:
             backend/tests/services/test_embed_dim_without_loading.py \
             backend/tests/api/test_train_base_message.py \
             backend/tests/services/test_cast_lora_selection.py \
+            backend/tests/services/test_angle_check_model.py \
             backend/tests/services/test_cast_lora_strength_setting.py \
             backend/tests/services/test_cast_lora_strength_per_render.py \
             backend/tests/services/test_cast_planner_installed_model.py \
@@ -513,6 +514,7 @@ jobs:
             backend/tests/services/test_pulid_backend_packages.py \
             backend/tests/services/test_also_link_readiness.py \
             backend/tests/tasks/test_lora_usable_once_saved.py \
+            backend/tests/tasks/test_cast_sheet_db_outage.py \
             backend/tests/services/test_lora_move_external_comfyui.py \
             backend/tests/tasks/test_cast_face_from_photos.py \
             backend/tests/test_search_result_scores.py \
