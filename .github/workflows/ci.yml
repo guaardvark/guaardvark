@@ -420,6 +420,7 @@ jobs:
             backend/tests/services/test_embed_dim_without_loading.py \
             backend/tests/api/test_train_base_message.py \
             backend/tests/services/test_cast_lora_selection.py \
+            backend/tests/services/test_angle_check_model.py \
             backend/tests/services/test_cast_lora_strength_setting.py \
             backend/tests/services/test_cast_lora_strength_per_render.py \
             backend/tests/services/test_cast_planner_installed_model.py \
