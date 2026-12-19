@@ -31,7 +31,7 @@ import BatchHistoryCard from '../BatchHistoryCard';
 import BatchHistoryRow from '../BatchHistoryRow';
 import BatchQueuePanel from '../BatchQueuePanel';
 import BatchSamplingNotice from '../BatchSamplingNotice';
-import ResultsList, { RESULTS_KEY_ATTR } from '../../results/ResultsList';
+import ResultsList, { RESULTS_KEY_ATTR, aboveListBodySx, aboveListSectionSx } from '../../results/ResultsList';
 import { TERMINAL_BATCH_STATUSES } from '../../../hooks/useImageBatchQueue';
 import { useUiTranslation } from '../../../i18n';
 import { API_BASE, HISTORY_PAGE, encodeFilename } from "../imageGenPage";
@@ -137,10 +137,11 @@ function ImageLibraryCard({
         {activeBatch.status === 'error' ? t('imagesBatch.progress.endedFailed') : t('imagesBatch.progress.endedCancelled')}
       </Alert>
     )}
-    {/* The open batch's images, with its download and retry on the heading. */}
+    {/* The open batch's images, with its download and retry on the heading. At
+        most half the card; the images scroll under the heading. */}
     {
       (generatedImages.length > 0 || (activeBatch && activeBatch.results && activeBatch.results.some(r => r.success && r.image_path))) && (
-        <Box>
+        <Box sx={aboveListSectionSx} data-testid="image-open-batch">
             <Box sx={sectionHeadSx}>
               <Typography variant="overline" noWrap sx={sectionTitleSx}>
                 {t('imagesBatch.gallery.title', { count: generatedImages.length || (activeBatch?.results?.filter(r => r.success && r.image_path).length || 0) })}
@@ -161,6 +162,7 @@ function ImageLibraryCard({
               )}
             </Box>
 
+            <Box sx={aboveListBodySx}>
             <ImageList
               cols={imageListCols}
               gap={8}
@@ -238,6 +240,7 @@ function ImageLibraryCard({
                 );
               })}
             </ImageList>
+            </Box>
         </Box>
       )
     }

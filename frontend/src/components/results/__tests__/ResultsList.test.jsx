@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, act, fireEvent } from "@testing-library/react";
-import ResultsList, { RESULTS_KEY_ATTR } from "../ResultsList";
+import ResultsList, { RESULTS_KEY_ATTR, aboveListBodySx, aboveListSectionSx } from "../ResultsList";
+import { QueueStrip, queueStripSx } from "../../videogen/cards/VideoLibraryCard";
 
 const ROW_HEIGHT = 50;
 
@@ -120,5 +121,38 @@ describe("ResultsList", () => {
   it("draws an empty list without a load-more control", () => {
     render(<Rows ids={[]} />);
     expect(screen.getByTestId("results-list")).toBeEmptyDOMElement();
+  });
+
+  it("keeps open batches to half the card, scrolling under their heading", () => {
+    expect(aboveListSectionSx).toMatchObject({ flex: "0 1 auto", minHeight: 0, maxHeight: "50%" });
+    expect(aboveListBodySx).toMatchObject({ minHeight: 0, overflowY: "auto" });
+  });
+});
+
+describe("Video Gen queue strip", () => {
+  it("queue strip is capped", () => {
+    const queue = Array.from({ length: 12 }, (_, i) => ({
+      batch_id: `VideoBatch_${i}`,
+      display_name: `Batch ${i}`,
+      status: i === 0 ? "running" : i < 6 ? "queued" : "completed",
+      is_running: i === 0,
+      total_videos: 3,
+      completed_videos: i < 6 ? 0 : 3,
+      failed_videos: 0,
+    }));
+    render(
+      <QueueStrip
+        queue={queue}
+        confirmCancelBatch={vi.fn()}
+        handleClearCompletedQueue={vi.fn()}
+        handlePauseBatch={vi.fn()}
+        handleResumeBatch={vi.fn()}
+      />,
+    );
+    const strip = screen.getByTestId("video-queue-strip");
+    // Every row is kept, finished ones too; the strip scrolls past 172 px instead of growing.
+    expect(strip.children).toHaveLength(12);
+    expect(queueStripSx).toMatchObject({ maxHeight: 172, overflowY: "auto" });
+    expect(strip).toHaveStyle({ maxHeight: "172px", overflowY: "auto" });
   });
 });

@@ -16,7 +16,7 @@ import {
   LinearProgress,
 } from "@mui/material";
 import BatchLibraryGrid from "../BatchLibraryGrid";
-import ResultsList from "../../results/ResultsList";
+import ResultsList, { aboveListBodySx, aboveListSectionSx } from "../../results/ResultsList";
 import QualityFlagsPill from "../QualityFlagsPill";
 import LipSyncPill from "../LipSyncPill";
 import VlmReviewPill from "../VlmReviewPill";
@@ -48,6 +48,9 @@ import { useUnifiedProgress } from "../../../contexts/UnifiedProgressContext";
 
 const sectionHeadSx = { display: "flex", alignItems: "center", gap: 0.5, mb: 0.75, minHeight: 30 };
 const sectionTitleSx = { color: "text.secondary", lineHeight: 1.6, minWidth: 0 };
+// The queue rows scroll past this height, as BatchQueuePanel's dense rows do, so
+// a long queue never crowds the library out.
+export const queueStripSx = { maxHeight: 172, overflowY: "auto", pr: 0.25 };
 
 const statusColor = (status) =>
   status === "running" ? "primary"
@@ -67,7 +70,7 @@ const ToolIcon = ({ title, onClick, color, disabled, children, testId }) => (
 );
 
 /** The batch queue, one dense row per batch. */
-function QueueStrip({ queue, confirmCancelBatch, handleClearCompletedQueue, handlePauseBatch, handleResumeBatch }) {
+export function QueueStrip({ queue, confirmCancelBatch, handleClearCompletedQueue, handlePauseBatch, handleResumeBatch }) {
   const { t } = useUiTranslation();
   const active = queue.filter((q) => ["queued", "running", "pending"].includes(q.status)).length;
   return (
@@ -85,7 +88,7 @@ function QueueStrip({ queue, confirmCancelBatch, handleClearCompletedQueue, hand
           </Button>
         )}
       </Box>
-      <Stack spacing={0.5}>
+      <Stack spacing={0.5} sx={queueStripSx} data-testid="video-queue-strip">
         {queue.map((q, idx) => {
           const pct = q.total_videos > 0 ? Math.round(((q.completed_videos + q.failed_videos) / q.total_videos) * 100) : 0;
           const cancellable = q.status === "queued" || q.status === "running" || q.status === "paused";
@@ -208,8 +211,9 @@ function OpenBatch({
     ? batchStatus.progress_pct
     : ((batchStatus.completed_videos || 0) / (batchStatus.total_videos || 1)) * 100;
 
+  // At most half the card; progress and clips scroll under the heading.
   return (
-    <Box>
+    <Box sx={aboveListSectionSx} data-testid="video-open-batch">
       <Box sx={{ ...sectionHeadSx, flexWrap: "wrap" }}>
         <Typography variant="overline" noWrap title={t("videoGenerator.progress.batchId", { id: batchStatus.batch_id })} sx={{ ...sectionTitleSx, flex: "1 1 120px" }}>
           {name}
@@ -280,6 +284,7 @@ function OpenBatch({
         )}
       </Box>
 
+      <Box sx={aboveListBodySx}>
       <Box sx={{ display: "flex", justifyContent: "space-between", mb: 0.5 }}>
         <Typography variant="caption" sx={{ color: "text.secondary" }}>
           {t("videoGenerator.progress.progress", { done: batchStatus.completed_videos || 0, total: batchStatus.total_videos || 0 })}
@@ -410,6 +415,7 @@ function OpenBatch({
           );
         })}
       </Grid>
+      </Box>
       <EntityContextMenu
         anchorPosition={resultMenu.anchorPosition}
         onClose={resultMenu.close}

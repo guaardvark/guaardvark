@@ -9,6 +9,22 @@ import { Box, Button } from "@mui/material";
 /** Put this attribute, with a stable id, on every row's outer element. */
 export const RESULTS_KEY_ATTR = "data-results-key";
 
+/**
+ * For a section above the list that can grow (an open batch): it takes at most
+ * half the card, so the list keeps the rest and the card itself never scrolls.
+ * Put the heading first, then the rest in a box with `aboveListBodySx`.
+ */
+export const aboveListSectionSx = {
+  display: "flex",
+  flexDirection: "column",
+  flex: "0 1 auto",
+  minHeight: 0,
+  maxHeight: "50%",
+  overflow: "hidden",
+};
+/** The part of a capped section under its heading; it scrolls on its own. */
+export const aboveListBodySx = { flex: "0 1 auto", minHeight: 0, overflowY: "auto", overflowX: "hidden" };
+
 // How far ahead of the end the next page is asked for.
 const LOAD_AHEAD = "0px 0px 400px 0px";
 

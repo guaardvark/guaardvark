@@ -26,7 +26,7 @@ import {
 import BatchHistoryCard from '../BatchHistoryCard';
 import BatchHistoryRow from '../BatchHistoryRow';
 import BatchQueuePanel from '../BatchQueuePanel';
-import ResultsList, { RESULTS_KEY_ATTR } from '../../results/ResultsList';
+import ResultsList, { RESULTS_KEY_ATTR, aboveListBodySx, aboveListSectionSx } from '../../results/ResultsList';
 import { POLLABLE_STATUSES, TERMINAL_BATCH_STATUSES } from '../../../hooks/useImageBatchQueue';
 import { useUiTranslation } from '../../../i18n';
 
@@ -119,9 +119,10 @@ function InfographicResultsCard({
         </Box>
       )}
 
-      {/* The open batch: its name, state and tools on the heading, then its pictures. */}
+      {/* The open batch: its name, state and tools on the heading, then its pictures.
+          At most half the card; the pictures scroll under the heading. */}
       {currentBatchId && (
-        <Box>
+        <Box sx={aboveListSectionSx} data-testid="infographic-open-batch">
           <Box sx={sectionHeadSx}>
             <Typography variant="subtitle2" noWrap title={currentBatch?.display_name || currentBatchId} sx={{ flex: 1, minWidth: 0 }}>
               {currentBatch?.display_name || currentBatchId}
@@ -153,6 +154,7 @@ function InfographicResultsCard({
             </Tooltip>
           </Box>
 
+          <Box sx={aboveListBodySx}>
           {running && (
             <Box sx={{ mb: 1 }}>
               <LinearProgress
@@ -197,7 +199,7 @@ function InfographicResultsCard({
                     alt={t('images.infographic.resultAlt')}
                     loading="lazy"
                     style={single
-                      ? { maxWidth: '100%', maxHeight: '62vh', display: 'block', objectFit: 'contain' }
+                      ? { maxWidth: '100%', maxHeight: '40vh', display: 'block', objectFit: 'contain' }
                       : { width: '100%', display: 'block' }}
                   />
                   {r.seed != null && (
@@ -214,11 +216,12 @@ function InfographicResultsCard({
                   key={`pending-${idx}`}
                   variant="rounded"
                   animation={idx === 0 && currentBatch?.status === 'running' ? 'wave' : false}
-                  sx={{ width: '100%', height: 'auto', aspectRatio: shape, maxHeight: single ? '62vh' : undefined }}
+                  sx={{ width: '100%', height: 'auto', aspectRatio: shape, maxHeight: single ? '40vh' : undefined }}
                 />
               ))}
             </Box>
           )}
+          </Box>
         </Box>
       )}
 
