@@ -144,7 +144,7 @@ def suggest_role_and_family(files: list, src: str | None, hf_repo: str, has_mode
     return top.get("role") or "generation", top.get("family") or "sd"
 
 
-def preview_hf_url(url: str, *, read_headers: bool = True) -> dict:
+def preview_hf_url(url: str, *, read_headers: bool = True, role: str | None = None) -> dict:
     """Parse a paste and list the repo's weight files; says whether it is a diffusers repo.
 
     With ``read_headers``, each .safetensors file listed (the pasted one alone
@@ -153,26 +153,46 @@ def preview_hf_url(url: str, *, read_headers: bool = True) -> dict:
     a header beats a file name. A repo whose every file is an adapter is a LoRA
     repo even when no file is picked yet.
 
+    ``role`` is the role the person is adding the file in, when the caller
+    already has it (Add, after a lookup): it stands in for the header read.
+
     ``trigger_words`` are the ones the card declares plus, with headers read,
     the ones the picked LoRA file's header declares; each LoRA file row also
     carries its own.
     """
     inspected = inspect_hf_repo(url)
-    matches = match_families(
-        domain="image",
-        files=inspected["files"],
-        src=inspected.get("src"),
-        hf_repo=inspected["hf_repo"],
-        has_model_index=inspected.get("has_model_index") or False,
-        pipeline_tag=inspected.get("pipeline_tag"),
-        index_class=inspected.get("index_class"),
-        base_model=inspected.get("base_model"),
-    )
+
+    def _matches(role: str | None = None) -> list:
+        return match_families(
+            domain="image",
+            files=inspected["files"],
+            src=inspected.get("src"),
+            hf_repo=inspected["hf_repo"],
+            has_model_index=inspected.get("has_model_index") or False,
+            pipeline_tag=inspected.get("pipeline_tag"),
+            index_class=inspected.get("index_class"),
+            base_model=inspected.get("base_model"),
+            role=role,
+        )
+
+    matches = _matches("lora" if role == "lora" else None)
+    files = [dict(f) for f in inspected["files"]]
+    tensors_by_src = None
+    if (read_headers and not inspected.get("has_model_index")
+            and any(not m.get("wired") and m.get("family") == "qwen-image" for m in matches)):
+        # Refused as the Qwen-Image 1.0 checkpoint on its names alone. A LoRA
+        # for it stacks on Qwen-Image-Edit, and its header says it is one.
+        tensors_by_src = _annotate_archs(
+            inspected["hf_repo"], inspected.get("revision") or "main", files, inspected.get("src"),
+        )
+        likely = _likely_file(files, inspected.get("src"))
+        if (likely or {}).get("arch") == "lora" or (
+                likely is None and files and all(f.get("arch") == "lora" for f in files)):
+            matches = _matches("lora")
     wired = [m for m in matches if m.get("wired")]
     unwired = [m for m in matches if not m.get("wired")]
     top = (unwired or wired or [None])[0]
     warnings = list(inspected.get("warnings") or [])
-    files = [dict(f) for f in inspected["files"]]
     if top and top.get("wired") and top.get("role") == "generation":
         warnings.extend(_annotate_weight_problems(files, top.get("family") or ""))
     suggested_role = (top or {}).get("role") if top and top.get("wired") else None
@@ -180,9 +200,10 @@ def preview_hf_url(url: str, *, read_headers: bool = True) -> dict:
     suggested_slot = None
     trigger_words = normalize_trigger_words(inspected.get("trigger_words"))
     if read_headers and not unwired and not inspected.get("has_model_index"):
-        tensors_by_src = _annotate_archs(
-            inspected["hf_repo"], inspected.get("revision") or "main", files, inspected.get("src"),
-        )
+        if tensors_by_src is None:
+            tensors_by_src = _annotate_archs(
+                inspected["hf_repo"], inspected.get("revision") or "main", files, inspected.get("src"),
+            )
         picked = _likely_file(files, inspected.get("src"))
         arch = (picked or {}).get("arch")
         if picked is None and files and all(f.get("arch") == "lora" for f in files):
@@ -207,6 +228,13 @@ def preview_hf_url(url: str, *, read_headers: bool = True) -> dict:
                 {**m, "role": "lora"} if m.get("wired") and m.get("family") in LORA_FAMILIES else m
                 for m in matches
             ]
+            if not suggested_family:
+                # Matched as a model on its names; as a LoRA the card's base
+                # model can name its family.
+                as_lora = _matches("lora")
+                if as_lora and all(m.get("wired") for m in as_lora):
+                    matches = as_lora
+                    suggested_family = as_lora[0].get("family")
         elif suggested_role == "encoder":
             suggested_slot = _slot_by_name(suggested_family, (picked or {}).get("src"))
         if suggested_role == "lora" and suggested_family:

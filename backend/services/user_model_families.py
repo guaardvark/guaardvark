@@ -76,6 +76,7 @@ _FLUX3_TOKENS = ("flux3", "flux-3", "flux_3", "flux.3", "flux 3")
 _IDEOGRAM4_TOKENS = ("ideogram4", "ideogram-4", "ideogram_4", "ideogram 4")
 # MOSS-Image spellings seen in repo ids and file names.
 _MOSS_TOKENS = ("moss-image", "moss_image", "mossimage", "moss image")
+_QWEN_EDIT_TOKENS = ("qwen-image-edit", "qwenimage-edit", "qwen_image_edit", "qwen-edit", "qwen_edit")
 
 IMAGE_FAMILIES = (
     {
@@ -225,7 +226,7 @@ IMAGE_FAMILIES = (
         "lora_engine": "comfy",
         "local_subdir": "diffusion_models",
         "refused_name_tokens": _MLX_REFUSAL,
-        "tokens": ("qwen-image-edit", "qwenimage-edit", "qwen_image_edit", "qwen-edit", "qwen_edit"),
+        "tokens": _QWEN_EDIT_TOKENS,
         "pipeline_tags": ("qwen-image-edit",),
         "index_classes": ("QwenImageEditPipeline", "QwenImageEditPlusPipeline"),
     },
@@ -892,15 +893,18 @@ def _base_models_text(base_model) -> str:
 def _qwen_claim(blob: str, cls: str | None, base_model=None) -> str | None:
     """Which Qwen-Image family a paste names, in claim order: "edit", "21", or
     None (Qwen-Image 1.0, or no Qwen at all). The card's base_model counts for
-    the 2.1 claim only, so a repack without a version in its names resolves;
-    it stays out of the general match (a multi-base LoRA card names families
-    the file is not)."""
+    these two claims only, so a repack or a LoRA without the family in its
+    names resolves; it stays out of the general match (a multi-base LoRA card
+    names families the file is not)."""
     if "edit" in blob or (cls and "edit" in cls.lower()):
         return "edit"
     if any(tok in blob for tok in _QWEN21_TOKENS):
         return "21"
-    if any(tok in _base_models_text(base_model) for tok in _QWEN21_TOKENS):
+    base_text = _base_models_text(base_model)
+    if any(tok in base_text for tok in _QWEN21_TOKENS):
         return "21"
+    if any(tok in base_text for tok in _QWEN_EDIT_TOKENS):
+        return "edit"
     return None
 
 
@@ -1012,11 +1016,14 @@ def match_families(
     pipeline_tag: str | None = None,
     index_class: str | None = None,
     base_model=None,
+    role: str | None = None,
 ) -> list[dict]:
     """Rank family matches. Unwired hits are returned alone so the UI refuses them.
 
     ``base_model`` is the card's base_model field; a Qwen-Image 2.1 repack whose
-    file names carry no version still resolves through it.
+    file names carry no version still resolves through it. ``role`` is the role
+    a caller already knows from the file's header ("lora"); without it the role
+    is read from the names.
     """
     blob = _blob(files, src, hf_repo)
     tag = (pipeline_tag or "").lower().replace("_", "-")
@@ -1034,6 +1041,14 @@ def match_families(
     # FLUX 3 names carry "flux" too; FLUX.1's row must not claim them.
     flux3_claim = (domain == "image" and not moss_claim and not ideogram4_claim
                    and any(tok in blob for tok in _FLUX3_TOKENS))
+    if domain == "image" and role is None:
+        # The role is read from the main weights: a LoRA or an encoder listed
+        # beside an image model does not make the repo a LoRA.
+        role = _guess_role(" ".join(_role_names(files, src) + [hf_repo or ""]).lower(), domain)
+    # A LoRA trained on Qwen-Image 1.0 stacks on Qwen-Image-Edit, which was
+    # fine-tuned from it and keeps its layers; only the 1.0 checkpoint has no
+    # graph here.
+    qwen_base_lora = False
     unwired = []
     for row in UNWIRED_FAMILIES:
         if row["domain"] != domain:
@@ -1045,6 +1060,9 @@ def match_families(
         )
         if row["id"] == "qwen-image" and qwen_claim:
             # Edit and 2.1 are wired families; only 1.0 is refused here.
+            continue
+        if row["id"] == "qwen-image" and hit and role == "lora":
+            qwen_base_lora = True
             continue
         if hit:
             unwired.append({
@@ -1065,13 +1083,10 @@ def match_families(
         names = _role_names(files, src)
         blob = " ".join(names + [hf_repo or ""]).lower()
         role = _guess_role(blob, domain)
-    else:
-        # The role is read from the main weights: a LoRA or an encoder listed
-        # beside an image model does not make the repo a LoRA.
-        role = _guess_role(" ".join(_role_names(files, src) + [hf_repo or ""]).lower(), domain)
     matches = []
 
     if domain == "image":
+        card_base = _base_models_text(base_model)
         for row in IMAGE_FAMILIES:
             if not row["wired"]:
                 continue
@@ -1111,6 +1126,14 @@ def match_families(
                 if "krea-2" in base_text and "flux" not in base_text:
                     score += 5
                     reasons.append("base_model")
+            if (role == "lora" and score == 0 and row["id"] not in ("krea2", "qwen-image-edit")
+                    and "lora" in row["roles"]
+                    and any(tok in card_base for tok in (*row["tokens"], *(row.get("pipeline_tags") or ())))
+                    and not (row["id"] == "flux" and any(tok in card_base for tok in _FLUX3_TOKENS))):
+                # A LoRA named for its style alone: the card's base model says
+                # what it was trained on. Names, when they say anything, rank first.
+                score += 2
+                reasons.append("base_model")
             if row["id"] == "zimage" and role == "lora" and score == 0:
                 score += 1
                 reasons.append("lora-default")
@@ -1122,6 +1145,13 @@ def match_families(
             if row["id"] == "qwen-image-21" and qwen_claim == "21" and score == 0:
                 score += 3
                 reasons.append("base_model")
+            if row["id"] == "qwen-image-edit" and score == 0:
+                if qwen_claim == "edit":
+                    score += 3
+                    reasons.append("base_model")
+                elif qwen_base_lora:
+                    score += 3
+                    reasons.append("Qwen-Image LoRA")
             if role not in row["roles"]:
                 continue
             if score <= 0:
@@ -1150,6 +1180,22 @@ def match_families(
                 "confidence": "high",
                 "reason": "MOSS-Image text encoders are not wired yet; the MOSS-Image text "
                           "encoder installs with the model in Manage Image Models.",
+                "moe": False,
+                "engine": None,
+            }]
+        claimed = "qwen-image-21" if qwen_claim == "21" else "flux3-klein" if flux3_claim else None
+        if role == "lora" and claimed and not any(m["family"] == claimed for m in matches):
+            # Its model renders here, but its graph stacks no LoRA yet; the
+            # Z-Image default below would file it under a model it cannot load on.
+            label = next(r["label"] for r in IMAGE_FAMILIES if r["id"] == claimed)
+            return [{
+                "family": claimed,
+                "label": label,
+                "role": "lora",
+                "like": None,
+                "wired": False,
+                "confidence": "high",
+                "reason": f"{label} LoRAs are not wired yet: {label} renders here without LoRAs.",
                 "moe": False,
                 "engine": None,
             }]

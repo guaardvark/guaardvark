@@ -526,3 +526,72 @@ def test_inspect_reads_trigger_words_from_the_card(monkeypatch):
     inspected = umf.inspect_hf_repo("https://huggingface.co/linoyts/krea2-isometric-3d-lora")
     assert inspected["trigger_words"] == ["isometric skeuomorphic 3D"]
     assert inspected["base_model"] == ["krea/Krea-2-Raw"]
+
+
+def test_qwen_edit_lora_named_for_its_style_resolves_from_the_card():
+    # No "edit" in the repo or the file; the card's base model names the family.
+    matches = umf.match_families(
+        domain="image", files=[{"src": "next-scene_lora-v2-3000.safetensors"}], src=None,
+        hf_repo="lovis93/next-scene-qwen-image-lora-2509", has_model_index=False,
+        base_model=["Qwen/Qwen-Image-Edit-2509"],
+    )
+    assert matches[0]["family"] == "qwen-image-edit" and matches[0]["wired"] is True
+    assert matches[0]["role"] == "lora"
+
+
+def test_qwen_image_10_lora_goes_to_qwen_image_edit():
+    # The 1.0 checkpoint has no graph here; a LoRA trained on it stacks on Qwen-Image-Edit.
+    named = umf.match_families(
+        domain="image", files=[{"src": "lora.safetensors"}], src="lora.safetensors",
+        hf_repo="alfredplpl/qwen-image-modern-anime-lora", has_model_index=False,
+        base_model=["Qwen/Qwen-Image"],
+    )
+    assert named[0]["family"] == "qwen-image-edit" and named[0]["role"] == "lora"
+    # A file whose name does not say LoRA is refused as the checkpoint until its header is read.
+    src = "Qwen-Image-Lightning-8steps-V2.0-bf16.safetensors"
+    by_name = umf.match_families(
+        domain="image", files=[{"src": src}], src=src, hf_repo="lightx2v/Qwen-Image-Lightning",
+        has_model_index=False, base_model=["Qwen/Qwen-Image"],
+    )
+    assert by_name[0]["family"] == "qwen-image" and by_name[0]["wired"] is False
+    by_header = umf.match_families(
+        domain="image", files=[{"src": src}], src=src, hf_repo="lightx2v/Qwen-Image-Lightning",
+        has_model_index=False, base_model=["Qwen/Qwen-Image"], role="lora",
+    )
+    assert by_header[0]["family"] == "qwen-image-edit" and by_header[0]["wired"] is True
+
+
+def test_lora_for_a_model_without_lora_support_is_refused_by_name():
+    # Qwen-Image 2.1 and FLUX 3 Klein render here, but their graphs stack no LoRA;
+    # the Z-Image default must not claim them.
+    for src, repo, base, family in (
+        ("Qwen-Image-2.1-Natural-Exposure-LoRA-4000.safetensors", "org/Qwen-Image-2.1-Natural-Exposure-LoRA",
+         ["Qwen/Qwen-Image-2.1"], "qwen-image-21"),
+        ("flux3-klein-ink-lora.safetensors", "org/flux3-klein-ink-lora", [], "flux3-klein"),
+    ):
+        matches = umf.match_families(
+            domain="image", files=[{"src": src}], src=src, hf_repo=repo, has_model_index=False, base_model=base,
+        )
+        assert len(matches) == 1
+        assert matches[0]["family"] == family and matches[0]["wired"] is False
+        assert "LoRAs are not wired" in matches[0]["reason"]
+
+
+def test_lora_named_for_its_style_takes_its_family_from_the_card():
+    matches = umf.match_families(
+        domain="image", files=[{"src": "AWPortrait-Z.safetensors"}], src=None,
+        hf_repo="Shakker-Labs/AWPortrait-Z", has_model_index=False,
+        base_model=["Tongyi-MAI/Z-Image-Turbo"], role="lora",
+    )
+    assert matches[0]["family"] == "zimage" and matches[0]["reason"] == "base_model"
+    sdxl = umf.match_families(
+        domain="image", files=[{"src": "ink-wash-lora.safetensors"}], src=None,
+        hf_repo="org/ink-wash-lora", has_model_index=False,
+        base_model=["stabilityai/stable-diffusion-xl-base-1.0"],
+    )
+    assert sdxl[0]["family"] == "sdxl" and sdxl[0]["reason"] == "base_model"
+    unnamed = umf.match_families(
+        domain="image", files=[{"src": "ink-wash-lora.safetensors"}], src=None,
+        hf_repo="org/ink-wash-lora", has_model_index=False,
+    )
+    assert unnamed[0]["family"] == "zimage" and unnamed[0]["reason"] == "lora-default"

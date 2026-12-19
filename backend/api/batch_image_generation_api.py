@@ -1600,7 +1600,7 @@ def add_user_image_model():
     if url:
         na.require(na.hugging_face_url(), "model-lookup")
         try:
-            inspected = preview_hf_url(url, read_headers=False)
+            inspected = preview_hf_url(url, read_headers=False, role=(data.get("role") or "").strip() or None)
         except ValueError as e:
             return error_response(str(e), 400)
         except Exception as e:
