@@ -150,6 +150,45 @@ class BatchImageRequest:
     # The user LoRAs as rendered, [{"id", "strength"}] (queue_prompts_batch),
     # kept in retry_data so a Regenerate renders them at the same strength.
     adapters: List[Dict[str, Any]] = field(default_factory=list)
+    # SENT_SETTINGS as the request body named them (queue_prompts_batch), kept
+    # in retry_data: the prompts no longer carry them in that form.
+    sent_settings: Dict[str, Any] = field(default_factory=dict)
+
+
+# Request fields a batch's retry_data keeps as they were sent, when sent, so a
+# retry or a re-run from the Jobs page asks for the same without the page's
+# copy of its form.
+SENT_SETTINGS = ("negative_prompt", "seed", "subject_ids", "text_encoders", "steps_explicit", "quality_preset")
+
+
+def sent_settings(body: Dict[str, Any]) -> Dict[str, Any]:
+    """The SENT_SETTINGS a request body names."""
+    return {k: body[k] for k in SENT_SETTINGS if body.get(k) is not None}
+
+
+def default_retry_data(request: "BatchImageRequest") -> Dict[str, Any]:
+    """What a batch keeps to be made again, when its caller saved nothing of its own."""
+    first_p = request.prompts[0] if request.prompts else None
+    return {
+        "mode": "text",
+        "prompts": [p.prompt for p in (request.prompts or [])],
+        "params": {
+            "model": getattr(first_p, "model", "auto") if first_p else "auto",
+            "style": getattr(first_p, "style", "realistic") if first_p else "realistic",
+            "width": getattr(first_p, "width", 1024) if first_p else 1024,
+            "height": getattr(first_p, "height", 1024) if first_p else 1024,
+            "steps": getattr(first_p, "steps", 9) if first_p else 9,
+            "guidance": getattr(first_p, "guidance", 0.0) if first_p else 0.0,
+            "content_preset": getattr(request, "content_preset", None),
+            "auto_enhance": getattr(request, "auto_enhance", True),
+            "restore_faces": getattr(request, "restore_faces", False),
+            "remove_background": getattr(request, "remove_background", False),
+            "director_mode": getattr(request, "director_mode", False),
+            "ui_config": getattr(request, "ui_config", None),
+            "adapters": list(getattr(request, "adapters", None) or []),
+            **sent_settings(getattr(request, "sent_settings", None) or {}),
+        }
+    }
 
 
 # Batch-level kwargs the create_batch_from_* factories forward into
@@ -1824,27 +1863,7 @@ class BatchImageGenerator:
         batch_status.remove_background = request.remove_background
         batch_status.allow_model_download = request.allow_model_download
 
-        first_p = request.prompts[0] if request.prompts else None
-        prompts_list = [p.prompt for p in (request.prompts or [])]
-        batch_status.retry_data = request.retry_data or {
-            "mode": "text",
-            "prompts": prompts_list,
-            "params": {
-                "model": getattr(first_p, "model", "auto") if first_p else "auto",
-                "style": getattr(first_p, "style", "realistic") if first_p else "realistic",
-                "width": getattr(first_p, "width", 1024) if first_p else 1024,
-                "height": getattr(first_p, "height", 1024) if first_p else 1024,
-                "steps": getattr(first_p, "steps", 9) if first_p else 9,
-                "guidance": getattr(first_p, "guidance", 0.0) if first_p else 0.0,
-                "content_preset": getattr(request, "content_preset", None),
-                "auto_enhance": getattr(request, "auto_enhance", True),
-                "restore_faces": getattr(request, "restore_faces", False),
-                "remove_background": getattr(request, "remove_background", False),
-                "director_mode": getattr(request, "director_mode", False),
-                "ui_config": getattr(request, "ui_config", None),
-                "adapters": list(getattr(request, "adapters", None) or []),
-            }
-        }
+        batch_status.retry_data = request.retry_data or default_retry_data(request)
 
         # After retry_data, so a retry still says "auto" and follows the Settings
         # choice current at that time.

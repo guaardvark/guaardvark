@@ -23,6 +23,11 @@ def test_raw_request_masks_secrets_and_truncates_blobs():
         "monkey": "kept",
         "nested": {"auth": {"refresh_token": "r"}, "images": [{"data": blob}]},
         "empty_key": "",
+        "api_keys": ["k1", "k2"],
+        "Authorization": "Bearer abc",
+        "Cookie": "session=1",
+        "has_key": False,
+        "max_tokens": 512,
     }
     out = mask_and_trim(saved)
     assert out["prompt"] == "a red bicycle"
@@ -33,6 +38,10 @@ def test_raw_request_masks_secrets_and_truncates_blobs():
     assert out["keyscale"] == "C major"
     assert out["monkey"] == "kept"
     assert out["empty_key"] == ""
+    assert out["api_keys"] == MASK and out["Authorization"] == MASK and out["Cookie"] == MASK
+    # A flag is not a credential, and a token count is not either.
+    assert out["has_key"] is False
+    assert out["max_tokens"] == 512
     assert out["nested"]["images"][0]["data"] == "<5 KB omitted>"
     # The saved request itself is left as it was.
     assert saved["api_key"] == "sk-123" and saved["nested"]["images"][0]["data"] == blob
@@ -43,7 +52,8 @@ def test_raw_request_masks_secrets_and_truncates_blobs():
 @pytest.mark.parametrize("name, secret", [
     ("key", True), ("api_key", True), ("apikey", True), ("APIKey", True), ("access_token", True),
     ("secretValue", True), ("password", True), ("keyframes", False), ("monkey", False), ("keyscale", False),
-    ("max_tokens", False), ("passwords_hint", False),
+    ("max_tokens", False), ("passwords_hint", True), ("api_keys", True), ("Authorization", True),
+    ("bearer_value", True), ("Cookie", True), ("client_secrets", True), ("tokens", False),
 ])
 def test_secret_keys_are_whole_words(name, secret):
     assert is_secret_key(name) is secret
@@ -130,3 +140,40 @@ def test_every_job_kind_has_a_reader_or_a_message():
     for kind in job_settings._NO_SETTINGS:
         answer = job_settings.settings_for(kind, "anything")
         assert answer["no_settings"] == "kind" and answer["fields"] == []
+
+
+def test_batch_editor_always_offers_seed_and_negative_prompt(monkeypatch):
+    _fake_generators(monkeypatch)
+
+    video = job_settings.settings_for(JobKind.VIDEO_GEN, "VideoBatch_1")
+    fields = {f["name"]: f for f in video["fields"]}
+    # Saved as null or empty, so only the declared fields show them.
+    for name in ("seed", "negative_prompt", "guidance_scale", "lora_name"):
+        assert name in fields, name
+    assert fields["seed"]["type"] == "int" and fields["seed"]["is_set"] is False
+
+    image = job_settings.settings_for(JobKind.IMAGE_BATCH, "ImageBatch_1")
+    names = [f["name"] for f in image["fields"]]
+    assert names[:3] == ["prompts", "negative_prompt", "seed"]
+
+
+def test_image_retry_data_keeps_sent_settings():
+    from backend.services.batch_image_generator import BatchImageRequest, BatchPrompt, default_retry_data, sent_settings
+
+    body = {
+        "prompts": ["a lemon on slate"], "negative_prompt": "blurry", "seed": 7, "subject_ids": [3],
+        "text_encoders": ["t5-big"], "steps_explicit": True, "quality_preset": "high", "model": "moss-image",
+        "guidance": None,
+    }
+    sent = sent_settings(body)
+    assert sent == {"negative_prompt": "blurry", "seed": 7, "subject_ids": [3], "text_encoders": ["t5-big"],
+                    "steps_explicit": True, "quality_preset": "high"}
+    request = BatchImageRequest(batch_id="b", prompts=[BatchPrompt(id="p1", prompt="a lemon on slate")],
+                                output_dir="/out", sent_settings=sent)
+    params = default_retry_data(request)["params"]
+    for key, value in sent.items():
+        assert params[key] == value, key
+    # A request that sent none of them records none.
+    bare = default_retry_data(BatchImageRequest(batch_id="b", prompts=[], output_dir="/out"))["params"]
+    assert not set(bare) & set(sent)
+    assert sent_settings({"prompts": ["x"], "seed": None}) == {}

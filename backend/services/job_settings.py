@@ -191,11 +191,19 @@ def video_batch_request(saved: Optional[dict]) -> Optional[tuple[str, dict]]:
     return None
 
 
-# The fields a re-run batch always shows, set or not.
+def _spec(name: str, type_: str, default: Any = None, required: bool = False) -> dict:
+    return {"name": name, "type": type_, "required": required, "default": default, "description": ""}
+
+
+# The fields a re-run batch always shows, set or not, so a setting the batch
+# left empty can be given on the re-run.
+_PROMPTS = _spec("prompts", "list", [], required=True)
+_SHARED = [_spec("negative_prompt", "text", ""), _spec("seed", "int")]
+_VIDEO_EXTRA = [_spec("guidance_scale", "float"), _spec("lora_name", "string")]
 _BATCH_FIELDS = {
-    "text": [{"name": "prompts", "type": "list", "required": True, "default": [], "description": ""}],
-    "image": [{"name": "prompt", "type": "text", "required": False, "default": "", "description": ""}],
-    "prompts": [{"name": "prompts", "type": "list", "required": True, "default": [], "description": ""}],
+    "text": [_PROMPTS, *_SHARED, *_VIDEO_EXTRA],
+    "image": [_spec("prompt", "text", ""), *_SHARED, *_VIDEO_EXTRA],
+    "prompts": [_PROMPTS, *_SHARED],
 }
 
 

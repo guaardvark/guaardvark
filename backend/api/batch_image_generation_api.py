@@ -45,6 +45,7 @@ try:
         start_batch_from_prompts,
         get_batch_status,
         cancel_batch,
+        sent_settings,
         SEED_SPACE,
     )
     from backend.utils.response_utils import success_response, error_response
@@ -2323,7 +2324,7 @@ def queue_prompts_batch(data: dict) -> dict:
         logger.debug("Auto sampling not checked against the page's model: %s", e)
 
     _refuse_uninstalled_model(validated_prompts[0], params)
-    batch_id = start_batch_from_prompts(validated_prompts, **params)
+    batch_id = start_batch_from_prompts(validated_prompts, **params, sent_settings=sent_settings(data))
 
     response_data = {
         "batch_id": batch_id,
