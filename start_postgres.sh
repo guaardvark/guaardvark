@@ -226,9 +226,38 @@ install_pgvector_homebrew() {
   return 1
 }
 
+# Fedora calls it pgvector for its default PostgreSQL major and
+# postgresql<major>-pgvector for the others (postgresql16-pgvector).
+install_pgvector_dnf() {
+  local major
+  major=$(running_pg_major "${APP_PASS:-}")
+  [ -n "$major" ] || major=$(postgres --version 2>/dev/null | sed -nE 's/.* ([0-9]+)[.0-9a-z]*$/\1/p')
+  if [ -z "$major" ]; then
+    vader_warn "Could not determine the PostgreSQL major version."
+    return 1
+  fi
+  vader_info "Installing pgvector for PostgreSQL ${major}..."
+  if gv_sys_install "postgresql-${major}-pgvector" >/dev/null 2>&1; then
+    vader_success "pgvector installed."
+    return 0
+  fi
+  if dnf -q repoquery --requires pgvector 2>/dev/null | grep -q "^postgresql${major}-server" \
+     && gv_dnf_install pgvector >/dev/null 2>&1; then
+    vader_success "pgvector installed."
+    return 0
+  fi
+  vader_warn "No pgvector package for PostgreSQL ${major} in your dnf repositories."
+  vader_info "Install it (sudo dnf install pgvector, or postgresql${major}-pgvector), then re-run."
+  return 1
+}
+
 install_pgvector_package() {
   if [ "$(uname -s)" = "Darwin" ]; then
     install_pgvector_homebrew
+    return $?
+  fi
+  if [ "$(gv_pkg_manager)" = dnf ]; then
+    install_pgvector_dnf
     return $?
   fi
   # The running server's major, not the newest one installed on the box: a
@@ -315,6 +344,58 @@ pg_host_is_local() {
 pg_local_cluster() {
   command_exists pg_lsclusters || return 0
   pg_lsclusters --no-header 2>/dev/null | awk -v p="$PG_PORT" '$3 == p { print $1, $2, $7; exit }'
+}
+
+# Fedora's postgresql-server keeps its cluster in the unit's PGDATA
+# (/var/lib/pgsql/data by default) and does not create it on install.
+# Prints that directory; fails where postgresql-setup is absent (Debian, Ubuntu).
+pg_rpm_datadir() {
+  command_exists postgresql-setup || return 1
+  local d
+  d=$(systemctl show -p Environment --value postgresql.service 2>/dev/null | tr ' ' '\n' | sed -n 's/^PGDATA=//p' | head -1)
+  echo "${d:-/var/lib/pgsql/data}"
+}
+
+pg_rpm_initdb() {
+  local data
+  data=$(pg_rpm_datadir) || return 0
+  sudo sh -c 'test -f "$1/PG_VERSION"' _ "$data" 2>/dev/null && return 0
+  vader_info "Creating the PostgreSQL cluster in ${data} (first run)..."
+  if is_systemd_running && command_exists systemctl; then
+    sudo postgresql-setup --initdb >/dev/null 2>&1
+  else
+    sudo -u postgres initdb -D "$data" --auth-local=peer --auth-host=scram-sha-256 >/dev/null 2>&1
+  fi || {
+    vader_error "Could not create the PostgreSQL cluster in ${data}."
+    vader_info "Run: sudo postgresql-setup --initdb"
+    return 1
+  }
+  vader_success "PostgreSQL cluster created in ${data}."
+}
+
+# Fedora's initdb leaves TCP logins from localhost at "ident", which refuses the
+# app role's password (Debian and Ubuntu default to scram-sha-256). Only lines
+# for this role and database are added, ahead of the existing rules; a copy of
+# the original is kept next to it.
+ensure_pg_password_auth() {
+  local hba marker tmp
+  pg_rpm_datadir >/dev/null || return 0
+  pg_host_is_local || return 0
+  hba=$(sudo -u postgres psql -tAc "SHOW hba_file;" 2>/dev/null | head -1)
+  [ -n "$hba" ] || return 0
+  marker="# Guaardvark: role ${PG_USER} signs in to ${PG_DB} with its password"
+  sudo cat "$hba" 2>/dev/null | grep -qF "$marker" && return 0
+  sudo cat "$hba" 2>/dev/null | grep -qE '^[[:space:]]*host[[:space:]].*[[:space:]]ident([[:space:]]|$)' || return 0
+  tmp=$(mktemp 2>/dev/null) || return 1
+  sudo cat "$hba" | awk -v ins="${marker}\nhost    ${PG_DB}    ${PG_USER}    127.0.0.1/32    scram-sha-256\nhost    ${PG_DB}    ${PG_USER}    ::1/128         scram-sha-256" \
+    '!done && $0 !~ /^[[:space:]]*(#|$)/ { print ins; done = 1 } { print } END { if (!done) print ins }' > "$tmp"
+  if sudo cp -p "$hba" "${hba}.before-guaardvark" && sudo tee "$hba" < "$tmp" >/dev/null \
+     && sudo -u postgres psql -tAc "SELECT pg_reload_conf();" >/dev/null 2>&1; then
+    vader_success "Password sign-in enabled for '${PG_USER}' on localhost (${hba})."
+  else
+    vader_warn "Could not update ${hba}; '${PG_USER}' may be refused over TCP (ident auth)."
+  fi
+  rm -f "$tmp"
 }
 
 pg_wait_ready() {  # $1 = seconds
@@ -494,7 +575,20 @@ fi
 
 # ─── Step 1: Ensure psql is installed ─────────────────────────────────────────
 
-if ! command_exists psql; then
+if ! command_exists psql && [ "$(gv_pkg_manager)" = rpm-ostree ]; then
+  gv_sys_install postgresql postgresql-contrib
+  exit 1
+elif ! command_exists psql && [ "$(gv_pkg_manager)" = dnf ]; then
+  may_download "PostgreSQL" || exit 1
+  vader_info "Installing PostgreSQL..."
+  # shellcheck disable=SC2046  # openssl only when missing (minimal images)
+  if gv_sys_install postgresql postgresql-contrib $(command_exists openssl || echo openssl) >/dev/null 2>&1; then
+    vader_success "PostgreSQL installed."
+  else
+    vader_error "Failed to install PostgreSQL. Install manually: $(gv_pkg_hint postgresql postgresql-contrib)"
+    exit 1
+  fi
+elif ! command_exists psql; then
   may_download "PostgreSQL" || exit 1
   vader_info "Installing PostgreSQL..."
   sudo apt-get update -qq >/dev/null 2>&1
@@ -518,6 +612,7 @@ elif ! pg_host_is_local; then
   exit 1
 else
   read -r PG_CLUSTER_VER PG_CLUSTER_NAME PG_CLUSTER_LOG <<< "$(pg_local_cluster)"
+  pg_rpm_initdb || exit 1
   PG_START_WHAT="PostgreSQL"
   PG_STATUS_HINT="sudo systemctl status postgresql"
   if [ -n "$PG_CLUSTER_VER" ] && is_systemd_running && command_exists systemctl; then
@@ -536,6 +631,15 @@ else
     PG_STATUS_HINT="pg_lsclusters"
     vader_info "Starting ${PG_START_WHAT} via pg_ctlcluster (no systemd detected)..."
     sudo pg_ctlcluster "$PG_CLUSTER_VER" "$PG_CLUSTER_NAME" start >/dev/null 2>&1; PG_START_RC=$?
+  elif PG_RPM_DATA=$(pg_rpm_datadir) && command_exists pg_ctl; then
+    # No systemd on Fedora: toolbox, distrobox, containers.
+    PG_START_WHAT="PostgreSQL (${PG_RPM_DATA})"
+    PG_STATUS_HINT="sudo -u postgres pg_ctl -D ${PG_RPM_DATA} status"
+    PG_CLUSTER_LOG="$(dirname "$PG_RPM_DATA")/pg_ctl.log"
+    vader_info "Starting ${PG_START_WHAT} via pg_ctl (no systemd detected)..."
+    # Its socket directory normally comes from systemd-tmpfiles.
+    sudo install -d -o postgres -g postgres -m 0755 /run/postgresql >/dev/null 2>&1
+    sudo -u postgres pg_ctl -D "$PG_RPM_DATA" -l "$PG_CLUSTER_LOG" start >/dev/null 2>&1; PG_START_RC=$?
   else
     vader_error "PostgreSQL is not running on ${PG_HOST}:${PG_PORT}, and there is no systemd or Debian cluster on that port to start."
     vader_info "Start PostgreSQL yourself and re-run, or start with --skip-postgres."
@@ -623,6 +727,7 @@ else
   fi
 fi
 
+ensure_pg_password_auth
 ensure_vector_extension "$PG_PASS" || true
 
 # ─── Step 7: Write DATABASE_URL to .env ───────────────────────────────────────

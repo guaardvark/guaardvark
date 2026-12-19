@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# scripts/platform/linux.sh — Linux platform backend (x86_64, aarch64/Pi, WSL).
+# scripts/platform/linux.sh — Linux platform backend (x86_64, aarch64/Pi, WSL;
+# apt on Debian/Ubuntu, dnf on Fedora and derivatives via scripts/lib/pkg_install.sh).
 #
 # Sourced by start.sh after detect_platform(). Implements the platform interface:
 #   platform_install_system_deps   platform_ensure_python   ensure_node_npm
@@ -67,9 +68,18 @@ _linux_ensure_python_headers() {
             vader_success "Python ${pyver} dev headers installed (native wheels like evdev can build now)"
             return 0
         fi
+    elif [ "$(gv_pkg_manager)" = dnf ] && _linux_sudo_available; then
+        vader_info "Python dev headers missing (Python.h) — installing python${pyver}-devel via dnf..."
+        mkdir -p "$(dirname "$log")" 2>/dev/null
+        gv_sys_install "python${pyver}-dev" "python${pyver}-venv" >> "$log" 2>&1 || true
+        tried=" dnf's output: $log"
+        if _linux_python_headers_ok "$py"; then
+            vader_success "Python ${pyver} dev headers installed (native wheels like evdev can build now)"
+            return 0
+        fi
     fi
     vader_warn "Python dev headers still missing for $py — pip will fail building native wheels (evdev: 'Python.h: No such file or directory').$tried"
-    vader_info "Fix manually: sudo apt-get install -y python${pyver}-dev python${pyver}-venv"
+    vader_info "Fix manually: $(gv_pkg_hint "python${pyver}-dev" "python${pyver}-venv")"
     return 1
 }
 
@@ -154,11 +164,31 @@ _linux_apt_install_python312() {
     return 1
 }
 
+# Fedora ships python3.12 (with venv) beside its newer default python3; headers are python3.12-devel.
+_linux_dnf_install_python312() {
+    [ "$(gv_pkg_manager)" = dnf ] || return 1
+    _linux_sudo_available || return 1
+    _linux_may_download "Python 3.12" || return 1
+    vader_info "Installing Python 3.12 via dnf..."
+    if gv_sys_install python3.12-dev python3.12-venv >>"${SETUP_LOG:-/dev/null}" 2>&1 \
+       && _linux_python312_usable python3.12 && _linux_python_headers_ok python3.12; then
+        _linux_set_python_cmd python3.12
+        vader_success "Python 3.12 installed via dnf"
+        return 0
+    fi
+    return 1
+}
+
 platform_install_system_deps() {
     _linux_may_download "system packages (PostgreSQL, Redis, FFmpeg, Node.js, build tools)" || return 1
-    vader_info "Installing system deps via apt (postgresql, redis, ffmpeg, node, build tools, zstd)..."
     local log="${SETUP_LOG:-${SCRIPT_DIR:-.}/logs/setup.log}"
     declare -F _vader_sudo_v >/dev/null 2>&1 && { _vader_sudo_v || true; }
+    if [ "$(gv_pkg_manager)" = dnf ]; then
+        vader_info "Installing system deps via dnf (postgresql, valkey, ffmpeg-free, node, build tools, zstd)..."
+        gv_sys_install postgresql postgresql-contrib redis-server ffmpeg nodejs npm cmake build-essential zstd python3.12-dev python3.12-venv >>"$log" 2>&1
+        return $?
+    fi
+    vader_info "Installing system deps via apt (postgresql, redis, ffmpeg, node, build tools, zstd)..."
     if declare -F _vader_run >/dev/null 2>&1; then
         _vader_run "$log" -- sudo apt-get install -y postgresql postgresql-contrib redis-server ffmpeg nodejs npm cmake build-essential zstd python3.12-dev python3.12-venv || return 1
     else
@@ -213,6 +243,12 @@ platform_ensure_python() {
         fi
     fi
 
+    # Fedora and derivatives: python3.12 from the distribution's own repositories.
+    if _linux_dnf_install_python312; then
+        _linux_persist_python_cmd
+        return 0
+    fi
+
     # No sudo, or apt has no python3.12: uv's own build, kept in the user's home
     if _linux_ensure_python_via_uv; then
         _linux_persist_python_cmd
@@ -220,7 +256,7 @@ platform_ensure_python() {
     fi
 
     vader_error "Could not install Python 3.12 automatically."
-    vader_info "Try: sudo apt-get install -y python3.12 python3.12-venv python3.12-dev"
+    vader_info "Try: $(gv_pkg_hint python3.12 python3.12-venv python3.12-dev)"
     vader_info "Or:  curl -LsSf https://astral.sh/uv/install.sh | sh && uv python install 3.12"
     vader_info "Then: PYTHON_CMD=\$(uv python find 3.12) ./start.sh"
     return 1
@@ -232,12 +268,12 @@ _linux_node_runtime_libs() {
     local node_bin="$1"
     [ -x "$node_bin" ] || return 0
     "$node_bin" --version 2>&1 | grep -q 'libatomic\.so\.1' || return 0
-    vader_info "Node.js needs the libatomic1 system package; installing it via apt..."
-    if declare -F gv_apt_install >/dev/null 2>&1 \
-       && gv_apt_install libatomic1 >>"${SETUP_LOG:-/dev/null}" 2>&1; then
+    vader_info "Node.js needs the $(gv_pkg_names libatomic1) system package; installing it via $(gv_pkg_manager | grep . || echo apt)..."
+    if declare -F gv_sys_install >/dev/null 2>&1 \
+       && gv_sys_install libatomic1 >>"${SETUP_LOG:-/dev/null}" 2>&1; then
         return 0
     fi
-    vader_error "Node.js cannot start without libatomic1. Install it (sudo apt-get install -y libatomic1) and re-run."
+    vader_error "Node.js cannot start without $(gv_pkg_names libatomic1). Install it ($(gv_pkg_hint libatomic1)) and re-run."
     return 1
 }
 
@@ -323,6 +359,22 @@ ensure_node_npm() {
         fi
         vader_error "Could not install Node.js to ~/.local/node. Upgrade Node.js to $GUAARDVARK_NODE_FLOOR_TEXT and re-run."
         return 1
+    fi
+
+    # Fedora's nodejs is current; an older release falls back to ~/.local/node.
+    if [ "$(gv_pkg_manager)" = dnf ] && _linux_sudo_available; then
+        _linux_may_download "Node.js and npm" || return 1
+        vader_info "Installing Node.js and npm via dnf..."
+        if gv_sys_install nodejs npm >>"${SETUP_LOG:-/dev/null}" 2>&1 \
+           && command -v npm >/dev/null 2>&1 && node_version_supported; then
+            NPM_CMD=npm
+            export NPM_CMD
+            vader_success "Node.js $(node --version) and npm ready"
+            return 0
+        fi
+        vader_warn "dnf did not provide Node.js $GUAARDVARK_NODE_FLOOR_TEXT."
+        _linux_ensure_node_via_binary || return 1
+        return 0
     fi
 
     if ! command -v apt-get >/dev/null 2>&1 || ! _linux_sudo_available; then

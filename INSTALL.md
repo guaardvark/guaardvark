@@ -2,7 +2,7 @@
 
 ## Install (Linux)
 
-**One-liner** (a fresh Ubuntu desktop has no `curl` or `git`: `sudo apt install -y curl git` first):
+**One-liner** (a fresh Ubuntu desktop has no `curl` or `git`: `sudo apt install -y curl git` first; on Fedora, `sudo dnf install -y git`):
 
 ```bash
 curl -fsSL https://guaardvark.com/install.sh | bash
@@ -32,6 +32,8 @@ chmod +x start.sh start-docker.sh
 ```
 
 The startup script handles everything: Python 3.12 (auto-installed if needed), dependencies, database, frontend build, and all services.
+
+**Fedora and its derivatives (Nobara, and Bazzite inside a toolbox):** `./start.sh` installs with `dnf` what it installs with `apt` on Ubuntu: Valkey as the Redis service (with `valkey-compat-redis` for the `redis-cli` command), PostgreSQL with pgvector (it creates the cluster with `postgresql-setup --initdb` and lets the app's own role sign in with its password on localhost), Fedora's `ffmpeg-free`, Node.js, Python 3.12 and the build tools. A full FFmpeg from RPM Fusion is used instead when it is already installed. Image-based systems such as Bazzite and Silverblue cannot install packages with `dnf`; run Guaardvark inside a Fedora toolbox or distrobox there, or layer the packages with `rpm-ostree install`.
 
 **Ubuntu 26.04 and other distros with Python 3.13+:** Your system `python3` may be 3.14 — that is fine. `./start.sh` installs Python 3.12 automatically with [uv](https://github.com/astral-sh/uv), inside your home folder, without adding a package source to your system.
 
@@ -270,7 +272,7 @@ The optional web terminal (`scripts/terminal_server.sh start`, ttyd on port 7682
 - Health diagnostics: `./start.sh --test`
 - Wrong Python venv (e.g. after upgrade): `rm -rf backend/venv && ./start.sh`
 - Check logs in `logs/`
-- **`extension "vector" is not available`** when indexing: PostgreSQL is installed but pgvector is not. `./start.sh` installs it and enables the extension (needs sudo once); to do it by hand, `sudo apt-get install -y postgresql-<major>-pgvector` then `sudo -u postgres psql -d guaardvark -c "CREATE EXTENSION IF NOT EXISTS vector;"`. If apt cannot find the package on your release, add the [PostgreSQL apt repository](https://www.postgresql.org/download/linux/ubuntu/) first.
+- **`extension "vector" is not available`** when indexing: PostgreSQL is installed but pgvector is not. `./start.sh` installs it and enables the extension (needs sudo once); to do it by hand, `sudo apt-get install -y postgresql-<major>-pgvector` (Fedora: `sudo dnf install -y pgvector`) then `sudo -u postgres psql -d guaardvark -c "CREATE EXTENSION IF NOT EXISTS vector;"`. If apt cannot find the package on your release, add the [PostgreSQL apt repository](https://www.postgresql.org/download/linux/ubuntu/) first.
 - **You run Ollama yourself and do not want the scripts touching it**: `./start.sh --external-ollama` (persists `GUAARDVARK_OLLAMA_EXTERNAL=1` in `.env`). `start.sh` then only checks that `127.0.0.1:11434` answers, and `stop.sh` leaves it alone. Without that flag, `stop.sh` stops only the Ollama `start.sh` itself launched; `./stop.sh --keep-ollama` (or `GUAARDVARK_OLLAMA_KEEP_RUNNING=1`) keeps even that one, and `./stop.sh --all` restores the full sweep (your own `ollama serve`, the systemd service, a dead port holder). Both switches are also in Settings → Product Profile → Ollama.
 - **Ollama says a model is missing that `ollama list` shows** (WSL2 especially): a hand-started `ollama serve` runs as your user and reads `~/.ollama/models`, while the systemd service runs as `ollama` and reads `/usr/share/ollama/.ollama/models`. Stop the hand-started one and use the service: `sudo systemctl restart ollama`.
 - **`start.sh` says it is "not re-provisioning" PostgreSQL**: your `DATABASE_URL` names a role or database other than the stock `guaardvark`, and the connection failed. The script never resets a role it did not create. Fix the password in `.env`, create the role and database yourself, or run `./start.sh --skip-postgres` for an externally managed database.
