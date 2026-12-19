@@ -37,9 +37,9 @@
   },
   "header": {
     "title": "Czat",
+    "messageCount_one": "{{count}} wiadomość",
     "messageCount_few": "{{count}} wiadomości",
     "messageCount_many": "{{count}} wiadomości",
-    "messageCount_one": "{{count}} wiadomość",
     "beginLesson": "Rozpocznij lekcję — kciuki w górę zostaną zestawione w podsumowanie lekcji",
     "endLesson": "Zakończ lekcję — wydobądź kluczowe wnioski do edytowalnego podsumowania",
     "allChats": "Wszystkie czaty",
@@ -50,7 +50,9 @@
     "modelUnknown": "N/D",
     "model": "Model: {{model}}",
     "modelError": "Błąd",
-    "modelDefault": "Domyślny"
+    "modelDefault": "Domyślny",
+    "contextUse": "· {{used}} z {{window}} kontekstu",
+    "contextUseTip": "Ostatni prompt w tym czacie wykorzystał {{used}} tokenów z {{window}}-tokenowego okna modelu. Starsze wiadomości są podsumowywane, dzięki czemu rozmowa może trwać dalej."
   },
   "status": {
     "modelWarmingUp": "Model jest ładowany do pamięci GPU... Czat będzie gotowy za chwilę.",

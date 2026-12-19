@@ -206,7 +206,7 @@
   "missingCard": "Carte manquante : {{id}}",
   "resetConfirm": {
     "title": "Réinitialiser la mise en page du tableau de bord ?",
-    "description": "Chaque carte revient à sa position et taille par défaut, les couleurs sont réinitialisées et les cartes masquées sont affichées à nouveau.",
+    "description": "Chaque carte revient à son emplacement et sa taille par défaut, les couleurs des cartes sont effacées et les cartes masquées sont à nouveau affichées.",
     "keeps": "ce que les cartes affichent (projets, tâches, chats, fichiers)",
     "confirm": "Réinitialiser la mise en page"
   },

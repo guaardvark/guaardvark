@@ -117,7 +117,10 @@
     "columnDate": "日期",
     "columnSize": "大小",
     "codeRepository": "代码仓库",
-    "itemCount_other": "{{count}} 个项目"
+    "itemCount_other": "{{count}} 个项目",
+    "search": "搜索此文件夹及其子文件夹",
+    "clearSearch": "清除搜索",
+    "noMatches": "此文件夹及其子文件夹中没有匹配 \"{{query}}\" 的文件。"
   },
   "mediaView": {
     "selectFile": "选择文件",

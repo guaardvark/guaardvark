@@ -1,6 +1,8 @@
 {
   "systemMetrics": "系统指标",
   "agentScreen": "智能体界面",
+  "search": "搜索",
+  "searchTooltip": "搜索页面、设置、文件等 (Ctrl+K)",
   "workspace": "工作区",
   "thisPageHasItsOwnChat": "此页面拥有独立对话框",
   "workspaceTools": "工作区工具",
@@ -54,7 +56,8 @@
     "system-metrics": "系统指标",
     "agent-screen": "智能体界面",
     "voice-mic": "语音",
-    "floating-chat": "悬浮聊天"
+    "floating-chat": "悬浮聊天",
+    "global-search": "搜索"
   },
   "groups": {
     "Main": "主菜单",

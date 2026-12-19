@@ -300,7 +300,16 @@
     "adjust": "Bearbeiten und erneut ausführen",
     "openPage": "Seite öffnen",
     "loadFailed": "Die Einstellungen konnten nicht gelesen werden: {{error}}",
-    "none": "Dieser Job hat keine Einstellungen gespeichert."
+    "none": "Dieser Job hat keine Einstellungen gespeichert.",
+    "adjustOnPage": "Öffnen der ausgefüllten Seite",
+    "runAgain": "Erneut ausführen",
+    "noneForKind": "Diese Art von Aufgabe behält die Einstellungen, mit denen sie gestartet wurde, nicht bei.",
+    "exactRequest": "Exakte Anfrage",
+    "exactRequestHelp": "Alles, was dieser Aufgabe gesendet wurde, so wie es gespeichert wurde. Passwörter und Schlüssel sind verborgen, und sehr lange Texte wie eingefügte Bilder werden weggelassen.",
+    "exactRequestFailed": "Die Anfrage konnte nicht gelesen werden: {{error}}",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "copyUnavailable": "Kopieren ist hier nicht verfügbar; wähle stattdessen den Text aus."
   },
   "row": {
     "stop": "Stopp",

@@ -30,7 +30,7 @@
     "off": "Ordine lavori disattivato: ogni coda mantiene il proprio ordine",
     "label": "Ordine lavori",
     "help": "Spento: ogni coda esegue i suoi Lavori in ordine di arrivo, come sempre. Acceso: i Lavori in attesa per la GPU seguono l'ordine di classe: chat e Voce prima, poi i render e i batch che hai avviato, infine il Lavoro in background (indicizzazione, Ricerca Automatica, Auto-miglioramento, attività pianificate). Il Lavoro in background si mette in pausa mentre chatti e sale di priorità più a lungo attende; l'esecuzione notturna della Ricerca Automatica attende una macchina inattiva; un Lavoro in corso non viene mai interrotto; un render che scaricherebbe il modello di un agente Swarm attende l'agente a meno che tu non prema Esegui ora. La pagina Attività mostra la coda e ti permette di spostare gli elementi su o giù. Altre parti dell'app elaborano la modifica entro 30 secondi.",
-    "chip": "Priorità al Lavoro interattivo",
+    "chip": "Dai priorità al Lavoro interattivo",
     "chipTooltip": "Ordina i Lavori in attesa per classe: interattivo, poi i tuoi, poi in background"
   },
   "commercialSafe": {
@@ -67,6 +67,26 @@
       "forgotten": "Dimenticata: il server ha cancellato i conteggi di questa installazione",
       "nothing_to_forget": "Questa installazione non è mai stata contata"
     }
+  },
+  "outsideAgents": {
+    "label": "Agenti esterni",
+    "help": "Gli agenti di Codice che colleghi tramite MCP (Claude Code, Codex, Cursor e altri) ottengono gli strumenti quotidiani: immagini, video, musica, i tuoi documenti, Cerca. Questi tre vanno oltre, quindi ognuno è spento finché non lo attivi.",
+    "chat": {
+      "chip": "Chatta con Guaardvark",
+      "tooltip": "Attivo: un agente connesso può parlare con la chat di Guaardvark, che risponde usando i tuoi documenti, la memoria e gli strumenti. Ogni conversazione viene salvata nella tua cronologia chat. Gli strumenti che richiedono la tua approvazione vengono rifiutati."
+    },
+    "self_improvement": {
+      "chip": "Avvia correzioni di Auto-miglioramento",
+      "tooltip": "Attivo: un agente connesso può chiedere al motore di Auto-miglioramento di indagare e correggere qualcosa nel Codice di Guaardvark. La correzione viene messa in attesa per la tua revisione, proprio come una che richiedi tu stesso."
+    },
+    "agent_tasks": {
+      "chip": "Esegui compiti della Schermata Agente",
+      "tooltip": "Attivo: un agente connesso può assegnare un compito alla Schermata Agente da eseguire con il mouse e la tastiera sul display dell'agente."
+    },
+    "reconnect": "Un agente già connesso vedrà la modifica la prossima volta che si connette.",
+    "notSaved": "L'impostazione degli agenti esterni non è stata salvata",
+    "savedOn": "Attivato. Gli Agenti lo vedranno la prossima volta che si connettono.",
+    "savedOff": "Disattivato. Gli Agenti lo perderanno la prossima volta che si connettono."
   },
   "tips": {
     "label": "Suggerimenti",
@@ -149,11 +169,27 @@
     "loadIndexFailed": "Caricamento profili indice fallito",
     "updateFailed": "Aggiornamento fallito",
     "updateProfilesFailed": "Aggiornamento profili fallito",
-    "activated": "\"{{name}}\" è attivo: verrà costruito alla prossima esecuzione dell'indicizzazione e usato per le query.",
-    "deactivated": "\"{{name}}\" è inattivo: conservato su disco, non interrogato.",
+    "activated": "\"{{name}}\" è attivo e viene costruito da ogni documento indicizzato; il piè di pagina mostra la costruzione.",
+    "deactivated": "\"{{name}}\" è spento: non viene più aggiornato o letto. Riattivandolo verrà ricostruito.",
     "settingsSummary": "top_k {{topK}} · finestra {{window}} · rerank {{rerank}}.",
     "rerankOn": "on",
-    "rerankOff": "off"
+    "rerankOff": "off",
+    "off": "spento",
+    "building": "costruzione {{done}} / {{total}}",
+    "buildingPaused": "in attesa a {{done}} / {{total}}",
+    "buildFailed": "errore di costruzione",
+    "reader": {
+      "chat": "chat",
+      "mcp": "Clienti MCP"
+    },
+    "baseNote": "Sempre attivo, mantenuto dall'indicizzazione stessa. Leggibile ora da {{readers}} e da tutto ciò che non nomina altri profili.",
+    "baseNoteAll": "Sempre attivo, mantenuto dall'indicizzazione stessa. Leggibile da tutto ciò che non nomina altri profili.",
+    "offNote": "Spento: nulla lo costruisce o lo legge. Riattivandolo costruirà il proprio indice da ogni documento indicizzato, e {{readers}} lo leggeranno una volta terminato.",
+    "buildingNote": "In fase di costruzione da ogni documento indicizzato. {{readers}} leggono il profilo predefinito finché non sarà completato.",
+    "buildingPausedNote": "La sua costruzione è in attesa mentre l'indicizzazione è in pausa. {{readers}} leggono il profilo predefinito finché non sarà completato.",
+    "failedNote": "La costruzione si è interrotta: {{error}} Spegnilo e riaccendilo per ricostruirlo.",
+    "builtNote": "Costruito e aggiornato: {{readers}} lo leggono.",
+    "waitingGpuNote": "La sua costruzione attende finché la GPU è in carenza di memoria (un modello di chat o un rendering lo sta usando) e prosegue da sola. {{readers}} leggono il profilo predefinito finché non è terminato."
   },
   "indexProfileEdit": {
     "saved": "Profilo \"{{name}}\" salvato. Si applica alla prossima query; nessuna ricostruzione necessaria.",
@@ -174,7 +210,7 @@
     "vectorWidth": "Larghezza del vettore",
     "notBuiltYet": "non ancora costruito",
     "chunking": "Chunking",
-    "chunkChars": "{{chars}} caratteri",
+    "chunkChars": "circa {{chars}} caratteri per passaggio",
     "cancel": "Annulla",
     "save": "Salva"
   },
@@ -370,7 +406,7 @@
     "restart": "Riavvia",
     "stopTooltip": "Arresta Xvfb, x11vnc e il window manager. Rifiutato se un compito dell'agente o un Addestramento stanno usando la visualizzazione.",
     "stop": "Arresta",
-    "startTooltip": "Avvia Xvfb, x11vnc, openbox e tint2 su :99. Può richiedere fino a un minuto.",
+    "startTooltip": "Avvia Xvfb, x11vnc e il desktop XFCE su :99. Può richiedere fino a un minuto.",
     "start": "Avvia visualizzazione",
     "recheck": "Ricontrolla",
     "hideComponents": "Nascondi componenti",
@@ -379,7 +415,13 @@
     "copyCommand": "Copia comando",
     "copy": "Copia",
     "pipAutomatic_one": "Il pacchetto Python ({{packages}}) verrà installato automaticamente — non è necessario sudo per questa parte.",
-    "pipAutomatic_other": "I pacchetti Python ({{packages}}) verranno installati automaticamente — non è necessario sudo per questa parte."
+    "pipAutomatic_other": "I pacchetti Python ({{packages}}) verranno installati automaticamente — non è necessario sudo per questa parte.",
+    "signinsChip": "Copia i miei accessi del browser",
+    "signinsNote": "prossimo avvio display",
+    "signinsTooltip": "Copia i cookie, i login salvati e l'archiviazione degli accessi ai siti dal tuo Firefox o Chrome nel browser dell'agente ogni volta che il display dell'agente si avvia. Cronologia, segnalibri, schede aperte, voci dei moduli, preferenze e add-on non vengono copiati.",
+    "signinsOffHint": "Il browser dell'agente si avvia senza accesso e rimane separato dal tuo. Attiva questa opzione per consentirgli di usare i siti in cui sei già loggato.",
+    "signinsOnHint": "Il browser dell'agente è loggato come te sui siti in cui è loggato il tuo browser. Vengono copiati solo i dati di accesso, mai la tua cronologia o i segnalibri.",
+    "signinsFailed": "Impossibile modificare l'impostazione di copia degli accessi."
   },
   "updates": {
     "title": "Aggiornamenti",

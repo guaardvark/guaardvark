@@ -33,6 +33,11 @@
     "editToUse": "(bearbeiten und speichern, um als Drehbuch zu verwenden)",
     "treatmentPlaceholder": "Füge die vollständige Erzählung/Ausarbeitung ein oder bearbeite sie, der der Director für dieses Video folgen soll...",
     "noTreatment": "(keine Ausarbeitung – Prompts wurden nur basierend auf dem Stil generiert)",
+    "continuity": "Kontinuität: wer und wo, fest für das gesamte Video",
+    "continuitySubject": "Subjekt {{id}}:",
+    "continuityWearing": "trägt {{wardrobe}}",
+    "continuityPlace": "Ort {{id}}:",
+    "continuityHint": "Der Regisseur fügt diese Wörter jedem Schnitt hinzu, der sie zeigt, damit die Standbilder übereinstimmen. Die Kontinuitätsprüfung hat {{reviewed}} von {{batches}} Gruppen von Schnitten geprüft. Frage nach einem neuen Plan, um sie zu ändern.",
     "reviewedStoryboards": "Überprüfte Storyboards / Thumbnails (klicke bei Bedarf auf Regen pro Schnitt)",
     "arcUpdated": "Arc aktualisiert; Regen pro Schnitt wendet neue Prompts an",
     "sbAlt": "SB {{index}}",
@@ -40,7 +45,7 @@
     "regen": "Regen",
     "directorTreatment": "DAS REGIEKONZEPT (geschrieben aus deiner Geschichte)",
     "visualTreatment": "VISUELLES KONZEPT (Story-Arc im Stil eines Drehbuchautors)",
-    "arcTitle": "Das Lied von links nach rechts: ein Segment pro Schnitt, so breit wie der Schnitt lang ist, gefärbt durch Energie (kühles Blau = ruhig, warmes Rot = laut). Entspricht der Songanalyse, die der Regisseur verwendet.",
+    "arcTitle": "Der Song von links nach rechts: ein Segment pro Schnitt, so breit wie der Schnitt lang ist, farblich nach Energie (kühles Blau = ruhig, warmes Rot = laut). Entspricht der Songanalyse des Regisseurs.",
     "segmentTitle": "Schnitt {{index}}: {{start}}–{{end}}s, {{section}}, Energie {{energy}}",
     "energy": "Energie {{energy}}",
     "seed": "Seed",
@@ -80,7 +85,14 @@
     "sings": "Singt",
     "singsTooltip": "Klicke, um diesen Schnitt als Gesangsszene oder als einfache Szene festzulegen",
     "singsCoverage": "Die Stimme ist in {{pct}} % dieses Schnitts zu hören. Klicke, um zwischen Gesang und einfacher Szene zu wechseln.",
-    "singsAria": "Gesangsszene für Schnitt {{index}}"
+    "singsAria": "Gesangsszene für Schnitt {{index}}",
+    "videoLoras": "Video LoRAs: {{names}}",
+    "imageLoras": "Keyframe-Bild LoRAs: {{names}}",
+    "lyrics": "Songtext",
+    "lyricsSave": "Songtext speichern",
+    "lyricsMatch": "{{pct}}% der eingefügten Wörter wurden im Gesang gefunden; sie bestimmen nun den Timing der Schnitte.",
+    "lyricsNoMatch": "Der eingefügte Songtext stimmte nicht eng genug mit dem Gesang überein, daher werden weiterhin die gehörten Wörter verwendet.",
+    "lyricsSaved": "Songtext gespeichert. Er wird wirksam, sobald der Song angehört wurde."
   },
   "versions": {
     "loadFailed": "Versionen konnten nicht geladen werden",
@@ -214,7 +226,9 @@
     "whoSings": "Wer singt",
     "whoSingsAuto": "Aus Foto auslesen",
     "whoSingsWoman": "Eine Frau",
-    "whoSingsMan": "Ein Mann"
+    "whoSingsMan": "Ein Mann",
+    "lyrics": "Songtext (optional)",
+    "lyricsPlaceholder": "Füge den Songtext ein. Die im Gesang gehörten Wörter geben ihnen das Timing, sodass jeder Gesangsschnitt seine Wörter kennt."
   },
   "list": {
     "title": "Deine Musikvideos",

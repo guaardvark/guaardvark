@@ -131,9 +131,11 @@
       "space": "Espace",
       "enter": "Entrée",
       "esc": "Esc",
-      "delete": "Supprimer"
+      "delete": "Supprimer",
+      "alt": "Alt"
     },
     "showShortcuts": "Afficher cette référence des raccourcis clavier",
+    "globalSearch": "Rechercher des pages, paramètres, fichiers, médias et souvenirs",
     "toggleFloatingChat": "Basculer le panneau de chat flottant",
     "voiceMic": "Voix : appuyez pour démarrer ou arrêter le micro, maintenez pour parler",
     "sendMessage": "Envoyer le message",
@@ -152,7 +154,8 @@
     "undo": "Annuler la dernière modification de la timeline",
     "removeOverlay": "Supprimer l'incrustation de texte sélectionnée",
     "title": "Raccourcis clavier",
-    "close": "Fermer les raccourcis"
+    "close": "Fermer les raccourcis",
+    "switchLayout": "Changer la disposition des cartes de la page, selon l'ordre du menu Layout"
   },
   "loading": {
     "remaining": "Il reste environ {{seconds}}s",

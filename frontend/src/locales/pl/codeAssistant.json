@@ -152,12 +152,12 @@
     "more": "... i jeszcze {{count}}"
   },
   "alerts": {
+    "errorsDetected_one": "Wykryto {{count}} błąd",
     "errorsDetected_few": "Wykryto {{count}} błędów",
     "errorsDetected_many": "Wykryto {{count}} błędów",
-    "errorsDetected_one": "Wykryto {{count}} błąd",
+    "warningsDetected_one": "Wykryto {{count}} ostrzeżenie",
     "warningsDetected_few": "Wykryto {{count}} ostrzeżeń",
-    "warningsDetected_many": "Wykryto {{count}} ostrzeżeń",
-    "warningsDetected_one": "Wykryto {{count}} ostrzeżenie"
+    "warningsDetected_many": "Wykryto {{count}} ostrzeżeń"
   },
   "input": {
     "placeholder": "Wiadomość..."
@@ -183,9 +183,9 @@
       "unreadable": "nie można odczytać",
       "notText": "nie jest to plik tekstowy"
     },
+    "opened_one": "Otwarto {{names}} jako kopię niezapiisaną. Zapisanie zachowa ją w tej przeglądarce wraz z innymi plikami edytora; plik na Twoim komputerze nie zostanie zmieniony.",
     "opened_few": "Otwarto {{names}} jako kopie niezapisane. Zapisanie zachowa je w tej przeglądarce wraz z innymi plikami edytora; plik na Twoim komputerze nie zostanie zmieniony.",
     "opened_many": "Otwarto {{names}} jako kopie niezapisane. Zapisanie zachowa je w tej przeglądarce wraz z innymi plikami edytora; plik na Twoim komputerze nie zostanie zmieniony.",
-    "opened_one": "Otwarto {{names}} jako kopię niezapiisaną. Zapisanie zachowa ją w tej przeglądarce wraz z innymi plikami edytora; plik na Twoim komputerze nie zostanie zmieniony.",
     "skippedFile": "{{name}} ({{reason}})",
     "notOpened": "Nie otwarto: {{files}}."
   }

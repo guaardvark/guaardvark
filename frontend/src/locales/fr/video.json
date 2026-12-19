@@ -17,12 +17,12 @@
   "keyframeMatch": {
     "atFrame": "à l'image {{frame}} sur {{frames}}",
     "label": "Image clé {{percent}}%",
-    "tooltip": "Correspondance encodeur d'image entre l'image clé et le clip{{where}}. Réagit aux changements dans le plan, pas seulement aux couleurs{{hold}}.",
+    "tooltip": "Correspondance de l'encodeur d'image entre la image clé et le clip{{where}}. Réagit aux changements dans le plan, pas seulement aux couleurs{{hold}}.",
     "holdBelow": "; en dessous de {{percent}}%, le clip est maintenu pour un look"
   },
   "colourMatch": {
     "label": "Couleur {{percent}}%",
-    "tooltip": "Correspondance de couleur avec l'image clé{{where}}. Compare uniquement les couleurs, pas les sujets dans le plan."
+    "tooltip": "Correspondance de couleur avec la image clé{{where}}. Compare uniquement les couleurs, pas les personnes dans le plan."
   },
   "vlmReview": {
     "score": "QA {{score}}/10",
@@ -70,7 +70,8 @@
     "held": "{{count}} en attente de révision ; la vidéo est assemblée une fois que chacun est approuvé ou re-rendu",
     "cut": "Coupe n°{{index}}",
     "noProblems": "aucun problème trouvé",
-    "heldUntilApproved": "Il n'est pas utilisé dans la vidéo tant que vous ne l'approuvez pas."
+    "heldUntilApproved": "Il n'est pas utilisé dans la vidéo tant que vous ne l'approuvez pas.",
+    "notChecked": "non vérifié : le contrôle de qualité n'a pas pu s'exécuter"
   },
   "effective": {
     "title": "Paramètres effectifs",

@@ -1,6 +1,8 @@
 {
   "systemMetrics": "Systeememetrics",
   "agentScreen": "Agenten-scherm",
+  "search": "Zoeken",
+  "searchTooltip": "Zoek in pagina's, instellingen, bestanden en meer (Ctrl+K)",
   "workspace": "Werkruimte",
   "thisPageHasItsOwnChat": "Deze pagina heeft een eigen chat",
   "workspaceTools": "Werkruim_tools",
@@ -54,7 +56,8 @@
     "system-metrics": "Systeemstatistieken",
     "agent-screen": "Agent-scherm",
     "voice-mic": "Stem",
-    "floating-chat": "Zwevende chat"
+    "floating-chat": "Zwevende chat",
+    "global-search": "Zoeken"
   },
   "groups": {
     "Main": "Hoofd",

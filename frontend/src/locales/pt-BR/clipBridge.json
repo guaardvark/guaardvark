@@ -25,6 +25,8 @@
   "estimate": "Cerca de {{time}} nesta GPU.",
   "estimateScaled": "Cerca de {{time}} nesta GPU, escalonado de outro tamanho.",
   "shapeNote": "A transição assume o formato do clipe A ({{ratio}}); o clipe B é cortado para corresponder.",
+  "evenTone": "Uniformizar brilho e cor",
+  "evenToneHelp": "A transição pode voltar um pouco mais brilhante ou saturada do que seus clipes, o que aparece como um flash onde eles se encontram. Isso suaviza a transição ao longo do vídeo unido.",
   "make": "Criar transição",
   "makeAnother": "Criar outra",
   "stop": "Parar",
@@ -40,6 +42,7 @@
     "gpu_wait": "Aguardando a GPU",
     "sampling": "O modelo de vídeo está amostrando",
     "joining": "Unindo os vídeos",
+    "tone": "Uniformizando brilho e cor",
     "measuring": "Medindo as uniões"
   },
   "stopped": "Parado. Nada foi mantido.",

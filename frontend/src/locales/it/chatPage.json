@@ -49,7 +49,9 @@
     "modelUnknown": "N/D",
     "model": "Modello: {{model}}",
     "modelError": "Errore",
-    "modelDefault": "Predefinito"
+    "modelDefault": "Predefinito",
+    "contextUse": "· {{used}} di {{window}} del contesto",
+    "contextUseTip": "L'ultimo prompt di questa chat ha usato {{used}} token della finestra di {{window}} token del modello. I messaggi più vecchi vengono riassunti, così la conversazione può continuare."
   },
   "status": {
     "modelWarmingUp": "Il modello si sta caricando nella memoria GPU... La chat sarà pronta tra un momento.",

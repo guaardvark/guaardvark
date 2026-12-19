@@ -17,7 +17,7 @@
     "reframes": {
       "blur": "Fundo desfocado",
       "blurHint": "O quadro inteiro, sobre uma cópia desfocada de si mesmo. Nada é cortado.",
-      "crop": "Corte central",
+      "crop": "Recorte central",
       "cropHint": "Preenche o quadro a partir do meio. As laterais são cortadas."
     },
     "sameShape": "Este vídeo já tem este formato, então ele é apenas redimensionado.",

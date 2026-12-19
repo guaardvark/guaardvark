@@ -426,5 +426,18 @@
       "startFailed": "无法启动摄像头：{{reason}}",
       "ended": "摄像头已停止（已拔出或被其他应用程序占用）。"
     }
+  },
+  "contextUsed": {
+    "label": "已使用：",
+    "kinds": {
+      "chat": "对话",
+      "output": "生成",
+      "memory": "记忆",
+      "rule": "规则",
+      "doc": "文档",
+      "project": "项目",
+      "client": "客户端",
+      "other": "项目"
+    }
   }
 }

@@ -1,0 +1,47 @@
+{
+  "dialogLabel": "Buscar",
+  "fieldLabel": "Buscar páginas, ajustes, archivos, multimedia y memorias",
+  "placeholder": "Buscar páginas, ajustes, archivos, multimedia y memorias",
+  "resultsLabel": "Resultados de búsqueda",
+  "hint": "Escribe una página, un ajuste, un nombre de archivo o algo que le pediste al agente que recordara. Usa las flechas y Enter para abrir un resultado.",
+  "noResults": "No se encontró nada.",
+  "searchingGroup": {
+    "files": "Buscando archivos…",
+    "media": "Buscando multimedia…",
+    "memories": "Buscando memorias…"
+  },
+  "topLevel": "Nivel superior",
+  "settingsSublabel": "Ajustes",
+  "memorySublabel": "Memoria del agente",
+  "groups": {
+    "pages": "Páginas",
+    "settings": "Ajustes",
+    "files": "Archivos",
+    "media": "Multimedia",
+    "memories": "Memorias"
+  },
+  "unavailable": {
+    "files": "Archivos no disponibles",
+    "media": "Multimedia no disponible",
+    "memories": "Memorias no disponibles"
+  },
+  "settings": {
+    "general": "General",
+    "models": "Modelos",
+    "chat": "Chat",
+    "generation": "Generación de imagen y vídeo",
+    "knowledge": "Conocimiento e indexación",
+    "agents": "Agentes",
+    "sync": "Sincronizar con otras máquinas",
+    "data": "Copias de seguridad y exportaciones",
+    "danger": "Zona de peligro",
+    "developer": "Desarrollador",
+    "about": "Acerca de",
+    "apiKey": "API key y acceso",
+    "remoteAccess": "Acceso remoto",
+    "updates": "Actualizaciones",
+    "networkAccess": "Acceso a la red",
+    "voice": "Voz y escucha",
+    "voiceStatus": "Voz en esta máquina"
+  }
+}

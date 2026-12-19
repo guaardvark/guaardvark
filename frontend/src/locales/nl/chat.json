@@ -434,5 +434,18 @@
       "startFailed": "De camera kon niet starten: {{reason}}",
       "ended": "De camera is gestopt (ontkoppeld of ingenomen door een andere applicatie)."
     }
+  },
+  "contextUsed": {
+    "label": "Gebruikt:",
+    "kinds": {
+      "chat": "Chat",
+      "output": "Gemaakt",
+      "memory": "Geheugen",
+      "rule": "Regel",
+      "doc": "Document",
+      "project": "Project",
+      "client": "Client",
+      "other": "Item"
+    }
   }
 }

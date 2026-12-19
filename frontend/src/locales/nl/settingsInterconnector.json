@@ -91,13 +91,13 @@
   },
   "fleet": {
     "thisKey": "Sleutel van deze machine: {{key}}",
-    "keyMadeAtEnrolment": "De sleutel van deze machine is aangemaakt bij de eerste aanmelding.",
+    "keyMadeAtEnrolment": "De sleutel van deze machine wordt aangemaakt bij de eerste registratie.",
     "approved": "Deze machine maakt deel uit van de vloot.",
     "masterKey": "Sleutel van de master: {{fingerprint}}.",
     "pending": "Wachten op goedkeuring van de master (Instellingen → Interconnector, machines die zich bij de vloot voegen). Keur deze daar alleen goed als deze dezelfde sleutel toont.",
-    "refusedWithReason": "De master heeft deze machine niet aangemeld: {{reason}}",
-    "refused": "De master heeft deze machine niet aangemeld.",
-    "notEnrolled": "Sla op om de master te vragen deze machine aan te melden; de operator keurt deze daar goed."
+    "refusedWithReason": "De master heeft deze machine niet geregistreerd: {{reason}}",
+    "refused": "De master heeft deze machine niet geregistreerd.",
+    "notEnrolled": "Opslaan om de master te vragen deze machine te registreren; de operator keurt deze daar goed."
   },
   "unknownError": "Onbekende fout",
   "requestFailed": "de aanvraag mislukte",
@@ -225,7 +225,7 @@
     "mode": "Modus",
     "notAvailable": "N.v.t.",
     "notSet": "Niet ingesteld",
-    "autoSync": "Auto-Sync",
+    "autoSync": "Automatisch synchroniseren",
     "enabled": "Ingeschakeld",
     "disabled": "Uitgeschakeld",
     "lastSync": "Laatste Sync",

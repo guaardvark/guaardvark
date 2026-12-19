@@ -120,7 +120,10 @@
     "columnSize": "Taille",
     "codeRepository": "Dépôt de code",
     "itemCount_one": "{{count}} élément",
-    "itemCount_other": "{{count}} éléments"
+    "itemCount_other": "{{count}} éléments",
+    "search": "Rechercher dans ce dossier et les dossiers à l'intérieur",
+    "clearSearch": "Effacer la recherche",
+    "noMatches": "Aucun fichier dans ce dossier ou les dossiers à l'intérieur ne correspond à «{{query}}»."
   },
   "mediaView": {
     "selectFile": "Sélectionner un fichier",

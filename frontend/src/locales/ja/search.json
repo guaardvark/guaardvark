@@ -1,0 +1,47 @@
+{
+  "dialogLabel": "検索",
+  "fieldLabel": "ページ、設定、ファイル、メディア、メモリを検索",
+  "placeholder": "ページ、設定、ファイル、メディア、メモリを検索",
+  "resultsLabel": "検索結果",
+  "hint": "ページ、設定、ファイル名、またはエージェントに記憶させた内容を入力してください。矢印キーとEnterキーで結果を開けます。",
+  "noResults": "何も見つかりませんでした。",
+  "searchingGroup": {
+    "files": "ファイルを検索中…",
+    "media": "メディアを検索中…",
+    "memories": "メモリを検索中…"
+  },
+  "topLevel": "トップレベル",
+  "settingsSublabel": "設定",
+  "memorySublabel": "エージェントメモリ",
+  "groups": {
+    "pages": "ページ",
+    "settings": "設定",
+    "files": "ファイル",
+    "media": "メディア",
+    "memories": "メモリ"
+  },
+  "unavailable": {
+    "files": "ファイルは利用できません",
+    "media": "メディアは利用できません",
+    "memories": "メモリは利用できません"
+  },
+  "settings": {
+    "general": "全般",
+    "models": "モデル",
+    "chat": "チャット",
+    "generation": "画像と動画の生成",
+    "knowledge": "知識とインデックス",
+    "agents": "エージェント",
+    "sync": "他のマシンとの同期",
+    "data": "バックアップとエクスポート",
+    "danger": "危険な領域",
+    "developer": "開発者",
+    "about": "概要",
+    "apiKey": "APIキーとアクセス",
+    "remoteAccess": "リモートアクセス",
+    "updates": "アップデート",
+    "networkAccess": "ネットワークアクセス",
+    "voice": "音声とリスニング",
+    "voiceStatus": "このマシンの音声"
+  }
+}

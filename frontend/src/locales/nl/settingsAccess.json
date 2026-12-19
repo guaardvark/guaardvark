@@ -48,7 +48,7 @@
     "now": "Nu: {{checks}}",
     "installFailed": "Install mislukt: {{error}}",
     "removeTitle": "Verwijder {{name}}?",
-    "removeDescription": "De identiteitscontrole gaat terug naar wat hij deed voor de encoder: geen identiteitsscore na LoRA-training, en clips worden vergeleken met hun keyframe op kleur. Scores die al zijn opgeslagen, blijven zoals ze zijn.",
+    "removeDescription": "De identiteitscontrole gaat terug naar hoe deze werkte vóór de encoder: geen identiteitsscore na LoRA-training, en clips vergeleken met hun keyframe op basis van kleur. Scores die al zijn opgeslagen, blijven ongewijzigd.",
     "deletes": "Verwijdert",
     "size": "Grootte"
   },

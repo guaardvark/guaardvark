@@ -10,7 +10,11 @@
       "cannotUndo": "Questa azione non può essere annullata.",
       "cancel": "Annulla"
     },
-    "chipSettings": "Impostazioni di {{label}}"
+    "chipSettings": "Impostazioni di {{label}}",
+    "enable": "Abilita",
+    "disable": "Disabilita",
+    "pause": "Pausa",
+    "resume": "Riprendi"
   },
   "interconnector": {
     "confirmApply": "Applicare tutti gli aggiornamenti di Interconnector? I File esistenti verranno salvati automaticamente.",
@@ -211,7 +215,7 @@
   },
   "learning": {
     "rulesCleared": "Regole apprese cancellate.",
-    "logCleared": "Registro del comportamento cancellato.",
+    "logCleared": "Log del comportamento cancellato.",
     "clearFailed": "Impossibile cancellare: {{error}}"
   },
   "memory": {
@@ -238,7 +242,7 @@
     "indexHelp": "Quanto dei tuoi documenti è indicizzato per la ricerca e quanti profili indice sono attivi. Clicca per le Impostazioni dell'indice.",
     "indexValue": "{{rows}} vettori · {{size}}",
     "empty": "vuoto",
-    "profilesActive": "{{active}} di {{total}} profili attivi",
+    "profilesActive": "{{active}} di {{total}} profili in uso",
     "paused": "pausa",
     "imageGeneration": "Generazione immagini",
     "imageGenerationHelp": "Se le immagini possono essere create in questo momento. Quando non è possibile, la riga sotto spiega il perché.",
@@ -324,7 +328,7 @@
     "capabilities": "Funzionalità",
     "capabilitiesHelp": "Funzionalità che ogni chat può usare. L'ingranaggio su un chip apre le Impostazioni di quella funzione.",
     "rules": "Regole",
-    "rulesTooltip": "Regole di personalità e comportamento dalla pagina Regole. Se disattivato, le sostituisce con un prompt predefinito.",
+    "rulesTooltip": "Regole di personalità e comportamento dalla pagina Regole. Se disattivato, le sostituisce con un prompt predefinito semplice.",
     "thinking": "Pensiero della chat",
     "thinkingTooltip": "Predefinito per i modelli di pensiero. Per ogni chat: /thinking on o off.",
     "planMode": "Modalità piano",
@@ -429,7 +433,8 @@
     "nightly": "Avvio automatico notturno",
     "nightlyTooltip": "Esegue un passaggio di ricerca nella finestra notturna quando la macchina è inattiva.",
     "autoresearchLink": "Ricerca Autom_Automatica",
-    "retrievalHealth": "Stato del recupero"
+    "retrievalHealth": "Stato del recupero",
+    "running": "Indicizzazione attiva"
   },
   "agentsPanel": {
     "title": "Agenti",
@@ -502,8 +507,8 @@
     "rebuildIndex": "Ricostruisci indice",
     "clearLearnedTooltip": "Elimina ogni regola contrassegnata come appresa; le regole scritte da te rimanganno",
     "clearLearned": "Cancella regole apprese",
-    "clearLogTooltip": "Svuota il registro del comportamento da cui legge l'apprendimento del comportamento",
-    "clearLog": "Cancella registro comportamento",
+    "clearLogTooltip": "Svuota il log del comportamento da cui legge l'Apprendimento del comportamento",
+    "clearLog": "Cancella log del comportamento",
     "reboot": "Riavvia",
     "killSwitch": "Kill switch"
   },
@@ -589,9 +594,9 @@
     "clearMemoryKeeps": "regole, chat e documenti.",
     "clearMemoryConfirm": "Cancella memoria",
     "clearRulesTitle": "Cancella regole apprese",
-    "clearLogTitle": "Cancella registro comportamenti",
+    "clearLogTitle": "Cancella log del comportamento",
     "clearRulesDescription": "Elimina ogni regola contrassegnata come appresa: quelle incluse nel pacchetto di regole e qualsiasi altra salvata dal comando /saverule. La chat non aggiunge regole autonomamente.",
-    "clearLogDescription": "Svuota il file del registro comportamenti che il sistema di apprendimento del comportamento legge per adattare le risposte. L'apprendimento ricomincerà da zero.",
+    "clearLogDescription": "Svuota il file del log del comportamento che l'Apprendimento del comportamento legge per adattare le risposte. L'Addestramento ricomincerà da zero.",
     "clearRulesKeeps": "regole scritte o importate da te, chat, memorie.",
     "clearLogKeeps": "regole apprese, chat, memorie.",
     "clearRulesConfirm": "Cancella regole apprese",

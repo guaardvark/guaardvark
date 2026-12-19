@@ -33,6 +33,11 @@
     "editToUse": "(edita y guarda para usar como guion)",
     "treatmentPlaceholder": "Pega o edita el guion/tratamiento completo que el Director debe seguir para este video...",
     "noTreatment": "(sin tratamiento — los prompts se generaron solo a partir del estilo)",
+    "continuity": "Continuidad: quién y dónde, fijo para todo el video",
+    "continuitySubject": "Sujeto {{id}}:",
+    "continuityWearing": "vistiendo {{wardrobe}}",
+    "continuityPlace": "Lugar {{id}}:",
+    "continuityHint": "El Director añade estas palabras a cada corte que los muestra, para que los fotogramas coincidan. Su revisión de continuidad comprobó {{reviewed}} de {{batches}} grupos de cortes. Pide un nuevo plan para cambiarlos.",
     "reviewedStoryboards": "Storyboards revisados / Miniaturas (haz clic en Regen por corte si es necesario)",
     "arcUpdated": "arco actualizado; Regen por corte aplica los nuevos prompts",
     "sbAlt": "SB {{index}}",
@@ -40,7 +45,7 @@
     "regen": "Regen",
     "directorTreatment": "EL TRATAMIENTO DEL DIRECTOR (escrito a partir de tu historia)",
     "visualTreatment": "TRATAMIENTO VISUAL (arco de historia estilo guionista)",
-    "arcTitle": "La canción de izquierda a derecha: un segmento por corte, tan ancho como el corte sea largo, coloreado por la energía (azul frío = calma, rojo cálido = fuerte). Coincide con el análisis de la canción que usa el Director.",
+    "arcTitle": "La canción de izquierda a derecha: un segmento por corte, tan ancho como el corte es largo, coloreado por energía (azul frío = calma, rojo cálido = fuerte). Coincide con el análisis de la canción que usa el Director.",
     "segmentTitle": "corte {{index}}: {{start}}–{{end}}s, {{section}}, energía {{energy}}",
     "energy": "energía {{energy}}",
     "seed": "Semilla",
@@ -80,7 +85,14 @@
     "sings": "Canta",
     "singsTooltip": "Haz clic para que este corte sea una toma cantada o una simple",
     "singsCoverage": "La voz se escucha en el {{pct}}% de este corte. Haz clic para alternar entre cantado y simple.",
-    "singsAria": "Toma cantada para el corte {{index}}"
+    "singsAria": "Toma cantada para el corte {{index}}",
+    "videoLoras": "Video LoRAs: {{names}}",
+    "imageLoras": "LoRAs de imagen de fotogramas clave: {{names}}",
+    "lyrics": "Letra",
+    "lyricsSave": "Guardar letra",
+    "lyricsMatch": "{{pct}}% de las palabras pegadas se encontraron en el canto; ahora sincronizan los cortes.",
+    "lyricsNoMatch": "La letra pegada no coincidió lo suficiente con lo que se canta, así que se siguen usando las palabras escuchadas.",
+    "lyricsSaved": "Letra guardada. Entrará en vigor una vez que se haya escuchado la canción."
   },
   "versions": {
     "loadFailed": "No se pudieron cargar las versiones",
@@ -214,7 +226,9 @@
     "whoSings": "¿Quién canta?",
     "whoSingsAuto": "Leer de la foto",
     "whoSingsWoman": "Una mujer",
-    "whoSingsMan": "Un hombre"
+    "whoSingsMan": "Un hombre",
+    "lyrics": "Letra (opcional)",
+    "lyricsPlaceholder": "Pega la letra de la canción. Las palabras escuchadas en la voz les dan su tiempo, así que cada corte de canto conoce sus palabras."
   },
   "list": {
     "title": "Tus videos musicales",

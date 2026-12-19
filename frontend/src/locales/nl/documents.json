@@ -120,7 +120,10 @@
     "columnSize": "Grootte",
     "codeRepository": "Code Repository",
     "itemCount_one": "{{count}} item",
-    "itemCount_other": "{{count}} items"
+    "itemCount_other": "{{count}} items",
+    "search": "Zoek in deze map en de mappen daarin",
+    "clearSearch": "Zoekopdracht wissen",
+    "noMatches": "Geen bestanden in deze map of de mappen daarin komen overeen met \"{{query}}\"."
   },
   "mediaView": {
     "selectFile": "Selecteer een bestand",

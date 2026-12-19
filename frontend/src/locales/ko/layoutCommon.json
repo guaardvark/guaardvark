@@ -129,9 +129,11 @@
       "space": "Space",
       "enter": "Enter",
       "esc": "Esc",
-      "delete": "삭제"
+      "delete": "삭제",
+      "alt": "Alt"
     },
     "showShortcuts": "이 키보드 단축키 안내 보기",
+    "globalSearch": "페이지, 설정, 파일, 미디어 및 메모리 검색",
     "toggleFloatingChat": "플로팅 채팅 패널 토글",
     "voiceMic": "음성: 탭하여 마이크 시작 또는 중지, 길게 눌러 말하기",
     "sendMessage": "메시지 전송",
@@ -150,7 +152,8 @@
     "undo": "마지막 타임라인 변경 취소",
     "removeOverlay": "선택한 텍스트 오버레이 제거",
     "title": "키보드 단축키",
-    "close": "단축키 닫기"
+    "close": "단축키 닫기",
+    "switchLayout": "레이아웃 메뉴 순서에 따라 페이지의 카드 레이아웃 전환"
   },
   "loading": {
     "remaining": "남은 시간: ~{{seconds}}초",

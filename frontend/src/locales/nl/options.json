@@ -35,7 +35,7 @@
     }
   },
   "tips": {
-    "dashboardCardMenu": "Klik met de rechtermuisknop op een kaart op het Dashboard om de pagina te openen, deze te verkleinen, een kleur te geven of te verbergen.",
+    "dashboardCardMenu": "Klik met de rechtermuisknop op een kaart op het Dashboard om de pagina te Openen, deze te minimaliseren, een kleur te geven of deze te verbergen.",
     "shortcuts": "Druk op ? buiten een tekstvak om de toetsenbordkoppelingen te zien.",
     "micHandsFree": "Klik op de microfoon om handsfree te praten: elke pauze verzendt wat je zei naar de chat. Klik er nogmaals op om te stoppen.",
     "floatingChat": "Ctrl+Shift+C opent de Zwevende chat op elke pagina. De chip geeft de naam van de pagina waarop je bent, en de chat krijgt te horen welke pagina en welk bestand je open hebt.",
@@ -305,6 +305,9 @@
       },
       "ltx25": {
         "description": "Lightricks LTX-2.5 — 8 stappen, tot ~10s op 16GB Ada. T2V + I2V. Gated HF accept + ComfyUI ≥ 0.32."
+      },
+      "ltx25Gguf": {
+        "description": "Dezelfde LTX-2.5, GGUF Q4_K_M, voor machines met minder Systeem RAM. T2V met audio. De Gemma 4 encoder is beveiligd: accepteer deze op Hugging Face en log eerst in."
       },
       "pan2Int8": {
         "description": "PAN 2 — een wereldmodel van 29B met realistische beweging dat de prompt tel voor tel volgt. 1248x704, 24fps, 5s. T2V + I2V. ComfyUI ≥ 0.46."

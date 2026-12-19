@@ -25,6 +25,8 @@
   "estimate": "Environ {{time}} sur cette carte.",
   "estimateScaled": "Environ {{time}} sur cette carte, redimensionné à partir d'une autre taille.",
   "shapeNote": "Le pont prend la forme du clip A ({{ratio}}) ; le clip B est recadré pour correspondre.",
+  "evenTone": "Uniformiser la luminosité et la couleur",
+  "evenToneHelp": "La transition peut être légèrement plus claire ou plus saturée que vos clips, ce qui crée un flash à la jonction. Cela lisse l'effet sur la vidéo assemblée.",
   "make": "Créer le pont",
   "makeAnother": "En créer un autre",
   "stop": "Arrêter",
@@ -40,6 +42,7 @@
     "gpu_wait": "Attente du GPU",
     "sampling": "Le modèle vidéo est en cours d'échantillonnage",
     "joining": "Jonction des vidéos",
+    "tone": "Uniformisation de la luminosité et de la couleur",
     "measuring": "Mesure des jonctions"
   },
   "stopped": "Arrêté. Rien n'a été conservé.",

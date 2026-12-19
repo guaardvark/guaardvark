@@ -1,5 +1,6 @@
 {
   "breadcrumb": {
+    "back": "뒤로",
     "home": "홈"
   },
   "itemCount_other": "{{count}}개 항목",

@@ -223,7 +223,8 @@
     "enhanceVerbatim": "Wortwörtliche Prompts ist in den Einstellungen aktiviert: Der Prompt wird so gesendet, wie er getippt wurde, und dies hat keine Auswirkung.",
     "enhanceTooltip": "Fügt Qualitäts- und Bewegungsbeschreibungen hinzu. Bewegungs-Chips und Prompt-Stil haben keine Wirkung, wenn dies deaktiviert ist.",
     "previewEnhanced": "Optimierten Vorschau anzeigen",
-    "exactTextSkipped": "übersprungen: Wortwörtliche Prompts"
+    "exactTextSkipped": "übersprungen: Wortwörtliche Prompts",
+    "previewSent": "Prompt wie gesendet Vorschau"
   },
   "common": {
     "none": "Keiner"
@@ -336,5 +337,60 @@
     "inUse": "Diese Aufnahme ist das Audio für die Performance.",
     "use": "Diese Aufnahme verwenden",
     "guideName": "Gesprochene Zeile ({{voice}})"
+  },
+  "loras": {
+    "title": "LoRAs und Text-Encoder",
+    "none": "Kein LoRA für {{models}} installiert. Füge eines über einen Hugging Face-Link in „Manage Video Models“ hinzu.",
+    "appliesTo": "Gilt für {{models}}",
+    "shotInherit": "LoRAs: wie das Video",
+    "shotOwn_one": "LoRAs: {{count}} eigenes",
+    "shotOwn_other": "LoRAs: {{count}} eigene",
+    "shotOwn_zero": "LoRAs: keines für dieses",
+    "shotHint": "Aktiviere ein LoRA, um diesem eine eigene Liste anstelle der des Videos zu geben. Mit einer eigenen Liste und ohne Aktivierung wird es ohne LoRA gerendert.",
+    "shotReset": "LoRAs des Videos verwenden",
+    "adaptersHint": "LoRAs, die du in „Manage models“ hinzugefügt hast. Ausgeschaltet, bis du eines aktivierst. Das Feld nach einem LoRA setzt dessen Stärke; lass es leer für die eigene Stärke des LoRAs.",
+    "strengthHint": "Stärke von {{name}}: über 0, bis zu {{max}}. Leer verwendet die eigene Stärke des LoRAs.",
+    "strengthLabel": "Stärke von {{name}}"
+  },
+  "longTake": {
+    "open": "Als Long Take erstellen",
+    "openHelp": "Verwandle diesen Prompt in eine kontinuierliche Kamerabewegung von bis zu einer Minute. Er wird auf der Long Take-Seite geplant und geöffnet, wo du das Rendering startest.",
+    "title": "Als Long Take erstellen",
+    "intro": "Ein Long Take ist eine ununterbrochene Kamerabewegung. Guaardvark plant die Keyframes aus dem Brief und öffnet ihn auf der Long Take-Seite; nichts wird gerendert, bis du es dort startest.",
+    "brief": "Was im Take passiert",
+    "length": "Länge",
+    "seconds": "{{seconds}} s",
+    "carries": "Geht mit dieser Seite einher:",
+    "carriesLook": "Der Look & Feel-Text",
+    "carriesStart": "Öffnet sich auf deinem Startbild {{name}}",
+    "carriesEnd": "Endet auf deinem Endframe {{name}}",
+    "carriesShape": "Frame-Form {{shape}}",
+    "shapeNotOffered": "Ein Long Take wird bei {{shape}} nicht angeboten (es wird {{shapes}} gerendert), daher wird die eigene Standardform verwendet.",
+    "carriesCast": "Besetzung: {{names}}",
+    "castLeftOut_one": "{{count}} Besetzungsmitglied wird ausgelassen: kein einzelnes Keyframe-Modell hat ein LoRA für alle ausgewählten Personen.",
+    "castLeftOut_other": "{{count}} Besetzungsmitglieder werden ausgelassen: kein einzelnes Keyframe-Modell hat ein LoRA für alle ausgewählten Personen.",
+    "carriesLoras_one": "{{count}} Video LoRA",
+    "carriesLoras_other": "{{count}} Video LoRAs",
+    "lorasLeftOut_one": "{{count}} Video LoRA wird ausgelassen: es passt nicht zum Video-Modell des Long Takes.",
+    "lorasLeftOut_other": "{{count}} Video LoRAs werden ausgelassen: sie passen nicht zum Video-Modell des Long Takes.",
+    "cancel": "Abbrechen",
+    "start": "Take planen"
+  },
+  "lipSync": {
+    "inSync": "Lippen im Takt",
+    "corrected": "Lippen verschoben um {{offset}} s im Takt",
+    "off": "Lippen {{offset}} s aus dem Takt",
+    "weak": "Lippen folgen der Sprache nicht",
+    "noFace": "Lippen nicht bewertet: kein Gesicht",
+    "late": "verspätet",
+    "early": "zu früh",
+    "numbers": "Passend zur {{r}} Stimme, {{best}} am besten, {{offset}} s {{side}}. Mund in {{open}} % der Frames offen. Renderings: {{tries}}.",
+    "pageHint": "Jedes Startbild spricht oder singt den Sprachclip, den du unten auswählst. Es wird mit {{model}} bei 832x480 gerendert und läuft so lange wie die Sprache; das auf dieser Seite gewählte Modell, die Größe und die Länge werden nicht verwendet.",
+    "needVoice": "Wähle, sprich oder lade den Sprachclip für das Lip-Sync hoch.",
+    "check": "Lip-Sync prüfen",
+    "checkHint": "Nachdem jeder singende oder sprechende Clip gerendert wurde, werden die Lippen im Vergleich zur Sprache gemessen. Wenn dies aktiviert ist, wird ein Clip, der zu früh oder zu spät läuft, in den Schritt verschoben, sofern das überschüssige Material dies zulässt, und bei Nichtzulässigkeit erneut mit einem anderen Seed gerendert (bis zu 3 Renderings). Wenn es deaktiviert ist, wird nur der Score angezeigt.",
+    "notScored": "Lippen nicht bewertet",
+    "rerender": "Für Lip-Sync erneut rendern",
+    "rerenderTooltip": "Diesen Schnitt erneut mit einem anderen Seed rendern. Das Timing des Mundes ändert sich mit dem Seed; das Video wird nach Abschluss erneut zusammengesetzt."
   }
 }

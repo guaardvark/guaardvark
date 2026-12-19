@@ -17,7 +17,7 @@
     "reframes": {
       "blur": "Unscharfer Hintergrund",
       "blurHint": "Das gesamte Bild über einer unscharfen Kopie von sich selbst. Nichts wird abgeschnitten.",
-      "crop": "Zentrierter Ausschnitt",
+      "crop": "Zentrierter Zuschnitt",
       "cropHint": "Füllt das Bild von der Mitte aus. Die Seiten werden abgeschnitten."
     },
     "sameShape": "Dieses Video hat bereits diese Form und wird nur skaliert.",

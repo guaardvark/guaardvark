@@ -120,7 +120,10 @@
     "columnSize": "Dimensione",
     "codeRepository": "Repository di Codice",
     "itemCount_one": "{{count}} elemento",
-    "itemCount_other": "{{count}} elementi"
+    "itemCount_other": "{{count}} elementi",
+    "search": "Cerca in questa cartella e nelle sottocartelle",
+    "clearSearch": "Cancella ricerca",
+    "noMatches": "Nessun file in questa cartella o nelle sottocartelle corrisponde a \"{{query}}\"."
   },
   "mediaView": {
     "selectFile": "Seleziona un file",

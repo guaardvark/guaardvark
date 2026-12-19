@@ -17,7 +17,7 @@
     "reframes": {
       "blur": "Vervaagde achtergrond",
       "blurHint": "Het hele frame, over een vervaagde kopie van zichzelf. Niets wordt weggehakt.",
-      "crop": "Midden uitsnede",
+      "crop": "Midden uitsnijden",
       "cropHint": "Vult het frame vanuit het midden. De zijkanten worden weggehakt."
     },
     "sameShape": "Deze video heeft al deze vorm, dus wordt deze alleen geschaald.",

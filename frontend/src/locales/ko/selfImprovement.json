@@ -49,7 +49,10 @@
     "pendingFixes": "대기 중인 수정 사항",
     "pendingFixesHelp": "자가 점검에서 제안된 수정 사항으로, 검토 또는 적용을 기다리는 중입니다. 승인하고 적용하기 전까지는 코드에 반영되지 않습니다.",
     "waiting": "대기 중: {{count}}",
-    "reviewFixes": "수정 사항 검토"
+    "reviewFixes": "수정 사항 검토",
+    "unlockedChip": "코드베이스 잠금 해제됨",
+    "lock": "잠금",
+    "unlock": "잠금 해제"
   },
   "runStatus": {
     "running": "실행 중",

@@ -10,7 +10,11 @@
       "cannotUndo": "此操作无法撤销。",
       "cancel": "取消"
     },
-    "chipSettings": "{{label}} 设置"
+    "chipSettings": "{{label}} 设置",
+    "enable": "启用",
+    "disable": "禁用",
+    "pause": "暂停",
+    "resume": "恢复"
   },
   "interconnector": {
     "confirmApply": "应用所有 Interconnector 更新？现有文件将自动备份。",
@@ -138,8 +142,8 @@
     "verbatimFailed": "无法保存原句提示词：{{error}}",
     "llmDebugOn": "已启用 LLM 调试日志。",
     "llmDebugOff": "已禁用 LLM 调试日志。",
-    "behaviourOn": "启用行为学习。",
-    "behaviourOff": "禁用行为学习。"
+    "behaviourOn": "已启用行为学习。",
+    "behaviourOff": "已禁用行为学习。"
   },
   "rules": {
     "exporting": "正在导出规则...",
@@ -211,7 +215,7 @@
   },
   "learning": {
     "rulesCleared": "已清除学习规则。",
-    "logCleared": "已清除行为日志。",
+    "logCleared": "行为日志已清除。",
     "clearFailed": "清除失败：{{error}}"
   },
   "memory": {
@@ -237,7 +241,7 @@
     "indexHelp": "有多少文档已建立索引供搜索，以及有多少个索引配置文件处于开启状态。点击查看索引设置。",
     "indexValue": "{{rows}} 向量 · {{size}}",
     "empty": "空",
-    "profilesActive": "已激活 {{active}} / {{total}} 个配置",
+    "profilesActive": "正在使用 {{active}} / {{total}} 个配置文件",
     "paused": "已暂停",
     "imageGeneration": "图像生成",
     "imageGenerationHelp": "当前是否可以生成图像。若不可用，下方将显示原因。",
@@ -378,7 +382,7 @@
     "notSaved": "未保存",
     "unsaved": "未保存",
     "identityCheck": "角色身份检查",
-    "identityCheckHelp": "一种图像编码器，用于将角色在训练后的测试图片与参考照片进行对比，并将每个电影片段的中间帧与关键帧进行对比。可选：若不使用，则没有身份评分，片段将按颜色进行对比。",
+    "identityCheckHelp": "一种图像编码器，用于将角色训练后的测试图与参考照片进行对比，并将每个电影片段的中帧与关键帧进行对比。可选：若不启用，则没有身份评分，片段将按颜色进行对比。",
     "libraries": "模型库",
     "librariesHelp": "下载并管理每个工作室背后的模型。",
     "imageChecking": "图像生成：正在检查",
@@ -428,7 +432,8 @@
     "nightly": "夜间自动启动",
     "nightlyTooltip": "在机器空闲的夜间时段运行一次研究任务。",
     "autoresearchLink": "自动研究",
-    "retrievalHealth": "检索健康度"
+    "retrievalHealth": "检索健康度",
+    "running": "正在索引"
   },
   "agentsPanel": {
     "title": "智能体",
@@ -502,7 +507,7 @@
     "clearLearnedTooltip": "删除所有标记为已学习的规则；您手动编写的规则将保留",
     "clearLearned": "清除已学习规则",
     "clearLogTooltip": "清空行为学习读取的行为日志",
-    "clearLog": "清空行为日志",
+    "clearLog": "清除行为日志",
     "reboot": "重启",
     "killSwitch": "紧急停止"
   },
@@ -590,7 +595,7 @@
     "clearRulesTitle": "清除已学习规则",
     "clearLogTitle": "清除行为日志",
     "clearRulesDescription": "删除所有标记为已学习的规则：包括规则包中自带的规则，以及通过 /saverule 命令保存的任何规则。对话本身不会自动添加规则。",
-    "clearLogDescription": "清空行为学习读取的日志文件。学习将从零开始重新开始。",
+    "clearLogDescription": "清空行为学习用于适配回复的行为日志文件。学习将从零开始重新启动。",
     "clearRulesKeeps": "您编写或导入的规则、对话、记忆。",
     "clearLogKeeps": "已学习的规则、对话、记忆。",
     "clearRulesConfirm": "清除已学习规则",

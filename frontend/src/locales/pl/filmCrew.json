@@ -2,9 +2,9 @@
   "page": {
     "loadFailed": "Nie udało się załadować produkcji",
     "detailFailed": "Nie udało się pobrać szczegółów produkcji",
+    "flaggedOnApprove_one": "{{count}} ujęcie zostało oznaczone przez kuratora. Spójrz na nie, a następnie ponownie kliknij Zatwierdź i Renderuj.",
     "flaggedOnApprove_few": "{{count}} ujęcia zostało oznaczone przez kuratora. Spójrz na nie, a następnie ponownie kliknij Zatwierdź i Renderuj.",
     "flaggedOnApprove_many": "{{count}} ujęcia zostało oznaczone przez kuratora. Spójrz na nie, a następnie ponownie kliknij Zatwierdź i Renderuj.",
-    "flaggedOnApprove_one": "{{count}} ujęcie zostało oznaczone przez kuratora. Spójrz na nie, a następnie ponownie kliknij Zatwierdź i Renderuj.",
     "approveFailed": "Nie udało się zatwierdzić storyboardu",
     "retryFailed": "Nie udało się powtórzyć produkcji",
     "deleteConfirm": "Czy usunąć tę produkcję? Ujęcia zostaną usunięte; postacie pozostaną w Bibliotece.",
@@ -13,7 +13,8 @@
     "productionsTab": "Produkcje",
     "castLibraryTab": "Biblioteka obsady",
     "newProduction": "Nowa produkcja",
-    "productionCard": "Produkcja"
+    "productionCard": "Produkcja",
+    "reviseFailed": "Nie można ponownie otworzyć produkcji."
   },
   "list": {
     "failedAt": "błąd: {{stage}}",
@@ -38,7 +39,10 @@
     "filmAria": "{{name}}, gotowy film",
     "pipeline": "Postęp potoku",
     "script": "Scenariusz",
-    "waitingForGpu": "Oczekiwanie na GPU: {{reason}}. Ten etap rozpocznie się sam, gdy GPU będzie wolne."
+    "waitingForGpu": "Oczekiwanie na GPU: {{reason}}. Ten etap rozpocznie się sam, gdy GPU będzie wolne.",
+    "revise": "Edytuj",
+    "revising": "Ponowne otwieranie…",
+    "reviseTooltip": "Ponownie otwórz w storyboardzie. Ponowne zatwierdzenie renderuje tylko zmienione ujęcia; pozostałe klipy zostają zachowane."
   },
   "create": {
     "required": "Nazwa i tekst scenariusza są wymagane.",
@@ -76,9 +80,9 @@
     "waitingForGpu": "Oczekiwanie na GPU"
   },
   "voiceFallback": {
+    "title_one": "1 linia nie została wypowiedziana w żądanym Głosie",
     "title_few": "{{count}} linii nie zostało wypowiedzianych w żądanym Głosie",
     "title_many": "{{count}} linii nie zostało wypowiedzianych w żądanym Głosie",
-    "title_one": "1 linia nie została wypowiedziana w żądanym Głosie",
     "shot": "Scena {{scene}}, ujęcie {{shot}}: {{messages}}"
   },
   "kinds": {
@@ -192,9 +196,9 @@
     "rolling": "Generowanie...",
     "regenerate": "Regeneruj",
     "renderAnywayTitle": "Renderuj mimo to?",
+    "flaggedCount_one": "1 ujęcie zostało oznaczone przez kuratora:",
     "flaggedCount_few": "{{count}} ujęcia zostało oznaczonych przez kuratora:",
     "flaggedCount_many": "{{count}} ujęć zostało oznaczonych przez kuratora:",
-    "flaggedCount_one": "1 ujęcie zostało oznaczone przez kuratora:",
     "renderAnywayHint": "Najpierw je zregeneruj lub wyrenderuj w obecnym stanie.",
     "renderAnyway": "Renderuj mimo to"
   },
@@ -203,9 +207,9 @@
     "deleteFailed": "Nie udało się usunąć obrazu.",
     "uploadFailed": "Błąd przesyłania.",
     "dropHint": "Upuść obrazy referencyjne tutaj lub kliknij, aby wybrać",
+    "ready_one": "1 obraz gotowy",
     "ready_few": "{{count}} obrazy gotowe",
     "ready_many": "{{count}} obrazów gotowych",
-    "ready_one": "1 obraz gotowy",
     "skipped": "Pominięto: {{files}}",
     "staged": "Przygotowane przesyłki ({{count}}) — przewiń, jeśli trzeba",
     "trainingSet": "Zestaw treningowy ({{count}}) — ref. {{approved}} — przewiń, aby zobaczyć wszystkie",
@@ -215,7 +219,23 @@
     "deleteText": "To usunie obraz z tej postaci i usunie plik z dysku. Czynności te nie można cofnąć.",
     "cancel": "Anuluj",
     "deleting": "Usuwanie…",
-    "delete": "Usuń"
+    "delete": "Usuń",
+    "uploading": "Wgrywanie zdjęć… {{percent}}%",
+    "coverSet": "Użyj jako okładki",
+    "coverOn": "To jest okładka. Kliknij, aby wrócić do pierwszego zdjęcia."
+  },
+  "refProcessing": {
+    "queued_one": "Oczekiwanie na odczyt {{count}} zdjęcia",
+    "queued_few": "Oczekiwanie na odczyt {{count}} zdjęć",
+    "queued_many": "Oczekiwanie na odczyt {{count}} zdjęć",
+    "reading": "Odczytywanie zdjęć {{done}} / {{total}}",
+    "identity": "Uczenie się stylu ze zdjęć…",
+    "failed": "Nie można odczytać zdjęć: {{reason}}",
+    "someFailed_one": "Nie można odczytać {{count}} zdjęcia: {{reason}}",
+    "someFailed_few": "Nie można odczytać {{count}} zdjęć: {{reason}}",
+    "someFailed_many": "Nie można odczytać {{count}} zdjęć: {{reason}}",
+    "identityFailed": "Nie można nauczyć się stylu ze zdjęć: {{reason}}",
+    "unknownReason": "brak podanej przyczyny"
   },
   "schedule": {
     "startName": "Film Crew: {{name}}",
@@ -227,12 +247,12 @@
   },
   "renderConfirm": {
     "title": "Wyrenderować tę produkcję?",
+    "descriptionShot_one": "Zostanie wyrenderowany {{count}} klip wideo. GPU będzie zajęte, dopóki się nie skończy.",
     "descriptionShot_few": "Zostaną wyrenderowane {{count}} klipy wideo, jeden po drugim. GPU będzie zajęte, dopóki się nie skończą.",
     "descriptionShot_many": "Zostanie wyrenderowanych {{count}} klipów wideo, jeden po drugim. GPU będzie zajęte, dopóki się nie skończą.",
-    "descriptionShot_one": "Zostanie wyrenderowany {{count}} klip wideo. GPU będzie zajęte, dopóki się nie skończy.",
+    "descriptionScene_one": "Zostanie wyrenderowany {{count}} klip sceny z własnym dźwiękiem. GPU będzie zajęte, dopóki się nie skończy.",
     "descriptionScene_few": "Zostaną wyrenderowane {{count}} klipy scen z własnym dźwiękiem, jeden po drugim. GPU będzie zajęte, dopóki się nie skończą.",
     "descriptionScene_many": "Zostanie wyrenderowanych {{count}} klipów scen z własnym dźwiękiem, jeden po drugim. GPU będzie zajęte, dopóki się nie skończą.",
-    "descriptionScene_one": "Zostanie wyrenderowany {{count}} klip sceny z własnym dźwiękiem. GPU będzie zajęte, dopóki się nie skończy.",
     "clips": "Klipy",
     "clipsShot": "{{clips}}, po jednym na ujęcie",
     "clipsScene": "{{clips}}, obejmujące ujęcia: {{shots}}",
@@ -254,7 +274,11 @@
     "basisNoCard": "Na podstawie {{perClip}} na klip, zmierzone dla tego modelu przy {{width}} × {{height}}, {{frames}} klatkach i {{steps}} krokach. Kwestie głosowe, muzyka i ostateczny montaż powstają po klipach.",
     "loading": "Ustalanie, co zostanie wyrenderowane…",
     "problem": "Nie udało się wybrać modelu wideo do renderu: {{reason}}",
-    "loadFailed": "Nie udało się wczytać ustawień renderu. Render użyje własnych ustawień produkcji."
+    "loadFailed": "Nie udało się wczytać ustawień renderu. Render użyje własnych ustawień produkcji.",
+    "kept": "Zachowane",
+    "keptValue": "{{kept}} z {{clips}} klipów z ostatniego renderu; reszta zostanie wyrenderowana teraz",
+    "talking": "Lip sync",
+    "talkingValue": "{{count}} mówiących ujęć na {{model}}"
   },
   "templates": {
     "startFrom": "Zacznij od",
@@ -283,5 +307,14 @@
       },
       "script": "ZACZĘTE TRAILER DLA {{title}}\n\nSCENA 1. COLD OPEN. {{world}}, przed świtem.\nNASTRÓJ: jeden niski dron, niemal cichy\nUjęcie 1 (4 sekundy): Szerokie i statyczne. {{world}} bez nikogo w kadrze. Jedna mała rzecz jest nie na swoim miejscu.\nUjęcie 2 (3 sekundy): {{hero}} widziany od tyłu, odwracający się w stronę kamery.\n\nSCENA 2. KARTA TYTUŁOWA. Czarny ekran.\nNASTRÓJ: cisza, potem pojedyncze, głębokie uderzenie w bęben\nUjęcie 1 (2 sekundy): Czarny ekran z prostymi białymi literami wielkimi, które brzmią: \"{{tagline}}\".\n\nSCENA 3. ROZBUDZAJĄCE. {{world}}, światło dzienne.\nNASTRÓJ: stały puls z narastającymi smyczkami, głośniejszy w każdym takcie\nUjęcie 1 (3 sekundy): {{hero}} wychodzi na zewnątrz. Plan średni, kamera podąża za nim.\nUjęcie 2 (3 sekundy): {{threat}}, daleko, mały w szerokim kadrze.\nUjęcie 3 (2 sekundy): Zbliżenie na dłonie {{hero}}, przygotowujące się.\nUjęcie 4 (2 sekundy): {{threat}}, bliżej teraz, wypełniający połowę kadru.\nUjęcie 5 (2 sekundy): {{hero}} wybucha do biegu. Niski kąt, szybko.\n\nSCENA 4. BEAT DROP. {{world}}, w chaosie.\nNASTRÓJ: muzyka urywa się na jeden bit, potem pełne bębny i blacha w podwójnym tempie\nUjęcie 1 (1 sekunda): Uderzenie. Kurz i ostre światło.\nUjęcie 2 (1 sekunda): {{hero}} w połowie skoku.\nUjęcie 3 (1 sekunda): {{threat}} odwracający się w stronę kamery.\nUjęcie 4 (2 sekundy): {{hero}} i {{threat}} twarzą w twarz, ekstremalne zbliżenie.\n\nSCENA 5. REWELACJA TYTUŁU. Czarny ekran.\nNASTRÓJ: jeden długi, trzymany akord, wybrzmiewający\nUjęcie 1 (4 sekundy): Tytuł \"{{title}}\" w dużych metalowych literach, powoli poruszający się w stronę kamery.\n\nSCENA 6. KARTA PREMIEROWA. Czarny ekran.\nNASTRÓJ: cisza, z cichym echem otwierającego drona\nUjęcie 1 (3 sekundy): Małe białe litery, które brzmią: \"{{release}}\"."
     }
+  },
+  "render": {
+    "title": "Ustawienia renderowania klipów",
+    "lipSync": "Lip sync",
+    "lipSyncHint": "Ujęcie, w którym postać mówi do kamery, jest renderowane z {{model}}: usta poruszają się w rytmie linii głosowej. Wszystkie inne ujęcia są renderowane tak jak wcześniej.",
+    "lipSyncInstall": "Zainstaluj ({{size}} GB, {{license}})",
+    "lipSyncScene": "{{model}} wypowiada linie samodzielnie, więc lip sync nic nie dodaje.",
+    "lipSyncShape": "Lip sync renderuje tylko {{shapes}}; ta produkcja ma inny kształt klatki.",
+    "saveFailed": "Nie można zapisać ustawień renderowania."
   }
 }

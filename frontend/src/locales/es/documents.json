@@ -120,7 +120,10 @@
     "columnSize": "Tamaño",
     "codeRepository": "Repositorio de código",
     "itemCount_one": "{{count}} elemento",
-    "itemCount_other": "{{count}} elementos"
+    "itemCount_other": "{{count}} elementos",
+    "search": "Buscar en esta carpeta y en las carpetas que contiene",
+    "clearSearch": "Limpiar búsqueda",
+    "noMatches": "No hay Archivos en esta carpeta ni en las carpetas que contiene que coincidan con \"{{query}}\"."
   },
   "mediaView": {
     "selectFile": "Seleccionar un archivo",

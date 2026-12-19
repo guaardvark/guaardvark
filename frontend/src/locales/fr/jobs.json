@@ -300,7 +300,16 @@
     "adjust": "Modifier et exécuter à nouveau",
     "openPage": "Ouvrir sa page",
     "loadFailed": "Les paramètres n'ont pas pu être lus : {{error}}",
-    "none": "Cette tâche n'a conservé aucun paramètre."
+    "none": "Cette tâche n'a conservé aucun paramètre.",
+    "adjustOnPage": "Ouvrir sa page remplie",
+    "runAgain": "Relancer",
+    "noneForKind": "Ce type de tâche ne conserve pas les paramètres avec lesquels elle a été lancée.",
+    "exactRequest": "Requête exacte",
+    "exactRequestHelp": "Tout ce que cette tâche a reçu, tel qu'il a été enregistré. Les mots de passe et les clés sont masqués, et les textes très longs comme une image collée sont exclus.",
+    "exactRequestFailed": "La requête n'a pas pu être lue : {{error}}",
+    "copy": "Copier",
+    "copied": "Copié",
+    "copyUnavailable": "La copie n'est pas disponible ici ; sélectionnez le texte à la place."
   },
   "row": {
     "stop": "Arrêter",

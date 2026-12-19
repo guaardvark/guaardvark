@@ -12,7 +12,8 @@
     "productionsTab": "Producciones",
     "castLibraryTab": "Biblioteca de Reparto",
     "newProduction": "Nueva Producción",
-    "productionCard": "Producción"
+    "productionCard": "Producción",
+    "reviseFailed": "No se pudo reabrir la producción."
   },
   "list": {
     "failedAt": "falló en: {{stage}}",
@@ -37,7 +38,10 @@
     "filmAria": "{{name}}, película terminada",
     "pipeline": "Progreso del pipeline",
     "script": "Guion",
-    "waitingForGpu": "Esperando la GPU: {{reason}}. Esta etapa empieza sola cuando la GPU quede libre."
+    "waitingForGpu": "Esperando la GPU: {{reason}}. Esta etapa empieza sola cuando la GPU quede libre.",
+    "revise": "Revisar",
+    "revising": "Reabriendo…",
+    "reviseTooltip": "Reabre en el storyboard. Aprobar de nuevo solo renderiza las tomas que cambiaron; los otros clips se mantienen."
   },
   "create": {
     "required": "El nombre y el texto del guion son obligatorios.",
@@ -211,7 +215,21 @@
     "deleteText": "Esto elimina la imagen de este personaje y borra el archivo del disco. Esta acción no se puede deshacer.",
     "cancel": "Cancelar",
     "deleting": "Eliminando…",
-    "delete": "Eliminar"
+    "delete": "Eliminar",
+    "uploading": "Subiendo fotos… {{percent}}%",
+    "coverSet": "Usar como portada",
+    "coverOn": "Esta es la portada. Haz clic para volver a la primera foto."
+  },
+  "refProcessing": {
+    "queued_one": "Esperando leer {{count}} foto",
+    "queued_other": "Esperando leer {{count}} fotos",
+    "reading": "Leyendo fotos {{done}} / {{total}}",
+    "identity": "Aprendiendo el estilo de las fotos…",
+    "failed": "No se pudieron leer las fotos: {{reason}}",
+    "someFailed_one": "No se pudo leer {{count}} foto: {{reason}}",
+    "someFailed_other": "No se pudieron leer {{count}} fotos: {{reason}}",
+    "identityFailed": "No se pudo aprender el estilo de las fotos: {{reason}}",
+    "unknownReason": "sin motivo especificado"
   },
   "schedule": {
     "startName": "Film Crew: {{name}}",
@@ -248,7 +266,11 @@
     "basisNoCard": "Según {{perClip}} por clip, medido para este modelo a {{width}} × {{height}}, {{frames}} fotogramas y {{steps}} pasos. Las líneas de voz, la banda sonora y el montaje final vienen después de los clips.",
     "loading": "Calculando qué se va a renderizar…",
     "problem": "No se pudo elegir un modelo de video para el render: {{reason}}",
-    "loadFailed": "No se pudieron cargar los ajustes del render. El render usa los ajustes propios de la producción."
+    "loadFailed": "No se pudieron cargar los ajustes del render. El render usa los ajustes propios de la producción.",
+    "kept": "Mantenido",
+    "keptValue": "{{kept}} de {{clips}} clips del último render; el resto se renderiza ahora",
+    "talking": "Sincronización labial",
+    "talkingValue": "{{count}} tomas hablando en {{model}}"
   },
   "templates": {
     "startFrom": "Empezar desde",
@@ -277,5 +299,14 @@
       },
       "script": "TRÁILER PARA {{title}}\n\nESCENA 1. APERTURA EN FRÍO. {{world}}, antes del amanecer.\nAMBIENTE: un zumbido bajo, casi silencioso\nToma 1 (4 segundos): Amplia y estática. {{world}} sin nadie en el encuadre. Una pequeña cosa está fuera de lugar.\nToma 2 (3 segundos): {{hero}} visto desde atrás, girándose hacia la cámara.\n\nESCENA 2. TARJETA DE TÍTULO. Pantalla negra.\nAMBIENTE: silencio, luego un solo golpe de tambor profundo\nToma 1 (2 segundos): Una pantalla negra con letras mayúsculas blancas que dicen \"{{tagline}}\".\n\nESCENA 3. EL ASCENSO. {{world}}, luz del día.\nAMBIENTE: un pulso constante con cuerdas creciendo, más fuerte en cada compás\nToma 1 (3 segundos): {{hero}} sale al exterior. Plano medio, la cámara lo sigue.\nToma 2 (3 segundos): {{threat}}, lejos, pequeña en un plano amplio.\nToma 3 (2 segundos): Primer plano de las manos de {{hero}}, preparándose.\nToma 4 (2 segundos): {{threat}}, más cerca ahora, llenando la mitad del encuadre.\nToma 5 (2 segundos): {{hero}} rompe a correr. Ángulo bajo, rápido.\n\nESCENA 4. BEAT DROP. {{world}}, en caos.\nAMBIENTE: la música se corta por un tiempo, luego tambores y metales a doble velocidad\nToma 1 (1 segundo): Un impacto. Polvo y luz dura.\nToma 2 (1 segundo): {{hero}} en medio de un salto.\nToma 3 (1 segundo): {{threat}} girándose para mirar a la cámara.\nToma 4 (2 segundos): {{hero}} y {{threat}} cara a cara, primer plano extremo.\n\nESCENA 5. REVELACIÓN DEL TÍTULO. Pantalla negra.\nAMBIENTE: un acorde largo sostenido, resonando\nToma 1 (4 segundos): El título \"{{title}}\" en grandes letras de metal, moviéndose lentamente hacia la cámara.\n\nESCENA 6. TARJETA DE LANZAMIENTO. Pantalla negra.\nAMBIENTE: silencio, con un eco tenue del zumbido inicial\nToma 1 (3 segundos): Letras blancas pequeñas que dicen \"{{release}}\"."
     }
+  },
+  "render": {
+    "title": "Ajustes de renderizado de clips",
+    "lipSync": "Sincronización labial",
+    "lipSyncHint": "Una toma en la que el personaje habla frente a la cámara se renderiza con {{model}}: los labios se mueven al ritmo de la línea de voz. Todas las demás tomas se renderizan como antes.",
+    "lipSyncInstall": "Instalar ({{size}} GB, {{license}})",
+    "lipSyncScene": "{{model}} dice las líneas por sí mismo, así que la sincronización de labios no aporta nada.",
+    "lipSyncShape": "La sincronización de labios renderiza solo {{shapes}}; esta producción tiene otra forma de fotograma.",
+    "saveFailed": "No se pudieron guardar los Ajustes de renderizado."
   }
 }

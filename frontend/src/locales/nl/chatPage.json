@@ -49,7 +49,9 @@
     "modelUnknown": "N.v.t.",
     "model": "Model: {{model}}",
     "modelError": "Fout",
-    "modelDefault": "Standaard"
+    "modelDefault": "Standaard",
+    "contextUse": "· {{used}} van {{window}} context",
+    "contextUseTip": "De laatste prompt van deze chat gebruikte {{used}} tokens van het {{window}}-token venster van het model. Oudere berichten worden samengevat, zodat het gesprek kan doorgaan."
   },
   "status": {
     "modelWarmingUp": "Model wordt geladen in het GPU-geheugen... De chat is over een moment klaar.",

@@ -35,7 +35,10 @@
   "cast": {
     "lockedNote": "Wird durch das Basismodell des ausgewählten Charakters festgelegt, während ein Charakter ausgewählt ist.",
     "title": "Besetzung (optional)",
-    "help": "Wähle einen trainierten Charakter – Identität (Trigger + Klasse + Vision Marks) und LoRA werden automatisch angewendet. Schreibe nur Szene/Aktion; beschreibe Gesicht oder Kostüm nicht erneut."
+    "help": "Wähle einen trainierten Charakter – Identität (Trigger + Klasse + Vision Marks) und LoRA werden automatisch angewendet. Schreibe nur Szene/Aktion; beschreibe Gesicht oder Kostüm nicht erneut.",
+    "strength": "LoRA-Stärke",
+    "strengthReset": "Einstellungswert ({{value}})",
+    "strengthHelp": "Wie stark das LoRA des Charakters auf diesen Render angewendet wird. Startet mit dem Wert in Einstellungen → Generation → Character LoRA strength, der als Standard für neue Render beibehalten wird. Der verwendete Wert wird mit dem Bild gespeichert und von Regenerate wiederverwendet."
   },
   "workers": {
     "oneAtATimeModel": "{{model}} rendert ein Bild nach dem anderen.",
@@ -366,5 +369,19 @@
     "tags": "Fügt nach jedem Prompt nur die Begriffe des {{style}}-Stils hinzu. Um einen Prompt umzuschreiben, nutze den Zauberstab neben dem Prompt.",
     "prose": "Fügt nach jedem Prompt nur einen Satz hinzu, der nach dem {{style}}-Look fragt. Um einen Prompt umzuschreiben, nutze den Zauberstab neben dem Prompt.",
     "proseRealistic": "Realistic fügt bei diesem Modell nichts hinzu: Jeder Prompt wird so gesendet, wie er geschrieben wurde. Um einen umzuschreiben, nutze den Zauberstab neben dem Prompt."
+  },
+  "keyframeLoras": {
+    "title": "Bild-LoRAs für Keyframes",
+    "hint": "Bild-LoRAs, die du in Manage Image Models für die {{families}} Standbilder hinzugefügt hast. Sie werden neben allen Cast-LoRAs geladen. Das Feld nach einem LoRA legt dessen Stärke fest; lass es leer für die eigene Stärke des LoRAs.",
+    "none": "Kein Bild-LoRA für {{families}} Standbilder installiert. Füge eines über einen Hugging Face-Link in Manage Image Models hinzu.",
+    "unknown": "Wähle ein Keyframe-Modell aus, um die passenden Bild-LoRAs zu sehen.",
+    "triggerWords": "Vor jedem Keyframe-Prompt hinzugefügt: {{words}}",
+    "shotInherit": "Bild-LoRAs: wie das Video",
+    "shotOwn_one": "Bild-LoRAs: {{count}} eigene",
+    "shotOwn_other": "Bild-LoRAs: {{count}} eigene",
+    "shotOwn_zero": "Bild-LoRAs: keine für dieses",
+    "shotHint": "Aktiviere ein LoRA, um diesem Standbild eine eigene Liste anstelle der des Videos zu geben. Mit einer eigenen Liste und ohne aktivierte LoRAs wird es ohne Bild-LoRA gezeichnet.",
+    "shotReset": "Bild-LoRAs des Videos verwenden",
+    "stale": "Mit anderen Bild-LoRAs gezeichnet. Generiere diesen Shot neu, um ihn neu zu zeichnen."
   }
 }

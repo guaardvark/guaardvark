@@ -1,6 +1,63 @@
 {
   "title": "Long Take",
   "subtitle": "Uma tomada contínua, renderizada em uma única passagem entre keyframes fixados",
+  "tools": {
+    "fork": "Copiar ou continuar",
+    "rangeHint": "Copie um intervalo de imagens prontas para uma nova tomada de pelo menos quatro segundos. A nova renderização pode diferir por ter menos contexto. Nada é renderizado até você solicitar.",
+    "from": "Keyframe inicial",
+    "to": "Keyframe final",
+    "range": "Copiar intervalo",
+    "continueHint": "Inicie outra tomada a partir do último quadro renderizado. Revise o briefing antes de planejar. A velocidade da câmera pode mudar na junção.",
+    "continue": "Criar rascunho de continuação",
+    "next": "O que acontece a seguir?",
+    "duration": "Duração",
+    "preview": "Prévia da câmera",
+    "review": "Revisão e histórico",
+    "extended": "Medir detalhes e movimento na próxima renderização",
+    "undo": "Desfazer",
+    "redo": "Refazer",
+    "close": "Fechar",
+    "approximate": "Um guia de enquadramento feito a partir de imagens estáticas. Arraste cada controle deslizante para alterar o comprimento do estiramento. As direções da câmera guiam os keyframes gerados. Atualize o texto de Motion para corresponder. O Easing usa uma imagem intermediária e permanece aproximado.",
+    "anchor": "Clique ou arraste o alvo, ou ajuste X e Y. Salvar um novo alvo marca as imagens aninhadas para regeneração.",
+    "pause": "Pausar",
+    "play": "Reproduzir",
+    "seek": "Tempo de prévia",
+    "incomplete": "Crie as imagens ausentes ou desatualizadas para reproduzir a prévia.",
+    "length": "Esticar duração de {{number}}",
+    "easing": "Easing",
+    "linear": "Linear",
+    "in": "Ease in",
+    "out": "Ease out",
+    "preset": "Nome do preset",
+    "keep": "Salvar preset localmente",
+    "apply": "Aplicar mudanças de câmera",
+    "lighting": "Verificar a mudança de iluminação no keyframe {{number}}.",
+    "composition": "Verificar a mudança de composição no keyframe {{number}}.",
+    "unavailable": "Não foi possível verificar todas as imagens dos keyframes.",
+    "storage": "O navegador não pôde armazenar este preset.",
+    "stopLoop": "Encerrar loop de revisão",
+    "raw": "Comparar bruto",
+    "single": "Visualização única",
+    "flags": "Selecione uma medição para repetir os dois segundos ao redor. Algumas mudanças podem ser intencionais.",
+    "none": "Nenhuma mudança sinalizada nas medições disponíveis.",
+    "detail": "Mudança de nitidez",
+    "speed": "Mudança de velocidade",
+    "direction": "Mudança de direção",
+    "residual": "Movimento inexplicado",
+    "ghost": "Possível imagem dupla",
+    "jump": "Mudança abrupta",
+    "planned": "Curva planejada",
+    "seed": "Seed {{seed}}",
+    "compare": "Comparar",
+    "restore": "Restaurar take",
+    "delete": "Excluir versão",
+    "confirm": "Excluir Arquivos de vídeo permanentemente",
+    "editor": "Copiar vídeo para o bin do editor",
+    "audio": "Rascunho de efeitos sonoros",
+    "useDraft": "Usar descrição de cena de {{title}} ({{duration}} s)",
+    "crew": "Rascunho de roteiro Film Crew",
+    "importFailed": "Não foi possível copiar a renderização para a Biblioteca de Mídia local."
+  },
   "cards": {
     "take": "Tomada",
     "player": "Tomada finalizada",
@@ -153,7 +210,7 @@
     "insertNote": "A tomada passará a ter {{seconds}} s de duração.",
     "save": "Salvar",
     "insert": "Inserir",
-    "deleteWithFile": "Excluir o keyframe {{number}}? Seu arquivo de imagem será excluído do disco e a tomada passará a ter {{seconds}} s de duração.",
+    "deleteWithFile": "Excluir keyframe {{number}}? Uma cópia é mantida para desfazer e o take passará a ter {{seconds}} s de duração.",
     "deleteNoFile": "Excluir o keyframe {{number}}? A tomada passará a ter {{seconds}} s de duração.",
     "deleteConfirm": "Excluir keyframe",
     "changeTitle": "O que muda do quadro-chave {{previous}} para o {{number}}",
@@ -172,7 +229,7 @@
     "scaled": "Cerca de {{time}} em uma placa de {{vram}} GB, escalonado a partir de tomadas renderizadas. Este comprimento não foi renderizado neste tamanho.",
     "standard": "Cerca de {{time}} em uma placa de {{vram}} GB. Nenhuma tomada foi renderizada em Standard; o valor é escalonado a partir de clipes individuais.",
     "rendered": "{{seconds}} s é a maior tomada que foi renderizada",
-    "renderReplaces": "A renderização substitui a tomada inteira."
+    "renderReplaces": "Cada renderização concluída é salva no histórico."
   },
   "zoom": {
     "label": "Mais próximo por keyframe (×)",
@@ -203,6 +260,47 @@
     "quickHelp": "{{width}}×{{height}}: a visualização mais rápida do movimento. Uma tomada pode ser alterada para um tamanho maior e renderizada novamente a partir dos mesmos keyframes.",
     "draftHelp": "{{width}}×{{height}}: uma visualização rápida do movimento. Uma tomada pode ser alterada para um tamanho maior e renderizada novamente a partir dos mesmos keyframes.",
     "fullHelp": "{{width}}×{{height}}: o tamanho final."
+  },
+  "joins": {
+    "title": "Joins (experimental)",
+    "titleChanged_one": "Joins (experimental): {{count}} configuração alterada",
+    "titleChanged_other": "Joins (experimental): {{count}} configurações alteradas",
+    "intro": "Configurações para os pontos onde a tomada passa por um keyframe. Uma nova tomada usa uma força de keyframe de 0.7, que proporcionou os joins mais suaves nos renders de teste e ainda pousou nos keyframes; os outros estão desativados. Defina a força para 1 para keyframes exatos. Esvaziar um campo o redefine. Alterar um envia a tomada de volta para renderização.",
+    "fields": {
+      "pin_strength": {
+        "label": "Força do keyframe",
+        "help": "O quão exatamente a tomada passa pelos keyframes entre o primeiro e o último. 1 é exato. {{min}} a {{max}}."
+      },
+      "pin_strength_low": {
+        "label": "Força do keyframe, passagem de detalhes",
+        "help": "O mesmo para a passagem que desenha o detalhe. Vazio segue a força ao lado; 0 deixa o detalhe nesses keyframes para o modelo de vídeo."
+      },
+      "pin_soften": {
+        "label": "Suavizar keyframes (pixels)",
+        "help": "Desfoca cada keyframe antes de ser fixado, em direção à nitidez dos frames renderizados. 0 é desativado; até {{max}}."
+      },
+      "pin_grain": {
+        "label": "Grão do keyframe",
+        "help": "Adiciona ruído a cada keyframe antes de ser fixado. 0 é desativado; até {{max}}."
+      },
+      "detail_sigma": {
+        "label": "Suavizar detalhes (quadros)",
+        "help": "Após a renderização, mantém a nitidez de cada quadro ao longo destes quadros. 0 é desligado; até {{max}}."
+      }
+    }
+  },
+  "follow": {
+    "subject": "Personagem a seguir",
+    "hint": "Descreva detalhes persistentes como roupas e marcas. Alterar esta descrição marca as imagens editadas para regeneração.",
+    "apply": "Atualizar descrição da personagem",
+    "kind": "O que muda",
+    "place": "Lugar",
+    "pose": "Pose",
+    "expression": "Expressão",
+    "object": "Objeto",
+    "other": "Outro",
+    "edit": "Alteração de edição para o quadro-chave {{number}}",
+    "pending": "O planejador escreverá esta alteração antes de criar a imagem."
   },
   "chain": {
     "label": "Quadros-chave",

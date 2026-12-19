@@ -91,7 +91,7 @@
   },
   "fleet": {
     "thisKey": "Schlüssel dieser Maschine: {{key}}",
-    "keyMadeAtEnrolment": "Der Schlüssel dieser Maschine wird bei der ersten Anmeldung erstellt.",
+    "keyMadeAtEnrolment": "Der Schlüssel dieser Maschine wird bei der ersten Registrierung erstellt.",
     "approved": "Dieser Rechner gehört zur Flotte.",
     "masterKey": "Master-Schlüssel: {{fingerprint}}.",
     "pending": "Wartet auf Freigabe am Master (Einstellungen → Interconnector, Beitrittsanfragen). Dort nur freigeben, wenn derselbe Schlüssel angezeigt wird.",

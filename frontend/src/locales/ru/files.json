@@ -1,10 +1,11 @@
 {
   "breadcrumb": {
+    "back": "Назад",
     "home": "Главная"
   },
+  "itemCount_one": "{{count}} элемент",
   "itemCount_few": "{{count}} элементов",
   "itemCount_many": "{{count}} элементов",
-  "itemCount_one": "{{count}} элемент",
   "view": {
     "grid": "Сетка",
     "list": "Список"
@@ -81,9 +82,9 @@
     "fileDownloaded": "Файл успешно загружен",
     "downloadFileFailed": "Не удалось загрузить файл",
     "nothingToUpload": "Нечего загружать: {{skipped}}",
+    "dragCount_one": "{{count}} объект",
     "dragCount_few": "{{count}} элементов",
     "dragCount_many": "{{count}} элементов",
-    "dragCount_one": "{{count}} объект",
     "cannotDropIntoSelf": "Нельзя перемещать объекты внутрь самих себя",
     "movedAll": "Успешно перемещено {{count}} объекта в \"{{folder}}\"",
     "movedSome": "Перемещено {{count}} объектов, но {{failed}} не удалось:\n{{names}}",
@@ -110,9 +111,9 @@
     "uploadingProgress": "Загрузка {{current}} из {{total}} файлов...",
     "uploadSuccess": "Успех",
     "uploadError": "Ошибка",
+    "selectedCount_one": "Выбран {{count}} элемент",
     "selectedCount_few": "Выбрано {{count}} объектов",
     "selectedCount_many": "Выбрано {{count}} элементов",
-    "selectedCount_one": "Выбран {{count}} элемент",
     "selectAll": "Выбрать все",
     "clear": "Очистить",
     "deleteSelected": "Удалить выбранное",

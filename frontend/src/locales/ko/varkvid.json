@@ -16,7 +16,7 @@
     "count": "{{used}} / {{limit}}자",
     "length": "길이",
     "shape": "형태",
-    "look": "룩",
+    "look": "스타일",
     "lookAuto": "분위기 맞춤",
     "plan": "계획 작성",
     "lookAutoNow": "분위기: {{look}}",

@@ -40,9 +40,9 @@
     "unlockFirst": "Odblokuj najpierw Kod",
     "runTooltip": "Uruchamia sprawdzenia teraz. Anuluj prosi serwer o zatrzymanie; zamknięcie widoku pozostawia skanowanie w toku.",
     "runSelfCheck": "Uruchom autoskontrolę",
+    "lastRun_one": "Ostatnie uruchomienie {{date}} ({{status}}) · {{count}} udane uruchomienie.",
     "lastRun_few": "Ostatnie uruchomienie {{date}} ({{status}}) · {{count}} udanych uruchomień.",
     "lastRun_many": "Ostatnie uruchomienie {{date}} ({{status}}) · {{count}} udanych uruchomień.",
-    "lastRun_one": "Ostatnie uruchomienie {{date}} ({{status}}) · {{count}} udane uruchomienie.",
     "noRuns": "Brak uruchomień.",
     "readingStatus": "Odczytywanie statusu…",
     "lockedNote": "Kod jest zablokowany: autonomiczne edycje są zablokowane.",
@@ -51,7 +51,10 @@
     "pendingFixes": "Oczekujące poprawki",
     "pendingFixesHelp": "Poprawki zaproponowane przez autoskontrolę, czekające na Twoją weryfikację lub zastosowanie. Nic nie trafi do kodu, dopóki nie zatwierdzisz i nie zastosujesz ich.",
     "waiting": "{{count}} oczekujących",
-    "reviewFixes": "Przejrzyj poprawki"
+    "reviewFixes": "Przejrzyj poprawki",
+    "unlockedChip": "Kod źródłowy odblokowany",
+    "lock": "Zablokuj",
+    "unlock": "Odblokuj"
   },
   "runStatus": {
     "running": "w trakcie",

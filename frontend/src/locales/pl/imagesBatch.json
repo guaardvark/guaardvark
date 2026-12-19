@@ -35,7 +35,10 @@
   "cast": {
     "lockedNote": "Ustawione przez podstawowy model wybranego bohatera podczas wyboru postaci.",
     "title": "Obsada (opcjonalnie)",
-    "help": "Wybierz wytrenowanego bohatera — tożsamość (wyzwalacz + klasa + znaki wizji) oraz LoRA zostaną zastosowane automatycznie. Opisz tylko scenę/akcję; nie opisuj ponownie twarzy ani kostiumu."
+    "help": "Wybierz wytrenowanego bohatera — tożsamość (wyzwalacz + klasa + znaki wizji) oraz LoRA zostaną zastosowane automatycznie. Opisz tylko scenę/akcję; nie opisuj ponownie twarzy ani kostiumu.",
+    "strength": "Siła LoRA",
+    "strengthReset": "Wartość z Ustawień ({{value}})",
+    "strengthHelp": "Jak silnie LoRA postaci jest nakładana na ten render. Zaczyna się od wartości w Ustawienia → Generowanie → Siła LoRA postaci, która pozostaje domyślna dla nowych renderów. Użyta wartość jest zapisywana z obrazem i ponownie wykorzystywana przez Regeneruj."
   },
   "workers": {
     "oneAtATimeModel": "{{model}} renderuje jedno zdjęcie na raz.",
@@ -149,9 +152,9 @@
     "noSettings": "Ta paczka nie zapisała swoich ustawień.",
     "loadedSettings": "Załadowano ustawienia \"{{name}}\" do panelu sterowania — dostosuj dowolne parametry, a następnie kliknij Generuj.",
     "loadedPrompts": "Załadowano prompty \"{{name}}\" do panelu.",
+    "loadedPromptsQty_one": "Załadowano \"{{name}}\": {{count}} prompt x ilość {{quantity}}.",
     "loadedPromptsQty_few": "Załadowano \"{{name}}\": {{count}} promptów x ilość {{quantity}}.",
     "loadedPromptsQty_many": "Załadowano \"{{name}}\": {{count}} promptów x ilość {{quantity}}.",
-    "loadedPromptsQty_one": "Załadowano \"{{name}}\": {{count}} prompt x ilość {{quantity}}.",
     "loadFailed": "Nie można załadować ustawień: {{error}}",
     "loadedImage": "Załadowano jeden obrazek z \"{{name}}\" wraz z promptem i ziarnem. Zmień cokolwiek, a następnie kliknij Start Generation."
   },
@@ -257,20 +260,20 @@
     "textEncoderSlot": "Kodowanie tekstu ({{slot}})",
     "shippedEncoder": "Dostarczony enkoder",
     "encodersHint": "Enkodery tekstu dodane w Zarządzaj modelami obrazów. Używany jest dostarczony enkoder, chyba że wybierzesz inny tutaj.",
+    "unavailableCount_one": "{{count}} model niedostępny na tym komputerze",
     "unavailableCount_few": "{{count}} modele niedostępne na tym komputerze",
     "unavailableCount_many": "{{count}} modeli niedostępnych na tym komputerze",
-    "unavailableCount_one": "{{count}} model niedostępny na tym komputerze",
     "autoControls": {
       "settings": "Auto renderuje modelem {{model}}, modelem Stills wybranym w Ustawienia > Generowanie. Presety, kroki i guidance poniżej są ustawione dla niego.",
       "router": "Na tym komputerze Auto renderuje modelem {{model}}. Presety, kroki i guidance poniżej są ustawione dla niego.",
       "varies": "Tutaj Auto wybiera model dla każdego promptu: zwykle {{model}}, dla niektórych {{others}}. Presety, kroki i guidance poniżej są ustawione dla {{model}}; prompt wysłany do innego modelu może mieć je zmienione pod ten model. Wybierz model, aby ustalić je dla każdego promptu."
     },
+    "lorasForOtherModels_one": "Twoje {{count}} LoRA jest dla innego modelu, nie dla {{model}}. Wybierz model, dla którego zostało dodane, aby go użyć.",
     "lorasForOtherModels_few": "Twoje {{count}} LoRAs są dla innych modeli, nie dla {{model}}. Wybierz model, dla którego zostały dodane, aby ich użyć.",
     "lorasForOtherModels_many": "Twoje {{count}} LoRAs są dla innych modeli, nie dla {{model}}. Wybierz model, dla którego zostały dodane, aby ich użyć.",
-    "lorasForOtherModels_one": "Twoje {{count}} LoRA jest dla innego modelu, nie dla {{model}}. Wybierz model, dla którego zostało dodane, aby go użyć.",
+    "lorasNotInstalled_one": "{{count}} LoRA zostało dodane, ale nie zainstalowane, więc nie jest wyświetlane.",
     "lorasNotInstalled_few": "{{count}} LoRAs zostało dodanych, ale nie zainstalowanych, więc nie są wyświetlane.",
-    "lorasNotInstalled_many": "{{count}} LoRAs zostało dodanych, ale nie zainstalowanych, więc nie są wyświetlane.",
-    "lorasNotInstalled_one": "{{count}} LoRA zostało dodane, ale nie zainstalowane, więc nie jest wyświetlane."
+    "lorasNotInstalled_many": "{{count}} LoRAs zostało dodanych, ale nie zainstalowanych, więc nie są wyświetlane."
   },
   "enhance": {
     "label": "Dodaj słowa stylu i jakości",
@@ -332,9 +335,9 @@
     "download": "Pobierz wyniki",
     "adjustRetry": "Dostosuj i Powtórz",
     "stepsNotices": "Kroki lub guidance zmieniono dla tej partii:",
+    "changedSteps_one": "{{count}} krok zamiast żądanych {{requested}}",
     "changedSteps_few": "{{count}} kroki zamiast żądanych {{requested}}",
     "changedSteps_many": "{{count}} kroków zamiast żądanych {{requested}}",
-    "changedSteps_one": "{{count}} krok zamiast żądanych {{requested}}",
     "changedGuidance": "Guidance {{guidance}} zamiast żądanego {{requested}}",
     "endedFailed": "Ta partia zakończyła się błędem przed wygenerowaniem pierwszego obrazu.",
     "endedCancelled": "Tę partię anulowano przed wygenerowaniem pierwszego obrazu."
@@ -350,9 +353,9 @@
   "lightbox": {
     "sentToModel": "Przesłano do modelu: {{prompt}}",
     "seedUsed": "Ziarno {{seed}} znajduje się w polu Seed. Wyczyść je, aby ponownie otrzymywać losowe ziarna.",
+    "stepsChanged_one": "Wyrenderowano w {{count}} kroku (żądano {{requested}})",
     "stepsChanged_few": "Wyrenderowano w {{count}} krokach (żądano {{requested}})",
-    "stepsChanged_many": "Wyrenderowano w {{count}} krokach (żądano {{requested}})",
-    "stepsChanged_one": "Wyrenderowano w {{count}} kroku (żądano {{requested}})"
+    "stepsChanged_many": "Wyrenderowano w {{count}} krokach (żądano {{requested}})"
   },
   "preview": {
     "titleQuantity": "Podgląd wygenerowanych promptów ({{count}} × {{quantity}})",
@@ -372,5 +375,20 @@
     "tags": "Dodaje słowa stylu {{style}} po każdej prośbie i nic więcej. Aby przeredagować prośbę, użyj różdżki obok prośby.",
     "prose": "Dodaje jedno zdanie proszące o wygląd w stylu {{style}} po każdej prośbie i nic więcej. Aby przeredagować prośbę, użyj różdżki obok prośby.",
     "proseRealistic": "Styl Realistic nie dodaje nic w tym modelu: każda prośba jest wysyłana w oryginalnej formie. Aby przeredagować jedną z nich, użyj różdżki obok prośby."
+  },
+  "keyframeLoras": {
+    "title": "LoRAs obrazu dla klatek kluczowych",
+    "hint": "LoRasy obrazu, które dodałeś w Zarządzaj modelami obrazu, dla klatek {{families}}. Są one ładowane obok dowolnych LoRAs Cast. Pole po LoRA ustawia jego siłę; pozostaw je puste, aby użyć własnej siły LoRA.",
+    "none": "Brak zainstalowanego LoRA obrazu dla klatek {{families}}. Dodaj jeden z linku Hugging Face w Zarządzaj modelami obrazu.",
+    "unknown": "Wybierz model klatki kluczowej, aby zobaczyć pasujące do niego LoRasy obrazu.",
+    "triggerWords": "Dodane przed każdym promptem klatki kluczowej: {{words}}",
+    "shotInherit": "LoRasy obrazu: jak w wideo",
+    "shotOwn_one": "LoRasy obrazu: {{count}} własne",
+    "shotOwn_few": "LoRasy obrazu: {{count}} własne",
+    "shotOwn_many": "LoRasy obrazu: {{count}} własne",
+    "shotOwn_zero": "LoRasy obrazu: brak dla tej klatki",
+    "shotHint": "Włącz LoRA, aby nadać tej klatce własną listę zamiast listy wideo. Z własną listą i bez niczego włączonego, klatka jest rysowana bez LoRA obrazu.",
+    "shotReset": "Użyj LoRasów obrazu z wideo",
+    "stale": "Narysowane z innymi LoRA obrazów. Ponów generowanie tego ujęcia, aby je przerysować."
   }
 }

@@ -221,7 +221,8 @@
     "enhanceVerbatim": "在“设置”中开启了“原样提示词”：提示词将按输入内容发送，此项将不起作用。",
     "enhanceTooltip": "添加质量和动作描述词。当此项关闭时，动作标签和提示词风格将不起作用。",
     "previewEnhanced": "预览增强效果",
-    "exactTextSkipped": "已跳过：逐字提示词"
+    "exactTextSkipped": "已跳过：逐字提示词",
+    "previewSent": "预览已发送的提示词"
   },
   "common": {
     "none": "无"
@@ -333,5 +334,56 @@
     "inUse": "此录音正被用作执行音频。",
     "use": "使用此录音",
     "guideName": "朗读台词 ({{voice}})"
+  },
+  "loras": {
+    "title": "LoRAs 与文本编码器",
+    "none": "未为 {{models}} 安装任何 LoRA。请在“管理视频模型”中通过 Hugging Face 链接添加一个。",
+    "appliesTo": "应用于 {{models}}",
+    "shotInherit": "LoRAs：继承自视频",
+    "shotOwn_other": "LoRAs：{{count}} 个自有",
+    "shotOwn_zero": "LoRAs：此片段无自有",
+    "shotHint": "开启一个 LoRA 可为该片段设置独立的列表，以替换视频的列表。若设置了独立列表且未开启任何 LoRA，则将以无 LoRA 状态渲染。",
+    "shotReset": "使用视频的 LoRAs",
+    "adaptersHint": "您在“管理模型”中添加的 LoRAs。在开启之前处于关闭状态。LoRA 后的输入框用于设置强度；留空则使用 LoRA 自身的强度。",
+    "strengthHint": "{{name}} 的强度：大于 0，最高可达 {{max}}。留空则使用 LoRA 自身的强度。",
+    "strengthLabel": "{{name}} 的强度"
+  },
+  "longTake": {
+    "open": "设为长镜头",
+    "openHelp": "将此提示词转换为一段长达一分钟的连续镜头。它将在“长镜头”页面进行规划和开启，您也需在那里开始渲染。",
+    "title": "设为长镜头",
+    "intro": "长镜头是指一段不间断的镜头。Guaardvark 根据简述规划关键帧，并在“长镜头”页面开启；在您点击开始之前，不会进行任何渲染。",
+    "brief": "镜头内容",
+    "length": "长度",
+    "seconds": "{{seconds}} 秒",
+    "carries": "从此页面携带：",
+    "carriesLook": "“外观与感觉”文本",
+    "carriesStart": "在你的起始图像 {{name}} 上开始",
+    "carriesEnd": "在你的结束帧 {{name}} 上结束",
+    "carriesShape": "帧形状 {{shape}}",
+    "shapeNotOffered": "长镜头不支持 {{shape}} 形状（渲染为 {{shapes}}），因此将使用默认形状。",
+    "carriesCast": "演员：{{names}}",
+    "castLeftOut_other": "有 {{count}} 名演员被排除：没有单个关键帧模型包含所有选定人员的 LoRA。",
+    "carriesLoras_other": "{{count}} 个视频 LoRA",
+    "lorasLeftOut_other": "有 {{count}} 个视频 LoRA 被排除：它们不符合长镜头的视频模型。",
+    "cancel": "取消",
+    "start": "规划镜头"
+  },
+  "lipSync": {
+    "inSync": "唇形同步",
+    "corrected": "唇形在步进 {{offset}} 秒处移动",
+    "off": "唇形偏移 {{offset}} 秒",
+    "weak": "唇形未跟随语音",
+    "noFace": "未判定唇形：无面部",
+    "late": "延迟",
+    "early": "提前",
+    "numbers": "与语音匹配：渲染为 {{r}}，最佳为 {{best}}，偏移 {{offset}} 秒 {{side}}。在 {{open}}% 的帧中嘴巴张开。渲染次数：{{tries}}。",
+    "pageHint": "每个起始图像将说出或演唱你在下方选择的语音片段。它将使用 {{model}} 在 832x480 分辨率下渲染，并持续与语音长度一致；此页面选择的模型、尺寸和长度将不被使用。",
+    "needVoice": "选择、录制或上传用于唇形同步的语音片段。",
+    "check": "检查口型同步",
+    "checkHint": "每段演唱或说话片段渲染后，系统将测量其口型与语音的匹配度。开启此项后，若片段运行过快或过慢，系统将在允许的冗余素材范围内将其对齐，并在无法对齐时使用不同的种子重新渲染（最多渲染3次）。关闭此项时，仅显示评分。",
+    "notScored": "口型未评分",
+    "rerender": "为口型同步重新渲染",
+    "rerenderTooltip": "使用不同的种子重新渲染此剪辑。嘴部时序会随种子变化；渲染完成后将重新组装视频。"
   }
 }

@@ -12,7 +12,8 @@
     "productionsTab": "Produzioni",
     "castLibraryTab": "Libreria Cast",
     "newProduction": "Nuova Produzione",
-    "productionCard": "Produzione"
+    "productionCard": "Produzione",
+    "reviseFailed": "Impossibile riaprire la produzione."
   },
   "list": {
     "failedAt": "fallito: {{stage}}",
@@ -37,7 +38,10 @@
     "filmAria": "{{name}}, film terminato",
     "pipeline": "Progresso Pipeline",
     "script": "Script",
-    "waitingForGpu": "In attesa della GPU: {{reason}}. Questa fase parte da sola quando la GPU è libera."
+    "waitingForGpu": "In attesa della GPU: {{reason}}. Questa fase parte da sola quando la GPU è libera.",
+    "revise": "Revisione",
+    "revising": "Riapertura in corso…",
+    "reviseTooltip": "Riapri nello storyboard. L'approvazione di nuovo renderizza solo le inquadrature modificate; gli altri clip vengono mantenuti."
   },
   "create": {
     "required": "Nome e Testo Script sono obbligatori.",
@@ -211,7 +215,21 @@
     "deleteText": "Questa azione rimuove l'immagine da questo personaggio ed elimina il file dal disco. Non può essere annullata.",
     "cancel": "Annulla",
     "deleting": "Eliminazione in corso…",
-    "delete": "Elimina"
+    "delete": "Elimina",
+    "uploading": "Caricamento foto… {{percent}}%",
+    "coverSet": "Usa come copertina",
+    "coverOn": "Questa è la copertina. Clicca per tornare alla prima foto."
+  },
+  "refProcessing": {
+    "queued_one": "In attesa di leggere {{count}} foto",
+    "queued_other": "In attesa di leggere {{count}} foto",
+    "reading": "Lettura foto {{done}} / {{total}}",
+    "identity": "Apprendimento dello stile dalle foto…",
+    "failed": "Impossibile leggere le foto: {{reason}}",
+    "someFailed_one": "Impossibile leggere {{count}} foto: {{reason}}",
+    "someFailed_other": "Impossibile leggere {{count}} foto: {{reason}}",
+    "identityFailed": "Impossibile apprendere lo stile dalle foto: {{reason}}",
+    "unknownReason": "nessun motivo fornito"
   },
   "schedule": {
     "startName": "Film Crew: {{name}}",
@@ -248,7 +266,11 @@
     "basisNoCard": "Basato su {{perClip}} per clip, misurato per questo modello a {{width}} × {{height}}, {{frames}} fotogrammi e {{steps}} passi. Battute vocali, colonna sonora e montaggio finale vengono dopo le clip.",
     "loading": "Calcolo di cosa verrà renderizzato…",
     "problem": "Non è stato possibile scegliere un modello video per il render: {{reason}}",
-    "loadFailed": "Impossibile caricare le impostazioni di render. Il render usa le impostazioni della produzione."
+    "loadFailed": "Impossibile caricare le impostazioni di render. Il render usa le impostazioni della produzione.",
+    "kept": "Mantenuto",
+    "keptValue": "{{kept}} di {{clips}} clip dall'ultimo rendering; il resto viene renderizzato ora",
+    "talking": "Lip sync",
+    "talkingValue": "{{count}} inquadrature parlanti su {{model}}"
   },
   "templates": {
     "startFrom": "Inizia da",
@@ -277,5 +299,14 @@
       },
       "script": "TRAILER PER {{title}}\n\nSCENA 1. APERTURA A FREDDO. {{world}}, prima dell'alba.\nATMOSFERA: un drone basso, quasi silenzioso\nInquadratura 1 (4 secondi): Ampia e immobile. {{world}} senza nessuno nell'inquadratura. Una piccola cosa è fuori posto.\nInquadratura 2 (3 secondi): {{hero}} visto da dietro, che si gira verso la telecamera.\n\nSCENA 2. CARTELLO DEL TITOLO. Schermo nero.\nATMOSFERA: silenzio, poi un singolo colpo di tamburo profondo\nInquadratura 1 (2 secondi): Uno schermo nero con semplici lettere maiuscole bianche che leggono \"{{tagline}}\".\n\nSCENA 3. L'ASCESA. {{world}}, luce del giorno.\nATMOSFERA: un battito costante con archi in crescendo, più forte a ogni battuta\nInquadratura 1 (3 secondi): {{hero}} esce all'aperto. Campo medio, la telecamera lo segue.\nInquadratura 2 (3 secondi): {{threat}}, lontano, piccola in un'inquadratura ampia.\nInquadratura 3 (2 secondi): Primo piano sulle mani di {{hero}}, che si prepara.\nInquadratura 4 (2 secondi): {{threat}}, più vicina ora, occupa metà dell'inquadratura.\nInquadratura 5 (2 secondi): {{hero}} scatta in corsa. Angolo basso, veloce.\n\nSCENA 4. BEAT DROP. {{world}}, nel caos.\nATMOSFERA: la musica si interrompe per un battito, poi tamburi e ottoni a piena velocità doppia\nInquadratura 1 (1 secondo): Un impatto. Polvere e luce dura.\nInquadratura 2 (1 secondo): {{hero}} a metà del salto.\nInquadratura 3 (1 secondo): {{threat}} che si gira verso la telecamera.\nInquadratura 4 (2 secondi): {{hero}} e {{threat}} faccia a faccia, primissimo piano.\n\nSCENA 5. RIVELAZIONE DEL TITOLO. Schermo nero.\nATMOSFERA: un lungo accordo tenuto, risonante\nInquadratura 1 (4 secondi): Il titolo \"{{title}}\" in grandi lettere di metallo, che si muove lentamente verso la telecamera.\n\nSCENA 6. CARTELLO DI USCITA. Schermo nero.\nATMOSFERA: silenzio, con un debole eco del drone iniziale\nInquadratura 1 (3 secondi): Piccole lettere bianche che leggono \"{{release}}\"."
     }
+  },
+  "render": {
+    "title": "Impostazioni rendering clip",
+    "lipSync": "Lip sync",
+    "lipSyncHint": "Una ripresa in cui il personaggio parla davanti alla telecamera viene renderizzata con {{model}}: le labbra si muovono a tempo con la linea vocale. Tutte le altre riprese vengono renderizzate come prima.",
+    "lipSyncInstall": "Installa ({{size}} GB, {{license}})",
+    "lipSyncScene": "{{model}} pronuncia le battute da solo, quindi il lip sync non aggiunge nulla.",
+    "lipSyncShape": "Il lip sync renderizza solo {{shapes}}; questa produzione ha un'altra forma del frame.",
+    "saveFailed": "Impossibile salvare le impostazioni di rendering."
   }
 }

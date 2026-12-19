@@ -192,6 +192,8 @@
     "browser": {
       "signedIn": "Ingelogd",
       "signedOut": "Niet ingelogd",
+      "refused": "Inloggen geweigerd",
+      "refusedHint": "{{label}} heeft het inloggen in de agent-browser geweigerd, dus kan outreach daar niets lezen of plaatsen. Log opnieuw in om de agent-browser een nieuwe te geven.",
       "unknown": "Inlogstatus onleesbaar",
       "description": "Posts via de agent-browser",
       "how": "Goedgekeurde {{label}}-concepten vanaf de Outreach-pagina worden geplaatst via de agent-browser, die je kunt bekijken op het Agenten-scherm. Het verbinden van {{label}} betekent het inloggen van die browser: Inloggen opent de eigen inlogpagina van {{label}} op het Agenten-scherm, en je logt daar in met het account waarvan de concepten geplaatst moeten worden.",

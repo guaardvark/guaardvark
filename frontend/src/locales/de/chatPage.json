@@ -49,7 +49,9 @@
     "modelUnknown": "Nicht verfügbar",
     "model": "Modell: {{model}}",
     "modelError": "Fehler",
-    "modelDefault": "Standard"
+    "modelDefault": "Standard",
+    "contextUse": "· {{used}} von {{window}} Kontext",
+    "contextUseTip": "Der letzte Prompt dieses Chats hat {{used}} Token des {{window}}-Token-Fensters des Modells verwendet. Ältere Nachrichten werden zusammengefasst, sodass das Gespräch fortgesetzt werden kann."
   },
   "status": {
     "modelWarmingUp": "Modell wird in den Grafikspeicher geladen … Der Chat ist gleich bereit.",

@@ -1,6 +1,14 @@
 {
   "memoryPage": {
-    "title": "Agent Geheugen"
+    "title": "Agent Geheugen",
+    "aboutTitle": "Over jou",
+    "aboutHelp": "Wat je hier schrijft komt in elke chat zolang de kaarten aan staan, zodat de assistent weet met wie hij praat. Tot {{max}} tekens.",
+    "aboutPlaceholder": "Je naam, waar je aan Werk, hoe je van antwoorden houdt",
+    "cardsSwitch": "Kaarten en opzoekopdracht in chat",
+    "cardsHelp": "Elke chat begint met deze kaart, het project waarin het zich bevindt en een korte index van recente chats en dingen die je hebt gemaakt, en de assistent kan eerdere chats, outputs, herinneringen en regels opzoeken. Standaard uit.",
+    "save": "Opslaan",
+    "saved": "Opgeslagen",
+    "saveFailed": "Kon niet opslaan"
   },
   "groups": {
     "create": "Aanmaken",

@@ -131,9 +131,11 @@
       "space": "Leertaste",
       "enter": "Enter",
       "esc": "Esc",
-      "delete": "Löschen"
+      "delete": "Löschen",
+      "alt": "Alt"
     },
     "showShortcuts": "Diese Referenz für Tastenkombinationen anzeigen",
+    "globalSearch": "Seiten, Einstellungen, Dateien, Medien und Erinnerungen suchen",
     "toggleFloatingChat": "Schwebenden Chat umschalten",
     "voiceMic": "Sprache: tippen zum Starten oder Stoppen des Mikrofons, gedrückt halten zum Sprechen",
     "sendMessage": "Nachricht senden",
@@ -152,7 +154,8 @@
     "undo": "Letzte Änderung in der Timeline rückgängig machen",
     "removeOverlay": "Ausgewählte Texteinblendung entfernen",
     "title": "Tastenkombinationen",
-    "close": "Tastenkombinationen schließen"
+    "close": "Tastenkombinationen schließen",
+    "switchLayout": "Das Kartenlayout der Seite ändern, in der Reihenfolge des Layout-Menüs"
   },
   "loading": {
     "remaining": "Noch ca. {{seconds}}s",

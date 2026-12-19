@@ -300,7 +300,16 @@
     "adjust": "Modifica ed esegui di nuovo",
     "openPage": "Apri la sua pagina",
     "loadFailed": "Impossibile leggere le Impostazioni: {{error}}",
-    "none": "Questo lavoro non ha impostazioni."
+    "none": "Questo lavoro non ha impostazioni.",
+    "adjustOnPage": "Apri la sua pagina compilata",
+    "runAgain": "Esegui di nuovo",
+    "noneForKind": "Questo tipo di lavoro non conserva le impostazioni con cui è stato avviato.",
+    "exactRequest": "Richiesta esatta",
+    "exactRequestHelp": "Tutto ciò che è stato inviato a questo lavoro, così come è stato salvato. Password e chiavi sono nascoste, e testi molto lunghi come un'immagine incollata vengono esclusi.",
+    "exactRequestFailed": "La richiesta non è stata letta: {{error}}",
+    "copy": "Copia",
+    "copied": "Copiato",
+    "copyUnavailable": "La copia non è disponibile qui; seleziona invece il testo."
   },
   "row": {
     "stop": "Ferma",

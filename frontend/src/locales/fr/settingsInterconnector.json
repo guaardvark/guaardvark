@@ -97,7 +97,7 @@
     "pending": "En attente d'approbation par le maître (Paramètres → Interconnector, machines rejoignant la flotte). Approuvez-la là-bas uniquement si elle affiche la même clé.",
     "refusedWithReason": "Le maître n'a pas enregistré cette machine : {{reason}}",
     "refused": "Le maître n'a pas enregistré cette machine.",
-    "notEnrolled": "Enregistrer pour demander au maître d'enregistrer cette machine ; l'opérateur l'approuve là-bas."
+    "notEnrolled": "Enregistrer pour demander au maître d'enregistrer cette machine ; l'opérateur l'approuve là."
   },
   "unknownError": "Erreur inconnue",
   "requestFailed": "la requête a échoué",
@@ -114,7 +114,7 @@
     "saved": "Configuration enregistrée avec succès",
     "enabledSaved": "Interconnecteur réseau activé et enregistré",
     "enableNeedsFields": "Pas encore activé. Remplissez {{fields}}, puis appuyez sur Enregistrer la configuration.",
-    "savedNotEnrolled": "Configuration enregistrée, mais le maître n'a pas inscrit cette machine : {{reason}}",
+    "savedNotEnrolled": "Configuration enregistrée, mais le maître n'a pas enregistré cette machine : {{reason}}",
     "savedPending": "Configuration enregistrée. Approuvez cette machine sur le maître (clé {{fingerprint}}).",
     "savedInFleet": "Configuration enregistrée ; cette machine fait partie de la flotte",
     "saveFailed": "Échec de l'enregistrement de la configuration : {{error}}",
@@ -225,7 +225,7 @@
     "mode": "Mode",
     "notAvailable": "N/A",
     "notSet": "Non défini",
-    "autoSync": "Sync. auto",
+    "autoSync": "Auto-sync",
     "enabled": "Activé",
     "disabled": "Désactivé",
     "lastSync": "Dernière synchro",

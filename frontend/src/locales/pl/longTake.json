@@ -1,6 +1,63 @@
 {
   "title": "Długie ujęcie",
   "subtitle": "Jedno ciągłe ujęcie, renderowane w jednym przejściu między przypiętymi kluczowymi klatkami",
+  "tools": {
+    "fork": "Kopiuj lub kontynuuj",
+    "rangeHint": "Skopiuj zakres gotowych obrazów do osobnego ujęcia trwającego co najmniej cztery sekundy. Nowy render może się różnić ze względu na mniejszy kontekst. Nic nie zostanie wyrenderowane, dopóki nie poprosisz.",
+    "from": "Klatka początkowa",
+    "to": "Klatka końcowa",
+    "range": "Kopiuj zakres",
+    "continueHint": "Rozpocznij kolejne ujęcie od ostatniej wyrenderowanej klatki. Przejrzyj brief przed planowaniem. Prędkość kamery może ulec zmianie w punkcie łączenia.",
+    "continue": "Utwórz szkic kontynuacji",
+    "next": "Co dzieje się dalej?",
+    "duration": "Czas trwania",
+    "preview": "Podgląd kamery",
+    "review": "Podgląd i historia",
+    "extended": "Mierz szczegóły i ruch w następnym renderze",
+    "undo": "Cofnij",
+    "redo": "Powtórz",
+    "close": "Zamknij",
+    "approximate": "Przewodnik kadrowania stworzony z klatek. Przeciągnij każdy suwak, aby zmienić długość rozciągnięcia. Kierunki kamery wygenerowały klatki kluczowe. Zaktualizuj tekst Motion, aby pasował. Easing wykorzystuje pośredni obraz i pozostaje przybliżony.",
+    "anchor": "Kliknij lub przeciągnij cel, lub dostosuj X i Y. Zapisanie nowego celu oznacza wstawione obrazy do regeneracji.",
+    "pause": "Pauza",
+    "play": "Odtwórz",
+    "seek": "Podgląd czasu",
+    "incomplete": "Stwórz brakujące lub nieaktualne obrazy, aby odtworzyć podgląd.",
+    "length": "Rozciągnij czas trwania {{number}}",
+    "easing": "Easing",
+    "linear": "Liniowy",
+    "in": "Ease in",
+    "out": "Ease out",
+    "preset": "Nazwa predefiniowanej wartości",
+    "keep": "Zapisz predefiniowany lokalnie",
+    "apply": "Zastosuj zmiany kamery",
+    "lighting": "Sprawdź zmianę oświetlenia w klatce kluczowej {{number}}.",
+    "composition": "Sprawdź zmianę szerokiego kadru w klatce kluczowej {{number}}.",
+    "unavailable": "Nie można sprawdzić wszystkich obrazów klatek kluczowych.",
+    "storage": "Przeglądarka nie mogła zapisać tej predefiniowanej.",
+    "stopLoop": "Zakończ pętlę przeglądu",
+    "raw": "Porównaj surowe",
+    "single": "Pojedynczy widok",
+    "flags": "Wybierz pomiar, aby zapętlić dwa otaczające sekundy. Niektóre zmiany mogą być zamierzone.",
+    "none": "Brak oznaczonych zmian w dostępnych pomiarach.",
+    "detail": "Zmiana ostrości",
+    "speed": "Zmiana prędkości",
+    "direction": "Zmiana kierunku",
+    "residual": "Niewyjaśniony ruch",
+    "ghost": "Możliwy podwójny obraz",
+    "jump": "Nagła zmiana",
+    "planned": "Zaplanowany zwrot",
+    "seed": "Seed {{seed}}",
+    "compare": "Porównaj",
+    "restore": "Przywróć ujęcie",
+    "delete": "Usuń wersję",
+    "confirm": "Trwale Usuń pliki wideo",
+    "editor": "Skopiuj wideo do binu edytora",
+    "audio": "Projekt efektów dźwiękowych",
+    "useDraft": "Użyj opisu sceny z {{title}} ({{duration}} s)",
+    "crew": "Projekt skryptu Film Crew",
+    "importFailed": "Nie można skopiować renderu do lokalnej Biblioteki mediów."
+  },
   "cards": {
     "take": "Ujęcie",
     "player": "Zakończone ujęcie",
@@ -155,7 +212,7 @@
     "insertNote": "Ujęcie będzie miało długość {{seconds}} s.",
     "save": "Zapisz",
     "insert": "Wstaw",
-    "deleteWithFile": "Usuń kluczową klatkę {{number}}? Jej plik obrazu zostanie usunięty z dysku, a ujęcie będzie miało długość {{seconds}} s.",
+    "deleteWithFile": "Usuń klatkę kluczową {{number}}? Kopia jest zachowana do cofnięcia, a ujęcie będzie trwało {{seconds}} s.",
     "deleteNoFile": "Usuń kluczową klatkę {{number}}? Ujęcie będzie miało długość {{seconds}} s.",
     "deleteConfirm": "Usuń kluczową klatkę",
     "changeTitle": "Co się zmienia z klatki kluczowej {{previous}} na {{number}}",
@@ -174,7 +231,7 @@
     "scaled": "Około {{time}} na karcie {{vram}} GB, skalowane z wyrenderowanych take'ów. Ten czas trwania nie był renderowany w tym rozmiarze.",
     "standard": "Około {{time}} na karcie {{vram}} GB. Żaden take nie był renderowany w Standardzie; wartość jest skalowana z pojedynczych klipów.",
     "rendered": "{{seconds}} s to jest najdłuższy renderowany ujęcie",
-    "renderReplaces": "Renderowanie zastępuje cały take."
+    "renderReplaces": "Każdy ukończony render jest zapisywany w historii."
   },
   "zoom": {
     "label": "Przybliżenie na klucz klatki (×)",
@@ -205,6 +262,48 @@
     "quickHelp": "{{width}}×{{height}}: najszybszy podgląd ruchu. Take można zmienić na większy rozmiar i wyrenderować ponownie z tych samych kluczowych klatek.",
     "draftHelp": "{{width}}×{{height}}: szybki podgląd ruchu. Take można zmienić na większy rozmiar i wyrenderować ponownie z tych samych kluczowych klatek.",
     "fullHelp": "{{width}}×{{height}}: rozmiar końcowy."
+  },
+  "joins": {
+    "title": "Połączenia (eksperymentalne)",
+    "titleChanged_one": "Połączenia (eksperymentalne): {{count}} ustawienie zmienione",
+    "titleChanged_few": "Połączenia (eksperymentalne): {{count}} ustawień zmienionych",
+    "titleChanged_many": "Połączenia (eksperymentalne): {{count}} ustawień zmienionych",
+    "intro": "Ustawienia dla punktów, w których ujęcie przechodzi przez kluczowy klatkę. Nowe ujęcie używa siły kluczowej klatki 0.7, co dawało najgładsze połączenia w renderach testowych i wciąż trafiało w kluczowe klatki; pozostałe są wyłączone. Ustaw siłę na 1 dla dokładnych kluczowych klatek. Oczyszczenie pola przywraca je do poprzedniego stanu. Zmiana jednego parametru wysyła ujęcie z powrotem do renderowania.",
+    "fields": {
+      "pin_strength": {
+        "label": "Siła kluczowej klatki",
+        "help": "Jak dokładnie ujęcie przechodzi przez kluczowe klatki między pierwszą a ostatnią. 1 to dokładne dopasowanie. Od {{min}} do {{max}}."
+      },
+      "pin_strength_low": {
+        "label": "Siła kluczowej klatki, przejście detali",
+        "help": "To samo dla przejścia rysującego detale. Puste pole podąża za siłą obok; 0 pozostawia detale na tych kluczowych klatkach dla modelu wideo."
+      },
+      "pin_soften": {
+        "label": "Rozmycie kluczowych klatek (piksele)",
+        "help": "Rozmywa każdą kluczową klatkę przed przypięciem, w stronę ostrości renderowanych klatek. 0 to wyłączone; do {{max}}."
+      },
+      "pin_grain": {
+        "label": "Ziarno kluczowej klatki",
+        "help": "Dodaje szum do każdego klucza przed przypięciem. 0 to wyłączone; do {{max}}."
+      },
+      "detail_sigma": {
+        "label": "Wyrównaj szczegóły (klatki)",
+        "help": "Po renderowaniu utrzymuje ostrość każdej klatki przez określoną liczbę klatek. 0 to wyłączone; do {{max}}."
+      }
+    }
+  },
+  "follow": {
+    "subject": "Postać do śledzenia",
+    "hint": "Opisz trwałe szczegóły, takie jak ubrania i oznaczenia. Zmiana tego opisu oznacza edytowane obrazy do ponownej generacji.",
+    "apply": "Aktualizuj opis postaci",
+    "kind": "Co się zmienia",
+    "place": "Miejsce",
+    "pose": "Poza",
+    "expression": "Wyraz",
+    "object": "Obiekt",
+    "other": "Inne",
+    "edit": "Edycja zmiany dla klucza {{number}}",
+    "pending": "Planista zapisze tę zmianę przed stworzeniem obrazu."
   },
   "chain": {
     "label": "Klatki kluczowe",

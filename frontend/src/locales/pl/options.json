@@ -35,7 +35,7 @@
     }
   },
   "tips": {
-    "dashboardCardMenu": "Kliknij prawym przyciskiem myszy na dowolną kartę na Panelu, aby Otworzyć jej stronę, zminimalizować ją, nadać jej kolor lub ukryć.",
+    "dashboardCardMenu": "Kliknij prawym przyciskiem myszy na dowolną kartę na Panelu, aby otworzyć jej stronę, zminimalizować ją, nadać jej kolor lub ukryć.",
     "shortcuts": "Naciśnij ? w dowolnym miejscu poza polem tekstowym, aby zobaczyć skróty klawiszowe.",
     "micHandsFree": "Kliknij mikrofon, aby rozmawiać bez użycia rąk: każda pauza przesyła to, co powiedziałeś, do Czat. Kliknij ponownie, aby zatrzymać.",
     "floatingChat": "Ctrl+Shift+C otwiera Pływający czat na dowolnej stronie. Jego chip nazywa stronę, na której jesteś, a Czat otrzymuje informację, którą stronę i rekord masz otwarty.",
@@ -133,13 +133,13 @@
       "short": "Krótkie",
       "medium": "Średnie",
       "long": "Długie",
+      "about_one": "~{{count}} sekundy",
       "about_few": "~{{count}} sekund",
       "about_many": "~{{count}} sekund",
-      "about_one": "~{{count}} sekundy",
       "seconds": "{{seconds}} s",
+      "exact_one": "{{count}} sekundy",
       "exact_few": "{{count}} sekund",
-      "exact_many": "{{count}} sekund",
-      "exact_one": "{{count}} sekundy"
+      "exact_many": "{{count}} sekund"
     },
     "motion": {
       "subtle": {
@@ -307,6 +307,9 @@
       },
       "ltx25": {
         "description": "Lightricks LTX-2.5 — 8 kroków, do ~10s na 16GB Ada. T2V + I2V. Akceptacja na Hugging Face + ComfyUI ≥ 0.32."
+      },
+      "ltx25Gguf": {
+        "description": "Ten sam LTX-2.5, GGUF Q4_K_M, dla maszyn z mniejszą ilością pamięci RAM. T2V z dźwiękiem. Enkoder Gemma 4 jest ograniczony: zaakceptuj go na Hugging Face i zaloguj się najpierw."
       },
       "pan2Int8": {
         "description": "PAN 2 — model świata 29B z realistycznym ruchem, który podąża za promptem krok po kroku. 1248x704, 24fps, 5s. T2V + I2V. ComfyUI ≥ 0.46."

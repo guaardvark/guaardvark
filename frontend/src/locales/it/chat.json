@@ -434,5 +434,18 @@
       "startFailed": "La telecamera non è riuscita ad avviarsi: {{reason}}",
       "ended": "La telecamera si è interrotta (scollegata o occupata da un'altra applicazione)."
     }
+  },
+  "contextUsed": {
+    "label": "Usato:",
+    "kinds": {
+      "chat": "Chat",
+      "output": "Creato",
+      "memory": "Memoria",
+      "rule": "Regola",
+      "doc": "Documento",
+      "project": "Progetto",
+      "client": "Cliente",
+      "other": "Elemento"
+    }
   }
 }

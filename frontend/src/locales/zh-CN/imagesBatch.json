@@ -35,7 +35,10 @@
   "cast": {
     "lockedNote": "当选中角色时，由所选角色的基础模型设定。",
     "title": "角色（可选）",
-    "help": "选择一个已训练的角色——身份（触发词 + 职业 + 视觉标记）和 LoRA 将自动应用。仅编写场景/动作；请勿重新描述面部或服装。"
+    "help": "选择一个已训练的角色——身份（触发词 + 职业 + 视觉标记）和 LoRA 将自动应用。仅编写场景/动作；请勿重新描述面部或服装。",
+    "strength": "LoRA 强度",
+    "strengthReset": "设置值 ({{value}})",
+    "strengthHelp": "角色 LoRA 对此渲染的影响强度。初始值为“设置 → 生成 → 角色 LoRA 强度”中的数值，该数值将作为新渲染的默认值。所使用的数值将随图像保存，并在“重新生成”时重复使用。"
   },
   "workers": {
     "oneAtATimeModel": "{{model}} 一次渲染一张图片。",
@@ -360,5 +363,18 @@
     "tags": "仅在每个提示词后添加 {{style}} 风格的词汇。如需重写提示词，请使用提示词旁的魔棒图标。",
     "prose": "仅在每个提示词后添加一句要求 {{style}} 效果的描述。如需重写提示词，请使用提示词旁的魔棒图标。",
     "proseRealistic": "在此模型上，Realistic 不添加任何内容：每个提示词将按原样发送。如需重写，请使用提示词旁的魔棒图标。"
+  },
+  "keyframeLoras": {
+    "title": "关键帧图像 LoRA",
+    "hint": "您在“管理图像模型”中添加的用于 {{families}} 静止帧的图像 LoRA。它们将与任何角色 LoRA 一起加载。LoRA 后的方框用于设置其强度；若留空，则使用 LoRA 自身的强度。",
+    "none": "未为 {{families}} 静止帧安装图像 LoRA。请从 Hugging Face 链接在“管理图像模型”中添加一个。",
+    "unknown": "选择一个关键帧模型以查看与之匹配的图像 LoRA。",
+    "triggerWords": "添加到每个关键帧提示词前：{{words}}",
+    "shotInherit": "图像 LoRA：与视频一致",
+    "shotOwn_other": "图像 LoRA：{{count}} 个自有 LoRA",
+    "shotOwn_zero": "图像 LoRA：此帧无自有 LoRA",
+    "shotHint": "开启一个 LoRA 以让此静止帧拥有自己的列表，而非使用视频的列表。若拥有自己的列表且未开启任何 LoRA，则将不带图像 LoRA 进行绘制。",
+    "shotReset": "使用视频的图像 LoRA",
+    "stale": "使用其他图像 LoRA 绘制。重新生成此镜头以重新绘制。"
   }
 }

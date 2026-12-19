@@ -16,7 +16,7 @@
     "count": "{{used}} de {{limit}} caracteres",
     "length": "Duração",
     "shape": "Formato",
-    "look": "Visual",
+    "look": "Estilo",
     "lookAuto": "Combinar o clima",
     "plan": "Escrever um plano",
     "lookAutoNow": "Clima: {{look}}",

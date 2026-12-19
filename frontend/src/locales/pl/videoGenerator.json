@@ -113,9 +113,9 @@
     "batchName": "Partia {{id}}",
     "title": "Biblioteka filmów",
     "previewAlt": "Podgląd",
+    "videoCount_one": "{{count}} film",
     "videoCount_few": "{{count}} filmy",
     "videoCount_many": "{{count}} filmów",
-    "videoCount_one": "{{count}} film",
     "deleteBatch": "Usuń partię",
     "empty": "Nie wygenerowano jeszcze żadnych filmów",
     "cancelNamed": "Anuluj {{name}}",
@@ -144,9 +144,9 @@
   "notReady": {
     "download": "Zainstaluj {{name}}...",
     "alert": "<bold>{{name}} nie jest w pełni zainstalowane.</bold> Generowanie teraz po cichu przełączyłoby się na model niższej jakości — dlatego jest zablokowane. Najpierw je zainstaluj{{missing}}, a potem wygeneruj ponownie.",
+    "missingFiles_one": "(Brakuje {{count} pliku)",
     "missingFiles_few": "(Brakuje {{count}} plików)",
-    "missingFiles_many": "(Brakuje {{count}} plików)",
-    "missingFiles_one": "(Brakuje {{count} pliku)"
+    "missingFiles_many": "(Brakuje {{count}} plików)"
   },
   "queue": {
     "active": "{{count}} aktywnych",
@@ -225,7 +225,8 @@
     "enhanceVerbatim": "Prompty dosłowne są włączone w Ustawieniach: prompt jest wysyłany w takiej formie, w jakiej został wpisany i ta opcja nic nie zmienia.",
     "enhanceTooltip": "Dodaje deskryptory jakości i ruchu. Znaczniki ruchu i styl Promptu nie działają, gdy ta opcja jest wyłączona.",
     "previewEnhanced": "Podgląd wzmocnionego",
-    "exactTextSkipped": "pominięto: Prompty dosłowne"
+    "exactTextSkipped": "pominięto: Prompty dosłowne",
+    "previewSent": "Podgląd promptu w wysłanej formie"
   },
   "common": {
     "none": "Brak"
@@ -303,9 +304,9 @@
     "noBatchesHint": "Najpierw wygeneruj lub Prześlij kilka obrazów",
     "imageCount": "{{count}} obrazów",
     "cancel": "Anuluj",
+    "select_one": "Wybierz {{count}} obraz",
     "select_few": "Wybierz {{count}} obrazów",
-    "select_many": "Wybierz {{count}} obrazów",
-    "select_one": "Wybierz {{count}} obraz"
+    "select_many": "Wybierz {{count}} obrazów"
   },
   "rename": {
     "title": "Zmień nazwę wideo",
@@ -339,5 +340,64 @@
     "inUse": "To nagranie jest ścieżką dźwiękową do wykonania.",
     "use": "Użyj tego nagrania",
     "guideName": "Wypowiedziana linia ({{voice}})"
+  },
+  "loras": {
+    "title": "LoRAs i enkoder tekstu",
+    "none": "Brak zainstalowanego LoRA dla {{models}}. Dodaj jeden z linku Hugging Face w Zarządzaj modelami wideo.",
+    "appliesTo": "Dotyczy {{models}}",
+    "shotInherit": "LoRAs: jak w wideo",
+    "shotOwn_one": "LoRAs: {{count}} własne",
+    "shotOwn_few": "LoRAs: {{count}} własne",
+    "shotOwn_many": "LoRAs: {{count}} własne",
+    "shotOwn_zero": "LoRAs: brak dla tego ujęcia",
+    "shotHint": "Włącz LoRA, aby nadać temu ujęciu własną listę zamiast listy wideo. Z własną listą i bez żadnego włączonego, renderuje się bez LoRA.",
+    "shotReset": "Użyj LoRAs z wideo",
+    "adaptersHint": "LoRAs dodane w Zarządzaj modelami. Wyłączone, dopóki nie włączysz jednego. Pole po LoRA ustawia jego siłę; pozostaw puste dla własnej siły LoRA.",
+    "strengthHint": "Siła {{name}}: powyżej 0, do {{max}}. Puste używa własnej siły LoRA.",
+    "strengthLabel": "Siła {{name}}"
+  },
+  "longTake": {
+    "open": "Zrób z tego Długie ujęcie",
+    "openHelp": "Zamień ten prompt na jeden ciągły ruch kamery trwający do minuty. Jest planowane i otwierane na stronie Długie ujęcie, gdzie rozpoczynasz renderowanie.",
+    "title": "Zrób z tego Długie ujęcie",
+    "intro": "Długie ujęcie to jeden nieprzerwany ruch kamery. Guaardvark planuje jego kluczowe klatki na podstawie opisu i otwiera je na stronie Długie ujęcie; nic nie jest renderowane, dopóki nie uruchomisz tego tam.",
+    "brief": "Co dzieje się w ujęciu",
+    "length": "Długość",
+    "seconds": "{{seconds}} s",
+    "carries": "Towarzyszy mu z tej strony:",
+    "carriesLook": "Tekst Look & Feel",
+    "carriesStart": "Otwiera na Twoim obrazie początkowym {{name}}",
+    "carriesEnd": "Kończy na Twoim kadrze końcowym {{name}}",
+    "carriesShape": "Kształt kadru {{shape}}",
+    "shapeNotOffered": "Długie ujęcie nie jest oferowane w kształcie {{shape}} (renderuje {{shapes}}), więc używa własnego kształtu domyślnego.",
+    "carriesCast": "Obsada: {{names}}",
+    "castLeftOut_one": "1 członek obsady został pominięty: żaden pojedynczy model kluczowego kadru nie posiada LoRA dla wszystkich wybranych osób.",
+    "castLeftOut_few": "{{count}} członków obsady zostało pominiętych: żaden pojedynczy model kluczowego kadru nie posiada LoRA dla wszystkich wybranych osób.",
+    "castLeftOut_many": "{{count}} członków obsady zostało pominiętych: żaden pojedynczy model kluczowego kadru nie posiada LoRA dla wszystkich wybranych osób.",
+    "carriesLoras_one": "1 wideo LoRA",
+    "carriesLoras_few": "{{count}} wideo LoRAs",
+    "carriesLoras_many": "{{count}} wideo LoRAs",
+    "lorasLeftOut_one": "1 wideo LoRA zostało pominięte: nie pasuje do modelu wideo Długiego ujęcia.",
+    "lorasLeftOut_few": "{{count}} wideo LoRAs zostały pominięte: nie pasują do modelu wideo Długiego ujęcia.",
+    "lorasLeftOut_many": "{{count}} wideo LoRAs zostały pominięte: nie pasują do modelu wideo Długiego ujęcia.",
+    "cancel": "Anuluj",
+    "start": "Zaplanuj ujęcie"
+  },
+  "lipSync": {
+    "inSync": "Usta zsynchronizowane",
+    "corrected": "Usta przesunięte o {{offset}} s w krok",
+    "off": "Usta o {{offset}} s poza rytmem",
+    "weak": "Usta nie podążają za Głosem",
+    "noFace": "Usta nie ocenione: brak twarzy",
+    "late": "późne",
+    "early": "wczesne",
+    "numbers": "Dopasowanie do Głosu {{r}} jak wyrenderowane, {{best}} w najlepszym wydaniu, {{offset}} s {{side}}. Usta otwarte w {{open}}% klatek. Renderowania: {{tries}}.",
+    "pageHint": "Każde obrazowe rozpoczęcie wypowiada lub śpiewa klip Głosu, który wybierzesz poniżej. Jest renderowane z {{model}} w rozdzielczości 832x480 i trwa tyle, co Głos; model, rozmiar i długość wybrane na tej stronie nie są używane.",
+    "needVoice": "Wybierz, wypowiedz lub prześlij klip Głosu do synchronizacji ust.",
+    "check": "Sprawdź synchronizację ust",
+    "checkHint": "Po każdym wyrenderowanym klipie śpiewanym lub mówionym, ruch ust jest mierzony względem Głosu. Gdy ta opcja jest włączona, klip, który jest zbyt wczesny lub zbyt późny, jest przesuwany w rytm, gdy pozwala na to wolny materiał, i renderowany ponownie z innym ziarnem (do 3 renderowań), gdy nie pozwala. Gdy jest wyłączona, wyświetlany jest tylko wynik.",
+    "notScored": "Usta nie ocenione",
+    "rerender": "Renderuj ponownie dla synchronizacji ust",
+    "rerenderTooltip": "Renderuj ten cięcie ponownie z innym ziarnem. Czasowanie ust zmienia się wraz z ziarnem; wideo jest ponownie składane po zakończeniu."
   }
 }

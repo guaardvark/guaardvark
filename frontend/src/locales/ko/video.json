@@ -17,12 +17,12 @@
   "keyframeMatch": {
     "atFrame": "{{frames}} 프레임 중 {{frame}} 프레임",
     "label": "키프레임 {{percent}}%",
-    "tooltip": "키프레임과 클립{{where}} 사이의 이미지 인코더 일치도. 색상{{hold}}뿐만 아니라 장면의 변화에 반응합니다.",
+    "tooltip": "키프레임과 클립 간의 이미지 인코더 일치도{{where}}. 단순히 색상뿐만 아니라{{hold}} 샷 내의 변화에 반응합니다.",
     "holdBelow": "; {{percent}}% 미만에서 룩을 위해 클립 유지"
   },
   "colourMatch": {
     "label": "색상 {{percent}}%",
-    "tooltip": "키프레임{{where}}과의 색상 일치도. 인물이 아닌 색상만 비교합니다."
+    "tooltip": "키프레임과의 색상 일치도{{where}}. 샷 내의 인물이 아닌 색상만 비교합니다."
   },
   "vlmReview": {
     "score": "QA {{score}}/10",
@@ -41,7 +41,7 @@
     "clippedHighlights": "하이라이트 날림",
     "crushedShadows": "어두운 영역 뭉침",
     "washedOut": "물 빠진 색상",
-    "desaturated": "무채색",
+    "desaturated": "색상 없음",
     "oversaturated": "과포화",
     "frozen": "정지",
     "flashes": "플래싱",
@@ -70,7 +70,8 @@
     "held": "검토를 위해 {{count}}개 보류됨; 각 항목이 승인되거나 재렌더링되면 비디오가 조립됩니다.",
     "cut": "컷 #{{index}}",
     "noProblems": "문제가 발견되지 않음",
-    "heldUntilApproved": "승인할 때까지 비디오에 사용되지 않습니다."
+    "heldUntilApproved": "승인할 때까지 비디오에 사용되지 않습니다.",
+    "notChecked": "확인되지 않음: 품질 검사를 실행할 수 없습니다"
   },
   "effective": {
     "title": "적용된 설정",

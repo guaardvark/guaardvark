@@ -309,7 +309,16 @@
     "adjust": "Edytuj i uruchom ponownie",
     "openPage": "Otwórz jego stronę",
     "loadFailed": "Nie można było odczytać ustawień: {{error}}",
-    "none": "To zadanie nie posiadało żadnych ustawień."
+    "none": "To zadanie nie posiadało żadnych ustawień.",
+    "adjustOnPage": "Otwórz wypełnioną stronę",
+    "runAgain": "Uruchom ponownie",
+    "noneForKind": "Ten rodzaj zadania nie zachowuje ustawień, z którymi zostało uruchomione.",
+    "exactRequest": "Dokładne żądanie",
+    "exactRequestHelp": "Wszystko, co zostało wysłane do tego zadania, w takiej formie, w jakiej zostało zapisane. Hasła i klucze są ukryte, a bardzo długie teksty, takie jak wklejone obrazy, są pomijane.",
+    "exactRequestFailed": "Nie można odczytać żądania: {{error}}",
+    "copy": "Kopiuj",
+    "copied": "Skopiowano",
+    "copyUnavailable": "Kopiowanie nie jest dostępne tutaj; zaznacz tekst zamiast tego."
   },
   "row": {
     "stop": "Zatrzymaj",

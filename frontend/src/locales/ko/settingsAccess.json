@@ -29,7 +29,7 @@
     "smokeVlm": "LoRA 학습 후 비전 모델에서 추출한 identity",
     "smokeNone": "LoRA 학습 후 identity 점수 없음",
     "clipsEmbed": "{{floor}} 미만에서 중간 프레임이 키프레임과 일치할 때 검토를 위해 보관된 클립",
-    "clipsColour": "색상만으로 키프레임과 비교된 클립",
+    "clipsColour": "색상으로만 비교된 클립",
     "checks": "{{smoke}}; {{clips}}.",
     "actionFailedInstall": "설치를 시작할 수 없습니다: {{error}}",
     "actionFailedRemove": "삭제할 수 없습니다: {{error}}",
@@ -48,7 +48,7 @@
     "now": "현재: {{checks}}",
     "installFailed": "설치 실패: {{error}}",
     "removeTitle": "{{name}}을(를) 삭제하시겠습니까?",
-    "removeDescription": "ID 확인 기능이 인코더 이전 상태로 돌아갑니다: LoRA 학습 후 ID 점수가 표시되지 않으며, 클립이 키프레임과 색상으로 비교됩니다. 이미 저장된 점수는 그대로 유지됩니다.",
+    "removeDescription": "ID 확인이 인코더 이전 상태로 되돌아갑니다: LoRA 학습 후 ID 점수가 표시되지 않으며, 클립은 색상으로만 비교됩니다. 이미 저장된 점수는 그대로 유지됩니다.",
     "deletes": "삭제",
     "size": "크기"
   },

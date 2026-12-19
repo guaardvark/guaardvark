@@ -17,12 +17,12 @@
   "keyframeMatch": {
     "atFrame": "al frame {{frame}} di {{frames}}",
     "label": "Keyframe {{percent}}%",
-    "tooltip": "Corrispondenza encoder-immagine tra il keyframe e la clip{{where}}. Reagisce ai cambiamenti nella ripresa, non solo ai colori{{hold}}.",
+    "tooltip": "Corrispondenza dell'encoder di immagini tra il keyframe e il clip{{where}}. Reagisce a ciò che cambia nell'inquadratura, non solo ai suoi colori{{hold}}.",
     "holdBelow": "; sotto il {{percent}}% la clip viene trattenuta per un'inquadratura"
   },
   "colourMatch": {
     "label": "Colore {{percent}}%",
-    "tooltip": "Corrispondenza colore con il keyframe{{where}}. Confronta solo i colori, non chi è inquadrato."
+    "tooltip": "Corrispondenza di colore con il keyframe{{where}}. Confronta solo i colori, non chi è nell'inquadratura."
   },
   "vlmReview": {
     "score": "QA {{score}}/10",
@@ -70,7 +70,8 @@
     "held": "{{count}} in attesa di revisione; il video viene assemblato una volta che ognuno è approvato o rirennderizzato",
     "cut": "Taglio n.{{index}}",
     "noProblems": "nessun problema trovato",
-    "heldUntilApproved": "Non viene utilizzato nel video finché non lo approvi."
+    "heldUntilApproved": "Non viene utilizzato nel video finché non lo approvi.",
+    "notChecked": "non controllato: il controllo qualità non è stato eseguito"
   },
   "effective": {
     "title": "Impostazioni effettive",

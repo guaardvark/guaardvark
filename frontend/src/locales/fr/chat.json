@@ -434,5 +434,18 @@
       "startFailed": "La caméra n'a pas pu démarrer : {{reason}}",
       "ended": "La caméra s'est arrêtée (débranchée ou utilisée par une autre application)."
     }
+  },
+  "contextUsed": {
+    "label": "Utilisé :",
+    "kinds": {
+      "chat": "Chat",
+      "output": "Créé",
+      "memory": "Mémoire",
+      "rule": "Règle",
+      "doc": "Document",
+      "project": "Projet",
+      "client": "Client",
+      "other": "Élément"
+    }
   }
 }

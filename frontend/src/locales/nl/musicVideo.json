@@ -33,6 +33,11 @@
     "editToUse": "(bewerk en sla op om te gebruiken als script)",
     "treatmentPlaceholder": "Plak of bewerk de volledige vertelling/behandeling die de Director moet volgen voor deze video...",
     "noTreatment": "(geen behandeling — prompts werden gegenereerd op basis van stijl alleen)",
+    "continuity": "Continuity: wie en waar, vast voor de hele video",
+    "continuitySubject": "Onderwerp {{id}}:",
+    "continuityWearing": "draagt {{wardrobe}}",
+    "continuityPlace": "Locatie {{id}}:",
+    "continuityHint": "De Regisseur voegt deze woorden toe aan elke cut waarin ze verschijnen, zodat de stilstaande beelden overeenkomen. De continuiteitscontrole heeft {{reviewed}} van de {{batches}} groepen cuts gecontroleerd. Vraag om een nieuw plan om ze te wijzigen.",
     "reviewedStoryboards": "Beoordeelde Storyboards / Thumbnails (klik op Regen per cut indien nodig)",
     "arcUpdated": "arc bijgewerkt; Regen per cut past nieuwe prompts toe",
     "sbAlt": "SB {{index}}",
@@ -40,7 +45,7 @@
     "regen": "Regen",
     "directorTreatment": "DE REGIE-TREATISE (geschreven vanuit jouw verhaal)",
     "visualTreatment": "VISUELE TREATISE (verhaallijn in stijl van een scenarist)",
-    "arcTitle": "De song van links naar rechts: één segment per cut, zo breed als de cut lang is, gekleurd door energie (koel blauw = rustig, warm rood = luid). Komt overeen met de songanalyse van de Regisseur.",
+    "arcTitle": "De boog van links naar rechts: één segment per cut, zo breed als de cut lang is, gekleurd door energie (koel blauw = rustig, warm rood = luid). Komt overeen met de songanalyse die de Regisseur gebruikt.",
     "segmentTitle": "cut {{index}}: {{start}}–{{end}}s, {{section}}, energie {{energy}}",
     "energy": "energie {{energy}}",
     "seed": "Seed",
@@ -80,7 +85,14 @@
     "sings": "Zingt",
     "singsTooltip": "Klik om deze cut een zingende shot of een gewone shot te maken",
     "singsCoverage": "De zang is te horen door {{pct}}% van deze cut. Klik om te wisselen tussen zingen en gewoon.",
-    "singsAria": "Zingende shot voor cut {{index}}"
+    "singsAria": "Zingende shot voor cut {{index}}",
+    "videoLoras": "Video LoRAs: {{names}}",
+    "imageLoras": "Keyframe afbeelding LoRAs: {{names}}",
+    "lyrics": "Songtekst",
+    "lyricsSave": "Songtekst opslaan",
+    "lyricsMatch": "{{pct}}% van de geplakte woorden zijn gevonden in de zang; ze bepalen nu de timing van de cuts.",
+    "lyricsNoMatch": "De geplakte songtekst komt niet nauw genoeg overeen met wat er gezongen wordt, dus worden de gehoorde woorden nog steeds gebruikt.",
+    "lyricsSaved": "Songtekst opgeslagen. Ze worden actief zodra het nummer is beluisterd."
   },
   "versions": {
     "loadFailed": "Versies konden niet worden geladen",
@@ -214,7 +226,9 @@
     "whoSings": "Wie zingt",
     "whoSingsAuto": "Lees van de foto",
     "whoSingsWoman": "Een vrouw",
-    "whoSingsMan": "Een man"
+    "whoSingsMan": "Een man",
+    "lyrics": "Songtekst (optioneel)",
+    "lyricsPlaceholder": "Plak de songtekst. De woorden die in de zang worden gehoord geven de timing aan, zodat elke zangcut zijn woorden kent."
   },
   "list": {
     "title": "Jouw muziekvideo's",

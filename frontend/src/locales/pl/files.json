@@ -1,10 +1,11 @@
 {
   "breadcrumb": {
+    "back": "Wstecz",
     "home": "Strona główna"
   },
+  "itemCount_one": "1 element",
   "itemCount_few": "{{count}} elementy",
   "itemCount_many": "{{count}} elementów",
-  "itemCount_one": "1 element",
   "view": {
     "grid": "Widok siatki",
     "list": "Widok listy"
@@ -81,9 +82,9 @@
     "fileDownloaded": "Plik pobrano pomyślnie",
     "downloadFileFailed": "Nie udało się pobrać pliku",
     "nothingToUpload": "Nic do przesłania: {{skipped}}",
+    "dragCount_one": "{{count}} element",
     "dragCount_few": "{{count}} elementów",
     "dragCount_many": "{{count}} elementów",
-    "dragCount_one": "{{count}} element",
     "cannotDropIntoSelf": "Nie można wrzucać elementów do samych siebie",
     "movedAll": "Pomyślnie przeniesiono {{count}} elementu do \"{{folder}}\"",
     "movedSome": "Przeniesiono {{count}} elementów, ale {{failed}} nie udało się przesunąć:\n{{names}}",
@@ -110,9 +111,9 @@
     "uploadingProgress": "Przesyłanie {{current}} z {{total}} plików...",
     "uploadSuccess": "Sukces",
     "uploadError": "Błąd",
+    "selectedCount_one": "Wybrano {{count}} element",
     "selectedCount_few": "Wybrano {{count}} elementów",
     "selectedCount_many": "Wybrano {{count}} elementów",
-    "selectedCount_one": "Wybrano {{count}} element",
     "selectAll": "Zaznacz wszystko",
     "clear": "Wyczyść",
     "deleteSelected": "Usuń wybrane",

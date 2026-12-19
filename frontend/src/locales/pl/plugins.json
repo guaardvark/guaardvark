@@ -101,7 +101,10 @@
     "clickToInstall": "Nie zainstalowano. Kliknij, aby zainstalować.",
     "needsInstall": "Wymaga instalacji",
     "updateAvailable": "Dostępna aktualizacja",
-    "seeDetails": "Zobacz szczegóły"
+    "seeDetails": "Zobacz szczegóły",
+    "actionStart": "Start",
+    "actionStop": "Stop",
+    "actionInstall": "Zainstaluj"
   },
   "config": {
     "tokenConfigured": "Skonfigurowano ({{hint}}). Zostaw puste, aby zachować, lub wprowadź nowy token.",
@@ -166,5 +169,16 @@
   "embeddingPath": {
     "inUse": "Indeksator używa tej wtyczki: {{model}}, {{dim}} wymiarów, dopasowano wektor sondy.",
     "notUsed": "Indeksator nie używa tej wtyczki: {{reason}}"
+  },
+  "extensions": {
+    "title": "Pobierz {{name}}",
+    "downloads": "Pobieranie około {{gb}} GB, do {{checkout}}.",
+    "install": "Zainstaluj",
+    "installing": "Instalowanie…",
+    "retry": "Spróbuj ponownie",
+    "done": "{{name}} zostało zainstalowane. Uruchom Guaardvark ponownie, aby zakończyć.",
+    "failed": "Instalacja {{name}} się nie powiodła. Powód znajduje się na karcie.",
+    "needsRestart": "{{name}} zostało zainstalowane. Uruchom Guaardvark ponownie, aby zakończyć (powiadomienie na dole strony ma przycisk Restart).",
+    "log": "Pełny wynik: {{path}}"
   }
 }

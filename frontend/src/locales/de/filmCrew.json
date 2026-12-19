@@ -12,7 +12,8 @@
     "productionsTab": "Produktionen",
     "castLibraryTab": "Cast-Bibliothek",
     "newProduction": "Neue Produktion",
-    "productionCard": "Produktion"
+    "productionCard": "Produktion",
+    "reviseFailed": "Produktion konnte nicht neu geöffnet werden."
   },
   "list": {
     "failedAt": "fehlgeschlagen: {{stage}}",
@@ -37,7 +38,10 @@
     "filmAria": "{{name}}, abgeschlossener Film",
     "pipeline": "Pipeline-Fortschritt",
     "script": "Script",
-    "waitingForGpu": "Wartet auf die GPU: {{reason}}. Diese Phase startet von selbst, sobald die GPU frei ist."
+    "waitingForGpu": "Wartet auf die GPU: {{reason}}. Diese Phase startet von selbst, sobald die GPU frei ist.",
+    "revise": "Überarbeiten",
+    "revising": "Wird neu geöffnet…",
+    "reviseTooltip": "Im Storyboard neu öffnen. Eine erneute Genehmigung rendert nur die geänderten Shots; die anderen Clips bleiben erhalten."
   },
   "create": {
     "required": "Name und Script-Text sind erforderlich.",
@@ -211,7 +215,21 @@
     "deleteText": "Dies entfernt das Bild von diesem Charakter und löscht die Datei von der Festplatte. Diese Aktion kann nicht rückgängig gemacht werden.",
     "cancel": "Abbrechen",
     "deleting": "Löschen …",
-    "delete": "Löschen"
+    "delete": "Löschen",
+    "uploading": "Fotos werden hochgeladen… {{percent}}%",
+    "coverSet": "Als Cover verwenden",
+    "coverOn": "Dies ist das Cover. Klicke, um zum ersten Foto zurückzukehren."
+  },
+  "refProcessing": {
+    "queued_one": "Warte auf das Lesen von {{count}} Foto",
+    "queued_other": "Warte auf das Lesen von {{count}} Fotos",
+    "reading": "Fotos lesen {{done}} / {{total}}",
+    "identity": "Look aus den Fotos lernen…",
+    "failed": "Fotos konnten nicht gelesen werden: {{reason}}",
+    "someFailed_one": "{{count}} Foto konnte nicht gelesen werden: {{reason}}",
+    "someFailed_other": "{{count}} Fotos konnten nicht gelesen werden: {{reason}}",
+    "identityFailed": "Der Look konnte nicht aus den Fotos gelernt werden: {{reason}}",
+    "unknownReason": "kein Grund angegeben"
   },
   "schedule": {
     "startName": "Film Crew: {{name}}",
@@ -248,7 +266,11 @@
     "basisNoCard": "Basierend auf {{perClip}} pro Clip, gemessen für dieses Modell bei {{width}} × {{height}}, {{frames}} Frames und {{steps}} Schritten. Sprechzeilen, Musik und Endschnitt folgen nach den Clips.",
     "loading": "Ermittle, was gerendert wird…",
     "problem": "Für das Rendering konnte kein Videomodell gewählt werden: {{reason}}",
-    "loadFailed": "Die Render-Einstellungen konnten nicht geladen werden. Das Rendering verwendet die eigenen Einstellungen der Produktion."
+    "loadFailed": "Die Render-Einstellungen konnten nicht geladen werden. Das Rendering verwendet die eigenen Einstellungen der Produktion.",
+    "kept": "Behalten",
+    "keptValue": "{{kept}} von {{clips}} Clips vom letzten Render; der Rest wird jetzt gerendert",
+    "talking": "Lippensynchronisation",
+    "talkingValue": "{{count}} sprechende Shots auf {{model}}"
   },
   "templates": {
     "startFrom": "Start von",
@@ -277,5 +299,14 @@
       },
       "script": "TRAILER FÜR {{title}}\n\nSZENE 1. COLD OPEN. {{world}}, vor der Dämmerung.\nSTIMMUNG: ein tiefer Drohnenton, fast lautlos\nShot 1 (4 Sekunden): Weit und still. {{world}} ohne jemanden im Bild. Eine kleine Sache ist fehl am Platz.\nShot 2 (3 Sekunden): {{hero}} von hinten zu sehen, dreht sich zur Kamera.\n\nSZENE 2. TITELKARTE. Schwarzer Bildschirm.\nSTIMMUNG: Stille, dann ein einzelner tiefer Trommelschlag\nShot 1 (2 Sekunden): Ein schwarzer Bildschirm mit schlichten weißen Großbuchstaben, auf denen \"{{tagline}}\" steht.\n\nSZENE 3. DER AUFSTIEG. {{world}}, Tageslicht.\nSTIMMUNG: ein stetiger Puls mit aufbauenden Streichern, lauter mit jedem Takt\nShot 1 (3 Sekunden): {{hero}} tritt ins Freie. Halbnahaufnahme, die Kamera folgt.\nShot 2 (3 Sekunden): {{threat}}, weit weg, klein in einer weiten Einstellung.\nShot 3 (2 Sekunden): Nahaufnahme der Hände von {{hero}}, macht sich bereit.\nShot 4 (2 Sekunden): {{threat}}, jetzt näher, füllt die Hälfte des Bildes.\nShot 5 (2 Sekunden): {{hero}} bricht in einen Lauf aus. Niedriger Winkel, schnell.\n\nSZENE 4. BEAT DROP. {{world}}, im Chaos.\nSTIMMUNG: Die Musik bricht für einen Schlag ab, dann volle Drums und Blechbläser in doppelter Geschwindigkeit\nShot 1 (1 Sekunde): Ein Aufprall. Staub und hartes Licht.\nShot 2 (1 Sekunde): {{hero}} mitten im Sprung.\nShot 3 (1 Sekunde): {{threat}} dreht sich zur Kamera.\nShot 4 (2 Sekunden): {{hero}} und {{threat}} stehen sich gegenüber, extremes Close-up.\n\nSZENE 5. TITELREVEAL. Schwarzer Bildschirm.\nSTIMMUNG: ein langer, gehaltener Akkord, der nachhallt\nShot 1 (4 Sekunden): Der Titel \"{{title}}\" in großen Metallbuchstaben, bewegt sich langsam auf die Kamera zu.\n\nSZENE 6. RELEASE-KARTE. Schwarzer Bildschirm.\nSTIMMUNG: Stille, mit einem schwachen Echo des Eröffnungsdrohns\nShot 1 (3 Sekunden): Kleine weiße Buchstaben, auf denen \"{{release}}\" steht."
     }
+  },
+  "render": {
+    "title": "Clip-Render-Einstellungen",
+    "lipSync": "Lippensynchronisation",
+    "lipSyncHint": "Eine Einstellung, bei der die Figur vor der Kamera spricht, wird mit {{model}} gerendert: Die Lippen bewegen sich im Rhythmus der Sprachzeile. Alle anderen Einstellungen werden wie bisher gerendert.",
+    "lipSyncInstall": "Installieren ({{size}} GB, {{license}})",
+    "lipSyncScene": "{{model}} spricht die Zeilen selbst, daher bietet Lip Sync keinen Mehrwert.",
+    "lipSyncShape": "Lip Sync rendert nur {{shapes}}; diese Produktion hat eine andere Frame-Form.",
+    "saveFailed": "Render-Einstellungen konnten nicht gespeichert werden."
   }
 }

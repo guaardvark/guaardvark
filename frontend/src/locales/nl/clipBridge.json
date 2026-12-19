@@ -25,6 +25,8 @@
   "estimate": "Ongeveer {{time}} op deze kaart.",
   "estimateScaled": "Ongeveer {{time}} op deze kaart, geschaald vanaf een andere grootte.",
   "shapeNote": "De brug neemt de vorm aan van clip A ({{ratio}}); clip B wordt bijgesneden om overeen te komen.",
+  "evenTone": "Helderheid en kleur egaliseren",
+  "evenToneHelp": "De overgang kan iets helderder of verzadigder zijn dan je clips, wat een flits geeft op de overgangspunten. Dit vlakt het uit over de samengevoegde video.",
   "make": "Maak de brug",
   "makeAnother": "Maak een andere",
   "stop": "Stop",
@@ -40,6 +42,7 @@
     "gpu_wait": "Wachten op de GPU",
     "sampling": "Het videomodel is aan het samplen",
     "joining": "Video's samenvoegen",
+    "tone": "Helderheid en kleur egaliseren",
     "measuring": "Overgangen meten"
   },
   "stopped": "Gestopt. Niets is bewaard.",

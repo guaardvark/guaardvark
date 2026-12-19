@@ -101,7 +101,10 @@
     "clickToInstall": "Noch nicht installiert. Klicken zum Installieren.",
     "needsInstall": "Installation erforderlich",
     "updateAvailable": "Update verfügbar",
-    "seeDetails": "Details ansehen"
+    "seeDetails": "Details ansehen",
+    "actionStart": "Starten",
+    "actionStop": "Stoppen",
+    "actionInstall": "Installieren"
   },
   "config": {
     "tokenConfigured": "Konfiguriert ({{hint}}). Lass es leer, um es zu behalten, oder gib ein neues Token ein.",
@@ -166,5 +169,16 @@
   "embeddingPath": {
     "inUse": "Der Indexer nutzt dieses Plugin: {{model}}, {{dim}} Dimensionen, Probe-Vektor abgeglichen.",
     "notUsed": "Der Indexer nutzt dieses Plugin nicht: {{reason}}"
+  },
+  "extensions": {
+    "title": "{{name}} holen",
+    "downloads": "Downloads von ca. {{gb}} GB einmalig in {{checkout}}.",
+    "install": "Installieren",
+    "installing": "Installieren…",
+    "retry": "Erneut versuchen",
+    "done": "{{name}} ist installiert. Starte Guaardvark neu, um abzuschließen.",
+    "failed": "Installation von {{name}} fehlgeschlagen. Der Grund steht auf der Karte.",
+    "needsRestart": "{{name}} ist installiert. Starte Guaardvark neu, um abzuschließen (die Benachrichtigung am Seitenende hat einen Neustart-Button).",
+    "log": "Vollständige Ausgabe: {{path}}"
   }
 }

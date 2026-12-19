@@ -1,6 +1,8 @@
 {
   "systemMetrics": "시스템 메트릭",
   "agentScreen": "에이전트 화면",
+  "search": "검색",
+  "searchTooltip": "페이지, 설정, 파일 등 검색 (Ctrl+K)",
   "workspace": "워크스페이스",
   "thisPageHasItsOwnChat": "이 페이지 전용 채팅이 있습니다",
   "workspaceTools": "워크스페이스 도구",
@@ -54,7 +56,8 @@
     "system-metrics": "시스템 메트릭",
     "agent-screen": "에이전트 화면",
     "voice-mic": "음성",
-    "floating-chat": "플로팅 채팅"
+    "floating-chat": "플로팅 채팅",
+    "global-search": "검색"
   },
   "groups": {
     "Main": "메인",

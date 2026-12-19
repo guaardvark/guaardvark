@@ -91,9 +91,9 @@
   },
   "approvals": {
     "title": "Oczekiwanie",
+    "summary_one": "1 element oczekuje na Twoją decyzję.",
     "summary_few": "{{count}} elementy oczekuje na Twoją decyzję.",
     "summary_many": "{{count}} elementów oczekuje na Twoją decyzję.",
-    "summary_one": "1 element oczekuje na Twoją decyzję.",
     "empty": "Nic nie oczekuje na Twoją decyzję.",
     "showAll": "Kliknij, aby przeczytać cały szkic",
     "more": "{{count}} więcej",
@@ -207,7 +207,7 @@
   "missingCard": "Brakującej karty: {{id}}",
   "resetConfirm": {
     "title": "Czy zresetować układ panelu?",
-    "description": "Każda karta powróci do swojego domyślnego miejsca i rozmiaru, kolory kart zostaną wyczyszczone, a ukryte karty zostaną ponownie wyświetlone.",
+    "description": "Każda karta powraca do swojej domyślnej pozycji i rozmiaru, kolory kart są czyszczone, a ukryte karty są ponownie wyświetlane.",
     "keeps": "to, co pokazują karty (Projekty, zadania, czaty, Pliki)",
     "confirm": "Resetuj układ"
   },

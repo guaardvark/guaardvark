@@ -192,6 +192,8 @@
     "browser": {
       "signedIn": "Angemeldet",
       "signedOut": "Nicht angemeldet",
+      "refused": "Anmeldung abgelehnt",
+      "refusedHint": "{{label}} hat die Anmeldung im Agent-Browser abgelehnt, daher kann die Kontaktaufnahme dort nichts lesen oder posten. Melde dich erneut an, um dem Agent-Browser eine neue Anmeldung zu geben.",
       "unknown": "Anmeldestatus nicht lesbar",
       "description": "Posts über den Agenten-Browser",
       "how": "Genehmigte {{label}}-Entwürfe von der Kontaktaufnahme-Seite werden über den Agenten-Browser gepostet, den du auf dem Agentenbildschirm beobachten kannst. Die Verbindung von {{label}} bedeutet, diesen Browser anzumelden: „Anmelden“ öffnet die eigene Anmeldeseite von {{label}} auf dem Agentenbildschirm, und du meldest dich dort mit dem Konto an, von dem die Entwürfe gepostet werden sollen.",

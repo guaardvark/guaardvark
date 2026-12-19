@@ -25,6 +25,8 @@
   "estimate": "Circa {{time}} su questa scheda.",
   "estimateScaled": "Circa {{time}} su questa scheda, scalata da un'altra dimensione.",
   "shapeNote": "La transizione assume la forma della clip A ({{ratio}}); la clip B viene ritagliata per adattarsi.",
+  "evenTone": "Uniforma luminosità e colore",
+  "evenToneHelp": "Il ponte può risultare leggermente più luminoso o saturo rispetto alle tue clip, creando un flash nel punto di unione. Questo strumento lo uniforma lungo il video unito.",
   "make": "Crea la transizione",
   "makeAnother": "Creane un'altra",
   "stop": "Ferma",
@@ -40,6 +42,7 @@
     "gpu_wait": "In attesa della GPU",
     "sampling": "Il modello video sta campionando",
     "joining": "Unione dei video",
+    "tone": "Uniformare luminosità e colore",
     "measuring": "Misurazione delle unioni"
   },
   "stopped": "Interrotto. Nulla è stato salvato.",

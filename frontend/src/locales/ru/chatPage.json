@@ -37,9 +37,9 @@
   },
   "header": {
     "title": "Чат",
+    "messageCount_one": "{{count}} сообщ.",
     "messageCount_few": "{{count}} сообщ.",
     "messageCount_many": "{{count}} сообщ.",
-    "messageCount_one": "{{count}} сообщ.",
     "beginLesson": "Начать урок — лайки превратятся в резюме урока",
     "endLesson": "Закончить урок — извлечь ключевые моменты в редактируемое резюме",
     "allChats": "Все чаты",
@@ -50,7 +50,9 @@
     "modelUnknown": "Н/Д",
     "model": "Модель: {{model}}",
     "modelError": "Ошибка",
-    "modelDefault": "По умолчанию"
+    "modelDefault": "По умолчанию",
+    "contextUse": "· {{used}} из {{window}} контекста",
+    "contextUseTip": "Последний запрос в этом чате использовал {{used}} токенов из {{window}}-токового окна модели. Более старые сообщения суммируются, поэтому разговор может продолжаться."
   },
   "status": {
     "modelWarmingUp": "Модель загружается в память GPU... Чат будет готов через мгновение.",

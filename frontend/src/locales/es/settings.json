@@ -10,7 +10,11 @@
       "cannotUndo": "Esto no se puede deshacer.",
       "cancel": "Cancelar"
     },
-    "chipSettings": "Ajustes de {{label}}"
+    "chipSettings": "Ajustes de {{label}}",
+    "enable": "Activar",
+    "disable": "Desactivar",
+    "pause": "Pausar",
+    "resume": "Reanudar"
   },
   "interconnector": {
     "confirmApply": "¿Aplicar todas las actualizaciones de Interconnector? Los archivos existentes se respaldarán automáticamente.",
@@ -238,7 +242,7 @@
     "indexHelp": "Qué parte de tus documentos está indexada para búsqueda y cuántos perfiles de índice están activos. Haz clic para ver los ajustes de indexación.",
     "indexValue": "{{rows}} vectores · {{size}}",
     "empty": "vacío",
-    "profilesActive": "{{active}} de {{total}} perfiles activos",
+    "profilesActive": "{{active}} de {{total}} perfiles en uso",
     "paused": "pausado",
     "imageGeneration": "Gen. de imagen",
     "imageGenerationHelp": "Si las imágenes se pueden generar ahora. Cuando no es posible, la línea de abajo indica por qué.",
@@ -324,7 +328,7 @@
     "capabilities": "Capacidades",
     "capabilitiesHelp": "Funciones que cada chat puede usar. El engranaje en un chip abre los ajustes de esa función.",
     "rules": "Reglas",
-    "rulesTooltip": "Reglas de personalidad y comportamiento de la página de Reglas. Desactivado las cambia por un prompt integrado simple.",
+    "rulesTooltip": "Reglas de personalidad y comportamiento de la página de Reglas. Desactivado las cambia por un prompt básico integrado.",
     "thinking": "Pensamiento del chat",
     "thinkingTooltip": "Predeterminado para modelos de pensamiento. Por chat: /thinking activado o desactivado.",
     "planMode": "Modo plan",
@@ -379,7 +383,7 @@
     "notSaved": "no guardado",
     "unsaved": "sin guardar",
     "identityCheck": "Verificación de identidad de Reparto",
-    "identityCheckHelp": "Un codificador de imágenes que compara la foto de prueba post-entrenamiento de un personaje con sus fotos de referencia, y el fotograma central de cada clip cinematográfico con su fotograma clave. Opcional: sin él no hay puntuación de identidad y los clips se comparan por color.",
+    "identityCheckHelp": "Un codificador de imágenes que compara la foto de prueba de un personaje tras el Entrenamiento con sus fotos de referencia, y el fotograma central de cada clip cinematográfico con su fotograma clave. Opcional: sin él no hay puntuación de identidad y los clips se comparan por color.",
     "libraries": "Bibliotecas de modelos",
     "librariesHelp": "Descarga y gestiona los modelos detrás de cada estudio.",
     "imageChecking": "Gen. de imagen: comprobando",
@@ -429,7 +433,8 @@
     "nightly": "Inicio automático nocturno",
     "nightlyTooltip": "Ejecuta una pasada de investigación en la ventana nocturna cuando la máquina está inactiva.",
     "autoresearchLink": "Auto-investigación",
-    "retrievalHealth": "Salud de recuperación"
+    "retrievalHealth": "Salud de recuperación",
+    "running": "Indexando"
   },
   "agentsPanel": {
     "title": "Agentes",
@@ -502,8 +507,8 @@
     "rebuildIndex": "Reconstruir índice",
     "clearLearnedTooltip": "Elimina cada regla marcada como aprendida; las reglas que escribiste se mantienen",
     "clearLearned": "Limpiar reglas aprendidas",
-    "clearLogTooltip": "Vacía el registro de comportamiento del que lee el aprendizaje de comportamiento",
-    "clearLog": "Limpiar registro de comportamiento",
+    "clearLogTooltip": "Vacía el registro de comportamiento que lee el Aprendizaje de comportamiento",
+    "clearLog": "Borrar registro de comportamiento",
     "reboot": "Reiniciar",
     "killSwitch": "Interruptor de emergencia"
   },
@@ -591,7 +596,7 @@
     "clearRulesTitle": "Borrar reglas aprendidas",
     "clearLogTitle": "Borrar registro de comportamiento",
     "clearRulesDescription": "Elimina cada regla marcada como aprendida: las que vienen en el paquete de reglas y cualquier otra guardada por el comando /saverule. El chat no añade reglas por sí solo.",
-    "clearLogDescription": "Vacía el archivo de registro de comportamiento que el aprendizaje de comportamiento lee para adaptar las respuestas. El aprendizaje comenzará de nuevo desde cero.",
+    "clearLogDescription": "Vacía el archivo de registro de comportamiento que el Aprendizaje de comportamiento lee para adaptar las respuestas. El Entrenamiento comenzará de nuevo desde cero.",
     "clearRulesKeeps": "reglas que escribiste o importaste, chats, memorias.",
     "clearLogKeeps": "reglas aprendidas, chats, memorias.",
     "clearRulesConfirm": "Borrar reglas aprendidas",

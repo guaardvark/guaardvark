@@ -30,7 +30,7 @@
     "off": "Ordre des tâches désactivé : chaque file d'attente conserve son propre ordre",
     "label": "Ordre des tâches",
     "help": "Off : chaque file exécute ses tâches selon le principe du premier arrivé, premier servi, comme d'habitude. On : les tâches en attente pour la carte graphique sont classées par catégorie : le chat et la voix en priorité, puis les rendus et lots que vous avez lancés, puis le travail en arrière-plan (indexation, Auto-recherche, Auto-amélioration, tâches planifiées). Le travail en arrière-plan est également mis en pause pendant que vous discutez et remonte dans la liste plus il attend ; l'exécution nocturne de l'Auto-recherche attend une machine inactive ; une tâche en cours n'est jamais interrompue ; un rendu qui déchargerait le modèle d'un agent Swarm attend l'agent à moins que vous ne cliquiez sur Exécuter maintenant. La page Activité affiche la file et vous permet de déplacer les éléments vers le haut ou vers le bas. Les autres parties de l'application prennent en compte le changement sous 30 secondes.",
-    "chip": "Prioriser le travail interactif",
+    "chip": "Prioriser le Travail interactif",
     "chipTooltip": "Classer les tâches en attente par catégorie : interactif, puis les vôtres, puis arrière-plan"
   },
   "commercialSafe": {
@@ -67,6 +67,26 @@
       "forgotten": "Oubliée : le serveur a effacé les comptages de cette installation",
       "nothing_to_forget": "Cette installation n'a jamais été comptée"
     }
+  },
+  "outsideAgents": {
+    "label": "Agents externes",
+    "help": "Les agents de codage que vous connectez via MCP (Claude Code, Codex, Cursor et autres) accèdent aux outils quotidiens : images, vidéo, musique, vos documents, recherche. Ces trois options vont plus loin, elles sont donc désactivées jusqu'à ce que vous les activiez.",
+    "chat": {
+      "chip": "Discuter avec Guaardvark",
+      "tooltip": "Activé : un agent connecté peut parler au chat propre à Guaardvark, qui répond avec vos documents, votre mémoire et vos outils. Chaque conversation est sauvegardée dans votre historique de chat. Les outils nécessitant votre approbation sont refusés."
+    },
+    "self_improvement": {
+      "chip": "Démarrer les corrections d'Auto-amélioration",
+      "tooltip": "Activé : un agent connecté peut demander au moteur d'Auto-amélioration d'enquêter et de corriger quelque chose dans le code de Guaardvark. La correction est mise en attente pour votre examen, comme une que vous demanderiez vous-même."
+    },
+    "agent_tasks": {
+      "chip": "Exécuter les tâches de l'Écran Agent",
+      "tooltip": "Activé : un agent connecté peut donner une tâche à l'Écran Agent à exécuter avec la souris et le clavier sur l'affichage de l'agent."
+    },
+    "reconnect": "Un agent déjà connecté verra le changement lors de sa prochaine connexion.",
+    "notSaved": "Le paramètre des agents externes n'a pas été enregistré",
+    "savedOn": "Activé. Les agents le verront lors de leur prochaine connexion.",
+    "savedOff": "Désactivé. Les agents le perdront lors de leur prochaine connexion."
   },
   "tips": {
     "label": "Conseils",
@@ -149,11 +169,27 @@
     "loadIndexFailed": "Échec du chargement des profils d'index",
     "updateFailed": "Échec de la mise à jour",
     "updateProfilesFailed": "Échec de la mise à jour des profils",
-    "activated": "\"{{name}}\" est actif : il sera construit lors du prochain indexage et utilisé pour les requêtes.",
-    "deactivated": "\"{{name}}\" est inactif : conservé sur disque, non interrogé.",
+    "activated": "\"{{name}}\" est activé et est construit à partir de chaque document indexé ; le pied de page affiche la construction.",
+    "deactivated": "\"{{name}}\" est désactivé : il n'est plus mis à jour ni lu. Le réactiver relance sa construction.",
     "settingsSummary": "top_k {{topK}} · fenêtre {{window}} · rerank {{rerank}}.",
     "rerankOn": "activé",
-    "rerankOff": "désactivé"
+    "rerankOff": "désactivé",
+    "off": "désactivé",
+    "building": "construction {{done}} / {{total}}",
+    "buildingPaused": "en attente à {{done}} / {{total}}",
+    "buildFailed": "erreur de construction",
+    "reader": {
+      "chat": "chat",
+      "mcp": "clients MCP"
+    },
+    "baseNote": "Toujours activé, maintenu par son propre indexage. Lu actuellement par {{readers}}, et par tout ce qui ne nomme aucun autre profil.",
+    "baseNoteAll": "Toujours activé, maintenu par son propre indexage. Lu par tout ce qui ne nomme aucun autre profil.",
+    "offNote": "Désactivé : rien ne le construit ou ne le lit. Le réactiver construit son propre index à partir de chaque document indexé, et {{readers}} le liront une fois terminé.",
+    "buildingNote": "En cours de construction à partir de chaque document indexé. {{readers}} lisent le profil par défaut jusqu'à la fin.",
+    "buildingPausedNote": "Sa construction est en attente pendant que l'indexage est en pause. {{readers}} lisent le profil par défaut jusqu'à la fin.",
+    "failedNote": "La construction s'est arrêtée : {{error}} Désactivez-le puis réactivez-le pour le reconstruire.",
+    "builtNote": "Construit et maintenu à jour : {{readers}} le lisent.",
+    "waitingGpuNote": "Sa construction attend que la VRAM du GPU soit insuffisante (un modèle de chat ou un rendu l'utilise) et continue d'elle-même. {{readers}} lisent le profil par défaut jusqu'à ce qu'il soit terminé."
   },
   "indexProfileEdit": {
     "saved": "Profil \"{{name}}\" enregistré. S'applique à la prochaine requête ; aucun reconstruction n'est nécessaire.",
@@ -164,7 +200,7 @@
     "retrievalNote": "s'applique au moment de la requête ; modifiez librement",
     "topKHelp": "passages récupérés par requête",
     "contextWindow": "Fenêtre de contexte",
-    "contextWindowHelp": "segments voisins ajoutés autour de chaque résultat",
+    "contextWindowHelp": "morceaux voisins ajoutés autour de chaque hit",
     "rerank": "Re-classement",
     "rerankTooltip": "Réordonne les passages récupérés avec un cross-encoder avant de répondre",
     "recorded": "Enregistré lors de la construction",
@@ -174,7 +210,7 @@
     "vectorWidth": "Largeur du vecteur",
     "notBuiltYet": "pas encore construit",
     "chunking": "Découpage (Chunking)",
-    "chunkChars": "{{chars}} caractères",
+    "chunkChars": "environ {{chars}} caractères par passage",
     "cancel": "Annuler",
     "save": "Enregistrer"
   },
@@ -370,7 +406,7 @@
     "restart": "Redémarrer",
     "stopTooltip": "Arrête Xvfb, x11vnc et le gestionnaire de fenêtres. Refusé si une tâche agent ou un entraînement utilise l'affichage.",
     "stop": "Arrêter",
-    "startTooltip": "Démarre Xvfb, x11vnc, openbox et tint2 sur :99. Peut prendre jusqu'à une minute.",
+    "startTooltip": "Démarre Xvfb, x11vnc et le bureau XFCE sur :99. Peut prendre jusqu'à une minute.",
     "start": "Démarrer l'affichage",
     "recheck": "Vérifier à nouveau",
     "hideComponents": "Masquer les composants",
@@ -379,7 +415,13 @@
     "copyCommand": "Copier la commande",
     "copy": "Copier",
     "pipAutomatic_one": "Le paquet Python ({{packages}}) s'installera automatiquement — aucun sudo n'est requis pour cette étape.",
-    "pipAutomatic_other": "Les paquets Python ({{packages}}) s'installeront automatiquement — aucun sudo n'est requis pour cette étape."
+    "pipAutomatic_other": "Les paquets Python ({{packages}}) s'installeront automatiquement — aucun sudo n'est requis pour cette étape.",
+    "signinsChip": "Copier mes connexions de navigateur",
+    "signinsNote": "prochain démarrage de l'affichage",
+    "signinsTooltip": "Copie les cookies, les connexions enregistrées et le stockage de connexion des sites de votre propre Firefox ou Chrome vers le navigateur de l'agent à chaque démarrage de l'affichage de l'agent. L'historique, les favoris, les onglets ouverts, les saisies de formulaires, les préférences et les extensions ne sont pas copiés.",
+    "signinsOffHint": "Le navigateur de l'agent démarre sans connexion et reste séparé du vôtre. Activez ceci pour lui permettre d'utiliser les sites sur lesquels vous êtes connecté.",
+    "signinsOnHint": "Le navigateur de l'agent est connecté en votre nom sur les sites où votre propre navigateur l'est. Seules les données de connexion sont copiées, jamais votre historique ou vos favoris.",
+    "signinsFailed": "Impossible de modifier le paramètre de copie des connexions."
   },
   "updates": {
     "title": "Mises à jour",

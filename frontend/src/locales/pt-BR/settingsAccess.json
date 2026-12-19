@@ -29,7 +29,7 @@
     "smokeVlm": "identidade do modelo de visão após o Treinamento LoRA",
     "smokeNone": "sem pontuação de identidade após o Treinamento LoRA",
     "clipsEmbed": "clipes retidos para revisão quando o quadro central corresponde ao quadro-chave abaixo de {{floor}}",
-    "clipsColour": "clipes comparados com seu quadro-chave apenas por cor",
+    "clipsColour": "clipes comparados com seu keyframe apenas por cor",
     "checks": "{{smoke}}; {{clips}}.",
     "actionFailedInstall": "Não foi possível iniciar a instalação: {{error}}",
     "actionFailedRemove": "Não foi possível remover: {{error}}",
@@ -48,7 +48,7 @@
     "now": "Agora: {{checks}}",
     "installFailed": "Falha na instalação: {{error}}",
     "removeTitle": "Remover {{name}}?",
-    "removeDescription": "A verificação de identidade volta ao que fazia antes do codificador: sem pontuação de identidade após o Treinamento de LoRA, e clipes comparados com seus quadros-chave por cor. Pontuações já armazenadas permanecem como estão.",
+    "removeDescription": "A verificação de identidade volta ao que fazia antes do codificador: sem pontuação de identidade após o Treinamento LoRA, e clipes comparados com seu keyframe por cor. Pontuações já armazenadas permanecem como estão.",
     "deletes": "Remove",
     "size": "Tamanho"
   },

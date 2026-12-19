@@ -131,7 +131,18 @@
       "none": "Nessuno selezionato"
     },
     "fullScreen": "Schermo intero",
-    "exitFullScreen": "Esci schermo intero"
+    "exitFullScreen": "Esci schermo intero",
+    "tabs": {
+      "addAsTab": "Aggiungi come scheda a…",
+      "ownCard": "Sposta {{card}} in una scheda dedicata",
+      "separateAll": "Dividi le schede in schede"
+    },
+    "saveLayout": "Salva questo layout…",
+    "saveLayoutTitle": "Salva layout",
+    "layoutName": "Nome",
+    "defaultLayoutName": "Il mio layout {{n}}",
+    "saveLayoutButton": "Salva",
+    "removeSavedLayout": "Rimuovi un layout salvato"
   },
   "power": {
     "button": "Alimentazione",
@@ -170,5 +181,11 @@
     "reset": "Reimposta impostazioni",
     "resetHint": "Riporta le impostazioni di questa pagina ai valori predefiniti. Le tue scelte qui vengono ricordate finché non lo fai.",
     "resetDone": "Le impostazioni sono tornate ai valori predefiniti."
+  },
+  "statusBar": {
+    "ready": "Pronto",
+    "connecting": "Connessione a Guaardvark…",
+    "model": "Modello chat: {{model}}",
+    "modelTitle": "Il modello chat caricato ora"
   }
 }

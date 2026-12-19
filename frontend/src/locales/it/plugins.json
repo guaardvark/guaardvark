@@ -101,7 +101,10 @@
     "clickToInstall": "Non installato ancora. Clicca per Installare.",
     "needsInstall": "Richiede installazione",
     "updateAvailable": "Aggiornamento disponibile",
-    "seeDetails": "Vedi dettagli"
+    "seeDetails": "Vedi dettagli",
+    "actionStart": "Avvia",
+    "actionStop": "Ferma",
+    "actionInstall": "Installa"
   },
   "config": {
     "tokenConfigured": "Configurato ({{hint}}). Lascia vuoto per mantenere, o inserisci un nuovo token.",
@@ -166,5 +169,16 @@
   "embeddingPath": {
     "inUse": "L'indexer genera gli embedding tramite questo plugin: {{model}}, {{dim}} dimensioni, vettore di sonda corrispondente.",
     "notUsed": "L'indexer non utilizza questo plugin: {{reason}}"
+  },
+  "extensions": {
+    "title": "Ottieni {{name}}",
+    "downloads": "Download di circa {{gb}} GB una tantum, in {{checkout}}.",
+    "install": "Installa",
+    "installing": "Installazione in corso…",
+    "retry": "Riprova",
+    "done": "{{name}} è installato. Riavvia Guaardvark per completare.",
+    "failed": "L'installazione di {{name}} è fallita. Il motivo è sulla sua scheda.",
+    "needsRestart": "{{name}} è installato. Riavvia Guaardvark per completare (l'avviso in fondo alla pagina ha un pulsante Riavvia).",
+    "log": "Output completo: {{path}}"
   }
 }

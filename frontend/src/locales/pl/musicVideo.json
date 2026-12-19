@@ -33,6 +33,11 @@
     "editToUse": "(edytuj i zapisz, aby użyć jako scenariusz)",
     "treatmentPlaceholder": "Wklej lub edytuj pełną narrację/oprawę, której Dyrektor powinien przestrzegać w tym wideo...",
     "noTreatment": "(brak oprawy — prompty zostały wygenerowane tylko na podstawie stylu)",
+    "continuity": "Ciągłość: kto i gdzie, stałe dla całego filmu",
+    "continuitySubject": "Podmiot {{id}}:",
+    "continuityWearing": "ubrany w {{wardrobe}}",
+    "continuityPlace": "Miejsce {{id}}:",
+    "continuityHint": "Reżyser dodaje te słowa do każdego cięcia, na którym oni występują, aby klatki były spójne. Przegląd ciągłości sprawdził {{reviewed}} z {{batches}} grup cięć. Poproś o nowy plan, aby je zmienić.",
     "reviewedStoryboards": "Przejrzane Storyboardy / Miniatury (kliknij Regen dla każdego cięcia, jeśli to konieczne)",
     "arcUpdated": "łuk zaktualizowany; Regen dla każdego cięcia zastosuje nowe prompty",
     "sbAlt": "SB {{index}}",
@@ -40,7 +45,7 @@
     "regen": "Regen",
     "directorTreatment": "KONCEPCJA REŻYSEROWSKA (oparta na Twojej historii)",
     "visualTreatment": "KONCEPCJA WIZUALNA (łuk fabularny w stylu scenariuszowym)",
-    "arcTitle": "Utwór od lewej do prawej: jeden segment na cięcie, szerokość odpowiadająca długości cięcia, kolorowana przez energię (chłodny niebieski = spokojne, ciepły czerwony = głośne). Zgodne z analizą utworu, którą stosuje Reżyser.",
+    "arcTitle": "Utwór od lewej do prawej: jeden segment na cięcie, szeroki jak długość cięcia, kolorowany przez energię (chłodny niebieski = spokojny, ciepły czerwony = głośny). Zgodne z analizą utworu używaną przez Reżysera.",
     "segmentTitle": "cięcie {{index}}: {{start}}–{{end}}s, {{section}}, energia {{energy}}",
     "energy": "energia {{energy}}",
     "seed": "Seed",
@@ -80,7 +85,14 @@
     "sings": "Śpiewa",
     "singsTooltip": "Kliknij, aby zmienić ten kadr na śpiewany lub zwykły",
     "singsCoverage": "Wokal jest słyszalny przez {{pct}}% tego kadru. Kliknij, aby przełączyć między śpiewaniem a zwykłym ujęciem.",
-    "singsAria": "Kadr śpiewany dla ujęcia {{index}}"
+    "singsAria": "Kadr śpiewany dla ujęcia {{index}}",
+    "videoLoras": "Video LoRAs: {{names}}",
+    "imageLoras": "Image LoRAs kluczowych klatek: {{names}}",
+    "lyrics": "Tekst",
+    "lyricsSave": "Zapisz tekst",
+    "lyricsMatch": "{{pct}}% wklejonych słów zostało znalezionych w śpiewie; teraz synchronizują cięcia.",
+    "lyricsNoMatch": "Wklejony tekst nie pasował wystarczająco blisko do śpiewanego, więc nadal używane są słowa słyszalne.",
+    "lyricsSaved": "Tekst zapisany. Zostanie zastosowany po odsłuchaniu utworu."
   },
   "versions": {
     "loadFailed": "Nie można załadować wersji",
@@ -214,7 +226,9 @@
     "whoSings": "Kto śpiewa",
     "whoSingsAuto": "Odczytaj ze zdjęcia",
     "whoSingsWoman": "Kobieta",
-    "whoSingsMan": "Mężczyzna"
+    "whoSingsMan": "Mężczyzna",
+    "lyrics": "Tekst (opcjonalnie)",
+    "lyricsPlaceholder": "Wklej tekst utworu. Słowa słyszalne w wokalu nadają im czas, dzięki czemu każde cięcie śpiewane zna swoje słowa."
   },
   "list": {
     "title": "Twoje teledyski",

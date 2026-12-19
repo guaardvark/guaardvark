@@ -91,7 +91,7 @@
   },
   "fleet": {
     "thisKey": "Chiave di questa macchina: {{key}}",
-    "keyMadeAtEnrolment": "La chiave di questa macchina è stata creata alla sua prima registrazione.",
+    "keyMadeAtEnrolment": "La chiave di questa macchina viene creata alla prima registrazione.",
     "approved": "Questa macchina fa parte della flotta.",
     "masterKey": "Chiave del master: {{fingerprint}}.",
     "pending": "In attesa di approvazione del master (Impostazioni → Interconnector, macchine che si uniscono alla flotta). Approvala lì solo se mostra la stessa chiave.",
@@ -225,7 +225,7 @@
     "mode": "Modalità",
     "notAvailable": "N/D",
     "notSet": "Non Impostato",
-    "autoSync": "Auto-Sincronizzazione",
+    "autoSync": "Sincro auto",
     "enabled": "Abilitato",
     "disabled": "Disabilitato",
     "lastSync": "Ultimo Sync",

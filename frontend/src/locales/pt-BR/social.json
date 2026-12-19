@@ -192,6 +192,8 @@
     "browser": {
       "signedIn": "Conectado",
       "signedOut": "Não conectado",
+      "refused": "Login recusado",
+      "refusedHint": "{{label}} recusou o login que o navegador do agente mantém, então o Alcance não pode ler ou postar lá. Faça login novamente para dar ao navegador do agente um novo.",
       "unknown": "Estado de login ilegível",
       "description": "Postagens através do navegador do agente",
       "how": "Rascunhos de {{label}} aprovados na página de Alcance são postados através do navegador do agente, que você pode monitorar na Tela do Agente. Conectar {{label}} significa fazer login nesse navegador: Conectar abre a própria página de login de {{label}} na Tela do Agente, e você faz o login lá com a conta de onde os rascunhos devem ser postados.",

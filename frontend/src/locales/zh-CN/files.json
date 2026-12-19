@@ -1,5 +1,6 @@
 {
   "breadcrumb": {
+    "back": "返回",
     "home": "主页"
   },
   "itemCount_other": "{{count}} 个项目",

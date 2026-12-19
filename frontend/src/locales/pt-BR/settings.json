@@ -10,7 +10,11 @@
       "cannotUndo": "Isso não pode ser desfeito.",
       "cancel": "Cancelar"
     },
-    "chipSettings": "Configurações de {{label}}"
+    "chipSettings": "Configurações de {{label}}",
+    "enable": "Ativar",
+    "disable": "Desativar",
+    "pause": "Pausar",
+    "resume": "Retomar"
   },
   "interconnector": {
     "confirmApply": "Aplicar todas as atualizações do Interconnector? Os Arquivos existentes serão salvos automaticamente.",
@@ -211,7 +215,7 @@
   },
   "learning": {
     "rulesCleared": "Regras aprendidas limpas.",
-    "logCleared": "Registro de comportamento limpo.",
+    "logCleared": "Log de comportamento limpo.",
     "clearFailed": "Falha ao limpar: {{error}}"
   },
   "memory": {
@@ -238,7 +242,7 @@
     "indexHelp": "Quanto dos seus documentos está indexado para busca e quantos perfis de índice estão ativos. Clique para as Configurações de índice.",
     "indexValue": "{{rows}} vetores · {{size}}",
     "empty": "vazio",
-    "profilesActive": "{{active}} de {{total}} perfis ativos",
+    "profilesActive": "{{active}} de {{total}} perfis em uso",
     "paused": "pausado",
     "imageGeneration": "Geração de imagens",
     "imageGenerationHelp": "Se as imagens podem ser criadas agora. Quando não puderem, a linha abaixo explica o porquê.",
@@ -324,7 +328,7 @@
     "capabilities": "Capacidades",
     "capabilitiesHelp": "Recursos que cada chat pode usar. A engrenagem em um chip abre as Configurações desse recurso.",
     "rules": "Regras",
-    "rulesTooltip": "Regras de persona e comportamento da página de Regras. Desativado substitui por um prompt padrão integrado.",
+    "rulesTooltip": "Regras de persona e comportamento da página de Regras. Desativado as substitui por um prompt padrão integrado.",
     "thinking": "Pensamento do chat",
     "thinkingTooltip": "Padrão para modelos de pensamento. Por chat: /thinking ligado ou desligado.",
     "planMode": "Modo de planejamento",
@@ -379,7 +383,7 @@
     "notSaved": "não salvo",
     "unsaved": "não salvo",
     "identityCheck": "Verificação de identidade do Cast",
-    "identityCheckHelp": "Um codificador de imagem que compara a foto de teste pós-Treinamento de um personagem com suas fotos de referência, e o quadro central de cada clipe cinematográfico com seu quadro principal. Opcional: sem ele, não há pontuação de identidade e os clipes são comparados por cor.",
+    "identityCheckHelp": "Um codificador de imagem que compara a foto de teste pós-Treinamento de um personagem com suas fotos de referência, e o quadro central de cada clipe cinematográfico com seu keyframe. Opcional: sem ele não há pontuação de identidade e os clipes são comparados por cor.",
     "libraries": "Bibliotecas de modelos",
     "librariesHelp": "Baixe e gerencie os modelos por trás de cada estúdio.",
     "imageChecking": "Geração de imagem: verificando",
@@ -429,7 +433,8 @@
     "nightly": "Início automático noturno",
     "nightlyTooltip": "Executa uma passagem de pesquisa na janela noturna quando a máquina estiver ociosa.",
     "autoresearchLink": "Pesquisa Automática",
-    "retrievalHealth": "Saúde da recuperação"
+    "retrievalHealth": "Saúde da recuperação",
+    "running": "Indexação ativa"
   },
   "agentsPanel": {
     "title": "Agentes",
@@ -502,7 +507,7 @@
     "rebuildIndex": "Reconstruir índice",
     "clearLearnedTooltip": "Exclui cada regra marcada como aprendida; as regras que você escreveu permanecem",
     "clearLearned": "Limpar regras aprendidas",
-    "clearLogTooltip": "Esvazia o log de comportamento que o aprendizado de comportamento lê",
+    "clearLogTooltip": "Esvazia o log de comportamento que o Aprendizado de comportamento lê",
     "clearLog": "Limpar log de comportamento",
     "reboot": "Reiniciar",
     "killSwitch": "Interruptor de emergência"
@@ -591,7 +596,7 @@
     "clearRulesTitle": "Limpar regras aprendidas",
     "clearLogTitle": "Limpar log de comportamento",
     "clearRulesDescription": "Apaga todas as regras marcadas como aprendidas: as que vieram no pacote de regras e quaisquer salvas pelo comando /saverule. O chat não adiciona regras por conta própria.",
-    "clearLogDescription": "Esvazia o arquivo de log de comportamento que o aprendizado de comportamento lê para adaptar as respostas. O aprendizado recomeçará do zero.",
+    "clearLogDescription": "Esvazia o arquivo de log de comportamento que o Aprendizado de comportamento lê para adaptar respostas. O Treinamento recomeça do zero.",
     "clearRulesKeeps": "regras que você escreveu ou importou, chats, memórias.",
     "clearLogKeeps": "regras aprendidas, chats, memórias.",
     "clearRulesConfirm": "Limpar regras aprendidas",

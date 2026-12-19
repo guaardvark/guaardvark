@@ -48,7 +48,7 @@
     "now": "Ahora: {{checks}}",
     "installFailed": "Error de instalación: {{error}}",
     "removeTitle": "¿Eliminar {{name}}?",
-    "removeDescription": "La comprobación de identidad vuelve a lo que hacía antes del codificador: sin puntuación de identidad tras el entrenamiento de LoRA, y clips comparados con su fotograma clave por color. Las puntuaciones ya guardadas se mantienen.",
+    "removeDescription": "La comprobación de identidad vuelve a lo que hacía antes del codificador: sin puntuación de identidad tras el Entrenamiento de LoRA, y clips comparados con su fotograma clave por color. Las puntuaciones ya almacenadas se mantienen como están.",
     "deletes": "Elimina",
     "size": "Tamaño"
   },

@@ -33,6 +33,8 @@
   "facts": "{{triangles}} Dreiecke · {{seconds}} s · Seed {{seed}}",
   "empty": "Deine 3D-Modelle werden hier angezeigt.",
   "myModels": "Meine 3D-Modelle",
+  "viewer": "3D-Modell",
+  "noModels": "Deine erstellten Modelle erscheinen hier.",
   "delete": "Löschen",
   "deleteConfirm": "Dieses 3D-Modell und seine Dateien löschen?",
   "makeFromSample": "3D-Modell erstellen",

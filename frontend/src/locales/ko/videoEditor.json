@@ -31,7 +31,8 @@
     "preview": "미리보기",
     "options": "옵션",
     "bin": "Bin",
-    "arrangement": "구성"
+    "arrangement": "구성",
+    "text": "비디오 내 텍스트"
   },
   "project": {
     "saving": "저장 중…",

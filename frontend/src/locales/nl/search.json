@@ -1,0 +1,47 @@
+{
+  "dialogLabel": "Zoeken",
+  "fieldLabel": "Zoek pagina's, instellingen, bestanden, media en herinneringen",
+  "placeholder": "Zoek pagina's, instellingen, bestanden, media en herinneringen",
+  "resultsLabel": "Zoekresultaten",
+  "hint": "Typ een pagina, een instelling, een bestandsnaam of iets wat je de agent hebt gevraagd te onthouden. Gebruik de pijltjestoetsen en Enter om een resultaat te Openen.",
+  "noResults": "Niets gevonden.",
+  "searchingGroup": {
+    "files": "Bestanden zoeken…",
+    "media": "Media zoeken…",
+    "memories": "Herinneringen zoeken…"
+  },
+  "topLevel": "Bovenste niveau",
+  "settingsSublabel": "Instellingen",
+  "memorySublabel": "Agent Geheugen",
+  "groups": {
+    "pages": "Pagina's",
+    "settings": "Instellingen",
+    "files": "Bestanden",
+    "media": "Media",
+    "memories": "Herinneringen"
+  },
+  "unavailable": {
+    "files": "Bestanden niet beschikbaar",
+    "media": "Media niet beschikbaar",
+    "memories": "Herinneringen niet beschikbaar"
+  },
+  "settings": {
+    "general": "Algemeen",
+    "models": "Modellen",
+    "chat": "Chat",
+    "generation": "Afbeelding- en videogeneratie",
+    "knowledge": "Kennis en indexering",
+    "agents": "Agents",
+    "sync": "Synchroniseren met andere machines",
+    "data": "Back-ups en exports",
+    "danger": "Gevaarlijke zone",
+    "developer": "Ontwikkelaar",
+    "about": "Over",
+    "apiKey": "API-sleutel en toegang",
+    "remoteAccess": "Remote toegang",
+    "updates": "Updates",
+    "networkAccess": "Netwerktoegang",
+    "voice": "Stem en luisteren",
+    "voiceStatus": "Stem op deze machine"
+  }
+}

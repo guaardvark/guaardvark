@@ -1,0 +1,47 @@
+{
+  "dialogLabel": "Szukaj",
+  "fieldLabel": "Szukaj w stronach, ustawieniach, plikach, mediach i pamięci",
+  "placeholder": "Szukaj w stronach, ustawieniach, plikach, mediach i pamięci",
+  "resultsLabel": "Wyniki wyszukiwania",
+  "hint": "Wpisz nazwę strony, ustawienia, nazwę pliku lub coś, o czym poprosiłeś agenta, aby zapamiętał. Użyj strzałek i klawisza Enter, aby otworzyć wynik.",
+  "noResults": "Nie znaleziono niczego.",
+  "searchingGroup": {
+    "files": "Wyszukiwanie plików…",
+    "media": "Wyszukiwanie mediów…",
+    "memories": "Wyszukiwanie pamięci…"
+  },
+  "topLevel": "Poziom główny",
+  "settingsSublabel": "Ustawienia",
+  "memorySublabel": "Pamięć agenta",
+  "groups": {
+    "pages": "Strony",
+    "settings": "Ustawienia",
+    "files": "Pliki",
+    "media": "Media",
+    "memories": "Pamięć"
+  },
+  "unavailable": {
+    "files": "Pliki niedostępne",
+    "media": "Media niedostępne",
+    "memories": "Pamięć niedostępna"
+  },
+  "settings": {
+    "general": "Ogólne",
+    "models": "Modele",
+    "chat": "Czat",
+    "generation": "Generowanie obrazów i wideo",
+    "knowledge": "Wiedza i indeksowanie",
+    "agents": "Agenci",
+    "sync": "Synchronizacja z innymi maszynami",
+    "data": "Kopie zapasowe i eksporty",
+    "danger": "Strefa zagrożenia",
+    "developer": "Deweloper",
+    "about": "O programie",
+    "apiKey": "Klucz API i dostęp",
+    "remoteAccess": "Dostęp zdalny",
+    "updates": "Aktualizacje",
+    "networkAccess": "Dostęp do sieci",
+    "voice": "Głos i słuchanie",
+    "voiceStatus": "Głos na tej maszynie"
+  }
+}

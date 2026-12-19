@@ -70,7 +70,8 @@
     "held": "{{count}} zur Überprüfung zurückgehalten; das Video wird zusammengesetzt, sobald jedes freigegeben oder neu gerendert wurde",
     "cut": "Schnitt Nr. {{index}}",
     "noProblems": "keine Probleme gefunden",
-    "heldUntilApproved": "Es wird erst im Video verwendet, wenn du es freigibst."
+    "heldUntilApproved": "Es wird erst im Video verwendet, wenn du es freigibst.",
+    "notChecked": "nicht geprüft: Der Qualitätscheck konnte nicht ausgeführt werden"
   },
   "effective": {
     "title": "Effektive Einstellungen",

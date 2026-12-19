@@ -35,7 +35,7 @@
     }
   },
   "tips": {
-    "dashboardCardMenu": "在“仪表盘”上右键点击任何卡片，即可打开其页面、最小化、更改颜色或隐藏它。",
+    "dashboardCardMenu": "在“仪表盘”上右键点击任何卡片，即可打开其页面、最小化、设置颜色或隐藏它。",
     "shortcuts": "在任何非文本框区域按下 ? 即可查看键盘快捷键。",
     "micHandsFree": "点击麦克风即可进行免提通话：每次停顿都会将您说的话发送到“对话”。再次点击可停止。",
     "floatingChat": "在任何页面按 Ctrl+Shift+C 可打开“悬浮聊天”。其标签显示您当前的页面，且系统会获知您当前打开的页面和记录。",
@@ -303,6 +303,9 @@
       },
       "ltx25": {
         "description": "Lightricks LTX-2.5 — 8 步，在 16GB Ada 上可达约 10s。支持 T2V + I2V。需接受 HF 权限并使用 ComfyUI ≥ 0.32。"
+      },
+      "ltx25Gguf": {
+        "description": "相同的 LTX-2.5，GGUF Q4_K_M 版本，适用于系统 RAM 较少的机器。带音频的 T2V。Gemma 4 编码器受限：请先在 Hugging Face 上接受许可并登录。"
       },
       "pan2Int8": {
         "description": "PAN 2 — 一个 29B 世界模型，动作逼真，能逐个节拍地遵循提示词。1248x704，24fps，5 秒。支持 T2V + I2V。需要 ComfyUI ≥ 0.46。"

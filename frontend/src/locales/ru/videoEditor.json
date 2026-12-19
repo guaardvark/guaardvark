@@ -31,7 +31,8 @@
     "preview": "Предпросмотр",
     "options": "Настройки",
     "bin": "Bin",
-    "arrangement": "Композиция"
+    "arrangement": "Композиция",
+    "text": "Текст на видео"
   },
   "project": {
     "saving": "Сохранение…",
@@ -66,9 +67,9 @@
     "noMatch": "Ничего не найдено по вашему запросу",
     "current": "(текущий)",
     "edited": "изменено {{when}}",
+    "clipCount_one": "{{count}} клип",
     "clipCount_few": "{{count}} клипа",
     "clipCount_many": "{{count}} клипов",
-    "clipCount_one": "{{count}} клип",
     "confirmDelete": "Подтвердить удаление",
     "cancel": "Отмена",
     "cancelDelete": "Отмена удаления",
@@ -86,15 +87,15 @@
     "empty": "Здесь пока ничего нет. Создайте через Студию или импортируйте из Документов."
   },
   "folder": {
+    "itemCount_one": "{{count}} элемент",
     "itemCount_few": "{{count}} элемента",
-    "itemCount_many": "{{count}} элементов",
-    "itemCount_one": "{{count}} элемент"
+    "itemCount_many": "{{count}} элементов"
   },
   "bin": {
     "title": "Корзина проекта",
+    "clipCount_one": "{{count}} клип",
     "clipCount_few": "{{count}} клипа",
     "clipCount_many": "{{count}} клипов",
-    "clipCount_one": "{{count}} клип",
     "uploading": "Загрузка...",
     "empty": "Перетащите клипы из Библиотеки или через проводник",
     "masterSoundtrack": "Основной саундтрек",

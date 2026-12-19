@@ -30,7 +30,7 @@
     "off": "Werkvolgorde uit: elke wachtrij behoudt zijn eigen volgorde",
     "label": "Werkvolgorde",
     "help": "Uit: elke wachtrij voert zijn Taken uit volgens het 'wie het eerst komt, wie het eerst wordt' principe, zoals altijd. Aan: Taken die wachten op de GPU gaan in klassenvolgorde: chat en Stem eerst, dan de renders en batches die je hebt gestart, en dan achtergrondwerk (indexeren, autoresearch, Zelfverbetering, geplande taken). Achtergrondwerk wordt ook gepauzeerd terwijl je chat en komt hoger in de lijst naarmate het langer wacht; de nachtelijke autoresearch-run wacht op een vrije machine; een lopende taak wordt nooit gestopt; een render die het model van een Swarm-agent zou verladen, wacht op de agent tenzij je op 'Run nu' drukt. De Activiteit-pagina toont de wachtrij en laat je items omhoog of omlaag verplaatsen. Andere delen van de app verwerken de wijziging binnen 30 seconden.",
-    "chip": "Prioriteer interactief Werk",
+    "chip": "Geef prioriteit aan interactief Werk",
     "chipTooltip": "Rangschik wachtende Taken op klasse: interactief, dan die van jou, dan achtergrond"
   },
   "commercialSafe": {
@@ -67,6 +67,26 @@
       "forgotten": "Vergeten: de server heeft de tellingen van deze installatie verwijderd",
       "nothing_to_forget": "Deze installatie is nooit geteld"
     }
+  },
+  "outsideAgents": {
+    "label": "Externe agenten",
+    "help": "Coding-agenten die je verbindt via MCP (Claude Code, Codex, Cursor en anderen) krijgen de dagelijkse tools: afbeeldingen, video, muziek, je documenten, Zoeken. Deze drie gaan verder, dus elke agent staat uit totdat je hem inschakelt.",
+    "chat": {
+      "chip": "Chat met Guaardvark",
+      "tooltip": "Aan: een verbonden agent kan praten met de eigen chat van Guaardvark, die antwoordt met je documenten, geheugen en tools. Elke conversatie wordt opgeslagen in je chatgeschiedenis. Tools die je goedkeuring nodig hebben, worden geweigerd."
+    },
+    "self_improvement": {
+      "chip": "Start Zelfverbetering-fixes",
+      "tooltip": "Aan: een verbonden agent kan de Zelfverbetering-engine vragen om iets te onderzoeken en te repareren in de code van Guaardvark. De fix wordt klaargezet voor je beoordeling, net als een fix die je zelf aanvraagt."
+    },
+    "agent_tasks": {
+      "chip": "Voer Agenten-scherm taken uit",
+      "tooltip": "Aan: een verbonden agent kan de scherm-agent een taak geven om uit te voeren met de muis en het toetsenbord op het Agenten-scherm."
+    },
+    "reconnect": "Een agent die al verbonden is, ziet de wijziging de volgende keer dat hij zich verbindt.",
+    "notSaved": "De instelling voor externe agenten is niet opgeslagen",
+    "savedOn": "Aan. Agenten zien het de volgende keer dat ze zich verbinden.",
+    "savedOff": "Uit. Agenten verliezen het de volgende keer dat ze zich verbinden."
   },
   "tips": {
     "label": "Tips",
@@ -149,11 +169,27 @@
     "loadIndexFailed": "Indexprofielen laden mislukt",
     "updateFailed": "Bijwerken mislukt",
     "updateProfilesFailed": "Profielen bijwerken mislukt",
-    "activated": "\"{{name}}\" is actief: het wordt gebouwd bij de volgende indexering en gebruikt voor zoekopdrachten.",
-    "deactivated": "\"{{name}}\" is inactief: bewaard op schijf, niet gebruikt voor zoekopdrachten.",
+    "activated": "\"{{name}}\" staat aan en wordt opgebouwd uit elk geïndexeerd document; de footer toont de opbouw.",
+    "deactivated": "\"{{name}}\" staat uit: het wordt niet langer bijgewerkt of gelezen. Door het weer aan te zetten, wordt het opnieuw opgebouwd.",
     "settingsSummary": "top_k {{topK}} · venster {{window}} · rerank {{rerank}}.",
     "rerankOn": "aan",
-    "rerankOff": "uit"
+    "rerankOff": "uit",
+    "off": "uit",
+    "building": "opbouwen {{done}} / {{total}}",
+    "buildingPaused": "wachten bij {{done}} / {{total}}",
+    "buildFailed": "opbouw mislukt",
+    "reader": {
+      "chat": "chat",
+      "mcp": "MCP Cliënten"
+    },
+    "baseNote": "Altijd aan, bijgehouden door eigen indexering. Nu gelezen door {{readers}}, en door alles wat geen ander profiel noemt.",
+    "baseNoteAll": "Altijd aan, bijgehouden door eigen indexering. Gelezen door alles wat geen ander profiel noemt.",
+    "offNote": "Uit: niets bouwt het op of leest het. Door het aan te zetten, wordt de eigen index opgebouwd uit elk geïndexeerd document, en {{readers}} lezen het zodra dat klaar is.",
+    "buildingNote": "Wordt opgebouwd uit elk geïndexeerd document. {{readers}} lezen het standaardprofiel totdat het klaar is.",
+    "buildingPausedNote": "De opbouw wacht terwijl de indexering is gepauzeerd. {{readers}} lezen het standaardprofiel totdat het klaar is.",
+    "failedNote": "De opbouw is gestopt: {{error}} Zet het uit en weer aan om het opnieuw op te bouwen.",
+    "builtNote": "Opgebouwd en bijgehouden: {{readers}} lezen het.",
+    "waitingGpuNote": "De opbouw wacht zolang de GPU een tekort aan geheugen heeft (een chatmodel of een render gebruikt het) en gaat vanzelf verder. {{readers}} lezen het standaardprofiel totdat het klaar is."
   },
   "indexProfileEdit": {
     "saved": "Profiel \"{{name}}\" opgeslagen. Geldig voor de volgende query; geen herbouw nodig.",
@@ -164,7 +200,7 @@
     "retrievalNote": "geldig tijdens de query; verander naar wens",
     "topKHelp": "opgehaalde passages per query",
     "contextWindow": "Contextvenster",
-    "contextWindowHelp": "nabijgelegen fragmenten toegevoegd rond elke hit",
+    "contextWindowHelp": "naburige chunks toegevoegd rond elke hit",
     "rerank": "Herordenen",
     "rerankTooltip": "Ordent de opgehaalde passages opnieuw met een cross-encoder voordat er wordt geantwoord",
     "recorded": "Geregistreerd tijdens opbouw",
@@ -174,7 +210,7 @@
     "vectorWidth": "Vectorbreedte",
     "notBuiltYet": "nog niet gebouwd",
     "chunking": "Chunking",
-    "chunkChars": "{{chars}} tekens",
+    "chunkChars": "ongeveer {{chars}} tekens per passage",
     "cancel": "Annuleren",
     "save": "Opslaan"
   },
@@ -370,7 +406,7 @@
     "restart": "Herstart",
     "stopTooltip": "Stopt Xvfb, x11vnc en de venstermanager. Wordt geweigerd als een agenttaak of training de weergave gebruikt.",
     "stop": "Stop",
-    "startTooltip": "Start Xvfb, x11vnc, openbox en tint2 op :99. Kan tot een minuut duren.",
+    "startTooltip": "Startt Xvfb, x11vnc en de XFCE-desktop op :99. Kan tot een minuut duren.",
     "start": "Weergeving starten",
     "recheck": "Opnieuw controleren",
     "hideComponents": "Componenten verbergen",
@@ -379,7 +415,13 @@
     "copyCommand": "Opdracht kopiëren",
     "copy": "Kopiëren",
     "pipAutomatic_one": "Het Python-pakket ({{packages}}) wordt automatisch geïnstalleerd — geen sudo nodig voor dit deel.",
-    "pipAutomatic_other": "De Python-pakketten ({{packages}}) worden automatisch geïnstalleerd — geen sudo nodig voor dit deel."
+    "pipAutomatic_other": "De Python-pakketten ({{packages}}) worden automatisch geïnstalleerd — geen sudo nodig voor dit deel.",
+    "signinsChip": "Mijn browser-inloggegevens kopiëren",
+    "signinsNote": "volgende display start",
+    "signinsTooltip": "Kopieert cookies, opgeslagen inloggegevens en site-inlogopslag van je eigen Firefox of Chrome naar de browser van de agent elke keer dat de agent-display start. Geschiedenis, bladwijzers, geopende tabbladen, formuliergegevens, voorkeuren en add-ons worden niet gekopieerd.",
+    "signinsOffHint": "De browser van de agent start uitgelogd en blijft gescheiden van die van jou. Schakel dit in om het de sites te laten gebruiken waar je bent ingelogd.",
+    "signinsOnHint": "De browser van de agent is ingelogd als jij op de sites waar je eigen browser op is. Alleen inloggegevens worden gekopieerd, nooit je geschiedenis of bladwijzers.",
+    "signinsFailed": "Kon de instelling voor het kopiëren van inloggegevens niet wijzigen."
   },
   "updates": {
     "title": "Updates",

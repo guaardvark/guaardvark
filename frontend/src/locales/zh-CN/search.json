@@ -1,0 +1,47 @@
+{
+  "dialogLabel": "搜索",
+  "fieldLabel": "搜索页面、设置、文件、媒体和记忆",
+  "placeholder": "搜索页面、设置、文件、媒体和记忆",
+  "resultsLabel": "搜索结果",
+  "hint": "输入页面、设置、文件名或你要求智能体记住的内容。使用方向键和 Enter 键打开结果。",
+  "noResults": "未找到任何内容。",
+  "searchingGroup": {
+    "files": "正在搜索文件…",
+    "media": "正在搜索媒体…",
+    "memories": "正在搜索记忆…"
+  },
+  "topLevel": "顶层",
+  "settingsSublabel": "设置",
+  "memorySublabel": "智能体记忆",
+  "groups": {
+    "pages": "页面",
+    "settings": "设置",
+    "files": "文件",
+    "media": "媒体",
+    "memories": "记忆"
+  },
+  "unavailable": {
+    "files": "文件不可用",
+    "media": "媒体不可用",
+    "memories": "记忆不可用"
+  },
+  "settings": {
+    "general": "常规",
+    "models": "模型",
+    "chat": "对话",
+    "generation": "图像和视频生成",
+    "knowledge": "知识与索引",
+    "agents": "智能体",
+    "sync": "与其他机器同步",
+    "data": "备份与导出",
+    "danger": "危险区域",
+    "developer": "开发者",
+    "about": "关于",
+    "apiKey": "API 密钥与访问",
+    "remoteAccess": "远程访问",
+    "updates": "更新",
+    "networkAccess": "网络访问",
+    "voice": "语音与监听",
+    "voiceStatus": "此机器上的语音"
+  }
+}

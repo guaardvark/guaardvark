@@ -1,6 +1,63 @@
 {
   "title": "长镜头",
   "subtitle": "单次渲染的连续镜头，位于固定的关键帧之间",
+  "tools": {
+    "fork": "复制或继续",
+    "rangeHint": "将一系列已准备好的图片复制到至少四秒的新片段中。由于上下文减少，新渲染的内容可能有所不同。在您要求之前不会进行渲染。",
+    "from": "起始关键帧",
+    "to": "结束关键帧",
+    "range": "复制范围",
+    "continueHint": "从最后一个渲染帧开始新的片段。在规划前请查阅简报。连接处摄像机速度可能会发生变化。",
+    "continue": "创建续写草稿",
+    "next": "接下来发生什么？",
+    "duration": "时长",
+    "preview": "摄像机预览",
+    "review": "预览与历史",
+    "extended": "在下次渲染中测量细节和运动",
+    "undo": "撤销",
+    "redo": "重做",
+    "close": "关闭",
+    "approximate": "由静态图片生成的构图指南。拖动每个滑块来更改拉伸长度。摄像机方向引导生成的关键帧。更新 Motion 文本以匹配。缓动使用中间图片，仍为近似值。",
+    "anchor": "点击或拖动目标，或调整 X 和 Y。保存新目标将标记嵌套图片以重新生成。",
+    "pause": "暂停",
+    "play": "播放",
+    "seek": "预览时间",
+    "incomplete": "制作缺失或过时的图片以播放预览。",
+    "length": "拉伸 {{number}} 时长",
+    "easing": "缓动",
+    "linear": "线性",
+    "in": "进入缓动",
+    "out": "退出缓动",
+    "preset": "预设名称",
+    "keep": "本地保存预设",
+    "apply": "应用相机更改",
+    "lighting": "检查关键帧 {{number}} 的光照变化。",
+    "composition": "检查关键帧 {{number}} 的大局变化。",
+    "unavailable": "无法检查所有关键帧图像。",
+    "storage": "浏览器无法存储此预设。",
+    "stopLoop": "结束回顾循环",
+    "raw": "对比原始素材",
+    "single": "单视图",
+    "flags": "选择一个测量项以循环播放周围两秒。某些更改可能是刻意的。",
+    "none": "可用测量项中无标记更改。",
+    "detail": "清晰度变化",
+    "speed": "速度变化",
+    "direction": "方向变化",
+    "residual": "不明运动",
+    "ghost": "可能的重影",
+    "jump": "突变",
+    "planned": "计划内的转向",
+    "seed": "种子 {{seed}}",
+    "compare": "对比",
+    "restore": "恢复素材",
+    "delete": "删除版本",
+    "confirm": "永久删除视频文件",
+    "editor": "将视频复制到编辑器素材库",
+    "audio": "草拟音效",
+    "useDraft": "使用来自 {{title}} 的场景描述 ({{duration}} s)",
+    "crew": "草拟 Film Crew 脚本",
+    "importFailed": "无法将渲染结果复制到本地媒体库。"
+  },
   "cards": {
     "take": "镜头",
     "player": "已完成镜头",
@@ -151,7 +208,7 @@
     "insertNote": "该镜头长度将变为 {{seconds}} 秒。",
     "save": "保存",
     "insert": "插入",
-    "deleteWithFile": "删除关键帧 {{number}}？其图片文件将从磁盘删除，且镜头长度将变为 {{seconds}} 秒。",
+    "deleteWithFile": "删除关键帧 {{number}}？保留一份副本用于撤销，素材长度将变为 {{seconds}} s。",
     "deleteNoFile": "删除关键帧 {{number}}？镜头长度将变为 {{seconds}} 秒。",
     "deleteConfirm": "删除关键帧",
     "changeTitle": "从关键帧 {{previous}} 到关键帧 {{number}} 的变化",
@@ -170,7 +227,7 @@
     "scaled": "在 {{vram}} GB 显卡上约需 {{time}}，根据已渲染片段缩放。此长度尚未以该尺寸渲染。",
     "standard": "在 {{vram}} GB 显卡上约需 {{time}}。尚无片段以 Standard 模式渲染；此数值根据单个片段缩放。",
     "rendered": "{{seconds}} s 是已渲染的最长片段",
-    "renderReplaces": "渲染将替换整个片段。"
+    "renderReplaces": "每完成一次渲染，都会保存到历史记录中。"
   },
   "zoom": {
     "label": "每关键帧更近 (×)",
@@ -201,6 +258,45 @@
     "quickHelp": "{{width}}×{{height}}: 最快速的预览。片段可切换至更大的尺寸，并基于相同的关键帧重新渲染。",
     "draftHelp": "{{width}}×{{height}}: 快速预览。片段可切换至更大的尺寸，并基于相同的关键帧重新渲染。",
     "fullHelp": "{{width}}×{{height}}: 最终输出尺寸。"
+  },
+  "joins": {
+    "title": "连接 (实验性)",
+    "titleChanged_other": "连接 (实验性)：已更改 {{count}} 项设置",
+    "intro": "用于设置取景（take）经过关键帧时的点位。新取景默认使用 0.7 的关键帧强度，这在测试渲染中提供了最平滑的连接，且仍能准确落在关键帧上；其他选项均关闭。若要精确匹配关键帧，请将强度设置为 1。清空字段将恢复默认。更改其中一项将导致取景重新进入渲染队列。",
+    "fields": {
+      "pin_strength": {
+        "label": "关键帧强度",
+        "help": "取景在首尾关键帧之间经过时的精确度。1 为精确匹配。范围为 {{min}} 到 {{max}}。"
+      },
+      "pin_strength_low": {
+        "label": "关键帧强度（细节通道）",
+        "help": "与细节通道相同。若为空，则遵循旁边的强度设置；若为 0，则将这些关键帧的细节保留给视频模型。"
+      },
+      "pin_soften": {
+        "label": "软化关键帧 (像素)",
+        "help": "在固定每个关键帧之前对其进行模糊处理，使其向渲染帧的清晰度靠拢。0 为关闭；最高可达 {{max}}。"
+      },
+      "pin_grain": {
+        "label": "关键帧噪点",
+        "help": "在固定每个关键帧之前为其添加噪点。0 为关闭；最高可达 {{max}}。"
+      },
+      "detail_sigma": {
+        "label": "平滑细节 (帧)"
+      }
+    }
+  },
+  "follow": {
+    "subject": "跟随角色",
+    "hint": "描述持久的细节，如服装和标记。更改此描述会将编辑后的图片标记为重新生成。",
+    "apply": "更新角色描述",
+    "kind": "变更内容",
+    "place": "位置",
+    "pose": "姿态",
+    "expression": "表情",
+    "object": "物体",
+    "other": "其他",
+    "edit": "关键帧 {{number}} 的编辑变更",
+    "pending": "规划器将在生成图片前写入此变更。"
   },
   "chain": {
     "label": "关键帧",

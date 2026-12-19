@@ -12,7 +12,8 @@
     "productionsTab": "Producties",
     "castLibraryTab": "Cast Bibliotheek",
     "newProduction": "Nieuwe Productie",
-    "productionCard": "Productie"
+    "productionCard": "Productie",
+    "reviseFailed": "Productie kon niet opnieuw worden geopend."
   },
   "list": {
     "failedAt": "mislukt: {{stage}}",
@@ -37,7 +38,10 @@
     "filmAria": "{{name}}, afgeronde film",
     "pipeline": "Pipeline Voortgang",
     "script": "Script",
-    "waitingForGpu": "Wachten op de GPU: {{reason}}. Deze fase start vanzelf zodra de GPU vrij is."
+    "waitingForGpu": "Wachten op de GPU: {{reason}}. Deze fase start vanzelf zodra de GPU vrij is.",
+    "revise": "Herzien",
+    "revising": "Opnieuw openen…",
+    "reviseTooltip": "Opnieuw openen bij het storyboard. Door opnieuw goed te keuren worden alleen de shots die zijn gewijzigd gerenderd; de andere clips blijven behouden."
   },
   "create": {
     "required": "Naam en Scripttekst zijn verplicht.",
@@ -211,7 +215,21 @@
     "deleteText": "Dit verwijdert de afbeelding van dit personage en verwijdert het bestand van de schijf. Dit kan niet worden ongedaan gemaakt.",
     "cancel": "Annuleren",
     "deleting": "Verwijderen…",
-    "delete": "Verwijderen"
+    "delete": "Verwijderen",
+    "uploading": "Foto's uploaden… {{percent}}%",
+    "coverSet": "Gebruik als omslag",
+    "coverOn": "Dit is de omslag. Klik om terug te gaan naar de eerste foto."
+  },
+  "refProcessing": {
+    "queued_one": "Wachten om {{count}} foto te lezen",
+    "queued_other": "Wachten om {{count}} foto's te lezen",
+    "reading": "Foto's lezen {{done}} / {{total}}",
+    "identity": "Uiterlijk van de foto's leren…",
+    "failed": "Foto's konden niet worden gelezen: {{reason}}",
+    "someFailed_one": "{{count}} foto kon niet worden gelezen: {{reason}}",
+    "someFailed_other": "{{count}} foto's konden niet worden gelezen: {{reason}}",
+    "identityFailed": "Uiterlijk kon niet worden geleerd van de foto's: {{reason}}",
+    "unknownReason": "geen reden opgegeven"
   },
   "schedule": {
     "startName": "Film Crew: {{name}}",
@@ -248,7 +266,11 @@
     "basisNoCard": "Op basis van {{perClip}} per clip, gemeten voor dit model bij {{width}} × {{height}}, {{frames}} frames en {{steps}} stappen. Stemregels, de muziek en de eindmontage komen na de clips.",
     "loading": "Bepalen wat er gerenderd wordt…",
     "problem": "Er kon geen videomodel voor de render worden gekozen: {{reason}}",
-    "loadFailed": "De renderinstellingen konden niet worden geladen. De render gebruikt de eigen instellingen van de productie."
+    "loadFailed": "De renderinstellingen konden niet worden geladen. De render gebruikt de eigen instellingen van de productie.",
+    "kept": "Behouden",
+    "keptValue": "{{kept}} van de {{clips}} clips van de laatste render; de rest wordt nu gerenderd",
+    "talking": "Lip sync",
+    "talkingValue": "{{count}} pratende shots op {{model}}"
   },
   "templates": {
     "startFrom": "Start vanaf",
@@ -277,5 +299,14 @@
       },
       "script": "TRAILER VOOR {{title}}\n\nSCÈNE 1. COLD OPEN. {{world}}, voor de dageraad.\nSFEER: één lage drone, bijna stil\nShot 1 (4 seconden): Breed en stilstaand. {{world}} met niemand in beeld. Eén klein ding ligt niet op zijn plek.\nShot 2 (3 seconden): {{hero}} van achteren gezien, draait naar de camera.\n\nSCÈNE 2. TITELKAART. Zwart scherm.\nSFEER: stilte, dan één diepe trommelslag\nShot 1 (2 seconden): Een zwart scherm met eenvoudige witte hoofdletters met de tekst \"{{tagline}}\".\n\nSCÈNE 3. DE OPSTIJGING. {{world}}, daglicht.\nSFEER: een gestage puls met strijkers die opbouwen, harder bij elke maat\nShot 1 (3 seconden): {{hero}} loopt naar buiten. Medium shot, de camera volgt.\nShot 2 (3 seconden): {{threat}}, ver weg, klein in een breed kader.\nShot 3 (2 seconden): Close-up op de handen van {{hero}}, klaarmaken.\nShot 4 (2 seconden): {{threat}}, nu dichterbij, vult de helft van het frame.\nShot 5 (2 seconden): {{hero}} begint te rennen. Laag camerastandpunt, snel.\n\nSCÈNE 4. BEAT DROP. {{world}}, in chaos.\nSFEER: de muziek valt één tel weg, dan volledige drums en koperblazers in dubbele snelheid\nShot 1 (1 seconde): Een impact. Stof en hard licht.\nShot 2 (1 seconde): {{hero}} midden in een sprong.\nShot 3 (1 seconde): {{threat}} draait zich naar de camera.\nShot 4 (2 seconden): {{hero}} en {{threat}} tegenover elkaar, extreme close-up.\n\nSCÈNE 5. TITEL ONTHULLING. Zwart scherm.\nSFEER: één lange aanhoudende akkoord, die weerklinkt\nShot 1 (4 seconden): De titel \"{{title}}\" in grote metalen letters, beweegt langzaam naar de camera.\n\nSCÈNE 6. RELEASEKAART. Zwart scherm.\nSFEER: stilte, met een zwak echo van de openingsdrone\nShot 1 (3 seconden): Kleine witte letters met de tekst \"{{release}}\"."
     }
+  },
+  "render": {
+    "title": "Clip renderinstellingen",
+    "lipSync": "Lip sync",
+    "lipSyncHint": "Een shot waarin een personage voor de camera spreekt, wordt gerenderd met {{model}}: de lippen bewegen in het ritme van de stemlijn. Alle andere shots worden zoals voorheen gerenderd.",
+    "lipSyncInstall": "Installeren ({{size}} GB, {{license}})",
+    "lipSyncScene": "{{model}} spreekt de regels zelf uit, dus lip sync voegt niets toe.",
+    "lipSyncShape": "Lip sync rendert alleen {{shapes}}; deze productie heeft een andere framevorm.",
+    "saveFailed": "Renderinstellingen konden niet worden opgeslagen."
   }
 }

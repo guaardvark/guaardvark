@@ -1,6 +1,14 @@
 {
   "memoryPage": {
-    "title": "Memória do Agente"
+    "title": "Memória do Agente",
+    "aboutTitle": "Sobre você",
+    "aboutHelp": "O que você escreve aqui entra em cada chat enquanto os cartões estiverem ativos, para que o assistente saiba com quem está falando. Até {{max}} caracteres.",
+    "aboutPlaceholder": "Seu nome, seu Trabalho, como você gosta das respostas",
+    "cardsSwitch": "Cartões e busca no chat",
+    "cardsHelp": "Cada chat começa com este cartão, o projeto em que está e um índice curto de chats recentes e coisas que você fez, e o assistente pode buscar chats anteriores, saídas, memórias e regras. Desativado por padrão.",
+    "save": "Salvar",
+    "saved": "Salvo",
+    "saveFailed": "Não foi possível salvar"
   },
   "groups": {
     "create": "Criar",

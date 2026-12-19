@@ -17,12 +17,12 @@
   "keyframeMatch": {
     "atFrame": "en el frame {{frame}} de {{frames}}",
     "label": "Keyframe {{percent}}%",
-    "tooltip": "Coincidencia del codificador de imagen entre el keyframe y el clip{{where}}. Reacciona a lo que cambia en la toma, no solo a sus colores{{hold}}.",
+    "tooltip": "Coincidencia del codificador de imagen entre el fotograma clave y el clip{{where}}. Reacciona a lo que cambia en la toma, no solo a sus colores{{hold}}.",
     "holdBelow": "; por debajo del {{percent}}% el clip se mantiene para un aspecto"
   },
   "colourMatch": {
     "label": "Color {{percent}}%",
-    "tooltip": "Coincidencia de color con el keyframe{{where}}. Compara solo colores, no quién está en la toma."
+    "tooltip": "Coincidencia de color con el fotograma clave{{where}}. Compara solo colores, no quién está en la toma."
   },
   "vlmReview": {
     "score": "QA {{score}}/10",
@@ -70,7 +70,8 @@
     "held": "{{count}} retenidos para revisión; el video se ensambla una vez que cada uno es aprobado o re-renderizado",
     "cut": "Corte #{{index}}",
     "noProblems": "sin problemas encontrados",
-    "heldUntilApproved": "No se usa en el video hasta que lo apruebes."
+    "heldUntilApproved": "No se usa en el video hasta que lo apruebes.",
+    "notChecked": "no comprobado: no se pudo ejecutar la comprobación de calidad"
   },
   "effective": {
     "title": "Ajustes efectivos",

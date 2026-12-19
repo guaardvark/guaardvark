@@ -1,6 +1,8 @@
 {
   "systemMetrics": "Métricas do Sistema",
   "agentScreen": "Tela do Agente",
+  "search": "Pesquisar",
+  "searchTooltip": "Pesquisar páginas, configurações, arquivos e mais (Ctrl+K)",
   "workspace": "Espaço de Trabalho",
   "thisPageHasItsOwnChat": "Esta página tem seu próprio chat",
   "workspaceTools": "Ferramentas do Espaço de Trabalho",
@@ -54,7 +56,8 @@
     "system-metrics": "Métricas do Sistema",
     "agent-screen": "Tela do Agente",
     "voice-mic": "Voz",
-    "floating-chat": "Chat Flutuante"
+    "floating-chat": "Chat Flutuante",
+    "global-search": "Pesquisar"
   },
   "groups": {
     "Main": "Principal",

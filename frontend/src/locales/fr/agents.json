@@ -1,6 +1,14 @@
 {
   "memoryPage": {
-    "title": "Mémoire Agent"
+    "title": "Mémoire Agent",
+    "aboutTitle": "À propos de vous",
+    "aboutHelp": "Ce que vous écrivez ici est intégré à chaque chat tant que les cartes sont activées, afin que l'assistant sache à qui il s'adresse. Jusqu'à {{max}} caractères.",
+    "aboutPlaceholder": "Votre nom, votre Travail, vos préférences de réponses",
+    "cardsSwitch": "Cartes et recherche dans le chat",
+    "cardsHelp": "Chaque chat commence avec cette carte, le projet associé et un court index des chats récents et des éléments créés ; l'assistant peut rechercher les chats précédents, les résultats, les souvenirs et les règles. Désactivé par défaut.",
+    "save": "Enregistrer",
+    "saved": "Enregistré",
+    "saveFailed": "Impossible d'enregistrer"
   },
   "groups": {
     "create": "Créer",

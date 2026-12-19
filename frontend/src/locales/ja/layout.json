@@ -131,7 +131,18 @@
       "none": "未選択"
     },
     "fullScreen": "全画面",
-    "exitFullScreen": "全画面を終了"
+    "exitFullScreen": "全画面を終了",
+    "tabs": {
+      "addAsTab": "「…」にタブとして追加",
+      "ownCard": "{{card}}を個別のカードに移動",
+      "separateAll": "タブをカードに分割"
+    },
+    "saveLayout": "このレイアウトを保存…",
+    "saveLayoutTitle": "レイアウトを保存",
+    "layoutName": "名前",
+    "defaultLayoutName": "マイレイアウト {{n}}",
+    "saveLayoutButton": "保存",
+    "removeSavedLayout": "保存済みレイアウトを削除"
   },
   "power": {
     "button": "電源",
@@ -170,5 +181,11 @@
     "reset": "設定をリセット",
     "resetHint": "このページの設定をデフォルトに戻します。リセットするまで、ここでの選択は記憶されます。",
     "resetDone": "設定をデフォルトに戻しました。"
+  },
+  "statusBar": {
+    "ready": "準備完了",
+    "connecting": "Guaardvarkに接続中…",
+    "model": "チャットモデル: {{model}}",
+    "modelTitle": "現在読み込まれているチャットモデル"
   }
 }

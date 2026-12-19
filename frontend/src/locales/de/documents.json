@@ -120,7 +120,10 @@
     "columnSize": "Größe",
     "codeRepository": "Code-Repository",
     "itemCount_one": "{{count}} Element",
-    "itemCount_other": "{{count}} Element(e)"
+    "itemCount_other": "{{count}} Element(e)",
+    "search": "Suche in diesem Ordner und den darin enthaltenen Ordnern",
+    "clearSearch": "Suche löschen",
+    "noMatches": "Keine Dateien in diesem Ordner oder den darin enthaltenen Ordnern entsprechen \"{{query}}\"."
   },
   "mediaView": {
     "selectFile": "Datei auswählen",

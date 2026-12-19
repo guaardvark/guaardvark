@@ -68,6 +68,26 @@
       "nothing_to_forget": "Diese Installation wurde nie gezählt"
     }
   },
+  "outsideAgents": {
+    "label": "Externe Agenten",
+    "help": "Coding-Agenten, die du über MCP verbindest (Claude Code, Codex, Cursor und andere), erhalten die täglichen Tools: Bilder, Video, Musik, deine Dokumente, Suche. Diese drei gehen weiter, daher ist jeder deaktiviert, bis du ihn einschaltest.",
+    "chat": {
+      "chip": "Mit Guaardvark chatten",
+      "tooltip": "An: Ein verbundener Agent kann mit Guaardvarks eigenem Chat sprechen, der mit deinen Dokumenten, dem Speicher und Tools antwortet. Jedes Gespräch wird in deinem Chatverlauf gespeichert. Tools, die deine Genehmigung benötigen, werden abgelehnt."
+    },
+    "self_improvement": {
+      "chip": "Selbstverbesserungs-Fixes starten",
+      "tooltip": "An: Ein verbundener Agent kann die Selbstverbesserungs-Engine bitten, etwas im Code von Guaardvark zu untersuchen und zu reparieren. Der Fix wird zur Überprüfung bereitgestellt, genau wie einer, den du selbst anforderst."
+    },
+    "agent_tasks": {
+      "chip": "Agentenbildschirm-Aufgaben ausführen",
+      "tooltip": "An: Ein verbundener Agent kann dem Bildschirm-Agenten eine Aufgabe geben, die mit der Maus und Tastatur auf dem Agentenbildschirm auszuführen ist."
+    },
+    "reconnect": "Ein Agent, der bereits verbunden ist, sieht die Änderung beim nächsten Mal, wenn er sich verbindet.",
+    "notSaved": "Die Einstellung für externe Agenten wurde nicht gespeichert",
+    "savedOn": "Eingeschaltet. Agenten sehen es beim nächsten Mal, wenn sie sich verbinden.",
+    "savedOff": "Ausgeschaltet. Agenten verlieren es beim nächsten Mal, wenn sie sich verbinden."
+  },
   "tips": {
     "label": "Tipps",
     "help": "Kurze Tipps zu Funktionen der Oberfläche unten links, höchstens einmal pro Besuch. Wird in diesem Browser gespeichert.",
@@ -149,11 +169,27 @@
     "loadIndexFailed": "Index-Profile konnten nicht geladen werden",
     "updateFailed": "Aktualisierung fehlgeschlagen",
     "updateProfilesFailed": "Profil-Aktualisierung fehlgeschlagen",
-    "activated": "\"{{name}}\" ist aktiv: Es wird beim nächsten Indexierungslauf erstellt und für Abfragen verwendet.",
-    "deactivated": "\"{{name}}\" ist inaktiv: Bleibt auf der Festplatte, wird nicht abgefragt.",
+    "activated": "\"{{name}}\" ist an und wird aus jedem indexierten Dokument aufgebaut; die Fußzeile zeigt den Fortschritt.",
+    "deactivated": "\"{{name}}\" ist aus: Es wird nicht mehr aktualisiert oder gelesen. Durch erneutes Einschalten wird es neu aufgebaut.",
     "settingsSummary": "top_k {{topK}} · Fenster {{window}} · Rerank {{rerank}}.",
     "rerankOn": "an",
-    "rerankOff": "aus"
+    "rerankOff": "aus",
+    "off": "aus",
+    "building": "wird aufgebaut {{done}} / {{total}}",
+    "buildingPaused": "warten bei {{done}} / {{total}}",
+    "buildFailed": "Aufbau fehlgeschlagen",
+    "reader": {
+      "chat": "Chat",
+      "mcp": "MCP-Kunden"
+    },
+    "baseNote": "Immer an, durch das Indexieren selbst gepflegt. Wird jetzt von {{readers}} und von allem gelesen, was kein anderes Profil nennt.",
+    "baseNoteAll": "Immer an, durch das Indexieren selbst gepflegt. Wird von allem gelesen, das kein anderes Profil nennt.",
+    "offNote": "Aus: Nichts baut es auf oder liest es. Durch Einschalten wird sein eigener Index aus jedem indexierten Dokument aufgebaut, und {{readers}} lesen es, sobald dies abgeschlossen ist.",
+    "buildingNote": "Wird aus jedem indexierten Dokument aufgebaut. {{readers}} lesen das Standardprofil, bis der Vorgang abgeschlossen ist.",
+    "buildingPausedNote": "Der Aufbau wartet, während das Indexieren pausiert ist. {{readers}} lesen das Standardprofil, bis der Vorgang abgeschlossen ist.",
+    "failedNote": "Der Aufbau wurde abgebrochen: {{error}} Schalte es aus und wieder ein, um es erneut aufzubauen.",
+    "builtNote": "Aufgebaut und aktuell gehalten: {{readers}} lesen es.",
+    "waitingGpuNote": "Der Build wartet, solange der GPU-Speicher knapp ist (ein Chat-Modell oder ein Render nutzt ihn) und fährt von selbst fort. {{readers}} lesen das Standardprofil, bis es fertig ist."
   },
   "indexProfileEdit": {
     "saved": "Profil \"{{name}}\" gespeichert. Gilt für die nächste Abfrage; kein Neuaufbau erforderlich.",
@@ -174,7 +210,7 @@
     "vectorWidth": "Vektorbreite",
     "notBuiltYet": "noch nicht aufgebaut",
     "chunking": "Abschnittsbildung",
-    "chunkChars": "{{chars}} Zeichen",
+    "chunkChars": "ca. {{chars}} Zeichen pro Passage",
     "cancel": "Abbrechen",
     "save": "Speichern"
   },
@@ -379,7 +415,13 @@
     "copyCommand": "Befehl kopieren",
     "copy": "Kopieren",
     "pipAutomatic_one": "Das Python-Paket ({{packages}}) wird automatisch installiert – dafür ist kein sudo erforderlich.",
-    "pipAutomatic_other": "Die Python-Pakete ({{packages}}) werden automatisch installiert – dafür ist kein sudo erforderlich."
+    "pipAutomatic_other": "Die Python-Pakete ({{packages}}) werden automatisch installiert – dafür ist kein sudo erforderlich.",
+    "signinsChip": "Meine Browser-Anmeldungen kopieren",
+    "signinsNote": "nächster Anzeige-Start",
+    "signinsTooltip": "Kopiert Cookies, gespeicherte Logins und Website-Anmeldespeicher von deinem eigenen Firefox oder Chrome in den Browser des Agenten, jedes Mal wenn der Agent-Display startet. Verlauf, Lesezeichen, offene Tabs, Formulareingaben, Präferenzen und Add-ons werden nicht kopiert.",
+    "signinsOffHint": "Der Browser des Agenten startet ohne Anmeldung und bleibt getrennt von deinem. Schalte dies ein, um ihm den Zugriff auf die Seiten zu erlauben, bei denen du angemeldet bist.",
+    "signinsOnHint": "Der Browser des Agenten ist auf den Seiten wie dein eigener Browser angemeldet. Nur Anmeldedaten werden kopiert, niemals dein Verlauf oder deine Lesezeichen.",
+    "signinsFailed": "Die Einstellung für die Kopie der Anmeldungen konnte nicht geändert werden."
   },
   "updates": {
     "title": "Updates",

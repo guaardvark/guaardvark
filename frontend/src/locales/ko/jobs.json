@@ -291,7 +291,16 @@
     "adjust": "수정 후 다시 실행",
     "openPage": "페이지 열기",
     "loadFailed": "설정을 읽을 수 없습니다: {{error}}",
-    "none": "이 작업에는 설정이 없습니다."
+    "none": "이 작업에는 설정이 없습니다.",
+    "adjustOnPage": "페이지를 채워진 상태로 열기",
+    "runAgain": "다시 실행",
+    "noneForKind": "이 종류의 작업은 시작 시 설정값을 유지하지 않습니다.",
+    "exactRequest": "정확한 요청",
+    "exactRequestHelp": "저장된 그대로 이 작업에 전송된 모든 내용입니다. 비밀번호와 키는 숨겨지며, 붙여넣은 이미지와 같이 매우 긴 텍스트는 제외됩니다.",
+    "exactRequestFailed": "요청을 읽을 수 없습니다: {{error}}",
+    "copy": "복사",
+    "copied": "복사됨",
+    "copyUnavailable": "여기서는 복사를 사용할 수 없습니다. 대신 텍스트를 선택하세요."
   },
   "row": {
     "stop": "중지",

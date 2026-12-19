@@ -50,7 +50,10 @@
     "pendingFixes": "Ausstehende Korrekturen",
     "pendingFixesHelp": "Von der Selbstprüfung vorgeschlagene Korrekturen, die auf deine Prüfung oder Anwendung warten. Nichts erreicht den Code, bis du es freigibst und anwendest.",
     "waiting": "{{count}} warten",
-    "reviewFixes": "Korrekturen prüfen"
+    "reviewFixes": "Korrekturen prüfen",
+    "unlockedChip": "Codebasis freigeschaltet",
+    "lock": "Sperren",
+    "unlock": "Entsperren"
   },
   "runStatus": {
     "running": "läuft",

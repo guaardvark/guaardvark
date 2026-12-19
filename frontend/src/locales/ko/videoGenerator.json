@@ -221,7 +221,8 @@
     "enhanceVerbatim": "설정에서 '원문 프롬프트'가 켜져 있습니다: 프롬프트가 입력한 그대로 전송되며 이 기능은 작동하지 않습니다.",
     "enhanceTooltip": "품질 및 움직임 묘사를 추가합니다. 이 기능이 꺼져 있으면 모션 칩과 프롬프트 스타일이 적용되지 않습니다.",
     "previewEnhanced": "강화된 결과 미리보기",
-    "exactTextSkipped": "건너뜀: 원문 그대로의 프롬프트"
+    "exactTextSkipped": "건너뜀: 원문 그대로의 프롬프트",
+    "previewSent": "전송된 프롬프트 미리보기"
   },
   "common": {
     "none": "없음"
@@ -333,5 +334,56 @@
     "inUse": "이 녹음본은 연기할 오디오로 사용 중입니다.",
     "use": "이 녹음본 사용",
     "guideName": "말한 대사 ({{voice}})"
+  },
+  "loras": {
+    "title": "LoRAs 및 텍스트 인코더",
+    "none": "{{models}}에 설치된 LoRA가 없습니다. '비디오 모델 관리'에서 Hugging Face 링크를 통해 추가하세요.",
+    "appliesTo": "{{models}}에 적용",
+    "shotInherit": "LoRAs: 비디오와 동일",
+    "shotOwn_other": "LoRAs: 자체 {{count}}개",
+    "shotOwn_zero": "LoRAs: 이 샷에는 없음",
+    "shotHint": "LoRA를 켜면 비디오 대신 이 샷만의 목록을 부여합니다. 자체 목록이 있고 아무것도 켜져 있지 않으면 LoRA 없이 렌더링됩니다.",
+    "shotReset": "비디오의 LoRAs 사용",
+    "adaptersHint": "모델 관리에서 추가한 LoRAs입니다. 하나를 켜기 전까지는 꺼져 있습니다. LoRA 뒤의 상자는 강도를 설정하며, 비워두면 LoRA 고유의 강도가 적용됩니다.",
+    "strengthHint": "{{name}}의 강도: 0 초과, {{max}}까지. 비워두면 LoRA 고유의 강도가 사용됩니다.",
+    "strengthLabel": "{{name}}의 강도"
+  },
+  "longTake": {
+    "open": "롱테이크로 만들기",
+    "openHelp": "이 프롬프트를 최대 1분 길이의 연속된 카메라 움직임으로 변환합니다. 롱테이크 페이지에서 계획 및 생성되며, 해당 페이지에서 렌더링을 시작할 수 있습니다.",
+    "title": "롱테이크로 만들기",
+    "intro": "롱테이크는 끊김 없는 하나의 카메라 움직임입니다. Guaardvark는 요약본을 바탕으로 키프레임을 계획하고 롱테이크 페이지에서 생성합니다. 해당 페이지에서 시작하기 전까지는 렌더링되지 않습니다.",
+    "brief": "테이크 내용",
+    "length": "길이",
+    "seconds": "{{seconds}}초",
+    "carries": "이 페이지에서 다음 항목과 함께 이동:",
+    "carriesLook": "Look & Feel 텍스트",
+    "carriesStart": "시작 이미지 {{name}}에서 시작",
+    "carriesEnd": "종료 프레임 {{name}}에서 종료",
+    "carriesShape": "프레임 모양 {{shape}}",
+    "shapeNotOffered": "{{shape}}에서는 롱테이크를 제공하지 않으므로({{shapes}}로 렌더링됨), 기본 모양을 사용합니다.",
+    "carriesCast": "출연진: {{names}}",
+    "castLeftOut_other": "{{count}}명의 출연진이 제외되었습니다: 선택된 모든 인원을 위한 LoRA가 포함된 단일 키프레임 모델이 없습니다.",
+    "carriesLoras_other": "{{count}}개의 비디오 LoRA",
+    "lorasLeftOut_other": "{{count}}개의 비디오 LoRA가 제외되었습니다: 롱테이크의 비디오 모델과 맞지 않습니다.",
+    "cancel": "취소",
+    "start": "테이크 계획"
+  },
+  "lipSync": {
+    "inSync": "입 모양 일치",
+    "corrected": "입 모양이 {{offset}}초 지점에서 일치하도록 수정됨",
+    "off": "입 모양 {{offset}}초 어긋남",
+    "weak": "입 모양이 음성을 따르지 않음",
+    "noFace": "입 모양 판정 불가: 얼굴 없음",
+    "late": "늦음",
+    "early": "빠름",
+    "numbers": "렌더링된 {{r}}과 일치, 최상의 상태는 {{best}}, {{side}} 방향으로 {{offset}}초 차이. 프레임의 {{open}}%에서 입이 열림. 렌더링 횟수: {{tries}}.",
+    "pageHint": "각 시작 이미지는 아래에서 선택한 음성 클립을 말하거나 노래합니다. {{model}}을 사용하여 832x480으로 렌더링되며 음성 길이만큼 실행됩니다. 이 페이지에서 선택한 모델, 크기 및 길이는 사용되지 않습니다.",
+    "needVoice": "립싱크를 위한 음성 클립을 선택, 녹음 또는 업로드하세요.",
+    "check": "립싱크 확인",
+    "checkHint": "각 노래 또는 대화 클립이 렌더링된 후, 입 모양이 음성과 대조됩니다. 이 옵션을 켜면, 너무 빠르거나 늦게 실행되는 클립은 여유분 영상이 있을 경우 단계에 맞춰 이동되며, 여유분이 없을 경우 다른 시드(최대 3회 렌더링)로 다시 렌더링됩니다. 끄면 점수만 표시됩니다.",
+    "notScored": "립싱크 점수 없음",
+    "rerender": "립싱크를 위해 다시 렌더링",
+    "rerenderTooltip": "다른 시드로 이 컷을 다시 렌더링합니다. 시드에 따라 입 모양 타이밍이 변경되며, 완료되면 비디오가 다시 조립됩니다."
   }
 }

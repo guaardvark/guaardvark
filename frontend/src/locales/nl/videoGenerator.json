@@ -223,7 +223,8 @@
     "enhanceVerbatim": "Verbatim prompts staat aan in Instellingen: de prompt wordt verzonden zoals getypt en dit doet niets.",
     "enhanceTooltip": "Voegt kwaliteits- en bewegingsbeschrijvingen toe. Motion chips en Prompt style doen niets als dit uit staat.",
     "previewEnhanced": "Verbeterde preview",
-    "exactTextSkipped": "overgeslagen: letterlijke prompts"
+    "exactTextSkipped": "overgeslagen: letterlijke prompts",
+    "previewSent": "Bekijk de prompt zoals verzonden"
   },
   "common": {
     "none": "Geen"
@@ -336,5 +337,60 @@
     "inUse": "Deze opname is de audio om uit te voeren.",
     "use": "Gebruik deze opname",
     "guideName": "Uitgesproken regel ({{voice}})"
+  },
+  "loras": {
+    "title": "LoRAs en tekstencoder",
+    "none": "Er is geen LoRA geïnstalleerd voor {{models}}. Voeg er een toe via een Hugging Face-link in Beheer Videomodellen.",
+    "appliesTo": "Van toepassing op {{models}}",
+    "shotInherit": "LoRAs: zoals de video",
+    "shotOwn_one": "LoRAs: {{count}} van eigen",
+    "shotOwn_other": "LoRAs: {{count}} van eigen",
+    "shotOwn_zero": "LoRAs: geen voor deze",
+    "shotHint": "Zet een LoRA aan om deze zijn eigen lijst te geven in plaats van die van de video. Met een eigen lijst en niets aan, wordt het zonder LoRA gerenderd.",
+    "shotReset": "Gebruik de LoRAs van de video",
+    "adaptersHint": "LoRAs die je hebt toegevoegd in Beheer modellen. Uit tot je er een aanzet. Het vakje na een LoRA stelt de sterkte in; laat het leeg voor de eigen sterkte van de LoRA.",
+    "strengthHint": "Sterkte van {{name}}: boven 0, tot {{max}}. Leeg gebruikt de eigen sterkte van de LoRA.",
+    "strengthLabel": "Sterkte van {{name}}"
+  },
+  "longTake": {
+    "open": "Maak hiervan een long take",
+    "openHelp": "Maak van deze prompt één doorlopende camerabeweging van maximaal een minuut. Het wordt gepland en geopend op de Long Take-pagina, waar je de render start.",
+    "title": "Maak hiervan een long take",
+    "intro": "Een long take is één ononderbroken camerabeweging. Guaardvark plant de keyframes op basis van de briefing en opent het op de Long Take-pagina; niets wordt gerenderd totdat je het daar start.",
+    "brief": "Wat gebeurt er in de take",
+    "length": "Lengte",
+    "seconds": "{{seconds}} s",
+    "carries": "Gaat mee vanaf deze pagina:",
+    "carriesLook": "De Look & Feel-tekst",
+    "carriesStart": "Opent op je startbeeld {{name}}",
+    "carriesEnd": "Eindigt op je eindframe {{name}}",
+    "carriesShape": "Framevorm {{shape}}",
+    "shapeNotOffered": "Een long take wordt niet aangeboden bij {{shape}} (het rendert {{shapes}}), dus wordt de eigen standaardvorm gebruikt.",
+    "carriesCast": "Cast: {{names}}",
+    "castLeftOut_one": "{{count}} castlid wordt overgeslagen: geen enkel keyframe-model heeft een LoRA voor iedereen die is gekozen.",
+    "castLeftOut_other": "{{count}} castleden worden overgeslagen: geen enkel keyframe-model heeft een LoRA voor iedereen die is gekozen.",
+    "carriesLoras_one": "{{count}} video LoRA",
+    "carriesLoras_other": "{{count}} video LoRAs",
+    "lorasLeftOut_one": "{{count}} video LoRA wordt overgeslagen: het past niet bij het videomodel van de long take.",
+    "lorasLeftOut_other": "{{count}} video LoRAs worden overgeslagen: ze passen niet bij het videomodel van de long take.",
+    "cancel": "Annuleren",
+    "start": "Plan de take"
+  },
+  "lipSync": {
+    "inSync": "Lippen in pas",
+    "corrected": "Lippen verplaatst {{offset}} s in de pas",
+    "off": "Lippen {{offset}} s uit de pas",
+    "weak": "Lippen volgen de Stem niet",
+    "noFace": "Lippen niet beoordeeld: geen gezicht",
+    "late": "laat",
+    "early": "vroeg",
+    "numbers": "Match met de stem {{r}} zoals gerenderd, {{best}} op zijn best, {{offset}} s {{side}}. Mond open in {{open}}% van de frames. Renders: {{tries}}.",
+    "pageHint": "Elke startafbeelding spreekt of zingt het stemfragment dat je hieronder kiest. Het wordt gerenderd met {{model}} op 832x480 en draait zolang de stem duurt; het model, de grootte en de lengte die op deze pagina zijn gekozen, worden niet gebruikt.",
+    "needVoice": "Selecteer, spreek of upload het stemfragment voor lip sync.",
+    "check": "Lip sync controleren",
+    "checkHint": "Nadat elk zingend of pratende fragment is gerenderd, worden de lippen gemeten tegen de stem. Met deze optie aan wordt een fragment dat te vroeg of te laat loopt verplaatst naar de juiste stap wanneer de extra beelden dit toelaten, en opnieuw gerenderd met een andere seed (tot 3 renders) wanneer dit niet kan. Uit, de score wordt alleen getoond.",
+    "notScored": "Lippen niet gescoord",
+    "rerender": "Opnieuw renderen voor lip sync",
+    "rerenderTooltip": "Render deze cut opnieuw met een andere seed. De timing van de mond verandert met de seed; de video wordt opnieuw samengesteld wanneer deze klaar is."
   }
 }

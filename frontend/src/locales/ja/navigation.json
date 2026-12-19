@@ -1,6 +1,8 @@
 {
   "systemMetrics": "システムメトリクス",
   "agentScreen": "エージェント画面",
+  "search": "検索",
+  "searchTooltip": "ページ、設定、ファイルなどを検索 (Ctrl+K)",
   "workspace": "ワークスペース",
   "thisPageHasItsOwnChat": "このページには独自のチャットがあります",
   "workspaceTools": "ワークスペースツール",
@@ -54,7 +56,8 @@
     "system-metrics": "システムメトリクス",
     "agent-screen": "エージェント画面",
     "voice-mic": "音声",
-    "floating-chat": "フローティングチャット"
+    "floating-chat": "フローティングチャット",
+    "global-search": "検索"
   },
   "groups": {
     "Main": "メイン",

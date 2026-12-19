@@ -1,6 +1,14 @@
 {
   "memoryPage": {
-    "title": "에이전트 메모리"
+    "title": "에이전트 메모리",
+    "aboutTitle": "사용자 정보",
+    "aboutHelp": "카드가 활성화된 동안 여기에 작성한 내용은 모든 채팅에 반영되어, 어시스턴트가 대화 상대를 파악할 수 있게 합니다. 최대 {{max}}자까지 가능합니다.",
+    "aboutPlaceholder": "이름, 현재 작업 내용, 선호하는 답변 스타일",
+    "cardsSwitch": "카드 및 채팅 조회",
+    "cardsHelp": "각 채팅은 이 카드, 소속 프로젝트, 최근 채팅 및 제작물 목록으로 시작됩니다. 어시스턴트는 이전 채팅, 출력 결과, 메모리 및 규칙을 조회할 수 있습니다. 기본값은 꺼짐입니다.",
+    "save": "저장",
+    "saved": "저장됨",
+    "saveFailed": "저장 실패"
   },
   "groups": {
     "create": "생성",
@@ -169,6 +177,7 @@
     "noDemos": "아직 데모가 없습니다. VNC에 연결하고 '녹화 시작'을 클릭하세요.",
     "untitled": "제목 없음",
     "attempts": "{{count}}회 시도",
+    "attempts_one": "{{count}}회 시도",
     "deleteDemo": "데모 삭제",
     "saveDemo": "저장 및 학습 페이지에서 편집",
     "attemptDemo": "에이전트가 이 데모를 시도합니다",

@@ -16,9 +16,9 @@
     "webSearch": "Włącz Wyszukiwanie w Sieci"
   },
   "exportChats": {
+    "exported_one": "Wyeksportowano {{count}} czat ({{messages}} wiadomości) do outputs/{{where}}",
     "exported_few": "Wyeksportowano {{count}} czatów ({{messages}} wiadomości) do outputs/{{where}}",
     "exported_many": "Wyeksportowano {{count}} czatów ({{messages}} wiadomości) do outputs/{{where}}",
-    "exported_one": "Wyeksportowano {{count}} czat ({{messages}} wiadomości) do outputs/{{where}}",
     "failed": "Eksport czatu nie udał się: {{error}}",
     "inProgress": "Eksport w toku...",
     "tooltip": "Zapisz każdą sesję czatu do data/outputs/chat-exports",
@@ -68,6 +68,26 @@
       "forgotten": "Zapomniano: serwer usunął zliczenia tej instalacji",
       "nothing_to_forget": "Ta instalacja nigdy nie była liczona"
     }
+  },
+  "outsideAgents": {
+    "label": "Zewnętrzni agenci",
+    "help": "Agenci do kodowania, których łączysz przez MCP (Claude Code, Codex, Cursor i inne), otrzymują codzienne narzędzia: obrazy, wideo, muzykę, Twoje dokumenty, Szukaj. Te trzy funkcje idą dalej, więc każda jest wyłączona, dopóki jej nie włączysz.",
+    "chat": {
+      "chip": "Czat z Guaardvark",
+      "tooltip": "Włączone: połączony agent może rozmawiać z własnym czatem Guaardvark, który odpowiada na podstawie Twoich dokumentów, pamięci i narzędzi. Każda rozmowa jest zapisywana w Twojej historii czatu. Narzędzia wymagające Twojej zgody są odrzucane."
+    },
+    "self_improvement": {
+      "chip": "Uruchom poprawki Samodoskonalenie",
+      "tooltip": "Włączone: połączony agent może poprosić silnik Samodoskonalenie o zbadanie i naprawienie czegoś w kodzie Guaardvark. Poprawka jest przygotowywana do Twojej weryfikacji, tak jak ta, o którą prosisz osobiście."
+    },
+    "agent_tasks": {
+      "chip": "Uruchom zadania Ekran agenta",
+      "tooltip": "Włączone: połączony agent może przekazać Ekran agenta zadanie do wykonania za pomocą myszy i klawiatury na wyświetlaczu agenta."
+    },
+    "reconnect": "Agent, który jest już połączony, zobaczy zmianę przy następnym połączeniu.",
+    "notSaved": "Ustawienia zewnętrznych agentów nie zostały zapisane",
+    "savedOn": "Włączone. Agenci zobaczą to przy następnym połączeniu.",
+    "savedOff": "Wyłączone. Agenci stracą to przy następnym połączeniu."
   },
   "tips": {
     "label": "Wskazówki",
@@ -150,11 +170,27 @@
     "loadIndexFailed": "Błąd ładowania profili indeksu",
     "updateFailed": "Błąd aktualizacji",
     "updateProfilesFailed": "Błąd aktualizacji profili",
-    "activated": "\"{{name}}\" jest aktywne: zostanie zbudowane podczas następnego indeksowania i użyte w zapytaniach.",
-    "deactivated": "\"{{name}}\" jest nieaktywne: przechowywane na dysku, nieużywane w zapytaniach.",
+    "activated": "\"{{name}}\" jest włączone i jest budowane z każdego zaindeksowanego dokumentu; stopka pokazuje postęp budowania.",
+    "deactivated": "\"{{name}}\" jest wyłączone: nie jest już aktualizowane ani odczytywane. Ponowne włączenie powoduje jego przebudowanie.",
     "settingsSummary": "top_k {{topK}} · okno {{window}} · rerank {{rerank}}.",
     "rerankOn": "włącz.",
-    "rerankOff": "wyłącz."
+    "rerankOff": "wyłącz.",
+    "off": "wyłączone",
+    "building": "budowanie {{done}} / {{total}}",
+    "buildingPaused": "oczekiwanie na {{done}} / {{total}}",
+    "buildFailed": "błąd budowania",
+    "reader": {
+      "chat": "Czat",
+      "mcp": "Klienci MCP"
+    },
+    "baseNote": "Zawsze włączone, utrzymywane przez własne indeksowanie. Odczytywane teraz przez {{readers}} oraz przez wszystko, co nie określa innego profilu.",
+    "baseNoteAll": "Zawsze włączone, utrzymywane przez własne indeksowanie. Odczytywane przez wszystko, co nie określa innego profilu.",
+    "offNote": "Wyłączone: nic go nie buduje ani nie odczytuje. Włączenie powoduje budowę własnego indeksu z każdego zaindeksowanego dokumentu, a {{readers}} odczytają go po zakończeniu.",
+    "buildingNote": "Budowane z każdego zaindeksowanego dokumentu. {{readers}} odczytują profil domyślny, dopóki budowanie nie zostanie ukończone.",
+    "buildingPausedNote": "Budowanie wstrzymane, ponieważ indeksowanie jest w pauzie. {{readers}} odczytują profil domyślny, dopóki budowanie nie zostanie ukończone.",
+    "failedNote": "Budowanie zatrzymane: {{error}} Wyłącz i włącz ponownie, aby zbudować je ponownie.",
+    "builtNote": "Zbudowane i aktualne: odczytywane przez {{readers}}.",
+    "waitingGpuNote": "Jego budowanie czeka, dopóki GPU ma za mało pamięci (używa jej model Czat lub renderowanie) i kontynuuje automatycznie. {{readers}} czytają domyślny profil, aż zostanie ukończony."
   },
   "indexProfileEdit": {
     "saved": "Profil \"{{name}}\" zapisany. Zastosuje się przy następnym zapytaniu; ponowne budowanie nie jest wymagane.",
@@ -175,7 +211,7 @@
     "vectorWidth": "Szerokość wektora",
     "notBuiltYet": "jeszcze nie zbudowany",
     "chunking": "Chunking",
-    "chunkChars": "{{chars}} znaków",
+    "chunkChars": "około {{chars}} znaków na fragment",
     "cancel": "Anuluj",
     "save": "Zapisz"
   },
@@ -371,7 +407,7 @@
     "restart": "Restart",
     "stopTooltip": "Zatrzymuje Xvfb, x11vnc i menedżera okien. Odrzucone, gdy zadanie agenta lub Trening korzysta z wyświetlania.",
     "stop": "Zatrzymaj",
-    "startTooltip": "Uruchamia Xvfb, x11vnc, openbox i tint2 na :99. Może to potrwać do minuty.",
+    "startTooltip": "Uruchamia Xvfb, x11vnc i pulpit XFCE na :99. Może to zająć do minuty.",
     "start": "Uruchom wyświetlanie",
     "recheck": "Ponowne sprawdzenie",
     "hideComponents": "Ukryj komponenty",
@@ -379,9 +415,15 @@
     "missing": "Brakujące: {{packages}}.",
     "copyCommand": "Kopiuj polecenie",
     "copy": "Kopiuj",
+    "pipAutomatic_one": "Pakiet Python ({{packages}}) zostanie zainstalowany automatycznie – dla tej części nie jest wymagane sudo.",
     "pipAutomatic_few": "Pakiety Python ({{packages}}) zostaną zainstalowane automatycznie – dla tej części nie jest wymagane sudo.",
     "pipAutomatic_many": "Pakiety Python ({{packages}}) zostaną zainstalowane automatycznie – dla tej części nie jest wymagane sudo.",
-    "pipAutomatic_one": "Pakiet Python ({{packages}}) zostanie zainstalowany automatycznie – dla tej części nie jest wymagane sudo."
+    "signinsChip": "Kopiuj moje logowania z przeglądarki",
+    "signinsNote": "następne uruchomienie wyświetlania",
+    "signinsTooltip": "Kopiuje ciasteczka, zapisane logowania i pamięć logowania do witryn z Twojej własnej przeglądarki Firefox lub Chrome do przeglądarki agenta za każdym razem, gdy uruchamia się wyświetlanie agenta. Historia, zakładki, otwarte karty, wpisy w formularzach, preferencje i dodatki nie są kopiowane.",
+    "signinsOffHint": "Przeglądarka agenta uruchamia się bez zalogowania i pozostaje oddzielna od Twojej. Włącz to, aby mogła korzystać z witryn, na których jesteś zalogowany.",
+    "signinsOnHint": "Przeglądarka agenta jest zalogowana jako Ty na witrynach, na których zalogowana jest Twoja własna przeglądarka. Kopiowane są tylko dane logowania, nigdy Twoja historia ani zakładki.",
+    "signinsFailed": "Nie udało się zmienić ustawienia kopiowania logowań."
   },
   "updates": {
     "title": "Aktualizacje",

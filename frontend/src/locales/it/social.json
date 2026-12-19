@@ -192,6 +192,8 @@
     "browser": {
       "signedIn": "Accesso effettuato",
       "signedOut": "Accesso non effettuato",
+      "refused": "Access negato",
+      "refusedHint": "{{label}} ha rifiutato l'accesso del browser dell'agente, quindi outreach non può leggere o pubblicare lì. Accedi di nuovo per fornire al browser dell'agente un nuovo accesso.",
       "unknown": "Stato di accesso illeggibile",
       "description": "Post tramite il browser dell'agente",
       "how": "Le bozze di {{label}} approvate sulla pagina Outreach vengono pubblicate tramite il browser dell'agente, che puoi monitorare sulla Schermata Agente. Collegare {{label}} significa accedere a quel browser: Accedi apre la pagina di accesso di {{label}} sulla Schermata Agente, e accedi lì con l'account da cui le bozze devono essere pubblicate.",

@@ -300,7 +300,16 @@
     "adjust": "Editar y ejecutar de nuevo",
     "openPage": "Abrir su página",
     "loadFailed": "No se pudieron leer los ajustes: {{error}}",
-    "none": "Este trabajo no tiene ajustes."
+    "none": "Este trabajo no tiene ajustes.",
+    "adjustOnPage": "Abrir su página completada",
+    "runAgain": "Ejecutar de nuevo",
+    "noneForKind": "Este tipo de tarea no conserva los ajustes con los que se inició.",
+    "exactRequest": "Solicitud exacta",
+    "exactRequestHelp": "Todo lo que se envió a esta tarea, tal como se guardó. Las contraseñas y claves están ocultas, y los textos muy largos, como una imagen pegada, se omiten.",
+    "exactRequestFailed": "No se pudo leer la solicitud: {{error}}",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "copyUnavailable": "Copiar no está disponible aquí; selecciona el texto en su lugar."
   },
   "row": {
     "stop": "Detener",

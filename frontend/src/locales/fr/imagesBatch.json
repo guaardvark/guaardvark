@@ -35,7 +35,10 @@
   "cast": {
     "lockedNote": "Définie par le modèle de base du personnage sélectionné lorsqu'un personnage est choisi.",
     "title": "Distribution (optionnel)",
-    "help": "Choisissez un personnage entraîné — l'identité (déclencheur + classe + marques de vision) et le LoRA sont appliqués automatiquement. Écrivez uniquement la scène/action ; ne décrivez pas à nouveau le visage ou le costume."
+    "help": "Choisissez un personnage entraîné — l'identité (déclencheur + classe + marques de vision) et le LoRA sont appliqués automatiquement. Écrivez uniquement la scène/action ; ne décrivez pas à nouveau le visage ou le costume.",
+    "strength": "Force du LoRA",
+    "strengthReset": "Valeur des Paramètres ({{value}})",
+    "strengthHelp": "L'intensité avec laquelle le LoRA du personnage est appliqué à ce rendu. Commence à la valeur définie dans Paramètres → Génération → Force du LoRA du personnage, qui reste la valeur par défaut pour les nouveaux rendus. La valeur utilisée est enregistrée avec l'image et réutilisée par Régénérer."
   },
   "workers": {
     "oneAtATimeModel": "{{model}} génère une image à la fois.",
@@ -366,5 +369,19 @@
     "tags": "Ajoute les mots du style {{style}} après chaque prompt, et rien d'autre. Pour réécrire un prompt, utilisez la baguette à côté du prompt.",
     "prose": "Ajoute une phrase demandant l'aspect {{style}} après chaque prompt, et rien d'autre. Pour réécrire un prompt, utilisez la baguette à côté du prompt.",
     "proseRealistic": "Realistic n'ajoute rien sur ce modèle : chaque prompt est envoyé tel qu'écrit. Pour en réécrire un, utilisez la baguette à côté du prompt."
+  },
+  "keyframeLoras": {
+    "title": "LoRAs d'image pour les images clés",
+    "hint": "LoRAs d'image que vous avez ajoutés dans Gérer les modèles d'image, pour les images fixes {{families}}. Ils se chargent à côté de tout LoRA de Cast. La case après un LoRA définit sa force ; laissez-la vide pour utiliser la force propre au LoRA.",
+    "none": "Aucun LoRA d'image n'est installé pour les images fixes {{families}}. Ajoutez-en un via un lien Hugging Face dans Gérer les modèles d'image.",
+    "unknown": "Choisissez un modèle d'image clé pour voir les LoRAs d'image qui lui correspondent.",
+    "triggerWords": "Ajouté devant chaque prompt d'image clé : {{words}}",
+    "shotInherit": "LoRAs d'image : comme la vidéo",
+    "shotOwn_one": "LoRAs d'image : {{count}} de ses propres",
+    "shotOwn_other": "LoRAs d'image : {{count}} de ses propres",
+    "shotOwn_zero": "LoRAs d'image : aucun sur celle-ci",
+    "shotHint": "Activez un LoRA pour donner à cette image fixe sa propre liste à la place de celle de la vidéo. Avec sa propre liste et rien d'activé, elle est dessinée sans LoRA d'image.",
+    "shotReset": "Utiliser les LoRAs d'image de la vidéo",
+    "stale": "Dessiné avec d'autres LoRAs d'image. Régénérez ce plan pour le redessiner."
   }
 }

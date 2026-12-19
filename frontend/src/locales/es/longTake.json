@@ -1,6 +1,63 @@
 {
   "title": "Toma Larga",
   "subtitle": "Una toma continua, renderizada en un solo paso entre fotogramas clave fijados",
+  "tools": {
+    "fork": "Copiar o continuar",
+    "rangeHint": "Copia un rango de imágenes listas en una toma separada de al menos cuatro segundos. El nuevo renderizado puede variar porque tiene menos contexto. No se renderiza nada hasta que lo pidas.",
+    "from": "Keyframe de inicio",
+    "to": "Keyframe de fin",
+    "range": "Copiar rango",
+    "continueHint": "Inicia otra toma desde el último fotograma renderizado. Revisa el resumen antes de planificar. La velocidad de la cámara puede cambiar en la unión.",
+    "continue": "Crear borrador de continuación",
+    "next": "¿Qué sucede después?",
+    "duration": "Duración",
+    "preview": "Vista previa de cámara",
+    "review": "Revisión e historial",
+    "extended": "Medir detalle y movimiento en el siguiente renderizado",
+    "undo": "Deshacer",
+    "redo": "Rehacer",
+    "close": "Cerrar",
+    "approximate": "Una guía de encuadre hecha con imágenes fijas. Arrastra cada control deslizante para cambiar la longitud del estiramiento. Las direcciones de cámara guían los fotogramas clave generados. Actualiza el texto de Motion para que coincida. El suavizado usa una imagen intermedia y sigue siendo aproximado.",
+    "anchor": "Haz clic o arrastra el objetivo, o ajusta X e Y. Guardar un nuevo objetivo marca las imágenes anidadas para su regeneración.",
+    "pause": "Pausa",
+    "play": "Reproducir",
+    "seek": "Tiempo de vista previa",
+    "incomplete": "Crea las imágenes faltantes o desactualizadas para reproducir la vista previa.",
+    "length": "Estirar duración de {{number}}",
+    "easing": "Suavizado",
+    "linear": "Lineal",
+    "in": "Ease in",
+    "out": "Ease out",
+    "preset": "Nombre del ajuste preestablecido",
+    "keep": "Guardar ajuste localmente",
+    "apply": "Aplicar cambios de cámara",
+    "lighting": "Revisar el cambio de iluminación en el fotograma clave {{number}}.",
+    "composition": "Revisar el cambio de composición en el fotograma clave {{number}}.",
+    "unavailable": "No se pudieron revisar todas las imágenes de los fotogramas clave.",
+    "storage": "El navegador no pudo guardar este ajuste.",
+    "stopLoop": "Finalizar bucle de revisión",
+    "raw": "Comparar bruto",
+    "single": "Vista única",
+    "flags": "Selecciona una medición para repetir los dos segundos circundantes. Algunos cambios pueden ser intencionados.",
+    "none": "No hay cambios marcados en las mediciones disponibles.",
+    "detail": "Cambio de nitidez",
+    "speed": "Cambio de velocidad",
+    "direction": "Cambio de dirección",
+    "residual": "Movimiento inexplicable",
+    "ghost": "Posible imagen doble",
+    "jump": "Cambio abrupto",
+    "planned": "Giro planeado",
+    "seed": "Semilla {{seed}}",
+    "compare": "Comparar",
+    "restore": "Restaurar toma",
+    "delete": "Eliminar versión",
+    "confirm": "Eliminar Archivos de video permanentemente",
+    "editor": "Copiar video al contenedor del editor",
+    "audio": "Borrador de efectos de sonido",
+    "useDraft": "Usar descripción de escena de {{title}} ({{duration}} s)",
+    "crew": "Borrador de guion de Film Crew",
+    "importFailed": "No se pudo copiar el renderizado a la Biblioteca de Multimedia local."
+  },
   "cards": {
     "take": "Toma",
     "player": "Toma finalizada",
@@ -153,7 +210,7 @@
     "insertNote": "La toma pasará a medir {{seconds}} s.",
     "save": "Guardar",
     "insert": "Insertar",
-    "deleteWithFile": "¿Eliminar el fotograma clave {{number}}? Su archivo de imagen se borrará del disco y la toma pasará a medir {{seconds}} s.",
+    "deleteWithFile": "¿Eliminar fotograma clave {{number}}? Se guarda una copia para deshacer y la toma pasará a durar {{seconds}} s.",
     "deleteNoFile": "¿Eliminar el fotograma clave {{number}}? La toma pasará a medir {{seconds}} s.",
     "deleteConfirm": "Eliminar fotograma clave",
     "changeTitle": "Qué cambia del fotograma clave {{previous}} al {{number}}",
@@ -172,7 +229,7 @@
     "scaled": "Aproximadamente {{time}} en una tarjeta de {{vram}} GB, escalado desde tomas renderizadas. Esta longitud no se ha renderizado en este tamaño.",
     "standard": "Aproximadamente {{time}} en una tarjeta de {{vram}} GB. Ninguna toma se ha renderizado en Standard; la cifra está escalada desde clips individuales.",
     "rendered": "{{seconds}} s es la toma más larga que se ha renderizado",
-    "renderReplaces": "El renderizado reemplaza la toma completa."
+    "renderReplaces": "Cada render completado se guarda en el historial."
   },
   "zoom": {
     "label": "Más cerca por fotograma clave (×)",
@@ -203,6 +260,47 @@
     "quickHelp": "{{width}}×{{height}}: la vista más rápida del movimiento. Una toma puede cambiarse a un tamaño mayor y renderizarse de nuevo desde los mismos keyframes.",
     "draftHelp": "{{width}}×{{height}}: una vista rápida del movimiento. Una toma puede cambiarse a un tamaño mayor y renderizarse de nuevo desde los mismos keyframes.",
     "fullHelp": "{{width}}×{{height}}: el tamaño final."
+  },
+  "joins": {
+    "title": "Uniones (experimental)",
+    "titleChanged_one": "Uniones (experimental): {{count}} ajuste cambiado",
+    "titleChanged_other": "Uniones (experimental): {{count}} ajustes cambiados",
+    "intro": "Ajustes para los puntos donde la toma pasa por un keyframe. Una nueva toma usa una fuerza de keyframe de 0.7, que dio las uniones más suaves en los renders de prueba y aun así aterrizó en los keyframes; los demás están desactivados. Establece la fuerza a 1 para keyframes exactos. Vaciar un campo lo restablece. Cambiar uno envía la toma de nuevo a render.",
+    "fields": {
+      "pin_strength": {
+        "label": "Fuerza del keyframe",
+        "help": "Con qué exactitud la toma pasa por los keyframes entre su primero y el último. 1 es exacto. De {{min}} a {{max}}."
+      },
+      "pin_strength_low": {
+        "label": "Fuerza del keyframe, paso de detalle",
+        "help": "Lo mismo para el paso que dibuja el detalle. Vacío sigue la fuerza de al lado; 0 deja el detalle en esos keyframes para el modelo de vídeo."
+      },
+      "pin_soften": {
+        "label": "Suavizar keyframes (píxeles)",
+        "help": "Desenfoca cada keyframe antes de ser fijado, hacia la nitidez de los frames renderizados. 0 es desactivado; hasta {{max}}."
+      },
+      "pin_grain": {
+        "label": "Grano del keyframe",
+        "help": "Añade ruido a cada keyframe antes de ser fijado. 0 es desactivado; hasta {{max}}."
+      },
+      "detail_sigma": {
+        "label": "Suavizar detalle (fotogramas)",
+        "help": "Tras el renderizado, mantiene la nitidez de cada fotograma a lo largo de este número de fotogramas. 0 es desactivado; hasta {{max}}."
+      }
+    }
+  },
+  "follow": {
+    "subject": "Personaje a seguir",
+    "hint": "Describe detalles permanentes como ropa y marcas. Cambiar esta descripción marca las imágenes editadas para regeneración.",
+    "apply": "Actualizar descripción del personaje",
+    "kind": "Qué cambia",
+    "place": "Lugar",
+    "pose": "Pose",
+    "expression": "Expresión",
+    "object": "Objeto",
+    "other": "Otro",
+    "edit": "Cambio de edición para el fotograma clave {{number}}",
+    "pending": "El planificador escribirá este cambio antes de crear la imagen."
   },
   "chain": {
     "label": "Fotogramas clave",

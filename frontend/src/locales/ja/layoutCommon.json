@@ -129,9 +129,11 @@
       "space": "Space",
       "enter": "Enter",
       "esc": "Esc",
-      "delete": "Delete"
+      "delete": "Delete",
+      "alt": "Alt"
     },
     "showShortcuts": "このキーボードショートカットの参照を表示",
+    "globalSearch": "ページ、設定、ファイル、メディア、メモリを検索",
     "toggleFloatingChat": "フローティングチャットパネルの切り替え",
     "voiceMic": "音声: タップでマイクの開始/停止、長押しで発話",
     "sendMessage": "メッセージを送信",
@@ -150,7 +152,8 @@
     "undo": "最後のタイムラインの変更を取り消す",
     "removeOverlay": "選択したテキストのオーバーレイを削除",
     "title": "キーボードショートカット",
-    "close": "ショートカットを閉じる"
+    "close": "ショートカットを閉じる",
+    "switchLayout": "レイアウトメニューの順序でページのカードレイアウトを切り替える"
   },
   "loading": {
     "remaining": "残り {{seconds}}秒",

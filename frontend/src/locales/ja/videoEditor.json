@@ -31,7 +31,8 @@
     "preview": "プレビュー",
     "options": "オプション",
     "bin": "Bin",
-    "arrangement": "構成"
+    "arrangement": "構成",
+    "text": "動画へのテキスト"
   },
   "project": {
     "saving": "保存中…",

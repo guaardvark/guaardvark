@@ -1,6 +1,8 @@
 {
   "systemMetrics": "Metryki systemu",
   "agentScreen": "Ekran agenta",
+  "search": "Szukaj",
+  "searchTooltip": "Szukaj w stronach, ustawieniach, plikach i więcej (Ctrl+K)",
   "workspace": "Przestrzeń robocza",
   "thisPageHasItsOwnChat": "Ta strona ma własny czat",
   "workspaceTools": "Narzędzia przestrzeni",
@@ -54,7 +56,8 @@
     "system-metrics": "Metryki systemu",
     "agent-screen": "Ekran agenta",
     "voice-mic": "Głos",
-    "floating-chat": "Pływający czat"
+    "floating-chat": "Pływający czat",
+    "global-search": "Szukaj"
   },
   "groups": {
     "Main": "Główne",

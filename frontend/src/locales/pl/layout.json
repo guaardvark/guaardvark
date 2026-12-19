@@ -131,7 +131,18 @@
       "none": "Brak wyboru"
     },
     "fullScreen": "Pełny ekran",
-    "exitFullScreen": "Wyjdź z pełnego ekranu"
+    "exitFullScreen": "Wyjdź z pełnego ekranu",
+    "tabs": {
+      "addAsTab": "Dodaj jako kartę do…",
+      "ownCard": "Przenieś {{card}} na własną kartę",
+      "separateAll": "Rozdziel karty na osobne"
+    },
+    "saveLayout": "Zapisz ten układ…",
+    "saveLayoutTitle": "Zapisz ten układ",
+    "layoutName": "Nazwa",
+    "defaultLayoutName": "Mój układ {{n}}",
+    "saveLayoutButton": "Zapisz",
+    "removeSavedLayout": "Usuń zapisany układ"
   },
   "power": {
     "button": "Zasilanie",
@@ -170,5 +181,11 @@
     "reset": "Resetuj ustawienia",
     "resetHint": "Przywraca domyślne ustawienia tej strony. Twoje wybory są tu zapamiętywane, dopóki tego nie zrobisz.",
     "resetDone": "Przywrócono ustawienia domyślne."
+  },
+  "statusBar": {
+    "ready": "Gotowe",
+    "connecting": "Łączenie z Guaardvark…",
+    "model": "Model Czat: {{model}}",
+    "modelTitle": "Obecnie załadowany model Czat"
   }
 }

@@ -17,12 +17,12 @@
   "keyframeMatch": {
     "atFrame": "{{frames}}のフレーム{{frame}}にて",
     "label": "キーフレーム {{percent}}%",
-    "tooltip": "キーフレームとクリップ{{where}}の間の画像エンコーダー一致。色{{hold}}だけでなく、ショット内の変化に反応します。",
+    "tooltip": "キーフレームとクリップの間の画像エンコーダー一致{{where}}。色だけでなく、ショット内の内容の変化にも反応します{{hold}}。",
     "holdBelow": "; {{percent}}%未満で、ルックのためにクリップを保持"
   },
   "colourMatch": {
     "label": "色 {{percent}}%",
-    "tooltip": "キーフレーム{{where}}との色の一致。人物ではなく、色のみを比較します。"
+    "tooltip": "キーフレームとの色の一致{{where}}。ショット内の人物ではなく、色のみを比較します。"
   },
   "vlmReview": {
     "score": "QA {{score}}/10",
@@ -70,7 +70,8 @@
     "held": "{{count}} 件がレビュー待ちです。各カットが承認または再レンダリングされると動画が組み立てられます",
     "cut": "カット #{{index}}",
     "noProblems": "問題なし",
-    "heldUntilApproved": "承認されるまで動画に使用されません。"
+    "heldUntilApproved": "承認されるまで動画に使用されません。",
+    "notChecked": "未チェック：品質チェックを実行できませんでした"
   },
   "effective": {
     "title": "適用設定",

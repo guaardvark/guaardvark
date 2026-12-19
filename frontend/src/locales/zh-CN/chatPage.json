@@ -48,7 +48,9 @@
     "modelUnknown": "无",
     "model": "模型：{{model}}",
     "modelError": "错误",
-    "modelDefault": "默认"
+    "modelDefault": "默认",
+    "contextUse": "· 已使用 {{used}} / {{window}} 上下文",
+    "contextUseTip": "此对话的最后一条提示词使用了模型 {{window}} 标记窗口中的 {{used}} 个标记。较旧的消息已被总结，因此对话可以继续进行。"
   },
   "status": {
     "modelWarmingUp": "模型正在加载到 GPU 显存中... 稍后即可开始对话。",

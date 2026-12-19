@@ -426,5 +426,18 @@
       "startFailed": "카메라를 시작할 수 없습니다: {{reason}}",
       "ended": "카메라가 중단되었습니다 (연결 해제 또는 다른 애플리케이션에서 사용 중)."
     }
+  },
+  "contextUsed": {
+    "label": "사용됨:",
+    "kinds": {
+      "chat": "채팅",
+      "output": "생성됨",
+      "memory": "메모리",
+      "rule": "규칙",
+      "doc": "문서",
+      "project": "프로젝트",
+      "client": "클라이언트",
+      "other": "항목"
+    }
   }
 }

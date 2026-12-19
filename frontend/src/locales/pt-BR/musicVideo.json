@@ -33,6 +33,11 @@
     "editToUse": "(edite e salve para usar como roteiro)",
     "treatmentPlaceholder": "Cole ou edite o roteiro/tratamento completo que o Diretor deve seguir para este vídeo...",
     "noTreatment": "(sem tratamento — os prompts foram gerados apenas a partir do estilo)",
+    "continuity": "Continuidade: quem e onde, fixo para o vídeo todo",
+    "continuitySubject": "Assunto {{id}}:",
+    "continuityWearing": "vestindo {{wardrobe}}",
+    "continuityPlace": "Lugar {{id}}:",
+    "continuityHint": "O Diretor adiciona estas palavras a cada corte que os mostra, para que as imagens estáticas coincidam. Sua revisão de continuidade verificou {{reviewed}} de {{batches}} grupos de cortes. Peça um novo plano para alterá-los.",
     "reviewedStoryboards": "Storyboards Revisados / Miniaturas (clique em Regen por corte, se necessário)",
     "arcUpdated": "arco atualizado; Regen por corte aplica novos prompts",
     "sbAlt": "SB {{index}}",
@@ -40,7 +45,7 @@
     "regen": "Regen",
     "directorTreatment": "O TRATAMENTO DO DIRETOR (escrito a partir da sua história)",
     "visualTreatment": "TRATAMENTO VISUAL (arco de história estilo roteirista)",
-    "arcTitle": "A música da esquerda para a direita: um segmento por corte, tão largo quanto o corte é longo, colorido pela energia (azul frio = calmo, vermelho quente = alto). Corresponde à análise da música que o Diretor usa.",
+    "arcTitle": "A música da esquerda para a direita: um segmento por corte, tão largo quanto o corte é longo, colorido por energia (azul frio = calmo, vermelho quente = alto). Corresponde à análise da música que o Diretor usa.",
     "segmentTitle": "corte {{index}}: {{start}}–{{end}}s, {{section}}, energia {{energy}}",
     "energy": "energia {{energy}}",
     "seed": "Semente",
@@ -80,7 +85,14 @@
     "sings": "Canta",
     "singsTooltip": "Clique para tornar este corte um plano cantado ou um plano simples",
     "singsCoverage": "O vocal é ouvido em {{pct}}% deste corte. Clique para alternar entre cantado e simples.",
-    "singsAria": "Plano cantado para o corte {{index}}"
+    "singsAria": "Plano cantado para o corte {{index}}",
+    "videoLoras": "Video LoRAs: {{names}}",
+    "imageLoras": "LoRAs de imagem de Keyframe: {{names}}",
+    "lyrics": "Letra",
+    "lyricsSave": "Salvar letra",
+    "lyricsMatch": "{{pct}}% das palavras coladas foram encontradas na canção; agora elas sincronizam os cortes.",
+    "lyricsNoMatch": "A letra colada não correspondeu ao que é cantado de perto o suficiente, então as palavras ouvidas ainda são usadas.",
+    "lyricsSaved": "Letra salva. Elas entram em vigor assim que a música for ouvida."
   },
   "versions": {
     "loadFailed": "Não foi possível carregar as versões",
@@ -214,7 +226,9 @@
     "whoSings": "Quem canta",
     "whoSingsAuto": "Ler da foto",
     "whoSingsWoman": "Uma mulher",
-    "whoSingsMan": "Um homem"
+    "whoSingsMan": "Um homem",
+    "lyrics": "Letra (opcional)",
+    "lyricsPlaceholder": "Cole a letra da música. As palavras ouvidas no vocal dão o tempo delas, para que cada corte de canto conheça suas palavras."
   },
   "list": {
     "title": "Seus vídeos musicais",

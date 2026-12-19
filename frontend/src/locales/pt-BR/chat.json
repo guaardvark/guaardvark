@@ -434,5 +434,18 @@
       "startFailed": "A câmera não pôde iniciar: {{reason}}",
       "ended": "A câmera parou (desconectada ou ocupada por outro aplicativo)."
     }
+  },
+  "contextUsed": {
+    "label": "Usado:",
+    "kinds": {
+      "chat": "Chat",
+      "output": "Criado",
+      "memory": "Memória",
+      "rule": "Regra",
+      "doc": "Documento",
+      "project": "Projeto",
+      "client": "Cliente",
+      "other": "Item"
+    }
   }
 }

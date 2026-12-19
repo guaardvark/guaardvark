@@ -33,6 +33,11 @@
     "editToUse": "(modifier et enregistrer pour utiliser comme scénario)",
     "treatmentPlaceholder": "Collez ou modifiez le récit/traitement complet que le Directeur doit suivre pour cette vidéo...",
     "noTreatment": "(pas de traitement — les prompts ont été générés uniquement à partir du style)",
+    "continuity": "Continuité : qui et où, fixe pour toute la vidéo",
+    "continuitySubject": "Sujet {{id}} :",
+    "continuityWearing": "porte {{wardrobe}}",
+    "continuityPlace": "Lieu {{id}} :",
+    "continuityHint": "Le Réalisateur ajoute ces mots à chaque plan qui les montre, afin que les images fixes correspondent. Sa révision de continuité a vérifié {{reviewed}} sur {{batches}} groupes de plans. Demandez un nouveau plan pour les modifier.",
     "reviewedStoryboards": "Storyboards examinés / Vignettes (cliquez sur Régénérer par plan si nécessaire)",
     "arcUpdated": "arc mis à jour ; Régénérer par plan applique les nouveaux prompts",
     "sbAlt": "SB {{index}}",
@@ -40,7 +45,7 @@
     "regen": "Régénérer",
     "directorTreatment": "LE TRAITEMENT DU RÉALISATEUR (écrit à partir de votre histoire)",
     "visualTreatment": "TRAITEMENT VISUEL (arc narratif de style scénariste)",
-    "arcTitle": "La chanson de gauche à droite : un segment par coupe, aussi large que la coupe est longue, coloré par l'énergie (bleu froid = calme, rouge chaud = fort). Correspond à l'analyse de la chanson utilisée par le Réalisateur.",
+    "arcTitle": "La chanson de gauche à droite : un segment par plan, aussi large que le plan est long, coloré par l'énergie (bleu froid = calme, rouge chaud = fort). Correspond à l'analyse de la chanson utilisée par le Réalisateur.",
     "segmentTitle": "coupe {{index}} : {{start}}–{{end}}s, {{section}}, énergie {{energy}}",
     "energy": "énergie {{energy}}",
     "seed": "Graine",
@@ -80,7 +85,14 @@
     "sings": "Chante",
     "singsTooltip": "Cliquez pour faire de ce plan un plan chanté ou un plan simple",
     "singsCoverage": "La voix est entendue sur {{pct}}% de ce plan. Cliquez pour basculer entre chanté et simple.",
-    "singsAria": "Plan chanté pour le plan {{index}}"
+    "singsAria": "Plan chanté pour le plan {{index}}",
+    "videoLoras": "LoRAs Vidéo : {{names}}",
+    "imageLoras": "LoRAs d'images clés : {{names}}",
+    "lyrics": "Paroles",
+    "lyricsSave": "Enregistrer les paroles",
+    "lyricsMatch": "{{pct}}% des mots collés ont été trouvés dans le chant ; ils synchronisent maintenant les coupures.",
+    "lyricsNoMatch": "Les paroles collées ne correspondaient pas assez précisément au chant, les mots entendus sont donc toujours utilisés.",
+    "lyricsSaved": "Paroles enregistrées. Elles prendront effet une fois que la chanson aura été écoutée."
   },
   "versions": {
     "loadFailed": "Impossible de charger les versions",
@@ -214,7 +226,9 @@
     "whoSings": "Qui chante",
     "whoSingsAuto": "Lire à partir de la photo",
     "whoSingsWoman": "Une femme",
-    "whoSingsMan": "Un homme"
+    "whoSingsMan": "Un homme",
+    "lyrics": "Paroles (optionnel)",
+    "lyricsPlaceholder": "Collez les paroles de la chanson. Les mots entendus dans la voix leur donnent leur timing, de sorte que chaque plan de chant connaît ses mots."
   },
   "list": {
     "title": "Vos vidéos musicales",

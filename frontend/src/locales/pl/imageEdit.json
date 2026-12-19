@@ -170,12 +170,12 @@
     "none": "Nie zainstalowano żadnego LoRA typu {{family}}, a to jest ten rodzaj, który obsługuje ten model edycji.",
     "add": "Dodaj LoRA",
     "strengthOf": "Siła {{name}}",
+    "max_one": "Maksymalnie {{count}} LoRA można nałożyć na jedną edycję.",
     "max_few": "Maksymalnie {{count}} LoRAs można nałożyć na jedną edycję.",
     "max_many": "Maksymalnie {{count}} LoRAs można nałożyć na jedną edycję.",
-    "max_one": "Maksymalnie {{count}} LoRA można nałożyć na jedną edycję.",
+    "forOtherModels_one": "Pozostałe {{count}} LoRA jest dla innego modelu, nie dla {{family}}.",
     "forOtherModels_few": "Pozostałe {{count}} LoRAs są dla innych modeli, nie dla {{family}}.",
-    "forOtherModels_many": "Pozostałe {{count}} LoRAs są dla innych modeli, nie dla {{family}}.",
-    "forOtherModels_one": "Pozostałe {{count}} LoRA jest dla innego modelu, nie dla {{family}}."
+    "forOtherModels_many": "Pozostałe {{count}} LoRAs są dla innych modeli, nie dla {{family}}."
   },
   "backdrop": {
     "title": "Tło",
@@ -207,9 +207,9 @@
   },
   "queue": {
     "title": "Kolejka",
+    "active_one": "{{count}} aktywny",
     "active_few": "{{count}} aktywnych",
     "active_many": "{{count}} aktywnych",
-    "active_one": "{{count}} aktywny",
     "waiting": "Oczekiwanie, pozycja {{position}} w kolejce",
     "stopping": "Zatrzymywanie…",
     "failed": "Błąd",

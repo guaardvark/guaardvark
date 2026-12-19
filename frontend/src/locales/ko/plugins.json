@@ -101,7 +101,10 @@
     "clickToInstall": "아직 설치되지 않음. 클릭하여 설치.",
     "needsInstall": "설치 필요",
     "updateAvailable": "업데이트 가능",
-    "seeDetails": "상세 정보 보기"
+    "seeDetails": "상세 정보 보기",
+    "actionStart": "시작",
+    "actionStop": "중지",
+    "actionInstall": "설치"
   },
   "config": {
     "tokenConfigured": "설정됨 ({{hint}}). 빈칸으로 두면 유지되며, 새 토큰을 입력할 수도 있습니다.",
@@ -166,5 +169,16 @@
   "embeddingPath": {
     "inUse": "인덱서가 이 플러그인을 통해 임베딩을 생성합니다: {{model}}, {{dim}} 차원, 프로브 벡터 일치.",
     "notUsed": "인덱서가 이 플러그인을 사용하지 않습니다: {{reason}}"
+  },
+  "extensions": {
+    "title": "{{name}} 가져오기",
+    "downloads": "약 {{gb}} GB를 한 번 다운로드하여 {{checkout}}에 저장합니다.",
+    "install": "설치",
+    "installing": "설치 중…",
+    "retry": "다시 시도",
+    "done": "{{name}}이(가) 설치되었습니다. 완료하려면 Guaardvark를 재시작하세요.",
+    "failed": "{{name}} 설치에 실패했습니다. 상세 내용은 해당 카드에서 확인하세요.",
+    "needsRestart": "{{name}}이(가) 설치되었습니다. 완료하려면 Guaardvark를 재시작하세요 (페이지 하단 알림에 재시작 버튼이 있습니다).",
+    "log": "전체 출력: {{path}}"
   }
 }

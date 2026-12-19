@@ -31,7 +31,8 @@
     "preview": "Podgląd",
     "options": "Opcje",
     "bin": "Bin",
-    "arrangement": "Układ"
+    "arrangement": "Układ",
+    "text": "Tekst na wideo"
   },
   "project": {
     "saving": "Zapisywanie…",
@@ -66,9 +67,9 @@
     "noMatch": "Brak projektów pasujących do wyszukiwania",
     "current": "(aktualny)",
     "edited": "edycja {{when}}",
+    "clipCount_one": "{{count}} klip",
     "clipCount_few": "{{count}} klipy",
     "clipCount_many": "{{count}} klipy",
-    "clipCount_one": "{{count}} klip",
     "confirmDelete": "Potwierdź usunięcie",
     "cancel": "Anuluj",
     "cancelDelete": "Anuluj usuwanie",
@@ -86,15 +87,15 @@
     "empty": "Tutaj jeszcze nic nie ma. Wygeneruj w Studio lub zaimportuj z Dokumentów."
   },
   "folder": {
+    "itemCount_one": "1 element",
     "itemCount_few": "{{count}} elementy",
-    "itemCount_many": "{{count}} elementów",
-    "itemCount_one": "1 element"
+    "itemCount_many": "{{count}} elementów"
   },
   "bin": {
     "title": "Koszyk projektu",
+    "clipCount_one": "1 klip",
     "clipCount_few": "{{count}} klipy",
     "clipCount_many": "{{count}} klipów",
-    "clipCount_one": "1 klip",
     "uploading": "Przesyłanie...",
     "empty": "Przeciągnij klipy z Biblioteki lub z przeglądarki plików",
     "masterSoundtrack": "Główna ścieżka dźwiękowa",

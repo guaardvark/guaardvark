@@ -89,13 +89,13 @@
   },
   "fleet": {
     "thisKey": "このマシンのキー: {{key}}",
-    "keyMadeAtEnrolment": "このマシンのキーは、最初の登録時に作成されます。",
+    "keyMadeAtEnrolment": "このマシンのキーは初回登録時に作成されます。",
     "approved": "このマシンはフリートの一部です。",
     "masterKey": "マスターのキー: {{fingerprint}}。",
     "pending": "マスターの承認待ち（設定 → Interconnector、フリートに参加するマシン）。同じキーが表示されている場合のみ、そこで承認してください。",
-    "refusedWithReason": "マスターはこのマシンを登録しませんでした: {{reason}}",
+    "refusedWithReason": "マスターはこのマシンを登録しませんでした：{{reason}}",
     "refused": "マスターはこのマシンを登録しませんでした。",
-    "notEnrolled": "マスターにこのマシンの登録を依頼するために保存します。オペレーターがそこで承認します。"
+    "notEnrolled": "マスターにこのマシンの登録を依頼するために保存してください。オペレーターがそこで承認します。"
   },
   "unknownError": "不明なエラー",
   "requestFailed": "リクエストに失敗しました",
@@ -112,7 +112,7 @@
     "saved": "設定を正常に保存しました",
     "enabledSaved": "ネットワーク Interconnector をオンにして保存しました",
     "enableNeedsFields": "まだオンになっていません。{{fields}} を入力してから「設定を保存」を押してください。",
-    "savedNotEnrolled": "設定を保存しましたが、マスターがこのマシンを登録していません: {{reason}}",
+    "savedNotEnrolled": "設定は保存されましたが、マスターはこのマシンを登録しませんでした：{{reason}}",
     "savedPending": "設定を保存しました。マスターでこのマシンを承認してください（キー {{fingerprint}}）。",
     "savedInFleet": "設定を保存しました。このマシンはフリートの一部です",
     "saveFailed": "設定の保存に失敗しました: {{error}}",

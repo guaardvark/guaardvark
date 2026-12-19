@@ -29,7 +29,7 @@
     "smokeVlm": "LoRA 训练后视觉模型的身份识别",
     "smokeNone": "无 LoRA 训练后的身份评分",
     "clipsEmbed": "当中间帧与关键帧匹配度低于 {{floor}} 时保留的片段",
-    "clipsColour": "仅按颜色与关键帧对比的片段",
+    "clipsColour": "仅通过颜色比较片段与关键帧",
     "checks": "{{smoke}}；{{clips}}。",
     "actionFailedInstall": "无法启动安装：{{error}}",
     "actionFailedRemove": "无法移除：{{error}}",
@@ -48,7 +48,7 @@
     "now": "当前：{{checks}}",
     "installFailed": "安装失败：{{error}}",
     "removeTitle": "移除 {{name}}？",
-    "removeDescription": "身份检查将恢复到编码器之前的状态：LoRA 训练后无身份评分，并按颜色与关键帧对比剪辑。已存储的评分保持不变。",
+    "removeDescription": "身份检查将恢复到编码器之前的状态：LoRA 训练后不再提供身份评分，且片段与关键帧仅通过颜色进行比较。已存储的评分保持不变。",
     "deletes": "删除",
     "size": "大小"
   },

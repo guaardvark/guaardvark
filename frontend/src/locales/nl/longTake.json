@@ -1,6 +1,63 @@
 {
   "title": "Long Take",
   "subtitle": "Eén doorlopende opname, gerenderd in één keer tussen vastgepinde keyframes",
+  "tools": {
+    "fork": "Kopiëren of doorgaan",
+    "rangeHint": "Kopieer een reeks kant-en-klare afbeeldingen naar een aparte take van ten minste vier seconden. De nieuwe render kan verschillen omdat er minder context is. Er wordt niets gerenderd totdat je het vraagt.",
+    "from": "Startkeyframe",
+    "to": "Eindkeyframe",
+    "range": "Bereik kopiëren",
+    "continueHint": "Start een nieuwe take vanaf het laatste gerenderde frame. Bekijk de briefing voordat je plant. De camerasnelheid kan veranderen bij de aansluiting.",
+    "continue": "Concept vervolg maken",
+    "next": "Wat gebeurt er nu?",
+    "duration": "Duur",
+    "preview": "Camera preview",
+    "review": "Review & geschiedenis",
+    "extended": "Meet details en beweging bij de volgende render",
+    "undo": "Ongedaan maken",
+    "redo": "Opnieuw doen",
+    "close": "Sluiten",
+    "approximate": "Een kadreringgids gemaakt van stilstaande beelden. Sleep elke schuifregelaar om de reklengte aan te passen. Camerariichtingen leiden de gegenereerde keyframes. Update de Motion-tekst om deze te laten overeenkomen. Easing gebruikt een tussenliggend beeld en blijft een benadering.",
+    "anchor": "Klik of sleep het doel, of pas X en Y aan. Het opslaan van een nieuw doel markeert geneste afbeeldingen voor regeneratie.",
+    "pause": "Pauze",
+    "play": "Afspelen",
+    "seek": "Previewtijd",
+    "incomplete": "Maak de ontbrekende of verouderde afbeeldingen om de preview af te spelen.",
+    "length": "Rek {{number}} duur uit",
+    "easing": "Easing",
+    "linear": "Lineair",
+    "in": "Ease in",
+    "out": "Ease out",
+    "preset": "Presetnaam",
+    "keep": "Sla preset lokaal op",
+    "apply": "Pas camerawijzigingen toe",
+    "lighting": "Controleer de lichtverandering bij keyframe {{number}}.",
+    "composition": "Controleer de grote beeldverandering bij keyframe {{number}}.",
+    "unavailable": "Kon niet alle keyframe-beelden controleren.",
+    "storage": "De browser kon deze preset niet opslaan.",
+    "stopLoop": "Review-loop beëindigen",
+    "raw": "Vergelijk ruw",
+    "single": "Enkele weergave",
+    "flags": "Selecteer een meting om de omringende twee seconden te loopen. Sommige wijzigingen kunnen opzettelijk zijn.",
+    "none": "Geen gemarkeerde wijzigingen in de beschikbare metingen.",
+    "detail": "Scherpteverandering",
+    "speed": "Snelheidsverandering",
+    "direction": "Richtingverandering",
+    "residual": "Onverklaarde beweging",
+    "ghost": "Mogelijke dubbele afbeelding",
+    "jump": "Abrupte verandering",
+    "planned": "Geplande bocht",
+    "seed": "Seed {{seed}}",
+    "compare": "Vergelijken",
+    "restore": "Take herstellen",
+    "delete": "Versie verwijderen",
+    "confirm": "Videobestanden permanent verwijderen",
+    "editor": "Video naar editor-bin kopiëren",
+    "audio": "Concept geluidseffecten",
+    "useDraft": "Gebruik scènebeschrijving van {{title}} ({{duration}} s)",
+    "crew": "Concept Film Crew-script",
+    "importFailed": "Kon de render niet kopiëren naar de lokale mediabibliotheek."
+  },
   "cards": {
     "take": "Take",
     "player": "Afgeronde take",
@@ -153,7 +210,7 @@
     "insertNote": "De take wordt {{seconds}} s lang.",
     "save": "Opslaan",
     "insert": "Invoegen",
-    "deleteWithFile": "Keyframe {{number}} Verwijderen? Het bijbehorende afbeeldingsbestand wordt van de schijf verwijderd en de take wordt {{seconds}} s lang.",
+    "deleteWithFile": "Keyframe {{number}} verwijderen? Een kopie wordt bewaard voor ongedaan maken en de take wordt {{seconds}} s lang.",
     "deleteNoFile": "Keyframe {{number}} Verwijderen? De take wordt {{seconds}} s lang.",
     "deleteConfirm": "Keyframe Verwijderen",
     "changeTitle": "Wat er verandert van keyframe {{previous}} naar keyframe {{number}}",
@@ -172,7 +229,7 @@
     "scaled": "Ongeveer {{time}} op een {{vram}} GB kaart, geschaald vanuit gerenderde takes. Deze lengte is niet gerenderd in deze grootte.",
     "standard": "Ongeveer {{time}} op een {{vram}} GB kaart. Geen take is gerenderd in Standard; het getal is geschaald vanuit losse clips.",
     "rendered": "{{seconds}} s is de langste take die is gerenderd",
-    "renderReplaces": "Rendering vervangt de hele take."
+    "renderReplaces": "Elke voltooide render wordt opgeslagen in de geschiedenis."
   },
   "zoom": {
     "label": "Dichter per keyframe (×)",
@@ -203,6 +260,47 @@
     "quickHelp": "{{width}}×{{height}}: de snelste blik op de beweging. Een take kan worden omgezet naar een grotere grootte en opnieuw worden gerenderd vanaf dezelfde keyframes.",
     "draftHelp": "{{width}}×{{height}}: een snelle blik op de beweging. Een take kan worden omgezet naar een grotere grootte en opnieuw worden gerenderd vanaf dezelfde keyframes.",
     "fullHelp": "{{width}}×{{height}}: de definitieve grootte."
+  },
+  "joins": {
+    "title": "Joins (experimenteel)",
+    "titleChanged_one": "Joins (experimenteel): {{count}} instelling gewijzigd",
+    "titleChanged_other": "Joins (experimenteel): {{count}} instellingen gewijzigd",
+    "intro": "Instellingen voor de punten waar de take door een keyframe gaat. Een nieuwe take gebruikt een keyframe-sterkte van 0,7, wat de vloeiendste joins gaf in testrenders en nog steeds op de keyframes landde; de andere staan uit. Stel de sterkte in op 1 voor exacte keyframes. Een leeg veld zet het terug. Het wijzigen van één veld stuurt de take terug naar de render.",
+    "fields": {
+      "pin_strength": {
+        "label": "Keyframe-sterkte",
+        "help": "Hoe precies de take door de keyframes gaat tussen de eerste en de laatste. 1 is exact. {{min}} tot {{max}}."
+      },
+      "pin_strength_low": {
+        "label": "Keyframe-sterkte, detailpass",
+        "help": "Hetzelfde voor de pass die de details tekent. Leeg volgt de sterkte ernaast; 0 laat de details bij die keyframes over aan het videomodel."
+      },
+      "pin_soften": {
+        "label": "Keyframes verzachten (pixels)",
+        "help": "Vervagt elk keyframe voordat het wordt vastgezet, richting de scherpte van de gerenderde frames. 0 is uit; tot {{max}}."
+      },
+      "pin_grain": {
+        "label": "Keyframe korrel",
+        "help": "Voegt ruis toe aan elk keyframe voordat het wordt vastgezet. 0 is uit; tot {{max}}."
+      },
+      "detail_sigma": {
+        "label": "Verdeel details (frames)",
+        "help": "Na het renderen behoudt de scherpte van elk frame over dit aantal frames. 0 is uit; tot {{max}}."
+      }
+    }
+  },
+  "follow": {
+    "subject": "Personage om te volgen",
+    "hint": "Beschrijf blijvende details zoals kleding en markeringen. Het wijzigen van deze beschrijving markeert bewerkte afbeeldingen voor regeneratie.",
+    "apply": "Personagebeschrijving bijwerken",
+    "kind": "Wat verandert",
+    "place": "Plaats",
+    "pose": "Pose",
+    "expression": "Expressie",
+    "object": "Object",
+    "other": "Overig",
+    "edit": "Wijziging voor keyframe {{number}}",
+    "pending": "De planner schrijft deze wijziging voordat de afbeelding wordt gemaakt."
   },
   "chain": {
     "label": "Keyframes",

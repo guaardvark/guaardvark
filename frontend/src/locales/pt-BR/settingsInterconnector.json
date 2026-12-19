@@ -97,7 +97,7 @@
     "pending": "Aguardando aprovação no mestre (Configurações → Interconnector, máquinas juntando-se à frota). Aprove apenas lá se mostrar a mesma chave.",
     "refusedWithReason": "O mestre não registrou esta máquina: {{reason}}",
     "refused": "O mestre não registrou esta máquina.",
-    "notEnrolled": "Salve para solicitar ao mestre que registre esta máquina; o operador a aprova lá."
+    "notEnrolled": "Salve para solicitar ao mestre o registro desta máquina; o operador a aprova lá."
   },
   "unknownError": "Erro desconhecido",
   "requestFailed": "a requisição falhou",
@@ -114,7 +114,7 @@
     "saved": "Configuração salva com sucesso",
     "enabledSaved": "Interconnector de Rede ativado e salvo",
     "enableNeedsFields": "Ainda não está ativo. Preencha {{fields}} e pressione Salvar Configuração.",
-    "savedNotEnrolled": "Configuração salva, mas o mestre não inscreveu esta máquina: {{reason}}",
+    "savedNotEnrolled": "Configuração salva, mas o mestre não registrou esta máquina: {{reason}}",
     "savedPending": "Configuração salva. Aprove esta máquina no mestre (chave {{fingerprint}}).",
     "savedInFleet": "Configuração salva; esta máquina faz parte da frota",
     "saveFailed": "Falha ao salvar configuração: {{error}}",
@@ -225,7 +225,7 @@
     "mode": "Modo",
     "notAvailable": "N/D",
     "notSet": "Não Definido",
-    "autoSync": "Sincronização Automática",
+    "autoSync": "Sincronização automática",
     "enabled": "Ativado",
     "disabled": "Desativado",
     "lastSync": "Última Sincronização",

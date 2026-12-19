@@ -25,6 +25,8 @@
   "estimate": "在此卡上约需 {{time}}。",
   "estimateScaled": "在此卡上约需 {{time}}，已从其他尺寸缩放。",
   "shapeNote": "衔接片段将采用片段 A 的形状 ({{ratio}})；片段 B 将被裁剪以匹配。",
+  "evenTone": "均衡亮度与色彩",
+  "evenToneHelp": "衔接处可能会因为亮度或饱和度高于原片段而出现闪烁。此功能可平滑处理衔接处的视频。",
   "make": "制作衔接片段",
   "makeAnother": "再制作一个",
   "stop": "停止",
@@ -40,6 +42,7 @@
     "gpu_wait": "正在等待 GPU",
     "sampling": "视频模型正在采样",
     "joining": "正在合并视频",
+    "tone": "均衡亮度与色彩",
     "measuring": "正在测量衔接处"
   },
   "stopped": "已停止。未保留任何内容。",

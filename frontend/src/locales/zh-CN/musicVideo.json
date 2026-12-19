@@ -33,6 +33,11 @@
     "editToUse": "（编辑并保存以作为剧本使用）",
     "treatmentPlaceholder": "粘贴或编辑导演应遵循的完整叙述/大纲，用于本段视频...",
     "noTreatment": "（无大纲 — 提示词仅根据风格生成）",
+    "continuity": "连贯性：人物与地点，在整个视频中固定",
+    "continuitySubject": "人物 {{id}}：",
+    "continuityWearing": "穿着 {{wardrobe}}",
+    "continuityPlace": "地点 {{id}}：",
+    "continuityHint": "导演在所有展示他们的镜头中添加了这些词，以确保静态画面匹配。连贯性审查检查了 {{batches}} 组镜头中的 {{reviewed}} 组。请求新计划以更改它们。",
     "reviewedStoryboards": "已审核的分镜 / 缩略图（如有需要，点击每个镜头的“重新生成”）",
     "arcUpdated": "弧线已更新；逐镜头“重新生成”将应用新提示词",
     "sbAlt": "分镜 {{index}}",
@@ -40,7 +45,7 @@
     "regen": "重新生成",
     "directorTreatment": "“导演分镜脚本”（基于您的故事创作）",
     "visualTreatment": "“视觉分镜”（编剧风格的故事弧线）",
-    "arcTitle": "从左到右的曲目：每个剪辑对应一个片段，宽度与剪辑长度一致，并根据能量进行着色（冷蓝色 = 宁静，暖红色 = 强劲）。与导演使用的歌曲分析相匹配。",
+    "arcTitle": "歌曲左右走向：每个镜头一个片段，宽度与长度一致，按能量着色（冷蓝色 = 平静，暖红色 = 响亮）。与导演使用的歌曲分析相匹配。",
     "segmentTitle": "剪辑 {{index}}: {{start}}–{{end}}秒，{{section}}，能量 {{energy}}",
     "energy": "能量 {{energy}}",
     "seed": "种子",
@@ -80,7 +85,14 @@
     "sings": "演唱",
     "singsTooltip": "点击将此镜头设为演唱镜头或普通镜头",
     "singsCoverage": "此镜头中 {{pct}}% 的片段包含人声。点击可在演唱和普通镜头之间切换。",
-    "singsAria": "镜头 {{index}} 的演唱镜头"
+    "singsAria": "镜头 {{index}} 的演唱镜头",
+    "videoLoras": "视频 LoRAs：{{names}}",
+    "imageLoras": "关键帧图像 LoRAs：{{names}}",
+    "lyrics": "歌词",
+    "lyricsSave": "保存歌词",
+    "lyricsMatch": "粘贴的词中有 {{pct}}% 在演唱中被找到；它们现在用于对齐镜头。",
+    "lyricsNoMatch": "粘贴的歌词与演唱内容匹配度不足，因此仍使用听到的词。",
+    "lyricsSaved": "歌词已保存。在听完歌曲后生效。"
   },
   "versions": {
     "loadFailed": "无法加载版本",
@@ -214,7 +226,9 @@
     "whoSings": "谁在演唱",
     "whoSingsAuto": "从照片中读取",
     "whoSingsWoman": "女性",
-    "whoSingsMan": "男性"
+    "whoSingsMan": "男性",
+    "lyrics": "歌词（可选）",
+    "lyricsPlaceholder": "粘贴歌曲歌词。人声中听到的词将提供时间戳，因此每个演唱镜头都会包含对应的词。"
   },
   "list": {
     "title": "您的音乐视频",

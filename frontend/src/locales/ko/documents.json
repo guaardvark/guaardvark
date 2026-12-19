@@ -117,7 +117,10 @@
     "columnDate": "날짜",
     "columnSize": "크기",
     "codeRepository": "코드 저장소",
-    "itemCount_other": "{{count}}개 항목"
+    "itemCount_other": "{{count}}개 항목",
+    "search": "이 폴더 및 하위 폴더에서 \"검색\"",
+    "clearSearch": "검색 지우기",
+    "noMatches": "이 폴더 또는 하위 폴더에서 \"{{query}}\"와 일치하는 \"파일\"이 없습니다."
   },
   "mediaView": {
     "selectFile": "파일 선택",

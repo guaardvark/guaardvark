@@ -131,7 +131,18 @@
       "none": "선택 안 함"
     },
     "fullScreen": "전체 화면",
-    "exitFullScreen": "전체 화면 종료"
+    "exitFullScreen": "전체 화면 종료",
+    "tabs": {
+      "addAsTab": "탭으로 추가…",
+      "ownCard": "{{card}}을(를) 별도 카드로 이동",
+      "separateAll": "탭을 카드로 분할"
+    },
+    "saveLayout": "이 레이아웃 저장…",
+    "saveLayoutTitle": "레이아웃 저장",
+    "layoutName": "이름",
+    "defaultLayoutName": "내 레이아웃 {{n}}",
+    "saveLayoutButton": "저장",
+    "removeSavedLayout": "저장된 레이아웃 삭제"
   },
   "power": {
     "button": "전원",
@@ -170,5 +181,11 @@
     "reset": "설정 초기화",
     "resetHint": "이 페이지의 설정을 기본값으로 되돌립니다. 초기화하기 전까지 여기서 선택한 내용이 기억됩니다.",
     "resetDone": "설정이 기본값으로 돌아갔습니다."
+  },
+  "statusBar": {
+    "ready": "준비됨",
+    "connecting": "Guaardvark에 연결 중…",
+    "model": "채팅 모델: {{model}}",
+    "modelTitle": "현재 로드된 채팅 모델"
   }
 }

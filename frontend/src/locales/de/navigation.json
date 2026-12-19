@@ -1,6 +1,8 @@
 {
   "systemMetrics": "Systemmetriken",
   "agentScreen": "Agentenbildschirm",
+  "search": "Suche",
+  "searchTooltip": "Seiten, Einstellungen, Dateien und mehr suchen (Strg+K)",
   "workspace": "Arbeitsbereich",
   "thisPageHasItsOwnChat": "Diese Seite hat einen eigenen Chat",
   "workspaceTools": "Werkzeuge des Arbeitsbereichs",
@@ -54,7 +56,8 @@
     "system-metrics": "Systemmetriken",
     "agent-screen": "Agentenbildschirm",
     "voice-mic": "Sprache",
-    "floating-chat": "Schwebender Chat"
+    "floating-chat": "Schwebender Chat",
+    "global-search": "Suche"
   },
   "groups": {
     "Main": "Hauptbereich",

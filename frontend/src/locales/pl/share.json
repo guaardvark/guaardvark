@@ -17,7 +17,7 @@
     "reframes": {
       "blur": "Rozmyte tło",
       "blurHint": "Cały kadr nałożony na rozmytą kopię samego siebie. Nic nie jest ucinane.",
-      "crop": "Kadrowanie środka",
+      "crop": "Przycięcie do środka",
       "cropHint": "Wypełnia kadr od środka. Boki są ucinane."
     },
     "sameShape": "To wideo ma już ten kształt, więc zostanie tylko zmieniona jego wielkość.",

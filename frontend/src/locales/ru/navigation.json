@@ -1,6 +1,8 @@
 {
   "systemMetrics": "Системные показатели",
   "agentScreen": "Экран агента",
+  "search": "Поиск",
+  "searchTooltip": "Поиск по страницам, настройкам, файлам и многому другому (Ctrl+K)",
   "workspace": "Рабочее пространство",
   "thisPageHasItsOwnChat": "У этой страницы есть свой чат",
   "workspaceTools": "Инструменты рабочего пространства",
@@ -54,7 +56,8 @@
     "system-metrics": "Метрики системы",
     "agent-screen": "Экран агента",
     "voice-mic": "Голос",
-    "floating-chat": "Плавающий чат"
+    "floating-chat": "Плавающий чат",
+    "global-search": "Поиск"
   },
   "groups": {
     "Main": "Главное",

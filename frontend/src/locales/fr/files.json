@@ -1,5 +1,6 @@
 {
   "breadcrumb": {
+    "back": "Retour",
     "home": "Accueil"
   },
   "itemCount_one": "{{count}} élément",

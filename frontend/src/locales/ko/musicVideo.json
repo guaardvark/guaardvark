@@ -33,6 +33,11 @@
     "editToUse": "(수정 후 저장하여 시나리오로 사용)",
     "treatmentPlaceholder": "감독이 이 비디오를 제작할 때 따라야 할 전체 내러티브/트리트먼트를 붙여넣거나 수정하세요...",
     "noTreatment": "(트리트먼트 없음 — 스타일만으로 프롬프트가 생성됨)",
+    "continuity": "연속성: 인물 및 장소, 전체 영상 고정",
+    "continuitySubject": "대상 {{id}}:",
+    "continuityWearing": "{{wardrobe}} 착용",
+    "continuityPlace": "장소 {{id}}:",
+    "continuityHint": "감독이 이 단어들을 해당 인물이 등장하는 모든 컷에 추가하여 스틸컷을 일치시킵니다. 연속성 검토에서 {{batches}}개 그룹 중 {{reviewed}}개 그룹의 컷을 확인했습니다. 변경하려면 새 계획을 요청하세요.",
     "reviewedStoryboards": "검토된 스토리보드 / 썸네일 (필요 시 각 컷의 Regen 클릭)",
     "arcUpdated": "아크 업데이트됨; 컷별 Regen 시 새 프롬프트가 적용됩니다",
     "sbAlt": "SB {{index}}",
@@ -40,7 +45,7 @@
     "regen": "재생성",
     "directorTreatment": "감독 연출안 (당신의 이야기를 바탕으로 작성됨)",
     "visualTreatment": "비주얼 연출안 (시나리오 스타일의 스토리 아크)",
-    "arcTitle": "왼쪽에서 오른쪽으로 흐르는 곡: 컷당 한 세그먼트, 컷의 길이에 비례한 너비, 에너지에 따른 색상(차분한 파란색 = 차분함, 따뜻한 빨간색 = 강렬함). 감독이 사용하는 곡 분석과 일치합니다.",
+    "arcTitle": "노래의 좌우 흐름: 컷당 한 세그먼트, 컷의 길이에 비례하며 에너지에 따라 색상 지정(차가운 파랑 = 차분함, 따뜻한 빨강 = 강렬함). 감독이 사용하는 노래 분석과 일치합니다.",
     "segmentTitle": "컷 {{index}}: {{start}}–{{end}}초, {{section}}, 에너지 {{energy}}",
     "energy": "에너지 {{energy}}",
     "seed": "시드",
@@ -80,7 +85,14 @@
     "sings": "노래",
     "singsTooltip": "클릭하여 이 컷을 노래 장면 또는 일반 장면으로 전환",
     "singsCoverage": "이 컷의 {{pct}}%에서 보컬이 들립니다. 클릭하여 노래와 일반 장면을 전환하세요.",
-    "singsAria": "컷 {{index}}의 노래 장면"
+    "singsAria": "컷 {{index}}의 노래 장면",
+    "videoLoras": "비디오 LoRA: {{names}}",
+    "imageLoras": "키프레임 이미지 LoRA: {{names}}",
+    "lyrics": "가사",
+    "lyricsSave": "가사 저장",
+    "lyricsMatch": "붙여넣은 단어 중 {{pct}}%가 노래에서 발견되어 컷의 타이밍에 반영되었습니다.",
+    "lyricsNoMatch": "붙여넣은 가사가 노래와 충분히 일치하지 않아, 들리는 단어를 그대로 사용합니다.",
+    "lyricsSaved": "가사가 저장되었습니다. 노래를 한 번 청취하면 적용됩니다."
   },
   "versions": {
     "loadFailed": "버전을 불러올 수 없습니다",
@@ -214,7 +226,9 @@
     "whoSings": "누가 노래하는가",
     "whoSingsAuto": "사진에서 읽기",
     "whoSingsWoman": "여성",
-    "whoSingsMan": "남성"
+    "whoSingsMan": "남성",
+    "lyrics": "가사 (선택 사항)",
+    "lyricsPlaceholder": "노래 가사를 붙여넣으세요. 보컬에서 들리는 단어를 기준으로 타이밍이 설정되어, 각 노래 컷이 해당 단어를 인식하게 됩니다."
   },
   "list": {
     "title": "내 뮤직비디오",

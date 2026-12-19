@@ -17,12 +17,12 @@
   "keyframeMatch": {
     "atFrame": "bij frame {{frame}} van {{frames}}",
     "label": "Keyframe {{percent}}%",
-    "tooltip": "Match van de image-encoder tussen de keyframe en de clip{{where}}. Reageert op wat er in het shot verandert, niet alleen op de kleuren{{hold}}.",
+    "tooltip": "Image-encoder match tussen het keyframe en de clip{{where}}. Reageert op wat er in het shot verandert, niet alleen op de kleuren{{hold}}.",
     "holdBelow": "; onder {{percent}}% wordt de clip vastgehouden voor een look"
   },
   "colourMatch": {
     "label": "Kleur {{percent}}%",
-    "tooltip": "Kleurmatch met de keyframe{{where}}. Vergelijkt alleen kleuren, niet wie er in het shot staat."
+    "tooltip": "Kleurmatch met het keyframe{{where}}. Vergelijkt alleen kleuren, niet wie er in het shot staat."
   },
   "vlmReview": {
     "score": "QA {{score}}/10",
@@ -70,7 +70,8 @@
     "held": "{{count}} ingehouden voor beoordeling; de video wordt samengesteld zodra elke cut is goedgekeurd of opnieuw gerenderd",
     "cut": "Cut #{{index}}",
     "noProblems": "geen problemen gevonden",
-    "heldUntilApproved": "Het wordt niet gebruikt in de video totdat je het goedkeurt."
+    "heldUntilApproved": "Het wordt niet gebruikt in de video totdat je het goedkeurt.",
+    "notChecked": "niet gecontroleerd: de kwaliteitscontrole kon niet worden uitgevoerd"
   },
   "effective": {
     "title": "Effectieve instellingen",

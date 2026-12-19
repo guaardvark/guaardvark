@@ -206,7 +206,7 @@
   "missingCard": "Fehlende Karte: {{id}}",
   "resetConfirm": {
     "title": "Dashboard-Layout zurücksetzen?",
-    "description": "Jede Karte kehrt zu ihrer Standardposition und -größe zurück, die Farben werden gelöscht und ausgeblendete Karten werden wieder angezeigt.",
+    "description": "Jede Karte kehrt an ihre Standardposition und -größe zurück, die Kartenfarben werden gelöscht und versteckte Karten werden wieder angezeigt.",
     "keeps": "was die Karten anzeigen (Projekte, Aufgaben, Chats, Dateien)",
     "confirm": "Layout zurücksetzen"
   },

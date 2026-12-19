@@ -35,7 +35,10 @@
   "cast": {
     "lockedNote": "Impostato dal modello base del personaggio selezionato mentre un personaggio è scelto.",
     "title": "Cast (opzionale)",
-    "help": "Scegli un personaggio addestrato — identità (trigger + classe + segni di visione) e LoRA vengono applicati automaticamente. Scrivi solo scena/azione; non ridiscrevere il viso o il costume."
+    "help": "Scegli un personaggio addestrato — identità (trigger + classe + segni di visione) e LoRA vengono applicati automaticamente. Scrivi solo scena/azione; non ridiscrevere il viso o il costume.",
+    "strength": "Intensità LoRA",
+    "strengthReset": "Valore nelle Impostazioni ({{value}})",
+    "strengthHelp": "Quanto intensamente il LoRA del personaggio viene applicato a questo rendering. Inizia con il valore in Impostazioni → Generazione → Intensità LoRA personaggio, che rimane il predefinito per i nuovi rendering. Il valore utilizzato viene salvato con l'immagine e riutilizzato da Rigenera."
   },
   "workers": {
     "oneAtATimeModel": "{{model}} renderizza una immagine alla volta.",
@@ -366,5 +369,19 @@
     "tags": "Aggiunge le parole dello stile {{style}} dopo ogni prompt, e nient'altro. Per riscrivere un prompt, usa la bacchetta accanto al prompt.",
     "prose": "Aggiunge una frase che richiede l'aspetto {{style}} dopo ogni prompt, e nient'altro. Per riscrivere un prompt, usa la bacchetta accanto al prompt.",
     "proseRealistic": "Realistic non aggiunge nulla su questo modello: ogni prompt viene inviato come scritto. Per riscriverne uno, usa la bacchetta accanto al prompt."
+  },
+  "keyframeLoras": {
+    "title": "LoRA immagine per i keyframe",
+    "hint": "LoRA immagine che hai aggiunto in Gestisci modelli immagine, per le immagini statiche {{families}}. Vengono caricate insieme a qualsiasi LoRA Cast. La casella dopo un LoRA ne imposta l'intensità; lasciala vuota per usare quella predefinita del LoRA.",
+    "none": "Nessun LoRA immagine installato per le immagini statiche {{families}}. Aggiungine uno da un link Hugging Face in Gestisci modelli immagine.",
+    "unknown": "Scegli un modello di keyframe per vedere i LoRA immagine compatibili.",
+    "triggerWords": "Aggiunti davanti a ogni prompt del keyframe: {{words}}",
+    "shotInherit": "LoRA immagine: come il video",
+    "shotOwn_one": "LoRA immagine: {{count}} di suoi",
+    "shotOwn_other": "LoRA immagine: {{count}} di suoi",
+    "shotOwn_zero": "LoRA immagine: nessuno su questo",
+    "shotHint": "Attiva un LoRA per dare a questa immagine statica la propria lista invece di quella del video. Con la propria lista e nulla attivo, viene disegnata senza LoRA immagine.",
+    "shotReset": "Usa i LoRA immagine del video",
+    "stale": "Disegnato con altri LoRA immagine. Rigenera questo shot per ridisegnarlo."
   }
 }

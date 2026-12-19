@@ -1,0 +1,47 @@
+{
+  "dialogLabel": "검색",
+  "fieldLabel": "페이지, 설정, 파일, 미디어 및 메모리 검색",
+  "placeholder": "페이지, 설정, 파일, 미디어 및 메모리 검색",
+  "resultsLabel": "검색 결과",
+  "hint": "페이지, 설정, 파일 이름 또는 에이전트에게 기억하라고 말한 내용을 입력하세요. 화살표 키와 Enter를 사용하여 결과를 열 수 있습니다.",
+  "noResults": "검색 결과가 없습니다.",
+  "searchingGroup": {
+    "files": "파일 검색 중…",
+    "media": "미디어 검색 중…",
+    "memories": "메모리 검색 중…"
+  },
+  "topLevel": "최상위",
+  "settingsSublabel": "설정",
+  "memorySublabel": "에이전트 메모리",
+  "groups": {
+    "pages": "페이지",
+    "settings": "설정",
+    "files": "파일",
+    "media": "미디어",
+    "memories": "메모리"
+  },
+  "unavailable": {
+    "files": "파일을 사용할 수 없음",
+    "media": "미디어를 사용할 수 없음",
+    "memories": "메모리를 사용할 수 없음"
+  },
+  "settings": {
+    "general": "일반",
+    "models": "모델",
+    "chat": "채팅",
+    "generation": "이미지 및 비디오 생성",
+    "knowledge": "지식 및 인덱싱",
+    "agents": "에이전트",
+    "sync": "다른 기기와 동기화",
+    "data": "백업 및 내보내기",
+    "danger": "위험 구역",
+    "developer": "개발자",
+    "about": "정보",
+    "apiKey": "API 키 및 액세스",
+    "remoteAccess": "원격 액세스",
+    "updates": "업데이트",
+    "networkAccess": "네트워크 액세스",
+    "voice": "음성 및 청취",
+    "voiceStatus": "이 기기의 음성"
+  }
+}

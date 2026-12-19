@@ -10,7 +10,11 @@
       "cannotUndo": "Cette action ne peut pas être annulée.",
       "cancel": "Annuler"
     },
-    "chipSettings": "Paramètres de {{label}}"
+    "chipSettings": "Paramètres de {{label}}",
+    "enable": "Activer",
+    "disable": "Désactiver",
+    "pause": "Pause",
+    "resume": "Reprendre"
   },
   "interconnector": {
     "confirmApply": "Appliquer toutes les mises à jour Interconnector ? Les fichiers existants seront sauvegardés automatiquement.",
@@ -238,7 +242,7 @@
     "indexHelp": "Quelle partie de vos documents est indexée pour la recherche, et combien de profils d'index sont activés. Cliquez pour les paramètres d'indexation.",
     "indexValue": "{{rows}} vecteurs · {{size}}",
     "empty": "vide",
-    "profilesActive": "{{active}} sur {{total}} profils actifs",
+    "profilesActive": "{{active}} sur {{total}} profils en cours d'utilisation",
     "paused": "en pause",
     "imageGeneration": "Génération d'images",
     "imageGenerationHelp": "Indique si les images peuvent être générées actuellement. Si ce n'est pas le cas, la ligne ci-dessous explique pourquoi.",
@@ -324,7 +328,7 @@
     "capabilities": "Capacités",
     "capabilitiesHelp": "Fonctionnalités utilisables par chaque chat. L'engrenage sur une puce ouvre les paramètres de cette fonctionnalité.",
     "rules": "Règles",
-    "rulesTooltip": "Règles de persona et de comportement de la page Règles. Désactivé les remplace par un prompt intégré simple.",
+    "rulesTooltip": "Règles de persona et de comportement de la page Règles. Désactivé, elles sont remplacées par un prompt intégré simple.",
     "thinking": "Réflexion du chat",
     "thinkingTooltip": "Par défaut pour les modèles de réflexion. Par chat : /thinking activé ou désactivé.",
     "planMode": "Mode plan",
@@ -379,7 +383,7 @@
     "notSaved": "non enregistré",
     "unsaved": "non enregistré",
     "identityCheck": "Vérification d'identité du casting",
-    "identityCheckHelp": "Un encodeur d'image qui compare la photo de test post-entraînement d'un personnage avec ses photos de référence, et l'image centrale de chaque clip cinématographique avec son image clé. Optionnel : sans lui, il n'y a pas de score d'identité et les clips sont comparés par couleur.",
+    "identityCheckHelp": "Un encodeur d'image qui compare la photo de test d'un personnage après l'Entraînement avec ses photos de référence, et l'image centrale de chaque clip cinématique avec sa séquence clé. Optionnel : sans lui, il n'y a pas de score d'identité et les clips sont comparés par couleur.",
     "libraries": "Bibliothèques de modèles",
     "librariesHelp": "Téléchargez et gérez les modèles derrière chaque studio.",
     "imageChecking": "Génération d'images : vérification",
@@ -429,7 +433,8 @@
     "nightly": "Démarrage auto nocturne",
     "nightlyTooltip": "Exécute un passage de recherche durant la fenêtre nocturne lorsque la machine est inactive.",
     "autoresearchLink": "Auto-recherche",
-    "retrievalHealth": "Santé de la récupération"
+    "retrievalHealth": "Santé de la récupération",
+    "running": "Indexation en cours"
   },
   "agentsPanel": {
     "title": "Agents",
@@ -502,7 +507,7 @@
     "rebuildIndex": "Reconstruire l'index",
     "clearLearnedTooltip": "Supprime chaque règle marquée comme apprise ; les règles que vous avez écrites sont conservées",
     "clearLearned": "Effacer les règles apprises",
-    "clearLogTooltip": "Vide le journal de comportement lu par l'apprentissage du comportement",
+    "clearLogTooltip": "Vide le journal de comportement que l'Apprentissage du comportement utilise",
     "clearLog": "Effacer le journal de comportement",
     "reboot": "Redémarrer",
     "killSwitch": "Arrêt d'urgence"
@@ -591,7 +596,7 @@
     "clearRulesTitle": "Effacer les règles apprises",
     "clearLogTitle": "Effacer le journal de comportement",
     "clearRulesDescription": "Supprime chaque règle marquée comme apprise : celles incluses dans le lot de règles et celles sauvegardées par la commande /saverule. Le chat n'ajoute pas de règles de lui-même.",
-    "clearLogDescription": "Vide le fichier du journal de comportement que l'apprentissage du comportement lit pour adapter les réponses. L'apprentissage recommence à zéro.",
+    "clearLogDescription": "Vide le fichier du journal de comportement que l'Apprentissage du comportement lit pour adapter les réponses. L'apprentissage recommence à zéro.",
     "clearRulesKeeps": "règles que vous avez écrites ou importées, chats, mémoires.",
     "clearLogKeeps": "règles apprises, chats, mémoires.",
     "clearRulesConfirm": "Effacer les règles apprises",

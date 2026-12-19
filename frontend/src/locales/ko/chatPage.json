@@ -48,7 +48,9 @@
     "modelUnknown": "N/A",
     "model": "모델: {{model}}",
     "modelError": "오류",
-    "modelDefault": "기본값"
+    "modelDefault": "기본값",
+    "contextUse": "· {{window}} 중 {{used}} 컨텍스트 사용",
+    "contextUseTip": "이 채팅의 마지막 프롬프트에서 모델의 {{window}} 토큰 창 중 {{used}} 토큰을 사용했습니다. 이전 메시지는 요약되므로 대화를 계속 이어갈 수 있습니다."
   },
   "status": {
     "modelWarmingUp": "모델을 GPU 메모리에 로드하는 중입니다... 잠시 후 채팅이 가능해집니다.",

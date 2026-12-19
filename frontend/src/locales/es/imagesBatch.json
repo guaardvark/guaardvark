@@ -35,7 +35,10 @@
   "cast": {
     "lockedNote": "Establecido por el modelo base del personaje seleccionado mientras se elige un personaje.",
     "title": "Reparto (opcional)",
-    "help": "Elige un personaje entrenado; la identidad (activador + clase + marcas de visión) y el LoRA se aplican automáticamente. Escribe solo la escena/acción; no vuelvas a describir el rostro o el vestuario."
+    "help": "Elige un personaje entrenado; la identidad (activador + clase + marcas de visión) y el LoRA se aplican automáticamente. Escribe solo la escena/acción; no vuelvas a describir el rostro o el vestuario.",
+    "strength": "Intensidad de LoRA",
+    "strengthReset": "Valor de Ajustes ({{value}})",
+    "strengthHelp": "Qué tan fuerte se aplica el LoRA del personaje a este render. Comienza con el valor en Ajustes → Generación → Intensidad de LoRA del personaje, que se mantiene como predeterminado para nuevos renders. El valor usado se guarda con la imagen y se reutiliza en Regenerar."
   },
   "workers": {
     "oneAtATimeModel": "{{model}} renderiza una imagen a la vez.",
@@ -366,5 +369,19 @@
     "tags": "Añade las palabras del estilo {{style}} después de cada prompt, y nada más. Para reescribir un prompt, usa la varita junto al prompt.",
     "prose": "Añade una frase pidiendo el aspecto {{style}} después de cada prompt, y nada más. Para reescribir un prompt, usa la varita junto al prompt.",
     "proseRealistic": "Realistic no añade nada en este modelo: cada prompt se envía como se escribe. Para reescribir uno, usa la varita junto al prompt."
+  },
+  "keyframeLoras": {
+    "title": "LoRAs de imagen para fotogramas clave",
+    "hint": "LoRAs de imagen que añadiste en Gestionar modelos de imagen, para los fotogramas de {{families}}. Se cargan junto con cualquier LoRA de Cast. El cuadro después de un LoRA establece su intensidad; déjalo vacío para la propia del LoRA.",
+    "none": "No hay ningún LoRA de imagen instalado para los fotogramas de {{families}}. Añade uno desde un enlace de Hugging Face en Gestionar modelos de imagen.",
+    "unknown": "Elige un modelo de fotograma clave para ver los LoRAs de imagen que le corresponden.",
+    "triggerWords": "Añadido al principio de cada prompt de fotograma clave: {{words}}",
+    "shotInherit": "LoRAs de imagen: como el vídeo",
+    "shotOwn_one": "LoRAs de imagen: {{count}} propios",
+    "shotOwn_other": "LoRAs de imagen: {{count}} propios",
+    "shotOwn_zero": "LoRAs de imagen: ninguno en este",
+    "shotHint": "Activa un LoRA para darle a este fotograma su propia lista en lugar de la del vídeo. Con su propia lista y nada activado, se dibuja sin LoRA de imagen.",
+    "shotReset": "Usar los LoRAs de imagen del vídeo",
+    "stale": "Dibujado con otros LoRAs de imagen. Regenera este plano para volver a dibujarlo."
   }
 }

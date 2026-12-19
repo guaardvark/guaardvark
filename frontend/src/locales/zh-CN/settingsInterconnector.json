@@ -89,13 +89,13 @@
   },
   "fleet": {
     "thisKey": "本机器密钥：{{key}}",
-    "keyMadeAtEnrolment": "本机器的密钥在首次注册时生成。",
+    "keyMadeAtEnrolment": "此机器的密钥在首次注册时生成。",
     "approved": "此机器属于该机队。",
     "masterKey": "主机的密钥：{{fingerprint}}。",
     "pending": "等待主机的审批（设置 $\rightarrow$ Interconnector，加入机队的机器）。仅当显示相同密钥时，才在其中批准。",
-    "refusedWithReason": "主机未注册此机器：{{reason}}",
-    "refused": "主机未注册此机器。",
-    "notEnrolled": "保存以请求主机关联此机器；操作员将在那里进行审批。"
+    "refusedWithReason": "主控端未注册此机器：{{reason}}",
+    "refused": "主控端未注册此机器。",
+    "notEnrolled": "保存以请求主控端注册此机器；操作员将在那里进行批准。"
   },
   "unknownError": "未知错误",
   "requestFailed": "请求失败",
@@ -112,7 +112,7 @@
     "saved": "配置保存成功",
     "enabledSaved": "网络 Interconnector 已开启并保存",
     "enableNeedsFields": "尚未开启。请填写 {{fields}}，然后点击“保存配置”。",
-    "savedNotEnrolled": "配置已保存，但主控端尚未注册此机器：{{reason}}",
+    "savedNotEnrolled": "配置已保存，但主控端未注册此机器：{{reason}}",
     "savedPending": "配置已保存。请在主控端批准此机器（密钥 {{fingerprint}}）。",
     "savedInFleet": "配置已保存；此机器属于集群",
     "saveFailed": "保存配置失败：{{error}}",

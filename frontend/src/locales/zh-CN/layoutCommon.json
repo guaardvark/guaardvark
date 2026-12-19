@@ -129,9 +129,11 @@
       "space": "Space",
       "enter": "Enter",
       "esc": "Esc",
-      "delete": "Delete"
+      "delete": "Delete",
+      "alt": "Alt"
     },
     "showShortcuts": "显示此键盘快捷键参考",
+    "globalSearch": "搜索页面、设置、文件、媒体和记忆",
     "toggleFloatingChat": "切换悬浮聊天面板",
     "voiceMic": "语音：点击开始或停止麦克风，按住说话",
     "sendMessage": "发送消息",
@@ -150,7 +152,8 @@
     "undo": "撤销上一次时间轴更改",
     "removeOverlay": "移除选中的文本覆盖层",
     "title": "键盘快捷键",
-    "close": "关闭快捷键"
+    "close": "关闭快捷键",
+    "switchLayout": "按布局菜单顺序切换页面的卡片布局"
   },
   "loading": {
     "remaining": "还剩 ~{{seconds}}s",

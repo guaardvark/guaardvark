@@ -300,7 +300,16 @@
     "adjust": "Bewerken en opnieuw uitvoeren",
     "openPage": "Open de pagina ervan",
     "loadFailed": "De instellingen konden niet worden gelezen: {{error}}",
-    "none": "Deze taak had geen instellingen."
+    "none": "Deze taak had geen instellingen.",
+    "adjustOnPage": "Open de ingevulde pagina",
+    "runAgain": "Opnieuw uitvoeren",
+    "noneForKind": "Dit soort taak behoudt niet de instellingen waarmee het is gestart.",
+    "exactRequest": "Exacte aanvraag",
+    "exactRequestHelp": "Alles wat naar deze taak is verzonden, zoals het is opgeslagen. Wachtwoorden en sleutels zijn verborgen, en zeer lange teksten zoals een geplakte afbeelding worden weggelaten.",
+    "exactRequestFailed": "De aanvraag kon niet worden gelezen: {{error}}",
+    "copy": "Kopiëren",
+    "copied": "Gekopieerd",
+    "copyUnavailable": "Kopiëren is hier niet beschikbaar; selecteer de tekst in plaats daarvan."
   },
   "row": {
     "stop": "Stop",

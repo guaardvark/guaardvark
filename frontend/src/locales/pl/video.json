@@ -17,12 +17,12 @@
   "keyframeMatch": {
     "atFrame": "w klatce {{frame}} z {{frames}}",
     "label": "Klatka kluczowa {{percent}}%",
-    "tooltip": "Dopasowanie kodera obrazu między klatką kluczową a klipem{{where}}. Reaguje na zmiany w ujęciu, a nie tylko na jego kolory{{hold}}.",
+    "tooltip": "Dopasowanie kodera obrazu między kluczowym kadrem a klipem{{where}}. Reaguje na zmiany w treści ujęcia, a nie tylko na jego kolory{{hold}}.",
     "holdBelow": "; poniżej {{percent}}% klip jest zatrzymywany dla zachowania wyglądu"
   },
   "colourMatch": {
     "label": "Kolor {{percent}}%",
-    "tooltip": "Dopasowanie kolorystyczne z klatką kluczową{{where}}. Porównuje tylko kolory, nie osoby w ujęciu."
+    "tooltip": "Dopasowanie kolorów z kluczowym kadrem{{where}}. Porównuje tylko kolory, nie osoby w ujęciu."
   },
   "vlmReview": {
     "score": "QA {{score}}/10",
@@ -47,7 +47,7 @@
     "flashes": "Miganie",
     "wrongSize": "Błędny rozmiar",
     "wrongFrameCount": "Błędny czas trwania",
-    "colourDrift": "Dryf kolorów",
+    "colourDrift": "Dryft kolorów",
     "keyframeDrift": "Dryf kluczowych klatek",
     "lowReviewScore": "Niski wynik recenzji",
     "review": "Recenzja",
@@ -70,7 +70,8 @@
     "held": "{{count}} wstrzymanych do recenzji; wideo zostanie złożone, gdy każde zostanie zatwierdzone lub ponowie wyrenderowane",
     "cut": "Cięcie nr {{index}}",
     "noProblems": "nie znaleziono problemów",
-    "heldUntilApproved": "Nie zostanie użyte w wideo, dopóki nie zatwierdzisz go."
+    "heldUntilApproved": "Nie zostanie użyte w wideo, dopóki nie zatwierdzisz go.",
+    "notChecked": "nie sprawdzono: nie można było wykonać kontroli jakości"
   },
   "effective": {
     "title": "Ustawienia efektywne",

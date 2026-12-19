@@ -35,7 +35,7 @@
     }
   },
   "tips": {
-    "dashboardCardMenu": "Fai clic con il tasto destro su qualsiasi scheda nella Dashboard per aprire la sua pagina, rimpicciolirla, assegnarle un colore o nasconderla.",
+    "dashboardCardMenu": "Fai clic con il tasto destro su qualsiasi scheda nella Dashboard per aprire la sua pagina, ridurla, assegnarle un colore o nasconderla.",
     "shortcuts": "Premi ? in qualsiasi punto fuori da una casella di testo per vedere le scorciatoie da tastiera.",
     "micHandsFree": "Clicca sul microfono per parlare a mani libere: ogni pausa invia ciò che hai detto alla chat. Cliccaci di nuovo per fermarti.",
     "floatingChat": "Ctrl+Shift+C apre la Chat flottante su qualsiasi pagina. Il suo chip indica il nome della pagina in cui ti trovi, e la chat viene informata su quale pagina e record hai aperto.",
@@ -305,6 +305,9 @@
       },
       "ltx25": {
         "description": "Lightricks LTX-2.5 — 8 step, fino a ~10s su 16GB Ada. T2V + I2V. Accettazione HF limitata + ComfyUI ≥ 0.32."
+      },
+      "ltx25Gguf": {
+        "description": "Lo stesso LTX-2.5, GGUF Q4_K_M, per macchine con meno RAM di Sistema. T2V con audio. L'encoder Gemma 4 è limitato: accettalo su Hugging Face e accedi prima."
       },
       "pan2Int8": {
         "description": "PAN 2 — un world model da 29B con movimento realistico che segue il prompt battuta per battuta. 1248x704, 24fps, 5s. T2V + I2V. ComfyUI ≥ 0.46."

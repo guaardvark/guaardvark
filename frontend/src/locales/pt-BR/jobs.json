@@ -300,7 +300,16 @@
     "adjust": "Editar e executar novamente",
     "openPage": "Abrir sua página",
     "loadFailed": "As configurações não puderam ser lidas: {{error}}",
-    "none": "Este trabalho não manteve configurações."
+    "none": "Este trabalho não manteve configurações.",
+    "adjustOnPage": "Abrir sua página preenchida",
+    "runAgain": "Executar novamente",
+    "noneForKind": "Este tipo de tarefa não mantém as configurações com as quais foi iniciada.",
+    "exactRequest": "Solicitação exata",
+    "exactRequestHelp": "Tudo o que esta tarefa recebeu, conforme foi salvo. Senhas e chaves estão ocultas, e textos muito longos, como uma imagem colada, são omitidos.",
+    "exactRequestFailed": "A solicitação não pôde ser lida: {{error}}",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "copyUnavailable": "Copiar não está disponível aqui; selecione o texto em vez disso."
   },
   "row": {
     "stop": "Parar",

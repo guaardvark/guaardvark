@@ -10,7 +10,11 @@
       "cannotUndo": "이 작업은 취소할 수 없습니다.",
       "cancel": "취소"
     },
-    "chipSettings": "{{label}} 설정"
+    "chipSettings": "{{label}} 설정",
+    "enable": "활성화",
+    "disable": "비활성화",
+    "pause": "일시정지",
+    "resume": "재개"
   },
   "interconnector": {
     "confirmApply": "모든 Interconnector 업데이트를 적용하시겠습니까? 기존 파일은 자동으로 백업됩니다.",
@@ -138,8 +142,8 @@
     "verbatimFailed": "원문 프롬프트 저장 실패: {{error}}",
     "llmDebugOn": "LLM 디버그 로깅 활성화.",
     "llmDebugOff": "LLM 디버그 로깅 비활성화.",
-    "behaviourOn": "행동 학습 활성화.",
-    "behaviourOff": "행동 학습 비활성화."
+    "behaviourOn": "학습 활성화됨.",
+    "behaviourOff": "학습 비활성화됨."
   },
   "rules": {
     "exporting": "규칙 내보내는 중...",
@@ -211,7 +215,7 @@
   },
   "learning": {
     "rulesCleared": "학습된 규칙이 삭제되었습니다.",
-    "logCleared": "행동 로그가 삭제되었습니다.",
+    "logCleared": "학습 로그가 삭제되었습니다.",
     "clearFailed": "삭제 실패: {{error}}"
   },
   "memory": {
@@ -237,7 +241,7 @@
     "indexHelp": "검색을 위해 문서의 어느 정도가 인덱싱되었으며, 몇 개의 인덱스 프로필이 활성화되어 있는지 표시합니다. 클릭하여 인덱스 설정을 확인하세요.",
     "indexValue": "{{rows}} 벡터 · {{size}}",
     "empty": "비어 있음",
-    "profilesActive": "활성 프로필: {{active}} / {{total}}",
+    "profilesActive": "사용 중인 프로필: {{active}} / {{total}}",
     "paused": "일시 중지됨",
     "imageGeneration": "이미지 생성",
     "imageGenerationHelp": "현재 이미지를 생성할 수 있는지 여부입니다. 생성할 수 없는 경우, 아래 줄에 이유가 표시됩니다.",
@@ -323,7 +327,7 @@
     "capabilities": "기능",
     "capabilitiesHelp": "모든 채팅에서 사용할 수 있는 기능입니다. 칩에 있는 톱니바퀴 아이콘을 클릭하면 해당 기능의 설정이 열립니다.",
     "rules": "규칙",
-    "rulesTooltip": "규칙 페이지의 페르소나 및 행동 규칙입니다. 꺼짐으로 설정하면 기본 내장 프롬프트로 대체됩니다.",
+    "rulesTooltip": "Rules 페이지의 페르소나 및 행동 규칙입니다. 비활성화 시 기본 내장 프롬프트로 대체됩니다.",
     "thinking": "채팅 사고",
     "thinkingTooltip": "사고 모델을 위한 기본 설정입니다. 채팅별 설정: /thinking 켜기 또는 끄기.",
     "planMode": "계획 모드",
@@ -338,7 +342,7 @@
     "enhancedContextTooltip": "모든 프롬프트에 대화 및 문서 컨텍스트를 추가합니다. 다음 메시지부터 적용됩니다.",
     "advancedRag": "고급 RAG",
     "advancedRagTooltip": "검색 전 쿼리 재작성 및 재순위화가 적용됩니다. 다음 메시지부터 적용됩니다.",
-    "behaviourLearning": "행동 학습",
+    "behaviourLearning": "학습",
     "behaviourLearningTooltip": "여러 채팅에 걸쳐 수정 사항과 선호도를 학습합니다."
   },
   "generationPanel": {
@@ -378,7 +382,7 @@
     "notSaved": "저장되지 않음",
     "unsaved": "저장되지 않음",
     "identityCheck": "Cast 정체성 확인",
-    "identityCheckHelp": "캐릭터의 학습 후 테스트 이미지와 참조 사진을 비교하고, 각 시네마틱 클립의 중간 프레임과 키프레임을 비교하는 이미지 인코더입니다. 선택 사항: 이 기능이 없으면 정체성 점수가 부여되지 않으며 클립은 색상으로만 비교됩니다.",
+    "identityCheckHelp": "캐릭터의 학습 후 테스트 사진을 참조 사진과 비교하고, 각 시네마틱 클립의 중간 프레임을 키프레임과 비교하는 이미지 인코더입니다. 선택 사항: 비활성화 시 정체성 점수가 부여되지 않으며 클립은 색상으로만 비교됩니다.",
     "libraries": "모델 라이브러리",
     "librariesHelp": "각 스튜디오의 기반이 되는 모델을 다운로드하고 관리합니다.",
     "imageChecking": "이미지 생성: 확인 중",
@@ -428,7 +432,8 @@
     "nightly": "야간 자동 시작",
     "nightlyTooltip": "컴퓨터가 유휴 상태일 때 야간 시간대에 한 번의 조사 과정을 실행합니다.",
     "autoresearchLink": "자동 조사",
-    "retrievalHealth": "검색 상태"
+    "retrievalHealth": "검색 상태",
+    "running": "인덱싱 중"
   },
   "agentsPanel": {
     "title": "에이전트",
@@ -501,8 +506,8 @@
     "rebuildIndex": "인덱스 재구축",
     "clearLearnedTooltip": "학습된 것으로 표시된 모든 규칙을 삭제합니다. 직접 작성한 규칙은 유지됩니다.",
     "clearLearned": "학습된 규칙 삭제",
-    "clearLogTooltip": "행동 학습이 읽어오는 행동 로그를 비웁니다",
-    "clearLog": "행동 로그 삭제",
+    "clearLogTooltip": "학습이 참조하는 행동 로그를 비웁니다",
+    "clearLog": "학습 로그 삭제",
     "reboot": "재부팅",
     "killSwitch": "킬 스위치"
   },
@@ -588,9 +593,9 @@
     "clearMemoryKeeps": "규칙, 채팅 및 문서는 유지됩니다.",
     "clearMemoryConfirm": "메모리 삭제",
     "clearRulesTitle": "학습된 규칙 삭제",
-    "clearLogTitle": "행동 로그 삭제",
+    "clearLogTitle": "학습 로그 삭제",
     "clearRulesDescription": "학습된 것으로 표시된 모든 규칙을 삭제합니다. 규칙 번들에 포함된 규칙과 /saverule 명령어로 저장된 규칙이 포함됩니다. 채팅이 스스로 규칙을 추가하지는 않습니다.",
-    "clearLogDescription": "행동 학습이 답변을 조정하는 데 사용하는 행동 로그 파일을 비웁니다. 학습이 처음부터 다시 시작됩니다.",
+    "clearLogDescription": "학습이 답변을 조정하는 데 사용하는 행동 로그 파일을 비웁니다. 학습이 처음부터 다시 시작됩니다.",
     "clearRulesKeeps": "직접 작성하거나 가져온 규칙, 채팅, 메모리는 유지됩니다.",
     "clearLogKeeps": "학습된 규칙, 채팅, 메모리는 유지됩니다.",
     "clearRulesConfirm": "학습된 규칙 삭제",

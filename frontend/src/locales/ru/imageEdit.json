@@ -170,12 +170,12 @@
     "none": "Не установлено ни одной LoRA семейства {{family}}, а именно такая требуется для этой модели редактирования.",
     "add": "Добавить LoRA",
     "strengthOf": "Сила {{name}}",
+    "max_one": "Максимум {{count}} LoRA можно использовать в одном редактировании.",
     "max_few": "Максимум {{count}} LoRAs можно использовать в одном редактировании.",
     "max_many": "Максимум {{count}} LoRAs можно использовать в одном редактировании.",
-    "max_one": "Максимум {{count}} LoRA можно использовать в одном редактировании.",
+    "forOtherModels_one": "Еще {{count}} LoRA предназначена для другой модели, не {{family}}.",
     "forOtherModels_few": "Еще {{count}} LoRAs предназначены для других моделей, не {{family}}.",
-    "forOtherModels_many": "Еще {{count}} LoRAs предназначены для других моделей, не {{family}}.",
-    "forOtherModels_one": "Еще {{count}} LoRA предназначена для другой модели, не {{family}}."
+    "forOtherModels_many": "Еще {{count}} LoRAs предназначены для других моделей, не {{family}}."
   },
   "backdrop": {
     "title": "Фон",
@@ -207,9 +207,9 @@
   },
   "queue": {
     "title": "Очередь",
+    "active_one": "{{count}} активная",
     "active_few": "{{count}} активных",
     "active_many": "{{count}} активных",
-    "active_one": "{{count}} активная",
     "waiting": "В ожидании, номер {{position}} в очереди",
     "stopping": "Остановка…",
     "failed": "Ошибка",

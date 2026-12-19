@@ -50,7 +50,10 @@
     "pendingFixes": "Wachtende reparaties",
     "pendingFixesHelp": "Reparaties voorgesteld door de zelf-check, wachtend op jouw beoordeling of toepassing. Niets bereikt de code totdat je het goedkeurt en toepast.",
     "waiting": "{{count}} wachtend",
-    "reviewFixes": "Bekijk reparaties"
+    "reviewFixes": "Bekijk reparaties",
+    "unlockedChip": "Codebase ontgrendeld",
+    "lock": "Vergrendelen",
+    "unlock": "Ontgrendelen"
   },
   "runStatus": {
     "running": "bezig",

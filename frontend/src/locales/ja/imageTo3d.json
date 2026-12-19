@@ -33,6 +33,8 @@
   "facts": "{{triangles}} ポリゴン · {{seconds}} 秒 · シード {{seed}}",
   "empty": "ここに3Dモデルが表示されます。",
   "myModels": "マイ3Dモデル",
+  "viewer": "3D化モデル",
+  "noModels": "作成したモデルがここに表示されます。",
   "delete": "削除",
   "deleteConfirm": "この3Dモデルとそのファイルを削除しますか？",
   "makeFromSample": "3Dモデルを作成",

@@ -434,5 +434,18 @@
       "startFailed": "Die Kamera konnte nicht gestartet werden: {{reason}}",
       "ended": "Die Kamera wurde gestoppt (ausgesteckt oder von einer anderen Anwendung belegt)."
     }
+  },
+  "contextUsed": {
+    "label": "Verwendet:",
+    "kinds": {
+      "chat": "Chat",
+      "output": "Erstellt",
+      "memory": "Speicher",
+      "rule": "Regel",
+      "doc": "Dokument",
+      "project": "Projekt",
+      "client": "Client",
+      "other": "Element"
+    }
   }
 }

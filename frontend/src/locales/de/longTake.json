@@ -1,6 +1,63 @@
 {
   "title": "Long Take",
   "subtitle": "Eine durchgehende Aufnahme, gerendert in einem einzigen Durchgang zwischen fixierten Keyframes",
+  "tools": {
+    "fork": "Kopieren oder fortfahren",
+    "rangeHint": "Kopiere eine Auswahl fertiger Bilder in einen separaten Take von mindestens vier Sekunden. Das neue Rendering kann abweichen, da es weniger Kontext hat. Es wird nichts gerendert, bis du es anforderst.",
+    "from": "Start-Keyframe",
+    "to": "End-Keyframe",
+    "range": "Bereich kopieren",
+    "continueHint": "Starte einen weiteren Take ab dem letzten gerenderten Frame. Überprüfe den Brief, bevor du planst. Die Kamerageschwindigkeit kann am Übergang variieren.",
+    "continue": "Fortsetzungsentwurf erstellen",
+    "next": "Was passiert als Nächstes?",
+    "duration": "Dauer",
+    "preview": "Kamera-Vorschau",
+    "review": "Überprüfung & Verlauf",
+    "extended": "Detailgrad und Bewegung beim nächsten Rendering messen",
+    "undo": "Rückgängig",
+    "redo": "Wiederholen",
+    "close": "Schließen",
+    "approximate": "Ein Framing-Leitfaden aus Standbildern. Ziehe jeden Schieberegler, um die Strecklänge zu ändern. Die Kamererichtungen leiten die generierten Keyframes. Aktualisiere den Motion-Text entsprechend. Easing nutzt ein Zwischenbild und bleibt ungefähr.",
+    "anchor": "Klicke oder ziehe das Ziel oder passe X und Y an. Das Speichern eines neuen Ziels markiert verschachtelte Bilder für die Neugenerierung.",
+    "pause": "Pause",
+    "play": "Abspielen",
+    "seek": "Zeitvorschau",
+    "incomplete": "Erstelle die fehlenden oder veralteten Bilder, um die Vorschau abzuspielen.",
+    "length": "Strecke {{number}} Dauer",
+    "easing": "Easing",
+    "linear": "Linear",
+    "in": "Ease in",
+    "out": "Ease out",
+    "preset": "Preset-Name",
+    "keep": "Preset lokal speichern",
+    "apply": "Kameränderungen anwenden",
+    "lighting": "Beleuchtungsänderung bei Keyframe {{number}} prüfen.",
+    "composition": "Großbildänderung bei Keyframe {{number}} prüfen.",
+    "unavailable": "Nicht alle Keyframe-Bilder konnten geprüft werden.",
+    "storage": "Der Browser konnte dieses Preset nicht speichern.",
+    "stopLoop": "Review-Loop beenden",
+    "raw": "Rohmaterial vergleichen",
+    "single": "Einzelansicht",
+    "flags": "Eine Messung auswählen, um die umgebenden zwei Sekunden zu loopen. Einige Änderungen können beabsichtigt sein.",
+    "none": "Keine markierte Änderung in den verfügbaren Messungen.",
+    "detail": "Schärfeveränderung",
+    "speed": "Geschwindigkeitsänderung",
+    "direction": "Richtungsänderung",
+    "residual": "Nicht erklärte Bewegung",
+    "ghost": "Mögliches Doppelbild",
+    "jump": "Abrupte Änderung",
+    "planned": "Geplante Drehung",
+    "seed": "Seed {{seed}}",
+    "compare": "Vergleichen",
+    "restore": "Take wiederherstellen",
+    "delete": "Version löschen",
+    "confirm": "Videodateien dauerhaft löschen",
+    "editor": "Video in Editor-Bin kopieren",
+    "audio": "Soundeffekte entwerfen",
+    "useDraft": "Szenenbeschreibung aus {{title}} ({{duration}} s) verwenden",
+    "crew": "Film Crew Skript entwerfen",
+    "importFailed": "Das Rendering konnte nicht in die lokale Medienbibliothek kopiert werden."
+  },
   "cards": {
     "take": "Take",
     "player": "Take fertig",
@@ -153,7 +210,7 @@
     "insertNote": "Der Take wird {{seconds}} s lang.",
     "save": "Speichern",
     "insert": "Einfügen",
-    "deleteWithFile": "Keyframe {{number}} Löschen? Die Bilddatei wird von der Festplatte gelöscht und der Take wird {{seconds}} s lang.",
+    "deleteWithFile": "Keyframe {{number}} löschen? Eine Kopie wird für die Rückgängig-Funktion behalten und der Take wird {{seconds}} s lang.",
     "deleteNoFile": "Keyframe {{number}} Löschen? Der Take wird {{seconds}} s lang.",
     "deleteConfirm": "Keyframe Löschen",
     "changeTitle": "Was sich von Keyframe {{previous}} zu Keyframe {{number}} ändert",
@@ -172,7 +229,7 @@
     "scaled": "Etwa {{time}} auf einer {{vram}} GB Karte, skaliert von gerenderten Takes. Diese Länge wurde noch nicht in dieser Größe gerendert.",
     "standard": "Etwa {{time}} auf einer {{vram}} GB Karte. Kein Take wurde in Standard gerendert; der Wert ist von Einzelclips skaliert.",
     "rendered": "{{seconds}} s ist die längste bereits gerenderte Einstellung",
-    "renderReplaces": "Das Rendering ersetzt den gesamten Take."
+    "renderReplaces": "Jedes abgeschlossene Rendering wird in der Historie gespeichert."
   },
   "zoom": {
     "label": "Näher pro Keyframe (×)",
@@ -203,6 +260,47 @@
     "quickHelp": "{{width}}×{{height}}: der schnellste Blick auf die Bewegung. Ein Take kann auf eine größere Größe umgestellt und von denselben Keyframes erneut gerendert werden.",
     "draftHelp": "{{width}}×{{height}}: ein schneller Blick auf die Bewegung. Ein Take kann auf eine größere Größe umgestellt und von denselben Keyframes erneut gerendert werden.",
     "fullHelp": "{{width}}×{{height}}: die finale Größe."
+  },
+  "joins": {
+    "title": "Joins (experimentell)",
+    "titleChanged_one": "Joins (experimentell): {{count}} Einstellung geändert",
+    "titleChanged_other": "Joins (experimentell): {{count}} Einstellungen geändert",
+    "intro": "Einstellungen für die Punkte, an denen der Take durch einen Keyframe geht. Ein neuer Take verwendet eine Keyframe-Stärke von 0,7, was in Test-Renderings die glattesten Joins lieferte und trotzdem auf den Keyframes landete; die anderen sind ausgeschaltet. Stelle die Stärke auf 1 für exakte Keyframes. Ein leeres Feld setzt den Wert zurück. Eine Änderung sendet den Take zurück zum Rendering.",
+    "fields": {
+      "pin_strength": {
+        "label": "Keyframe-Stärke",
+        "help": "Wie genau der Take zwischen seinem ersten und letzten Keyframe durchgeht. 1 ist exakt. {{min}} bis {{max}}."
+      },
+      "pin_strength_low": {
+        "label": "Keyframe-Stärke, Detail-Pass",
+        "help": "Dasselbe für den Pass, der die Details zeichnet. Leer folgt der Stärke daneben; 0 lässt die Details an diesen Keyframes dem Videomodell über."
+      },
+      "pin_soften": {
+        "label": "Keyframes abmildern (Pixel)",
+        "help": "Unschärft jedes Keyframe, bevor es fixiert wird, in Richtung der Schärfe der gerenderten Frames. 0 ist aus; bis zu {{max}}."
+      },
+      "pin_grain": {
+        "label": "Keyframe-Körnung",
+        "help": "Fügt jedem Keyframe Rauschen hinzu, bevor es fixiert wird. 0 ist aus; bis zu {{max}}."
+      },
+      "detail_sigma": {
+        "label": "Details glätten (Frames)",
+        "help": "Nach dem Rendern wird die Schärfe jedes Frames über diese Anzahl von Frames beibehalten. 0 ist aus; bis zu {{max}}."
+      }
+    }
+  },
+  "follow": {
+    "subject": "Charakter zum Folgen",
+    "hint": "Beschreibe dauerhafte Details wie Kleidung und Markierungen. Das Ändern dieser Beschreibung markiert bearbeitete Bilder für die Neugenerierung.",
+    "apply": "Charakterbeschreibung aktualisieren",
+    "kind": "Was ändert sich",
+    "place": "Ort",
+    "pose": "Pose",
+    "expression": "Ausdruck",
+    "object": "Objekt",
+    "other": "Sonstiges",
+    "edit": "Änderung für Keyframe {{number}}",
+    "pending": "Der Planer wird diese Änderung schreiben, bevor er das Bild erstellt."
   },
   "chain": {
     "label": "Keyframes",

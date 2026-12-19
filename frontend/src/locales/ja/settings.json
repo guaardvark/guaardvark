@@ -10,7 +10,11 @@
       "cannotUndo": "この操作は取り消せません。",
       "cancel": "キャンセル"
     },
-    "chipSettings": "{{label}} 設定"
+    "chipSettings": "{{label}} 設定",
+    "enable": "有効にする",
+    "disable": "無効にする",
+    "pause": "一時停止",
+    "resume": "再開"
   },
   "interconnector": {
     "confirmApply": "すべてのInterconnectorの更新を適用しますか？既存のファイルは自動的にバックアップされます。",
@@ -138,8 +142,8 @@
     "verbatimFailed": "「そのままのプロンプト」の設定を保存できませんでした: {{error}}",
     "llmDebugOn": "LLMデバッグログを有効化。",
     "llmDebugOff": "LLMデバッグログを無効化。",
-    "behaviourOn": "振る舞いの学習を有効化。",
-    "behaviourOff": "振る舞いの学習を無効化。"
+    "behaviourOn": "行動学習が有効です。",
+    "behaviourOff": "行動学習が無効です。"
   },
   "rules": {
     "exporting": "ルールをエクスポート中...",
@@ -237,7 +241,7 @@
     "indexHelp": "ドキュメントのどの程度が検索用にインデックスされ、いくつのインデックスプロファイルが有効になっていますか。クリックしてインデックスの設定を表示します。",
     "indexValue": "{{rows}} ベクトル ・ {{size}}",
     "empty": "空",
-    "profilesActive": "{{active}} / {{total}} のプロファイルが有効",
+    "profilesActive": "利用中のプロファイル: {{active}} / {{total}}",
     "paused": "一時停止中",
     "imageGeneration": "画像生成",
     "imageGenerationHelp": "現在画像を作成できるかどうか。作成できない場合は、下の行に理由が表示されます。",
@@ -323,7 +327,7 @@
     "capabilities": "機能",
     "capabilitiesHelp": "すべてのチャットで使用可能な機能。チップ上の歯車アイコンから各機能の設定を開けます。",
     "rules": "ルール",
-    "rulesTooltip": "「ルール」ページで設定したペルソナと振る舞いのルール。オフにすると、標準のプロンプトに置き換わります。",
+    "rulesTooltip": "「ルール」ページの設定に基づいたペルソナと行動ルールです。オフにすると、標準のプロンプトに置き換わります。",
     "thinking": "チャットの思考",
     "thinkingTooltip": "思考モデルのデフォルト設定。チャットごとに：/thinking でオン/オフを切り替えます。",
     "planMode": "プランモード",
@@ -338,7 +342,7 @@
     "enhancedContextTooltip": "すべてのプロンプトに会話とドキュメントのコンテキストを追加します。次回のメッセージから適用されます。",
     "advancedRag": "高度なRAG",
     "advancedRagTooltip": "検索前のクエリ書き換えと再ランク付けを行います。次回のメッセージから適用されます。",
-    "behaviourLearning": "振る舞いの学習",
+    "behaviourLearning": "行動学習",
     "behaviourLearningTooltip": "複数のチャットにわたる修正や好みを学習します。"
   },
   "generationPanel": {
@@ -378,7 +382,7 @@
     "notSaved": "未保存",
     "unsaved": "未保存",
     "identityCheck": "Castアイデンティティ確認",
-    "identityCheckHelp": "キャラクターのトレーニング後のテスト画像と参照写真を比較し、各シネマティッククリップの中間フレームとキーフレームを比較する画像エンコーダーです。オプション：これがない場合、アイデンティティスコアは算出されず、クリップは色で比較されます。",
+    "identityCheckHelp": "キャラクターのトレーニング後のテスト画像をリファレンス写真と比較し、各シネマティッククリップの中間フレームをキーフレームと比較する画像エンコーダーです。オプション設定：オフの場合、アイデンティティスコアは算出されず、クリップは色で比較されます。",
     "libraries": "モデルライブラリ",
     "librariesHelp": "各スタジオの背後にあるモデルをダウンロードして管理します。",
     "imageChecking": "画像生成：確認中",
@@ -428,7 +432,8 @@
     "nightly": "夜間自動開始",
     "nightlyTooltip": "マシンがアイドル状態の夜間の時間帯に、リサーチを1回実行します。",
     "autoresearchLink": "自動リサーチ",
-    "retrievalHealth": "検索の健全性"
+    "retrievalHealth": "検索の健全性",
+    "running": "インデックス作成中"
   },
   "agentsPanel": {
     "title": "エージェント",
@@ -501,8 +506,8 @@
     "rebuildIndex": "インデックスを再構築",
     "clearLearnedTooltip": "学習済みとしてマークされたすべてのルールを削除します。あなたが作成したルールは残ります",
     "clearLearned": "学習済みルールをクリア",
-    "clearLogTooltip": "Behavior learningが読み取る動作ログを空にします",
-    "clearLog": "動作ログをクリア",
+    "clearLogTooltip": "行動学習が読み取る行動ログを空にします",
+    "clearLog": "行動ログを消去",
     "reboot": "再起動",
     "killSwitch": "キルスイッチ"
   },
@@ -590,7 +595,7 @@
     "clearRulesTitle": "学習済みルールを消去",
     "clearLogTitle": "行動ログを消去",
     "clearRulesDescription": "学習済みとしてマークされたすべてのルール（ルールセットに含まれるもの、および /saverule コマンドで保存されたもの）を削除します。チャット自体が自動的にルールを追加することはありません。",
-    "clearLogDescription": "行動学習が回答の適応に使用する行動ログファイルを空にします。学習はゼロから再開されます。",
+    "clearLogDescription": "行動学習が回答を適応させるために読み取る行動ログファイルを空にします。学習は最初からやり直されます。",
     "clearRulesKeeps": "あなたが作成またはインポートしたルール、チャット、メモリ。",
     "clearLogKeeps": "学習済みルール、チャット、メモリ。",
     "clearRulesConfirm": "学習済みルールを消去",

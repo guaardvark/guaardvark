@@ -131,7 +131,18 @@
       "none": "Geen gekozen"
     },
     "fullScreen": "Volledig scherm",
-    "exitFullScreen": "Volledig scherm afsluiten"
+    "exitFullScreen": "Volledig scherm afsluiten",
+    "tabs": {
+      "addAsTab": "Toevoegen als tab naar…",
+      "ownCard": "{{card}} naar eigen kaart verplaatsen",
+      "separateAll": "Tabs splitsen in kaarten"
+    },
+    "saveLayout": "Sla deze lay-out op…",
+    "saveLayoutTitle": "Sla deze lay-out op",
+    "layoutName": "Naam",
+    "defaultLayoutName": "Mijn lay-out {{n}}",
+    "saveLayoutButton": "Opslaan",
+    "removeSavedLayout": "Opgeslagen lay-out verwijderen"
   },
   "power": {
     "button": "Aan/uit",
@@ -170,5 +181,11 @@
     "reset": "Instellingen resetten",
     "resetHint": "Zet de instellingen van deze pagina terug naar de standaardwaarden. Je keuzes hier worden onthouden totdat je dat doet.",
     "resetDone": "De instellingen staan weer op de standaardwaarden."
+  },
+  "statusBar": {
+    "ready": "Klaar",
+    "connecting": "Verbinding maken met Guaardvark…",
+    "model": "Chatmodel: {{model}}",
+    "modelTitle": "Het momenteel geladen chatmodel"
   }
 }

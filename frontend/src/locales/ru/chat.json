@@ -1,14 +1,14 @@
 {
   "agentResult": {
     "thinking": "Агент думает...",
+    "title_one": "Результат агента ({{count}} итерация)",
     "title_few": "Результат агента ({{count}} итераций)",
     "title_many": "Результат агента ({{count}} итераций)",
-    "title_one": "Результат агента ({{count}} итерация)",
     "reasoningSteps": "Шаги рассуждения",
     "step": "Шаг {{step}}",
+    "toolCount_one": "{{count}} инструмент",
     "toolCount_few": "{{count}} инструмента",
     "toolCount_many": "{{count}} инструмента",
-    "toolCount_one": "{{count}} инструмент",
     "processing": "Обработка...",
     "reasoning": "Рассуждение",
     "toolCalls": "Вызовы инструментов",
@@ -23,12 +23,12 @@
   "thinkingTrail": {
     "summary": "Размышления агента — {{steps}}",
     "summaryWithNotes": "Размышления агента — {{steps}}, {{notes}} от вас",
+    "steps_one": "{{count}} шаг",
     "steps_few": "{{count}} шага",
     "steps_many": "{{count}} шага",
-    "steps_one": "{{count}} шаг",
+    "notes_one": "{{count}} Заметка",
     "notes_few": "{{count}} Заметки",
     "notes_many": "{{count}} Заметки",
-    "notes_one": "{{count}} Заметка",
     "noteBeforeStep": "Ваше сообщение перед шагом {{step}}",
     "step": "Шаг {{step}}",
     "noReasoning": "(рассуждения не зафиксированы)"
@@ -65,9 +65,9 @@
     "preparingTooltip": "Изменение размера перед отправкой",
     "sizeTooltip": "Размер после изменения, в котором файл будет отправлен",
     "legacyVisionOneImage": "Устаревший эндпоинт vision принимает одно изображение: отправляется только первое. Удалите его, чтобы отправить другое.",
+    "imagesSelected_one": "Выбрано {{count}} изображение",
     "imagesSelected_few": "Выбрано {{count}} изображений",
     "imagesSelected_many": "Выбрано {{count}} изображений",
-    "imagesSelected_one": "Выбрано {{count}} изображение",
     "analyzingImages": "Анализ изображений...",
     "analyzingImage": "Анализ изображения...",
     "attach": "Прикрепить файл или изображение",
@@ -98,9 +98,9 @@
     "chars": "{{count}} симв.",
     "newChat": "Новый чат",
     "delete": "Удалить",
+    "messageCount_one": "{{count}} сообщ.",
     "messageCount_few": "{{count}} сообщ.",
     "messageCount_many": "{{count}} сообщ.",
-    "messageCount_one": "{{count}} сообщ.",
     "agent": "Агент",
     "active": "Активный",
     "title": "Чаты",
@@ -118,9 +118,9 @@
     "messages": "Сообщения",
     "lastActive": "Последняя активность",
     "deleteConfirm": "Удалить чат",
+    "chatCount_one": "{{count}} чат",
     "chatCount_few": "{{count}} чата",
     "chatCount_many": "{{count}} чатов",
-    "chatCount_one": "{{count}} чат",
     "totalMessages": "{{count}} сообщений"
   },
   "enhanced": {
@@ -195,9 +195,9 @@
     "expand": "Развернуть",
     "close": "Закрыть",
     "empty": "Спросите о чем угодно в рамках вашей текущей работы.",
+    "voiceTurnsWaiting_one": "{{count}} голосовое сообщение ожидает ответа",
     "voiceTurnsWaiting_few": "{{count}} голосовых сообщения ожидают этого ответа",
     "voiceTurnsWaiting_many": "{{count}} голосовых сообщения ожидают этого ответа",
-    "voiceTurnsWaiting_one": "{{count}} голосовое сообщение ожидает ответа",
     "removeImage": "Удалить изображение",
     "firstImageOnly": "Модели будет отправлено только первое изображение",
     "dismissVoiceMessage": "Закрыть голосовое сообщение",
@@ -441,6 +441,19 @@
       "unsupported": "Этот браузер не может открыть камеру.",
       "startFailed": "Не удалось запустить камеру: {{reason}}",
       "ended": "Работа камеры прекращена (отключена или занята другим приложением)."
+    }
+  },
+  "contextUsed": {
+    "label": "Использовано:",
+    "kinds": {
+      "chat": "Чат",
+      "output": "Создано",
+      "memory": "Память",
+      "rule": "Правило",
+      "doc": "Документ",
+      "project": "Проект",
+      "client": "Клиент",
+      "other": "Элемент"
     }
   }
 }

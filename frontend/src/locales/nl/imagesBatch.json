@@ -35,7 +35,10 @@
   "cast": {
     "lockedNote": "ingesteld door het basismodel van het geselecteerde personage wanneer een personage is gekozen.",
     "title": "Cast (optioneel)",
-    "help": "Kies een getraind personage — identiteit (trigger + klasse + vision marks) en LoRA worden automatisch toegepast. Schrijf alleen de scène/actie; beschrijf het gezicht of kostuum niet opnieuw."
+    "help": "Kies een getraind personage — identiteit (trigger + klasse + vision marks) en LoRA worden automatisch toegepast. Schrijf alleen de scène/actie; beschrijf het gezicht of kostuum niet opnieuw.",
+    "strength": "LoRA-sterkte",
+    "strengthReset": "Instellingenwaarde ({{value}})",
+    "strengthHelp": "Hoe sterk de LoRA van het personage wordt toegepast op deze render. Begint bij de waarde in Instellingen → Generatie → Character LoRA strength, wat de standaard blijft voor nieuwe renders. De gebruikte waarde wordt opgeslagen bij de afbeelding en opnieuw gebruikt door Regenerate."
   },
   "workers": {
     "oneAtATimeModel": "{{model}} rendert één afbeelding tegelijk.",
@@ -366,5 +369,19 @@
     "tags": "Voegt na elke prompt alleen de woorden van de {{style}} stijl toe. Om een prompt te herschrijven, gebruik je de toverstaf bij de prompt.",
     "prose": "Voegt na elke prompt alleen één zin toe die vraagt om de {{style}} look. Om een prompt te herschrijven, gebruik je de toverstaf bij de prompt.",
     "proseRealistic": "Realistic voegt niets toe op dit model: elke prompt wordt zoals geschreven verzonden. Om er een te herschrijven, gebruik je de toverstaf bij de prompt."
+  },
+  "keyframeLoras": {
+    "title": "Afbeeldings-LoRAs voor keyframes",
+    "hint": "Afbeeldings-LoRAs die je hebt toegevoegd in Manage Image Models, voor de {{families}} stills. Ze worden geladen naast alle Cast LoRAs. Het vakje na een LoRA stelt de sterkte in; laat het leeg voor de eigen sterkte van de LoRA.",
+    "none": "Er is geen afbeeldings-LoRA geïnstalleerd voor de {{families}} stills. Voeg er een toe via een Hugging Face-link in Manage Image Models.",
+    "unknown": "Selecteer een keyframe-model om de bijpassende afbeeldings-LoRAs te zien.",
+    "triggerWords": "Toegevoegd voor elke keyframe-prompt: {{words}}",
+    "shotInherit": "Afbeeldings-LoRAs: zoals de video",
+    "shotOwn_one": "Afbeeldings-LoRAs: {{count}} van eigen",
+    "shotOwn_other": "Afbeeldings-LoRAs: {{count}} van eigen",
+    "shotOwn_zero": "Afbeeldings-LoRAs: geen voor deze",
+    "shotHint": "Zet een LoRA aan om deze still zijn eigen lijst te geven in plaats van die van de video. Met een eigen lijst en niets aan, wordt het getekend zonder afbeeldings-LoRA.",
+    "shotReset": "Gebruik de afbeeldings-LoRAs van de video",
+    "stale": "Getekend met andere afbeeldings-LoRAs. Genereer deze shot opnieuw om het opnieuw te tekenen."
   }
 }

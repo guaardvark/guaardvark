@@ -29,7 +29,7 @@
     "smokeVlm": "identità dal modello di visione dopo l'Addestramento LoRA",
     "smokeNone": "nessun punteggio identità dopo l'Addestramento LoRA",
     "clipsEmbed": "clip trattenute per la revisione quando il fotogramma centrale corrisponde al fotogramma chiave sotto {{floor}}",
-    "clipsColour": "clip confrontate con il loro fotogramma chiave solo per colore",
+    "clipsColour": "clip confrontate con il loro keyframe solo per colore",
     "checks": "{{smoke}}; {{clips}}.",
     "actionFailedInstall": "Impossibile avviare l'installazione: {{error}}",
     "actionFailedRemove": "Impossibile rimuoverlo: {{error}}",
@@ -48,7 +48,7 @@
     "now": "Ora: {{checks}}",
     "installFailed": "Installazione fallita: {{error}}",
     "removeTitle": "Rimuovi {{name}}?",
-    "removeDescription": "Il controllo dell'identità torna a quello che faceva prima dell'encoder: nessun punteggio di identità dopo l'Addestramento LoRA, e clip confrontate con il loro keyframe per colore. I punteggi già memorizzati rimangono invariati.",
+    "removeDescription": "Il controllo identità torna a come funzionava prima dell'encoder: nessun punteggio di identità dopo l'Addestramento LoRA, e clip confrontate con il loro keyframe per colore. I punteggi già memorizzati rimangono invariati.",
     "deletes": "Elimina",
     "size": "Dimensione"
   },

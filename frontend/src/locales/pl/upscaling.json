@@ -79,9 +79,9 @@
     "image": "Obraz",
     "dropImages": "Przeciągnij i upuść obrazy tutaj lub kliknij, aby przeglądać",
     "dropVideos": "Przeciągnij i upuść filmy tutaj lub kliknij, aby przeglądać",
+    "filesReady_one": "1 plik gotowy",
     "filesReady_few": "{{count}} plików gotowych",
     "filesReady_many": "{{count}} plików gotowych",
-    "filesReady_one": "1 plik gotowy",
     "clearAll": "Wyczyść wszystko"
   },
   "result": {
@@ -113,11 +113,11 @@
   "schedule": {
     "jobName": "Upscaling: {{name}}",
     "help": "Przesyła wideo teraz, a upscaling wykonuje w nocy, gdy komputer jest nieużywany.",
+    "added_one": "Przesłano {{count}} wideo i dodano je do nocnej zmiany. Znajdziesz je na stronie Zlecenia w sekcji Zaplanowane.",
     "added_few": "Przesłano {{count}} wideo i dodano je do nocnej zmiany. Znajdziesz je na stronie Zlecenia w sekcji Zaplanowane.",
     "added_many": "Przesłano {{count}} wideo i dodano je do nocnej zmiany. Znajdziesz je na stronie Zlecenia w sekcji Zaplanowane.",
-    "added_one": "Przesłano {{count}} wideo i dodano je do nocnej zmiany. Znajdziesz je na stronie Zlecenia w sekcji Zaplanowane.",
+    "addedAt_one": "Przesłano {{count}} wideo i zaplanowano je na {{time}}.",
     "addedAt_few": "Przesłano {{count}} wideo i zaplanowano je na {{time}}.",
-    "addedAt_many": "Przesłano {{count}} wideo i zaplanowano je na {{time}}.",
-    "addedAt_one": "Przesłano {{count}} wideo i zaplanowano je na {{time}}."
+    "addedAt_many": "Przesłano {{count}} wideo i zaplanowano je na {{time}}."
   }
 }

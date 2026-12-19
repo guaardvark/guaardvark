@@ -101,7 +101,10 @@
     "clickToInstall": "Pas encore installé. Cliquez pour installer.",
     "needsInstall": "Installation requise",
     "updateAvailable": "Mise à jour disponible",
-    "seeDetails": "Voir les détails"
+    "seeDetails": "Voir les détails",
+    "actionStart": "Démarrer",
+    "actionStop": "Arrêter",
+    "actionInstall": "Installer"
   },
   "config": {
     "tokenConfigured": "Configuré ({{hint}}). Laissez vide pour conserver, ou entrez un nouveau token.",
@@ -166,5 +169,16 @@
   "embeddingPath": {
     "inUse": "L'indexeur utilise cet embedding via ce plugin : {{model}}, {{dim}} dimensions, vecteur de sonde correspondant.",
     "notUsed": "L'indexeur n'utilise pas ce plugin : {{reason}}"
+  },
+  "extensions": {
+    "title": "Obtenir {{name}}",
+    "downloads": "Téléchargements d'environ {{gb}} Go une seule fois, vers {{checkout}}.",
+    "install": "Installer",
+    "installing": "Installation en cours…",
+    "retry": "Réessayer",
+    "done": "{{name}} est installé. Redémarrez Guaardvark pour terminer.",
+    "failed": "L'installation de {{name}} a échoué. La raison figure sur sa carte.",
+    "needsRestart": "{{name}} est installé. Redémarrez Guaardvark pour terminer (l'avis en bas de page possède un bouton Redémarrer).",
+    "log": "Sortie complète : {{path}}"
   }
 }

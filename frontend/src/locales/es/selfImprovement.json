@@ -50,7 +50,10 @@
     "pendingFixes": "Correcciones pendientes",
     "pendingFixesHelp": "Correcciones propuestas por la auto-comprobación, esperando a que las revises o apliques. Nada llega al código hasta que lo apruebes y apliques.",
     "waiting": "{{count}} esperando",
-    "reviewFixes": "Revisar correcciones"
+    "reviewFixes": "Revisar correcciones",
+    "unlockedChip": "Código base desbloqueado",
+    "lock": "Bloquear",
+    "unlock": "Desbloquear"
   },
   "runStatus": {
     "running": "ejecutando",

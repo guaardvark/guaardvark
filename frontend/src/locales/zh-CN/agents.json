@@ -1,6 +1,14 @@
 {
   "memoryPage": {
-    "title": "智能体记忆"
+    "title": "智能体记忆",
+    "aboutTitle": "关于你",
+    "aboutHelp": "当卡片处于开启状态时，你在此输入的内容将进入每一次对话，以便助手了解对话对象。最多支持 {{max}} 个字符。",
+    "aboutPlaceholder": "你的名字、你的工作内容、你喜欢的回答风格",
+    "cardsSwitch": "卡片与对话检索",
+    "cardsHelp": "每次对话都会包含此卡片、所属项目以及近期对话和作品的简短索引，助手可以检索之前的对话、输出、记忆和规则。默认关闭。",
+    "save": "保存",
+    "saved": "已保存",
+    "saveFailed": "保存失败"
   },
   "groups": {
     "create": "创建",
@@ -169,6 +177,7 @@
     "noDemos": "暂无演示。连接到 VNC 并点击“开始录制”。",
     "untitled": "未命名",
     "attempts": "{{count}} 次尝试",
+    "attempts_one": "{{count}} 次尝试",
     "deleteDemo": "删除演示",
     "saveDemo": "保存并编辑至训练页面",
     "attemptDemo": "智能体尝试此演示",

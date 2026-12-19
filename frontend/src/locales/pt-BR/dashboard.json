@@ -206,7 +206,7 @@
   "missingCard": "Cartão Ausente: {{id}}",
   "resetConfirm": {
     "title": "Redefinir o layout do painel?",
-    "description": "Cada cartão voltará para seu lugar e tamanho padrão, as cores dos cartões serão limpas e os cartões ocultos serão exibidos novamente.",
+    "description": "Cada cartão volta para seu lugar e tamanho padrão, as cores dos cartões são limpas e os cartões ocultos são mostrados novamente.",
     "keeps": "o que os cartões mostram (projetos, tarefas, chats, Arquivos)",
     "confirm": "Redefinir layout"
   },
@@ -214,7 +214,7 @@
     "openPage": "Abrir página",
     "expand": "Expandir",
     "minimize": "Minimizar",
-    "changeColour": "Alterar cor…",
+    "changeColour": "Mudar cor…",
     "resetColour": "Redefinir cor",
     "hideCard": "Ocultar cartão",
     "changeColor": "Alterar cor do cartão"

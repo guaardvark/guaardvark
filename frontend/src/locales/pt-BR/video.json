@@ -17,7 +17,7 @@
   "keyframeMatch": {
     "atFrame": "no frame {{frame}} de {{frames}}",
     "label": "Keyframe {{percent}}%",
-    "tooltip": "Correspondência do codificador de imagem entre o keyframe e o clipe{{where}}. Reage ao que está mudando na cena, não apenas às suas cores{{hold}}.",
+    "tooltip": "Correspondência do codificador de imagem entre o keyframe e o clipe{{where}}. Reage ao que muda na cena, não apenas às cores{{hold}}.",
     "holdBelow": "; abaixo de {{percent}}% o clipe é mantido para um visual"
   },
   "colourMatch": {
@@ -47,7 +47,7 @@
     "flashes": "Flashes",
     "wrongSize": "Tamanho incorreto",
     "wrongFrameCount": "Duração incorreta",
-    "colourDrift": "Desvio de cor",
+    "colourDrift": "Deriva de cor",
     "keyframeDrift": "Desvio de keyframe",
     "lowReviewScore": "Baixa pontuação de revisão",
     "review": "Revisão",
@@ -70,7 +70,8 @@
     "held": "{{count}} retidos para revisão; o vídeo é montado assim que cada um for aprovado ou renderizado novamente",
     "cut": "Corte nº{{index}}",
     "noProblems": "nenhum problema encontrado",
-    "heldUntilApproved": "Não é usado no vídeo até que você o aprove."
+    "heldUntilApproved": "Não é usado no vídeo até que você o aprove.",
+    "notChecked": "não verificado: a verificação de qualidade não pôde ser executada"
   },
   "effective": {
     "title": "Configurações efetivas",

@@ -117,7 +117,10 @@
     "columnDate": "日付",
     "columnSize": "サイズ",
     "codeRepository": "コードリポジトリ",
-    "itemCount_other": "{{count}} 個のアイテム"
+    "itemCount_other": "{{count}} 個のアイテム",
+    "search": "このフォルダと中のフォルダを検索",
+    "clearSearch": "検索をクリア",
+    "noMatches": "このフォルダまたは中のフォルダに「{{query}}」に一致するファイルはありません。"
   },
   "mediaView": {
     "selectFile": "ファイルを選択",

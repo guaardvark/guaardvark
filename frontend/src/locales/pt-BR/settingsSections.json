@@ -30,7 +30,7 @@
     "off": "Ordem de trabalho desativada: cada fila mantém sua própria ordem",
     "label": "Ordem de trabalho",
     "help": "Desligado: cada fila executa seus Trabalhos no modelo \"primeiro a chegar, primeiro a ser atendido\", como sempre. Ligado: os Trabalhos aguardando a GPU entram em ordem de classe: chat e Voz primeiro, depois as renderizações e lotes que você iniciou, depois o trabalho em segundo plano (indexação, Pesquisa Automática, Autoaperfeiçoamento, tarefas agendadas). O trabalho em segundo plano também pausa enquanto você conversa e sobe na fila quanto mais tempo espera; a execução noturna de Pesquisa Automática aguarda uma máquina ociosa; um Trabalho em execução nunca é interrompido; uma renderização que descarregaria o modelo de um agente Swarm aguarda o agente, a menos que você pressione \"Executar agora\". A página de Atividade mostra a fila e permite que você mova itens para cima ou para baixo. Outras partes do app processam a mudança em até 30 segundos.",
-    "chip": "Priorizar trabalho interativo",
+    "chip": "Priorizar Trabalho interativo",
     "chipTooltip": "Classificar Trabalhos em espera por classe: interativo, depois os seus, depois em segundo plano"
   },
   "commercialSafe": {
@@ -67,6 +67,26 @@
       "forgotten": "Esquecida: o servidor apagou as contagens desta instalação",
       "nothing_to_forget": "Esta instalação nunca foi contada"
     }
+  },
+  "outsideAgents": {
+    "label": "Agentes externos",
+    "help": "Agentes de Código que você conecta via MCP (Claude Code, Codex, Cursor e outros) obtêm as ferramentas diárias: imagens, vídeo, música, seus documentos, Pesquisar. Estes três vão além, então cada um fica desligado até que você o ative.",
+    "chat": {
+      "chip": "Chat com Guaardvark",
+      "tooltip": "Ativado: um agente conectado pode falar com o próprio chat do Guaardvark, que responde com seus documentos, memória e ferramentas. Cada conversa é salva no seu histórico de chat. Ferramentas que precisam da sua aprovação são recusadas."
+    },
+    "self_improvement": {
+      "chip": "Iniciar correções de Autoaperfeiçoamento",
+      "tooltip": "Ativado: um agente conectado pode pedir ao motor de Autoaperfeiçoamento para investigar e corrigir algo no Código do Guaardvark. A correção é preparada para sua revisão, como uma que você mesmo solicita."
+    },
+    "agent_tasks": {
+      "chip": "Executar tarefas da Tela do Agente",
+      "tooltip": "Ativado: um agente conectado pode dar ao agente de tela uma tarefa para realizar com o mouse e teclado na exibição do agente."
+    },
+    "reconnect": "Um agente que já está conectado verá a mudança na próxima vez que se conectar.",
+    "notSaved": "A configuração de agentes externos não foi salva",
+    "savedOn": "Ativado. Os Agentes verão na próxima vez que se conectarem.",
+    "savedOff": "Desativado. Os Agentes perdem isso na próxima vez que se conectarem."
   },
   "tips": {
     "label": "Dicas",
@@ -149,11 +169,27 @@
     "loadIndexFailed": "Falha ao carregar perfis de índice",
     "updateFailed": "Falha ao atualizar",
     "updateProfilesFailed": "Falha ao atualizar perfis",
-    "activated": "\"{{name}}\" está ativo: será construído na próxima execução de indexação e usado em consultas.",
-    "deactivated": "\"{{name}}\" está inativo: mantido no disco, não consultado.",
+    "activated": "\"{{name}}\" está ligado e está sendo construído a partir de cada documento indexado; o rodapé mostra a construção.",
+    "deactivated": "\"{{name}}\" está desligado: ele não é mais mantido atualizado ou lido. Ativá-lo novamente o reconstrói.",
     "settingsSummary": "top_k {{topK}} · janela {{window}} · rerank {{rerank}}.",
     "rerankOn": "ligado",
-    "rerankOff": "desligado"
+    "rerankOff": "desligado",
+    "off": "desligado",
+    "building": "construindo {{done}} / {{total}}",
+    "buildingPaused": "aguardando em {{done}} / {{total}}",
+    "buildFailed": "erro na construção",
+    "reader": {
+      "chat": "chat",
+      "mcp": "Clientes MCP"
+    },
+    "baseNote": "Sempre ligado, mantido pela própria indexação. Lido agora por {{readers}} e por tudo que não nomeia outro perfil.",
+    "baseNoteAll": "Sempre ligado, mantido pela própria indexação. Lido por tudo que não nomeia outro perfil.",
+    "offNote": "Desligado: nada o constrói ou lê. Ativá-lo constrói seu próprio índice a partir de cada documento indexado, e {{readers}} o lerão assim que terminar.",
+    "buildingNote": "Sendo construído a partir de cada documento indexado. {{readers}} leem o perfil padrão até que termine.",
+    "buildingPausedNote": "Sua construção aguarda enquanto a indexação está pausada. {{readers}} leem o perfil padrão até que termine.",
+    "failedNote": "A construção parou: {{error}} Desligue-o e ligue-o novamente para reconstruí-lo.",
+    "builtNote": "Construído e mantido atualizado: {{readers}} o leem.",
+    "waitingGpuNote": "Sua construção aguarda enquanto a GPU está com pouca memória (um modelo de chat ou uma renderização está usando-a) e continua sozinha. {{readers}} leiam o perfil padrão até que termine."
   },
   "indexProfileEdit": {
     "saved": "Perfil \"{{name}}\" salvo. Aplica-se à próxima consulta; nenhuma reconstrução é necessária.",
@@ -164,7 +200,7 @@
     "retrievalNote": "aplica-se no momento da consulta; altere livremente",
     "topKHelp": "passagens recuperadas por consulta",
     "contextWindow": "Janela de contexto",
-    "contextWindowHelp": "blocos vizinhos adicionados ao redor de cada acerto",
+    "contextWindowHelp": "pedaços vizinhos adicionados ao redor de cada acerto",
     "rerank": "Rerank",
     "rerankTooltip": "Reordena as passagens recuperadas com um cross-encoder antes de responder",
     "recorded": "Registrado no momento da construção",
@@ -174,7 +210,7 @@
     "vectorWidth": "Largura do vetor",
     "notBuiltYet": "ainda não construído",
     "chunking": "Chunking",
-    "chunkChars": "{{chars}} caracteres",
+    "chunkChars": "cerca de {{chars}} caracteres por passagem",
     "cancel": "Cancelar",
     "save": "Salvar"
   },
@@ -370,7 +406,7 @@
     "restart": "Reiniciar",
     "stopTooltip": "Para o Xvfb, x11vnc e o gerenciador de janelas. Recusado enquanto uma tarefa de agente ou Treinamento estiver usando a exibição.",
     "stop": "Parar",
-    "startTooltip": "Inicia Xvfb, x11vnc, openbox e tint2 em :99. Pode levar até um minuto.",
+    "startTooltip": "Inicia o Xvfb, x11vnc e a área de trabalho XFCE em :99. Pode levar até um minuto.",
     "start": "Iniciar exibição",
     "recheck": "Verificar novamente",
     "hideComponents": "Ocultar componentes",
@@ -379,7 +415,13 @@
     "copyCommand": "Copiar comando",
     "copy": "Copiar",
     "pipAutomatic_one": "O pacote Python ({{packages}}) será instalado automaticamente — não é necessário sudo para essa parte.",
-    "pipAutomatic_other": "Os pacotes Python ({{packages}}) serão instalados automaticamente — não é necessário sudo para essa parte."
+    "pipAutomatic_other": "Os pacotes Python ({{packages}}) serão instalados automaticamente — não é necessário sudo para essa parte.",
+    "signinsChip": "Copiar meus logins do navegador",
+    "signinsNote": "próxima inicialização da exibição",
+    "signinsTooltip": "Copia cookies, logins salvos e armazenamento de login de sites do seu próprio Firefox ou Chrome para o navegador do agente cada vez que a exibição do agente inicia. Histórico, favoritos, abas abertas, entradas de formulário, preferências e complementos não são copiados.",
+    "signinsOffHint": "O navegador do agente inicia deslogado e permanece separado do seu. Ative isso para permitir que ele use os sites nos quais você está logado.",
+    "signinsOnHint": "O navegador do agente está logado como você nos sites em que seu próprio navegador está. Apenas dados de login são copiados, nunca seu histórico ou favoritos.",
+    "signinsFailed": "Não foi possível alterar a configuração de cópia de login."
   },
   "updates": {
     "title": "Atualizações",

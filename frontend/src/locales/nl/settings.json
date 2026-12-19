@@ -10,7 +10,11 @@
       "cannotUndo": "Dit kan niet worden ongedaan gemaakt.",
       "cancel": "Annuleren"
     },
-    "chipSettings": "Instellingen voor {{label}}"
+    "chipSettings": "Instellingen voor {{label}}",
+    "enable": "Inschakelen",
+    "disable": "Uitschakelen",
+    "pause": "Pauze",
+    "resume": "Verder"
   },
   "interconnector": {
     "confirmApply": "Alle Interconnector-updates toepassen? Bestaande Bestanden worden automatisch geback-upt.",
@@ -238,7 +242,7 @@
     "indexHelp": "Hoeveel van je documenten zijn geïndexeerd voor zoeken en hoeveel indexprofielen zijn ingeschakeld. Klik voor de indexinstellingen.",
     "indexValue": "{{rows}} vectoren · {{size}}",
     "empty": "leeg",
-    "profilesActive": "{{active}} van {{total}} profielen actief",
+    "profilesActive": "{{active}} van {{total}} profielen in gebruik",
     "paused": "gepauzeerd",
     "imageGeneration": "Afbeeldinggeneratie",
     "imageGenerationHelp": "Of er nu afbeeldingen gemaakt kunnen worden. Als dat niet kan, geeft de regel eronder aan waarom.",
@@ -324,7 +328,7 @@
     "capabilities": "Mogelijkheden",
     "capabilitiesHelp": "Functies die elke chat kan gebruiken. Het tandwiel op een chip opent de Instellingen van die functie.",
     "rules": "Regels",
-    "rulesTooltip": "Persona- en gedragsregels van de Regels-pagina. Uit schakelt deze en gebruikt een standaard ingebouwde prompt.",
+    "rulesTooltip": "Persona- en gedragsregels van de Regels-pagina. Uit schakelt deze om naar een eenvoudige ingebouwde prompt.",
     "thinking": "Chat-denken",
     "thinkingTooltip": "Standaard voor denkmodellen. Per chat: /thinking aan of uit.",
     "planMode": "Planmodus",
@@ -379,7 +383,7 @@
     "notSaved": "niet bewaard",
     "unsaved": "niet opgeslagen",
     "identityCheck": "Cast identiteitscontrole",
-    "identityCheckHelp": "Een beeldencoder die de testfoto van een personage na de training vergelijkt met de referentiefoto's, en het middelste frame van elke filmclip met het keyframe. Optioneel: zonder dit is er geen identiteitsscore en worden clips vergeleken op basis van kleur.",
+    "identityCheckHelp": "Een beeldencoder die de testfoto van een personage na de training vergelijkt met de referentiefoto's, en het middelste frame van elke filmclip met zijn keyframe. Optioneel: zonder dit is er geen identiteitsscore en worden clips vergeleken op kleur.",
     "libraries": "Modelbibliotheken",
     "librariesHelp": "Download en beheer de modellen achter elke studio.",
     "imageChecking": "Beeldgeneratie: aan het controleren",
@@ -429,7 +433,8 @@
     "nightly": "Nachtelijke automatische start",
     "nightlyTooltip": "Voert één onderzoekssessie uit tijdens het nachtvenster wanneer de machine niet wordt gebruikt.",
     "autoresearchLink": "Autoresearch",
-    "retrievalHealth": "Retrieval-gezondheid"
+    "retrievalHealth": "Retrieval-gezondheid",
+    "running": "Indexeren aan"
   },
   "agentsPanel": {
     "title": "Agents",
@@ -589,9 +594,9 @@
     "clearMemoryKeeps": "regels, chats en documenten.",
     "clearMemoryConfirm": "Geheugen wissen",
     "clearRulesTitle": "Wis geleerde regels",
-    "clearLogTitle": "Wis gedragslog",
+    "clearLogTitle": "Gedragslog wissen",
     "clearRulesDescription": "Verwijdert elke regel die als geleerd is gemarkeerd: de regels in het regelpakket en alle regels opgeslagen via de /saverule opdracht. De chat voegt niet zelfstandig regels toe.",
-    "clearLogDescription": "Maakt het gedragslogbestand leeg dat Behaviour learning gebruikt om antwoorden aan te passen. Het leren begint opnieuw vanaf nul.",
+    "clearLogDescription": "Maakt het gedragslogbestand leeg dat Gedragsleren gebruikt om antwoorden aan te passen. Het leren begint opnieuw vanaf nul.",
     "clearRulesKeeps": "regels die je hebt geschreven of geïmporteerd, chats, herinneringen.",
     "clearLogKeeps": "geleerde regels, chats, herinneringen.",
     "clearRulesConfirm": "Geleerde regels wissen",

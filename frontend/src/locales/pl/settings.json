@@ -10,7 +10,11 @@
       "cannotUndo": "Nie można cofnąć tej akcji.",
       "cancel": "Anuluj"
     },
-    "chipSettings": "Ustawienia {{label}}"
+    "chipSettings": "Ustawienia {{label}}",
+    "enable": "Włącz",
+    "disable": "Wyłącz",
+    "pause": "Pauza",
+    "resume": "Wznów"
   },
   "interconnector": {
     "confirmApply": "Zastosować wszystkie aktualizacje Interconnector? Istniejące Pliki zostaną automatycznie zabezpieczone.",
@@ -138,8 +142,8 @@
     "verbatimFailed": "Nie udało się zapisać promptów dosłownych: {{error}}",
     "llmDebugOn": "Logowanie debugujące LLM włączone.",
     "llmDebugOff": "Logowanie debugujące LLM wyłączone.",
-    "behaviourOn": "Uczenie zachowania włączone.",
-    "behaviourOff": "Uczenie zachowania wyłączone."
+    "behaviourOn": "Nauka zachowania włączona.",
+    "behaviourOff": "Nauka zachowania wyłączona."
   },
   "rules": {
     "exporting": "Eksportowanie reguł...",
@@ -211,7 +215,7 @@
   },
   "learning": {
     "rulesCleared": "Wyuczone reguły zostały wyczyszczone.",
-    "logCleared": "Dziennik zachowań został wyczyszczony.",
+    "logCleared": "Log zachowania wyczyszczony.",
     "clearFailed": "Błąd czyszczenia: {{error}}"
   },
   "memory": {
@@ -231,15 +235,15 @@
     "vramValue": "{{used}} / {{total}} GB",
     "loaded": "Załadowane w VRAM",
     "loadedHelp": "Modele, które Ollama przechowuje obecnie w pamięci. Modele obrazów i wideo nie są tutaj wymieniane.",
+    "modelsLoaded_one": "{{count}} model",
     "modelsLoaded_few": "{{count}} modele",
     "modelsLoaded_many": "{{count}} modeli",
-    "modelsLoaded_one": "{{count}} model",
     "nothing": "nic",
     "index": "Indeks",
     "indexHelp": "Jaka część Twoich dokumentów jest zaindeksowana do wyszukiwania i ile profili indeksujących jest włączonych. Kliknij, aby przejść do ustawień indeksowania.",
     "indexValue": "{{rows}} wektorów · {{size}}",
     "empty": "pusty",
-    "profilesActive": "{{active}} z {{total}} aktywnych profili",
+    "profilesActive": "{{active}} z {{total}} profili w użyciu",
     "paused": "wstrzymane",
     "imageGeneration": "Generowanie obrazów",
     "imageGenerationHelp": "Czy obrazy mogą być generowane w tej chwili. Gdy nie mogą, poniższa linia wyjaśnia dlaczego.",
@@ -325,7 +329,7 @@
     "capabilities": "Możliwości",
     "capabilitiesHelp": "Funkcje, z których może korzystać każdy Czat. Koło na chipie otwiera Ustawienia danej funkcji.",
     "rules": "Zasady",
-    "rulesTooltip": "Zasady persony i zachowania ze strony Zasady. Wyłączenie zamienia je na zwykły, wbudowany prompt.",
+    "rulesTooltip": "Zasady persony i zachowania ze strony Reguły. Wyłączenie zamienia je na zwykły wbudowany prompt.",
     "thinking": "Myślenie Czatu",
     "thinkingTooltip": "Domyślne dla modeli myślących. Dla każdego Czatu: /thinking włącz lub wyłącz.",
     "planMode": "Tryb planowania",
@@ -340,7 +344,7 @@
     "enhancedContextTooltip": "Dodaje kontekst rozmowy i dokumentów do każdego promptu. Obowiązuje od następnej wiadomości.",
     "advancedRag": "Zaawansowane RAG",
     "advancedRagTooltip": "Przepisywanie zapytań i reranking przed pobieraniem. Obowiązuje od następnej wiadomości.",
-    "behaviourLearning": "Uczenie się zachowania",
+    "behaviourLearning": "Nauka zachowania",
     "behaviourLearningTooltip": "Uczy się na podstawie poprawek i preferencji w różnych czatach."
   },
   "generationPanel": {
@@ -380,7 +384,7 @@
     "notSaved": "nie zapisane",
     "unsaved": "niezapisane",
     "identityCheck": "Sprawdzenie tożsamości Cast",
-    "identityCheckHelp": "Koder obrazu, który porównuje testowe zdjęcie postaci po treningu z jej zdjęciami referencyjnymi, a klatkę środkową każdego klipu filmowego z jego kluczową klatką. Opcjonalnie: bez niego nie ma wyniku tożsamości, a klipy są porównywane według koloru.",
+    "identityCheckHelp": "Kodowanie obrazu, które porównuje testowe zdjęcie postaci po Treningu z jej zdjęciami referencyjnymi, a klatkę środkową każdego klipu kinowego z jego kluczową klatką. Opcjonalnie: bez niego nie ma wyniku tożsamości, a klipy są porównywane według koloru.",
     "libraries": "Biblioteki modeli",
     "librariesHelp": "Pobieraj i zarządzaj modelami stojącymi za każdą studią.",
     "imageChecking": "Generowanie obrazów: sprawdzanie",
@@ -430,7 +434,8 @@
     "nightly": "Automatyczne uruchamianie nocne",
     "nightlyTooltip": "Uruchamia jeden etap badań w oknie nocnym, gdy maszyna jest bezczynna.",
     "autoresearchLink": "Autoresearch",
-    "retrievalHealth": "Stan wydajności wyszukiwania"
+    "retrievalHealth": "Stan wydajności wyszukiwania",
+    "running": "Indeksowanie włączone"
   },
   "agentsPanel": {
     "title": "Agenci",
@@ -503,8 +508,8 @@
     "rebuildIndex": "Zbuduj ponownie indeks",
     "clearLearnedTooltip": "Usuwa każdą regułę oznaczoną jako wyuczona; reguły, które napisałeś, zostaną",
     "clearLearned": "Wyczyść wyuczone reguły",
-    "clearLogTooltip": "Wygładza logi zachowań, z których czyta uczenie zachowań",
-    "clearLog": "Wyczyść log zachowań",
+    "clearLogTooltip": "Wycisza log zachowania, z którego czyta Nauka zachowania",
+    "clearLog": "Wyczyść log zachowania",
     "reboot": "Restart",
     "killSwitch": "Wyłącznik awaryjny"
   },
@@ -590,9 +595,9 @@
     "clearMemoryKeeps": "zasady, czaty i dokumenty.",
     "clearMemoryConfirm": "Wyczyść pamięć",
     "clearRulesTitle": "Wyczyść wyuczone zasady",
-    "clearLogTitle": "Wyczyść dziennik zachowań",
+    "clearLogTitle": "Wyczyść log zachowania",
     "clearRulesDescription": "Usuwa każdą zasadę oznaczoną jako wyuczona: te dostarczone w pakiecie zasad oraz wszystkie zapisane przez komendę /saverule. Czat nie dodaje zasad samodzielnie.",
-    "clearLogDescription": "Opróżnia plik dziennika zachowań, który Behavior learning odczytuje, aby dostosować odpowiedzi. Nauka rozpocznie się od nowa.",
+    "clearLogDescription": "Wycisza plik logu zachowania, z którego Nauka zachowania czyta dane w celu dostosowania odpowiedzi. Nauka rozpocznie się od nowa od zera.",
     "clearRulesKeeps": "zasady, które napisałeś lub zaimportowałeś, czaty, pamięć.",
     "clearLogKeeps": "wyuczone zasady, czaty, pamięć.",
     "clearRulesConfirm": "Wyczyść wyuczone zasady",

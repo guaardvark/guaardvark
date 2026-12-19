@@ -101,7 +101,10 @@
     "clickToInstall": "尚未安装。点击安装。",
     "needsInstall": "需要安装",
     "updateAvailable": "可更新",
-    "seeDetails": "查看详情"
+    "seeDetails": "查看详情",
+    "actionStart": "开始",
+    "actionStop": "停止",
+    "actionInstall": "安装"
   },
   "config": {
     "tokenConfigured": "已配置 ({{hint}})。留空以保留当前设置，或输入新 Token。",
@@ -166,5 +169,16 @@
   "embeddingPath": {
     "inUse": "索引器通过此插件进行嵌入：{{model}}，{{dim}} 维度，匹配探测向量。",
     "notUsed": "索引器未调用此插件：{{reason}}"
+  },
+  "extensions": {
+    "title": "获取 {{name}}",
+    "downloads": "一次性下载约 {{gb}} GB，存入 {{checkout}}。",
+    "install": "安装",
+    "installing": "正在安装…",
+    "retry": "重试",
+    "done": "{{name}} 已安装。重启 Guaardvark 以完成。",
+    "failed": "安装 {{name}} 失败。原因见其卡片。",
+    "needsRestart": "{{name}} 已安装。重启 Guaardvark 以完成（页面底部通知包含重启按钮）。",
+    "log": "完整输出：{{path}}"
   }
 }

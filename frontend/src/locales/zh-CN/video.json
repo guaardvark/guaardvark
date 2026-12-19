@@ -17,12 +17,12 @@
   "keyframeMatch": {
     "atFrame": "在 {{frames}} 帧中的第 {{frame}} 帧",
     "label": "关键帧 {{percent}}%",
-    "tooltip": "关键帧与片段{{where}}之间的图像编码器匹配。响应镜头内容的变化，而不仅仅是颜色的变化{{hold}}。",
+    "tooltip": "关键帧与片段之间的图像编码器匹配{{where}}。响应镜头内容的改变，而非仅是颜色变化{{hold}}。",
     "holdBelow": "；在低于 {{percent}}% 时，片段将保持为该外观"
   },
   "colourMatch": {
-    "label": "色彩 {{percent}}%",
-    "tooltip": "与关键帧{{where}}的颜色匹配。仅比较颜色，不判断镜头中出现的角色。"
+    "label": "颜色 {{percent}}%",
+    "tooltip": "与关键帧的颜色匹配{{where}}。仅比较颜色，不比较镜头中的人物。"
   },
   "vlmReview": {
     "score": "QA {{score}}/10",
@@ -70,7 +70,8 @@
     "held": "有 {{count}} 个片段保留待审核；每当片段被批准或重新渲染后，视频将进行组装",
     "cut": "片段 #{{index}}",
     "noProblems": "未发现问题",
-    "heldUntilApproved": "在您批准之前，它不会被用于视频中。"
+    "heldUntilApproved": "在您批准之前，它不会被用于视频中。",
+    "notChecked": "未检查：无法运行质量检查"
   },
   "effective": {
     "title": "有效设置",

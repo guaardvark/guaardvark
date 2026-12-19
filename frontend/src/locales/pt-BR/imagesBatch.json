@@ -35,7 +35,10 @@
   "cast": {
     "lockedNote": "Definido pelo modelo base do personagem selecionado enquanto um personagem é escolhido.",
     "title": "Elenco (opcional)",
-    "help": "Escolha um personagem treinado — identidade (gatilho + classe + marcas de visão) e LoRA são aplicados automaticamente. Escreva apenas a cena/ação; não redesccreva o rosto ou o traje."
+    "help": "Escolha um personagem treinado — identidade (gatilho + classe + marcas de visão) e LoRA são aplicados automaticamente. Escreva apenas a cena/ação; não redesccreva o rosto ou o traje.",
+    "strength": "Força do LoRA",
+    "strengthReset": "Valor das Configurações ({{value}})",
+    "strengthHelp": "Quão fortemente o LoRA do personagem é aplicado a esta renderização. Começa com o valor em Configurações → Geração → Força do LoRA do personagem, que permanece como padrão para novas renderizações. O valor usado é salvo com a imagem e reutilizado pelo Regenerar."
   },
   "workers": {
     "oneAtATimeModel": "{{model}} renderiza uma imagem por vez.",
@@ -366,5 +369,19 @@
     "tags": "Adiciona as palavras do estilo {{style}} após cada prompt, e nada mais. Para reescrever um prompt, use a varinha ao lado do prompt.",
     "prose": "Adiciona uma frase pedindo o visual {{style}} após cada prompt, e nada mais. Para reescrever um prompt, use a varinha ao lado do prompt.",
     "proseRealistic": "Realistic não adiciona nada neste modelo: cada prompt é enviado como escrito. Para reescrever um, use a varinha ao lado do prompt."
+  },
+  "keyframeLoras": {
+    "title": "LoRAs de imagem para keyframes",
+    "hint": "LoRAs de imagem que você adicionou em Gerenciar Modelos de Imagem, para os stills de {{families}}. Eles carregam junto com quaisquer LoRAs de Cast. A caixa após um LoRA define sua força; deixe-a vazia para usar a própria do LoRA.",
+    "none": "Nenhum LoRA de imagem está instalado para os stills de {{families}}. Adicione um de um link do Hugging Face em Gerenciar Modelos de Imagem.",
+    "unknown": "Escolha um modelo de keyframe para ver os LoRAs de imagem que se ajustam a ele.",
+    "triggerWords": "Adicionado à frente de cada prompt de keyframe: {{words}}",
+    "shotInherit": "LoRAs de imagem: como o vídeo",
+    "shotOwn_one": "LoRAs de imagem: {{count}} próprios",
+    "shotOwn_other": "LoRAs de imagem: {{count}} próprios",
+    "shotOwn_zero": "LoRAs de imagem: nenhum neste",
+    "shotHint": "Ative um LoRA para dar a este still sua própria lista em vez da do vídeo. Com sua própria lista e nada ativado, ele é desenhado sem LoRA de imagem.",
+    "shotReset": "Usar os LoRAs de imagem do vídeo",
+    "stale": "Desenhado com outros LoRAs de imagem. Regenerar este shot para redesenhá-lo."
   }
 }

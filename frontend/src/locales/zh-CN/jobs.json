@@ -291,7 +291,16 @@
     "adjust": "编辑并重新运行",
     "openPage": "打开其页面",
     "loadFailed": "无法读取设置：{{error}}",
-    "none": "此任务未保留任何设置。"
+    "none": "此任务未保留任何设置。",
+    "adjustOnPage": "打开已填写的页面",
+    "runAgain": "重新运行",
+    "noneForKind": "此类型的任务不会保留启动时的设置。",
+    "exactRequest": "精确请求",
+    "exactRequestHelp": "保存此任务时发送的所有内容。密码和密钥将被隐藏，非常长的文本（如粘贴的图片）将被排除。",
+    "exactRequestFailed": "无法读取请求：{{error}}",
+    "copy": "复制",
+    "copied": "已复制",
+    "copyUnavailable": "此处无法复制；请选择文本。"
   },
   "row": {
     "stop": "停止",

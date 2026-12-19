@@ -45,9 +45,9 @@
   "detail": {
     "hovered": "Najechanie",
     "selected": "Wybrane",
+    "importers_one": "{{count}} importer",
     "importers_few": "{{count}} importerów",
     "importers_many": "{{count}} importerów",
-    "importers_one": "{{count}} importer",
     "findings": "Wyniki ({{count}})",
     "moreFindings": "… i jeszcze {{count}}",
     "escToClear": "Naciśnij <code>Esc</code>, aby wyczyścić",

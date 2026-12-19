@@ -10,7 +10,11 @@
       "cannotUndo": "Dies kann nicht rückgängig gemacht werden.",
       "cancel": "Abbrechen"
     },
-    "chipSettings": "Einstellungen für {{label}}"
+    "chipSettings": "Einstellungen für {{label}}",
+    "enable": "Aktivieren",
+    "disable": "Deaktivieren",
+    "pause": "Pause",
+    "resume": "Fortsetzen"
   },
   "interconnector": {
     "confirmApply": "Alle Interconnector-Updates anwenden? Bestehende Dateien werden automatisch gesichert.",
@@ -238,7 +242,7 @@
     "indexHelp": "Indexierte Dokumente und aktive Indexprofile. Klicken öffnet die Indexeinstellungen.",
     "indexValue": "{{rows}} Vektoren · {{size}}",
     "empty": "leer",
-    "profilesActive": "{{active}} von {{total}} Profilen aktiv",
+    "profilesActive": "{{active}} von {{total}} Profilen in Verwendung",
     "paused": "pausiert",
     "imageGeneration": "Bildgenerierung",
     "imageGenerationHelp": "Ob gerade Bilder erstellt werden können. Falls nicht, steht der Grund darunter.",
@@ -429,7 +433,8 @@
     "nightly": "Nächtlicher Autostart",
     "nightlyTooltip": "Führt im Nachtzeitfenster einen Forschungsdurchlauf aus, wenn der Rechner nicht beschäftigt ist.",
     "autoresearchLink": "Autoresearch",
-    "retrievalHealth": "Suchzustand"
+    "retrievalHealth": "Suchzustand",
+    "running": "Indexierung an"
   },
   "agentsPanel": {
     "title": "Agenten",

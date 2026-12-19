@@ -192,6 +192,8 @@
     "browser": {
       "signedIn": "Sesión iniciada",
       "signedOut": "Sesión no iniciada",
+      "refused": "Inicio de sesión denegado",
+      "refusedHint": "{{label}} rechazó el inicio de sesión que mantiene el navegador del agente, por lo que la Difusión no puede leer ni publicar allí. Inicia sesión de nuevo para darle al navegador del agente uno nuevo.",
       "unknown": "Estado de inicio de sesión ilegible",
       "description": "Publicaciones a través del navegador del agente",
       "how": "Los borradores de {{label}} aprobados en la página de Difusión se publican a través del navegador del agente, que puedes ver en la Pantalla del agente. Conectar {{label}} significa iniciar sesión en ese navegador: Iniciar sesión abre la propia página de inicio de sesión de {{label}} en la Pantalla del agente, y allí inicias sesión con la cuenta desde la que deben publicarse los borradores.",

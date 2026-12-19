@@ -11,7 +11,8 @@
     "productionsTab": "作品",
     "castLibraryTab": "演员库",
     "newProduction": "新建作品",
-    "productionCard": "生产"
+    "productionCard": "生产",
+    "reviseFailed": "无法重新打开制作内容。"
   },
   "list": {
     "failedAt": "失败：{{stage}}",
@@ -36,7 +37,10 @@
     "filmAria": "{{name}}，已完成影片",
     "pipeline": "流水线进度",
     "script": "剧本",
-    "waitingForGpu": "正在等待显卡：{{reason}}。显卡空闲后，此阶段会自动开始。"
+    "waitingForGpu": "正在等待显卡：{{reason}}。显卡空闲后，此阶段会自动开始。",
+    "revise": "重新打开",
+    "revising": "正在重新打开…",
+    "reviseTooltip": "在分镜中重新打开。再次批准仅渲染更改过的镜头；其他片段将保留。"
   },
   "create": {
     "required": "名称和剧本内容必填。",
@@ -207,7 +211,19 @@
     "deleteText": "此操作将从该角色中移除图像，并从磁盘中删除文件。此操作无法撤销。",
     "cancel": "取消",
     "deleting": "正在删除……",
-    "delete": "删除"
+    "delete": "删除",
+    "uploading": "正在上传照片… {{percent}}%",
+    "coverSet": "设为封面",
+    "coverOn": "这是封面。点击返回第一张照片。"
+  },
+  "refProcessing": {
+    "queued_other": "等待读取 {{count}} 张照片",
+    "reading": "正在读取照片 {{done}} / {{total}}",
+    "identity": "正在从照片中学习风格…",
+    "failed": "无法读取照片：{{reason}}",
+    "someFailed_other": "无法读取 {{count}} 张照片：{{reason}}",
+    "identityFailed": "无法从照片中学习风格：{{reason}}",
+    "unknownReason": "未提供原因"
   },
   "schedule": {
     "startName": "Film Crew：{{name}}",
@@ -242,7 +258,11 @@
     "basisNoCard": "基于每个片段 {{perClip}} 的耗时，该数据是以 {{width}} × {{height}}、{{frames}} 帧、{{steps}} 步对此模型实测得出。配音台词、配乐和最终剪辑会在片段完成后进行。",
     "loading": "正在确定渲染内容…",
     "problem": "无法为渲染选择视频模型：{{reason}}",
-    "loadFailed": "无法加载渲染设置。渲染将使用该作品自身的设置。"
+    "loadFailed": "无法加载渲染设置。渲染将使用该作品自身的设置。",
+    "kept": "已保留",
+    "keptValue": "从上次渲染中保留了 {{kept}} / {{clips}} 个片段；其余片段现在开始渲染",
+    "talking": "口型同步",
+    "talkingValue": "{{count}} 个在 {{model}} 上说话的镜头"
   },
   "templates": {
     "startFrom": "从此处开始",
@@ -271,5 +291,14 @@
       },
       "script": "{{title}} 的预告片\n\n场景 1. 冷开场。{{world}}，黎明前。\n氛围：低沉的嗡鸣，几近静默\n镜头 1（4 秒）：全景且静止。{{world}} 中空无一人。有一件小东西位置不对。\n镜头 2（3 秒）：从背后看到 {{hero}}，正转向镜头。\n\n场景 2. 标题卡片。黑屏。\n氛围：静默，随后是一声深沉的鼓点\n镜头 1（2 秒）：黑屏上显示简单的白色大写字母：“{{tagline}}”。\n\n场景 3. 崛起。{{world}}，白昼。\n氛围：稳定的脉冲伴随弦乐层层递进，每小节都更响亮\n镜头 1（3 秒）：{{hero}} 走向开阔地。中景，镜头跟随。\n镜头 2（3 秒）：{{threat}}，在远方，在全景画面中显得很小。\n镜头 3（2 秒）：特写 {{hero}} 的双手，正在做准备。\n镜头 4（2 秒）：{{threat}}，现在更近了，占据了半个画面。\n镜头 5（2 秒）：{{hero}} 冲刺奔跑。低角度，快速。\n\n场景 4. 节奏爆发。{{world}}，陷入混乱。\n氛围：音乐中断一拍，随后是双倍速度的全鼓点和铜管乐\n镜头 1（1 秒）：撞击。尘土与强光。\n镜头 2（1 秒）：{{hero}} 在跳跃中。\n镜头 3（1 秒）：{{threat}} 转向镜头。\n镜头 4（2 秒）：{{hero}} 与 {{threat}} 对峙，极特写。\n\n场景 5. 标题揭晓。黑屏。\n氛围：一个长音，持续回响\n镜头 1（4 秒）：标题“{{title}}”以巨大的金属字母呈现，缓慢向镜头移动。\n\n场景 6. 发行卡片。黑屏。\n氛围：静默，伴随开场嗡鸣的微弱回声\n镜头 1（3 秒）：显示“{{release}}”的小白字。"
     }
+  },
+  "render": {
+    "title": "片段渲染设置",
+    "lipSync": "口型同步",
+    "lipSyncHint": "角色在镜头前说话的镜头将使用 {{model}} 渲染：嘴唇随语音线同步移动。所有其他镜头按原样渲染。",
+    "lipSyncInstall": "安装 ({{size}} GB, {{license}})",
+    "lipSyncScene": "{{model}} 自己说这些台词，因此唇形同步没有额外效果。",
+    "lipSyncShape": "唇形同步仅渲染 {{shapes}}；此作品有其他的帧形状。",
+    "saveFailed": "无法保存渲染设置。"
   }
 }

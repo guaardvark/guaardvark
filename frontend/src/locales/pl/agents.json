@@ -1,6 +1,14 @@
 {
   "memoryPage": {
-    "title": "Pamięć agenta"
+    "title": "Pamięć agenta",
+    "aboutTitle": "O Tobie",
+    "aboutHelp": "To, co tutaj napiszesz, będzie uwzględniane w każdym Czacie, gdy karty są włączone, dzięki czemu asystent będzie wiedział, z kim rozmawia. Do {{max}} znaków.",
+    "aboutPlaceholder": "Twoje imię, nad czym Pracujesz, jak lubisz otrzymywać odpowiedzi",
+    "cardsSwitch": "Karty i wyszukiwanie w Czacie",
+    "cardsHelp": "Każdy Czat rozpoczyna się od tej karty, projektu, w którym się znajduje, oraz krótkiego indeksu ostatnich czatów i stworzonych przez Ciebie rzeczy. Asystent może przeszukiwać wcześniejsze czaty, wyniki, pamięci i reguły. Domyślnie wyłączone.",
+    "save": "Zapisz",
+    "saved": "Zapisano",
+    "saveFailed": "Nie udało się zapisać"
   },
   "groups": {
     "create": "Utwórz",
@@ -82,14 +90,14 @@
   },
   "tile": {
     "off": "Wyłączony",
+    "toolsMissing_one": "1 brakujące narzędzie",
     "toolsMissing_few": "Brakuje {{count}} narzędzi",
     "toolsMissing_many": "{{count}} brakujących narzędzi",
-    "toolsMissing_one": "1 brakujące narzędzie",
     "ready": "Gotowy",
     "handsSteps": "Kroki przekazane do innych agentów",
+    "toolCount_one": "{{count}} narzędzie",
     "toolCount_few": "{{count}} narzędzia",
     "toolCount_many": "{{count}} narzędzi",
-    "toolCount_one": "{{count}} narzędzie",
     "missingCount": "{{count}} brakujących",
     "maxSteps": "maks. {{max}}",
     "edited": "edycja"
@@ -158,9 +166,9 @@
     "forwardingOff": "Prześlij klawiaturę do Ekranu agenta"
   },
   "lesson": {
+    "heading_one": "Lekcja — {{count}} perełka",
     "heading_few": "Lekcja — {{count}} perełek",
     "heading_many": "Lekcja — {{count}} perełek",
-    "heading_one": "Lekcja — {{count}} perełka",
     "hide": "Ukryj (lekcja trwa nadal — użyj „Zakończ lekcję” w nagłówku czatu, aby ją przerwać)",
     "waiting": "Oczekiwanie na pierwszą perełkę. Polub każdą poprawną odpowiedź.",
     "noTaskText": "(brak tekstu zadania)",
@@ -176,7 +184,6 @@
     "untitled": "Bez tytułu",
     "attempts": "{{count}} prób",
     "attempts_one": "{{count}} próba",
-    "attempts_few": "{{count}} próby",
     "deleteDemo": "Usuń demonstrację",
     "saveDemo": "Zapisz i edytuj na stronie Trening",
     "attemptDemo": "Agent podejmuje tę demonstrację",
@@ -214,15 +221,15 @@
     "doItYourself": "Jeśli agent chybił, wykonaj ten krok samodzielnie na jego ekranie, a potem naciśnij Zadziałało. Lekcja nadal się liczy; ten przebieg nie liczy się jednak do samodzielnej pracy agenta.",
     "nextStep": "Zadziałało uruchamia też następny krok: {{step}}",
     "screenDiffers": "Ekran nie wygląda tak, jak w chwili nagrania tego kroku.",
+    "signedCount_one": "{{count}} krok zatwierdzony",
     "signedCount_few": "{{count}} kroki zatwierdzone",
     "signedCount_many": "{{count}} kroków zatwierdzonych",
-    "signedCount_one": "{{count}} krok zatwierdzony",
     "lessonChip": "Lekcja",
     "hasLesson": "Zapisano jako lekcję „{{title}}”",
     "lessonSaving": "Wszystkie kroki zatwierdzone. Zapisywanie lekcji…",
+    "lessonSaved_one": "Zapisano jako lekcję „{{title}}” ({{count}} krok). Możesz ją edytować w Ustawieniach, w sekcji Pamięć agenta.",
     "lessonSaved_few": "Zapisano jako lekcję „{{title}}” ({{count}} kroki). Możesz ją edytować w Ustawieniach, w sekcji Pamięć agenta.",
     "lessonSaved_many": "Zapisano jako lekcję „{{title}}” ({{count}} kroków). Możesz ją edytować w Ustawieniach, w sekcji Pamięć agenta.",
-    "lessonSaved_one": "Zapisano jako lekcję „{{title}}” ({{count}} krok). Możesz ją edytować w Ustawieniach, w sekcji Pamięć agenta.",
     "lessonKept": "Lekcja „{{title}}” jest już zapisana dla tej demonstracji.",
     "lessonFailed": "Wszystkie kroki zostały zatwierdzone, ale lekcji nie zapisano. Przyczyna jest w logu backendu."
   },
@@ -239,9 +246,9 @@
     "stepStatus": "Status: {{status}}",
     "viewResult": "Pokaż wynik",
     "stepError": "Błąd: {{error}}",
+    "heading_one": "Plan orkiestracji — {{count}} krok",
     "heading_few": "Plan orkiestracji — {{count}} kroków",
     "heading_many": "Plan orkiestracji — {{count}} kroków",
-    "heading_one": "Plan orkiestracji — {{count}} krok",
     "executing": "Wykonuję...",
     "execute": "Wykonaj plan"
   },

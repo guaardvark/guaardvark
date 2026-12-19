@@ -29,7 +29,7 @@
     "smokeVlm": "identité via le modèle de vision après entraînement LoRA",
     "smokeNone": "pas de score d'identité après entraînement LoRA",
     "clipsEmbed": "clips retenus pour examen quand la frame centrale correspond à la keyframe sous {{floor}}",
-    "clipsColour": "clips comparés à leur keyframe par couleur uniquement",
+    "clipsColour": "clips comparés avec leur image clé par couleur uniquement",
     "checks": "{{smoke}}; {{clips}}.",
     "actionFailedInstall": "Impossible de démarrer l'installation : {{error}}",
     "actionFailedRemove": "Impossible de supprimer : {{error}}",
@@ -48,7 +48,7 @@
     "now": "Maintenant : {{checks}}",
     "installFailed": "Échec de l'installation : {{error}}",
     "removeTitle": "Supprimer {{name}} ?",
-    "removeDescription": "Le contrôle d'identité revient à ce qu'il était avant l'encodeur : pas de score d'identité après l'entraînement LoRA, et les clips sont comparés à leur image clé par couleur. Les scores déjà stockés restent inchangés.",
+    "removeDescription": "La vérification d'identité revient à ce qu'elle était avant l'encodeur : aucun score d'identité après l'Entraînement LoRA, et les clips sont comparés avec leur image clé par couleur. Les scores déjà stockés restent inchangés.",
     "deletes": "Supprime",
     "size": "Taille"
   },

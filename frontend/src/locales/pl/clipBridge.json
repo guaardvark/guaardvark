@@ -25,6 +25,8 @@
   "estimate": "Około {{time}} na tej karcie.",
   "estimateScaled": "Około {{time}} na tej karcie, przeskalowane z innego rozmiaru.",
   "shapeNote": "Przejście przyjmuje kształt klipu A ({{ratio}}); klip B jest przycinany, aby pasował.",
+  "evenTone": "Wyrównaj jasność i kolor",
+  "evenToneHelp": "Przejście może być nieco jaśniejsze lub bardziej nasycone niż Twoje klipy, co objawia się jako błysk w miejscu ich styku. Ta funkcja wygładza to przejście na połączonym wideo.",
   "make": "Stwórz przejście",
   "makeAnother": "Stwórz kolejne",
   "stop": "Stop",
@@ -40,6 +42,7 @@
     "gpu_wait": "Oczekiwanie na GPU",
     "sampling": "Model wideo wykonuje próbkowanie",
     "joining": "Łączenie wideo",
+    "tone": "Wyrównywanie jasności i koloru",
     "measuring": "Mierzenie połączeń"
   },
   "stopped": "Zatrzymano. Nic nie zostało zapisane.",

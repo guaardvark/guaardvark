@@ -131,9 +131,11 @@
       "space": "Espacio",
       "enter": "Enter",
       "esc": "Esc",
-      "delete": "Eliminar"
+      "delete": "Eliminar",
+      "alt": "Alt"
     },
     "showShortcuts": "Mostrar esta referencia de atajos de teclado",
+    "globalSearch": "Buscar páginas, ajustes, archivos, multimedia y memorias",
     "toggleFloatingChat": "Alternar el panel de chat flotante",
     "voiceMic": "Voz: pulsa para iniciar o detener el micro, mantén para hablar",
     "sendMessage": "Enviar mensaje",
@@ -152,7 +154,8 @@
     "undo": "Deshacer el último cambio en la línea de tiempo",
     "removeOverlay": "Eliminar la superposición de texto seleccionada",
     "title": "Atajos de teclado",
-    "close": "Cerrar atajos"
+    "close": "Cerrar atajos",
+    "switchLayout": "Cambiar el diseño de tarjetas de la página, en el orden del menú Layout"
   },
   "loading": {
     "remaining": "Quedan ~{{seconds}}s",

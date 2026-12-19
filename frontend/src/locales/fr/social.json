@@ -192,6 +192,8 @@
     "browser": {
       "signedIn": "Connecté",
       "signedOut": "Non connecté",
+      "refused": "Connexion refusée",
+      "refusedHint": "{{label}} a refusé la connexion du navigateur de l'agent, la prospection ne peut donc pas y lire ou y publier. Connectez-vous à nouveau pour donner une nouvelle connexion au navigateur de l'agent.",
       "unknown": "État de connexion illisible",
       "description": "Publications via le navigateur de l'agent",
       "how": "Les brouillons de {{label}} approuvés sur la page de Prospection sont publiés via le navigateur de l'agent, que vous pouvez surveiller sur l'Écran Agent. Connecter {{label}} signifie connecter ce navigateur : Connexion ouvre la page de connexion propre à {{label}} sur l'Écran Agent, et vous vous y connectez avec le compte depuis lequel les brouillons doivent être publiés.",

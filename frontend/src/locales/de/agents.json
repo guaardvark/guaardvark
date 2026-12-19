@@ -1,6 +1,14 @@
 {
   "memoryPage": {
-    "title": "Agentengedächtnis"
+    "title": "Agentengedächtnis",
+    "aboutTitle": "Über dich",
+    "aboutHelp": "Alles, was du hier schreibst, wird in jeden Chat einbezogen, solange die Karten aktiviert sind, damit der Assistent weiß, mit wem er spricht. Bis zu {{max}} Zeichen.",
+    "aboutPlaceholder": "Dein Name, woran du arbeitest, wie du Antworten bevorzugst",
+    "cardsSwitch": "Karten und Suche im Chat",
+    "cardsHelp": "Jeder Chat beginnt mit dieser Karte, dem Projekt, in dem er sich befindet, und einem kurzen Index der letzten Chats und deiner Erstellungergebnisse. Der Assistent kann frühere Chats, Ausgaben, Erinnerungen und Regeln abrufen. Standardmäßig ausgeschaltet.",
+    "save": "Speichern",
+    "saved": "Gespeichert",
+    "saveFailed": "Speichern fehlgeschlagen"
   },
   "groups": {
     "create": "Erstellen",

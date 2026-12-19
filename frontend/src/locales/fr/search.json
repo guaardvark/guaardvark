@@ -1,0 +1,47 @@
+{
+  "dialogLabel": "Rechercher",
+  "fieldLabel": "Rechercher des pages, paramètres, fichiers, médias et mémoires",
+  "placeholder": "Rechercher des pages, paramètres, fichiers, médias et mémoires",
+  "resultsLabel": "Résultats de recherche",
+  "hint": "Tapez une page, un paramètre, un nom de fichier ou quelque chose que vous avez demandé à l'agent de retenir. Utilisez les flèches et Entrée pour ouvrir un résultat.",
+  "noResults": "Rien trouvé.",
+  "searchingGroup": {
+    "files": "Recherche des fichiers…",
+    "media": "Recherche des médias…",
+    "memories": "Recherche des mémoires…"
+  },
+  "topLevel": "Niveau supérieur",
+  "settingsSublabel": "Paramètres",
+  "memorySublabel": "Mémoire Agent",
+  "groups": {
+    "pages": "Pages",
+    "settings": "Paramètres",
+    "files": "Fichiers",
+    "media": "Médias",
+    "memories": "Mémoires"
+  },
+  "unavailable": {
+    "files": "Fichiers indisponibles",
+    "media": "Médias indisponibles",
+    "memories": "Mémoires indisponibles"
+  },
+  "settings": {
+    "general": "Général",
+    "models": "Modèles",
+    "chat": "Chat",
+    "generation": "Génération d'images et de vidéos",
+    "knowledge": "Connaissances et indexation",
+    "agents": "Agents",
+    "sync": "Synchronisation avec d'autres machines",
+    "data": "Sauvegardes et exports",
+    "danger": "Zone de danger",
+    "developer": "Développeur",
+    "about": "À propos",
+    "apiKey": "Clé API et accès",
+    "remoteAccess": "Accès à distance",
+    "updates": "Mises à jour",
+    "networkAccess": "Accès réseau",
+    "voice": "Voix et écoute",
+    "voiceStatus": "Voix sur cette machine"
+  }
+}

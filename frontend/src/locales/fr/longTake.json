@@ -1,6 +1,63 @@
 {
   "title": "Long Take",
   "subtitle": "Un plan continu, rendu en un seul passage entre les images clés épinglées",
+  "tools": {
+    "fork": "Copier ou continuer",
+    "rangeHint": "Copier une plage d'images prêtes dans un nouveau plan d'au moins quatre secondes. Le nouveau rendu peut différer car il possède moins de contexte. Rien n'est rendu tant que vous ne le demandez pas.",
+    "from": "Image clé de début",
+    "to": "Image clé de fin",
+    "range": "Copier la plage",
+    "continueHint": "Commencer un autre plan à partir de la dernière image rendue. Relisez le brief avant de planifier. La vitesse de la caméra peut changer à la jonction.",
+    "continue": "Créer un brouillon de suite",
+    "next": "Que se passe-t-il ensuite ?",
+    "duration": "Durée",
+    "preview": "Aperçu caméra",
+    "review": "Révision et historique",
+    "extended": "Mesurer le détail et le mouvement sur le prochain rendu",
+    "undo": "Annuler",
+    "redo": "Rétablir",
+    "close": "Fermer",
+    "approximate": "Un guide de cadrage créé à partir d'images fixes. Faites glisser chaque curseur pour modifier la longueur de l'étirement. Les directions de caméra guident les images clés générées. Mettez à jour le texte Motion pour correspondre. L'amortissement utilise une image intermédiaire et reste approximatif.",
+    "anchor": "Cliquez ou faites glisser la cible, ou ajustez X et Y. Enregistrer une nouvelle cible marque les images imbriquées pour régénération.",
+    "pause": "Pause",
+    "play": "Lecture",
+    "seek": "Temps d'aperçu",
+    "incomplete": "Créez les images manquantes ou obsolètes pour lire l'aperçu.",
+    "length": "Étirer la durée de {{number}}",
+    "easing": "Amortissement",
+    "linear": "Linéaire",
+    "in": "Entrée progressive",
+    "out": "Sortie progressive",
+    "preset": "Nom du préréglage",
+    "keep": "Enregistrer le préréglage localement",
+    "apply": "Appliquer les changements de caméra",
+    "lighting": "Vérifier le changement d'éclairage à l'image clé {{number}}.",
+    "composition": "Vérifier le changement de composition à l'image clé {{number}}.",
+    "unavailable": "Impossible de vérifier toutes les images clés.",
+    "storage": "Le navigateur n'a pas pu enregistrer ce préréglage.",
+    "stopLoop": "Terminer la boucle de révision",
+    "raw": "Comparer le brut",
+    "single": "Vue unique",
+    "flags": "Sélectionner une mesure pour boucler les deux secondes environnantes. Certains changements peuvent être intentionnels.",
+    "none": "Aucun changement marqué dans les mesures disponibles.",
+    "detail": "Changement de netteté",
+    "speed": "Changement de vitesse",
+    "direction": "Changement de direction",
+    "residual": "Mouvement inexpliqué",
+    "ghost": "Double image possible",
+    "jump": "Changement brusque",
+    "planned": "Virage prévu",
+    "seed": "Graine {{seed}}",
+    "compare": "Comparer",
+    "restore": "Restaurer la prise",
+    "delete": "Supprimer la version",
+    "confirm": "Supprimer définitivement les Fichiers vidéo",
+    "editor": "Copier la vidéo vers le bac de l'éditeur",
+    "audio": "Brouillon des effets sonores",
+    "useDraft": "Utiliser la description de scène de {{title}} ({{duration}} s)",
+    "crew": "Brouillon du script Film Crew",
+    "importFailed": "Impossible de copier le rendu dans la Bibliothèque de Médias locale."
+  },
   "cards": {
     "take": "Prise",
     "player": "Prise terminée",
@@ -153,7 +210,7 @@
     "insertNote": "La prise dure désormais {{seconds}} s.",
     "save": "Enregistrer",
     "insert": "Insérer",
-    "deleteWithFile": "Supprimer l'image clé {{number}} ? Son fichier image est supprimé du disque et la prise dure désormais {{seconds}} s.",
+    "deleteWithFile": "Supprimer l'image clé {{number}} ? Une copie est conservée pour l'annulation et la prise dure {{seconds}} s.",
     "deleteNoFile": "Supprimer l'image clé {{number}} ? La prise dure désormais {{seconds}} s.",
     "deleteConfirm": "Supprimer l'image clé",
     "changeTitle": "Ce qui change de l'image clé {{previous}} à l'image clé {{number}}",
@@ -172,7 +229,7 @@
     "scaled": "Environ {{time}} sur une carte de {{vram}} GB, calculé à partir des prises rendues. Cette durée n'a pas été rendue à cette taille.",
     "standard": "Environ {{time}} sur une carte de {{vram}} GB. Aucune prise n'a été rendue en Standard ; le chiffre est calculé à partir de clips individuels.",
     "rendered": "{{seconds}} s est la prise la plus longue qui a été rendue",
-    "renderReplaces": "Le rendu remplace la prise entière."
+    "renderReplaces": "Chaque rendu terminé est sauvegardé dans l'historique."
   },
   "zoom": {
     "label": "Plus proche par clé (×)",
@@ -203,6 +260,47 @@
     "quickHelp": "{{width}}×{{height}} : le coup d'œil le plus rapide sur le mouvement. Une prise peut être passée à une taille plus grande et ré-interprétée à partir des mêmes images clés.",
     "draftHelp": "{{width}}×{{height}} : un aperçu rapide du mouvement. Une prise peut être passée à une taille plus grande et ré-interprétée à partir des mêmes images clés.",
     "fullHelp": "{{width}}×{{height}} : la taille finale."
+  },
+  "joins": {
+    "title": "Jointures (expérimental)",
+    "titleChanged_one": "Jointures (expérimental) : {{count}} paramètre modifié",
+    "titleChanged_other": "Jointures (expérimental) : {{count}} paramètres modifiés",
+    "intro": "Paramètres pour les points où la prise passe par une image clé. Une nouvelle prise utilise une force d'image clé de 0,7, ce qui a donné les jointures les plus fluides dans les rendus de test tout en restant sur les images clés ; les autres sont désactivées. Réglez la force à 1 pour des images clés exactes. Vider un champ le remet par défaut. En modifier un renvoie la prise au rendu.",
+    "fields": {
+      "pin_strength": {
+        "label": "Force de l'image clé",
+        "help": "Précision avec laquelle la prise passe par les images clés entre la première et la dernière. 1 est exact. De {{min}} à {{max}}."
+      },
+      "pin_strength_low": {
+        "label": "Force de l'image clé, passage de détails",
+        "help": "Idem pour le passage qui dessine les détails. Vide suit la force à côté ; 0 laisse le détail sur ces images clés au modèle vidéo."
+      },
+      "pin_soften": {
+        "label": "Adoucir les images clés (pixels)",
+        "help": "Floute chaque image clé avant qu'elle ne soit fixée, vers la netteté des images rendues. 0 est désactivé ; jusqu'à {{max}}."
+      },
+      "pin_grain": {
+        "label": "Grain de l'image clé",
+        "help": "Ajoute du bruit à chaque image clé avant qu'elle ne soit fixée. 0 est désactivé ; jusqu'à {{max}}."
+      },
+      "detail_sigma": {
+        "label": "Lisser les détails (images)",
+        "help": "Après le rendu, maintient la netteté de chaque image sur ce nombre d'images. 0 pour désactiver ; jusqu'à {{max}}."
+      }
+    }
+  },
+  "follow": {
+    "subject": "Personnage à suivre",
+    "hint": "Décrivez les détails persistants comme les vêtements et les marques. Modifier cette description marque les images éditées pour régénération.",
+    "apply": "Mettre à jour la description du personnage",
+    "kind": "Ce qui change",
+    "place": "Lieu",
+    "pose": "Pose",
+    "expression": "Expression",
+    "object": "Objet",
+    "other": "Autre",
+    "edit": "Modifier le changement pour l'image clé {{number}}",
+    "pending": "Le planificateur écrira ce changement avant de créer l'image."
   },
   "chain": {
     "label": "Images clés",

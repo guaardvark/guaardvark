@@ -131,9 +131,11 @@
       "space": "Space",
       "enter": "Enter",
       "esc": "Esc",
-      "delete": "Elimina"
+      "delete": "Elimina",
+      "alt": "Alt"
     },
     "showShortcuts": "Mostra questo riferimento delle scorciatoie da tastiera",
+    "globalSearch": "Cerca pagine, impostazioni, file, media e memorie",
     "toggleFloatingChat": "Attiva/disattiva il pannello della Chat flottante",
     "voiceMic": "Voce: tocca per avviare o interrompere il microfono, tieni premuto per parlare",
     "sendMessage": "Invia messaggio",
@@ -152,7 +154,8 @@
     "undo": "Annulla l'ultima modifica della timeline",
     "removeOverlay": "Rimuovi la sovrapposizione di testo selezionata",
     "title": "Scorciatoie da tastiera",
-    "close": "Chiudi le scorciatoie"
+    "close": "Chiudi le scorciatoie",
+    "switchLayout": "Cambia il layout delle schede, nell'ordine del menu Layout"
   },
   "loading": {
     "remaining": "Rimangono ~{{seconds}}s",

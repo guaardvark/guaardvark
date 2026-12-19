@@ -131,9 +131,11 @@
       "space": "Space",
       "enter": "Enter",
       "esc": "Esc",
-      "delete": "Verwijderen"
+      "delete": "Verwijderen",
+      "alt": "Alt"
     },
     "showShortcuts": "Toon deze referentie voor toetsencombinaties",
+    "globalSearch": "Zoek op pagina's, instellingen, bestanden, media en herinneringen",
     "toggleFloatingChat": "Schakel het paneel voor de Zwevende chat in of uit",
     "voiceMic": "Stem: tik om de microfoon te starten of te stoppen, houd vast om te praten",
     "sendMessage": "Bericht verzenden",
@@ -152,7 +154,8 @@
     "undo": "Laatste wijziging in de tijdlijn ongedaan maken",
     "removeOverlay": "Geselecteerde tekstoverlay verwijderen",
     "title": "Sneltoetsen",
-    "close": "Sneltoetsen Sluiten"
+    "close": "Sneltoetsen Sluiten",
+    "switchLayout": "Wissel de kaartindeling van de pagina, in de volgorde van het Layout-menu"
   },
   "loading": {
     "remaining": "~{{seconds}}s over",

@@ -17,7 +17,7 @@
     "reframes": {
       "blur": "Arrière-plan flou",
       "blurHint": "L'image entière, sur une copie floue d'elle-même. Rien n'est coupé.",
-      "crop": "Recadrage central",
+      "crop": "Recadrage centré",
       "cropHint": "Remplit l'image depuis le centre. Les côtés sont coupés."
     },
     "sameShape": "Cette vidéo a déjà cette forme, elle est donc uniquement redimensionnée.",

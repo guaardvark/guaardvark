@@ -45,9 +45,9 @@
   "detail": {
     "hovered": "Наведенный",
     "selected": "Выбранный",
+    "importers_one": "{{count}} импортер",
     "importers_few": "{{count}} импортера",
     "importers_many": "{{count}} импортера",
-    "importers_one": "{{count}} импортер",
     "findings": "Результаты ({{count}})",
     "moreFindings": "… и еще {{count}}",
     "escToClear": "Нажмите <code>Esc</code>, чтобы очистить",

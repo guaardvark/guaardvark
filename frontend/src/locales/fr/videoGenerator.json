@@ -223,7 +223,8 @@
     "enhanceVerbatim": "Prompts verbatim activé dans Paramètres : le prompt est envoyé tel quel et cela ne fait rien.",
     "enhanceTooltip": "Ajoute des descripteurs de qualité et de mouvement. Les puces de mouvement et le style de prompt ne font rien si ceci est désactivé.",
     "previewEnhanced": "Prévisualiser amélioré",
-    "exactTextSkipped": "ignoré : Prompts textuels exacts"
+    "exactTextSkipped": "ignoré : Prompts textuels exacts",
+    "previewSent": "Aperçu du prompt envoyé"
   },
   "common": {
     "none": "Aucun"
@@ -336,5 +337,60 @@
     "inUse": "Cet enregistrement est l'audio à interpréter.",
     "use": "Utiliser cet enregistrement",
     "guideName": "Ligne prononcée ({{voice}})"
+  },
+  "loras": {
+    "title": "LoRAs et encodeur de texte",
+    "none": "Aucun LoRA n'est installé pour {{models}}. Ajoutez-en un via un lien Hugging Face dans Gérer les modèles vidéo.",
+    "appliesTo": "S'applique à {{models}}",
+    "shotInherit": "LoRAs : comme la vidéo",
+    "shotOwn_one": "LoRAs : {{count}} de ses propres",
+    "shotOwn_other": "LoRAs : {{count}} de ses propres",
+    "shotOwn_zero": "LoRAs : aucun sur celui-ci",
+    "shotHint": "Activez un LoRA pour donner à celui-ci sa propre liste à la place de celle de la vidéo. Avec sa propre liste et rien d'activé, il est rendu sans LoRA.",
+    "shotReset": "Utiliser les LoRAs de la vidéo",
+    "adaptersHint": "LoRAs ajoutés dans Gérer les modèles. Désactivés jusqu'à ce que vous en activiez un. La case après un LoRA définit sa force ; laissez-la vide pour la force propre au LoRA.",
+    "strengthHint": "Force de {{name}} : au-dessus de 0, jusqu'à {{max}}. Vide utilise la force propre au LoRA.",
+    "strengthLabel": "Force de {{name}}"
+  },
+  "longTake": {
+    "open": "Transformer en plan séquence",
+    "openHelp": "Transformez ce prompt en un mouvement de caméra continu allant jusqu'à une minute. Il est planifié et ouvert sur la page Long Take, où vous lancez le rendu.",
+    "title": "Transformer en plan séquence",
+    "intro": "Un plan séquence est un mouvement de caméra ininterrompu. Guaardvark planifie ses images clés à partir du brief et l'ouvre sur la page Long Take ; rien n'est rendu tant que vous ne le lancez pas là.",
+    "brief": "Ce qui se passe dans le plan",
+    "length": "Durée",
+    "seconds": "{{seconds}} s",
+    "carries": "S'applique à partir de cette page :",
+    "carriesLook": "Le texte Look & Feel",
+    "carriesStart": "S'ouvre sur votre image de départ {{name}}",
+    "carriesEnd": "Se termine sur votre image finale {{name}}",
+    "carriesShape": "Forme de l'image {{shape}}",
+    "shapeNotOffered": "Un long take n'est pas proposé pour {{shape}} (il est rendu en {{shapes}}), il utilise donc sa propre forme par défaut.",
+    "carriesCast": "Distribution : {{names}}",
+    "castLeftOut_one": "{{count}} membre de la distribution est exclu : aucun modèle de clé unique n'a de LoRA pour tous les personnages sélectionnés.",
+    "castLeftOut_other": "{{count}} membres de la distribution sont exclus : aucun modèle de clé unique n'a de LoRA pour tous les personnages sélectionnés.",
+    "carriesLoras_one": "{{count}} LoRA vidéo",
+    "carriesLoras_other": "{{count}} LoRAs vidéo",
+    "lorasLeftOut_one": "{{count}} LoRA vidéo est exclu : il ne correspond pas au modèle vidéo du long take.",
+    "lorasLeftOut_other": "{{count}} LoRAs vidéo sont exclus : ils ne correspondent pas au modèle vidéo du long take.",
+    "cancel": "Annuler",
+    "start": "Planifier le take"
+  },
+  "lipSync": {
+    "inSync": "Lèvres synchronisées",
+    "corrected": "Lèvres déplacées de {{offset}} s dans le mouvement",
+    "off": "Lèvres décalées de {{offset}} s",
+    "weak": "Les lèvres ne suivent pas la Voix",
+    "noFace": "Lèvres non jugées : pas de visage",
+    "late": "en retard",
+    "early": "en avance",
+    "numbers": "Correspondance avec la Voix {{r}} telle que rendue, {{best}} à son meilleur, {{offset}} s {{side}}. Bouche Ouverte dans {{open}}% des images. Rendus : {{tries}}.",
+    "pageHint": "Chaque image de départ parle ou chante le clip de Voix que vous choisissez ci-dessous. Il est rendu avec {{model}} à 832x480 et s'exécute aussi longtemps que la Voix ; le modèle, la taille et la durée choisis sur cette page ne sont pas utilisés.",
+    "needVoice": "Choisissez, enregistrez ou téléchargez le clip de Voix pour la synchronisation labiale.",
+    "check": "Vérifier la synchronisation labiale",
+    "checkHint": "Après le rendu de chaque clip chanté ou parlé, les lèvres sont mesurées par rapport à la Voix. Avec cette option activée, un clip qui commence trop tôt ou trop tard est déplacé dans l'étape lorsque ses images libres le permettent, et rendu à nouveau avec une autre graine (jusqu'à 3 rendus) lorsqu'il ne le permet pas. Désactivé, le score est seulement affiché.",
+    "notScored": "Lèvres non notées",
+    "rerender": "Rendre à nouveau pour la synchronisation labiale",
+    "rerenderTooltip": "Rendre à nouveau cette coupe avec une autre graine. Le timing de la bouche change avec la graine ; la vidéo est réassemblée une fois terminée."
   }
 }

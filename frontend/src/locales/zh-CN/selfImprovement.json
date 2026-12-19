@@ -49,7 +49,10 @@
     "pendingFixes": "待处理修复",
     "pendingFixesHelp": "自检建议的修复项，等待您审核或应用。在您批准并应用之前，任何更改都不会进入代码。",
     "waiting": "有 {{count}} 个正在等待",
-    "reviewFixes": "审核修复"
+    "reviewFixes": "审核修复",
+    "unlockedChip": "代码库已解锁",
+    "lock": "锁定",
+    "unlock": "解锁"
   },
   "runStatus": {
     "running": "运行中",

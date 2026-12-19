@@ -223,7 +223,8 @@
     "enhanceVerbatim": "Prompts literais está ativado em Configurações: o prompt é enviado como digitado e isso não faz nada.",
     "enhanceTooltip": "Adiciona descritores de qualidade e movimento. Chips de movimento e Estilo de Prompt não funcionam quando isso está desativado.",
     "previewEnhanced": "Prévia aprimorada",
-    "exactTextSkipped": "pulado: Prompts literais"
+    "exactTextSkipped": "pulado: Prompts literais",
+    "previewSent": "Visualizar o prompt como enviado"
   },
   "common": {
     "none": "Nenhum"
@@ -336,5 +337,60 @@
     "inUse": "Esta gravação é o áudio para a performance.",
     "use": "Usar esta gravação",
     "guideName": "Linha falada ({{voice}})"
+  },
+  "loras": {
+    "title": "LoRAs e codificador de texto",
+    "none": "Nenhum LoRA está instalado para {{models}}. Adicione um de um link do Hugging Face em Gerenciar Modelos de Vídeo.",
+    "appliesTo": "Aplica-se a {{models}}",
+    "shotInherit": "LoRAs: como o vídeo",
+    "shotOwn_one": "LoRAs: {{count}} próprio",
+    "shotOwn_other": "LoRAs: {{count}} próprios",
+    "shotOwn_zero": "LoRAs: nenhum neste",
+    "shotHint": "Ative um LoRA para dar a este uma lista própria em vez da do vídeo. Com sua própria lista e nada ativado, ele renderiza sem LoRA.",
+    "shotReset": "Usar os LoRAs do vídeo",
+    "adaptersHint": "LoRAs que você adicionou em Gerenciar modelos. Desativado até que você ative um. A caixa após um LoRA define sua força; deixe vazia para a força própria do LoRA.",
+    "strengthHint": "Força de {{name}}: acima de 0, até {{max}}. Vazio usa a força própria do LoRA.",
+    "strengthLabel": "Força de {{name}}"
+  },
+  "longTake": {
+    "open": "Transformar em um plano longo",
+    "openHelp": "Transforme este prompt em um movimento de câmera contínuo de até um minuto. Ele é planejado e aberto na página Long Take, onde você inicia a renderização.",
+    "title": "Transformar em um plano longo",
+    "intro": "Um plano longo é um movimento de câmera ininterrupto. O Guaardvark planeja seus keyframes a partir do resumo e o abre na página Long Take; nada é renderizado até que você o inicie lá.",
+    "brief": "O que acontece no plano",
+    "length": "Duração",
+    "seconds": "{{seconds}} s",
+    "carries": "Acompanha a partir desta página:",
+    "carriesLook": "O texto Look & Feel",
+    "carriesStart": "Abre na sua imagem inicial {{name}}",
+    "carriesEnd": "Termina no seu quadro final {{name}}",
+    "carriesShape": "Formato do quadro {{shape}}",
+    "shapeNotOffered": "Um long take não é oferecido em {{shape}} (ele renderiza {{shapes}}), então ele usa seu próprio formato padrão.",
+    "carriesCast": "Elenco: {{names}}",
+    "castLeftOut_one": "{{count}} membro do elenco foi deixado de fora: nenhum modelo de keyframe individual tem um LoRA para todos os selecionados.",
+    "castLeftOut_other": "{{count}} membros do elenco foram deixados de fora: nenhum modelo de keyframe individual tem um LoRA para todos os selecionados.",
+    "carriesLoras_one": "{{count}} LoRA de vídeo",
+    "carriesLoras_other": "{{count}} LoRAs de vídeo",
+    "lorasLeftOut_one": "{{count}} LoRA de vídeo foi deixado de fora: ele não se ajusta ao modelo de vídeo do long take.",
+    "lorasLeftOut_other": "{{count}} LoRAs de vídeo foram deixados de fora: eles não se ajustam ao modelo de vídeo do long take.",
+    "cancel": "Cancelar",
+    "start": "Planejar o take"
+  },
+  "lipSync": {
+    "inSync": "Lábios em sincronia",
+    "corrected": "Lábios movidos {{offset}} s no passo",
+    "off": "Lábios {{offset}} s fora de sincronia",
+    "weak": "Lábios não seguem a Voz",
+    "noFace": "Lábios não julgados: sem rosto",
+    "late": "atrasado",
+    "early": "adiantado",
+    "numbers": "Corresponde com a Voz {{r}} como renderizado, {{best}} no seu melhor, {{offset}} s {{side}}. Boca aberta em {{open}}% dos quadros. Renderizações: {{tries}}.",
+    "pageHint": "Cada imagem inicial fala ou canta o clipe de voz que você escolher abaixo. Ele é renderizado com {{model}} em 832x480 e roda pelo tempo da voz; o modelo, tamanho e duração escolhidos nesta página não são usados.",
+    "needVoice": "Escolha, fale ou envie o clipe de voz para o lip sync.",
+    "check": "Verificar lip sync",
+    "checkHint": "Após cada clipe de canto ou fala ser renderizado, os lábios são medidos em relação à voz. Com isso ativado, um clipe que roda cedo ou tarde é movido para o passo quando sua sobra de filmagem permitir, e renderizado novamente com outra semente (até 3 renderizações) quando não permitir. Desativado, apenas a pontuação é exibida.",
+    "notScored": "Lábios não pontuados",
+    "rerender": "Renderizar novamente para lip sync",
+    "rerenderTooltip": "Renderize este corte novamente com outra semente. O tempo da boca muda com a semente; o vídeo é montado novamente quando estiver pronto."
   }
 }

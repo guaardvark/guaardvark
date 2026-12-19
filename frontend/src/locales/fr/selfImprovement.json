@@ -50,7 +50,10 @@
     "pendingFixes": "Corrections en attente",
     "pendingFixesHelp": "Corrections proposées par l'auto-vérification, en attente de votre examen ou application. Rien n'atteint le code tant que vous n'avez pas approuvé et appliqué.",
     "waiting": "{{count}} en attente",
-    "reviewFixes": "Examiner les corrections"
+    "reviewFixes": "Examiner les corrections",
+    "unlockedChip": "Base de code déverrouillée",
+    "lock": "Verrouiller",
+    "unlock": "Déverrouiller"
   },
   "runStatus": {
     "running": "en cours",

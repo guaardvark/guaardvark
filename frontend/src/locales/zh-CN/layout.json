@@ -131,7 +131,18 @@
       "none": "未选择"
     },
     "fullScreen": "全屏",
-    "exitFullScreen": "退出全屏"
+    "exitFullScreen": "退出全屏",
+    "tabs": {
+      "addAsTab": "作为标签页添加到…",
+      "ownCard": "将 {{card}} 移动到独立卡片",
+      "separateAll": "将标签页拆分为卡片"
+    },
+    "saveLayout": "保存此布局…",
+    "saveLayoutTitle": "保存布局",
+    "layoutName": "名称",
+    "defaultLayoutName": "我的布局 {{n}}",
+    "saveLayoutButton": "保存",
+    "removeSavedLayout": "移除已保存的布局"
   },
   "power": {
     "button": "电源",
@@ -170,5 +181,11 @@
     "reset": "重置设置",
     "resetHint": "将此页面的设置恢复为默认值。在此之前，您在这里的选择会被记住。",
     "resetDone": "设置已恢复为默认值。"
+  },
+  "statusBar": {
+    "ready": "就绪",
+    "connecting": "正在连接到 Guaardvark…",
+    "model": "对话模型：{{model}}",
+    "modelTitle": "当前加载的对话模型"
   }
 }

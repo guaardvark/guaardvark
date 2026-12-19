@@ -33,6 +33,11 @@
     "editToUse": "(modifica e salva per usare come sceneggiatura)",
     "treatmentPlaceholder": "Incolla o modifica il trattamento/narrativa completo che il Direttore deve seguire per questo video...",
     "noTreatment": "(nessun trattamento — i prompt sono stati generati solo dallo stile)",
+    "continuity": "Continuità: chi e dove, fissato per tutto il video",
+    "continuitySubject": "Soggetto {{id}}:",
+    "continuityWearing": "indossa {{wardrobe}}",
+    "continuityPlace": "Luogo {{id}}:",
+    "continuityHint": "Il Regista aggiunge queste parole a ogni taglio che li mostra, così le immagini fisse corrispondono. La revisione della continuità ha controllato {{reviewed}} di {{batches}} gruppi di tagli. Chiedi un nuovo piano per modificarli.",
     "reviewedStoryboards": "Storyboard Revisionate / Miniature (clicca su Rigenera per ogni taglio se necessario)",
     "arcUpdated": "arco aggiornato; Rigenera per ogni taglio applica i nuovi prompt",
     "sbAlt": "SB {{index}}",
@@ -40,7 +45,7 @@
     "regen": "Rigenera",
     "directorTreatment": "IL TRATTATTO DEL REGISTA (scritto dalla tua storia)",
     "visualTreatment": "TRATTATTO VISIVO (arco narrativo in stile sceneggiatura)",
-    "arcTitle": "La canzone da sinistra a destra: un segmento per taglio, lungo quanto il taglio, colorato dall'energia (blu freddo = calmo, rosso caldo = forte). Corrisponde all'analisi della canzone usata dal Regista.",
+    "arcTitle": "L'arco da sinistra a destra: un segmento per taglio, ampio quanto il taglio è lungo, colorato dall'energia (blu freddo = calmo, rosso caldo = forte). Corrisponde all'analisi della canzone usata dal Regista.",
     "segmentTitle": "taglio {{index}}: {{start}}–{{end}}s, {{section}}, energia {{energy}}",
     "energy": "energia {{energy}}",
     "seed": "Seed",
@@ -80,7 +85,14 @@
     "sings": "Canta",
     "singsTooltip": "Clicca per rendere questo taglio una ripresa cantata o una semplice",
     "singsCoverage": "La voce è udibile per il {{pct}}% di questo taglio. Clicca per passare da cantato a semplice.",
-    "singsAria": "Ripresa cantata per il taglio {{index}}"
+    "singsAria": "Ripresa cantata per il taglio {{index}}",
+    "videoLoras": "Video LoRAs: {{names}}",
+    "imageLoras": "LoRAs immagine dei keyframe: {{names}}",
+    "lyrics": "Testi",
+    "lyricsSave": "Salva testi",
+    "lyricsMatch": "{{pct}}% delle parole incollate sono state trovate nel canto; ora sincronizzano i tagli.",
+    "lyricsNoMatch": "I testi incollati non corrispondono abbastanza a ciò che viene cantato, quindi vengono ancora usate le parole udite.",
+    "lyricsSaved": "Testi salvati. Entreranno in vigore una volta ascoltata la canzone."
   },
   "versions": {
     "loadFailed": "Impossibile caricare le versioni",
@@ -214,7 +226,9 @@
     "whoSings": "Chi canta",
     "whoSingsAuto": "Leggi dalla foto",
     "whoSingsWoman": "Una donna",
-    "whoSingsMan": "Un uomo"
+    "whoSingsMan": "Un uomo",
+    "lyrics": "Testi (opzionale)",
+    "lyricsPlaceholder": "Incolla il testo della canzone. Le parole udite nella voce ne determinano il tempismo, così ogni taglio del canto conosce le sue parole."
   },
   "list": {
     "title": "I tuoi video musicali",

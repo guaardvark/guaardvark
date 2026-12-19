@@ -206,7 +206,7 @@
   "missingCard": "Scheda mancante: {{id}}",
   "resetConfirm": {
     "title": "Ripristinare il layout della dashboard?",
-    "description": "Ogni scheda tornerà alla sua posizione e dimensione predefinite, i colori delle schede verranno azzerati e le schede nascoste verranno mostrate nuovamente.",
+    "description": "Ogni carta torna alla sua posizione e dimensione predefinite, i colori delle carte vengono azzerati e le carte nascoste vengono mostrate di nuovo.",
     "keeps": "ciò che mostrano le schede (progetti, attività, chat, file)",
     "confirm": "Ripristina layout"
   },

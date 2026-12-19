@@ -25,6 +25,8 @@
   "estimate": "Etwa {{time}} auf dieser Karte.",
   "estimateScaled": "Etwa {{time}} auf dieser Karte, skaliert von einer anderen Größe.",
   "shapeNote": "Die Brücke übernimmt die Form von Clip A ({{ratio}}); Clip B wird zugeschnitten, um zu passen.",
+  "evenTone": "Helligkeit und Farbe angleichen",
+  "evenToneHelp": "Die Brücke kann etwas heller oder gesättigter sein als deine Clips, was als Blitz an den Übergängen erscheint. Dies gleicht es über das zusammengefügte Video aus.",
   "make": "Brücke erstellen",
   "makeAnother": "Noch eine erstellen",
   "stop": "Stopp",
@@ -40,6 +42,7 @@
     "gpu_wait": "Warte auf die GPU",
     "sampling": "Das Videomodell führt das Sampling durch",
     "joining": "Verbinde die Videos",
+    "tone": "Helligkeit und Farbe angleichen",
     "measuring": "Messe die Verbindungen"
   },
   "stopped": "Gestoppt. Nichts wurde gespeichert.",

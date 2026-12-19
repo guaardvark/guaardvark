@@ -12,7 +12,8 @@
     "productionsTab": "Productions",
     "castLibraryTab": "Bibliothèque de casting",
     "newProduction": "Nouvelle production",
-    "productionCard": "Production"
+    "productionCard": "Production",
+    "reviseFailed": "Impossible de rouvrir la production."
   },
   "list": {
     "failedAt": "échec : {{stage}}",
@@ -37,7 +38,10 @@
     "filmAria": "{{name}}, film terminé",
     "pipeline": "Progression du pipeline",
     "script": "Script",
-    "waitingForGpu": "En attente du GPU : {{reason}}. Cette étape démarre d'elle-même quand le GPU est libre."
+    "waitingForGpu": "En attente du GPU : {{reason}}. Cette étape démarre d'elle-même quand le GPU est libre.",
+    "revise": "Réviser",
+    "revising": "Réouverture…",
+    "reviseTooltip": "Rouvrir au storyboard. Une nouvelle approbation ne traite que les plans modifiés ; les autres clips sont conservés."
   },
   "create": {
     "required": "Le nom et le texte du script sont requis.",
@@ -211,7 +215,21 @@
     "deleteText": "Cela retire l'image de ce personnage et supprime le fichier du disque. Cette action est irréversible.",
     "cancel": "Annuler",
     "deleting": "Suppression en cours…",
-    "delete": "Supprimer"
+    "delete": "Supprimer",
+    "uploading": "Téléchargement des photos… {{percent}}%",
+    "coverSet": "Utiliser comme couverture",
+    "coverOn": "Ceci est la couverture. Cliquez pour revenir à la première photo."
+  },
+  "refProcessing": {
+    "queued_one": "Attente de lecture de {{count}} photo",
+    "queued_other": "Attente de lecture de {{count}} photos",
+    "reading": "Lecture des photos {{done}} / {{total}}",
+    "identity": "Apprentissage du style à partir des photos…",
+    "failed": "Impossible de lire les photos : {{reason}}",
+    "someFailed_one": "{{count}} photo n'a pas pu être lue : {{reason}}",
+    "someFailed_other": "{{count}} photos n'ont pas pu être lues : {{reason}}",
+    "identityFailed": "Impossible d'apprendre le style à partir des photos : {{reason}}",
+    "unknownReason": "aucune raison donnée"
   },
   "schedule": {
     "startName": "Film Crew : {{name}}",
@@ -248,7 +266,11 @@
     "basisNoCard": "Sur la base de {{perClip}} par clip, mesuré pour ce modèle en {{width}} × {{height}}, {{frames}} images et {{steps}} étapes. Les répliques, la musique et le montage final viennent après les clips.",
     "loading": "Calcul de ce qui sera rendu…",
     "problem": "Aucun modèle vidéo n'a pu être choisi pour le rendu : {{reason}}",
-    "loadFailed": "Les paramètres de rendu n'ont pas pu être chargés. Le rendu utilise les paramètres propres à la production."
+    "loadFailed": "Les paramètres de rendu n'ont pas pu être chargés. Le rendu utilise les paramètres propres à la production.",
+    "kept": "Conservé",
+    "keptValue": "{{kept}} sur {{clips}} clips du dernier rendu conservés ; le reste est rendu maintenant",
+    "talking": "Synchronisation labiale",
+    "talkingValue": "{{count}} plans parlants sur {{model}}"
   },
   "templates": {
     "startFrom": "Commencer à partir de",
@@ -277,5 +299,14 @@
       },
       "script": "BANDE-ANONCE POUR {{title}}\n\nSCÈNE 1. OUVERTURE À FROID. {{world}}, avant l'aube.\nAMBIANCE : un bourdonnement sourd, presque silencieux\nPlan 1 (4 secondes) : Large et fixe. {{world}} sans personne dans le cadre. Un petit détail est déplacé.\nPlan 2 (3 secondes) : {{hero}} vu de dos, se tournant vers la caméra.\n\nSCÈNE 2. CARTE DE TITRE. Écran noir.\nAMBIANCE : silence, puis un seul coup de tambour profond\nPlan 1 (2 secondes) : Un écran noir avec des lettres capitales blanches simples indiquant « {{tagline}} ».\n\nSCÈNE 3. L'ASCENSION. {{world}}, plein jour.\nAMBIANCE : une pulsation régulière avec des cordes qui montent en puissance, plus fort à chaque mesure\nPlan 1 (3 secondes) : {{hero}} sort dans la lumière. Plan moyen, la caméra le suit.\nPlan 2 (3 secondes) : {{threat}}, au loin, petite dans un plan large.\nPlan 3 (2 secondes) : Gros plan sur les mains de {{hero}}, se préparant.\nPlan 4 (2 secondes) : {{threat}}, plus proche maintenant, occupant la moitié du cadre.\nPlan 5 (2 secondes) : {{hero}} part en courant. Angle bas, rapide.\n\nSCÈNE 4. LE DROP. {{world}}, dans le chaos.\nAMBIANCE : la musique s'arrête pendant un temps, puis batterie et cuivres complets à double vitesse\nPlan 1 (1 seconde) : Un impact. Poussière et lumière crue.\nPlan 2 (1 seconde) : {{hero}} en plein saut.\nPlan 3 (1 seconde) : {{threat}} se tournant face à la caméra.\nPlan 4 (2 secondes) : {{hero}} et {{threat}} face à face, très gros plan.\n\nSCÈNE 5. RÉVÉLATION DU TITRE. Écran noir.\nAMBIANCE : une longue note tenue, résonnant\nPlan 1 (4 secondes) : Le titre « {{title}} » en grandes lettres métalliques, se déplaçant lentement vers la caméra.\n\nSCÈNE 6. CARTE DE SORTIE. Écran noir.\nAMBIANCE : silence, avec un léger écho du bourdonnement d'ouverture\nPlan 1 (3 secondes) : Petites lettres blanches indiquant « {{release}} »."
     }
+  },
+  "render": {
+    "title": "Paramètres de rendu du clip",
+    "lipSync": "Synchronisation labiale",
+    "lipSyncHint": "Une prise dont le personnage parle face caméra est rendue avec {{model}} : les lèvres bougent en synchronisation avec la ligne de Voix. Toutes les autres prises sont rendues comme auparavant.",
+    "lipSyncInstall": "Installer ({{size}} Go, {{license}})",
+    "lipSyncScene": "{{model}} prononce les lignes lui-même, la synchronisation labiale n'apporte donc rien de plus.",
+    "lipSyncShape": "La synchronisation labiale ne rend que {{shapes}} ; cette production possède une autre forme de cadre.",
+    "saveFailed": "Impossible d'enregistrer les Paramètres de rendu."
   }
 }

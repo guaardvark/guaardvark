@@ -1,0 +1,47 @@
+{
+  "dialogLabel": "Suche",
+  "fieldLabel": "Seiten, Einstellungen, Dateien, Medien und Erinnerungen suchen",
+  "placeholder": "Seiten, Einstellungen, Dateien, Medien und Erinnerungen suchen",
+  "resultsLabel": "Suchergebnisse",
+  "hint": "Gib eine Seite, eine Einstellung, einen Dateinamen oder etwas ein, das du dem Agenten zum Merken gegeben hast. Verwende die Pfeiltasten und die Eingabetaste, um ein Ergebnis zu Öffnen.",
+  "noResults": "Nichts gefunden.",
+  "searchingGroup": {
+    "files": "Dateien werden gesucht…",
+    "media": "Medien werden gesucht…",
+    "memories": "Erinnerungen werden gesucht…"
+  },
+  "topLevel": "Obere Ebene",
+  "settingsSublabel": "Einstellungen",
+  "memorySublabel": "Agentengedächtnis",
+  "groups": {
+    "pages": "Seiten",
+    "settings": "Einstellungen",
+    "files": "Dateien",
+    "media": "Medien",
+    "memories": "Erinnerungen"
+  },
+  "unavailable": {
+    "files": "Dateien nicht verfügbar",
+    "media": "Medien nicht verfügbar",
+    "memories": "Erinnerungen nicht verfügbar"
+  },
+  "settings": {
+    "general": "Allgemein",
+    "models": "Modelle",
+    "chat": "Chat",
+    "generation": "Bild- und Videogenerierung",
+    "knowledge": "Wissen und Indexierung",
+    "agents": "Agenten",
+    "sync": "Synchronisierung mit anderen Maschinen",
+    "data": "Backups und Exporte",
+    "danger": "Gefahrenzone",
+    "developer": "Entwickler",
+    "about": "Über",
+    "apiKey": "API-Schlüssel und Zugriff",
+    "remoteAccess": "Fernzugriff",
+    "updates": "Updates",
+    "networkAccess": "Netzzugriff",
+    "voice": "Sprache und Abhören",
+    "voiceStatus": "Sprache auf diesem Gerät"
+  }
+}

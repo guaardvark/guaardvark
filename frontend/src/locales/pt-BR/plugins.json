@@ -101,7 +101,10 @@
     "clickToInstall": "Não instalado ainda. Clique para instalar.",
     "needsInstall": "Precisa de instalação",
     "updateAvailable": "Atualização disponível",
-    "seeDetails": "Ver detalhes"
+    "seeDetails": "Ver detalhes",
+    "actionStart": "Iniciar",
+    "actionStop": "Parar",
+    "actionInstall": "Instalar"
   },
   "config": {
     "tokenConfigured": "Configurado ({{hint}}). Deixe em branco para manter ou insira um novo token.",
@@ -166,5 +169,16 @@
   "embeddingPath": {
     "inUse": "O indexador gera embeddings através deste plugin: {{model}}, {{dim}} dimensões, vetor de busca correspondido.",
     "notUsed": "O indexador não está usando este plugin: {{reason}}"
+  },
+  "extensions": {
+    "title": "Obter {{name}}",
+    "downloads": "Downloads de cerca de {{gb}} GB uma vez, para {{checkout}}.",
+    "install": "Instalar",
+    "installing": "Instalando…",
+    "retry": "Tentar novamente",
+    "done": "{{name}} está instalado. Reinicie o Guaardvark para concluir.",
+    "failed": "Falha ao instalar {{name}}. O motivo está no cartão dele.",
+    "needsRestart": "{{name}} está instalado. Reinicie o Guaardvark para concluir (o aviso no rodapé da página tem um botão Reiniciar).",
+    "log": "Saída completa: {{path}}"
   }
 }

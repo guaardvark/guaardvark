@@ -49,7 +49,10 @@
     "pendingFixes": "保留中の修正",
     "pendingFixesHelp": "セルフチェックで提案された修正です。確認または適用をお待ちしています。承認して適用するまで、コードには反映されません。",
     "waiting": "{{count}} 件待機中",
-    "reviewFixes": "修正を確認"
+    "reviewFixes": "修正を確認",
+    "unlockedChip": "コードベースのロック解除",
+    "lock": "ロック",
+    "unlock": "ロック解除"
   },
   "runStatus": {
     "running": "実行中",

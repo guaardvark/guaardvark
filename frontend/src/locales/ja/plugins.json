@@ -101,7 +101,10 @@
     "clickToInstall": "未インストール。クリックでインストール",
     "needsInstall": "インストールが必要",
     "updateAvailable": "アップデートあり",
-    "seeDetails": "詳細を見る"
+    "seeDetails": "詳細を見る",
+    "actionStart": "開始",
+    "actionStop": "停止",
+    "actionInstall": "インストール"
   },
   "config": {
     "tokenConfigured": "設定済み（{{hint}}）。そのままにする場合は空欄のまま、新しく設定する場合は新しいトークンを入力してください。",
@@ -166,5 +169,16 @@
   "embeddingPath": {
     "inUse": "インデクサーはこのプラグインを通じて埋め込みを行っています: {{model}}、{{dim}} 次元、一致したプローブベクトル。",
     "notUsed": "インデクサーはこのプラグインを使用していません: {{reason}}"
+  },
+  "extensions": {
+    "title": "{{name}} を取得",
+    "downloads": "{{gb}} GB を一度に {{checkout}} へダウンロードします。",
+    "install": "インストール",
+    "installing": "インストール中…",
+    "retry": "再試行",
+    "done": "{{name}} がインストールされました。完了するには Guaardvark を再起動してください。",
+    "failed": "{{name}} のインストールに失敗しました。理由はカードを確認してください。",
+    "needsRestart": "{{name}} がインストールされました。完了するには Guaardvark を再起動してください（ページ下部の通知に再起動ボタンがあります）。",
+    "log": "フル出力: {{path}}"
   }
 }

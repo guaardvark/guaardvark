@@ -16,7 +16,7 @@
     "count": "{{used}} / {{limit}} 文字",
     "length": "長さ",
     "shape": "形状",
-    "look": "ルック",
+    "look": "スタイル",
     "lookAuto": "ムードに合わせる",
     "plan": "計画を執筆",
     "lookAutoNow": "ムード: {{look}}",

@@ -48,7 +48,9 @@
     "modelUnknown": "N/A",
     "model": "モデル: {{model}}",
     "modelError": "エラー",
-    "modelDefault": "デフォルト"
+    "modelDefault": "デフォルト",
+    "contextUse": "· {{used}} / {{window}} コンテキスト",
+    "contextUseTip": "このチャットの最後のプロンプトでは、モデルの{{window}}トークンウィンドウのうち{{used}}トークンを使用しました。古いメッセージは要約されるため、会話を続けることができます。"
   },
   "status": {
     "modelWarmingUp": "モデルをGPUメモリに読み込んでいます... まもなくチャットの準備が整います。",

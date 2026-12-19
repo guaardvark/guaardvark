@@ -206,7 +206,7 @@
   "missingCard": "Ontbrekende kaart: {{id}}",
   "resetConfirm": {
     "title": "Dashboardlayout resetten?",
-    "description": "Elke kaart keert terug naar zijn standaardpositie en grootte, kaartkleuren worden gewist en verborgen kaarten worden weer getoond.",
+    "description": "Elke kaart gaat terug naar zijn standaardpositie en -grootte, kaartkleuren worden gewist en verborgen kaarten worden weer getoond.",
     "keeps": "wat de kaarten tonen (projecten, taken, chats, bestanden)",
     "confirm": "Indeling herstellen"
   },
@@ -215,7 +215,7 @@
     "expand": "Uitvouwen",
     "minimize": "Minimaliseren",
     "changeColour": "Kleur wijzigen…",
-    "resetColour": "Kleur herstellen",
+    "resetColour": "Kleur resetten",
     "hideCard": "Kaart verbergen",
     "changeColor": "Kaartkleur wijzigen"
   },

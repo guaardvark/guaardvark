@@ -67,6 +67,26 @@
       "nothing_to_forget": "此安装从未被统计"
     }
   },
+  "outsideAgents": {
+    "label": "外部智能体",
+    "help": "通过 MCP 连接的编程智能体（如 Claude Code、Codex、Cursor 等）可获得日常工具：图片、视频、音乐、您的文档、搜索。以下三项功能更高级，因此默认关闭，直到您手动开启。",
+    "chat": {
+      "chip": "与 Guaardvark 对话",
+      "tooltip": "开启：连接的智能体可以与 Guaardvark 自带的对话框交流，该对话框会根据您的文档、记忆和工具进行回答。每段对话都会保存在您的对话历史中。需要您批准的工具将被拒绝。"
+    },
+    "self_improvement": {
+      "chip": "启动自我优化修复",
+      "tooltip": "开启：连接的智能体可以请求自我优化引擎调查并修复 Guaardvark 的代码。修复内容将进入暂存区供您审核，就像您亲自请求的修复一样。"
+    },
+    "agent_tasks": {
+      "chip": "运行智能体界面任务",
+      "tooltip": "开启：连接的智能体可以给屏幕智能体下达任务，由其在智能体界面上通过鼠标和键盘执行。"
+    },
+    "reconnect": "已连接的智能体将在下次连接时看到更改。",
+    "notSaved": "外部智能体设置未保存",
+    "savedOn": "已开启。智能体将在下次连接时看到此设置。",
+    "savedOff": "已关闭。智能体将在下次连接时失去此设置。"
+  },
   "tips": {
     "label": "提示",
     "help": "位于左下角的一个简短“您知道吗”卡片，每次访问最多显示一个，介绍界面可执行的功能。保存在当前浏览器中。",
@@ -148,11 +168,27 @@
     "loadIndexFailed": "加载索引配置文件失败",
     "updateFailed": "更新失败",
     "updateProfilesFailed": "更新配置文件失败",
-    "activated": "\"{{name}}\" 已激活：它将在下次索引运行中构建并用于查询。",
-    "deactivated": "\"{{name}}\" 已禁用：保留在磁盘上，不用于查询。",
+    "activated": "\"{{name}}\" 已开启，正从每个已索引的文档中构建；页脚显示构建进度。",
+    "deactivated": "\"{{name}}\" 已关闭：它不再被更新或读取。重新开启它将重新构建。",
     "settingsSummary": "top_k {{topK}} · 窗口 {{window}} · 重排序 {{rerank}}。",
     "rerankOn": "开启",
-    "rerankOff": "关闭"
+    "rerankOff": "关闭",
+    "off": "关闭",
+    "building": "正在构建 {{done}} / {{total}}",
+    "buildingPaused": "在 {{done}} / {{total}} 处等待",
+    "buildFailed": "构建失败",
+    "reader": {
+      "chat": "对话",
+      "mcp": "MCP 客户"
+    },
+    "baseNote": "始终开启，通过自身索引保持更新。当前由 {{readers}} 以及所有未指定其他配置文件的项读取。",
+    "baseNoteAll": "始终开启，通过自身索引保持更新。由所有未指定其他配置文件的项读取。",
+    "offNote": "关闭：没有任何内容在构建或读取它。开启它将从每个已索引的文档中构建其自身的索引，并在完成后由 {{readers}} 读取。",
+    "buildingNote": "正在从每个已索引的文档中构建。在构建完成前，{{readers}} 将读取默认配置。",
+    "buildingPausedNote": "由于索引暂停，其构建处于等待状态。在构建完成前，{{readers}} 将读取默认配置。",
+    "failedNote": "构建停止：{{error}} 请将其关闭并重新开启以重新构建。",
+    "builtNote": "已构建并保持更新：{{readers}} 正在读取它。",
+    "waitingGpuNote": "当 GPU 显存不足（对话模型或渲染任务正在占用）时，构建将暂停并自动继续。{{readers}} 将读取默认配置文件直到完成。"
   },
   "indexProfileEdit": {
     "saved": "已保存配置文件 \"{{name}}\"。适用于下次查询；无需重新构建。",
@@ -163,7 +199,7 @@
     "retrievalNote": "在查询时生效；可随意更改",
     "topKHelp": "每次查询检索的片段数量",
     "contextWindow": "上下文窗口",
-    "contextWindowHelp": "在每个命中点周围添加的相邻块",
+    "contextWindowHelp": "在每个命中项周围添加相邻分块",
     "rerank": "重排序",
     "rerankTooltip": "在回答前使用交叉编码器对检索到的片段进行重新排序",
     "recorded": "在构建时记录",
@@ -173,7 +209,7 @@
     "vectorWidth": "向量宽度",
     "notBuiltYet": "尚未构建",
     "chunking": "分块",
-    "chunkChars": "{{chars}} 个字符",
+    "chunkChars": "每段约 {{chars}} 个字符",
     "cancel": "取消",
     "save": "保存"
   },
@@ -369,7 +405,7 @@
     "restart": "重启",
     "stopTooltip": "停止 Xvfb、x11vnc 和窗口管理器。当有 Agent 任务或训练正在使用该显示时，将拒绝停止。",
     "stop": "停止",
-    "startTooltip": "在 :99 上启动 Xvfb、x11vnc、openbox 和 tint2。可能需要一分钟。",
+    "startTooltip": "在 :99 上启动 Xvfb、x11vnc 和 XFCE 桌面。可能需要一分钟左右。",
     "start": "开始显示",
     "recheck": "重新检查",
     "hideComponents": "隐藏组件",
@@ -377,7 +413,13 @@
     "missing": "缺失：{{packages}}。",
     "copyCommand": "复制命令",
     "copy": "复制",
-    "pipAutomatic_other": "Python 包 ({{packages}}) 将自动安装 — 该部分不需要 sudo 权限。"
+    "pipAutomatic_other": "Python 包 ({{packages}}) 将自动安装 — 该部分不需要 sudo 权限。",
+    "signinsChip": "复制我的浏览器登录信息",
+    "signinsNote": "下次显示启动",
+    "signinsTooltip": "每次代理显示启动时，将您自己的 Firefox 或 Chrome 中的 Cookie、保存的登录信息和网站登录存储复制到代理浏览器中。历史记录、书签、打开的标签页、表单条目、偏好设置和扩展程序不会被复制。",
+    "signinsOffHint": "代理浏览器将以未登录状态启动，并与您的浏览器保持独立。开启此项可让它使用您已登录的网站。",
+    "signinsOnHint": "代理浏览器将在您自己的浏览器已登录的网站上以您的身份登录。仅复制登录数据，绝不会复制您的历史记录或书签。",
+    "signinsFailed": "无法更改登录复制设置。"
   },
   "updates": {
     "title": "更新",

@@ -206,7 +206,7 @@
   "missingCard": "Tarjeta faltante: {{id}}",
   "resetConfirm": {
     "title": "¿Restablecer el diseño del panel?",
-    "description": "Cada tarjeta volverá a su lugar y tamaño predeterminado, se borrarán los colores de las tarjetas y las tarjetas ocultas se mostrarán de nuevo.",
+    "description": "Cada tarjeta vuelve a su posición y tamaño predeterminados, se borran los colores de las tarjetas y las ocultas se muestran de nuevo.",
     "keeps": "lo que muestran las tarjetas (proyectos, tareas, chats, archivos)",
     "confirm": "Restablecer diseño"
   },
