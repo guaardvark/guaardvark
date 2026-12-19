@@ -33,6 +33,8 @@
   "facts": "{{triangles}} triangles · {{seconds}} s · seed {{seed}}",
   "empty": "Your 3D models show here.",
   "myModels": "My 3D models",
+  "viewer": "3D model",
+  "noModels": "Models you make show up here.",
   "delete": "Delete",
   "deleteConfirm": "Delete this 3D model and its files?",
   "makeFromSample": "Make 3D model",

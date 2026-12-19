@@ -43,6 +43,9 @@ import { loadRecentMedia, thumbnailUrl } from "../components/dashboard/recentMed
 import lazyWithReload from "../utils/lazyWithReload";
 import { useUiTranslation } from "../i18n";
 import { fullDateTime } from "../utils/relativeAge";
+import { CardWorkspace } from "../components/board";
+import { PagePrimaryAction } from "../components/layout/PageStatus";
+import { usePageHasHeader } from "../components/layout/pageHeaderSlot";
 
 const GlbViewer = lazyWithReload(() => import("../components/viewer/GlbViewer"));
 const ImageModelsModal = lazyWithReload(() => import("../components/modals/ImageModelsModal"));
@@ -254,45 +257,18 @@ const ImageTo3DPage = () => {
   const measured = caps?.measured;
   const blocked = !caps?.available;
 
-  return (
-    <Box sx={{ p: 2, display: "flex", flexDirection: "column", gap: 2, maxWidth: 1400 }}>
-      <Typography variant="body2" sx={{ color: "text.secondary" }}>{t("imageTo3d.intro")}</Typography>
+  // Make sits in the page header; a page shown without a header keeps it in the Picture card.
+  const headerHasMake = usePageHasHeader();
+  const makeButton = (
+    <Button variant="contained" size="small" disabled={!source || running || blocked} onClick={() => run(false)}>
+      {t("imageTo3d.make")}
+    </Button>
+  );
+  // The panels were cards of their own on the old page; in a card frame they are plain sections.
+  const cardBodySx = { p: 1, height: "100%", boxSizing: "border-box", overflow: "auto", display: "flex", flexDirection: "column", gap: 1.5 };
 
-      {!caps && !capsError && <LinearProgress aria-label={t("imageTo3d.loading")} />}
-      {capsError && <Alert severity="error">{capsError}</Alert>}
-
-      {caps && !caps.installed && (
-        <Card variant="outlined" sx={{ p: 2 }}>
-          <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
-            <ViewInArIcon color="action" />
-            <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-              {caps.install?.name || "TRELLIS.2"}
-            </Typography>
-            {caps.install && (
-              <Chip size="small" variant="outlined" label={`${caps.install.download_gb || caps.install.size_gb} GB`} />
-            )}
-          </Stack>
-          <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>{caps.install?.description}</Typography>
-          {(caps.notices || []).map((n) => (
-            <Typography key={n.name} variant="caption" component="p" sx={{ color: "text.secondary", mb: 1 }}>
-              {t("models.imageModels.licenceNotice", {
-                model: n.model, licence: n.name, attribution: n.attribution || "", condition: n.condition || "",
-              })}{" "}
-              {n.url && <Link href={n.url} target="_blank" rel="noreferrer">{t("imageTo3d.readLicence")}</Link>}
-            </Typography>
-          ))}
-          <Button variant="contained" size="small" onClick={() => setInstallOpen(true)}>{t("imageTo3d.install")}</Button>
-        </Card>
-      )}
-      {caps && caps.installed && !caps.comfyui_up && (
-        <Alert severity="warning" action={<Button size="small" href="/plugins">{t("imageTo3d.openPlugins")}</Button>}>
-          {caps.reason}
-        </Alert>
-      )}
-
-      <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap", alignItems: "flex-start" }}>
-        <Card variant="outlined" sx={{ p: 2, width: 340, flexShrink: 0, display: "flex", flexDirection: "column", gap: 1.5 }}>
-          <Typography variant="subtitle2">{t("imageTo3d.picture")}</Typography>
+  const pictureCard = (
+    <Box sx={cardBodySx}>
           <Box
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
@@ -356,9 +332,7 @@ const ImageTo3DPage = () => {
               placeholder={t("imageTo3d.seedRandom")}
               sx={{ width: 150 }}
             />
-            <Button variant="contained" disabled={!source || running || blocked} onClick={() => run(false)}>
-              {t("imageTo3d.make")}
-            </Button>
+            {!headerHasMake && makeButton}
           </Stack>
           {measured && (
             <Typography variant="caption" sx={{ color: "text.secondary" }}>
@@ -378,14 +352,21 @@ const ImageTo3DPage = () => {
             </Box>
           )}
           {error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>}
-        </Card>
+    </Box>
+  );
 
-        <Card variant="outlined" sx={{ p: 2, flex: 1, minWidth: 360, display: "flex", flexDirection: "column", gap: 1 }}>
+  const viewerCard = (
+    <Box sx={cardBodySx}>
           {current ? (
             <>
-              <React.Suspense fallback={<LinearProgress />}>
-                <GlbViewer url={current.urls?.glb} clay={clay} turntable={turntable} viewYaw={viewYaw} viewKey={viewKey} height={520} />
-              </React.Suspense>
+              {/* The viewer fills what the card leaves; orbiting it must not drag the card. */}
+              <Box className="non-draggable" sx={{ position: "relative", flex: 1, minHeight: 160 }}>
+                <Box sx={{ position: "absolute", inset: 0 }}>
+                  <React.Suspense fallback={<LinearProgress />}>
+                    <GlbViewer url={current.urls?.glb} clay={clay} turntable={turntable} viewYaw={viewYaw} viewKey={viewKey} height="100%" />
+                  </React.Suspense>
+                </Box>
+              </Box>
               <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
                 <ToggleButtonGroup size="small" exclusive value={viewYaw} onChange={(e, v) => {
                     if (v !== null) setViewYaw(v);
@@ -430,16 +411,18 @@ const ImageTo3DPage = () => {
               </Typography>
             </>
           ) : (
-            <Box sx={{ minHeight: 320, display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <Box sx={{ flex: 1, minHeight: 160, display: "flex", alignItems: "center", justifyContent: "center" }}>
               <Typography variant="body2" sx={{ color: "text.secondary" }}>{t("imageTo3d.empty")}</Typography>
             </Box>
           )}
-        </Card>
-      </Box>
+    </Box>
+  );
 
-      {models.length > 0 && (
-        <Box>
-          <Typography variant="subtitle2" sx={{ mb: 1 }}>{t("imageTo3d.myModels")}</Typography>
+  const modelsCard = (
+    <Box sx={cardBodySx}>
+          {models.length === 0 ? (
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>{t("imageTo3d.noModels")}</Typography>
+          ) : (
           <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 1 }}>
             {models.map((row) => (
               <Card key={row.stem} variant="outlined" sx={{ position: "relative", outline: current?.stem === row.stem ? 2 : 0, outlineColor: "primary.main" }}>
@@ -455,8 +438,55 @@ const ImageTo3DPage = () => {
               </Card>
             ))}
           </Box>
-        </Box>
+          )}
+    </Box>
+  );
+
+  return (
+    <Box sx={{ p: 2, display: "flex", flexDirection: "column", gap: 2 }}>
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>{t("imageTo3d.intro")}</Typography>
+
+      {!caps && !capsError && <LinearProgress aria-label={t("imageTo3d.loading")} />}
+      {capsError && <Alert severity="error">{capsError}</Alert>}
+
+      {caps && !caps.installed && (
+        <Card variant="outlined" sx={{ p: 2 }}>
+          <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
+            <ViewInArIcon color="action" />
+            <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+              {caps.install?.name || "TRELLIS.2"}
+            </Typography>
+            {caps.install && (
+              <Chip size="small" variant="outlined" label={`${caps.install.download_gb || caps.install.size_gb} GB`} />
+            )}
+          </Stack>
+          <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>{caps.install?.description}</Typography>
+          {(caps.notices || []).map((n) => (
+            <Typography key={n.name} variant="caption" component="p" sx={{ color: "text.secondary", mb: 1 }}>
+              {t("models.imageModels.licenceNotice", {
+                model: n.model, licence: n.name, attribution: n.attribution || "", condition: n.condition || "",
+              })}{" "}
+              {n.url && <Link href={n.url} target="_blank" rel="noreferrer">{t("imageTo3d.readLicence")}</Link>}
+            </Typography>
+          ))}
+          <Button variant="contained" size="small" onClick={() => setInstallOpen(true)}>{t("imageTo3d.install")}</Button>
+        </Card>
       )}
+      {caps && caps.installed && !caps.comfyui_up && (
+        <Alert severity="warning" action={<Button size="small" href="/plugins">{t("imageTo3d.openPlugins")}</Button>}>
+          {caps.reason}
+        </Alert>
+      )}
+
+      <PagePrimaryAction>{makeButton}</PagePrimaryAction>
+      <CardWorkspace
+        boardKey="image-to-3d"
+        cards={[
+          { id: "picture", title: t("imageTo3d.picture"), layout: { x: 0, y: 0, w: 55, h: 56, minW: 30, minH: 24 }, body: pictureCard },
+          { id: "viewer", title: t("imageTo3d.viewer"), layout: { x: 55, y: 0, w: 120, h: 86, minW: 40, minH: 30 }, body: viewerCard },
+          { id: "models", title: t("imageTo3d.myModels"), layout: { x: 0, y: 56, w: 55, h: 30, minW: 30, minH: 16 }, body: modelsCard },
+        ]}
+      />
 
       <React.Suspense fallback={null}>
         {installOpen && (

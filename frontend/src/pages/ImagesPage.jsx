@@ -135,7 +135,7 @@ const ImagesPage = () => {
       )}
 
       {activeTabPath === '/image-to-3d' && (
-        <Box sx={{ flexGrow: 1, overflow: 'auto', display: 'flex', flexDirection: 'column' }}>
+        <Box sx={TAB_BODY_SX}>
           <React.Suspense fallback={null}>
             <ImageTo3DPage />
           </React.Suspense>
