@@ -35,6 +35,10 @@ const MIN_PUSH_MS = 250;
 // Speakers ring on for a moment after the reply's audio element ends.
 const PLAYBACK_TAIL_MS = 300;
 const MIN_BLOB_BYTES = 1000;
+
+/** A transcript with fewer than two letters or digits ("ん", "...", "-") is noise
+ *  the speech model guessed at, not something said to the chat. */
+export const isNoiseTranscript = (text) => (String(text || "").match(/[\p{L}\p{N}]/gu) || []).length < 2;
 const NOTICE_MS = 5000;
 const TRANSCRIPT_HISTORY = 20;
 // While a reply is being spoken, talking over it has to be this much louder
@@ -146,6 +150,8 @@ export class VoiceSessionEngine {
 
     this.sinks = [];
     this.sinkSeq = 0;
+    // owner -> the notice shown while another listener has the microphone
+    this.handsFreeYielded = new Map();
     this.speechListeners = new Set();
     this.lastSpeechEndAt = 0;
     this.holders = new Set();
@@ -274,6 +280,10 @@ export class VoiceSessionEngine {
    */
   async start(kind = "handsfree") {
     if (this.shutDown || this.session) return Boolean(this.session);
+    if (kind === "handsfree" && this.handsFreeYielded.size) {
+      this._notice([...this.handsFreeYielded.values()].pop());
+      return false;
+    }
     if (!this._micAllowed()) return false;
     this.clearError();
     if (this.playbackActive) this.stopSpeaking();
@@ -381,6 +391,25 @@ export class VoiceSessionEngine {
     }
     if (this.session === "handsfree" && !this.playbackActive) this._startRecorder();
     this._release("push");
+  }
+
+  /**
+   * Another listener on this machine has the microphone open (an extension's
+   * voice team). Hands-free listening stays off while any does, so one
+   * sentence is not answered by both; a click or push-to-talk, being
+   * deliberate, still work. `message` is shown when hands-free is refused.
+   */
+  yieldHandsFree(owner, message) {
+    this.handsFreeYielded.set(owner, message);
+    if (this.session === "handsfree") {
+      this.stop({ flush: false });
+      this._notice(message);
+    }
+  }
+
+  /** The listener named by `owner` closed its microphone. */
+  resumeHandsFree(owner) {
+    this.handsFreeYielded.delete(owner);
   }
 
   /** Hold the mic open without a session, e.g. for a level meter. */
@@ -819,6 +848,10 @@ export class VoiceSessionEngine {
     }
     if (this.shutDown) return;
     const text = String(result?.text || result?.transcribed_text || "").trim();
+    if (text && isNoiseTranscript(text)) {
+      this._record({ text, at: this.deps.now(), outcome: "ignored" });
+      return;
+    }
     if (text) await this._route(text, { wake, speechEndAt });
   }
 
