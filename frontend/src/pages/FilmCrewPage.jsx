@@ -237,7 +237,7 @@ const FilmCrewPage = () => {
     <PageLayout
       title={t('filmCrew.page.title')}
     >
-      {/* Tabs and the page's main button share the header's primary slot, left of Layout. */}
+      {/* PageLayout has no slot at the view-toggle position, so the tabs share the primary slot with the page's main button, left of Layout. */}
       <PagePrimaryAction>
         <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={HEADER_TABS_SX}>
           <Tab label={t('filmCrew.page.productionsTab')} icon={<MovieFilterIcon fontSize="small" />} iconPosition="start" />
