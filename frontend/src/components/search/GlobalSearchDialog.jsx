@@ -67,16 +67,30 @@ const GlobalSearchDialog = () => {
 
   // The dialog's focus trap can take focus for its own container after the
   // field's autoFocus, so the field is focused again once the dialog has
-  // opened, and whenever search is asked for while it is already open.
-  const focusField = useCallback(() => {
+  // opened, with the cursor after anything already typed. Only a request made
+  // while the dialog was already open selects the query, to type over it.
+  const focusField = useCallback((select = false) => {
     const field = fieldRef.current;
     if (!field) return;
+    if (select) {
+      field.focus();
+      field.select();
+      return;
+    }
+    if (document.activeElement === field) return;
     field.focus();
-    field.select();
+    const end = field.value.length;
+    field.setSelectionRange?.(end, end);
   }, []);
+  const handleEntered = useCallback(() => focusField(false), [focusField]);
 
+  const wasOpenRef = useRef(false);
+  const seenRequestRef = useRef(focusRequest);
   useEffect(() => {
-    if (open) focusField();
+    const reopened = open && wasOpenRef.current && focusRequest !== seenRequestRef.current;
+    wasOpenRef.current = open;
+    seenRequestRef.current = focusRequest;
+    if (open) focusField(reopened);
   }, [focusRequest, open, focusField]);
 
   const query = text.trim();
@@ -162,7 +176,7 @@ const GlobalSearchDialog = () => {
       maxWidth="sm"
       slotProps={{
         paper: { "aria-label": t("search.dialogLabel"), sx: { alignSelf: "flex-start", mt: "10vh" } },
-        transition: { onEntered: focusField },
+        transition: { onEntered: handleEntered },
       }}
     >
       <Box sx={{ p: 1.5, borderBottom: 1, borderColor: "divider" }}>

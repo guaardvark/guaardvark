@@ -102,6 +102,21 @@ describe("GlobalSearchDialog", () => {
     await waitFor(() => expect(document.activeElement).toBe(field()));
   });
 
+  it("does not select what was typed while the dialog was opening", async () => {
+    axios.get.mockReturnValue(new Promise(() => {}));
+    act(() => useGlobalSearchStore.setState({ open: false }));
+    renderDialog();
+    act(() => openGlobalSearch());
+    await waitFor(() => expect(document.activeElement).toBe(field()));
+    type("ups");
+    field().setSelectionRange(3, 3);
+    // Outlast the open transition, whose end focuses the field again.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+    expect(document.activeElement).toBe(field());
+    expect(field().selectionStart).toBe(3);
+    expect(field().selectionEnd).toBe(3);
+  });
+
   it("takes the cursor back and selects the query when asked to open while open", async () => {
     axios.get.mockReturnValue(new Promise(() => {}));
     renderDialog();
