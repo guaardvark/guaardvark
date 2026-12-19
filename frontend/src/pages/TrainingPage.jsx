@@ -76,6 +76,7 @@ import useContextMenu from "../hooks/useContextMenu";
 import { useUnifiedProgress } from "../contexts/UnifiedProgressContext";
 import { useStatus } from "../contexts/StatusContext";
 import PageLayout from "../components/layout/PageLayout";
+import { PagePrimaryAction } from "../components/layout/PageStatus";
 import { useAppStore } from "../stores/useAppStore";
 import {
   createFormSync,
@@ -826,6 +827,11 @@ const TrainingPage = () => {
       modelStatus
       activeModel={isLoadingModel ? t("training.page.modelLoading") : modelError ? t("training.page.modelError") : activeModel || t("training.page.modelDefault")}
     >
+      <PagePrimaryAction>
+        <Button variant="contained" size="small" startIcon={<AddIcon />} onClick={() => setJobModalOpen(true)}>
+          {t("training.jobs.new")}
+        </Button>
+      </PagePrimaryAction>
       <Alert severity="info" sx={{ mb: 2 }}>
         <Trans
           i18nKey="training.page.intro"
@@ -1047,17 +1053,6 @@ const TrainingPage = () => {
             layout: { x: 0, y: 46, w: 100, h: 50 },
             body: (
           <Box sx={{ p: 2 }}>
-            <Box
-              sx={{ display: "flex", justifyContent: "flex-end", alignItems: "center", mb: 2 }}
-            >
-              <Button
-                variant="contained"
-                startIcon={<AddIcon />}
-                onClick={() => setJobModalOpen(true)}
-              >
-                {t("training.jobs.new")}
-              </Button>
-            </Box>
             {jobsLoading ? (
               <Box sx={{ display: "flex", justifyContent: "center", my: 3 }}>
                 <CircularProgress />

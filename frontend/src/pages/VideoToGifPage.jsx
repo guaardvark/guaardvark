@@ -29,6 +29,7 @@ import {
 } from "@mui/material";
 import { GifBox as GifBoxIcon } from "@mui/icons-material";
 import PageLayout from "../components/layout/PageLayout";
+import { PagePrimaryAction } from "../components/layout/PageStatus";
 import { CardWorkspace } from "../components/board";
 import { listVideoDocuments } from "../api/videoOverlayService";
 import { convertVideoToGif, getGifLimits, probeVideoForGif } from "../api/videoGifService";
@@ -296,6 +297,17 @@ const VideoToGifPage = () => {
 
   return (
     <PageLayout title={t("videoGif.title")} subtitle={t("videoGif.subtitle")}>
+      <PagePrimaryAction>
+        <Button
+          variant="contained"
+          size="small"
+          startIcon={converting ? <CircularProgress size={16} color="inherit" /> : <GifBoxIcon />}
+          disabled={busy || !selectedVideo}
+          onClick={handleConvert}
+        >
+          {converting ? t("videoGif.converting") : t("videoGif.convert")}
+        </Button>
+      </PagePrimaryAction>
       <CardWorkspace
         boardKey="video-gif"
         cards={[
@@ -472,16 +484,6 @@ const VideoToGifPage = () => {
 
                   {error && <Alert severity="error" onClose={() => setError(null)}>{formatUiError(error)}</Alert>}
 
-                  <Button
-                    variant="contained"
-                    size="large"
-                    startIcon={converting ? <CircularProgress size={20} color="inherit" /> : <GifBoxIcon />}
-                    disabled={busy || !selectedVideo}
-                    onClick={handleConvert}
-                    sx={{ py: 1.5, borderRadius: 2 }}
-                  >
-                    {converting ? t("videoGif.converting") : t("videoGif.convert")}
-                  </Button>
                 </Stack>
               </Box>
             ),

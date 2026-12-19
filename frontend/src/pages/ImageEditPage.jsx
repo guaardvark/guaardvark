@@ -82,7 +82,7 @@ import ResetSettingsButton from "../components/layout/ResetSettingsButton";
 import { useOpeningSettings, useSaveSettings } from "../hooks/useSavedSettings";
 import { clearSavedSettings } from "../utils/savedSettings";
 import { CardWorkspace } from "../components/board";
-import PageStatus, { StatusChip } from "../components/layout/PageStatus";
+import PageStatus, { PagePrimaryAction, StatusChip } from "../components/layout/PageStatus";
 import { useModelsChanged } from "../stores/useModelDownloadsStore";
 import GpuGateBanner from "../components/common/GpuGateBanner";
 
@@ -1059,6 +1059,20 @@ const ImageEditPage = () => {
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
       <ResetSettingsButton onReset={resetSettings} />
+      <PagePrimaryAction>
+        <Tooltip title={blocker || ""} disableHoverListener={!blocker}>
+          <span>
+            <Button
+              variant="contained"
+              size="small"
+              disabled={Boolean(blocker) || submitting || !caps}
+              onClick={() => run()}
+            >
+              {mode === "identity" && withOthers && !restage ? t("imageEdit.run.identityScene") : t(`imageEdit.run.${mode}`)}
+            </Button>
+          </span>
+        </Tooltip>
+      </PagePrimaryAction>
       <GpuGateBanner needsGpu="imageEdit" />
       {capsError && <Alert severity="error">{t("imageEdit.capabilitiesFailed", { message: capsError })}</Alert>}
       {!caps && !capsError && <LinearProgress aria-label={t("imageEdit.loading")} />}
@@ -1457,19 +1471,6 @@ const ImageEditPage = () => {
 
             {error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>}
             {notice && !error && <Alert severity="info" onClose={() => setNotice(null)}>{notice}</Alert>}
-            <Tooltip title={blocker || ""} disableHoverListener={!blocker}>
-              <span>
-                <Button
-                  variant="contained"
-                  size="large"
-                  fullWidth
-                  disabled={Boolean(blocker) || submitting || !caps}
-                  onClick={() => run()}
-                >
-                  {mode === "identity" && withOthers && !restage ? t("imageEdit.run.identityScene") : t(`imageEdit.run.${mode}`)}
-                </Button>
-              </span>
-            </Tooltip>
             {blocker && caps && modeCaps.available && (
               <Typography variant="caption" sx={{ color: "text.secondary" }}>{blocker}</Typography>
             )}

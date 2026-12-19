@@ -29,7 +29,7 @@ import {
   Slider,
 } from "@mui/material";
 import PageLayout from "../components/layout/PageLayout";
-import PageStatus, { StatusChip } from "../components/layout/PageStatus";
+import PageStatus, { PagePrimaryAction, StatusChip } from "../components/layout/PageStatus";
 import ResetSettingsButton from "../components/layout/ResetSettingsButton";
 import { useOpeningSettings, useSaveSettings } from "../hooks/useSavedSettings";
 import { clearSavedSettings } from "../utils/savedSettings";
@@ -859,6 +859,25 @@ const UpscalingPage = ({ embedded = false }) => {
       )}
 
       <ResetSettingsButton onReset={resetSettings} />
+      <PagePrimaryAction>
+        <Button
+          variant="contained"
+          size="small"
+          startIcon={isUploading ? <CircularProgress size={16} color="inherit" /> : <EnhanceIcon />}
+          onClick={handleSubmit}
+          disabled={selectedFiles.length === 0 || isUploading || startingService || !canSubmit || noModelInstalled}
+        >
+          {isUploading
+            ? serviceAvailable === false && uploadProgress?.current === 1
+              ? t("upscaling.submit.startingService")
+              : uploadProgress
+              ? t("upscaling.submit.uploadingProgress", { current: uploadProgress.current, total: uploadProgress.total })
+              : t("upscaling.submit.uploading")
+            : twoPass
+              ? t("upscaling.submit.twoPass", { action: upscaleAction })
+              : upscaleAction}
+          </Button>
+      </PagePrimaryAction>
       <PageStatus>
         <StatusChip
           label={t("layout.board.status.model")}
@@ -1198,25 +1217,6 @@ const UpscalingPage = ({ embedded = false }) => {
                   />
                 </Box>
 
-                <Button
-                  variant="contained"
-                  size="large"
-                  startIcon={isUploading ? <CircularProgress size={20} color="inherit" /> : <EnhanceIcon />}
-                  onClick={handleSubmit}
-                  disabled={selectedFiles.length === 0 || isUploading || startingService || !canSubmit || noModelInstalled}
-                  fullWidth
-                  sx={{ mt: 1 }}
-                >
-                  {isUploading
-                    ? serviceAvailable === false && uploadProgress?.current === 1
-                      ? t("upscaling.submit.startingService")
-                      : uploadProgress
-                      ? t("upscaling.submit.uploadingProgress", { current: uploadProgress.current, total: uploadProgress.total })
-                      : t("upscaling.submit.uploading")
-                    : twoPass
-                      ? t("upscaling.submit.twoPass", { action: upscaleAction })
-                      : upscaleAction}
-                </Button>
                 {mediaKind !== "image" && (
                   <ScheduleButton
                     onSchedule={handleScheduleUpscale}

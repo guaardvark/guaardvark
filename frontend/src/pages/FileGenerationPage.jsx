@@ -39,6 +39,7 @@ import { getWebsites } from "../api/websiteService"; // For website dropdown
 import { generateBulkXML, generateStructuredCSV } from "../api/bulkGenerationService"; // For XML generation
 import { useStatus } from "../contexts/StatusContext";
 import PageLayout from "../components/layout/PageLayout";
+import { PagePrimaryAction } from "../components/layout/PageStatus";
 import { CardWorkspace } from "../components/board";
 import { useUiTranslation } from "../i18n";
 
@@ -598,6 +599,30 @@ const FileGenerationPage = () => {
             : activeModel
       }
     >
+      <PagePrimaryAction>
+        <Button
+          variant="contained"
+          size="small"
+          color="primary"
+          onClick={handleGenerateBatchCsv}
+          disabled={
+            isGeneratingBatch ||
+            isLoadingRules ||
+            isLoadingProjects ||
+            isLoadingClients ||
+            isLoadingModels ||
+            !batchOutputFilename.trim() ||
+            !batchPromptRule ||
+            (!batchItems.trim() && (!batchPageCount || batchPageCount <= 0))
+          }
+        >
+          {isGeneratingBatch ? (
+            <CircularProgress size={20} color="inherit" />
+        ) : (
+          t("fileGeneration.page.start")
+        )}
+      </Button>
+      </PagePrimaryAction>
         {singleFileFeedback.open && (
           <Snackbar
             open={singleFileFeedback.open}
@@ -1067,29 +1092,6 @@ const FileGenerationPage = () => {
                   {t("fileGeneration.page.clearForm")}
                 </Button>
               </Box>
-              <Button
-                variant="contained"
-                color="primary"
-                onClick={handleGenerateBatchCsv}
-                disabled={
-                  isGeneratingBatch ||
-                  isLoadingRules ||
-                  isLoadingProjects ||
-                  isLoadingClients ||
-                  isLoadingModels ||
-                  !batchOutputFilename.trim() ||
-                  !batchPromptRule ||
-                  (!batchItems.trim() && (!batchPageCount || batchPageCount <= 0))
-                }
-                fullWidth
-                sx={{ py: 1.5 }}
-              >
-                {isGeneratingBatch ? (
-                  <CircularProgress size={24} color="inherit" />
-                ) : (
-                  t("fileGeneration.page.start")
-                )}
-              </Button>
             </Grid>
           </Grid>
               </Box>
