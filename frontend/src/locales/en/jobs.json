@@ -87,8 +87,6 @@
     "windowStart": "Night shift starts at",
     "windowEnd": "Night shift ends at",
     "rule": "starts after {{minutes}} min with no one at the machine, one job at a time",
-    "count_one": "{{count}} job",
-    "count_other": "{{count}} jobs",
     "pauseChip": "Paused",
     "pauseHelp": "While paused the night shift starts nothing. Jobs set for a time still run.",
     "state": {
@@ -100,13 +98,6 @@
     "holdReason": "Not starting yet: {{reason}}.",
     "noDesktopIdle": "Desktop idle time is not available here, so only activity in Guaardvark counts as someone being at the machine.",
     "loadFailed": "The schedule could not be read: {{error}}",
-    "empty": "Nothing is scheduled. Use Schedule a job here, Add to night shift on a feature's page, or /schedule in chat.",
-    "col": {
-      "name": "Job",
-      "kind": "Kind",
-      "when": "When",
-      "created": "Created"
-    },
     "kind": {
       "images": "Images",
       "video": "Video",
@@ -134,11 +125,7 @@
     "dragLabel": "Move {{name}}. Arrow up and down change its place.",
     "runNow": "Run now",
     "runNowNamed": "Run {{name}} now",
-    "changeWhen": "Change when",
-    "changeWhenNamed": "Change when {{name}} runs",
-    "editNamed": "Edit {{name}}",
     "remove": "Remove",
-    "removeNamed": "Remove {{name}}",
     "removeTitle": "Remove this scheduled job?",
     "removeDescription": "{{name}} will not run.",
     "removeKeeps": "Files already made by other jobs stay where they are.",
@@ -151,8 +138,8 @@
     "atField": "Date and time",
     "atPast": "Pick a time that is still ahead.",
     "atConfirm": "Schedule",
-    "added": "Added to the night shift. It is on the Jobs page under Scheduled.",
-    "addedAt": "Scheduled for {{time}}. It is on the Jobs page under Scheduled.",
+    "added": "Added to the night shift. It is on the Jobs page.",
+    "addedAt": "Scheduled for {{time}}. It is on the Jobs page.",
     "addFailed": "The job could not be scheduled: {{error}}",
     "notForFiles": "Scheduling takes typed prompts. A CSV or blueprint upload starts now.",
     "summary": "Since {{since}}: {{done}} done",
@@ -162,26 +149,15 @@
     "footer_one": "{{count}} scheduled",
     "footer_other": "{{count}} scheduled",
     "footerHelp": "Jobs waiting for the night shift or for a set time. Opens the Jobs page.",
-    "cardTitle": "Scheduled",
     "whenLabel": "When",
     "whenNow": "Now",
-    "scheduleJob": "Schedule a job",
-    "scheduleJobHelp": "Pick a feature, describe it and say when it should run.",
-    "pauseJob": "Pause: keep it in the list without a time. Change when or Run now starts it again.",
-    "pauseJobNamed": "Pause {{name}}",
     "placeInLine": "Night shift, #{{place}}",
-    "runningChip": "Night shift on"
+    "runningChip": "Night shift on",
+    "holdHelp": "Saved without a time. It stays in the list until you run it or give it one."
   },
   "schedule": {
-    "title": "Schedule a job",
-    "intro": "Pick what to make and describe it. It is saved here and made later: on the night shift, or at the time you set.",
     "feature": "What to make",
     "prompt": "Describe it",
-    "count": "How many",
-    "countHelp": "Each one is saved as its own job.",
-    "defaults": "Runs with that feature's current defaults. For the model, size and other settings, schedule it from its page:",
-    "openPage": "open {{page}}",
-    "onPages": "Scheduled from their own pages:",
     "loadFailed": "The list of features could not be read: {{error}}"
   },
   "jobEditor": {
@@ -197,12 +173,11 @@
     "seed": "Seed",
     "randomSeed": "Random",
     "negative": "Negative prompt",
-    "runAgainWhen": "Run again",
-    "runAgainHelp": "Saves a new job with these settings. This one stays in the list as it ran.",
-    "runAgainNow": "Run again now",
-    "scheduleAgain": "Schedule again",
+    "runAgainWhen": "Run as a new job",
+    "runAgainHelp": "Saves a new job with these settings. This one stays in the list as it ran, with its file.",
     "needsPrompt": "The job needs a prompt.",
-    "needsName": "The job needs a name."
+    "needsName": "The job needs a name.",
+    "asNew": "+ New"
   },
   "videoJob": {
     "role": {
@@ -287,23 +262,78 @@
       "failedSub": "Open one to see why, and run it again."
     },
     "filter": {
-      "history": "History",
+      "all": "All jobs",
       "scheduled": "Scheduled",
       "active": "Running",
-      "completed": "Completed",
+      "completed": "Done",
       "failed": "Failed or cancelled"
     },
     "allKinds": "All kinds",
-    "layouts": {
-      "queue": "Queue beside jobs",
-      "wide": "Scheduled on top"
+    "showMore": "Show more ({{count}})",
+    "partFailed": "Some jobs could not be listed: {{error}}"
+  },
+  "newJob": {
+    "namePlaceholder": "New job, named from the prompt",
+    "nameHelp": "Left empty, it is named from the prompt.",
+    "count": "How many",
+    "countHelp": "Each one is saved as its own job.",
+    "start": "Start",
+    "save": "Save",
+    "onPages": "These need their own page:",
+    "project": {
+      "heading": "For a project, client or website",
+      "text": "Text",
+      "code": "Code file",
+      "csv": "Website pages (CSV file)"
     }
   },
-  "card": {
-    "runNow": "Run now",
-    "at": "Runs {{time}}",
-    "held": "On hold",
-    "startedAt": "Started {{time}}",
-    "created": "Added {{time}}"
+  "fields": {
+    "fromPrompt": "Made from the prompt",
+    "onePerLine": "One per line",
+    "needed": "{{field}} is needed.",
+    "notNumber": "{{field}} must be a number.",
+    "notJson": "{{field}} is not valid JSON.",
+    "atLeast": "{{field}} must be {{min}} or more.",
+    "atMost": "{{field}} must be {{max}} or less."
+  },
+  "settings": {
+    "adjust": "Edit and run again",
+    "openPage": "Open its page",
+    "loadFailed": "The settings could not be read: {{error}}",
+    "none": "This job kept no settings."
+  },
+  "row": {
+    "stop": "Stop",
+    "stopNamed": "Stop {{name}}",
+    "moreNamed": "More for {{name}}",
+    "settings": "See settings",
+    "again": "See settings, + New",
+    "hold": "Put on hold",
+    "stopTitle": "Stop this job?",
+    "stopDescription": "{{name}} stops now. What it is making at this moment is lost.",
+    "stopKeeps": "files already written"
+  },
+  "rowStatus": {
+    "queued": "Queued",
+    "running": "Running",
+    "paused": "Paused",
+    "completed": "Done",
+    "failed": "Failed",
+    "cancelled": "Cancelled"
+  },
+  "kinds": {
+    "audio": "Voice or sound",
+    "render": "Render",
+    "videoAnalysis": "Video style analysis",
+    "selfImprovement": "Self-improvement",
+    "experiment": "Experiment",
+    "publish": "Publishing",
+    "csv": "CSV table",
+    "file": "Written file",
+    "code": "Code file",
+    "speech": "Narration",
+    "research": "Web research",
+    "agentTask": "Agent screen task",
+    "animation": "Animation"
   }
 }

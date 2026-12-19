@@ -107,13 +107,15 @@ Provide the FULL resolved content of the file. Do not include any explanations, 
 """
 
         try:
-            # Call Guaardvark's internal LLM API
-            # We use the 'instinct' mode for fast, single-call resolution
+            # One reply from Guaardvark's chat engine, waited for. answer_only:
+            # the file is material for the model, never a request to route.
             response = requests.post(
-                f"{self.backend_url}/enhanced-chat",
+                f"{self.backend_url}/chat/unified",
                 json={
                     "message": prompt,
-                    "chat_mode": "instinct",
+                    "wait": True,
+                    "wait_timeout": 55,
+                    "options": {"answer_only": True, "use_rag": False, "history": []},
                     # One session per file, hashed so a long path still fits the 36-character id.
                     "session_id": f"merger-{hashlib.sha1(rel_path.encode()).hexdigest()[:16]}"
                 },
@@ -122,8 +124,7 @@ Provide the FULL resolved content of the file. Do not include any explanations, 
             response.raise_for_status()
             data = response.json()
             
-            # The enhanced-chat API returns the result in data['data']['response'] 
-            # or directly in data['response'] depending on version.
+            # The reply is in data['data']['response'].
             resolved_content = data.get("data", {}).get("response", data.get("response", ""))
             
             if not resolved_content or "<<<<<<<" in resolved_content:

@@ -40,6 +40,18 @@ class CreateApiTest {
     private val c by lazy { GxClient(MachineAddress(server.hostName, server.port), { null }) }
     private fun body(r: RecordedRequest) = GxJson.parseToJsonElement(r.body.readUtf8()).jsonObject
 
+    @Test fun anEmptyLyricsBoxIsAnInstrumentalAsOnTheWebPage() {
+        val o = SoundOptions()
+        assertFalse(o.instrumental)
+        assertTrue(soundRequest(SoundKind.MUSIC, "slow brass", o).getValue("instrumental_only").jsonPrimitive.content.toBoolean())
+        val sung = soundRequest(SoundKind.MUSIC, "slow brass", o.copy(lyrics = "walking home"))
+        assertEquals("false", sung.getValue("instrumental_only").jsonPrimitive.content)
+        assertEquals("walking home", sung.getValue("lyrics").jsonPrimitive.content)
+        // ACE-Step 1.5 takes its words from the plan, so an empty box does not force an instrumental.
+        assertFalse(sungInstrumental(o.copy(musicModel = ACE_STEP_15)))
+        assertTrue(sungInstrumental(o.copy(musicModel = ACE_STEP_15, instrumental = true)))
+    }
+
     @Test fun promptsFollowBuildFinalPrompts() {
         assertEquals(listOf("a cat\nsecond"), buildPrompts(" a cat\nsecond ", perLine = false, lookAndFeel = "", quantity = 1))
         assertEquals(listOf("a, film", "a, film", "b, film", "b, film"), buildPrompts("a\n\n b \n", perLine = true, lookAndFeel = " film ", quantity = 2))
@@ -145,7 +157,8 @@ class CreateApiTest {
         val v1 = soundRequest(SoundKind.MUSIC, "lofi", SoundOptions(instrumental = false, lyrics = " la la "))
         assertEquals("la la", v1["lyrics"]!!.jsonPrimitive.content)
         assertFalse(v1.containsKey("model"))
-        assertFalse(soundRequest(SoundKind.MUSIC, "lofi", SoundOptions(lyrics = "la")).containsKey("lyrics"))
+        assertFalse(soundRequest(SoundKind.MUSIC, "lofi", SoundOptions(instrumental = true, lyrics = "la")).containsKey("lyrics"))
+        assertEquals("la", soundRequest(SoundKind.MUSIC, "lofi", SoundOptions(lyrics = "la"))["lyrics"]!!.jsonPrimitive.content)
         val arr = GxJson.decodeFromString(ArrangementDto.serializer(), GxJson.parseToJsonElement(fx("plan_music.json")).jsonObject["arrangement"].toString())
         val v15 = soundRequest(SoundKind.MUSIC, "lofi", SoundOptions(musicModel = ACE_STEP_15), arr)
         assertEquals("warm lo-fi hip hop, vinyl crackle, mellow keys", v15["style_prompt"]!!.jsonPrimitive.content)

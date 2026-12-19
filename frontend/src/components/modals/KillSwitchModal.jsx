@@ -200,10 +200,14 @@ const KillSwitchModal = ({ open, onClose }) => {
               {t('backups.killSwitch.killResults')}
             </Typography>
             
-            <Alert severity="success" sx={{ mb: 2 }}>
-              {killResult.total_failed > 0
-                ? t('backups.killSwitch.killedWithFailures', { count: killResult.total_killed, failed: killResult.total_failed })
-                : t('backups.killSwitch.killed', { count: killResult.total_killed })}
+            <Alert severity={(killResult.model_work_errors || []).length > 0 ? "warning" : "success"} sx={{ mb: 2 }}>
+              {t('backups.killSwitch.modelWorkStopped', {
+                chats: killResult.stopped_chats ?? 0,
+                models: (killResult.unloaded_models || []).length,
+              })}
+              {(killResult.unloaded_models || []).length > 0 && ` (${killResult.unloaded_models.join(', ')})`}
+              {(killResult.model_work_errors || []).map((err) => ` ${err}`)}
+              {killResult.total_failed > 0 && " " + t('backups.killSwitch.killedWithFailures', { count: killResult.total_killed, failed: killResult.total_failed })}
             </Alert>
 
             {killResult.web_access && (() => {

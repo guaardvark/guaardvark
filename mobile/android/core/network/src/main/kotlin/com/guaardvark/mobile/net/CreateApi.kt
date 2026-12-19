@@ -474,7 +474,8 @@ enum class SoundKind { MUSIC, FX, SPEECH }
 /** AudioFoundryPage's controls for the three tabs, opening on its initial state. */
 data class SoundOptions(
     val musicModel: String = "ace-step",
-    val instrumental: Boolean = true,
+    /** Forces an instrumental; an empty Lyrics box is one too, except on ACE-Step 1.5, whose plan writes the words ([sungInstrumental]). */
+    val instrumental: Boolean = false,
     val lyrics: String = "",
     val musicSeconds: Int = 60,
     val fxSeconds: Int = 10,
@@ -505,6 +506,9 @@ data class ArrangementDto(
     val meter: String? get() = (timesignature as? JsonPrimitive)?.contentOrNull
 }
 
+/** AudioFoundryPage's `instrumental`: the switch, or an empty Lyrics box on a model that does not write its own words. */
+fun sungInstrumental(o: SoundOptions): Boolean = o.instrumental || (o.musicModel != ACE_STEP_15 && o.lyrics.isBlank())
+
 /** AudioFoundryPage generateMusic, generateAudio("fx") and generateAudio("voice"), always async. */
 fun soundRequest(kind: SoundKind, prompt: String, o: SoundOptions, arrangement: ArrangementDto? = null): JsonObject = when (kind) {
     SoundKind.FX -> obj("prompt" to str(prompt), "duration_s" to num(o.fxSeconds), "async" to bool(true))
@@ -515,11 +519,12 @@ fun soundRequest(kind: SoundKind, prompt: String, o: SoundOptions, arrangement: 
     )
     SoundKind.MUSIC -> {
         val ace15 = o.musicModel == ACE_STEP_15
-        val lyrics = if (o.instrumental) null else (if (ace15) arrangement?.lyrics else o.lyrics)?.trim()?.ifEmpty { null }
+        val instrumental = sungInstrumental(o)
+        val lyrics = if (instrumental) null else (if (ace15) arrangement?.lyrics else o.lyrics)?.trim()?.ifEmpty { null }
         obj(
             "style_prompt" to str(if (ace15) arrangement?.caption?.trim() ?: prompt else prompt),
             "duration_s" to num(o.musicSeconds),
-            "instrumental_only" to bool(o.instrumental),
+            "instrumental_only" to bool(instrumental),
             "lyrics" to str(lyrics),
             "model" to str(o.musicModel.takeIf { it != "ace-step" }),
             "arrangement_accepted" to (if (ace15) bool(true) else null),

@@ -6,6 +6,7 @@ import {
   Box, Typography, Button, TextField, Card, CardMedia, CardContent,
   CardActions, Chip, CircularProgress, Alert, Dialog, DialogTitle, DialogContent,
   DialogActions, Grid, IconButton, Tooltip, Divider, Link, LinearProgress, MenuItem,
+  FormControlLabel, Switch,
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
@@ -21,6 +22,7 @@ import {
   getCastSubject, getCastSubjectDetail, updateCastSubject, planCharacter, rebuildBibleFromRefs,
   generateSamples, cancelGenerateSamples, listSamples, regenerateSample, approveSamples,
   deleteSample, trainSubject, cancelTrainSubject, importSubjectLora, makeDefaultSubjectLora,
+  setSubjectCover,
 } from '../api/productionService';
 import { SubjectThumb } from '../components/filmcrew/CastLibraryView';
 import DragDropImageUpload from '../components/filmcrew/DragDropImageUpload';
@@ -28,6 +30,7 @@ import RefProcessingStatus, { refProcessingActive, useRefProcessing } from '../c
 import CastVoicePicker from '../components/filmcrew/CastVoicePicker';
 import TrainAdapterInstall from '../components/filmcrew/TrainAdapterInstall';
 import { TrainingOutcomeNotice, SmokeIdentityNotice } from '../components/filmcrew/CastTrainingNotes';
+import { GenerateButtonsHelp, generateButtonKey, planButtonKey, planTooltip, trainTooltip } from '../components/filmcrew/CastGenerateHelp';
 import ScheduleRequestButton from '../components/jobs/ScheduleRequestButton';
 import ChangedElsewhereNotice from '../components/common/ChangedElsewhereNotice';
 import EntityContextMenu from '../components/common/EntityContextMenu';
@@ -36,6 +39,15 @@ import useServerSyncedForm from '../hooks/useServerSyncedForm';
 import useUnsavedChangesGuard from '../hooks/useUnsavedChangesGuard';
 import { CardWorkspace } from '../components/board';
 import { translate, useUiTranslation, Trans } from '../i18n';
+
+const ImageModelsModal = React.lazy(() => import('../components/modals/ImageModelsModal'));
+
+// "about 1.5 h" / "about 40 min" for the face-from-photos time line (#533).
+function roughDuration(seconds, t) {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  if (minutes < 90) return t('cast.generate.durationMinutes', { count: minutes });
+  return t('cast.generate.durationHours', { hours: Math.round((seconds / 3600) * 2) / 2 });
+}
 
 const POLL_MS = 5000;
 const POLL_CAP = 180; // 15 min safety cap on a generate/train poll loop
@@ -76,6 +88,7 @@ const overviewLabels = () => ({
 
 const trainingLabels = () => ({
   base_model_id: translate('cast.fields.trainBase'),
+  sheet_model_id: translate('cast.fields.sheetModel'),
   resolution: translate('cast.fields.resolution'),
   rank: translate('cast.fields.rank'),
   alpha: translate('cast.fields.alpha'),
@@ -92,6 +105,8 @@ const DEFAULT_TRAINING_SETTINGS = {
   learning_rate: 1e-4,
   steps: '',
   base_model_id: 'zimage-turbo',
+  // "Draw sheet with"; '' = same as Train LoRA on (#583).
+  sheet_model_id: '',
 };
 
 const trainingSettingsFromSubject = (subject) => {
@@ -104,6 +119,7 @@ const trainingSettingsFromSubject = (subject) => {
     steps: raw.steps ?? '',
     base_model_id:
       raw.base_model_id || subject?.base_model_id || DEFAULT_TRAINING_SETTINGS.base_model_id,
+    sheet_model_id: raw.sheet_model_id || '',
   };
 };
 
@@ -186,6 +202,9 @@ const CastMemberPage = () => {
   // True from Generate dispatch until samples settle / cancel — so Cancel is
   // available even while the worker is still in the LLM planning phase.
   const [generateActive, setGenerateActive] = useState(false);
+  // Keep the reference photos' face (PuLID) on a FLUX base sheet; not stored (#533).
+  const [faceFromPhotos, setFaceFromPhotos] = useState(true);
+  const [installPackId, setInstallPackId] = useState(null);
   const pollCount = useRef(0);
   const [regenTarget, setRegenTarget] = useState(null); // sample being regenerated
   const [regenPrompt, setRegenPrompt] = useState('');
@@ -615,7 +634,11 @@ const CastMemberPage = () => {
       // Append a new batch onto the curated set (keeps approved keepers, stacks the
       // new shots above them). If we have a trained LoRA, use it so the new samples
       // stay consistent with the trained character (new costumes, angles, etc.).
-      const options = { append: true, ...(subject.lora_path ? { use_trained_lora: true } : {}) };
+      const options = {
+        append: true,
+        ...(subject.lora_path ? { use_trained_lora: true } : {}),
+        ...(subject.face_from_photos?.available ? { face_from_photos: faceFromPhotos } : {}),
+      };
       const res = await generateSamples(subjectId, options);
       setGenerateActive(true);
       await loadSamples();
@@ -634,7 +657,11 @@ const CastMemberPage = () => {
 
   const submitRegen = async () => {
     const sid = regenTarget.id;
-    const body = regenPrompt.trim() ? { prompt_override: regenPrompt.trim() } : {};
+    const body = {
+      ...(regenPrompt.trim() ? { prompt_override: regenPrompt.trim() } : {}),
+      // Same switch as Generate: it is not stored, so the redraw needs it too.
+      ...(subject?.face_from_photos?.available ? { face_from_photos: faceFromPhotos } : {}),
+    };
     setRegenTarget(null); setRegenPrompt('');
     setError(null);
     try {
@@ -655,6 +682,16 @@ const CastMemberPage = () => {
       await loadSamples();
     } catch (e) {
       setError(formatUiError(e.response?.data?.error) || t('cast.errors.approvalFailed'));
+    }
+  };
+
+  // Choose the member's cover ({ ref_index } / { sample_id }; {} = first photo).
+  const handleSetCover = async (choice) => {
+    try {
+      await setSubjectCover(subjectId, choice || {});
+      await loadSubject();
+    } catch (e) {
+      setError(formatUiError(e.response?.data?.message || e.response?.data?.error) || t('cast.errors.coverFailed'));
     }
   };
 
@@ -697,6 +734,7 @@ const CastMemberPage = () => {
       learning_rate: Number(trainingSettings.learning_rate) || 1e-4,
       steps: Number.isFinite(steps) && steps > 0 ? steps : null,
       base_model_id: trainingSettings.base_model_id || subject?.base_model_id || 'zimage-turbo',
+      sheet_model_id: trainingSettings.sheet_model_id || '',
     };
   };
 
@@ -999,6 +1037,9 @@ const CastMemberPage = () => {
           <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>
             {t('cast.trainingData.intro')}
           </Typography>
+          <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>
+            {t('cast.trainingData.sheetOptional')}
+          </Typography>
           {/* Said before a run, not only after it: the sheet's approved samples train too (#532). */}
           {!training && refCount > 0 && approvedCount > 0 && (
             <Typography variant="body2" sx={{ mb: 1 }}>
@@ -1035,6 +1076,8 @@ const CastMemberPage = () => {
             helperText={t('cast.trainingData.uploadHelp')}
             extraItems={pendingPromoteThumbs}
             getPathStatus={(path) => refTrainStatus(path, subject)}
+            coverIndex={subject.cover?.ref_index ?? null}
+            onSetCover={(idx) => handleSetCover(idx == null ? {} : { ref_index: idx })}
           />
 
           <Divider sx={{ my: 3 }} />
@@ -1067,6 +1110,28 @@ const CastMemberPage = () => {
                 <option value="zimage-turbo">{t('cast.trainingData.baseZimage')}</option>
                 <option value="flux-dev">{t('cast.trainingData.baseFlux')}</option>
                 <option value="sdxl-legacy">{t('cast.trainingData.baseSdxl')}</option>
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 8 }}>
+              <TextField
+                select
+                label={t('cast.fields.sheetModel')}
+                size="small"
+                fullWidth
+                value={trainingSettings.sheet_model_id || ''}
+                onChange={(e) => editTraining('sheet_model_id', e.target.value)}
+                helperText={t('cast.trainingData.sheetModelHelp')}
+                slotProps={{
+                  select: { native: true },
+                  // "Same as Train LoRA on" is the empty value; without this the
+                  // label sits on top of it as if nothing were chosen.
+                  inputLabel: { shrink: true },
+                }}
+              >
+                <option value="">{t('cast.trainingData.sheetSameAsTrain')}</option>
+                <option value="zimage-turbo">{t('cast.trainingData.sheetZimage')}</option>
+                <option value="flux-dev">{t('cast.trainingData.sheetFlux')}</option>
+                <option value="sdxl-legacy">{t('cast.trainingData.sheetSdxl')}</option>
               </TextField>
             </Grid>
             <Grid size={{ xs: 6, sm: 4 }}>
@@ -1153,10 +1218,14 @@ const CastMemberPage = () => {
             baseModelId={trainingSettings.base_model_id || subject?.base_model_id || 'zimage-turbo'}
           />
           <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
-            <Button variant="contained" color="secondary" onClick={handleTrainClick}
-                    disabled={busy || training || !trainable}>
-              {training ? t('cast.trainingData.training') : hasPendingAmend ? t('cast.trainingData.trainAmend') : t('cast.trainingData.train')}
-            </Button>
+            <Tooltip title={trainTooltip(t, refCount, approvedCount)}>
+              <span>
+                <Button variant="contained" color="secondary" onClick={handleTrainClick}
+                        disabled={busy || training || !trainable}>
+                  {training ? t('cast.trainingData.training') : hasPendingAmend ? t('cast.trainingData.trainAmend') : t('cast.trainingData.train')}
+                </Button>
+              </span>
+            </Tooltip>
             <ScheduleRequestButton job={scheduledTrainJob} disabled={busy || training || !trainable} />
             {(training || trainingJob) && (
               <Button variant="outlined" color="error" onClick={handleCancelTrain} disabled={busy}>
@@ -1202,13 +1271,17 @@ const CastMemberPage = () => {
               <Box sx={{ p: 1.5 }}>
         <Box>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: 2 }}>
-            <Button variant="outlined" startIcon={<AutoAwesomeIcon />} onClick={handlePlan} disabled={planning || busy}>
-              {planning ? t('cast.generate.planning') : subject.bible ? t('cast.generate.replan') : t('cast.generate.plan')}
-            </Button>
+            <Tooltip title={planTooltip(t, subject)}>
+              <span>
+                <Button variant="outlined" startIcon={<AutoAwesomeIcon />} onClick={handlePlan} disabled={planning || busy}>
+                  {planning ? t('cast.generate.planning') : t(planButtonKey(subject))}
+                </Button>
+              </span>
+            </Tooltip>
             <Button variant="contained" startIcon={<AutoAwesomeIcon />} onClick={handleGenerate}
                     disabled={busy || planning || generateActive || sheetSamples.some(isPending)
                       || !(sheetSamples.length || subject.lora_path || subject.bible || samples.length)}>
-              {subject.lora_path ? t('cast.generate.withLora') : t('cast.generate.baseSheet')}
+              {t(generateButtonKey(subject))}
             </Button>
             {(generateActive || sheetSamples.some(isPending)) && (
               <Button variant="outlined" color="error" onClick={handleCancelGenerate} disabled={busy}>
@@ -1222,11 +1295,46 @@ const CastMemberPage = () => {
             <Chip label={t('cast.generate.approvedCount', { approved: approvedCount, total })} size="small"
                   color={approvedCount > 0 ? 'success' : 'default'} variant="outlined" />
           </Box>
+          <GenerateButtonsHelp subject={subject} />
 
-          {!subject.lora_path && subject.base_model_name && (
+          {!subject.lora_path && (subject.sheet_model_name || subject.base_model_name) && (
             <Typography variant="body2" sx={{ display: 'block', mb: 0.5 }}>
-              {t('cast.generate.drawnWithBase', { model: subject.base_model_name })}
+              {subject.sheet_model_id && subject.sheet_model_id !== subject.base_model_id
+                ? t('cast.generate.drawnWithSheetModel', { model: subject.sheet_model_name })
+                : t('cast.generate.drawnWithBase', { model: subject.base_model_name })}
             </Typography>
+          )}
+          {!subject.lora_path && subject.face_from_photos?.available && (() => {
+            const face = subject.face_from_photos;
+            const planned = sheetSamples.filter((s) => s.status === 'planned').length;
+            const count = planned || face.default_shots || 0;
+            const time = roughDuration(count * (face.seconds_per_shot || 0), t);
+            return (
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: 0.5 }}>
+                <Tooltip title={t('cast.generate.faceFromPhotosHelp')}>
+                  <FormControlLabel
+                    control={<Switch size="small" checked={faceFromPhotos}
+                                     onChange={(e) => setFaceFromPhotos(e.target.checked)} />}
+                    label={t('cast.generate.faceFromPhotos')}
+                  />
+                </Tooltip>
+                {faceFromPhotos && count > 0 && (
+                  <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                    {face.measured_here
+                      ? t('cast.generate.faceFromPhotosTime', { count, time })
+                      : t('cast.generate.faceFromPhotosTimeGuess', { count, time })}
+                  </Typography>
+                )}
+              </Box>
+            );
+          })()}
+          {!subject.lora_path && subject.face_from_photos?.pulid_missing && (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: 0.5 }}>
+              <Typography variant="body2">{t('cast.generate.faceFromDescription')}</Typography>
+              <Button size="small" onClick={() => setInstallPackId(subject.face_from_photos.install)}>
+                {t('cast.generate.installPulid')}
+              </Button>
+            </Box>
           )}
           <Typography variant="caption" sx={{ color: "text.secondary", display: 'block', mb: 2 }}>
             {subject.lora_path ? (
@@ -1276,11 +1384,11 @@ const CastMemberPage = () => {
                         ? t('cast.generate.progressCancelledFailed', { done: doneCount, total, failed: failedCount })
                         : t('cast.generate.progressCancelled', { done: doneCount, total })
                     : doneCount === 0
-                      ? t('cast.generate.progressPlanned', { total })
+                      ? t('cast.generate.progressPlanned', { total, button: t(generateButtonKey(subject)) })
                       : doneCount < total
                         ? failedCount
-                          ? t('cast.generate.progressPartialFailed', { done: doneCount, total, failed: failedCount })
-                          : t('cast.generate.progressPartial', { done: doneCount, total })
+                          ? t('cast.generate.progressPartialFailed', { done: doneCount, total, failed: failedCount, button: t(generateButtonKey(subject)) })
+                          : t('cast.generate.progressPartial', { done: doneCount, total, button: t(generateButtonKey(subject)) })
                         : t('cast.generate.progressDone', { total })}
                 </Typography>
                 <Typography variant="caption" sx={{ color: "text.secondary" }}>{doneCount}/{total}</Typography>
@@ -1296,7 +1404,8 @@ const CastMemberPage = () => {
             <Typography sx={{ color: "text.secondary", p: 4, textAlign: 'center' }}>
               {samples.some((s) => s.promoted_to_training)
                 ? <Trans i18nKey="cast.generate.allPromoted" components={{ bold: <b /> }} />
-                : <Trans i18nKey="cast.generate.emptySheet" components={{ bold: <b /> }} />}
+                : <Trans i18nKey="cast.generate.emptySheet" components={{ bold: <b /> }}
+                         values={{ plan: t(planButtonKey(subject)), button: t(generateButtonKey(subject)) }} />}
             </Typography>
           ) : (
             <Box sx={{ maxHeight: '60vh', overflowY: 'auto', pr: 1, mx: -0.5, px: 0.5 }}>
@@ -1315,6 +1424,10 @@ const CastMemberPage = () => {
                           <Box sx={{ position: 'absolute', left: 6, bottom: 6 }}>
                             <TrainStatusChip status={trainSt} />
                           </Box>
+                        )}
+                        {subject.cover?.sample_id === s.id && (
+                          <Chip size="small" color="warning" label={t('cast.generate.coverChip')}
+                                sx={{ position: 'absolute', right: 6, top: 6 }} />
                         )}
                       </Box>
                     ) : (
@@ -1337,6 +1450,11 @@ const CastMemberPage = () => {
                       {s.angle_state === 'unverified' && (
                         <Tooltip title={t('cast.generate.angleUnverifiedHelp')}>
                           <Chip size="small" variant="outlined" color="warning" label={t('cast.generate.angleUnverified')} sx={{ mt: 0.5 }} />
+                        </Tooltip>
+                      )}
+                      {s.angle_state === 'mismatch_kept' && (
+                        <Tooltip title={t('cast.generate.angleMismatchKeptHelp')}>
+                          <Chip size="small" variant="outlined" color="info" label={t('cast.generate.angleMismatchKept')} sx={{ mt: 0.5 }} />
                         </Tooltip>
                       )}
                     </CardContent>
@@ -1402,6 +1520,12 @@ const CastMemberPage = () => {
                       label: t('imageTo3d.makeFromSample'),
                       onClick: () => navigate(`/image-to-3d?cast=${subjectId}:${sampleMenu.payload.sample.id}`),
                     },
+                    sampleMenu.payload.sample.status === 'done' && sampleMenu.payload.sample.image_url && {
+                      label: subject.cover?.sample_id === sampleMenu.payload.sample.id
+                        ? t('cast.generate.coverClear') : t('cast.generate.coverSet'),
+                      onClick: () => handleSetCover(subject.cover?.sample_id === sampleMenu.payload.sample.id
+                        ? {} : { sample_id: sampleMenu.payload.sample.id }),
+                    },
                     {
                       label: t('cast.generate.regenerateMenu'),
                       onClick: () => {
@@ -1423,14 +1547,19 @@ const CastMemberPage = () => {
 
           <Divider sx={{ my: 3 }} />
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-            <Button variant="contained" color="secondary" onClick={handleTrainClick}
-                    disabled={busy || training || approvedCount === 0}>
-              {training ? t('cast.trainingData.training') : hasPendingAmend ? t('cast.trainingData.trainAmend') : t('cast.trainingData.train')}
-            </Button>
+            <Tooltip title={trainTooltip(t, refCount, approvedCount, { sameRun: true })}>
+              <span>
+                <Button variant="contained" color="secondary" onClick={handleTrainClick}
+                        disabled={busy || training || approvedCount === 0}>
+                  {training ? t('cast.trainingData.training') : hasPendingAmend ? t('cast.trainingData.trainAmend') : t('cast.trainingData.train')}
+                </Button>
+              </span>
+            </Tooltip>
             <Typography variant="caption" sx={{ color: "text.secondary" }}>
               {approvedCount === 0
                 ? t('cast.generate.approveToTrain')
                 : t('cast.generate.trainsOn', { images: t('cast.trainingSetImages', { count: refCount }), samples: t('cast.generate.approvedSamples', { count: approvedCount }) })}
+              {' '}{t('cast.generate.trainSameRun')}
             </Typography>
           </Box>
         </Box>
@@ -1452,7 +1581,7 @@ const CastMemberPage = () => {
               : <Trans i18nKey="cast.versions.defaultPathNone" components={{ italic: <em /> }} />}
           </Typography>
           <Box sx={{ mt: 1.5 }}>
-            <Tooltip title={training ? t('cast.versions.importBlocked') : ''}>
+            <Tooltip title={training ? t('cast.versions.importBlocked') : t('cast.versions.importTooltip')}>
               <span>
                 <Button size="small" variant="outlined" onClick={() => setImportOpen(true)} disabled={training}>
                   {t('cast.versions.import')}
@@ -1635,6 +1764,15 @@ const CastMemberPage = () => {
           </DialogActions>
         </Dialog>
       )}
+      <React.Suspense fallback={null}>
+        {installPackId && (
+          <ImageModelsModal
+            open
+            installModelId={installPackId}
+            onClose={() => { setInstallPackId(null); loadSubject(); }}
+          />
+        )}
+      </React.Suspense>
     </Box>
   );
 };

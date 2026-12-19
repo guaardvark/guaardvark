@@ -86,6 +86,7 @@ class Corpus:
     _edges: list[Edge] | None = None
     _bindings: dict[str, dict] | None = None
     _entries: dict[str, list[str]] | None = None
+    _by_basename: dict[str, list[str]] | None = None
 
     # -- construction --------------------------------------------------------
     @classmethod
@@ -152,7 +153,27 @@ class Corpus:
             hit = _exact_or_prefix(module, self.import_roots[r])
             if hit:
                 return hit
-        return import_resolution.resolve_python_import(rel, 0, module, self.module_lookup)
+        hit = import_resolution.resolve_python_import(rel, 0, module, self.module_lookup)
+        return hit or self._bare_sibling(rel, module)
+
+    def _bare_sibling(self, rel: str, module: str) -> str | None:
+        """``import helper`` in a file that edits sys.path: the helper.py next
+        to it, else the only file of that name in the tree. Without the
+        sys.path edit a bare name is an installed package, not ours."""
+        if "." in module or not module:
+            return None
+        scopes = (self.facts.get(rel) or {}).get("scopes") or {}
+        if not any("sys.path" in scope.get("attrs", ()) for scope in scopes.values()):
+            return None
+        sibling = posixpath.join(posixpath.dirname(rel), module + ".py")
+        if sibling in self.facts:
+            return sibling
+        if self._by_basename is None:
+            self._by_basename = {}
+            for other in self.python_files():
+                self._by_basename.setdefault(PurePosixPath(other).name, []).append(other)
+        named = self._by_basename.get(module + ".py") or []
+        return named[0] if len(named) == 1 and not is_test_path(named[0]) else None
 
     def _python_module_exact(self, rel: str, level: int, dotted: str) -> str | None:
         """The file for exactly ``dotted`` (no prefix fallback), or None."""
@@ -307,12 +328,12 @@ class Corpus:
                 if imp["names"] is None:
                     module = imp["module"]
                     if imp["alias"]:
-                        target = self._python_module_exact(rel, 0, module)
+                        target = self._python_module_exact(rel, 0, module) or self._bare_sibling(rel, module)
                         if target:
                             out[imp["alias"]] = (target, "")
                     else:
                         head = module.split(".", 1)[0]
-                        target = self._python_module_exact(rel, 0, head)
+                        target = self._python_module_exact(rel, 0, head) or self._bare_sibling(rel, head)
                         if target:
                             out[head] = (target, "")
                     continue

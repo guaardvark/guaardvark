@@ -4,8 +4,8 @@
 checkout once and answers three ways: by meaning, by keyword, or by ripgrep.
 Guaardvark already runs a vector + full-text hybrid over documents; what the
 agents lack is that shape over source code, where `search_code` is a grep.
-This plugin exposes zg's two agent tools (`zvec_grep_search`,
-`zvec_grep_rg`) to the chat, the code agent and the swarm through the MCP
+This plugin exposes zg's agent tools (`zvec_grep_search`,
+`zvec_grep_callers`, `zvec_grep_callees`) to the chat, the code agent and the swarm through the MCP
 client, so the question "does the agent finish with fewer tool calls and
 tokens" can be measured before anything becomes a default.
 
@@ -33,7 +33,7 @@ indexed, because the persona's "ask for a folder path" lesson otherwise wins. It
 budget is declared on the tool (`observation_chars`); the engine's default of 500 characters
 is right for chatty tools and useless for a search.
 
-zg's own tools (`zvec_grep_search`, `zvec_grep_rg`) reach the model only when a message names
+zg's own tools reach the model only when a message names
 the server, like any connected MCP server's. They require an absolute `root`; the example
 entry's `fixedArgs` supplies `${GUAARDVARK_ROOT}` on every call, so the model is asked only
 for the query and never for a path it cannot know.
@@ -45,15 +45,15 @@ holds what the repository holds.
 ## Use
 
 ```bash
-plugins/zvec_grep/scripts/setup.sh              # Install: npm ci + model fetch
-plugins/zvec_grep/scripts/index.sh              # index this checkout (incremental)
+plugins/zvec_grep/scripts/setup.sh              # Install: npm ci, model fetch, MCP entry, first index
 plugins/zvec_grep/scripts/start.sh              # daemon on 127.0.0.1:7999
-cp plugins/zvec_grep/mcp_servers.example.json data/config/mcp_servers.json   # or merge
+plugins/zvec_grep/scripts/index.sh <path>       # index another checkout, or refresh one
 ```
 
-Paths in the example are relative to the Guaardvark root, which is the
-backend's working directory. Restart the backend after adding the entry; the
-MCP client connects the server and its tools appear beside the built-in ones.
+The Install button on the Plugins page runs `setup.sh`. It adds the `zvec_grep` entry from
+`mcp_servers.example.json` to `data/config/mcp_servers.json` when there is none and leaves an
+existing entry as it is; the backend connects on the first search, with no restart. While the
+daemon runs, a search also refreshes the index for files that changed since.
 
 ## Trial protocol
 

@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import zipfile
 from datetime import datetime
@@ -273,12 +274,37 @@ def test_llm_endpoint():
         return jsonify({"error": str(e)}), 500
 
 
+# The metrics modal and Dev Tools poll this route, and every open tab polls on
+# its own. One reading serves every caller for this long, so N tabs cost one
+# nvidia-smi per second at most instead of N per poll.
+METRICS_CACHE_SECONDS = 1.0
+# nvidia-smi answers in well under a second; a wedged driver can make it hang
+# for good, and a hung call held a server thread per poll.
+GPU_QUERY_TIMEOUT_S = 2.0
+_metrics_cache = {"at": 0.0, "data": None}
+# Held while a reading is taken: callers that arrive meanwhile wait for it and
+# share it rather than starting their own.
+_metrics_lock = threading.Lock()
+
+
 @diagnostics_bp.route("/metrics", methods=["GET"])
 def get_system_metrics():
     metrics_logger.log(
         getattr(logging, METRICS_LOG_LEVEL, logging.INFO),
         "API: Received GET /api/meta/metrics request",
     )
+    with _metrics_lock:
+        cached = _metrics_cache["data"]
+        if cached is not None and time.monotonic() - _metrics_cache["at"] < METRICS_CACHE_SECONDS:
+            return jsonify(cached), 200
+        metrics = _collect_system_metrics()
+        _metrics_cache["data"] = metrics
+        _metrics_cache["at"] = time.monotonic()
+    return jsonify(metrics), 200
+
+
+def _collect_system_metrics() -> dict:
+    """One reading of CPU, memory and GPU load. Every external command is bounded."""
     metrics = {
         "cpu_percent": None,
         "cpu_temp": None,
@@ -331,6 +357,7 @@ def get_system_metrics():
                     "--format=csv,noheader,nounits",
                 ],
                 text=True,
+                timeout=GPU_QUERY_TIMEOUT_S,
             )
             if output:
                 parts = [p.strip() for p in output.strip().split(",")]
@@ -348,7 +375,7 @@ def get_system_metrics():
             logger.debug(f"GPU metrics unavailable via nvidia-smi: {e_gpu}")
     elif nvitop_cmd:
         try:
-            subprocess.check_output([nvitop_cmd, "--version"], text=True)
+            subprocess.check_output([nvitop_cmd, "--version"], text=True, timeout=GPU_QUERY_TIMEOUT_S)
         except Exception as e_gpu:
             gpu_error = f"nvitop error: {e_gpu}"
             logger.debug(f"GPU check via nvitop failed: {e_gpu}")
@@ -372,7 +399,7 @@ def get_system_metrics():
     if gpu_error:
         metrics["gpu_check_error"] = gpu_error
 
-    return jsonify(metrics), 200
+    return metrics
 
 
 # The stages of _gather_diagnostics, in the order they run.

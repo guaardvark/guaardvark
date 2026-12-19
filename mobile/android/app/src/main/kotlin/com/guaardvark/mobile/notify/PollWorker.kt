@@ -18,9 +18,11 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.guaardvark.mobile.data.Connections
 import com.guaardvark.mobile.data.MachineStore
+import com.guaardvark.mobile.data.SavedMachine
 import com.guaardvark.mobile.net.GxClient
 import com.guaardvark.mobile.net.GxError
 import com.guaardvark.mobile.net.GxJson
+import com.guaardvark.mobile.net.HomeNetwork
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -54,6 +56,12 @@ class WatchStore(private val context: Context) {
     }
 }
 
+/**
+ * Whether the poll may ask [machine] now: on Wi-Fi or Ethernet any machine may be home, and away from
+ * home a machine paired with its Tailscale name is reachable while the phone's VPN is up.
+ */
+fun canWatch(machine: SavedMachine, onHome: Boolean, vpnUp: Boolean): Boolean = onHome || (machine.remote != null && vpnUp)
+
 /** True when the phone is on Wi-Fi or Ethernet: the only networks a home machine can be on. */
 fun onHomeNetwork(context: Context): Boolean {
     val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
@@ -80,12 +88,13 @@ class PollWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val settings = store.settings.first()
         val watch = WatchStore(applicationContext)
         val home = onHomeNetwork(applicationContext)
+        val vpn = HomeNetwork.vpnUp()
         for (machine in store.machines.first()) {
             // The demo has nothing to watch, and keeps no record that it was there.
             if (machine.isDemo) continue
             val prev = watch.get(machine.id)
             if (prev.paused) continue
-            val obs = if (home) observe(ep.connections().client(machine)) else Observation(System.currentTimeMillis(), false, false)
+            val obs = if (canWatch(machine, home, vpn)) observe(ep.connections().client(machine)) else Observation(System.currentTimeMillis(), false, false)
             val (next, requests) = plan(prev, obs)
             watch.put(machine.id, next)
             requests.forEach { Notifier.post(applicationContext, machine, it, settings) }

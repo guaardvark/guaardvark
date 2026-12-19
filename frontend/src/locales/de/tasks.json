@@ -109,8 +109,8 @@
   },
   "clear": {
     "none": "Keine Aufträge zum Löschen",
-    "title": "Alle Aufträge löschen",
-    "description": "Jeder Auftrag wird gelöscht, auch die, die ein Filter ausblendet.",
+    "title": "Alle geplanten Aufträge löschen",
+    "description": "Jeder Auftrag, der über „Neuer Auftrag“, die Planungs-Buttons oder den Chat erstellt wurde, wird gelöscht, einschließlich derer, die durch einen Filter ausgeblendet werden. Batches, Songs und Filme, die auf ihren eigenen Seiten erstellt wurden, bleiben erhalten.",
     "keeps": "bereits geschriebene Ausgabedateien",
     "tasksFact": "Aufträge",
     "onScreen": "Auf dem Bildschirm",

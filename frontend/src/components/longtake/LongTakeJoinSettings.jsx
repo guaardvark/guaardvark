@@ -1,7 +1,8 @@
 // The settings that work on a take's joins, behind a closed section of the
-// Long Take page. All are off on a new take; none has been compared on a
-// rendered take yet, and the section says so. A change is saved when its field
-// is left and sends the take back to render.
+// Long Take page. A new take starts at the backend's values ("off" in the
+// ranges: a softer keyframe strength, the rest off); the count in the title is
+// of settings away from those. A change is saved when its field is left and
+// sends the take back to render.
 import React, { useEffect, useState } from "react";
 import { Box, Button, Collapse, TextField, Typography } from "@mui/material";
 import { useUiTranslation } from "../../i18n";

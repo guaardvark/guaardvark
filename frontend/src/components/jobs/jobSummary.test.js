@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { jobKind, jobSummary, outputThumb } from "./jobSummary";
+import { jobKind, jobSummary, kindOfJob, outputThumb } from "./jobSummary";
 
 const t = (key, values) => (values ? `${key}:${Object.values(values).join(",")}` : key);
 
@@ -44,6 +44,8 @@ describe("jobSummary", () => {
   it("files jobs under the kind their filter chip names", () => {
     expect(jobKind({ type: "social_outreach_reddit" })).toBe("outreach");
     expect(jobKind({ type: "image_batch" })).toBe("images");
+    expect(jobKind({ type: "tool_call", workflow_config_parsed: { request: { tool_name: "generate_csv" } } })).toBe("generate_csv");
+    expect(kindOfJob({ kind: "image_batch", metadata: { batch_kind: "infographic" } })).toBe("infographic");
     expect(jobKind({ type: "content_generation" })).toBe("content_generation");
   });
 });

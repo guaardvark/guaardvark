@@ -192,6 +192,8 @@
     "browser": {
       "signedIn": "Signed in",
       "signedOut": "Not signed in",
+      "refused": "Sign-in refused",
+      "refusedHint": "{{label}} turned down the sign-in the agent browser holds, so outreach cannot read or post there. Sign in again to give the agent browser a fresh one.",
       "unknown": "Sign-in state unreadable",
       "description": "Posts through the agent browser",
       "how": "Approved {{label}} drafts from the Outreach page post through the agent browser, which you can watch on the Agent Screen. Connecting {{label}} means signing that browser in: Sign in opens {{label}}'s own sign-in page on the Agent Screen, and you sign in there with the account the drafts should post from.",

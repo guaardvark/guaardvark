@@ -25,27 +25,34 @@ export const JOB_KINDS = {
   OUTREACH: "outreach",
   WEBSITE: "website",
   PUBLISH: "publish",
+  AUDIO: "audio",
+  UPSCALE: "upscale",
+  PRODUCTION: "production",
+  LORA_TRAIN: "lora_train",
+  SWARM: "swarm",
+  VIDEO_ANALYSIS: "video_analysis",
   UNIFIED_PROGRESS: "unified",
 };
 
 // Two top-level views: user-initiated Jobs vs system-driven Activity.
 // Backend returns one canonical shape; the difference is just which kinds
 // each page filters in. Keep these in sync with the two sidebar entries.
+// What the Jobs page lists besides scheduler tasks, which it reads whole from
+// /api/tasks (outreach, website and publishing jobs are tasks too).
 export const JOB_KINDS_FOR_JOBS_PAGE = [
-  JOB_KINDS.TASK,
-  JOB_KINDS.BATCH_CSV,
   JOB_KINDS.VIDEO_GEN,
+  JOB_KINDS.IMAGE_BATCH,
   JOB_KINDS.MUSIC_VIDEO,
   JOB_KINDS.VIDEO_RENDER,
-  JOB_KINDS.IMAGE_BATCH,
-];
-
-// The media panel on the Jobs page. Scheduler tasks stay on the cards.
-export const JOB_KINDS_FOR_MEDIA_PANEL = [
-  JOB_KINDS.VIDEO_GEN,
-  JOB_KINDS.MUSIC_VIDEO,
-  JOB_KINDS.VIDEO_RENDER,
-  JOB_KINDS.IMAGE_BATCH,
+  JOB_KINDS.AUDIO,
+  JOB_KINDS.UPSCALE,
+  JOB_KINDS.PRODUCTION,
+  JOB_KINDS.LORA_TRAIN,
+  JOB_KINDS.TRAINING,
+  JOB_KINDS.SWARM,
+  JOB_KINDS.VIDEO_ANALYSIS,
+  JOB_KINDS.SELF_IMPROVEMENT,
+  JOB_KINDS.EXPERIMENT,
 ];
 
 export const JOB_KINDS_FOR_ACTIVITY_PAGE = [
@@ -65,8 +72,10 @@ export const JOB_STATUSES = ["pending", "running", "paused", "completed", "faile
 
 const _toCsv = (xs) => (Array.isArray(xs) && xs.length ? xs.join(",") : "");
 
-export const listJobs = async ({ kinds, statuses, since, limit = 100 } = {}) => {
+export const listJobs = async ({ kinds, statuses, since, limit = 100, perKind = false } = {}) => {
   const params = {};
+  // Up to `limit` jobs of each kind, so a busy kind does not crowd out the rest.
+  if (perKind) params.per_kind = 1;
   const k = _toCsv(kinds);
   const s = _toCsv(statuses);
   if (k) params.kind = k;
@@ -159,5 +168,13 @@ export const moveQueuedJob = async (ticketId, direction) => {
 // POST /api/jobs/queue/:id/run-now — for an item waiting on a swarm agent's GPU hold.
 export const runQueuedJobNow = async (ticketId) => {
   const res = await axios.post(`${API_BASE}/jobs/queue/${encodeURIComponent(ticketId)}/run-now`);
+  return res.data;
+};
+
+// GET /api/jobs/:id/settings — what a job of any kind was made with:
+// {fields: [{name, type, value, is_set, default, ...}], job, adjust, page}
+// (backend/services/job_settings.py).
+export const getJobSettings = async (jobId) => {
+  const res = await axios.get(`${API_BASE}/jobs/${encodeURIComponent(jobId)}/settings`);
   return res.data;
 };

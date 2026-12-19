@@ -162,6 +162,147 @@ def make_session_emit(session_id: str, turn_mark: int, log_tag: str = "UNIFIED-E
     return emit_fn
 
 
+class CollectedReply:
+    """What a turn answered, for a caller that waits for it instead of
+    listening on the socket."""
+
+    def __init__(self) -> None:
+        self.done = threading.Event()
+        self.complete: Optional[Dict[str, Any]] = None
+        self.error: Optional[str] = None
+        self.declined: list = []
+
+    def result(self) -> Dict[str, Any]:
+        payload = self.complete or {}
+        out = {"response": payload.get("response") or ""}
+        # aborted: a newer message stopped this turn and the text is not an
+        # answer. pending_media: renders still running, to follow by job.
+        for key in ("iterations", "request_id", "message_id", "provenance", "generated_images",
+                    "generated_videos", "files", "aborted", "pending_media"):
+            if payload.get(key) is not None:
+                out[key] = payload[key]
+        if self.declined:
+            out["approval_declined"] = self.declined
+        return out
+
+
+def collecting_emit(emit_fn: Callable, session_id: str) -> Tuple[Callable, CollectedReply]:
+    """Wrap a turn's emit function so its final reply can be waited for.
+
+    Events still reach the session's room. A caller that waits cannot show an
+    approval card, so a card is answered "no" at once instead of holding the
+    turn for the approval timeout; the tools it named are listed in the reply.
+    """
+    reply = CollectedReply()
+
+    def emit(event, payload):
+        emit_fn(event, payload)
+        if event == "chat:complete":
+            reply.complete = dict(payload or {})
+            reply.done.set()
+        elif event == "chat:error":
+            reply.error = str((payload or {}).get("error") or "the turn failed")
+            reply.done.set()
+        elif event == "chat:tool_approval_request":
+            from backend.services.unified_chat_engine import set_approval_response
+            reply.declined.extend((payload or {}).get("tools") or [])
+            set_approval_response(session_id, False, approval_id=(payload or {}).get("approval_id"))
+
+    return emit, reply
+
+
+class TurnFailed(RuntimeError):
+    """A waited-for turn ended without a reply."""
+
+
+def run_turn_sync(app, *, session_id: str, message: str, options: Optional[Dict[str, Any]] = None,
+                  project_id=None, log_tag: str = "SYNC_TURN") -> Dict[str, Any]:
+    """Run one turn on the live path on this thread and return its reply.
+
+    The same route as a message typed in the web UI (plan mode, slash
+    shortcuts, the brain), for callers that want the answer as a return value.
+    Raises TurnFailed when the turn errors or ends without a reply.
+    """
+    from backend.services.unified_chat_engine import begin_new_turn
+
+    options = dict(options or {})
+    agent_brain, engine, router_error = build_router(app)
+    if router_error:
+        raise TurnFailed(router_error)
+    turn_mark = begin_new_turn(session_id)
+    emit_fn, reply = collecting_emit(make_session_emit(session_id, turn_mark, log_tag), session_id)
+    save_question_on_arrival(app, session_id=session_id, turn_mark=turn_mark, message=message,
+                             options=options, project_id=project_id)
+    run_chat_turn(
+        session_id=session_id, turn_mark=turn_mark, emit_fn=emit_fn, is_voice_message=False,
+        body=lambda: route_turn(session_id=session_id, message=message, options=options,
+                                emit_fn=emit_fn, app=app, project_id=project_id,
+                                agent_brain=agent_brain, engine=engine, log_tag=log_tag),
+        log_tag=log_tag,
+    )
+    if reply.error:
+        raise TurnFailed(reply.error)
+    if reply.complete is None:
+        raise TurnFailed("the turn ended without a reply")
+    return reply.result()
+
+
+# A prepared prompt (explain this code, resolve this conflict) is answered by
+# the chat model and nothing else: its text is material, not a request, so no
+# shortcut reads it as "draw ..." and nothing in it is filed as a memory.
+ANSWER_ONLY_OPTIONS = {"skip_tools": True, "skip_direct_intercepts": True, "skip_memory_capture": True}
+
+
+def answer_engine(app) -> Tuple[Any, Any]:
+    """(engine, brain_state) for an answer-only reply: the brain's model and
+    tool registry when it is ready, else the engine the app runs without the
+    brain (GUAARDVARK_AGENT_BRAIN=false). Raises TurnFailed when neither is."""
+    from backend.services.unified_chat_engine import UnifiedChatEngine
+
+    brain_state = getattr(app, "brain_state", None)
+    if brain_state and brain_state.is_ready:
+        return UnifiedChatEngine(tool_registry=brain_state.tool_registry, llm_instance=brain_state.llm,
+                                 max_iterations=1), brain_state
+    _brain, engine, error = build_router(app)
+    if engine is None:
+        raise TurnFailed(error or "the chat engine is not ready")
+    engine.max_iterations = 1
+    return engine, None
+
+
+def ask_once(app, *, session_id: str, message: str, use_rag: bool = True,
+             system_prompt: Optional[str] = None, project_id=None,
+             log_tag: str = "ASK_ONCE") -> str:
+    """One reply from the chat engine with no tools, for a feature that sends
+    the model a prepared prompt (explain this code, write this function).
+
+    Goes through UnifiedChatEngine with the brain's state, so the model, its
+    window, the saved memories and the history rules are the chat's own.
+    ``system_prompt`` replaces the chat's system prompt. Raises TurnFailed.
+    """
+    from backend.services.unified_chat_engine import begin_new_turn
+
+    engine, brain_state = answer_engine(app)
+    options: Dict[str, Any] = {"use_rag": bool(use_rag), **ANSWER_ONLY_OPTIONS}
+    if system_prompt:
+        options["system_prompt"] = system_prompt
+    turn_mark = begin_new_turn(session_id)
+    emit_fn, reply = collecting_emit(make_session_emit(session_id, turn_mark, log_tag), session_id)
+    run_chat_turn(
+        session_id=session_id, turn_mark=turn_mark, emit_fn=emit_fn, is_voice_message=False,
+        body=lambda: engine.chat(session_id=session_id, message=message, options=options,
+                                 emit_fn=emit_fn, app=app, project_id=project_id,
+                                 brain_state=brain_state, skip_tools=True),
+        log_tag=log_tag,
+    )
+    if reply.error:
+        raise TurnFailed(reply.error)
+    text = (reply.complete or {}).get("response")
+    if not (isinstance(text, str) and text.strip()):
+        raise TurnFailed("the model returned no text")
+    return text
+
+
 def route_turn(
     *,
     session_id: str,
@@ -178,7 +319,19 @@ def route_turn(
     log_tag: str = "UNIFIED_API",
 ) -> None:
     """Route one turn: plan mode first, then slash shortcuts, then the brain
-    (or the legacy engine)."""
+    (or the legacy engine). A caller that sends a prepared prompt
+    (options["answer_only"]) gets the chat model's reply and no routing."""
+    if options.get("answer_only"):
+        try:
+            answer, brain_state = answer_engine(app)
+        except TurnFailed as e:
+            emit_fn("chat:error", {"error": str(e), "session_id": session_id})
+            return
+        answer.chat(session_id=session_id, message=message, options={**options, **ANSWER_ONLY_OPTIONS},
+                    emit_fn=emit_fn, app=app, project_id=project_id, brain_state=brain_state,
+                    skip_tools=True)
+        return
+
     # Plan mode sits in front of everything that can act, the no-model slash
     # shortcut included. The flag comes from the session row, never the client.
     if options.get("plan_mode") and not options.get("plan_step"):

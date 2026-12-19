@@ -15,11 +15,14 @@ the assistant's last offer, which tools are registered). It returns a frozen
   live data, memory capture).
 
 Only legacy mode exists: ``route`` is ``legacy_route`` and ``route_source`` is
-``"rule"``. Nothing dispatches on the decision yet. AgentBrain builds one per
-turn, passes it to the engine as ``options["turn"]`` and writes it to the
+``"rule"``. AgentBrain builds one per turn and runs the branch it names
+(``AgentBrain.process`` holds no matchers of its own). The decision is passed
+to the engine as ``options["turn"]``, and ``UnifiedChatEngine._run_chat`` runs
+the shortcut it names; a caller that reaches the engine without a decision
+gets one from :func:`engine_shortcut`. The decision is also written to the
 decision telemetry (``decision_telemetry``). The characterization corpus in
 ``backend/tests/fixtures/turn_router/legacy_corpus.json`` pins ``legacy_route``
-to what the chain does; a change to either side shows up there.
+to the handler that takes each turn; a change to either side shows up there.
 
 A route is chosen before anything runs. A handler that then fails at run time
 (a media reflex whose tool reports failure, a screen task whose loop raises)
@@ -36,6 +39,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
+from functools import lru_cache
 from typing import Any, Callable, Dict, FrozenSet, Mapping, Optional, Tuple
 
 logger = logging.getLogger(__name__)
@@ -127,6 +131,8 @@ DIRECT_TOOL_SIDE_EFFECT: Dict[str, str] = {
     "generate_3d_model": "gpu_job",
     "web_search": "web_egress",
     "save_memory": "file_db_write",
+    "schedule_job": "file_db_write",
+    "scheduled_jobs": "file_db_write",
     "inspect_gpu": "none",
     "read_logs": "none",
     "map_codebase": "none",
@@ -258,26 +264,18 @@ def compute_facts(
     """
     from backend.services import agent_brain as ab
     from backend.services import unified_chat_engine as ue
-    from backend.services.slash_command_executor import resolve_slash_direct_tool
 
     opts = options if isinstance(options, Mapping) else {}
     msg = message or ""
     stripped = msg.strip()
     sid = session_id or ""
 
-    last_path = ue._SESSION_LAST_EDIT.get(sid)
-    last_image = bool(last_path) and _exists(last_path)
-    pending_edit = ue._SESSION_PENDING_IMAGE_EDIT.get(sid) or {}
-    pending_edit_path = pending_edit.get("image") or last_path
-    pending_edit_ready = bool(
-        pending_edit
-        and pending_edit_path and _exists(pending_edit_path)
-        and (pending_edit.get("instruction") or "").strip()
-    )
-    image_focus = sid in ue._SESSION_IMAGE_FOCUS
     has_image = bool(image_data)
     attached = opts.get("attached_images")
     image_count = len(attached) if isinstance(attached, (list, tuple)) and attached else int(has_image)
+    shortcut = shortcut_facts(msg, opts, session_id=sid, registry=_registry(state))
+    last_image = shortcut["last_image"]
+    image_focus = shortcut["image_focus"]
 
     screen_active = bool(opts.get("agent_screen_active", False))
     drivable: Optional[bool] = None
@@ -298,21 +296,11 @@ def compute_facts(
         hit = state.match_reflex(msg)
         reflex = hit[0].name if hit else None
 
-    slash_tool, _params = resolve_slash_direct_tool(dict(opts))
-    workstation = ue.match_workstation_direct(msg)
-    workstation_tool = workstation[0] if workstation else None
-
     return {
-        "chars": len(msg),
-        "message_sha256": _text_sha(msg),
+        **shortcut,
         "has_image": has_image,
         "image_count": image_count,
-        "image_focus": image_focus,
-        "last_image": last_image,
         "has_recent_image": has_image or (last_image and image_focus),
-        "pending_image_prompt": bool(ue._SESSION_PENDING_IMAGE_PROMPT.get(sid)),
-        "pending_image_text": ue._SESSION_PENDING_IMAGE_PROMPT.get(sid) or "",
-        "pending_image_edit": pending_edit_ready,
         "screen_active": screen_active,
         "screen_viewer_open": bool(opts.get("screen_viewer_open", False)),
         "agent_mode": bool(opts.get("agent_mode")),
@@ -326,10 +314,52 @@ def compute_facts(
         "tools_available": bool(getattr(health, "tools_available", False)),
         "reflexes_loaded": reflexes_loaded,
         "reflex": reflex,
+        "media_requires_command": bool(ue._media_requires_explicit_command()),
+    }
+
+
+def shortcut_facts(message: str, options: Optional[Mapping[str, Any]] = None, *,
+                   session_id: Optional[str] = None, registry=None) -> Dict[str, Any]:
+    """The facts the engine's shortcuts are chosen from: the session's last
+    picture and any render awaiting "try again", the direct tool the options
+    or the message name, and which routing tools are registered. Part of
+    :func:`compute_facts`; the engine computes these alone for a turn that
+    reached it without a decision."""
+    from backend.services import schedulable
+    from backend.services import unified_chat_engine as ue
+    from backend.services.slash_command_executor import resolve_slash_direct_tool
+
+    opts = options if isinstance(options, Mapping) else {}
+    msg = message or ""
+    sid = session_id or ""
+
+    last_path = ue._SESSION_LAST_EDIT.get(sid)
+    pending_edit = ue._SESSION_PENDING_IMAGE_EDIT.get(sid) or {}
+    pending_edit_path = pending_edit.get("image") or last_path
+    slash_tool, _params = resolve_slash_direct_tool(dict(opts))
+    workstation = ue.match_workstation_direct(msg)
+    workstation_tool = workstation[0] if workstation else None
+    command = schedulable.read_command(msg)
+    schedule_tool = (command.get("tool") or "") if command is not None else None
+
+    return {
+        "chars": len(msg),
+        "message_sha256": _text_sha(msg),
+        "image_focus": sid in ue._SESSION_IMAGE_FOCUS,
+        "last_image": bool(last_path) and _exists(last_path),
+        "pending_image_prompt": bool(ue._SESSION_PENDING_IMAGE_PROMPT.get(sid)),
+        "pending_image_text": ue._SESSION_PENDING_IMAGE_PROMPT.get(sid) or "",
+        "pending_image_edit": bool(
+            pending_edit
+            and pending_edit_path and _exists(pending_edit_path)
+            and (pending_edit.get("instruction") or "").strip()
+        ),
         "slash_tool": slash_tool,
         "workstation_tool": workstation_tool,
-        "media_requires_command": bool(ue._media_requires_explicit_command()),
-        "tools": _available_tools(_registry(state), (slash_tool, workstation_tool)),
+        # The tool a /schedule message stands for; "" when the command only
+        # gets its usage text, None when the message is not the command.
+        "schedule_tool": schedule_tool,
+        "tools": _available_tools(registry, (slash_tool, workstation_tool, schedule_tool)),
     }
 
 
@@ -349,14 +379,17 @@ def _text_sha(text: str) -> str:
 # Legacy route: today's chain, in its order
 # ---------------------------------------------------------------------------
 
-def legacy_route(message: str, options: Optional[Mapping[str, Any]], facts: Mapping[str, Any]
-                 ) -> Tuple[Route, Dict[str, Any]]:
-    """The route AgentBrain.process, then the engine's intercepts, give this turn.
+def legacy_route(message: str, options: Optional[Mapping[str, Any]], facts: Mapping[str, Any],
+                 skip: FrozenSet[str] = frozenset()) -> Tuple[Route, Dict[str, Any]]:
+    """The route this turn takes: the branch AgentBrain.process runs, then the
+    engine's intercepts.
 
-    Mirrors AgentBrain.process: slash or direct tool, the screen-direct gate,
-    force_tier 3, Tier 1 reflexes, the vision branch, a bare yes to a pending
-    offer, social small talk, deliberation, else Tier 2. Every Tier 2 branch
-    runs the engine's intercepts (see :func:`_engine`).
+    In order: slash or direct tool, the screen-direct gate, force_tier 3,
+    Tier 1 reflexes, the vision branch, a bare yes to a pending offer, social
+    small talk, deliberation, else Tier 2. Every Tier 2 branch runs the
+    engine's intercepts (see :func:`_engine`). ``skip`` names brain branches
+    that already turned the message down at run time ("direct_tool",
+    "screen_task", "reflex"); the route is then the next one in order.
     """
     from backend.services import agent_brain as ab
 
@@ -366,10 +399,10 @@ def legacy_route(message: str, options: Optional[Mapping[str, Any]], facts: Mapp
     tools = facts["tools"]
     force_tier = facts["force_tier"]
 
-    if facts["slash_tool"] and facts["slash_tool"] in tools:
+    if "direct_tool" not in skip and facts["slash_tool"] and facts["slash_tool"] in tools:
         return Route.DIRECT_TOOL, {"handler": "brain", "tool": facts["slash_tool"]}
 
-    if (not force_tier and facts["screen_active"]
+    if ("screen_task" not in skip and not force_tier and facts["screen_active"]
             and not ab.is_pure_image_request(msg, opts) and facts["screen_drivable"]):
         if not ab.NO_SCREEN_CONTEXT.match(stripped):
             return Route.SCREEN_TASK, {"handler": "brain", "tier": 0}
@@ -377,7 +410,7 @@ def legacy_route(message: str, options: Optional[Mapping[str, Any]], facts: Mapp
     if force_tier == 3:
         return _deliberate(msg, opts, facts, via="force_tier")
 
-    if facts["reflexes_loaded"] and facts["reflex"]:
+    if "reflex" not in skip and facts["reflexes_loaded"] and facts["reflex"]:
         return Route.MEDIA_CONTROL, {"handler": "reflex", "tier": 1, "tool": facts["reflex"]}
 
     has_image = facts["has_image"]
@@ -421,22 +454,62 @@ def _engine(msg, opts, facts, brain_route: Route, *, image: bool, prompt_role: s
                             "prompt_role": prompt_role, "image": bool(image)}
     if via:
         base["via"] = via
-    if not opts.get("skip_direct_intercepts"):
-        hit = _engine_intercept(msg, opts, facts, image=bool(image))
-        if hit is not None:
-            route, args = hit
-            return route, {**base, **args}
+    hit = engine_shortcut(msg, opts, facts, image=bool(image))
+    if hit is not None:
+        route, args = hit
+        return route, {**base, **args}
     return brain_route, base
 
 
-def _engine_intercept(msg: str, opts: Mapping[str, Any], facts: Mapping[str, Any], *, image: bool
-                      ) -> Optional[Tuple[Route, Dict[str, Any]]]:
-    """The first of UnifiedChatEngine._run_chat's shortcuts that takes the turn.
+def engine_shortcut(message: str, options: Optional[Mapping[str, Any]], facts: Mapping[str, Any], *,
+                    image: bool, skip: FrozenSet[str] = frozenset()
+                    ) -> Optional[Tuple[Route, Dict[str, Any]]]:
+    """The engine shortcut that takes the turn, or None when the chat model does.
 
-    Order as in _run_chat: workstation (folded into direct_tool, so a typed
-    direct_tool option wins), direct tool, image retry, edit retry, media,
-    named photo tools, edit, music video, Film Crew, video, image.
+    No shortcut runs for a host that supplies its own routing
+    (``skip_direct_intercepts``) or for a question about Guaardvark's own
+    code: "where is /imagine handled?" is not a request for a picture.
+    ``image`` is whether the engine holds a picture attached to this turn;
+    ``skip`` names routes (``Route`` values) whose shortcut already turned
+    the message down at run time.
     """
+    opts = options if isinstance(options, Mapping) else {}
+    msg = message or ""
+    if not shortcuts_allowed(msg, opts):
+        return None
+    return _engine_intercept(msg, opts, facts, image=bool(image), skip=skip)
+
+
+def shortcuts_allowed(message: str, options: Optional[Mapping[str, Any]]) -> bool:
+    """False for a turn no engine shortcut may take: the host routes for
+    itself, or the message asks about Guaardvark's own code."""
+    opts = options if isinstance(options, Mapping) else {}
+    if opts.get("skip_direct_intercepts"):
+        return False
+    try:
+        from backend.services.self_analysis import asks_about_self
+        return not asks_about_self(message or "", dict(opts))
+    except Exception:
+        logger.debug("self-question check skipped", exc_info=True)
+        return True
+
+
+def _engine_intercept(msg: str, opts: Mapping[str, Any], facts: Mapping[str, Any], *, image: bool,
+                      skip: FrozenSet[str] = frozenset()) -> Optional[Tuple[Route, Dict[str, Any]]]:
+    """The first engine shortcut, in order, whose rule matches and is not in ``skip``.
+
+    Order: workstation (folded into direct_tool, so a typed direct_tool option
+    wins), direct tool, image retry, edit retry, /schedule, media, named photo
+    tools, edit, music video, Film Crew, video, image.
+    """
+    for route, args in _engine_matches(msg, opts, facts, image=image):
+        if route.value not in skip:
+            return route, args
+    return None
+
+
+def _engine_matches(msg: str, opts: Mapping[str, Any], facts: Mapping[str, Any], *, image: bool):
+    """Every engine shortcut whose rule matches the turn, in order."""
     from backend.services import unified_chat_engine as ue
     from backend.tools.video_pipeline_tools import (
         parse_film_crew_nl, parse_music_video_nl, wants_film_crew, wants_music_video,
@@ -447,39 +520,51 @@ def _engine_intercept(msg: str, opts: Mapping[str, Any], facts: Mapping[str, Any
 
     workstation = facts["workstation_tool"] if not opts.get("direct_tool") else None
     if workstation:
-        return Route.WORKSTATION, {"tool": workstation, "registered": workstation in tools}
+        yield Route.WORKSTATION, {"tool": workstation, "registered": workstation in tools}
     if facts["slash_tool"]:
         # Only an unregistered tool gets this far; the engine answers that it is not available.
-        return Route.DIRECT_TOOL, {"tool": facts["slash_tool"], "registered": facts["slash_tool"] in tools}
+        yield Route.DIRECT_TOOL, {"tool": facts["slash_tool"], "registered": facts["slash_tool"] in tools}
 
     retry = ue._is_image_retry_message(msg)
     image_retry = ue._is_image_retry_message(msg, facts.get("pending_image_text"))
     if image_retry and facts["pending_image_prompt"] and "generate_image" in tools:
-        return Route.IMAGE_RETRY, {"tool": "generate_image"}
+        yield Route.IMAGE_RETRY, {"tool": "generate_image"}
     if retry and facts["pending_image_edit"] and "edit_image" in tools:
-        return Route.EDIT_RETRY, {"tool": "edit_image"}
+        yield Route.EDIT_RETRY, {"tool": "edit_image"}
+
+    schedule_tool = facts.get("schedule_tool")
+    if schedule_tool is not None:
+        # /schedule always ends the turn: the job is saved or listed, or the
+        # command's usage text is the reply.
+        if schedule_tool and schedule_tool in tools:
+            yield Route.DIRECT_TOOL, {"tool": schedule_tool, "command": "schedule"}
+        else:
+            yield Route.DIRECT_TOOL, {"command": "schedule", "notice": True}
 
     stripped = msg.strip()
     for pattern, tool_name, _params in ue.UnifiedChatEngine._MEDIA_PATTERNS:
         if pattern.match(stripped) and tool_name in tools:
-            return Route.MEDIA_CONTROL, {"tool": tool_name}
+            yield Route.MEDIA_CONTROL, {"tool": tool_name}
 
     last_image = facts["last_image"]
     focus = facts["image_focus"]
     source = image or ((focus or bool(ue._NAMES_THE_IMAGE_RE.search(msg))) and last_image)
     if source:
-        if ue.user_wants_identity_generate(msg) and "generate_identity" in tools:
-            return Route.NAMED_IMAGE, {"tool": "generate_identity"}
+        # A picture request that points at the person in an attached photo
+        # ("this man driving a tractor") keeps that person's face.
+        if ((ue.user_wants_identity_generate(msg) or (image and ue.asks_for_person_in_photo(msg)))
+                and "generate_identity" in tools):
+            yield Route.NAMED_IMAGE, {"tool": "generate_identity"}
         if ue.user_wants_background_remove(msg) and "remove_background" in tools:
-            return Route.NAMED_IMAGE, {"tool": "remove_background"}
+            yield Route.NAMED_IMAGE, {"tool": "remove_background"}
         if ue.user_wants_outpaint(msg) and "outpaint_image" in tools:
-            return Route.NAMED_IMAGE, {"tool": "outpaint_image"}
+            yield Route.NAMED_IMAGE, {"tool": "outpaint_image"}
 
     last = False if image else last_image
     if (ue.user_wants_image_edit(msg, has_recent_image=image or (last and focus),
                                  has_stale_image=last and not focus)
             and "edit_image" in tools and (image or last)):
-        return Route.EDIT_IMAGE, {"tool": "edit_image", "source": "attached" if image else "last_image"}
+        yield Route.EDIT_IMAGE, {"tool": "edit_image", "source": "attached" if image else "last_image"}
 
     if stripped:
         slash_mv = bool(_SLASH_MUSIC_VIDEO_RE.match(msg))
@@ -487,21 +572,20 @@ def _engine_intercept(msg: str, opts: Mapping[str, Any], facts: Mapping[str, Any
                 and (slash_mv or not ue._media_requires_explicit_command())
                 and "generate_music_video" in tools):
             parsed = parse_music_video_nl(msg)
-            return Route.MUSIC_VIDEO, {"tool": "generate_music_video",
-                                       "notice": not (parsed.get("song") and parsed.get("style_prompt"))}
+            yield Route.MUSIC_VIDEO, {"tool": "generate_music_video",
+                                      "notice": not (parsed.get("song") and parsed.get("style_prompt"))}
         slash_fc = bool(_SLASH_FILM_CREW_RE.match(msg))
         if ((slash_fc or wants_film_crew(msg))
                 and (slash_fc or not ue._media_requires_explicit_command())
                 and "start_film_crew" in tools):
-            return Route.FILM_CREW, {"tool": "start_film_crew",
-                                     "notice": not parse_film_crew_nl(msg).get("script_text")}
+            yield Route.FILM_CREW, {"tool": "start_film_crew",
+                                    "notice": not parse_film_crew_nl(msg).get("script_text")}
         if ue.user_wants_video_generation(msg) and "generate_video" in tools:
-            return Route.VIDEO, {"tool": "generate_video"}
+            yield Route.VIDEO, {"tool": "generate_video"}
         if (ue.user_wants_image_generation(msg) and "generate_image" in tools
                 and sanitize_image_prompt(msg)
                 and (image or ue.earlier_picture_reference(msg) != "changed")):
-            return Route.NEW_IMAGE, {"tool": "generate_image"}
-    return None
+            yield Route.NEW_IMAGE, {"tool": "generate_image"}
 
 
 # ---------------------------------------------------------------------------
@@ -536,7 +620,7 @@ def compute_triggers(message: str, options: Optional[Mapping[str, Any]], facts: 
             fired.append(family)
 
     check("health", not facts["llm_available"])
-    check("slash", facts["slash_tool"])
+    check("slash", facts["slash_tool"] or facts.get("schedule_tool") is not None)
     check("workstation", facts["workstation_tool"] or ue._mentions_keyword(lower, ue.WORKSTATION_KEYWORDS))
     check("screen", facts["screen_active"] or ab.VISION_PATTERNS.search(msg))
     check("force_tier", facts["force_tier"] == 3)
@@ -547,7 +631,8 @@ def compute_triggers(message: str, options: Optional[Mapping[str, Any]], facts: 
     check("edit", (has_picture and ue._IMAGE_EDIT_VERB_RE.search(msg))
           or (retry and facts["pending_image_edit"]))
     check("named_image", has_picture and (ue._IDENTITY_INTENT_RE.search(msg) or ue._BG_REMOVE_RE.search(msg)
-                                          or ue._OUTPAINT_RE.search(msg)))
+                                          or ue._OUTPAINT_RE.search(msg)
+                                          or (facts["has_image"] and ue.asks_for_person_in_photo(msg))))
     check("video", ue._VIDEO_INTENT_RE.search(lower) or ue._VIDEO_REQUEST_RE.search(lower)
           or ue._SLASH_VIDEO_RE.match(lower) or lower.startswith("video of "))
     check("music_video", _MUSIC_VIDEO_RE.search(msg) or _SLASH_MUSIC_VIDEO_RE.match(msg))
@@ -578,11 +663,31 @@ def compute_triggers(message: str, options: Optional[Mapping[str, Any]], facts: 
     return tuple(fired), tuple(candidates)
 
 
+def _pattern_route(message: str):
+    """AgentRouter's pattern-table match for a message. Cached for ordinary
+    messages: one turn asks for it from the browser's preview and again when
+    the turn is decided. A long paste is matched each time and not kept.
+    Treat the result as read-only."""
+    if len(message or "") > _PATTERN_CACHE_MAX_CHARS:
+        from backend.services.agent_router import get_agent_router
+        return get_agent_router().route(message)
+    return _cached_pattern_route(message)
+
+
+_PATTERN_CACHE_MAX_CHARS = 2000
+
+
+@lru_cache(maxsize=64)
+def _cached_pattern_route(message: str):
+    from backend.services.agent_router import get_agent_router
+    return get_agent_router().route(message)
+
+
 def _file_card_match(message: str) -> bool:
     """AgentRouter's file-generation or code-generation match that opens the chat page's file card."""
     try:
-        from backend.services.agent_router import RouteType, get_agent_router
-        decision = get_agent_router().route(message)
+        from backend.services.agent_router import RouteType
+        decision = _pattern_route(message)
     except Exception as e:
         logger.debug("file-card trigger skipped: %s", e)
         return False
@@ -606,7 +711,7 @@ def _asks_current_information(message: str) -> bool:
 # Flags
 # ---------------------------------------------------------------------------
 
-_CHAT_MODEL_ROUTES = (Route.CHAT, Route.SOCIAL, Route.ACCEPTED_OFFER)
+CHAT_MODEL_ROUTES = (Route.CHAT, Route.SOCIAL, Route.ACCEPTED_OFFER)
 
 
 def compute_flags(message: str, options: Optional[Mapping[str, Any]], facts: Mapping[str, Any],
@@ -629,7 +734,7 @@ def compute_flags(message: str, options: Optional[Mapping[str, Any]], facts: Map
     persist = opts.get("persist", True) is not False and not opts.get("skip_memory_capture")
     if not persist:
         memory = False
-    elif route in _CHAT_MODEL_ROUTES and route_args.get("handler") == "engine":
+    elif route in CHAT_MODEL_ROUTES and route_args.get("handler") == "engine":
         memory = will_capture(msg)
     elif route in (Route.DELIBERATE, Route.SCREEN_TASK):
         memory = will_capture(msg, explicit_only=True)
@@ -654,6 +759,8 @@ def compute_flags(message: str, options: Optional[Mapping[str, Any]], facts: Map
 
 def side_effect_for(route: Route, route_args: Mapping[str, Any]) -> str:
     if route is Route.DIRECT_TOOL:
+        if route_args.get("notice") and not route_args.get("tool"):
+            return "none"            # the reply is the command's usage text
         return DIRECT_TOOL_SIDE_EFFECT.get(route_args.get("tool") or "", ROUTE_SIDE_EFFECT[route])
     return ROUTE_SIDE_EFFECT[route]
 
@@ -717,7 +824,18 @@ def _route_turn(message, options, *, surface, request_id, session_id, image_data
         force_tier=force_tier, screen_drivable=screen_drivable, is_voice_message=is_voice_message,
     )
     route, route_args = legacy_route(message, options, facts)
-    triggers, candidates = compute_triggers(message, options, facts)
+    # The route is decided. What follows describes the turn (telemetry, the
+    # chat path's settings); a fault in it must not cost the turn its route.
+    try:
+        triggers, candidates = compute_triggers(message, options, facts)
+    except Exception as e:
+        logger.warning("turn triggers not computed: %s", e, exc_info=True)
+        triggers, candidates = (), tuple(dict.fromkeys((Route.CHAT, route)))
+    try:
+        flags = compute_flags(message, options, facts, route, route_args)
+    except Exception as e:
+        logger.warning("turn flags not computed: %s", e, exc_info=True)
+        flags = {}
     if route not in candidates:
         logger.debug("turn route %s came from no trigger (%s)", route.value, ",".join(triggers))
     turn = TurnDecision(
@@ -729,7 +847,7 @@ def _route_turn(message, options, *, surface, request_id, session_id, image_data
         legacy_route=route,
         candidates=candidates,
         triggers=triggers,
-        flags=compute_flags(message, options, facts, route, route_args),
+        flags=flags,
         facts=facts,
         answers={},
         side_effect=side_effect_for(route, route_args),
@@ -761,6 +879,102 @@ def direct_turn(message: str, tool_name: str, *, surface: Any = None, request_id
     except Exception as e:
         logger.debug("direct turn not recorded: %s", e)
         return None
+
+
+# ---------------------------------------------------------------------------
+# The browser's preview (POST /api/tools/route)
+# ---------------------------------------------------------------------------
+
+# A message that names the agent or the screen is left to the chat, which
+# reaches the agent screen through AgentBrain. Whole words only: "Agents" (a
+# workspace) and "screenshot" are not requests to drive the desktop.
+_NAMES_AGENT_OR_SCREEN_RE = re.compile(r"\b(?:agent|screen)\b", re.IGNORECASE)
+
+
+def browser_route(message: str, context: Optional[Mapping[str, Any]] = None, *, app=None, state=None
+                  ) -> Dict[str, Any]:
+    """What the chat page is told about a message before it sends it.
+
+    ``turn`` is the decision the turn will get, computed dry by
+    :func:`route_turn` from what the page passes in ``context``:
+    ``session_id``, ``agent_screen_active`` (or ``session_mode`` "agent"),
+    ``has_image`` and, for a caller that has them, the request ``options``.
+    It is None while the brain is not ready. ``route`` is the hint the page
+    acts on: the file card AgentRouter's pattern table matches, or
+    ``agent_loop``. An agent-loop hint carries ``execute_via`` "unified"
+    unless the message asks for the agent or MCP by name: only those run the
+    older agent loop (/api/tools/route-and-execute); the rest are sent as
+    ordinary chat turns.
+    """
+    from backend.services.agent_router import RouteType, is_explicit_agent_request
+
+    ctx = context if isinstance(context, Mapping) else {}
+    options = dict(ctx.get("options") or {}) if isinstance(ctx.get("options"), Mapping) else {}
+    if ctx.get("agent_screen_active") or ctx.get("session_mode") == "agent":
+        options["agent_screen_active"] = True
+
+    ready = state is not None and bool(getattr(state, "is_ready", False))
+    turn = None
+    if ready:
+        try:
+            turn = route_turn(
+                message, options, surface=Surface.WEB, session_id=ctx.get("session_id"),
+                image_data=True if ctx.get("has_image") else None, app=app, state=state, dry=True,
+            )
+        except Exception as e:
+            logger.debug("turn preview skipped: %s", e)
+
+    if turn is not None:
+        about_screen = "screen" in turn.triggers
+    else:
+        # No decision could be built: the same test, made here.
+        about_screen = bool(options.get("agent_screen_active"))
+        try:
+            from backend.services.agent_brain import VISION_PATTERNS
+            about_screen = about_screen or bool(VISION_PATTERNS.search(message or ""))
+        except Exception as e:
+            logger.debug("screen test skipped in the preview: %s", e)
+    if ready and (about_screen or _NAMES_AGENT_OR_SCREEN_RE.search(message or "")):
+        lower = (message or "").lower()
+        route = {
+            "route_type": RouteType.AGENT_LOOP.value,
+            "tool_name": "agent_task_execute" if "execute" in lower or "do" in lower else None,
+            "tool_params": {},
+            "confidence": 0.75,
+            "reasoning": "The agent screen is active, or the message is about the screen or the agent",
+            "suggested_mode": "agent",
+            "execute_via": "unified",
+        }
+    else:
+        decision = _pattern_route(message)
+        unified = (decision.route_type == RouteType.AGENT_LOOP
+                   and not is_explicit_agent_request(message, decision))
+        route = {
+            "route_type": decision.route_type.value,
+            "tool_name": decision.tool_name,
+            "tool_params": decision.tool_params,
+            "confidence": decision.confidence,
+            "reasoning": decision.reasoning,
+            "suggested_mode": getattr(decision, "suggested_mode", None),
+            "execute_via": "unified" if unified else None,
+        }
+
+    return {"route": route, "turn": turn_summary(turn) if turn is not None else None}
+
+
+def turn_summary(turn: TurnDecision) -> Dict[str, Any]:
+    """A decision as a client may see it: the route and what it would do. No
+    message text, and no triggers: those say things about the session (whether
+    its last reply held an offer) that the caller did not send."""
+    args = turn.route_args
+    return {
+        "route": turn.route.value,
+        "handler": args.get("handler"),
+        "tool": args.get("tool"),
+        "side_effect": turn.side_effect,
+        "route_source": turn.route_source,
+        "router_version": turn.router_version,
+    }
 
 
 # ---------------------------------------------------------------------------

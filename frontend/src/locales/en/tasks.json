@@ -109,8 +109,8 @@
   },
   "clear": {
     "none": "No jobs to clear",
-    "title": "Delete all jobs",
-    "description": "Every job is deleted, including ones a filter is hiding.",
+    "title": "Delete all scheduler jobs",
+    "description": "Every job made with New Job, the schedule buttons or chat is deleted, including ones a filter is hiding. Batches, songs and films made on their own pages stay.",
     "keeps": "output files already written",
     "tasksFact": "Jobs",
     "onScreen": "On screen",

@@ -142,11 +142,9 @@ GET /api/docs/<>/content/raw
 GET /api/docs/<>/context
 GET /api/docs/<>/status
 GET /api/docs/<>/usage
-GET /api/enhanced-chat/<>/context
 GET /api/enhanced-chat/<>/history
 GET /api/enhanced-chat/history/all
 GET /api/enhanced-chat/sessions
-GET /api/enhanced-chat/stats
 GET /api/enhanced-chat/vision/image/<>
 GET /api/enhanced-chat/vision/status
 GET /api/enhanced-generation/clients/<>/capabilities

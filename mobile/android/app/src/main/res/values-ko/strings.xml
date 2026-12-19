@@ -115,6 +115,7 @@
     <string name="chat_delete_body">머신에서 이 채팅과 메시지를 삭제하시겠습니까?</string>
     <string name="chat_stream_gap">이 답변 도중 연결이 끊겼습니다. 답변이 끝나면 전체 텍스트가 표시됩니다.</string>
     <string name="chat_stopped">중지됨.</string>
+    <string name="chat_code_truncated">처음 %1$,d자만 표시합니다. 복사를 누르면 전체를 가져옵니다.</string>
     <string name="approval_answered_approved">승인됨.</string>
     <string name="approval_answered_always">승인됨. 이제부터 이 도구는 묻지 않고 실행됩니다.</string>
     <string name="approval_answered_rejected">거부됨.</string>
@@ -390,6 +391,8 @@
         <item quantity="other">문서 %1$d개를 머신에서 삭제할까요? 되돌릴 수 없습니다.</item>
     </plurals>
     <string name="media_position">재생 위치</string>
+    <string name="media_load_failed">머신에서 이 파일을 불러오지 못했습니다.</string>
+    <string name="media_cant_play">이 휴대폰에서는 이 파일을 재생할 수 없습니다.</string>
     <string name="support_title">Guaardvark 응원하기</string>
     <string name="support_body">Guaardvark는 오픈 소스이며 개발자 한 명이 만들고 있습니다. Google Play 평점이나 GitHub 별은 다른 사람들이 찾는 데 도움이 되고, GitHub의 프로젝트 페이지에 작업을 후원하는 방법이 나와 있습니다.</string>
     <string name="support_star">GitHub에서 별 주기</string>
@@ -530,6 +533,7 @@
     <string name="pair_newer_version">이 코드는 더 새로운 Guaardvark에서 만들어졌습니다. 앱을 업데이트한 다음 다시 스캔하세요.</string>
     <string name="pair_no_address">이 코드에는 이 휴대폰이 사용할 수 있는 주소가 없습니다. 머신에서 새 코드를 표시하고 그 코드를 스캔하세요.</string>
     <string name="pair_away_adding">외출용 주소를 추가하는 중…</string>
+    <string name="pair_away_added">외출용 주소를 추가했습니다.</string>
     <string name="pair_away_no_machine">이 코드는 이 휴대전화가 이미 페어링된 컴퓨터에 외출용 주소를 추가하는 코드인데, 이 휴대전화는 그 컴퓨터와 페어링되어 있지 않습니다. 대신 그 컴퓨터의 Remote Access 페이지에 있는 페어링 코드를 스캔하세요.</string>
     <string name="pair_away_not_proven">이 코드의 주소가 내 컴퓨터임을 확인하지 못해 추가하지 않았습니다. 컴퓨터에서 Remote Access를 열고 그 화면에 표시된 코드를 스캔하세요.</string>
     <string name="pair_working">페어링 중…</string>
@@ -554,6 +558,10 @@
     <string name="pair_confirm_addresses">연결할 주소:</string>
     <string name="pair_confirm_pair">페어링</string>
     <string name="pair_confirm_nothing">사용할 페어링 코드가 없습니다. 머신의 QR 코드를 스캔하세요.</string>
+    <string name="pair_confirm_away_title">%1$s의 외출용 주소를 추가하시겠습니까?</string>
+    <string name="pair_confirm_away_title_unnamed">외출용 주소를 추가하시겠습니까?</string>
+    <string name="pair_confirm_away_body">이 휴대폰에서 외출용 코드가 열렸습니다. 내 머신의 Remote Access 페이지에서 직접 스캔한 코드일 때만 추가하세요. 앱이 해당 주소가 내 머신의 주소인지 확인한 뒤 저장합니다. 추가를 누르기 전에는 아무것도 전송되지 않습니다.</string>
+    <string name="pair_confirm_away_add">추가</string>
     <string name="pair_open_tailscale">Tailscale 열기</string>
     <!-- A swarm with no agent running. -->
     <string name="swarm_free">비어 있음</string>
@@ -583,4 +591,5 @@
     <string name="settings_voice_on_phone">음성 채팅과 그 설정은 기기마다 저장됩니다. 이 휴대폰에서는 음성 도구에 있습니다.</string>
     <string name="settings_new_key_body">한 번만 표시됩니다. 이 휴대폰은 이미 이 머신용으로 저장해 두었습니다. 이 설치를 사용할 다른 기기나 브라우저에 붙여넣으세요. 스크립트는 X-API-Key 헤더로 보냅니다.</string>
     <string name="settings_phone_key">이 머신용 이 휴대폰의 키</string>
+    <string name="media_page_of">%1$d / %2$d</string>
 </resources>

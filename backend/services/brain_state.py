@@ -554,6 +554,7 @@ class BrainState:
         agent_name: str = "",
         agent_prompt: str = "",
         screen: bool = False,
+        turn_notes: Optional[List[str]] = None,
     ) -> str:
         """Canonical system prompt builder for all tiers.
 
@@ -570,6 +571,9 @@ class BrainState:
             agent_name, agent_prompt: agent role, a configured agent's name
                 and instructions
             screen: agent role, the run works the agent's virtual screen
+            turn_notes: chat role, a list that takes what would change the
+                prompt from one message to the next (memories the chat did not
+                start with, budget, facts), to go with the message (steady_prompt)
         """
         if context and role == "chat":
             role = context
@@ -635,6 +639,18 @@ class BrainState:
                 pass
 
         voice_suffix = self._VOICE_INSTRUCTION if is_voice_message else ""
+
+        if turn_notes is not None and role == "chat":
+            # Memories stay at the top: with the list elsewhere, gemma4 wrote tool calls Ollama could not read.
+            from backend.services.steady_prompt import pin_memories
+            if self._app is not None:
+                with self._app.app_context():
+                    pinned, more = pin_memories(session_id, project_id, memory_text)
+            else:
+                pinned, more = pin_memories(session_id, project_id, memory_text)
+            memory_block = f"{pinned}\n\n" if pinned else ""
+            turn_notes.extend(b.strip() for b in (more, budget_block, facts_block) if b.strip())
+            budget_block = facts_block = ""
 
         filled_prefix = (
             prefix

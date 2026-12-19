@@ -768,7 +768,7 @@ def _default_lease_seconds(kind) -> int:
     return 900
 
 
-def _start_lease_heartbeat(slot: str, lease_seconds: int) -> "threading.Event":
+def _start_lease_heartbeat(slot: str, lease_seconds: int) -> "_threading.Event":
     """Renew the cross-process lease every lease/3 until the returned event is set."""
     import threading
     stop = threading.Event()

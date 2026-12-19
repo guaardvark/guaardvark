@@ -7,6 +7,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import com.guaardvark.mobile.ui.gallery.MediaStrip
+import com.guaardvark.mobile.ui.gallery.KitItem
+import com.guaardvark.mobile.ui.gallery.rememberMachineMedia
+import com.guaardvark.mobile.ui.gallery.LocalMachineMedia
+import com.guaardvark.mobile.net.thumbnailPath
+import com.guaardvark.mobile.net.downloadPath
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -107,6 +114,8 @@ data class CommonActions(
     val cancel: (String) -> Unit = {},
     val dismissTracked: (String) -> Unit = {},
     val refresh: () -> Unit = {},
+    /** A failed card's Try again: its prompt back in the box, sent again. */
+    val retry: (Tracked) -> Unit = {},
 )
 
 private val PLUGIN_NAMES = mapOf("comfyui" to "ComfyUI", "audio_foundry" to "Audio Foundry", "upscaling" to "Upscaling")
@@ -212,6 +221,30 @@ fun FailureCard(f: CreateFailure, starting: Boolean, actions: CommonActions, nav
     }
 }
 
+/** The machine's image loader and client for what a create screen shows from the machine (finished renders). */
+@Composable
+private fun WithMachineMedia(common: CreateCommon, vm: CreateViewModelBase, content: @Composable () -> Unit) {
+    val media = rememberMachineMedia(common.machine?.id, remember(common.machine) { vm.client() })
+    CompositionLocalProvider(LocalMachineMedia provides media, content = content)
+}
+
+/**
+ * What a finished job made, by the media kit's one rule: a sound plays in place; pictures and videos
+ * show as stills that open full screen over this screen, so Back returns to the card with the batch
+ * and the prompt still here. "N more" opens Media for a batch larger than the card shows.
+ */
+@Composable
+private fun TrackedResult(t: Tracked, nav: CreateNav) {
+    val sound = t.documentId
+    val items = if (sound != null) listOf(KitItem("audio", downloadPath(sound), "", prompt = t.label))
+    else t.results.mapNotNull { f ->
+        val id = f.intId ?: return@mapNotNull null
+        KitItem(f.media ?: "image", downloadPath(id), f.title ?: f.filename, still = thumbnailPath(f, 640), prompt = f.prompt ?: t.label)
+    }
+    MediaStrip(items, Modifier.testTag("trackedResults"), more = (t.resultsTotal - items.size).coerceAtLeast(0), onMore = nav.openMedia)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TrackedRow(t: Tracked, actions: CommonActions, nav: CreateNav) {
     Card(Modifier.fillMaxWidth().padding(top = 8.dp).testTag("tracked-${t.id}")) {
@@ -236,10 +269,15 @@ private fun TrackedRow(t: Tracked, actions: CommonActions, nav: CreateNav) {
                 Text(f.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 f.action?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
-            Row {
+            if (t.succeeded) TrackedResult(t, nav)
+            FlowRow {
                 if (!t.finished) TextButton(onClick = { actions.cancel(t.id) }) { Text(tr("common.cancel")) }
+                // With the result on the card, Media is for the rest of the library; Activity is for work still going or gone wrong.
                 if (t.succeeded) TextButton(onClick = nav.openMedia, modifier = Modifier.testTag("openMedia")) { Text(stringResource(R.string.create_open_media)) }
-                TextButton(onClick = nav.openActivity) { Text(stringResource(R.string.create_open_activity)) }
+                val failed = t.finished && !t.succeeded && t.status != "cancelled"
+                if (failed && t.again != null) TextButton(onClick = { actions.retry(t) }, modifier = Modifier.testTag("trackedRetry")) { Text(tr("common.retry")) }
+                // Activity has the details of work still going or gone wrong; a cancelled job has nothing more to show there.
+                if (!t.succeeded && t.status != "cancelled") TextButton(onClick = nav.openActivity) { Text(stringResource(R.string.create_open_activity)) }
                 t.failure?.startPlugin?.let { id -> TextButton(onClick = { actions.startPlugin(id) }) { Text(stringResource(R.string.create_start_plugin, pluginName(id))) } }
                 if (t.finished) TextButton(onClick = { actions.dismissTracked(t.id) }) { Text(tr("common.dismiss")) }
             }
@@ -279,8 +317,10 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
 fun ImageCreateScreen(nav: CreateNav, vm: ImageCreateViewModel = hiltViewModel()) {
     val common by vm.commonState.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
-    ImageCreateContent(common, state, CommonActions(vm::setPrompt, { vm.generate() }, { vm.startPlugin(it) }, vm::dismiss, { vm.cancel(it) }, vm::dismissTracked, { vm.pull() }),
-        vm::setOptions, vm::setPerLine, nav)
+    WithMachineMedia(common, vm) {
+        ImageCreateContent(common, state, CommonActions(vm::setPrompt, { vm.generate() }, { vm.startPlugin(it) }, vm::dismiss, { vm.cancel(it) }, vm::dismissTracked, { vm.pull() }, { t -> vm.dismissTracked(t.id); vm.setPrompt(t.again.orEmpty()); vm.generate() }),
+            vm::setOptions, vm::setPerLine, nav)
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -386,8 +426,10 @@ fun VideoCreateScreen(nav: CreateNav, vm: VideoCreateViewModel = hiltViewModel()
     val common by vm.commonState.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
     val (camera, photos) = rememberPhotoInputs { vm.addPhoto(it) }
-    VideoCreateContent(common, state, CommonActions(vm::setPrompt, { vm.generate() }, { vm.startPlugin(it) }, vm::dismiss, { vm.cancel(it) }, vm::dismissTracked, { vm.pull() }),
-        vm::setOptions, camera, photos, vm::removePhoto, nav)
+    WithMachineMedia(common, vm) {
+        VideoCreateContent(common, state, CommonActions(vm::setPrompt, { vm.generate() }, { vm.startPlugin(it) }, vm::dismiss, { vm.cancel(it) }, vm::dismissTracked, { vm.pull() }, { t -> vm.dismissTracked(t.id); vm.setPrompt(t.again.orEmpty()); vm.generate() }),
+            vm::setOptions, camera, photos, vm::removePhoto, nav)
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -461,8 +503,10 @@ fun VideoCreateContent(
 fun SoundCreateScreen(nav: CreateNav, vm: SoundCreateViewModel = hiltViewModel()) {
     val common by vm.commonState.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
-    SoundCreateContent(common, state, CommonActions(vm::setPrompt, { vm.generate() }, { vm.startPlugin(it) }, vm::dismiss, { vm.cancel(it) }, vm::dismissTracked, { vm.pull() }),
-        SoundActions(vm::setKind, vm::setOptions, { vm.arrange() }, vm::editArrangement), nav)
+    WithMachineMedia(common, vm) {
+        SoundCreateContent(common, state, CommonActions(vm::setPrompt, { vm.generate() }, { vm.startPlugin(it) }, vm::dismiss, { vm.cancel(it) }, vm::dismissTracked, { vm.pull() }, { t -> vm.dismissTracked(t.id); vm.setPrompt(t.again.orEmpty()); vm.generate() }),
+            SoundActions(vm::setKind, vm::setOptions, { vm.arrange() }, vm::editArrangement), nav)
+    }
 }
 
 data class SoundActions(
@@ -497,7 +541,7 @@ fun SoundCreateContent(common: CreateCommon, state: SoundCreateState, actions: C
         below = {
             if (state.kind == SoundKind.MUSIC && !o.instrumental && !state.ace15) {
                 OutlinedTextField(o.lyrics, { sound.options(o.copy(lyrics = it)) }, Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 100.dp).testTag("lyrics"),
-                    label = { Text(tr("audio.music.lyrics")) })
+                    label = { Text(tr("audio.music.lyrics")) }, supportingText = { Text(tr("audio.music.lyricsEmptyInstrumental")) })
             }
             if (state.needsService && !state.plugin.running && state.models.isNotEmpty() && common.failure == null) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
@@ -522,7 +566,7 @@ fun SoundCreateContent(common: CreateCommon, state: SoundCreateState, actions: C
                         sound.options(o.copy(musicModel = m.id))
                     }
                 }
-                SwitchRow(tr("images.details.rows.instrumental"), o.instrumental) { sound.options(o.copy(instrumental = it)) }
+                SwitchRow(tr("audio.music.instrumentalOnly"), o.instrumental) { sound.options(o.copy(instrumental = it)) }
                 SectionLabel(stringResource(R.string.create_duration, o.musicSeconds))
                 val r = SoundOptions.MUSIC_SECONDS
                 Slider(o.musicSeconds.toFloat(), { sound.options(o.copy(musicSeconds = (it / SoundOptions.MUSIC_STEP).toInt() * SoundOptions.MUSIC_STEP)) },

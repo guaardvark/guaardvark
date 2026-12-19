@@ -87,7 +87,6 @@
     "windowStart": "夜班开始时间",
     "windowEnd": "夜班结束时间",
     "rule": "无人使用本机 {{minutes}} 分钟后开始，每次运行一个任务",
-    "count_other": "{{count}} 个任务",
     "pauseChip": "已暂停",
     "pauseHelp": "暂停期间，夜班不会启动任何任务。已设定时间的任务仍会照常运行。",
     "state": {
@@ -99,13 +98,6 @@
     "holdReason": "暂不开始：{{reason}}。",
     "noDesktopIdle": "此处无法获取桌面空闲时间，因此只有在 Guaardvark 中的操作才会被视为有人在使用本机。",
     "loadFailed": "无法读取计划：{{error}}",
-    "empty": "尚未排期任何任务。可在此处使用“安排任务”，在功能页面上使用“加入夜班”，或在对话中使用 /schedule。",
-    "col": {
-      "name": "任务",
-      "kind": "类型",
-      "when": "时间",
-      "created": "创建时间"
-    },
     "kind": {
       "images": "图像",
       "video": "视频",
@@ -133,11 +125,7 @@
     "dragLabel": "移动 {{name}}。按上下方向键可调整其位置。",
     "runNow": "立即运行",
     "runNowNamed": "立即运行 {{name}}",
-    "changeWhen": "更改时间",
-    "changeWhenNamed": "更改 {{name}} 的运行时间",
-    "editNamed": "编辑 {{name}}",
     "remove": "移除",
-    "removeNamed": "移除 {{name}}",
     "removeTitle": "移除此已排期任务？",
     "removeDescription": "{{name}} 将不会运行。",
     "removeKeeps": "其他任务已生成的文件将保持原样。",
@@ -150,8 +138,8 @@
     "atField": "日期和时间",
     "atPast": "请选择一个尚未到来的时间。",
     "atConfirm": "排期",
-    "added": "已加入夜班。可在“任务”页面的“已排期”下找到。",
-    "addedAt": "已排期至 {{time}}。可在“任务”页面的“已排期”下找到。",
+    "added": "已添加到夜间班次。它在“任务”页面上。",
+    "addedAt": "计划于 {{time}} 执行。它在“任务”页面上。",
     "addFailed": "无法排期该任务：{{error}}",
     "notForFiles": "排期仅支持输入的提示词。上传 CSV 或蓝图会立即开始。",
     "summary": "自 {{since}} 起：已完成 {{done}} 个",
@@ -159,25 +147,15 @@
     "summaryMore_other": "另有 {{count}} 个在“任务”页面",
     "footer_other": "已排期 {{count}} 个",
     "footerHelp": "等待夜班或指定时间运行的任务。点击打开“任务”页面。",
-    "cardTitle": "已排期",
     "whenLabel": "时间",
     "whenNow": "现在",
-    "scheduleJob": "安排任务",
-    "scheduleJobHelp": "选择一项功能，描述要做的内容，并说明何时运行。",
-    "pauseJob": "暂停：保留在列表中但不设时间。“更改时间”或“立即运行”可重新启动它。",
-    "pauseJobNamed": "暂停 {{name}}",
-    "placeInLine": "夜班，第 {{place}} 位"
+    "placeInLine": "夜班，第 {{place}} 位",
+    "runningChip": "夜间班次运行中",
+    "holdHelp": "未设置时间已保存。在您运行它或为其分配时间之前，它将保留在列表中。"
   },
   "schedule": {
-    "title": "安排任务",
-    "intro": "选择要生成的内容并加以描述。它会保存在这里，稍后生成：在夜班期间，或在您设定的时间。",
     "feature": "要生成什么",
     "prompt": "描述内容",
-    "count": "数量",
-    "countHelp": "每一个都会保存为单独的任务。",
-    "defaults": "将使用该功能当前的默认设置运行。如需设置模型、尺寸等其他选项，请从其页面排期：",
-    "openPage": "打开{{page}}",
-    "onPages": "从各自页面排期：",
     "loadFailed": "无法读取功能列表：{{error}}"
   },
   "jobEditor": {
@@ -193,12 +171,11 @@
     "seed": "种子",
     "randomSeed": "随机",
     "negative": "负向提示词",
-    "runAgainWhen": "再次运行",
-    "runAgainHelp": "以这些设置保存一个新任务。当前任务会按其运行时的状态保留在列表中。",
-    "runAgainNow": "立即再次运行",
-    "scheduleAgain": "再次排期",
+    "runAgainWhen": "作为新任务运行",
+    "runAgainHelp": "使用这些设置保存一个新任务。当前任务将保留在列表中，并保留其运行状态及文件。",
     "needsPrompt": "该任务需要提示词。",
-    "needsName": "该任务需要名称。"
+    "needsName": "该任务需要名称。",
+    "asNew": "+ 新建"
   },
   "videoJob": {
     "role": {
@@ -276,23 +253,78 @@
       "failedSub": "打开一个查看原因，然后再次运行。"
     },
     "filter": {
-      "history": "历史",
+      "all": "所有任务",
       "scheduled": "已排期",
       "active": "运行中",
       "completed": "已完成",
       "failed": "失败或已取消"
     },
     "allKinds": "所有类型",
-    "layouts": {
-      "queue": "队列在任务旁",
-      "wide": "已排期在上方"
+    "showMore": "显示更多 ({{count}})",
+    "partFailed": "部分任务无法列出：{{error}}"
+  },
+  "newJob": {
+    "namePlaceholder": "新任务，根据提示命名",
+    "nameHelp": "若留空，将以提示词命名。",
+    "count": "数量",
+    "countHelp": "每一个都将作为独立的任务保存。",
+    "start": "开始",
+    "save": "保存",
+    "onPages": "这些需要独立的页面：",
+    "project": {
+      "heading": "用于项目、客户或网站",
+      "text": "文本",
+      "code": "代码文件",
+      "csv": "网站页面 (CSV 文件)"
     }
   },
-  "card": {
-    "runNow": "立即运行",
-    "at": "{{time}} 运行",
-    "held": "暂缓",
-    "startedAt": "开始于 {{time}}",
-    "created": "添加于 {{time}}"
+  "fields": {
+    "fromPrompt": "根据提示生成",
+    "onePerLine": "每行一个",
+    "needed": "{{field}} 是必需的。",
+    "notNumber": "{{field}} 必须是数字。",
+    "notJson": "{{field}} 不是有效的 JSON。",
+    "atLeast": "{{field}} 必须是 {{min}} 或更多。",
+    "atMost": "{{field}} 必须是 {{max}} 或更少。"
+  },
+  "settings": {
+    "adjust": "编辑并重新运行",
+    "openPage": "打开其页面",
+    "loadFailed": "无法读取设置：{{error}}",
+    "none": "此任务未保留任何设置。"
+  },
+  "row": {
+    "stop": "停止",
+    "stopNamed": "停止 {{name}}",
+    "moreNamed": "查看 {{name}} 的更多内容",
+    "settings": "查看设置",
+    "again": "查看设置，+ 新建",
+    "hold": "暂停",
+    "stopTitle": "停止此任务？",
+    "stopDescription": "{{name}} 将立即停止。当前正在生成的内容将会丢失。",
+    "stopKeeps": "已写入的文件"
+  },
+  "rowStatus": {
+    "queued": "排队中",
+    "running": "运行中",
+    "paused": "已暂停",
+    "completed": "已完成",
+    "failed": "失败",
+    "cancelled": "已取消"
+  },
+  "kinds": {
+    "audio": "语音或声音",
+    "render": "渲染",
+    "videoAnalysis": "视频风格分析",
+    "selfImprovement": "自我优化",
+    "experiment": "实验",
+    "publish": "发布",
+    "csv": "CSV 表格",
+    "file": "已写入文件",
+    "code": "代码文件",
+    "speech": "旁白",
+    "research": "网络研究",
+    "agentTask": "智能体界面任务",
+    "animation": "动画"
   }
 }

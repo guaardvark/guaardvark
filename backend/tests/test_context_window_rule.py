@@ -50,6 +50,8 @@ def _res(card_gb, ram_gb, free=0.95, ram_free=0.8):
 @pytest.fixture(autouse=True)
 def _f16(monkeypatch):
     monkeypatch.delenv("OLLAMA_KV_CACHE_TYPE", raising=False)
+    # Whether the search reranker is installed on this machine decides no test here.
+    monkeypatch.setattr(orm, "_search_room_mb", lambda: 0.0)
 
 
 class TestLayoutCost:
@@ -96,6 +98,18 @@ class TestWindowRule:
     def test_a_model_that_fits_the_card_gets_the_ceiling(self):
         num_ctx = orm._size_num_ctx("gemma4:12b", GEMMA4_12B_INFO, _res(16, 64), log=False)
         assert num_ctx == orm.CHAT_WINDOW_CEILING
+
+    def test_the_window_leaves_room_for_the_search_reranker(self, monkeypatch):
+        monkeypatch.setattr(orm, "_search_room_mb", lambda: 2200.0)
+        card = {"gpu_free_mb": 14721.0, "gpu_total_mb": 16311.0, "ram_free_mb": 100000.0, "ram_total_mb": 124000.0}
+        assert orm._size_num_ctx("gemma4:12b", GEMMA4_12B_INFO, card, log=False) == 98304
+        # A fuller card gives up more window, but never below SEARCH_ROOM_NUM_CTX for the reranker.
+        fuller = dict(card, gpu_free_mb=13000.0)
+        assert orm._size_num_ctx("gemma4:12b", GEMMA4_12B_INFO, fuller, log=False) == orm.SEARCH_ROOM_NUM_CTX
+
+    def test_a_big_card_keeps_the_ceiling_beside_the_reranker(self, monkeypatch):
+        monkeypatch.setattr(orm, "_search_room_mb", lambda: 2200.0)
+        assert orm._size_num_ctx("gemma4:12b", GEMMA4_12B_INFO, _res(24, 64), log=False) == orm.CHAT_WINDOW_CEILING
 
     def test_the_usable_minimum_holds_where_memory_allows(self):
         # Every token past the floor pushes qwen3.5:9b's weights off an 8 GB card.

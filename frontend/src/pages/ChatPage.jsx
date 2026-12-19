@@ -2340,7 +2340,10 @@ const ChatPage = () => {
       try {
         let result = null;
         let apiCallSucceeded = false;
-        const maxRetries = 3;
+        // One attempt: this is a whole chat turn that the server holds until
+        // the reply is written. Sending it again would stop the turn still
+        // running and save the question a second time.
+        const maxRetries = 1;
 
         for (let attempt = 1; attempt <= maxRetries && !apiCallSucceeded; attempt++) {
           try {
@@ -2380,7 +2383,8 @@ const ChatPage = () => {
                   signal
                 );
               },
-              { timeout: 120000, retries: 1 }
+              // Above the 900 s the server holds a waited turn.
+              { timeout: 930000, retries: 0 }
             );
 
             apiCallSucceeded = true;

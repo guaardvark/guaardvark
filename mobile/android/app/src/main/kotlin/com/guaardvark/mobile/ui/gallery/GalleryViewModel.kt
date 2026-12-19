@@ -89,6 +89,10 @@ class GalleryViewModel @Inject constructor(
             showSaved()
             reload()
         }
+        // A request made while the page is already open (kept in the back stack) opens it too.
+        viewModelScope.launch {
+            viewerRequest.pending.collect { f -> if (f != null) _state.update { it.copy(viewing = viewerRequest.take()) } }
+        }
         away.retryWhileAway(viewModelScope, { _state.value.savedAt != null }) { load(append = false).join() }
     }
 

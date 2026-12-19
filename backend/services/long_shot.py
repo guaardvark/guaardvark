@@ -674,11 +674,14 @@ def default_settings() -> Dict[str, Any]:
         # One seed for every segment unless a segment row carries its own.
         "seed": None,
         "blend_frames": 0,
-        # Work on the joins at pinned keyframes (JOIN_SETTINGS). Each is off at
-        # the value here, and a take with all of them off renders and is
-        # finished exactly as before they existed. scripts/long_take_join_lab.py
-        # renders one take through each; see docs/long-take/DIAGNOSIS.md.
-        "pin_strength": 1.0,
+        # Work on the joins at pinned keyframes (JOIN_SETTINGS). A new take
+        # pins the keyframes between its first and last at 0.7: in both join
+        # lab runs (a zoom, and a take of separately drawn keyframes) that
+        # lowered the change at the joins most and still landed on the
+        # keyframes. The others are off at the value here; 1.0 pins exactly,
+        # as takes did before. scripts/long_take_join_lab.py renders one take
+        # through each; see docs/long-take/DIAGNOSIS.md.
+        "pin_strength": 0.7,
         "pin_strength_low": None,
         "pin_soften": 0.0,
         "pin_grain": 0.0,
@@ -766,8 +769,9 @@ def _window(value: Any, model: str = SEGMENT_MODEL) -> Optional[Dict[str, Any]]:
 
 
 def join_setting_ranges() -> Dict[str, Dict[str, Any]]:
-    """Each join setting's range and the value at which it is off, for a page
-    that offers them: {setting: {"min", "max", "off", "whole"}}."""
+    """Each join setting's range and the value a new take starts with ("off",
+    which an emptied field returns to), for a page that offers them:
+    {setting: {"min", "max", "off", "whole"}}."""
     off = default_settings()
     return {key: {"min": lo, "max": hi, "off": off[key], "whole": kind is int}
             for key, (kind, lo, hi) in JOIN_SETTINGS.items()}
@@ -2450,7 +2454,7 @@ def render_take(*, keyframes: List[str], prompts: List[str], settings: Dict[str,
         total = n * step + 1
         pinned = [{"path": k, "frame": i * step} for i, k in enumerate(keyframes)]
         if extra_pins:
-            pinned = sorted(pinned + [dict(x) for x in extra_pins], key=lambda x: x["frame"])
+            pinned = sorted(pinned + [{**x, "exact": True} for x in extra_pins], key=lambda x: x["frame"])
         shaped = None
         if join_pins_on(settings):
             shaped = shape_pins(pinned, settings, out_dir / "pins")
@@ -2543,7 +2547,9 @@ def shape_pins(pinned: List[Dict[str, Any]], settings: Dict[str, Any], out_dir: 
     rows: List[Dict[str, Any]] = []
     last = len(pinned) - 1
     for i, pin in enumerate(pinned):
-        inner = 0 < i < last
+        # An "exact" pin (a quick turn's hold) keeps full strength: it is there
+        # to land the turn at its time.
+        inner = 0 < i < last and not pin.get("exact")
         row = {"path": pin["path"], "frame": pin["frame"]}
         if inner and strength < 1.0:
             row["strength"] = strength

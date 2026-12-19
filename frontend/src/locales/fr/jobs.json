@@ -87,8 +87,6 @@
     "windowStart": "L'équipe de nuit commence à",
     "windowEnd": "L'équipe de nuit termine à",
     "rule": "démarre après {{minutes}} min sans personne devant la machine, une tâche à la fois",
-    "count_one": "{{count}} tâche",
-    "count_other": "{{count}} tâches",
     "pauseChip": "En pause",
     "pauseHelp": "En pause, l'équipe de nuit ne démarre rien. Les tâches réglées à une heure précise s'exécutent quand même.",
     "state": {
@@ -100,13 +98,6 @@
     "holdReason": "Pas encore de démarrage : {{reason}}.",
     "noDesktopIdle": "Le temps d'inactivité du bureau n'est pas disponible ici ; seule l'activité dans Guaardvark indique donc que quelqu'un est devant la machine.",
     "loadFailed": "Le planning n'a pas pu être lu : {{error}}",
-    "empty": "Rien n'est planifié. Utilisez Planifier une tâche ici, Ajouter à l'équipe de nuit sur la page d'une fonctionnalité, ou /schedule dans le chat.",
-    "col": {
-      "name": "Tâche",
-      "kind": "Type",
-      "when": "Quand",
-      "created": "Créée"
-    },
     "kind": {
       "images": "Images",
       "video": "Vidéo",
@@ -134,11 +125,7 @@
     "dragLabel": "Déplacer {{name}}. Les flèches haut et bas changent sa place.",
     "runNow": "Exécuter maintenant",
     "runNowNamed": "Exécuter {{name}} maintenant",
-    "changeWhen": "Changer l'horaire",
-    "changeWhenNamed": "Changer quand {{name}} s'exécute",
-    "editNamed": "Modifier {{name}}",
     "remove": "Retirer",
-    "removeNamed": "Retirer {{name}}",
     "removeTitle": "Retirer cette tâche planifiée ?",
     "removeDescription": "{{name}} ne s'exécutera pas.",
     "removeKeeps": "Les fichiers déjà créés par d'autres tâches restent où ils sont.",
@@ -162,25 +149,15 @@
     "footer_one": "{{count}} planifiée",
     "footer_other": "{{count}} planifiées",
     "footerHelp": "Tâches en attente de l'équipe de nuit ou d'une heure fixée. Ouvre la page Tâches.",
-    "cardTitle": "Planifiées",
     "whenLabel": "Quand",
     "whenNow": "Maintenant",
-    "scheduleJob": "Planifier une tâche",
-    "scheduleJobHelp": "Choisissez une fonctionnalité, décrivez-la et indiquez quand elle doit s'exécuter.",
-    "pauseJob": "Pause : la garde dans la liste sans horaire. Changer l'horaire ou Exécuter maintenant la relance.",
-    "pauseJobNamed": "Mettre {{name}} en pause",
-    "placeInLine": "Équipe de nuit, n°{{place}}"
+    "placeInLine": "Équipe de nuit, n°{{place}}",
+    "runningChip": "Veille active",
+    "holdHelp": "Enregistré sans heure. Il reste dans la liste jusqu'à ce que vous l'exécutiez ou lui en attribuiez une."
   },
   "schedule": {
-    "title": "Planifier une tâche",
-    "intro": "Choisissez quoi créer et décrivez-le. C'est enregistré ici et réalisé plus tard : pendant l'équipe de nuit, ou à l'heure que vous fixez.",
     "feature": "Quoi créer",
     "prompt": "Décrivez-le",
-    "count": "Combien",
-    "countHelp": "Chacun est enregistré comme une tâche distincte.",
-    "defaults": "S'exécute avec les réglages par défaut actuels de cette fonctionnalité. Pour le modèle, la taille et les autres réglages, planifiez-la depuis sa page :",
-    "openPage": "ouvrir {{page}}",
-    "onPages": "Planifiées depuis leurs propres pages :",
     "loadFailed": "La liste des fonctionnalités n'a pas pu être lue : {{error}}"
   },
   "jobEditor": {
@@ -196,12 +173,11 @@
     "seed": "Seed",
     "randomSeed": "Aléatoire",
     "negative": "Prompt négatif",
-    "runAgainWhen": "Relancer",
-    "runAgainHelp": "Enregistre une nouvelle tâche avec ces réglages. Celle-ci reste dans la liste telle qu'elle s'est exécutée.",
-    "runAgainNow": "Relancer maintenant",
-    "scheduleAgain": "Replanifier",
+    "runAgainWhen": "Exécuter comme une nouvelle tâche",
+    "runAgainHelp": "Enregistre une nouvelle tâche avec ces paramètres. Celle-ci reste dans la liste telle qu'elle a été exécutée, avec son fichier.",
     "needsPrompt": "La tâche a besoin d'un prompt.",
-    "needsName": "La tâche a besoin d'un nom."
+    "needsName": "La tâche a besoin d'un nom.",
+    "asNew": "+ Nouvelle"
   },
   "videoJob": {
     "role": {
@@ -286,23 +262,78 @@
       "failedSub": "Ouvrez-en une pour voir pourquoi, puis relancez-la."
     },
     "filter": {
-      "history": "Historique",
+      "all": "Toutes les tâches",
       "scheduled": "Planifiées",
       "active": "En cours",
-      "completed": "Terminées",
+      "completed": "Terminé",
       "failed": "Échouées ou annulées"
     },
     "allKinds": "Tous les types",
-    "layouts": {
-      "queue": "File à côté des tâches",
-      "wide": "Planifiées en haut"
+    "showMore": "En afficher plus ({{count}})",
+    "partFailed": "Certaines tâches n'ont pas pu être listées : {{error}}"
+  },
+  "newJob": {
+    "namePlaceholder": "Nouvelle tâche, nommée à partir du prompt",
+    "nameHelp": "S'il est laissé vide, il sera nommé à partir du prompt.",
+    "count": "Combien",
+    "countHelp": "Chacune est enregistrée comme une tâche distincte.",
+    "start": "Démarrer",
+    "save": "Enregistrer",
+    "onPages": "Ceux-ci ont besoin de leur propre page :",
+    "project": {
+      "heading": "Pour un projet, client ou site web",
+      "text": "Texte",
+      "code": "Fichier de code",
+      "csv": "Pages web (fichier CSV)"
     }
   },
-  "card": {
-    "runNow": "Exécuter maintenant",
-    "at": "S'exécute {{time}}",
-    "held": "Suspendue",
-    "startedAt": "Démarrée {{time}}",
-    "created": "Ajoutée {{time}}"
+  "fields": {
+    "fromPrompt": "Créé à partir du prompt",
+    "onePerLine": "Un par ligne",
+    "needed": "{{field}} est requis.",
+    "notNumber": "{{field}} doit être un nombre.",
+    "notJson": "{{field}} n'est pas un JSON valide.",
+    "atLeast": "{{field}} doit être de {{min}} ou plus.",
+    "atMost": "{{field}} doit être de {{max}} ou moins."
+  },
+  "settings": {
+    "adjust": "Modifier et exécuter à nouveau",
+    "openPage": "Ouvrir sa page",
+    "loadFailed": "Les paramètres n'ont pas pu être lus : {{error}}",
+    "none": "Cette tâche n'a conservé aucun paramètre."
+  },
+  "row": {
+    "stop": "Arrêter",
+    "stopNamed": "Arrêter {{name}}",
+    "moreNamed": "Plus pour {{name}}",
+    "settings": "Voir les paramètres",
+    "again": "Voir les paramètres, + Nouveau",
+    "hold": "Mettre en attente",
+    "stopTitle": "Arrêter ce travail ?",
+    "stopDescription": "{{name}} s'arrête maintenant. Ce qu'il produit à cet instant est perdu.",
+    "stopKeeps": "fichiers déjà écrits"
+  },
+  "rowStatus": {
+    "queued": "En file d'attente",
+    "running": "En cours",
+    "paused": "En pause",
+    "completed": "Terminé",
+    "failed": "Échoué",
+    "cancelled": "Annulé"
+  },
+  "kinds": {
+    "audio": "Voix ou son",
+    "render": "Rendu",
+    "videoAnalysis": "Analyse de style vidéo",
+    "selfImprovement": "Auto-amélioration",
+    "experiment": "Expérience",
+    "publish": "Publication",
+    "csv": "Tableau CSV",
+    "file": "Fichier écrit",
+    "code": "Fichier de code",
+    "speech": "Narration",
+    "research": "Recherche Web",
+    "agentTask": "Tâche d'Écran Agent",
+    "animation": "Animation"
   }
 }

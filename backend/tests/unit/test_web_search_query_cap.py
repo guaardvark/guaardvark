@@ -1,11 +1,10 @@
-"""The model's own web_search call is held to the query cap enhanced chat applies
-to the person's message: a query over MAX_SEARCH_QUERY_CHARS is refused and
-nothing is sent. The search itself is a stub."""
+"""The model's own web_search call is held to a query cap: a query over
+MAX_SEARCH_QUERY_CHARS is refused and nothing is sent. The search itself is a
+stub."""
 
 import pytest
 
 from backend.api import web_search_api
-from backend.api.enhanced_chat_api import EnhancedChatManager
 from backend.tools import web_tools
 from backend.utils.web_search_sources import MAX_SEARCH_QUERY_CHARS
 
@@ -24,8 +23,8 @@ def sent(monkeypatch):
     return queries
 
 
-def test_enhanced_chat_and_the_tool_share_the_cap():
-    assert EnhancedChatManager._WEB_SEARCH_MAX_CHARS == MAX_SEARCH_QUERY_CHARS == 300
+def test_the_cap_is_300_characters():
+    assert MAX_SEARCH_QUERY_CHARS == 300
 
 
 def test_a_query_at_the_cap_is_sent(sent):

@@ -6,7 +6,10 @@ relevance. It is applied to the candidate pool AFTER filtering and dedup, and it
 order is final: MMR runs only when the cross-encoder did not score the pool.
 
 The model competes for VRAM with image and video generation, so loading is
-admitted against free VRAM and falls back to CPU rather than failing a query.
+admitted against free VRAM. Where this process can use the GPU but the card has
+no room now, the query keeps its fused order instead: on the CPU the model takes
+10-25 s per search, which a chat turn would spend before its first word. A
+machine without a GPU runs it on the CPU.
 Every outcome is reported back to the caller for the retrieval trace: a rerank
 that did not happen must never look like one that did.
 
@@ -50,7 +53,7 @@ _model_device: Optional[str] = None
 _load_failed_reason: Optional[str] = None
 _model_vram_mb: int = 0     # weights + headroom, 0 when not GPU-resident
 _inflight: int = 0          # predict() passes in progress; blocks unload
-_deferred_reason: Optional[str] = None  # why the last _get_model() did not load (a GPU job)
+_deferred_reason: Optional[str] = None  # why the last _get_model() did not load (a GPU job, a full card)
 
 
 def _release_idle() -> bool:
@@ -216,6 +219,42 @@ def _gpu_job_reason() -> Optional[str]:
         return None
 
 
+# Free VRAM the model needs before it loads. Measured on bge-reranker-v2-m3 in
+# fp16, 20 passages of 512 tokens, 2026-12-17: 1.7 GB in all (weights, the
+# scoring pass and the CUDA context), 0.18 s per search.
+MIN_FREE_VRAM_MB = 2200
+# Kept free beyond that when the chat window is sized: the desktop and its
+# browser grow after the chat model loads, and the window does not shrink.
+DESKTOP_GROWTH_MB = 512
+
+
+def min_free_vram_mb() -> int:
+    """MIN_FREE_VRAM_MB, or GUAARDVARK_RERANK_MIN_VRAM_MB when it is set."""
+    try:
+        return int(os.environ.get("GUAARDVARK_RERANK_MIN_VRAM_MB", "") or MIN_FREE_VRAM_MB)
+    except ValueError:
+        return MIN_FREE_VRAM_MB
+
+
+def vram_to_keep_free_mb() -> int:
+    """VRAM the chat window leaves for this model, 0 when no search loads it
+    here: turned off, not installed, or already on the card."""
+    if not is_enabled() or not is_installed():
+        return 0
+    return 0 if _model_device == "cuda" else min_free_vram_mb() + DESKTOP_GROWTH_MB
+
+
+def _short_of_vram() -> Optional[str]:
+    """Why the card has too little free memory now, or None when it has enough
+    or its free memory cannot be read."""
+    from backend.services.gpu_resource_coordinator import get_available_vram
+    info = get_available_vram()
+    floor_mb = min_free_vram_mb()
+    if info.get("success") and info.get("available_mb", 0) < floor_mb:
+        return f"{info.get('available_mb')} MB free < {floor_mb} MB floor"
+    return None if info.get("success") else "free GPU memory unknown"
+
+
 def _why_not_cuda() -> Optional[str]:
     """Why the model should not load on the GPU here now, or None when it may.
 
@@ -238,14 +277,10 @@ def _why_not_cuda() -> Optional[str]:
     if held:
         return f"{held}; the GPU is left to it"
     try:
-        floor_mb = int(os.environ.get("GUAARDVARK_RERANK_MIN_VRAM_MB", "3000"))
-        from backend.services.gpu_resource_coordinator import has_gpu, get_available_vram
+        from backend.services.gpu_resource_coordinator import has_gpu
         if not has_gpu():
             return "no GPU"
-        info = get_available_vram()
-        if info.get("success") and info.get("available_mb", 0) >= floor_mb:
-            return None
-        return f"{info.get('available_mb')} MB free < {floor_mb} MB floor"
+        return _short_of_vram()
     except Exception as e:
         return f"device probe failed ({e})"
 
@@ -283,24 +318,32 @@ def _measure_vram_mb(model) -> int:
         return 0
 
 
-def _deferred_for_gpu_job() -> Optional[str]:
+def _deferred_for_gpu() -> Optional[str]:
     """Why this query skips the cross-encoder, or None to rerank as usual.
 
-    While a GPU job holds the card a model not yet loaded is not loaded at all
-    in a process that could put it on the GPU: on the card it would take memory
-    the job counts on, and a CPU copy takes 27-67 s per retrieval and stays on
-    the CPU after the job. The query keeps the fused order, as when the model
-    is not installed, and chat answers at once. A model already loaded keeps
-    serving.
+    While a GPU job holds the card, or the card is short of memory, a model not
+    yet loaded is not loaded at all in a process that could put it on the GPU:
+    on the card it would take memory others count on, and a CPU copy takes
+    10-67 s per retrieval and stays on the CPU after the card frees up. The
+    query keeps the fused order, as when the model is not installed, and chat
+    answers at once. A model already loaded keeps serving.
     """
     if _model is not None or _load_failed_reason is not None:
         return None
     if in_mcp_process() or _cuda_unusable_reason():
         return None   # CPU here whatever the card is doing
     held = _gpu_job_reason()
-    if not held:
+    if held:
+        return f"skipped while {held}"
+    try:
+        from backend.services.gpu_resource_coordinator import has_gpu, get_available_vram
+        if not has_gpu() or not get_available_vram().get("success"):
+            return None   # nothing says the card is full
+        short = _short_of_vram()
+    except Exception as e:  # noqa: BLE001 - an unreadable card is not a full one
+        logger.debug("Reranker: free memory probe failed (%s)", e)
         return None
-    return f"skipped while {held}"
+    return f"skipped, {short}" if short else None
 
 
 def _get_model():
@@ -315,7 +358,7 @@ def _get_model():
         return _model
     if not is_installed():
         return None
-    _deferred_reason = _deferred_for_gpu_job()
+    _deferred_reason = _deferred_for_gpu()
     if _deferred_reason:
         return None
     with _lock:

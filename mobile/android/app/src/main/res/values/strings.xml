@@ -115,6 +115,7 @@
     <string name="chat_delete_body">Delete this chat and its messages on the machine?</string>
     <string name="chat_stream_gap">The connection dropped during this reply; the full text arrives when it finishes.</string>
     <string name="chat_stopped">Stopped.</string>
+    <string name="chat_code_truncated">Showing the first %1$,d characters. Copy takes all of it.</string>
     <string name="approval_answered_approved">Approved.</string>
     <string name="approval_answered_always">Approved; this tool runs without asking from now on.</string>
     <string name="approval_answered_rejected">Rejected.</string>
@@ -403,6 +404,8 @@
     <string name="work_keep_going">Keep going</string>
     <string name="batch_stop_question">Stop this batch while it renders?</string>
     <string name="media_position">Place in the file</string>
+    <string name="media_load_failed">Could not load this file from the machine.</string>
+    <string name="media_cant_play">This phone can\'t play this file.</string>
     <string name="support_title">Support Guaardvark</string>
     <string name="support_body">Guaardvark is open source and written by one developer. A rating on Google Play or a star on GitHub helps other people find it, and the project page on GitHub lists the ways to back the work.</string>
     <string name="support_star">Star it on GitHub</string>
@@ -546,6 +549,7 @@
     <string name="pair_newer_version">This code was made by a newer Guaardvark. Update the app, then scan it again.</string>
     <string name="pair_no_address">This code has no address this phone can use. Show a new code on your machine and scan that one.</string>
     <string name="pair_away_adding">Adding the away-from-home address…</string>
+    <string name="pair_away_added">Away-from-home address added.</string>
     <string name="pair_away_no_machine">This code adds an away-from-home address to a machine this phone is already paired with, and this phone is not paired with that machine. Scan the pairing code on its Remote Access page instead.</string>
     <string name="pair_away_not_proven">The address in this code did not show that it is your machine, so it was not added. Open Remote Access on the machine and scan the code from its own screen.</string>
     <string name="pair_working">Pairing…</string>
@@ -570,6 +574,10 @@
     <string name="pair_confirm_addresses">It will connect to:</string>
     <string name="pair_confirm_pair">Pair</string>
     <string name="pair_confirm_nothing">There is no pairing code to use. Scan the QR code on your machine.</string>
+    <string name="pair_confirm_away_title">Add away-from-home address for %1$s?</string>
+    <string name="pair_confirm_away_title_unnamed">Add away-from-home address?</string>
+    <string name="pair_confirm_away_body">An away-from-home code was opened on this phone. Add it only if you scanned it yourself from your own machine\'s Remote Access page: the app will check that the address belongs to your machine before saving it. Nothing is sent until you press Add.</string>
+    <string name="pair_confirm_away_add">Add</string>
     <string name="pair_open_tailscale">Open Tailscale</string>
     <!-- A swarm with no agent running. -->
     <string name="swarm_free">Free</string>
@@ -601,4 +609,5 @@
     <string name="settings_new_key_body">Shown once. This phone already keeps it for this machine. Paste it on any other device or browser that should use this install; scripts send it in the X-API-Key header.</string>
     <string name="settings_phone_key">This phone\'s key for this machine</string>
     <string name="settings_access_signed_in_phone">This phone has the key for %1$s and can run protected actions. The key is stored encrypted on this phone only.</string>
+    <string name="media_page_of">%1$d of %2$d</string>
 </resources>

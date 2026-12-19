@@ -106,8 +106,9 @@ class FakeRegistry:
 def all_tool_names() -> set:
     from backend.services.slash_command_executor import SLASH_COMMAND_TOOL_MAP
     from backend.services.turn_router import ROUTING_TOOLS
-    from backend.services.unified_chat_engine import WORKSTATION_TOOLS
-    return set(ROUTING_TOOLS) | set(SLASH_COMMAND_TOOL_MAP.values()) | set(WORKSTATION_TOOLS)
+    from backend.services.unified_chat_engine import SCHEDULE_TOOLS, WORKSTATION_TOOLS
+    return (set(ROUTING_TOOLS) | set(SLASH_COMMAND_TOOL_MAP.values()) | set(WORKSTATION_TOOLS)
+            | set(SCHEDULE_TOOLS))
 
 
 def make_state(env: Dict[str, Any]):
@@ -211,11 +212,28 @@ def router_turn(row: Dict[str, Any], image_dir: str):
         )
 
 
+def preview_outcome(row: Dict[str, Any], image_dir: str) -> Dict[str, Any]:
+    """The decision POST /api/tools/route reports for the row, as route,
+    handler and tool. The page passes what it knows of the turn in context."""
+    from backend.services.agent_brain import AgentBrain
+    from backend.services.turn_router import browser_route
+
+    with environment(row, image_dir) as env:
+        state = make_state(env)
+        context = {"session_id": SESSION_ID, "has_image": bool(env["image"]),
+                   "options": dict(row.get("options") or {})}
+        with mock.patch.object(type(state), "is_ready", True, create=True), \
+                mock.patch.object(AgentBrain, "_screen_drivable", lambda self: bool(env["screen_drivable"])):
+            turn = browser_route(row["message"], context, state=state)["turn"]
+    return _outcome(turn["route"], turn["handler"] or "engine", turn["tool"])
+
+
 # Callers of _run_direct_tool_execution, by the handler that took the turn.
 _DIRECT_CALLERS = {
     "process": ("direct_tool", "brain"),
     "_try_image_generate_retry": ("image_retry", "engine"),
     "_try_image_edit_retry": ("edit_retry", "engine"),
+    "_try_schedule_direct": ("direct_tool", "engine"),
     "_try_named_image_direct": ("named_image", "engine"),
     "_try_music_video_direct": ("music_video", "engine"),
     "_try_film_crew_direct": ("film_crew", "engine"),
@@ -264,6 +282,8 @@ def chain_outcome(row: Dict[str, Any], image_dir: str) -> Dict[str, Any]:
     def usage_notice(self, session_id, emit_fn, request_id, user_message, text):
         caller = sys._getframe(1).f_code.co_name
         route, handler = _DIRECT_CALLERS.get(caller, ("unexpected_notice", caller))
+        if caller == "_try_schedule_direct":
+            raise RouteTaken(route, handler)  # /schedule answered with its usage text
         tool = "generate_music_video" if route == "music_video" else "start_film_crew"
         raise RouteTaken(route, handler, tool=tool)
 

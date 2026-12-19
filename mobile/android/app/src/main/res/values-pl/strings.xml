@@ -115,6 +115,7 @@
     <string name="chat_delete_body">Usunąć ten czat i jego wiadomości na maszynie?</string>
     <string name="chat_stream_gap">Połączenie zostało przerwane w trakcie tej odpowiedzi; pełny tekst pojawi się, gdy będzie gotowa.</string>
     <string name="chat_stopped">Zatrzymano.</string>
+    <string name="chat_code_truncated">Wyświetlono pierwsze %1$,d znaków. Kopiuj pobiera całość.</string>
     <string name="approval_answered_approved">Zatwierdzono.</string>
     <string name="approval_answered_always">Zatwierdzono; od teraz to narzędzie działa bez pytania.</string>
     <string name="approval_answered_rejected">Odrzucono.</string>
@@ -429,6 +430,8 @@
         <item quantity="other">Usunąć %1$d dokumenty z maszyny? Tego nie można cofnąć.</item>
     </plurals>
     <string name="media_position">Miejsce w pliku</string>
+    <string name="media_load_failed">Nie udało się wczytać tego pliku z maszyny.</string>
+    <string name="media_cant_play">Ten telefon nie może odtworzyć tego pliku.</string>
     <string name="support_title">Wesprzyj Guaardvark</string>
     <string name="support_body">Guaardvark ma otwarty kod i pisze go jeden programista. Ocena w Google Play albo gwiazdka na GitHubie pomaga innym go znaleźć, a strona projektu na GitHubie podaje sposoby wsparcia tej pracy.</string>
     <string name="support_star">Daj gwiazdkę na GitHubie</string>
@@ -578,6 +581,7 @@
     <string name="pair_newer_version">Ten kod utworzyła nowsza wersja Guaardvark. Zaktualizuj aplikację i zeskanuj go ponownie.</string>
     <string name="pair_no_address">Ten kod nie zawiera adresu, którego ten telefon może użyć. Pokaż nowy kod na swojej maszynie i zeskanuj właśnie ten.</string>
     <string name="pair_away_adding">Dodawanie adresu do użytku poza domem…</string>
+    <string name="pair_away_added">Dodano adres do użytku poza domem.</string>
     <string name="pair_away_no_machine">Ten kod dodaje adres do użytku poza domem do komputera, z którym ten telefon jest już sparowany, a ten telefon nie jest sparowany z tym komputerem. Zeskanuj zamiast tego kod parowania na jego stronie Remote Access.</string>
     <string name="pair_away_not_proven">Adres z tego kodu nie wykazał, że jest Twoim komputerem, więc nie został dodany. Otwórz Remote Access na komputerze i zeskanuj kod z jego własnego ekranu.</string>
     <string name="pair_working">Parowanie…</string>
@@ -602,6 +606,10 @@
     <string name="pair_confirm_addresses">Połączy się z:</string>
     <string name="pair_confirm_pair">Sparuj</string>
     <string name="pair_confirm_nothing">Nie ma kodu parowania do użycia. Zeskanuj kod QR na swojej maszynie.</string>
+    <string name="pair_confirm_away_title">Dodać adres do użytku poza domem dla %1$s?</string>
+    <string name="pair_confirm_away_title_unnamed">Dodać adres do użytku poza domem?</string>
+    <string name="pair_confirm_away_body">Na tym telefonie otwarto kod do użytku poza domem. Dodaj go tylko wtedy, gdy kod pochodzi ze strony Remote Access Twojej własnej maszyny i został zeskanowany przez Ciebie: przed zapisaniem aplikacja sprawdzi, czy ten adres należy do Twojej maszyny. Nic nie zostanie wysłane, dopóki nie naciśniesz Dodaj.</string>
+    <string name="pair_confirm_away_add">Dodaj</string>
     <string name="pair_open_tailscale">Otwórz Tailscale</string>
     <!-- A swarm with no agent running. -->
     <string name="swarm_free">Wolne</string>
@@ -637,4 +645,5 @@
     <string name="settings_voice_on_phone">Czat głosowy i jego ustawienia są przechowywane osobno na każdym urządzeniu. Na tym telefonie są w narzędziu Głos.</string>
     <string name="settings_new_key_body">Wyświetlany tylko raz. Ten telefon ma go już zapisanego dla tego komputera. Wklej go na każdym innym urządzeniu lub w przeglądarce, które mają korzystać z tej instalacji; skrypty wysyłają go w nagłówku X-API-Key.</string>
     <string name="settings_phone_key">Klucz tego telefonu do tego komputera</string>
+    <string name="media_page_of">%1$d z %2$d</string>
 </resources>

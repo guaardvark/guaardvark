@@ -141,4 +141,51 @@ class CreateScreensTest {
         assertEquals(1, ran)
         assertTrue(UpscaleSource("clip.mov").video)
     }
+
+    @Test fun aFinishedBatchShowsWhatItMadeAndOpensIt() {
+        val made = listOf(
+            com.guaardvark.mobile.net.FileDto(kotlinx.serialization.json.JsonPrimitive(125), "ImageGen_001.png", media = "image"),
+            com.guaardvark.mobile.net.FileDto(kotlinx.serialization.json.JsonPrimitive(126), "ImageGen_002.png", media = "image"),
+        )
+        val done = Tracked("ImageBatch_1", "a harbor at dusk", status = "completed", results = made, resultsTotal = 5)
+        var media = 0
+        rule.setContent {
+            WithWebStrings { ImageCreateContent(CreateCommon(tracked = listOf(done)), imageState, CommonActions(), {}, {}, CreateNav(openMedia = { media++ })) }
+        }
+        rule.onNodeWithTag("trackedResults").assertExists()
+        rule.onNodeWithTag("openMedia").assertExists()
+        rule.onNodeWithText("Activity").assertDoesNotExist()
+        // The batch made 5; the card shows 2 and says how many more, which opens Media.
+        rule.onNodeWithTag("mediaStripMore").performClick()
+        assertEquals(1, media)
+        // A still opens full screen over the create screen, at that file, and the card stays.
+        rule.onNodeWithTag("mediaStripItem-1").performClick()
+        rule.onNodeWithTag("fullScreenPager").assertExists()
+        rule.onNodeWithText("2 of 2").assertExists()
+    }
+
+    @Test fun aRunningBatchStillLeadsToActivity() {
+        val running = Tracked("ImageBatch_2", "a harbor at dusk", status = "running", percent = 40)
+        rule.setContent { WithWebStrings { ImageCreateContent(CreateCommon(tracked = listOf(running)), imageState, CommonActions(), {}, {}, CreateNav()) } }
+        rule.onNodeWithTag("trackedResults").assertDoesNotExist()
+        rule.onNodeWithTag("openMedia").assertDoesNotExist()
+    }
+
+    @Test fun aFailedCardOffersTryAgainWithItsPrompt() {
+        val failed = Tracked("ImageBatch_3", "a harbor at dusk", status = "failed", failure = CreateFailure("ComfyUI was not running"), again = "a harbor at dusk\nthe same harbor at night")
+        var retried: Tracked? = null
+        rule.setContent { WithWebStrings { ImageCreateContent(CreateCommon(tracked = listOf(failed)), imageState, CommonActions(retry = { retried = it }), {}, {}, CreateNav()) } }
+        rule.onNodeWithTag("trackedRetry").performClick()
+        assertEquals("a harbor at dusk\nthe same harbor at night", retried?.again)
+        rule.onNodeWithText("Activity").assertExists()
+    }
+
+    @Test fun aCardThatCannotBeRepeatedOrWasCancelledHasNoTryAgain() {
+        val fromPhoto = Tracked("VideoBatch_1", "IMG_0042.jpg", status = "failed", failure = CreateFailure("Out of memory"))
+        val cancelled = Tracked("ImageBatch_4", "a harbor at dusk", status = "cancelled", again = "a harbor at dusk")
+        rule.setContent { WithWebStrings { ImageCreateContent(CreateCommon(tracked = listOf(fromPhoto, cancelled)), imageState, CommonActions(), {}, {}, CreateNav()) } }
+        rule.onNodeWithTag("trackedRetry").assertDoesNotExist()
+        // Only the failed one leads to Activity; a cancelled job has nothing more there.
+        rule.onNodeWithText("Activity").assertExists()
+    }
 }

@@ -116,6 +116,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -400,6 +401,16 @@ internal fun MediaPlayer(
             playWhenReady = true
         }
     }
+    // A file the phone cannot fetch or decode stops the player with an error; without this the
+    // viewer would sit on a play button that does nothing.
+    var failure by remember(player) { mutableStateOf<PlaybackException?>(null) }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) { failure = error }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
     val owner = LocalLifecycleOwner.current
     DisposableEffect(player, owner) {
         val observer = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_STOP) player.pause() }
@@ -454,8 +465,17 @@ internal fun MediaPlayer(
         } else {
             AndroidView(factory = { PlayerView(it).apply { useController = false; this.player = player } }, modifier = Modifier.fillMaxSize())
         }
-        if (buffering) CircularProgressIndicator(color = Color.White)
-        AnimatedVisibility(chrome || audio, enter = fadeIn(), exit = fadeOut()) {
+        failure?.let { e ->
+            Column(
+                Modifier.padding(24.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xCC000000)).padding(16.dp).testTag("playerError"),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(stringResource(if (e.isLoadFailure()) R.string.media_load_failed else R.string.media_cant_play), color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton(onClick = { failure = null; player.prepare(); player.play() }) { Text(stringResource(R.string.retry), color = Color.White) }
+            }
+        }
+        if (buffering && failure == null) CircularProgressIndicator(color = Color.White)
+        AnimatedVisibility((chrome || audio) && failure == null, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize()) {
                 Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.CenterVertically) {
                     RoundControl(Icons.Default.Replay10, stringResource(R.string.media_back_10), 46) { seekBy(-SEEK_MS) }
@@ -500,6 +520,9 @@ internal fun MediaPlayer(
         }
     }
 }
+
+/** The file never reached the phone (network, the machine, a missing file), as opposed to arriving in a form the phone cannot decode. */
+private fun PlaybackException.isLoadFailure(): Boolean = errorCode in 2000..2999
 
 /** A thin line through the file with a dot at the place being played; a touch anywhere on it, or a drag, moves there. */
 @Composable

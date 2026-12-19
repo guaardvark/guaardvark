@@ -41,15 +41,12 @@ except ImportError as e:
     _code_storage_bridge_available = False
     get_code_storage_bridge = None
 
-# Try to import real EnhancedChatManager for code intelligence
-try:
-    from backend.api.enhanced_chat_api import get_chat_manager
-    _chat_manager_available = True
-    logger.info("EnhancedChatManager is available for code intelligence")
-except ImportError as e:
-    logger.warning(f"EnhancedChatManager not available: {e}")
-    _chat_manager_available = False
-    get_chat_manager = None
+# The system prompt for a request that asks for the saved rules to be left out.
+_CODE_ONLY_PROMPT = (
+    "You are an expert code assistant. Analyze, generate, and improve code efficiently.\n"
+    "Focus on code quality, best practices, and practical solutions.\n"
+    "Provide concise, actionable code recommendations."
+)
 
 class ModelCallFailed(Exception):
     """The model behind a code-intelligence route gave no usable reply."""
@@ -65,55 +62,39 @@ def _model_failed(what, exc):
 
 def send_chat_message_internal(session_id: str, user_message: str, project_id=None, use_rag=True, bypass_rules=False):
     """
-    Send a chat message to the enhanced chat API.
-    
+    Send a prepared prompt to the chat engine and return its reply.
+
     Args:
         session_id: Session identifier
         user_message: The user's message/prompt
         project_id: Optional project ID for context
         use_rag: Whether to use RAG (default: True)
-        bypass_rules: Whether to bypass rules system (default: False)
-    
+        bypass_rules: Answer from a plain code-assistant prompt, without the
+            saved rules (default: False)
+
     Returns:
         Dict with 'message' key containing the model's reply.
 
     Raises:
-        ModelCallFailed: the chat service is missing, the model returned an
+        ModelCallFailed: the chat engine is not ready, the model returned an
             error, or the reply had no text. Callers answer with an error; a
             route never invents a result.
     """
-    if not _chat_manager_available or not get_chat_manager:
-        raise ModelCallFailed("the chat service is not available")
-    
+    from backend.services.chat_turn import TurnFailed, ask_once
+
     try:
-        chat_manager = get_chat_manager()
-        response = chat_manager.process_chat_message(
+        text = ask_once(
+            current_app._get_current_object(),
             session_id=session_id,
             message=user_message,
             use_rag=use_rag,
-            debug_mode=False,
-            simple_mode=False,
-            chat_mode=None,
-            voice_mode=False,
-            bypass_rules=bypass_rules
+            system_prompt=_CODE_ONLY_PROMPT if bypass_rules else None,
+            project_id=project_id,
+            log_tag="CODE_INTEL",
         )
-        
-        # Extract message from response. The chat API doesn't always include
-        # a `success` field — most successful responses just have `response`
-        # containing the content. Check error first to avoid masking failures,
-        # then fall through to content keys in priority order.
-        if isinstance(response, dict):
-            if 'error' in response:
-                raise ModelCallFailed(str(response.get('error')))
-            text = response.get('response') or response.get('message')
-            if isinstance(text, str) and text.strip():
-                return {'message': text}
-
-        logger.warning(f"Unexpected response format from chat API: {response}")
-        raise ModelCallFailed("the model returned no text")
-        
-    except ModelCallFailed:
-        raise
+        return {'message': text}
+    except TurnFailed as e:
+        raise ModelCallFailed(str(e)) from e
     except Exception as e:
         logger.error(f"Failed to send chat message: {e}", exc_info=True)
         raise ModelCallFailed(str(e)) from e
@@ -823,9 +804,10 @@ def health_check():
                 logger.warning(f"LLM availability probe failed: {e}")
         logger.info(f"LLM available check: {llm_available}")
 
-        # REAL chat availability — this module's chat path runs through the enhanced
-        # chat manager; reflect whether it actually imported and is wired.
-        chat_available = bool(_chat_manager_available and get_chat_manager)
+        # This module's prompts go through the chat engine (chat_turn.ask_once),
+        # which needs the brain's state to be ready.
+        _brain = getattr(current_app, "brain_state", None)
+        chat_available = bool(_brain and _brain.is_ready)
         logger.info(f"Chat available check: {chat_available}")
 
         # Get active model information

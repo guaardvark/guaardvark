@@ -11,9 +11,7 @@ import OutreachDraftCards from "./OutreachDraftCards";
 import SelfAnalysisSources from "./SelfAnalysisSources";
 import ContextUsedChips from "./ContextUsedChips";
 import { usePlanActions } from "./planActions";
-import remarkGfm from "remark-gfm";
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-import { a11yDark } from "react-syntax-highlighter/dist/esm/styles/prism";
+import { CHAT_MARKDOWN_COMPONENTS, CHAT_REMARK_PLUGINS } from "./chatMarkdown";
 import { guardedMediaSrc } from "../../utils/assetGuard";
 // No user avatar icon — user messages are clean right-aligned bubbles
 import ImageIcon from "@mui/icons-material/Image";
@@ -744,28 +742,8 @@ const MessageItem = ({ message, sessionId: sessionIdProp, onOrchestratorUpdate }
             },
           }}
         >
-          <ReactMarkdown remarkPlugins={[remarkGfm]}
-            components={{
-              // Offline-first: never load a remote image URL from message markdown.
-              img: (props) => <img {...props} src={guardedMediaSrc(props.src)} alt={props.alt || ""} />,
-              code({ inline, className, children, ...props }) {
-                const match = /language-(\w+)/.exec(className || "");
-                return !inline && match ? (
-                  <SyntaxHighlighter
-                    style={a11yDark}
-                    language={match[1]}
-                    PreTag="div"
-                    {...props}
-                  >
-                    {String(children).replace(/\n$/, "")}
-                  </SyntaxHighlighter>
-                ) : (
-                  <code className={className} {...props}>
-                    {children}
-                  </code>
-                );
-              },
-            }}
+          <ReactMarkdown remarkPlugins={CHAT_REMARK_PLUGINS}
+            components={CHAT_MARKDOWN_COMPONENTS}
           >
             {isPlanMessage
               ? (message.findings || "")

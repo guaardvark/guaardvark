@@ -67,6 +67,35 @@ class ApprovalsScreenTest {
         nodes.fetchSemanticsNodes().size.let { n -> nodes[n - 1].performClick() }
     }
 
+    @Test fun aWaitingPostOffersOneWayToStopIt() {
+        show(state(), ApprovalActions())
+        rule.onNodeWithText("Reject").assertIsDisplayed()
+        rule.onNodeWithText("Cancel").assertDoesNotExist()
+    }
+
+    @Test fun aPostShowsItsMediaInsteadOfACount() {
+        val refs = kotlinx.serialization.json.Json.parseToJsonElement(
+            """[{"path": "/srv/out/clip.mp4", "mime": "video/mp4", "bytes": 10, "document_id": 41},
+               {"path": "/srv/out/still.png", "mime": "image/png", "bytes": 10, "document_id": 42},
+               {"path": "/srv/out/loose.png", "mime": "image/png", "bytes": 10}]""",
+        ) as kotlinx.serialization.json.JsonArray
+        val withMedia = publishes.first().copy(mediaRefs = refs)
+        show(state().copy(publishes = Section(listOf(withMedia), null, false)), ApprovalActions())
+        rule.onNodeWithTag("publishMedia-${withMedia.id}").assertExists()
+        // Two files the machine can name: a row of stills that opens them full screen on this page.
+        rule.onNodeWithTag("mediaStripItem-1").performClick()
+        rule.onNodeWithTag("fullScreenPager").assertExists()
+        rule.onNodeWithText("loose.png").assertExists()
+        rule.onNodeWithText("3 media item(s)").assertDoesNotExist()
+    }
+
+    @Test fun mediaRefsReadAsKindAndDocument() {
+        val refs = kotlinx.serialization.json.Json.parseToJsonElement(
+            """[{"path": "/a/b/song.wav", "mime": "audio/wav", "document_id": 7, "alt_text": " Opening theme "}, {"mime": "image/jpeg"}, "junk"]""",
+        ) as kotlinx.serialization.json.JsonArray
+        assertEquals(listOf(PostMedia(7, "audio", "song.wav", "Opening theme"), PostMedia(null, "image", "image")), postMedia(refs))
+    }
+
     @Test fun refusedSectionShowsTheBackendTextAndTheKey() {
         var addKey = false
         val refused = RefusalParser.parse(401, fixture("refusal_api_key_required.json"), "/api/connections/publishes")

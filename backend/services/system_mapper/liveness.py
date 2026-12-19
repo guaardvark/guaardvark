@@ -27,6 +27,17 @@ Findings:
     HOT_PATH_SPIKE        (INFO, optional) — fired far more than its peers in the
                           window (a hot path worth knowing about).
 
+    NEVER_FIRED           (INFO) — routes, tasks or tools the map knows that have
+                          no recorded run at all. The three kinds above only
+                          look at symbols that already have a row, and a row
+                          is written the first time a symbol runs, so code
+                          that never ran was invisible to them. This one
+                          starts from the map: every route, Celery task and
+                          registered tool, less the ones with a row. Reported
+                          once per file, with how long hits have been
+                          recorded, because "never" only means "not since
+                          then". Tools also count calls in the MCP audit log.
+
 Evidence on every finding carries the consensus detail so a reviewer can see the
 math: {confidence, runtime, registry, static, last_fired_at, window_days}.
 """
@@ -163,12 +174,161 @@ def compute_consensus(hit, registry_names: set[str], static_modules: set[str],
     }
 
 
+# Requests the route hook does not record (backend/app.py record_route_liveness).
+_UNRECORDED_ROUTE_PREFIXES = ("/api/health", "/socket.io")
+
+
+def _as_datetime(value) -> datetime | None:
+    if isinstance(value, datetime):
+        return value.replace(tzinfo=None) if value.tzinfo is not None else value
+    if isinstance(value, str):
+        try:
+            parsed = datetime.fromisoformat(value)
+        except ValueError:
+            return None
+        return parsed.astimezone().replace(tzinfo=None) if parsed.tzinfo is not None else parsed
+    return None
+
+
+def fired_symbols(hits: Iterable, mcp_tools: Iterable[str] = ()) -> dict[str, Any]:
+    """What has a recorded run: ``routes`` as [module, function], ``tasks``
+    and ``tools`` by name, and ``tracked_since``, the oldest time on any row
+    (hits have been recorded at least that long)."""
+    routes: set[tuple[str, str]] = set()
+    tasks: set[str] = set()
+    tools: set[str] = set(mcp_tools or ())
+    oldest: datetime | None = None
+    for h in hits:
+        symbol_id = str(_get(h, "symbol_id") or "")
+        kind = _get(h, "symbol_kind") or symbol_id.split(":", 1)[0]
+        when = _as_datetime(_get(h, "last_fired_at"))
+        if when is not None and (oldest is None or when < oldest):
+            oldest = when
+        if kind == "route":
+            routes.add((str(_get(h, "module") or ""), symbol_id.rsplit(".", 1)[-1]))
+        elif kind == "task":
+            tasks.add(symbol_id.split(":", 1)[-1])
+        elif kind == "tool":
+            tools.add(symbol_id.split(":", 1)[-1])
+    return {"routes": sorted([m, f] for m, f in routes), "tasks": sorted(tasks), "tools": sorted(tools),
+            "tracked_since": oldest.isoformat() if oldest else None}
+
+
+def never_fired(system_map: dict | Any, fired: dict, now: datetime | None = None) -> dict[str, Any]:
+    """Findings and counts for the routes, tasks and tools the map knows that
+    have no recorded run. Never raises."""
+    now = now or datetime.now()
+    findings: list[Finding] = []
+    stats: dict[str, Any] = {}
+    try:
+        if hasattr(system_map, "to_dict"):
+            system_map = system_map.to_dict()
+        since = _as_datetime(fired.get("tracked_since"))
+        days = max((now - since).days, 0) if since else 0
+        span = f"in the {days} day(s) hits have been recorded" if since else "(no hits recorded yet)"
+        fired_routes = {tuple(x) for x in fired.get("routes") or ()}
+        fired_tasks = set(fired.get("tasks") or ())
+        fired_tools = set(fired.get("tools") or ())
+        common = {"tracked_since": fired.get("tracked_since"), "tracked_days": days}
+
+        by_file: dict[str, list[dict]] = {}
+        totals: dict[str, int] = {}
+        seen: set[tuple[str, str]] = set()
+        routes_known = routes_fired = 0
+        for r in ((system_map or {}).get("reachability") or {}).get("routes") or []:
+            if str(r.get("path", "")).startswith(_UNRECORDED_ROUTE_PREFIXES):
+                continue
+            key = (r["file"], r["function"])
+            if key in seen:
+                continue                      # one handler can serve several paths
+            seen.add(key)
+            routes_known += 1
+            totals[r["file"]] = totals.get(r["file"], 0) + 1
+            if (r["file"][:-3].replace("/", "."), r["function"]) in fired_routes:
+                routes_fired += 1
+            else:
+                by_file.setdefault(r["file"], []).append(r)
+        for file, idle in sorted(by_file.items()):
+            total = totals[file]
+            whole = len(idle) == total
+            shown = "; ".join(f"{'/'.join(r['methods'])} {r['path']}" for r in idle[:3])
+            more = f"; and {len(idle) - 3} more" if len(idle) > 3 else ""
+            if total == 1:
+                head = f"The one route handler in {file} has not run"
+            elif whole:
+                head = f"None of the {total} route handlers in {file} has run"
+            else:
+                head = f"{len(idle)} of the {total} route handlers in {file} have not run"
+            findings.append(Finding(
+                kind=FindingKind.NEVER_FIRED,
+                severity=Severity.LOW if (whole and total >= 3 and days >= 14) else Severity.INFO,
+                summary=f"{head} {span}: {shown}{more}",
+                paths=[file],
+                evidence={"key": f"routes:{file}", "symbol_id": f"never-fired:routes:{file}", "symbol_kind": "route", "total": total,
+                          "never_fired": len(idle), **common,
+                          "routes": [{"path": r["path"], "methods": r["methods"], "function": r["function"],
+                                      "line": r["line"], "clients": sorted(r.get("clients") or {})}
+                                     for r in idle]},
+            ))
+
+        tasks = [t for t in (system_map or {}).get("celery_tasks") or [] if isinstance(t, dict) and t.get("name")]
+        idle_tasks: dict[str, list[dict]] = {}
+        for t in tasks:
+            if t["name"] not in fired_tasks:
+                idle_tasks.setdefault(t.get("file") or "", []).append(t)
+        for file, idle in sorted(idle_tasks.items()):
+            names = ", ".join(t["name"] for t in idle[:4])
+            more = f", and {len(idle) - 4} more" if len(idle) > 4 else ""
+            findings.append(Finding(
+                kind=FindingKind.NEVER_FIRED,
+                severity=Severity.INFO,
+                summary=f"{len(idle)} Celery task(s) in {file} have not run {span}: {names}{more}",
+                paths=[file] if file else [],
+                evidence={"key": f"tasks:{file}", "symbol_id": f"never-fired:tasks:{file}", "symbol_kind": "task", "never_fired": len(idle), **common,
+                          "tasks": [{"name": t["name"], "function": t.get("function"),
+                                     "started_by": t.get("started_by") or []} for t in idle]},
+            ))
+
+        tools = [t for t in ((system_map or {}).get("tool_graph") or {}).get("registered_tools") or []
+                 if isinstance(t, dict) and t.get("name")]
+        idle_tools: dict[str, list[dict]] = {}
+        for t in tools:
+            if t["name"] not in fired_tools:
+                idle_tools.setdefault(t.get("file") or "", []).append(t)
+        for file, idle in sorted(idle_tools.items()):
+            names = ", ".join(t["name"] for t in idle[:5])
+            more = f", and {len(idle) - 5} more" if len(idle) > 5 else ""
+            findings.append(Finding(
+                kind=FindingKind.NEVER_FIRED,
+                severity=Severity.INFO,
+                summary=f"{len(idle)} tool(s) in {file} have not been called {span}: {names}{more}",
+                paths=[file] if file else [],
+                evidence={"key": f"tools:{file}", "symbol_id": f"never-fired:tools:{file}", "symbol_kind": "tool", "never_fired": len(idle), **common,
+                          "tools": [{"name": t["name"], "surface": t.get("surface"),
+                                     "reach": t.get("reach") or []} for t in idle]},
+            ))
+        stats = {
+            **common,
+            "routes_known": routes_known, "routes_fired": routes_fired,
+            "tasks_known": len(tasks), "tasks_fired": sum(1 for t in tasks if t["name"] in fired_tasks),
+            "tools_known": len(tools), "tools_fired": sum(1 for t in tools if t["name"] in fired_tools),
+            "never_fired_findings": len(findings),
+        }
+    except Exception as e:  # liveness never breaks the map
+        stats["never_fired_error"] = str(e)
+    return {"findings": findings, "stats": stats}
+
+
 def analyze(hits: Iterable, system_map: dict | Any,
             window_days: int = DEFAULT_WINDOW_DAYS,
-            now: datetime | None = None) -> dict[str, Any]:
+            now: datetime | None = None,
+            mcp_tools: Iterable[str] = ()) -> dict[str, Any]:
     """Compute liveness-consensus findings from SymbolHit rows + the static map.
 
-    Never raises. Returns {"findings": [...], "stats": {...}}. The findings carry
+    Never raises. Returns {"findings": [...], "stats": {...}, "fired": {...}};
+    ``fired`` is fired_symbols(), which the next map build counts as callers.
+    ``mcp_tools`` are tool names called over MCP (they run in the MCP server's
+    own process and are read from its audit log). The findings carry
     consensus detail in `evidence`. None of the emitted kinds are dispatchable.
     """
     now = now or datetime.now()
@@ -266,7 +426,15 @@ def analyze(hits: Iterable, system_map: dict | Any,
     except Exception as e:  # belt-and-suspenders: liveness never breaks the map
         stats["error"] = str(e)
 
-    return {"findings": findings, "stats": stats}
+    fired: dict[str, Any] = {}
+    try:
+        fired = fired_symbols(hits if isinstance(hits, list) else [], mcp_tools)
+        idle = never_fired(system_map, fired, now)
+        findings.extend(idle["findings"])
+        stats.update(idle["stats"])
+    except Exception as e:
+        stats["never_fired_error"] = str(e)
+    return {"findings": findings, "stats": stats, "fired": fired}
 
 
 def _get(obj, attr, default=None):

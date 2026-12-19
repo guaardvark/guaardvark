@@ -45,6 +45,14 @@ def test_runs_wait_in_the_order_they_were_added(store, app):
     assert os.path.isfile(store / f"{first['id']}.json")
 
 
+def test_runs_added_in_one_millisecond_keep_their_order(store, app, monkeypatch):
+    # Several takes are added in one request, usually within one millisecond.
+    monkeypatch.setattr(runs.time, "time", lambda: 1_700_000_000.0)
+    added = [_queue(app, f"take {i}")["id"] for i in range(5)]
+    assert len(set(added)) == 5
+    assert [r["id"] for r in runs.list_runs()] == added[::-1]
+
+
 def test_a_waiting_run_is_taken_out_of_line(store, app):
     first, second = _queue(app), _queue(app)
     assert runs.cancel(first["id"])["status"] == "cancelled"

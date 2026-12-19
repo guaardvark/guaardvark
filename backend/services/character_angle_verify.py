@@ -27,6 +27,10 @@ log = logging.getLogger(__name__)
 # image. 'unverified': the check could not run and the planned label stands.
 ANGLE_VERIFIED = "verified"
 ANGLE_UNVERIFIED = "unverified"
+# The face came from a photo (PuLID), the shot missed its planned angle twice,
+# and it was kept with the label of what it shows (#533). It counts like a
+# verified one: the label is what vision read.
+ANGLE_MISMATCH_KEPT = "mismatch_kept"
 
 # Closed set — must stay aligned with character_generator_service._ANGLE_WEIGHTS labels.
 CANONICAL_ANGLES = (

@@ -41,6 +41,9 @@ class JobKind(str, Enum):
     PUBLISH = "publish"                 # Publishing an asset to a social connection
     WEBSITE = "website"                 # Website Task rows (crawl/index/code, type=website_*)
     VIDEO_ANALYSIS = "video_analysis"   # video style analysis (backend/services/video_style/jobs.py)
+    AUDIO = "audio"                     # Audio Foundry songs, voice clips and sound effects
+    UPSCALE = "upscale"                 # queued upscales (backend/services/upscale_supervisor.py)
+    SWARM = "swarm"                     # coding swarms (plugins/swarm)
     UNIFIED_PROGRESS = "unified"        # in-memory-only process
 
 

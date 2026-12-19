@@ -31,7 +31,7 @@ class PairViewModel @Inject constructor(
         /** A machine's second code was read: its Tailscale address is being checked and added. */
         data object AddingAway : State
         data class Failed(val error: GxError) : State
-        data class Done(val machineId: String) : State
+        data class Done(val machineId: String, val awayAdded: Boolean = false) : State
     }
 
     private val _state = MutableStateFlow<State>(State.Scanning())
@@ -39,23 +39,37 @@ class PairViewModel @Inject constructor(
 
     private var lastRejected: String? = null
 
-    /**
-     * A pairing link that arrived from outside the app (the phone's camera app, a tapped link),
-     * parsed for the confirmation screen. Nothing is sent until [confirm].
-     */
-    val offered: PairingInvite? = PairInbox.peek()?.let { PairingInvite.parse(it).getOrNull() }
-    val offeredProblem: Boolean = PairInbox.peek() != null && offered == null
+    private val offeredRaw: String? = PairInbox.peek()
+    private val offeredResult: Result<Any>? = offeredRaw?.let { raw ->
+        if (AwayInvite.isAwayCode(raw)) AwayInvite.parse(raw) else PairingInvite.parse(raw)
+    }
 
-    /** The person pressed Pair on the confirmation screen. */
+    /**
+     * A pairing or away link that arrived from outside the app (the phone's camera app, a tapped
+     * link), parsed for the confirmation screen. Nothing is sent until [confirm].
+     */
+    val offered: PairingInvite? = offeredResult?.getOrNull() as? PairingInvite
+    val offeredAway: AwayInvite? = offeredResult?.getOrNull() as? AwayInvite
+    val offeredProblem: PairingInvite.Problem? = offeredResult?.exceptionOrNull()?.let {
+        (it as? PairingInvite.Invalid)?.problem ?: PairingInvite.Problem.NOT_A_PAIRING_CODE
+    }
+
+    /** The person confirmed on the confirmation screen. */
     fun confirm(deviceName: String, localNetworkAllowed: Boolean) {
-        val invite = offered ?: return
         if (_state.value !is State.Scanning) return
-        PairInbox.clear()
-        if (invite.lan.isNotEmpty() && !localNetworkAllowed) {
-            _state.value = State.NeedsLocalNetwork(invite)
+        offered?.let { invite ->
+            PairInbox.clear()
+            if (invite.lan.isNotEmpty() && !localNetworkAllowed) {
+                _state.value = State.NeedsLocalNetwork(invite)
+                return
+            }
+            redeem(invite, deviceName)
             return
         }
-        redeem(invite, deviceName)
+        offeredAway?.let { invite ->
+            PairInbox.clear()
+            addAway(invite, offeredRaw.orEmpty())
+        }
     }
 
     /** The person pressed Cancel: the link is dropped, unused. */
@@ -65,7 +79,11 @@ class PairViewModel @Inject constructor(
     fun onScanned(text: String, deviceName: String, localNetworkAllowed: Boolean) {
         if (_state.value !is State.Scanning || text == lastRejected) return
         if (AwayInvite.isAwayCode(text)) {
-            addAway(text)
+            val invite = AwayInvite.parse(text).getOrElse {
+                reject(text, (it as? PairingInvite.Invalid)?.problem ?: PairingInvite.Problem.NOT_A_PAIRING_CODE)
+                return
+            }
+            addAway(invite, text)
             return
         }
         val invite = PairingInvite.parse(text).getOrElse {
@@ -100,19 +118,15 @@ class PairViewModel @Inject constructor(
     }
 
     /** The code that gives an already paired machine its away-from-home address. No pairing is made. */
-    private fun addAway(text: String) {
-        val invite = AwayInvite.parse(text).getOrElse {
-            reject(text, (it as? PairingInvite.Invalid)?.problem ?: PairingInvite.Problem.NOT_A_PAIRING_CODE)
-            return
-        }
+    private fun addAway(invite: AwayInvite, raw: String) {
         _state.value = State.AddingAway
         viewModelScope.launch {
             _state.value = try {
                 val machine = paired.addAwayAddress(invite)
                 connections.probe(machine)
-                State.Done(machine.id)
+                State.Done(machine.id, awayAdded = true)
             } catch (e: PairingInvite.Invalid) {
-                lastRejected = text
+                lastRejected = raw
                 State.Scanning(e.problem)
             } catch (e: GxError) {
                 State.Failed(e)

@@ -27,6 +27,18 @@ logger = logging.getLogger(__name__)
 # same column.
 MODE_CELERY_TASK = 1
 MODE_FLASK_ROUTE = 2
+MODE_TOOL = 8
+
+
+def record_tool_call(tool_name, tool):
+    """Count one run of a registered tool. In-memory only, never raises: the
+    web process writes its buffer out with the route hits, a worker with its
+    task hits."""
+    try:
+        get_tracker().record_hit(f"tool:{tool_name}", "tool", tool_name,
+                                 type(tool).__module__, MODE_TOOL)
+    except Exception:  # noqa: BLE001 - an audit record must never fail a tool
+        pass
 
 
 class ExecutionContextTracker:

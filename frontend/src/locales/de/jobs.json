@@ -87,8 +87,6 @@
     "windowStart": "Nachtschicht beginnt um",
     "windowEnd": "Nachtschicht endet um",
     "rule": "beginnt, wenn {{minutes}} Min. lang niemand am Rechner war, ein Auftrag nach dem anderen",
-    "count_one": "ein Auftrag",
-    "count_other": "{{count}} Aufträge",
     "pauseChip": "Pausiert",
     "pauseHelp": "Während der Pause startet die Nachtschicht nichts. Aufträge mit fester Uhrzeit laufen trotzdem.",
     "state": {
@@ -100,13 +98,6 @@
     "holdReason": "Noch kein Start: {{reason}}.",
     "noDesktopIdle": "Die Leerlaufzeit des Desktops ist hier nicht verfügbar, daher zählt nur Aktivität in Guaardvark als Anwesenheit am Rechner.",
     "loadFailed": "Der Zeitplan konnte nicht gelesen werden: {{error}}",
-    "empty": "Nichts ist geplant. Nutze hier „Auftrag planen“, „Zur Nachtschicht hinzufügen“ auf der Seite einer Funktion oder /schedule im Chat.",
-    "col": {
-      "name": "Auftrag",
-      "kind": "Art",
-      "when": "Wann",
-      "created": "Erstellt"
-    },
     "kind": {
       "images": "Bilder",
       "video": "Video",
@@ -134,11 +125,7 @@
     "dragLabel": "{{name}} verschieben. Pfeil nach oben und unten ändern die Position.",
     "runNow": "Jetzt ausführen",
     "runNowNamed": "{{name}} jetzt ausführen",
-    "changeWhen": "Zeitpunkt ändern",
-    "changeWhenNamed": "Ändern, wann {{name}} läuft",
-    "editNamed": "{{name}} bearbeiten",
     "remove": "Entfernen",
-    "removeNamed": "{{name}} entfernen",
     "removeTitle": "Diesen geplanten Auftrag entfernen?",
     "removeDescription": "{{name}} wird nicht ausgeführt.",
     "removeKeeps": "Dateien, die andere Aufträge bereits erstellt haben, bleiben, wo sie sind.",
@@ -151,8 +138,8 @@
     "atField": "Datum und Uhrzeit",
     "atPast": "Wähle eine Uhrzeit, die noch in der Zukunft liegt.",
     "atConfirm": "Planen",
-    "added": "Zur Nachtschicht hinzugefügt. Du findest ihn auf der Seite „Aufträge“ unter „Geplant“.",
-    "addedAt": "Geplant für {{time}}. Du findest ihn auf der Seite „Aufträge“ unter „Geplant“.",
+    "added": "Zur Nachtschicht hinzugefügt. Es befindet sich auf der Seite Aufträge.",
+    "addedAt": "Geplant für {{time}}. Es befindet sich auf der Seite Aufträge.",
     "addFailed": "Der Auftrag konnte nicht geplant werden: {{error}}",
     "notForFiles": "Planen funktioniert mit eingetippten Prompts. Ein CSV- oder Blueprint-Upload startet sofort.",
     "summary": "Seit {{since}}: {{done}} erledigt",
@@ -162,25 +149,15 @@
     "footer_one": "{{count}} geplant",
     "footer_other": "{{count}} geplant",
     "footerHelp": "Aufträge, die auf die Nachtschicht oder eine feste Uhrzeit warten. Öffnet die Seite „Aufträge“.",
-    "cardTitle": "Geplant",
     "whenLabel": "Wann",
     "whenNow": "Jetzt",
-    "scheduleJob": "Auftrag planen",
-    "scheduleJobHelp": "Wähle eine Funktion, beschreibe den Auftrag und lege fest, wann er laufen soll.",
-    "pauseJob": "Pausieren: bleibt ohne Uhrzeit in der Liste. „Zeitpunkt ändern“ oder „Jetzt ausführen“ startet ihn wieder.",
-    "pauseJobNamed": "{{name}} pausieren",
-    "placeInLine": "Nachtschicht, Nr. {{place}}"
+    "placeInLine": "Nachtschicht, Nr. {{place}}",
+    "runningChip": "Nachtschicht an",
+    "holdHelp": "Ohne Zeit gespeichert. Es bleibt in der Liste, bis du es ausführst oder eine Zeit vergibst."
   },
   "schedule": {
-    "title": "Auftrag planen",
-    "intro": "Wähle, was erstellt werden soll, und beschreibe es. Es wird hier gespeichert und später erstellt: in der Nachtschicht oder zur festgelegten Uhrzeit.",
     "feature": "Was erstellt werden soll",
     "prompt": "Beschreibung",
-    "count": "Wie viele",
-    "countHelp": "Jedes wird als eigener Auftrag gespeichert.",
-    "defaults": "Läuft mit den aktuellen Standardwerten dieser Funktion. Für Modell, Größe und andere Einstellungen plane es auf seiner eigenen Seite:",
-    "openPage": "{{page}} öffnen",
-    "onPages": "Werden auf ihren eigenen Seiten geplant:",
     "loadFailed": "Die Liste der Funktionen konnte nicht gelesen werden: {{error}}"
   },
   "jobEditor": {
@@ -196,12 +173,11 @@
     "seed": "Seed",
     "randomSeed": "Zufällig",
     "negative": "Negativer Prompt",
-    "runAgainWhen": "Erneut ausführen",
-    "runAgainHelp": "Speichert einen neuen Auftrag mit diesen Einstellungen. Dieser hier bleibt so in der Liste, wie er gelaufen ist.",
-    "runAgainNow": "Jetzt erneut ausführen",
-    "scheduleAgain": "Erneut planen",
+    "runAgainWhen": "Als neuer Auftrag ausführen",
+    "runAgainHelp": "Speichert einen neuen Auftrag mit diesen Einstellungen. Dieser bleibt in der Liste, wie er ausgeführt wurde, mit seiner Datei.",
     "needsPrompt": "Der Auftrag braucht einen Prompt.",
-    "needsName": "Der Auftrag braucht einen Namen."
+    "needsName": "Der Auftrag braucht einen Namen.",
+    "asNew": "+ Neu"
   },
   "videoJob": {
     "role": {
@@ -286,23 +262,78 @@
       "failedSub": "Öffne einen, um den Grund zu sehen, und führe ihn erneut aus."
     },
     "filter": {
-      "history": "Verlauf",
+      "all": "Alle Aufträge",
       "scheduled": "Geplant",
       "active": "Läuft",
-      "completed": "Abgeschlossen",
+      "completed": "Fertig",
       "failed": "Fehlgeschlagen oder abgebrochen"
     },
     "allKinds": "Alle Arten",
-    "layouts": {
-      "queue": "Warteschlange neben Aufträgen",
-      "wide": "Geplante oben"
+    "showMore": "Mehr anzeigen ({{count}})",
+    "partFailed": "Einige Aufträge konnten nicht aufgelistet werden: {{error}}"
+  },
+  "newJob": {
+    "namePlaceholder": "Neuer Auftrag, benannt aus dem Prompt",
+    "nameHelp": "Wenn es leer bleibt, wird es nach dem Prompt benannt.",
+    "count": "Wie viele",
+    "countHelp": "Jeder wird als eigener Auftrag gespeichert.",
+    "start": "Start",
+    "save": "Speichern",
+    "onPages": "Diese benötigen eine eigene Seite:",
+    "project": {
+      "heading": "Für ein Projekt, einen Kunden oder eine Website",
+      "text": "Text",
+      "code": "Code-Datei",
+      "csv": "Webseiten-Seiten (CSV-Datei)"
     }
   },
-  "card": {
-    "runNow": "Jetzt ausführen",
-    "at": "Läuft {{time}}",
-    "held": "Angehalten",
-    "startedAt": "Gestartet {{time}}",
-    "created": "Hinzugefügt {{time}}"
+  "fields": {
+    "fromPrompt": "Aus dem Prompt erstellt",
+    "onePerLine": "Einer pro Zeile",
+    "needed": "{{field}} wird benötigt.",
+    "notNumber": "{{field}} muss eine Zahl sein.",
+    "notJson": "{{field}} ist kein gültiges JSON.",
+    "atLeast": "{{field}} muss {{min}} oder mehr sein.",
+    "atMost": "{{field}} muss {{max}} oder weniger sein."
+  },
+  "settings": {
+    "adjust": "Bearbeiten und erneut ausführen",
+    "openPage": "Seite öffnen",
+    "loadFailed": "Die Einstellungen konnten nicht gelesen werden: {{error}}",
+    "none": "Dieser Job hat keine Einstellungen gespeichert."
+  },
+  "row": {
+    "stop": "Stopp",
+    "stopNamed": "Stopp {{name}}",
+    "moreNamed": "Mehr für {{name}}",
+    "settings": "Einstellungen ansehen",
+    "again": "Einstellungen ansehen, + Neu",
+    "hold": "Pause",
+    "stopTitle": "Diesen Job stoppen?",
+    "stopDescription": "{{name}} stoppt jetzt. Was gerade erstellt wird, geht verloren.",
+    "stopKeeps": "bereits geschriebene Dateien"
+  },
+  "rowStatus": {
+    "queued": "In der Warteschlange",
+    "running": "Läuft",
+    "paused": "Pausiert",
+    "completed": "Fertig",
+    "failed": "Fehlgeschlagen",
+    "cancelled": "Abgebrochen"
+  },
+  "kinds": {
+    "audio": "Sprache oder Ton",
+    "render": "Rendering",
+    "videoAnalysis": "Video-Stilanalyse",
+    "selfImprovement": "Selbstverbesserung",
+    "experiment": "Experiment",
+    "publish": "Veröffentlichung",
+    "csv": "CSV-Tabelle",
+    "file": "Geschriebene Datei",
+    "code": "Code-Datei",
+    "speech": "Narration",
+    "research": "Web-Recherche",
+    "agentTask": "Agentenbildschirm-Aufgabe",
+    "animation": "Animation"
   }
 }

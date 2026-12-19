@@ -215,3 +215,28 @@ def test_generate_file_saves_the_content_without_the_wrapper(outputs):
     assert result.success, result.error
     assert result.output["content"] == "# Notes"
     assert (outputs / "files" / "notes.md").read_text() == "# Notes"
+
+
+def test_generate_csv_fails_when_a_long_table_ends_early_and_keeps_its_rows(outputs):
+    rows = "\n".join(f"fruit number {i} with a long name,{i}" for i in range(10))
+    _tool, result = _csv("name,price\n" + rows, row_count=40)
+
+    assert result.success is False
+    assert "Wrote 10 of 40 rows" in result.error and "csv/fruit.csv" in result.error
+    assert len((outputs / "csv" / "fruit.csv").read_text().splitlines()) == 11
+
+
+def test_generate_csv_starts_a_very_long_table_as_a_job(outputs, monkeypatch):
+    sent = {}
+
+    def request_json(method, path, payload=None, **_):
+        sent.update(payload, path=path)
+        return SimpleNamespace(data={"task_id": 12})
+
+    monkeypatch.setattr("backend.utils.backend_http.request_json", request_json)
+    tool, result = _csv(CLEAN, row_count=1000)
+
+    assert result.success and "job 12" in result.output
+    assert tool._llm.calls == 0
+    assert sent["path"] == "/api/night-shift/jobs" and sent["when"] == "now"
+    assert sent["arguments"]["row_count"] == 1000

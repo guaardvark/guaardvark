@@ -87,8 +87,6 @@
     "windowStart": "O turno da noite começa às",
     "windowEnd": "O turno da noite termina às",
     "rule": "começa após {{minutes}} min sem ninguém na máquina, um trabalho de cada vez",
-    "count_one": "{{count}} trabalho",
-    "count_other": "{{count}} trabalhos",
     "pauseChip": "Pausado",
     "pauseHelp": "Enquanto estiver pausado, o turno da noite não inicia nada. Trabalhos marcados para um horário ainda são executados.",
     "state": {
@@ -100,13 +98,6 @@
     "holdReason": "Ainda não iniciando: {{reason}}.",
     "noDesktopIdle": "O tempo ocioso da área de trabalho não está disponível aqui, então só a atividade no Guaardvark conta como alguém presente na máquina.",
     "loadFailed": "Não foi possível ler a agenda: {{error}}",
-    "empty": "Nada está agendado. Use Agendar um trabalho aqui, Adicionar ao turno da noite na página de um recurso ou /schedule no chat.",
-    "col": {
-      "name": "Trabalho",
-      "kind": "Tipo",
-      "when": "Quando",
-      "created": "Criado"
-    },
     "kind": {
       "images": "Imagens",
       "video": "Vídeo",
@@ -134,11 +125,7 @@
     "dragLabel": "Mover {{name}}. As setas para cima e para baixo mudam sua posição.",
     "runNow": "Executar agora",
     "runNowNamed": "Executar {{name}} agora",
-    "changeWhen": "Mudar quando",
-    "changeWhenNamed": "Mudar quando {{name}} será executado",
-    "editNamed": "Editar {{name}}",
     "remove": "Remover",
-    "removeNamed": "Remover {{name}}",
     "removeTitle": "Remover este trabalho agendado?",
     "removeDescription": "{{name}} não será executado.",
     "removeKeeps": "Os arquivos já criados por outros trabalhos ficam onde estão.",
@@ -151,8 +138,8 @@
     "atField": "Data e hora",
     "atPast": "Escolha um horário que ainda não passou.",
     "atConfirm": "Agendar",
-    "added": "Adicionado ao turno da noite. Ele está na página Trabalhos, em Agendados.",
-    "addedAt": "Agendado para {{time}}. Ele está na página Trabalhos, em Agendados.",
+    "added": "Adicionado ao turno da noite. Está na página de Trabalhos.",
+    "addedAt": "Agendado para {{time}}. Está na página de Trabalhos.",
     "addFailed": "Não foi possível agendar o trabalho: {{error}}",
     "notForFiles": "O agendamento aceita prompts digitados. Um envio de CSV ou de blueprint começa agora.",
     "summary": "Desde {{since}}: {{done}} concluídos",
@@ -162,25 +149,15 @@
     "footer_one": "{{count}} agendado",
     "footer_other": "{{count}} agendados",
     "footerHelp": "Trabalhos aguardando o turno da noite ou um horário definido. Abre a página Trabalhos.",
-    "cardTitle": "Agendados",
     "whenLabel": "Quando",
     "whenNow": "Agora",
-    "scheduleJob": "Agendar um trabalho",
-    "scheduleJobHelp": "Escolha um recurso, descreva-o e diga quando ele deve ser executado.",
-    "pauseJob": "Pausar: mantém na lista sem horário. Mudar quando ou Executar agora o inicia de novo.",
-    "pauseJobNamed": "Pausar {{name}}",
-    "placeInLine": "Turno da noite, nº {{place}}"
+    "placeInLine": "Turno da noite, nº {{place}}",
+    "runningChip": "Turno da noite ativado",
+    "holdHelp": "Salvo sem um horário. Ele permanece na lista até que você o execute ou defina um horário."
   },
   "schedule": {
-    "title": "Agendar um trabalho",
-    "intro": "Escolha o que criar e descreva. Fica salvo aqui e é criado depois: no turno da noite ou no horário que você definir.",
     "feature": "O que criar",
     "prompt": "Descreva",
-    "count": "Quantos",
-    "countHelp": "Cada um é salvo como um trabalho separado.",
-    "defaults": "É executado com os padrões atuais desse recurso. Para modelo, tamanho e outras configurações, agende a partir da página dele:",
-    "openPage": "abrir {{page}}",
-    "onPages": "Agendados a partir das próprias páginas:",
     "loadFailed": "Não foi possível ler a lista de recursos: {{error}}"
   },
   "jobEditor": {
@@ -196,12 +173,11 @@
     "seed": "Semente",
     "randomSeed": "Aleatória",
     "negative": "Prompt negativo",
-    "runAgainWhen": "Executar de novo",
-    "runAgainHelp": "Salva um novo trabalho com estas configurações. Este continua na lista como foi executado.",
-    "runAgainNow": "Executar de novo agora",
-    "scheduleAgain": "Agendar de novo",
+    "runAgainWhen": "Executar como um novo trabalho",
+    "runAgainHelp": "Salva um novo trabalho com estas configurações. Este permanece na lista como executado, com seu arquivo.",
     "needsPrompt": "O trabalho precisa de um prompt.",
-    "needsName": "O trabalho precisa de um nome."
+    "needsName": "O trabalho precisa de um nome.",
+    "asNew": "+ Novo"
   },
   "videoJob": {
     "role": {
@@ -286,23 +262,78 @@
       "failedSub": "Abra um para ver o motivo e execute-o de novo."
     },
     "filter": {
-      "history": "Histórico",
+      "all": "Todos os trabalhos",
       "scheduled": "Agendados",
       "active": "Em execução",
-      "completed": "Concluídos",
+      "completed": "Concluído",
       "failed": "Com falha ou cancelados"
     },
     "allKinds": "Todos os tipos",
-    "layouts": {
-      "queue": "Fila ao lado dos trabalhos",
-      "wide": "Agendados no topo"
+    "showMore": "Mostrar mais ({{count}})",
+    "partFailed": "Alguns trabalhos não puderam ser listados: {{error}}"
+  },
+  "newJob": {
+    "namePlaceholder": "Novo trabalho, nomeado a partir do prompt",
+    "nameHelp": "Se estiver vazio, será nomeado a partir do prompt.",
+    "count": "Quantos",
+    "countHelp": "Cada um é salvo como seu próprio trabalho.",
+    "start": "Iniciar",
+    "save": "Salvar",
+    "onPages": "Estes precisam de sua própria página:",
+    "project": {
+      "heading": "Para um projeto, cliente ou site",
+      "text": "Texto",
+      "code": "Arquivo de Código",
+      "csv": "Páginas do site (arquivo CSV)"
     }
   },
-  "card": {
-    "runNow": "Executar agora",
-    "at": "Executa em {{time}}",
-    "held": "Em espera",
-    "startedAt": "Iniciado em {{time}}",
-    "created": "Adicionado em {{time}}"
+  "fields": {
+    "fromPrompt": "Feito a partir do prompt",
+    "onePerLine": "Um por linha",
+    "needed": "{{field}} é necessário.",
+    "notNumber": "{{field}} deve ser um número.",
+    "notJson": "{{field}} não é um JSON válido.",
+    "atLeast": "{{field}} deve ser {{min}} ou mais.",
+    "atMost": "{{field}} deve ser {{max}} ou menos."
+  },
+  "settings": {
+    "adjust": "Editar e executar novamente",
+    "openPage": "Abrir sua página",
+    "loadFailed": "As configurações não puderam ser lidas: {{error}}",
+    "none": "Este trabalho não manteve configurações."
+  },
+  "row": {
+    "stop": "Parar",
+    "stopNamed": "Parar {{name}}",
+    "moreNamed": "Mais para {{name}}",
+    "settings": "Ver configurações",
+    "again": "Ver configurações, + Novo",
+    "hold": "Colocar em espera",
+    "stopTitle": "Parar este trabalho?",
+    "stopDescription": "{{name}} para agora. O que está sendo feito neste momento será perdido.",
+    "stopKeeps": "arquivos já gravados"
+  },
+  "rowStatus": {
+    "queued": "Na fila",
+    "running": "Executando",
+    "paused": "Pausado",
+    "completed": "Concluído",
+    "failed": "Falhou",
+    "cancelled": "Cancelado"
+  },
+  "kinds": {
+    "audio": "Voz ou som",
+    "render": "Renderização",
+    "videoAnalysis": "Análise de estilo de vídeo",
+    "selfImprovement": "Autoaperfeiçoamento",
+    "experiment": "Experimento",
+    "publish": "Publicação",
+    "csv": "Tabela CSV",
+    "file": "Arquivo gravado",
+    "code": "Arquivo de Código",
+    "speech": "Narração",
+    "research": "Pesquisa na Web",
+    "agentTask": "Tarefa da Tela do Agente",
+    "animation": "Animação"
   }
 }

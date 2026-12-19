@@ -185,11 +185,8 @@ PUT /api/docs/<>
 POST /api/docs/<>/reindex
 POST /api/docs/query
 POST /api/docs/upload
-POST /api/enhanced-chat
-POST /api/enhanced-chat/<>/clear
 DELETE /api/enhanced-chat/history/all
 DELETE /api/enhanced-chat/sessions/<>
-POST /api/enhanced-chat/stream
 POST /api/enhanced-chat/vision/analyze
 POST /api/enhanced-chat/vision/generate
 POST /api/enhanced-generation/context-preview
@@ -421,8 +418,6 @@ POST /api/settings/rag-features
 PUT /api/settings/rag-features
 POST /api/settings/rules_enabled
 POST /api/settings/verbatim_prompts
-POST /api/simple-chat
-POST /api/simple-chat/health
 POST /api/social-outreach/approve/<>
 POST /api/social-outreach/browser-accounts/<>/sign-in
 POST /api/social-outreach/claim/<>

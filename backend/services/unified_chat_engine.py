@@ -65,6 +65,29 @@ _ANSWER_AFTER_REASONING_NUDGE = (
     "Your reasoning for this turn is complete. Do not reason further: write the "
     "final answer for the user now, as plain visible text."
 )
+# Ollama parses a model's own tool-call format and refuses the whole reply when
+# the model gets it slightly wrong: gemma4:12b wrote call:web_search(query: "...")
+# for call:web_search{...}, "expected '{' in tool call (status code: 500)". The
+# text of the reply is lost, so it is asked for again with this as a last system
+# message: 15 of 15 such replies came back as readable calls, 8 of 15 when the
+# same request was just sent again (2026-12-17).
+_UNREADABLE_CALL_RE = re.compile(r"tool[ _-]?call", re.IGNORECASE)
+_UNREADABLE_CALL_RETRIES = 2
+_UNREADABLE_CALL_NUDGE = (
+    "Your last tool call could not be read. Write it again in exactly this form, with nothing else:\n"
+    "<tool_call>\n<tool>tool_name</tool>\n<param_name>value</param_name>\n</tool_call>"
+)
+_UNREADABLE_CALL_MESSAGE = (
+    "The model tried to use a tool but wrote the request in a form that could not be read, "
+    "and did so again when asked to repeat it. Please send your message again."
+)
+
+
+def _unreadable_call(error_str: str) -> bool:
+    """Whether Ollama refused a reply because it could not parse the tool call in it."""
+    return "status code: 500" in error_str and bool(_UNREADABLE_CALL_RE.search(error_str))
+
+
 # Shown instead of the reasoning when the repeat also yields nothing.
 _REASONING_ONLY_FALLBACK_TEXT = (
     "The model produced reasoning but no final answer. Please try again, or turn "
@@ -166,6 +189,21 @@ _LIVE_SEARCH_NOTE = (
     "anything that changes), call web_search before you answer. Passages from the "
     "person's documents and what you remember are not current."
 )
+
+
+_ASKS_THE_DATE_RE = re.compile(
+    r"\b(?:today|tonight|tomorrow|yesterday|what (?:day|date|year|month|time)|(?:day|date) is it)\b", re.IGNORECASE)
+
+
+def _today_note() -> str:
+    """Told with a current-information question: a model that does not know the date searched for
+    "2024 season" in December 2026 and called a game from three weeks before the last one."""
+    return (
+        f"Today is {time.strftime('%A, %B %d, %Y')}. When search results carry dates (\"2 days ago\", "
+        "\"Nov 23\"), work out which is the newest and answer from that one."
+    )
+
+
 _LIVE_SEARCH_NUDGE = (
     "This reply called no tool, and web search is available. If the user's message asks "
     "for current information, call web_search now with a short query for what they asked; "
@@ -227,6 +265,70 @@ def _split_pending_tool_marker(buf: str):
     return buf, ""
 
 
+# Visible answer text reaches the page as chat:token events. Ollama sends about
+# one token per chunk, and the page re-renders the reply (markdown included)
+# for every event, so a long reply cost one render per token. Consecutive plain
+# tokens are joined and sent at most every _TOKEN_FLUSH_SECS (or once
+# _TOKEN_FLUSH_CHARS have gathered); the first token of a call still goes out
+# at once. Any other event (a reset, reasoning, a tool card) sends what is
+# held first, so the page sees every event in the order it was made.
+_TOKEN_FLUSH_SECS = 0.04
+_TOKEN_FLUSH_CHARS = 512
+
+
+class _TokenCoalescer:
+    """An emit_fn that joins consecutive plain chat:token events."""
+
+    def __init__(self, emit_fn: Callable):
+        self._emit = emit_fn
+        self._parts: List[str] = []
+        self._size = 0
+        self._session = None
+        self._since = 0.0
+        self._sent_first = False
+
+    def __call__(self, event, data=None, *args, **kwargs):
+        if (
+            event == "chat:token" and not args and not kwargs
+            and isinstance(data, dict) and set(data) <= {"content", "session_id"}
+            and isinstance(data.get("content"), str)
+        ):
+            session = data.get("session_id")
+            if self._parts and session != self._session:
+                self.flush()
+            if not self._sent_first:
+                # The first words of a reply are not held back.
+                self._sent_first = True
+                return self._emit(event, data)
+            if not self._parts:
+                self._since = time.monotonic()
+                self._session = session
+            self._parts.append(data["content"])
+            self._size += len(data["content"])
+            self.tick()
+            return None
+        self.flush()
+        return self._emit(event, data, *args, **kwargs)
+
+    def tick(self) -> None:
+        """Send what is held once it is old or large enough."""
+        if self._parts and (
+            self._size >= _TOKEN_FLUSH_CHARS
+            or time.monotonic() - self._since >= _TOKEN_FLUSH_SECS
+        ):
+            self.flush()
+
+    def flush(self) -> None:
+        if not self._parts:
+            return
+        content = "".join(self._parts)
+        session = self._session
+        self._parts = []
+        self._size = 0
+        self._session = None
+        self._emit("chat:token", {"content": content, "session_id": session})
+
+
 # "name(param:type='value', ...)" written where a bare tool name belongs: the
 # model copied the TOOLS block's signature line into the call.
 _SIGNATURE_CALL_RE = re.compile(r"^\s*([A-Za-z_]\w*)\s*\((.*)\)\s*$", re.S)
@@ -279,6 +381,8 @@ _stop_counts: Dict[str, int] = {}
 # Mark of the newest turn begun on each session; a stopped turn whose mark is
 # lower has been replaced by a newer message.
 _newest_turn_marks: Dict[str, int] = {}
+# session -> threads inside a turn right now, for stop_all_turns().
+_running_turns: Dict[str, int] = {}
 _abort_lock = threading.Lock()
 # Per thread: (session_id, mark) of each turn the thread is running, innermost last.
 _turn_local = threading.local()
@@ -573,6 +677,22 @@ def set_abort_flag(session_id: str):
     _decline_waiting_approval(session_id)
 
 
+def stop_all_turns() -> List[str]:
+    """Stop every chat turn running now, on every session (the kill switch).
+    Returns the sessions that had one."""
+    with _abort_lock:
+        sessions = [sid for sid, n in _running_turns.items() if n > 0]
+    for sid in sessions:
+        set_abort_flag(sid)
+    return sessions
+
+
+def running_turn_count() -> int:
+    """How many sessions have a chat turn running now."""
+    with _abort_lock:
+        return sum(1 for n in _running_turns.values() if n > 0)
+
+
 def begin_new_turn(session_id: str) -> int:
     """Stop the turns already running on a session and open a new one.
 
@@ -608,6 +728,8 @@ def begin_turn(session_id: str, mark: Optional[int] = None) -> None:
             mark = _stop_counts.get(session_id, 0)
             _newest_turn_marks[session_id] = max(_newest_turn_marks.get(session_id, 0), mark)
     stack.append((session_id, mark))
+    with _abort_lock:
+        _running_turns[session_id] = _running_turns.get(session_id, 0) + 1
 
 
 def end_turn(session_id: str) -> None:
@@ -616,6 +738,12 @@ def end_turn(session_id: str) -> None:
     for i in range(len(stack) - 1, -1, -1):
         if stack[i][0] == session_id:
             del stack[i]
+            with _abort_lock:
+                left = _running_turns.get(session_id, 0) - 1
+                if left > 0:
+                    _running_turns[session_id] = left
+                else:
+                    _running_turns.pop(session_id, None)
             return
 
 
@@ -2711,8 +2839,9 @@ class SemanticToolSelector:
                 else:
                     try:
                         logger.info(f"Embedding tool '{name}'...")
-                        # Use default keep_alive during batch init (model stays warm)
-                        emb = self._embed(doc, keep_alive=None)
+                        # The message is embedded next, so the model stays loaded for its
+                        # usual time; unloading it here cost that message a 7 s reload.
+                        emb = self._embed(doc)
                         embeddings[name] = emb
                         cached_data[name] = {"embedding": emb, "hash": doc_hash}
                         needs_update = True
@@ -2730,17 +2859,6 @@ class SemanticToolSelector:
                     logger.info("Saved tool embeddings to persistent cache")
                 except Exception as e:
                     logger.warning(f"Failed to save tool embedding cache: {e}")
-
-            # Explicitly unload the embedding model after batch init
-            try:
-                import ollama
-                ollama.embeddings(
-                    model=self._embedding_model,
-                    prompt=".",
-                    keep_alive=0,
-                )
-            except Exception:
-                pass
 
             if not embeddings:
                 # All embed calls failed (Ollama likely unavailable).
@@ -2774,7 +2892,7 @@ class SemanticToolSelector:
         A query-time call keeps the model warm for the hardware-aware TTL
         (``get_embedding_keep_alive``), so consecutive messages do not each
         pay a cold load; ``keep_alive=None`` leaves Ollama's own default in
-        place (batch initialisation, which unloads explicitly when done).
+        place.
         """
         import ollama
         kwargs = {"model": self._embedding_model, "prompt": text}
@@ -3271,88 +3389,11 @@ class UnifiedChatEngine:
         from backend.utils.agent_output_parser import parse_tool_calls_xml, format_tool_result_for_llm, failure_text
         _t = getattr(self, "_turn_t0", None) or time.perf_counter()
 
-        # A host that supplies its own routing (options["skip_direct_intercepts"])
-        # bypasses the pattern-matched shortcuts and lets the model choose. So
-        # does a question about Guaardvark's own code: "where is /imagine
-        # handled?" is not a request for a picture.
-        _asks_about_self = False
-        try:
-            from backend.services.self_analysis import asks_about_self
-            _asks_about_self = asks_about_self(message, options)
-        except Exception:
-            logger.debug("self-question check skipped", exc_info=True)
-        if not options.get("skip_direct_intercepts") and not _asks_about_self:
-            # 0. Slash / explicit direct-tool intercept — bypass LLM (e.g. /imagine → generate_image)
-            if isinstance(options, dict) and not options.get("direct_tool"):
-                ws_hit = match_workstation_direct(message)
-                if ws_hit:
-                    tool_name, params = ws_hit
-                    options = {**options, "direct_tool": tool_name, "direct_tool_params": params}
-            direct_result = self._try_direct_tool(message, session_id, options, emit_fn, request_id)
-            if direct_result is not None:
-                return direct_result
-
-            # 0b. Retry after GPU-busy image gen — re-invoke generate_image with pending prompt
-            retry_result = self._try_image_generate_retry(message, session_id, options, emit_fn, request_id)
-            if retry_result is not None:
-                return retry_result
-
-            # 0b2. Retry after GPU-busy image edit — re-invoke edit_image (skip LLM; model may be evicted)
-            edit_retry = self._try_image_edit_retry(message, session_id, options, emit_fn, request_id)
-            if edit_retry is not None:
-                return edit_retry
-
-            # /schedule: save a job for later, or show the schedule.
-            schedule_result = self._try_schedule_direct(message, session_id, emit_fn, request_id, options)
-            if schedule_result is not None:
-                return schedule_result
-
-            # 0c. Direct media command intercept — bypass LLM for simple media actions
-            media_result = self._try_media_direct(message, session_id, emit_fn, request_id)
-            if media_result is not None:
-                return media_result
-
-            # Named photo tools first: identity / background / outpaint must not
-            # fall through to generic edit_image ("put" matches both).
-            named_photo = self._try_named_image_direct(
-                message, session_id, emit_fn, request_id, options,
-            )
-            if named_photo is not None:
-                return named_photo
-
-            # Image-edit intercept: an attached image + an edit instruction ("put a cowboy
-            # hat on this character") deterministically calls edit_image, bypassing the
-            # small local model's unreliable tool choice (gemma4 tends to DESCRIBE the
-            # image rather than call the tool). 'What is this?'-style messages have no edit
-            # verb and fall through to the normal vision/describe path.
-            edit_result = self._try_image_edit_direct(message, session_id, emit_fn, request_id, options)
-            if edit_result is not None:
-                return edit_result
-
-            # Music-video / Film Crew create-and-plan. Must run BEFORE generate_video:
-            # "make a music video" matches the generic video create-verb.
-            mv_result = self._try_music_video_direct(message, session_id, emit_fn, request_id, options)
-            if mv_result is not None:
-                return mv_result
-            fc_result = self._try_film_crew_direct(message, session_id, emit_fn, request_id, options)
-            if fc_result is not None:
-                return fc_result
-
-            # Natural language VIDEO generation ("generate a video of ...") → direct
-            # generate_video. Must run BEFORE the image intercept: "video of" is also in
-            # IMAGE_GEN_INTENT_KEYWORDS, so the image path would otherwise swallow it.
-            video_result = self._try_video_generate_direct(message, session_id, emit_fn, request_id, options)
-            if video_result is not None:
-                return video_result
-
-            # Natural language image generation (e.g. "generate an image of an ostrich",
-            # "draw a cat", "picture of a sunset") → direct generate_image. Mirrors the
-            # reliable _try_image_edit_direct path so small models never get a chance to
-            # describe instead of calling the tool, and the selected /imagemodel is forced
-            # via inject_chat_image_model inside the runner.
-            gen_result = self._try_image_generate_direct(message, session_id, emit_fn, request_id, options)
-            if gen_result is not None:
-                return gen_result
+        # A shortcut takes the turn without the chat model when the turn's
+        # decision names one (a slash command, "pause", "draw a cat").
+        shortcut_result = self._run_shortcut(message, session_id, options, emit_fn, request_id)
+        if shortcut_result is not None:
+            return shortcut_result
 
         # The chat model has this turn, so the conversation has moved off the last picture,
         # and a "try again" offered after a failed render applied to the turn before this one.
@@ -3418,6 +3459,10 @@ class UnifiedChatEngine:
             or options.get("file_generation") in ("offered", "started")
         )
         withheld_tools = _MEDIA_CREATE_TOOLS if _withholds_media_tools(message) else frozenset()
+        # What this message needs beyond the steady system prompt goes with the
+        # message (steady_prompt); None keeps it all in the system prompt.
+        from backend.services import steady_prompt
+        turn_notes: Optional[List[str]] = [] if steady_prompt.enabled() and not _skip_tools else None
 
         if _skip_tools:
             selected_tools = []
@@ -3530,10 +3575,22 @@ class UnifiedChatEngine:
             except Exception as _cc_err:
                 logger.debug(f"context tools not offered: {_cc_err}")
 
-            tool_list = build_concise_tool_list(self.registry, selected_tools)
             mcp_section = build_mcp_inventory_for_prompt(selected_tools)
-            if mcp_section:
-                tool_list = tool_list + "\n" + mcp_section
+            if turn_notes is not None and allowed_tools is None:
+                steady_tools, more_tools = steady_prompt.split_tools(
+                    selected_tools, CORE_TOOLS, self.registry.list_tools())
+                tool_list = build_concise_tool_list(self.registry, steady_tools)
+                more = build_concise_tool_list(self.registry, more_tools)
+                if mcp_section:
+                    more = more + "\n" + mcp_section
+                if more.strip():
+                    from backend.services.chat_prompt_blocks import CHAT_IMAGE_TOOL_EXAMPLE
+                    example = CHAT_IMAGE_TOOL_EXAMPLE if "generate_image" in more_tools else ""
+                    turn_notes.append(f"{steady_prompt.MORE_TOOLS_HEADER}\n{more}{example}")
+            else:
+                tool_list = build_concise_tool_list(self.registry, selected_tools)
+                if mcp_section:
+                    tool_list = tool_list + "\n" + mcp_section
 
         _t = self._stage_done("tool_selection", _t)
         brain_state = getattr(self, "_brain_state", None)
@@ -3557,6 +3614,7 @@ class UnifiedChatEngine:
                 skip_tools=_skip_tools,
                 tool_list=tool_list,
                 is_voice_message=getattr(self, "_is_voice_message", False),
+                **({"turn_notes": turn_notes} if turn_notes is not None else {}),
             )
             # The brain state built the memory block; take the ids it used so
             # feedback on this reply can reach those memories.
@@ -3573,6 +3631,7 @@ class UnifiedChatEngine:
                 message=message,
                 session_id=session_id,
                 options=options,
+                turn_notes=turn_notes,
             )
 
         _t = self._stage_done("system_prompt", _t)
@@ -3649,8 +3708,12 @@ class UnifiedChatEngine:
         except Exception as _cards_err:
             logger.debug(f"context cards left out: {_cards_err}")
         hold_rag_for_code = False
+        code_nudge = ""
         if "search_codebase" in (selected_tools or []) and _asks_about_code(message):
-            ollama_messages.append({"role": "system", "content": _code_search_nudge()})
+            if turn_notes is None:
+                ollama_messages.append({"role": "system", "content": _code_search_nudge()})
+            else:
+                code_nudge = _code_search_nudge()
             hold_rag_for_code = bool(rag_context)
         # Held back for a code question's first prompt; attached after a code
         # search has run (see _KB_SECONDARY_LABEL).
@@ -3663,7 +3726,7 @@ class UnifiedChatEngine:
 
         # Dynamic context as user message (CLI/runtime context + RAG + web results)
         user_content = message
-        context_parts = []
+        context_parts = list(turn_notes or [])
         interface_context = self._format_interface_context(options)
         if interface_context:
             context_parts.append(interface_context)
@@ -3768,8 +3831,15 @@ class UnifiedChatEngine:
             from backend.utils.settings_utils import web_access_block_reason
             _live_web_block = web_access_block_reason("look up current information")
             context_parts.append(
-                _WEB_OFF_NOTE.format(reason=_live_web_block) if _live_web_block else _LIVE_SEARCH_NOTE
+                _WEB_OFF_NOTE.format(reason=_live_web_block) if _live_web_block
+                else f"{_today_note()} {_LIVE_SEARCH_NOTE}"
             )
+        # Nearest the message: 18 of 24 code questions right on gemma4:12b, 15
+        # ahead of the other context (2026-12-17).
+        if code_nudge:
+            context_parts.append(code_nudge)
+        if _ASKS_THE_DATE_RE.search(message or ""):
+            context_parts.append(f"It is {time.strftime('%A, %B %d, %Y, %I:%M %p')} on this computer.")
         if context_parts:
             user_content = "\n\n".join(context_parts) + f"\n\nUser message: {message}"
 
@@ -3814,6 +3884,13 @@ class UnifiedChatEngine:
             if options.get("camera_frame_age_s") is not None:
                 self._prov["camera_frame_age_s"] = options["camera_frame_age_s"]
         ollama_messages.append(user_msg)
+        # The same system prompt starts the next message; a turn with its own
+        # history or tools says nothing about that one.
+        self._steady_system = (
+            ollama_messages[0]["content"]
+            if turn_notes is not None and options.get("tool_names") is None
+            and not isinstance(options.get("history"), list) else None
+        )
 
         # 5. Save user message to DB (with image metadata if present)
         extra = None
@@ -3961,6 +4038,8 @@ class UnifiedChatEngine:
                         getattr(self.llm, "model", ""),
                         has_media=has_media,
                     )
+                elif _unreadable_call(error_str):
+                    friendly_error = _UNREADABLE_CALL_MESSAGE
                 elif "connection" in error_str.lower() or "refused" in error_str.lower():
                     friendly_error = "Cannot connect to Ollama. Is the Ollama service running?"
                 else:
@@ -4032,9 +4111,11 @@ class UnifiedChatEngine:
                 # no tool was even attempted this turn (steps is per turn).
                 # skip_nudges also arrives from the chat UI on its document-upload
                 # notice turn, where there is nothing to search for.
+                from backend.tools.records_tools import asks_for_records
+                _asks_records = "find_records" in (selected_tools or []) and asks_for_records(message)
                 _claims = not steps and self._claims_unrun_search(final_text, session_id)
                 _unlooked = (not steps and not _skip_tools
-                             and bool(_LOOKUP_REQUEST_RE.search(selection_text)))
+                             and (bool(_LOOKUP_REQUEST_RE.search(selection_text)) or _asks_records))
                 _unsearched_gap = (not steps and not _skip_tools
                                    and "search_knowledge_base" in (selected_tools or [])
                                    and bool(_UNSEARCHED_GAP_RE.search(final_text)))
@@ -4729,6 +4810,11 @@ class UnifiedChatEngine:
                 kb_block = f"{_KB_SECONDARY_LABEL}\n{held_rag_context}\n\n"
                 held_rag_context = ""
 
+            searched_web = any(
+                (tc.get("tool_name") if isinstance(tc, dict) else getattr(tc, "tool_name", None)) == "web_search"
+                for s in steps[-1:] for tc in (s.get("tool_calls") or []))
+            web_note = f"{_today_note()}\n\n" if searched_web else ""
+
             ollama_messages.append({
                 "role": "user",
                 "content": (
@@ -4736,6 +4822,7 @@ class UnifiedChatEngine:
                     f"{realtime_nudge}"
                     f"{continuity_block}"
                     f"Latest tool results:\n{observation_text}\n\n"
+                    f"{web_note}"
                     f"{kb_block}"
                     # The message that asked is the first to go when the window
                     # is pruned; without it the model answered a question nobody
@@ -4972,6 +5059,131 @@ class UnifiedChatEngine:
          lambda m: {"level": m.group(1).lower()}),
     ]
 
+    # ── Shortcuts: turns that end without the chat model ───────────────────
+    # turn_router decides which shortcut, if any, takes a turn. The methods
+    # below run one: each returns its result, or None when it cannot take the
+    # message after all. Called with ``routed`` (the decision's route_args)
+    # they do not test the message again; called without it they apply the
+    # rule themselves.
+
+    def _run_shortcut(self, message: str, session_id: str, options: Dict[str, Any],
+                      emit_fn: Callable, request_id: str) -> Optional[Dict[str, Any]]:
+        """Run the shortcut the turn's decision names; None when the chat model
+        has the turn. A host that supplies its own routing
+        (options["skip_direct_intercepts"]) gets no shortcut. A shortcut that
+        turns the message down is skipped and the next one the same rules give
+        is tried, as the chain of shortcuts did."""
+        if options.get("skip_direct_intercepts"):
+            return None
+        from backend.services import chat_decisions
+        from backend.services import turn_router as tr
+
+        image = bool(getattr(self, "_image_data", None))
+        facts, hit = self._shortcut_decision(message, session_id, options, image)
+        # The image_intent question (off unless switched on) is put to the chat
+        # model by the edit and new-picture shortcuts themselves. While it is
+        # on, those two apply their own rule, each in its place in the order:
+        # edit ahead of music video, Film Crew, video and new picture; new
+        # picture last. A turn no shortcut may take is not put to them.
+        after_edit = (tr.Route.MUSIC_VIDEO, tr.Route.FILM_CREW, tr.Route.VIDEO, tr.Route.NEW_IMAGE)
+        asks_model: Optional[bool] = None
+        asked: set = set()
+        declined: set = set()
+
+        def decide_again(route):
+            declined.add(route.value)
+            return tr.engine_shortcut(message, options, facts, image=image, skip=frozenset(declined))
+
+        while True:
+            route, args = hit if hit is not None else (None, {})
+            if route is None or route is tr.Route.EDIT_IMAGE or route in after_edit:
+                if asks_model is None:
+                    asks_model = (chat_decisions.mode("image_intent") != "off"
+                                  and tr.shortcuts_allowed(message, options))
+                if asks_model and "edit" not in asked:
+                    asked.add("edit")
+                    result = self._try_image_edit_direct(message, session_id, emit_fn, request_id, options)
+                    if result is not None:
+                        return result
+                    if route is tr.Route.EDIT_IMAGE:
+                        hit = decide_again(route)
+                        continue
+                if asks_model and (route is None or route is tr.Route.NEW_IMAGE):
+                    if "new" in asked:
+                        return None
+                    asked.add("new")
+                    result = self._try_image_generate_direct(message, session_id, emit_fn, request_id, options)
+                    if result is not None or route is None:
+                        return result
+                    hit = decide_again(route)
+                    continue
+            if route is None:
+                return None
+            result = self._shortcut(route, args, message, session_id, options, emit_fn, request_id)
+            if result is not None:
+                return result
+            hit = decide_again(route)
+
+    def _shortcut_decision(self, message: str, session_id: str, options: Dict[str, Any], image: bool):
+        """(facts, hit): ``hit`` is the (route, route_args) of the shortcut that
+        takes this turn, or None when the chat model does.
+
+        The decision AgentBrain made (options["turn"]) is used when it sent
+        this message to the engine. A turn that arrives without one (no brain
+        in front, or a brain branch that fell through to here) is decided by
+        the same rules, turn_router.engine_shortcut."""
+        from backend.services import turn_router as tr
+        from backend.services.decision_telemetry import text_sha256
+
+        turn = options.get("turn") if isinstance(options, dict) else None
+        facts = getattr(turn, "facts", None)
+        if not (isinstance(facts, dict) and "tools" in facts
+                and facts.get("message_sha256") == text_sha256(message or "")):
+            turn = None
+            facts = tr.shortcut_facts(message, options, session_id=session_id,
+                                      registry=getattr(self, "registry", None))
+        args = getattr(turn, "route_args", None) or {}
+        if turn is not None and args.get("handler") == "engine" and bool(args.get("image")) == image:
+            return facts, (None if turn.route in tr.CHAT_MODEL_ROUTES else (turn.route, args))
+        return facts, tr.engine_shortcut(message, options, facts, image=image)
+
+    def _shortcut(self, route, args: Dict[str, Any], message: str, session_id: str,
+                  options: Dict[str, Any], emit_fn: Callable, request_id: str) -> Optional[Dict[str, Any]]:
+        """Run the shortcut for ``route``."""
+        from backend.services.turn_router import Route
+
+        if route in (Route.WORKSTATION, Route.DIRECT_TOOL):
+            if args.get("command") == "schedule":
+                return self._try_schedule_direct(message, session_id, emit_fn, request_id, options)
+            if route is Route.WORKSTATION:
+                # The whole message is a workstation command: it runs as a direct tool.
+                command = match_workstation_direct(message)
+                if not command:
+                    return None
+                options = {**options, "direct_tool": command[0], "direct_tool_params": command[1]}
+            return self._try_direct_tool(message, session_id, options, emit_fn, request_id)
+        if route is Route.IMAGE_RETRY:
+            return self._try_image_generate_retry(message, session_id, options, emit_fn, request_id, routed=args)
+        if route is Route.EDIT_RETRY:
+            return self._try_image_edit_retry(message, session_id, options, emit_fn, request_id, routed=args)
+        if route is Route.MEDIA_CONTROL:
+            return self._try_media_direct(message, session_id, emit_fn, request_id)
+        if route is Route.NAMED_IMAGE:
+            # Identity, background removal and outpaint come before the generic
+            # edit in the router's order ("put" matches both).
+            return self._try_named_image_direct(message, session_id, emit_fn, request_id, options, routed=args)
+        if route is Route.EDIT_IMAGE:
+            return self._try_image_edit_direct(message, session_id, emit_fn, request_id, options, routed=args)
+        if route is Route.MUSIC_VIDEO:
+            return self._try_music_video_direct(message, session_id, emit_fn, request_id, options, routed=args)
+        if route is Route.FILM_CREW:
+            return self._try_film_crew_direct(message, session_id, emit_fn, request_id, options, routed=args)
+        if route is Route.VIDEO:
+            return self._try_video_generate_direct(message, session_id, emit_fn, request_id, options, routed=args)
+        if route is Route.NEW_IMAGE:
+            return self._try_image_generate_direct(message, session_id, emit_fn, request_id, options, routed=args)
+        return None
+
     def _try_direct_tool(
         self,
         message: str,
@@ -5013,12 +5225,14 @@ class UnifiedChatEngine:
         options: Dict[str, Any],
         emit_fn: Callable,
         request_id: str,
+        routed: Optional[Dict[str, Any]] = None,
     ) -> Optional[Dict[str, Any]]:
         """After GPU-busy failure, 'try again' re-invokes generate_image with stored prompt."""
         pending = _SESSION_PENDING_IMAGE_PROMPT.get(session_id)
-        if not pending or not _is_image_retry_message(message, pending):
+        if not pending:
             return None
-        if not self.registry.get_tool("generate_image"):
+        if routed is None and not (_is_image_retry_message(message, pending)
+                                   and self.registry.get_tool("generate_image")):
             return None
         params = {"prompt": pending, "model": resolve_chat_image_model()}
         if isinstance(options, dict):
@@ -5035,12 +5249,13 @@ class UnifiedChatEngine:
         options: Dict[str, Any],
         emit_fn: Callable,
         request_id: str,
+        routed: Optional[Dict[str, Any]] = None,
     ) -> Optional[Dict[str, Any]]:
         """After GPU-busy edit failure, 'try again' re-invokes edit_image with stored params."""
         pending = _SESSION_PENDING_IMAGE_EDIT.get(session_id)
-        if not pending or not _is_image_retry_message(message):
+        if not pending:
             return None
-        if not self.registry.get_tool("edit_image"):
+        if routed is None and not (_is_image_retry_message(message) and self.registry.get_tool("edit_image")):
             return None
         img_path = pending.get("image") or _SESSION_LAST_EDIT.get(session_id)
         if not img_path or not os.path.exists(img_path):
@@ -5623,14 +5838,8 @@ class UnifiedChatEngine:
             return img_path
         return None
 
-    def _try_named_image_direct(self, message: str, session_id: str,
-                                emit_fn: Callable, request_id: str,
-                                options: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
-        """Identity / background-remove / outpaint intercepts. Run before generic edit."""
-        img_path = self._chat_image_source(session_id, message)
-        if not img_path:
-            return None
-
+    def _named_image_tool(self, message: str) -> Optional[str]:
+        """The named photo tool the message asks for, when it is registered."""
         named_identity = user_wants_identity_generate(message)
         points_at_photo = (
             not named_identity
@@ -5638,7 +5847,28 @@ class UnifiedChatEngine:
             and asks_for_person_in_photo(message)
         )
         if (named_identity or points_at_photo) and self.registry.get_tool("generate_identity"):
-            prompt = photo_person_prompt(message) if points_at_photo else identity_prompt_from_message(message)
+            return "generate_identity"
+        if user_wants_background_remove(message) and self.registry.get_tool("remove_background"):
+            return "remove_background"
+        if user_wants_outpaint(message) and self.registry.get_tool("outpaint_image"):
+            return "outpaint_image"
+        return None
+
+    def _try_named_image_direct(self, message: str, session_id: str,
+                                emit_fn: Callable, request_id: str,
+                                options: Optional[Dict[str, Any]] = None,
+                                routed: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+        """Identity, background removal or outpaint on the picture at hand."""
+        img_path = self._chat_image_source(session_id, message)
+        if not img_path:
+            return None
+        tool = routed.get("tool") if routed is not None else self._named_image_tool(message)
+
+        if tool == "generate_identity":
+            # A request that names the identity tool carries its own scene; one
+            # that points at the person in the photo is rewritten around them.
+            prompt = (identity_prompt_from_message(message) if user_wants_identity_generate(message)
+                      else photo_person_prompt(message))
             logger.info("Identity direct: generate_identity(prompt=%r)", prompt[:80])
             return self._run_direct_tool_execution(
                 "generate_identity",
@@ -5646,7 +5876,7 @@ class UnifiedChatEngine:
                 session_id, emit_fn, request_id, message, options,
             )
 
-        if user_wants_background_remove(message) and self.registry.get_tool("remove_background"):
+        if tool == "remove_background":
             logger.info("Background-remove direct: remove_background")
             return self._run_direct_tool_execution(
                 "remove_background",
@@ -5654,7 +5884,7 @@ class UnifiedChatEngine:
                 session_id, emit_fn, request_id, message, options,
             )
 
-        if user_wants_outpaint(message) and self.registry.get_tool("outpaint_image"):
+        if tool == "outpaint_image":
             pad = parse_outpaint_pad(message)
             instruction = (message or "").strip()
             logger.info("Outpaint direct: outpaint_image pad=%s", pad)
@@ -5667,7 +5897,8 @@ class UnifiedChatEngine:
 
     def _try_image_edit_direct(self, message: str, session_id: str,
                                emit_fn: Callable, request_id: str,
-                               options: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+                               options: Optional[Dict[str, Any]] = None,
+                               routed: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
         """Attached image + an edit instruction → call edit_image DIRECTLY.
 
         Small local models (gemma4) reliably DESCRIBE an attached image instead of
@@ -5681,20 +5912,21 @@ class UnifiedChatEngine:
         last = None if attached else _SESSION_LAST_EDIT.get(session_id)
         if last and not os.path.exists(last):
             last = None
-        focus = session_id in _SESSION_IMAGE_FOCUS
-        wants_edit = user_wants_image_edit(
-            message,
-            has_recent_image=attached or bool(last and focus),
-            has_stale_image=bool(last and not focus),
-        )
-        decided = self._image_intent(message, has_image=self._session_picture(session_id), rule_edit=wants_edit,
-                                     rule_new=user_wants_image_generation(message))
-        if decided is not None:
-            wants_edit = decided == "edit_image" and bool(attached or last)
-        if not wants_edit:
-            return None
-        if not self.registry.get_tool("edit_image"):
-            return None
+        if routed is None:
+            focus = session_id in _SESSION_IMAGE_FOCUS
+            wants_edit = user_wants_image_edit(
+                message,
+                has_recent_image=attached or bool(last and focus),
+                has_stale_image=bool(last and not focus),
+            )
+            decided = self._image_intent(message, has_image=self._session_picture(session_id),
+                                         rule_edit=wants_edit, rule_new=user_wants_image_generation(message))
+            if decided is not None:
+                wants_edit = decided == "edit_image" and bool(attached or last)
+            if not wants_edit:
+                return None
+            if not self.registry.get_tool("edit_image"):
+                return None
         img_path = self._materialize_attached_image() if attached else last
         followup = not attached
         if not img_path:
@@ -5818,7 +6050,8 @@ class UnifiedChatEngine:
 
     def _try_image_generate_direct(self, message: str, session_id: str,
                                    emit_fn: Callable, request_id: str,
-                                   options: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+                                   options: Optional[Dict[str, Any]] = None,
+                                   routed: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
         """Natural language request for a brand new image (generate/draw/create/make an image...)
         → call generate_image DIRECTLY (bypass LLM tool selection).
 
@@ -5830,23 +6063,24 @@ class UnifiedChatEngine:
         """
         if not message or not message.strip():
             return None
-        wants_new = user_wants_image_generation(message)
-        if getattr(self, "_decide_ctx", None) is not None:
-            _attached = bool(getattr(self, "_image_data", None))
-            _last = None if _attached else _SESSION_LAST_EDIT.get(session_id)
-            _focus = session_id in _SESSION_IMAGE_FOCUS
-            _rule_edit = user_wants_image_edit(
-                message, has_recent_image=_attached or bool(_last and _focus),
-                has_stale_image=bool(_last and not _focus),
-            ) if (_attached or (_last and os.path.exists(_last))) else False
-            decided = self._image_intent(message, has_image=self._session_picture(session_id),
-                                         rule_edit=_rule_edit, rule_new=wants_new)
-            if decided is not None:
-                wants_new = decided == "new_image"
-        if not wants_new:
-            return None
-        if not self.registry.get_tool("generate_image"):
-            return None
+        if routed is None:
+            wants_new = user_wants_image_generation(message)
+            if getattr(self, "_decide_ctx", None) is not None:
+                _attached = bool(getattr(self, "_image_data", None))
+                _last = None if _attached else _SESSION_LAST_EDIT.get(session_id)
+                _focus = session_id in _SESSION_IMAGE_FOCUS
+                _rule_edit = user_wants_image_edit(
+                    message, has_recent_image=_attached or bool(_last and _focus),
+                    has_stale_image=bool(_last and not _focus),
+                ) if (_attached or (_last and os.path.exists(_last))) else False
+                decided = self._image_intent(message, has_image=self._session_picture(session_id),
+                                             rule_edit=_rule_edit, rule_new=wants_new)
+                if decided is not None:
+                    wants_new = decided == "new_image"
+            if not wants_new:
+                return None
+            if not self.registry.get_tool("generate_image"):
+                return None
 
         from backend.services.image_prompt_sanitize import sanitize_image_prompt
         # Strip "generate an image of…" chrome so the engine gets pure visual text
@@ -5897,7 +6131,8 @@ class UnifiedChatEngine:
 
     def _try_video_generate_direct(self, message: str, session_id: str,
                                    emit_fn: Callable, request_id: str,
-                                   options: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+                                   options: Optional[Dict[str, Any]] = None,
+                                   routed: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
         """Natural language request for a new video ("generate a video of ...")
         → call generate_video DIRECTLY (bypass LLM tool selection).
 
@@ -5907,9 +6142,8 @@ class UnifiedChatEngine:
         """
         if not message or not message.strip():
             return None
-        if not user_wants_video_generation(message):
-            return None
-        if not self.registry.get_tool("generate_video"):
+        if routed is None and not (user_wants_video_generation(message)
+                                   and self.registry.get_tool("generate_video")):
             return None
 
         prompt = _VIDEO_CHROME_RE.sub("", message).strip() or message.strip()
@@ -5979,20 +6213,22 @@ class UnifiedChatEngine:
 
     def _try_music_video_direct(self, message: str, session_id: str,
                                 emit_fn: Callable, request_id: str,
-                                options: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+                                options: Optional[Dict[str, Any]] = None,
+                                routed: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
         """Start a music-video plan. Does not approve or render clips."""
         from backend.tools.video_pipeline_tools import (
             parse_music_video_nl, wants_music_video,
         )
         if not message or not message.strip():
             return None
-        is_slash = bool(re.match(r"^\s*/music-video\b", message, re.IGNORECASE))
-        if not is_slash and not wants_music_video(message):
-            return None
-        if not is_slash and _media_requires_explicit_command():
-            return None
-        if not self.registry.get_tool("generate_music_video"):
-            return None
+        if routed is None:
+            is_slash = bool(re.match(r"^\s*/music-video\b", message, re.IGNORECASE))
+            if not is_slash and not wants_music_video(message):
+                return None
+            if not is_slash and _media_requires_explicit_command():
+                return None
+            if not self.registry.get_tool("generate_music_video"):
+                return None
         parsed = parse_music_video_nl(message)
         if not parsed.get("song") or not parsed.get("style_prompt"):
             return self._pipeline_usage_notice(
@@ -6010,20 +6246,22 @@ class UnifiedChatEngine:
 
     def _try_film_crew_direct(self, message: str, session_id: str,
                               emit_fn: Callable, request_id: str,
-                              options: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+                              options: Optional[Dict[str, Any]] = None,
+                              routed: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
         """Start a Film Crew production. Does not render shots."""
         from backend.tools.video_pipeline_tools import (
             parse_film_crew_nl, wants_film_crew,
         )
         if not message or not message.strip():
             return None
-        is_slash = bool(re.match(r"^\s*/film-crew\b", message, re.IGNORECASE))
-        if not is_slash and not wants_film_crew(message):
-            return None
-        if not is_slash and _media_requires_explicit_command():
-            return None
-        if not self.registry.get_tool("start_film_crew"):
-            return None
+        if routed is None:
+            is_slash = bool(re.match(r"^\s*/film-crew\b", message, re.IGNORECASE))
+            if not is_slash and not wants_film_crew(message):
+                return None
+            if not is_slash and _media_requires_explicit_command():
+                return None
+            if not self.registry.get_tool("start_film_crew"):
+                return None
         parsed = parse_film_crew_nl(message)
         if not parsed.get("script_text"):
             return self._pipeline_usage_notice(
@@ -6101,6 +6339,33 @@ class UnifiedChatEngine:
                              max_tokens: int = 768, iteration: int = 1,
                              _full_window_retry: bool = False,
                              ) -> tuple:
+        """Stream one LLM call, sending visible tokens in batches (_TokenCoalescer).
+
+        Retries inside the call come back here with the coalescer they were
+        given and use it as it is; whatever it still holds is sent when the
+        outermost call returns or raises.
+        """
+        if isinstance(emit_fn, _TokenCoalescer):
+            return self._call_llm_streaming_unbatched(
+                messages, emit_fn, session_id, emit_tokens=emit_tokens,
+                max_tokens=max_tokens, iteration=iteration,
+                _full_window_retry=_full_window_retry,
+            )
+        batched = _TokenCoalescer(emit_fn)
+        try:
+            return self._call_llm_streaming_unbatched(
+                messages, batched, session_id, emit_tokens=emit_tokens,
+                max_tokens=max_tokens, iteration=iteration,
+                _full_window_retry=_full_window_retry,
+            )
+        finally:
+            batched.flush()
+
+    def _call_llm_streaming_unbatched(self, messages: List[Dict[str, str]], emit_fn: Callable,
+                                      session_id: str, emit_tokens: bool = True,
+                                      max_tokens: int = 768, iteration: int = 1,
+                                      _full_window_retry: bool = False,
+                                      ) -> tuple:
         """Call the LLM with streaming via Ollama client directly.
 
         Bypasses LlamaIndex's PromptHelper entirely, avoiding context_window issues.
@@ -6401,7 +6666,12 @@ class UnifiedChatEngine:
                 """Drain one Ollama stream into the accumulators, emitting visible tokens."""
                 nonlocal xml_detected, think_buffer
                 nonlocal input_tokens, output_tokens, done_reason
+                # Held visible text goes out on time even while the model
+                # writes something that is not shown (tool markup).
+                _tick = getattr(emit_fn, "tick", None)
                 for chunk in chunks:
+                    if _tick is not None:
+                        _tick()
                     if not getattr(self, "_turn_first_chunk", True):
                         self._turn_first_chunk = True
                         self._stage_done("first_chunk", getattr(self, "_turn_t0", None) or time.perf_counter())
@@ -6580,6 +6850,17 @@ class UnifiedChatEngine:
                     messages, emit_fn, session_id, emit_tokens=emit_tokens,
                     max_tokens=max_tokens, iteration=iteration,
                 )
+            if _unreadable_call(error_str) and not is_aborted(session_id):
+                asked = sum(m.get("content") == _UNREADABLE_CALL_NUDGE for m in messages)
+                if asked < _UNREADABLE_CALL_RETRIES:
+                    logger.warning(f"{model_name} wrote a tool call Ollama could not parse; asking for it again: {error_str}")
+                    if accumulated and emit_tokens:
+                        emit_fn("chat:token", {"content": "", "reset": True, "session_id": session_id})
+                    return self._call_llm_streaming(
+                        list(messages) + [{"role": "system", "content": _UNREADABLE_CALL_NUDGE}],
+                        emit_fn, session_id, emit_tokens=emit_tokens,
+                        max_tokens=max_tokens, iteration=iteration, _full_window_retry=_full_window_retry,
+                    )
             # Ollama serialization crash: thinking model output contains XML
             # that breaks Go's JSON encoder.  Retry with sanitized messages.
             if "invalid character" in error_str and is_thinking_model:
@@ -6919,7 +7200,8 @@ class UnifiedChatEngine:
             logger.debug("previous reply's tools unavailable for %s", session_id, exc_info=True)
             return True
 
-    def _load_history(self, session_id: str, limit: Optional[int] = 20) -> List[Dict[str, str]]:
+    def _load_history(self, session_id: str, limit: Optional[int] = 20,
+                      leave_out_arrived: bool = True) -> List[Dict[str, str]]:
         """Load conversation history from DB (thread-safe with app context).
 
         ``limit=None``: the running summary and every message after it
@@ -6939,7 +7221,7 @@ class UnifiedChatEngine:
                 # turn sends it as the new message, so history leaves it out.
                 from backend.services import chat_memory
                 from backend.services.chat_turn import arrived_question
-                arrived = arrived_question(session_id)
+                arrived = arrived_question(session_id) if leave_out_arrived else None
                 summary = chat_memory.latest_summary(session_id)
                 if limit is None:
                     messages, more = chat_memory.tail_messages(
@@ -7247,6 +7529,15 @@ class UnifiedChatEngine:
     # analysis in which a keyword is incidental.
     _REALTIME_MAX_CHARS = 600
 
+    # "Who won the last Steelers game?" has none of the keywords; unsearched, the
+    # model made up an opponent and a score. A question naming a year is history.
+    _LAST_EVENT_RE = re.compile(
+        r"\b(?:last|latest|next|most recent|last night'?s|yesterday'?s)\s+(?:[\w'.&-]+\s+){0,4}"
+        r"(?:game|match|fight|race(?! condition)|playoffs?|election|standings)\b(?! (?:we|i|you)\b)"
+        r"|\b(?:price|value) of (?:[\w'-]+\s+){1,4}(?:today|now|this week)\b"
+        r"|\bwho(?:'s| is| are)? (?:winning|leading|in first place)\b"
+    )
+
     @staticmethod
     def _is_realtime_query(message: str) -> bool:
         """Return True if the message asks about current/real-time information.
@@ -7256,7 +7547,10 @@ class UnifiedChatEngine:
         msg_lower = message.lower()
         if UnifiedChatEngine._REALTIME_BLOCKER_RE.search(msg_lower):
             return False
-        return bool(UnifiedChatEngine._REALTIME_KEYWORD_RE.search(msg_lower))
+        if UnifiedChatEngine._REALTIME_KEYWORD_RE.search(msg_lower):
+            return True
+        return bool(UnifiedChatEngine._LAST_EVENT_RE.search(msg_lower)
+                    and not re.search(r"\b(?:1[0-9]|20)\d\d\b", msg_lower))
 
     # Words that may mean live data where _REALTIME_KEYWORD_RE has no match;
     # with needs_live_data not off, a message with one is put to the model.
@@ -7383,8 +7677,12 @@ class UnifiedChatEngine:
         message: str = "",
         session_id: str = None,
         options: Optional[Dict[str, Any]] = None,
+        turn_notes: Optional[List[str]] = None,
     ) -> str:
         """Build the system prompt with rules and tool definitions.
+
+        With ``turn_notes``, memories the chat did not start with are added to
+        that list, to go with the message, and the prompt stays the same.
 
         ``options["system_prompt"]`` replaces the rules/persona block so a host
         can run its own persona through the engine's tool loop.
@@ -7443,6 +7741,17 @@ class UnifiedChatEngine:
                     desktop_block = f"\n\nAgent virtual screen state:\n{desktop}"
         except Exception:
             pass  # Agent display not running — no impact on chat
+
+        if turn_notes is not None:
+            import contextlib
+
+            from backend.services.steady_prompt import pin_memories
+            app = getattr(self, "app", None)
+            with (app.app_context() if app is not None else contextlib.nullcontext()):
+                pinned, more = pin_memories(session_id, getattr(self, "_project_id", None), memory_block.strip())
+            memory_block = f"\n\n{pinned}" if pinned else ""
+            if more:
+                turn_notes.append(more)
 
         from backend.services.chat_prompt_blocks import build_chat_tools_prompt_tail
 
@@ -7841,9 +8150,55 @@ You are a private, local AI assistant running on the user's own hardware. There 
             if getattr(self, "_render_time", None) is not None or gpu_job_running():
                 return
             from backend.config import get_chat_keep_alive
-            chat_memory.schedule(self.app, session_id, self.llm, keep_alive=get_chat_keep_alive())
+            chat_memory.schedule(self.app, session_id, self.llm, keep_alive=get_chat_keep_alive(),
+                                 then=self._read_ahead_step(session_id))
         except Exception as e:
             logger.debug(f"Conversation summary not scheduled for {session_id}: {e}")
+
+    def _read_ahead_step(self, session_id: str) -> Optional[Callable[[], Any]]:
+        """What reads this conversation ahead for its next message (steady_prompt), None when the turn
+        just answered does not show how that message will start."""
+        system = getattr(self, "_steady_system", None)
+        if not system:
+            return None
+        import copy
+        from backend.config import get_chat_keep_alive
+        from backend.services import sampling_profiles, steady_prompt
+        from backend.services.chat_turn import arrived_question
+        from backend.utils.ollama_resource_manager import model_supports_thinking, think_off_value
+
+        # A copy: the next message may start on this engine while the read runs.
+        engine = copy.copy(self)
+        model = getattr(self.llm, "model", "") or ""
+        answered = arrived_question(session_id)
+
+        def _run():
+            if arrived_question(session_id) not in (None, answered):
+                return  # the next message is already here
+            with engine.app.app_context():
+                # Every message counts here, also the one just answered.
+                history = engine._load_history(session_id, limit=None, leave_out_arrived=False)
+            if not history or history[-1]["role"] == "user":
+                return
+            messages = [{"role": "system", "content": system}] + [
+                {"role": m["role"] if m["role"] in ("user", "system") else "assistant", "content": m["content"]}
+                for m in history
+            ]
+            request: Dict[str, Any] = {}
+            thinks = model_supports_thinking(model)
+            if thinks:
+                messages = engine._sanitize_messages_for_thinking_model(messages)
+                if getattr(engine, "_think", None) is not None:
+                    request["think"] = True if engine._think else think_off_value(model)
+            request.update(
+                model=model, messages=_template_safe(model, messages), keep_alive=get_chat_keep_alive(),
+                options=sampling_profiles.profile_options(
+                    sampling_profiles.DEFAULT_PROFILE, num_ctx=engine._chat_context_window(),
+                    extra={"num_keep": -1}),
+            )
+            steady_prompt.read_ahead(request)
+
+        return _run
 
     def _normalize_parameters(self, params: Dict[str, Any], tool_name: Optional[str] = None) -> Dict[str, Any]:
         """Normalize tool parameters - coerce string values using tool schema when available."""

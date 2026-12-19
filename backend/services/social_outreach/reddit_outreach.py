@@ -442,6 +442,19 @@ class RedditThread:
     author: str = ""
 
 
+def _note_session(outcome: str) -> None:
+    """Tell the Accounts dialog whether Reddit took the agent browser's session."""
+    try:
+        from backend.services.social_outreach import browser_accounts
+
+        if outcome == "refused":
+            browser_accounts.mark_session_refused("reddit")
+        else:
+            browser_accounts.mark_session_accepted("reddit")
+    except Exception as e:  # noqa: BLE001 - the read's own result matters more
+        logger.debug("could not record the Reddit session outcome: %s", e)
+
+
 def _agent_firefox_cookies_db() -> Optional[str]:
     """Return path to the agent Firefox cookies.sqlite, or None if missing."""
     try:
@@ -622,6 +635,14 @@ class _BrowserReads:
         if answer.get("status") != 200:
             self.problem = f"Reddit answered {answer.get('status')} in the agent browser"
             logger.warning("reddit browser read of %s: status %s", url, answer.get("status"))
+            if answer.get("status") == 403 and _load_reddit_cookies_from_firefox() is not None:
+                # A signed-in browser that Reddit still refuses holds a
+                # session Reddit has ended: a fresh one reads these addresses.
+                self.problem = (
+                    "Reddit refused the agent browser's sign-in; "
+                    "sign in to Reddit again under Social Accounts"
+                )
+                _note_session("refused")
             return None
         try:
             data = json.loads(answer.get("body") or "")
@@ -629,6 +650,7 @@ class _BrowserReads:
             self.problem = "Reddit answered the agent browser with a page instead of data"
             return None
         self.problem = None
+        _note_session("accepted")
         self._answers[url] = data
         return data
 
@@ -735,6 +757,8 @@ def _direct_get_json(url: str, retries: int = 1) -> tuple[Optional[dict], bool]:
             logger.warning("reddit JSON fetch refused (403) for %s", url)
             return None, True
         resp.raise_for_status()
+        if cookie_jar is not None:
+            _note_session("accepted")
         return resp.json(), False
     except Exception as e:
         logger.warning("reddit JSON fetch failed for %s: %s", url, e)
@@ -1383,6 +1407,9 @@ class RedditOutreachLoop:
         rules_list = fetch_subreddit_rules(subreddit)
         if rules_list is None:
             report["reason"] = "rules_unreadable"
+            problem = reading_problem()
+            if problem:
+                report["detail"] = problem
             audit.log_outreach_event(
                 platform="reddit", action="abort",
                 target_url=f"{REDDIT_BASE}/r/{subreddit}",

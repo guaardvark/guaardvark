@@ -6,7 +6,7 @@ import os
 import shutil
 import sys
 from pathlib import Path
-from typing import Dict, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 logger = logging.getLogger("bulk_import_docs")
 
@@ -92,8 +92,8 @@ def init_logging():
 
 
 def ensure_folder(
-    db, FolderModel, path_rel: str, cache: Dict[str, "FolderModel"]
-) -> Optional["FolderModel"]:
+    db, FolderModel, path_rel: str, cache: Dict[str, Any]
+) -> Optional[Any]:
     path_rel = normalize_rel_path(path_rel)
     if not path_rel:
         return None

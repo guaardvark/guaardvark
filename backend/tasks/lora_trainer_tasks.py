@@ -202,7 +202,10 @@ def _train_impl(subject_id: int, job_id: str | None = None) -> dict:
     # Multi-base train via media_model_registry (zimage-turbo + sdxl-legacy ready).
     try:
         from backend.services.media_model_registry import assert_train_ready
-        train_profile = assert_train_ready(train_settings.get("base_model_id"))
+        train_profile = assert_train_ready(
+            train_settings.get("base_model_id"),
+            from_member=bool((s.training_settings_json or {}).get("base_model_id")),
+        )
     except ValueError as e:
         msg = str(e)
         logger.error("lora_trainer: train base not ready for subject %s: %s", subject_id, msg)

@@ -18,8 +18,7 @@ import {
   Typography,
 } from "@mui/material";
 import { Cancel as CancelIcon, CheckCircle as CheckCircleIcon } from "@mui/icons-material";
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-import { a11yDark } from "react-syntax-highlighter/dist/esm/styles/prism";
+import CodeHighlighter from "../common/CodeHighlighter";
 import { inboundGuardService } from "../../api/inboundGuardService";
 import { approveHeldChange, isActionable, rejectHeldChange } from "../../api/heldChanges";
 import { scanSize } from "../settings/InboundGuardSection";
@@ -237,14 +236,13 @@ const HeldChangesPanel = ({ held, loading, onChanged, showMessage }) => {
               {t("approvals.held.changeHeading")}
             </Typography>
             <Box sx={{ border: 1, borderColor: "divider", borderRadius: 1, overflow: "hidden" }}>
-              <SyntaxHighlighter
+              <CodeHighlighter
                 language="diff"
-                style={a11yDark}
                 customStyle={{ margin: 0, fontSize: "0.75rem", maxHeight: 360 }}
                 wrapLongLines
               >
                 {diff}
-              </SyntaxHighlighter>
+              </CodeHighlighter>
             </Box>
           </Box>
         )}

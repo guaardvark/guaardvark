@@ -119,11 +119,33 @@ status=0
 # Scan the full content of every tracked file. This is the CI gate: it proves
 # the committed tree is clean, but it can only report a violation that is
 # already public.
+#
+# In a binary file (an image, a font) only runs of printable text are read, such
+# as metadata or an embedded path: a few bytes of compressed pixel data spell a
+# short name by chance. Each binary file's printable text is taken once, into
+# PRINTABLE, and every rule reads that copy.
+BINARY_FILES=""
+PRINTABLE=""
+find_binary_files() {
+    [ -n "$PRINTABLE" ] && return 0
+    PRINTABLE=$(mktemp -d "${TMPDIR:-/tmp}/check_portable_bin.XXXXXX") || exit 2
+    trap 'rm -rf "$PRINTABLE"' EXIT
+    # Tracked files with content that git grep -I calls text; the rest are binary.
+    BINARY_FILES=$'\n'"$(LC_ALL=C comm -23 <(git ls-files | LC_ALL=C sort) \
+        <(git grep -I -l -e '' 2>/dev/null | LC_ALL=C sort))"$'\n'
+}
 scan_tracked() {
-    local pattern="$1" explanation="$2" file hits hit
+    local pattern="$1" explanation="$2" file hits hit read_from
+    find_binary_files
     while IFS= read -r -d '' file; do
         [ "$USE_ALLOW" = 1 ] && [[ "$file" =~ $ALLOW ]] && continue
-        if hits=$(grep -nE -- "$pattern" "$file" 2>/dev/null); then
+        read_from="$file"
+        if [[ "$BINARY_FILES" == *$'\n'"$file"$'\n'* ]]; then
+            read_from="$PRINTABLE/${file//\//%}"
+            [ -f "$read_from" ] || LC_ALL=C grep -aoE '[[:print:]]{6,}' "$file" > "$read_from" 2>/dev/null
+        fi
+        hits=$(grep -nE -- "$pattern" "$read_from" 2>/dev/null)
+        if [ -n "$hits" ]; then
             while IFS= read -r hit; do
                 echo "✗ ${file}:${hit%%:*} — ${explanation}"
                 status=1

@@ -221,8 +221,8 @@ def get_client_capabilities(client_id: int):
                 {
                     "id": doc.id,
                     "filename": doc.filename,
-                    "file_type": doc.file_type,
-                    "upload_date": doc.created_at.isoformat(),
+                    "file_type": doc.type,
+                    "upload_date": doc.uploaded_at.isoformat() if doc.uploaded_at else None,
                     "indexed": True  # Assume indexed if in database
                 }
                 for doc in client_documents

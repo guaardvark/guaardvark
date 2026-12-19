@@ -24,6 +24,7 @@ Both the batch-video API (download/install) and comfyui_video_generator
 import re
 import logging
 import os
+import shutil
 from pathlib import Path
 from typing import Optional
 
@@ -608,8 +609,6 @@ def download_entry_files(entry: dict, local_dir: Path, *, check=None) -> None:
     monitor or a newer download taking over). Whole files already present are
     kept; a truncated one is fetched again.
     """
-    import shutil
-
     # The install routes refuse before a download starts; this stops any other
     # caller that reaches the network with a blocked entry.
     blocked = model_license.commercial_block_reason(entry)

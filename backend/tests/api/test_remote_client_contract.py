@@ -23,7 +23,7 @@ from backend.services import long_shot, tool_jobs
 from backend.services.agent_tools import ToolResult
 
 ENVELOPE = {"success", "timestamp", "status_code"}
-TOOL_JOB = {"job_id", "tool", "status", "note", "created", "elapsed_s", "result"}
+TOOL_JOB = {"job_id", "tool", "status", "note", "progress", "created", "elapsed_s", "result"}
 TOOL_RESULT = {"success", "output", "error", "metadata"}
 
 

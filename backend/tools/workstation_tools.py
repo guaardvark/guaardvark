@@ -287,6 +287,19 @@ def _map_text(root: Path, snapshot: dict, findings: List[dict], limit: int, note
         f"{_num(len(snapshot.get('celery_tasks') or []))} Celery tasks; {_num(subs.get('subsystems'))} subsystems "
         f"({_num(subs.get('unclaimed'))} files in none)."
     )
+    sr, dup = st.get("surface_reach") or {}, st.get("duplicates") or {}
+    tiers = sr.get("python_lines_by_tier") or {}
+    if tiers:
+        lines.append(
+            f"Reach from real surfaces (called routes, tools, schedules, startup, the CLI): "
+            f"{_num(tiers.get('surface'))} Python lines reached; {_num(tiers.get('ghost'))} only behind routes "
+            f"nothing calls, {_num(tiers.get('script'))} only run by hand, {_num(tiers.get('tests'))} only used by "
+            f"tests, {_num(tiers.get('none'))} referenced nowhere. {_num(reach.get('ghost_routes'))} routes have no "
+            f"caller. The web UI never loads {_num(sr.get('frontend_unloaded_files'))} of its source files. "
+            f"{_num(dup.get('clone_groups'))} function bodies exist in more than one file and "
+            f"{_num(dup.get('name_families'))} helper names are defined in three or more "
+            f"(findings of kind stranded-code, ghost-endpoint, duplicate-code, never-fired)."
+        )
     lines.append("For focused questions use system_map_query: where <feature>, module <path>, symbol <name>, "
                  "route <path>, tool <name>, subsystem <name>, impact <path or symbol>, findings <scope>.")
     lines.append(

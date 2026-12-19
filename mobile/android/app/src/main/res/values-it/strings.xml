@@ -115,6 +115,7 @@
     <string name="chat_delete_body">Eliminare questa chat e i suoi messaggi sulla macchina?</string>
     <string name="chat_stream_gap">La connessione è caduta durante questa risposta; il testo completo arriva quando è terminata.</string>
     <string name="chat_stopped">Interrotta.</string>
+    <string name="chat_code_truncated">Visualizzati i primi %1$,d caratteri. Copia prende tutto.</string>
     <string name="approval_answered_approved">Approvato.</string>
     <string name="approval_answered_always">Approvato; d\'ora in poi questo strumento viene eseguito senza chiedere.</string>
     <string name="approval_answered_rejected">Rifiutato.</string>
@@ -416,6 +417,8 @@
         <item quantity="other">Eliminare questi %1$d documenti dalla macchina? Non si può annullare.</item>
     </plurals>
     <string name="media_position">Posizione nel file</string>
+    <string name="media_load_failed">Impossibile caricare questo file dalla macchina.</string>
+    <string name="media_cant_play">Questo telefono non può riprodurre questo file.</string>
     <string name="support_title">Sostieni Guaardvark</string>
     <string name="support_body">Guaardvark è open source ed è scritto da un solo sviluppatore. Una valutazione su Google Play o una stella su GitHub aiuta altre persone a trovarlo, e la pagina del progetto su GitHub elenca i modi per sostenere il lavoro.</string>
     <string name="support_star">Metti una stella su GitHub</string>
@@ -562,6 +565,7 @@
     <string name="pair_newer_version">Questo codice è stato creato da un Guaardvark più recente. Aggiorna l\'app, poi scansionalo di nuovo.</string>
     <string name="pair_no_address">Questo codice non contiene un indirizzo che questo telefono possa usare. Mostra un nuovo codice sulla tua macchina e scansiona quello.</string>
     <string name="pair_away_adding">Aggiunta dell\'indirizzo per quando sei fuori casa…</string>
+    <string name="pair_away_added">Indirizzo per quando sei fuori casa aggiunto.</string>
     <string name="pair_away_no_machine">Questo codice aggiunge un indirizzo per quando sei fuori casa a un computer con cui questo telefono è già associato, e questo telefono non è associato a quel computer. Scansiona invece il codice di associazione nella sua pagina Remote Access.</string>
     <string name="pair_away_not_proven">L\'indirizzo in questo codice non ha dimostrato di essere il tuo computer, quindi non è stato aggiunto. Apri Remote Access sul computer e scansiona il codice dal suo schermo.</string>
     <string name="pair_working">Associazione…</string>
@@ -586,6 +590,10 @@
     <string name="pair_confirm_addresses">Si collegherà a:</string>
     <string name="pair_confirm_pair">Associa</string>
     <string name="pair_confirm_nothing">Non c\'è alcun codice di associazione da usare. Scansiona il codice QR sulla tua macchina.</string>
+    <string name="pair_confirm_away_title">Aggiungere l\'indirizzo per quando sei fuori casa per %1$s?</string>
+    <string name="pair_confirm_away_title_unnamed">Aggiungere l\'indirizzo per quando sei fuori casa?</string>
+    <string name="pair_confirm_away_body">Su questo telefono è stato aperto un codice per l\'accesso fuori casa. Aggiungilo solo se lo hai scansionato tu dalla pagina Remote Access della tua macchina: l\'app verificherà che l\'indirizzo appartenga alla tua macchina prima di salvarlo. Nulla viene inviato finché non premi Aggiungi.</string>
+    <string name="pair_confirm_away_add">Aggiungi</string>
     <string name="pair_open_tailscale">Apri Tailscale</string>
     <!-- A swarm with no agent running. -->
     <string name="swarm_free">Libero</string>
@@ -618,4 +626,5 @@
     <string name="settings_voice_on_phone">La chat vocale e le sue impostazioni sono conservate per dispositivo. Su questo telefono sono nello strumento Voce.</string>
     <string name="settings_new_key_body">Mostrata una sola volta. Questo telefono la conserva già per questa macchina. Incollala su qualsiasi altro dispositivo o browser che deve usare questa installazione; gli script la inviano nell\'intestazione X-API-Key.</string>
     <string name="settings_phone_key">La chiave di questo telefono per questa macchina</string>
+    <string name="media_page_of">%1$d di %2$d</string>
 </resources>

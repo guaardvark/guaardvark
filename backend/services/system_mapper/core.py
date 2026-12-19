@@ -28,7 +28,7 @@ class Severity(str, Enum):
 class FindingKind(str, Enum):
     URL_PATH_COLLISION = "url-path-collision"
     URL_PREFIX_COLLISION = "url-prefix-collision"
-    GHOST_ENDPOINT = "ghost-endpoint"          # backend route, no frontend caller
+    GHOST_ENDPOINT = "ghost-endpoint"          # backend routes no client calls
     GHOST_API_CALLER = "ghost-api-caller"      # frontend fetch, no backend route
     IMPORT_CYCLE = "import-cycle"
     OVER_COUPLED = "over-coupled"              # module appears in many cycles
@@ -38,6 +38,9 @@ class FindingKind(str, Enum):
     DORMANT_MODULE = "dormant-module"          # nothing outside tests imports or starts it
     BACKUP_ARTIFACT = "backup-artifact"        # .BACK / __BACKUP / _BACK files
     DEAD_SYMBOL = "dead-symbol"                # function defined, statically referenced nowhere
+    STRANDED_CODE = "stranded-code"            # code no real surface reaches (surface_reach.py)
+    DUPLICATE_CODE = "duplicate-code"          # the same body or the same name in several modules
+    NEVER_FIRED = "never-fired"                # known routes, tasks or tools with no recorded run
     # B4: liveness-consensus kinds. NONE of these are dispatchable (see
     # actions.DISPATCHABLE_KINDS) — a tracing window that misses a once-a-month
     # handler must never auto-delete it. They are advisory drift signals only.
@@ -96,6 +99,8 @@ class SystemMap:
     reachability: dict = field(default_factory=dict)
     tool_graph: dict = field(default_factory=dict)
     celery_tasks: list = field(default_factory=list)      # see dispatch_graph.celery_tasks
+    surface_reach: dict = field(default_factory=dict)     # see surface_reach.analyze
+    duplicates: dict = field(default_factory=dict)        # see duplicates.analyze
     subsystems: dict = field(default_factory=dict)        # {name: {description, files, ...}}
 
     # Flat findings — the bridge to self-improvement
@@ -126,6 +131,8 @@ class SystemMap:
             "reachability": self.reachability,
             "tool_graph": self.tool_graph,
             "celery_tasks": self.celery_tasks,
+            "surface_reach": self.surface_reach,
+            "duplicates": self.duplicates,
             "subsystems": self.subsystems,
             "findings": [f.to_dict() for f in self.findings],
             "stats": self.stats,
@@ -305,6 +312,7 @@ def codebase_map(
     extra_excludes: frozenset[str] = frozenset(),
     *,
     with_index: bool = False,
+    fired: dict | None = None,
 ) -> SystemMap:
     """Generate a SystemMap for the codebase at root_path.
 
@@ -314,8 +322,14 @@ def codebase_map(
     when one analyzer chokes. With ``with_index`` the symbol, call and route
     index the query layer reads is attached as ``smap.index`` (not part of
     ``to_dict()``).
+
+    ``fired`` is what the runtime record knows ran: ``{"routes": [[module,
+    function], ...], "tasks": [name, ...]}`` (store.build reads it from the
+    stored liveness file). A route or task that ran counts as called even when
+    no caller is found in the tree.
     """
     from . import dependency_graph, reachability, tool_graph, dead_symbol, dispatch_graph, subsystems
+    from . import surface_reach, duplicates
     from .corpus import Corpus
 
     root = Path(root_path).resolve()
@@ -339,10 +353,12 @@ def codebase_map(
     #    dispatch (Celery task names, blueprint auto-reg, plugin.json, tool tables).
     #    Used to suppress false-positive dormant findings. Never raises.
     dynamic_modules: set[str] = set()
+    dynamic_by_source: dict = {}
     t0 = time.perf_counter()
     try:
         dispatch_result = dispatch_graph.analyze(root, extra_excludes, corpus=corpus)
         dynamic_modules = set(dispatch_result["graph"].get("dynamic_modules", []))
+        dynamic_by_source = dispatch_result["graph"].get("by_source", {})
         smap.celery_tasks = dispatch_result["graph"].get("celery_tasks", [])
         smap.stats["dispatch"] = dispatch_result["stats"]
     except Exception as e:
@@ -372,7 +388,7 @@ def codebase_map(
     # 2. Reachability (frontend ↔ backend)
     t0 = time.perf_counter()
     try:
-        reach_result = reachability.analyze(root, extra_excludes, corpus=corpus)
+        reach_result = reachability.analyze(root, extra_excludes, corpus=corpus, fired=fired)
         smap.reachability = reach_result["graph"]
         smap.findings.extend(reach_result["findings"])
         smap.stats["reachability"] = reach_result["stats"]
@@ -417,7 +433,35 @@ def codebase_map(
         ))
     timings["dead_symbol"] = time.perf_counter() - t0
 
-    # 5. Subsystems: the named areas of the product, from the mapped tree's
+    # 5. Surface reach: what the real entry points reach, function by function.
+    t0 = time.perf_counter()
+    try:
+        reach_result = surface_reach.analyze(
+            corpus, routes=smap.reachability.get("routes"), tool_graph=smap.tool_graph,
+            celery_tasks=smap.celery_tasks, dynamic_by_source=dynamic_by_source, fired=fired)
+        smap.surface_reach = reach_result["graph"]
+        smap.findings.extend(reach_result["findings"])
+        smap.stats["surface_reach"] = reach_result["stats"]
+        for rel, info in smap.surface_reach.get("files", {}).items():
+            meta = smap.node_meta.get(_path_to_module(rel))
+            if meta is not None:
+                meta["reach"] = info["lines"]
+    except Exception as e:
+        smap.stats["surface_reach"] = {"error": str(e)}
+    timings["surface_reach"] = time.perf_counter() - t0
+
+    # 6. Duplicates: copied function bodies and same-name families.
+    t0 = time.perf_counter()
+    try:
+        dup_result = duplicates.analyze(corpus)
+        smap.duplicates = dup_result["graph"]
+        smap.findings.extend(dup_result["findings"])
+        smap.stats["duplicates"] = dup_result["stats"]
+    except Exception as e:
+        smap.stats["duplicates"] = {"error": str(e)}
+    timings["duplicates"] = time.perf_counter() - t0
+
+    # 7. Subsystems: the named areas of the product, from the mapped tree's
     #    own subsystems.json. Files no subsystem claims are reported.
     t0 = time.perf_counter()
     try:

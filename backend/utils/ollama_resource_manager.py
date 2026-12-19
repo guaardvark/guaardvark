@@ -168,6 +168,12 @@ USABLE_NUM_CTX = 8192
 # kept compact by summaries, not by an ever larger window.
 CHAT_WINDOW_CEILING = 131072
 
+# Above this window a bigger one gives way to the search reranker, so both fit
+# the card. gemma4:12b at 131,072 left a 16 GB card too full for it, and every
+# search ran it on the CPU: 10-25 s per chat turn against 0.2 s (2026-12-17).
+# The window is never cut below this for it.
+SEARCH_ROOM_NUM_CTX = 65536
+
 # Windows tried when sizing, smallest first; each step is a reload-free size
 # the chat keeps for its session.
 WINDOW_STEPS = (4096, 8192, 12288, 16384, 24576, 32768, 49152, 65536, 98304, 131072)
@@ -1392,6 +1398,16 @@ def _min_num_ctx(model_info: dict) -> int:
     return min(MIN_NUM_CTX, native_ctx) if native_ctx > 0 else MIN_NUM_CTX
 
 
+def _search_room_mb() -> float:
+    """GPU memory the search reranker needs beside the chat model, 0 when none is installed."""
+    try:
+        from backend.utils.reranker import vram_to_keep_free_mb
+        return float(vram_to_keep_free_mb())
+    except Exception as e:  # noqa: BLE001 - sizing never fails on an optional model
+        logger.debug("Search reranker room unknown: %s", e)
+        return 0.0
+
+
 def _size_num_ctx(model_name: str, model_info: dict, resources: Dict[str, float], log: bool = True) -> int:
     """The chat window for ``model_name`` on this machine's free memory.
 
@@ -1403,6 +1419,8 @@ def _size_num_ctx(model_name: str, model_info: dict, resources: Dict[str, float]
     slowdown is predicted from where the weights sit: see RAM_READ_SLOWDOWN.
     A model that fits the card is pushed off it by a few hundred MB at most
     (qwen3-vl:8b: 101 tok/s on the card, 16 half off it).
+    A model that fits the card also leaves room for the installed search
+    reranker above SEARCH_ROOM_NUM_CTX.
     """
     gpu_free_mb = resources["gpu_free_mb"]
     gpu_budget_mb = max(0.0, gpu_free_mb - GPU_RESERVE_MB)
@@ -1442,12 +1460,17 @@ def _size_num_ctx(model_name: str, model_info: dict, resources: Dict[str, float]
 
     base_in_ram = in_ram(floor)
     base_time = decode_time(floor)
+    search_room_mb = _search_room_mb() if gpu_budget_mb > 0 and base_in_ram <= 0 else 0.0
     chosen = floor
     stop = "ceiling"
     for step in WINDOW_STEPS:
         if step <= floor:
             continue
         if step > ceiling:
+            break
+        if search_room_mb and step > SEARCH_ROOM_NUM_CTX and \
+                weights_mb + cost.at(step) + search_room_mb > gpu_budget_mb:
+            stop = "search reranker"
             break
         if weights_mb + cost.at(step) > total_budget_mb:
             stop = "memory"

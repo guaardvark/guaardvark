@@ -115,6 +115,7 @@
     <string name="chat_delete_body">¿Eliminar este chat y sus mensajes en la máquina?</string>
     <string name="chat_stream_gap">La conexión se cortó durante esta respuesta; el texto completo llegará cuando termine.</string>
     <string name="chat_stopped">Detenido.</string>
+    <string name="chat_code_truncated">Mostrando los primeros %1$,d caracteres. Copiar toma todo.</string>
     <string name="approval_answered_approved">Aprobado.</string>
     <string name="approval_answered_always">Aprobado; a partir de ahora esta herramienta se ejecuta sin preguntar.</string>
     <string name="approval_answered_rejected">Rechazado.</string>
@@ -416,6 +417,8 @@
         <item quantity="other">¿Eliminar estos %1$d documentos del equipo? No se puede deshacer.</item>
     </plurals>
     <string name="media_position">Posición en el archivo</string>
+    <string name="media_load_failed">No se pudo cargar este archivo desde la máquina.</string>
+    <string name="media_cant_play">Este teléfono no puede reproducir este archivo.</string>
     <string name="support_title">Apoya a Guaardvark</string>
     <string name="support_body">Guaardvark es de código abierto y lo escribe un solo desarrollador. Una valoración en Google Play o una estrella en GitHub ayuda a que otras personas lo encuentren, y la página del proyecto en GitHub indica las formas de apoyar el trabajo.</string>
     <string name="support_star">Darle una estrella en GitHub</string>
@@ -562,6 +565,7 @@
     <string name="pair_newer_version">Este código lo creó un Guaardvark más reciente. Actualiza la app y vuelve a escanearlo.</string>
     <string name="pair_no_address">Este código no tiene ninguna dirección que este teléfono pueda usar. Muestra un código nuevo en tu máquina y escanea ese.</string>
     <string name="pair_away_adding">Añadiendo la dirección para fuera de casa…</string>
+    <string name="pair_away_added">Dirección para fuera de casa añadida.</string>
     <string name="pair_away_no_machine">Este código añade una dirección para fuera de casa a un equipo con el que este teléfono ya está emparejado, y este teléfono no está emparejado con ese equipo. Escanea en su lugar el código de emparejamiento de su página Remote Access.</string>
     <string name="pair_away_not_proven">La dirección de este código no demostró ser tu equipo, así que no se añadió. Abre Remote Access en el equipo y escanea el código desde su propia pantalla.</string>
     <string name="pair_working">Vinculando…</string>
@@ -586,6 +590,10 @@
     <string name="pair_confirm_addresses">Se conectará a:</string>
     <string name="pair_confirm_pair">Vincular</string>
     <string name="pair_confirm_nothing">No hay ningún código de vinculación que usar. Escanea el código QR de tu máquina.</string>
+    <string name="pair_confirm_away_title">¿Añadir dirección para fuera de casa para %1$s?</string>
+    <string name="pair_confirm_away_title_unnamed">¿Añadir dirección para fuera de casa?</string>
+    <string name="pair_confirm_away_body">Se abrió un código para fuera de casa en este teléfono. Añádelo solo si lo escaneaste tú desde la página Remote Access de tu propia máquina: la app comprobará que la dirección pertenece a tu máquina antes de guardarla. No se envía nada hasta que toques Añadir.</string>
+    <string name="pair_confirm_away_add">Añadir</string>
     <string name="pair_open_tailscale">Abrir Tailscale</string>
     <!-- A swarm with no agent running. -->
     <string name="swarm_free">Libre</string>
@@ -618,4 +626,5 @@
     <string name="settings_voice_on_phone">El chat de voz y sus ajustes se guardan por dispositivo. En este teléfono están en la herramienta Voz.</string>
     <string name="settings_new_key_body">Se muestra una sola vez. Este teléfono ya la guarda para este equipo. Pégala en cualquier otro dispositivo o navegador que deba usar esta instalación; los scripts la envían en la cabecera X-API-Key.</string>
     <string name="settings_phone_key">La clave de este teléfono para este equipo</string>
+    <string name="media_page_of">%1$d de %2$d</string>
 </resources>

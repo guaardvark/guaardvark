@@ -123,6 +123,18 @@ class MachineStore @Inject constructor(@ApplicationContext private val context: 
         context.store.edit { it[selectedKey] = id }
     }
 
+    /** Selects [id] if a machine with that id is still saved; ignores an unknown or removed id. */
+    suspend fun selectIfSaved(id: String): Boolean {
+        var matched = false
+        context.store.edit { p ->
+            if (read(p).any { it.id == id }) {
+                p[selectedKey] = id
+                matched = true
+            }
+        }
+        return matched
+    }
+
     suspend fun updateSettings(transform: (AppSettings) -> AppSettings) {
         context.store.edit { p ->
             val cur = p[settingsKey]?.let { runCatching { GxJson.decodeFromString(AppSettings.serializer(), it) }.getOrNull() }
