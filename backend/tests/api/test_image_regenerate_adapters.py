@@ -105,7 +105,7 @@ def test_the_batch_request_takes_the_rendered_adapters():
 
 def test_a_plain_image_still_sends_its_prompt():
     # #595 review: every image without a recorded cast strength lost its prompt.
-    meta = {**META, "prompt": "a lighthouse at dusk"}
+    meta = {**META, "prompt": "a red bicycle against a brick wall"}
     meta.pop("subject_ids", None)
     meta.pop("lora_strength", None)
     for same_seed in (True, False):
