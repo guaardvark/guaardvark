@@ -14,6 +14,7 @@ SpeechModelMissing, whose message is what the voice clients show.
 """
 
 import os
+import re
 import time
 import logging
 from typing import Optional, Tuple
@@ -293,6 +294,37 @@ def decode_audio(input_file, sampling_rate: int = 16000):
     return np.frombuffer(raw.getbuffer(), dtype=dtype).astype(np.float32) / 32768.0
 
 
+# What Whisper writes over silence or room noise: credits from the subtitled
+# video it learned from. Said on purpose, none of these is a question for a chat.
+_SILENCE_PHRASES = frozenset({
+    "次回予告", "ご視聴ありがとうございました", "チャンネル登録よろしくお願いします",
+    "字幕由amaraorg社区提供", "thankyouforwatching", "thanksforwatching",
+    "subtitlesbytheamaraorgcommunity", "pleasesubscribetomychannel",
+})
+
+
+def _compact(text: str) -> str:
+    return re.sub(r"[\W_]+", "", text.lower())
+
+
+def _spoken(segment) -> bool:
+    """False for a segment Whisper itself rates as probably silence and is
+    unsure of: the words were made up, not heard (Whisper's own test)."""
+    no_speech = getattr(segment, "no_speech_prob", 0.0) or 0.0
+    logprob = getattr(segment, "avg_logprob", 0.0) or 0.0
+    return not (no_speech > 0.6 and logprob < -1.0)
+
+
+def heard_words(segments) -> str:
+    """The text of the segments that were speech, or "" when all that came
+    back is a known silence phrase."""
+    text = " ".join(segment.text for segment in segments if _spoken(segment)).strip()
+    if text and _compact(text) in _SILENCE_PHRASES:
+        logger.info("Speech-to-text heard only noise (%r); nothing passed on", text)
+        return ""
+    return text
+
+
 def transcribe_audio_faster(audio_input, model_size: str = "tiny.en") -> Tuple[str, float]:
     """Transcribe an audio file or numpy array using faster-whisper.
 
@@ -320,7 +352,7 @@ def transcribe_audio_faster(audio_input, model_size: str = "tiny.en") -> Tuple[s
             vad_parameters=dict(min_silence_duration_ms=500),
         )
         # Segments are lazy: the card is first used here.
-        return " ".join(segment.text for segment in segments)
+        return heard_words(segments)
 
     try:
         text = run(model)
