@@ -871,10 +871,26 @@ def _active_embed_dim() -> Optional[int]:
         model = "unknown"
     if model in _embed_dim_cache:
         return _embed_dim_cache[model]
+    # A box that has indexed before already holds the width: no model is loaded
+    # for it (#599).
+    stored = _stored_embed_dim(model) if model != "unknown" else None
+    if stored:
+        _embed_dim_cache[model] = stored
+        logger.info("Embedding dimension for %s: %d (from its vector table)", model, stored)
+        return stored
     # Probe the client that will actually embed, and only once it is the chosen model;
     # probing a stale client cached the old width under the new model's name.
     if model != "unknown":
         _sync_embed_model(model)
+    # The worker builds the app inside its first task, often a GPU render: its
+    # probe asks Ollama to unload the model again right away (#599).
+    if model != "unknown" and os.environ.get("CELERY_WORKER_MODE", "false").lower() == "true":
+        dim = _probe_embed_dim_unloading(model)
+        if dim:
+            _embed_dim_cache[model] = dim
+            _remember_embed_dim(model, dim)
+            logger.info("Embedding dimension for %s: %d (probed, model unloaded again)", model, dim)
+            return dim
     try:
         from llama_index.core import Settings
         embed_model = getattr(Settings, "embed_model", None)
@@ -883,10 +899,101 @@ def _active_embed_dim() -> Optional[int]:
         dim = len(embed_model.get_query_embedding("dimension probe"))
         if getattr(embed_model, "model_name", model) == model:
             _embed_dim_cache[model] = dim
+            _remember_embed_dim(model, dim)
         logger.info("Embedding dimension for %s: %d", model, dim)
         return dim
     except Exception as e:
         logger.warning("Could not probe embedding dimension: %s", e)
+        return None
+
+
+# embedding_meta.json key: the width last measured for a model, {"model", "dim"}.
+EMBED_WIDTH_KEY = "embedding_width"
+
+
+def _remember_embed_dim(model: str, dim: int) -> None:
+    """Record ``dim`` as ``model``'s width beside the index's model record.
+
+    A table's column type gives its width but not the model that wrote it: after
+    a switch the old model's table is still there, at its own width, until a
+    reset drops it. The record ties a width to a model, and the table confirms
+    it (see _stored_embed_dim)."""
+    try:
+        from backend.services.embedding_prompts import read_meta, write_meta
+        rec = read_meta().get(EMBED_WIDTH_KEY)
+        if isinstance(rec, dict) and rec.get("model") == model and rec.get("dim") == dim:
+            return
+        write_meta({EMBED_WIDTH_KEY: {"model": model, "dim": int(dim)}})
+    except Exception as e:
+        logger.debug("Could not record the embedding width of %s: %s", model, e)
+
+
+def _vector_table_widths() -> set:
+    """Widths of this installation's pgvector tables, read from the column type
+    (``atttypmod`` of ``embedding``: n for vector(n) and halfvec(n))."""
+    mine = f"data_guaardvark_{_test_table_prefix()}"
+    conn = _pg_connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT c.relname, a.atttypmod FROM pg_class c "
+                "JOIN pg_attribute a ON a.attrelid = c.oid "
+                "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                "WHERE c.relkind = 'r' AND n.nspname = current_schema() "
+                "AND c.relname LIKE %s AND a.attname = 'embedding' AND NOT a.attisdropped",
+                ("data_guaardvark%",),
+            )
+            return {int(w) for name, w in cur.fetchall()
+                    if name.startswith(mine) and int(w) > 0
+                    and (mine != "data_guaardvark_" or not name.startswith("data_guaardvark_test_"))}
+    finally:
+        conn.close()
+
+
+def _stored_embed_dim(model: str) -> Optional[int]:
+    """``model``'s width without loading it, or None when it has to be probed.
+
+    The recorded width counts only for the model it was recorded for, and only
+    while a vector table of that width exists. A different active model (a
+    switch, whose route records the new width itself) or no table yet means a
+    probe, so the reset path decides as before."""
+    if _vector_backend() != "pgvector":
+        return None
+    try:
+        from backend.services.embedding_prompts import read_meta
+        rec = read_meta().get(EMBED_WIDTH_KEY)
+        if not isinstance(rec, dict):
+            return None
+        dim = int(rec.get("dim") or 0)
+        rec_model = rec.get("model")
+        if dim <= 0 or not rec_model:
+            return None
+        if rec_model != model:
+            from backend.utils.ollama_resource_manager import same_model
+            if same_model(rec_model, model) is not True:
+                return None
+        return dim if dim in _vector_table_widths() else None
+    except Exception as e:
+        logger.debug("Stored embedding width unavailable: %s", e)
+        return None
+
+
+def _probe_embed_dim_unloading(model: str) -> Optional[int]:
+    """Embed one string with ``keep_alive: 0``, so Ollama drops the model again
+    right after; its width, or None when that request failed."""
+    try:
+        import requests
+        from backend.utils.ollama_resource_manager import get_ollama_base_url
+        resp = requests.post(
+            f"{get_ollama_base_url()}/api/embed",
+            json={"model": model, "input": "dimension probe", "keep_alive": 0},
+            timeout=(10, 600),
+        )
+        resp.raise_for_status()
+        vectors = (resp.json() or {}).get("embeddings") or []
+        return len(vectors[0]) if vectors and vectors[0] else None
+    except Exception as e:
+        logger.info("Unloading width probe for %s failed (%s); probing through the client", model, e)
         return None
 
 
