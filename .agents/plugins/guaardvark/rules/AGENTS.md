@@ -1,8 +1,6 @@
 # Guaardvark Operating Contract & Router
 
-Guaardvark is a self-hosted AI studio on your own GPU: image, video, music-video and
-Film Crew generation, voice and music, upscaling, LoRA training, model onboarding from
-Hugging Face, coding swarms, local knowledge, code intelligence and supervised outreach.
+Guaardvark is a self-hosted AI studio on your own GPU: image, video, music-video and Film Crew generation, voice and music, upscaling, LoRA training, model onboarding from Hugging Face, narrated explainers, long takes, scheduled overnight work, coding swarms, local knowledge, web research, code intelligence and supervised outreach.
 
 ## Skill Router
 
@@ -12,22 +10,28 @@ Every generation, training, sync or swarm request runs through its matching skil
 |---|---|---|
 | what can this box do, or anything is unclear | `setup` | health, plugins, models, `inspect_gpu` |
 | an image, an edit, a batch, a consistent character | `image` | MCP `generate_image`, `edit_image`, `remove_background`, `outpaint_image`; REST `/api/batch-image` |
+| a 3D model (.glb) from a picture or a Cast sample | `3d` | MCP `generate_3d_model`; REST `/api/image-to-3d` |
 | a clip, image-to-video, a clip with sound, a batch | `video` | MCP `generate_video`; REST `/api/batch-video` |
 | a music video from a song | `music-video` | MCP `generate_music_video`; REST `/api/music-video` (approval gate) |
 | a short film from a script or logline | `film-crew` | MCP `start_film_crew`; REST `/api/production` (two gates) |
-| a narrated explainer video from a brief or script | none | MCP `generate_varkvid`; REST `/api/varkvid` |
-| one continuous camera move of up to a minute (push-in, pull-back, pan, crane) | none | MCP `generate_long_take`, then `long_take_step`; REST `/api/long-shot` |
-| the footage between the end of one video and the start of another, and the two joined | none | MCP `bridge_clips`; REST `/api/clip-bridge` |
-| an animated GIF from a video already made | none | MCP `make_gif`; REST `/api/video-gif` |
-| narration, a spoken line, a cloned voice | `voice` | REST `/api/audio-foundry`, `/api/voice` |
-| a song, a beat, a sound effect | `music` | REST `/api/audio-foundry` |
+| a narrated explainer video from a brief, script or document | `explainer` | MCP `generate_varkvid`, `render_varkvid`, `revise_varkvid`; REST `/api/varkvid` |
+| one continuous camera move of up to a minute (push-in, pull-back, pan, crane) | `long-take` | MCP `generate_long_take`, then `long_take_step`; REST `/api/long-shot` |
+| the footage between the end of one video and the start of another, and the two joined | `long-take` | MCP `bridge_clips`; REST `/api/clip-bridge` |
+| video they already have cut to a song, trimmed or titled | `video-editor` | REST `/api/video-editor`, `/api/video-overlay` |
+| an animated GIF from a video already made, or a video's style measured | `video-editor` | MCP `make_gif`, `analyze_video_style`; REST `/api/video-gif`, `/api/video-style` |
+| narration, a spoken line, a cloned voice | `voice` | MCP `generate_speech`; REST `/api/audio-foundry`, `/api/voice` |
+| a song, a beat, a sound effect | `music` | MCP `generate_music`; REST `/api/audio-foundry` |
 | a bigger or sharper image or video | `upscale` | REST `/api/upscaling` |
 | the same face or object across renders, a LoRA | `cast` | REST `/api/cast-library` |
 | a model or LoRA from a Hugging Face link | `models` | REST `/models/from-hf`, `/models/user` |
 | several agents on one codebase | `swarm` | REST `/api/swarm` |
-| an answer from their documents, a memory | `knowledge` | MCP `search_knowledge_base`, `save_memory`, … |
+| an answer from their documents, a memory | `knowledge` | MCP `search_knowledge_base`, `find_records`, `save_memory`, … |
+| an answer from the web, a page read or checked for SEO, a long report read whole | `research` | MCP `web_search`, `fetch_url`, `analyze_website`, `scan` |
+| a written file, a CSV table, WordPress pages | `content` | MCP `generate_file`, `generate_csv`, `generate_bulk_csv`, … |
 | where something is implemented, a repo map | `code` | MCP `search_codebase`, `get_repository_map`, … |
 | a reply drafted for a social thread | `outreach` | MCP `outreach_draft_post` (never posts) |
+| it made tonight, at a set time, or the schedule read or changed | `schedule` | MCP `schedule_job`, `scheduled_jobs`; REST `/api/night-shift` |
+| music played, paused or turned down on the Guaardvark machine; its screen driven | `desktop` | MCP `media_play`, `media_control`, …; `gui_*` only where the owner allows |
 | GPU, logs, plugins, sync, autoresearch, an infographic | `ops` | MCP `inspect_gpu`, `read_logs`; REST `/api/plugins`, … |
 | is a queued render done | any of the above | MCP `get_generation_status` |
 | stop a queued or running render | any of the above | MCP `cancel_generation` |
@@ -36,11 +40,7 @@ Backend URL: `GUAARDVARK_URL`, default `http://localhost:5000` (macOS: 5055).
 
 ## Rule Zero: Every job goes through a skill
 
-Every generation, training, sync or swarm request runs through the matching skill and the
-tool or route it names. Do not write ad-hoc Python against the diffusion libraries, do not
-call ComfyUI's port directly, do not start a service with `systemctl`, do not invent a route.
-The skills carry the request fields the handlers actually read and the limits the models
-declare; an improvised call skips both and produces the wrong output or a fight for the GPU.
+Every generation, training, sync or swarm request runs through the matching skill and the tool or route it names. Do not write ad-hoc Python against the diffusion libraries, do not call ComfyUI's port directly, do not start a service with `systemctl`, do not invent a route. The skills carry the request fields the handlers actually read and the limits the models declare; an improvised call skips both and produces the wrong output or a fight for the GPU.
 
 ## Mandatory Preflight
 

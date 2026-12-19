@@ -26,7 +26,7 @@
 [![GitHub stars](https://img.shields.io/github/stars/guaardvark/guaardvark?style=social)](https://github.com/guaardvark/guaardvark/stargazers)
 [![Sponsor](https://img.shields.io/badge/Sponsor-Guaardvark-ff69b4?logo=github-sponsors)](https://github.com/sponsors/guaardvark)
 [![GPU: NVIDIA | AMD ROCm](https://img.shields.io/badge/GPU-NVIDIA%20%7C%20AMD%20ROCm-76B900)](docs/HARDWARE.md)
-[![Agent Skills: 17](https://img.shields.io/badge/Agent%20Skills-17-blueviolet)](.agents/skills/README.md)
+[![Agent Skills: 23](https://img.shields.io/badge/Agent%20Skills-23-blueviolet)](.agents/skills/README.md)
 [![Reddit: r/Guaardvark](https://img.shields.io/badge/Reddit-r%2FGuaardvark-FF4500?logo=reddit&logoColor=white)](https://www.reddit.com/r/Guaardvark/)
 
 [Quick start](#quick-start) · [Connect your coding agent](#connect-your-coding-agent) · [Will it run on my machine?](#will-it-run-on-my-machine) · [Features](#features) · [Videos](#watch-it-work) · [FAQ](#faq) · [Full capability list](CAPABILITIES.md) · [guaardvark.com](https://guaardvark.com)
@@ -42,7 +42,7 @@ https://github.com/user-attachments/assets/e7bab24c-e92f-4f40-80df-e4ed65fa9add
 
 - **It runs on your machine.** Language models, retrieval, agents and every generator run on your own hardware, through Ollama, ComfyUI and Guaardvark's own GPU services. No cloud API keys, no per-token or per-minute fees, nothing reported home. Web access, posting and every other outbound path stay off until you switch them on or start them, and all of them are declared in one file, [`egress.json`](scripts/inbound_guard/egress.json).
 - **One 16 GB card runs the whole studio.** Every image model and every video model except the two larger MiniMax H3 builds run on a single 16 GB NVIDIA card, along with chat and RAG, screen agents, coding swarms, music and voice. One orchestrator hands the GPU to each job, so a render and a language model never fight over VRAM ([what runs on 16 GB](docs/HARDWARE.md#tier-c--the-16-gb-design-target)).
-- **Your coding agent can drive it.** A built-in MCP server, 17 [agent skills](.agents/skills/README.md) and plugins for Claude Code, Grok Build and Antigravity let Claude Code, Grok, Antigravity, Cursor, Codex, Gemini CLI and other agents run every flow: "make a music video from this song", "film this script", "train a LoRA of this character", "swarm this refactor".
+- **Your coding agent can drive it.** A built-in MCP server, 23 [agent skills](.agents/skills/README.md) and plugins for Claude Code, Grok Build and Antigravity let Claude Code, Grok, Antigravity, Cursor, Codex, Gemini CLI and other agents run every flow: "make a music video from this song", "film this script", "train a LoRA of this character", "swarm this refactor".
 - **You approve what matters.** Nothing posts and no voice is cloned without an explicit yes from you, and fixes Guaardvark writes for its own code wait for your review. The MCP server hides desktop, shell and browser tools unless you allowlist them.
 
 ## Quick start
@@ -59,7 +59,7 @@ Other ways in: [Windows 11 through WSL2](INSTALL.md#install-windows-11-through-w
 
 ## Connect your coding agent
 
-Guaardvark serves more than 50 tools over MCP and ships 17 [agent skills](.agents/skills/README.md), so the agent you already code with can ask your own GPU for a picture, a song, a music video or a swarm in plain words. Each line below points that agent at a running Guaardvark install:
+Guaardvark serves more than 50 tools over MCP and ships 23 [agent skills](.agents/skills/README.md), so the agent you already code with can ask your own GPU for a picture, a song, a music video or a swarm in plain words. Each line below points that agent at a running Guaardvark install:
 
 ```
 # Claude Code: type these inside Claude Code; it asks for the path of your Guaardvark checkout
@@ -198,8 +198,8 @@ Guaardvark speaks the Model Context Protocol both ways: it exposes its tools to 
 - **One-command setup.** `guaardvark mcp install` finds the agent clients on your machine (Claude Code, Codex, Cursor, Grok, Antigravity, opencode, Claude Desktop, Zed, Gemini CLI) and writes the `guaardvark` server entry into their configs, backing up existing files and leaving other entries alone. `guaardvark mcp doctor` diagnoses a broken setup with a server self-test, a real stdio handshake, and a scan for stale client configs.
 - **Claude Code plugin.** `/plugin marketplace add guaardvark/guaardvark`, then `/plugin install guaardvark@guaardvark`. It asks for the path of your Guaardvark checkout, starts the MCP server from there, and loads every skill as `/guaardvark:<skill>`.
 - **Grok Build plugin.** `grok plugin marketplace add guaardvark/guaardvark`, then `grok plugin install guaardvark --trust`. It installs the plugin repository at a pinned commit and loads every skill; the server finds your checkout once `guaardvark mcp install` has run there.
-- **Antigravity plugin.** `agy plugin install .agents/plugins/guaardvark` from the checkout; opening the repository in Antigravity also loads it. It carries all 17 skills, the MCP server and a short operating guide.
-- **Agent skills.** [`.agents/skills/`](.agents/skills/README.md) has one skill per flow (images, video, video editing, image to 3D, music video, Film Crew, voice, music, upscaling, Cast and LoRA training, Hugging Face model onboarding, swarm, knowledge, code, outreach, operations, setup) in the [Agent Skills](https://agentskills.io) format, so Claude Code, Cursor, Codex and OpenClaw know which tool to call for each job. `guaardvark mcp install --skills` links them into `~/.claude/skills` and gives Antigravity the plugin instead of a bare server entry.
+- **Antigravity plugin.** `agy plugin install .agents/plugins/guaardvark` from the checkout; opening the repository in Antigravity also loads it. It carries all 23 skills, the MCP server and a short operating guide.
+- **Agent skills.** [`.agents/skills/`](.agents/skills/README.md) has one skill per flow (images, video, long takes, narrated explainers, video editing, image to 3D, music video, Film Crew, voice, music, upscaling, Cast and LoRA training, Hugging Face model onboarding, scheduling, swarm, knowledge, web research, written content, desktop and media player, code, outreach, operations, setup) in the [Agent Skills](https://agentskills.io) format, so Claude Code, Cursor, Codex and OpenClaw know which tool to call for each job. `guaardvark mcp install --skills` links them into `~/.claude/skills` and gives Antigravity the plugin instead of a bare server entry.
 - **Default-deny policy** ([`backend/mcp/config.py`](backend/mcp/config.py)): desktop control, agent control, system and shell, browser automation, test execution and MCP meta-tools are hidden unless you allowlist them, and so are tools that need approval. More than 50 tools are exposed by default (RAG, files, generation, memory, code search, web), plus read-only `guaardvark://outputs/` resources.
 
 <details>
@@ -404,7 +404,7 @@ A newer category: the coding agent runs the studio. As of October 2026, from eac
 |---|---|---|---|---|---|---|
 | What it is | Agentic video production system: 12 pipelines and 100+ tools driven by your coding assistant | Desktop AI video workbench with 24 MCP tools | Local video, image, music and voice studio with a Director mode and a timeline editor | Comfy Org's official MCP servers: local (beta, 40 tools) and Comfy Cloud | One-click image and video apps, about $32–$97 one-time | The whole studio, driven by your agent, the CLI or the Studio UI |
 | Generation runs | Cloud APIs, or local models (Wan, Hunyuan, LTX, Stable Diffusion) with no API keys | Your local ComfyUI or cloud providers | Local (built on WanGP) | Your ComfyUI, or Comfy Cloud on subscription | Local; Promptus and SimpliGen also sell cloud credits | Local |
-| Agent driving it | Skills, instruction files and a CLI (Claude Code, Cursor, Codex, Copilot, Windsurf) | MCP (Claude Code, Codex, Cursor) | In-app local LLM planner | MCP: runs workflows, installs nodes, downloads models, manages ComfyUI | — | MCP (more than 50 tools), 17 skills, a CLI, and the built-in agent brain |
+| Agent driving it | Skills, instruction files and a CLI (Claude Code, Cursor, Codex, Copilot, Windsurf) | MCP (Claude Code, Codex, Cursor) | In-app local LLM planner | MCP: runs workflows, installs nodes, downloads models, manages ComfyUI | — | MCP (more than 50 tools), 23 skills, a CLI, and the built-in agent brain |
 | Music, voice, voice clone | Music through cloud services; speech local (Piper) or cloud | Speech dubbing through OpenAI-compatible or cloud endpoints | Music (ACE-Step, MiniMax-Music3, YuE2), speech, voice cloning | Through ComfyUI nodes (ACE-Step music; speech through partner or community nodes) | Promptus lists music for its upcoming local app | ACE-Step songs, Stable Audio Open effects, three TTS engines, consent-gated voice cloning |
 | Film crew, director, storyboard | Pipelines, a storyboard approval gate, a live board, director skills | Storyboard, a 3D director for posing characters and cameras, a timeline | Director mode, multi-track editor | Workflow templates | — | Five-role Film Crew, beat-synced music-video director, video editor |
 | Coding swarm, screen agents, outreach, RAG | — | — | — | — | — | Built in |

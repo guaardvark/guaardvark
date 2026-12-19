@@ -1,11 +1,7 @@
 ---
 name: code
 description: >-
-  Code intelligence over repositories Guaardvark has indexed: semantic code search,
-  exact-text search, file listing, PageRank repository map, import dependency graph,
-  reading one class or function, analysis and generated rewrites, plus the System Mapper
-  and self-improvement status. Use when the user asks where something is implemented, how
-  modules depend on each other, or wants an architecture map of an indexed repo.
+  Code intelligence over repositories Guaardvark has indexed: semantic code search, exact-text search, file listing, PageRank repository map, import dependency graph, reading one class or function, analysis and generated rewrites, plus the System Mapper and self-improvement status. Use when the user asks where something is implemented, how modules depend on each other, or wants an architecture map of an indexed repo.
 ---
 
 # Code intelligence with Guaardvark (MCP tools)
@@ -23,6 +19,7 @@ description: >-
 | `analyze_code` | structure, patterns, improvement notes for a file |
 | `codegen` | a complete modified version of a file from instructions (writes a new file) |
 | `verify_change` | confirm text now exists in a file after an edit |
+| `check_inbound_change` | read a change against the checkout's inbound guard rules before it lands: `range` (`main...feature`, `HEAD~3..HEAD`) for commits already in git, or `filepath` + `new_text` (and `old_text`) for one edit. Answers ALLOW, HOLD or BLOCK with the findings. Reads only; nothing is recorded |
 | `map_codebase` | run the System Mapper: the most severe findings, then the numbers |
 | `system_map_query` | ask the System Mapper about Guaardvark's code: `where <feature>`, `module <path>`, `symbol <name>` (callers, callees), `route <path>`, `tool <name>`, `subsystem <name>`, `impact <path>` (dependents, tests to run), `findings <scope>` |
 | `self_improvement_status` | can the self-improvement engine run (lock, flag, already running) |
@@ -37,7 +34,5 @@ description: >-
 
 ## Rules
 
-- These tools read Guaardvark's index, which can lag the working tree; when it matters, read the
-  file from disk too.
-- `map_codebase`, `system_map_query` and `self_improvement_status` are read-only here. Dispatching a fix to the
-  self-improvement engine is done in the Studio, on purpose.
+- These tools read Guaardvark's index, which can lag the working tree; when it matters, read the file from disk too.
+- `map_codebase`, `system_map_query` and `self_improvement_status` are read-only here. Dispatching a fix to the self-improvement engine is done in the Studio, on purpose.

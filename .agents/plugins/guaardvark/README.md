@@ -1,28 +1,32 @@
 # Guaardvark Plugin for Antigravity
 
-Drive a self-hosted Guaardvark AI studio from Antigravity: local image, video, music-video and
-Film Crew generation, voice and music, upscaling, LoRA training, Hugging Face model onboarding,
-agent swarms, local knowledge, code intelligence and supervised outreach, on your own GPU.
+Drive a self-hosted Guaardvark AI studio from Antigravity: local image, video, music-video and Film Crew generation, voice and music, upscaling, LoRA training, Hugging Face model onboarding, agent swarms, local knowledge, code intelligence and supervised outreach, on your own GPU.
 
 ## What is Included
 
-- **17 Agent Skills**:
+- **23 Agent Skills**:
   - `guaardvark-setup`: Health, plugins, models, GPU inspection.
   - `guaardvark-image`: Text-to-image, instruction edits, background cut-out, inpaint/outpaint, consistent characters.
   - `guaardvark-3d`: One picture or Cast sample to a textured 3D model (.glb), TRELLIS.2 on your GPU.
   - `guaardvark-video`: Text-to-video, image-to-video, camera motions, video batches.
+  - `guaardvark-long-take`: One unbroken camera move of 5 to 60 seconds, and new footage that joins two clips.
+  - `guaardvark-explainer`: Narrated motion-graphics explainers (VarkVid) from a brief, script or document, on the CPU.
   - `guaardvark-music-video`: Beat-synced music videos with Director storyboard and keyframes.
   - `guaardvark-film-crew`: Screenplay to finished short video with screenwriter, cast, cinematographer, keyframes, editor.
   - `guaardvark-voice`: Voiceover, TTS (Chatterbox, Kokoro, Piper), consent-gated voice cloning.
   - `guaardvark-music`: Song generation with vocals/instrumentals (ACE-Step) and sound effects (Stable Audio).
   - `guaardvark-upscale`: Real-ESRGAN, HAT-L, SwinIR 2x/4x/8x upscaling for image and video.
-  - `guaardvark-video-editor`: Cut clips to a song's beat, trim dead air, titles and soundtrack on a clip, Shotcut projects.
+  - `guaardvark-video-editor`: Cut clips to a song's beat, trim dead air, titles and soundtrack on a clip, Shotcut projects, GIFs, style analysis.
   - `guaardvark-cast`: Consistent characters, props, Cast Library, local LoRA training.
   - `guaardvark-models`: Onboard Hugging Face checkpoints, LoRAs, and registry models.
   - `guaardvark-swarm`: Parallel coding swarms in isolated git worktrees with deterministic merging.
+  - `guaardvark-schedule`: Queue work for the night shift or a set time; read and change the schedule.
   - `guaardvark-knowledge`: Local RAG over indexed documents, semantic search, memory across chats.
+  - `guaardvark-research`: Web search, page reading, an SEO look at a page, long sources read part by part.
+  - `guaardvark-content`: Written files, CSV tables, WordPress pages and bulk import files from the local LLM.
   - `guaardvark-code`: Semantic code search, repository map, import dependency graph.
   - `guaardvark-outreach`: Supervised social draft queue with human review.
+  - `guaardvark-desktop`: The media player; screen and app control where you allow it.
   - `guaardvark-ops`: VRAM inspection, task logs, Celery workers, service lifecycle.
 - **MCP Server (`guaardvark`)**: the tools of your local Guaardvark, under its default-deny policy (desktop, shell and browser tools stay hidden unless you allowlist them).
 - **Rules (`rules/AGENTS.md`)**: Operating contract, mandatory preflight, GPU tier limits, and decision protocols.
@@ -41,8 +45,7 @@ From the Guaardvark checkout:
 agy plugin install .agents/plugins/guaardvark
 ```
 
-Or run `python -m backend.mcp install --skills` from the checkout, which also saves the checkout's
-location for the plugin's server.
+Or run `python -m backend.mcp install --skills` from the checkout, which also saves the checkout's location for the plugin's server.
 
 ## Managing the Plugin
 
