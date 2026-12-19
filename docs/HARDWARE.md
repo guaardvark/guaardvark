@@ -218,7 +218,7 @@ Quadlet units in `docker/quadlet/`:
 Not covered by these runs: training, music and voice generation, Film Crew,
 the agent screen on AMD, and any card other than the 7900 XTX.
 
-**What a container needs.** `AddDevice=/dev/kfd` and `AddDevice=/dev/dri`. On the
+**What a container needs.** `AddDevice=/dev/kfd` and `AddDevice=/dev/dri` (under Docker Compose, `docker-compose.rocm.yml` passes both; not yet run on AMD hardware). On the
 checked host both devices are world-readable, and the backend found both GPUs
 without `GroupAdd=keep-groups` and without `SecurityLabelDisable=true`. Hosts
 where the device nodes belong to the `video`/`render` groups, or where SELinux is

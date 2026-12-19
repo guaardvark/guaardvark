@@ -142,6 +142,12 @@ Docker runs five containers: the backend (the API, Celery and its scheduler), th
 
 **AMD Radeon (Linux).** Each release also publishes `guaardvark/guaardvark:latest-rocm` (and `<version>-rocm`, such as `3.6.0-rocm`): PyTorch 2.14.1 on ROCm 7.2, with `rocm-smi` for the card's VRAM and metrics. It runs with rootless Podman and the systemd units in [docker/quadlet/](docker/quadlet/README.md), which pass the card through (`/dev/kfd`, `/dev/dri`). What has run on an RX 7900 XTX is in [docs/HARDWARE.md](docs/HARDWARE.md#amd-rocm).
 
+With Docker Compose, `docker-compose.rocm.yml` swaps in that image and Ollama's ROCm build and passes the card through. `./start-docker.sh` does not take it yet, so run Compose yourself; the API key and passwords it would write go in the `.env` next to `docker-compose.yml` by hand (see **API key** and **Passwords** below), and so does `GUAARDVARK_RENDER_GID`, the number `getent group render | cut -d: -f3` prints:
+
+```
+docker compose -f docker-compose.yml -f docker-compose.rocm.yml up -d
+```
+
 **On Windows 11 (Docker Desktop).** The same containers run on Docker Desktop with its WSL 2 backend, and they reach an NVIDIA card with no Container Toolkit step:
 
 1. Install a current NVIDIA driver and [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) on Windows, with Ubuntu from `wsl --install`.
