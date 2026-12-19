@@ -5,7 +5,6 @@ import {
   Button,
   Tabs,
   Tab,
-  Container
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import MovieFilterIcon from '@mui/icons-material/MovieFilter';
@@ -30,6 +29,7 @@ import { useUiTranslation } from '../i18n';
 import { CardWorkspace } from '../components/board';
 import GpuGateBanner from '../components/common/GpuGateBanner';
 import PageLayout from '../components/layout/PageLayout';
+import { PagePrimaryAction } from '../components/layout/PageStatus';
 
 // Tabs short enough for the page header's one line.
 const HEADER_TABS_SX = { minHeight: 32, '& .MuiTab-root': { minHeight: 32, py: 0, textTransform: 'none' } };
@@ -236,23 +236,25 @@ const FilmCrewPage = () => {
   return (
     <PageLayout
       title={t('filmCrew.page.title')}
-      actions={
-        <>
-          <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={HEADER_TABS_SX}>
-            <Tab label={t('filmCrew.page.productionsTab')} icon={<MovieFilterIcon fontSize="small" />} iconPosition="start" />
-            <Tab label={t('filmCrew.page.castLibraryTab')} icon={<GroupIcon fontSize="small" />} iconPosition="start" />
-          </Tabs>
+    >
+      {/* Tabs and the page's main button share the header's primary slot, left of Layout. */}
+      <PagePrimaryAction>
+        <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={HEADER_TABS_SX}>
+          <Tab label={t('filmCrew.page.productionsTab')} icon={<MovieFilterIcon fontSize="small" />} iconPosition="start" />
+          <Tab label={t('filmCrew.page.castLibraryTab')} icon={<GroupIcon fontSize="small" />} iconPosition="start" />
+        </Tabs>
+        {tab === 0 && (
           <Button
             variant="contained"
             startIcon={<AddIcon />}
             onClick={() => setCreateDialogOpen(true)}
             size="small"
+            sx={{ ml: 1 }}
           >
             {t('filmCrew.page.newProduction')}
           </Button>
-        </>
-      }
-    >
+        )}
+      </PagePrimaryAction>
       <GpuGateBanner needsGpu="filmCrew" />
 
         {tab === 0 ? (
@@ -309,9 +311,7 @@ const FilmCrewPage = () => {
             />
           </>
         ) : (
-          <Container maxWidth="lg" sx={{ py: 3 }}>
-            <CastLibraryView />
-          </Container>
+          <CastLibraryView asCards />
         )}
 
       <CreateProductionDialog 
