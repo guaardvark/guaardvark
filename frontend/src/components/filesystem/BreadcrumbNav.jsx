@@ -2,8 +2,9 @@
 // Ubuntu-style breadcrumb navigation for file system
 
 import React from "react";
-import { Box, Breadcrumbs, Link, Typography } from "@mui/material";
+import { Box, Breadcrumbs, IconButton, Link, Tooltip, Typography } from "@mui/material";
 import {
+  ArrowBack as ArrowBackIcon,
   NavigateNext as NavigateNextIcon,
 } from "@mui/icons-material";
 import { useUiTranslation } from "../../i18n";
@@ -20,6 +21,15 @@ const BreadcrumbNav = ({ currentPath, onNavigate, rootPath = "/" }) => {
   const rootParts = root === "/" ? [] : root.split("/").filter(Boolean);
   const currentParts = current === "/" ? [] : current.split("/").filter(Boolean);
   const pathParts = currentParts.slice(rootParts.length);
+
+  // The window's own folder names the first crumb; "Home" only stands for "/".
+  const rootLabel = rootParts.length ? rootParts[rootParts.length - 1] : t("files.breadcrumb.home");
+  const atRoot = pathParts.length === 0;
+
+  const handleBack = () => {
+    if (atRoot) return;
+    handleClick(pathParts.length - 2);
+  };
 
   const handleClick = (index) => {
     if (index === -1) {
@@ -43,11 +53,24 @@ const BreadcrumbNav = ({ currentPath, onNavigate, rootPath = "/" }) => {
         minHeight: 48,
       }}
     >
+      <Tooltip title={t("files.breadcrumb.back")}>
+        <span>
+          <IconButton
+            size="small"
+            onClick={handleBack}
+            disabled={atRoot}
+            aria-label={t("files.breadcrumb.back")}
+            sx={{ mr: 1 }}
+          >
+            <ArrowBackIcon fontSize="small" />
+          </IconButton>
+        </span>
+      </Tooltip>
       <Breadcrumbs
         separator={<NavigateNextIcon fontSize="small" sx={{ color: "text.secondary" }} />}
         sx={{ flexGrow: 1 }}
       >
-        {/* Home / Root */}
+        {/* The window's root folder */}
         <Link
           component="button"
           variant="body2"
@@ -64,7 +87,7 @@ const BreadcrumbNav = ({ currentPath, onNavigate, rootPath = "/" }) => {
           }}
         >
           <Typography variant="body2" component="span">
-            {t("files.breadcrumb.home")}
+            {rootLabel}
           </Typography>
         </Link>
 

@@ -59,6 +59,7 @@ const LARGE_GRID_COMPONENTS = { Item: LargeGridItemWrapper, List: GridListWrappe
 const FolderContents = ({
   folder,
   currentPath, // Current navigation path within folder window
+  revealPath, // Subfolder to scroll into view once the listing loads (set when going back up)
   onNavigateToPath, // Callback to navigate to subfolder
   viewMode = 'list',
   selectedItems = new Set(),
@@ -97,6 +98,9 @@ const FolderContents = ({
   const { schedule: scheduleFileClick, cancel: cancelFileClick } = useDeferredClick();
   const [isFocused, setIsFocused] = useState(false);
   const rafRef = useRef(null);
+  const virtuosoRef = useRef(null);
+  const pendingRevealRef = useRef(null);
+  const loadedPathRef = useRef(null);
 
   // Sorting state - load from localStorage
   const [orderBy, setOrderBy] = useState(() => {
@@ -192,6 +196,7 @@ const FolderContents = ({
       const data = response.data.data;
 
       const newFiles = (data.documents || []).map(f => ({ ...f, filename: f.filename || f.name, itemType: 'file' }));
+      loadedPathRef.current = pathToFetch;
       setItems({
         folders: (data.folders || []).map(f => ({ ...f, itemType: 'folder' })),
         files: newFiles,
@@ -642,6 +647,30 @@ const FolderContents = ({
     }
   }, [loadingMore, hasMore, fetchContents]);
 
+  useEffect(() => {
+    pendingRevealRef.current = revealPath ? { path: revealPath, extraPages: 0 } : null;
+  }, [revealPath]);
+
+  // Scroll the folder we came back from to the middle; if it sits past the
+  // first page, load up to three more pages looking for it, then give up.
+  useEffect(() => {
+    const pending = pendingRevealRef.current;
+    if (!pending || loading || loadingMore) return;
+    if (loadedPathRef.current !== (currentPath || folder.path)) return;
+    const index = [...items.folders, ...items.files].findIndex((item) => item.path === pending.path);
+    if (index >= 0) {
+      pendingRevealRef.current = null;
+      requestAnimationFrame(() => {
+        virtuosoRef.current?.scrollToIndex({ index, align: 'center' });
+      });
+    } else if (hasMore && pending.extraPages < 3) {
+      pending.extraPages += 1;
+      loadMore();
+    } else {
+      pendingRevealRef.current = null;
+    }
+  }, [loading, loadingMore, items, hasMore, currentPath, folder.path, loadMore]);
+
   if (loading) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', p: 3 }}>
@@ -732,6 +761,7 @@ const FolderContents = ({
         )}
 
         <TableVirtuoso
+          ref={virtuosoRef}
           style={{ height: '100%', width: '100%', cursor: 'default' }}
           data={allSortedItems}
           overscan={50}
@@ -904,6 +934,7 @@ const FolderContents = ({
       )}
 
       <VirtuosoGrid
+        ref={virtuosoRef}
         style={{ height: '100%', width: '100%' }}
         totalCount={allGridItems.length}
         overscan={50}

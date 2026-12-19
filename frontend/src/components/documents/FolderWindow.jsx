@@ -12,6 +12,14 @@ import BreadcrumbNav from '../filesystem/BreadcrumbNav';
 import { persistListingView, readStoredListingView } from './folderViewPolicy';
 import { useUiTranslation } from '../../i18n';
 
+// When going up from `from` to its ancestor `to`, the child of `to` we came out of.
+const childToward = (to, from) => {
+  const base = to.replace(/\/+$/, '');
+  if (!from.startsWith(`${base}/`)) return null;
+  const next = from.slice(base.length + 1).split('/')[0];
+  return next ? `${base}/${next}` : null;
+};
+
 const FolderWindow = React.forwardRef(({
   _id,
   folder,
@@ -40,6 +48,8 @@ const FolderWindow = React.forwardRef(({
   const { t } = useUiTranslation();
   // Track current path within this folder window for subfolder navigation
   const [currentPath, setCurrentPath] = useState(folder.path);
+  // The subfolder we just came back out of; the list scrolls it into view.
+  const [revealPath, setRevealPath] = useState(null);
   // Whether this folder's contents contain visual media (images/videos)
   const [hasMedia, setHasMedia] = useState(false);
   // Per-window view mode — seeded from the last listing preference. Gallery is
@@ -54,6 +64,7 @@ const FolderWindow = React.forwardRef(({
   // Reset path and leave gallery when the opened folder identity changes
   useEffect(() => {
     setCurrentPath(folder.path);
+    setRevealPath(null);
     fallBackFromGallery();
   }, [folder.id, folder.path, fallBackFromGallery]);
 
@@ -79,6 +90,7 @@ const FolderWindow = React.forwardRef(({
   // Handle navigation within folder window (for subfolder double-clicks and breadcrumb clicks)
   const handleNavigateToPath = (newPath) => {
     if (newPath === currentPath) return;
+    setRevealPath(childToward(newPath, currentPath));
     setCurrentPath(newPath);
     fallBackFromGallery();
   };
@@ -153,6 +165,7 @@ const FolderWindow = React.forwardRef(({
         <FolderContents
           folder={folder}
           currentPath={currentPath}
+          revealPath={revealPath}
           onNavigateToPath={handleNavigateToPath}
           viewMode={viewMode}
           selectedItems={selectedItems}
