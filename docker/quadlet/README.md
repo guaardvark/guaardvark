@@ -23,7 +23,7 @@ Or build them yourself, from the repo root:
 
 ```
 podman build -f docker/Dockerfile.frontend -t guaardvark-frontend .
-podman build -f docker/Dockerfile.backend --build-arg TORCH_CHANNEL=rocm6.3 -t guaardvark-backend .
+podman build -f docker/Dockerfile.backend --build-arg TORCH_CHANNEL=rocm7.2 -t guaardvark-backend .
 ```
 
 `TORCH_CHANNEL` picks the PyTorch wheels: `rocm7.2` (what the published image
@@ -112,7 +112,7 @@ rootless images over:
 
 ```
 sudo podman build -f docker/Dockerfile.frontend -t localhost/guaardvark-frontend .
-sudo podman build -f docker/Dockerfile.backend --build-arg TORCH_CHANNEL=rocm6.3 -t localhost/guaardvark-backend .
+sudo podman build -f docker/Dockerfile.backend --build-arg TORCH_CHANNEL=rocm7.2 -t localhost/guaardvark-backend .
 ```
 
 or
@@ -206,7 +206,7 @@ xdotool, scrot, lsof and a browser. They are not part of the default image. Buil
 with the `SCREEN_AGENT` argument to include them (several hundred MB more):
 
 ```
-podman build -f docker/Dockerfile.backend --build-arg TORCH_CHANNEL=rocm6.3 --build-arg SCREEN_AGENT=1 -t guaardvark-backend
+podman build -f docker/Dockerfile.backend --build-arg TORCH_CHANNEL=rocm7.2 --build-arg SCREEN_AGENT=1 -t guaardvark-backend
 ```
 
 Tested with `gemma4:e2b` as the vision model: the agent opened Firefox in the
@@ -214,7 +214,7 @@ container. A 27B model was too slow for the agent's 45 s step timeout.
 
 ## AMD (ROCm) builds
 
-With `--build-arg TORCH_CHANNEL=rocm6.3` (any `rocm*` channel) the image also installs
+With `--build-arg TORCH_CHANNEL=rocm7.2` (any `rocm*` channel) the image also installs
 `rocm-smi`. The backend reads the card's VRAM through it for the load gate, the hardware
 profile, the GPU coordinator and the video preflight; without it the container sees no
 AMD card. NVIDIA and CPU builds do not change.
