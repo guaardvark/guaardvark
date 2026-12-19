@@ -222,6 +222,22 @@ if torch.cuda.is_available():
 EOF
 }
 
+# faster-whisper's engine, CTranslate2, is built against CUDA 12 and opens
+# libcublas.so.12 at run time. A CUDA 13 torch brings only libcublas.so.13, so
+# without this wheel speech-to-text runs on the CPU. Its files sit in
+# nvidia/cublas/lib, apart from the CUDA 13 set in nvidia/cu13/lib, and
+# backend/utils/faster_whisper_utils.py loads them from there. Backend venv
+# only: the plugin venvs that share this script do not run speech-to-text.
+_pt_speech_cublas() {  # usage: _pt_speech_cublas <channel>
+    case "$1" in cu13*) ;; *) return 0 ;; esac
+    [ "$TARGET_VENV" = "$PROJECT_ROOT/backend/venv" ] || return 0
+    pip show nvidia-cublas-cu12 >/dev/null 2>&1 && return 0
+    vader_info "Adding CUDA 12 cuBLAS so speech-to-text runs on the GPU..."
+    pip install "nvidia-cublas-cu12>=12.9,<13" 2>&1 | tail -1 || true
+    pip show nvidia-cublas-cu12 >/dev/null 2>&1 \
+        || vader_warn "CUDA 12 cuBLAS did not install; speech-to-text stays on the CPU"
+}
+
 _pt_skip_if_current() {  # usage: _pt_skip_if_current <tag-substring|""> <cuda|none> [pins]; exits 0 on hit
     local ver
     ver="$(_pt_already_correct "$1" "$2" "${3:-}")" || return 0
@@ -230,6 +246,7 @@ _pt_skip_if_current() {  # usage: _pt_skip_if_current <tag-substring|""> <cuda|n
     # Keep the shared-venv contract on the fast path too: these are the known
     # diffusers-import breakers and the deprecated pynvml dist. Offline, cheap.
     pip uninstall -y flash-attn flash_attn xformers pynvml 2>/dev/null | tail -1 || true
+    _pt_speech_cublas "$1"
     _pt_report_installed
     vader_header "PyTorch Installation Complete"
     exit 0
@@ -579,6 +596,7 @@ if command -v nvidia-smi &> /dev/null; then
             # nvidia-smi" because NOTHING in the boot path reinstalled it
             # (only heal_backend_venv.sh did). See requirements.txt:35-44.
             pip install nvidia-ml-py 2>/dev/null | tail -1 || true
+            _pt_speech_cublas "$CUDA_VERSION"
         else
             vader_detail "PyTorch Index: https://download.pytorch.org/whl/cpu"
             vader_detail "Mode:          CPU-only (GPU not supported)"

@@ -190,6 +190,8 @@ plyer>=2.1.0           # Native notifications
 # isort==6.0.1
 # mypy==1.16.1
 # ruff==0.11.13
+# On CUDA 13 installs, scripts/install_pytorch.sh adds nvidia-cublas-cu12 so
+# faster-whisper (CTranslate2, built for CUDA 12) can use the GPU.
 faster-whisper>=1.2.1
 
 # Code Intelligence Dependencies

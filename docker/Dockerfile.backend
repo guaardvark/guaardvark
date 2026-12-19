@@ -38,6 +38,8 @@ WORKDIR /app
 # published -rocm image carries, on the same torch as cu132. The pins match
 # scripts/install_pytorch.sh: 2.14.1 is the newest torch Unsloth accepts, and
 # TorchCodec (with the ffmpeg libraries above) gives torchaudio its file I/O.
+# A CUDA 13 build also gets CUDA 12 cuBLAS, which speech-to-text (CTranslate2)
+# needs to run on the GPU; see _pt_speech_cublas in scripts/install_pytorch.sh.
 # Empty installs the PyPI build, which has no kernels below sm_75.
 ARG TORCH_CHANNEL=
 RUN codec="" && case "$TORCH_CHANNEL" in \
@@ -52,6 +54,7 @@ RUN codec="" && case "$TORCH_CHANNEL" in \
     && idx="" && if [ -n "$TORCH_CHANNEL" ]; then idx="--index-url https://download.pytorch.org/whl/$TORCH_CHANNEL"; fi \
     && pip install --no-cache-dir $idx $pins \
     && if [ -n "$codec" ]; then pip install --no-cache-dir --no-deps --index-url https://download.pytorch.org/whl/cpu $codec; fi \
+    && case "$TORCH_CHANNEL" in cu13*) pip install --no-cache-dir "nvidia-cublas-cu12>=12.9,<13" ;; esac \
     && pip freeze | grep -E '^(torch|torchvision|torchaudio|torchcodec)==' > /tmp/torch-pins.txt
 
 # The channel this image was built with, for every venv built inside the container.

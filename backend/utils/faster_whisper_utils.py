@@ -36,9 +36,42 @@ SPEECH_MODEL_MISSING_MESSAGE = "Install the speech model to use voice"
 _whisper_model = None
 _current_model_size = None
 # Set when CTranslate2 could not run on the card here (its CUDA libraries, such
-# as libcublas.so.12, are missing beside an older CUDA build of torch); every
-# later load in this process then uses the CPU.
+# as libcublas.so.12, are missing); every later load in this process then uses
+# the CPU.
 _cuda_unusable: Optional[str] = None
+_cuda12_blas_tried = False
+
+
+def _preload_cuda12_blas() -> None:
+    """Load the nvidia-cublas-cu12 wheel's libraries before CTranslate2 asks for them.
+
+    CTranslate2 is built against CUDA 12 and opens libcublas.so.12 by name at
+    run time. A CUDA 13 torch brings only libcublas.so.13, so on those installs
+    scripts/install_pytorch.sh adds the CUDA 12 wheel; its folder is not on the
+    loader's search path, so the libraries are loaded here by full path and
+    CTranslate2's own dlopen then finds them already in memory. Once per process;
+    without the wheel nothing changes and the CPU fallback below still applies.
+    """
+    global _cuda12_blas_tried
+    if _cuda12_blas_tried:
+        return
+    _cuda12_blas_tried = True
+    import ctypes
+    import importlib.util
+    try:
+        spec = importlib.util.find_spec("nvidia")
+    except (ImportError, ValueError):
+        return
+    for base in (spec.submodule_search_locations or []) if spec else []:
+        lib_dir = os.path.join(base, "cublas", "lib")
+        if not os.path.exists(os.path.join(lib_dir, "libcublas.so.12")):
+            continue
+        try:
+            for name in ("libcublasLt.so.12", "libcublas.so.12"):
+                ctypes.CDLL(os.path.join(lib_dir, name), mode=ctypes.RTLD_GLOBAL)
+        except OSError as e:
+            logger.warning("faster-whisper: could not load CUDA 12 cuBLAS from %s (%s)", lib_dir, e)
+        return
 
 
 class SpeechModelMissing(RuntimeError):
@@ -171,6 +204,8 @@ def get_faster_whisper_model(
 
     if device is None:
         device = pick_device()
+    if device == "cuda":
+        _preload_cuda12_blas()
     logger.info(f"Loading faster-whisper model '{model_size}' (device={device}, compute_type={compute_type})")
     start = time.time()
 
