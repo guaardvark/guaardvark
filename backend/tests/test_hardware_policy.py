@@ -44,7 +44,7 @@ def test_torch_channel_pre_pascal_is_cpu():
 
 
 def test_torch_channel_amd_is_rocm():
-    assert hp.torch_channel({"vendor": "amd"}) == "rocm6.3"
+    assert hp.torch_channel({"vendor": "amd"}) == "rocm7.2"
 
 
 def test_torch_channel_amd_honors_rocm_override():

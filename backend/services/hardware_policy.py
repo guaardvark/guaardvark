@@ -12,9 +12,9 @@ import os
 from typing import Any
 
 # Matches scripts/install_pytorch.sh: GUAARDVARK_ROCM_WHL when it names a rocm*
-# channel (the -rocm image sets it to its own, rocm7.2), else rocm6.3.
+# channel, else rocm7.2, the channel the -rocm image is built with.
 _ROCM_WHL_ENV = os.environ.get("GUAARDVARK_ROCM_WHL", "").strip()
-DEFAULT_ROCM_WHL = _ROCM_WHL_ENV if _ROCM_WHL_ENV.startswith("rocm") else "rocm6.3"
+DEFAULT_ROCM_WHL = _ROCM_WHL_ENV if _ROCM_WHL_ENV.startswith("rocm") else "rocm7.2"
 
 
 # NVIDIA driver floors for the CUDA wheel channels. CUDA 13 (cu132) needs 580 and

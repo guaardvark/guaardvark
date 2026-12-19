@@ -302,16 +302,17 @@ fi
 #   3. NVIDIA (nvidia-smi)    -> existing CUDA-arch logic (unchanged)
 #   4. anything else / failed -> existing whl/cpu fallback (unchanged)
 #
-# The ROCm wheel index version is overridable so a host on a newer/older ROCm
-# runtime can pin it without editing this script:
-#     GUAARDVARK_ROCM_WHL=rocm6.2 bash scripts/install_pytorch.sh
-# The -rocm image sets it to the channel the image was built with (rocm7.2), so
-# every plugin venv built inside the container gets the backend's torch (#460).
+# The ROCm wheel channel defaults to rocm7.2, the torch the -rocm image carries
+# (docker/Dockerfile.backend), so bare metal and the image run the same build.
+# A host that needs another channel picks it without editing this script:
+#     GUAARDVARK_ROCM_WHL=rocm6.3 bash scripts/install_pytorch.sh
+# The -rocm image sets it to the channel the image was built with, so every
+# plugin venv built inside the container gets the backend's torch (#460).
 # The CUDA images set it to their cu* channel; only a rocm* value counts here.
-ROCM_WHL="${GUAARDVARK_ROCM_WHL:-rocm6.3}"
+ROCM_WHL="${GUAARDVARK_ROCM_WHL:-rocm7.2}"
 case "$ROCM_WHL" in
     rocm*) ;;
-    *) ROCM_WHL="rocm6.3" ;;
+    *) ROCM_WHL="rocm7.2" ;;
 esac
 HARDWARE_JSON="${GUAARDVARK_HARDWARE_JSON:-$HOME/.guaardvark/hardware.json}"
 
