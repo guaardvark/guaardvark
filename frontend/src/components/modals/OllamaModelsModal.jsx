@@ -4,6 +4,7 @@
 // any other Ollama name or ollama.com / huggingface.co link. Installs go
 // through the local Ollama's pull; the shared download store follows them, so
 // the dialog can close mid-download and the bottom bar shows the progress.
+// Check for updates asks Ollama's library for newer builds, only when pressed.
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
   Dialog,
@@ -92,6 +93,9 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
   const [customName, setCustomName] = useState(null);
   const [customError, setCustomError] = useState(null);
   const [checking, setChecking] = useState(false);
+  // Check for updates: running, and the line that says how it went.
+  const [updateBusy, setUpdateBusy] = useState(false);
+  const [updateResult, setUpdateResult] = useState(null);
 
   // The parent's showMessage/onModelsChanged are fresh closures each render;
   // refs keep the fetch callbacks stable.
@@ -131,6 +135,7 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
       setCustomText("");
       setCustomName(null);
       setCustomError(null);
+      setUpdateResult(null);
     }
   }, [open, fetchModels, refreshDownload]);
 
@@ -175,6 +180,36 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
       );
     }
     return false;
+  };
+
+  // Only on this button: the registry is never asked on its own.
+  const checkForUpdates = async () => {
+    setUpdateBusy(true);
+    setUpdateResult(null);
+    try {
+      const res = await axios.post("/api/ollama-models/check-updates");
+      const checked = res.data?.data?.models || [];
+      const failed = res.data?.data?.errors || [];
+      const found = checked.filter((m) => m.update_available).length;
+      let text;
+      if (!checked.length && failed.length) {
+        text = t("models.ollamaModels.checkFailed", { reason: failed[0].error });
+      } else {
+        text = found ? t("models.ollamaModels.updatesFound", { count: found }) : t("models.ollamaModels.upToDate");
+        if (failed.length) text = `${text}. ${t("models.ollamaModels.someNotChecked", { count: failed.length })}`;
+      }
+      setUpdateResult({ text, error: !checked.length && failed.length > 0 });
+      fetchModels();
+    } catch (err) {
+      if (!offerNetworkAccess(err, checkForUpdates)) {
+        setUpdateResult({
+          text: t("models.ollamaModels.checkFailed", { reason: errorText(err, t("models.ollamaModels.checkNoAnswer")) }),
+          error: true,
+        });
+      }
+    } finally {
+      setUpdateBusy(false);
+    }
   };
 
   const requestInstall = (row, update = false) => {
@@ -529,6 +564,23 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
         )}
       </DialogContent>
       <DialogActions>
+        {updateResult && (
+          <Typography
+            variant="caption"
+            role="status"
+            sx={{ mr: "auto", pl: 1, color: updateResult.error ? "error.main" : "text.secondary" }}
+          >
+            {updateResult.text}
+          </Typography>
+        )}
+        <ActionButton
+          onClick={checkForUpdates}
+          loading={updateBusy}
+          disabled={loading}
+          tooltip={t("models.ollamaModels.checkUpdatesTooltip")}
+        >
+          {t("models.ollamaModels.checkUpdates")}
+        </ActionButton>
         <Tooltip title={t("models.ollamaModels.refreshTooltip")}>
           <span>
             <ActionButton onClick={fetchModels} disabled={loading}>

@@ -2,7 +2,9 @@
 
 The catalog is tracked data (``ollama_catalog.json``) written by
 ``scripts/refresh_ollama_catalog.py``; nothing here fetches a model list from
-the internet. The only network peer is the local Ollama (``OLLAMA_BASE_URL``):
+the internet. The listing also reads the last Check for updates, which
+``ollama_update_check`` makes and saves only when a person asks for it.
+This module's only network peer is the local Ollama (``OLLAMA_BASE_URL``):
 ``/api/tags`` and ``/api/version`` to list, ``/api/pull`` behind an explicit
 Install, ``/api/delete`` behind a confirmed Delete. A pull is disk and network
 work for Ollama, not GPU work, so it books nothing with the GPU orchestrator.
@@ -14,6 +16,7 @@ passed through to Ollama unchecked.
 
 from __future__ import annotations
 
+import datetime as _dt
 import json
 import logging
 import re
@@ -390,17 +393,46 @@ def _pulled_on(name: str, tags: list) -> Optional[str]:
     return max(days) if days else None
 
 
-def update_available(installed: Optional[str], catalog_digest: str, refreshed_at: Optional[str],
-                     tags: list) -> bool:
-    """Whether the catalog lists a newer build than the installed one.
+def _pulled_at(name: str, tags: list) -> Optional[_dt.datetime]:
+    """When Ollama last wrote ``name``'s manifest (/api/tags ``modified_at``)."""
+    times = [_when(tag.get("modified_at")) for tag in tags if tag.get("name") == name]
+    times = [t for t in times if t is not None]
+    return max(times) if times else None
 
-    The catalog's digest is what the registry served when the catalog was
-    refreshed. A build pulled on or after that day is the registry's build of
-    that day or a later one, so a different digest does not make it older;
-    without this, a tag republished after the refresh would offer Update
-    forever, and pressing it would change nothing.
+
+def _when(value: Any) -> Optional[_dt.datetime]:
+    """An ISO timestamp as an aware datetime; Ollama writes nanoseconds, which
+    are cut to microseconds. None when it cannot be read or has no zone."""
+    text = re.sub(r"(\.\d{6})\d+", r"\1", str(value or "").strip()).replace("Z", "+00:00")
+    try:
+        when = _dt.datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    return when if when.tzinfo else None
+
+
+def update_available(installed: Optional[str], catalog_digest: str, refreshed_at: Optional[str],
+                     tags: list, latest_digest: Optional[str] = None,
+                     checked_at: Optional[str] = None) -> bool:
+    """Whether a newer build than the installed one is known.
+
+    With ``latest_digest`` (what Check for updates last read from the
+    registry, at ``checked_at``) the installed build is compared with that;
+    a build written after the check is the registry's build then or a later
+    one, so it is not offered again. Without it, the catalog's digest is what
+    the registry served when the catalog was refreshed. A build pulled on or
+    after that day is the registry's build of that day or a later one, so a
+    different digest does not make it older; without this, a tag republished
+    after the refresh would offer Update forever, and pressing it would change
+    nothing.
     """
-    from backend.utils.ollama_resource_manager import model_digests
+    from backend.utils.ollama_resource_manager import _short_digest, model_digests
+    if latest_digest is not None:
+        latest = _short_digest(latest_digest)
+        if not installed or not latest or latest in model_digests(installed, tags):
+            return False
+        pulled, checked = _pulled_at(installed, tags), _when(checked_at)
+        return not (pulled and checked and pulled > checked)
     if not installed or not catalog_digest or catalog_digest in model_digests(installed, tags):
         return False
     pulled = _pulled_on(installed, tags)
@@ -408,6 +440,23 @@ def update_available(installed: Optional[str], catalog_digest: str, refreshed_at
     if pulled and refreshed and pulled >= refreshed:
         return False
     return True
+
+
+def _saved_check(refreshed_at: Optional[str]) -> Tuple[Optional[str], Dict[str, Dict[str, Any]]]:
+    """(checked_at, {name: saved row}) from the last Check for updates; empty
+    when there is none or the shipped catalog is newer than it."""
+    try:
+        from backend.services import ollama_update_check
+        saved = ollama_update_check.load_saved()
+    except Exception as exc:  # noqa: BLE001 - the list works without a saved check
+        logger.warning("The saved Ollama update check could not be read: %s", exc)
+        saved = None
+    if not saved:
+        return None, {}
+    checked_at = saved["checked_at"]
+    if str(refreshed_at or "")[:10] > checked_at[:10]:
+        return None, {}
+    return checked_at, {m["name"]: m for m in saved["models"]}
 
 
 def build_listing(in_use: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
@@ -420,6 +469,12 @@ def build_listing(in_use: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     tags = ollama["tags"]
     machine = machine_info()
     used = _models_in_use() if in_use is None else in_use
+    checked_at, checked = _saved_check(catalog["refreshed_at"])
+
+    def has_update(name: str, installed: Optional[str], digest: str) -> bool:
+        latest = checked.get(name, {}).get("latest_digest")
+        return update_available(installed, digest, catalog["refreshed_at"], tags,
+                                latest if isinstance(latest, str) else None, checked_at)
 
     rows: List[Dict[str, Any]] = []
     catalog_installed = set()
@@ -441,7 +496,7 @@ def build_listing(in_use: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
             **fit_for(need, machine),
             "installed": bool(installed),
             "installed_name": installed,
-            "update_available": update_available(installed, digest, catalog["refreshed_at"], tags),
+            "update_available": has_update(name, installed, digest),
             "needs_newer_ollama": needs_newer_ollama(entry.get("requires_ollama"), ollama["version"]),
             "in_use": _in_use_role(installed, used, tags) if installed else None,
             "catalog": True,
@@ -466,6 +521,7 @@ def build_listing(in_use: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
             "size_gb": round(int(tag.get("size") or 0) / 1e9, 1),
             "installed": True,
             "installed_name": name,
+            "update_available": has_update(name, name, ""),
             "in_use": _in_use_role(name, used, tags),
             "catalog": False,
             **model_license.license_fields(license_entry(name), name),
@@ -477,7 +533,9 @@ def build_listing(in_use: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
         "installed_other": others,
         "machine": machine,
         "ollama": {"online": ollama["online"], "version": ollama["version"]},
-        "catalog_refreshed_at": catalog["refreshed_at"],
+        # The later of the shipped catalog's date and the last check, as a date.
+        "catalog_refreshed_at": max(filter(None, (str(catalog["refreshed_at"] or "")[:10],
+                                                  (checked_at or "")[:10])), default=None),
     }
 
 

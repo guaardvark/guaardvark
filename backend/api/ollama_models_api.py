@@ -1,6 +1,8 @@
 """Manage Chat Models: the curated Ollama catalog, Install (pull) and Delete.
 
-Every call goes to the local Ollama only; see backend/services/ollama_model_catalog.py.
+Every call goes to the local Ollama only, except Check for updates, which reads
+manifests from Ollama's library when a person asks; see
+backend/services/ollama_model_catalog.py and ollama_update_check.py.
 """
 
 import logging
@@ -76,6 +78,21 @@ def pull():
     except omc.PullBusyError as exc:
         return _fail(f"{exc} is still downloading; one model at a time.", 409, "PULL_BUSY")
     return jsonify({"success": True, "data": {"model": name, "status": status}})
+
+
+@ollama_models_bp.route("/check-updates", methods=["POST"])
+def check_updates():
+    """Look up the picks and installed models in Ollama's library; only when a
+    person presses Check for updates. Network Access off answers 409."""
+    from backend.services import ollama_update_check
+    from backend.utils import network_access as na
+    try:
+        return jsonify({"success": True, "data": ollama_update_check.check_updates()})
+    except na.NetworkAccessBlocked:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        logger.error("Checking Ollama models for updates failed: %s", exc, exc_info=True)
+        return _fail(f"Could not check for updates: {exc}", 500, "CHECK_FAILED")
 
 
 @ollama_models_bp.route("/pull-status", methods=["GET"])

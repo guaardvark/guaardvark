@@ -20,6 +20,7 @@ to ``models`` and run this script. Standard library only.
 
     python3 scripts/refresh_ollama_catalog.py            # rewrite the catalog
     python3 scripts/refresh_ollama_catalog.py --check    # exit 1 if it is stale
+    python3 scripts/refresh_ollama_catalog.py --check --stamp  # date a clean check
     python3 scripts/refresh_ollama_catalog.py --only qwen3.5:4b
 """
 
@@ -178,12 +179,21 @@ def refresh_entry(entry: dict, timeout: float) -> dict:
     return out
 
 
+def _stamp(path: Path, catalog: dict) -> None:
+    """Date the catalog today after a check that found every entry current."""
+    catalog["refreshed_at"] = _dt.date.today().isoformat()
+    path.write_text(json.dumps(catalog, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"refreshed_at set to {catalog['refreshed_at']}")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--catalog", type=Path, default=CATALOG)
-    ap.add_argument("--check", action="store_true", help="report changes, write nothing, exit 1 when stale")
+    ap.add_argument("--check", action="store_true", help="report changes, write nothing but --stamp, exit 1 when stale")
     ap.add_argument("--only", action="append", default=[], help="refresh just this name (repeatable)")
     ap.add_argument("--timeout", type=float, default=30.0)
+    ap.add_argument("--stamp", action="store_true",
+                    help="when every entry was read and none changed, set refreshed_at to today (not with --only)")
     args = ap.parse_args(argv)
 
     catalog = json.loads(args.catalog.read_text(encoding="utf-8"))
@@ -213,11 +223,15 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.check:
         print(f"{len(changed)} stale: {', '.join(changed) or '-'}")
+        if args.stamp and not args.only and not changed and not failed:
+            _stamp(args.catalog, catalog)
         return 1 if changed or failed else 0
     if changed:
         catalog["refreshed_at"] = _dt.date.today().isoformat()
         catalog["models"] = models
         args.catalog.write_text(json.dumps(catalog, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    elif args.stamp and not args.only and not failed:
+        _stamp(args.catalog, catalog)
     print(f"{len(changed)} updated, {len(failed)} failed")
     return 1 if failed else 0
 

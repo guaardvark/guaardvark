@@ -85,6 +85,13 @@ class FakeOllama:
         return Handler
 
 
+@pytest.fixture(autouse=True)
+def _no_saved_update_check(monkeypatch, tmp_path):
+    """The listing reads a saved Check for updates; these tests have none."""
+    from backend.services import ollama_update_check
+    monkeypatch.setattr(ollama_update_check, "saved_path", lambda: tmp_path / "ollama_update_check.json")
+
+
 @pytest.fixture
 def fake_ollama(monkeypatch):
     fake = FakeOllama()

@@ -202,6 +202,13 @@
       "any_host": true,
       "switch": {"env_not_loopback": "OLLAMA_BASE_URL"},
       "sends": "every chat prompt and model request"
+    },
+    {
+      "id": "ollama-update-check",
+      "title": "Chat Models: Check for updates reads each pick's and each installed model's manifest from Ollama's library. Manual only, with no timer and no check at startup",
+      "hosts": ["registry.ollama.ai"],
+      "switch": {"person": true},
+      "sends": "the names and tags of the catalog picks and of the models installed from Ollama's library; a fixed user agent"
     }
   ]
 }

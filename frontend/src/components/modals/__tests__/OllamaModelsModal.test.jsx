@@ -39,10 +39,21 @@ const LIST = {
 
 const IDLE = { success: true, data: { is_downloading: false, status: "idle" } };
 
+const CHECKED = (models, errors = []) => ({
+  success: true,
+  data: { checked_at: "2026-12-18T09:30:00-05:00", models, errors },
+});
+const checked = (name, update) => ({
+  name, tag: name.split(":")[1], catalog_digest: null, latest_digest: "sha256:" + "e".repeat(64),
+  installed_digest: "sha256:" + "0".repeat(64), update_available: update, size_bytes: 1,
+});
+
 let list;
+let checkAnswer;
 beforeEach(() => {
   resetModelDownloads();
   list = LIST;
+  checkAnswer = CHECKED([]);
   axios.get.mockReset();
   axios.post.mockReset();
   axios.get.mockImplementation(async (url) => ({ data: url === "/api/ollama-models" ? list : IDLE }));
@@ -57,6 +68,7 @@ beforeEach(() => {
     }
     if (url === "/api/ollama-models/pull") return { data: { success: true, data: { model: body.model } } };
     if (url === "/api/ollama-models/delete") return { data: { success: true, data: { model: body.model } } };
+    if (url === "/api/ollama-models/check-updates") return { data: checkAnswer };
     return { data: { success: false } };
   });
 });
@@ -83,7 +95,7 @@ describe("Manage Chat Models", () => {
     expect(gemma.getByText("256K context")).toBeInTheDocument();
     expect(gemma.getByText("Apache-2.0")).toBeInTheDocument();
     expect(screen.getByText(/Needs Ollama 0.50.0 or newer; this machine has 0.40.17/)).toBeInTheDocument();
-    expect(screen.getByText(/checked against the Ollama library on 2026-11-29/)).toBeInTheDocument();
+    expect(screen.getByText("Checked against the Ollama library on 2026-11-29.")).toBeInTheDocument();
   });
 
   it("installs a model that fits the card at once", async () => {
@@ -162,6 +174,56 @@ describe("Manage Chat Models", () => {
     });
     expect(screen.getByText("Only links to ollama.com or huggingface.co are accepted.")).toBeInTheDocument();
     expect(axios.post).not.toHaveBeenCalledWith("/api/ollama-models/pull", expect.anything());
+  });
+
+  it("checks for updates only when asked and says what it found", async () => {
+    await openModal();
+    expect(axios.post).not.toHaveBeenCalledWith("/api/ollama-models/check-updates");
+    checkAnswer = CHECKED([checked("qwen3.5:9b", true), checked("gemma4:12b", true), checked("someone/custom:latest", true), checked("qwen3.5:4b", false)]);
+    const gets = axios.get.mock.calls.filter(([url]) => url === "/api/ollama-models").length;
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Check for updates" }));
+    });
+    expect(axios.post).toHaveBeenCalledWith("/api/ollama-models/check-updates");
+    expect(screen.getByText("3 updates found")).toBeInTheDocument();
+    // The list is read again so the rows show the new Update buttons and date.
+    expect(axios.get.mock.calls.filter(([url]) => url === "/api/ollama-models").length).toBe(gets + 1);
+
+    checkAnswer = CHECKED([checked("qwen3.5:4b", false)]);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Check for updates" }));
+    });
+    expect(screen.getByText("Everything is up to date")).toBeInTheDocument();
+
+    checkAnswer = CHECKED([], [{ name: "qwen3.5:4b", error: "No answer within 10 seconds." }]);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Check for updates" }));
+    });
+    expect(screen.getByText("Could not reach Ollama: No answer within 10 seconds.")).toBeInTheDocument();
+  });
+
+  it("offers Network Access when the check is refused", async () => {
+    await openModal();
+    const refused = new Error("409");
+    refused.response = {
+      status: 409,
+      data: { error: "Network Access is off.", code: "network_access_off", needed: "internet", purpose: "model-lookup", mode: "off", host: "registry.ollama.ai" },
+    };
+    axios.post.mockImplementationOnce(async () => {
+      throw refused;
+    });
+    const offered = vi.fn();
+    window.addEventListener("guaardvark:network-access-blocked", offered);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Check for updates" }));
+    });
+    window.removeEventListener("guaardvark:network-access-blocked", offered);
+    expect(offered).toHaveBeenCalledTimes(1);
+    const { detail } = offered.mock.calls[0][0];
+    expect(detail.offered).toBe(true);
+    expect(detail.block.purpose).toBe("model-lookup");
+    expect(typeof detail.retry).toBe("function");
+    expect(screen.queryByText(/Could not reach Ollama/)).toBeNull();
   });
 
   it("says Ollama is off and offers no Install it cannot check", async () => {
