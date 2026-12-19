@@ -141,7 +141,12 @@ describe("locale files", () => {
   it.each(others)("%s/%s.json has only English keys, with their placeholders and tags", (language, area, entries) => {
     const source = english[area];
     expect(source, `no English ${area}.json`).toBeDefined();
-    const sourceByBase = Object.fromEntries(Object.entries(source).map(([key, text]) => [pluralBase(key), text]));
+    // A form English lacks (few, many) is held to English's "other", not to a "zero" written without the number.
+    const sourceByBase = {};
+    for (const [key, text] of Object.entries(source)) {
+      const base = pluralBase(key);
+      if (!(base in sourceByBase) || key.endsWith("_other")) sourceByBase[base] = text;
+    }
     for (const [key, text] of entries) {
       const original = source[key] ?? sourceByBase[pluralBase(key)];
       expect(original, `${area}.${key} is not in English`).toBeDefined();
