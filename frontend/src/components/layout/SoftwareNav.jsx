@@ -38,6 +38,7 @@ import { usePendingApprovals } from "../../hooks/usePendingApprovals";
 import SystemMetricsModal from "../modals/SystemMetricsModal";
 import AgentScreenViewer from "../agent/AgentScreenViewer";
 import GlobalMicButton from "../voice/GlobalMicButton";
+import { openGlobalSearch, useGlobalSearchStore } from "../search/searchSources";
 
 const square = { borderRadius: 0 };
 
@@ -113,6 +114,8 @@ const SoftwareNav = () => {
   const agentScreenAction = byId("agent-screen");
   const chatAction = byId("floating-chat");
   const voiceAction = byId("voice-mic");
+  const searchAction = byId("global-search");
+  const searchOpen = useGlobalSearchStore((state) => state.open);
   const pins = pinnedItems(catalog);
 
   // Full screen is the browser's; Esc or F11 can leave it too, so the button follows the document.
@@ -246,6 +249,18 @@ const SoftwareNav = () => {
           </Box>
 
           <Box sx={{ display: "flex", alignItems: "center", flexShrink: 0, ml: 0.5 }}>
+            {searchAction && (
+              <Tooltip title={t("navigation.searchTooltip")}>
+                <ButtonBase
+                  onClick={openGlobalSearch}
+                  aria-label={navigationLabel(searchAction.label, searchAction)}
+                  aria-haspopup="dialog"
+                  sx={pinButtonSx(searchOpen, "primary.main")}
+                >
+                  {searchAction.icon}
+                </ButtonBase>
+              </Tooltip>
+            )}
             {metricsAction && (
               <Tooltip title={navigationLabel(metricsAction.label, metricsAction)}>
                 <ButtonBase

@@ -87,7 +87,7 @@ export const FILES_FEATURES = Object.freeze({
   codeEditor: true,     // Open in Code Editor
   reviewWithAgent: true, // the live repository's Review with Agent
   entityPanel: true,    // ?entity= files panel
-  openParam: true,      // ?open=<folder path> opens that folder's window
+  openParam: true,      // ?open=<folder path> opens that folder's window at that folder
 });
 const NO_EVENTS = [];
 
@@ -2418,14 +2418,18 @@ const FileDesktop = forwardRef(({
   }, [windows, windowLayout, windowColors, windowZIndex, maxZIndex, saveWindowState, snapToGrid, resolvedIconPositions, iconPositions, geom]);
 
   // Top-level folders own a window; folders inside a window do not.
-  // ?open=<folder path> (Bulk Import's Open Files) opens the window of the
-  // top-level folder that holds it, then leaves the address as it was.
+  // ?open=<folder path> (Bulk Import's Open Files, global search) opens the
+  // window of the top-level folder that holds it, shows that folder in it,
+  // then leaves the address as it was.
   const openParam = features.openParam ? searchParams.get('open') : null;
+  const [openAt, setOpenAt] = useState(null);
+  const clearOpenAt = useCallback(() => setOpenAt(null), []);
   useEffect(() => {
     if (!openParam || loading) return;
     const top = openParam.replace(/^\/+/, '').split('/')[0];
     const win = windows.find((w) => String(w.folder?.path || '').replace(/^\/+/, '') === top);
     if (win && win.state === 'folded') handleFolderExpand(win.id);
+    if (win) setOpenAt({ windowId: win.id, path: `/${normalizePath(openParam)}` });
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       next.delete('open');
@@ -3100,6 +3104,8 @@ const FileDesktop = forwardRef(({
                       folderColors={folderIdToColor}
                       mediaOnly={mediaOnly}
                       largeCards={viewMode === 'thumbnails'}
+                      openPath={openAt?.windowId === window.id ? openAt.path : null}
+                      onOpenPathShown={clearOpenAt}
                       {...layoutItem}
                     />
                   </div>

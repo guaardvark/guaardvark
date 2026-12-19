@@ -43,6 +43,9 @@ const FolderWindow = React.forwardRef(({
   // The Media page's windows list only media; Thumbnails draws large cards.
   mediaOnly = false,
   largeCards = false,
+  // A folder inside this one to show, once (FileDesktop's ?open=).
+  openPath = null,
+  onOpenPathShown,
   ...gridLayoutProps
 }, ref) => {
   const { t } = useUiTranslation();
@@ -67,6 +70,22 @@ const FolderWindow = React.forwardRef(({
     setRevealPath(null);
     fallBackFromGallery();
   }, [folder.id, folder.path, fallBackFromGallery]);
+
+  // Declared after the reset above so, on a window just opened, it wins.
+  useEffect(() => {
+    if (!openPath) return;
+    const root = String(folder.path || '').replace(/^\/+|\/+$/g, '');
+    const target = openPath.replace(/^\/+|\/+$/g, '');
+    if (target === root) {
+      setRevealPath(null);
+      setCurrentPath(folder.path);
+    } else if (target.startsWith(`${root}/`)) {
+      setRevealPath(null);
+      setCurrentPath(`/${target}`);
+      fallBackFromGallery();
+    }
+    onOpenPathShown?.();
+  }, [openPath, folder.path, fallBackFromGallery, onOpenPathShown]);
 
   // Detection only drives the Media toggle. Content never hijacks the view.
   const handleMediaDetected = useCallback((detected) => {
@@ -211,6 +230,8 @@ FolderWindow.propTypes = {
   onFolderOpen: PropTypes.func,
   onFocusContext: PropTypes.func,
   refreshKey: PropTypes.number,
+  openPath: PropTypes.string,
+  onOpenPathShown: PropTypes.func,
 };
 
 export default FolderWindow;

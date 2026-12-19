@@ -1,0 +1,43 @@
+{
+  "dialogLabel": "Search",
+  "fieldLabel": "Search pages, settings, files, media and memories",
+  "placeholder": "Search pages, settings, files, media and memories",
+  "resultsLabel": "Search results",
+  "hint": "Type a page, a setting, a file name or something you told the agent to remember. Use the arrow keys and Enter to open a result.",
+  "noResults": "Nothing found.",
+  "searching": "Searching…",
+  "topLevel": "Top level",
+  "settingsSublabel": "Settings",
+  "memorySublabel": "Agent memory",
+  "groups": {
+    "pages": "Pages",
+    "settings": "Settings",
+    "files": "Files",
+    "media": "Media",
+    "memories": "Memories"
+  },
+  "unavailable": {
+    "files": "Files unavailable",
+    "media": "Media unavailable",
+    "memories": "Memories unavailable"
+  },
+  "settings": {
+    "general": "General",
+    "models": "Models",
+    "chat": "Chat",
+    "generation": "Image and video generation",
+    "knowledge": "Knowledge and indexing",
+    "agents": "Agents",
+    "sync": "Sync with other machines",
+    "data": "Backups and exports",
+    "danger": "Danger zone",
+    "developer": "Developer",
+    "about": "About",
+    "apiKey": "API key and access",
+    "remoteAccess": "Remote Access",
+    "updates": "Updates",
+    "networkAccess": "Network Access",
+    "voice": "Voice and listening",
+    "voiceStatus": "Voice on this machine"
+  }
+}

@@ -1,6 +1,8 @@
 {
   "systemMetrics": "System Metrics",
   "agentScreen": "Agent Screen",
+  "search": "Search",
+  "searchTooltip": "Search pages, settings, files and more (Ctrl+K)",
   "workspace": "Workspace",
   "thisPageHasItsOwnChat": "This page has its own chat",
   "workspaceTools": "Workspace tools",
@@ -54,7 +56,8 @@
     "system-metrics": "System Metrics",
     "agent-screen": "Agent Screen",
     "voice-mic": "Voice",
-    "floating-chat": "Floating chat"
+    "floating-chat": "Floating chat",
+    "global-search": "Search"
   },
   "groups": {
     "Main": "Main",

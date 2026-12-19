@@ -135,7 +135,7 @@ const similarMemories = (memory, memories) => {
 // `title`/`icon` default to the section heading the Settings page expects.
 // AgentMemoryPage renders this under a PageLayout header that already says
 // "Agent Memory", and passes title={null} so the name isn't printed twice.
-const MemoryManagementSection = ({ title = translate("settingsMemory.title"), icon = <MemoryIcon /> }) => {
+const MemoryManagementSection = ({ title = translate("settingsMemory.title"), icon = <MemoryIcon />, initialSearch = "" }) => {
   const { t } = useUiTranslation();
   const [memories, setMemories] = useState([]);
   // The API's count of matching rows; null until the first page answers.
@@ -147,7 +147,7 @@ const MemoryManagementSection = ({ title = translate("settingsMemory.title"), ic
   const appliedRef = useRef(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [filterType, setFilterType] = useState("");
   const [filterSource, setFilterSource] = useState("");
   const [filterStatus, setFilterStatus] = useState("active");
@@ -294,7 +294,7 @@ const MemoryManagementSection = ({ title = translate("settingsMemory.title"), ic
   const reload = (extra = 0) => loadRows(applied(), memories.length + extra);
 
   useEffect(() => {
-    fetchMemories();
+    fetchMemories(initialSearch);
   }, []);
 
   useEffect(() => {

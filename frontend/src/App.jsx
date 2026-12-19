@@ -21,7 +21,7 @@ import { useAppStore } from "./stores/useAppStore";
 import { BrandLogo } from "./components/branding";
 import brand from "./config/brand";
 import { landingRouteFor } from "./config/profile";
-import { NAV_CHROME, navChromeWidth } from "./config/navCatalog";
+import { NAV_CHROME, navChromeWidth, pathIsActive } from "./config/navCatalog";
 import { extensionRoutes, extensionHeaders, extensionLandingRoute } from "./extensions";
 import lazyWithReload from "./utils/lazyWithReload";
 import { useUiTranslation } from "./i18n";
@@ -116,6 +116,8 @@ import { CameraSessionProvider } from "./contexts/CameraSessionContext";
 import FloatingChatProvider from "./components/chat/FloatingChatProvider";
 import KeyboardShortcutsOverlay from "./components/common/KeyboardShortcutsOverlay";
 import DidYouKnowTip from "./components/common/DidYouKnowTip";
+import GlobalSearchDialog from "./components/search/GlobalSearchDialog";
+import { useGlobalSearchStore } from "./components/search/searchSources";
 import useUncleNotifications from "./hooks/useUncleNotifications";
 
 // Old links to the Approvals page (?tab=code, ?tab=chat_tools, ?tab=outreach) land where that card went.
@@ -220,7 +222,32 @@ const GlobalTrainer = () => {
   return <TrainingFloater open={trainerOpen} onClose={() => setTrainerOpen(false)} />;
 };
 
-// The floating chat, trainer, shortcut overlay and tips, on every page except
+// Pages that bind Ctrl/Cmd+K themselves keep it: System Map focuses its own
+// search and the Code Editor opens its command palette. A Monaco editor binds
+// Ctrl+K too (components/code/CodeEditor.jsx) and keeps it wherever it sits.
+const OWN_CTRL_K_ROUTES = ["/system-map", "/code-editor"];
+const OWN_CTRL_K_SELECTOR = ".monaco-editor";
+
+// Global search, opened by the menus' search icon or Ctrl/Cmd+K.
+const GlobalSearch = () => {
+  const { pathname } = useLocation();
+  const openSearch = useGlobalSearchStore((state) => state.openSearch);
+  React.useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+      if (String(event.key).toLowerCase() !== "k") return;
+      if (OWN_CTRL_K_ROUTES.some((route) => pathIsActive(route, pathname))) return;
+      if (event.target?.closest?.(OWN_CTRL_K_SELECTOR)) return;
+      event.preventDefault();
+      openSearch();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [pathname, openSearch]);
+  return <GlobalSearchDialog />;
+};
+
+// The floating chat, trainer, shortcut overlay, tips and search, on every page except
 // the Agent Screen window: that window is the display alone, and anything
 // floating over it would sit on top of what the person is clicking.
 const AppOverlays = () => {
@@ -232,6 +259,7 @@ const AppOverlays = () => {
       <GlobalTrainer />
       <KeyboardShortcutsOverlay />
       <DidYouKnowTip />
+      <GlobalSearch />
     </>
   );
 };

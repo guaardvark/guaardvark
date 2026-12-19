@@ -52,6 +52,7 @@ import BugReportIcon from "@mui/icons-material/BugReport";
 import BarChartIcon from "@mui/icons-material/BarChart";
 import DesktopWindowsIcon from "@mui/icons-material/DesktopWindows";
 import MemoryIcon from "@mui/icons-material/Memory";
+import SearchIcon from "@mui/icons-material/Search";
 
 export const NAV_CHROME = Object.freeze({
   SIDEBAR: "sidebar",
@@ -546,6 +547,13 @@ export const CORE_NAV_CATALOG = Object.freeze([
     stripOrder: 50,
   }),
 
+  // Opens global search (pages, settings, files, media, memories).
+  action({
+    id: "global-search",
+    label: "Search",
+    icon: <SearchIcon />,
+    menu: "View",
+  }),
   action({
     id: "system-metrics",
     label: "System Metrics",

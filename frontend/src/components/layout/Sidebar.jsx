@@ -36,15 +36,19 @@ import BarChartIcon from "@mui/icons-material/BarChart";
 import DesktopWindowsIcon from "@mui/icons-material/DesktopWindows";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
+import SearchIcon from "@mui/icons-material/Search";
 
 import SystemMetricsModal from "../modals/SystemMetricsModal";
 import AgentScreenViewer from "../agent/AgentScreenViewer";
 import GlobalMicButton from "../voice/GlobalMicButton";
+import { openGlobalSearch, useGlobalSearchStore } from "../search/searchSources";
 
 const COLLAPSED_WIDTH = spacing.sidebarCollapsed;
 const EXPANDED_WIDTH = spacing.sidebarExpanded;
 // How far outside a collapsed rail icon a click still counts as on the icon.
 const ICON_REACH_PX = 8;
+// Search shows when the brand's catalog carries it, as on the workspace bar.
+const hasSearch = brand.navCatalog.some((item) => item.id === "global-search");
 
 const Sidebar = () => {
   const { t } = useUiTranslation();
@@ -80,6 +84,7 @@ const Sidebar = () => {
   const navCounts = useNavBadgeCounts();
   // Held code changes are decided on the Self-Improvement page, with its fixes.
   const badgeCounts = { ...navCounts, pendingOutreach: outreachCount, pendingFixes: (navCounts.pendingFixes || 0) + heldCount };
+  const searchOpen = useGlobalSearchStore((state) => state.open);
 
   useEffect(() => {
     if (isBelowMd && isExpanded) {
@@ -324,6 +329,39 @@ const Sidebar = () => {
 
           {}
           <Box sx={{ borderTop: 1, borderColor: "divider", p: 0.75 }}>
+            {hasSearch && (
+              <Tooltip title={isExpanded ? "" : t("navigation.searchTooltip")} placement="right" arrow>
+                <IconButton
+                  onClick={openGlobalSearch}
+                  aria-label={t("navigation.search")}
+                  aria-haspopup="dialog"
+                  sx={{
+                    width: "100%",
+                    height: 36,
+                    borderRadius: "6px",
+                    justifyContent: isExpanded ? "flex-start" : "center",
+                    px: isExpanded ? 2 : 0,
+                    gap: 1.5,
+                    color: searchOpen ? theme.palette.primary.main : theme.palette.text.secondary,
+                    backgroundColor: searchOpen ? theme.palette.action.selected : "transparent",
+                    "&:hover": {
+                      backgroundColor: searchOpen
+                        ? theme.palette.action.selected
+                        : theme.palette.action.hover,
+                      color: theme.palette.primary.main,
+                    },
+                  }}
+                >
+                  <SearchIcon sx={{ fontSize: 22 }} />
+                  {isExpanded && (
+                    <Typography variant="body2" sx={{ fontSize: "0.825rem" }}>
+                      {t("navigation.search")}
+                    </Typography>
+                  )}
+                </IconButton>
+              </Tooltip>
+            )}
+
             {}
             <Tooltip title={isExpanded ? "" : t("navigation.systemMetrics")} placement="right" arrow>
               <IconButton

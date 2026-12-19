@@ -32,6 +32,8 @@ const shortcutGroups = () => {
       items: [
         { keys: ["?"], desc: translate("layoutCommon.shortcuts.showShortcuts") },
         { keys: [ctrl, shift, "C"], desc: translate("layoutCommon.shortcuts.toggleFloatingChat") },
+        // GlobalSearch in App.jsx; System Map and the Code Editor keep their own Ctrl+K.
+        { keys: [ctrl, "K"], desc: translate("layoutCommon.shortcuts.globalSearch") },
         // VoiceSessionProvider (contexts/VoiceSessionContext.jsx)
         { keys: [ctrl, shift, translate("layoutCommon.shortcuts.keys.space")], desc: translate("layoutCommon.shortcuts.voiceMic") },
         // useLayoutShortcuts (components/board/useLayoutShortcuts.js)
