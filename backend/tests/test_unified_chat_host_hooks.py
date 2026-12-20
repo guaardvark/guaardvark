@@ -252,6 +252,23 @@ class TestNudges:
         assert len(e.calls["llm_messages"]) == 2
         assert e.calls["llm_messages"][1][-1]["content"] == uce._CLAIMED_SEARCH_NUDGE
 
+    def test_lookup_answered_from_the_turns_own_retrieval_is_not_noted(self, monkeypatch):
+        # A "search my documents" request whose answer comes from the passages the turn retrieved
+        # was looked up: no re-ask, no "no search ran" note.
+        reply = 'The cookbook says: "Bake fifteen minutes in buttered small tin pans."'
+        e = _engine(monkeypatch, reply=reply)
+        e._should_skip_rag = lambda message: False
+        monkeypatch.setattr(e, "_rag_for_turn", lambda *a, **k: "Bake fifteen minutes in buttered small tin pans.")
+        _, events = _run(e, "Search my documents for gingerbread baked in small tin pans", {})
+        assert _complete(events)["response"] == reply
+        assert len(e.calls["llm_messages"]) == 1
+
+    def test_lookup_with_nothing_retrieved_is_still_reasked_and_noted(self, monkeypatch):
+        e = _engine(monkeypatch, reply="It is in the cookbook.")
+        _, events = _run(e, "Search my documents for gingerbread baked in small tin pans", {})
+        assert _complete(events)["response"].endswith(uce._CLAIMED_SEARCH_NOTE)
+        assert len(e.calls["llm_messages"]) == 2
+
     def test_upload_notice_turn_gets_no_reask_and_no_note(self, monkeypatch):
         e = _engine(monkeypatch, reply=self._CLAIM)
         _, events = _run(e, self._UPLOAD_NOTICE, {"skip_nudges": True})

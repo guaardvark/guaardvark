@@ -4114,8 +4114,13 @@ class UnifiedChatEngine:
                 from backend.tools.records_tools import asks_for_records
                 _asks_records = "find_records" in (selected_tools or []) and asks_for_records(message)
                 _claims = not steps and self._claims_unrun_search(final_text, session_id)
+                # The library was searched for this message when the turn's own retrieval put passages in
+                # the prompt: a lookup answered from them was looked up, so it is not re-asked or noted.
+                # Records (projects, clients) are not in that retrieval and still need find_records.
+                _kb_searched = bool(rag_context) and not hold_rag_for_code
                 _unlooked = (not steps and not _skip_tools
-                             and (bool(_LOOKUP_REQUEST_RE.search(selection_text)) or _asks_records))
+                             and ((bool(_LOOKUP_REQUEST_RE.search(selection_text)) and not _kb_searched)
+                                  or _asks_records))
                 _unsearched_gap = (not steps and not _skip_tools
                                    and "search_knowledge_base" in (selected_tools or [])
                                    and bool(_UNSEARCHED_GAP_RE.search(final_text)))
