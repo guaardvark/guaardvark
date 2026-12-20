@@ -9,3 +9,9 @@ scripts/commit-msg text eol=lf
 scripts/pre-push text eol=lf
 scripts/hooks/* text eol=lf
 scripts/system-manager/system-manager text eol=lf
+
+# README media: GitHub shows it on the repository page from the tree, so the
+# "Download ZIP" and release source archives (git archive) leave it out. These
+# files were about 68 MB of a 92 MB download.
+docs/media/readme/*.gif export-ignore
+docs/media/guaardvark-batman-demo.mp4 export-ignore
