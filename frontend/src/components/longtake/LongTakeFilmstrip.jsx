@@ -20,9 +20,14 @@ import { orderAfterDrop, previewOrder } from "./keyframeOrder";
 import { useUiTranslation } from "../../i18n";
 
 const CARD_WIDTH = 184;
+// A note takes at least GAP_WIDTH and grows into the row's free width up to
+// GAP_MAX_WIDTH, so a short take reads its notes whole instead of leaving the
+// right of the row empty.
 const GAP_WIDTH = 150;
+const GAP_MAX_WIDTH = 320;
 // A note being edited widens so a few lines fit.
 const GAP_EDIT_WIDTH = 280;
+const NOTE_LINES = 7;
 
 const STATUS_COLOR = { done: "success", stale: "warning", running: "info", failed: "error" };
 
@@ -65,9 +70,9 @@ const StretchNote = ({ segment, seconds: length, disabled, onSave, onTurn, tools
   return (
     <Box
       sx={{
-        width: editing ? GAP_EDIT_WIDTH : GAP_WIDTH,
-        transition: "width 0.15s ease-out",
-        flexShrink: 0,
+        flex: `1 0 ${editing ? GAP_EDIT_WIDTH : GAP_WIDTH}px`,
+        maxWidth: GAP_MAX_WIDTH,
+        transition: "flex-basis 0.15s ease-out",
         alignSelf: "center",
         display: "flex",
         flexDirection: "column",
@@ -127,7 +132,7 @@ const StretchNote = ({ segment, seconds: length, disabled, onSave, onTurn, tools
             "&.Mui-disabled": { pointerEvents: "auto", cursor: "default" },
           }}
         >
-          <Typography variant="caption" sx={{ ...clamp(4), lineHeight: 1.3, opacity: segment.motion ? 0.85 : 0.5 }}>
+          <Typography variant="caption" sx={{ ...clamp(NOTE_LINES), lineHeight: 1.3, opacity: segment.motion ? 0.85 : 0.5 }}>
             {segment.motion || t("longTake.strip.noMotion")}
           </Typography>
         </ButtonBase>

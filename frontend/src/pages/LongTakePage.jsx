@@ -1123,7 +1123,7 @@ const LongTakePage = () => {
               <Alert key={note} severity="warning" sx={{ py: 0 }}>{note}</Alert>
             ))}
 
-            <Box sx={columns}>
+            <Box sx={{ ...columns, containerType: "inline-size" }}>
               <Stack spacing={1.25}>
                 <TextField
                   variant="filled"
@@ -1188,7 +1188,7 @@ const LongTakePage = () => {
                       variant="filled"
                       size="small"
                       multiline
-                      maxRows={2}
+                      maxRows={3}
                       label={t("longTake.form.camera")}
                       value={cameraDraft}
                       disabled={locked}
@@ -1200,7 +1200,7 @@ const LongTakePage = () => {
                       variant="filled"
                       size="small"
                       multiline
-                      maxRows={2}
+                      maxRows={3}
                       label={t("longTake.form.look")}
                       value={lookDraft}
                       disabled={locked}
@@ -1212,7 +1212,8 @@ const LongTakePage = () => {
                 )}
               </Stack>
 
-              <Stack spacing={1.25}>
+              {/* When the card is too narrow for two columns, the actions come first. */}
+              <Stack spacing={1.25} sx={{ "@container (max-width: 611px)": { order: -1 } }}>
                 <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                   <Chip
                     size="small"
@@ -1415,7 +1416,8 @@ const LongTakePage = () => {
   const changeHistory = (action, version) => finishTool(() => changeLongTakeHistory(take.id, action, version));
   const playerCard = (
     <Box sx={{ p: 1.5, height: "100%", display: "flex", flexDirection: "column", gap: 1, boxSizing: "border-box" }}>
-      {plan && <Stack direction="row" gap={0.5} flexWrap="wrap" alignItems="center">
+      {plan && <Stack direction="row" gap={0.5} flexWrap="wrap" alignItems="center"
+        sx={{ "& .MuiButton-root": { whiteSpace: "nowrap", flexShrink: 0 } }}>
         <Button size="small" onClick={() => setTool("preview")}>{t("longTake.tools.preview")}</Button>
         {(!notesArePrompts || (finalUrl && !take.final_stale)) &&
           <Button size="small" disabled={locked} onClick={() => setTool("fork")}>{t("longTake.tools.fork")}</Button>}
@@ -1423,10 +1425,6 @@ const LongTakePage = () => {
           {t("longTake.tools.review")}</Button>}
         {["undo", "redo"].map((action) => <Button key={action} size="small" disabled={locked || !take["can_" + action]}
           onClick={() => changeHistory(action)}>{t("longTake.tools." + action)}</Button>)}
-        <FormControlLabel sx={{ ml: 0 }} control={<Checkbox size="small" disabled={locked}
-          checked={take.settings.seam_report === "extended"} onChange={(_, checked) =>
-            apply(() => patchLongTakePlan(take.id, { settings: { seam_report: checked ? "extended" : "basic" } }))} />}
-          label={<Typography variant="caption">{t("longTake.tools.extended")}</Typography>} />
       </Stack>}
       {finalUrl ? (
         <>
@@ -1442,7 +1440,7 @@ const LongTakePage = () => {
               style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
           </Box>
           <JumpTimeline seams={take?.seams} videoRef={videoRef} duration={videoDuration} />
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
             <Button variant="outlined" size="small" component="a" href={finalUrl} download>
               {t("longTake.actions.download")}
             </Button>
@@ -1459,6 +1457,10 @@ const LongTakePage = () => {
           {take?.render ? t("longTake.player.cleared") : t("longTake.player.empty")}
         </Typography>
       )}
+      {plan && <FormControlLabel sx={{ ml: 0, alignSelf: "flex-start" }} control={<Checkbox size="small" disabled={locked}
+        checked={take.settings.seam_report === "extended"} onChange={(_, checked) =>
+          apply(() => patchLongTakePlan(take.id, { settings: { seam_report: checked ? "extended" : "basic" } }))} />}
+        label={<Typography variant="caption">{t("longTake.tools.extended")}</Typography>} />}
       <RenderQueue
         rows={take?.queue}
         playingUrl={playUrl || finalUrl}
