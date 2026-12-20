@@ -13,7 +13,7 @@ import CardBoard, { TILED } from "./CardBoard";
 // The Dashboard's gaps between cards and around the board; the bar slot stays
 // TILED's, which fits the card frame's title bar.
 const SPACING = { marginScale: 1, paddingScale: 1, barPx: TILED.barPx };
-import { barRows, clampToRows, fitRows, keepUntouched, layoutBottom, narrowReflow, repackRows } from "./boardGeometry";
+import { barRows, fitRows, keepUntouched, layoutBottom, narrowReflow, repackRows } from "./boardGeometry";
 import { loadBoardState, saveBoardState } from "./boardState";
 import { CardFrameContext, useCardTabs } from "./useCardTabs";
 import { layoutShortcutLabel, useLayoutShortcuts } from "./useLayoutShortcuts";
@@ -241,7 +241,9 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
   const wideBarRows = barRows(wideFit?.rowHeight ?? gridSettings.ROW_HEIGHT_PX, wideFit?.marginY ?? margin, barPx);
   const shown = useMemo(() => {
     const visible = layout.filter((item) => !hidden[item.i] && !cardTabs.tabbed.has(item.i));
-    if (!reflow.isNarrow) return clampToRows(visible, boardRows, minimized, wideBarRows);
+    // A card stays where it was put, below the screen or past its right edge
+    // included; the board grows and scrolls to it.
+    if (!reflow.isNarrow) return visible;
     // A minimized card keeps a bar's worth of rows. The board draws that bar
     // in the rows it is fitted to, which are shorter than the grid's own, so
     // the count is taken again from the fitted rows until the two agree;
@@ -420,7 +422,6 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
         width={width}
         grid={fittedGrid}
         spacing={spacing}
-        maxRows={reflow.isNarrow ? undefined : boardRows}
         layout={shown}
         minimized={minimized}
         stacking={stacking}

@@ -61,11 +61,12 @@ export function savedEditorLayout(defaults, saved, minimized, originalDimensions
   );
 }
 
-/** A layout kept inside the board: no card past the right edge or below `maxRows`. */
+/** A layout kept inside the board: no card left of or above it, none past the right edge
+ * when `cols` is given, none below `maxRows` when that is given. */
 export function boundToBoard(layout, cols, maxRows) {
   return layout.map((item) => {
-    const w = Math.min(item.w, cols);
-    const x = Math.min(Math.max(item.x, 0), Math.max(0, cols - w));
+    const w = cols ? Math.min(item.w, cols) : item.w;
+    const x = cols ? Math.min(Math.max(item.x, 0), Math.max(0, cols - w)) : Math.max(item.x, 0);
     let h = item.h;
     let y = Math.max(item.y, 0);
     if (maxRows) {

@@ -833,7 +833,8 @@ const CodeEditorPage = () => {
       if (!initialStateLoaded) return;
       const settled = gestures.settle(reported, fromDrag);
       if (!settled) return;
-      const boundedLayout = boundToBoard(settled, COLS_COUNT, maxRows);
+      // Kept on the board's top and left; past the right and bottom edges is allowed (the board scrolls there).
+      const boundedLayout = boundToBoard(settled, null, null);
       setLayout(boundedLayout);
       saveCodeEditorState(boundedLayout, cardColors, minimizedCards);
     },

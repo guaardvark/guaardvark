@@ -1,5 +1,8 @@
 // The board every card page is drawn on: a free-placement grid where cards are
-// dragged by their bar, resized from any edge and minimize to their bar. On a
+// dragged by their bar, resized from any edge and minimize to their bar. The
+// grid runs on past the right edge of the window (`reach` window widths more),
+// so a card can be slid partly or wholly off to the right and the board scrolls
+// sideways to it; nothing pulls it back. On a
 // board of loose items (Notes) they overlap and stack by last touch; a page of
 // cards passes `overlap={false}` and its cards move clear of the one just placed. The page owns which cards exist, what they show and
 // where the layout is saved; the board owns how they behave.
@@ -13,6 +16,9 @@ import "react-resizable/css/styles.css";
 import { CARD_BAR_PX, barRows, gridLayout, resolveOverlaps } from "./boardGeometry";
 
 const RESIZE_HANDLES = ["s", "w", "e", "n", "sw", "nw", "se", "ne"];
+
+/** Window widths the grid extends past the right edge by default. */
+export const DEFAULT_REACH = 1;
 
 // On the board while a card is being dragged or resized.
 const GESTURE_CLASS = "card-board-gesture";
@@ -50,6 +56,7 @@ export const TILED = { marginScale: 1 / 20, paddingScale: 1 / 10, barPx: CARD_BA
  * @param {function} cardProps  (cardId) => extra props for the card's cell
  * @param {function} renderCard (layoutItem, isMinimized) => node
  * @param {*} gridKey  changes to remount the grid, so a preset's positions apply
+ * @param {number} reach  window widths of grid past the right edge, at the same column width; 0 keeps cards inside
  */
 const CardBoard = ({
   containerRef,
@@ -71,6 +78,7 @@ const CardBoard = ({
   spacing,
   maxRows,
   overlap = true,
+  reach = DEFAULT_REACH,
 }) => {
   const theme = useTheme();
   const { COLS_COUNT, ROW_HEIGHT_PX, CARD_MARGIN_PX, CONTAINER_PADDING_PX } = grid;
@@ -94,6 +102,11 @@ const CardBoard = ({
     return () => observer.disconnect();
   }, [fitWidth, node]);
   const boardWidth = fitWidth && measured > 0 ? measured : width;
+  // The grid past the window: more columns at the same column width, so cards
+  // on screen keep their size and place. The board scrolls sideways to them.
+  const colPx = (boardWidth - margin * (COLS_COUNT - 1) - 2 * padding) / COLS_COUNT;
+  const cols = COLS_COUNT + Math.max(0, Math.round(COLS_COUNT * reach));
+  const gridWidth = cols === COLS_COUNT ? boardWidth : colPx * cols + margin * (cols - 1) + 2 * padding;
 
   // While a card is dragged or resized the pointer crosses other cards; without
   // this the browser reads the press-and-move as selecting their text.
@@ -126,12 +139,12 @@ const CardBoard = ({
   const rows = barRows(ROW_HEIGHT_PX, marginY, (spacing?.barPx ?? CARD_BAR_PX) + 2 * cardInset);
   const shown = useMemo(() => {
     const drawn = gridLayout(layout, minimized, rows);
-    return overlap ? drawn : resolveOverlaps(drawn, COLS_COUNT);
-  }, [layout, minimized, rows, overlap, COLS_COUNT]);
+    return overlap ? drawn : resolveOverlaps(drawn, cols);
+  }, [layout, minimized, rows, overlap, cols]);
 
   // What the grid reports after a gesture, with the cards under the one just
   // placed moved clear of it. The grid itself lets a card pass over others.
-  const placed = (reported, item) => (overlap ? reported : resolveOverlaps(reported, COLS_COUNT, item?.i));
+  const placed = (reported, item) => (overlap ? reported : resolveOverlaps(reported, cols, item?.i));
 
   // The grid resets its items' inline styles; put the stacking order back.
   useEffect(() => {
@@ -144,6 +157,9 @@ const CardBoard = ({
       ref={setBox}
       sx={{
         width: "100%",
+        // A card slid past the window's right edge is reached by scrolling the board.
+        overflowX: cols > COLS_COUNT ? "auto" : undefined,
+        overflowY: "hidden",
         // Card z-indexes are ordered among themselves only; page chrome and
         // floating tips stay above every card however often cards are raised.
         isolation: "isolate",
@@ -171,9 +187,9 @@ const CardBoard = ({
         className="layout"
         layout={shown}
         style={{ transition: "all 0.2s ease-out" }}
-        cols={COLS_COUNT}
+        cols={cols}
         rowHeight={ROW_HEIGHT_PX}
-        width={boardWidth}
+        width={gridWidth}
         containerPadding={[padding, padding]}
         margin={[margin, marginY]}
         maxRows={maxRows || undefined}
@@ -254,6 +270,7 @@ CardBoard.propTypes = {
   spacing: PropTypes.object,
   maxRows: PropTypes.number,
   overlap: PropTypes.bool,
+  reach: PropTypes.number,
 };
 
 export default CardBoard;

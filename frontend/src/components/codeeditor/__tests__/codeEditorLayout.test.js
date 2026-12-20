@@ -51,3 +51,11 @@ describe("boundToBoard", () => {
     expect(boundToBoard(layout, 175, null)[1]).toMatchObject({ y: 60, h: 90 });
   });
 });
+
+describe("boundToBoard without right or bottom edges", () => {
+  it("keeps cards off the left and top only, wherever they were slid right or down", () => {
+    const out = boundToBoard([{ i: "a", x: 300, y: 500, w: 40, h: 30 }, { i: "b", x: -5, y: -2, w: 20, h: 10 }], null, null);
+    expect(out[0]).toMatchObject({ x: 300, y: 500, w: 40, h: 30 });
+    expect(out[1]).toMatchObject({ x: 0, y: 0 });
+  });
+});
