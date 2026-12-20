@@ -16,6 +16,10 @@ PATCH /api/long-shot/<id>/plan            edit title (also before a plan), brief
                                           seam_report, and
                                           window: {length?, overlap?, fuse?, schedule?, freenoise?} or null}
 POST  /api/long-shot/<id>/history         {action: undo, redo, restore or delete, version?: id}
+POST  /api/long-shot/<id>/queue           queue a render of the take as it stands; the take is not locked and
+                                          finished renders arrive as its newest render, earlier ones as versions
+POST  /api/long-shot/<id>/queue/<qid>/stop   stop one queued render
+DELETE /api/long-shot/<id>/queue/<qid>    take one off the list (stopped first if it waits or runs)
 POST  /api/long-shot/<id>/fork            {mode: range, start, end} or {mode: continue, brief, duration_s}
 POST  /api/long-shot/<id>/stop            stop the running stage and release the take
 DELETE /api/long-shot/<id>                delete the take and its folder
@@ -96,10 +100,12 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
         {"id": v["id"], "number": v.get("number"), "created_at": v["created_at"], "url": _url(pid, state["final_path"]),
          "current": state["final_path"] == p.get("final_path"), "seed": state["settings"].get("seed"),
          "size": long_shot._canvas_names(state["settings"])[1], "duration_s": state["duration_s"],
-         "seconds": (state.get("render") or {}).get("seconds")}
+         "seconds": (state.get("render") or {}).get("seconds"), "queued": v.get("queued")}
         for v in reversed(p.get("versions", [])) for state in [v["state"]]
     ]
     view["final_url"] = _url(pid, p.get("final_path"))
+    view["queue"] = long_shot.queue_view(p)
+    view.pop("queue_number", None)
     view["start_image_url"] = _url(pid, p.get("start_image"))
     view["end_image_url"] = _url(pid, p.get("end_image"))
     view["raw_url"] = _url(pid, p.get("raw_path"))
@@ -252,6 +258,31 @@ def delete(pid):
     except long_shot.LongShotError as e:
         return _error(e, 404 if str(e) == "unknown long shot" else 409)
     return jsonify({"deleted": pid})
+
+
+@bp.post("/<pid>/queue")
+def queue(pid):
+    """Queue a render of the take as it stands; the take stays editable."""
+    try:
+        return jsonify(_view(long_shot.queue_render(pid))), 202
+    except long_shot.LongShotError as e:
+        return _error(e, 404 if str(e) == "unknown long shot" else 409)
+
+
+@bp.post("/<pid>/queue/<cid>/stop")
+def stop_queued(pid, cid):
+    try:
+        return jsonify(_view(long_shot.stop_queued(pid, cid)))
+    except long_shot.LongShotError as e:
+        return _error(e, 404)
+
+
+@bp.delete("/<pid>/queue/<cid>")
+def remove_queued(pid, cid):
+    try:
+        return jsonify(_view(long_shot.remove_queued(pid, cid)))
+    except long_shot.LongShotError as e:
+        return _error(e, 404)
 
 
 @bp.post("/<pid>/fork")

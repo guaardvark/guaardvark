@@ -44,6 +44,7 @@ import CameraPreview from "../components/longtake/CameraPreview";
 import FollowBuilder from "../components/longtake/FollowBuilder";
 import ForkTake from "../components/longtake/ForkTake";
 import RenderReview from "../components/longtake/RenderReview";
+import RenderQueue from "../components/longtake/RenderQueue";
 import LongTakeFilmstrip from "../components/longtake/LongTakeFilmstrip";
 import LongTakeJoinSettings from "../components/longtake/LongTakeJoinSettings";
 import TakeTitleBar from "../components/longtake/TakeTitleBar";
@@ -64,10 +65,12 @@ import {
   longTakeFileUrl,
   makeLongTakeKeyframes,
   patchLongTakePlan,
-  renderLongTake,
+  queueLongTakeRender,
+  removeQueuedRender,
   reorderLongTakeKeyframes,
   replanLongTake,
   stopLongTake,
+  stopQueuedRender,
 } from "../api/longTakeService";
 import { formatUiError } from "../utils/uiError";
 import { useUiTranslation } from "../i18n";
@@ -342,6 +345,10 @@ const LongTakePage = () => {
   const cardEls = useRef({});
 
   const running = take?.status === "running";
+  // Queued renders keep the page polling without locking the take.
+  const queueActive = (take?.queue || []).some((row) => row.status === "queued" || row.status === "rendering");
+  // A finished render picked from the queue to watch; cleared when the take changes or renders anew.
+  const [playUrl, setPlayUrl] = useState(null);
   const plan = take?.plan || null;
   const keyframes = useMemo(() => plan?.keyframes || [], [plan]);
   const segments = plan?.segments || [];
@@ -392,9 +399,9 @@ const LongTakePage = () => {
     return () => { alive = false; };
   }, [takeId, t]);
 
-  // While a stage runs the backend writes progress into the take.
+  // While a stage runs, or renders wait in the queue, the backend writes progress into the take.
   useEffect(() => {
-    if (!running || !take?.id) return undefined;
+    if (!(running || queueActive) || !take?.id) return undefined;
     const id = take.id;
     const poll = setInterval(async () => {
       try {
@@ -410,7 +417,9 @@ const LongTakePage = () => {
       clearInterval(poll);
       clearInterval(tick);
     };
-  }, [running, take?.id, refreshList]);
+  }, [running, queueActive, take?.id, refreshList]);
+
+  useEffect(() => setPlayUrl(null), [take?.id, take?.final_path]);
 
   useEffect(() => {
     setBriefDraft(take?.brief || "");
@@ -1262,9 +1271,13 @@ const LongTakePage = () => {
                     <Button variant="outlined" disabled={locked || needPicture === 0} onClick={() => apply(() => makeLongTakeKeyframes(take.id))}>
                       {t("longTake.actions.makeKeyframes")}
                     </Button>
-                    <Button variant="contained" disabled={locked || needPicture > 0} onClick={() => apply(() => renderLongTake(take.id))}>
-                      {t("longTake.actions.renderTake")}
-                    </Button>
+                    <Tooltip title={t("longTake.actions.queueHelp")}>
+                      <span>
+                        <Button variant="contained" disabled={locked || needPicture > 0} onClick={() => apply(() => queueLongTakeRender(take.id))}>
+                          {t("longTake.actions.queueRender")}
+                        </Button>
+                      </span>
+                    </Tooltip>
                     <ScheduleRequestButton
                       disabled={locked || needPicture > 0}
                       tooltip={t("longTake.actions.scheduleRender")}
@@ -1335,8 +1348,8 @@ const LongTakePage = () => {
           <Box sx={{ flex: 1, minHeight: 0, borderRadius: 2, overflow: "hidden", bgcolor: "#000" }}>
             <video
               ref={videoRef}
-              key={finalUrl}
-              src={finalUrl}
+              key={playUrl || finalUrl}
+              src={playUrl || finalUrl}
               controls
               loop
               muted
@@ -1361,6 +1374,15 @@ const LongTakePage = () => {
           {take?.render ? t("longTake.player.cleared") : t("longTake.player.empty")}
         </Typography>
       )}
+      <RenderQueue
+        rows={take?.queue}
+        playingUrl={playUrl || finalUrl}
+        versionUrl={(id) => longTakeFileUrl(take?.versions?.find((v) => v.id === id)?.url)}
+        now={now}
+        onPlay={(url) => setPlayUrl(url === finalUrl ? null : url)}
+        onStop={(id) => apply(() => stopQueuedRender(take.id, id))}
+        onRemove={(id) => apply(() => removeQueuedRender(take.id, id))}
+      />
     </Box>
   );
 

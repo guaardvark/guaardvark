@@ -128,7 +128,9 @@
     "replanConfirm": "Plan again from the brief? The plan and its generated keyframes are replaced. Pictures you put at the start or end are kept.",
     "replanConfirmLabel": "Plan again",
     "deleteTake": "Delete take",
-    "deleteTakeConfirm": "Delete this take? Its plan, keyframes and rendered video are deleted from disk."
+    "deleteTakeConfirm": "Delete this take? Its plan, keyframes and rendered video are deleted from disk.",
+    "queueRender": "Render",
+    "queueHelp": "Renders the take as it stands now. You can keep changing it and render again while this one waits or runs; each finished render is kept."
   },
   "status": {
     "new": "Not planned yet",
@@ -350,5 +352,20 @@
     "loadTitle": "Open a take",
     "search": "Search by name or brief",
     "none": "No takes match."
+  },
+  "queue": {
+    "title": "Renders",
+    "play": "Play this render",
+    "stop": "Stop this render",
+    "remove": "Take it off the list",
+    "version": "Render {{number}} · {{time}}",
+    "status": {
+      "queued": "Waiting",
+      "rendering": "Rendering",
+      "done": "Done",
+      "failed": "Failed",
+      "stopped": "Stopped",
+      "missing": "Gone"
+    }
   }
 }

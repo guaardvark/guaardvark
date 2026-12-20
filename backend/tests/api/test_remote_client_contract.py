@@ -261,7 +261,7 @@ TAKE = {"id", "created_at", "updated_at", "brief", "style", "duration_s", "start
         "settings", "status", "stage", "stage_started_at", "error", "plan", "final_path", "seams", "title"}
 TAKE_VIEW = TAKE | {"final_url", "start_image_url", "end_image_url", "raw_url", "final_stale", "estimate",
                     "aspect_ratio", "size", "heartbeat", "lightning_installed", "nest_model",
-                    "keyframe_chain_effective", "can_undo", "can_redo", "versions"}
+                    "keyframe_chain_effective", "can_undo", "can_redo", "versions", "queue"}
 TAKE_ROW = {"id", "title", "brief", "duration_s", "status", "stage", "created_at", "updated_at", "final_path",
             "final_url"}
 

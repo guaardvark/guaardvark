@@ -207,6 +207,8 @@ def list_projects(limit: int = 50) -> List[Dict[str, Any]]:
             data = json.loads(p.read_text())
         except Exception:  # noqa: BLE001 — a damaged file is skipped, not fatal
             continue
+        if data.get("parent"):
+            continue  # a queued render belongs to its take, not to the list
         out.append({k: data.get(k) for k in ("id", "title", "brief", "duration_s", "status", "stage",
                                             "created_at", "updated_at", "final_path")})
     return out
@@ -1171,6 +1173,8 @@ def current(project_id: str) -> Dict[str, Any]:
                  error=f"The {p.get('stage')} stage stopped without finishing: the worker running it went away. "
                        "Start it again.")
         save(p)
+    if p.get("queue"):
+        p = collect_queue(p)
     return p
 
 
@@ -1284,11 +1288,187 @@ def stop(project_id: str) -> Dict[str, Any]:
 
 
 def delete(project_id: str) -> None:
-    """Delete the take and its folder: plan, keyframes and rendered video."""
+    """Delete the take and its folder: plan, keyframes and rendered video,
+    with its queued renders, which are stopped first."""
     p = current(project_id)
     if p.get("status") == "running":
         raise LongShotError(f"the {p.get('stage')} stage is running; stop it first")
+    for entry in p.get("queue") or []:
+        _drop_queued(entry["id"])
     shutil.rmtree(project_dir(project_id))
+
+
+# ── render queue ─────────────────────────────────────────────────────────
+#
+# A queued render is the take as it stood when Queue was pressed, copied into
+# a hidden take of its own (``parent`` names the take) and rendered by the
+# same segments stage, one after another on the render worker. The take itself
+# is never claimed, so it can be changed and queued again while renders wait
+# and run. A finished copy is collected the next time the take is read: its
+# video files move into the take's folder, it becomes the take's newest render
+# and the render before it stays a version, then the copy is removed.
+
+QUEUE_LIMIT = 8
+
+
+def _queued_state(child_id: str) -> Optional[Dict[str, Any]]:
+    try:
+        return current(child_id)
+    except LongShotError:
+        return None
+
+
+def queue_render(project_id: str) -> Dict[str, Any]:
+    """Queue a render of the take as it stands now; answers with the take."""
+    p = current(project_id)
+    if p.get("parent"):
+        raise LongShotError("a queued render cannot queue another")
+    plan = p.get("plan")
+    if not plan:
+        raise LongShotError("plan the shot first")
+    if p.get("status") == "running":
+        raise LongShotError(f"the {p.get('stage')} stage is running")
+    if any(k.get("status") != "done" or not k.get("path") for k in plan["keyframes"]):
+        raise LongShotError("make the keyframe pictures first")
+    waiting = [e for e in p.get("queue") or [] if not e.get("version_id") and not e.get("ended")]
+    if len(waiting) >= QUEUE_LIMIT:
+        raise LongShotError(f"{QUEUE_LIMIT} renders are already queued for this take")
+    _settle_motion(plan)
+    child = create(p["brief"], float(p["duration_s"]), style=p.get("style"))
+    from copy import deepcopy
+    child_plan = deepcopy(plan)
+    for seg in child_plan["segments"]:
+        seg.update(status="pending", path=None, error=None, render_s=None)
+    child.update(parent=project_id, title=p.get("title"), layout=deepcopy(p["layout"]),
+                 settings=deepcopy(p["settings"]), plan=child_plan, start_image=p.get("start_image"),
+                 end_image=p.get("end_image"), status="keyframes_ready")
+    save(child)
+    number = int(p.get("queue_number") or 0) + 1
+    p["queue_number"] = number
+    p.setdefault("queue", []).append({"id": child["id"], "number": number, "created_at": _now()})
+    save(p)
+    try:
+        start_stage(child["id"], "segments", "long_shot.segments", child["id"], None, True)
+    except Exception:
+        _forget_queued(project_id, child["id"])
+        raise
+    return current(project_id)
+
+
+def _forget_queued(project_id: str, child_id: str) -> Dict[str, Any]:
+    p = load(project_id)
+    p["queue"] = [e for e in p.get("queue") or [] if e["id"] != child_id]
+    _drop_queued(child_id)
+    return save(p)
+
+
+def _drop_queued(child_id: str) -> None:
+    """Stop a queued render if it runs or waits, and remove its folder."""
+    try:
+        stop(child_id)
+        shutil.rmtree(project_dir(child_id), ignore_errors=True)
+    except LongShotError:
+        pass
+
+
+def stop_queued(project_id: str, child_id: str) -> Dict[str, Any]:
+    """Stop one queued render; it stays in the list as stopped."""
+    p = load(project_id)
+    if not any(e["id"] == child_id for e in p.get("queue") or []):
+        raise LongShotError("unknown queued render")
+    stop(child_id)
+    return current(project_id)
+
+
+def remove_queued(project_id: str, child_id: str) -> Dict[str, Any]:
+    """Take a render off the list, stopping it first if it waits or runs.
+    A render already collected stays a version of the take."""
+    p = load(project_id)
+    if not any(e["id"] == child_id for e in p.get("queue") or []):
+        raise LongShotError("unknown queued render")
+    _forget_queued(project_id, child_id)
+    return current(project_id)
+
+
+def collect_queue(p: Dict[str, Any]) -> Dict[str, Any]:
+    """Bring finished queued renders into the take, oldest first."""
+    changed = False
+    for entry in p.get("queue") or []:
+        if entry.get("version_id") or entry.get("ended"):
+            continue
+        child = _queued_state(entry["id"])
+        if child is None:
+            entry.update(ended="missing")
+            changed = True
+            continue
+        if child.get("status") in ("failed", "stopped"):
+            entry.update(ended=child["status"], error=child.get("error"))
+            changed = True
+            continue
+        if child.get("status") != "done" or not child.get("final_path"):
+            continue
+        try:
+            _collect(p, entry, child)
+        except OSError as e:
+            logger.exception("long shot %s: could not collect queued render %s", p["id"], entry["id"])
+            entry.update(ended="failed", error=f"could not bring the render into the take: {e}")
+        changed = True
+    return save(p) if changed else p
+
+
+def _collect(p: Dict[str, Any], entry: Dict[str, Any], child: Dict[str, Any]) -> None:
+    dst = project_dir(p["id"]) / "segments"
+    dst.mkdir(parents=True, exist_ok=True)
+    raw = Path(child.get("raw_path") or child["final_path"])
+    moved: Dict[str, str] = {}
+    for f in raw.parent.glob(raw.stem + "*"):
+        if f.is_file():
+            target = dst / f.name
+            shutil.copyfile(f, target)
+            moved[str(f)] = str(target)
+    final = moved.get(child["final_path"])
+    if not final:
+        raise OSError("the finished video was not found")
+    # The render the take shows now stays a version before the new one replaces it.
+    history.remember_render(p, p["updated_at"])
+    state = history.snapshot(child)
+    state.update(final_path=final, raw_path=moved.get(child.get("raw_path"), final), final_stale=False)
+    number = int(p.get("version_number", len(p.get("versions", [])))) + 1
+    version_id = uuid.uuid4().hex
+    p.setdefault("versions", []).append({"id": version_id, "number": number, "created_at": _now(),
+                                         "state": state, "queued": entry["number"]})
+    p["version_number"] = number
+    same_plan = (child.get("plan") or {}).get("keyframes") == (p.get("plan") or {}).get("keyframes") \
+        and _take_motion(child.get("plan") or {}) == _take_motion(p.get("plan") or {}) \
+        and child.get("settings") == p.get("settings")
+    p.update(final_path=final, raw_path=state["raw_path"], render=child.get("render"), seams=child.get("seams"),
+             final_stale=not same_plan)
+    entry.update(version_id=version_id, version_number=number, seconds=(child.get("render") or {}).get("seconds"))
+    shutil.rmtree(project_dir(child["id"]), ignore_errors=True)
+
+
+def queue_view(p: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Each queued render as the page lists it, newest first."""
+    rows = []
+    for entry in reversed(p.get("queue") or []):
+        row = {"id": entry["id"], "number": entry["number"], "created_at": entry["created_at"],
+               "version_id": entry.get("version_id"), "version_number": entry.get("version_number"),
+               "seconds": entry.get("seconds"), "error": entry.get("error")}
+        if entry.get("version_id"):
+            row["status"] = "done"
+        elif entry.get("ended"):
+            row["status"] = entry["ended"]
+        else:
+            child = _queued_state(entry["id"])
+            if child is None:
+                row["status"] = "missing"
+            else:
+                beat = heartbeat(child) if child.get("status") == "running" else None
+                row.update(status="rendering" if child.get("status") == "running" and beat else
+                           "queued" if child.get("status") == "running" else child.get("status"),
+                           started_at=child.get("stage_started_at"), phase=(beat or {}).get("phase"))
+        rows.append(row)
+    return rows
 
 
 def _out_of_date(project: Dict[str, Any]) -> None:

@@ -79,3 +79,10 @@ export const changeLongTakeHistory = async (id, action, version) =>
 
 export const forkLongTake = async (id, body) =>
   (await axios.post(`${BASE}/${id}/fork`, body)).data;
+
+// Queues a render of the take as it stands; the take stays editable and comes back with its queue.
+export const queueLongTakeRender = async (id) => (await axios.post(`${BASE}/${id}/queue`)).data;
+
+export const stopQueuedRender = async (id, queuedId) => (await axios.post(`${BASE}/${id}/queue/${queuedId}/stop`)).data;
+
+export const removeQueuedRender = async (id, queuedId) => (await axios.delete(`${BASE}/${id}/queue/${queuedId}`)).data;
