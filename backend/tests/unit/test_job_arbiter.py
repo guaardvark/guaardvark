@@ -47,8 +47,9 @@ def ledger(tmp_path, monkeypatch):
 
 @pytest.fixture
 def arbiter(ledger, monkeypatch):
-    """Job order switched on."""
+    """Job order switched on: the interactive order, which also pauses background work for a turn."""
     monkeypatch.setattr(job_arbiter, "enabled", lambda: True)
+    monkeypatch.setattr(job_arbiter, "pauses_for_interactive", lambda: True)
     monkeypatch.setattr("backend.services.chat_keep_ready._gpu_busy_reason", lambda: None)
     return ledger
 
@@ -322,6 +323,22 @@ def test_only_background_work_holds_for_a_turn(arbiter):
         assert ok is False and "chatting" in reason
 
 
+def test_balanced_ranks_the_line_but_pauses_nothing_for_a_turn(arbiter, monkeypatch):
+    monkeypatch.setattr(job_arbiter, "pauses_for_interactive", lambda: False)
+    with job_arbiter.interactive("chat", "s1"):
+        assert job_arbiter.should_yield("indexing") is False
+        assert job_arbiter.yield_point("indexing", 7, sleep=lambda _s: pytest.fail("should not hold")) == 0.0
+        bg = _open("indexing", "doc1")
+        assert bg.turn()[0] is True, "background work is not held back by a chat turn"
+        assert job_arbiter.snapshot()["interactive_busy"] is None
+    # the line is still ranked: a chat picture waiting goes ahead of a render queued before it
+    render = _open("video_batch", "VideoBatch_1")
+    arbiter.clock.advance(1)
+    picture = _open("chat_picture", "chat_edit_1")
+    assert render.turn() == (False, "Queued 2nd, behind Picture for chat")
+    assert picture.turn() == (True, "")
+
+
 def test_a_turn_that_never_ends_stops_holding_background_work(arbiter):
     with job_arbiter.interactive("chat", "stuck"):
         arbiter.clock.advance(data.INTERACTIVE_MAX_S + 1)
@@ -577,13 +594,29 @@ def test_nightly_work_waits_while_gpu_work_runs(arbiter, monkeypatch):
 
 # --- The setting --------------------------------------------------------------
 
-def test_the_setting_is_off_without_a_row_or_variable(monkeypatch):
+def test_without_a_row_or_variable_the_order_is_balanced(monkeypatch):
     from backend.utils import settings_utils
 
     monkeypatch.setattr("backend.celery_beat_gates._read_setting", lambda key, default=None, table="settings": None)
     monkeypatch.delenv("GUAARDVARK_JOB_PRIORITY", raising=False)
+    monkeypatch.delenv("GUAARDVARK_JOB_ORDER", raising=False)
     monkeypatch.setattr(settings_utils, "_job_priority_seen", {"value": None, "at": 0.0})
+    assert settings_utils.get_job_order_mode() == "balanced"
+    assert settings_utils.get_job_priority_enabled() is True
+
+
+def test_a_stored_mode_wins_over_the_older_switch(monkeypatch):
+    from backend.utils import settings_utils
+
+    rows = {"job_order_mode": "fifo", "job_priority_enabled": "true"}
+    monkeypatch.setattr("backend.celery_beat_gates._read_setting",
+                        lambda key, default=None, table="settings": rows.get(key, default))
+    monkeypatch.setattr(settings_utils, "_job_priority_seen", {"value": None, "at": 0.0})
+    assert settings_utils.get_job_order_mode() == "fifo"
     assert settings_utils.get_job_priority_enabled() is False
+    rows["job_order_mode"] = "nonsense"
+    settings_utils._job_priority_seen["at"] -= settings_utils.JOB_PRIORITY_CACHE_S + 1
+    assert settings_utils.get_job_order_mode() == "interactive", "an unknown mode falls back to the older switch"
 
 
 def test_the_setting_reads_the_row_and_is_kept_for_a_while(monkeypatch):

@@ -516,22 +516,31 @@ def set_confine_tool_paths_route():
 
 @settings_bp.route("/job_priority", methods=["GET"])
 def get_job_priority_route():
-    """Job order: whether waiting work is ranked by class (services/job_arbiter.py)."""
-    from backend.utils.settings_utils import get_job_priority_enabled
+    """Job order (services/job_arbiter.py): fifo, balanced or interactive."""
+    return success_response(_job_order_payload())
 
-    return success_response({"job_priority_enabled": get_job_priority_enabled()})
+
+def _job_order_payload() -> dict:
+    from backend.utils.settings_utils import JOB_ORDER_MODES, get_job_order_mode
+
+    mode = get_job_order_mode()
+    return {"job_order_mode": mode, "job_priority_enabled": mode != "fifo", "modes": list(JOB_ORDER_MODES)}
 
 
 @settings_bp.route("/job_priority", methods=["POST"])
 def set_job_priority_route():
-    payload = request.get_json(silent=True) or {}
-    enabled = payload.get("job_priority_enabled")
-    if not isinstance(enabled, bool):
-        return error_response('Send {"job_priority_enabled": true} or false.', 400)
-    from backend.utils.settings_utils import get_job_priority_enabled, set_job_priority_enabled
+    """Send {"job_order_mode": "fifo" | "balanced" | "interactive"}, or the older
+    {"job_priority_enabled": true | false} (true is interactive, false is fifo)."""
+    from backend.utils.settings_utils import JOB_ORDER_MODES, set_job_order_mode
 
-    set_job_priority_enabled(enabled)
-    return success_response({"job_priority_enabled": get_job_priority_enabled()})
+    payload = request.get_json(silent=True) or {}
+    mode = payload.get("job_order_mode")
+    if mode is None and isinstance(payload.get("job_priority_enabled"), bool):
+        mode = "interactive" if payload["job_priority_enabled"] else "fifo"
+    if mode not in JOB_ORDER_MODES:
+        return error_response(f'Send {{"job_order_mode": one of {", ".join(JOB_ORDER_MODES)}}}.', 400)
+    set_job_order_mode(mode)
+    return success_response(_job_order_payload())
 
 
 def _commercial_safe_payload() -> dict:

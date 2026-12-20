@@ -26,12 +26,23 @@
   },
   "jobOrder": {
     "notSaved": "Job order was not saved",
-    "on": "Job order on",
-    "off": "Job order off: each queue keeps its own order",
     "label": "Job order",
-    "help": "Off: each queue runs its jobs first come, first served, as it always has. On: jobs waiting for the graphics card go in class order: chat and voice first, then the renders and batches you started, then background work (indexing, autoresearch, self-improvement, scheduled tasks). Background work also pauses while you chat and moves up the longer it waits; the nightly autoresearch run waits for an idle machine; a running job is never stopped; a render that would unload a swarm agent's model waits for the agent unless you press Run now. The Activity page shows the line and lets you move items up or down. Other parts of the app pick the change up within 30 seconds.",
-    "chip": "Prioritize interactive work",
-    "chipTooltip": "Rank waiting jobs by class: interactive, then yours, then background"
+    "help": "How work waiting for the graphics card takes turns. First come, first served: each queue runs its jobs in the order they arrived, as it always has. Balanced: waiting jobs line up by class, chat and voice first, then the renders and batches you started, then background work (indexing, autoresearch, self-improvement, scheduled tasks); background work moves up the longer it waits, and the Activity page lets you move items up or down. Interactive first: the same line, and background work also pauses while you chat. In every setting a running job is never stopped. Other parts of the app pick the change up within 30 seconds.",
+    "mode": {
+      "fifo": "First come, first served",
+      "balanced": "Balanced",
+      "interactive": "Interactive first"
+    },
+    "explain": {
+      "fifo": "Each queue keeps its own order. A picture you ask for in chat waits behind renders that were queued first.",
+      "balanced": "Chat and voice go first in line for the graphics card, then your renders, then background work. Nothing pauses for a chat.",
+      "interactive": "Chat and voice go first, and background work such as indexing also pauses while you chat, then picks up where it left off."
+    },
+    "saved": {
+      "fifo": "Job order: first come, first served",
+      "balanced": "Job order: balanced",
+      "interactive": "Job order: interactive first"
+    }
   },
   "commercialSafe": {
     "notSaved": "Commercial-safe models was not saved",

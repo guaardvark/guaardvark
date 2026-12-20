@@ -907,6 +907,21 @@ export const setJobPriority = async (enabled) => {
   }
 };
 
+// Job order as one of "fifo", "balanced", "interactive" (backend/utils/settings_utils.py).
+export const setJobOrderMode = async (mode) => {
+  try {
+    const response = await fetch(`${BASE_URL}/settings/job_priority`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ job_order_mode: mode }),
+    });
+    return await handleResponse(response);
+  } catch (err) {
+    console.error("settingsService: Error setting job order:", err.message);
+    return { error: err.message };
+  }
+};
+
 // Commercial-safe models (backend/services/model_license.py): off unless set.
 export const getCommercialSafeModels = async () => {
   try {

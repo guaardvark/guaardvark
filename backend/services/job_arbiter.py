@@ -8,17 +8,19 @@ its turn. The arbiter answers from one ledger shared by every process on the
 box (backend, Celery workers, sidecars), so the answer is the same wherever
 the job runs.
 
-What it decides, with the job order setting on:
+What it decides, with the job order setting on (balanced or interactive;
+settings_utils.get_job_order_mode):
 
     * Admission to the GPU. Waiting jobs are ranked by class
       (job_priority_data: interactive, yours, background), by how far the
       person moved them on the Activity page, and, for background work, by
       how long they have waited. Only the head of the line may try to claim
       the card; the rest keep waiting in their own loops.
-    * Interactive work first. Interactive tickets head the GPU line. While a
-      chat or voice turn runs, and for INTERACTIVE_GRACE_S after it,
-      background work does not claim the GPU, and background jobs already
-      running pause at their safe points (yield_point). Yours work does not
+    * Interactive work first. Interactive tickets head the GPU line. In the
+      interactive order only: while a chat or voice turn runs, and for
+      INTERACTIVE_GRACE_S after it, background work does not claim the GPU,
+      and background jobs already running pause at their safe points
+      (yield_point). The balanced order ranks the line and pauses nothing. Yours work does not
       wait for a turn: a turn can itself wait on a render it asked for (a
       single-image upscale, a storyboard regenerate), and making that render
       wait for the turn would deadlock both.
@@ -28,7 +30,7 @@ What it decides, with the job order setting on:
       while an agent holds one, unless the person presses Run now for it.
     * Idle box for nightly work (box_idle).
 
-With the setting off every entry point is a pass-through: no ledger is read
+With the setting off (fifo) every entry point is a pass-through: no ledger is read
 or written, nothing waits, and the order is exactly what each queue does by
 itself.
 
@@ -81,6 +83,18 @@ def enabled() -> bool:
         return bool(get_job_priority_enabled())
     except Exception as e:  # noqa: BLE001 - an unreadable setting keeps today's order
         logger.debug("job order setting unreadable (%s); treating it as off", e)
+        return False
+
+
+def pauses_for_interactive() -> bool:
+    """Whether background work holds while a chat or voice turn runs: only in the
+    interactive job order. Balanced ranks the line the same way and pauses nothing."""
+    try:
+        from backend.utils.settings_utils import get_job_order_mode
+
+        return get_job_order_mode() == "interactive"
+    except Exception as e:  # noqa: BLE001 - unreadable: nothing pauses
+        logger.debug("job order mode unreadable (%s); nothing pauses", e)
         return False
 
 
@@ -318,7 +332,7 @@ def _hold_text(hold: dict) -> str:
 def _blocked(state: dict, t: dict, now: float) -> tuple[Optional[str], str]:
     """Why ``t`` may not start regardless of the line: (code, reason) or (None, "")."""
     cls = t.get("cls") or YOURS
-    if cls == BACKGROUND:
+    if cls == BACKGROUND and pauses_for_interactive():
         if _interactive_busy(state, now, data.INTERACTIVE_GRACE_S):
             return BLOCKED_INTERACTIVE, "Background work: waiting until you finish chatting"
     # Interactive work outranks a hold the way it outranks Yours work: someone
@@ -663,7 +677,7 @@ def should_yield(job_type: str = "indexing") -> bool:
     Cheap: one cached setting read, then a stat of the ledger file. Always
     False while the setting is off.
     """
-    if not enabled():
+    if not enabled() or not pauses_for_interactive():
         return False
     try:
         state = _ledger().peek()
@@ -817,8 +831,15 @@ def _public(t: dict, now: float) -> dict:
 def snapshot() -> dict:
     """What the Activity page shows: the GPU line in order, then paused and running work."""
     on = enabled()
+    try:
+        from backend.utils.settings_utils import get_job_order_mode
+
+        mode = get_job_order_mode()
+    except Exception:  # noqa: BLE001
+        mode = "interactive" if on else "fifo"
     out = {
         "enabled": on,
+        "mode": mode,
         "classes": [
             {"id": c.value, "label": info["label"], "help": info["help"]}
             for c, info in sorted(data.CLASS_INFO.items(), key=lambda kv: kv[1]["rank"])
@@ -841,7 +862,8 @@ def snapshot() -> dict:
         {"slot_id": h.get("slot_id"), "holder": h.get("holder"), "since": h.get("since")}
         for h in state["holds"].values()
     ]
-    out["interactive_busy"] = _interactive_busy(state, now, 0.0)
+    # Only the interactive order holds background work for a turn; the panel says so only then.
+    out["interactive_busy"] = _interactive_busy(state, now, 0.0) if pauses_for_interactive() else None
     return out
 
 

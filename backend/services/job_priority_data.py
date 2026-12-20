@@ -10,14 +10,14 @@ Three classes, highest first:
     yours        renders and batches the person started and left to run
     background   indexing, autoresearch, self-improvement, scheduled jobs
 
-Interactive work heads the GPU line. Background work pauses at its safe
-points while interactive work runs, and a waiting background job gains
-priority with age so it always runs eventually (BACKGROUND_AGING_S). Nothing
-here evicts a job that is already running.
+Interactive work heads the GPU line, and a waiting background job gains
+priority with age so it always runs eventually (BACKGROUND_AGING_S). In the
+interactive order background work also pauses at its safe points while
+interactive work runs. Nothing here evicts a job that is already running.
 
-All of this applies only while the job order setting is on
-(settings_utils.get_job_priority_enabled); with it off the arbiter is a
-pass-through and the order is whatever each queue does by itself.
+All of this applies only while the job order is balanced or interactive
+(settings_utils.get_job_order_mode); in fifo the arbiter is a pass-through and
+the order is whatever each queue does by itself.
 """
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ CLASS_INFO: dict[PriorityClass, dict] = {
     PriorityClass.INTERACTIVE: {
         "rank": 0,
         "label": "Interactive",
-        "help": "Chat, voice and anything you are waiting on. First in line for the graphics card; background work pauses for it.",
+        "help": "Chat, voice and anything you are waiting on. First in line for the graphics card; with Interactive first, background work also pauses for it.",
     },
     PriorityClass.YOURS: {
         "rank": 1,
@@ -47,7 +47,7 @@ CLASS_INFO: dict[PriorityClass, dict] = {
     PriorityClass.BACKGROUND: {
         "rank": 2,
         "label": "Background",
-        "help": "Indexing, autoresearch, self-improvement and scheduled jobs. Pauses while you chat and moves up the longer it waits.",
+        "help": "Indexing, autoresearch, self-improvement and scheduled jobs. Moves up the longer it waits; with Interactive first, it also pauses while you chat.",
     },
 }
 
