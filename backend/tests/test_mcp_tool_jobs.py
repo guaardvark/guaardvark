@@ -37,6 +37,7 @@ def fresh_jobs(monkeypatch):
     monkeypatch.setattr(tool_jobs, "_jobs", OrderedDict())
     monkeypatch.setattr(tool_jobs, "_PROCESS_TOKEN", "abcdef")
     monkeypatch.delenv("GUAARDVARK_IMAGE_VRAM_WAIT_S", raising=False)
+    monkeypatch.delenv("GUAARDVARK_TOOL_JOB_GPU_WAIT_S", raising=False)
 
 
 @pytest.fixture
@@ -155,7 +156,7 @@ def test_a_job_waits_for_a_busy_gpu_and_reads_as_queued_meanwhile(monkeypatch):
     assert noted.wait(5)
     waiting = tool_jobs.get(job["job_id"])
     assert waiting["status"] == "queued" and "held by video_render:other" in waiting["note"]
-    assert policy["wait_s"] == 600.0 and policy["should_stop"] is tool_jobs.stop_requested
+    assert policy["wait_s"] == 3600.0 and policy["should_stop"] is tool_jobs.stop_requested
     time.sleep(0.3)
     assert tool_jobs.get(job["job_id"])["status"] == "running"
     gate.set()
@@ -163,7 +164,7 @@ def test_a_job_waits_for_a_busy_gpu_and_reads_as_queued_meanwhile(monkeypatch):
     # Outside a job nothing waits, and a job's refusal after the wait reads as a job's.
     assert image_tools._job_gpu_wait() is None and image_tools._chat_gpu_wait() is None
     refusal = image_tools._gpu_refusal(GpuBusyError("held"), policy)
-    assert "10 minutes" in refusal and "this job did not run" in refusal
+    assert "60 minutes" in refusal and "this job did not run" in refusal
 
 
 def test_the_wait_bound_is_half_the_mcp_timeout_up_to_a_minute(monkeypatch):

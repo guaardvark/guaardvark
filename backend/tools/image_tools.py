@@ -3112,16 +3112,29 @@ def _image_vram_wait_s() -> float:
         return 600.0
 
 
+def _tool_job_gpu_wait_s() -> float:
+    """GUAARDVARK_TOOL_JOB_GPU_WAIT_S: how long a tool job waits for a busy GPU (default 3600 s).
+
+    A queued video clip holds the card for ten minutes or more, so the batch image wait (600 s)
+    failed every edit queued behind one. An hour matches Audio Foundry's wait for a background job
+    (Dispatcher.gpu_wait_s); Stop and cancel_generation still end the wait at once.
+    """
+    try:
+        return max(0.0, float(os.environ.get("GUAARDVARK_TOOL_JOB_GPU_WAIT_S", "3600")))
+    except ValueError:
+        return 3600.0
+
+
 def _job_gpu_wait() -> dict | None:
-    """In a tool job, queue behind a busy GPU the way a batch image job does.
+    """In a tool job, queue behind a busy GPU instead of refusing.
 
     No client holds the call open, so the job waits up to
-    GUAARDVARK_IMAGE_VRAM_WAIT_S and get_generation_status shows it as queued
+    GUAARDVARK_TOOL_JOB_GPU_WAIT_S and get_generation_status shows it as queued
     meanwhile. Anywhere else: None.
     """
     if not _tool_jobs.in_job():
         return None
-    return {"wait_s": _image_vram_wait_s(), "on_wait": _tool_jobs.note_gpu_wait,
+    return {"wait_s": _tool_job_gpu_wait_s(), "on_wait": _tool_jobs.note_gpu_wait,
             "should_stop": _tool_jobs.stop_requested, "still_busy": _JOB_GPU_STILL_BUSY}
 
 

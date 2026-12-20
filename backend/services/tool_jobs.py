@@ -47,8 +47,8 @@ FINISHED_TTL_S = 6 * 3600
 # Most jobs remembered; the oldest finished ones go first, a running one never.
 MAX_JOBS = 200
 # Most jobs queued or running at once. Queued jobs wait up to
-# GUAARDVARK_IMAGE_VRAM_WAIT_S (600 s) for the GPU, and one card finishes about
-# three 3-minute edits in that time, so more than this would mostly fail waiting.
+# GUAARDVARK_TOOL_JOB_GPU_WAIT_S (an hour) for the GPU, one at a time behind
+# whatever holds it, so a few more than this would only queue longer.
 MAX_ACTIVE_JOBS = 8
 # A job waiting for the GPU is retried at least every 15 s
 # (gpu_session_when_free's longest backoff); a wait note older than this means
