@@ -53,6 +53,7 @@ def fresh_limiter(monkeypatch):
     monkeypatch.setattr(
         voice_api.process_monitor, "get_system_status", lambda: {"system_overloaded": False}
     )
+    monkeypatch.setattr(voice_api, "_speech_runs_on_cpu", lambda: True)
     return limiter
 
 
@@ -99,6 +100,21 @@ def test_overloaded_answer_returns_the_slot(fresh_limiter, monkeypatch):
     )
     response = _post(_client())
     assert response.status_code == 503
+    assert fresh_limiter.active_requests == set()
+
+
+@needs_faster_whisper
+def test_a_busy_processor_does_not_refuse_speech_on_the_card(fresh_limiter, monkeypatch):
+    import numpy as np
+
+    monkeypatch.setattr(
+        voice_api.process_monitor, "get_system_status", lambda: {"system_overloaded": True}
+    )
+    monkeypatch.setattr(voice_api, "_speech_runs_on_cpu", lambda: False)
+    with patch.object(fw, "decode_audio", return_value=np.zeros(16000)), \
+         patch.object(fw, "transcribe_audio_faster", return_value=("hello there", 0.2)):
+        response = _post(_client())
+    assert response.status_code == 200
     assert fresh_limiter.active_requests == set()
 
 

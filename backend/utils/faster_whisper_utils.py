@@ -232,6 +232,18 @@ def is_loaded() -> bool:
     return _whisper_model is not None
 
 
+def runs_on_cpu() -> bool:
+    """Would the next transcription run on the CPU?
+
+    The loaded model's device when one is loaded, otherwise what pick_device()
+    would choose right now.
+    """
+    model = _whisper_model
+    if model is not None:
+        return getattr(model.model, "device", "cpu") != "cuda"
+    return pick_device() == "cpu"
+
+
 def _release_idle() -> Optional[bool]:
     """For the idle timer. Keep ready holds the speech model on purpose and
     would load it again within its next pass, so it stays while that is on."""

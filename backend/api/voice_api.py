@@ -1324,15 +1324,31 @@ def speech_to_text():
         release_rate_limit(request)
 
 
+def _speech_runs_on_cpu() -> bool:
+    """Would this request's transcription compete with load on the processor?"""
+    if USE_WHISPER_SERVER:
+        # An outside whisper.cpp server: where it runs is not known here.
+        return True
+    try:
+        from backend.utils.faster_whisper_utils import runs_on_cpu
+        return runs_on_cpu()
+    except Exception:  # noqa: BLE001
+        return True
+
+
 def _speech_to_text_response():
     """Body of POST /speech-to-text, run while holding a rate-limit slot."""
-    # PERFORMANCE OPTIMIZATION: System overload check
-    system_status = process_monitor.get_system_status()
-    if system_status.get("system_overloaded", False):
-        return jsonify({
-            "error": "System is currently overloaded. Please wait before making voice requests.",
-            "system_status": system_status
-        }), 503
+    # A busy processor turns speech away only when the speech model would run
+    # on it too; on the card, transcription does not compete with that load.
+    # The device is checked first because measuring the load takes a second.
+    if _speech_runs_on_cpu():
+        system_status = process_monitor.get_system_status()
+        if system_status.get("system_overloaded", False):
+            return jsonify({
+                "error": "The processor is too busy to turn speech into text right now. Try again in a moment.",
+                "code": "CPU_BUSY",
+                "system_status": system_status,
+            }), 503
     
     try:
         # Check for file upload
