@@ -340,5 +340,15 @@
     "length": "Lasts (s)",
     "help": "The shot holds on the keyframe before until the turn starts, turns in exactly the time given, then holds on the keyframe after. Both times are within this {{seconds}} s stretch. Say the turn in plain words in the motion text, such as \"the camera turns quickly to the right\". A view without the character turns out best drawn, not edited.",
     "chip": "Turn {{from}}–{{to}} s"
+  },
+  "titleBar": {
+    "label": "Take name",
+    "untitled": "Untitled take",
+    "newTake": "New take",
+    "save": "Save the name",
+    "load": "Open a take",
+    "loadTitle": "Open a take",
+    "search": "Search by name or brief",
+    "none": "No takes match."
   }
 }

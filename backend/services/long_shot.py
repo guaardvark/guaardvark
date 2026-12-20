@@ -986,7 +986,7 @@ def _store_image_loras(settings: Dict[str, Any], asked: Dict[str, Any]) -> bool:
 
 def create(brief: str, duration_s: float, *, style: Optional[str] = None,
            start_image: Optional[str] = None, end_image: Optional[str] = None,
-           settings: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+           settings: Optional[Dict[str, Any]] = None, title: Optional[str] = None) -> Dict[str, Any]:
     brief = (brief or "").strip()
     if not brief:
         raise LongShotError("a brief is required")
@@ -1045,6 +1045,9 @@ def create(brief: str, duration_s: float, *, style: Optional[str] = None,
         "status": "new", "stage": None, "stage_started_at": None, "error": None,
         "plan": None, "final_path": None, "seams": None, "title": None,
     }
+    if (title or "").strip():
+        # A name given by a person is kept through every plan made after it.
+        project.update(title=title.strip()[:120], title_by_hand=True)
     return save(project)
 
 
@@ -1354,7 +1357,10 @@ def _run_plan(p: Dict[str, Any]) -> Dict[str, Any]:
                     new["frames"] = prev["frames"]
             timeline.apply_time({**p, "plan": plan})
         p["plan"] = plan
-        p["title"] = plan.get("title") or p["brief"][:60]
+        if p.get("title_by_hand") and p.get("title"):
+            plan["title"] = p["title"]
+        else:
+            p["title"] = plan.get("title") or p["brief"][:60]
         _out_of_date(p)
         _end(p, status="planned")
     except Exception as e:  # noqa: BLE001
@@ -1382,15 +1388,18 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
     if isinstance(patch.get("brief"), str) and patch["brief"].strip():
         p["brief"] = patch["brief"].strip()
     plan = p.get("plan") or {}
+    if isinstance(patch.get("title"), str) and patch["title"].strip():
+        # The list of takes reads the take's title; the plan keeps its own copy,
+        # and a plan made later keeps a name a person gave.
+        p.update(title=patch["title"].strip()[:120], title_by_hand=True)
+        if plan:
+            plan["title"] = p["title"]
     if not plan:
-        if "brief" in patch:
+        if "brief" in patch or "title" in patch:
             return save(p)
         raise LongShotError("plan the shot first")
     stale_kf, stale_seg = set(), set()
     _settle_motion(plan)
-    if isinstance(patch.get("title"), str) and patch["title"].strip():
-        # The list of takes reads the take's title; the plan keeps its own copy.
-        p["title"] = plan["title"] = patch["title"].strip()[:120]
     before_motion = _take_motion(plan)
     for key in ("camera", "look"):
         if isinstance(patch.get(key), str) and patch[key].strip() != (plan.get(key) or ""):

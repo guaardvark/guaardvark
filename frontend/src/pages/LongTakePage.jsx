@@ -46,6 +46,7 @@ import ForkTake from "../components/longtake/ForkTake";
 import RenderReview from "../components/longtake/RenderReview";
 import LongTakeFilmstrip from "../components/longtake/LongTakeFilmstrip";
 import LongTakeJoinSettings from "../components/longtake/LongTakeJoinSettings";
+import TakeTitleBar from "../components/longtake/TakeTitleBar";
 import ScheduleRequestButton from "../components/jobs/ScheduleRequestButton";
 import { orderAfterMove } from "../components/longtake/keyframeOrder";
 import VideoLoraPanel, { loraChoicePayload, offeredFor, useVideoModelRows } from "../components/videogen/VideoLoraPanel";
@@ -298,6 +299,8 @@ const LongTakePage = () => {
   const [error, setError] = useState(null);
 
   const [brief, setBrief] = useState("");
+  // The name typed for a take not made yet; it goes with the take when it is planned.
+  const [newTitle, setNewTitle] = useState("");
   const [duration, setDuration] = useState("30");
   const [look, setLook] = useState("");
   const [newSpeed, setNewSpeed] = useState(LIGHTNING);
@@ -459,7 +462,7 @@ const LongTakePage = () => {
 
   const handleCreate = async () => {
     const data = await apply(() => createLongTake({
-      brief: brief.trim(), durationS: durationNumber, style: look.trim(), speedProfile: newSpeed,
+      brief: brief.trim(), title: newTitle.trim(), durationS: durationNumber, style: look.trim(), speedProfile: newSpeed,
       keyframeModel: newModel, subjectIds: newCast,
       startImage: startPicture ? String(startPicture.id) : null, endImage: endPicture ? String(endPicture.id) : null,
       aspectRatio: newRatio,
@@ -472,6 +475,7 @@ const LongTakePage = () => {
       },
     }));
     if (data?.id) {
+      setNewTitle("");
       openTake(data.id);
       refreshList();
     }
@@ -928,32 +932,30 @@ const LongTakePage = () => {
   const takeCard = (
     <Box sx={{ p: 1.5 }}>
       <Stack spacing={1.25}>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-          <FormControl variant="filled" size="small" fullWidth>
-            <InputLabel shrink>{t("longTake.picker.label")}</InputLabel>
-            <Select value={takeId && !pickerRows.some((row) => row.id === takeId) ? "" : takeId} displayEmpty onChange={(e) => openTake(e.target.value)}>
-              <MenuItem value="">{t("longTake.picker.new")}</MenuItem>
-              {pickerRows.map((row) => (
-                <MenuItem key={row.id} value={row.id}>
-                  {(row.title || row.brief || t("longTake.picker.untitled")).slice(0, 80)}
-                  {" · "}
-                  {t("longTake.picker.seconds", { seconds: trimSeconds(row.duration_s) })}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-          {take && (
-            <Button
-              color="inherit"
-              disabled={locked}
-              startIcon={<CloseIcon fontSize="small" />}
-              onClick={(e) => setDeleteTakeAnchor(e.currentTarget)}
-              sx={{ whiteSpace: "nowrap", flexShrink: 0 }}
-            >
-              {t("longTake.actions.deleteTake")}
-            </Button>
+        <TakeTitleBar
+          title={take ? take.title || "" : newTitle}
+          takes={pickerRows}
+          currentId={takeId}
+          disabled={saving}
+          onSave={(text) => (take ? apply(() => patchLongTakePlan(take.id, { title: text })).then(refreshList) : setNewTitle(text))}
+          onOpen={openTake}
+          actions={take && (
+            <Tooltip title={t("longTake.actions.deleteTake")}>
+              <span>
+                <Button
+                  color="inherit"
+                  size="small"
+                  disabled={locked}
+                  startIcon={<CloseIcon fontSize="small" />}
+                  onClick={(e) => setDeleteTakeAnchor(e.currentTarget)}
+                  sx={{ whiteSpace: "nowrap", flexShrink: 0, textTransform: "none" }}
+                >
+                  {t("longTake.actions.deleteTake")}
+                </Button>
+              </span>
+            </Tooltip>
           )}
-        </Box>
+        />
 
         {error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>}
 

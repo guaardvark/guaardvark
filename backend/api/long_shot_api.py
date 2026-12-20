@@ -1,13 +1,13 @@
 """Long shots: one continuous camera move built from first/last-frame clips.
 
-POST  /api/long-shot                      {brief, duration_s, style?, start_image?, end_image?, settings?, run_through?}
+POST  /api/long-shot                      {brief, duration_s, title?, style?, start_image?, end_image?, settings?, run_through?}
                                           settings.size is "full", "draft" or "quick"; settings.aspect_ratio one of the offered shapes
                                           -> plans it; with run_through the keyframes and the render follow on their own
 GET   /api/long-shot                      recent long shots, the length limits with a render estimate per length and speed,
                                           whether the Lightning LoRAs are installed, the zoom range, the range of each
                                           join setting, the image models and Cast Library members keyframes can render with
 GET   /api/long-shot/<id>                 the project, with file URLs, its render estimate and the running stage's heartbeat
-PATCH /api/long-shot/<id>/plan            edit brief, motion, camera, look, keyframes[], segments[] (motion, seed, frames, direction, ease,
+PATCH /api/long-shot/<id>/plan            edit title (also before a plan), brief, motion (motion_from_notes: true goes back to the notes), camera, look, keyframes[], segments[] (motion, seed, frames, direction, ease,
                                           turn: {start_s, length_s} or null for a quick camera turn),
                                           move, follow_subject, settings.{speed_profile, keyframe_model, keyframe_chain ("auto" | "draw" | "edit"),
                                           subject_ids, nest_zoom, nest_anchor,
@@ -191,6 +191,7 @@ def create():
         p = long_shot.create(
             body.get("brief") or "", duration, style=body.get("style"),
             start_image=start, end_image=end, settings=body.get("settings") if isinstance(body.get("settings"), dict) else None,
+            title=body.get("title") if isinstance(body.get("title"), str) else None,
         )
     except (long_shot.LongShotError, ValueError) as e:
         return _error(e)
