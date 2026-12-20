@@ -21,7 +21,7 @@ description: >-
 | `verify_change` | confirm text now exists in a file after an edit |
 | `check_inbound_change` | read a change against the checkout's inbound guard rules before it lands: `range` (`main...feature`, `HEAD~3..HEAD`) for commits already in git, or `filepath` + `new_text` (and `old_text`) for one edit. Answers ALLOW, HOLD or BLOCK with the findings. Reads only; nothing is recorded |
 | `map_codebase` | run the System Mapper: the most severe findings, then the numbers |
-| `system_map_query` | ask the System Mapper about Guaardvark's code: `where <feature>`, `module <path>`, `symbol <name>` (callers, callees), `route <path>`, `tool <name>`, `subsystem <name>`, `impact <path>` (dependents, tests to run), `findings <scope>` |
+| `system_map_query` | ask the System Mapper about Guaardvark's code: `where <feature>`, `module <path>`, `symbol <name>` (callers, callees), `route <path>`, `tool <name>`, `subsystem <name>`, `impact <path>` (dependents, tests to run, the worker processes that run it), `findings <scope>`, `runtime [process]` (each process, its queues and how its tasks share the GPU), `flow <route or task>` (a tree from the entry to the worker processes and the GPU) |
 | `self_improvement_status` | can the self-improvement engine run (lock, flag, already running) |
 | `swarm_status` | the coding swarm (see the swarm skill) |
 

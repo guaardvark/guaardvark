@@ -41,7 +41,7 @@ import { openSocket } from "../api/sharedSocket";
 import PageLayout from "../components/layout/PageLayout";
 import PageStatus, { StatusChip } from "../components/layout/PageStatus";
 import { CardWorkspace } from "../components/board";
-import { SystemMapCanvas } from "../components/systemmap";
+import { SystemMapCanvas, BlueprintView } from "../components/systemmap";
 import { pathToSection, moduleNameToPath } from "../components/systemmap/pathUtils";
 import { useMapPalette } from "../components/systemmap/palette";
 import {
@@ -1116,6 +1116,12 @@ export default function SystemMapPage() {
             title: t("systemMap.panel.activity"),
             layout: { x: 125, y: 56, w: 50, h: 36 },
             body: <ActivityLogView activity={activity} />,
+          },
+          {
+            id: "blueprint",
+            title: t("systemMap.panel.blueprint"),
+            layout: { x: 0, y: 92, w: 175, h: 64, minW: 50, minH: 30 },
+            body: <BlueprintView />,
           },
         ]}
       />

@@ -302,7 +302,8 @@ def _map_text(root: Path, snapshot: dict, findings: List[dict], limit: int, note
             f"(findings of kind stranded-code, ghost-endpoint, duplicate-code, never-fired)."
         )
     lines.append("For focused questions use system_map_query: where <feature>, module <path>, symbol <name>, "
-                 "route <path>, tool <name>, subsystem <name>, impact <path or symbol>, findings <scope>.")
+                 "route <path>, tool <name>, subsystem <name>, impact <path or symbol>, findings <scope>, "
+                 "runtime [process], flow <route or task>.")
     lines.append(
         "To hand a dispatchable finding to self-improvement, open the System Map page (/system-map) in Guaardvark."
         if over_mcp else
@@ -457,9 +458,9 @@ class SystemMapQueryTool(BaseTool):
     idempotent = True
     observation_chars = 5000
     chat_summary = (
-        "Ask the System Mapper about Guaardvark's own code: where <feature>, module <path>, "
-        "symbol <name> (callers, callees), route <path>, tool <name>, subsystem <name>, "
-        "impact <path|symbol> (dependents, tests to run), findings <scope>."
+        "Ask the System Mapper about Guaardvark's own code: where, module, symbol, route, tool, "
+        "subsystem, impact (dependents, tests to run), findings, runtime (processes, queues, GPU), "
+        "flow <route|task>."
     )
     description = (
         "Answer a focused question about Guaardvark's own source from its System Map, as short text "
@@ -472,19 +473,25 @@ class SystemMapQueryTool(BaseTool):
         "name only, callees); route <path> (handler, frontend callers, pages that reach it); tool "
         "<name> (class, registration, how the chat reaches it, MCP exposure); subsystem <name> (what "
         "it holds and depends on); impact <path or symbol> (what depends on it and which tests to "
-        "run); findings <folder, file, subsystem or kind>. Call resolution is static and best "
+        "run, and which worker processes run its tasks); findings <folder, file, subsystem or kind>; "
+        "runtime [process] (the processes that run the code: the backend, each Celery worker and "
+        "beat, the queues each consumes, which are started on demand, and how each task shares the "
+        "GPU: claims it, waits or skips while a job holds it, checks it, or can call a model with no "
+        "check; with a process name, its tasks); flow <route or task> (a tree: the route's handler, "
+        "the Celery tasks it starts, each task's queue and worker process, its GPU claim or model "
+        "call with the code path, and the tasks it starts in turn). Call resolution is static and best "
         "effort, and the answer says when a match is by name only. Read-only; uses the stored map "
         "and starts one background rebuild when the source has changed."
     )
     parameters = {
         "mode": ToolParameter(
             name="mode", type="string", required=False, default="",
-            enum=["where", "module", "symbol", "route", "tool", "subsystem", "impact", "findings"],
+            enum=["where", "module", "symbol", "route", "tool", "subsystem", "impact", "findings", "runtime", "flow"],
             description="What kind of question. Leave empty to have it read from q (e.g. q='what calls run_chat_turn').",
         ),
         "q": ToolParameter(
             name="q", type="string", required=False, default="",
-            description="The thing to look up: feature words for where, a path or dotted module for module and impact, a function or Class.method for symbol, /api/... for route, a tool name, a subsystem name, or a folder/kind for findings.",
+            description="The thing to look up: feature words for where, a path or dotted module for module and impact, a function or Class.method for symbol, /api/... for route, a tool name, a subsystem name, a folder/kind for findings, a process name (or nothing) for runtime, and 'POST /api/...' or a Celery task name for flow.",
         ),
     }
 
@@ -495,7 +502,7 @@ class SystemMapQueryTool(BaseTool):
         q = (kwargs.get("q") or kwargs.get("question") or kwargs.get("query") or "").strip()
         if not mode:
             mode, q = query_mod.parse(q)
-        if not mode or (not q and mode != "findings"):
+        if not mode or (not q and mode not in ("findings", "runtime")):
             return ToolResult(success=False, error=(
                 "Say what to look up, e.g. mode='where' q='image seed box', or q='what calls run_chat_turn'."))
         try:

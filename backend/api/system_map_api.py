@@ -11,7 +11,8 @@ Endpoints
 ---------
 GET  /api/system-map/snapshot            stored map (?root=, ?refresh=1 starts a rebuild)
 GET  /api/system-map/findings            ranked findings only (?severity=, ?kind=, ?include_dismissed=1)
-GET  /api/system-map/query               ?mode=where|module|symbol|route|tool|subsystem|impact|findings&q=
+GET  /api/system-map/query               ?mode=where|module|symbol|route|tool|subsystem|impact|findings|runtime|flow&q=
+GET  /api/system-map/blueprint           the processes and how their tasks share the GPU; ?q=<route or task> adds its flow tree
 POST /api/system-map/refresh             start a rebuild now
 POST /api/system-map/findings/<id>/dispatch
 POST /api/system-map/findings/<id>/dismiss
@@ -218,6 +219,29 @@ def query():
                         "reason": "The map's query index is being built. Ask again in a few seconds."}), 202
     text = query_mod.answer(root, payload, index, mode, q)
     return jsonify({"success": True, "mode": mode, "q": q, "answer": text, "_cache": payload.get("_cache")})
+
+
+@system_map_bp.route("/blueprint", methods=["GET"])
+def blueprint():
+    """The Blueprint panel: the processes that run the code, their queues and
+    how their tasks share the GPU, and with ?q= one route or task as a tree
+    (the same views as query modes runtime and flow)."""
+    from backend.services.system_mapper import query as query_mod
+    from backend.services.system_mapper import store
+
+    root, err = _resolve_root(request.args.get("root"))
+    if err:
+        return err
+    payload, err = _stored(root)
+    if err:
+        return err
+    view = query_mod.view_for(root, payload, store.load_index(root, payload) or {})
+    out = {"success": True, "runtime": query_mod.runtime_view(view), "_cache": payload.get("_cache")}
+    q = (request.args.get("q") or "").strip()
+    if q:
+        out["q"] = q
+        out["flow"] = query_mod.flow_view(view, q)
+    return jsonify(out)
 
 
 @system_map_bp.route("/findings/<finding_id>/dispatch", methods=["POST"])

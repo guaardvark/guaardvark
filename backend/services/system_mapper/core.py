@@ -49,6 +49,8 @@ class FindingKind(str, Enum):
     CONTEXTUAL_DISCOVERY = "contextual-discovery"  # fired at runtime but no static importer
     NO_SUBSYSTEM = "no-subsystem"              # source files subsystems.json does not claim
     FRONTEND_NOT_MAPPED = "frontend-not-mapped"  # no frontend/src, route callers not checked
+    UNCONSUMED_QUEUE = "unconsumed-queue"      # a task routed to a queue no worker consumes
+    UNGUARDED_MODEL_CALL = "unguarded-model-call"  # a task that can load a model beside a render
 
 
 @dataclass
@@ -102,6 +104,7 @@ class SystemMap:
     surface_reach: dict = field(default_factory=dict)     # see surface_reach.analyze
     duplicates: dict = field(default_factory=dict)        # see duplicates.analyze
     subsystems: dict = field(default_factory=dict)        # {name: {description, files, ...}}
+    runtime: dict = field(default_factory=dict)           # processes, queues: see dispatch_graph.runtime
 
     # Flat findings — the bridge to self-improvement
     findings: list[Finding] = field(default_factory=list)
@@ -134,6 +137,7 @@ class SystemMap:
             "surface_reach": self.surface_reach,
             "duplicates": self.duplicates,
             "subsystems": self.subsystems,
+            "runtime": self.runtime,
             "findings": [f.to_dict() for f in self.findings],
             "stats": self.stats,
         }
@@ -473,11 +477,24 @@ def codebase_map(
         smap.stats["subsystems"] = {"error": str(e)}
     timings["subsystems"] = time.perf_counter() - t0
 
+    from . import index as index_mod
+    t0 = time.perf_counter()
+    index = index_mod.build(corpus, smap)
+    timings["index"] = time.perf_counter() - t0
     if with_index:
-        from . import index as index_mod
-        t0 = time.perf_counter()
-        smap.index = index_mod.build(corpus, smap)
-        timings["index"] = time.perf_counter() - t0
+        smap.index = index
+
+    # 8. Runtime: the queue and worker process of each Celery task, and what
+    #    its code reaches on the GPU (a claim, a check, an Ollama model call).
+    t0 = time.perf_counter()
+    try:
+        rt = dispatch_graph.runtime(root, corpus, smap, index)
+        smap.runtime = rt["graph"]
+        smap.findings.extend(rt["findings"])
+        smap.stats["runtime"] = rt["stats"]
+    except Exception as e:
+        smap.stats["runtime"] = {"error": str(e)}
+    timings["runtime"] = time.perf_counter() - t0
 
     smap.stats["timings_s"] = {k: round(v, 3) for k, v in timings.items()}
     return smap

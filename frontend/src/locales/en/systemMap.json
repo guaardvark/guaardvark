@@ -56,7 +56,8 @@
   "loading": "Mapping the system…",
   "panel": {
     "findings": "Findings",
-    "activity": "Activity"
+    "activity": "Activity",
+    "blueprint": "Blueprint"
   },
   "findings": {
     "actionable": "Actionable",
@@ -87,5 +88,37 @@
     "missing": "No code search index yet, so search_codebase matches words and names only. Click to build one with the zvec_grep plugin; nothing is downloaded.",
     "notInstalled": "Install the zvec_grep plugin from the Plugins page to build a code search index.",
     "failed": "Building the code search index failed: {{reason}}"
+  },
+  "blueprint": {
+    "intro": "Which process runs what, and how each shares the GPU. Click a process for its tasks, a task for its flow.",
+    "kind": {
+      "web": "{{name}} (web process)",
+      "celery_worker": "{{name}} worker",
+      "celery_beat": "{{name}} (Celery beat)"
+    },
+    "onDemand": "started on demand, stops when idle",
+    "startedBy": "started by {{file}}",
+    "noGpu": "cannot see the GPU",
+    "routes_one": "{{count}} HTTP route",
+    "routes_other": "{{count}} HTTP routes",
+    "schedules_one": "sends {{count}} scheduled task",
+    "schedules_other": "sends {{count}} scheduled tasks",
+    "tasks_one": "{{count}} task",
+    "tasks_other": "{{count}} tasks",
+    "claims_one": "{{count}} claims the GPU",
+    "claims_other": "{{count}} claim the GPU",
+    "waits_one": "{{count}} waits for it",
+    "waits_other": "{{count}} wait for it",
+    "checks_one": "{{count}} checks it",
+    "checks_other": "{{count}} check it",
+    "unguarded_one": "{{count}} can call a model with no GPU check",
+    "unguarded_other": "{{count}} can call a model with no GPU check",
+    "unconsumed": "Routed to a queue no worker consumes: {{tasks}}",
+    "taskListIntro": "Tasks the {{name}} process runs. Click one for its flow.",
+    "flowIntro": "Follow a route or a Celery task: its handler, the tasks it starts, the worker process of each, and its GPU work.",
+    "show": "Show",
+    "staticNote": "Read from the code, not from a running system. Calls on objects of unknown type are not followed, so a missing GPU or model line is not proof there is none.",
+    "computing": "The map is being built. Try again in a few seconds.",
+    "unavailable": "This map has no runtime section."
   }
 }

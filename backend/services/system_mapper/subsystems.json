@@ -830,7 +830,7 @@
   },
   {
    "name": "jobs and progress",
-   "description": "Background work: Celery, the job registry and arbiter, queued tasks, progress events and the activity views.",
+   "description": "Background work: Celery, its on-demand research and render workers, the job registry and arbiter, queued tasks, progress events and the activity views.",
    "globs": [
     "backend/celery_*.py",
     "backend/services/job_*.py",
@@ -882,7 +882,8 @@
     "backend/utils/isolated_env.py",
     "frontend/src/api/nightShiftService.js",
     "frontend/src/api/liveChanges.js",
-    "frontend/src/api/sharedSocket.js"
+    "frontend/src/api/sharedSocket.js",
+    "backend/services/research_worker.py"
    ]
   },
   {

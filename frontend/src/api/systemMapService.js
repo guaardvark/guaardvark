@@ -91,6 +91,20 @@ export async function querySystemMap({ mode = "", q = "" } = {}) {
 }
 
 /** Whether the checkout has a code search index, and whether one is building. */
+/**
+ * The Blueprint card: the processes that run the code, the queues each
+ * consumes and how their tasks share the GPU, and with `q` (a route such as
+ * "POST /api/long-shot/<pid>/segments", or a Celery task name) that entry as
+ * a tree. Same views as the query tool's runtime and flow modes.
+ */
+export async function fetchBlueprint({ q = "" } = {}) {
+  const params = new URLSearchParams();
+  if (q) params.set("q", q);
+  const qs = params.toString();
+  const resp = await fetch(`${BASE_URL}/system-map/blueprint${qs ? `?${qs}` : ""}`, { method: "GET" });
+  return handleResponse(resp);
+}
+
 export async function fetchCodeIndexStatus() {
   const resp = await fetch(`${BASE_URL}/system-map/code-index`, { method: "GET" });
   return handleResponse(resp);

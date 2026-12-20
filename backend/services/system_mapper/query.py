@@ -9,6 +9,10 @@
     subsystem <name>         what a named area holds and what it depends on
     impact <path|symbol>     what depends on it, and the tests to run after changing it
     findings <scope>         findings for a folder, file, subsystem or finding kind
+    runtime [process]        the processes that run the code, the queues each consumes, and
+                             how their tasks share the GPU; with a name, that process's tasks
+    flow <route|task>        a route or Celery task as a tree: the handler, the tasks it
+                             starts, the queue and worker process of each, and its GPU work
 
 Everything comes from the stored snapshot and its index (store.py); nothing
 here reads the tree again except ``where``, which opens its best few files to
@@ -27,7 +31,7 @@ from typing import Any, Optional
 
 from .corpus import is_test_path
 
-MODES = ("where", "module", "symbol", "route", "tool", "subsystem", "impact", "findings")
+MODES = ("where", "module", "symbol", "route", "tool", "subsystem", "impact", "findings", "runtime", "flow")
 MAX_CHARS = 4800
 
 _STOP = frozenset("""
@@ -377,7 +381,9 @@ def q_module(v: View, arg: str) -> str:
         out.add("Tools: " + ", ".join(f"{t['name']} ({t['class']}, line {t['line']})" for t in tools))
     tasks = [t for t in v.snap.get("celery_tasks", []) if t.get("file") == rel]
     if tasks:
-        out.add("Celery tasks: " + ", ".join(f"{t['name']} (line {t['line']})" for t in tasks[:10]))
+        out.add("Celery tasks: " + ", ".join(
+            f"{t['name']} (line {t['line']}" + (f", {t['process']} worker" if t.get("process") else "") + ")"
+            for t in tasks[:10]))
     pages = [p for p, eps in reach.get("page_endpoints", {}).items()
              if any(e["via"].startswith(rel + ":") for e in eps)]
     if pages:
@@ -711,6 +717,8 @@ def q_impact(v: View, arg: str) -> str:
             n = sum(1 for x in v.snap.get("reachability", {}).get("routes", []) if x["file"] == r)
             if n:
                 out.add(f"{r} serves {n} HTTP routes; their callers break if signatures change (ask: route <path>).")
+    for line in _runtime_lines(v, start):
+        out.add(line)
     seeds = start | {c[0] for c in callers if not is_test_path(c[0])}
     direct = _tests_for(v, seeds, depth=0)
     near = [t for t in _tests_for(v, seeds, depth=2) if t not in set(direct)]
@@ -964,11 +972,240 @@ def _best_lines(path: Path, words: set[str], known: list[tuple[int, str]], n: in
     return sorted(out)
 
 
+# ── Runtime and flow ─────────────────────────────────────────────────────────
+
+def _gpu_label(t: dict) -> str:
+    """How a task shares the GPU, in a few words."""
+    if t.get("gpu_claim"):
+        return "claims the GPU (shared lease)"
+    if t.get("gpu_turn") == "wait":
+        return "waits while a job holds the GPU"
+    if t.get("gpu_turn") == "skip":
+        return "skips its turn while a job holds the GPU"
+    if t.get("gpu_check"):
+        return "checks for a job on the GPU"
+    if t.get("model_call"):
+        return "can call a model with no GPU check"
+    return ""
+
+
+def _via(chain, n: int = 3) -> str:
+    if not chain:
+        return ""
+    tail = [c.split("/")[-1] for c in chain[-n:]]
+    return ("… → " if len(chain) > n else "") + " → ".join(tail)
+
+
+def _process_words(p: Optional[dict]) -> str:
+    if not p:
+        return "no worker consumes this queue"
+    kind = {"celery worker": "worker", "celery beat": "(Celery beat)", "web": "(web process)"}.get(p["kind"], p["kind"])
+    bits = [f"{p['name']} {kind}"]
+    if p.get("on_demand"):
+        bits.append("started on demand, stops when idle")
+    return ", ".join(bits)
+
+
+def runtime_view(v: View) -> dict:
+    """The processes, the queues each consumes and how their tasks share the
+    GPU (the Blueprint panel and ``runtime``)."""
+    rt = v.snap.get("runtime") or {}
+    tasks = v.snap.get("celery_tasks") or []
+    procs = []
+    for p in rt.get("processes", []):
+        mine = sorted((t for t in tasks if t.get("process") == p["name"]), key=lambda t: t["name"])
+        row = dict(p)
+        if p["kind"] == "web":
+            row["routes"] = len((v.snap.get("reachability") or {}).get("routes", []))
+        if p["kind"] == "celery beat":
+            row["schedules"] = sum(1 for t in tasks if "schedule" in (t.get("started_by") or ()))
+        row["tasks"] = [{"name": t["name"], "queue": t.get("queue"), "gpu": _gpu_label(t),
+                         "started_by": t.get("started_by") or []} for t in mine]
+        row["counts"] = {
+            "tasks": len(mine),
+            "claims_gpu": sum(1 for t in mine if t.get("gpu_claim")),
+            "waits_or_skips": sum(1 for t in mine if t.get("gpu_turn") and not t.get("gpu_claim")),
+            "checks_gpu": sum(1 for t in mine if t.get("gpu_check") and not (t.get("gpu_claim") or t.get("gpu_turn"))),
+            "unguarded": sum(1 for t in mine if _gpu_label(t) == "can call a model with no GPU check"),
+        }
+        procs.append(row)
+    orphans = [t["name"] for t in tasks if rt and not t.get("process")]
+    return {"available": bool(rt), "processes": procs, "default_queue": rt.get("default_queue"),
+            "unconsumed": orphans}
+
+
+def _task_node(v: View, name: str, depth: int, seen: set) -> dict:
+    tasks = {t["name"]: t for t in v.snap.get("celery_tasks") or []}
+    procs = {p["name"]: p for p in (v.snap.get("runtime") or {}).get("processes", [])}
+    t = tasks.get(name)
+    if t is None:
+        return {"kind": "task", "label": name, "detail": "not a task in the map", "children": []}
+    node = {"kind": "task", "label": name, "file": f"{t['file']}:{t.get('line')}",
+            "detail": f"queue {t.get('queue')} → {_process_words(procs.get(t.get('process')))}",
+            "process": t.get("process"), "children": []}
+    gpu = _gpu_label(t)
+    if gpu:
+        chain = t.get("gpu_claim") or t.get("gpu_check") or t.get("model_call")
+        node["children"].append({"kind": "gpu", "label": gpu, "detail": _via(chain), "children": []})
+    if t.get("model_call") and gpu != "can call a model with no GPU check":
+        node["children"].append({"kind": "model", "label": "calls an Ollama model",
+                                 "detail": _via(t["model_call"]), "children": []})
+    if name in seen:
+        node["detail"] += " (shown above)"
+        return node
+    seen.add(name)
+    starts = [n for n in t.get("starts") or [] if n != name]
+    if starts and depth >= 3:
+        node["children"].append({"kind": "note", "label": f"starts {len(starts)} more tasks",
+                                 "detail": ", ".join(starts[:6]), "children": []})
+    else:
+        for n in starts[:8]:
+            node["children"].append(_task_node(v, n, depth + 1, seen))
+    return node
+
+
+def flow_view(v: View, arg: str) -> dict:
+    """A route or task as a tree from its entry to the processes and the GPU."""
+    rt = v.snap.get("runtime") or {}
+    q = (arg or "").strip()
+    tasks = {t["name"]: t for t in v.snap.get("celery_tasks") or []}
+    if not rt:
+        return {"error": "This map has no runtime section (a tree without Guaardvark's Celery setup)."}
+    if q in tasks:
+        t = tasks[q]
+        root = _task_node(v, q, 0, set())
+        who = list(t.get("started_by") or [])
+        routes = t.get("start_routes") or [k for k, f in rt.get("route_flows", {}).items() if q in f.get("starts", [])]
+        detail = ", ".join(who) or "nothing found"
+        if routes:
+            detail += "; routes: " + ", ".join(sorted(routes)[:6])
+        root["children"].insert(0, {"kind": "note", "label": "started by", "detail": detail, "children": []})
+        return {"root": root}
+    method, _, path = q.partition(" ") if q.split(" ", 1)[0].isupper() else ("", "", q)
+    path = path if path.startswith("/") else "/" + path
+    want = _norm_route(path)
+    flows = rt.get("route_flows", {})
+    reach_routes = (v.snap.get("reachability") or {}).get("routes", [])
+    matches = [r for r in reach_routes if _norm_route(r["path"]) == want
+               and (not method or method in (r.get("methods") or ["GET"]))]
+    if not matches:
+        near = sorted({r["path"] for r in reach_routes if want.rsplit("/", 1)[-1] and want.rsplit("/", 1)[-1] in r["path"]})[:8]
+        return {"error": f"No route or task '{q}'." + (" Routes with that last segment: " + ", ".join(near) if near else "")}
+    roots = []
+    for r in matches:
+        for m in (r.get("methods") or ["GET"]):
+            if method and m != method:
+                continue
+            f = flows.get(f"{m} {r['path']}") or {}
+            handler = {"kind": "handler", "label": f"{r['function']}()", "file": f"{r['file']}:{r['line']}",
+                       "detail": "runs in the backend process", "children": []}
+            if f.get("gpu_claim"):
+                handler["children"].append({"kind": "gpu", "label": "claims the GPU (shared lease) in the backend process",
+                                            "detail": _via(f["gpu_claim"]), "children": []})
+            if f.get("model_call"):
+                handler["children"].append({"kind": "model", "label": "calls an Ollama model in the backend process",
+                                            "detail": _via(f["model_call"]), "children": []})
+            seen: set = set()
+            for n in (f.get("starts") or [])[:8]:
+                handler["children"].append(_task_node(v, n, 1, seen))
+            if not handler["children"]:
+                handler["children"].append({"kind": "note", "label": "starts no Celery task and makes no GPU or model call that the map can see",
+                                            "detail": "", "children": []})
+            roots.append({"kind": "route", "label": f"{m} {r['path']}", "detail": "", "children": [handler]})
+    return {"root": roots[0]} if len(roots) == 1 else {"root": {"kind": "note", "label": q, "detail": f"{len(roots)} routes", "children": roots}}
+
+
+def _tree_lines(node: dict, prefix: str = "", last: bool = True, top: bool = True) -> list[str]:
+    head = "" if top else prefix + ("└─ " if last else "├─ ")
+    text = node["label"]
+    if node.get("file"):
+        text += f"  [{node['file']}]"
+    if node.get("detail"):
+        text += f"  — {node['detail']}"
+    lines = [head + text]
+    kids = node.get("children") or []
+    child_prefix = "" if top else prefix + ("   " if last else "│  ")
+    for i, k in enumerate(kids):
+        lines += _tree_lines(k, child_prefix, i == len(kids) - 1, False)
+    return lines
+
+
+def q_flow(v: View, arg: str) -> str:
+    view = flow_view(v, arg)
+    if view.get("error"):
+        return view["error"]
+    out = _Out()
+    for line in _tree_lines(view["root"]):
+        out.add(line)
+    out.add("Static and best effort: calls on objects of unknown type are not followed, so a missing GPU "
+            "or model line is not proof there is none; a line shown is a real path in the code.")
+    return out.text()
+
+
+def q_runtime(v: View, arg: str) -> str:
+    view = runtime_view(v)
+    if not view["available"]:
+        return "This map has no runtime section (a tree without Guaardvark's Celery setup)."
+    out = _Out()
+    want = (arg or "").strip().lower().removesuffix(" worker")
+    if want:
+        p = next((p for p in view["processes"] if p["name"].lower() == want), None)
+        if p is None:
+            return f"No process '{arg}'. Processes: " + ", ".join(p["name"] for p in view["processes"])
+        out.add(f"{_process_words(p)} — queues: {', '.join(p['queues']) or 'none'}; started by {p['started_by']}")
+        for t in p["tasks"]:
+            out.add(f"  {t['name']}  [{t['queue']}]" + (f" — {t['gpu']}" if t["gpu"] else ""))
+        return out.text()
+    out.add("Processes that run Guaardvark's code (from start_celery.sh, research_worker.py and celery_app.task_routes):")
+    for p in view["processes"]:
+        c = p["counts"]
+        line = f"  {_process_words(p)} — started by {p['started_by']}"
+        if p["queues"]:
+            line += f"; queues {', '.join(p['queues'])}"
+        if p.get("routes"):
+            line += f"; serves {p['routes']} HTTP routes"
+        if p.get("schedules"):
+            line += f"; sends {p['schedules']} scheduled tasks"
+        if p.get("hides_gpu"):
+            line += "; cannot see the GPU"
+        if p.get("nice"):
+            line += f"; nice +{p['nice']}"
+        if p.get("falls_back_to"):
+            line += f"; if it cannot start, its tasks go to the {p['falls_back_to']} queue"
+        out.add(line)
+        if c["tasks"]:
+            out.add(f"    {c['tasks']} task{'s' if c['tasks'] != 1 else ''}: {c['claims_gpu']} claim the GPU, {c['waits_or_skips']} wait or skip while a job "
+                    f"holds it, {c['checks_gpu']} check it themselves, {c['unguarded']} can call a model with no GPU check")
+    if view["unconsumed"]:
+        out.add("Routed to a queue no worker consumes: " + ", ".join(view["unconsumed"]))
+    out.add("GPU sharing: gpu_session takes the cross-process lease (backend/services/gpu_resource_policy.py); "
+            "main-worker tasks wait or skip while it is held (backend/utils/gpu_check.py TASKS_THAT_*). "
+            "Ask runtime <process> for its tasks, flow <route or task> for one path.")
+    return out.text()
+
+
+def _runtime_lines(v: View, files: set[str]) -> list[str]:
+    """For impact: which processes run the code in ``files``."""
+    tasks = [t for t in v.snap.get("celery_tasks") or [] if t.get("file") in files and t.get("process")]
+    out = []
+    by_proc: dict[str, list[str]] = defaultdict(list)
+    for t in tasks:
+        by_proc[t["process"]].append(t["name"])
+    for proc, names in sorted(by_proc.items()):
+        out.append(f"Runs in the {proc} worker: " + ", ".join(sorted(names)[:8]) + (" …" if len(names) > 8 else ""))
+    flows = (v.snap.get("runtime") or {}).get("route_flows", {})
+    started = sorted({n for f in flows.values() if f.get("file") in files for n in f.get("starts", [])})
+    if started:
+        out.append("Its routes start: " + ", ".join(started[:10]) + " (ask: flow <route>)")
+    return out
+
+
 # ── Entry point ────────────────────────────────────────────────────────────
 
 _HANDLERS = {
     "where": q_where, "module": q_module, "symbol": q_symbol, "route": q_route,
     "tool": q_tool, "subsystem": q_subsystem, "impact": q_impact, "findings": q_findings,
+    "runtime": q_runtime, "flow": q_flow,
 }
 
 _NATURAL = [
@@ -976,6 +1213,7 @@ _NATURAL = [
     (re.compile(r"^callers? of\s+(.+?)\??$", re.I), "symbol"),
     (re.compile(r"^(?:what|which \w+)\s+(?:depends on|imports|uses)\s+(.+?)\??$", re.I), "impact"),
     (re.compile(r"^(?:what|which tests?)\s+(?:breaks?|to run|should i run)\s+(?:if i change|for|after changing)\s+(.+?)\??$", re.I), "impact"),
+    (re.compile(r"^how\s+(?:does|do)\s+(.+?)\s+(?:run|flow|work)\??$", re.I), "flow"),
     (re.compile(r"^where\s+(?:is|are|does|do)?\s*(.+?)\??$", re.I), "where"),
     (re.compile(r"^(?:what is in|what's in|tell me about)\s+(?:the\s+)?(.+?)\s+subsystem\??$", re.I), "subsystem"),
 ]
@@ -1003,10 +1241,11 @@ def answer(root: Path, snapshot: dict, index: dict, mode: str, arg: str) -> str:
         # with an error ended its research on the first call.
         note = f"(No mode '{mode}'; answered as 'where'. Modes: {', '.join(MODES)}.)\n"
         mode, arg = parse(arg)
-    if mode != "findings" and not (arg or "").strip():
+    if mode not in ("findings", "runtime") and not (arg or "").strip():
         return note + f"{mode} needs something to look up, e.g. {mode} " + {
             "where": "image seed box", "module": "backend/services/chat_turn.py", "symbol": "run_chat_turn",
             "route": "/api/chat/unified", "tool": "generate_image", "subsystem": "chat engine",
-            "impact": "backend/services/agent_tools.py"}.get(mode, "x")
+            "impact": "backend/services/agent_tools.py",
+            "flow": "POST /api/long-shot/<pid>/segments"}.get(mode, "x")
     v = view_for(root, snapshot, index)
     return note + _HANDLERS[mode](v, arg)
