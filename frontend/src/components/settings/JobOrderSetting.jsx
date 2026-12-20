@@ -73,7 +73,12 @@ const JobOrderSetting = ({ showMessage }) => {
           getAriaValueText={(v) => t(`settingsSections.jobOrder.mode.${JOB_ORDER_MODES[v]}`)}
           aria-label={t("settingsSections.jobOrder.label")}
           data-testid="job-order-setting"
-          sx={{ "& .MuiSlider-markLabel": { fontSize: "0.75rem" } }}
+          sx={{
+            "& .MuiSlider-markLabel": { fontSize: "0.75rem" },
+            // the end labels sit inside the track's ends instead of centered on them, so none is cut off
+            '& .MuiSlider-markLabel[data-index="0"]': { transform: "translateX(0%)" },
+            '& .MuiSlider-markLabel[data-index="2"]': { transform: "translateX(-100%)" },
+          }}
         />
       </Box>
       <Typography variant="caption" sx={{ color: "text.secondary", maxWidth: 560 }} data-testid="job-order-explain">
