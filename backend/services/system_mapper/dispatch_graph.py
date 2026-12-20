@@ -133,6 +133,9 @@ def _mark_starts(tasks: list[dict], all_facts) -> None:
                 pinned = len(names) == 1
             elif how == "prefix":
                 names, pinned = {n for n in started if n.startswith(target)}, True
+            elif how == "arg":
+                # Only a string that is a task's own name, handed to a helper that starts it.
+                names, pinned = ({target} if target in started else set()), True
             else:
                 names, pinned = ({target} if target in started else set()), True
             for name in names:
@@ -497,7 +500,7 @@ class _Reach:
         for line, target, how in self.sends.get((rel, qual), ()):
             if not lo <= line <= hi:
                 continue
-            if how == "name" and target in self.task_names:
+            if how in ("name", "arg") and target in self.task_names:
                 out.add(target)
             elif how == "prefix":
                 out.update(n for n in self.task_names if n.startswith(target))

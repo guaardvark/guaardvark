@@ -632,6 +632,29 @@ def q_subsystem(v: View, arg: str) -> str:
     return out.text()
 
 
+_BARREL_NAMES = ("index.js", "index.jsx", "index.ts", "index.tsx")
+
+
+def _with_barrels(v: View, rels: set[str]) -> set[str]:
+    """``rels`` and the folder index files (barrels) that import them, followed
+    up through a parent folder's index. A page importing a component through
+    its folder's index (``from "../components/board"``) uses it as directly as
+    one importing its file, so impact counts the barrel as no hop at all."""
+    out = set(rels)
+    frontier = set(rels)
+    while frontier:
+        nxt = set()
+        for rel in frontier:
+            for src, _kind, _ in v.importers_of(rel):
+                p = Path(src)
+                if (p.name in _BARREL_NAMES and p.parent in (Path(rel).parent, Path(rel).parent.parent)
+                        and src not in out and not is_test_path(src)):
+                    out.add(src)
+                    nxt.add(src)
+        frontier = nxt
+    return out
+
+
 def _tests_for(v: View, rels: set[str], depth: int = 2) -> list[str]:
     """Test files that import any of ``rels`` directly or through up to
     ``depth`` non-test modules, plus test_<stem>.py name matches."""
@@ -689,8 +712,9 @@ def q_impact(v: View, arg: str) -> str:
         prod_callers = sorted({c for c in callers if not is_test_path(c[0])})
         out.add(f"Direct callers ({len(prod_callers)}): " + (", ".join(f"{r}:{l}" for r, l in prod_callers[:15]) + (" …" if len(prod_callers) > 15 else "") if prod_callers else "none resolved"))
     levels: list[set[str]] = []
-    seen = set(start)
-    frontier = set(start)
+    reach = _with_barrels(v, set(start))
+    seen = set(reach)
+    frontier = set(reach)
     for _ in range(4):
         nxt = set()
         for r in frontier:
@@ -719,7 +743,7 @@ def q_impact(v: View, arg: str) -> str:
                 out.add(f"{r} serves {n} HTTP routes; their callers break if signatures change (ask: route <path>).")
     for line in _runtime_lines(v, start):
         out.add(line)
-    seeds = start | {c[0] for c in callers if not is_test_path(c[0])}
+    seeds = _with_barrels(v, set(start)) | {c[0] for c in callers if not is_test_path(c[0])}
     direct = _tests_for(v, seeds, depth=0)
     near = [t for t in _tests_for(v, seeds, depth=2) if t not in set(direct)]
     if not direct and not near:

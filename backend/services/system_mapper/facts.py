@@ -53,8 +53,12 @@ Python facts (all line numbers 1-based):
                  how is "call" (target is the function in fn.delay(),
                  fn.apply_async(), fn.s(), fn.si() or fn.signature()), "name"
                  (send_task("x")), "prefix" (send_task(f"x.{y}"), target "x.")
-                 or "schedule" (a {"task": "x"} entry, as in a beat schedule).
-                 A send_task whose name is only known at run time is not seen
+                 "schedule" (a {"task": "x"} entry, as in a beat schedule) or
+                 "arg" (a dotted string passed to any call, as a helper that
+                 forwards it to send_task is given it: start_stage(pid,
+                 "segments", "long_shot.segments"); dispatch_graph keeps only
+                 those that name a known task). A send_task whose name is only
+                 known at run time and reaches no call as a literal is not seen
     tool_classes classes with a string ``name`` attribute
                  [{class, name, line, end, bases, attrs, description}]
 
@@ -93,7 +97,7 @@ from pathlib import Path
 from typing import Any
 
 # Bumped when the shape of the facts changes, so a stored cache is not reused.
-FACTS_VERSION = 12
+FACTS_VERSION = 13
 
 PY_SUFFIXES = (".py",)
 JS_SUFFIXES = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs")
@@ -147,6 +151,8 @@ def _dotted(node) -> str | None:
 
 
 _TASK_SEND_ATTRS = ("delay", "apply_async", "s", "si", "signature")
+# What a Celery task name looks like when it is passed around as a string.
+_TASK_NAME_SHAPE = re.compile(r"[a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*)+")
 _ROUTE_DECORATORS = {"route", "get", "post", "put", "delete", "patch"}
 _TOOL_ATTRS = ("read_only", "plan_research", "requires_approval", "is_dangerous",
                "observation_chars", "destructive", "idempotent")
@@ -564,6 +570,7 @@ class _PyCollector(ast.NodeVisitor):
               and isinstance(node.args[0], ast.Name)):
             self.tasks.append({"function": node.args[0].id, "name": _task_name_kw(node), "line": node.lineno})
         self._task_send(node)
+        self._task_name_args(node)
         self.generic_visit(node)
 
     def _task_send(self, node: ast.Call) -> None:
@@ -585,6 +592,18 @@ class _PyCollector(ast.NodeVisitor):
                 lead = arg.values[0]
                 if isinstance(lead, ast.Constant) and isinstance(lead.value, str) and lead.value:
                     self.task_sends.append([node.lineno, self._caller(), lead.value, "prefix"])
+
+    def _task_name_args(self, node: ast.Call) -> None:
+        """A dotted string handed to a call: a task name given to a helper
+        that starts it (the helper's own send_task sees only a parameter).
+        send_task's own first argument is recorded as "name" already."""
+        func = node.func
+        if (isinstance(func, ast.Attribute) and func.attr == "send_task") or _is_task_decorator(node):
+            return
+        # A task's own registration (name="x") names it without starting it.
+        for arg in [*node.args, *(kw.value for kw in node.keywords if kw.arg != "name")]:
+            if isinstance(arg, ast.Constant) and isinstance(arg.value, str) and _TASK_NAME_SHAPE.fullmatch(arg.value):
+                self.task_sends.append([node.lineno, self._caller(), arg.value, "arg"])
 
     def visit_Dict(self, node: ast.Dict) -> None:
         for key, value in zip(node.keys, node.values):

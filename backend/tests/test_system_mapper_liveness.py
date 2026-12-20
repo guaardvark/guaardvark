@@ -354,3 +354,33 @@ def test_a_registered_celery_task_counts_as_registry_live():
     consensus = liveness.compute_consensus(hit, reg, liveness._static_modules(smap), now, 30)
     assert consensus["registry"] == 1.0
     assert consensus["confidence"] == pytest.approx(0.4)
+
+
+def test_a_task_name_handed_to_a_starting_helper_is_a_start(tmp_path):
+    # The long take's routes pass a task name to start_stage, which forwards it
+    # to send_task as a parameter; the start belongs to the route that named it.
+    _write(tmp_path / "backend" / "jobs.py", (
+        "from celery import shared_task\n"
+        "@shared_task(name='shots.segments')\n"
+        "def segments(pid):\n"
+        "    return pid\n"
+    ))
+    _write(tmp_path / "backend" / "services" / "shots.py", (
+        "from backend.celery_app import celery\n"
+        "def start_stage(pid, stage, task, *args):\n"
+        "    celery.send_task(task, args=list(args))\n"
+    ))
+    _write(tmp_path / "backend" / "api" / "shots_api.py", (
+        "from flask import Blueprint\n"
+        "from backend.services import shots\n"
+        "bp = Blueprint('shots', __name__, url_prefix='/api/shots')\n"
+        "@bp.post('/<pid>/segments')\n"
+        "def render(pid):\n"
+        "    shots.start_stage(pid, 'segments', 'shots.segments', pid)\n"
+        "    return 'ok'\n"
+        "def note():\n"
+        "    print('shots.unknown is not a task')\n"
+    ))
+    tasks = {t["name"]: t for t in dispatch_graph.celery_tasks(tmp_path)}
+    assert tasks["shots.segments"]["started_by"] == ["route"]
+    assert tasks["shots.segments"]["start_routes"] == ["POST /api/shots/<pid>/segments"]
