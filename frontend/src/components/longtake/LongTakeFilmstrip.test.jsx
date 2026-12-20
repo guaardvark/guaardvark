@@ -128,3 +128,19 @@ describe("LongTakeFilmstrip stretch notes", () => {
     expect(onEditTurn).toHaveBeenCalledWith(2);
   });
 });
+
+describe("LongTakeFilmstrip wand suggestions", () => {
+  it("opens a suggested note in place, and Enter keeps it", () => {
+    const onSaveMotion = vi.fn();
+    renderStrip({ onSaveMotion, suggestions: { 2: { text: "The camera glides into the camp.", at: 1 } } });
+    const box = screen.getByRole("textbox", { name: /edit what moves/i });
+    expect(box).toHaveValue("The camera glides into the camp.");
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(onSaveMotion).toHaveBeenCalledWith(2, "The camera glides into the camp.");
+  });
+
+  it("puts the stretch's own tools beside its length", () => {
+    renderStrip({ stretchTools: (index) => <button type="button">wand {index}</button> });
+    expect(screen.getByRole("button", { name: "wand 1" })).toBeInTheDocument();
+  });
+});

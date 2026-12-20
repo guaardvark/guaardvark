@@ -86,3 +86,7 @@ export const queueLongTakeRender = async (id) => (await axios.post(`${BASE}/${id
 export const stopQueuedRender = async (id, queuedId) => (await axios.post(`${BASE}/${id}/queue/${queuedId}/stop`)).data;
 
 export const removeQueuedRender = async (id, queuedId) => (await axios.delete(`${BASE}/${id}/queue/${queuedId}`)).data;
+
+// The wand's note for one stretch, read from its two keyframe pictures: { index, note, pictures_read, status }.
+export const suggestLongTakeNote = async (id, index, instruction) =>
+  (await axios.post(`${BASE}/${id}/segments/${index}/wand`, instruction ? { instruction } : {})).data;

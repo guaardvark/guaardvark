@@ -1130,12 +1130,12 @@
   },
   {
    "name": "long take and clip bridge",
-   "description": "One continuous camera move rendered as chained segments, and the footage that joins the end of one clip to the start of another: projects, keyframes, seams, the bridge writer, their pages and routes.",
+   "description": "One continuous camera move rendered as chained segments, and the footage that joins the end of one clip to the start of another: projects, keyframes, the stretch notes the render reads, the render queue, the wand that writes a stretch's note from its two keyframe pictures, seams, history and versions, the bridge writer, their pages and routes.",
    "globs": [
     "backend/services/long_shot.py",
     "backend/api/long_shot_api.py",
     "backend/tasks/long_shot_tasks.py",
-    "backend/services/long_take_seams.py",
+    "backend/services/long_take_*.py",
     "backend/services/clip_bridge.py",
     "backend/api/clip_bridge_api.py",
     "backend/services/bridge_writer.py",

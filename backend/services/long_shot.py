@@ -1438,13 +1438,39 @@ def _collect(p: Dict[str, Any], entry: Dict[str, Any], child: Dict[str, Any]) ->
     p.setdefault("versions", []).append({"id": version_id, "number": number, "created_at": _now(),
                                          "state": state, "queued": entry["number"]})
     p["version_number"] = number
-    same_plan = (child.get("plan") or {}).get("keyframes") == (p.get("plan") or {}).get("keyframes") \
+    def pictures(plan: Dict[str, Any]) -> List[Any]:
+        return [(k.get("path"), k.get("frame"), k.get("t")) for k in plan.get("keyframes") or []]
+
+    same_plan = pictures(child.get("plan") or {}) == pictures(p.get("plan") or {}) \
         and _take_motion(child.get("plan") or {}) == _take_motion(p.get("plan") or {}) \
         and child.get("settings") == p.get("settings")
     p.update(final_path=final, raw_path=state["raw_path"], render=child.get("render"), seams=child.get("seams"),
              final_stale=not same_plan)
     entry.update(version_id=version_id, version_number=number, seconds=(child.get("render") or {}).get("seconds"))
     shutil.rmtree(project_dir(child["id"]), ignore_errors=True)
+
+
+def suggest_note(project_id: str, index: int, instruction: Optional[str] = None) -> Dict[str, Any]:
+    """The wand's note for stretch ``index``, read from its two keyframe
+    pictures (long_take_wand). Suggests only: the note is kept when the person
+    saves it. A fresh reading of a picture is kept on its keyframe."""
+    from backend.services import long_take_wand
+    p = current(project_id)
+    plan = p.get("plan")
+    if not plan:
+        raise LongShotError("plan the shot first")
+    try:
+        out = long_take_wand.write_note(plan, int(index), instruction=instruction, brief=p.get("brief") or "")
+    except long_take_wand.WandError as e:
+        raise LongShotError(str(e)) from e
+    if out["seen"]:
+        fresh = load(project_id)
+        for i, text in out["seen"].items():
+            k = (fresh.get("plan") or {}).get("keyframes", [])[i] if i < len((fresh.get("plan") or {}).get("keyframes", [])) else None
+            if k and k.get("path") == plan["keyframes"][i].get("path"):
+                k["seen"] = {"path": k["path"], "text": text}
+        save(fresh)
+    return {"index": int(index), "note": out["note"], "pictures_read": out["pictures_read"], "status": out["status"]}
 
 
 def queue_view(p: Dict[str, Any]) -> List[Dict[str, Any]]:

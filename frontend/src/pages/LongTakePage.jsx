@@ -22,6 +22,7 @@ import {
   DialogTitle,
   FormControl,
   FormControlLabel,
+  IconButton,
   InputLabel,
   LinearProgress,
   ListItemText,
@@ -35,6 +36,7 @@ import {
   Typography,
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
+import AutoFixHighIcon from "@mui/icons-material/AutoFixHigh";
 import PageLayout from "../components/layout/PageLayout";
 import { CardWorkspace } from "../components/board";
 import EntityContextMenu from "../components/common/EntityContextMenu";
@@ -71,6 +73,7 @@ import {
   replanLongTake,
   stopLongTake,
   stopQueuedRender,
+  suggestLongTakeNote,
 } from "../api/longTakeService";
 import { formatUiError } from "../utils/uiError";
 import { useUiTranslation } from "../i18n";
@@ -751,6 +754,46 @@ const LongTakePage = () => {
   // A note typed between two keyframes; in a single pass it also rebuilds the take's text from the notes.
   const saveMotion = (index, text) => apply(() => patchLongTakePlan(take.id, { segments: [{ index, motion: text }] }));
 
+  // The wand between keyframes: the note for one stretch read from its two pictures, opened in place to keep or not.
+  const [wandAt, setWandAt] = useState(null);
+  const [suggestions, setSuggestions] = useState({});
+  const [wandStatus, setWandStatus] = useState(null);
+  useEffect(() => {
+    setSuggestions({});
+    setWandStatus(null);
+  }, [take?.id]);
+  const runWand = async (index) => {
+    setWandAt(index);
+    setError(null);
+    try {
+      const out = await suggestLongTakeNote(take.id, index);
+      setSuggestions((current) => ({ ...current, [index]: { text: out.note, at: Date.now() } }));
+      setWandStatus(out.status || null);
+    } catch (e) {
+      setError(apiError(e));
+    } finally {
+      setWandAt(null);
+    }
+  };
+  // Every stretch in turn, each note saved as it comes (Undo takes them back one by one).
+  const [wandAll, setWandAll] = useState(null);
+  const runWandAll = async () => {
+    setError(null);
+    for (let i = 0; i < segments.length; i += 1) {
+      setWandAll({ done: i, total: segments.length });
+      try {
+        const out = await suggestLongTakeNote(take.id, segments[i].index);
+        await patchLongTakePlan(take.id, { segments: [{ index: segments[i].index, motion: out.note }] }).then(showTake);
+        setWandStatus(out.status || null);
+      } catch (e) {
+        setError(apiError(e));
+        break;
+      }
+    }
+    setWandAll(null);
+  };
+  const wandBusy = wandAt != null || wandAll != null;
+
   const editTurn = (index) => {
     const seg = segments.find((row) => row.index === index);
     if (!seg) return;
@@ -1388,7 +1431,24 @@ const LongTakePage = () => {
 
   const stripCard = keyframes.length ? (
     <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
-      <Typography variant="caption" sx={{ px: 1.5, pt: 1, opacity: 0.6 }}>{t("longTake.strip.hint")}</Typography>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 1.5, pt: 0.75 }}>
+        <Typography variant="caption" sx={{ flex: 1, opacity: 0.6 }}>
+          {wandAll
+            ? t("longTake.wand.writingAll", { n: wandAll.done + 1, total: wandAll.total })
+            : wandStatus || t("longTake.strip.hint")}
+        </Typography>
+        {segments.length > 0 && (
+          <Tooltip title={t("longTake.wand.allHelp")}>
+            <span>
+              <Button size="small" disabled={locked || wandBusy} onClick={runWandAll}
+                startIcon={wandAll ? <CircularProgress size={14} /> : <AutoFixHighIcon fontSize="small" />}
+                sx={{ textTransform: "none", whiteSpace: "nowrap" }}>
+                {t("longTake.wand.all")}
+              </Button>
+            </span>
+          </Tooltip>
+        )}
+      </Box>
       <Box sx={{ flex: 1, minHeight: 0 }}>
         <LongTakeFilmstrip
           keyframes={keyframes}
@@ -1399,6 +1459,17 @@ const LongTakePage = () => {
           onMenu={(e, index) => menu.open(e, index)}
           onSaveMotion={saveMotion}
           onEditTurn={notesArePrompts ? undefined : editTurn}
+          suggestions={suggestions}
+          stretchTools={(index) => (
+            <Tooltip title={t("longTake.wand.one")}>
+              <span>
+                <IconButton size="small" aria-label={t("longTake.wand.one")} disabled={locked || wandBusy}
+                  onClick={() => runWand(index)} sx={{ p: 0.25 }}>
+                  {wandAt === index ? <CircularProgress size={14} /> : <AutoFixHighIcon sx={{ fontSize: 16 }} />}
+                </IconButton>
+              </span>
+            </Tooltip>
+          )}
           cardRef={(index, el) => { cardEls.current[index] = el; }}
         />
       </Box>

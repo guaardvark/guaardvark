@@ -20,6 +20,8 @@ POST  /api/long-shot/<id>/queue           queue a render of the take as it stand
                                           finished renders arrive as its newest render, earlier ones as versions
 POST  /api/long-shot/<id>/queue/<qid>/stop   stop one queued render
 DELETE /api/long-shot/<id>/queue/<qid>    take one off the list (stopped first if it waits or runs)
+POST  /api/long-shot/<id>/segments/<i>/wand  {instruction?} the wand's note for stretch i, read from its two
+                                          keyframe pictures; suggests only, nothing is saved
 POST  /api/long-shot/<id>/fork            {mode: range, start, end} or {mode: continue, brief, duration_s}
 POST  /api/long-shot/<id>/stop            stop the running stage and release the take
 DELETE /api/long-shot/<id>                delete the take and its folder
@@ -283,6 +285,16 @@ def remove_queued(pid, cid):
         return jsonify(_view(long_shot.remove_queued(pid, cid)))
     except long_shot.LongShotError as e:
         return _error(e, 404)
+
+
+@bp.post("/<pid>/segments/<int:index>/wand")
+def wand(pid, index):
+    """The wand's suggested note for one stretch, from its two keyframe pictures; nothing is saved."""
+    body = request.get_json(silent=True) or {}
+    try:
+        return jsonify(long_shot.suggest_note(pid, index, body.get("instruction")))
+    except long_shot.LongShotError as e:
+        return _error(e, 404 if str(e) == "unknown long shot" else 400)
 
 
 @bp.post("/<pid>/fork")

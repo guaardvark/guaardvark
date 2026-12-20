@@ -4,7 +4,8 @@
 // what is typed there is what the render is told. onEditTurn adds a button
 // that sets a quick camera turn inside the stretch, and a stretch with a turn
 // shows when it is. `stretchTools(index)` puts the owner's own buttons (the
-// wand) on a stretch. Cards are dragged to reorder; the owner supplies the
+// wand) on a stretch, and `suggestions[index]` ({text}) opens a note for
+// editing with a text the owner proposes. Cards are dragged to reorder; the owner supplies the
 // right-click menu and what the edits do. A dropped card takes its new place
 // at once; if the owner's reorder fails, the row goes back to the take's order.
 
@@ -36,7 +37,7 @@ const clamp = (lines) => ({
 
 // The note between two keyframes. Click to edit; Enter or leaving the box
 // saves, Shift+Enter starts a new line, Escape puts it back.
-const StretchNote = ({ segment, seconds: length, disabled, onSave, onTurn, tools }) => {
+const StretchNote = ({ segment, seconds: length, disabled, onSave, onTurn, tools, suggestion }) => {
   const { t } = useUiTranslation();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(segment.motion || "");
@@ -44,6 +45,13 @@ const StretchNote = ({ segment, seconds: length, disabled, onSave, onTurn, tools
   useEffect(() => {
     if (!editing) setDraft(segment.motion || "");
   }, [segment.motion, editing]);
+  // A note the wand wrote opens here to be read: Enter keeps it, Escape puts the old one back.
+  useEffect(() => {
+    if (suggestion?.text) {
+      setDraft(suggestion.text);
+      setEditing(true);
+    }
+  }, [suggestion]);
   const save = () => {
     setEditing(false);
     const text = draft.trim();
@@ -144,9 +152,10 @@ StretchNote.propTypes = {
   onSave: PropTypes.func.isRequired,
   onTurn: PropTypes.func,
   tools: PropTypes.node,
+  suggestion: PropTypes.object,
 };
 
-const LongTakeFilmstrip = ({ keyframes: takeKeyframes, segments: takeSegments, segmentSeconds, disabled, onReorder, onMenu, onSaveMotion, onEditTurn, stretchTools, cardRef }) => {
+const LongTakeFilmstrip = ({ keyframes: takeKeyframes, segments: takeSegments, segmentSeconds, disabled, onReorder, onMenu, onSaveMotion, onEditTurn, stretchTools, suggestions, cardRef }) => {
   const { t } = useUiTranslation();
   const [dragIndex, setDragIndex] = useState(null);
   // The slot the dragged card would take: 0 is before the first card.
@@ -296,6 +305,7 @@ const LongTakeFilmstrip = ({ keyframes: takeKeyframes, segments: takeSegments, s
                 onSave={onSaveMotion}
                 onTurn={onEditTurn}
                 tools={stretchTools ? stretchTools(segment.index) : null}
+                suggestion={suggestions?.[segment.index]}
               />
             )}
           </React.Fragment>
@@ -315,6 +325,7 @@ LongTakeFilmstrip.propTypes = {
   onSaveMotion: PropTypes.func.isRequired,
   onEditTurn: PropTypes.func,
   stretchTools: PropTypes.func,
+  suggestions: PropTypes.object,
   cardRef: PropTypes.func.isRequired,
 };
 

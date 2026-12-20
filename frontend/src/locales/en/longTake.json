@@ -367,5 +367,11 @@
       "stopped": "Stopped",
       "missing": "Gone"
     }
+  },
+  "wand": {
+    "one": "Write this stretch's note from its two keyframe pictures. It opens here to read: Enter keeps it, Escape keeps the old one.",
+    "all": "Write every note from the pictures",
+    "allHelp": "Reads each pair of keyframe pictures and writes the note between them: only what the pictures hold, camera first. Each note is saved as it comes; Undo takes them back.",
+    "writingAll": "Writing note {{n}} of {{total}} from the pictures…"
   }
 }
