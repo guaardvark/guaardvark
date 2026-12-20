@@ -27,12 +27,23 @@
   },
   "jobOrder": {
     "notSaved": "Kolejność zadań nie została zapisana",
-    "on": "Kolejność zadań włączona",
-    "off": "Kolejność zadań wyłączona: każda kolejka zachowuje własny porządek",
     "label": "Kolejność zadań",
-    "help": "Wyłączone: każda kolejka obsługuje swoje Zlecenia w kolejności FIFO, tak jak zawsze. Włączone: Zlecenia czekające na kartę graficzną są przetwarzane według klas: Czat i Głos najpierw, potem renderowania i paczki, które uruchomiłeś, a na końcu praca w tle (indeksowanie, Autoresearch, Samodoskonalenie, zadania zaplanowane). Praca w tle jest również wstrzymywana, gdy czatujesz i awansuje w kolejce im dłużej czeka; nocny przebieg Autoresearch czeka na bezczynną maszynę; bieżące zlecenie nigdy nie jest przerywane; renderowanie, które odwarłżyłoby model agenta Swarm, czeka na agenta, chyba że klikniesz Run now. Strona Aktywność pokazuje kolejkę i pozwala na przesuwanie elementów w górę lub w dół. Inne części aplikacji uwzględnią zmianę w ciągu 30 sekund.",
-    "chip": "Priorytetyzuj interaktywną pracę",
-    "chipTooltip": "Ustawaj ranking czekających Zleceń według klasy: interaktywne, potem Twoje, potem w tle"
+    "help": "Jak Praca czekająca na kartę graficzną przełącza się w kolejce. Pierwszy przysz, pierwszy obsłużony: każda kolejka uruchamia swoje Zlecenia w kolejności ich przybycia, tak jak zawsze. Zbalansowane: czekające Zlecenia ustawiają się według klasy, najpierw Czat i Głos, potem rendery i paczki, które uruchomiłeś, a następnie Praca w tle (indeksowanie, autoresearch, Samodoskonalenie, zadania zaplanowane); Praca w tle awansuje, im dłużej czeka, a strona Aktywność pozwala na przesuwanie elementów w górę lub w dół. Interaktywne najpierw: ta sama kolejka, a Praca w tle również wstrzymuje się, gdy czatujesz. W każdym ustawieniu uruchomione zlecenie nigdy nie zostaje przerwane. Inne części aplikacji przetwarzają zmianę w ciągu 30 sekund.",
+    "mode": {
+      "fifo": "Pierwszy przysz, pierwszy obsłużony",
+      "balanced": "Zbalansowane",
+      "interactive": "Interaktywne najpierw"
+    },
+    "explain": {
+      "fifo": "Każda kolejka zachowuje własny porządek. Obraz, o który prosisz w Czat, czeka za renderami, które zostały dodane do kolejki wcześniej.",
+      "balanced": "Czat i Głos są pierwsze w kolejce do karty graficznej, potem Twoje rendery, a następnie Praca w tle. Nic nie wstrzymuje się podczas czatu.",
+      "interactive": "Czat i Głos są pierwsze, a Praca w tle, taka jak indeksowanie, również wstrzymuje się, gdy czatujesz, a następnie kontynuuje pracę od miejsca, w którym została przerwana."
+    },
+    "saved": {
+      "fifo": "Kolejność Zleceń: pierwszy przysz, pierwszy obsłużony",
+      "balanced": "Kolejność Zleceń: zbalansowane",
+      "interactive": "Kolejność Zleceń: interaktywne najpierw"
+    }
   },
   "commercialSafe": {
     "notSaved": "Modele bezpieczne komercyjnie nie zostały zapisane",

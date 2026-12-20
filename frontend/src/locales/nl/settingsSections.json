@@ -26,12 +26,23 @@
   },
   "jobOrder": {
     "notSaved": "Werkvolgorde is niet opgeslagen",
-    "on": "Werkvolgorde aan",
-    "off": "Werkvolgorde uit: elke wachtrij behoudt zijn eigen volgorde",
     "label": "Werkvolgorde",
-    "help": "Uit: elke wachtrij voert zijn Taken uit volgens het 'wie het eerst komt, wie het eerst wordt' principe, zoals altijd. Aan: Taken die wachten op de GPU gaan in klassenvolgorde: chat en Stem eerst, dan de renders en batches die je hebt gestart, en dan achtergrondwerk (indexeren, autoresearch, Zelfverbetering, geplande taken). Achtergrondwerk wordt ook gepauzeerd terwijl je chat en komt hoger in de lijst naarmate het langer wacht; de nachtelijke autoresearch-run wacht op een vrije machine; een lopende taak wordt nooit gestopt; een render die het model van een Swarm-agent zou verladen, wacht op de agent tenzij je op 'Run nu' drukt. De Activiteit-pagina toont de wachtrij en laat je items omhoog of omlaag verplaatsen. Andere delen van de app verwerken de wijziging binnen 30 seconden.",
-    "chip": "Geef prioriteit aan interactief Werk",
-    "chipTooltip": "Rangschik wachtende Taken op klasse: interactief, dan die van jou, dan achtergrond"
+    "help": "Hoe het Werk dat wacht op de GPU beurt krijgt. Eerst-kom-wie-eerst: elke wachtrij voert zijn Taken uit in de volgorde van binnenkomst, zoals altijd. Gebalanceerd: wachtende Taken staan in de rij per klasse, chat en Stem eerst, dan de renders en batches die je hebt gestart, dan achtergrondwerk (indexeren, autoresearch, Zelfverbetering, geplande taken); achtergrondwerk komt hoger te staan hoe langer het wacht, en de Activiteit-pagina laat je items omhoog of omlaag verplaatsen. Interactief eerst: dezelfde volgorde, maar achtergrondwerk wordt ook gepauzeerd terwijl je chat. In elke instelling wordt een draaiende Taak nooit gestopt. Andere delen van de app pakken de wijziging binnen 30 seconden op.",
+    "mode": {
+      "fifo": "Eerst-kom-wie-eerst",
+      "balanced": "Gebalanceerd",
+      "interactive": "Interactief eerst"
+    },
+    "explain": {
+      "fifo": "Elke wachtrij behoudt zijn eigen volgorde. Een afbeelding die je in de chat aanvraagt, wacht achter renders die eerder in de wachtrij zijn gezet.",
+      "balanced": "Chat en Stem gaan eerst in de rij voor de GPU, dan je renders, dan achtergrondwerk. Niets wordt gepauzeerd voor een chat.",
+      "interactive": "Chat en Stem gaan eerst, en achtergrondwerk zoals indexeren wordt ook gepauzeerd terwijl je chat, om daarna verder te gaan waar het was gebleven."
+    },
+    "saved": {
+      "fifo": "Taakvolgorde: eerst-kom-wie-eerst",
+      "balanced": "Taakvolgorde: gebalanceerd",
+      "interactive": "Taakvolgorde: interactief eerst"
+    }
   },
   "commercialSafe": {
     "notSaved": "Commercieel veilige modellen zijn niet opgeslagen",

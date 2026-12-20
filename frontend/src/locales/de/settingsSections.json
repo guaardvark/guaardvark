@@ -26,12 +26,23 @@
   },
   "jobOrder": {
     "notSaved": "Auftragsreihenfolge wurde nicht gespeichert",
-    "on": "Auftragsreihenfolge an",
-    "off": "Auftragsreihenfolge aus: jede Warteschlange behält ihre eigene Reihenfolge",
     "label": "Auftragsreihenfolge",
-    "help": "Aus: Jede Warteschlange arbeitet in Eingangsreihenfolge. Ein: Aufträge für die Grafikkarte werden priorisiert — Chat und Sprache zuerst, danach deine Renderaufträge und Stapel, dann Hintergrundarbeit (Indexierung, Autoresearch, Selbstverbesserung, geplante Aufgaben). Hintergrundarbeit pausiert beim Chatten und rückt mit der Wartezeit vor. Nächtliche Forschung wartet auf einen freien Rechner. Laufende Aufträge werden nie gestoppt. Ein Renderauftrag, der ein Swarm-Agentenmodell entladen würde, wartet auf den Agenten, außer du wählst Jetzt ausführen. Die Aktivitätsseite zeigt die Reihenfolge und erlaubt Änderungen. Andere App-Bereiche übernehmen die Änderung innerhalb von 30 Sekunden.",
-    "chip": "Interaktive Arbeit priorisieren",
-    "chipTooltip": "Wartende Aufträge nach Klasse ordnen: interaktiv, eigene, Hintergrund"
+    "help": "Wie die Arbeit auf die GPU nacheinander abgearbeitet wird. First come, first served: Jede Warteschlange führt ihre Aufträge in der Reihenfolge aus, in der sie angekommen sind, wie immer. Balanced: Wartende Aufträge reihen sich nach Klasse ein, Chat und Sprache zuerst, dann die von dir gestarteten Renders und Batches, dann Hintergrundarbeit (Indizierung, Autoresearch, Selbstverbesserung, geplante Aufgaben); Hintergrundarbeit rückt nach oben, je länger sie wartet, und die Aktivität-Seite lässt dich Elemente nach oben oder unten verschieben. Interactive first: dieselbe Reihenfolge, aber Hintergrundarbeit pausiert auch, während du chattest. In jeder Einstellung wird ein laufender Auftrag niemals gestoppt. Andere Teile der App übernehmen die Änderung innerhalb von 30 Sekunden.",
+    "mode": {
+      "fifo": "First come, first served",
+      "balanced": "Balanced",
+      "interactive": "Interactive first"
+    },
+    "explain": {
+      "fifo": "Jede Warteschlange behält ihre eigene Reihenfolge. Ein Bild, das du im Chat anfragst, wartet hinter Renders, die zuerst in die Warteschlange kamen.",
+      "balanced": "Chat und Sprache gehen zuerst in der Schlange für die GPU, dann deine Renders, dann Hintergrundarbeit. Nichts pausiert für einen Chat.",
+      "interactive": "Chat und Sprache gehen zuerst, und Hintergrundarbeit wie die Indizierung pausiert auch, während du chattest, und macht dann dort weiter, wo sie aufgehört hat."
+    },
+    "saved": {
+      "fifo": "Auftragsreihenfolge: first come, first served",
+      "balanced": "Auftragsreihenfolge: balanced",
+      "interactive": "Auftragsreihenfolge: interactive first"
+    }
   },
   "commercialSafe": {
     "notSaved": "Kommerziell sichere Modelle wurden nicht gespeichert",

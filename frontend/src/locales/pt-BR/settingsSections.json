@@ -26,12 +26,23 @@
   },
   "jobOrder": {
     "notSaved": "A ordem de trabalho não foi salva",
-    "on": "Ordem de trabalho ativada",
-    "off": "Ordem de trabalho desativada: cada fila mantém sua própria ordem",
     "label": "Ordem de trabalho",
-    "help": "Desligado: cada fila executa seus Trabalhos no modelo \"primeiro a chegar, primeiro a ser atendido\", como sempre. Ligado: os Trabalhos aguardando a GPU entram em ordem de classe: chat e Voz primeiro, depois as renderizações e lotes que você iniciou, depois o trabalho em segundo plano (indexação, Pesquisa Automática, Autoaperfeiçoamento, tarefas agendadas). O trabalho em segundo plano também pausa enquanto você conversa e sobe na fila quanto mais tempo espera; a execução noturna de Pesquisa Automática aguarda uma máquina ociosa; um Trabalho em execução nunca é interrompido; uma renderização que descarregaria o modelo de um agente Swarm aguarda o agente, a menos que você pressione \"Executar agora\". A página de Atividade mostra a fila e permite que você mova itens para cima ou para baixo. Outras partes do app processam a mudança em até 30 segundos.",
-    "chip": "Priorizar Trabalho interativo",
-    "chipTooltip": "Classificar Trabalhos em espera por classe: interativo, depois os seus, depois em segundo plano"
+    "help": "Como o trabalho aguardando pela GPU entra na fila. Primeiro a chegar, primeiro a ser servido: cada fila executa seus Trabalhos na ordem em que chegaram, como sempre foi. Balanceado: trabalhos em espera se alinham por classe, chat e Voz primeiro, depois os renders e lotes que você iniciou, depois o Trabalho em segundo plano (indexação, Pesquisa Automática, Autoaperfeiçoamento, tarefas agendadas); o Trabalho em segundo plano sobe conforme espera por mais tempo, e a página de Atividade permite que você mova itens para cima ou para baixo. Interativo primeiro: a mesma linha, e o Trabalho em segundo plano também pausa enquanto você conversa. Em qualquer configuração, um Trabalho em execução nunca é interrompido. Outras partes do app processam a mudança em até 30 segundos.",
+    "mode": {
+      "fifo": "Primeiro a chegar, primeiro a ser servido",
+      "balanced": "Balanceado",
+      "interactive": "Interativo primeiro"
+    },
+    "explain": {
+      "fifo": "Cada fila mantém sua própria ordem. Uma imagem que você pede no chat espera atrás de renders que foram colocados na fila primeiro.",
+      "balanced": "Chat e Voz vão primeiro na fila da GPU, depois seus renders, depois o Trabalho em segundo plano. Nada pausa para um chat.",
+      "interactive": "Chat e Voz vão primeiro, e o Trabalho em segundo plano, como a indexação, também pausa enquanto você conversa, depois retoma de onde parou."
+    },
+    "saved": {
+      "fifo": "Ordem de Trabalho: primeiro a chegar, primeiro a ser servido",
+      "balanced": "Ordem de Trabalho: balanceado",
+      "interactive": "Ordem de Trabalho: interativo primeiro"
+    }
   },
   "commercialSafe": {
     "notSaved": "Modelos seguros para uso comercial não foram salvos",

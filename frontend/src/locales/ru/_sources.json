@@ -41442,29 +41442,49 @@
       "en": "d6f96e407145",
       "out": "3850f3d003d1"
     },
-    "jobOrder.on": {
-      "en": "ef176418dae9",
-      "out": "7d3636a3dee0"
-    },
-    "jobOrder.off": {
-      "en": "4682c772d96b",
-      "out": "d5bc03634c7a"
-    },
     "jobOrder.label": {
       "en": "a47dd9376fa4",
       "out": "7bc902a9cb13"
     },
     "jobOrder.help": {
-      "en": "598922f77534",
-      "out": "f18e155fcb43"
+      "en": "d2ed48ab703b",
+      "out": "00d7aa31cecf"
     },
-    "jobOrder.chip": {
-      "en": "fca6195cb408",
-      "out": "5f2c7dcf5dd3"
+    "jobOrder.mode.fifo": {
+      "en": "ff9a5a4f1232",
+      "out": "e99862316154"
     },
-    "jobOrder.chipTooltip": {
-      "en": "4cce929e638f",
-      "out": "20be918e7df2"
+    "jobOrder.mode.balanced": {
+      "en": "03342dbb856b",
+      "out": "8462ef31a89c"
+    },
+    "jobOrder.mode.interactive": {
+      "en": "77dabe526d66",
+      "out": "84438d44f855"
+    },
+    "jobOrder.explain.fifo": {
+      "en": "3c4e02e744f0",
+      "out": "3fa0169ee145"
+    },
+    "jobOrder.explain.balanced": {
+      "en": "12ec4462cb3f",
+      "out": "bffc018a996e"
+    },
+    "jobOrder.explain.interactive": {
+      "en": "ed323ac035d3",
+      "out": "25b3665d8e09"
+    },
+    "jobOrder.saved.fifo": {
+      "en": "6613aacf3576",
+      "out": "f02e19fd873e"
+    },
+    "jobOrder.saved.balanced": {
+      "en": "a911fe0608cb",
+      "out": "f5e2f917cdb6"
+    },
+    "jobOrder.saved.interactive": {
+      "en": "f788c45042dc",
+      "out": "18d27a4b4393"
     },
     "commercialSafe.notSaved": {
       "en": "a6cf533f0153",

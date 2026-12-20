@@ -26,12 +26,23 @@
   },
   "jobOrder": {
     "notSaved": "L'ordine dei lavori non è stato salvato",
-    "on": "Ordine lavori attivo",
-    "off": "Ordine lavori disattivato: ogni coda mantiene il proprio ordine",
     "label": "Ordine lavori",
-    "help": "Spento: ogni coda esegue i suoi Lavori in ordine di arrivo, come sempre. Acceso: i Lavori in attesa per la GPU seguono l'ordine di classe: chat e Voce prima, poi i render e i batch che hai avviato, infine il Lavoro in background (indicizzazione, Ricerca Automatica, Auto-miglioramento, attività pianificate). Il Lavoro in background si mette in pausa mentre chatti e sale di priorità più a lungo attende; l'esecuzione notturna della Ricerca Automatica attende una macchina inattiva; un Lavoro in corso non viene mai interrotto; un render che scaricherebbe il modello di un agente Swarm attende l'agente a meno che tu non prema Esegui ora. La pagina Attività mostra la coda e ti permette di spostare gli elementi su o giù. Altre parti dell'app elaborano la modifica entro 30 secondi.",
-    "chip": "Dai priorità al Lavoro interattivo",
-    "chipTooltip": "Ordina i Lavori in attesa per classe: interattivo, poi i tuoi, poi in background"
+    "help": "Come il Lavoro in attesa della scheda grafica gestisce i turni. Primo arrivato, primo servito: ogni coda esegue i suoi Lavori nell'ordine di arrivo, come sempre. Bilanciato: i Lavori in attesa si mettono in fila per classe, prima chat e Voce, poi i render e i batch che hai avviato, poi il Lavoro in background (indicizzazione, Ricerca Automatica, Auto-miglioramento, attività pianificate); il Lavoro in background sale di posizione più a lungo attende, e la pagina Attività ti permette di spostare gli elementi su o giù. Interattivo prima: la stessa fila, e il Lavoro in background si mette in pausa mentre chatti. In ogni impostazione, un Lavoro in esecuzione non viene mai interrotto. Altre parti dell'app rilevano il cambiamento entro 30 secondi.",
+    "mode": {
+      "fifo": "Primo arrivato, primo servito",
+      "balanced": "Bilanciato",
+      "interactive": "Interattivo prima"
+    },
+    "explain": {
+      "fifo": "Ogni coda mantiene il proprio ordine. Un'immagine che richiedi in chat aspetta dietro i render messi in coda per primi.",
+      "balanced": "Chat e Voce vanno per prime in fila per la scheda grafica, poi i tuoi render, poi il Lavoro in background. Nulla si mette in pausa per una chat.",
+      "interactive": "Chat e Voce vanno per prime, e il Lavoro in background come l'indicizzazione si mette in pausa mentre chatti, per poi riprendere da dove si era interrotto."
+    },
+    "saved": {
+      "fifo": "Ordine Lavori: primo arrivato, primo servito",
+      "balanced": "Ordine Lavori: bilanciato",
+      "interactive": "Ordine Lavori: interattivo prima"
+    }
   },
   "commercialSafe": {
     "notSaved": "I modelli sicuri per uso commerciale non sono stati salvati",

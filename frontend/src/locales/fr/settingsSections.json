@@ -26,12 +26,23 @@
   },
   "jobOrder": {
     "notSaved": "L'ordre des tâches n'a pas été enregistré",
-    "on": "Ordre des tâches activé",
-    "off": "Ordre des tâches désactivé : chaque file d'attente conserve son propre ordre",
     "label": "Ordre des tâches",
-    "help": "Off : chaque file exécute ses tâches selon le principe du premier arrivé, premier servi, comme d'habitude. On : les tâches en attente pour la carte graphique sont classées par catégorie : le chat et la voix en priorité, puis les rendus et lots que vous avez lancés, puis le travail en arrière-plan (indexation, Auto-recherche, Auto-amélioration, tâches planifiées). Le travail en arrière-plan est également mis en pause pendant que vous discutez et remonte dans la liste plus il attend ; l'exécution nocturne de l'Auto-recherche attend une machine inactive ; une tâche en cours n'est jamais interrompue ; un rendu qui déchargerait le modèle d'un agent Swarm attend l'agent à moins que vous ne cliquiez sur Exécuter maintenant. La page Activité affiche la file et vous permet de déplacer les éléments vers le haut ou vers le bas. Les autres parties de l'application prennent en compte le changement sous 30 secondes.",
-    "chip": "Prioriser le Travail interactif",
-    "chipTooltip": "Classer les tâches en attente par catégorie : interactif, puis les vôtres, puis arrière-plan"
+    "help": "Comment le Travail en attente pour la carte graphique prend son tour. Premier arrivé, premier servi : chaque file d'attente exécute ses Tâches dans l'ordre d'arrivée, comme toujours. Équilibré : les Tâches en attente s'alignent par classe, le chat et la Voix d'abord, puis les rendus et lots que vous avez lancés, puis le Travail en arrière-plan (indexation, Auto-recherche, Auto-amélioration, tâches planifiées) ; le Travail en arrière-plan monte plus il attend, et la page Activité vous permet de déplacer les éléments vers le haut ou vers le bas. Interactif d'abord : la même file, et le Travail en arrière-plan s'interrompt également pendant que vous discutez. Dans tous les réglages, une Tâche en cours n'est jamais arrêtée. Les autres parties de l'application prennent le relais du changement sous 30 secondes.",
+    "mode": {
+      "fifo": "Premier arrivé, premier servi",
+      "balanced": "Équilibré",
+      "interactive": "Interactif d'abord"
+    },
+    "explain": {
+      "fifo": "Chaque file d'attente conserve son propre ordre. Une image demandée dans le chat attend derrière les rendus qui ont été mis en file d'attente en premier.",
+      "balanced": "Le chat et la Voix passent en premier pour la carte graphique, puis vos rendus, puis le Travail en arrière-plan. Rien ne s'interrompt pour un chat.",
+      "interactive": "Le chat et la Voix passent en premier, et le Travail en arrière-plan comme l'indexation s'interrompt également pendant que vous discutez, puis reprend là où il s'était arrêté."
+    },
+    "saved": {
+      "fifo": "Ordre des Tâches : premier arrivé, premier servi",
+      "balanced": "Ordre des Tâches : équilibré",
+      "interactive": "Ordre des Tâches : interactif d'abord"
+    }
   },
   "commercialSafe": {
     "notSaved": "Les modèles sécurisés pour usage commercial n'ont pas été enregistrés",

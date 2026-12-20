@@ -26,12 +26,23 @@
   },
   "jobOrder": {
     "notSaved": "El orden de tareas no se guardó",
-    "on": "Orden de tareas activada",
-    "off": "Orden de tareas desactivada: cada cola mantiene su propio orden",
     "label": "Orden de tareas",
-    "help": "Desactivado: cada cola ejecuta sus tareas por orden de llegada, como siempre. Activado: las tareas que esperan por la GPU se ordenan por clase: chat y voz primero, luego los renders y lotes que iniciaste, y finalmente el trabajo en segundo plano (indexación, auto-investigación, auto-mejora, tareas programadas). El trabajo en segundo plano también se pausa mientras chateas y sube de prioridad cuanto más tiempo espera; la ejecución nocturna de auto-investigación espera a que la máquina esté inactiva; una tarea en ejecución nunca se detiene; un render que descargaría el modelo de un agente Swarm espera al agente a menos que presiones Ejecutar ahora. La página de Actividad muestra la cola y te permite mover elementos hacia arriba o hacia abajo. Otras partes de la aplicación procesarán el cambio en menos de 30 segundos.",
-    "chip": "Priorizar Trabajo interactivo",
-    "chipTooltip": "Clasificar tareas en espera por categoría: interactivo, luego las tuyas, luego segundo plano"
+    "help": "¿Cómo funciona la espera por la tarjeta gráfica? Primero en llegar, primero en ser atendido: cada cola ejecuta sus Tareas en el orden en que llegaron, como siempre ha sido. Equilibrado: las Tareas en espera se alinean por clase, primero chat y Voz, luego los renders y lotes que iniciaste, luego el Trabajo en segundo plano (indexación, Auto-investigación, Auto-mejora, tareas programadas); el Trabajo en segundo plano sube de posición cuanto más tiempo espera, y la página de Actividad te permite mover elementos hacia arriba o hacia abajo. Interactivo primero: la misma línea, y el Trabajo en segundo plano también se pausa mientras chateas. En cualquier configuración, una Tarea en ejecución nunca se detiene. Otras partes de la aplicación procesan el cambio en un plazo de 30 segundos.",
+    "mode": {
+      "fifo": "Primero en llegar, primero en ser atendido",
+      "balanced": "Equilibrado",
+      "interactive": "Interactivo primero"
+    },
+    "explain": {
+      "fifo": "Cada cola mantiene su propio orden. Una imagen que pides en el chat espera detrás de los renders que se encolaron primero.",
+      "balanced": "El chat y la Voz van primero en la fila para la tarjeta gráfica, luego tus renders, luego el Trabajo en segundo plano. Nada se pausa por un chat.",
+      "interactive": "El chat y la Voz van primero, y el Trabajo en segundo plano como la indexación también se pausa mientras chateas, y luego continúa donde se quedó."
+    },
+    "saved": {
+      "fifo": "Orden de Tareas: primero en llegar, primero en ser atendido",
+      "balanced": "Orden de Tareas: equilibrado",
+      "interactive": "Orden de Tareas: interactivo primero"
+    }
   },
   "commercialSafe": {
     "notSaved": "Los modelos seguros para uso comercial no se guardaron",
