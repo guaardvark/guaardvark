@@ -97,6 +97,59 @@ def gpu_reserved_reason() -> Optional[str]:
     return None
 
 
+# Main-worker Celery tasks that can load an Ollama model onto the GPU (chat,
+# vision or embedding), and what each does while a render or training job holds
+# the card. Before long renders had their own worker they could not start
+# during one, since the render held the main worker; this keeps them off the
+# card without holding that worker. A scheduled tick skips its turn and runs on
+# its next one; a task a person started is queued again shortly under the same
+# task id and retry count, so its status, Stop and own retries keep working. Film Crew's
+# writing stages put themselves off the same way (production_swarm_tasks).
+TASKS_THAT_SKIP_A_TURN = frozenset({
+    "social_outreach.tick_reddit_outreach",
+    "social_outreach.tick_self_share",
+    "social_outreach.tick_process_approved_drafts",
+    "social_outreach.tick_draft_candidates",
+    "social_outreach.tick_recon_reddit",
+    "social_outreach.tick_recon_youtube",
+    "social_outreach.tick_recon_youtube_replies",
+    "self_improvement.scheduled_check",
+    "self_improvement.optimize_servo_async",
+})
+TASKS_THAT_WAIT_THEIR_TURN = frozenset({
+    "backend.tasks.unified_task_executor.execute_unified_task",
+    "backend.celery_tasks_isolated.index_document_task",
+    "backend.tasks.proven_csv_generation.generate_proven_csv_task",
+    "backend.tasks.repo_analysis_tasks.analyze_repository_task",
+    "raptor.build_tree",
+    "long_shot.plan",
+    "character.process_refs",
+    "production.run_curator",
+    "social_outreach.self_share",
+    "social_outreach.engage_with_subreddit",
+    "social_outreach.post_watched_draft",
+    "social_outreach.read_back_infographic",
+    "self_improvement.run_check_async",
+    "self_improvement.run_directed_async",
+    "self_improvement.distill_task_learning",
+})
+# Seconds before a task that waits its turn is asked again.
+TASK_GPU_TURN_RETRY_S = 60
+
+
+def task_gpu_turn(task_name: str) -> Optional[tuple]:
+    """``("skip" | "wait", reason)`` when the task named ``task_name`` must not
+    start now because a job holds the GPU, else None."""
+    if task_name in TASKS_THAT_SKIP_A_TURN:
+        mode = "skip"
+    elif task_name in TASKS_THAT_WAIT_THEIR_TURN:
+        mode = "wait"
+    else:
+        return None
+    reason = gpu_reserved_reason()
+    return (mode, reason) if reason else None
+
+
 def wait_for_gpu_turn(
     should_stop: Optional[Callable[[], bool]] = None,
     on_wait: Optional[Callable[[str], None]] = None,

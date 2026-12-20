@@ -366,6 +366,29 @@ def create_celery_app():
                     tracker.maybe_flush(interval_s=60.0)
                 except Exception:  # noqa: BLE001 - never fail a task on audit
                     pass
+                # A task that would load a model beside a render waits for
+                # the card (backend/utils/gpu_check.TASKS_THAT_*).
+                turn = None
+                if not self.request.called_directly:
+                    try:
+                        from backend.utils.gpu_check import task_gpu_turn
+                        turn = task_gpu_turn(self.name)
+                    except Exception:  # noqa: BLE001 - a failed probe runs the task
+                        turn = None
+                if turn:
+                    from backend.utils.gpu_check import TASK_GPU_TURN_RETRY_S
+                    mode, reason = turn
+                    if mode == "skip":
+                        logger.info("%s skips this turn: %s", self.name, reason)
+                        return {"skipped": f"the GPU is in use: {reason}"}
+                    # Queued again under the same id with its retry count
+                    # unchanged, so a wait does not use up the task's own
+                    # retries; Ignore acknowledges this delivery and records nothing.
+                    from celery.exceptions import Ignore
+                    logger.info("%s[%s] waits for the GPU (%s); asking again in %ss",
+                                self.name, self.request.id, reason, TASK_GPU_TURN_RETRY_S)
+                    self.signature_from_request().apply_async(countdown=TASK_GPU_TURN_RETRY_S)
+                    raise Ignore()
                 return TaskBase.__call__(self, *args, **kwargs)
 
     celery_app.Task = ContextTask

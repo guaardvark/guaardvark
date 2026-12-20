@@ -73,3 +73,54 @@ def test_between_experiments_a_held_lease_counts_as_busy_whatever_the_vram():
     with patch.object(gpu_check, "gpu_reserved_reason", return_value=None), \
          patch.object(gpu_check, "vram_used_pct", return_value=5.0):
         assert gpu_check.gpu_busy() is False
+
+
+# ---- main-worker tasks while a job holds the GPU --------------------------------
+
+def test_a_scheduled_tick_skips_its_turn_while_the_gpu_is_held():
+    with patch.object(gpu_check, "gpu_reserved_reason", return_value="ComfyUI is rendering"):
+        assert gpu_check.task_gpu_turn("social_outreach.tick_reddit_outreach") == ("skip", "ComfyUI is rendering")
+
+
+def test_a_started_task_waits_its_turn_while_the_gpu_is_held():
+    with patch.object(gpu_check, "gpu_reserved_reason", return_value="lease"):
+        assert gpu_check.task_gpu_turn("long_shot.plan") == ("wait", "lease")
+
+
+def test_listed_tasks_run_when_the_gpu_is_free():
+    with patch.object(gpu_check, "gpu_reserved_reason", return_value=None):
+        assert gpu_check.task_gpu_turn("long_shot.plan") is None
+
+
+def test_other_tasks_are_never_held_and_never_probe():
+    with patch.object(gpu_check, "gpu_reserved_reason", side_effect=AssertionError("probed")):
+        assert gpu_check.task_gpu_turn("backend.tasks.task_scheduler_celery.check_scheduled_tasks") is None
+        assert gpu_check.task_gpu_turn("long_shot.segments") is None
+
+
+def test_every_listed_task_exists_and_runs_on_the_main_worker():
+    from backend.celery_app import celery
+
+    main = {"health", "default", "indexing", "generation", "training_gpu"}
+    for name in gpu_check.TASKS_THAT_SKIP_A_TURN | gpu_check.TASKS_THAT_WAIT_THEIR_TURN:
+        assert name in celery.tasks, name
+        queue = celery.amqp.router.route({}, name)["queue"]
+        assert getattr(queue, "name", queue) in main, name
+
+
+def test_a_waiting_task_is_queued_again_under_its_id_without_using_a_retry():
+    from celery.exceptions import Ignore
+    from backend.celery_app import celery
+
+    task = celery.tasks["long_shot.plan"]
+    sent = MagicMock()
+    task.push_request(id="t-1", retries=2, args=["ls_000000000000"], kwargs={}, called_directly=False,
+                      delivery_info={"exchange": "", "routing_key": "default"})
+    try:
+        with patch.object(gpu_check, "gpu_reserved_reason", return_value="lease"), \
+             patch.object(type(task), "signature_from_request", return_value=sent):
+            with pytest.raises(Ignore):
+                task("ls_000000000000")
+    finally:
+        task.pop_request()
+    sent.apply_async.assert_called_once_with(countdown=gpu_check.TASK_GPU_TURN_RETRY_S)

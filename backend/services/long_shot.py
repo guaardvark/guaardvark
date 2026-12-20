@@ -147,8 +147,9 @@ SEAM_WINDOW = 8
 
 STAGES = ("plan", "keyframes", "segments", "join")
 # How long a stage that was claimed but never picked up by a worker keeps its
-# claim (it may be waiting behind other work in the queue).
-STAGE_TTL_S = {"plan": 900, "keyframes": 3 * 3600, "segments": 12 * 3600, "join": 1800}
+# claim (it may be waiting behind other work in the queue). A plan waits while
+# a render or training job holds the GPU (gpu_check.TASKS_THAT_WAIT_THEIR_TURN).
+STAGE_TTL_S = {"plan": 3 * 3600, "keyframes": 3 * 3600, "segments": 12 * 3600, "join": 1800}
 # A running stage writes a heartbeat this often; one that has been silent for
 # HEARTBEAT_DEAD_S lost its worker and gives the take back.
 HEARTBEAT_S = 10
