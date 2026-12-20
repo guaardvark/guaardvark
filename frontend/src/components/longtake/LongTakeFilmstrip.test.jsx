@@ -33,6 +33,7 @@ const renderStrip = (props) =>
       segmentSeconds={5}
       onReorder={vi.fn()}
       onMenu={vi.fn()}
+      onSaveMotion={vi.fn()}
       cardRef={() => {}}
       {...props}
     />,
@@ -75,7 +76,7 @@ describe("LongTakeFilmstrip reorder", () => {
     await act(async () => {});
     const answered = [KEYFRAMES[2], KEYFRAMES[0], KEYFRAMES[1], KEYFRAMES[3]].map((k, index) => ({ ...k, index }));
     rerender(
-      <LongTakeFilmstrip keyframes={answered} segments={SEGMENTS} segmentSeconds={5} onReorder={onReorder} onMenu={vi.fn()} cardRef={() => {}} />,
+      <LongTakeFilmstrip keyframes={answered} segments={SEGMENTS} segmentSeconds={5} onReorder={onReorder} onMenu={vi.fn()} onSaveMotion={vi.fn()} cardRef={() => {}} />,
     );
     expect(frames()).toEqual(answered.map((k) => k.frame));
     await act(async () => settle({}));
@@ -88,10 +89,42 @@ describe("LongTakeFilmstrip reorder", () => {
     dropAfter("crane over the docks", "crane over the docks");
     await act(async () => {});
     rerender(
-      <LongTakeFilmstrip keyframes={KEYFRAMES} segments={SEGMENTS} segmentSeconds={5} disabled onReorder={onReorder} onMenu={vi.fn()} cardRef={() => {}} />,
+      <LongTakeFilmstrip keyframes={KEYFRAMES} segments={SEGMENTS} segmentSeconds={5} disabled onReorder={onReorder} onMenu={vi.fn()} onSaveMotion={vi.fn()} cardRef={() => {}} />,
     );
     dropAfter("the city at noon", "harbor at dawn");
     await act(async () => {});
     expect(onReorder).not.toHaveBeenCalled();
+  });
+});
+
+describe("LongTakeFilmstrip stretch notes", () => {
+  it("edits a note in place: Enter saves what was typed", () => {
+    const onSaveMotion = vi.fn();
+    renderStrip({ onSaveMotion });
+    fireEvent.click(screen.getByText("stretch 1"));
+    const box = screen.getByRole("textbox", { name: /edit what moves/i });
+    fireEvent.change(box, { target: { value: "  the camera glides down the empty slope  " } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(onSaveMotion).toHaveBeenCalledWith(1, "the camera glides down the empty slope");
+  });
+
+  it("puts the note back on Escape, and sends nothing for an unchanged note", () => {
+    const onSaveMotion = vi.fn();
+    renderStrip({ onSaveMotion });
+    fireEvent.click(screen.getByText("stretch 0"));
+    const box = screen.getByRole("textbox", { name: /edit what moves/i });
+    fireEvent.change(box, { target: { value: "something else" } });
+    fireEvent.keyDown(box, { key: "Escape" });
+    expect(screen.getByText("stretch 0")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("stretch 2"));
+    fireEvent.keyDown(screen.getByRole("textbox", { name: /edit what moves/i }), { key: "Enter" });
+    expect(onSaveMotion).not.toHaveBeenCalled();
+  });
+
+  it("offers the camera turn as its own button", () => {
+    const onEditTurn = vi.fn();
+    renderStrip({ onEditTurn });
+    fireEvent.click(screen.getAllByRole("button", { name: /turn/i })[2]);
+    expect(onEditTurn).toHaveBeenCalledWith(2);
   });
 });

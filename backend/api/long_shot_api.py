@@ -117,6 +117,10 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
         plan = dict(plan)
         plan["notes"] = long_shot.plan_notes(plan)
         plan["motion"] = long_shot._take_motion(p["plan"])
+        # True when the take's text was written as a whole; else it is made from the stretch notes.
+        plan["motion_whole"] = long_shot.motion_whole(p["plan"])
+        # What a single-pass render gives the video model, word for word.
+        plan["take_prompt"] = long_shot.take_prompt(p["plan"])
         plan["keyframes"] = [
             {**k, "url": _url(pid, k.get("path")), "can_nest": long_shot._nest_neighbour(p["plan"], i) is not None,
              # What an edited keyframe sends the editor, whole, so it can be read before it renders.

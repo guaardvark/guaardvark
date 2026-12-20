@@ -80,7 +80,7 @@
     "plan": "Plan take",
     "planning": "Planning…",
     "replan": "Plan again",
-    "motion": "Motion, one text for the whole take",
+    "motion": "What the video model is told",
     "motionHelp": "What moves during the take, camera first. The video model gets this one text for the whole take.",
     "opensOn": "Opens on",
     "endsOn": "Ends on",
@@ -90,7 +90,10 @@
     "opensOnHelp": "A pull-back is built forward from the picture it opens on.",
     "pickOpening": "Choose the picture the take opens on",
     "pickClosing": "Choose the picture the take ends on",
-    "shape": "Shape"
+    "shape": "Shape",
+    "motionFromNotes": "Made from the notes between the keyframes. Edit a note there, or type here to write it as a whole.",
+    "motionWhole": "Written as a whole: the notes between the keyframes are not used until you go back to them.",
+    "useNotes": "Use the notes"
   },
   "facts": "{{seconds}} s · {{keyframes}} keyframes · {{width}}×{{height}}",
   "speed": {
@@ -170,7 +173,7 @@
     "at": "{{seconds}} s",
     "stretch": "{{seconds}} s",
     "noMotion": "No motion written",
-    "editMotion": "Click to edit what moves in this stretch",
+    "editMotion": "Click to edit what moves in this stretch. Enter saves, Escape cancels.",
     "menu": "Keyframe actions",
     "hint": "Drag a keyframe to move it. Right-click one for more.",
     "note": "The planner's note for this stretch. The take is rendered from the Motion text.",

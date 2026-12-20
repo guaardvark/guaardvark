@@ -149,6 +149,8 @@ def fork(pid, body):
         raise shot.LongShotError("Make the pictures in this range first")
     for i, seg in enumerate(plan["segments"]):
         seg.update(index=i, status="pending", path=None, error=None, render_s=None)
+    # A text written as a whole covers the source's every stretch; the range is told only its own notes.
+    shot._set_motion_from_notes(plan)
     layout = shot.layout_for_segments(end - start, settings["segment_model"])
     apply_time({"plan": plan, "layout": layout})
     draft = shot.create(source["brief"], (end - start) * layout["segment_s"], style=source.get("style"), settings=settings)

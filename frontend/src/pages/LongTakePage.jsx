@@ -732,22 +732,11 @@ const LongTakePage = () => {
     setTextDialog(null);
     if (d.kind === "frame") await apply(() => patchLongTakePlan(take.id, { keyframes: [{ index: d.index, frame: text }] }));
     else if (d.kind === "change") await apply(() => patchLongTakePlan(take.id, { keyframes: [{ index: d.index, change: text, change_kind: changeKind }] }));
-    else if (d.kind === "motion") await apply(() => patchLongTakePlan(take.id, { segments: [{ index: d.index, motion: text }] }));
     else await apply(() => insertLongTakeKeyframe(take.id, { at: d.at, frame: text }));
   };
 
-  const editMotion = (index) => {
-    const seg = segments.find((row) => row.index === index);
-    if (!seg) return;
-    setTextDialog({
-      kind: "motion",
-      index,
-      value: seg.motion || "",
-      title: t("longTake.dialogs.motionTitle", { from: trimSeconds(keyframes[index].t), to: trimSeconds(keyframes[index + 1].t) }),
-      label: t("longTake.dialogs.motionLabel"),
-      submitLabel: t("longTake.dialogs.save"),
-    });
-  };
+  // A note typed between two keyframes; in a single pass it also rebuilds the take's text from the notes.
+  const saveMotion = (index, text) => apply(() => patchLongTakePlan(take.id, { segments: [{ index, motion: text }] }));
 
   const editTurn = (index) => {
     const seg = segments.find((row) => row.index === index);
@@ -1068,20 +1057,32 @@ const LongTakePage = () => {
                   onChange={(e) => setBriefDraft(e.target.value)}
                   onBlur={saveBrief}
                 />
-                {plan && (
-                  <TextField
-                    variant="filled"
-                    size="small"
-                    fullWidth
-                    multiline
-                    maxRows={3}
-                    label={t("longTake.form.motion")}
-                    title={t("longTake.form.motionHelp")}
-                    value={motionDraft}
-                    disabled={locked}
-                    onChange={(e) => setMotionDraft(e.target.value)}
-                    onBlur={() => saveField("motion", motionDraft)}
-                  />
+                {plan && !notesArePrompts && (
+                  <Box>
+                    <TextField
+                      variant="filled"
+                      size="small"
+                      fullWidth
+                      multiline
+                      maxRows={4}
+                      label={t("longTake.form.motion")}
+                      value={motionDraft}
+                      disabled={locked}
+                      onChange={(e) => setMotionDraft(e.target.value)}
+                      onBlur={() => saveField("motion", motionDraft)}
+                    />
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1, mt: 0.25 }}>
+                      <Typography variant="caption" sx={{ flex: 1, opacity: 0.7 }}>
+                        {t(plan.motion_whole ? "longTake.form.motionWhole" : "longTake.form.motionFromNotes")}
+                      </Typography>
+                      {plan.motion_whole && (
+                        <Button size="small" disabled={locked} sx={{ textTransform: "none", whiteSpace: "nowrap" }}
+                          onClick={() => apply(() => patchLongTakePlan(take.id, { motion_from_notes: true }))}>
+                          {t("longTake.form.useNotes")}
+                        </Button>
+                      )}
+                    </Box>
+                  </Box>
                 )}
                 {plan && (
                   <Box sx={{ display: "flex", gap: 1.25 }}>
@@ -1372,7 +1373,7 @@ const LongTakePage = () => {
           disabled={locked}
           onReorder={(order) => apply(() => reorderLongTakeKeyframes(take.id, order))}
           onMenu={(e, index) => menu.open(e, index)}
-          onEditMotion={notesArePrompts ? editMotion : undefined}
+          onSaveMotion={saveMotion}
           onEditTurn={notesArePrompts ? undefined : editTurn}
           cardRef={(index, el) => { cardEls.current[index] = el; }}
         />

@@ -1346,7 +1346,8 @@ def _run_plan(p: Dict[str, Any]) -> Dict[str, Any]:
         if any(k["source"] == "edit" for k in plan["keyframes"]):
             fill_edit_changes(plan)
         plan["notes"] = notes
-        plan["motion"] = _take_motion(plan)
+        # The take's text is made from the stretch notes until someone writes it as a whole.
+        _set_motion_from_notes(plan)
         if old and timeline.custom(old):
             for prev, new in zip(old["segments"], plan["segments"]):
                 if "frames" in prev:
@@ -1386,12 +1387,25 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
             return save(p)
         raise LongShotError("plan the shot first")
     stale_kf, stale_seg = set(), set()
-    if isinstance(patch.get("title"), str):
-        plan["title"] = patch["title"].strip()
-    for key in ("motion", "camera", "look"):
-        if isinstance(patch.get(key), str) and patch[key].strip() != (_take_motion(plan) if key == "motion" else plan.get(key) or ""):
+    _settle_motion(plan)
+    if isinstance(patch.get("title"), str) and patch["title"].strip():
+        # The list of takes reads the take's title; the plan keeps its own copy.
+        p["title"] = plan["title"] = patch["title"].strip()[:120]
+    before_motion = _take_motion(plan)
+    for key in ("camera", "look"):
+        if isinstance(patch.get(key), str) and patch[key].strip() != (plan.get(key) or ""):
             plan[key] = patch[key].strip()
             stale_seg.update(range(len(plan["segments"])))
+    if patch.get("motion_from_notes"):
+        _set_motion_from_notes(plan)
+    elif isinstance(patch.get("motion"), str) and patch["motion"].strip() != before_motion:
+        text = patch["motion"].strip()
+        if not text or text == _notes_motion(plan):
+            _set_motion_from_notes(plan)
+        else:
+            # Written as a whole: kept until the notes are chosen again. How many
+            # stretches it was written for tells when the row has changed under it.
+            plan.update(motion=text, motion_whole=True, motion_stretches=len(plan["segments"]))
     speed = (patch.get("settings") or {}).get("speed_profile")
     if speed is not None and speed != p["settings"].get("speed_profile"):
         if speed != "standard":
@@ -1569,8 +1583,12 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
         i = int(row.get("index", -1))
         if not 0 <= i < len(plan["segments"]):
             raise LongShotError(f"no segment {i}")
-        if isinstance(row.get("motion"), str):
+        if isinstance(row.get("motion"), str) and row["motion"].strip() != (plan["segments"][i].get("motion") or ""):
             plan["segments"][i]["motion"] = row["motion"].strip()
+            # A note typed on the row is meant for the render: the take's text
+            # is made from the notes again, even after it was written whole.
+            if _one_prompt(p["settings"]):
+                _set_motion_from_notes(plan)
         if "turn" in row:
             turn = check_turn(row["turn"], float(p["layout"]["segment_s"]))
             if turn != plan["segments"][i].get("turn"):
@@ -1580,10 +1598,12 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
             timeline.edit(p, row, stale_kf, stale_seg)
         if "seed" in row:
             plan["segments"][i]["seed"] = int(row["seed"]) if row["seed"] not in (None, "") else None
-        # A single pass reads the take's motion text; a stretch note reaches the
-        # render only where that text is still made from the notes.
-        if not _one_prompt(p["settings"]) or not plan.get("motion") or "seed" in row:
+        # A stretch-by-stretch render reads each note on its own; a single pass
+        # reads the take's one text, checked for the whole take below.
+        if not _one_prompt(p["settings"]) or "seed" in row:
             stale_seg.add(i)
+    if _take_motion(plan) != before_motion:
+        stale_seg.update(range(len(plan["segments"])))
     if timeline.custom(plan) or "keyframe_times" in p["layout"]:
         if not _one_prompt(p["settings"]):
             raise LongShotError("Camera timing requires a single prompt")
@@ -1663,6 +1683,7 @@ def edit_keyframes(project_id: str, *, order: Optional[List[int]] = None, insert
         raise LongShotError("plan the shot first")
     history.remember_render(p, p["updated_at"])
     history.record(p)
+    _settle_motion(plan)
     old_kf, old_seg = plan["keyframes"], plan["segments"]
     n = len(old_kf)
     model = p["settings"].get("segment_model") or SEGMENT_MODEL
@@ -2091,11 +2112,19 @@ def effective_chain(project: Dict[str, Any]) -> str:
 
 
 def plan_notes(plan: Dict[str, Any]) -> List[str]:
-    """Older projects stored chain advice that went stale on edit or restore."""
-    return [note for note in plan.get("notes") or [] if not (
+    """The plan's notes to show. Older projects stored chain advice that went
+    stale on edit or restore; a take text written as a whole for another number
+    of stretches is pointed out."""
+    notes = [note for note in plan.get("notes") or [] if not (
         note.startswith(("Each keyframe after the first is an edit of the one before it,",
                          "A follow keeps its character the same by editing each keyframe"))
         or "has no keyframe builder yet: each keyframe is rendered on its own" in note)]
+    written_for = plan.get("motion_stretches")
+    stretches = len(plan.get("segments") or [])
+    if motion_whole(plan) and written_for and written_for != stretches:
+        notes.append(f"The take's motion text was written as a whole for {written_for} stretches; the take now has "
+                     f"{stretches}. Make it from the notes again, or rewrite it.")
+    return notes
 
 
 def _built_from(plan: Dict[str, Any], i: int) -> Optional[int]:
@@ -3052,13 +3081,51 @@ def retime_even_zoom(src: str, dst: str, pins: List[int], transforms: List[Any])
 
 # ── project stage: render ────────────────────────────────────────────────
 
-def _take_motion(plan: Dict[str, Any]) -> str:
-    """The take's one motion text: as edited, else the planner's stretch notes
-    in order, each said once."""
-    if isinstance(plan.get("motion"), str) and plan["motion"].strip():
-        return plan["motion"].strip()
+def _notes_motion(plan: Dict[str, Any]) -> str:
+    """The stretch notes in order, each said once: the take's text when it is
+    made from its notes."""
     notes = [(seg.get("motion") or "").strip() for seg in plan.get("segments") or []]
     return " ".join(dict.fromkeys(n for n in notes if n))
+
+
+def motion_whole(plan: Dict[str, Any]) -> bool:
+    """Whether the take's motion text was written as a whole instead of being
+    made from the stretch notes. A plan from before the flag counts as written
+    whole only when its stored text no longer matches its notes: the planner
+    used to store the joined notes, so an untouched plan matches."""
+    stored = (plan.get("motion") or "").strip() if isinstance(plan.get("motion"), str) else ""
+    if "motion_whole" in plan:
+        return bool(plan["motion_whole"]) and bool(stored)
+    return bool(stored) and stored != _notes_motion(plan)
+
+
+def _take_motion(plan: Dict[str, Any]) -> str:
+    """The take's one motion text: the stretch notes in order, unless it was
+    written as a whole. Measured 2026-12-20 on a five-keyframe take: text frozen
+    at plan time never followed the notes, and kept a sentence for a stretch
+    deleted since, which every render was given."""
+    if motion_whole(plan):
+        return plan["motion"].strip()
+    return _notes_motion(plan)
+
+
+def _set_motion_from_notes(plan: Dict[str, Any]) -> None:
+    plan["motion"] = ""
+    plan["motion_whole"] = False
+    plan.pop("motion_stretches", None)
+
+
+def _settle_motion(plan: Dict[str, Any]) -> None:
+    """Write down how a plan from before the flag gets its text, before an edit
+    changes its notes or its row: afterwards the stored text no longer matches
+    the notes it was joined from and would read as written whole."""
+    if "motion_whole" in plan:
+        return
+    if motion_whole(plan):
+        plan["motion_whole"] = True
+        plan["motion_stretches"] = len(plan.get("segments") or [])
+    else:
+        _set_motion_from_notes(plan)
 
 
 def _prompt(plan: Dict[str, Any], motion: str) -> str:

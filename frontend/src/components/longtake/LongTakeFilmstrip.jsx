@@ -1,23 +1,27 @@
 // The keyframe row of a long take: one card per keyframe in shot order, and
-// between each pair the stretch the video model fills (its length and the
-// planner's note on what moves there). The note is a button only when the
-// owner passes onEditMotion, which it does for engines that prompt each
-// stretch on its own; otherwise onEditTurn makes the stretch a button that
-// sets a quick camera turn inside it. A stretch with a turn shows when it is. Cards are dragged to reorder; the owner supplies the
+// between each pair the stretch the video model fills: its length and the note
+// on what moves there. A click on the note edits it in place (onSaveMotion);
+// what is typed there is what the render is told. onEditTurn adds a button
+// that sets a quick camera turn inside the stretch, and a stretch with a turn
+// shows when it is. `stretchTools(index)` puts the owner's own buttons (the
+// wand) on a stretch. Cards are dragged to reorder; the owner supplies the
 // right-click menu and what the edits do. A dropped card takes its new place
 // at once; if the owner's reorder fails, the row goes back to the take's order.
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Box, ButtonBase, Chip, IconButton, Tooltip, Typography } from "@mui/material";
+import { Box, ButtonBase, Chip, IconButton, InputBase, Tooltip, Typography } from "@mui/material";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import EastIcon from "@mui/icons-material/East";
+import ThreeSixtyIcon from "@mui/icons-material/ThreeSixty";
 import { longTakeFileUrl } from "../../api/longTakeService";
 import { orderAfterDrop, previewOrder } from "./keyframeOrder";
 import { useUiTranslation } from "../../i18n";
 
 const CARD_WIDTH = 184;
-const GAP_WIDTH = 136;
+const GAP_WIDTH = 150;
+// A note being edited widens so a few lines fit.
+const GAP_EDIT_WIDTH = 280;
 
 const STATUS_COLOR = { done: "success", stale: "warning", running: "info", failed: "error" };
 
@@ -30,7 +34,119 @@ const clamp = (lines) => ({
   overflow: "hidden",
 });
 
-const LongTakeFilmstrip = ({ keyframes: takeKeyframes, segments: takeSegments, segmentSeconds, disabled, onReorder, onMenu, onEditMotion, onEditTurn, cardRef }) => {
+// The note between two keyframes. Click to edit; Enter or leaving the box
+// saves, Shift+Enter starts a new line, Escape puts it back.
+const StretchNote = ({ segment, seconds: length, disabled, onSave, onTurn, tools }) => {
+  const { t } = useUiTranslation();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(segment.motion || "");
+  const box = useRef(null);
+  useEffect(() => {
+    if (!editing) setDraft(segment.motion || "");
+  }, [segment.motion, editing]);
+  const save = () => {
+    setEditing(false);
+    const text = draft.trim();
+    if (text && text !== (segment.motion || "")) onSave(segment.index, text);
+    else setDraft(segment.motion || "");
+  };
+  const cancel = () => {
+    setDraft(segment.motion || "");
+    setEditing(false);
+  };
+  return (
+    <Box
+      sx={{
+        width: editing ? GAP_EDIT_WIDTH : GAP_WIDTH,
+        transition: "width 0.15s ease-out",
+        flexShrink: 0,
+        alignSelf: "center",
+        display: "flex",
+        flexDirection: "column",
+        borderRadius: 1.5,
+        p: 0.75,
+        bgcolor: editing ? "action.selected" : "transparent",
+      }}
+    >
+      <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+        <Box sx={{ flex: 1, height: "1px", bgcolor: "text.secondary", opacity: 0.7 }} />
+        <Typography variant="caption" sx={{ fontWeight: "bold", opacity: 0.7 }}>{t("longTake.strip.stretch", { seconds: length })}</Typography>
+        <EastIcon sx={{ fontSize: 14, opacity: 0.7 }} />
+        {tools}
+        {onTurn && (
+          <Tooltip title={t("longTake.strip.editTurn")}>
+            <span>
+              <IconButton size="small" disabled={disabled} aria-label={t("longTake.strip.editTurn")} onClick={() => onTurn(segment.index)} sx={{ p: 0.25 }}>
+                <ThreeSixtyIcon sx={{ fontSize: 16 }} />
+              </IconButton>
+            </span>
+          </Tooltip>
+        )}
+      </Box>
+      {editing ? (
+        <InputBase
+          inputRef={box}
+          autoFocus
+          multiline
+          minRows={3}
+          maxRows={8}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={save}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") cancel();
+            else if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              box.current?.blur();
+            }
+          }}
+          inputProps={{ "aria-label": t("longTake.strip.editMotion") }}
+          sx={{ mt: 0.5, fontSize: 12, lineHeight: 1.35, alignItems: "flex-start" }}
+        />
+      ) : (
+        <ButtonBase
+          disabled={disabled}
+          title={t("longTake.strip.editMotion")}
+          onClick={() => setEditing(true)}
+          sx={{
+            mt: 0.5,
+            justifyContent: "flex-start",
+            textAlign: "left",
+            borderRadius: 1,
+            p: 0.25,
+            "&:hover": { bgcolor: "action.hover" },
+            // The note stays readable while the take is busy.
+            "&.Mui-disabled": { pointerEvents: "auto", cursor: "default" },
+          }}
+        >
+          <Typography variant="caption" sx={{ ...clamp(4), lineHeight: 1.3, opacity: segment.motion ? 0.85 : 0.5 }}>
+            {segment.motion || t("longTake.strip.noMotion")}
+          </Typography>
+        </ButtonBase>
+      )}
+      {segment.turn && (
+        <Chip
+          size="small"
+          color="info"
+          variant="outlined"
+          label={t("longTake.turn.chip", { from: seconds(segment.turn.start_s), to: seconds(segment.turn.start_s + segment.turn.length_s) })}
+          sx={{ height: 20, mt: 0.5, alignSelf: "flex-start" }}
+        />
+      )}
+    </Box>
+  );
+};
+
+StretchNote.propTypes = {
+  segment: PropTypes.object.isRequired,
+  seconds: PropTypes.string.isRequired,
+  disabled: PropTypes.bool,
+  onSave: PropTypes.func.isRequired,
+  onTurn: PropTypes.func,
+  tools: PropTypes.node,
+};
+
+const LongTakeFilmstrip = ({ keyframes: takeKeyframes, segments: takeSegments, segmentSeconds, disabled, onReorder, onMenu, onSaveMotion, onEditTurn, stretchTools, cardRef }) => {
   const { t } = useUiTranslation();
   const [dragIndex, setDragIndex] = useState(null);
   // The slot the dragged card would take: 0 is before the first card.
@@ -173,44 +289,14 @@ const LongTakeFilmstrip = ({ keyframes: takeKeyframes, segments: takeSegments, s
             </Box>
             {i === keyframes.length - 1 && <Box sx={bar(dragIndex != null && dropSlot === keyframes.length)} />}
             {segment && (
-              <ButtonBase
-                  disabled={busy || !(onEditMotion || onEditTurn)}
-                  title={t(onEditMotion ? "longTake.strip.editMotion" : onEditTurn ? "longTake.strip.editTurn" : "longTake.strip.note")}
-                  onClick={() => (onEditMotion || onEditTurn)?.(segment.index)}
-                  sx={{
-                    width: GAP_WIDTH,
-                    flexShrink: 0,
-                    alignSelf: "center",
-                    flexDirection: "column",
-                    alignItems: "stretch",
-                    textAlign: "left",
-                    borderRadius: 1.5,
-                    p: 0.75,
-                    "&:hover": { bgcolor: "action.hover" },
-                    // The note stays readable when it is not a button.
-                    "&.Mui-disabled": { pointerEvents: "auto", cursor: "default" },
-                  }}
-                >
-                  <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, opacity: 0.7 }}>
-                    <Box sx={{ flex: 1, height: "1px", bgcolor: "text.secondary" }} />
-                    <Typography variant="caption" sx={{ fontWeight: "bold" }}>
-                      {t("longTake.strip.stretch", { seconds: seconds((takeKeyframes[i + 1]?.t - takeKeyframes[i]?.t) || segmentSeconds) })}
-                    </Typography>
-                    <EastIcon sx={{ fontSize: 14 }} />
-                  </Box>
-                  <Typography variant="caption" sx={{ ...clamp(3), lineHeight: 1.3, mt: 0.5, opacity: segment.motion ? 0.85 : 0.5 }}>
-                    {segment.motion || t("longTake.strip.noMotion")}
-                  </Typography>
-                  {segment.turn && (
-                    <Chip
-                      size="small"
-                      color="info"
-                      variant="outlined"
-                      label={t("longTake.turn.chip", { from: seconds(segment.turn.start_s), to: seconds(segment.turn.start_s + segment.turn.length_s) })}
-                      sx={{ height: 20, mt: 0.5, alignSelf: "flex-start" }}
-                    />
-                  )}
-              </ButtonBase>
+              <StretchNote
+                segment={segment}
+                seconds={seconds((takeKeyframes[i + 1]?.t - takeKeyframes[i]?.t) || segmentSeconds)}
+                disabled={busy}
+                onSave={onSaveMotion}
+                onTurn={onEditTurn}
+                tools={stretchTools ? stretchTools(segment.index) : null}
+              />
             )}
           </React.Fragment>
         );
@@ -226,8 +312,9 @@ LongTakeFilmstrip.propTypes = {
   disabled: PropTypes.bool,
   onReorder: PropTypes.func.isRequired,
   onMenu: PropTypes.func.isRequired,
-  onEditMotion: PropTypes.func,
+  onSaveMotion: PropTypes.func.isRequired,
   onEditTurn: PropTypes.func,
+  stretchTools: PropTypes.func,
   cardRef: PropTypes.func.isRequired,
 };
 
