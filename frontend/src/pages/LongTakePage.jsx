@@ -36,6 +36,7 @@ import {
   Typography,
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import AutoFixHighIcon from "@mui/icons-material/AutoFixHigh";
 import PageLayout from "../components/layout/PageLayout";
 import { CardWorkspace } from "../components/board";
@@ -176,6 +177,31 @@ const JumpTimeline = ({ seams, videoRef, duration }) => {
           ? t("longTake.player.jumpsSome", { count: flagged, ratio: flagRatio })
           : t("longTake.player.jumpsNone", { ratio: flagRatio })}
       </Typography>
+    </Box>
+  );
+};
+
+// A titled group of settings that folds away. It opens on its own when `open`
+// turns true (keyframe pictures still missing) and otherwise keeps the
+// person's choice.
+const FoldSection = ({ title, open = false, children }) => {
+  const [shown, setShown] = useState(open);
+  useEffect(() => {
+    if (open) setShown(true);
+  }, [open]);
+  return (
+    <Box sx={{ borderTop: 1, borderColor: "divider", pt: 0.5 }}>
+      <Button
+        size="small"
+        color="inherit"
+        onClick={() => setShown((v) => !v)}
+        endIcon={<ExpandMoreIcon sx={{ transform: shown ? "rotate(180deg)" : "none", transition: "transform 0.15s" }} />}
+        aria-expanded={shown}
+        sx={{ textTransform: "none", fontWeight: 600, px: 0.5, opacity: 0.85 }}
+      >
+        {title}
+      </Button>
+      {shown && <Stack spacing={1.25} sx={{ mt: 0.75 }}>{children}</Stack>}
     </Box>
   );
 };
@@ -1111,6 +1137,17 @@ const LongTakePage = () => {
                   onChange={(e) => setBriefDraft(e.target.value)}
                   onBlur={saveBrief}
                 />
+                {plan && (
+                  <FormControl variant="filled" size="small" fullWidth disabled={locked}>
+                    <InputLabel id="long-take-move-label">{t("longTake.move.label")}</InputLabel>
+                    <Select labelId="long-take-move-label" value={plan.move || "other"} onChange={changeMove}>
+                      {moves.map((m) => (
+                        <MenuItem key={m} value={m}>{t(`longTake.move.${m}`, { defaultValue: m })}</MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                )}
+
                 {plan && !notesArePrompts && (
                   <Box>
                     <TextField
@@ -1136,6 +1173,13 @@ const LongTakePage = () => {
                         </Button>
                       )}
                     </Box>
+                    {plan.take_prompt && (
+                      <FoldSection title={t("longTake.form.fullPrompt")}>
+                        <Typography variant="caption" sx={{ whiteSpace: "pre-wrap", opacity: 0.85, userSelect: "text" }}>
+                          {plan.take_prompt}
+                        </Typography>
+                      </FoldSection>
+                    )}
                   </Box>
                 )}
                 {plan && (
@@ -1185,6 +1229,70 @@ const LongTakePage = () => {
                   </Typography>
                 </Box>
 
+                {running && (
+                  <Box>
+                    <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
+                      <Typography variant="caption">
+                        {progressText}
+                        {phaseText ? ` · ${phaseText}` : ""}
+                      </Typography>
+                      <Button size="small" variant="outlined" color="inherit" disabled={saving} onClick={() => apply(() => stopLongTake(take.id))}>
+                        {t("longTake.actions.stop")}
+                      </Button>
+                    </Box>
+                    <LinearProgress
+                      variant={progressValue == null ? "indeterminate" : "determinate"}
+                      value={progressValue ?? 0}
+                      sx={{ mt: 0.5, borderRadius: 1 }}
+                    />
+                  </Box>
+                )}
+
+                {plan ? (
+                  <Box sx={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: 1,
+                    "& .MuiButton-root": { whiteSpace: "nowrap", px: 1.25, flexShrink: 0 } }}>
+                    <Button color="inherit" disabled={locked} onClick={(e) => setReplanAnchor(e.currentTarget)}>
+                      {t("longTake.actions.replan")}
+                    </Button>
+                    <Button variant="outlined" disabled={locked || needPicture === 0} onClick={() => apply(() => makeLongTakeKeyframes(take.id))}>
+                      {t("longTake.actions.makeKeyframes")}
+                    </Button>
+                    <Tooltip title={t("longTake.actions.queueHelp")}>
+                      <span>
+                        <Button variant="contained" disabled={locked || needPicture > 0} onClick={() => apply(() => queueLongTakeRender(take.id))}>
+                          {t("longTake.actions.queueRender")}
+                        </Button>
+                      </span>
+                    </Tooltip>
+                    <ScheduleRequestButton
+                      disabled={locked || needPicture > 0}
+                      tooltip={t("longTake.actions.scheduleRender")}
+                      job={() => ({
+                        type: "long_take",
+                        name: t("longTake.actions.scheduledName", { name: take.title || take.brief?.slice(0, 60) || take.id }),
+                        path: { take_id: take.id },
+                        request: {},
+                      })}
+                    />
+                  </Box>
+                ) : (
+                  !running && (
+                    <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1 }}>
+                      <Button variant="contained" disabled={saving} onClick={() => apply(() => replanLongTake(take.id))}>
+                        {t("longTake.form.replan")}
+                      </Button>
+                    </Box>
+                  )
+                )}
+                {plan && !running && (
+                  <Typography variant="caption" sx={{ opacity: 0.7, textAlign: "right" }}>
+                {needPicture > 0
+                  ? t("longTake.actions.keyframesNeeded", { count: needPicture })
+                  : [t("longTake.actions.keyframesReady"), t("longTake.estimate.renderReplaces"), estimateText(take.estimate)].filter(Boolean).join(" ")}
+              </Typography>
+            )}
+                {plan && (
+                  <FoldSection title={t("longTake.sections.keyframes")} open={needPicture > 0}>
                 {nests && (
                   <Box sx={{ display: "flex", gap: 1.25, alignItems: "flex-start" }}>
                     <TextField
@@ -1216,17 +1324,6 @@ const LongTakePage = () => {
                       </Select>
                     </FormControl>
                   </Box>
-                )}
-
-                {plan && (
-                  <FormControl variant="filled" size="small" fullWidth disabled={locked}>
-                    <InputLabel id="long-take-move-label">{t("longTake.move.label")}</InputLabel>
-                    <Select labelId="long-take-move-label" value={plan.move || "other"} onChange={changeMove}>
-                      {moves.map((m) => (
-                        <MenuItem key={m} value={m}>{t(`longTake.move.${m}`, { defaultValue: m })}</MenuItem>
-                      ))}
-                    </Select>
-                  </FormControl>
                 )}
 
                 {chainable && (
@@ -1274,10 +1371,14 @@ const LongTakePage = () => {
                   />
                 )}
 
-                {plan && keyframeChoice}
-                {plan && imageLoraPanel}
-                {plan && speedSwitch}
-                {plan && loraPanel}
+                    {keyframeChoice}
+                    {imageLoraPanel}
+                  </FoldSection>
+                )}
+                {plan && (
+                  <FoldSection title={t("longTake.sections.render")}>
+                {speedSwitch}
+                {loraPanel}
                 {plan && (
                   <LongTakeJoinSettings
                     settings={take.settings}
@@ -1287,69 +1388,10 @@ const LongTakePage = () => {
                   />
                 )}
 
-                {running && (
-                  <Box>
-                    <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
-                      <Typography variant="caption">
-                        {progressText}
-                        {phaseText ? ` · ${phaseText}` : ""}
-                      </Typography>
-                      <Button size="small" variant="outlined" color="inherit" disabled={saving} onClick={() => apply(() => stopLongTake(take.id))}>
-                        {t("longTake.actions.stop")}
-                      </Button>
-                    </Box>
-                    <LinearProgress
-                      variant={progressValue == null ? "indeterminate" : "determinate"}
-                      value={progressValue ?? 0}
-                      sx={{ mt: 0.5, borderRadius: 1 }}
-                    />
-                  </Box>
-                )}
-
-                {plan ? (
-                  <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1, "& .MuiButton-root": { whiteSpace: "nowrap", px: 1.25 } }}>
-                    <Button color="inherit" disabled={locked} onClick={(e) => setReplanAnchor(e.currentTarget)}>
-                      {t("longTake.actions.replan")}
-                    </Button>
-                    <Button variant="outlined" disabled={locked || needPicture === 0} onClick={() => apply(() => makeLongTakeKeyframes(take.id))}>
-                      {t("longTake.actions.makeKeyframes")}
-                    </Button>
-                    <Tooltip title={t("longTake.actions.queueHelp")}>
-                      <span>
-                        <Button variant="contained" disabled={locked || needPicture > 0} onClick={() => apply(() => queueLongTakeRender(take.id))}>
-                          {t("longTake.actions.queueRender")}
-                        </Button>
-                      </span>
-                    </Tooltip>
-                    <ScheduleRequestButton
-                      disabled={locked || needPicture > 0}
-                      tooltip={t("longTake.actions.scheduleRender")}
-                      job={() => ({
-                        type: "long_take",
-                        name: t("longTake.actions.scheduledName", { name: take.title || take.brief?.slice(0, 60) || take.id }),
-                        path: { take_id: take.id },
-                        request: {},
-                      })}
-                    />
-                  </Box>
-                ) : (
-                  !running && (
-                    <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1 }}>
-                      <Button variant="contained" disabled={saving} onClick={() => apply(() => replanLongTake(take.id))}>
-                        {t("longTake.form.replan")}
-                      </Button>
-                    </Box>
-                  )
+                  </FoldSection>
                 )}
               </Stack>
             </Box>
-            {plan && !running && (
-              <Typography variant="caption" sx={{ opacity: 0.7, textAlign: "right" }}>
-                {needPicture > 0
-                  ? t("longTake.actions.keyframesNeeded", { count: needPicture })
-                  : [t("longTake.actions.keyframesReady"), t("longTake.estimate.renderReplaces"), estimateText(take.estimate)].filter(Boolean).join(" ")}
-              </Typography>
-            )}
           </>
         )}
       </Stack>

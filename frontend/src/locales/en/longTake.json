@@ -80,7 +80,7 @@
     "plan": "Plan take",
     "planning": "Planning…",
     "replan": "Plan again",
-    "motion": "What the video model is told",
+    "motion": "Motion: what moves, from the notes between the keyframes",
     "motionHelp": "What moves during the take, camera first. The video model gets this one text for the whole take.",
     "opensOn": "Opens on",
     "endsOn": "Ends on",
@@ -93,7 +93,8 @@
     "shape": "Shape",
     "motionFromNotes": "Made from the notes between the keyframes. Edit a note there, or type here to write it as a whole.",
     "motionWhole": "Written as a whole: the notes between the keyframes are not used until you go back to them.",
-    "useNotes": "Use the notes"
+    "useNotes": "Use the notes",
+    "fullPrompt": "The whole text the video model gets"
   },
   "facts": "{{seconds}} s · {{keyframes}} keyframes · {{width}}×{{height}}",
   "speed": {
@@ -373,5 +374,9 @@
     "all": "Write every note from the pictures",
     "allHelp": "Reads each pair of keyframe pictures and writes the note between them: only what the pictures hold, camera first. Each note is saved as it comes; Undo takes them back.",
     "writingAll": "Writing note {{n}} of {{total}} from the pictures…"
+  },
+  "sections": {
+    "keyframes": "Keyframe pictures",
+    "render": "Render settings"
   }
 }
