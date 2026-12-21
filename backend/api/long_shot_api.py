@@ -449,6 +449,15 @@ def clips(pid):
     return _dispatch(pid, "segments", "long_shot.clips", pid, only, redo)
 
 
+@bp.post("/<pid>/finish")
+def finish(pid):
+    """Stitch the clips that are ready, in order up to the first that is not."""
+    try:
+        return jsonify(_view(long_shot.start_finish(pid))), 202
+    except long_shot.LongShotError as e:
+        return _error(e, 404 if str(e) == "unknown long shot" else 409)
+
+
 @bp.post("/<pid>/clips/<int:index>/pick")
 def pick_clip(pid, index):
     body = request.get_json(silent=True) or {}

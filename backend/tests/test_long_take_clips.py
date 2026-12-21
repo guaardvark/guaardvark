@@ -353,6 +353,9 @@ class Renders(list):
 def renders(monkeypatch):
     r = Renders()
     monkeypatch.setattr(long_shot, "_render_clip", r)
+    # These clips are not real video; the stitch has its own tests below.
+    r.finished = []
+    monkeypatch.setattr(long_shot, "finish_clips", lambda pid: r.finished.append(pid))
     return r
 
 
@@ -362,6 +365,7 @@ def test_make_clips_renders_each_once_last_one_free(take3, renders):
     assert [r["pinned"][-1]["frame"] for r in renders[:2]] == [80, 80]
     assert [r["frames"] for r in renders] == [81, 81, 81]
     assert states(p) == ["ready"] * 3 and p["status"] != "running" and not p.get("error")
+    assert renders.finished == [take3["id"]]  # with every clip ready the take is stitched
 
 
 def test_a_second_press_renders_nothing(take3, renders):
@@ -433,6 +437,7 @@ def test_one_failed_clip_does_not_stop_the_rest(take3, renders):
     p = long_shot.run_clips(take3["id"])
     assert states(p) == ["ready", "failed", "ready"] and p["status"] == "failed"
     assert "Clip 2" in p["error"] and "out of memory" in p["error"]
+    assert renders.finished == []  # not stitched past a clip that is missing
     assert len(renders) == 3  # it is not tried again in the same run
 
 
@@ -473,3 +478,110 @@ def test_clips_route_starts_the_clips_task(client, take3, monkeypatch):
     assert started == [(take3["id"], "segments", "long_shot.clips", take3["id"], None, 1)]
     client.post(f"/api/long-shot/{take3['id']}/segments", json={"only": [0]})
     assert started[1] == (take3["id"], "segments", "long_shot.clips", take3["id"], [0], None)
+
+
+# ── Finish: stitch what is stored ────────────────────────────────────────
+
+import shutil
+import subprocess
+
+needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is needed to write the clips")
+
+
+def clip(folder, name, frames=9):
+    """A real 64x64 clip at 16 fps."""
+    path = Path(folder) / f"{name}.mp4"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=64x64:rate=16",
+                    "-frames:v", str(frames), "-pix_fmt", "yuv420p", str(path)], check=True)
+    return str(path)
+
+
+def real_take(folder, count, made_rows):
+    take = pictures_take(folder, count)
+    p = long_shot.load(take["id"])
+    for i in made_rows:
+        path = clip(long_shot.project_dir(p["id"]) / "segments", f"real{i}")
+        p["plan"]["segments"][i].update(path=path, made_from=long_shot.clip_inputs(p, i), status="done")
+    return long_shot.save(p)
+
+
+@needs_ffmpeg
+def test_join_many_clips_in_groups(tmp_path, monkeypatch):
+    clips = [clip(tmp_path, f"c{i}") for i in range(40)]
+    opened = []
+    run = subprocess.run
+
+    def counting(cmd, *a, **kw):
+        if cmd[0] == "ffmpeg":
+            opened.append(cmd.count("-i"))
+        return run(cmd, *a, **kw)
+    monkeypatch.setattr(long_shot.subprocess, "run", counting)
+    out = long_shot.join_clips(clips, str(tmp_path / "out.mp4"))
+    # No one encode holds more clips open than a group: a 20-minute take is 240 clips.
+    assert max(opened) <= long_shot.JOIN_CHUNK
+    assert out["frames"] == 40 * 9 - 39 == long_shot._probe(str(tmp_path / "out.mp4"))["frames"]
+    assert out["seams"][:2] == [9, 17] and len(out["seams"]) == 39
+    assert out["seams"][15] == 16 * 8 + 1  # the join between the first group and the second
+    assert sorted(x.name for x in tmp_path.iterdir() if "out" in x.name) == ["out.mp4"]  # no parts left behind
+
+
+@needs_ffmpeg
+def test_many_clips_are_not_blended(tmp_path):
+    clips = [clip(tmp_path, f"c{i}") for i in range(long_shot.JOIN_CHUNK + 1)]
+    with pytest.raises(long_shot.LongShotError, match="blend"):
+        long_shot.join_clips(clips, str(tmp_path / "out.mp4"), blend_frames=4)
+
+
+@needs_ffmpeg
+def test_finish_stops_at_the_first_gap(takes, tmp_path):
+    take = real_take(tmp_path, 4, [0, 1, 3])
+    p = long_shot.finish_clips(take["id"])
+    assert (p["finish"]["status"], p["finish"]["clips"], p["finish"]["of"]) == ("done", 2, 4)
+    assert long_shot._probe(p["final_path"])["frames"] == 17 and p["final_stale"] is False
+    assert p["seams"]["rows"][0]["frame"] == 9
+
+
+@needs_ffmpeg
+def test_finish_twice_makes_one_video(takes, tmp_path):
+    take = real_take(tmp_path, 3, [0, 1, 2])
+    first = long_shot.finish_clips(take["id"])
+    again = long_shot.finish_clips(take["id"])
+    assert again["final_path"] == first["final_path"] and again["status"] == "done"
+    assert len(list(long_shot.project_dir(take["id"]).glob("long_take_*.mp4"))) == 1
+
+
+@needs_ffmpeg
+def test_finish_a_single_clip(takes, tmp_path):
+    take = real_take(tmp_path, 1, [0])
+    assert long_shot._probe(long_shot.finish_clips(take["id"])["final_path"])["frames"] == 9
+
+
+def test_finish_with_nothing_made_says_so(take3):
+    with pytest.raises(long_shot.LongShotError, match="first clip"):
+        long_shot.finish_clips(take3["id"])
+
+
+@needs_ffmpeg
+def test_a_changed_clip_makes_the_stitched_video_out_of_date(takes, tmp_path):
+    take = real_take(tmp_path, 2, [0, 1])
+    long_shot.finish_clips(take["id"])
+    p = long_shot.update_plan(take["id"], {"segments": [{"index": 0, "motion": "he waves"}]})
+    assert p["final_stale"] is True and Path(p["final_path"]).is_file()
+    p = long_shot.update_plan(take["id"], {"segments": [{"index": 0, "motion": ""}]})
+    assert p["final_stale"] is False
+
+
+@needs_ffmpeg
+def test_making_the_last_clip_finishes_the_take(takes, tmp_path, monkeypatch):
+    take = real_take(tmp_path, 2, [0])
+    monkeypatch.setattr(long_shot, "_render_clip",
+                        lambda **kw: clip(kw["out_dir"], kw["label"]))
+    p = long_shot.run_clips(take["id"])
+    assert p["status"] == "done" and p["finish"]["clips"] == 2 and Path(p["final_path"]).is_file()
+
+
+def test_finish_route_starts_the_stitch(client, take3, monkeypatch):
+    started = []
+    monkeypatch.setattr(long_shot, "start_finish", lambda pid: started.append(pid) or long_shot.load(pid))
+    resp = client.post(f"/api/long-shot/{take3['id']}/finish")
+    assert resp.status_code == 202 and started == [take3["id"]]

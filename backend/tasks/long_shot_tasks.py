@@ -49,6 +49,15 @@ def create_long_shot_tasks(celery_app: Celery):
             if _claimed(self, project_id):
                 long_shot.run_clips(project_id, only=only, redo=redo)
 
+    @celery_app.task(bind=True, name="long_shot.finish")
+    def finish_task(self, project_id: str):
+        # A stitch of stored clips on the CPU; it claims no stage, so it runs beside a render.
+        with current_app.app_context():
+            try:
+                long_shot.finish_clips(project_id)
+            except long_shot.LongShotError as e:
+                logger.info("long shot %s: nothing stitched: %s", project_id, e)
+
     @celery_app.task(bind=True, name="long_shot.join")
     def join_task(self, project_id: str, blend_frames=None):
         with current_app.app_context():
@@ -71,4 +80,4 @@ def create_long_shot_tasks(celery_app: Celery):
                 logger.info("bridge %s: task %s no longer holds the bridge; nothing done",
                             bridge_id, self.request.id)
 
-    return {"bridge": bridge_task, "make": make_task, "clips": clips_task, "plan": plan_task, "keyframes": keyframes_task, "segments": segments_task, "join": join_task}
+    return {"bridge": bridge_task, "make": make_task, "clips": clips_task, "finish": finish_task, "plan": plan_task, "keyframes": keyframes_task, "segments": segments_task, "join": join_task}

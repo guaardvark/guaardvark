@@ -3781,6 +3781,80 @@ def _settle_clips(p: Dict[str, Any]) -> None:
             continue
         has_file = bool(seg.get("path")) and Path(seg["path"]).is_file()
         seg["status"] = "done" if state == "ready" else "stale" if has_file else "pending"
+    if p.get("final_path"):
+        # The stitched video is current while it holds exactly the clips that are ready from the start.
+        p["final_stale"] = ((p.get("finish") or {}).get("paths") or []) != _ready_run(p)
+
+
+def _ready_run(p: Dict[str, Any]) -> List[str]:
+    """The clips that are ready, in order from the first picture up to the first one that is not."""
+    paths = []
+    for i, seg in enumerate((p.get("plan") or {}).get("segments") or []):
+        if clip_state(p, i) != "ready":
+            break
+        paths.append(seg["path"])
+    return paths
+
+
+def finish_clips(project_id: str) -> Dict[str, Any]:
+    """Stitch a clip-by-clip take from its stored clips: the ready ones in
+    order, up to the first that is not. Runs on the CPU and claims no stage,
+    so it can be asked for while later clips are still being made, and again
+    whenever more are ready. Asking twice with the same clips keeps the video
+    already made."""
+    p = load(project_id)
+    if not is_clips(p) or not p.get("plan"):
+        raise LongShotError("this take is not made clip by clip")
+    paths = _ready_run(p)
+    if not paths:
+        raise LongShotError("Make the first clip before finishing.")
+    total = len(p["plan"]["segments"])
+    last = p.get("finish") or {}
+    same = (last.get("paths") == paths and p.get("final_path") and Path(p["final_path"]).is_file())
+    started = time.time()
+    try:
+        if not same:
+            raw = str(project_dir(project_id) / f"long_take_{time.time_ns()}.mp4")
+            joined = join_clips(paths, raw, blend_frames=0, drop_leading=1)
+            joins: Dict[str, Any] = {}
+            final, report = _finish_joins(project_id, p["settings"], raw, raw, joined["seams"], joins)
+    except Exception as e:  # noqa: BLE001
+        with _locked(project_id):
+            p = load(project_id)
+            p["finish"] = {**(p.get("finish") or {}), "status": "failed", "error": str(e)[:500]}
+            save(p)
+        raise
+    with _locked(project_id):
+        p = load(project_id)
+        if not same:
+            history.remember_render(p, p["updated_at"])
+            p.update(raw_path=raw, final_path=final, seams={"blend_frames": 0, **report})
+            p["render"] = {"engine": "clips", "seconds": round(time.time() - started, 1),
+                           "interpolated": CLIP_INTERPOLATION > 1, "seam_frames": joined["seams"],
+                           "speed_profile": p["settings"].get("speed_profile"), **({"joins": joins} if joins else {})}
+        p["finish"] = {"status": "done", "clips": len(paths), "of": total, "paths": paths,
+                       "seconds": round(time.time() - started, 1) if not same else last.get("seconds"),
+                       "at": _now()}
+        _settle_clips(p)
+        if p.get("status") != "running" and len(paths) == total and not p["final_stale"]:
+            p.update(status="done", error=None)
+            history.remember_render(p, _now())
+        return save(p)
+
+
+def start_finish(project_id: str) -> Dict[str, Any]:
+    """Queue the stitch (finish_clips) on the main worker and mark it running."""
+    from backend.celery_app import celery
+    with _locked(project_id):
+        p = load(project_id)
+        if not is_clips(p) or not p.get("plan"):
+            raise LongShotError("this take is not made clip by clip")
+        if not _ready_run(p):
+            raise LongShotError("Make the first clip before finishing.")
+        p["finish"] = {**(p.get("finish") or {}), "status": "running", "error": None}
+        save(p)
+    celery.send_task("long_shot.finish", args=[project_id])
+    return load(project_id)
 
 
 # Frames a clip-by-clip take's clips are interpolated to, times the model's
@@ -3936,7 +4010,19 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
             problems += [f"Picture {k['index'] + 1} could not be made: {failed[k['id']]}"
                          for k in plan["keyframes"] if k.get("id") in failed and k.get("status") == "failed"]
             _settle_clips(p)
-            _end(p, error=" ".join(problems) or None, status="keyframes_ready")
+            whole = not problems and len(_ready_run(p)) == len(plan["segments"])
+        if whole:
+            # Every clip is ready: stitch them, so the take can be played whole.
+            _set_phase(pid, "stitching")
+            try:
+                finish_clips(pid)
+            except Exception as e:  # noqa: BLE001 — the clips are made; the stitch can be asked for again
+                logger.exception("long shot %s: stitch after the last clip failed", pid)
+                problems.append(f"The clips are made, but stitching them failed: {str(e)[:300]}")
+        with _locked(pid):
+            p = held()
+            done = whole and not problems and (p.get("finish") or {}).get("status") == "done"
+            _end(p, error=" ".join(problems) or None, status="done" if done else "keyframes_ready")
     except LongShotStopped:
         logger.info("long shot %s: clips stopped", pid)
         p = load(pid)
@@ -4205,16 +4291,53 @@ def _finish_joins(project_id: str, s: Dict[str, Any], raw: str, path: str, seams
     return path, report
 
 
-def join_clips(clips: List[str], output: str, *, blend_frames: int = 0, drop_leading: int = 1) -> Dict[str, Any]:
+# The most clips one encode joins. A longer row is joined in groups of this
+# many and the groups are put end to end without encoding again, so a take of
+# hundreds of clips never has them all open at once.
+JOIN_CHUNK = 16
+
+
+def _join_in_groups(clips: List[str], output: str, drop_leading: int) -> Dict[str, Any]:
+    parts_dir = Path(output).with_name(Path(output).stem + "_parts")
+    parts_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        parts, seams, pos, fps = [], [], 0, None
+        for g, start in enumerate(range(0, len(clips), JOIN_CHUNK)):
+            part = str(parts_dir / f"part{g:04d}.mp4")
+            joined = join_clips(clips[start:start + JOIN_CHUNK], part, drop_leading=drop_leading, drop_first=g > 0)
+            if g > 0:
+                seams.append(pos)
+            seams += [pos + x for x in joined["seams"]]
+            pos += joined["frames"]
+            fps = fps or joined["fps"]
+            parts.append(part)
+        listing = parts_dir / "parts.txt"
+        listing.write_text("".join(f"file '{Path(x).name}'\n" for x in parts))
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(listing),
+                        "-c", "copy", "-movflags", "+faststart", output],
+                       check=True, capture_output=True, text=True, timeout=1800, cwd=str(parts_dir))
+        return {"seams": seams, "frames": pos, "fps": fps}
+    finally:
+        shutil.rmtree(parts_dir, ignore_errors=True)
+
+
+def join_clips(clips: List[str], output: str, *, blend_frames: int = 0, drop_leading: int = 1,
+               drop_first: bool = False) -> Dict[str, Any]:
     """Join clips whose openings repeat the end of the clip before them.
 
     Each clip after the first loses its first ``drop_leading`` frames (1 when
     neighbours share one keyframe; the handoff length when a clip starts on
     the previous clip's tail). With ``blend_frames`` > 0 the end of one clip
     dissolves into the next instead. Returns the output frame of every seam
-    (the first frame that came from the later clip)."""
+    (the first frame that came from the later clip). More than JOIN_CHUNK
+    clips are joined in groups (not with a blend). ``drop_first`` trims the
+    first clip too, for a group that follows another."""
     if not clips:
         raise LongShotError("no clips to join")
+    if len(clips) > JOIN_CHUNK:
+        if blend_frames > 0:
+            raise LongShotError(f"a blend joins at most {JOIN_CHUNK} clips")
+        return _join_in_groups(clips, str(Path(output).resolve()), drop_leading)
     info = [_probe(c) for c in clips]
     fps = info[0]["fps"]
     w, h = info[0]["width"], info[0]["height"]
@@ -4225,11 +4348,12 @@ def join_clips(clips: List[str], output: str, *, blend_frames: int = 0, drop_lea
     if blend_frames <= 0:
         pos = 0
         for i, meta in enumerate(info):
-            trim = "" if i == 0 else f"trim=start_frame={drop_leading},"
+            trimmed = i > 0 or drop_first
+            trim = f"trim=start_frame={drop_leading}," if trimmed else ""
             chains.append(f"[{i}:v]{trim}setpts=PTS-STARTPTS,scale={w}:{h},fps={fps}[v{i}]")
             if i > 0:
                 seams.append(pos)
-            pos += meta["frames"] - (0 if i == 0 else drop_leading)
+            pos += meta["frames"] - (drop_leading if trimmed else 0)
         graph = ";".join(chains) + ";" + "".join(f"[v{i}]" for i in range(len(clips))) \
             + f"concat=n={len(clips)}:v=1:a=0[out]"
         total = pos
