@@ -181,6 +181,10 @@ def _dispatch(pid: str, stage: str, task: str, *args):
     return jsonify({"task_id": task_id, **_view(long_shot.load(pid))}), 202
 
 
+def _is_clips(pid: str) -> bool:
+    return long_shot.is_clips(long_shot.load(pid))
+
+
 def _only(body: Dict[str, Any]):
     only = body.get("only")
     if only is None:
@@ -269,8 +273,11 @@ def delete(pid):
 
 @bp.post("/<pid>/queue")
 def queue(pid):
-    """Queue a render of the take as it stands; the take stays editable."""
+    """Queue a render of the take as it stands; the take stays editable.
+    A clip-by-clip take has no queue: its clips are made, and it can grow meanwhile."""
     try:
+        if _is_clips(pid):
+            return _dispatch(pid, "segments", "long_shot.clips", pid, None, None)
         return jsonify(_view(long_shot.queue_render(pid))), 202
     except long_shot.LongShotError as e:
         return _error(e, 404 if str(e) == "unknown long shot" else 409)
@@ -421,9 +428,42 @@ def segments(pid):
     body = request.get_json(silent=True) or {}
     try:
         only = _only(body)
+        if _is_clips(pid):
+            return _dispatch(pid, "segments", "long_shot.clips", pid, only, None)
     except (long_shot.LongShotError, ValueError) as e:
-        return _error(e)
+        return _error(e, 404 if str(e) == "unknown long shot" else 400)
     return _dispatch(pid, "segments", "long_shot.segments", pid, only, bool(body.get("join", True)))
+
+
+@bp.post("/<pid>/clips")
+def clips(pid):
+    """Make the clips that are not ready; ``only`` names some, ``redo`` remakes one as a new variation."""
+    body = request.get_json(silent=True) or {}
+    try:
+        only = _only(body)
+        redo = int(body["redo"]) if body.get("redo") is not None else None
+        if not _is_clips(pid):
+            raise long_shot.LongShotError("this take is not made clip by clip")
+    except (long_shot.LongShotError, ValueError, TypeError) as e:
+        return _error(e, 404 if str(e) == "unknown long shot" else 400)
+    return _dispatch(pid, "segments", "long_shot.clips", pid, only, redo)
+
+
+@bp.post("/<pid>/clips/<int:index>/pick")
+def pick_clip(pid, index):
+    body = request.get_json(silent=True) or {}
+    try:
+        return jsonify(_view(long_shot.pick_clip(pid, index, str(body.get("version") or ""))))
+    except long_shot.LongShotError as e:
+        return _error(e, 404 if str(e) == "unknown long shot" else 409 if "running" in str(e) else 400)
+
+
+@bp.delete("/<pid>/clips/<int:index>/versions/<vid>")
+def delete_clip_version(pid, index, vid):
+    try:
+        return jsonify(_view(long_shot.delete_clip_version(pid, index, vid)))
+    except long_shot.LongShotError as e:
+        return _error(e, 404 if str(e) == "unknown long shot" else 409 if "running" in str(e) else 400)
 
 
 @bp.post("/<pid>/join")

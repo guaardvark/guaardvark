@@ -43,6 +43,12 @@ def create_long_shot_tasks(celery_app: Celery):
             if _claimed(self, project_id):
                 long_shot.run_segments(project_id, only=only, join_after=join_after)
 
+    @celery_app.task(bind=True, name="long_shot.clips")
+    def clips_task(self, project_id: str, only=None, redo=None):
+        with current_app.app_context():
+            if _claimed(self, project_id):
+                long_shot.run_clips(project_id, only=only, redo=redo)
+
     @celery_app.task(bind=True, name="long_shot.join")
     def join_task(self, project_id: str, blend_frames=None):
         with current_app.app_context():
@@ -65,4 +71,4 @@ def create_long_shot_tasks(celery_app: Celery):
                 logger.info("bridge %s: task %s no longer holds the bridge; nothing done",
                             bridge_id, self.request.id)
 
-    return {"bridge": bridge_task, "make": make_task, "plan": plan_task, "keyframes": keyframes_task, "segments": segments_task, "join": join_task}
+    return {"bridge": bridge_task, "make": make_task, "clips": clips_task, "plan": plan_task, "keyframes": keyframes_task, "segments": segments_task, "join": join_task}

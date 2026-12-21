@@ -318,3 +318,158 @@ def test_the_api_answers_a_dry_run_without_saving(client, tmp_path):
     resp = client.patch(f"/api/long-shot/{take['id']}/plan", json={"look": "watercolor", "dry_run": True})
     assert resp.status_code == 200 and resp.get_json() == {"clips_to_remake": [0, 1, 2], "pictures_to_remake": []}
     assert long_shot.load(take["id"]) == before
+
+
+# ── making the clips ─────────────────────────────────────────────────────
+
+class Renders(list):
+    """Stands in for the video call: records what each clip was asked for and
+    writes a file. ``on_call(n, fn)`` runs ``fn`` while the nth clip renders;
+    ``fail_on(n)`` makes the nth call raise."""
+    def __init__(self):
+        super().__init__()
+        self.hooks, self.failing = {}, set()
+
+    def on_call(self, n, fn):
+        self.hooks[n] = fn
+
+    def fail_on(self, n):
+        self.failing.add(n)
+
+    def __call__(self, **kw):
+        self.append(kw)
+        n = len(self)
+        if n in self.hooks:
+            self.hooks[n]()
+        if n in self.failing:
+            raise long_shot.LongShotError("the card ran out of memory")
+        kw["out_dir"].mkdir(parents=True, exist_ok=True)
+        path = kw["out_dir"] / f"{kw['label']}_{n}.mp4"
+        path.write_bytes(b"clip %d" % n)
+        return str(path)
+
+
+@pytest.fixture()
+def renders(monkeypatch):
+    r = Renders()
+    monkeypatch.setattr(long_shot, "_render_clip", r)
+    return r
+
+
+def test_make_clips_renders_each_once_last_one_free(take3, renders):
+    p = long_shot.run_clips(take3["id"])
+    assert [len(r["pinned"]) for r in renders] == [2, 2, 1]
+    assert [r["pinned"][-1]["frame"] for r in renders[:2]] == [80, 80]
+    assert [r["frames"] for r in renders] == [81, 81, 81]
+    assert states(p) == ["ready"] * 3 and p["status"] != "running" and not p.get("error")
+
+
+def test_a_second_press_renders_nothing(take3, renders):
+    long_shot.run_clips(take3["id"])
+    long_shot.run_clips(take3["id"])
+    assert len(renders) == 3
+
+
+def test_each_clip_is_told_its_own_note_and_the_look(take3, renders):
+    long_shot.update_plan(take3["id"], {"look": "clay", "segments": [{"index": 1, "motion": "she turns"}]})
+    long_shot.run_clips(take3["id"])
+    assert "she turns" in renders[1]["prompt"] and "she turns" not in renders[0]["prompt"]
+    assert all("clay" in r["prompt"] for r in renders)
+
+
+def test_only_the_changed_clip_is_made_again(take3, renders):
+    long_shot.run_clips(take3["id"])
+    long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "motion": "he waves"}]})
+    before = long_shot.load(take3["id"])["plan"]["segments"]
+    p = long_shot.run_clips(take3["id"])
+    after = p["plan"]["segments"]
+    assert len(renders) == 4 and "he waves" in renders[3]["prompt"]
+    assert [a["path"] for a in after[1:]] == [b["path"] for b in before[1:]]
+    assert after[0]["versions"][0]["path"] == before[0]["path"] and Path(before[0]["path"]).is_file()
+
+
+def test_redo_remakes_one_clip_and_keeps_the_earlier_one(take3, renders):
+    long_shot.run_clips(take3["id"])
+    first = long_shot.load(take3["id"])["plan"]["segments"][1]["path"]
+    p = long_shot.run_clips(take3["id"], redo=1)
+    seg = p["plan"]["segments"][1]
+    assert len(renders) == 4 and seg["path"] != first
+    assert seg["versions"][0]["path"] == first and Path(first).is_file()
+    assert renders[3]["seed"] != renders[1]["seed"]
+    assert states(p) == ["ready"] * 3
+
+
+def test_pick_brings_back_the_earlier_clip_without_a_render(take3, renders):
+    long_shot.run_clips(take3["id"])
+    long_shot.run_clips(take3["id"], redo=1)
+    seg = long_shot.load(take3["id"])["plan"]["segments"][1]
+    p = long_shot.pick_clip(take3["id"], 1, seg["versions"][0]["id"])
+    now = p["plan"]["segments"][1]
+    assert now["path"] == seg["versions"][0]["path"] and len(renders) == 4
+    assert now["versions"][0]["path"] == seg["path"]  # the newer one is kept in its place
+    assert long_shot.clip_state(p, 1) == "ready"
+
+
+def test_a_deleted_version_takes_its_file_with_it(take3, renders):
+    long_shot.run_clips(take3["id"])
+    long_shot.run_clips(take3["id"], redo=1)
+    seg = long_shot.load(take3["id"])["plan"]["segments"][1]
+    old = seg["versions"][0]
+    p = long_shot.delete_clip_version(take3["id"], 1, old["id"])
+    assert p["plan"]["segments"][1]["versions"] == [] and not Path(old["path"]).exists()
+    assert Path(p["plan"]["segments"][1]["path"]).is_file()
+
+
+def test_picture_appended_during_the_free_clip_gets_it_remade(take3, renders, tmp_path):
+    renders.on_call(3, lambda: long_shot.edit_keyframes(take3["id"], insert={"at": 3, "path": png(tmp_path, "d")}))
+    p = long_shot.run_clips(take3["id"])
+    assert len(p["plan"]["segments"]) == 4 and states(p) == ["ready"] * 4
+    assert [len(r["pinned"]) for r in renders] == [2, 2, 1, 2, 1]
+    assert len(p["plan"]["segments"][2]["versions"]) == 1  # the free version is kept
+
+
+def test_one_failed_clip_does_not_stop_the_rest(take3, renders):
+    renders.fail_on(2)
+    p = long_shot.run_clips(take3["id"])
+    assert states(p) == ["ready", "failed", "ready"] and p["status"] == "failed"
+    assert "Clip 2" in p["error"] and "out of memory" in p["error"]
+    assert len(renders) == 3  # it is not tried again in the same run
+
+
+def test_a_failed_clip_is_tried_on_the_next_press(take3, renders):
+    renders.fail_on(2)
+    long_shot.run_clips(take3["id"])
+    p = long_shot.run_clips(take3["id"])
+    assert states(p) == ["ready"] * 3 and len(renders) == 4
+
+
+def test_stop_during_a_clip_keeps_the_clips_made_before(take3, renders):
+    renders.on_call(2, lambda: long_shot.stop(take3["id"]))
+    p = long_shot.run_clips(take3["id"])
+    p = long_shot.load(take3["id"])
+    assert p["status"] == "stopped" and states(p) == ["ready", "not_made", "not_made"]
+
+
+def test_a_described_picture_is_drawn_before_its_clips(takes, tmp_path, renders, monkeypatch):
+    take = pictures_take(tmp_path, 1)
+    long_shot.edit_keyframes(take["id"], insert={"at": 1, "frame": "a red barn at dusk"})
+    drawn = []
+
+    def still(p, prompt, out, seed):
+        drawn.append(prompt)
+        Image.new("RGB", (64, 64), (200, 30, 30)).save(out)
+        return out
+    monkeypatch.setattr(long_shot, "_render_still", still)
+    p = long_shot.run_clips(take["id"])
+    assert len(drawn) == 1 and "a red barn at dusk" in drawn[0]
+    assert states(p) == ["ready", "ready"] and renders[0]["pinned"][-1]["path"] == p["plan"]["keyframes"][1]["path"]
+
+
+def test_clips_route_starts_the_clips_task(client, take3, monkeypatch):
+    started = []
+    monkeypatch.setattr(long_shot, "start_stage", lambda *a: started.append(a) or "task-1")
+    resp = client.post(f"/api/long-shot/{take3['id']}/clips", json={"redo": 1})
+    assert resp.status_code == 202
+    assert started == [(take3["id"], "segments", "long_shot.clips", take3["id"], None, 1)]
+    client.post(f"/api/long-shot/{take3['id']}/segments", json={"only": [0]})
+    assert started[1] == (take3["id"], "segments", "long_shot.clips", take3["id"], [0], None)
