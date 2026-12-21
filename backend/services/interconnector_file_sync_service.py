@@ -202,7 +202,7 @@ class InterconnectorFileSyncService:
             # requirements-cv was never listed (pre-existing gap): the CV extra
             # and its jax/jaxlib pins silently never reached clients.
             "backend/requirements-cv.txt",
-            # Global pip constraints (numpy<2 convergence) — consumed via
+            # Global pip constraints (numpy and opencv lines) — consumed via
             # PIP_CONSTRAINT by install_pytorch.sh, comfyui install_deps.sh and
             # heal_backend_venv.sh; without it clients keep the numpy churn.
             "backend/constraints.txt",
