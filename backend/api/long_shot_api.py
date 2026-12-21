@@ -21,6 +21,9 @@ POST  /api/long-shot/<id>/queue           queue a render of the take as it stand
                                           finished renders arrive as its newest render, earlier ones as versions
 POST  /api/long-shot/<id>/queue/<qid>/stop   stop one queued render
 DELETE /api/long-shot/<id>/queue/<qid>    take one off the list (stopped first if it waits or runs)
+POST  /api/long-shot/<id>/keyframes/<i>/restyle  picture i redrawn in the take's style (its look and image LoRAs)
+                                          by the image editor; it waits in plan.proposals (kind "restyle") and
+                                          replaces the picture when POST /between/<proposal id> accepts it
 POST  /api/long-shot/<id>/wand            {} the wand writes every stretch note in one pass from the person's
                                           words and the whole row of keyframe pictures, and saves them as one edit
                                           (one undo step); answers with the take. 409 while a stage runs, 400 when
@@ -165,10 +168,13 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
         else:
             plan["segments"] = [{**s, "url": _url(pid, s.get("path"))} for s in plan["segments"]]
         if clips:
-            # Pictures painted between two others, waiting to be used or discarded; after_index is the picture each follows.
+            # Pictures waiting to be used or discarded. kind "between": painted between two others, after_index
+            # is the picture it follows. kind "restyle": picture after_index redrawn in the take's style.
             order = {k.get("id"): i for i, k in enumerate(p["plan"]["keyframes"])}
             plan["proposals"] = [{"id": x["id"], "url": _url(pid, x.get("path")), "direction": x.get("direction"),
-                                  "after_index": order.get(x.get("after"))} for x in plan.get("proposals") or []]
+                                  "kind": x.get("kind") or "between",
+                                  "after_index": order.get(x.get("replaces") if x.get("kind") == "restyle" else x.get("after"))}
+                                 for x in plan.get("proposals") or []]
         view["plan"] = plan
     if clips:
         counts = long_shot.clip_counts(p) if plan else {"total": 0, "ready": 0, "to_make": 0, "out_of_date": 0, "failed": 0}
@@ -189,6 +195,9 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
     view["lightning_installed"] = _lightning_installed(settings.get("segment_model"))
     # Set when nested keyframes are painted by another model than the one chosen.
     nests = any(k.get("source") == "nest" for k in (p.get("plan") or {}).get("keyframes") or [])
+    # Which of the take's image LoRAs also reach pictures the image editor makes (made from the one before,
+    # painted between two, redrawn in the take's style): the ones for the editor's own model.
+    view["editor_image_loras"] = long_shot.painter_lora_ids(settings)
     view["nest_model"] = long_shot.NEST_MODEL if nests and settings.get("keyframe_model") != long_shot.NEST_MODEL else None
     return view
 
@@ -526,6 +535,17 @@ def between(pid):
     except (TypeError, ValueError, long_shot.LongShotError) as e:
         return _error(e)
     return _dispatch(pid, "keyframes", "long_shot.between", pid, index, direction)
+
+
+@bp.post("/<pid>/keyframes/<int:index>/restyle")
+def restyle(pid, index):
+    """Redraw picture ``index`` in the take's style (its look and image LoRAs); it waits as a proposal."""
+    try:
+        if not _is_clips(pid):
+            raise long_shot.LongShotError("this take is not made clip by clip")
+    except long_shot.LongShotError as e:
+        return _error(e, 404 if str(e) == "unknown long shot" else 400)
+    return _dispatch(pid, "keyframes", "long_shot.restyle", pid, index)
 
 
 @bp.post("/<pid>/between/<prop_id>")

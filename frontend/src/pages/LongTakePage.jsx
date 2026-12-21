@@ -73,6 +73,7 @@ import {
   makeLongTakeClips,
   openLongTakeInEditor,
   paintLongTakeBetween,
+  restyleLongTakePicture,
   settleLongTakeBetween,
   videoEditorAvailable,
   pickLongTakeClip,
@@ -980,6 +981,14 @@ const LongTakePage = () => {
       submitLabel: t("longTake.clips.fromPreviousGo"),
     });
   };
+  // The picture redrawn in the take's style by the image editor; it comes back to use or discard.
+  const restylePicture = (index) => {
+    if (editInfo.installed === false) {
+      setError(t("longTake.clips.editMissing"));
+      return;
+    }
+    apply(() => restyleLongTakePicture(take.id, index));
+  };
   // Draws the pictures that are described and not drawn yet; no clip is made.
   const drawPictures = () => apply(() => makeLongTakeClips(take.id, { only: [] }));
   const deleteClipPicture = (index) => editRow({ delete: index }, () => apply(() => deleteLongTakeKeyframe(take.id, index)), {
@@ -995,6 +1004,7 @@ const LongTakePage = () => {
     return [
       seg.url && { label: t("longTake.clips.playClip"), onClick: () => setSelectedClip(position) },
       { label: t("longTake.menu.changePicture"), disabled: locked, onClick: () => setPickerFor(k.index) },
+      k.url && { label: t("longTake.clips.restyle"), disabled: locked, onClick: () => restylePicture(k.index) },
       !k.url && position > 0 && { label: t("longTake.clips.fromPrevious"), disabled: locked, onClick: () => fromPrevious(k.index) },
       !k.url && k.frame && { label: t("longTake.clips.drawPicture"), disabled: locked, onClick: drawPictures },
       seg.url && { label: t("longTake.clips.redoClip"), disabled: locked, onClick: () => apply(() => makeLongTakeClips(take.id, { redo: position })) },
@@ -1326,6 +1336,7 @@ const LongTakePage = () => {
   // model, cast and LoRAs that pictures drawn from a description use. For a take
   // that is open each change is saved as it is made; before one exists they are the new take's.
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const loraName = (id) => (Array.isArray(imageLoraRows) ? imageLoraRows : []).find((row) => row.id === id)?.name || id;
   const settingsButton = (
     <Button color="inherit" startIcon={<TuneIcon fontSize="small" />} onClick={() => setSettingsOpen(true)} sx={{ textTransform: "none" }}>
       {t("longTake.settings.open")}
@@ -1359,6 +1370,15 @@ const LongTakePage = () => {
           <Typography variant="caption" sx={{ opacity: 0.7, mt: "0 !important" }}>{t("longTake.settings.picturesHelp")}</Typography>
           {keyframeChoice}
           {imageLoraPanel}
+          {take && (take.settings?.image_loras || []).length > 0 && (
+            <Typography variant="caption" sx={{ opacity: 0.7, mt: "0 !important" }}>
+              {(take.editor_image_loras || []).length === (take.settings.image_loras || []).length
+                ? t("longTake.settings.editorAll")
+                : (take.editor_image_loras || []).length
+                  ? t("longTake.settings.editorSome", { names: take.editor_image_loras.map(loraName).join(", ") })
+                  : t("longTake.settings.editorNone")}
+            </Typography>
+          )}
         </Stack>
       </DialogContent>
       <DialogActions><Button onClick={() => setSettingsOpen(false)}>{t("longTake.tools.close")}</Button></DialogActions>
@@ -2089,6 +2109,7 @@ const LongTakePage = () => {
       onMenu={(e, index) => menu.open(e, index)}
       onFromPrevious={(index) => fromPrevious(index)}
       onDraw={drawPictures}
+      onRestyle={restylePicture}
       noteTools={wandTool}
       suggestions={suggestions}
       onRedo={(index) => apply(() => makeLongTakeClips(take.id, { redo: index }))}
@@ -2100,8 +2121,14 @@ const LongTakePage = () => {
       onSettleBetween={(proposalId, accept) => {
         const run = () => apply(() => settleLongTakeBetween(take.id, proposalId, accept));
         if (!accept) return run();
+        const proposal = plan?.proposals?.find((x) => x.id === proposalId);
+        const after = proposal?.after_index;
+        // A redrawn picture replaces its own: the clip that lands on it and the one that opens on it were made from the old one.
+        if (proposal?.kind === "restyle") {
+          return askFirst(readyAmong(after == null ? [] : [after - 1, after]), run,
+            { text: t("longTake.clips.restyleConfirm", { number: (after ?? 0) + 1 }) });
+        }
         // The picture lands after the one it was painted from: the clip that opens there gets a new ending.
-        const after = plan?.proposals?.find((x) => x.id === proposalId)?.after_index;
         return askFirst(readyAmong(after == null ? [] : [after]), run, { text: t("longTake.clips.useProposalConfirm") });
       }}
     />

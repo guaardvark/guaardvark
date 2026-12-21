@@ -508,13 +508,21 @@
     "redoClip": "Redo clip",
     "versionNumber": "Earlier version {{number}}",
     "versionUse": "Use",
-    "wandOne": "Write this note from what you typed and the pictures. Nothing is saved until you press Save."
+    "wandOne": "Write this note from what you typed and the pictures. Nothing is saved until you press Save.",
+    "restyle": "Redraw in the take's style",
+    "restyleTip": "The image editor redraws this picture with the take's look and picture LoRAs, keeping what is in it. You see the result before it replaces anything.",
+    "restyleHelp": "Picture {{number}} redrawn in the take's style.",
+    "restyleUse": "Use in its place",
+    "restyleConfirm": "Replace picture {{number}} with the redrawn one? The picture you have now leaves the take."
   },
   "settings": {
     "open": "Take settings",
     "title": "Take settings",
     "video": "Video clips",
     "pictures": "Pictures",
-    "picturesHelp": "Used for pictures drawn from a description. Pictures you chose or uploaded stay as they are."
+    "picturesHelp": "Used when a picture is drawn from a description, made from the picture before, painted between two pictures, or redrawn in the take's style. A picture you chose or uploaded stays as it is until you redraw it.",
+    "editorAll": "These LoRAs also load when a picture is made from the one before, painted between two, or redrawn.",
+    "editorSome": "Only {{names}} also loads when a picture is made from the one before, painted between two, or redrawn. Those are made by MOSS-Image; the others are for another model.",
+    "editorNone": "These LoRAs are for another model than MOSS-Image, which makes pictures from the one before, paints between two and redraws. Those pictures do not get them."
   }
 }

@@ -261,7 +261,8 @@ TAKE = {"id", "created_at", "updated_at", "brief", "style", "duration_s", "start
         "settings", "status", "stage", "stage_started_at", "error", "plan", "final_path", "seams", "title"}
 TAKE_VIEW = TAKE | {"final_url", "start_image_url", "end_image_url", "raw_url", "final_stale", "estimate",
                     "aspect_ratio", "size", "heartbeat", "lightning_installed", "nest_model",
-                    "keyframe_chain_effective", "can_undo", "can_redo", "versions", "queue", "method"}
+                    "keyframe_chain_effective", "can_undo", "can_redo", "versions", "queue", "method",
+                    "editor_image_loras"}
 # A take made clip by clip (the default) also reports its clips, the estimate for one and for those still to
 # make, its last stitch and the disk it uses.
 CLIP_TAKE_VIEW = TAKE_VIEW | {"clips", "clip_estimate", "to_make_estimate_s", "finish", "disk_bytes"}

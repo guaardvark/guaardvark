@@ -1947,10 +1947,11 @@ def update_plan(project_id: str, patch: Dict[str, Any], *, notes_by_hand: bool =
                         k["status"] = "stale"
                     stale_kf.add(i)
     if _store_image_loras(p["settings"], asked):
-        # Every keyframe the keyframe model draws is drawn again; supplied
-        # pictures and nested ones (painted around their neighbour) are not its.
+        # Every keyframe the keyframe model draws is drawn again, and every one
+        # edited from the keyframe before it (the editor loads the LoRAs too);
+        # supplied pictures, nested ones and held ones are not.
         for i, k in enumerate(plan["keyframes"]):
-            if k["source"] not in ("file", *BUILT_SOURCES):
+            if k["source"] == "edit" or k["source"] not in ("file", *BUILT_SOURCES):
                 if k["status"] == "done":
                     k["status"] = "stale"
                 stale_kf.add(i)
@@ -2695,9 +2696,36 @@ def _nest_still(p: Dict[str, Any], inner_path: str, prompt: str, out: str, seed:
     return _paint(canvas, mask, prompt, out, seed, (w, h), str(work))
 
 
-def _paint(canvas, mask, prompt: str, out: str, seed: int, size: tuple, work: str) -> str:
+def _painter_loras(settings: Dict[str, Any], text: str) -> tuple:
+    """The take's image LoRAs that load on MOSS-Image, which edits and paints
+    its pictures whatever model draws them: ``([{"path", "strength"}], text)``
+    with the LoRAs' trigger words put in front of ``text``. A pick made for
+    another model's family is left out; one that cannot load is an error."""
+    picks = settings.get("image_loras")
+    if not picks:
+        return [], text
+    from backend.services import image_lora_choices
+    family = image_lora_choices.model_lora_family(NEST_MODEL)
+    loras, err = image_lora_choices.resolved(picks, family)
+    if err:
+        raise LongShotError(err)
+    return loras, image_lora_choices.with_trigger_words(text, picks, family) if loras else text
+
+
+def painter_lora_ids(settings: Dict[str, Any]) -> List[str]:
+    """Which of the take's image LoRAs reach edited and painted pictures."""
+    if not settings.get("image_loras"):
+        return []
+    from backend.services import image_lora_choices
+    return [row["id"] for row in image_lora_choices.for_family(
+        settings["image_loras"], image_lora_choices.model_lora_family(NEST_MODEL))]
+
+
+def _paint(canvas, mask, prompt: str, out: str, seed: int, size: tuple, work: str,
+           loras: Optional[List[Dict[str, Any]]] = None) -> str:
     """Paint the white of ``mask`` over ``canvas`` with the stills model
-    (MOSS-Image, masked sampling); everything else stays pixel for pixel."""
+    (MOSS-Image, masked sampling); everything else stays pixel for pixel.
+    ``loras`` ({"path", "strength"}) load on the model for the painted part."""
     from backend.services.comfyui_image_generator import ComfyUIImageGenerator
     from backend.services.stills_defaults import resolve_stills_defaults
     w, h = size
@@ -2712,8 +2740,11 @@ def _paint(canvas, mask, prompt: str, out: str, seed: int, size: tuple, work: st
     if not img_name or not mask_name:
         raise LongShotError("could not upload the keyframe canvas to ComfyUI")
     sampling = resolve_stills_defaults(NEST_MODEL, width=w, height=h)
+    stack = gen._edit_lora_stack(loras)
+    gen.lora_strengths.update({Path(name).name: strength for name, strength in stack})
     wf = gen._build_moss_workflow(prompt=prompt, negative="", width=w, height=h, seed=seed,
-                                  steps=sampling["steps"], cfg=sampling["guidance"])
+                                  steps=sampling["steps"], cfg=sampling["guidance"],
+                                  lora_names=[name for name, _ in stack])
     wf["load"] = {"class_type": "LoadImage", "inputs": {"image": img_name}}
     wf["load_mask"] = {"class_type": "LoadImageMask", "inputs": {"image": mask_name, "channel": "red"}}
     wf["encode"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["load", 0], "vae": ["vae_loader", 0]}}
@@ -2939,7 +2970,7 @@ def _edit_still(p: Dict[str, Any], src_path: str, k: Dict[str, Any], plan: Dict[
         raise LongShotError("edited keyframes are made by MOSS-Image Edit, which is not installed. Install it "
                             "under Models, or set the take to draw each keyframe.")
     kind = k.get("change_kind") or "other"
-    instruction = keyframe_instruction(plan, k)
+    loras, instruction = _painter_loras(p["settings"], keyframe_instruction(plan, k))
     size = Image.open(src_path).size
     tries = EDIT_TRIES if kind == "place" else 1
     best = None
@@ -2949,7 +2980,7 @@ def _edit_still(p: Dict[str, Any], src_path: str, k: Dict[str, Any], plan: Dict[
             raise LongShotStopped("stopped")
         path = f"{base}_try{attempt}.png"
         gen.edit_image_moss(image_path=src_path, instruction=instruction, output_path=path,
-                            seed=seed + attempt * 7919, gpu_wait={"wait_s": 900})
+                            seed=seed + attempt * 7919, gpu_wait={"wait_s": 900}, loras=loras or None)
         _fit_to(path, size)
         diff = picture_difference(src_path, path)
         if best is None or diff > best[1]:
@@ -3972,11 +4003,12 @@ def run_between(project_id: str, index: int, direction: str = "right") -> Dict[s
                 f"On one side: {sides[0]}" if sides[0] else "",
                 f"On the other side: {sides[1]}" if sides[1] else "",
                 TRACK_HOLE_WORDS, plan.get("look") or ""] if x)
+            loras, prompt = _painter_loras(p["settings"], prompt)
             prop_id = _row_id()
             out = str(project_dir(project_id) / "keyframes" / f"between_{prop_id}.png")
             _set_phase(project_id, "painting")
             path = _paint(canvas, mask, prompt, out, int(p["settings"]["seed"]) + 2000 + int(index), size,
-                          str(project_dir(project_id) / "keyframes" / f"between_{prop_id}"))
+                          str(project_dir(project_id) / "keyframes" / f"between_{prop_id}"), loras=loras)
             plan.setdefault("proposals", []).append(
                 {"id": prop_id, "after": a["id"], "path": path, "direction": direction, "made_at": _now()})
             _end(p, status=before)
@@ -3988,9 +4020,78 @@ def run_between(project_id: str, index: int, direction: str = "right") -> Dict[s
     return p
 
 
+def restyle_instruction(style: str) -> str:
+    """What the editor is told to redraw a picture in ``style`` (the take's
+    look, with its LoRAs' trigger words in front) and change nothing else.
+
+    Measured 2026-12-21 on a clay snowman by a campfire with an anime LoRA at
+    0.8: with "keep every character ... change only the style" and the trigger
+    word at the head of the instruction, the editor dropped the fire and drew
+    three people beside the snowman; without the trigger word it drew two.
+    This wording, with the trigger word inside the style, kept the snowman,
+    the fire and the catapult where they were (the background trees changed)."""
+    style = " ".join((style or "").split()).rstrip(".")
+    return ("Redraw this exact picture in a different art style. Keep the same scene and the same composition: every "
+            "character and object stays where it is, the same size, in the same pose. Add nothing and remove nothing: "
+            "no new people, no new objects. Only the rendering style changes"
+            + (f", to: {style}." if style else "."))
+
+
+def run_restyle(project_id: str, index: int) -> Dict[str, Any]:
+    """Redraw picture ``index`` in the take's style: the image editor is given
+    the picture, the take's look and its image LoRAs. The result waits as a
+    proposal that replaces the picture only when settle_between accepts it."""
+    p = load(project_id)
+    if p.get("status") != "running" or p.get("stage") != "keyframes":
+        _begin(p, "keyframes")
+    with _beating(p):
+        before = "keyframes_ready"
+        try:
+            plan = p.get("plan") or {}
+            keys = plan.get("keyframes") or []
+            if not is_clips(p):
+                raise LongShotError("this take is not made clip by clip")
+            if not 0 <= int(index) < len(keys):
+                raise LongShotError(f"no picture {index}")
+            k = keys[int(index)]
+            if k.get("status") != "done" or not k.get("path") or not Path(k["path"]).is_file():
+                raise LongShotError("the picture is needed before it can be redrawn")
+            if any(row.get("status") != "done" for row in keys):
+                before = "planned"
+            loras, style = _painter_loras(p["settings"], (plan.get("look") or "").strip())
+            instruction = restyle_instruction(style)
+            if not loras and not (plan.get("look") or "").strip():
+                raise LongShotError("Set a look or a MOSS-Image LoRA in Take settings first: "
+                                    "that is the style the picture is redrawn in.")
+            from PIL import Image
+            from backend.services.comfyui_image_generator import ComfyUIImageGenerator
+            gen = ComfyUIImageGenerator()
+            if not gen.moss_edit_installed():
+                raise LongShotError("Pictures are redrawn by MOSS-Image Edit, which is not installed. "
+                                    "Install it under Models.")
+            prop_id = _row_id()
+            out = str(project_dir(project_id) / "keyframes" / f"restyle_{prop_id}.png")
+            _set_phase(project_id, "painting")
+            gen.edit_image_moss(image_path=k["path"], instruction=instruction, output_path=out,
+                                seed=int(p["settings"]["seed"]) + 3000 + int(index), gpu_wait={"wait_s": 900},
+                                loras=loras or None)
+            _fit_to(out, Image.open(k["path"]).size)
+            plan.setdefault("proposals", []).append(
+                {"id": prop_id, "kind": "restyle", "replaces": k["id"], "path": out, "made_at": _now()})
+            _end(p, status=before)
+        except LongShotStopped:
+            logger.info("long shot %s: redrawing stopped", project_id)
+        except Exception as e:  # noqa: BLE001
+            logger.exception("long shot %s: redrawing a picture failed", project_id)
+            _end(p, error=str(e))
+    return p
+
+
 def settle_between(project_id: str, proposal_id: str, accept: bool) -> Dict[str, Any]:
-    """Use a painted proposal (it joins the row after the picture it was
-    painted from, adding one clip) or discard it (its file stays on disk)."""
+    """Use a proposal or discard it (its file stays on disk). A picture
+    painted between two others joins the row after the one it was painted
+    from, adding one clip; a picture redrawn in the take's style takes the
+    place of the one it was made from."""
     with _locked(project_id):
         p = current(project_id)
         if p.get("status") == "running":
@@ -4003,6 +4104,11 @@ def settle_between(project_id: str, proposal_id: str, accept: bool) -> Dict[str,
         save(p)
         if not accept:
             return p
+        if prop.get("kind") == "restyle":
+            at = next((i for i, k in enumerate(plan["keyframes"]) if k.get("id") == prop["replaces"]), None)
+            if at is None:
+                raise LongShotError("The picture it was redrawn from is gone.")
+            return update_plan(project_id, {"keyframes": [{"index": at, "path": prop["path"]}]})
         after = next((i for i, k in enumerate(plan["keyframes"]) if k.get("id") == prop["after"]), None)
         if after is None:
             raise LongShotError("The picture it was painted after is gone.")

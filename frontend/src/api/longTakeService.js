@@ -100,6 +100,11 @@ export const deleteLongTakeClipVersion = async (id, index, version) =>
 export const paintLongTakeBetween = async (id, index, direction) =>
   (await axios.post(`${BASE}/${id}/between`, { index, direction })).data;
 
+// Redraws picture `index` in the take's style (its look and picture LoRAs) with the image editor (GPU); the
+// result comes back in plan.proposals with kind "restyle", to use in the picture's place or discard.
+export const restyleLongTakePicture = async (id, index) =>
+  (await axios.post(`${BASE}/${id}/keyframes/${index}/restyle`, {})).data;
+
 export const settleLongTakeBetween = async (id, proposalId, accept) =>
   (await axios.post(`${BASE}/${id}/between/${proposalId}`, { accept })).data;
 

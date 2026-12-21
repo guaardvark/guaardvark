@@ -846,8 +846,8 @@ def test_meet_canvas_follows_the_camera_the_other_way(tmp_path):
 def painted(monkeypatch):
     calls = []
 
-    def paint(canvas, mask, prompt, out, seed, size, work):
-        calls.append({"prompt": prompt, "size": size})
+    def paint(canvas, mask, prompt, out, seed, size, work, loras=None):
+        calls.append({"prompt": prompt, "size": size, "loras": loras})
         canvas.save(out)
         return out
     monkeypatch.setattr(long_shot, "_paint", paint)
@@ -884,6 +884,128 @@ def test_discarding_the_painted_picture_changes_nothing_else(takes, tmp_path, mo
     p = long_shot.settle_between(take["id"], prop["id"], False)
     assert p["plan"]["proposals"] == [] and Path(prop["path"]).is_file()
     assert {k: v for k, v in p["plan"].items() if k != "proposals"} == before
+
+
+# ── the take's image LoRAs on edited, painted and redrawn pictures ───────
+
+def editor(monkeypatch, installed=True):
+    """The image editor replaced by one that copies the picture and records what it was asked."""
+    import shutil
+    from backend.services import comfyui_image_generator as comfy
+    calls = []
+
+    def edit(self, *, image_path, instruction, output_path, loras=None, **_):
+        calls.append({"instruction": instruction, "loras": loras, "image": image_path})
+        shutil.copyfile(image_path, output_path)
+        return output_path
+    monkeypatch.setattr(comfy.ComfyUIImageGenerator, "__init__", lambda self, *a, **k: None)
+    monkeypatch.setattr(comfy.ComfyUIImageGenerator, "moss_edit_installed", lambda self: installed)
+    monkeypatch.setattr(comfy.ComfyUIImageGenerator, "edit_image_moss", edit)
+    return calls
+
+
+def with_lora(monkeypatch, take):
+    """One MOSS-Image LoRA with a trigger word on the take's settings, as the LoRA helper would resolve it."""
+    from backend.services import image_lora_choices as choices
+    lora = [{"path": "/loras/clay.safetensors", "strength": 0.8}]
+    monkeypatch.setattr(choices, "resolved", lambda picks, family: (lora if family == "moss-image" and picks else [], None))
+    monkeypatch.setattr(choices, "with_trigger_words", lambda text, picks, family: f"claystyle, {text}")
+    monkeypatch.setattr(choices, "for_family", lambda picks, family: list(picks) if family == "moss-image" else [])
+    p = long_shot.load(take["id"])
+    p["settings"]["image_loras"] = [{"id": "clay", "strength": 0.8}]
+    long_shot.save(p)
+    return lora
+
+
+def test_a_picture_painted_between_loads_the_takes_loras(takes, tmp_path, monkeypatch):
+    take = all_made(tmp_path, 3)
+    lora = with_lora(monkeypatch, take)
+    calls = painted(monkeypatch)
+    long_shot.run_between(take["id"], 0, "right")
+    assert calls[0]["loras"] == lora and calls[0]["prompt"].startswith("claystyle, ")
+
+
+def test_a_picture_painted_between_without_loras_is_painted_as_before(takes, tmp_path, monkeypatch):
+    take = all_made(tmp_path, 3)
+    calls = painted(monkeypatch)
+    long_shot.run_between(take["id"], 0, "right")
+    assert calls[0]["loras"] == [] and calls[0]["prompt"].startswith("One continuous place")
+
+
+def test_a_picture_made_from_the_one_before_loads_the_takes_loras(takes, tmp_path, monkeypatch):
+    take = all_made(tmp_path, 2)
+    lora = with_lora(monkeypatch, take)
+    calls = editor(monkeypatch)
+    p = long_shot.load(take["id"])
+    key = {**p["plan"]["keyframes"][1], "source": "edit", "change": "she waves"}
+    out = str(tmp_path / "edited.png")
+    monkeypatch.setattr(long_shot, "_owns", lambda take: True)
+    long_shot._edit_still(p, p["plan"]["keyframes"][0]["path"], key, p["plan"], out, 7)
+    assert calls[0]["loras"] == lora
+    assert calls[0]["instruction"].startswith("claystyle, ") and "she waves" in calls[0]["instruction"]
+
+
+def test_which_loras_reach_the_editor_is_told(client, takes, tmp_path, monkeypatch):
+    take = all_made(tmp_path, 2)
+    assert client.get(f"/api/long-shot/{take['id']}").get_json()["editor_image_loras"] == []
+    with_lora(monkeypatch, take)
+    assert client.get(f"/api/long-shot/{take['id']}").get_json()["editor_image_loras"] == ["clay"]
+
+
+def test_a_redrawn_picture_waits_to_be_approved(takes, tmp_path, monkeypatch):
+    take = all_made(tmp_path, 3)
+    long_shot.update_plan(take["id"], {"look": "clay"})
+    lora = with_lora(monkeypatch, take)
+    calls = editor(monkeypatch)
+    before = [k["path"] for k in long_shot.load(take["id"])["plan"]["keyframes"]]
+    p = long_shot.run_restyle(take["id"], 1)
+    assert p["status"] != "running" and not p.get("error")
+    assert [k["path"] for k in p["plan"]["keyframes"]] == before  # nothing is replaced until the person says so
+    prop = p["plan"]["proposals"][0]
+    assert prop["kind"] == "restyle" and prop["replaces"] == p["plan"]["keyframes"][1]["id"] and Path(prop["path"]).is_file()
+    assert calls[0]["image"] == before[1] and calls[0]["loras"] == lora
+    assert "Add nothing and remove nothing" in calls[0]["instruction"]
+    assert calls[0]["instruction"].endswith("to: claystyle, clay.")  # the trigger word sits inside the style
+
+
+def test_using_the_redrawn_picture_replaces_its_own_and_touches_two_clips(client, takes, tmp_path, monkeypatch):
+    take = all_made(tmp_path, 3)
+    long_shot.update_plan(take["id"], {"look": "clay"})
+    for i in range(3):
+        made(long_shot.load(take["id"]), i)
+    editor(monkeypatch)
+    prop = long_shot.run_restyle(take["id"], 1)["plan"]["proposals"][0]
+    shown = client.get(f"/api/long-shot/{take['id']}").get_json()["plan"]["proposals"][0]
+    assert (shown["kind"], shown["after_index"]) == ("restyle", 1)
+    old = long_shot.load(take["id"])["plan"]["keyframes"][1]["path"]
+    p = long_shot.settle_between(take["id"], prop["id"], True)
+    assert len(p["plan"]["keyframes"]) == 3 and p["plan"]["proposals"] == []
+    assert p["plan"]["keyframes"][1]["path"] != old and p["plan"]["keyframes"][1]["source"] == "file"
+    assert states(p) == ["out_of_date", "out_of_date", "ready"]
+
+
+def test_discarding_the_redrawn_picture_keeps_the_picture(takes, tmp_path, monkeypatch):
+    take = all_made(tmp_path, 2)
+    long_shot.update_plan(take["id"], {"look": "clay"})
+    editor(monkeypatch)
+    before = long_shot.load(take["id"])["plan"]["keyframes"]
+    prop = long_shot.run_restyle(take["id"], 0)["plan"]["proposals"][0]
+    p = long_shot.settle_between(take["id"], prop["id"], False)
+    assert p["plan"]["proposals"] == [] and p["plan"]["keyframes"] == before
+
+
+def test_a_take_with_no_look_and_no_lora_has_no_style_to_redraw_in(takes, tmp_path, monkeypatch):
+    take = all_made(tmp_path, 2)
+    calls = editor(monkeypatch)
+    p = long_shot.run_restyle(take["id"], 0)
+    assert p["status"] == "failed" and "Set a look" in p["error"] and calls == []
+
+
+def test_restyle_route(client, take3, monkeypatch):
+    started = []
+    monkeypatch.setattr(long_shot, "start_stage", lambda *a: started.append(a) or "task-1")
+    resp = client.post(f"/api/long-shot/{take3['id']}/keyframes/1/restyle", json={})
+    assert resp.status_code == 202 and started[0][1:] == ("keyframes", "long_shot.restyle", take3["id"], 1)
 
 
 def test_no_picture_is_painted_after_the_last_one(takes, tmp_path, monkeypatch):

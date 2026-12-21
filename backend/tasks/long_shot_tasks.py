@@ -64,6 +64,12 @@ def create_long_shot_tasks(celery_app: Celery):
             if _claimed(self, project_id):
                 long_shot.run_between(project_id, index, direction)
 
+    @celery_app.task(bind=True, name="long_shot.restyle")
+    def restyle_task(self, project_id: str, index: int):
+        with current_app.app_context():
+            if _claimed(self, project_id):
+                long_shot.run_restyle(project_id, index)
+
     @celery_app.task(bind=True, name="long_shot.join")
     def join_task(self, project_id: str, blend_frames=None):
         with current_app.app_context():
@@ -86,4 +92,4 @@ def create_long_shot_tasks(celery_app: Celery):
                 logger.info("bridge %s: task %s no longer holds the bridge; nothing done",
                             bridge_id, self.request.id)
 
-    return {"bridge": bridge_task, "make": make_task, "clips": clips_task, "finish": finish_task, "between": between_task, "plan": plan_task, "keyframes": keyframes_task, "segments": segments_task, "join": join_task}
+    return {"bridge": bridge_task, "make": make_task, "clips": clips_task, "finish": finish_task, "between": between_task, "restyle": restyle_task, "plan": plan_task, "keyframes": keyframes_task, "segments": segments_task, "join": join_task}

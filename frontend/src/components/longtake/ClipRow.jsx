@@ -7,7 +7,9 @@
 // its note to read or edit, with the owner's own buttons beside it
 // (`noteTools(position, draft)`, the wand). `suggestions[position]`
 // ({text, at}) puts a text the owner proposes into the open note; each `at`
-// is taken once. The row ends with an empty frame that adds a picture.
+// is taken once. A picture waiting to be used or discarded (painted between
+// two others, or one redrawn in the take's style) sits after the picture it
+// belongs to. The row ends with an empty frame that adds a picture.
 import React, { useEffect, useRef, useState } from "react";
 import {
   Box, Button, ButtonBase, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Menu, MenuItem,
@@ -114,7 +116,7 @@ const NoteDialog = ({ title, help, from, to, aspect, saved, draft, onDraft, disa
 const ClipRow = ({
   take, locked, selected, noteTools, suggestions,
   onSelect, onNote, onAddPicture, onReplacePicture, onDelete, onMove, onRedo, onPick, onDeleteVersion, onBetween,
-  onSettleBetween, onMenu, onFromPrevious, onDraw,
+  onSettleBetween, onMenu, onFromPrevious, onDraw, onRestyle,
 }) => {
   const { t } = useUiTranslation();
   const [addAnchor, setAddAnchor] = useState(null);
@@ -125,7 +127,7 @@ const ClipRow = ({
   const keyframes = take?.plan?.keyframes || [];
   const segments = take?.plan?.segments || [];
   const aspect = (take?.settings?.width || 16) / (take?.settings?.height || 9);
-  // Pictures painted between two others, waiting for the person to use or discard them.
+  // Pictures waiting for the person to use or discard them: painted between two others, or one redrawn in the take's style.
   const proposals = take?.plan?.proposals || [];
   const squareTop = Math.max(0, Math.round(CARD_WIDTH / aspect / 2 - SQUARE / 2));
 
@@ -211,11 +213,13 @@ const ClipRow = ({
               <Box key={x.id} sx={{ width: CARD_WIDTH, flexShrink: 0, p: 0.75, borderRadius: 1.5, border: "1px dashed", borderColor: "divider" }}>
                 <img src={longTakeFileUrl(x.url)} alt="" style={{ width: "100%", display: "block", borderRadius: 4 }} />
                 <Typography variant="caption" sx={{ display: "block", mt: 0.5 }}>
-                  {t("longTake.clips.proposalHelp", { from: position + 1, to: position + 2 })}
+                  {x.kind === "restyle"
+                    ? t("longTake.clips.restyleHelp", { number: position + 1 })
+                    : t("longTake.clips.proposalHelp", { from: position + 1, to: position + 2 })}
                 </Typography>
                 <Box sx={{ display: "flex", gap: 0.5, ...plainButtons }}>
                   <Button size="small" variant="contained" disabled={locked} onClick={() => onSettleBetween(x.id, true)}>
-                    {t("longTake.clips.proposalUse")}
+                    {x.kind === "restyle" ? t("longTake.clips.restyleUse") : t("longTake.clips.proposalUse")}
                   </Button>
                   <Button size="small" color="inherit" disabled={locked} onClick={() => onSettleBetween(x.id, false)}>
                     {t("longTake.clips.proposalDiscard")}
@@ -266,6 +270,15 @@ const ClipRow = ({
               <Button size="small" variant="outlined" disabled={locked} onClick={act((k) => onReplacePicture(k.index))}>
                 {t("longTake.clips.change")}
               </Button>
+              {shown.url && onRestyle && (
+                <Tooltip title={t("longTake.clips.restyleTip")}>
+                  <span>
+                    <Button size="small" variant="outlined" disabled={locked} onClick={act((k) => onRestyle(k.index))}>
+                      {t("longTake.clips.restyle")}
+                    </Button>
+                  </span>
+                </Tooltip>
+              )}
               {!shown.url && detail > 0 && onFromPrevious && (
                 <Button size="small" variant="outlined" disabled={locked} onClick={act((k) => onFromPrevious(k.index))}>
                   {t("longTake.clips.fromPrevious")}
