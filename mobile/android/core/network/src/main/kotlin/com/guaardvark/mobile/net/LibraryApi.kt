@@ -182,6 +182,8 @@ data class FileDto(
     val height: Int? = null,
     @SerialName("job_id") val uploadJobId: String? = null,
     @SerialName("indexing_job_id") val indexingJobId: String? = null,
+    /** What made the file, as the generator filed it (a song's arrangement, lyrics, length); sent by get_document. */
+    val metadata: JsonObject? = null,
 ) {
     val intId: Int? get() = (id as? JsonPrimitive)?.intOrNull
     val liveRepo: Boolean get() = sourceType == "live_repo" || intId == null

@@ -39,6 +39,7 @@ import com.guaardvark.mobile.net.imageRequest
 import com.guaardvark.mobile.net.kokoroVoices
 import com.guaardvark.mobile.net.FileDto
 import com.guaardvark.mobile.net.planRequest
+import com.guaardvark.mobile.net.soundRemake
 import com.guaardvark.mobile.net.soundRequest
 import com.guaardvark.mobile.net.uploadFile
 import com.guaardvark.mobile.net.nearestVideoAspect
@@ -60,6 +61,7 @@ import kotlinx.serialization.json.jsonObject
 import javax.inject.Inject
 
 private const val REMAKE_APPLIED = "remakeApplied"
+private const val SOUND_DOC_APPLIED = "soundDocApplied"
 
 /** How many of a batch's files the card shows; the rest are a tap away in Media. */
 const val RESULTS_SHOWN = 8
@@ -130,7 +132,7 @@ abstract class CreateViewModelBase(
     private val nudges = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val pulls = com.guaardvark.mobile.ui.common.PullRefresh(viewModelScope)
     /** The first read of the screen's choices (models, presets) has answered or failed. */
-    private val optionsRead = MutableStateFlow(false)
+    protected val optionsRead = MutableStateFlow(false)
 
     init {
         viewModelScope.launch {
@@ -557,7 +559,29 @@ class SoundCreateViewModel @Inject constructor(
         // The kept draft first, so a remake (Adjust or Retry on a song) replaces it.
         if (memory.prompt.isNotBlank()) setPrompt(memory.prompt)
         remakeFrom(saved) {}
+        restoreFrom(saved)
         viewModelScope.launch { common.collect { memory.prompt = it.prompt } }
+    }
+
+    /**
+     * Adjust on a song or effect: its document's metadata refills the tab, the length, the words and,
+     * for ACE-Step 1.5, the accepted arrangement (AudioFoundryPage's retry_doc). Once per opening, after the screen's options are read;
+     * when the machine cannot be asked, the prompt remakeFrom put in the box stays.
+     */
+    private fun restoreFrom(saved: SavedStateHandle) {
+        val doc = saved.get<String>("doc")?.toIntOrNull() ?: return
+        if (saved.get<Boolean>(SOUND_DOC_APPLIED) == true) return
+        saved[SOUND_DOC_APPLIED] = true
+        viewModelScope.launch {
+            // After the machine answered and the models are read, so the model list does not replace the song's model.
+            optionsRead.first { it }
+            val meta = guarded { c -> c.on(c.library, "/api/files/document/$doc") { document(doc) }.data?.metadata } ?: return@launch
+            val r = soundRemake(meta, _state.value.options) ?: return@launch
+            memory.kind = r.kind
+            memory.options = r.options
+            _state.update { it.copy(kind = r.kind, options = r.options, arrangement = r.arrangement) }
+            setPrompt(r.prompt)
+        }
     }
 
     override suspend fun loadOptions() {

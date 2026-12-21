@@ -345,8 +345,8 @@ private fun viewerActions(f: FileDto, kind: String, prompt: String?, actions: Ga
     return buildList {
         if (remake != null && prompt != null) {
             val path = f.intId?.let { downloadPath(it) }
-            add(MediaAction(Icons.Outlined.Tune, stringResource(R.string.media_adjust), "viewerAdjust") { close(); MediaHandOff.withWholePrompt(client, path, prompt) { remake.open(kind, it, start = false) } })
-            if (kind != "audio") add(MediaAction(Icons.Outlined.Refresh, retry, "viewerRetry") { close(); MediaHandOff.withWholePrompt(client, path, prompt) { remake.open(kind, it, start = true) } })
+            add(MediaAction(Icons.Outlined.Tune, stringResource(R.string.media_adjust), "viewerAdjust") { close(); MediaHandOff.withWholePrompt(client, path, prompt) { remake.open(kind, it, start = false, doc = f.intId) } })
+            if (kind != "audio") add(MediaAction(Icons.Outlined.Refresh, retry, "viewerRetry") { close(); MediaHandOff.withWholePrompt(client, path, prompt) { remake.open(kind, it, start = true, doc = f.intId) } })
         }
         add(MediaAction(Icons.Default.Download, stringResource(R.string.media_save), "viewerSave") { actions.save(f) })
         add(MediaAction(Icons.Default.Share, stringResource(R.string.share), "viewerShare") { if (prompt == null) actions.share(f) else openShareMenu() })

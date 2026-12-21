@@ -160,17 +160,20 @@ object Routes {
     const val VIDEO_TEXT = "video-text"
     const val CREATE_IMAGE = "create/image?prompt={prompt}&go={go}"
     const val CREATE_VIDEO = "create/video?image={image}&name={name}&prompt={prompt}&go={go}"
-    const val CREATE_SOUND = "create/sound?prompt={prompt}"
+    const val CREATE_SOUND = "create/sound?prompt={prompt}&doc={doc}"
     const val CREATE_UPSCALE = "create/upscale?doc={doc}&name={name}"
     /** Make a video from a Media picture: that document is the start frame. */
     fun createVideo(imageDoc: Int, name: String) = "create/video?image=$imageDoc&name=" + android.net.Uri.encode(name)
 
-    /** A create screen opened from a finished item: the prompt in its box, and with [go] sent at once. */
-    fun remake(kind: String, prompt: String, go: Boolean): String {
+    /**
+     * A create screen opened from a finished item: the prompt in its box, and with [go] sent at once.
+     * A sound also carries its Library document, whose metadata gives back the song's words and settings.
+     */
+    fun remake(kind: String, prompt: String, go: Boolean, doc: Int? = null): String {
         val q = "prompt=" + android.net.Uri.encode(prompt) + if (go) "&go=true" else ""
         return when (kind) {
             "video" -> "create/video?$q"
-            "audio" -> "create/sound?prompt=" + android.net.Uri.encode(prompt)
+            "audio" -> "create/sound?prompt=" + android.net.Uri.encode(prompt) + (doc?.let { "&doc=$it" } ?: "")
             else -> "create/image?$q"
         }
     }
@@ -377,8 +380,8 @@ fun AppRoot(
                 androidx.compose.runtime.CompositionLocalProvider(
                     com.guaardvark.mobile.ui.create.LocalFocusPromptOnce provides { focusPrompt.value.also { focusPrompt.value = false } },
                     // Adjust and Retry under any finished picture, video or sound open its create screen in Studio.
-                    com.guaardvark.mobile.ui.gallery.LocalRemake provides com.guaardvark.mobile.ui.gallery.Remake { kind, prompt, go ->
-                        openStudio(if (kind == "video") "video-gen" else if (kind == "audio") "audio" else "image-gen", Routes.remake(kind, prompt, go))
+                    com.guaardvark.mobile.ui.gallery.LocalRemake provides com.guaardvark.mobile.ui.gallery.Remake { kind, prompt, go, doc ->
+                        openStudio(if (kind == "video") "video-gen" else if (kind == "audio") "audio" else "image-gen", Routes.remake(kind, prompt, go, doc))
                     },
                 ) {
                     AppNavHost(
@@ -622,7 +625,10 @@ private fun AppNavHost(
                 navArgument("name") { type = NavType.StringType; nullable = true; defaultValue = null },
             ) + remakeArgs,
         ) { VideoCreateScreen(createNav) }
-        composable(Routes.CREATE_SOUND, arguments = remakeArgs.take(1)) { SoundCreateScreen(createNav) }
+        composable(
+            Routes.CREATE_SOUND,
+            arguments = remakeArgs.take(1) + navArgument("doc") { type = NavType.StringType; nullable = true; defaultValue = null },
+        ) { SoundCreateScreen(createNav) }
         composable(
             Routes.CREATE_UPSCALE,
             arguments = listOf(

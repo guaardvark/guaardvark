@@ -506,6 +506,51 @@ data class ArrangementDto(
     val meter: String? get() = (timesignature as? JsonPrimitive)?.contentOrNull
 }
 
+/** The Sound screen refilled from a song or effect made before: its tab, the text for the box, its settings, and an ACE-Step 1.5 song's plan. */
+data class SoundRemake(val kind: SoundKind, val prompt: String, val options: SoundOptions, val arrangement: ArrangementDto?)
+
+/**
+ * AudioFoundryPage's retry_doc: what a finished sound was made with, from its document's metadata.
+ * A Stable Audio file reopens the effects tab with its prompt and length. A song gets its length,
+ * the instrumental switch and its words back; an ACE-Step 1.5 song also gets the arrangement that
+ * was accepted, so Generate renders it again without planning it anew. Null when the metadata
+ * names nothing to start from.
+ */
+fun soundRemake(meta: JsonObject, current: SoundOptions): SoundRemake? {
+    fun text(o: JsonObject?, k: String) = (o?.get(k) as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim().orEmpty()
+    fun number(o: JsonObject?, k: String) = (o?.get(k) as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()
+    val planned = meta["arrangement"] as? JsonObject
+    val backend = text(meta, "backend")
+    val seconds = (number(meta, "requested_duration_s") ?: number(meta, "duration_s"))?.let { Math.round(it).toInt() }?.takeIf { it > 0 }
+    if (backend.startsWith("stable_audio")) {
+        val prompt = text(meta, "prompt").ifEmpty { return null }
+        val fx = seconds?.coerceIn(SoundOptions.FX_SECONDS) ?: current.fxSeconds
+        return SoundRemake(SoundKind.FX, prompt, current.copy(fxSeconds = fx), null)
+    }
+    val lyrics = text(meta, "lyrics").ifEmpty { text(planned, "lyrics") }.let { if (it == "[Instrumental]") "" else it }
+    val instrumental = (meta["instrumental_only"] as? JsonPrimitive)?.booleanOrNull ?: false
+    val music = seconds?.let { s -> (Math.round(s / SoundOptions.MUSIC_STEP.toDouble()) * SoundOptions.MUSIC_STEP).toInt().coerceIn(SoundOptions.MUSIC_SECONDS) } ?: current.musicSeconds
+    val base = current.copy(instrumental = instrumental, lyrics = lyrics, musicSeconds = music)
+    if (backend == "ace_step_1.5_turbo") {
+        val caption = text(planned, "caption").ifEmpty { text(meta, "style_prompt") }.ifEmpty { return null }
+        val plan = ArrangementDto(
+            caption = caption,
+            lyrics = lyrics,
+            bpm = planned?.get("bpm"),
+            keyscale = text(planned, "keyscale").ifEmpty { null },
+            timesignature = planned?.get("timesignature"),
+            vocalLanguage = text(planned, "vocal_language").ifEmpty { null },
+        )
+        return SoundRemake(SoundKind.MUSIC, text(meta, "style_prompt").ifEmpty { caption }, base.copy(musicModel = ACE_STEP_15), plan)
+    }
+    val prompt = text(meta, "style_prompt").ifEmpty { text(meta, "caption") }.ifEmpty { return null }
+    val model = if (text(meta, "source") == "music_generation") text(meta, "model").ifEmpty { MINIMAX_MUSIC3 } else "ace-step"
+    return SoundRemake(SoundKind.MUSIC, prompt, base.copy(musicModel = model), null)
+}
+
+/** MiniMax Music 3's catalog id (AudioFoundryPage MUSIC3_ID). */
+const val MINIMAX_MUSIC3 = "minimax-music3-int8"
+
 /** AudioFoundryPage's `instrumental`: the switch, or an empty Lyrics box on a model that does not write its own words. */
 fun sungInstrumental(o: SoundOptions): Boolean = o.instrumental || (o.musicModel != ACE_STEP_15 && o.lyrics.isBlank())
 

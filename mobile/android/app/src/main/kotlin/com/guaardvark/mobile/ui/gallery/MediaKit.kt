@@ -91,10 +91,11 @@ data class MediaAction(val icon: ImageVector, val label: String, val tag: String
 /**
  * Starts the work again from a finished item. [kind] is "image", "video" or "audio"; with [start]
  * the create screen sends the prompt as soon as it has its choices (Retry), otherwise it opens
- * with the prompt in the box to change first (Adjust).
+ * with the prompt in the box to change first (Adjust). [doc] is the item's Library document, when
+ * it is one: a sound's screen reads its words and settings from it.
  */
 fun interface Remake {
-    fun open(kind: String, prompt: String, start: Boolean)
+    fun open(kind: String, prompt: String, start: Boolean, doc: Int?)
 }
 
 /** Provided once at the app's root; null (no Adjust or Retry) in screens shown on their own, as in tests. */
@@ -138,8 +139,8 @@ fun rememberMediaActions(kind: String, path: String?, name: String, prompt: Stri
     val p = prompt?.takeIf { it.isNotBlank() }
     return buildList {
         if (remake != null && p != null) {
-            add(MediaAction(Icons.Outlined.Tune, adjust, "mediaAdjust") { MediaHandOff.withWholePrompt(client, path, p) { remake.open(kind, it, start = false) } })
-            if (kind != "audio") add(MediaAction(Icons.Outlined.Refresh, retry, "mediaRetry") { MediaHandOff.withWholePrompt(client, path, p) { remake.open(kind, it, start = true) } })
+            add(MediaAction(Icons.Outlined.Tune, adjust, "mediaAdjust") { MediaHandOff.withWholePrompt(client, path, p) { remake.open(kind, it, start = false, doc = documentIdOf(path)) } })
+            if (kind != "audio") add(MediaAction(Icons.Outlined.Refresh, retry, "mediaRetry") { MediaHandOff.withWholePrompt(client, path, p) { remake.open(kind, it, start = true, doc = documentIdOf(path)) } })
         }
         if (path != null && client != null) {
             add(MediaAction(Icons.Outlined.Download, save, "mediaSave") { saveWithPermission(path) })

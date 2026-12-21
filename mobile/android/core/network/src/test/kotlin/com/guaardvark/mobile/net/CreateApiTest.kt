@@ -40,6 +40,43 @@ class CreateApiTest {
     private val c by lazy { GxClient(MachineAddress(server.hostName, server.port), { null }) }
     private fun body(r: RecordedRequest) = GxJson.parseToJsonElement(r.body.readUtf8()).jsonObject
 
+    @Test fun adjustOnASongBringsBackItsWordsLengthAndPlan() = runTest {
+        routes["GET /api/files/document/472"] = json(200, "song_document_ace15.json")
+        val meta = c.on(c.library, "/api/files/document/472") { document(472) }.data!!.metadata!!
+        val r = soundRemake(meta, SoundOptions())!!
+        assertEquals(SoundKind.MUSIC, r.kind)
+        assertEquals(ACE_STEP_15, r.options.musicModel)
+        assertEquals(70, r.options.musicSeconds)
+        assertFalse(r.options.instrumental)
+        val plan = r.arrangement!!
+        assertTrue(plan.caption.startsWith("An unplugged acoustic song"))
+        assertTrue(plan.lyrics!!.contains("The reindeer are laughing"))
+        assertEquals(68, plan.bpmInt)
+        assertEquals("G major", plan.keyscale)
+        assertEquals("2", plan.meter)
+        // Generate sends the accepted plan with its words, not an instrumental.
+        val sent = soundRequest(r.kind, r.prompt, r.options, plan)
+        assertEquals("false", sent.getValue("instrumental_only").jsonPrimitive.content)
+        assertTrue(sent.getValue("lyrics").jsonPrimitive.content.contains("quacking the blues"))
+        assertEquals("70", sent.getValue("duration_s").jsonPrimitive.content)
+        assertEquals("true", sent.getValue("arrangement_accepted").jsonPrimitive.content)
+    }
+
+    @Test fun adjustOnAnEffectOrAnOlderSongFillsItsOwnTab() {
+        val fx = GxJson.parseToJsonElement("""{"backend":"stable_audio_3_medium","prompt":"one sleigh bell hit","duration_s":4.0}""").jsonObject
+        val e = soundRemake(fx, SoundOptions())!!
+        assertEquals(SoundKind.FX, e.kind)
+        assertEquals("one sleigh bell hit", e.prompt)
+        assertEquals(4, e.options.fxSeconds)
+        val v1 = GxJson.parseToJsonElement("""{"backend":"ace_step","style_prompt":"slow brass","lyrics":"walking home","requested_duration_s":44}""").jsonObject
+        val s = soundRemake(v1, SoundOptions(musicModel = ACE_STEP_15))!!
+        assertEquals("ace-step", s.options.musicModel)
+        assertEquals("walking home", s.options.lyrics)
+        assertEquals(40, s.options.musicSeconds)
+        assertNull(s.arrangement)
+        assertNull(soundRemake(GxJson.parseToJsonElement("{}").jsonObject, SoundOptions()))
+    }
+
     @Test fun anEmptyLyricsBoxIsAnInstrumentalAsOnTheWebPage() {
         val o = SoundOptions()
         assertFalse(o.instrumental)

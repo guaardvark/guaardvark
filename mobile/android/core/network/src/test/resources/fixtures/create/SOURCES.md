@@ -28,3 +28,4 @@ Each file is the body the named function returns, with values filled in.
 | upscale_gpu_busy_409.json | backend/api/upscaling_api.py:upscale_image (backend/services/upscale_supervisor.py UpscaleGpuBusy) |
 | upscale_models.json | backend/api/upscaling_api.py:list_models (plugins/upscaling/service/model_manager.py:list_models) |
 | audio_voices.json | backend/api/audio_foundry_api.py:voices (the stopped-plugin answer, from audio_foundry_models.kokoro_voice_groups) |
+| song_document_ace15.json | backend/api/files_api.py:get_document (Document.to_dict; metadata filed by the Audio Foundry song job), live answer for an ACE-Step 1.5 song made from the phone, path shortened |
