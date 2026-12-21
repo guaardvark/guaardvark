@@ -111,7 +111,8 @@ class NotesViewModel @Inject constructor(
     init { load() }
 
     private suspend fun read(c: GxClient): JsonObject = try {
-        c.on(c.notes, "/api/state/sticky-notes") { get() }
+        // Never saved: a bare null, which is an empty board.
+        c.on(c.notes, "/api/state/sticky-notes") { get() } as? JsonObject ?: JsonObject(emptyMap())
     } catch (e: GxError.Server) {
         // 404 before the first save: an empty board.
         if (e.status == 404) JsonObject(emptyMap()) else throw e
@@ -225,6 +226,9 @@ fun NotesContent(state: NotesUiState, actions: NotesActions, refreshing: Boolean
             }
         }
         if (state.loading) item { Text(tr("notes.loading"), Modifier.padding(16.dp)) }
+        if (!state.loading && state.error == null && state.open.isEmpty() && state.closed.isEmpty()) {
+            item { Text(tr("clients.page.noNotes"), Modifier.padding(16.dp).testTag("notesEmpty"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
         items(state.open.filter(::match), key = { it.id }) { n -> NoteRow(n) { actions.open(n.id) } }
         val closed = state.closed.filter(::match)
         if (closed.isNotEmpty()) {

@@ -118,6 +118,11 @@ class ApprovalsScreenTest {
         assertEquals(9, approved)
     }
 
+    @Test fun opensOnTheFirstTabWithSomethingWaiting() {
+        show(state().copy(publishes = Section(emptyList(), null, false)), ApprovalActions())
+        rule.onNodeWithText("Nice write-up.").assertIsDisplayed()
+    }
+
     @Test fun outreachAndChatTools() {
         var draft: Pair<Int, String>? = null
         var asked: String? = null

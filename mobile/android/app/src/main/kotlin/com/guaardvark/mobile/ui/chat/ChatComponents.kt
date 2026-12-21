@@ -781,6 +781,8 @@ fun plainPreview(text: String): String = text
     .replace(Regex("""\[([^\]]+)]\([^)]*\)"""), "$1")
     .replace(Regex("""(\*\*|__|`+)"""), "")
     .replace(Regex("""(?<![*\w])\*(?![\s*])([^*]+?)(?<![\s*])\*(?![*\w])"""), "$1")
+    // A preview cut off mid-emphasis keeps the opening star and never gets its partner.
+    .replace(Regex("""(?<![*\w])\*(?=\w)(?=[^*]*$)"""), "")
     .replace(Regex("""(^|\s)#{1,6}\s+"""), "$1")
     .replace(Regex("""\s+"""), " ")
     .trim()

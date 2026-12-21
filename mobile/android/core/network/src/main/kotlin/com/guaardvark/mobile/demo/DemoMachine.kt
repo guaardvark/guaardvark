@@ -384,8 +384,8 @@ class DemoMachine(
             })
             path == "voice/voices" -> ok(buildJsonObject { put("voices", JsonArray(emptyList())) })
             path == "voice/speech-model" -> data(JsonObject(emptyMap()))
-            // The Notes page reads 404 as "no notes yet".
-            path == "state/sticky-notes" -> Reply(404, buildJsonObject { put("error", "Sticky notes state not found.") })
+            // No notes yet, as the machine says it before the first save.
+            path == "state/sticky-notes" -> Reply(200, JsonNull)
             else -> Reply(404, errorBody(s.messages.str("not_in_demo") ?: ""))
         }
 

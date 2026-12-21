@@ -121,14 +121,17 @@ data class JobDto(
 }
 
 private val PROMPT_TAG = Regex("""\[?</?[A-Za-z][A-Za-z0-9_-]{0,15}>""")
+// job_registry's video batch label: "VideoGen: <prompt>" or "VideoGen [<stage>]: <prompt>". The row already says Video.
+private val VIDEO_BATCH_PREFIX = Regex("""^VideoGen(?: \[[^\]]*])?:\s*""")
 private val FULL_UUID = Regex("""\b([0-9a-fA-F]{8})-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b""")
 
 /**
  * A job's label without what only the machine needs: the markup a prompt carries for the model
- * (<d>, </d>, an opening bracket left before one) and all but the first block of a long id.
+ * (<d>, </d>, an opening bracket left before one), all but the first block of a long id, and the
+ * generator's name in front of a video batch's prompt.
  */
 fun readableJobLabel(label: String): String =
-    FULL_UUID.replace(PROMPT_TAG.replace(label, ""), "$1").replace(Regex("""[ \t]{2,}"""), " ").trim()
+    FULL_UUID.replace(PROMPT_TAG.replace(VIDEO_BATCH_PREFIX.replace(label, ""), ""), "$1").replace(Regex("""[ \t]{2,}"""), " ").trim()
 
 @Serializable
 data class DocumentsDto(

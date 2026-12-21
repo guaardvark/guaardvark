@@ -18,9 +18,9 @@ import retrofit2.http.POST
  * other key (layout, colours, pins, layout mode) back as it found them.
  */
 interface NotesApi {
-    /** 404 {"error": "Sticky notes state not found."} before the first save. */
+    /** Before the first save the machine answers 200 with a bare null; an older one answered 404 {"error": "Sticky notes state not found."}. */
     @GET("api/state/sticky-notes")
-    suspend fun get(): Response<JsonObject>
+    suspend fun get(): Response<JsonElement>
 
     @POST("api/state/sticky-notes")
     suspend fun save(@Body body: JsonObject): Response<JsonObject>

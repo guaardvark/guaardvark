@@ -78,6 +78,9 @@ import com.guaardvark.mobile.net.downloadPath
 import com.guaardvark.mobile.ui.gallery.MediaActionBar
 import com.guaardvark.mobile.ui.gallery.rememberMediaActions
 import com.guaardvark.mobile.ui.jobs.jobKindName
+import com.guaardvark.mobile.ui.jobs.plainDetail
+import com.guaardvark.mobile.ui.jobs.jobName
+import com.guaardvark.mobile.ui.jobs.progressRowText
 import com.guaardvark.mobile.jobs.TERMINAL_PROCESS_STATUSES
 import com.guaardvark.mobile.jobs.parseProgressEvent
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -490,12 +493,16 @@ private fun MadePost(item: FeedItem.Made, now: Long, onClick: () -> Unit) {
 private fun WorkPost(item: FeedItem.Work, now: Long, onClick: () -> Unit) {
     val j = item.job
     Post(jobKindName(j), item.at, now, onClick) {
-        Text(j.title, maxLines = 3, overflow = TextOverflow.Ellipsis, fontSize = 15.sp)
-        Text(tr("jobs.status.${j.status}"), color = if (j.status == "failed") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+        // The same words as the row on the Jobs screen: the work's name, then what it is doing without the machine's ids.
+        val plain = remember(j.label, j.metadata) { progressRowText(j) }
+        Text(jobName(j, plain), maxLines = 3, overflow = TextOverflow.Ellipsis, fontSize = 15.sp)
+        plain?.let { plainDetail(it) }?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 14.sp) }
+        Text(tr("jobs.status.${j.status}").replaceFirstChar { it.titlecase() }, color = if (j.status == "failed") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         j.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         if (j.status !in JobKinds.TERMINAL) {
             val p = j.progress
-            if (p != null) LinearProgressIndicator({ (p / 100.0).toFloat() }, Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth())
+            // A bar that moves says work is happening; a job still waiting its turn shows none.
+            if (p != null) LinearProgressIndicator({ (p / 100.0).toFloat() }, Modifier.fillMaxWidth()) else if (j.status == "running") LinearProgressIndicator(Modifier.fillMaxWidth())
         }
     }
 }

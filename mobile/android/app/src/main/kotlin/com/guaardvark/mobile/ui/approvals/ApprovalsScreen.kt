@@ -139,20 +139,29 @@ fun ApprovalsScreen(onOpenWeb: () -> Unit, onAddKey: (String) -> Unit, vm: Appro
 @Composable
 fun ApprovalsContent(state: ApprovalsState, actions: ApprovalActions, refreshing: Boolean = false) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    // Opens on the first list with something to read (posts waiting, or a refusal), so "nothing is waiting" is never
+    // the first thing seen while another tab holds posts. A list still loading ahead of it is waited for.
+    var settled by rememberSaveable { mutableStateOf(false) }
+    val sections = listOf(state.publishes, state.outreach, state.held)
+    val first = sections.indexOfFirst { it.rows.isNotEmpty() || it.error != null }
+    val ready = first >= 0 && sections.take(first).none { it.loading }
+    LaunchedEffect(first, ready) {
+        if (!settled && ready) { tab = first; settled = true }
+    }
     Column(Modifier.fillMaxSize()) {
         Text(tr("approvals.subtitle"), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
         PrimaryScrollableTabRow(selectedTabIndex = tab) {
-            Tab(tab == 0, { tab = 0 }, text = {
+            Tab(tab == 0, { tab = 0; settled = true }, text = {
                 Text(state.publishes.rows.size.takeIf { it > 0 }?.let { tr("approvals.tabs.publishesCount", "count" to it) } ?: tr("approvals.tabs.publishes"))
             })
-            Tab(tab == 1, { tab = 1 }, text = {
+            Tab(tab == 1, { tab = 1; settled = true }, text = {
                 Text(state.outreach.rows.size.takeIf { it > 0 }?.let { tr("approvals.tabs.outreachCount", "count" to it) } ?: tr("approvals.tabs.outreach"))
             })
-            Tab(tab == 2, { tab = 2 }, text = {
+            Tab(tab == 2, { tab = 2; settled = true }, text = {
                 Text(state.held.rows.size.takeIf { it > 0 }?.let { tr("approvals.tabs.codeCount", "count" to it) } ?: tr("approvals.tabs.code"))
             })
-            Tab(tab == 3, { tab = 3 }, text = { Text(tr("approvals.tabs.chatTools")) })
-            Tab(tab == 4, { tab = 4 }, text = { Text(tr("approvals.tabs.history")) })
+            Tab(tab == 3, { tab = 3; settled = true }, text = { Text(tr("approvals.tabs.chatTools")) })
+            Tab(tab == 4, { tab = 4; settled = true }, text = { Text(tr("approvals.tabs.history")) })
         }
         state.message?.let { m ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
@@ -252,7 +261,15 @@ private fun DraftCard(d: OutreachDraftDto, busy: Boolean, actions: ApprovalActio
     Card(Modifier.fillMaxWidth().testTag("draft-${d.id}")) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("${platformName(d.platform)} · ${d.action ?: ""}", style = MaterialTheme.typography.labelLarge)
-            d.targetUrl?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
+            // The thread the post goes to opens in the browser, so it can be read before the post is approved.
+            val uri = androidx.compose.ui.platform.LocalUriHandler.current
+            d.targetUrl?.let { url ->
+                val web = url.startsWith("https://") || url.startsWith("http://")
+                Text(url, style = MaterialTheme.typography.labelMedium,
+                    color = if (web) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Unspecified,
+                    textDecoration = if (web) androidx.compose.ui.text.style.TextDecoration.Underline else null,
+                    modifier = if (web) Modifier.fillMaxWidth().clickable { runCatching { uri.openUri(url) } }.padding(vertical = 8.dp).testTag("draftLink-${d.id}") else Modifier)
+            }
             d.gradeScore?.let { Text(tr("approvals.outreach.grade", "score" to it), style = MaterialTheme.typography.labelSmall) }
             OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(tr("approvals.outreach.textLabel")) }, minLines = 3)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

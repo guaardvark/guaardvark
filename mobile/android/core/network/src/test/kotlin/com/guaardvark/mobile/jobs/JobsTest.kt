@@ -113,7 +113,7 @@ class JobsTest {
         val render = parseProgressEvent("""{"job_id":"clip1","progress":55,"message":"denoising 11/20","status":"processing","process_type":"video_render","batch_id":"B"}""")!!
         val images = parseProgressEvent("""{"job_id":"img_batch_7","progress":35,"message":"Rendering 7 of 20","status":"processing","process_type":"image_generation"}""")!!
         assertEquals(
-            listOf(StripLine("video_gen:B", "video_gen", "VideoGen [generate]: A red car", "denoising 11/20", 55.0), StripLine("img_batch_7", "image_generation", null, "Rendering 7 of 20", 35.0)),
+            listOf(StripLine("video_gen:B", "video_gen", "A red car", "denoising 11/20", 55.0), StripLine("img_batch_7", "image_generation", null, "Rendering 7 of 20", 35.0)),
             progressStrip(listOf(standIn, render, images), listOf(batch)),
         )
         // Alone, the stand-in is the only sign of the GPU work; it shows without a made-up bar.

@@ -292,7 +292,7 @@ private fun JobRow(j: JobDto, history: Boolean, actions: JobsActions, onClick: (
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 // A progress-map row's label is the machine's progress line; it reads as the work's name and what it does.
                 val plain = remember(j.label, j.metadata) { progressRowText(j) }
-                Text(plain?.title?.let { workTitle(it) } ?: plain?.let { processKindName(j.processType ?: j.kind) } ?: j.title,
+                Text(jobName(j, plain),
                     style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 plain?.let { plainDetail(it) }?.let { Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                 val at = machineTimeMs(if (history) j.finishedAt else j.finishedAt ?: j.startedAt)
@@ -337,9 +337,12 @@ private fun ErrorLines(raw: String, failed: Boolean) {
         is FailureCause.Sentence -> cause.text
     }
     var expanded by rememberSaveable(raw) { mutableStateOf(false) }
-    Text(sentence, color = if (failed) colors.error else colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
-        maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("jobCause"))
-    if (raw.trim() != sentence) {
+    // A cause that is only the start of the machine's text would be read twice: show the text once, and all of it on a tap.
+    val opensRaw = cause is FailureCause.Sentence && raw.trim().startsWith(sentence.removeSuffix("\u2026"))
+    Text(if (opensRaw) raw.trim() else sentence, color = if (failed) colors.error else colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+        maxLines = if (opensRaw && expanded) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
+        modifier = (if (opensRaw && raw.trim() != sentence) Modifier.fillMaxWidth().clickable { expanded = !expanded } else Modifier).testTag("jobCause"))
+    if (!opensRaw && raw.trim() != sentence) {
         Text(
             raw.trim(), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
             maxLines = if (expanded) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
@@ -376,6 +379,13 @@ internal fun progressRowText(j: JobDto): PlainProgress? {
     val reason = (additional?.get("gpu_wait_reason") as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
     return plainProgress(j.label, reason)
 }
+
+/** What a job is called in a list: the name the work gave itself, its kind when a progress row has none, else its label. */
+@Composable
+internal fun jobName(j: JobDto, plain: PlainProgress?): String =
+    plain?.title?.let { workTitle(it) } ?: plain?.let { processKindName(j.processType ?: j.kind) }
+        // "Images: a field guide plate" under a line that already says Images.
+        ?: j.title.removePrefix(jobKindName(j) + ": ")
 
 /** The process type a progress-map row carries in its metadata. */
 private val JobDto.processType: String?
@@ -422,6 +432,7 @@ internal fun jobKindName(j: JobDto): String = when (j.kind) {
     "lora_train" -> tr("jobs.nightShift.kind.cast_lora")
     "outreach" -> tr("jobs.nightShift.kind.outreach")
     "website" -> tr("jobs.nightShift.kind.website")
+    "self_improvement" -> tr("jobs.kinds.selfImprovement")
     else -> jobKindLabel(j.kind)
 }
 
@@ -465,7 +476,7 @@ private fun JobDetail(j: JobDto, actions: JobsActions) {
     val place = jobPlace(j)
     var more by rememberSaveable(j.id) { mutableStateOf(false) }
     val plain = remember(j.label, j.metadata) { progressRowText(j) }
-    val name = plain?.title?.let { workTitle(it) } ?: plain?.let { processKindName(j.processType ?: j.kind) } ?: j.title
+    val name = jobName(j, plain)
     val elapsed = if (j.durationS == null && j.status == "running") {
         machineTimeMs(j.startedAt)?.let { (System.currentTimeMillis() - it).coerceAtLeast(0) / 1000.0 }
     } else null

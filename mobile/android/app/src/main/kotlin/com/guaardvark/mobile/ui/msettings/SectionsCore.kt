@@ -44,6 +44,9 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
+/** The job order steps this version has words for (backend settings_utils.JOB_ORDER_MODES). */
+private val JOB_ORDER_MODES = listOf("fifo", "balanced", "interactive")
+
 /** A body with one field, as most settings writes are. */
 fun body(key: String, value: Any?): JsonObject = buildJsonObject {
     when (value) {
@@ -99,11 +102,18 @@ fun GeneralSection(state: MachineSettingsUi, vm: MachineSettingsViewModel, nav: 
             LinkRow(stringResource(R.string.settings_open_app_settings), nav.openAppSettings)
         }
         state.data(P.JOB_PRIORITY)?.let { jp ->
-            Cluster(tr("settingsSections.jobOrder.label"), tr("settingsSections.jobOrder.help")) {
-                val on = jp.bool("job_priority_enabled") == true
-                ToggleRow(tr("settingsSections.jobOrder.chip"), on, { next ->
-                    vm.flip(P.JOB_PRIORITY, "job_priority_enabled", next, Msg.of("settingsSections.jobOrder.on"), Msg.of("settingsSections.jobOrder.off"), { Msg.of("settingsSections.jobOrder.notSaved", error = true) })
-                }, help = tr("settingsSections.jobOrder.chipTooltip"), enabled = !state.isBusy(P.JOB_PRIORITY))
+            Cluster(tr("settingsSections.jobOrder.label")) {
+                // A machine from before the three steps answers only the switch: on is interactive first, off is first come, first served.
+                val mode = jp.str("job_order_mode") ?: if (jp.bool("job_priority_enabled") == true) "interactive" else "fifo"
+                val offered = (jp["modes"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }?.filter { it in JOB_ORDER_MODES }
+                val modes = offered?.takeIf { it.isNotEmpty() } ?: listOf("fifo", "interactive")
+                Choices(mode, modes.map { it to tr("settingsSections.jobOrder.mode.$it") }, { v ->
+                    vm.optimistic(P.JOB_PRIORITY) { it.withData("job_order_mode", v).withData("job_priority_enabled", v != "fifo") }
+                    vm.act(P.JOB_PRIORITY, Method.POST, P.JOB_PRIORITY, buildJsonObject { put("job_order_mode", v); put("job_priority_enabled", v != "fifo") }, reload = listOf(P.JOB_PRIORITY),
+                        fail = { Msg.of("settingsSections.jobOrder.notSaved", error = true) },
+                        ok = { Msg.of("settingsSections.jobOrder.saved.$v") })
+                }, enabled = !state.isBusy(P.JOB_PRIORITY))
+                if (mode in JOB_ORDER_MODES) Hint(tr("settingsSections.jobOrder.explain.$mode"))
             }
         }
         state.data(P.MUSIC_DIR)?.let { md ->

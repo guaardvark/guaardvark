@@ -197,6 +197,8 @@ internal fun MediaViewer(items: List<FileDto>, f: FileDto, actions: GalleryActio
             else controller?.show(WindowInsetsCompat.Type.systemBars())
             onDispose { }
         }
+        // Upright, the picture and its controls stay in the space above the strip, details and actions instead of under them.
+        val clearOfPanel by androidx.compose.animation.core.animateDpAsState(if (chrome && !landscape) with(density) { bottomPx.toDp() } else 0.dp, label = "clearOfPanel")
         Box(Modifier.fillMaxSize().background(Color.Black).testTag("viewer")) {
             Row(Modifier.fillMaxSize()) {
                 HorizontalPager(
@@ -206,7 +208,7 @@ internal fun MediaViewer(items: List<FileDto>, f: FileDto, actions: GalleryActio
                     val item = pages.getOrNull(page) ?: return@HorizontalPager
                     val itemKind = kindOf(item)
                     val id = item.intId
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxSize().padding(bottom = clearOfPanel), contentAlignment = Alignment.Center) {
                         when {
                             id == null -> Icon(kindIcon(itemKind), null, Modifier.size(64.dp), tint = Color.White)
                             itemKind == "image" && media.loader != null ->
@@ -220,8 +222,8 @@ internal fun MediaViewer(items: List<FileDto>, f: FileDto, actions: GalleryActio
                                     MediaPlayer(
                                         media, media.url(downloadPath(id)), item.updatedAt ?: item.uploadedAt,
                                         audio = itemKind == "audio", chrome = chrome, onChrome = { chrome = it },
-                                        // Room for the strip and, upright, the details under the controls.
-                                        controlsBottomPad = with(density) { bottomPx.toDp() } + 4.dp,
+                                        // On its side the strip lies over the picture, so the controls sit above it.
+                                        controlsBottomPad = if (landscape) with(density) { bottomPx.toDp() } + 4.dp else 4.dp,
                                     )
                                 } else if (itemKind == "video" && media.loader != null) {
                                     AsyncImage(model = media.model(thumbnailPath(item, 640)), contentDescription = null, imageLoader = media.loader, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
