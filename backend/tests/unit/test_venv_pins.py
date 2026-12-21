@@ -7,12 +7,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 LIB = ROOT / "scripts" / "lib" / "venv_pins.sh"
-PACKAGING = Path(__import__("packaging").__file__).resolve().parents[1]
+PACKAGING = Path(__import__("packaging").__file__).resolve().parent
 
 
 def misaligned(tmp_path, installed, pins):
     site = tmp_path / "site"
     site.mkdir()
+    (site / "packaging").symlink_to(PACKAGING, target_is_directory=True)
     for name, ver in installed.items():
         info = site / f"{name.replace('-', '_')}-{ver}.dist-info"
         info.mkdir()
@@ -22,7 +23,7 @@ def misaligned(tmp_path, installed, pins):
                            + 'opencv-python==1.0; sys_platform == "no-such-platform"\n')
     # -S keeps the test interpreter's own site-packages (which may hold a real opencv) out of the lookup.
     py = tmp_path / "python"
-    py.write_text(f'#!/bin/sh\nPYTHONPATH="{site}:{PACKAGING}" exec "{sys.executable}" -S "$@"\n')
+    py.write_text(f'#!/bin/sh\nPYTHONPATH="{site}" exec "{sys.executable}" -S "$@"\n')
     py.chmod(0o755)
     script = f'. "{LIB}"; venv_opencv_misaligned "$1" "$2"; echo "rc=$?"'
     out = subprocess.run(["bash", "-c", script, "bash", str(py), str(constraints)], capture_output=True, text=True, check=True).stdout.split()
