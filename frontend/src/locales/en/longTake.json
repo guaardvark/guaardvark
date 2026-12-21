@@ -521,8 +521,7 @@
     "video": "Video clips",
     "pictures": "Pictures",
     "picturesHelp": "Used when a picture is drawn from a description, made from the picture before, painted between two pictures, or redrawn in the take's style. A picture you chose or uploaded stays as it is until you redraw it.",
-    "editorAll": "These LoRAs also load when a picture is made from the one before, painted between two, or redrawn.",
-    "editorSome": "Only {{names}} also loads when a picture is made from the one before, painted between two, or redrawn. Those are made by MOSS-Image; the others are for another model.",
-    "editorNone": "These LoRAs are for another model than MOSS-Image, which makes pictures from the one before, paints between two and redraws. Those pictures do not get them."
+    "editor": "Makes a picture from the one before",
+    "loraHelp": "Each LoRA loads on the model it was made for: the model that draws, the one that makes a picture from the one before, and {{painter}}, which paints between two pictures and redraws."
   }
 }

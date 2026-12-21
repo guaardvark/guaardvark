@@ -22,7 +22,7 @@ export const getLongTake = async (id) => (await axios.get(`${BASE}/${id}`)).data
 
 // Starts the plan stage; the take comes back with status "running".
 // startImage and endImage are library document ids: the pictures the take opens and ends on.
-export const createLongTake = async ({ brief, title, durationS, style, speedProfile, keyframeModel, subjectIds, startImage, endImage, aspectRatio, size, loras }) =>
+export const createLongTake = async ({ brief, title, durationS, style, speedProfile, keyframeModel, subjectIds, pictureEditor, startImage, endImage, aspectRatio, size, loras }) =>
   (await axios.post(BASE, {
     brief,
     ...(title ? { title } : {}),
@@ -34,6 +34,7 @@ export const createLongTake = async ({ brief, title, durationS, style, speedProf
       speed_profile: speedProfile,
       keyframe_model: keyframeModel || undefined,
       subject_ids: subjectIds || [],
+      picture_editor: pictureEditor || undefined,
       aspect_ratio: aspectRatio || undefined,
       size: size || undefined,
       // {video_adapters?, video_text_encoder?, image_loras?}
@@ -43,7 +44,7 @@ export const createLongTake = async ({ brief, title, durationS, style, speedProf
 
 // patch: { brief?, motion?, camera?, look?, keyframes?: [{index, frame?, source?, image?}],
 //          segments?: [{index, motion}],
-//          settings?: {speed_profile?, keyframe_model?, subject_ids?, nest_zoom?, nest_anchor?: [x, y], shift_step?, size?,
+//          settings?: {speed_profile?, keyframe_model?, subject_ids?, picture_editor?, nest_zoom?, nest_anchor?: [x, y], shift_step?, size?,
 //                      video_adapters?: [{id, strength?}], video_text_encoder?, image_loras?: [{id, strength?}],
 //                      pin_strength?, pin_strength_low?, pin_soften?, pin_grain?, detail_sigma? (null: back to the default)} }
 export const patchLongTakePlan = async (id, patch) => (await axios.patch(`${BASE}/${id}/plan`, patch)).data;
@@ -65,7 +66,7 @@ export const insertLongTakeKeyframe = async (id, { at, frame, image }) =>
   (await axios.post(`${BASE}/${id}/keyframes/insert`, { at, frame, ...(image ? { image } : {}) })).data;
 
 // A take made clip by clip, straight from its pictures (library document ids, in order): nothing is planned.
-export const createLongTakeFromPictures = async ({ title, pictures, style, speedProfile, keyframeModel, subjectIds, aspectRatio, size, loras }) =>
+export const createLongTakeFromPictures = async ({ title, pictures, style, speedProfile, keyframeModel, subjectIds, pictureEditor, aspectRatio, size, loras }) =>
   (await axios.post(BASE, {
     ...(title ? { title } : {}),
     pictures,
@@ -75,6 +76,7 @@ export const createLongTakeFromPictures = async ({ title, pictures, style, speed
       // The model and cast for pictures drawn from a description later.
       keyframe_model: keyframeModel || undefined,
       subject_ids: subjectIds || [],
+      picture_editor: pictureEditor || undefined,
       aspect_ratio: aspectRatio || undefined,
       size: size || undefined,
       // {video_adapters?, video_text_encoder?, image_loras?}

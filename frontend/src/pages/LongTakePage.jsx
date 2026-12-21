@@ -108,7 +108,7 @@ const FALLBACK_LIMITS = { min_s: 4, max_s: 60, segment_s: 5, lengths: [] };
 const FALLBACK_NEST = { default_zoom: 1.63, min_zoom: 1.1, max_zoom: 4, moves: ["pull_back", "push_in"] };
 const FALLBACK_SHIFT = { default_steps: {}, min_step: 0.1, max_step: 0.9, moves: [] };
 // Moves whose keyframes can each be an edit of the one before, and whether the editor is installed.
-const FALLBACK_EDIT = { moves: ["follow", "static", "other"], installed: true };
+const FALLBACK_EDIT = { moves: ["follow", "static", "other"], installed: true, editors: [] };
 const FALLBACK_MOVES = ["push_in", "pull_back", "pan_left", "pan_right", "crane_up", "crane_down", "follow", "static", "other"];
 // Where a nested zoom travels toward, as fractions of the frame across and down.
 const ANCHORS = [
@@ -369,6 +369,7 @@ const LongTakePage = () => {
   const [keyframeModels, setKeyframeModels] = useState([]);
   const [cast, setCast] = useState([]);
   const [newModel, setNewModel] = useState("");
+  const [newEditor, setNewEditor] = useState("");
   const [newCast, setNewCast] = useState([]);
   // Library pictures the new take opens and ends on.
   const [startPicture, setStartPicture] = useState(null);
@@ -661,14 +662,14 @@ const LongTakePage = () => {
   const handleCreate = async () => {
     const data = await apply(() => createLongTake({
       brief: brief.trim(), title: newTitle.trim(), durationS: durationNumber, style: look.trim(), speedProfile: newSpeed,
-      keyframeModel: newModel, subjectIds: newCast,
+      keyframeModel: newModel, subjectIds: newCast, pictureEditor: newEditor,
       startImage: startPicture ? String(startPicture.id) : null, endImage: endPicture ? String(endPicture.id) : null,
       aspectRatio: newRatio,
       size: formSize,
       loras: {
         ...loraChoicePayload(newLoras, offeredFor(videoModelRows, [segmentModel])),
-        ...(imageLoraPayload(newImageLoras, imageLoraRows, stillFamilies.families).length
-          ? { image_loras: imageLoraPayload(newImageLoras, imageLoraRows, stillFamilies.families) }
+        ...(imageLoraPayload(newImageLoras, imageLoraRows, loraFamilies).length
+          ? { image_loras: imageLoraPayload(newImageLoras, imageLoraRows, loraFamilies) }
           : {}),
       },
     }));
@@ -683,11 +684,11 @@ const LongTakePage = () => {
     const data = await apply(() => createLongTakeFromPictures({
       title: newTitle.trim(), pictures: newPictures.map((doc) => String(doc.id)), style: look.trim(),
       speedProfile: newSpeed, aspectRatio: newRatio, size: formSize,
-      keyframeModel: newModel, subjectIds: newCast,
+      keyframeModel: newModel, subjectIds: newCast, pictureEditor: newEditor,
       loras: {
         ...loraChoicePayload(newLoras, offeredFor(videoModelRows, [segmentModel])),
-        ...(imageLoraPayload(newImageLoras, imageLoraRows, stillFamilies.families).length
-          ? { image_loras: imageLoraPayload(newImageLoras, imageLoraRows, stillFamilies.families) }
+        ...(imageLoraPayload(newImageLoras, imageLoraRows, loraFamilies).length
+          ? { image_loras: imageLoraPayload(newImageLoras, imageLoraRows, loraFamilies) }
           : {}),
       },
     }));
@@ -787,6 +788,15 @@ const LongTakePage = () => {
   const keyframeModel = take ? take.settings?.keyframe_model || "" : newModel;
   // The family the take's keyframe model draws on; a cast's LoRAs are for that model too.
   const stillFamilies = useKeyframeLoraFamilies({ keyframeModel, enabled: Boolean(keyframeModel) });
+  // What makes a picture from the one before: the take's choice, else the first editor listed.
+  const editors = editInfo.editors || [];
+  const pictureEditor = (take ? take.settings?.picture_editor : newEditor) || editors[0]?.id || "";
+  // Image LoRAs are offered for the drawing model, the chosen editor, and the first editor's model, which
+  // also paints between two pictures and redraws.
+  const loraFamilies = useMemo(() => {
+    const all = [...stillFamilies.families, editors.find((e) => e.id === pictureEditor)?.lora_family, editors[0]?.lora_family];
+    return all.filter((f, i) => f && all.findIndex((other) => other?.id === f.id) === i);
+  }, [stillFamilies.families, editors, pictureEditor]);
   const castIds = useMemo(() => (take ? take.settings?.subject_ids || [] : newCast), [take, newCast]);
   // The models every member in `ids` has a LoRA for; null when no member is chosen.
   const sharedModels = useCallback((ids) => {
@@ -1199,7 +1209,7 @@ const LongTakePage = () => {
 
   const imageLoraPanel = (
     <ImageLoraPanel
-      families={stillFamilies.families}
+      families={loraFamilies}
       reason={stillFamilies.reason}
       rows={imageLoraRows}
       value={take ? take.settings?.image_loras || [] : newImageLoras}
@@ -1336,7 +1346,6 @@ const LongTakePage = () => {
   // model, cast and LoRAs that pictures drawn from a description use. For a take
   // that is open each change is saved as it is made; before one exists they are the new take's.
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const loraName = (id) => (Array.isArray(imageLoraRows) ? imageLoraRows : []).find((row) => row.id === id)?.name || id;
   const settingsButton = (
     <Button color="inherit" startIcon={<TuneIcon fontSize="small" />} onClick={() => setSettingsOpen(true)} sx={{ textTransform: "none" }}>
       {t("longTake.settings.open")}
@@ -1369,16 +1378,23 @@ const LongTakePage = () => {
           <Typography variant="subtitle2">{t("longTake.settings.pictures")}</Typography>
           <Typography variant="caption" sx={{ opacity: 0.7, mt: "0 !important" }}>{t("longTake.settings.picturesHelp")}</Typography>
           {keyframeChoice}
-          {imageLoraPanel}
-          {take && (take.settings?.image_loras || []).length > 0 && (
-            <Typography variant="caption" sx={{ opacity: 0.7, mt: "0 !important" }}>
-              {(take.editor_image_loras || []).length === (take.settings.image_loras || []).length
-                ? t("longTake.settings.editorAll")
-                : (take.editor_image_loras || []).length
-                  ? t("longTake.settings.editorSome", { names: take.editor_image_loras.map(loraName).join(", ") })
-                  : t("longTake.settings.editorNone")}
-            </Typography>
+          {editors.filter((e) => e.installed || e.id === pictureEditor).length > 1 && (
+            <FormControl variant="filled" size="small" fullWidth disabled={locked}>
+              <InputLabel>{t("longTake.settings.editor")}</InputLabel>
+              <Select
+                value={pictureEditor}
+                onChange={(e) => (take ? patchWide({ settings: { picture_editor: e.target.value } }) : setNewEditor(e.target.value))}
+              >
+                {editors.filter((e) => e.installed || e.id === pictureEditor).map((e) => (
+                  <MenuItem key={e.id} value={e.id}>{e.label}</MenuItem>
+                ))}
+              </Select>
+            </FormControl>
           )}
+          {imageLoraPanel}
+          <Typography variant="caption" sx={{ opacity: 0.7, mt: "0 !important" }}>
+            {t("longTake.settings.loraHelp", { painter: editors[0]?.lora_family?.label || "MOSS-Image" })}
+          </Typography>
         </Stack>
       </DialogContent>
       <DialogActions><Button onClick={() => setSettingsOpen(false)}>{t("longTake.tools.close")}</Button></DialogActions>

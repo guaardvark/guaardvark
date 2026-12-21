@@ -56,6 +56,13 @@ KEYFRAME_MODEL = "moss-image"
 # The model that paints the surroundings of a nested keyframe (masked
 # sampling around a kept middle), whichever model rendered the middle.
 NEST_MODEL = "moss-image"
+# What makes a picture from the one before it (settings.picture_editor), and
+# the image LoRA family that loads on each.
+PICTURE_EDITORS = {
+    "moss-image-edit": {"label": "MOSS-Image Edit", "lora_family": "moss-image"},
+    "qwen-image-edit": {"label": "Qwen-Image-Edit", "lora_family": "qwen-image-edit"},
+}
+PICTURE_EDITOR = "moss-image-edit"
 # Camera moves the choreographer may pick, and how their keyframes are built.
 # Measured 2026-12-04 on a 30 s push-in (dead forest to faces on a tree):
 # MOSS-Image Edit asked to "move the viewpoint forward" painted a new scene
@@ -535,6 +542,40 @@ def _edit_installed() -> bool:
         return False
 
 
+def _editor_installed(editor: str) -> bool:
+    try:
+        from backend.services.comfyui_image_generator import ComfyUIImageGenerator
+        gen = ComfyUIImageGenerator()
+        return gen.qwen_edit_installed() if editor == "qwen-image-edit" else gen.moss_edit_installed()
+    except Exception as e:  # noqa: BLE001 — not known to be installed
+        logger.debug("long shot: %s check failed: %s", editor, e)
+        return False
+
+
+def picture_editor(settings: Optional[Dict[str, Any]]) -> str:
+    """The editor a take makes a picture from the one before with."""
+    editor = (settings or {}).get("picture_editor")
+    return editor if editor in PICTURE_EDITORS else PICTURE_EDITOR
+
+
+def picture_editors() -> List[Dict[str, Any]]:
+    """Every picture editor a take can be set to, and whether it is installed."""
+    from backend.services.image_lora_choices import family_label
+    return [{"id": eid, "label": row["label"], "installed": _editor_installed(eid),
+             "lora_family": {"id": row["lora_family"], "label": family_label(row["lora_family"])}}
+            for eid, row in PICTURE_EDITORS.items()]
+
+
+def image_lora_families(settings: Dict[str, Any]) -> List[str]:
+    """The model families a take's image LoRAs may be made for: the model that
+    draws its pictures, the editor that makes one from the one before, and the
+    model that paints between two and redraws."""
+    from backend.services import image_lora_choices as choices
+    families = [choices.model_lora_family(settings.get("keyframe_model") or KEYFRAME_MODEL),
+                PICTURE_EDITORS[picture_editor(settings)]["lora_family"], choices.model_lora_family(NEST_MODEL)]
+    return [f for f in dict.fromkeys(families) if f]
+
+
 def resolve_chain(setting: Optional[str], move: str) -> str:
     """How a move's keyframes are made from the take's keyframe_chain setting:
     "edit" or "draw". A move with a builder ignores it."""
@@ -702,6 +743,8 @@ def default_settings() -> Dict[str, Any]:
         # keyframe, or edit each one from the keyframe before it; "auto"
         # edits a follow's (resolve_chain).
         "keyframe_chain": "auto",
+        # PICTURE_EDITORS: what makes a picture from the one before it.
+        "picture_editor": PICTURE_EDITOR,
         # Cast Library members whose LoRAs render the keyframes; each needs a
         # LoRA for keyframe_model (check_keyframe_choice).
         "subject_ids": [],
@@ -1037,20 +1080,27 @@ def _store_video_choices(settings: Dict[str, Any], asked: Dict[str, Any]) -> boo
 
 
 def _store_image_loras(settings: Dict[str, Any], asked: Dict[str, Any]) -> bool:
-    """Check the image LoRAs ``asked`` names for the take's keyframe model
-    (image_lora_choices) and keep them in ``settings``. True when the stored
-    choice changed."""
+    """Check the image LoRAs ``asked`` names for the models that make the
+    take's pictures (image_lora_families) and keep them in ``settings``. True
+    when the stored choice changed."""
     from backend.services import image_lora_choices as choices
     key = choices.IMAGE_LORAS_KEY
     if key not in asked:
         return False
-    family = choices.model_lora_family(settings.get("keyframe_model") or KEYFRAME_MODEL)
-    problem = choices.problem(asked.get(key), [family])
+    problem = choices.problem(asked.get(key), image_lora_families(settings))
     if problem:
         raise LongShotError(problem)
     before = settings.get(key)
     choices.store(settings, asked.get(key))
     return before != settings.get(key)
+
+
+def _check_picture_editor(editor: Any) -> str:
+    if editor not in PICTURE_EDITORS:
+        raise LongShotError(f"picture_editor is one of {', '.join(PICTURE_EDITORS)}")
+    if editor != PICTURE_EDITOR and not _editor_installed(editor):
+        raise LongShotError(f"{PICTURE_EDITORS[editor]['label']} is not installed. Install it under Models.")
+    return editor
 
 
 def create(brief: str = "", duration_s: Optional[float] = None, *, style: Optional[str] = None,
@@ -1088,6 +1138,7 @@ def create(brief: str = "", duration_s: Optional[float] = None, *, style: Option
             else (s["width"], s["height"])
     s["subject_ids"] = _subject_ids(s["subject_ids"])
     _store_video_choices(s, given)
+    s["picture_editor"] = _check_picture_editor(s["picture_editor"])
     _store_image_loras(s, given)
     s["nest_zoom"] = _nest_zoom(s["nest_zoom"])
     s["nest_anchor"] = _nest_anchor(s["nest_anchor"])
@@ -1928,6 +1979,22 @@ def update_plan(project_id: str, patch: Dict[str, Any], *, notes_by_hand: bool =
     asked = patch.get("settings") or {}
     if _store_video_choices(p["settings"], asked):
         stale_seg.update(range(len(plan["segments"])))
+    editor_asked = asked.get("picture_editor")
+    if editor_asked is not None and editor_asked != picture_editor(p["settings"]):
+        _check_picture_editor(editor_asked)
+        if "image_loras" not in asked and p["settings"].get("image_loras"):
+            from backend.services import image_lora_choices
+            misfit = image_lora_choices.problem(
+                p["settings"]["image_loras"], image_lora_families({**p["settings"], "picture_editor": editor_asked}))
+            if misfit:
+                raise LongShotError(f"{misfit} Take it off this take first.")
+        p["settings"]["picture_editor"] = editor_asked
+        # Every picture made from the one before it is made again by the new editor.
+        for i, k in enumerate(plan["keyframes"]):
+            if k["source"] == "edit":
+                if k["status"] == "done":
+                    k["status"] = "stale"
+                stale_kf.add(i)
     if "keyframe_model" in asked or "subject_ids" in asked:
         model = str(asked.get("keyframe_model") or p["settings"].get("keyframe_model") or KEYFRAME_MODEL)
         ids = _subject_ids(asked["subject_ids"]) if "subject_ids" in asked else list(p["settings"].get("subject_ids") or [])
@@ -1937,7 +2004,7 @@ def update_plan(project_id: str, patch: Dict[str, Any], *, notes_by_hand: bool =
                 # The take's image LoRAs must fit the model its keyframes move to.
                 from backend.services import image_lora_choices
                 misfit = image_lora_choices.problem(
-                    p["settings"]["image_loras"], [image_lora_choices.model_lora_family(model)])
+                    p["settings"]["image_loras"], image_lora_families({**p["settings"], "keyframe_model": model}))
                 if misfit:
                     raise LongShotError(f"{misfit} Take it off this take first.")
             p["settings"].update(keyframe_model=model, subject_ids=ids)
@@ -2696,16 +2763,17 @@ def _nest_still(p: Dict[str, Any], inner_path: str, prompt: str, out: str, seed:
     return _paint(canvas, mask, prompt, out, seed, (w, h), str(work))
 
 
-def _painter_loras(settings: Dict[str, Any], text: str) -> tuple:
-    """The take's image LoRAs that load on MOSS-Image, which edits and paints
-    its pictures whatever model draws them: ``([{"path", "strength"}], text)``
-    with the LoRAs' trigger words put in front of ``text``. A pick made for
-    another model's family is left out; one that cannot load is an error."""
+def _painter_loras(settings: Dict[str, Any], text: str, family: Optional[str] = None) -> tuple:
+    """The take's image LoRAs that load on ``family`` (MOSS-Image when none is
+    given, which paints and redraws its pictures whatever model draws them):
+    ``([{"path", "strength"}], text)`` with the LoRAs' trigger words put in
+    front of ``text``. A pick made for another model's family is left out; one
+    that cannot load is an error."""
     picks = settings.get("image_loras")
     if not picks:
         return [], text
     from backend.services import image_lora_choices
-    family = image_lora_choices.model_lora_family(NEST_MODEL)
+    family = family or image_lora_choices.model_lora_family(NEST_MODEL)
     loras, err = image_lora_choices.resolved(picks, family)
     if err:
         raise LongShotError(err)
@@ -2713,12 +2781,13 @@ def _painter_loras(settings: Dict[str, Any], text: str) -> tuple:
 
 
 def painter_lora_ids(settings: Dict[str, Any]) -> List[str]:
-    """Which of the take's image LoRAs reach edited and painted pictures."""
+    """Which of the take's image LoRAs reach edited, painted or redrawn pictures."""
     if not settings.get("image_loras"):
         return []
     from backend.services import image_lora_choices
-    return [row["id"] for row in image_lora_choices.for_family(
-        settings["image_loras"], image_lora_choices.model_lora_family(NEST_MODEL))]
+    families = (PICTURE_EDITORS[picture_editor(settings)]["lora_family"], image_lora_choices.model_lora_family(NEST_MODEL))
+    return [row["id"] for row in image_lora_choices.clean(settings["image_loras"])
+            if any(image_lora_choices.for_family([row], f) for f in dict.fromkeys(families))]
 
 
 def _paint(canvas, mask, prompt: str, out: str, seed: int, size: tuple, work: str,
@@ -2959,18 +3028,20 @@ def _fit_to(path: str, size: tuple) -> None:
 
 def _edit_still(p: Dict[str, Any], src_path: str, k: Dict[str, Any], plan: Dict[str, Any], out: str,
                 seed: int) -> tuple:
-    """Keyframe ``k`` as a MOSS-Image Edit of ``src_path``, at that picture's
-    size. A change of place that comes back too close to its source is made
+    """Keyframe ``k`` as an edit of ``src_path`` by the take's picture editor,
+    at that picture's size. A change of place that comes back too close to its source is made
     again on another seed; the most changed try is kept. Returns the path and
     what the check found."""
     from PIL import Image
     from backend.services.comfyui_image_generator import ComfyUIImageGenerator
     gen = ComfyUIImageGenerator()
-    if not gen.moss_edit_installed():
-        raise LongShotError("edited keyframes are made by MOSS-Image Edit, which is not installed. Install it "
-                            "under Models, or set the take to draw each keyframe.")
+    editor = picture_editor(p["settings"])
+    if not _editor_installed(editor):
+        raise LongShotError(f"edited keyframes are made by {PICTURE_EDITORS[editor]['label']}, which is not installed. "
+                            "Install it under Models, or set the take to draw each keyframe.")
     kind = k.get("change_kind") or "other"
-    loras, instruction = _painter_loras(p["settings"], keyframe_instruction(plan, k))
+    loras, instruction = _painter_loras(p["settings"], keyframe_instruction(plan, k),
+                                        PICTURE_EDITORS[editor]["lora_family"])
     size = Image.open(src_path).size
     tries = EDIT_TRIES if kind == "place" else 1
     best = None
@@ -2979,8 +3050,12 @@ def _edit_still(p: Dict[str, Any], src_path: str, k: Dict[str, Any], plan: Dict[
         if not _owns(p):
             raise LongShotStopped("stopped")
         path = f"{base}_try{attempt}.png"
-        gen.edit_image_moss(image_path=src_path, instruction=instruction, output_path=path,
-                            seed=seed + attempt * 7919, gpu_wait={"wait_s": 900}, loras=loras or None)
+        if editor == "qwen-image-edit":
+            gen.edit_image_qwen(image_paths=[src_path], instruction=instruction, output_path=path,
+                                seed=seed + attempt * 7919, gpu_wait={"wait_s": 900}, loras=loras or None)
+        else:
+            gen.edit_image_moss(image_path=src_path, instruction=instruction, output_path=path,
+                                seed=seed + attempt * 7919, gpu_wait={"wait_s": 900}, loras=loras or None)
         _fit_to(path, size)
         diff = picture_difference(src_path, path)
         if best is None or diff > best[1]:

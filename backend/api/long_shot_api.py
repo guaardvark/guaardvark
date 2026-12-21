@@ -9,7 +9,7 @@ GET   /api/long-shot                      recent long shots, the length limits w
 GET   /api/long-shot/<id>                 the project, with file URLs, its render estimate and the running stage's heartbeat
 PATCH /api/long-shot/<id>/plan            edit title (also before a plan), brief, motion (motion_from_notes: true goes back to the notes), camera, look, keyframes[], segments[] (motion, seed, frames, direction, ease,
                                           turn: {start_s, length_s} or null for a quick camera turn),
-                                          move, follow_subject, settings.{speed_profile, keyframe_model, keyframe_chain ("auto" | "draw" | "edit"),
+                                          move, follow_subject, settings.{speed_profile, keyframe_model, keyframe_chain ("auto" | "draw" | "edit"), picture_editor,
                                           subject_ids, nest_zoom, nest_anchor,
                                           shift_step, prompt_schedule, size, and the join settings:
                                           pin_strength, pin_strength_low, pin_soften, pin_grain, detail_sigma, and
@@ -307,7 +307,11 @@ def list_all():
                     # Moves whose keyframes can be edited from the one before (keyframe_chain),
                     # and whether the editor they need is installed.
                     "edit": {"moves": sorted(m for m in long_shot.MOVES if not long_shot.KEYFRAME_BUILDERS.get(m)),
-                             "installed": long_shot._edit_installed()},
+                             "installed": long_shot._edit_installed(),
+                             # What can make a picture from the one before (settings.picture_editor):
+                             # [{id, label, installed, lora_family: {id, label}}], the first being the one a
+                             # take uses unless set. Its LoRA family also paints between two pictures and redraws.
+                             "editors": long_shot.picture_editors()},
                     # Every camera move a take's plan can be set to (PATCH /plan {move}).
                     "moves": list(long_shot.MOVES),
                     # Aspect ratios a take is offered at, with the video sizes of each ("full", "draft", "quick").

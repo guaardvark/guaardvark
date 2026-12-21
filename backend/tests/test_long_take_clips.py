@@ -1228,3 +1228,64 @@ def test_row_edits_can_be_asked_first_over_the_api(client, takes, tmp_path):
     gone = client.delete(f"/api/long-shot/{take['id']}/keyframes/3?dry_run=1")
     assert gone.get_json() == {"clips_to_remake": [2], "pictures_to_remake": []}
     assert long_shot.load(take["id"]) == before
+
+
+def qwen_editor(monkeypatch, installed=True):
+    """Qwen-Image-Edit replaced by one that copies the picture and records what it was asked."""
+    import shutil
+    from backend.services import comfyui_image_generator as comfy
+    calls = []
+
+    def edit(self, *, image_paths, instruction, output_path, loras=None, **_):
+        calls.append({"instruction": instruction, "loras": loras, "images": image_paths})
+        shutil.copyfile(image_paths[0], output_path)
+        return output_path
+    monkeypatch.setattr(comfy.ComfyUIImageGenerator, "qwen_edit_installed", lambda self: installed)
+    monkeypatch.setattr(comfy.ComfyUIImageGenerator, "edit_image_qwen", edit)
+    return calls
+
+
+def test_a_take_set_to_the_other_editor_makes_its_edited_pictures_there(takes, tmp_path, monkeypatch):
+    from backend.services import image_lora_choices as choices
+    take = all_made(tmp_path, 2)
+    moss, qwen = editor(monkeypatch), qwen_editor(monkeypatch)
+    lora = [{"path": "/loras/next.safetensors", "strength": 0.8}]
+    monkeypatch.setattr(choices, "resolved", lambda picks, family: (lora if family == "qwen-image-edit" else [], None))
+    monkeypatch.setattr(choices, "with_trigger_words", lambda text, picks, family: f"{family}: {text}")
+    monkeypatch.setattr(long_shot, "_owns", lambda take: True)
+    p = long_shot.update_plan(take["id"], {"settings": {"picture_editor": "qwen-image-edit"}})
+    p["settings"]["image_loras"] = [{"id": "next", "strength": 0.8}]
+    key = {**p["plan"]["keyframes"][1], "source": "edit", "change": "she waves"}
+    long_shot._edit_still(p, p["plan"]["keyframes"][0]["path"], key, p["plan"], str(tmp_path / "edited.png"), 7)
+    assert not moss and qwen[0]["loras"] == lora and qwen[0]["images"] == [p["plan"]["keyframes"][0]["path"]]
+    assert qwen[0]["instruction"].startswith("qwen-image-edit: ") and "she waves" in qwen[0]["instruction"]
+
+
+def test_an_editor_that_is_unknown_or_not_installed_is_refused(takes, tmp_path, monkeypatch):
+    take = all_made(tmp_path, 2)
+    editor(monkeypatch)
+    qwen_editor(monkeypatch, installed=False)
+    for name, words in (("qwen-image-edit", "not installed"), ("paintbrush", "picture_editor is one of")):
+        with pytest.raises(long_shot.LongShotError, match=words):
+            long_shot.update_plan(take["id"], {"settings": {"picture_editor": name}})
+    assert long_shot.picture_editor(long_shot.load(take["id"])["settings"]) == "moss-image-edit"
+
+
+def test_changing_the_editor_sends_back_pictures_made_from_the_one_before(takes, tmp_path, monkeypatch):
+    take = all_made(tmp_path, 3)
+    editor(monkeypatch)
+    qwen_editor(monkeypatch)
+    p = long_shot.load(take["id"])
+    p["plan"]["keyframes"][1].update(source="edit", change="she waves")
+    long_shot.save(p)
+    p = long_shot.update_plan(take["id"], {"settings": {"picture_editor": "qwen-image-edit"}})
+    assert [k["status"] for k in p["plan"]["keyframes"]] == ["done", "stale", "done"]
+    assert p["settings"]["picture_editor"] == "qwen-image-edit"
+
+
+def test_the_page_is_told_which_editors_a_take_can_use(client, takes, monkeypatch):
+    editor(monkeypatch)
+    qwen_editor(monkeypatch, installed=False)
+    rows = client.get("/api/long-shot").get_json()["edit"]["editors"]
+    assert [(r["id"], r["installed"], r["lora_family"]["id"]) for r in rows] == [
+        ("moss-image-edit", True, "moss-image"), ("qwen-image-edit", False, "qwen-image-edit")]
