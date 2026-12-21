@@ -94,6 +94,9 @@ class BatchPrompt:
     # Cast LoRA strength the page set for this render; None takes the Settings
     # value for the LoRA's family, shared out when several members stack.
     lora_strength: Optional[float] = None
+    # User-catalog LoRAs loaded after the cast's on a cast render, each
+    # {"path", "strength"}; checked against the cast's base at API time.
+    cast_extra_loras: List[Dict[str, Any]] = field(default_factory=list)
     # User-catalog LoRA files (Manage Image Models) stacked on the plain stills
     # path; resolved to paths and one strength at API time.
     adapter_loras: List[str] = field(default_factory=list)
@@ -1343,6 +1346,7 @@ class BatchImageGenerator:
                 keep_pipeline=True,
                 image_model=prompt.model,
                 lora_strength=getattr(prompt, "lora_strength", None),
+                extra_loras=list(getattr(prompt, "cast_extra_loras", None) or []) or None,
             )
             meta = still.metadata or {}
             logger.info(
@@ -1735,7 +1739,8 @@ class BatchImageGenerator:
             # A LoRA's trigger word and wording are written for the LoRA; the
             # rewrite drops the trigger and restyles the scene (a gouache LoRA
             # came back as "a realistic photograph"), so LoRA prompts go as typed.
-            if any(getattr(bp, "adapter_loras", None) for bp in request.prompts):
+            if any(getattr(bp, "adapter_loras", None) or getattr(bp, "cast_extra_loras", None)
+                   for bp in request.prompts):
                 logger.info("Batch %s carries LoRAs; prompts go to the model as typed", request.batch_id)
                 return
 
@@ -3020,7 +3025,7 @@ class BatchImageGenerator:
                         'content_preset', 'auto_enhance', 'enhance', 'enhance_anatomy',
                         'enhance_faces', 'enhance_hands', 'loras', 'subject_ids',
                         'trigger_word', 'adapter_loras', 'adapter_scale', 'text_encoders',
-                        'lora_strength']
+                        'lora_strength', 'cast_extra_loras']
 
         model = kwargs.get("model") or "auto"
         resolved = resolve_stills_defaults(

@@ -463,8 +463,8 @@ def _apply_character_casting(data: Dict[str, Any], params: Dict[str, Any]) -> No
     way the chat ``generate_image`` tool does. ``auto_cast: false`` turns that off,
     for a caller passing on text from people who must not reach the Cast Library.
     A request that picks its own LoRAs (``adapters``) is not cast from its text
-    either: a cast render skips those LoRAs, so a name in the prompt would drop
-    the style the person switched on.
+    either: the cast's base decides the model, so a name in the prompt would
+    refuse LoRAs the person picked for another one.
 
     Raises ValueError if every selected id is untrained or missing.
     """
@@ -1048,7 +1048,8 @@ def keyframe_lora_families():
 
     Query: ``keyframe_model`` (the page's keyframe model; "from-lora" for the
     cast's own), ``subject_ids`` (comma-separated Cast ids), ``library=1`` (a
-    Film Crew production not yet cast: Z-Image and every trained member's base).
+    Film Crew production not yet cast: Z-Image and every trained member's base),
+    ``image_model`` with ``subject_ids`` (an Image Gen render of that cast).
     Answers ``{"families": [{"id", "label"}], "reason": why none, or null}``."""
     from backend.services import image_lora_choices as choices
     try:
@@ -1057,7 +1058,10 @@ def keyframe_lora_families():
             families, reason = library_still_families(), None
         else:
             ids = [x for x in (request.args.get("subject_ids") or "").split(",") if x.strip().isdigit()]
-            families, reason = choices.request_families(request.args.get("keyframe_model"), ids)
+            if request.args.get("image_model") is not None:
+                families, reason = choices.cast_render_families(ids, request.args.get("image_model"))
+            else:
+                families, reason = choices.request_families(request.args.get("keyframe_model"), ids)
     except Exception as e:  # noqa: BLE001
         logger.error("keyframe LoRA families: %s", e)
         return error_response(str(e), 500)
@@ -2248,6 +2252,40 @@ def _refuse_uninstalled_model(prompt: str, params: dict) -> None:
         )
 
 
+def _recorded_adapters(gen, adapters: list) -> list:
+    """The picked LoRAs with the strength each asked for, or its own."""
+    from backend.services.user_image_models import lora_strength
+    entries = getattr(gen, "user_entries", {}) or {}
+    recorded = []
+    for a in adapters:
+        aid = ((a.get("id") if isinstance(a, dict) else a) or "").strip()
+        if aid:
+            recorded.append({"id": aid, "strength": lora_strength(entries.get(aid), a)})
+    return recorded
+
+
+def _add_cast_extra_loras(adapters: list, params: dict) -> None:
+    """Resolve the LoRAs picked beside a cast into ``params["cast_extra_loras"]``.
+
+    Refuses a pick made for another model than the cast's LoRAs were trained on.
+    """
+    from backend.services import image_lora_choices as choices
+    try:
+        picks = choices.clean(adapters)
+    except ValueError as e:
+        raise BatchRequestError(str(e).replace(choices.IMAGE_LORAS_KEY, "adapters")) from e
+    family = choices.cast_family(None, params.get("loras"))
+    problem = choices.problem(picks, [family])
+    if problem:
+        raise BatchRequestError(problem.replace(" keyframes.", " cast renders."))
+    extras, problem = choices.resolved(picks, family)
+    if problem:
+        raise BatchRequestError(problem)
+    if extras:
+        params["cast_extra_loras"] = extras
+        params["adapters"] = _recorded_adapters(get_batch_image_generator().image_generator, picks)
+
+
 def queue_prompts_batch(data: dict) -> dict:
     """Validate a prompts batch as Image Gen sends it and queue it.
 
@@ -2288,16 +2326,17 @@ def queue_prompts_batch(data: dict) -> dict:
     if cast_warnings:
         validation_info.setdefault("warnings", []).extend(cast_warnings)
 
-    # User LoRAs (Manage Image Models): ids → files + strength. A cast render
-    # goes through the character pipeline, which owns its own adapters.
+    # User LoRAs (Manage Image Models): ids → files + strength. On a cast render
+    # they load after the cast's own LoRAs, so they must be for the cast's base.
     adapters = data.get("adapters") if isinstance(data.get("adapters"), list) else []
-    if adapters:
+    if adapters and params.get("subject_ids"):
+        _add_cast_extra_loras(adapters, params)
+    elif adapters:
         from backend.services.user_image_models import resolve_user_loras
         gen = get_batch_image_generator().image_generator
-        cast = bool(params.get("subject_ids"))
         check_model = _lora_auto_pin(gen, params.get("model"), data.get("sampling_model"), adapters) \
             or _lora_check_model(gen, params.get("model"))
-        if check_model is None and not cast:
+        if check_model is None:
             # Auto names no model only when nothing is installed; refuse with the
             # same install failure _refuse_uninstalled_model gives a plain Auto batch.
             missing = None
@@ -2318,33 +2357,22 @@ def queue_prompts_batch(data: dict) -> dict:
         paths, scale, lora_err = resolve_user_loras(gen, check_model or "auto", adapters)
         if lora_err:
             raise BatchRequestError(lora_err)
-        if cast:
-            validation_info.setdefault("warnings", []).append(
-                "A cast character is selected, so your LoRAs were not stacked on this render."
-            )
-        else:
-            params["adapter_loras"] = paths
-            params["adapter_scale"] = scale
-            # Each LoRA with the strength it asked for, so a retry or the Media
-            # page's Regenerate asks for the same. The stack renders at the largest
-            # of them (``scale``), which resolving these again gives back.
-            from backend.services.user_image_models import lora_strength
-            entries = getattr(gen, "user_entries", {}) or {}
-            recorded = []
-            for a in adapters:
-                aid = ((a.get("id") if isinstance(a, dict) else a) or "").strip()
-                if aid:
-                    recorded.append({"id": aid, "strength": lora_strength(entries.get(aid), a)})
-            params["adapters"] = recorded
-            # Auto is resolved once, here: batch intake renders every Auto prompt
-            # of this batch with the model the LoRAs were checked against, instead
-            # of routing each prompt on its own (BatchImageGenerator._apply_stills_default_to_auto).
-            if (params.get("model") or "auto").strip().lower() == "auto":
-                params["lora_auto_model"] = check_model
-            validation_info.setdefault("warnings", []).append(
-                "Your LoRAs are on, so your prompt goes to the model as you wrote it: the prompt "
-                "rewrite would drop a LoRA's trigger word."
-            )
+        params["adapter_loras"] = paths
+        params["adapter_scale"] = scale
+        # Each LoRA with the strength it asked for, so a retry or the Media
+        # page's Regenerate asks for the same. The stack renders at the largest
+        # of them (``scale``), which resolving these again gives back.
+        params["adapters"] = _recorded_adapters(gen, adapters)
+        # Auto is resolved once, here: batch intake renders every Auto prompt
+        # of this batch with the model the LoRAs were checked against, instead
+        # of routing each prompt on its own (BatchImageGenerator._apply_stills_default_to_auto).
+        if (params.get("model") or "auto").strip().lower() == "auto":
+            params["lora_auto_model"] = check_model
+    if params.get("adapters"):
+        validation_info.setdefault("warnings", []).append(
+            "Your LoRAs are on, so your prompt goes to the model as you wrote it: the prompt "
+            "rewrite would drop a LoRA's trigger word."
+        )
 
     # User text encoders (Manage Image Models): ids → {slot: loader filename}.
     encoder_ids = data.get("text_encoders") if isinstance(data.get("text_encoders"), list) else []

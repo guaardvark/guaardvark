@@ -62,6 +62,7 @@ import {
   syncSamplingControls,
 } from '../utils/batchImageSettings';
 import { imageLorasFor, usableImageLoras } from "../utils/imageLoras";
+import { useKeyframeLoraFamilies } from "../components/images/ImageLoraPanel";
 import lazyWithReload from '../utils/lazyWithReload';
 import { withTriggerWords } from '../utils/loraTriggerWords';
 import { neighbourBatch } from '../utils/batchGalleryNav';
@@ -443,10 +444,21 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   // the sampling controls follow `controlsFamily`.
   const family = modelFamily(params.model);
   const controlsFamily = modelFamily(controlsModel);
-  const loraFamily = loraFamilyFor(params.model, autoModel);
+  // A cast character renders on its own LoRA's base, which only the server
+  // knows; LoRAs for that base load beside it. CSV sends neither.
+  const castLocked = castSubjectIds.length > 0 && inputMode !== 'csv';
+  const { families: castLoraFamilies } = useKeyframeLoraFamilies({
+    imageModel: params.model, subjectIds: castSubjectIds, enabled: castLocked,
+  });
+  const loraFamily = castLocked ? castLoraFamilies[0]?.id : loraFamilyFor(params.model, autoModel);
   const applicableAdapters = useMemo(
     () => imageLorasFor(userAdapters, loraFamily),
     [userAdapters, loraFamily],
+  );
+  // Beside a character, the LoRAs for other models stay in view, disabled.
+  const castMismatchedAdapters = useMemo(
+    () => (castLocked && loraFamily ? userAdapters.filter((a) => !applicableAdapters.includes(a)) : []),
+    [castLocked, loraFamily, userAdapters, applicableAdapters],
   );
   // Installed text encoders for the selected model's family, grouped by slot.
   // Auto offers none: the backend matches encoders to an explicit model only
@@ -487,17 +499,14 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   // A selected character renders with its base model's steps and guidance (the
   // backend ignores the page's values), so those controls are locked while one is
   // picked. Every mode but CSV sends the cast.
-  const castLocked = castSubjectIds.length > 0 && inputMode !== 'csv';
   const castLockedNote = t('imagesBatch.cast.lockedNote');
-  // Why the LoRA picks do not reach this render: a CSV upload sends only the
-  // generation params, and a cast character renders with its own LoRA (the
-  // backend does not stack user LoRAs on it).
-  const adaptersUnused = inputMode === 'csv' ? 'csv' : castLocked ? 'cast' : null;
+  // A CSV upload sends only the generation params, so LoRA picks do not reach it.
+  const adaptersUnused = inputMode === 'csv';
   // What the sampling controls on Auto are for, in words: the model Auto
   // renders with and why, or that prompts can land on different models (then
   // the controls are the usual pick's, and say so). LoRAs that reach the render
   // pin every prompt to autoModel; a cast character sets its own sampling.
-  const lorasPinAuto = !adaptersUnused && selectedAdapters.some((id) => applicableAdapters.some((a) => a.id === id));
+  const lorasPinAuto = !adaptersUnused && !castLocked && selectedAdapters.some((id) => applicableAdapters.some((a) => a.id === id));
   let autoControlsNote = null;
   if (params.model === 'auto' && autoModelLabel && !castLocked && inputMode !== 'blueprint') {
     if (autoVaries && !lorasPinAuto) {
@@ -1257,10 +1266,8 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
         debugLog('Batch image prompts prepared', { promptCount: promptsToGenerate.length, quantity });
 
         // User LoRAs switched on below the model select that reach this render:
-        // the current model's family only, none under a cast character.
-        const sentAdapterIds = castLocked
-          ? []
-          : selectedAdapters.filter((id) => applicableAdapters.some((a) => a.id === id));
+        // the family of the current model, or of the cast character's LoRA.
+        const sentAdapterIds = selectedAdapters.filter((id) => applicableAdapters.some((a) => a.id === id));
         const uiConfig = {
           inputMode,
           batchItems: typed,
@@ -1898,8 +1905,10 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 adaptersUnused={adaptersUnused}
                 addTriggerWords={actions.addTriggerWords}
                 applicableAdapters={applicableAdapters}
+                castLoraModel={castLoraFamilies[0]?.label}
+                castMismatchedAdapters={castMismatchedAdapters}
                 notInstalledAdapterCount={notInstalledAdapterCount}
-                otherModelAdapterCount={userAdapters.length - applicableAdapters.length}
+                otherModelAdapterCount={castLocked ? 0 : userAdapters.length - applicableAdapters.length}
                 autoControlsNote={autoControlsNote}
                 autoModelLabel={autoModelLabel}
                 batchItems={batchItems}

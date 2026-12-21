@@ -40,16 +40,20 @@ export function useImageLoraRows(enabled = true) {
 
 /**
  * The LoRA families a still renders on (GET /batch-image/keyframe-lora-families).
- * @param {{keyframeModel?: string, subjectIds?: Array<number>, library?: boolean, enabled?: boolean}} ask
+ * `imageModel` asks for an Image Gen render of the cast instead of a keyframe.
+ * @param {{keyframeModel?: string, imageModel?: string, subjectIds?: Array<number>, library?: boolean, enabled?: boolean}} ask
  * @returns {{families: Array<{id: string, label: string}>, reason: string|null}}
  */
-export function useKeyframeLoraFamilies({ keyframeModel = "", subjectIds, library = false, enabled = true }) {
+export function useKeyframeLoraFamilies({ keyframeModel = "", imageModel, subjectIds, library = false, enabled = true }) {
   const [answer, setAnswer] = useState({ families: [], reason: null });
   const ids = (subjectIds || []).join(",");
   useEffect(() => {
     if (!enabled) return undefined;
     let current = true;
-    const query = new URLSearchParams(library ? { library: "1" } : { keyframe_model: keyframeModel, subject_ids: ids });
+    const query = new URLSearchParams(library ? { library: "1" } : {
+      ...(imageModel != null ? { image_model: imageModel } : { keyframe_model: keyframeModel }),
+      subject_ids: ids,
+    });
     fetch(`/api/batch-image/keyframe-lora-families?${query}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -57,7 +61,7 @@ export function useKeyframeLoraFamilies({ keyframeModel = "", subjectIds, librar
       })
       .catch(() => { if (current) setAnswer({ families: [], reason: null }); });
     return () => { current = false; };
-  }, [keyframeModel, ids, library, enabled]);
+  }, [keyframeModel, imageModel, ids, library, enabled]);
   return answer;
 }
 

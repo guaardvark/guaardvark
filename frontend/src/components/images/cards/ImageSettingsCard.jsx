@@ -73,6 +73,8 @@ const CompactSlider = ({ label, help, ...slider }) => (
 
 function ImageSettingsCard({
   adaptersUnused,
+  castLoraModel,
+  castMismatchedAdapters = [],
   addTriggerWords,
   applicableAdapters,
   autoControlsNote,
@@ -427,24 +429,27 @@ function ImageSettingsCard({
         </Box>
       )}
 
-      {applicableAdapters.length > 0 && (
+      {applicableAdapters.length + castMismatchedAdapters.length > 0 && (
         <Box>
           <Typography variant="caption" sx={{ color: "text.secondary", display: 'block', mb: 0.5 }}>
             {t('imagesBatch.advanced.yourLoras')}
           </Typography>
           {/* On Auto the list is for the model Auto renders with, and a
-              LoRA batch renders every prompt with that model. CSV and
-              cast renders send no LoRAs, so nothing is pinned there. */}
-          {params.model === 'auto' && autoModelLabel && !adaptersUnused && (
+              LoRA batch renders every prompt with that model. CSV sends
+              no LoRAs and a cast sets its own model, so nothing is pinned there. */}
+          {params.model === 'auto' && autoModelLabel && !adaptersUnused && !castLocked && (
             <Typography variant="caption" sx={{ color: "text.secondary", display: 'block', mb: 0.5 }}>
               {t('imagesBatch.advanced.lorasOnAuto', { model: autoModelLabel })}
             </Typography>
           )}
           {adaptersUnused && (
             <Typography variant="caption" sx={{ color: "text.secondary", display: 'block', mb: 0.5 }}>
-              {adaptersUnused === 'csv'
-                ? t('imagesBatch.advanced.lorasNotForCsv', { single: t('imagesBatch.input.single'), bulk: t('imagesBatch.input.bulk') })
-                : t('imagesBatch.advanced.lorasNotWithCast')}
+              {t('imagesBatch.advanced.lorasNotForCsv', { single: t('imagesBatch.input.single'), bulk: t('imagesBatch.input.bulk') })}
+            </Typography>
+          )}
+          {castMismatchedAdapters.length > 0 && (
+            <Typography variant="caption" sx={{ color: "text.secondary", display: 'block', mb: 0.5 }}>
+              {t('imagesBatch.advanced.lorasOtherThanCast', { model: castLoraModel })}
             </Typography>
           )}
           {/* Chips wrap in a row; a LoRA with trigger words takes a
@@ -497,6 +502,9 @@ function ImageSettingsCard({
                 </Box>
               );
             })}
+            {castMismatchedAdapters.map((a) => (
+              <Chip key={a.id} label={a.name} size="small" variant="outlined" disabled />
+            ))}
           </Box>
         </Box>
       )}

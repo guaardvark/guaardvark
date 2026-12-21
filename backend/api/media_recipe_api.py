@@ -214,8 +214,10 @@ def image_regenerate_body(meta: Dict[str, Any], rd: Dict[str, Any], same_seed: b
         body["director_mode"] = False
         # "adapters" holds the LoRAs the request sent; "selectedAdapters" also
         # keeps picks for other model families, so it stands in only for
-        # snapshots from before "adapters" was recorded.
-        sent = cfg.get("adapters") if isinstance(cfg.get("adapters"), list) else cfg.get("selectedAdapters")
+        # snapshots from before "adapters" was recorded. A cast image from then
+        # was drawn without them.
+        sent = cfg.get("adapters") if isinstance(cfg.get("adapters"), list) else (
+            None if cfg.get("castSubjectIds") else cfg.get("selectedAdapters"))
         adapters = _adapter_requests(sent)
         if adapters:
             body["adapters"] = adapters

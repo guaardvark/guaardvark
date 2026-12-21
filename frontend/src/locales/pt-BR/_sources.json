@@ -21168,8 +21168,8 @@
     "advanced.lorasNotForCsv": {
       "en": "160b8d5ec8b2"
     },
-    "advanced.lorasNotWithCast": {
-      "en": "5b44b81395c4"
+    "advanced.lorasOtherThanCast": {
+      "en": "8a8a25f7fda6"
     },
     "advanced.unavailable": {
       "en": "d7b42136928b",

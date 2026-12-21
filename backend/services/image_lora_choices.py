@@ -105,6 +105,28 @@ def request_families(keyframe_model: Optional[str] = None, subject_ids: Iterable
     return ([family] if family else []), None
 
 
+def cast_render_families(subject_ids: Iterable, image_model: Optional[str] = None) -> tuple[list, Optional[str]]:
+    """``(families, None)`` for an Image Gen render of these Cast members with
+    this model, or ``([], why there is none)``. Goes by the LoRA each member
+    renders with (cast_lora_selection), which for a member holding LoRAs for
+    several bases need not be the base it trains on. Needs an app context."""
+    from backend.models import Subject, db
+    from backend.services.cast_lora_selection import (
+        CastLoraRefusal, select_cast_loras, selected_lora_paths,
+    )
+    subjects = [s for s in (db.session.get(Subject, int(i)) for i in subject_ids) if s is not None]
+    trained = [s for s in subjects if getattr(s, "lora_path", None)]
+    if not trained:
+        return [], None
+    try:
+        selection = select_cast_loras(trained, image_model)
+    except CastLoraRefusal as e:
+        return [], str(e)
+    paths = [s.lora_path for s in trained] if selection.legacy else selected_lora_paths(selection)
+    family = cast_family(None, paths)
+    return ([family] if family else []), None
+
+
 def for_family(picks: Any, family: Optional[str]) -> list:
     """The picks that are LoRAs for ``family``, in the order they were picked."""
     entries = getattr(_generator(), "user_entries", {}) or {}

@@ -53,6 +53,20 @@ def test_generate_with_character_lora_passes_subject_ids():
     assert render.call_args.args[0] == "walking through Gotham rain"
 
 
+def test_picked_loras_reach_the_character_pipeline():
+    """From the batch's params to render_character_still's extra_loras."""
+    gen = BatchImageGenerator.__new__(BatchImageGenerator)
+    extras = [{"path": "/tmp/style.safetensors", "strength": 0.5}]
+    with patch.object(BatchImageGenerator, "_generate_batch_id", return_value="b1"), \
+            patch.object(BatchImageGenerator, "_create_output_directory", return_value="/tmp/b1"):
+        batch = gen.create_batch_from_prompts(
+            ["on a roof"], subject_ids=[42], loras=["/tmp/singer.safetensors"], cast_extra_loras=extras)
+    fake = StillResult(success=True, image_path="/tmp/out.png", prompt_used="x", model_used="m", metadata={})
+    with patch("backend.services.character_still_pipeline.render_character_still", return_value=fake) as render:
+        gen._generate_with_character_lora(batch.prompts[0])
+    assert render.call_args.kwargs["extra_loras"] == extras
+
+
 def test_apply_character_casting_stores_subject_ids():
     from backend.api.batch_image_generation_api import _apply_character_casting
 

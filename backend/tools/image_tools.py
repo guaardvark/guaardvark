@@ -471,6 +471,7 @@ class ImageGeneratorTool(BaseTool):
                 guidance=kwargs.get("guidance") or kwargs.get("guidance_scale"),
                 via_http=remote, wait=wait_for_result and remote,
                 rewrite_prompt=director, enhance=enhance,
+                adapters=lora_picks or None, seed=seed,
             )
 
         # Inside a chat turn, Stop ends this render: only the one this call

@@ -158,3 +158,56 @@ def test_each_lora_is_recorded_at_the_strength_it_asked_for(queued):
         {"id": "user-lora-plain", "strength": DEFAULT_LORA_STRENGTH},
         {"id": "user-lora-alias", "strength": 0.4},
     ]
+
+
+# --- LoRAs picked beside a cast character ------------------------------------
+
+@pytest.fixture
+def cast_queued(queued, monkeypatch):
+    """queue_prompts_batch with a Z-Image cast member selected and one user LoRA
+    of the given family installed; only the file and catalog lookups are stubbed."""
+    from backend.services import image_lora_choices, media_model_registry, user_image_models
+
+    call, seen = queued
+
+    def cast(data, params):
+        params["subject_ids"] = [1]
+        params["loras"] = ["/loras/singer.safetensors"]
+
+    def run(family, **data):
+        gen = _Gen(routed="krea2-turbo")
+        gen.user_entries = {"user-style": {
+            "role": "lora", "name": "Style", "family": family, "applies_to": [family], "strength": 0.6,
+        }}
+        gen.commercial_block_reason = lambda key: None
+        monkeypatch.setattr(image_lora_choices, "_generator", lambda: gen)
+        return call(gen, subject_ids=[1], adapters=[{"id": "user-style", "strength": 0.5}], **data)
+
+    monkeypatch.setattr(api, "_apply_character_casting", cast)
+    monkeypatch.setattr(media_model_registry, "resolve_inference_for_loras", lambda paths: {"family": "zimage"})
+    monkeypatch.setattr(user_image_models, "user_files_present", lambda gen, sentinel: True)
+    monkeypatch.setattr(
+        user_image_models, "resolve_user_loras",
+        lambda gen, model, adapters, family=None: (["/loras/style.safetensors"], adapters[0]["strength"], None),
+    )
+    return run, seen
+
+
+def test_a_lora_for_the_casts_base_loads_beside_the_cast(cast_queued):
+    run, seen = cast_queued
+    out = run("zimage")
+    params = seen["params"]
+    assert params["cast_extra_loras"] == [{"path": "/loras/style.safetensors", "strength": 0.5}]
+    assert params["loras"] == ["/loras/singer.safetensors"]
+    # Kept for a retry or a Regenerate.
+    assert params["adapters"] == [{"id": "user-style", "strength": 0.5}]
+    # The cast sets the model, so nothing is pinned or stacked on the plain path.
+    assert "adapter_loras" not in params and "lora_auto_model" not in params
+    assert not any("not stacked" in w for w in out["validation"]["warnings"])
+
+
+def test_a_lora_for_another_model_is_refused_beside_the_cast(cast_queued):
+    run, seen = cast_queued
+    with pytest.raises(api.BatchRequestError, match="Style is a .* does not apply to .* cast renders"):
+        run("qwen-image-edit")
+    assert "params" not in seen

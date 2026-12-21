@@ -250,7 +250,7 @@
     "triggerWordsIn": "Déjà dans le prompt",
     "triggerWordsInEach": "Déjà dans chaque prompt",
     "lorasNotForCsv": "Les LoRA ne sont pas utilisés avec un fichier CSV. Passez à {{single}} ou {{bulk}} pour les utiliser.",
-    "lorasNotWithCast": "Un personnage du casting est sélectionné : vos LoRA ne sont donc pas utilisés pour ce rendu.",
+    "lorasOtherThanCast": "Votre personnage est rendu avec {{model}}. Les LoRA grisés sont destinés à d'autres modèles et ne peuvent pas être utilisés avec lui.",
     "unavailable": "Non disponible sur cette machine :",
     "qualityPreset": "Préréglage de qualité",
     "style": "Style",
