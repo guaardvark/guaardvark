@@ -45,8 +45,7 @@ export const createLongTake = async ({ brief, title, durationS, style, speedProf
 //          segments?: [{index, motion}],
 //          settings?: {speed_profile?, keyframe_model?, subject_ids?, nest_zoom?, nest_anchor?: [x, y], shift_step?, size?,
 //                      video_adapters?: [{id, strength?}], video_text_encoder?, image_loras?: [{id, strength?}],
-//                      pin_strength?, pin_strength_low?, pin_soften?, pin_grain?, detail_sigma? (null: back to the default),
-//                      seam_report?: "basic" | "extended"} }
+//                      pin_strength?, pin_strength_low?, pin_soften?, pin_grain?, detail_sigma? (null: back to the default)} }
 export const patchLongTakePlan = async (id, patch) => (await axios.patch(`${BASE}/${id}/plan`, patch)).data;
 
 // Deletes the take and its folder on disk.
@@ -87,6 +86,19 @@ export const stopQueuedRender = async (id, queuedId) => (await axios.post(`${BAS
 
 export const removeQueuedRender = async (id, queuedId) => (await axios.delete(`${BASE}/${id}/queue/${queuedId}`)).data;
 
-// The wand's note for one stretch, read from its two keyframe pictures: { index, note, pictures_read, status }.
-export const suggestLongTakeNote = async (id, index, instruction) =>
-  (await axios.post(`${BASE}/${id}/segments/${index}/wand`, instruction ? { instruction } : {})).data;
+// The wand's note for one stretch, written from the person's text and every keyframe in order:
+// { index, note, pictures_read, status }. Nothing is saved. `options` is { note?, instruction? }:
+// note is the stretch's unsaved draft, which counts as the person's text. A plain string is read
+// as the instruction, as older callers pass it.
+export const suggestLongTakeNote = async (id, index, options) => {
+  const { note, instruction } = typeof options === "string" ? { instruction: options } : options || {};
+  const body = {
+    ...(instruction ? { instruction } : {}),
+    ...(typeof note === "string" && note.trim() ? { note } : {}),
+  };
+  return (await axios.post(`${BASE}/${id}/segments/${index}/wand`, body)).data;
+};
+
+// The wand for the whole take: writes every stretch's note in one pass from the person's text and
+// the keyframes in order, and saves them as one step (one Undo). Answers with the take; may take a minute or more.
+export const writeLongTakeNotes = async (id) => (await axios.post(`${BASE}/${id}/wand`, {})).data;

@@ -13,7 +13,6 @@
     "duration": "Duration",
     "preview": "Camera preview",
     "review": "Review & history",
-    "extended": "Measure detail and motion on the next render",
     "undo": "Undo",
     "redo": "Redo",
     "close": "Close",
@@ -91,10 +90,14 @@
     "pickOpening": "Choose the picture the take opens on",
     "pickClosing": "Choose the picture the take ends on",
     "shape": "Shape",
-    "motionFromNotes": "Made from the notes between the keyframes. Edit a note there, or type here to write it as a whole.",
-    "motionWhole": "Written as a whole: the notes between the keyframes are not used until you go back to them.",
+    "motionFromNotes": "Made from the notes between the keyframes: those notes are what the video model reads, and editing a note updates this box. Type here to write the whole text yourself instead.",
+    "motionWhole": "Written as a whole: this text is what the video model reads, and the notes between the keyframes are not used. Editing a note or using the wand replaces this text with the notes.",
     "useNotes": "Use the notes",
-    "fullPrompt": "The whole text the video model gets"
+    "fullPrompt": "The whole text the video model gets",
+    "briefTakeHelp": "Plan again plans from the brief. The render reads Motion, Camera and Look.",
+    "unsaved": "Unsaved",
+    "unsavedHelp": "A box has changes that are not saved yet. They save when you click outside the box, and before Render, Plan again, Make keyframes or the wand runs.",
+    "saving": "Saving…"
   },
   "facts": "{{seconds}} s · {{keyframes}} keyframes · {{width}}×{{height}}",
   "speed": {
@@ -126,7 +129,7 @@
     "download": "Download",
     "stop": "Stop",
     "replan": "Plan again",
-    "replanConfirm": "Plan again from the brief? The plan and its generated keyframes are replaced. Pictures you put at the start or end are kept.",
+    "replanConfirm": "Plan again from the brief? Every picture you put in a keyframe is kept in its place; drawn keyframes are planned and drawn again. Undo brings the old plan back.",
     "replanConfirmLabel": "Plan again",
     "deleteTake": "Delete take",
     "deleteTakeConfirm": "Delete this take? Its plan, keyframes and rendered video are deleted from disk.",
@@ -176,11 +179,16 @@
     "at": "{{seconds}} s",
     "stretch": "{{seconds}} s",
     "noMotion": "No motion written",
-    "editMotion": "Click to edit what moves in this stretch. Enter saves, Escape cancels.",
+    "editMotion": "What moves in this stretch. Enter saves, Shift+Enter adds a line, Escape cancels.",
     "menu": "Keyframe actions",
-    "hint": "Drag a keyframe to move it. Right-click one for more.",
+    "hint": "Drag a keyframe to move it. Click a square between two keyframes to read or edit its note. Scroll over the keyframes to zoom. Right-click a keyframe for more.",
     "note": "The planner's note for this stretch. The take is rendered from the Motion text.",
-    "editTurn": "Click to add a quick camera turn in this stretch"
+    "editTurn": "Click to add a quick camera turn in this stretch",
+    "openStretch": "Stretch {{n}}, {{seconds}} s: click to read or edit what moves",
+    "stretchTitle": "Stretch {{n}}: keyframe {{from}} to {{to}}, {{seconds}} s",
+    "save": "Save",
+    "cancel": "Cancel",
+    "zoomHint": "Scroll over the keyframes to make them bigger or smaller"
   },
   "keyframeStatus": {
     "done": "Ready",
@@ -228,7 +236,8 @@
   },
   "errors": {
     "list": "Could not load the takes",
-    "load": "Could not load this take"
+    "load": "Could not load this take",
+    "save": "Could not save your text"
   },
   "estimate": {
     "minutes": "{{count}} min",
@@ -370,10 +379,10 @@
     }
   },
   "wand": {
-    "one": "Write this stretch's note from its two keyframe pictures. It opens here to read: Enter keeps it, Escape keeps the old one.",
-    "all": "Write every note from the pictures",
-    "allHelp": "Reads each pair of keyframe pictures and writes the note between them: only what the pictures hold, camera first. Each note is saved as it comes; Undo takes them back.",
-    "writingAll": "Writing note {{n}} of {{total}} from the pictures…"
+    "one": "Write this stretch's note from what you typed and every keyframe in order. Nothing is saved until you keep it.",
+    "all": "Write every stretch's note",
+    "allHelp": "Reads what you typed (the brief, Motion and each note) and every keyframe in order, then writes each stretch's note. Undo takes them back.",
+    "writingAll": "Reading your text and the keyframes…"
   },
   "sections": {
     "keyframes": "Keyframe pictures",

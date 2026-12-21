@@ -75,6 +75,7 @@ import {
   stopLongTake,
   stopQueuedRender,
   suggestLongTakeNote,
+  writeLongTakeNotes,
 } from "../api/longTakeService";
 import { formatUiError } from "../utils/uiError";
 import { useUiTranslation } from "../i18n";
@@ -450,14 +451,16 @@ const LongTakePage = () => {
 
   useEffect(() => setPlayUrl(null), [take?.id, take?.final_path]);
 
+  // Each text box follows its own saved value, so a save that comes back for one box
+  // never wipes what is being typed in another.
+  useEffect(() => setBriefDraft(take?.brief || ""), [take?.id, take?.brief]);
+  useEffect(() => setMotionDraft(plan?.motion || ""), [take?.id, plan?.motion]);
+  useEffect(() => setCameraDraft(plan?.camera || ""), [take?.id, plan?.camera]);
+  useEffect(() => setLookDraft(plan?.look || ""), [take?.id, plan?.look]);
   useEffect(() => {
-    setBriefDraft(take?.brief || "");
-    setMotionDraft(plan?.motion || "");
-    setCameraDraft(plan?.camera || "");
-    setLookDraft(plan?.look || "");
     setZoomDraft(take?.settings?.nest_zoom != null ? String(take.settings.nest_zoom) : "");
     setStepDraft(String(take?.settings?.shift_step ?? shift.default_steps?.[plan?.move] ?? ""));
-  }, [take?.id, take?.brief, plan?.motion, plan?.camera, plan?.look, plan?.move, take?.settings?.nest_zoom, take?.settings?.shift_step, shift.default_steps]);
+  }, [take?.id, plan?.move, take?.settings?.nest_zoom, take?.settings?.shift_step, shift.default_steps]);
 
   const openTake = (id) => {
     setError(null);
@@ -468,11 +471,81 @@ const LongTakePage = () => {
   // the edit was on its way.
   const showTake = (data) => setTake((current) => (current && data?.id && current.id !== data.id ? current : data));
 
-  // Runs a call that answers with the take, and shows what came back.
-  const apply = async (call) => {
+  // Brief, Motion, Camera and Look save on their own, without locking the page, so a
+  // button pressed right after typing is never swallowed. Every text save waits for
+  // the one before it, whatever the box: the backend changes the take by load, edit,
+  // write, so two saves at once could lose one, and an answer arriving late would
+  // put another box's old text back. `pendingSaves` holds each box's latest save
+  // until it settles, so the same text is not sent twice and a flush can wait on it.
+  const pendingSaves = useRef(new Map());
+  const lastSave = useRef(Promise.resolve(""));
+  const [savesInFlight, setSavesInFlight] = useState(0);
+  const savedText = (key) => ((key === "brief" ? take?.brief : plan?.[key]) || "");
+  const drafts = { brief: briefDraft, motion: motionDraft, camera: cameraDraft, look: lookDraft };
+  const unsavedFields = take
+    ? Object.keys(drafts).filter((key) => (key === "brief" || plan) && drafts[key].trim() !== savedText(key).trim())
+    : [];
+
+  const saveText = (key, draft = drafts[key]) => {
+    if (!take || running || draft.trim() === savedText(key).trim()) return null;
+    const text = key === "brief" ? draft.trim() : draft;
+    if (key === "brief" && !text) {
+      setBriefDraft(take.brief || "");
+      return null;
+    }
+    if (key !== "brief" && !plan) return null;
+    // The same text already on its way is not sent twice.
+    const waiting = pendingSaves.current.get(key);
+    if (waiting && waiting.text === text) return waiting;
+    const id = take.id;
+    // Settles to "" when saved, or to the error message (also shown on the card).
+    const before = lastSave.current;
+    const promise = before
+      .then(() => patchLongTakePlan(id, { [key]: text }))
+      .then(
+        (data) => {
+          showTake(data);
+          return "";
+        },
+        (e) => {
+          const message = apiError(e) || t("longTake.errors.save");
+          setError(message);
+          return message;
+        },
+      );
+    promise.text = text;
+    lastSave.current = promise;
+    pendingSaves.current.set(key, promise);
+    setSavesInFlight((n) => n + 1);
+    promise.finally(() => {
+      if (pendingSaves.current.get(key) === promise) pendingSaves.current.delete(key);
+      setSavesInFlight((n) => n - 1);
+    });
+    return promise;
+  };
+
+  // Saves every edit still in a box and waits for every save on its way: the
+  // whole-take actions read the saved take, so they run only once it holds
+  // what the person typed. Answers "" when all is saved, else the first error.
+  const flushSaves = async () => {
+    // Only the take's own boxes: a stretch note being edited in the strip keeps its focus and stays a draft.
+    const focused = document.activeElement;
+    if (focused?.dataset?.takeField) focused.blur();
+    unsavedFields.filter((key) => !pendingSaves.current.has(key)).forEach((key) => saveText(key));
+    const results = await Promise.all([...pendingSaves.current.values()]);
+    return results.find(Boolean) || "";
+  };
+
+  // Runs a call that answers with the take, and shows what came back. It waits
+  // for text saves already on their way, so the call lands after them. With
+  // `flush`, unsaved text is saved first and the call is skipped if that fails.
+  const apply = async (call, { flush = false } = {}) => {
     setSaving(true);
     setError(null);
     try {
+      if (flush) {
+        if (await flushSaves()) return null;
+      } else await Promise.all([...pendingSaves.current.values()]);
       const data = await call();
       showTake(data);
       return data;
@@ -517,21 +590,6 @@ const LongTakePage = () => {
       openTake(data.id);
       refreshList();
     }
-  };
-
-  const saveField = (key, draft) => {
-    if (!plan || locked || draft.trim() === (plan[key] || "")) return;
-    apply(() => patchLongTakePlan(take.id, { [key]: draft }));
-  };
-
-  const saveBrief = () => {
-    const text = briefDraft.trim();
-    if (!take || locked) return;
-    if (!text || text === take.brief) {
-      setBriefDraft(take.brief || "");
-      return;
-    }
-    apply(() => patchLongTakePlan(take.id, { brief: text }));
   };
 
   // A whole number of minutes, as "68 min" or "5 h 46 min".
@@ -778,47 +836,68 @@ const LongTakePage = () => {
   };
 
   // A note typed between two keyframes; in a single pass it also rebuilds the take's text from the notes.
-  const saveMotion = (index, text) => apply(() => patchLongTakePlan(take.id, { segments: [{ index, motion: text }] }));
+  const saveMotion = (index, text) => {
+    setWandNote((current) => (current?.index === index ? null : current));
+    return apply(() => patchLongTakePlan(take.id, { segments: [{ index, motion: text }] }));
+  };
 
-  // The wand between keyframes: the note for one stretch read from its two pictures, opened in place to keep or not.
+  // The wand on one stretch: a note written from the person's text (the stretch's
+  // unsaved draft included) and every keyframe in order, opened in place to keep or
+  // not. Nothing is saved until the person keeps it.
   const [wandAt, setWandAt] = useState(null);
   const [suggestions, setSuggestions] = useState({});
   const [wandStatus, setWandStatus] = useState(null);
+  // What the last one-stretch wand said ({index, error} or {index, status}). The
+  // wand runs from the stretch's dialog, which covers the page's own messages, so
+  // the dialog shows this beside the wand.
+  const [wandNote, setWandNote] = useState(null);
   useEffect(() => {
     setSuggestions({});
     setWandStatus(null);
+    setWandNote(null);
   }, [take?.id]);
-  const runWand = async (index) => {
+  const runWand = async (index, draft) => {
     setWandAt(index);
+    setWandNote(null);
     setError(null);
     try {
-      const out = await suggestLongTakeNote(take.id, index);
+      const saveError = await flushSaves();
+      if (saveError) {
+        setWandNote({ index, error: saveError });
+        return;
+      }
+      const out = await suggestLongTakeNote(take.id, index, { note: draft });
       setSuggestions((current) => ({ ...current, [index]: { text: out.note, at: Date.now() } }));
       setWandStatus(out.status || null);
+      setWandNote(out.status ? { index, status: out.status } : null);
     } catch (e) {
-      setError(apiError(e));
+      const message = apiError(e) || t("longTake.errors.save");
+      setError(message);
+      setWandNote({ index, error: message });
     } finally {
       setWandAt(null);
     }
   };
-  // Every stretch in turn, each note saved as it comes (Undo takes them back one by one).
-  const [wandAll, setWandAll] = useState(null);
+  // The wand for the whole take: the backend writes every note in one pass and saves
+  // them as one step, so one Undo takes them all back. The page stays locked meanwhile.
+  // Its answer says when some pictures were not looked at; that is shown over the strip.
+  const [wandAll, setWandAll] = useState(false);
   const runWandAll = async () => {
-    setError(null);
-    for (let i = 0; i < segments.length; i += 1) {
-      setWandAll({ done: i, total: segments.length });
-      try {
-        const out = await suggestLongTakeNote(take.id, segments[i].index);
-        await patchLongTakePlan(take.id, { segments: [{ index: segments[i].index, motion: out.note }] }).then(showTake);
-        setWandStatus(out.status || null);
-      } catch (e) {
-        setError(apiError(e));
-        break;
+    setWandAll(true);
+    setWandStatus(null);
+    try {
+      const data = await apply(() => writeLongTakeNotes(take.id), { flush: true });
+      if (data) {
+        setWandStatus(data.wand?.status || null);
+        // Suggestions from before were written against the old notes.
+        setSuggestions({});
+        setWandNote(null);
       }
+    } finally {
+      setWandAll(false);
     }
-    setWandAll(null);
   };
-  const wandBusy = wandAt != null || wandAll != null;
+  const wandBusy = wandAt != null || wandAll;
 
   const editTurn = (index) => {
     const seg = segments.find((row) => row.index === index);
@@ -1130,12 +1209,14 @@ const LongTakePage = () => {
                   size="small"
                   fullWidth
                   multiline
-                  maxRows={2}
+                  maxRows={4}
                   label={t("longTake.form.brief")}
+                  helperText={t("longTake.form.briefTakeHelp")}
                   value={briefDraft}
                   disabled={locked}
                   onChange={(e) => setBriefDraft(e.target.value)}
-                  onBlur={saveBrief}
+                  onBlur={() => saveText("brief", briefDraft)}
+                  slotProps={{ htmlInput: { "data-take-field": "brief" } }}
                 />
                 {plan && (
                   <FormControl variant="filled" size="small" fullWidth disabled={locked}>
@@ -1160,7 +1241,8 @@ const LongTakePage = () => {
                       value={motionDraft}
                       disabled={locked}
                       onChange={(e) => setMotionDraft(e.target.value)}
-                      onBlur={() => saveField("motion", motionDraft)}
+                      onBlur={() => saveText("motion", motionDraft)}
+                      slotProps={{ htmlInput: { "data-take-field": "motion" } }}
                     />
                     <Box sx={{ display: "flex", alignItems: "center", gap: 1, mt: 0.25 }}>
                       <Typography variant="caption" sx={{ flex: 1, opacity: 0.7 }}>
@@ -1182,34 +1264,6 @@ const LongTakePage = () => {
                     )}
                   </Box>
                 )}
-                {plan && (
-                  <Box sx={{ display: "flex", gap: 1.25 }}>
-                    <TextField
-                      variant="filled"
-                      size="small"
-                      multiline
-                      maxRows={3}
-                      label={t("longTake.form.camera")}
-                      value={cameraDraft}
-                      disabled={locked}
-                      onChange={(e) => setCameraDraft(e.target.value)}
-                      onBlur={() => saveField("camera", cameraDraft)}
-                      sx={{ flex: 1 }}
-                    />
-                    <TextField
-                      variant="filled"
-                      size="small"
-                      multiline
-                      maxRows={3}
-                      label={t("longTake.form.look")}
-                      value={lookDraft}
-                      disabled={locked}
-                      onChange={(e) => setLookDraft(e.target.value)}
-                      onBlur={() => saveField("look", lookDraft)}
-                      sx={{ flex: 1 }}
-                    />
-                  </Box>
-                )}
               </Stack>
 
               {/* When the card is too narrow for two columns, the actions come first. */}
@@ -1220,6 +1274,13 @@ const LongTakePage = () => {
                     color={take.status === "failed" ? "error" : take.status === "done" ? "success" : "default"}
                     label={t(`longTake.status.${take.status}`, { defaultValue: take.status })}
                   />
+                  {savesInFlight > 0 ? (
+                    <Chip size="small" variant="outlined" label={t("longTake.form.saving")} />
+                  ) : unsavedFields.length > 0 && (
+                    <Tooltip title={t("longTake.form.unsavedHelp")}>
+                      <Chip size="small" variant="outlined" color="warning" label={t("longTake.form.unsaved")} />
+                    </Tooltip>
+                  )}
                   <Typography variant="caption" sx={{ opacity: 0.7 }}>
                     {t("longTake.facts", {
                       seconds: trimSeconds(take.layout?.total_s ?? take.duration_s),
@@ -1255,12 +1316,12 @@ const LongTakePage = () => {
                     <Button color="inherit" disabled={locked} onClick={(e) => setReplanAnchor(e.currentTarget)}>
                       {t("longTake.actions.replan")}
                     </Button>
-                    <Button variant="outlined" disabled={locked || needPicture === 0} onClick={() => apply(() => makeLongTakeKeyframes(take.id))}>
+                    <Button variant="outlined" disabled={locked || needPicture === 0} onClick={() => apply(() => makeLongTakeKeyframes(take.id), { flush: true })}>
                       {t("longTake.actions.makeKeyframes")}
                     </Button>
                     <Tooltip title={t("longTake.actions.queueHelp")}>
                       <span>
-                        <Button variant="contained" disabled={locked || needPicture > 0} onClick={() => apply(() => queueLongTakeRender(take.id))}>
+                        <Button variant="contained" disabled={locked || needPicture > 0} onClick={() => apply(() => queueLongTakeRender(take.id), { flush: true })}>
                           {t("longTake.actions.queueRender")}
                         </Button>
                       </span>
@@ -1268,12 +1329,16 @@ const LongTakePage = () => {
                     <ScheduleRequestButton
                       disabled={locked || needPicture > 0}
                       tooltip={t("longTake.actions.scheduleRender")}
-                      job={() => ({
-                        type: "long_take",
-                        name: t("longTake.actions.scheduledName", { name: take.title || take.brief?.slice(0, 60) || take.id }),
-                        path: { take_id: take.id },
-                        request: {},
-                      })}
+                      job={async () => {
+                        // The scheduled render reads the saved take, so typed text is saved first.
+                        if (await flushSaves()) return null;
+                        return {
+                          type: "long_take",
+                          name: t("longTake.actions.scheduledName", { name: take.title || take.brief?.slice(0, 60) || take.id }),
+                          path: { take_id: take.id },
+                          request: {},
+                        };
+                      }}
                     />
                   </Box>
                 ) : (
@@ -1292,6 +1357,38 @@ const LongTakePage = () => {
                   : [t("longTake.actions.keyframesReady"), t("longTake.estimate.renderReplaces"), estimateText(take.estimate)].filter(Boolean).join(" ")}
               </Typography>
             )}
+                {plan && (
+                  <TextField
+                    variant="filled"
+                    size="small"
+                    fullWidth
+                    multiline
+                    minRows={2}
+                    maxRows={6}
+                    label={t("longTake.form.camera")}
+                    value={cameraDraft}
+                    disabled={locked}
+                    onChange={(e) => setCameraDraft(e.target.value)}
+                    onBlur={() => saveText("camera", cameraDraft)}
+                    slotProps={{ htmlInput: { "data-take-field": "camera" } }}
+                  />
+                )}
+                {plan && (
+                  <TextField
+                    variant="filled"
+                    size="small"
+                    fullWidth
+                    multiline
+                    minRows={2}
+                    maxRows={6}
+                    label={t("longTake.form.look")}
+                    value={lookDraft}
+                    disabled={locked}
+                    onChange={(e) => setLookDraft(e.target.value)}
+                    onBlur={() => saveText("look", lookDraft)}
+                    slotProps={{ htmlInput: { "data-take-field": "look" } }}
+                  />
+                )}
                 {plan && (
                   <FoldSection title={t("longTake.sections.keyframes")} open={needPicture > 0}>
                 {nests && (
@@ -1457,10 +1554,6 @@ const LongTakePage = () => {
           {take?.render ? t("longTake.player.cleared") : t("longTake.player.empty")}
         </Typography>
       )}
-      {plan && <FormControlLabel sx={{ ml: 0, alignSelf: "flex-start" }} control={<Checkbox size="small" disabled={locked}
-        checked={take.settings.seam_report === "extended"} onChange={(_, checked) =>
-          apply(() => patchLongTakePlan(take.id, { settings: { seam_report: checked ? "extended" : "basic" } }))} />}
-        label={<Typography variant="caption">{t("longTake.tools.extended")}</Typography>} />}
       <RenderQueue
         rows={take?.queue}
         playingUrl={playUrl || finalUrl}
@@ -1477,18 +1570,14 @@ const LongTakePage = () => {
     <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 1.5, pt: 0.75 }}>
         <Typography variant="caption" sx={{ flex: 1, opacity: 0.6 }}>
-          {wandAll
-            ? t("longTake.wand.writingAll", { n: wandAll.done + 1, total: wandAll.total })
-            : wandStatus || t("longTake.strip.hint")}
+          {wandAll ? t("longTake.wand.writingAll") : wandStatus || t("longTake.strip.hint")}
         </Typography>
         {segments.length > 0 && (
           <Tooltip title={t("longTake.wand.allHelp")}>
             <span>
-              <Button size="small" disabled={locked || wandBusy} onClick={runWandAll}
-                startIcon={wandAll ? <CircularProgress size={14} /> : <AutoFixHighIcon fontSize="small" />}
-                sx={{ textTransform: "none", whiteSpace: "nowrap" }}>
-                {t("longTake.wand.all")}
-              </Button>
+              <IconButton size="small" aria-label={t("longTake.wand.all")} disabled={locked || wandBusy} onClick={runWandAll}>
+                {wandAll ? <CircularProgress size={18} /> : <AutoFixHighIcon fontSize="small" />}
+              </IconButton>
             </span>
           </Tooltip>
         )}
@@ -1504,15 +1593,24 @@ const LongTakePage = () => {
           onSaveMotion={saveMotion}
           onEditTurn={notesArePrompts ? undefined : editTurn}
           suggestions={suggestions}
-          stretchTools={(index) => (
-            <Tooltip title={t("longTake.wand.one")}>
-              <span>
-                <IconButton size="small" aria-label={t("longTake.wand.one")} disabled={locked || wandBusy}
-                  onClick={() => runWand(index)} sx={{ p: 0.25 }}>
-                  {wandAt === index ? <CircularProgress size={14} /> : <AutoFixHighIcon sx={{ fontSize: 16 }} />}
-                </IconButton>
-              </span>
-            </Tooltip>
+          aspect={(take.settings?.width || 16) / (take.settings?.height || 9)}
+          stretchTools={(index, draft) => (
+            <>
+              <Tooltip title={t("longTake.wand.one")}>
+                <span>
+                  <IconButton size="small" aria-label={t("longTake.wand.one")} disabled={locked || wandBusy}
+                    onClick={() => runWand(index, draft)} sx={{ p: 0.25 }}>
+                    {wandAt === index ? <CircularProgress size={14} /> : <AutoFixHighIcon sx={{ fontSize: 16 }} />}
+                  </IconButton>
+                </span>
+              </Tooltip>
+              {wandAt !== index && wandNote?.index === index && (
+                <Typography variant="caption" role={wandNote.error ? "alert" : undefined}
+                  color={wandNote.error ? "error" : "text.secondary"} sx={{ flex: 1, minWidth: 0 }}>
+                  {wandNote.error || wandNote.status}
+                </Typography>
+              )}
+            </>
           )}
           cardRef={(index, el) => { cardEls.current[index] = el; }}
         />
@@ -1593,6 +1691,9 @@ const LongTakePage = () => {
         message={t("longTake.actions.replanConfirm")}
         confirmLabel={t("longTake.actions.replanConfirmLabel")}
         onConfirm={async () => {
+          // Plan again reads the saved brief, so typed text is saved first.
+          const failed = await flushSaves();
+          if (failed) throw new Error(failed);
           try {
             showTake(await replanLongTake(take.id));
           } catch (e) {
