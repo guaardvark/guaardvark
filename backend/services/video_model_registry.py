@@ -1316,6 +1316,10 @@ VIDEO_MODEL_REGISTRY = {
                  "frames": 481, "pinned": 13, "speed_profile": "lightx2v-4", "seconds": 1226},
                 {"date": "2026-12-09", "card_vram_gb": 16, "width": 480, "height": 832,
                  "frames": 481, "pinned": 13, "speed_profile": "lightx2v-4", "seconds": 1188},
+                # One clip of a clip-by-clip take, first and last frame pinned:
+                # eleven clips ran 246 to 282 s each, model load included.
+                {"date": "2026-12-20", "card_vram_gb": 16, "width": 832, "height": 480,
+                 "frames": 81, "pinned": 2, "speed_profile": "lightx2v-4", "seconds": 263},
             ],
             # The sizes a long take is offered at, by aspect ratio. "draft" and
             # "quick" are for a fast look at a plan: one 10 s crane take, the

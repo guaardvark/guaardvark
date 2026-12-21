@@ -936,3 +936,9 @@ def test_finish_measures_joins_with_the_still_floor(takes, tmp_path, monkeypatch
     monkeypatch.setattr(long_shot, "continuity_report", report)
     long_shot.finish_clips(take["id"])
     assert asked.get("still_floor") is True
+
+
+def test_one_clip_has_a_measured_estimate():
+    from backend.services.video_model_registry import model_capabilities
+    points = model_capabilities(long_shot.SEGMENT_MODEL)["long_take"]["measured_more"]
+    assert any(m["frames"] == 81 and (m["width"], m["height"]) == (832, 480) for m in points)
