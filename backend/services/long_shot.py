@@ -3885,6 +3885,44 @@ def finish_clips(project_id: str) -> Dict[str, Any]:
         return save(p)
 
 
+def _register_clip(path: str, name: str, folder: str) -> Optional[Dict[str, Any]]:
+    """Put a stored clip in the library where it is (as a render is registered),
+    answering its document id and name; None when the library refuses it."""
+    from backend.services.output_registration import register_file
+    doc = register_file(physical_path=path, folder_name="Videos", subfolder_name=folder, filename=name,
+                        file_metadata={"source": "long_take"})
+    return {"id": doc.id, "filename": doc.filename} if doc is not None else None
+
+
+def editor_project(project_id: str, *, store=None, register=None) -> Dict[str, Any]:
+    """Hand a clip-by-clip take to the Video Editor: a new editor project named
+    after the take, its bin holding the clips that are ready, in order up to
+    the first that is not. The clips are registered in the library where they
+    are; the take itself is not changed. Answers {"project_id", "name", "clips"}."""
+    p = load(project_id)
+    if not is_clips(p) or not p.get("plan"):
+        raise LongShotError("this take is not made clip by clip")
+    paths = _ready_run(p)
+    if not paths:
+        raise LongShotError("Make the first clip before opening the take in the Video Editor.")
+    if store is None:
+        from backend.config import STORAGE_DIR
+        from backend.services.video_editor_projects import ProjectStore
+        store = ProjectStore(os.path.join(STORAGE_DIR, "video-editor-projects"))
+    register = register or _register_clip
+    name = (p.get("title") or "Long take").strip()
+    clips = []
+    for n, path in enumerate(paths, start=1):
+        doc = register(path, f"{name} clip {n:02d}.mp4", f"Long take {project_id}")
+        if not doc:
+            raise LongShotError(f"Clip {n} could not be added to the library, so the project was not made.")
+        # The shape the Video Editor keeps for a clip in its bin.
+        clips.append({"clipId": f"doc{doc['id']}", "documentId": doc["id"], "filename": doc["filename"],
+                      "kind": "video", "keptRanges": None, "durationSeconds": None})
+    project = store.create(name, editable={"timeline": {"bin": clips, "textElements": []}})
+    return {"project_id": project["id"], "name": name, "clips": len(clips)}
+
+
 def start_finish(project_id: str) -> Dict[str, Any]:
     """Queue the stitch (finish_clips) on the main worker and mark it running."""
     from backend.celery_app import celery

@@ -13,7 +13,7 @@
 //
 // ?take=<id> opens a take.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Alert,
   Box,
@@ -70,6 +70,8 @@ import {
   deleteLongTakeClipVersion,
   finishLongTake,
   makeLongTakeClips,
+  openLongTakeInEditor,
+  videoEditorAvailable,
   pickLongTakeClip,
   previewLongTakePlan,
   deleteLongTake,
@@ -398,6 +400,14 @@ const LongTakePage = () => {
   // A take-wide change waiting for the person's yes: { patch, preview }.
   const [wideConfirm, setWideConfirm] = useState(null);
   const finishing = take?.finish?.status === "running";
+  const navigate = useNavigate();
+  // The hand-over button shows only where the Video Editor answers.
+  const [editorThere, setEditorThere] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    videoEditorAvailable().then((ok) => { if (alive) setEditorThere(ok); });
+    return () => { alive = false; };
+  }, []);
   // Queued renders keep the page polling without locking the take.
   const queueActive = (take?.queue || []).some((row) => row.status === "queued" || row.status === "rendering");
   // A finished render picked from the queue to watch; cleared when the take changes or renders anew.
@@ -1182,8 +1192,28 @@ const LongTakePage = () => {
       refreshList();
     }
   };
-  // More buttons beside Finish (the hand-over to the Video Editor).
-  const clipsExtraActions = null;
+  // The hand-over to the Video Editor: a project there with the ready clips in its bin.
+  const openInEditor = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await openLongTakeInEditor(take.id);
+      navigate("/video-editor");
+    } catch (e) {
+      setError(apiError(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+  const clipsExtraActions = editorThere && (
+    <Tooltip title={t("longTake.clips.openInEditorHelp")}>
+      <span>
+        <Button color="inherit" disabled={saving || !(take?.clips?.ready > 0)} onClick={openInEditor} sx={{ textTransform: "none" }}>
+          {t("longTake.clips.openInEditor")}
+        </Button>
+      </span>
+    </Tooltip>
+  );
 
   // The take card of a take made clip by clip: where it stands, Make clips and
   // Finish, and everything else folded away.
@@ -1609,6 +1639,25 @@ const LongTakePage = () => {
                 {plan ? (
                   <Box sx={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: 1,
                     "& .MuiButton-root": { whiteSpace: "nowrap", px: 1.25, flexShrink: 0 } }}>
+                    {segments.some((seg) => seg.frames != null) && (
+                      <Tooltip title={t("longTake.clips.backToFiveHelp", {
+                        seconds: trimSeconds((keyframes[1]?.t ?? segmentS) - (keyframes[0]?.t ?? 0)) })}>
+                        <span>
+                          <Button color="inherit" disabled={locked} sx={{ textTransform: "none" }}
+                            onClick={() => apply(() => patchLongTakePlan(take.id, { reset_lengths: true }))}>
+                            {t("longTake.clips.backToFive")}
+                          </Button>
+                        </span>
+                      </Tooltip>
+                    )}
+                    <Tooltip title={t("longTake.clips.copyAsClipsHelp")}>
+                      <span>
+                        <Button color="inherit" disabled={locked || needPicture > 0} sx={{ textTransform: "none" }}
+                          onClick={() => fork({ mode: "clips" })}>
+                          {t("longTake.clips.copyAsClips")}
+                        </Button>
+                      </span>
+                    </Tooltip>
                     <Button color="inherit" disabled={locked} onClick={(e) => setReplanAnchor(e.currentTarget)}>
                       {t("longTake.actions.replan")}
                     </Button>

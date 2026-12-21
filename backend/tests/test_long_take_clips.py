@@ -744,3 +744,49 @@ def test_the_wand_writes_the_notes_between_pictures_and_leaves_the_ending(take3,
 def test_the_wand_does_not_write_an_ending(take3):
     with pytest.raises(long_shot.LongShotError, match="ending"):
         long_shot.suggest_note(take3["id"], 2)
+
+
+# ── hand-over to the Video Editor ────────────────────────────────────────
+
+class FakeStore:
+    def __init__(self):
+        self.made = []
+
+    def create(self, name, editable=None):
+        self.made.append((name, editable))
+        return {"id": "proj1", "name": name}
+
+
+def fake_register(seen):
+    def register(path, name, folder):
+        seen.append((path, name, folder))
+        return {"id": 100 + len(seen), "filename": name}
+    return register
+
+
+def test_open_in_video_editor_puts_the_ready_clips_in_a_project(takes, tmp_path):
+    take = pictures_take(tmp_path, 3, title="Hill")
+    made(take, 0)
+    made(take, 1)
+    before = long_shot.load(take["id"])
+    store, seen = FakeStore(), []
+    out = long_shot.editor_project(take["id"], store=store, register=fake_register(seen))
+    assert out == {"project_id": "proj1", "name": "Hill", "clips": 2}
+    name, editable = store.made[0]
+    assert name == "Hill"
+    assert [(c["documentId"], c["clipId"], c["filename"], c["kind"]) for c in editable["timeline"]["bin"]] == [
+        (101, "doc101", "Hill clip 01.mp4", "video"), (102, "doc102", "Hill clip 02.mp4", "video")]
+    assert [s[0] for s in seen] == [seg["path"] for seg in before["plan"]["segments"][:2]]
+    assert long_shot.load(take["id"]) == before  # the take is not changed
+
+
+def test_open_in_video_editor_needs_a_clip(take3):
+    with pytest.raises(long_shot.LongShotError, match="first clip"):
+        long_shot.editor_project(take3["id"], store=FakeStore(), register=fake_register([]))
+
+
+def test_a_clip_the_library_refuses_is_reported(takes, tmp_path):
+    take = pictures_take(tmp_path, 1)
+    made(take, 0)
+    with pytest.raises(long_shot.LongShotError, match="library"):
+        long_shot.editor_project(take["id"], store=FakeStore(), register=lambda *a: None)

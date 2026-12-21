@@ -91,6 +91,18 @@ export const pickLongTakeClip = async (id, index, version) =>
 export const deleteLongTakeClipVersion = async (id, index, version) =>
   (await axios.delete(`${BASE}/${id}/clips/${index}/versions/${version}`)).data;
 
+// A Video Editor project holding the take's ready clips: { project_id, name, clips }. It opens as the editor's current project.
+export const openLongTakeInEditor = async (id) => (await axios.post(`${BASE}/${id}/editor`, {})).data;
+
+// Whether the Video Editor answers on this install.
+export const videoEditorAvailable = async () => {
+  try {
+    return (await axios.get(`${API_BASE}/video-editor/health`)).status === 200;
+  } catch {
+    return false;
+  }
+};
+
 // What a change would send back, without saving it: { clips_to_remake: [index], pictures_to_remake: [index] }.
 export const previewLongTakePlan = async (id, patch) =>
   (await axios.patch(`${BASE}/${id}/plan`, { ...patch, dry_run: true })).data;

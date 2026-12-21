@@ -504,6 +504,17 @@ def finish(pid):
         return _error(e, 404 if str(e) == "unknown long shot" else 409)
 
 
+@bp.post("/<pid>/editor")
+def open_in_editor(pid):
+    """A Video Editor project holding the take's ready clips; it becomes the editor's current project."""
+    try:
+        return jsonify(long_shot.editor_project(pid)), 201
+    except ImportError:
+        return jsonify({"error": "The Video Editor is not installed."}), 503
+    except long_shot.LongShotError as e:
+        return _error(e, 404 if str(e) == "unknown long shot" else 409)
+
+
 @bp.post("/<pid>/clips/<int:index>/pick")
 def pick_clip(pid, index):
     body = request.get_json(silent=True) or {}
