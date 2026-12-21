@@ -3173,7 +3173,7 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
                             physical_path=str(vid_file),
                             folder_name="Videos",
                             subfolder_name=batch_folder_name,
-                            file_metadata={"source": "comfyui", "prompt": request.prompt[:200]},
+                            file_metadata={"source": "comfyui", "prompt": request.prompt},
                         )
                 except Exception as reg_err:
                     logger.warning(f"Video registration into Documents failed (non-critical): {reg_err}")

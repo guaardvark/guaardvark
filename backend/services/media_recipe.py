@@ -120,6 +120,8 @@ def recipe_for_document(document_id: int) -> Optional[Dict[str, Any]]:
     if _media_of(doc.filename) == "audio" and (meta.get("backend") or source == "music_generation"):
         return _audio_recipe(doc, meta)
     recipe = _base(doc, "file", _media_of(doc.filename))
+    # No settings to run again, but the file may still say what it was asked for.
+    recipe["prompt"] = str(meta.get("original_prompt") or meta.get("prompt") or "")
     recipe["regenerate"]["reason"] = "no_settings"
     return recipe
 

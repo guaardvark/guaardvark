@@ -214,3 +214,19 @@ def test_a_song_filed_in_audio_from_an_output_folder_is_listed(root):
 
     assert doc.path == "data/outputs/audio/song.wav"
     assert [row["document_id"] for row in list_audio()] == [doc.id]
+
+
+def test_a_render_outside_a_batch_keeps_its_whole_prompt_in_its_recipe(root):
+    from backend.services.media_recipe import media_row, recipe_for_document
+    clip = root / "data" / "outputs" / "videos" / "text-overlay" / "clip.mp4"
+    clip.write_bytes(b"\x00")
+    prompt = "The camera pushes in steadily past the desks. " * 8
+
+    doc = reg.register_file(str(clip), "Videos", file_metadata={"source": "comfyui", "prompt": prompt})
+
+    recipe = recipe_for_document(doc.id)
+    assert recipe["kind"] == "file"
+    assert recipe["prompt"] == prompt
+    assert recipe["regenerate"] == {"available": False, "same_seed": False, "reason": "no_settings"}
+    # The listing row stays short; the recipe is where all of it is read.
+    assert len(media_row(doc)["prompt"]) == 201
