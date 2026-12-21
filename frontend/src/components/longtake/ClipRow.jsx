@@ -217,7 +217,7 @@ const ClipRow = ({
                     ? t("longTake.clips.restyleHelp", { number: position + 1 })
                     : t("longTake.clips.proposalHelp", { from: position + 1, to: position + 2 })}
                 </Typography>
-                <Box sx={{ display: "flex", gap: 0.5, ...plainButtons }}>
+                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, mt: 0.5, ...plainButtons, "& .MuiButton-root": { ...plainButtons["& .MuiButton-root"], whiteSpace: "nowrap", letterSpacing: 0 } }}>
                   <Button size="small" variant="contained" disabled={locked} onClick={() => onSettleBetween(x.id, true)}>
                     {x.kind === "restyle" ? t("longTake.clips.restyleUse") : t("longTake.clips.proposalUse")}
                   </Button>
