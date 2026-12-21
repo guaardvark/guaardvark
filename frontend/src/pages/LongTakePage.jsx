@@ -43,6 +43,7 @@ import {
 import CloseIcon from "@mui/icons-material/Close";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import AutoFixHighIcon from "@mui/icons-material/AutoFixHigh";
+import TuneIcon from "@mui/icons-material/Tune";
 import PageLayout from "../components/layout/PageLayout";
 import { CardWorkspace } from "../components/board";
 import EntityContextMenu from "../components/common/EntityContextMenu";
@@ -681,7 +682,13 @@ const LongTakePage = () => {
     const data = await apply(() => createLongTakeFromPictures({
       title: newTitle.trim(), pictures: newPictures.map((doc) => String(doc.id)), style: look.trim(),
       speedProfile: newSpeed, aspectRatio: newRatio, size: formSize,
-      loras: loraChoicePayload(newLoras, offeredFor(videoModelRows, [segmentModel])),
+      keyframeModel: newModel, subjectIds: newCast,
+      loras: {
+        ...loraChoicePayload(newLoras, offeredFor(videoModelRows, [segmentModel])),
+        ...(imageLoraPayload(newImageLoras, imageLoraRows, stillFamilies.families).length
+          ? { image_loras: imageLoraPayload(newImageLoras, imageLoraRows, stillFamilies.families) }
+          : {}),
+      },
     }));
     if (data?.id) {
       setNewTitle("");
@@ -853,6 +860,7 @@ const LongTakePage = () => {
     const position = keyframes.findIndex((row) => row.index === index);
     const k = keyframes[position];
     if (!k) return [];
+    if (isClips) return clipMenuActions(k, position);
     return [
       { label: t("longTake.menu.changePicture"), disabled: locked, onClick: () => setPickerFor(k.index) },
       {
@@ -928,7 +936,14 @@ const LongTakePage = () => {
     const d = textDialog;
     setTextDialog(null);
     if (d.kind === "frame") await apply(() => patchLongTakePlan(take.id, { keyframes: [{ index: d.index, frame: text }] }));
-    else if (d.kind === "change") await apply(() => patchLongTakePlan(take.id, { keyframes: [{ index: d.index, change: text, change_kind: changeKind }] }));
+    else if (d.kind === "change" && d.make) {
+      // The picture becomes an edit of the one before it and is drawn now. With `at`, it is a new picture at that place.
+      await apply(async () => {
+        if (d.at != null) await insertLongTakeKeyframe(take.id, { at: d.at, frame: text });
+        await patchLongTakePlan(take.id, { keyframes: [{ index: d.index, source: "edit", change: text, change_kind: changeKind }] });
+        return makeLongTakeClips(take.id, { only: [] });
+      });
+    } else if (d.kind === "change") await apply(() => patchLongTakePlan(take.id, { keyframes: [{ index: d.index, change: text, change_kind: changeKind }] }));
     else await addPicture(() => insertLongTakeKeyframe(take.id, { at: d.at, frame: text }));
   };
 
@@ -944,8 +959,68 @@ const LongTakePage = () => {
   };
   const clipSeconds = Number(take?.layout?.segment_s || limits.segment_s);
   const lengthWith = (pictures) => lengthText({ duration_s: pictures * clipSeconds });
+  // A picture made by changing the one before it (MOSS-Image Edit). `at` set: a new picture at that place.
+  const fromPrevious = (index, at = null) => {
+    if (editInfo.installed === false) {
+      setError(t("longTake.clips.editMissing"));
+      return;
+    }
+    const k = at == null ? keyframes.find((row) => row.index === index) : null;
+    setTextDialog({
+      kind: "change",
+      make: true,
+      index,
+      at,
+      value: k?.change || k?.frame || "",
+      changeKind: k?.change_kind || "other",
+      title: t("longTake.clips.fromPreviousTitle", { number: index + 1, previous: index }),
+      label: t("longTake.dialogs.changeLabel"),
+      note: [t("longTake.dialogs.changeNoteEmpty"), at != null ? t("longTake.clips.describeNote", { length: lengthWith(keyframes.length + 1) }) : ""]
+        .filter(Boolean).join(" "),
+      submitLabel: t("longTake.clips.fromPreviousGo"),
+    });
+  };
+  // Draws the pictures that are described and not drawn yet; no clip is made.
+  const drawPictures = () => apply(() => makeLongTakeClips(take.id, { only: [] }));
+  const deleteClipPicture = (index) => editRow({ delete: index }, () => apply(() => deleteLongTakeKeyframe(take.id, index)), {
+    always: true,
+    text: t("longTake.clips.deleteConfirm", { number: index + 1, length: lengthWith(keyframes.length - 1) }),
+    go: t("longTake.clips.deletePicture"),
+  });
+  const moveClipPicture = (order) => editRow({ order }, () => apply(() => reorderLongTakeKeyframes(take.id, order)));
+  // The right-click menu of a picture in a clip-by-clip take.
+  const clipMenuActions = (k, position) => {
+    const seg = segments[position] || {};
+    const moved = (step) => orderAfterMove(keyframes.length, position, step);
+    return [
+      seg.url && { label: t("longTake.clips.playClip"), onClick: () => setSelectedClip(position) },
+      { label: t("longTake.menu.changePicture"), disabled: locked, onClick: () => setPickerFor(k.index) },
+      !k.url && position > 0 && { label: t("longTake.clips.fromPrevious"), disabled: locked, onClick: () => fromPrevious(k.index) },
+      !k.url && k.frame && { label: t("longTake.clips.drawPicture"), disabled: locked, onClick: drawPictures },
+      seg.url && { label: t("longTake.clips.redoClip"), disabled: locked, onClick: () => apply(() => makeLongTakeClips(take.id, { redo: position })) },
+      {
+        label: t("longTake.menu.moveEarlier"),
+        dividerBefore: true,
+        disabled: locked || !moved(-1),
+        onClick: () => moveClipPicture(moved(-1).map((p) => keyframes[p].index)),
+      },
+      {
+        label: t("longTake.menu.moveLater"),
+        disabled: locked || !moved(1),
+        onClick: () => moveClipPicture(moved(1).map((p) => keyframes[p].index)),
+      },
+      {
+        label: t("longTake.clips.deletePicture"),
+        dividerBefore: true,
+        disabled: locked || keyframes.length <= 1,
+        color: "error.main",
+        onClick: () => deleteClipPicture(k.index),
+      },
+    ];
+  };
   const onAddPicture = (source) => {
     if (source === "library") setPickerFor("add");
+    else if (source === "continue") fromPrevious(keyframes.length, keyframes.length);
     else {
       setTextDialog({
         kind: "insert",
@@ -1247,6 +1322,49 @@ const LongTakePage = () => {
     </Tooltip>
   );
 
+  // Take settings: the look, speed and size, the LoRAs the clips render with, and the
+  // model, cast and LoRAs that pictures drawn from a description use. For a take
+  // that is open each change is saved as it is made; before one exists they are the new take's.
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsButton = (
+    <Button color="inherit" startIcon={<TuneIcon fontSize="small" />} onClick={() => setSettingsOpen(true)} sx={{ textTransform: "none" }}>
+      {t("longTake.settings.open")}
+    </Button>
+  );
+  const settingsDialog = (
+    <Dialog open={settingsOpen} onClose={() => setSettingsOpen(false)} maxWidth="sm" fullWidth>
+      <DialogTitle>{t("longTake.settings.title")}</DialogTitle>
+      <DialogContent dividers>
+        <Stack spacing={1.5}>
+          {error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>}
+          <TextField
+            variant="filled"
+            size="small"
+            fullWidth
+            multiline
+            maxRows={3}
+            label={t("longTake.form.look")}
+            helperText={t("longTake.form.lookHelp")}
+            value={take ? lookDraft : look}
+            disabled={locked}
+            onChange={(e) => (take ? setLookDraft(e.target.value) : setLook(e.target.value))}
+            onBlur={() => {
+              if (take && lookDraft.trim() !== (plan?.look || "").trim()) patchWide({ look: lookDraft.trim() }).then((done) => { if (!done) setLookDraft(plan?.look || ""); });
+            }}
+          />
+          {speedSwitch}
+          <Typography variant="subtitle2">{t("longTake.settings.video")}</Typography>
+          {loraPanel}
+          <Typography variant="subtitle2">{t("longTake.settings.pictures")}</Typography>
+          <Typography variant="caption" sx={{ opacity: 0.7, mt: "0 !important" }}>{t("longTake.settings.picturesHelp")}</Typography>
+          {keyframeChoice}
+          {imageLoraPanel}
+        </Stack>
+      </DialogContent>
+      <DialogActions><Button onClick={() => setSettingsOpen(false)}>{t("longTake.tools.close")}</Button></DialogActions>
+    </Dialog>
+  );
+
   // The take card of a take made clip by clip: where it stands, Make clips and
   // Finish, and everything else folded away.
   const clipCounts = take?.clips || { total: 0, ready: 0, to_make: 0, out_of_date: 0, failed: 0 };
@@ -1305,6 +1423,7 @@ const LongTakePage = () => {
           </span>
         </Tooltip>
         {clipsExtraActions}
+        {settingsButton}
       </Box>
       {toMake > 0 && take.clip_estimate && (
         <Typography variant="caption" sx={{ opacity: 0.8 }}>
@@ -1317,25 +1436,6 @@ const LongTakePage = () => {
       )}
       <FoldSection title={t("longTake.clips.moreOptions")}>
         <Stack spacing={1.25}>
-          <TextField
-            variant="filled"
-            size="small"
-            fullWidth
-            multiline
-            maxRows={3}
-            label={t("longTake.form.look")}
-            helperText={t("longTake.form.lookHelp")}
-            value={lookDraft}
-            disabled={locked}
-            onChange={(e) => setLookDraft(e.target.value)}
-            onBlur={() => {
-              if (lookDraft.trim() !== (plan?.look || "").trim()) patchWide({ look: lookDraft.trim() }).then((done) => { if (!done) setLookDraft(plan?.look || ""); });
-            }}
-          />
-          {speedSwitch}
-          {loraPanel}
-          {keyframeChoice}
-          {imageLoraPanel}
           <TextField
             variant="filled"
             size="small"
@@ -1454,6 +1554,7 @@ const LongTakePage = () => {
               <Button size="small" color="inherit" onClick={() => setFromBrief(true)} sx={{ textTransform: "none" }}>
                 {t("longTake.clips.newFromBrief")}
               </Button>
+              {settingsButton}
               <Box sx={{ flex: 1 }} />
               {newPictures.length > 0 && (
                 <Typography variant="caption" sx={{ opacity: 0.8 }}>
@@ -1951,6 +2052,29 @@ const LongTakePage = () => {
     </Box>
   );
 
+  // The wand beside an open note: writes that note from the text typed so far and the pictures.
+  const wandTool = (index, draft) => {
+    const label = t(isClips ? "longTake.clips.wandOne" : "longTake.wand.one");
+    return (
+      <>
+        <Tooltip title={label}>
+          <span>
+            <IconButton size="small" aria-label={label} disabled={locked || wandBusy}
+              onClick={() => runWand(index, draft)} sx={{ p: 0.25 }}>
+              {wandAt === index ? <CircularProgress size={14} /> : <AutoFixHighIcon sx={{ fontSize: isClips ? 20 : 16 }} />}
+            </IconButton>
+          </span>
+        </Tooltip>
+        {wandAt !== index && wandNote?.index === index && (
+          <Typography variant="caption" role={wandNote.error ? "alert" : undefined}
+            color={wandNote.error ? "error" : "text.secondary"} sx={{ flex: 1, minWidth: 0 }}>
+            {wandNote.error || wandNote.status}
+          </Typography>
+        )}
+      </>
+    );
+  };
+
   const clipRow = isClips && keyframes.length > 0 && (
     <ClipRow
       take={take}
@@ -1960,12 +2084,13 @@ const LongTakePage = () => {
       onNote={(index, text) => apply(() => patchLongTakePlan(take.id, { segments: [{ index, motion: text }] }))}
       onAddPicture={onAddPicture}
       onReplacePicture={(index) => setPickerFor(index)}
-      onDelete={(index) => editRow({ delete: index }, () => apply(() => deleteLongTakeKeyframe(take.id, index)), {
-        always: true,
-        text: t("longTake.clips.deleteConfirm", { number: index + 1, length: lengthWith(keyframes.length - 1) }),
-        go: t("longTake.clips.deletePicture"),
-      })}
-      onMove={(order) => editRow({ order }, () => apply(() => reorderLongTakeKeyframes(take.id, order)))}
+      onDelete={deleteClipPicture}
+      onMove={moveClipPicture}
+      onMenu={(e, index) => menu.open(e, index)}
+      onFromPrevious={(index) => fromPrevious(index)}
+      onDraw={drawPictures}
+      noteTools={wandTool}
+      suggestions={suggestions}
       onRedo={(index) => apply(() => makeLongTakeClips(take.id, { redo: index }))}
       onPick={(index, version) => apply(() => pickLongTakeClip(take.id, index, version))}
       onDeleteVersion={(index, version) => askFirst({ clips_to_remake: [], pictures_to_remake: [] },
@@ -2010,24 +2135,7 @@ const LongTakePage = () => {
           onEditTurn={notesArePrompts ? undefined : editTurn}
           suggestions={suggestions}
           aspect={(take.settings?.width || 16) / (take.settings?.height || 9)}
-          stretchTools={(index, draft) => (
-            <>
-              <Tooltip title={t("longTake.wand.one")}>
-                <span>
-                  <IconButton size="small" aria-label={t("longTake.wand.one")} disabled={locked || wandBusy}
-                    onClick={() => runWand(index, draft)} sx={{ p: 0.25 }}>
-                    {wandAt === index ? <CircularProgress size={14} /> : <AutoFixHighIcon sx={{ fontSize: 16 }} />}
-                  </IconButton>
-                </span>
-              </Tooltip>
-              {wandAt !== index && wandNote?.index === index && (
-                <Typography variant="caption" role={wandNote.error ? "alert" : undefined}
-                  color={wandNote.error ? "error" : "text.secondary"} sx={{ flex: 1, minWidth: 0 }}>
-                  {wandNote.error || wandNote.status}
-                </Typography>
-              )}
-            </>
-          )}
+          stretchTools={wandTool}
           cardRef={(index, el) => { cardEls.current[index] = el; }}
         />
       </Box>
@@ -2073,6 +2181,7 @@ const LongTakePage = () => {
         onClose={menu.close}
         actions={menu.payload != null ? menuActions(menu.payload) : []}
       />
+      {settingsDialog}
       <TextDialog dialog={textDialog} onClose={() => setTextDialog(null)} onSubmit={submitText} />
       <TurnDialog dialog={turnDialog} onClose={() => setTurnDialog(null)} onSubmit={submitTurn} />
       <MediaPickerDialog

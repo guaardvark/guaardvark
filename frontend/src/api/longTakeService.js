@@ -65,15 +65,19 @@ export const insertLongTakeKeyframe = async (id, { at, frame, image }) =>
   (await axios.post(`${BASE}/${id}/keyframes/insert`, { at, frame, ...(image ? { image } : {}) })).data;
 
 // A take made clip by clip, straight from its pictures (library document ids, in order): nothing is planned.
-export const createLongTakeFromPictures = async ({ title, pictures, style, speedProfile, aspectRatio, size, loras }) =>
+export const createLongTakeFromPictures = async ({ title, pictures, style, speedProfile, keyframeModel, subjectIds, aspectRatio, size, loras }) =>
   (await axios.post(BASE, {
     ...(title ? { title } : {}),
     pictures,
     style: style || undefined,
     settings: {
       speed_profile: speedProfile,
+      // The model and cast for pictures drawn from a description later.
+      keyframe_model: keyframeModel || undefined,
+      subject_ids: subjectIds || [],
       aspect_ratio: aspectRatio || undefined,
       size: size || undefined,
+      // {video_adapters?, video_text_encoder?, image_loras?}
       ...(loras || {}),
     },
   })).data;

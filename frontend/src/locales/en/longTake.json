@@ -439,7 +439,7 @@
     "confirmPictures_other": "{{count}} pictures will be drawn again.",
     "confirmGo": "Change it",
     "confirmCancel": "Keep it as it is",
-    "moreOptions": "More options",
+    "moreOptions": "Description and tools",
     "smooth": "Smooth render",
     "smoothHelp": "Makes a copy of this take and renders the copy as one continuous sample. For takes of 60 seconds or less.",
     "backToFive": "Back to 5 seconds each",
@@ -492,6 +492,29 @@
     "deleteVersionGo": "Delete version",
     "useProposalConfirm": "Add this picture to the take? It adds 5 seconds.",
     "moveConfirm": "Move picture {{number}}?",
-    "confirmTitle": "Before this changes"
+    "confirmTitle": "Before this changes",
+    "openPicture": "Picture {{number}}: open it and its clip",
+    "noNote": "No note: the pictures decide",
+    "endShort": "End",
+    "addHelp": "Click or right-click to add a picture: from the library, from a description, or continued from the last picture.",
+    "addContinue": "Continue from the last picture",
+    "notDrawn": "Not drawn yet. It is drawn when you make the clips, or now from here.",
+    "fromPrevious": "Make from the picture before",
+    "fromPreviousTitle": "Picture {{number}}: what changes from picture {{previous}}",
+    "fromPreviousGo": "Make the picture",
+    "drawPicture": "Draw from its description",
+    "editMissing": "A picture made from the one before needs MOSS-Image Edit, which is not installed. Install it under Models.",
+    "playClip": "Play clip",
+    "redoClip": "Redo clip",
+    "versionNumber": "Earlier version {{number}}",
+    "versionUse": "Use",
+    "wandOne": "Write this note from what you typed and the pictures. Nothing is saved until you press Save."
+  },
+  "settings": {
+    "open": "Take settings",
+    "title": "Take settings",
+    "video": "Video clips",
+    "pictures": "Pictures",
+    "picturesHelp": "Used for pictures drawn from a description. Pictures you chose or uploaded stay as they are."
   }
 }

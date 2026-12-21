@@ -20,7 +20,11 @@ const take = (states = ["ready", "out_of_date", "making", "not_made", "not_made"
 const handlers = () => ({
   onSelect: vi.fn(), onNote: vi.fn(), onAddPicture: vi.fn(), onReplacePicture: vi.fn(), onDelete: vi.fn(),
   onMove: vi.fn(), onRedo: vi.fn(), onPick: vi.fn(), onDeleteVersion: vi.fn(), onBetween: vi.fn(),
+  onMenu: vi.fn(), onFromPrevious: vi.fn(), onDraw: vi.fn(),
 });
+
+const openPicture = (number) => fireEvent.click(screen.getByRole("button", { name: `Picture ${number}: open it and its clip` }));
+const openNote = (name) => fireEvent.click(screen.getByRole("button", { name }));
 
 const show = (props = {}) => {
   const h = handlers();
@@ -29,62 +33,125 @@ const show = (props = {}) => {
 };
 
 describe("ClipRow", () => {
-  it("shows one clip for every picture, each with its state in plain words", () => {
+  it("marks every picture with where its clip stands, in plain words", () => {
     show();
-    expect(screen.getAllByTestId("clip-state").map((el) => el.textContent)).toEqual(
+    expect(screen.getAllByTestId("clip-state").map((el) => el.getAttribute("aria-label"))).toEqual(
       ["Ready", "Needs remaking", "Making…", "Not made", "Not made"]);
   });
 
-  it("has a note between each pair of pictures and an ending note after the last", () => {
+  it("shows nothing under a picture but the picture", () => {
     show();
-    const notes = screen.getAllByRole("textbox");
-    expect(notes).toHaveLength(5);
-    expect(screen.getByRole("textbox", { name: "Ending" })).toBe(notes[4]);
-    expect(notes[1].value).toBe("she turns");
+    const card = screen.getAllByTestId("clip-card")[0];
+    expect(within(card).getAllByRole("button")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Change picture" })).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
   });
 
-  it("saves a note when the person leaves the box, and only if it changed", () => {
+  it("has a square for the note between each pair of pictures and one for the ending", () => {
+    show();
+    const squares = screen.getAllByTestId("note-square");
+    expect(squares).toHaveLength(5);
+    expect(squares[4]).toHaveAccessibleName("Ending");
+    expect(squares.map((el) => el.querySelector("[data-filled]").dataset.filled)).toEqual(["no", "yes", "no", "no", "no"]);
+  });
+
+  it("opens a note from its square and saves it only if it changed", () => {
     const h = show();
-    const note = screen.getAllByRole("textbox")[0];
-    fireEvent.blur(note);
+    openNote("What happens from picture 1 to picture 2");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(h.onNote).not.toHaveBeenCalled();
-    fireEvent.change(note, { target: { value: "he waves" } });
-    fireEvent.blur(note);
+    openNote("What happens from picture 1 to picture 2");
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "he waves" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(h.onNote).toHaveBeenCalledWith(0, "he waves");
   });
 
-  it("offers Redo on a clip that exists and remakes only that one", () => {
+  it("lets a note be emptied", () => {
     const h = show();
-    const redo = screen.getAllByRole("button", { name: "Redo" });
-    expect(redo).toHaveLength(2);
-    fireEvent.click(redo[1]);
-    expect(h.onRedo).toHaveBeenCalledWith(1);
+    openNote("What happens from picture 2 to picture 3");
+    expect(screen.getByRole("textbox").value).toBe("she turns");
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(h.onNote).toHaveBeenCalledWith(1, "");
   });
 
-  it("keeps an out-of-date clip playable", () => {
+  it("puts the owner's tools beside a note between two pictures, and none beside the ending", () => {
+    const noteTools = vi.fn((position, draft) => <button type="button">{`wand ${position} ${draft}`}</button>);
+    show({ noteTools });
+    openNote("What happens from picture 2 to picture 3");
+    expect(screen.getByRole("button", { name: "wand 1 she turns" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    noteTools.mockClear();
+    openNote("Ending");
+    expect(noteTools).not.toHaveBeenCalled();
+  });
+
+  it("puts a proposed text into the note that is open, and not into one opened later", () => {
+    const h = handlers();
+    const { rerender } = render(<ClipRow take={take()} locked={false} selected={null} {...h} suggestions={{}} />);
+    openNote("What happens from picture 1 to picture 2");
+    rerender(<ClipRow take={take()} locked={false} selected={null} {...h}
+      suggestions={{ 0: { text: "the door opens", at: 1 }, 2: { text: "late", at: 1 } }} />);
+    expect(screen.getByRole("textbox").value).toBe("the door opens");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    openNote("What happens from picture 3 to picture 4");
+    expect(screen.getByRole("textbox").value).toBe("");
+  });
+
+  it("opens a picture with its clip: play, redo, change, move and delete", () => {
     const h = show();
-    fireEvent.click(screen.getAllByRole("button", { name: "Play" })[1]);
+    openPicture(2);
+    fireEvent.click(screen.getByRole("button", { name: "Play clip" }));
     expect(h.onSelect).toHaveBeenCalledWith(1);
+    openPicture(2);
+    fireEvent.click(screen.getByRole("button", { name: "Redo clip" }));
+    expect(h.onRedo).toHaveBeenCalledWith(1);
+    openPicture(2);
+    fireEvent.click(screen.getByRole("button", { name: "Change picture" }));
+    expect(h.onReplacePicture).toHaveBeenCalledWith(1);
+    openPicture(2);
+    fireEvent.click(screen.getByRole("button", { name: "Move earlier" }));
+    expect(h.onMove).toHaveBeenCalledWith([1, 0, 2, 3, 4]);
+    openPicture(2);
+    fireEvent.click(screen.getByRole("button", { name: "Delete picture" }));
+    expect(h.onDelete).toHaveBeenCalledWith(1, expect.anything());
+  });
+
+  it("offers Play and Redo only for a clip that exists", () => {
+    show();
+    openPicture(4);
+    expect(screen.queryByRole("button", { name: "Play clip" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Redo clip" })).toBeNull();
   });
 
   it("lets an earlier version be brought back or deleted", () => {
     const h = show();
-    fireEvent.click(screen.getByRole("button", { name: "1 earlier version" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Use earlier version 1" }));
+    openPicture(1);
+    fireEvent.click(screen.getByRole("button", { name: "Use earlier version 1" }));
     expect(h.onPick).toHaveBeenCalledWith(0, "v1");
-    fireEvent.click(screen.getByRole("button", { name: "1 earlier version" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Delete earlier version 1" }));
+    openPicture(1);
+    fireEvent.click(screen.getByRole("button", { name: "Delete earlier version 1" }));
     expect(h.onDeleteVersion).toHaveBeenCalledWith(0, "v1");
+  });
+
+  it("asks the owner for a menu on a right-click", () => {
+    const h = show();
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Picture 3: open it and its clip" }));
+    expect(h.onMenu).toHaveBeenCalledWith(expect.anything(), 2);
   });
 
   it("while clips are being made a picture can still be added, and nothing else changed", () => {
     show({ locked: true });
     expect(screen.getByRole("button", { name: "Add picture" })).toBeEnabled();
-    screen.getAllByRole("button", { name: "Delete" }).forEach((button) => expect(button).toBeDisabled());
-    screen.getAllByRole("textbox").forEach((box) => expect(box).toBeDisabled());
+    openPicture(2);
+    ["Change picture", "Move earlier", "Move later", "Redo clip", "Delete picture"].forEach((name) =>
+      expect(screen.getByRole("button", { name })).toBeDisabled());
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    openNote("What happens from picture 1 to picture 2");
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
-  it("adds a picture from the library or from a description", () => {
+  it("adds a picture from the library, from a description or continued from the last one, by click or right-click", () => {
     const h = show();
     fireEvent.click(screen.getByRole("button", { name: "Add picture" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Choose or upload a picture" }));
@@ -92,31 +159,38 @@ describe("ClipRow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add picture" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Describe a picture to draw" }));
     expect(h.onAddPicture).toHaveBeenCalledWith("describe");
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Add picture" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Continue from the last picture" }));
+    expect(h.onAddPicture).toHaveBeenCalledWith("continue");
   });
 
-  it("moves a picture one place and deletes one", () => {
-    const h = show();
-    const second = screen.getAllByTestId("clip-card")[1];
-    fireEvent.click(within(second).getByRole("button", { name: "Move earlier" }));
-    expect(h.onMove).toHaveBeenCalledWith([1, 0, 2, 3, 4]);
-    fireEvent.click(within(second).getByRole("button", { name: "Delete" }));
-    expect(h.onDelete).toHaveBeenCalledWith(1, expect.anything());
-  });
-
-  it("says when a picture is still to be drawn", () => {
-    const t = take(["waiting_picture"]);
-    t.plan.keyframes[0] = { index: 0, id: "k0", frame: "a red barn at dusk", status: "pending", url: null };
-    render(<ClipRow take={t} locked={false} selected={null} {...handlers()} />);
-    expect(screen.getByTestId("clip-state").textContent).toBe("Picture not made");
+  it("shows a picture still to be drawn by its description, and offers to make it from the one before", () => {
+    const t = take(["ready", "waiting_picture"]);
+    t.plan.keyframes[1] = { index: 1, id: "k1", frame: "a red barn at dusk", status: "pending", url: null };
+    const h = handlers();
+    render(<ClipRow take={t} locked={false} selected={null} {...h} />);
+    expect(screen.getAllByTestId("clip-state")[1]).toHaveAccessibleName("Picture not made");
     expect(screen.getByText("a red barn at dusk")).toBeInTheDocument();
+    openPicture(2);
+    fireEvent.click(screen.getByRole("button", { name: "Make from the picture before" }));
+    expect(h.onFromPrevious).toHaveBeenCalledWith(1);
+    openPicture(2);
+    fireEvent.click(screen.getByRole("button", { name: "Draw from its description" }));
+    expect(h.onDraw).toHaveBeenCalledWith(1);
+    openPicture(1);
+    expect(screen.queryByRole("button", { name: "Make from the picture before" })).toBeNull();
   });
 
-  it("warns about two pictures that show different places and offers to paint one between", () => {
+  it("warns in the note about two pictures that show different places and offers to paint one between", () => {
     const t = take(["ready", "ready", "ready"]);
     t.plan.segments[1].shares_little = true;
     t.plan.segments[2].shares_little = true; // the ending has no second picture: never shown
     const h = handlers();
     render(<ClipRow take={t} locked={false} selected={null} {...h} />);
+    openNote("Ending");
+    expect(screen.queryByText(/show different places/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    openNote("What happens from picture 2 to picture 3");
     expect(screen.getAllByText(/show different places/)).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Paint a picture between" }));
     expect(h.onBetween).toHaveBeenCalledWith(1);
@@ -136,6 +210,8 @@ describe("ClipRow", () => {
 
   it("uses none of the engine's words", () => {
     const { container } = render(<ClipRow take={take()} locked={false} selected={null} {...handlers()} />);
+    openPicture(1);
+    expect(document.body.textContent).not.toMatch(/stale|engine|stretch|keyframe|segment|single pass/i);
     expect(container.textContent).not.toMatch(/stale|engine|stretch|keyframe|segment|single pass/i);
   });
 });
