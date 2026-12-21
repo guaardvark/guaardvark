@@ -1831,6 +1831,16 @@ ensure_backend_python_environment() {
                     || vader_warn "Could not re-pin ${_gv_bad_pins//$'\n'/ } after PyTorch — check 'pip check'."
             fi
             unset _gv_bad_pins
+            # A changed opencv pin moves only the distributions this pass resolved;
+            # bring every installed one to the pinned version together.
+            _gv_cv_pins="$(venv_opencv_misaligned "$VENV_DIR/bin/python" "$BACKEND_DIR/constraints.txt")" || true
+            if [ -n "$_gv_cv_pins" ]; then
+                _VADER_ACTIVITY="aligning OpenCV packages"
+                # shellcheck disable=SC2086
+                _vader_run "$SETUP_LOG" -- pip install --no-deps --force-reinstall $_gv_cv_pins \
+                    || vader_warn "Could not align ${_gv_cv_pins//$'\n'/ } — check 'pip check'."
+            fi
+            unset _gv_cv_pins
             # Extra safety: always purge flash-attn/xformers after torch (even on GPU). These
             # are the direct cause of the aten::_flash schema mismatch (flash 2.5.7 vs torch
             # 2.5.1+cu124 philox vs rng_state) logged in backend.log/preflight on diffusers

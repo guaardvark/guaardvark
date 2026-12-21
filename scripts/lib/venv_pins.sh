@@ -51,3 +51,43 @@ print("\n".join(bad))
 sys.exit(0 if bad else 1)
 EOF
 }
+
+# venv_opencv_misaligned <venv-python> <constraints-file>
+#   The opencv distributions share one cv2/ directory, and pip only moves the
+#   ones a resolve happens to touch: after the pinned version changes, an
+#   install that has two of them ends up with one at the new version and the
+#   other's metadata at the old one. When any installed opencv distribution is
+#   off the version the constraints file pins, prints name==version for EVERY
+#   installed one (they are reinstalled together so the files agree) and
+#   returns 0. Prints nothing and returns 1 when they all match, none is
+#   installed, or the file pins none. No network.
+venv_opencv_misaligned() {
+    local py="$1" constraints="$2"
+    [ -x "$py" ] && [ -f "$constraints" ] || return 1
+    "$py" - "$constraints" <<'EOF'
+import re
+import sys
+from importlib.metadata import PackageNotFoundError, version
+
+pins = {}
+for line in open(sys.argv[1], encoding="utf-8"):
+    m = re.match(r"\s*(opencv-(?:contrib-)?python(?:-headless)?)==([^\s#;]+)", line)
+    if m:
+        pins[m.group(1)] = m.group(2)
+
+installed = {}
+for name in pins:
+    try:
+        installed[name] = version(name)
+    except PackageNotFoundError:
+        pass
+
+if any(installed[name] != pins[name] for name in installed):
+    # opencv-python last: it is the declared distribution, and the last one
+    # installed owns the shared files.
+    for name in sorted(installed, key=lambda n: n == "opencv-python"):
+        print(f"{name}=={pins[name]}")
+    sys.exit(0)
+sys.exit(1)
+EOF
+}

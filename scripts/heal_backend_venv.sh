@@ -149,6 +149,12 @@ repin_numpy_setuptools() {
     else
         log "numpy/setuptools pins already hold — no re-pin needed."
     fi
+    bad="$(venv_opencv_misaligned "$VENV_PYTHON" "$BACKEND_DIR/constraints.txt")" || true
+    if [ -n "$bad" ]; then
+        log "Realigning the opencv distributions: ${bad//$'\n'/ }..."
+        # shellcheck disable=SC2086
+        "$VENV_PIP" install --no-deps --force-reinstall $bad 2>&1 | tail -3 || true
+    fi
 }
 
 heal_backend_core() {
@@ -286,6 +292,11 @@ verify_heal() {
         failed=1
     else
         log "  OK  pins (${GV_ML_PINS[*]})"
+    fi
+    bad="$(venv_opencv_misaligned "$VENV_PYTHON" "$BACKEND_DIR/constraints.txt")" || true
+    if [ -n "$bad" ]; then
+        log "  FAIL opencv distributions off the pinned version (want ${bad//$'\n'/ })"
+        failed=1
     fi
     "$VENV_PYTHON" -c "
 import sys
