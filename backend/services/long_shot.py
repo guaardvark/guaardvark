@@ -1802,6 +1802,14 @@ def update_plan(project_id: str, patch: Dict[str, Any], *, notes_by_hand: bool =
         if "brief" in patch or "title" in patch:
             return save(p)
         raise LongShotError("plan the shot first")
+    clips = is_clips(p)
+    if clips:
+        asked_settings = patch.get("settings") or {}
+        rows = patch.get("segments") or []
+        if (any(k in patch for k in ("motion", "motion_from_notes"))
+                or any(k in asked_settings for k in ("prompt_schedule", "window", *JOIN_SETTINGS))
+                or any(k in row for row in rows for k in ("frames", "direction", "ease", "turn"))):
+            raise LongShotError(CLIP_ONLY_REFUSAL)
     stale_kf, stale_seg = set(), set()
     _settle_motion(plan)
     before_motion = _take_motion(plan)
@@ -2050,6 +2058,8 @@ def update_plan(project_id: str, patch: Dict[str, Any], *, notes_by_hand: bool =
             plan["segments"][i]["status"] = "stale"
     if stale_kf or stale_seg:
         _out_of_date(p)
+    if clips:
+        _settle_clips(p)
     return save(p)
 
 
@@ -2244,6 +2254,8 @@ def edit_keyframes(project_id: str, *, order: Optional[List[int]] = None, insert
                 p[key] = None
         _drop_picture(p, removed.get("path"))
     _out_of_date(p)
+    if is_clips(p):
+        _settle_clips(p)
     return save(p)
 
 
@@ -3576,6 +3588,68 @@ def take_prompt(plan: Dict[str, Any]) -> str:
 
 def _segment_prompt(plan: Dict[str, Any], seg: Dict[str, Any]) -> str:
     return _prompt(plan, seg["motion"])
+
+
+# ── clip by clip: what a clip was made from ──────────────────────────────
+#
+# A clip-by-clip take never marks its clips out of date by hand. Each stored
+# clip records what it was rendered from (made_from); its state is that record
+# against what it would be rendered from now. So only a change to a clip's own
+# pictures, text or pixels sends it back, and undoing the change brings it back.
+
+CLIP_ONLY_REFUSAL = "This take is made clip by clip; that setting belongs to the smooth render."
+
+
+def clip_inputs(p: Dict[str, Any], i: int) -> Dict[str, Any]:
+    """Everything clip ``i`` is rendered from: its opening picture, the picture
+    it lands on (None for the last clip, which runs free), its text, the video
+    size, model, speed, LoRAs and seed."""
+    from backend.services import video_adapter_choices
+    plan, s = p["plan"], p["settings"]
+    seg, keys = plan["segments"][i], plan["keyframes"]
+    model = s.get("segment_model") or SEGMENT_MODEL
+    inputs = {
+        "start": keys[i].get("path"),
+        "end": keys[i + 1].get("path") if i + 1 < len(keys) else None,
+        "prompt": _segment_prompt(plan, seg),
+        "width": int(s["width"]), "height": int(s["height"]),
+        "model": model,
+        "speed": _speed_profile(model, s.get("speed_profile")) or "standard",
+        "adapters": video_adapter_choices.effective(s, model),
+        "seed": int(seg["seed"] if seg.get("seed") is not None else s.get("seed") or 0),
+    }
+    return json.loads(json.dumps(inputs, default=str))
+
+
+def clip_state(p: Dict[str, Any], i: int) -> str:
+    """"making", "waiting_picture" (a picture it needs is not made), "ready",
+    "failed", "out_of_date" (a clip exists but was made from something else)
+    or "not_made". A clip whose file is gone is not made."""
+    plan = p["plan"]
+    seg, keys = plan["segments"][i], plan["keyframes"]
+    if seg.get("status") == "running":
+        return "making"
+    ends = keys[i:i + 2]
+    if any(k.get("status") != "done" or not k.get("path") for k in ends):
+        return "waiting_picture"
+    has_file = bool(seg.get("path")) and Path(seg["path"]).is_file()
+    if has_file and seg.get("made_from") == clip_inputs(p, i):
+        return "ready"
+    if seg.get("status") == "failed":
+        return "failed"
+    return "out_of_date" if has_file else "not_made"
+
+
+def _settle_clips(p: Dict[str, Any]) -> None:
+    """Write each clip row's status from its state: the one place a
+    clip-by-clip take's clips become done, stale or pending."""
+    plan = p.get("plan") or {}
+    for i, seg in enumerate(plan.get("segments") or []):
+        state = clip_state(p, i)
+        if state in ("making", "failed"):
+            continue
+        has_file = bool(seg.get("path")) and Path(seg["path"]).is_file()
+        seg["status"] = "done" if state == "ready" else "stale" if has_file else "pending"
 
 
 def run_segments(project_id: str, only: Optional[List[int]] = None, join_after: bool = True) -> Dict[str, Any]:

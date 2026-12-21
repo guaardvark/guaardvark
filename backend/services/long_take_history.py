@@ -86,4 +86,9 @@ def change(pid, action, version=None):
     project.update(deepcopy(state))
     done = project.get("final_path") and not project.get("final_stale")
     project.update(status="done" if done else "planned", error=None, stage=None, task_id=None)
+    if shot.is_clips(project):
+        shot._settle_clips(project)
+        keys = (project.get("plan") or {}).get("keyframes") or []
+        if not done and keys and all(k.get("status") == "done" and k.get("path") for k in keys):
+            project["status"] = "keyframes_ready"
     return shot.save(project)
