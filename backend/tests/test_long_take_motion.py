@@ -16,7 +16,7 @@ NOTES = ["The camera tracks right past the snowman.", "The camera glides down th
 @pytest.fixture()
 def take(monkeypatch, tmp_path):
     monkeypatch.setattr(shot, "root_dir", lambda: tmp_path)
-    p = shot.create("a valley", 15, settings={"seed": 7})
+    p = shot.create("a valley", 15, settings={"seed": 7, "engine": "single_pass"})
     keys = []
     for i in range(4):
         path = shot.project_dir(p["id"]) / "keyframes" / f"k{i}.png"

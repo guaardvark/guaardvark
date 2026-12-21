@@ -327,6 +327,47 @@ def segment_layout(duration_s: float, model: str = SEGMENT_MODEL) -> Dict[str, A
     }
 
 
+def is_clips(project: Dict[str, Any]) -> bool:
+    """Whether a take (or its settings) is made clip by clip: one stored clip
+    per picture, each landing on the next picture, the last running free."""
+    settings = project.get("settings") if isinstance(project.get("settings"), dict) else project
+    return (settings or {}).get("engine") == "clips"
+
+
+def clip_layout(pictures: int, model: str = SEGMENT_MODEL) -> Dict[str, Any]:
+    """The layout of a clip-by-clip take of ``pictures`` pictures on ``model``:
+    every picture opens one clip of the model's longest length, so the take is
+    as long as its pictures and has no upper limit. Joined clips share the
+    picture between them, as in segment_layout."""
+    from backend.services.video_model_registry import model_capabilities
+    caps = model_capabilities(model)
+    frames = int(caps.get("max_frames") or 81)
+    fps = int(caps.get("native_fps") or 16)
+    n = int(pictures)
+    if n < 1:
+        raise LongShotError("a take needs at least one picture")
+    return {
+        "segments": n,
+        "keyframes": n,
+        "frames_per_segment": frames,
+        "fps": fps,
+        "segment_s": round((frames - 1) / fps, 3),
+        "total_frames": n * (frames - 1) + 1,
+        "total_s": round((n * (frames - 1) + 1) / fps, 2),
+    }
+
+
+def _row_id() -> str:
+    return uuid.uuid4().hex[:8]
+
+
+def _clip_row(index: int, motion: str = "") -> Dict[str, Any]:
+    """A clip not made yet. ``id`` names the row through reorders and through
+    a render that finishes after the row has moved."""
+    return {"id": _row_id(), "index": index, "motion": motion, "path": None, "status": "pending", "error": None,
+            "seed": None, "render_s": None, "by_hand": False, "versions": []}
+
+
 # ── choreographer ────────────────────────────────────────────────────────
 
 CHOREOGRAPHER_SYSTEM = """You are the choreographer for ONE continuous, unbroken film shot. There are no cuts.
@@ -676,12 +717,17 @@ def default_settings() -> Dict[str, Any]:
         # pins up to the model's long_take.max_pin_gap, and retime a zoom to
         # one rate (single_pass only).
         "even_push": True,
-        # How the take is made (ENGINES): single_pass samples the whole take at
-        # once in overlapping context windows with every keyframe pinned;
+        # How the take is made (ENGINES): clips renders one stored clip per
+        # picture, each landing on the next picture and the last running free,
+        # and joins what is stored (no length limit; a clip is remade only when
+        # its own pictures or note change). single_pass samples the whole take
+        # at once in overlapping context windows with every keyframe pinned;
         # handoff renders segment by segment, each starting on the last
         # handoff_frames of the one before; chain renders segments between
-        # keyframes only. Not yet chosen by measurement.
-        "engine": "single_pass",
+        # keyframes only. Measured 2026-12-20 on five pictures at 832x480: the
+        # single pass melted its subject between pictures and re-sampled the
+        # whole take on every change; clip by clip kept it whole.
+        "engine": "clips",
         "handoff_frames": 9,
         # Context-window overrides for single_pass; the model's declared
         # long_take window otherwise.
@@ -991,17 +1037,29 @@ def _store_image_loras(settings: Dict[str, Any], asked: Dict[str, Any]) -> bool:
     return before != settings.get(key)
 
 
-def create(brief: str, duration_s: float, *, style: Optional[str] = None,
+def create(brief: str = "", duration_s: Optional[float] = None, *, style: Optional[str] = None,
            start_image: Optional[str] = None, end_image: Optional[str] = None,
-           settings: Optional[Dict[str, Any]] = None, title: Optional[str] = None) -> Dict[str, Any]:
+           settings: Optional[Dict[str, Any]] = None, title: Optional[str] = None,
+           pictures: Optional[List[str]] = None) -> Dict[str, Any]:
+    """A new take. From a ``brief`` it waits to be planned; from ``pictures``
+    alone (clip by clip only) it is ready for its clips, one per picture."""
     brief = (brief or "").strip()
-    if not brief:
-        raise LongShotError("a brief is required")
+    pictures = [str(x) for x in (pictures or []) if x]
     s = default_settings()
     given = settings or {}
     for k, v in given.items():
         if k in s and v is not None:
             s[k] = v
+    if s["engine"] not in ENGINES:
+        raise LongShotError(f"unknown engine {s['engine']}")
+    clips = s["engine"] == "clips"
+    if pictures and not clips:
+        raise LongShotError("a take that starts from pictures is made clip by clip")
+    if not brief and not pictures:
+        raise LongShotError("a brief or a picture is required" if clips else "a brief is required")
+    for src in pictures:
+        if not Path(src).is_file():
+            raise LongShotError(f"picture not found: {Path(src).name}")
     if given.get("aspect_ratio") or given.get("size"):
         ratio = given.get("aspect_ratio") or next(iter(canvases(s["segment_model"])))
         s["width"], s["height"] = canvas_for(ratio, given.get("size") or None, s["segment_model"])
@@ -1028,7 +1086,21 @@ def create(brief: str, duration_s: float, *, style: Optional[str] = None,
         check_keyframe_choice(s["keyframe_model"], s["subject_ids"])
     if s["seed"] is None:
         s["seed"] = int.from_bytes(os.urandom(4), "big") & 0x7FFFFFFF
-    layout = segment_layout(duration_s, s["segment_model"])
+    if pictures:
+        layout = clip_layout(len(pictures), s["segment_model"])
+    elif clips:
+        step_s = clip_layout(1, s["segment_model"])["segment_s"]
+        longest = max_duration_s(s["segment_model"])
+        duration_s = float(duration_s or 30)
+        if not MIN_DURATION_S <= duration_s <= longest:
+            raise LongShotError(
+                f"A long take planned from a brief runs from {step_s:g} to {longest:g} seconds; "
+                f"{duration_s:g} was asked for. A take grows past that by adding pictures.")
+        layout = clip_layout(max(1, round(duration_s / step_s)), s["segment_model"])
+    else:
+        layout = segment_layout(duration_s, s["segment_model"])
+    if clips:
+        duration_s = round(layout["segments"] * layout["segment_s"], 3)
     pid = "ls_" + uuid.uuid4().hex[:12]
     d = project_dir(pid)
     (d / "keyframes").mkdir(parents=True, exist_ok=True)
@@ -1055,6 +1127,20 @@ def create(brief: str, duration_s: float, *, style: Optional[str] = None,
     if (title or "").strip():
         # A name given by a person is kept through every plan made after it.
         project.update(title=title.strip()[:120], title_by_hand=True)
+    if pictures:
+        keyframes = []
+        for i, src in enumerate(pictures):
+            dst = d / "keyframes" / f"k_file_{time.time_ns()}{Path(src).suffix.lower() or '.png'}"
+            shutil.copyfile(src, dst)
+            keyframes.append({"id": _row_id(), "index": i, "t": round(i * layout["segment_s"], 2), "frame": "",
+                              "source": "file", "path": str(dst), "status": "done", "error": None})
+        project["title"] = project["title"] or "Untitled take"
+        project["plan"] = {
+            "title": project["title"], "move": "other", "camera": "", "look": (style or "").strip(),
+            "keyframes": keyframes, "segments": [_clip_row(i) for i in range(len(pictures))],
+            "notes": [], "motion": "", "motion_whole": False,
+        }
+        project["status"] = "keyframes_ready"
     return save(project)
 
 
@@ -1612,8 +1698,26 @@ def _run_plan(p: Dict[str, Any]) -> Dict[str, Any]:
         for i, k in kept.items():
             if 0 < i < len(old["keyframes"]) - 1 and i < int(p["layout"]["keyframes"]) - 1:
                 between[i] = _known_picture_text(k) or _caption(k["path"]) or ""
-        plan = choreograph(p["brief"], p["layout"], style=p.get("style"), chain=_chain(p), start_caption=caption,
+        clips = is_clips(p)
+        plan_layout = p["layout"]
+        if clips:
+            # The planner writes a note between each pair of pictures; the
+            # clip that runs free from the last picture is added below. A take
+            # of one picture is planned as a pair and keeps the first.
+            m = max(int(p["layout"]["keyframes"]), 2)
+            plan_layout = {**p["layout"], "keyframes": m, "segments": m - 1}
+        plan = choreograph(p["brief"], plan_layout, style=p.get("style"), chain=_chain(p), start_caption=caption,
                            end_caption=end_caption, kept=between)
+        if clips:
+            n = int(p["layout"]["keyframes"])
+            if n < len(plan["keyframes"]):
+                plan["keyframes"], plan["segments"] = plan["keyframes"][:n], plan["segments"][:n]
+            else:
+                plan["segments"].append(_clip_row(len(plan["segments"])))
+            for row in plan["keyframes"] + plan["segments"]:
+                row.setdefault("id", _row_id())
+            for seg in plan["segments"]:
+                seg.setdefault("versions", [])
         notes = []
         if p.get("start_image"):
             plan["keyframes"][0].update(source="file", path=p["start_image"], status="done")
@@ -2760,7 +2864,7 @@ def _run_keyframes(p: Dict[str, Any], only: Optional[List[int]]) -> Dict[str, An
 
 # ── rendering a take ─────────────────────────────────────────────────────
 
-ENGINES = ("single_pass", "handoff", "chain")
+ENGINES = ("single_pass", "handoff", "chain", "clips")
 
 
 def _speed_profile(model: str, wanted: Optional[str]) -> Optional[str]:
@@ -3453,7 +3557,8 @@ def _settle_motion(plan: Dict[str, Any]) -> None:
 
 
 def _prompt(plan: Dict[str, Any], motion: str) -> str:
-    parts = [motion, f"Camera: {plan['camera']}", "One continuous shot, no cuts.", plan.get("look") or ""]
+    camera = (plan.get("camera") or "").strip()
+    parts = [motion, f"Camera: {camera}" if camera else "", "One continuous shot, no cuts.", plan.get("look") or ""]
     return " ".join(x.strip() for x in parts if x and x.strip())
 
 
