@@ -200,6 +200,22 @@ def save(project: Dict[str, Any]) -> Dict[str, Any]:
     return project
 
 
+@contextmanager
+def _locked(project_id: str):
+    """Hold the take's file lock: a render writing a finished clip back and a
+    person adding a picture meanwhile each load, change and save under it."""
+    import fcntl
+    d = project_dir(project_id)
+    if not d.is_dir():
+        raise LongShotError("unknown long shot")
+    with open(d / "project.lock", "w") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
+
+
 def list_projects(limit: int = 50) -> List[Dict[str, Any]]:
     out = []
     for p in sorted(root_dir().glob("ls_*/project.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:limit]:
@@ -1748,6 +1764,21 @@ def _run_plan(p: Dict[str, Any]) -> Dict[str, Any]:
                     slot.update(frame=between[i], frame_of=k["path"])
                 if k.get("seen"):
                     slot["seen"] = k["seen"]
+        if clips and old.get("keyframes"):
+            # A clip-by-clip take planned again keeps what exists: every
+            # picture that has a file, every note that has words, the look and
+            # camera its clips were made with. Only the gaps are filled.
+            for i, was in enumerate(old["keyframes"][:len(plan["keyframes"])]):
+                if was.get("path") and Path(was["path"]).is_file():
+                    plan["keyframes"][i] = {**was, "index": i}
+                else:
+                    plan["keyframes"][i]["id"] = was.get("id") or plan["keyframes"][i]["id"]
+            for i, was in enumerate(old["segments"][:len(plan["segments"])]):
+                note = (was.get("motion") or "").strip() or plan["segments"][i].get("motion") or ""
+                plan["segments"][i] = {**was, "motion": note, "index": i}
+            for key in ("look", "camera"):
+                if key in old:
+                    plan[key] = old[key]
         if any(k["source"] == "edit" for k in plan["keyframes"]):
             fill_edit_changes(plan)
         plan["notes"] = notes
@@ -1764,14 +1795,19 @@ def _run_plan(p: Dict[str, Any]) -> Dict[str, Any]:
         else:
             p["title"] = plan.get("title") or p["brief"][:60]
         _out_of_date(p)
-        _end(p, status="planned")
+        ready = False
+        if clips:
+            _settle_clips(p)
+            ready = all(k.get("status") == "done" and k.get("path") for k in plan["keyframes"])
+        _end(p, status="keyframes_ready" if ready else "planned")
     except Exception as e:  # noqa: BLE001
         logger.exception("long shot %s: plan failed", project_id)
         _end(p, error=str(e))
     return p
 
 
-def update_plan(project_id: str, patch: Dict[str, Any], *, notes_by_hand: bool = True) -> Dict[str, Any]:
+def update_plan(project_id: str, patch: Dict[str, Any], *, notes_by_hand: bool = True,
+                dry_run: bool = False) -> Dict[str, Any]:
     """Change the brief, plan text, keyframe sources, the keyframe model and
     cast, the zoom of a nested move, the speed profile or the video size
     (quick, draft or full). A changed keyframe
@@ -1783,10 +1819,19 @@ def update_plan(project_id: str, patch: Dict[str, Any], *, notes_by_hand: bool =
     or travel point sends back every nested keyframe. The brief is what the
     next plan is made from and changes nothing else. A stretch note saved
     here is marked as the person's (``by_hand``), which the wand keeps, unless
-    ``notes_by_hand`` is False (the wand saving its own)."""
+    ``notes_by_hand`` is False (the wand saving its own).
+
+    With ``dry_run`` nothing is saved and the answer is what the change would
+    send back: ``{"clips_to_remake": [...], "pictures_to_remake": [...]}``,
+    the clips and pictures that are ready now and would not be. It is for the
+    choices that touch a whole take; a picture file in the patch is not read."""
     p = current(project_id)
     if p.get("status") == "running":
         raise LongShotError(f"the {p.get('stage')} stage is running")
+    if dry_run:
+        patch = {**patch, "keyframes": [{k: v for k, v in row.items() if k != "path"}
+                                        for row in patch.get("keyframes") or []]}
+        ready_before = _ready_rows(p)
     history.remember_render(p, p["updated_at"])
     history.record(p)
     if isinstance(patch.get("brief"), str) and patch["brief"].strip():
@@ -2060,7 +2105,22 @@ def update_plan(project_id: str, patch: Dict[str, Any], *, notes_by_hand: bool =
         _out_of_date(p)
     if clips:
         _settle_clips(p)
+    if dry_run:
+        clips_now, pictures_now = _ready_rows(p)
+        return {"clips_to_remake": sorted(ready_before[0] - clips_now),
+                "pictures_to_remake": sorted(ready_before[1] - pictures_now)}
     return save(p)
+
+
+def _ready_rows(p: Dict[str, Any]) -> Tuple[set, set]:
+    """The indices of the clips and of the pictures that are ready as the take stands."""
+    plan = p.get("plan") or {}
+    segs = plan.get("segments") or []
+    if is_clips(p):
+        clips = {i for i in range(len(segs)) if clip_state(p, i) == "ready"}
+    else:
+        clips = {i for i, seg in enumerate(segs) if seg.get("status") == "done"}
+    return clips, {i for i, k in enumerate(plan.get("keyframes") or []) if k.get("status") == "done"}
 
 
 # ── changing the keyframe row ─────────────────────────────────────────────
@@ -2107,10 +2167,22 @@ def edit_keyframes(project_id: str, *, order: Optional[List[int]] = None, insert
     every keyframe nested from it."""
     if sum(x is not None for x in (order, insert, delete)) != 1:
         raise LongShotError("give exactly one of order, insert or delete")
+    with _locked(project_id):
+        return _edit_keyframes(project_id, order, insert, delete)
+
+
+def _edit_keyframes(project_id: str, order: Optional[List[int]], insert: Optional[Dict[str, Any]],
+                    delete: Optional[int]) -> Dict[str, Any]:
     p = current(project_id)
-    if p.get("status") == "running":
-        raise LongShotError(f"the {p.get('stage')} stage is running")
     plan = p.get("plan") or {}
+    clips = is_clips(p)
+    if p.get("status") == "running":
+        # A clip-by-clip take grows while its clips render: a picture may be
+        # added at the end, which the render picks up when it next looks.
+        appending = (clips and p.get("stage") == "segments" and insert is not None
+                     and int(insert.get("at", len(plan.get("keyframes") or []))) == len(plan.get("keyframes") or []))
+        if not appending:
+            raise LongShotError(f"the {p.get('stage')} stage is running")
     if not plan:
         raise LongShotError("plan the shot first")
     history.remember_render(p, p["updated_at"])
@@ -2132,7 +2204,9 @@ def edit_keyframes(project_id: str, *, order: Optional[List[int]] = None, insert
             i = int(delete)
             if not 0 <= i < n:
                 raise LongShotError(f"no keyframe {i}")
-            if n <= 2:
+            if clips and n <= 1:
+                raise LongShotError("a take needs at least one picture")
+            if not clips and n <= 2:
                 raise LongShotError("a take needs at least two keyframes")
             removed = old_kf[i]
             row = [j for j in range(n) if j != i]
@@ -2152,6 +2226,8 @@ def edit_keyframes(project_id: str, *, order: Optional[List[int]] = None, insert
         raise LongShotError("keyframe positions must be whole numbers") from None
     if row == list(range(n)):
         return p
+    if clips:
+        return _edit_clip_row(p, row, frame, picture, removed)
     layout = layout_for_segments(len(row) - 1, model)
 
     old_neighbour = {j: _nest_neighbour(plan, j) for j in range(n)}
@@ -2256,6 +2332,53 @@ def edit_keyframes(project_id: str, *, order: Optional[List[int]] = None, insert
     _out_of_date(p)
     if is_clips(p):
         _settle_clips(p)
+    return save(p)
+
+
+def _edit_clip_row(p: Dict[str, Any], row: List[Optional[int]], frame: str, picture: Optional[str],
+                   removed: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """edit_keyframes for a clip-by-clip take. ``row`` holds the old picture
+    indices in their new order, None for the new picture. Each clip travels
+    with the picture it opens on, with its note, file and versions; which
+    clips are out of date afterwards follows from what each was made from."""
+    plan = p["plan"]
+    old_kf, old_seg = plan["keyframes"], plan["segments"]
+    layout = clip_layout(len(row), p["settings"].get("segment_model") or SEGMENT_MODEL)
+    keyframes, segments = [], []
+    for pos, j in enumerate(row):
+        if j is not None:
+            k, seg = old_kf[j], old_seg[j]
+            # A picture built from its neighbour stands on its own once the row
+            # changes: it keeps its file instead of waiting to be built again.
+            if k.get("source") in BUILT_SOURCES and k.get("path") and Path(k["path"]).is_file():
+                _forget_transition(k)
+                k.update(source="render", status="done")
+        else:
+            k = {"id": _row_id(), "index": pos, "t": 0.0, "frame": frame, "source": "render", "path": None,
+                 "status": "pending", "error": None}
+            if picture:
+                src = Path(picture)
+                dst = project_dir(p["id"]) / "keyframes" / f"k_file_{time.time_ns()}{src.suffix.lower() or '.png'}"
+                shutil.copyfile(src, dst)
+                k.update(source="file", path=str(dst), status="done")
+                if frame:
+                    k["frame_of"] = k["path"]
+            seg = _clip_row(pos)
+        k.setdefault("id", _row_id())
+        seg.setdefault("id", _row_id())
+        k["index"], k["t"] = pos, round(pos * layout["segment_s"], 2)
+        seg["index"] = pos
+        keyframes.append(k)
+        segments.append(seg)
+    plan["keyframes"], plan["segments"] = keyframes, segments
+    p["layout"] = layout
+    p["duration_s"] = round(layout["segments"] * layout["segment_s"], 3)
+    if removed is not None:
+        for key in ("start_image", "end_image"):
+            if p.get(key) and p[key] == removed.get("path"):
+                p[key] = None
+        _drop_picture(p, removed.get("path"))
+    _settle_clips(p)
     return save(p)
 
 

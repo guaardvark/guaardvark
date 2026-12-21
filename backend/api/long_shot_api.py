@@ -362,6 +362,9 @@ def patch_plan(pid):
         rows.append(row)
     body["keyframes"] = rows
     try:
+        if body.pop("dry_run", False):
+            # What the change would send back, as counts to ask about; nothing is saved.
+            return jsonify(long_shot.update_plan(pid, body, dry_run=True))
         return jsonify(_view(long_shot.update_plan(pid, body)))
     except long_shot.LongShotError as e:
         return _error(e, 409 if "running" in str(e) else 400)

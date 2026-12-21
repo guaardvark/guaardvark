@@ -203,3 +203,118 @@ def test_whole_take_text_is_refused_on_a_clip_take(take3):
         long_shot.update_plan(take3["id"], {"motion": "one long move"})
     with pytest.raises(long_shot.LongShotError, match="clip by clip"):
         long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "frames": 44}]})
+
+
+# ── adding, moving and removing pictures ─────────────────────────────────
+
+def all_made(folder, count):
+    take = pictures_take(folder, count)
+    for i in range(count):
+        made(take, i)
+    return long_shot.load(take["id"])
+
+
+def test_append_only_touches_the_last_clip(takes, tmp_path):
+    take = all_made(tmp_path, 3)
+    p = long_shot.edit_keyframes(take["id"], insert={"at": 3, "path": png(tmp_path, "d")})
+    assert p["duration_s"] == 20.0 and len(p["plan"]["segments"]) == 4
+    assert p["layout"]["keyframes"] == 4 and p["layout"]["segments"] == 4
+    assert states(p) == ["ready", "ready", "out_of_date", "not_made"]
+
+
+def test_delete_middle_touches_only_the_clip_before(takes, tmp_path):
+    take = all_made(tmp_path, 3)
+    p = long_shot.edit_keyframes(take["id"], delete=1)
+    assert states(p) == ["out_of_date", "ready"] and p["duration_s"] == 10.0
+
+
+def test_reorder_keeps_clips_whose_pictures_stayed_neighbours(takes, tmp_path):
+    take = all_made(tmp_path, 4)
+    p = long_shot.edit_keyframes(take["id"], order=[0, 1, 3, 2])
+    assert states(p) == ["ready", "out_of_date", "out_of_date", "out_of_date"]
+
+
+def test_a_note_travels_with_its_opening_picture(takes, tmp_path):
+    take = pictures_take(tmp_path, 3)
+    long_shot.update_plan(take["id"], {"segments": [{"index": 2, "motion": "the last one"}]})
+    p = long_shot.edit_keyframes(take["id"], order=[2, 0, 1])
+    assert [s["motion"] for s in p["plan"]["segments"]] == ["the last one", "", ""]
+    assert [r["index"] for r in p["plan"]["segments"]] == [0, 1, 2]
+
+
+def test_a_described_picture_waits_to_be_drawn(takes, tmp_path):
+    take = all_made(tmp_path, 2)
+    p = long_shot.edit_keyframes(take["id"], insert={"at": 2, "frame": "a red barn at dusk"})
+    k = p["plan"]["keyframes"][2]
+    assert (k["source"], k["status"], k["frame"]) == ("render", "pending", "a red barn at dusk") and k["id"]
+    assert states(p) == ["ready", "waiting_picture", "waiting_picture"]
+    assert Path(p["plan"]["segments"][1]["path"]).is_file()  # the free clip made before is kept
+
+
+def test_last_picture_cannot_be_deleted(takes, tmp_path):
+    take = pictures_take(tmp_path, 1)
+    with pytest.raises(long_shot.LongShotError, match="at least one picture"):
+        long_shot.edit_keyframes(take["id"], delete=0)
+
+
+def test_append_is_allowed_while_clips_render(take3, tmp_path):
+    long_shot.mark_running(take3["id"], "segments")
+    p = long_shot.edit_keyframes(take3["id"], insert={"at": 3, "path": png(tmp_path, "d")})
+    assert len(p["plan"]["keyframes"]) == 4 and p["status"] == "running"
+    assert long_shot.load(take3["id"])["stage_started_at"] is not None  # the run keeps its claim
+
+
+def test_other_edits_are_refused_while_clips_render(take3, tmp_path):
+    long_shot.mark_running(take3["id"], "segments")
+    with pytest.raises(long_shot.LongShotError, match="running"):
+        long_shot.edit_keyframes(take3["id"], delete=0)
+    with pytest.raises(long_shot.LongShotError, match="running"):
+        long_shot.edit_keyframes(take3["id"], insert={"at": 1, "path": png(tmp_path, "mid")})
+
+
+def test_dry_run_counts_and_saves_nothing(takes, tmp_path):
+    take = all_made(tmp_path, 40)
+    before = long_shot.load(take["id"])
+    out = long_shot.update_plan(take["id"], {"settings": {"size": "draft"}}, dry_run=True)
+    assert out == {"clips_to_remake": list(range(40)), "pictures_to_remake": []}
+    assert long_shot.load(take["id"]) == before
+
+
+def test_dry_run_of_a_note_names_one_clip(takes, tmp_path):
+    take = all_made(tmp_path, 3)
+    out = long_shot.update_plan(take["id"], {"segments": [{"index": 1, "motion": "she turns"}]}, dry_run=True)
+    assert out["clips_to_remake"] == [1]
+
+
+def test_plan_again_keeps_pictures_and_written_notes(takes, tmp_path, monkeypatch):
+    take = all_made(tmp_path, 3)
+    long_shot.update_plan(take["id"], {"brief": "a walk", "segments": [{"index": 0, "motion": "she waves"}]})
+    made(take, 0)
+    _planner(monkeypatch)
+    before = long_shot.load(take["id"])["plan"]
+    p = long_shot.run_plan(take["id"])
+    assert p["status"] in ("planned", "keyframes_ready"), p.get("error")
+    plan = p["plan"]
+    assert [k["path"] for k in plan["keyframes"]] == [k["path"] for k in before["keyframes"]]
+    assert [k["source"] for k in plan["keyframes"]] == ["file"] * 3
+    assert [s["motion"] for s in plan["segments"]] == ["she waves", "planned m1", ""]
+    assert [s["id"] for s in plan["segments"]] == [s["id"] for s in before["segments"]]
+    # A clip whose note was not rewritten is still the clip it was.
+    assert states(p) == ["ready", "out_of_date", "ready"]
+
+
+@pytest.fixture()
+def client(takes):
+    from flask import Flask
+    from backend.api import long_shot_api
+    app = Flask(__name__)
+    app.register_blueprint(long_shot_api.bp)
+    return app.test_client()
+
+
+def test_the_api_answers_a_dry_run_without_saving(client, tmp_path):
+    take = all_made(tmp_path, 3)
+    before = long_shot.load(take["id"])
+    resp = client.patch(f"/api/long-shot/{take['id']}/plan", json={"look": "watercolor", "dry_run": True})
+    assert resp.status_code == 200 and resp.get_json() == {"clips_to_remake": [0, 1, 2], "pictures_to_remake": []}
+    assert long_shot.load(take["id"]) == before
