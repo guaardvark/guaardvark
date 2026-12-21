@@ -4094,7 +4094,12 @@ def start_finish(project_id: str) -> Dict[str, Any]:
 
 
 # Frames a clip-by-clip take's clips are interpolated to, times the model's
-# own rate. 1: as rendered (16 fps on Wan).
+# own rate. 1: as rendered (16 fps on Wan). Measured 2026-12-21 on two
+# neighbouring clips (832x480, Lightning, same seed): interpolating each clip
+# to 32 fps before joining made the join stand out, 2.01x the change around
+# it against 1.14x at 16 fps, because the frames inside a clip become half
+# steps while the step across the join stays whole. Smoother motion has to
+# come from interpolating the stitched take, which is not built.
 CLIP_INTERPOLATION = 1
 
 
