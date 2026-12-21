@@ -364,6 +364,11 @@ def _vision_tools(tools) -> List["BaseTool"]:
     return [t for t in tools if t.name in _VISION_TOOL_NAMES or t.name.startswith("agent_")]
 
 
+def _public_keys(kwargs: Dict[str, Any]) -> set:
+    """The argument names a caller can misspell: every name not starting with "_"."""
+    return {key for key in kwargs if not str(key).startswith("_")}
+
+
 class ToolRegistry:
     """Registry of all tools (follows PYDANTIC_MODELS pattern)"""
     
@@ -663,22 +668,26 @@ class ToolRegistry:
         record_tool_call(tool_name, tool)
 
         # 1. Parameter recovery: fix common LLM mistakes before validation.
+        # Names starting with "_" are Guaardvark's own code-only arguments (the
+        # Image Edit page's resolved ``_loras``, ``_mask``, ``_agent_context``):
+        # recovery never counts, renames or re-maps them, or ``_loras`` would be
+        # "corrected" to the tool's public ``loras`` and checked as LoRA ids.
         expected_all = list(tool.parameters.keys())
         expected_required = [name for name, param in tool.parameters.items() if param.required]
-        received_keys = set(kwargs.keys()) - {"_agent_context"}
+        received_keys = _public_keys(kwargs)
 
         # Strategy 1: param_name=X, value=Y → X=Y
         if "param_name" in received_keys and "value" in received_keys:
             pname_val = kwargs.pop("param_name")
             pval = kwargs.pop("value")
             kwargs[pname_val] = pval
-            received_keys = set(kwargs.keys()) - {"_agent_context"}
+            received_keys = _public_keys(kwargs)
             logger.info(f"Param recovery: remapped param_name={pname_val} to direct kwarg")
 
         # Strategy 1b: param_name alone (placeholder copy) — do not use schema name as value
         if "param_name" in received_keys:
             pname_val = kwargs.pop("param_name")
-            received_keys = set(kwargs.keys()) - {"_agent_context"}
+            received_keys = _public_keys(kwargs)
             if pname_val in expected_all:
                 logger.warning(
                     "Param recovery: rejected placeholder param_name=%r without value",
@@ -743,11 +752,11 @@ class ToolRegistry:
                     for pname, pval in zip(missing_sorted, parts):
                         kwargs[pname] = pval
                     kwargs.pop(wrong_name)
-                    received_keys = set(kwargs.keys()) - {"_agent_context"}
+                    received_keys = _public_keys(kwargs)
                     logger.info(f"Param recovery: split '{wrong_name}' → {missing_sorted}")
 
         # Strategy 5: fill missing required params from agent_context (slash / retry / user message)
-        missing_required = set(expected_required) - (set(kwargs.keys()) - {"_agent_context"})
+        missing_required = set(expected_required) - (_public_keys(kwargs))
         for pname in list(missing_required):
             recovered = self._recover_literal_param_value(tool_name, pname, agent_context)
             if recovered is not None:

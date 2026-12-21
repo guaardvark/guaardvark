@@ -244,6 +244,44 @@ class TestParamRecovery:
         assert result.success
         assert result.output == "a red car"
 
+    def test_code_only_arguments_are_never_renamed(self):
+        """The Image Edit page passes its resolved LoRAs as ``_loras``; recovery
+        must not "correct" that to the public ``loras`` the tool checks as ids."""
+        from backend.services.agent_tools import ToolParameter, ToolRegistry, ToolResult
+
+        seen = {}
+
+        class FakeEditTool:
+            name = "edit_image"
+            parameters = {
+                "image": ToolParameter(name="image", type="string", required=True),
+                "instruction": ToolParameter(name="instruction", type="string", required=True),
+                "loras": ToolParameter(name="loras", type="string", required=False, default=""),
+                "seed": ToolParameter(name="seed", type="int", required=False),
+            }
+            requires_approval = False
+
+            def can_execute(self, **kwargs):
+                return bool(kwargs.get("image") and kwargs.get("instruction"))
+
+            def execute(self, **kwargs):
+                seen.update(kwargs)
+                return ToolResult(success=True, output="ok")
+
+            def set_context(self, _ctx):
+                pass
+
+        registry = ToolRegistry.__new__(ToolRegistry)
+        registry.tools = {"edit_image": FakeEditTool()}
+        registry.get_tool = lambda name: registry.tools.get(name)
+
+        resolved = [{"path": "/models/loras/user/angles.safetensors", "strength": 0.9}]
+        result = registry.execute_tool("edit_image", image="/tmp/photo.png", instruction="turn the camera left",
+                                       _loras=resolved)
+        assert result.success
+        assert seen.get("_loras") == resolved
+        assert not seen.get("loras")
+
 
 class TestSlashCommandMap:
     def test_map_includes_imagine_and_websearch(self):
