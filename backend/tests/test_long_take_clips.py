@@ -723,3 +723,24 @@ def test_the_chat_tool_no_longer_promises_a_single_pass():
     from backend.tools import long_take_tools
     text = long_take_tools.LongTakeTool.description
     assert "single pass" not in text and "adding pictures" in text
+
+
+# ── the notes wand on a clip-by-clip take ────────────────────────────────
+
+def test_the_wand_writes_the_notes_between_pictures_and_leaves_the_ending(take3, monkeypatch):
+    from backend.services import long_take_wand
+    seen = {}
+
+    def write_notes(plan, **kw):
+        seen["rows"] = (len(plan["keyframes"]), len(plan["segments"]))
+        return {"notes": ["one to two", "two to three"], "seen": {}, "pictures_read": 3, "status": "ok", "method": "m"}
+    monkeypatch.setattr(long_take_wand, "write_notes", write_notes)
+    long_shot.update_plan(take3["id"], {"segments": [{"index": 2, "motion": "it ends"}]})
+    p = long_shot.write_notes(take3["id"])
+    assert seen["rows"] == (3, 2)  # the wand is given the pairs of pictures
+    assert [s["motion"] for s in p["plan"]["segments"]] == ["one to two", "two to three", "it ends"]
+
+
+def test_the_wand_does_not_write_an_ending(take3):
+    with pytest.raises(long_shot.LongShotError, match="ending"):
+        long_shot.suggest_note(take3["id"], 2)

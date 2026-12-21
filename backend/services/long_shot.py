@@ -1584,6 +1584,11 @@ def _wand_take(project_id: str) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     if not plan:
         raise LongShotError("plan the shot first")
     _settle_motion(plan)
+    if is_clips(p):
+        # The wand writes what happens between two pictures. A clip-by-clip
+        # take has one more note, for the clip that runs on from the last
+        # picture; that one is the person's to write.
+        plan = {**plan, "segments": plan["segments"][:-1]}
     return p, plan
 
 
@@ -1595,6 +1600,8 @@ def suggest_note(project_id: str, index: int, instruction: Optional[str] = None,
     saves it. A fresh reading of a picture is kept on its keyframe."""
     from backend.services import long_take_wand
     p, plan = _wand_take(project_id)
+    if is_clips(p) and int(index) == len(plan["segments"]) and plan["keyframes"]:
+        raise LongShotError("The wand writes what happens between two pictures; the ending is yours to write.")
     try:
         out = long_take_wand.write_note(plan, int(index), instruction=instruction, note=note,
                                         brief=p.get("brief") or "", motion_whole=motion_whole(plan))
