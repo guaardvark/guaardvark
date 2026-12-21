@@ -46,7 +46,7 @@ def rendered(monkeypatch):
 def _take(keyframes, tmp_path, **settings):
     return long_shot.render_take(
         keyframes=keyframes, prompts=["a slow pan"] * (len(keyframes) - 1),
-        settings={**long_shot.default_settings(), "width": W, "height": H, "seed": 7, **settings},
+        settings={**long_shot.default_settings(), "engine": "single_pass", "width": W, "height": H, "seed": 7, **settings},
         out_dir=tmp_path / "segments", owner="ls_test", frames_per_segment=41)
 
 
@@ -74,7 +74,7 @@ def test_default_take_pins_its_inner_keyframes_at_the_default_strength(keyframes
 def test_a_turns_hold_pins_stay_exact(keyframes, rendered, tmp_path):
     long_shot.render_take(
         keyframes=keyframes, prompts=["a slow pan"] * 3,
-        settings={**long_shot.default_settings(), "width": W, "height": H, "seed": 7},
+        settings={**long_shot.default_settings(), "engine": "single_pass", "width": W, "height": H, "seed": 7},
         out_dir=tmp_path / "segments", owner="ls_test", frames_per_segment=41,
         extra_pins=[{"path": keyframes[0], "frame": 20}])
     rows = {row["frame"]: row for row in rendered[0]["pinned"]}
@@ -148,7 +148,7 @@ def project(monkeypatch, tmp_path, keyframes):
                           "seed": None, "render_s": None} for i in range(3)]}
     long_shot.save({"id": pid, "brief": "a pan", "status": "keyframes_ready", "stage": None, "stage_started_at": None,
                     "layout": layout, "plan": plan, "final_path": None,
-                    "settings": {**long_shot.default_settings(), "width": W, "height": H, "seed": 7,
+                    "settings": {**long_shot.default_settings(), "engine": "single_pass", "width": W, "height": H, "seed": 7,
                                  "even_push": False, "tone_sigma": 0}})
     return pid
 

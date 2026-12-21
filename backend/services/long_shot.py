@@ -3175,6 +3175,8 @@ def render_take(*, keyframes: List[str], prompts: List[str], settings: Dict[str,
     engine = settings.get("engine") or "single_pass"
     if engine not in ENGINES:
         raise LongShotError(f"unknown engine {engine}")
+    if engine == "clips":
+        raise LongShotError("a take made clip by clip is rendered by run_clips, one stored clip at a time")
     if len(prompts) != len(keyframes) - 1 or len(keyframes) < 2:
         raise LongShotError("a take needs at least two keyframes and one prompt per gap")
     model = settings.get("segment_model") or SEGMENT_MODEL

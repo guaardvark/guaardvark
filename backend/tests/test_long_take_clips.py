@@ -585,3 +585,9 @@ def test_finish_route_starts_the_stitch(client, take3, monkeypatch):
     monkeypatch.setattr(long_shot, "start_finish", lambda pid: started.append(pid) or long_shot.load(pid))
     resp = client.post(f"/api/long-shot/{take3['id']}/finish")
     assert resp.status_code == 202 and started == [take3["id"]]
+
+
+def test_the_shared_take_renderer_refuses_a_clip_by_clip_take(tmp_path):
+    with pytest.raises(long_shot.LongShotError, match="clip by clip"):
+        long_shot.render_take(keyframes=["a.png", "b.png"], prompts=["pan"], settings={"engine": "clips"},
+                              out_dir=tmp_path, owner="ls_test", frames_per_segment=81)
