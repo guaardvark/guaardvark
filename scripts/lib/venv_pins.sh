@@ -65,15 +65,27 @@ venv_opencv_misaligned() {
     local py="$1" constraints="$2"
     [ -x "$py" ] && [ -f "$constraints" ] || return 1
     "$py" - "$constraints" <<'EOF'
-import re
 import sys
 from importlib.metadata import PackageNotFoundError, version
 
+try:
+    from packaging.requirements import Requirement
+except ImportError:
+    try:
+        from pip._vendor.packaging.requirements import Requirement
+    except ImportError:
+        sys.exit(1)
+
 pins = {}
 for line in open(sys.argv[1], encoding="utf-8"):
-    m = re.match(r"\s*(opencv-(?:contrib-)?python(?:-headless)?)==([^\s#;]+)", line)
-    if m:
-        pins[m.group(1)] = m.group(2)
+    line = line.split("#", 1)[0].strip()
+    if not line.startswith("opencv-"):
+        continue
+    req = Requirement(line)
+    exact = [s.version for s in req.specifier if s.operator == "=="]
+    # A pin may carry an environment marker (one version per platform).
+    if exact and (req.marker is None or req.marker.evaluate()):
+        pins[req.name] = exact[0]
 
 installed = {}
 for name in pins:

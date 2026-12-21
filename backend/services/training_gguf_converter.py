@@ -18,8 +18,8 @@ Nothing is pip-installed. The converter runs in the backend's Python on the
 torch, transformers, numpy and sentencepiece Guaardvark already installs, with
 the gguf-py package from the same commit ahead of any installed gguf on its
 path. llama.cpp's own requirements file for it pins numpy 2.2 and transformers
-4.57, which this backend cannot take (backend/constraints.txt holds numpy below
-2); the measurements in ARCHITECTURES and LEVELS were made on the backend's own
+4.57, which this backend cannot take (backend/requirements.txt needs
+transformers 5.2 or newer); the measurements in ARCHITECTURES and LEVELS were made on the backend's own
 versions. It runs offline (training_runner.trainer_env) and on the CPU.
 """
 from __future__ import annotations

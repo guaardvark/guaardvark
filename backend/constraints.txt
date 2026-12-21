@@ -31,13 +31,18 @@ numpy>=2.1,<2.6
 # beside -headless/-contrib 5.0.0.93, pip check failing on both). Lock every
 # name to the same version so whichever a dependency asks for, the files agree.
 # 5.x declares numpy>=2 with no ceiling; the version moves with the numpy line,
-# never separately.
+# never separately. The 5.1 macOS wheels need macOS 15 (Darwin 24); older macOS
+# stays on 5.0.0.93, whose wheels start at macOS 13 on Apple Silicon. Exactly
+# one line per name applies on any machine.
 # These constraints are inert during the torch pass: opencv is not in torch's
 # dependency graph, so the PyTorch index never has to serve it (see the
 # setuptools note below for why that matters).
-opencv-python==5.1.0.95
-opencv-python-headless==5.1.0.95
-opencv-contrib-python==5.1.0.95
+opencv-python==5.1.0.95; sys_platform != "darwin" or platform_release >= "24"
+opencv-python-headless==5.1.0.95; sys_platform != "darwin" or platform_release >= "24"
+opencv-contrib-python==5.1.0.95; sys_platform != "darwin" or platform_release >= "24"
+opencv-python==5.0.0.93; sys_platform == "darwin" and platform_release < "24"
+opencv-python-headless==5.0.0.93; sys_platform == "darwin" and platform_release < "24"
+opencv-contrib-python==5.0.0.93; sys_platform == "darwin" and platform_release < "24"
 
 fsspec<=2026.2.0             # datasets 4.8.5 (Training libraries) needs it; the torch install would move
                              # it to the index's newest. 2026.2.0 is on every download.pytorch.org index.

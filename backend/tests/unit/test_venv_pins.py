@@ -7,6 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 LIB = ROOT / "scripts" / "lib" / "venv_pins.sh"
+PACKAGING = Path(__import__("packaging").__file__).resolve().parents[1]
 
 
 def misaligned(tmp_path, installed, pins):
@@ -17,10 +18,11 @@ def misaligned(tmp_path, installed, pins):
         info.mkdir()
         (info / "METADATA").write_text(f"Metadata-Version: 2.1\nName: {name}\nVersion: {ver}\n")
     constraints = tmp_path / "constraints.txt"
-    constraints.write_text("numpy>=2.1,<2.6\n" + "".join(f"{n}=={v}  # pinned\n" for n, v in pins.items()))
+    constraints.write_text("numpy>=2.1,<2.6\n" + "".join(f"{n}=={v}  # pinned\n" for n, v in pins.items())
+                           + 'opencv-python==1.0; sys_platform == "no-such-platform"\n')
     # -S keeps the test interpreter's own site-packages (which may hold a real opencv) out of the lookup.
     py = tmp_path / "python"
-    py.write_text(f'#!/bin/sh\nPYTHONPATH="{site}" exec "{sys.executable}" -S "$@"\n')
+    py.write_text(f'#!/bin/sh\nPYTHONPATH="{site}:{PACKAGING}" exec "{sys.executable}" -S "$@"\n')
     py.chmod(0o755)
     script = f'. "{LIB}"; venv_opencv_misaligned "$1" "$2"; echo "rc=$?"'
     out = subprocess.run(["bash", "-c", script, "bash", str(py), str(constraints)], capture_output=True, text=True, check=True).stdout.split()
