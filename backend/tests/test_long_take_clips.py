@@ -901,3 +901,38 @@ def test_between_routes(client, take3, monkeypatch):
     assert started == [(take3["id"], "keyframes", "long_shot.between", take3["id"], 0, "left")]
     bad = client.post(f"/api/long-shot/{take3['id']}/between", json={"index": 0, "direction": "sideways"})
     assert bad.status_code == 400
+
+
+# ── joins where the picture nearly stands still ──────────────────────────
+
+def _measured(join_change):
+    """A take that moves (change 8) and then nearly stands still (0.6), with a join in the still part."""
+    change = [8.0] * 40 + [0.6] * 10 + [join_change] + [0.6] * 10
+    return {"change": change, "flow": [(0.0, 0.0)] * len(change), "brightness": [50.0] * (len(change) + 1)}, 51
+
+
+def test_a_join_in_still_footage_is_not_flagged_for_ordinary_change():
+    t, seam = _measured(3.9)
+    plain = long_shot._seam_row(t, seam, long_shot.SEAM_WINDOW)
+    assert plain["ratio"] == 6.5 and plain["flagged"] is True  # against its still surroundings alone
+    row = long_shot._seam_row(t, seam, long_shot.SEAM_WINDOW, floor=long_shot._still_floor(t))
+    assert row["ratio"] == 6.5 and row["flagged"] is False  # no more change than the take's own motion
+
+
+def test_a_real_jump_in_still_footage_is_still_flagged():
+    t, seam = _measured(30.0)
+    assert long_shot._seam_row(t, seam, long_shot.SEAM_WINDOW, floor=long_shot._still_floor(t))["flagged"] is True
+
+
+@needs_ffmpeg
+def test_finish_measures_joins_with_the_still_floor(takes, tmp_path, monkeypatch):
+    take = real_take(tmp_path, 2, [0, 1])
+    asked = {}
+    real = long_shot.continuity_report
+
+    def report(video, seams, **kw):
+        asked.update(kw)
+        return real(video, seams, **kw)
+    monkeypatch.setattr(long_shot, "continuity_report", report)
+    long_shot.finish_clips(take["id"])
+    assert asked.get("still_floor") is True

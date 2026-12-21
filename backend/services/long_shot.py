@@ -4014,7 +4014,8 @@ def finish_clips(project_id: str) -> Dict[str, Any]:
             raw = str(project_dir(project_id) / f"long_take_{time.time_ns()}.mp4")
             joined = join_clips(paths, raw, blend_frames=0, drop_leading=1)
             joins: Dict[str, Any] = {}
-            final, report = _finish_joins(project_id, p["settings"], raw, raw, joined["seams"], joins)
+            # A clip that runs free often ends nearly still; such a join is not a jump (_still_floor).
+            final, report = _finish_joins(project_id, p["settings"], raw, raw, joined["seams"], joins, still_floor=True)
     except Exception as e:  # noqa: BLE001
         with _locked(project_id):
             p = load(project_id)
@@ -4492,7 +4493,7 @@ def _probe(path: str) -> Dict[str, Any]:
 
 
 def _finish_joins(project_id: str, s: Dict[str, Any], raw: str, path: str, seams: List[int],
-                  joins: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
+                  joins: Dict[str, Any], still_floor: bool = False) -> Tuple[str, Dict[str, Any]]:
     """Run the after-render join pass a take asks for (detail_sigma) on
     ``path`` and measure the result. A pass that fails
     is logged and recorded under joins["failed"], and the take keeps the
@@ -4519,10 +4520,11 @@ def _finish_joins(project_id: str, s: Dict[str, Any], raw: str, path: str, seams
         if done:
             path = done.pop("path")
             joins["detail"] = done
-    report = attempt("extended_report", "measure", lambda: continuity_report(path, seams, extended=True))
+    report = attempt("extended_report", "measure",
+                     lambda: continuity_report(path, seams, extended=True, still_floor=still_floor))
     if report is None:
         _set_phase(project_id, "measure")
-        report = continuity_report(path, seams)
+        report = continuity_report(path, seams, still_floor=still_floor)
     return path, report
 
 
@@ -4637,7 +4639,19 @@ def _transitions(video: str, width: int = 320) -> Dict[str, Any]:
     return {"change": change, "flow": flow, "brightness": bright}
 
 
-def _seam_row(t: Dict[str, Any], s: int, window: int) -> Dict[str, Any]:
+def _still_floor(t: Dict[str, Any]) -> float:
+    """The take's typical frame-to-frame change (its median). A join measured
+    against the frames around it reads as a jump when those frames stand
+    nearly still, though it changes no more than the take's own motion does.
+    Measured 2026-12-21 on a 25 s clip-by-clip take whose last clip holds on a
+    still camp: that join read 6.06x its surroundings (change 3.90 against
+    0.64) and looked continuous; the take's median change was 8.67, and its
+    joins in moving footage changed 4.07 to 9.43."""
+    import numpy as np
+    return float(np.median(t["change"])) if t["change"] else 0.0
+
+
+def _seam_row(t: Dict[str, Any], s: int, window: int, floor: Optional[float] = None) -> Dict[str, Any]:
     import numpy as np
     change, flow, bright = t["change"], t["flow"], t["brightness"]
     j = s - 1  # transition from frame s-1 to s
@@ -4662,7 +4676,8 @@ def _seam_row(t: Dict[str, Any], s: int, window: int) -> Dict[str, Any]:
         "motion_jump_rel": round(motion_jump / speed, 2) if speed > 0.05 else None,
         "brightness_step": round(abs(bright[s] - bright[j]), 3),
         "median_brightness_step_around": round(float(np.median(b_steps)), 3),
-        "flagged": bool(ratio is not None and ratio > SEAM_FLAG_RATIO),
+        # With a floor (_still_floor), a join is flagged only when it also changes more than the take usually does.
+        "flagged": bool(ratio is not None and ratio > SEAM_FLAG_RATIO and (floor is None or change[j] > floor)),
     }
 
 
@@ -4684,14 +4699,16 @@ def measure_seams(video: str, seams: List[int], *, window: int = SEAM_WINDOW,
 
 
 def continuity_report(video: str, seams: List[int], *, window: int = SEAM_WINDOW, top: int = 5,
-                      extended: bool = False) -> Dict[str, Any]:
+                      extended: bool = False, still_floor: bool = False) -> Dict[str, Any]:
     """The known seams measured, plus the hardest jumps anywhere in the take:
     a single pass has no clip seams but may still show its window joins.
     With ``extended`` the report gains "extended": the whole of
     backend/services/long_take_seams.measure for the take."""
     import numpy as np
     t = _transitions(video)
-    rows = [{"seam": n, **_seam_row(t, s, window)} for n, s in enumerate(seams)]
+    # still_floor: do not flag a join or jump that changes no more than the take's own motion (_still_floor).
+    floor = _still_floor(t) if still_floor else None
+    rows = [{"seam": n, **_seam_row(t, s, window, floor)} for n, s in enumerate(seams)]
     change = t["change"]
     spikes = []
     for j in range(len(change)):
@@ -4704,7 +4721,8 @@ def continuity_report(video: str, seams: List[int], *, window: int = SEAM_WINDOW
         "flag_ratio": SEAM_FLAG_RATIO,
         "frames": len(t["brightness"]),
         "rows": rows,
-        "hardest_jumps": [{"frame": f, "ratio": round(r, 2), "flagged": bool(r > SEAM_FLAG_RATIO)}
+        "hardest_jumps": [{"frame": f, "ratio": round(r, 2),
+                           "flagged": bool(r > SEAM_FLAG_RATIO and (floor is None or change[f - 1] > floor))}
                           for r, f in spikes[:top]],
     }
     if extended:
