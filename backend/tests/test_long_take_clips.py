@@ -591,3 +591,101 @@ def test_the_shared_take_renderer_refuses_a_clip_by_clip_take(tmp_path):
     with pytest.raises(long_shot.LongShotError, match="clip by clip"):
         long_shot.render_take(keyframes=["a.png", "b.png"], prompts=["pan"], settings={"engine": "clips"},
                               out_dir=tmp_path, owner="ls_test", frames_per_segment=81)
+
+
+# ── what the API tells a client ──────────────────────────────────────────
+
+def test_create_from_pictures_over_the_api(client, tmp_path, monkeypatch):
+    from backend.api import long_shot_api
+    monkeypatch.setattr(long_shot_api, "_resolve_image", lambda ref, mcp=False: (str(ref) if ref else None, None))
+    started = []
+    monkeypatch.setattr(long_shot, "start_stage", lambda *a: started.append(a) or "task-1")
+    resp = client.post("/api/long-shot", json={"title": "Hill", "pictures": [png(tmp_path, "a"), png(tmp_path, "b")]})
+    body = resp.get_json()
+    assert resp.status_code == 201, body
+    assert started == []  # nothing to plan
+    assert body["method"] == "clips" and body["title"] == "Hill"
+    assert body["clips"] == {"total": 2, "ready": 0, "to_make": 2, "out_of_date": 0, "failed": 0}
+    assert [s["state"] for s in body["plan"]["segments"]] == ["not_made", "not_made"]
+    assert "take_prompt" not in body["plan"] and "motion_whole" not in body["plan"]
+    assert body["disk_bytes"] > 0
+
+
+def test_view_counts_clips_and_serves_versions(client, takes, tmp_path, renders):
+    take = pictures_take(tmp_path, 3)
+    long_shot.run_clips(take["id"])
+    long_shot.run_clips(take["id"], redo=1)
+    long_shot.update_plan(take["id"], {"segments": [{"index": 0, "motion": "he waves"}]})
+    body = client.get(f"/api/long-shot/{take['id']}").get_json()
+    assert body["clips"] == {"total": 3, "ready": 2, "to_make": 0, "out_of_date": 1, "failed": 0}
+    seg = body["plan"]["segments"][1]
+    assert seg["url"].startswith(f"/api/long-shot/{take['id']}/file/segments/")
+    assert seg["versions"][0]["url"].startswith(f"/api/long-shot/{take['id']}/file/segments/")
+    assert "made_from" not in seg and "made_from" not in seg["versions"][0]  # machine paths stay here
+    assert "clip_estimate" in body and "to_make_estimate_s" in body
+
+
+def test_an_older_take_is_called_smooth(client, takes):
+    p = long_shot.create("a walk", 20, settings={"engine": "single_pass"})
+    body = client.get(f"/api/long-shot/{p['id']}").get_json()
+    assert body["method"] == "smooth" and "clips" not in body
+
+
+def test_limits_say_a_take_has_no_upper_length(client, takes, monkeypatch):
+    monkeypatch.setattr(long_shot, "keyframe_choices", lambda: {"models": [], "cast": []})
+    limits = client.get("/api/long-shot").get_json()["limits"]
+    assert limits["take_max_s"] is None and limits["planner_max_s"] == limits["max_s"] == 60.0
+
+
+def test_copy_as_smooth_leaves_the_clip_take_alone(takes, tmp_path):
+    from backend.services import long_take_timeline
+    take = all_made(tmp_path, 3)
+    long_shot.update_plan(take["id"], {"segments": [{"index": 0, "motion": "he waves"}, {"index": 2, "motion": "it ends"}]})
+    before = long_shot.load(take["id"])
+    copy = long_take_timeline.fork(take["id"], {"mode": "smooth"})
+    assert copy["id"] != take["id"] and copy["settings"]["engine"] == "single_pass"
+    assert len(copy["plan"]["keyframes"]) == 3 and len(copy["plan"]["segments"]) == 2
+    assert [s["motion"] for s in copy["plan"]["segments"]] == ["he waves", ""]
+    assert all(s["status"] == "pending" and not s.get("path") for s in copy["plan"]["segments"])
+    assert all(copy["id"] in k["path"] and Path(k["path"]).is_file() for k in copy["plan"]["keyframes"])
+    assert copy["duration_s"] == 10.0 and copy["status"] == "keyframes_ready"
+    assert long_shot.load(take["id"]) == before
+
+
+def test_copy_as_smooth_says_when_the_take_is_too_long(takes, tmp_path):
+    from backend.services import long_take_timeline
+    take = pictures_take(tmp_path, 14)
+    with pytest.raises(long_shot.LongShotError, match="60"):
+        long_take_timeline.fork(take["id"], {"mode": "smooth"})
+
+
+def test_copy_as_clip_by_clip_from_an_older_take(takes, tmp_path):
+    from backend.services import long_take_timeline
+    old = long_shot.create("a walk", 20, settings={"engine": "single_pass"})
+    keys = [dict(index=i, t=i * 5.0, frame=f"k{i}", source="render", status="done", error=None,
+                 path=png(long_shot.project_dir(old["id"]) / "keyframes", f"k{i}")) for i in range(5)]
+    old.update(status="done", plan=dict(move="other", look="clay", camera="a track", keyframes=keys, segments=[
+        dict(index=i, motion=f"note {i}", status="done", path=None, frames=44) for i in range(4)]))
+    long_shot.save(old)
+    copy = long_take_timeline.fork(old["id"], {"mode": "clips"})
+    assert copy["settings"]["engine"] == "clips" and copy["duration_s"] == 25.0
+    assert [s["motion"] for s in copy["plan"]["segments"]] == ["note 0", "note 1", "note 2", "note 3", ""]
+    assert all("frames" not in s for s in copy["plan"]["segments"])
+    assert [long_shot.clip_state(copy, i) for i in range(5)] == ["not_made"] * 5
+    assert copy["plan"]["look"] == "clay" and long_shot.load(old["id"])["plan"]["segments"][0]["frames"] == 44
+
+
+def test_back_to_five_seconds_each(takes, tmp_path):
+    old = long_shot.create("a walk", 20, settings={"engine": "single_pass"})
+    keys = [dict(index=i, t=i * 2.75, frame=f"k{i}", source="file", status="done", error=None,
+                 path=png(long_shot.project_dir(old["id"]) / "keyframes", f"k{i}")) for i in range(5)]
+    old.update(status="keyframes_ready", plan=dict(move="other", look="", camera="c", keyframes=keys, segments=[
+        dict(index=i, motion="", status="pending", path=None, frames=44) for i in range(4)]))
+    long_shot.save(old)
+    from backend.services import long_take_timeline
+    long_take_timeline.apply_time(old)
+    long_shot.save(old)
+    assert long_shot.load(old["id"])["duration_s"] < 20
+    p = long_shot.update_plan(old["id"], {"reset_lengths": True})
+    assert p["duration_s"] == 20.0 and all("frames" not in s for s in p["plan"]["segments"])
+    assert [k["t"] for k in p["plan"]["keyframes"]] == [0.0, 5.0, 10.0, 15.0, 20.0]

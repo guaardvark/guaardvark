@@ -126,14 +126,23 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
     view["heartbeat"] = {"phase": beat.get("phase"), "age_s": round(max(0.0, time.time() - float(beat.get("at") or 0)), 1)} \
         if beat else None
     plan = p.get("plan")
+    clips = long_shot.is_clips(p)
+    # "clips": one stored clip per picture. "smooth": the whole take in one pass (or an older segment method).
+    view["method"] = "clips" if clips else "smooth"
     if plan:
         plan = dict(plan)
         plan["notes"] = long_shot.plan_notes(plan)
-        plan["motion"] = long_shot._take_motion(p["plan"])
-        # True when the take's text was written as a whole; else it is made from the stretch notes.
-        plan["motion_whole"] = long_shot.motion_whole(p["plan"])
-        # What a single-pass render gives the video model, word for word.
-        plan["take_prompt"] = long_shot.take_prompt(p["plan"])
+        if clips:
+            # Each clip is told its own note; "motion" is those notes in order, for a client that shows one text.
+            plan["motion"] = long_shot._notes_motion(p["plan"])
+            for key in ("motion_whole", "motion_stretches"):
+                plan.pop(key, None)
+        else:
+            plan["motion"] = long_shot._take_motion(p["plan"])
+            # True when the take's text was written as a whole; else it is made from the stretch notes.
+            plan["motion_whole"] = long_shot.motion_whole(p["plan"])
+            # What a single-pass render gives the video model, word for word.
+            plan["take_prompt"] = long_shot.take_prompt(p["plan"])
         plan["keyframes"] = [
             {**k, "url": _url(pid, k.get("path")), "can_nest": long_shot._nest_neighbour(p["plan"], i) is not None,
              # What an edited keyframe sends the editor, whole, so it can be read before it renders.
@@ -141,8 +150,32 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
              if k.get("source") == "edit" and k.get("change") else None}
             for i, k in enumerate(plan["keyframes"])
         ]
-        plan["segments"] = [{**s, "url": _url(pid, s.get("path"))} for s in plan["segments"]]
+        if clips:
+            # state: ready, out_of_date, not_made, making, failed or waiting_picture (clip_state).
+            # versions: earlier clips kept for this row, newest first.
+            plan["segments"] = [
+                {**{k: v for k, v in s.items() if k != "made_from"}, "url": _url(pid, s.get("path")),
+                 "state": long_shot.clip_state(p, i),
+                 "versions": [{"id": v["id"], "url": _url(pid, v.get("path")), "seed": v.get("seed"),
+                               "made_at": v.get("made_at"), "render_s": v.get("render_s")}
+                              for v in s.get("versions") or []]}
+                for i, s in enumerate(plan["segments"])]
+        else:
+            plan["segments"] = [{**s, "url": _url(pid, s.get("path"))} for s in plan["segments"]]
         view["plan"] = plan
+    if clips:
+        counts = long_shot.clip_counts(p) if plan else {"total": 0, "ready": 0, "to_make": 0, "out_of_date": 0, "failed": 0}
+        view["clips"] = counts
+        # The estimate for one clip, and for the clips still to make (null when the model records no timing).
+        one = long_shot.render_estimate(p.get("settings") or {}, int(layout.get("frames_per_segment") or 0)) \
+            if layout.get("frames_per_segment") else None
+        view["clip_estimate"] = one
+        waiting = counts["to_make"] + counts["out_of_date"] + counts["failed"]
+        view["to_make_estimate_s"] = one["seconds"] * waiting if one else None
+        view["estimate"] = None
+        # The last stitch: {status, clips, of, seconds, at, error?}; its video is final_url.
+        view["finish"] = {k: v for k, v in (p.get("finish") or {}).items() if k != "paths"} or None
+        view["disk_bytes"] = long_shot.disk_use(p)
     settings = p.get("settings") or {}
     # How this take's keyframes are made now: "edit" or "draw" (keyframe_chain "auto" resolved for its move).
     view["keyframe_chain_effective"] = long_shot.effective_chain(p) if plan else None
@@ -203,15 +236,25 @@ def create():
     end, err = _resolve_image(body.get("end_image"))
     if err:
         return jsonify({"error": f"end image: {err}"}), 400
+    # pictures: the take's pictures in order (library ids, filenames or paths); with them no brief is needed.
+    pictures = []
+    for n, ref in enumerate(body.get("pictures") if isinstance(body.get("pictures"), list) else []):
+        path, err = _resolve_image(ref)
+        if err or not path:
+            return jsonify({"error": f"picture {n + 1}: {err or 'not found'}"}), 400
+        pictures.append(path)
     try:
         duration = float(body.get("duration_s") or 30)
         p = long_shot.create(
             body.get("brief") or "", duration, style=body.get("style"),
             start_image=start, end_image=end, settings=body.get("settings") if isinstance(body.get("settings"), dict) else None,
             title=body.get("title") if isinstance(body.get("title"), str) else None,
+            pictures=pictures or None,
         )
     except (long_shot.LongShotError, ValueError) as e:
         return _error(e)
+    if p.get("plan"):
+        return jsonify(_view(p)), 201  # made from its pictures: nothing to plan
     task = "long_shot.make" if body.get("run_through") else "long_shot.plan"
     return _dispatch(p["id"], "plan", task, p["id"])
 
@@ -219,7 +262,10 @@ def create():
 @bp.get("")
 def list_all():
     # lengths: every length a take can have, with the render estimate at each speed.
+    # max_s and planner_max_s: the longest take planned from a brief. take_max_s: the longest a take can
+    # grow by adding pictures (null: no limit).
     limits = {"min_s": long_shot.MIN_DURATION_S, "max_s": long_shot.max_duration_s(),
+              "planner_max_s": long_shot.max_duration_s(), "take_max_s": None,
               "segment_s": long_shot.segment_layout(long_shot.MIN_DURATION_S)["segment_s"],
               "lengths": long_shot.duration_choices()}
     lo, hi = long_shot.NEST_ZOOM_RANGE

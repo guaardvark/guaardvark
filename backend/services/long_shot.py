@@ -1856,6 +1856,18 @@ def update_plan(project_id: str, patch: Dict[str, Any], *, notes_by_hand: bool =
                 or any(k in row for row in rows for k in ("frames", "direction", "ease", "turn"))):
             raise LongShotError(CLIP_ONLY_REFUSAL)
     stale_kf, stale_seg = set(), set()
+    if patch.get("reset_lengths"):
+        # Every stretch back to the model's own clip length, as a take is planned.
+        if clips:
+            raise LongShotError(CLIP_ONLY_REFUSAL)
+        for seg in plan["segments"]:
+            seg.pop("frames", None)
+        layout = layout_for_segments(len(plan["segments"]), p["settings"].get("segment_model") or SEGMENT_MODEL)
+        p["layout"] = layout
+        p["duration_s"] = round(layout["segments"] * layout["segment_s"], 3)
+        for i, k in enumerate(plan["keyframes"]):
+            k["t"] = round(i * layout["segment_s"], 2)
+        stale_seg.update(range(len(plan["segments"])))
     _settle_motion(plan)
     before_motion = _take_motion(plan)
     for key in ("camera", "look"):
@@ -3786,6 +3798,28 @@ def _settle_clips(p: Dict[str, Any]) -> None:
     if p.get("final_path"):
         # The stitched video is current while it holds exactly the clips that are ready from the start.
         p["final_stale"] = ((p.get("finish") or {}).get("paths") or []) != _ready_run(p)
+
+
+_disk_use: Dict[str, Tuple[str, int]] = {}
+
+
+def disk_use(p: Dict[str, Any]) -> int:
+    """Bytes the take's folder holds (pictures, clips, kept versions, stitched
+    videos), counted once per saved state."""
+    seen = _disk_use.get(p["id"])
+    if seen and seen[0] == p.get("updated_at"):
+        return seen[1]
+    total = sum(f.stat().st_size for f in project_dir(p["id"]).rglob("*") if f.is_file())
+    _disk_use[p["id"]] = (p.get("updated_at"), total)
+    return total
+
+
+def clip_counts(p: Dict[str, Any]) -> Dict[str, int]:
+    """How many clips a clip-by-clip take has in each state a person acts on."""
+    states = [clip_state(p, i) for i in range(len((p.get("plan") or {}).get("segments") or []))]
+    return {"total": len(states), "ready": states.count("ready"),
+            "to_make": sum(s in ("not_made", "waiting_picture", "making") for s in states),
+            "out_of_date": states.count("out_of_date"), "failed": states.count("failed")}
 
 
 def _ready_run(p: Dict[str, Any]) -> List[str]:

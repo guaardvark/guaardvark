@@ -59,6 +59,58 @@ def edit(project, row, stale_kf, stale_seg):
     stale_seg.update(range(len(plan["segments"])))
 
 
+def _copy_as(source, settings, mode):
+    """A copy of ``source`` made the other way: "smooth" renders a clip-by-clip
+    take's pictures and notes in one pass, "clips" makes any take clip by clip.
+    The pictures are copied, nothing renders and the source is not changed."""
+    import shutil
+    from backend.services import long_shot as shot
+
+    plan = source["plan"]
+    keys, segs = plan["keyframes"], plan["segments"]
+    if any(k.get("status") != "done" or not k.get("path") or not Path(k["path"]).is_file() for k in keys):
+        raise shot.LongShotError("Make the pictures first")
+    name = source.get("title") or source.get("brief", "")[:48] or "Untitled take"
+    notes = [(seg.get("motion") or "").strip() for seg in segs]
+    if mode == "clips":
+        copy = shot.create(title=f"{name} · clip by clip", pictures=[k["path"] for k in keys],
+                           style=plan.get("look"), settings={**settings, "engine": "clips"})
+        copy["brief"] = source.get("brief") or ""
+        copy["plan"]["camera"] = plan.get("camera") or ""
+        for new, old in zip(copy["plan"]["keyframes"], keys):
+            new["frame"] = old.get("frame") or ""
+        for new, note in zip(copy["plan"]["segments"], notes):
+            new["motion"] = note
+        return shot.save(copy)
+    if not shot.is_clips(source):
+        raise shot.LongShotError("This take is already rendered in one pass")
+    if len(keys) < 2:
+        raise shot.LongShotError("A smooth render needs at least two pictures")
+    layout = shot.layout_for_segments(len(keys) - 1, settings["segment_model"])
+    copy = shot.create(source.get("brief") or name, layout["segments"] * layout["segment_s"],
+                       style=plan.get("look"), settings={**settings, "engine": "single_pass"})
+    base = shot.project_dir(copy["id"])
+    try:
+        rows = []
+        for i, key in enumerate(keys):
+            dst = base / "keyframes" / f"copy_{i}{Path(key['path']).suffix}"
+            shutil.copyfile(key["path"], dst)
+            rows.append({"index": i, "t": round(i * layout["segment_s"], 2), "frame": key.get("frame") or "",
+                         "source": "file", "path": str(dst), "status": "done", "error": None})
+        title = f"{name} · smooth"
+        copy.update(title=title, status="keyframes_ready", plan={
+            "title": title, "move": plan.get("move") or "other", "camera": plan.get("camera") or "",
+            "look": plan.get("look") or "", "notes": [], "motion": "", "motion_whole": False, "keyframes": rows,
+            # The ending's note has no stretch in a single pass: it ends on the last picture.
+            "segments": [{"index": i, "motion": notes[i], "path": None, "status": "pending", "error": None,
+                          "seed": None, "render_s": None, "by_hand": bool(segs[i].get("by_hand"))}
+                         for i in range(len(keys) - 1)]})
+        return shot.save(copy)
+    except Exception:
+        shutil.rmtree(base, ignore_errors=True)
+        raise
+
+
 def custom(plan):
     return any(any(k in s for k in ("frames", "direction", "ease")) for s in plan["segments"])
 
@@ -127,7 +179,10 @@ def fork(pid, body):
     source = shot.current(pid)
     if source["status"] == "running" or not source.get("plan"):
         raise shot.LongShotError("Wait for the current plan to finish")
-    settings = source["settings"]
+    # A take from before the method was recorded is a single pass.
+    settings = {**source["settings"], "engine": source["settings"].get("engine") or "single_pass"}
+    if body.get("mode") in ("smooth", "clips"):
+        return _copy_as(source, settings, body["mode"])
     if body.get("mode") == "continue":
         if source.get("final_stale") or not source.get("final_path") or not Path(source["final_path"]).is_file():
             raise shot.LongShotError("A current render is needed to continue")
