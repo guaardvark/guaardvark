@@ -96,6 +96,9 @@ Rules, measured on real renders; follow every one:
   "shapes": the video model draws whatever is named.
 - Name a character in the form the pictures show it (for example "the claymation reindeer characters standing
   upright on two legs"), never by a bare species word, which gives the real animal.
+- The pictures decide how each character looks. Never give a character a hat, costume, prop or expression the
+  pictures do not show, even when the brief mentions one: the video model draws it, and a familiar figure from
+  a film can appear in its place. Name a character only in a stretch whose two keyframes show it.
 - Say what moves and what stays still. No colors, lighting or visual style: another line carries the look.
 - Never a fade, a dissolve, a cut or a transition effect.
 - Each note is one or two sentences, at most 45 words.
