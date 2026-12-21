@@ -689,3 +689,37 @@ def test_back_to_five_seconds_each(takes, tmp_path):
     p = long_shot.update_plan(old["id"], {"reset_lengths": True})
     assert p["duration_s"] == 20.0 and all("frames" not in s for s in p["plan"]["segments"])
     assert [k["t"] for k in p["plan"]["keyframes"]] == [0.0, 5.0, 10.0, 15.0, 20.0]
+
+
+# ── the chat tool ────────────────────────────────────────────────────────
+
+def test_the_chat_tool_describes_pictures_and_clips(takes, tmp_path):
+    from backend.tools import long_take_tools
+    take = pictures_take(tmp_path, 5)
+    made(take, 0)
+    made(take, 1)
+    long_shot.update_plan(take["id"], {"segments": [{"index": 2, "motion": "she turns"}]})
+    text = long_take_tools.describe(long_take_tools.LongTakeStepTool(), long_shot.load(take["id"]))
+    assert "5 pictures" in text and "25 seconds" in text and "2 of 5 clips ready" in text
+    assert "3 [not made] she turns" in text
+    assert "single" not in text.lower() and "keyframe" not in text.lower()
+    assert 'action="render"' in text and "makes the 3 clips" in text
+
+
+def test_the_chat_tool_renders_a_clip_take_as_clips(takes, tmp_path, monkeypatch):
+    from backend.tools import long_take_tools
+    take = pictures_take(tmp_path, 2)
+    long_shot.edit_keyframes(take["id"], insert={"at": 2, "frame": "a red barn at dusk"})  # not drawn yet
+    started = []
+    monkeypatch.setattr(long_shot, "start_stage", lambda *a: started.append(a) or "task-1")
+    tool = long_take_tools.LongTakeStepTool()
+    monkeypatch.setattr(long_take_tools, "is_mcp_transport", lambda t: False)
+    result = tool.execute(take_id=take["id"], action="render")
+    assert result.success, result.error
+    assert started == [(take["id"], "segments", "long_shot.clips", take["id"], None, None)]
+
+
+def test_the_chat_tool_no_longer_promises_a_single_pass():
+    from backend.tools import long_take_tools
+    text = long_take_tools.LongTakeTool.description
+    assert "single pass" not in text and "adding pictures" in text
