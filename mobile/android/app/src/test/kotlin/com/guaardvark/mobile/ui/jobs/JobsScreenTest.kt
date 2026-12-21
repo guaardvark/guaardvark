@@ -36,6 +36,19 @@ class JobsScreenTest {
     private fun show(state: JobsUiState, actions: JobsActions = JobsActions()) =
         rule.setContent { WithWebStrings { JobsContent(state, actions) } }
 
+    @Test fun aTaskHeldForATimeReadsScheduledNotPending() {
+        // job_registry.adapt_task with _waiting_metadata: a task held for a time, due far ahead.
+        val held = parseJobEvent("""{"id":"task:23","kind":"task","status":"pending","label":"Evening bulletin","native_id":23,"started_at":"2026-12-20T00:46:53.180-05:00","metadata":{"schedule_type":"at","waiting":true,"due_date":"2099-01-01T23:01:00.000-05:00","queue_rank":null}}""")!!
+        val night = parseJobEvent("""{"id":"task:24","kind":"task","status":"pending","label":"Overnight render","native_id":24,"metadata":{"schedule_type":"night_shift","waiting":true,"due_date":null,"queue_rank":1.0}}""")!!
+        assertEquals(true, scheduledForMs(held) != null)
+        assertEquals(null, scheduledForMs(held.copy(status = "running")))
+        assertEquals(null, scheduledForMs(night))
+        show(JobsUiState(active = listOf(held, night)))
+        rule.onNodeWithText("Scheduled", substring = true).assertExists()
+        rule.onNodeWithText("Task · Night shift").assertExists()
+        rule.onNodeWithText("pending", substring = true).assertDoesNotExist()
+    }
+
     @Test fun listDetailAndCancel() {
         var cancelled: String? = null
         show(JobsUiState(active = listOf(running), selected = running, running = mapOf(progress.jobId to progress)),

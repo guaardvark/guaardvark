@@ -181,7 +181,11 @@ internal fun MediaViewer(items: List<FileDto>, f: FileDto, actions: GalleryActio
         if (pages === items && pager.settledPage >= pages.size - 4) actions.loadMore()
     }
     val kind = kindOf(f)
-    val prompt = f.prompt?.takeIf { it.isNotBlank() }
+    // The list's prompt is a short copy; the details, Copy prompt and a remake use all of it once the machine has answered.
+    val listed = f.prompt?.takeIf { it.isNotBlank() }
+    var whole by remember(f.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(f.id, listed) { whole = listed?.let { wholePrompt(media.client, f.intId?.let { id -> downloadPath(id) }, it) } }
+    val prompt = whole ?: listed?.removeSuffix("\u2026")
 
     Dialog(
         onDismissRequest = close,
@@ -336,11 +340,13 @@ private fun Filmstrip(pages: List<FileDto>, current: Int, onPick: (Int) -> Unit)
 @Composable
 private fun viewerActions(f: FileDto, kind: String, prompt: String?, actions: GalleryActions, close: () -> Unit, openShareMenu: () -> Unit): List<MediaAction> {
     val remake = LocalRemake.current
+    val client = LocalMachineMedia.current.client
     val retry = tr("common.retry")
     return buildList {
         if (remake != null && prompt != null) {
-            add(MediaAction(Icons.Outlined.Tune, stringResource(R.string.media_adjust), "viewerAdjust") { close(); remake.open(kind, prompt, start = false) })
-            if (kind != "audio") add(MediaAction(Icons.Outlined.Refresh, retry, "viewerRetry") { close(); remake.open(kind, prompt, start = true) })
+            val path = f.intId?.let { downloadPath(it) }
+            add(MediaAction(Icons.Outlined.Tune, stringResource(R.string.media_adjust), "viewerAdjust") { close(); MediaHandOff.withWholePrompt(client, path, prompt) { remake.open(kind, it, start = false) } })
+            if (kind != "audio") add(MediaAction(Icons.Outlined.Refresh, retry, "viewerRetry") { close(); MediaHandOff.withWholePrompt(client, path, prompt) { remake.open(kind, it, start = true) } })
         }
         add(MediaAction(Icons.Default.Download, stringResource(R.string.media_save), "viewerSave") { actions.save(f) })
         add(MediaAction(Icons.Default.Share, stringResource(R.string.share), "viewerShare") { if (prompt == null) actions.share(f) else openShareMenu() })

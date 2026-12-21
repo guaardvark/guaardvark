@@ -45,6 +45,13 @@ interface LibraryApi {
     @GET("api/files/document/{id}")
     suspend fun document(@Path("id") id: Int): Response<Envelope<FileDto>>
 
+    /**
+     * backend/api/media_recipe_api.py:document_recipe: {success, recipe}. The recipe's `prompt` is whole;
+     * a listing row's is cut to 200 characters.
+     */
+    @GET("api/media/recipe/{id}")
+    suspend fun recipe(@Path("id") id: Int): Response<JsonObject>
+
     /** backend/api/files_api.py:delete_document */
     @DELETE("api/files/document/{id}")
     suspend fun deleteDocument(@Path("id") id: Int): Response<Envelope<JsonObject>>

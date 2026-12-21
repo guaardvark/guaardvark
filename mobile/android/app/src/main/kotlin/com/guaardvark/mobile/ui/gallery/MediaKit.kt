@@ -138,8 +138,8 @@ fun rememberMediaActions(kind: String, path: String?, name: String, prompt: Stri
     val p = prompt?.takeIf { it.isNotBlank() }
     return buildList {
         if (remake != null && p != null) {
-            add(MediaAction(Icons.Outlined.Tune, adjust, "mediaAdjust") { remake.open(kind, p, start = false) })
-            if (kind != "audio") add(MediaAction(Icons.Outlined.Refresh, retry, "mediaRetry") { remake.open(kind, p, start = true) })
+            add(MediaAction(Icons.Outlined.Tune, adjust, "mediaAdjust") { MediaHandOff.withWholePrompt(client, path, p) { remake.open(kind, it, start = false) } })
+            if (kind != "audio") add(MediaAction(Icons.Outlined.Refresh, retry, "mediaRetry") { MediaHandOff.withWholePrompt(client, path, p) { remake.open(kind, it, start = true) } })
         }
         if (path != null && client != null) {
             add(MediaAction(Icons.Outlined.Download, save, "mediaSave") { saveWithPermission(path) })
@@ -149,6 +149,28 @@ fun rememberMediaActions(kind: String, path: String?, name: String, prompt: Stri
     }
 }
 
+private val DOCUMENT_PATH = Regex("""(?:^|/)api/files/document/(\d+)(?:/|$)""")
+
+/** The Library document a media path reads, in either form the app builds it; null for any other file. */
+internal fun documentIdOf(path: String?): Int? = path?.let { DOCUMENT_PATH.find(it) }?.groupValues?.get(1)?.toIntOrNull()
+
+/**
+ * The prompt a Library file was made from, whole. A listing cuts it to 200 characters and marks the cut;
+ * the file's recipe has all of it. [listed], without the mark, stands in when [path] is not a Library
+ * file, the machine cannot be asked, or its recipe has no prompt.
+ */
+suspend fun wholePrompt(client: GxClient?, path: String?, listed: String): String {
+    val shown = listed.removeSuffix("\u2026")
+    val id = documentIdOf(path) ?: return shown
+    client ?: return shown
+    val recipe = try {
+        client.on(client.library, "/api/media/recipe/$id") { recipe(id) }["recipe"] as? kotlinx.serialization.json.JsonObject
+    } catch (e: com.guaardvark.mobile.net.GxError) {
+        null
+    }
+    return (recipe?.get("prompt") as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() } ?: shown
+}
+
 /**
  * Save and Share for media that is not on the Media page's grid (a chat's video, a feed post): the
  * file is fetched on an app-wide scope, so leaving the screen does not stop it, and the phone says
@@ -156,6 +178,11 @@ fun rememberMediaActions(kind: String, path: String?, name: String, prompt: Stri
  */
 object MediaHandOff {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    /** Runs [then] with the whole prompt of the file at [path], so a remake starts from all of it and not a list's short copy. */
+    fun withWholePrompt(client: GxClient?, path: String?, listed: String, then: (String) -> Unit) {
+        scope.launch { then(wholePrompt(client, path, listed)) }
+    }
 
     fun save(context: Context, client: GxClient, path: String, name: String, kind: String) {
         val app = context.applicationContext

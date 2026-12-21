@@ -32,7 +32,7 @@ class StatusScreenTest {
             }
         }
         rule.onNodeWithText("GPU TELEMETRY").assertExists()
-        rule.onNodeWithText("8.91GB / 23GB").assertExists()
+        rule.onNodeWithText("8.9 / 24.0 GB").assertExists()
         rule.onNodeWithText("GPU HISTORY (30s)").assertExists()
         rule.onNodeWithText("○ celery: unhealthy · no workers").assertExists()
     }

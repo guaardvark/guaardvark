@@ -122,9 +122,12 @@ fun StatusContent(state: StatusUiState, actions: StatusActions, refreshing: Bool
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(g.vram?.gpuName ?: "GPU", style = MaterialTheme.typography.titleSmall)
-                    g.vram?.takeIf { it.queried }?.let { v ->
-                        Text(stringResource(R.string.gpu_in_use, (v.usedMb ?: 0.0) / 1024, (v.totalMb ?: 0.0) / 1024), style = MaterialTheme.typography.bodySmall)
-                    } ?: Text(stringResource(R.string.gpu_unknown), style = MaterialTheme.typography.bodySmall)
+                    // The telemetry card above already gives memory in use; a second reading taken at another moment only disagrees with it.
+                    if (m?.gpuMemUsedGb == null || m.gpuToolsAvailable == false) {
+                        g.vram?.takeIf { it.queried }?.let { v ->
+                            Text(stringResource(R.string.gpu_in_use, (v.usedMb ?: 0.0) / 1024, (v.totalMb ?: 0.0) / 1024), style = MaterialTheme.typography.bodySmall)
+                        } ?: Text(stringResource(R.string.gpu_unknown), style = MaterialTheme.typography.bodySmall)
+                    }
                     g.qualityTier?.let { Text(stringResource(R.string.gpu_tier, it), style = MaterialTheme.typography.bodySmall) }
                     Text(stringResource(R.string.gpu_models_loaded, g.models.size), style = MaterialTheme.typography.bodySmall)
                 }
@@ -155,7 +158,8 @@ private fun Telemetry(title: String, usedGb: Double?, totalGb: Double?, mem: Dou
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                if (usedGb != null) Text("%.2fGB / %s".format(usedGb, totalGb?.let { "${it.toInt()}GB" } ?: ""), style = MaterialTheme.typography.labelSmall)
+                // One decimal for both, as Settings writes it: a 15.9 GB card cut to "15GB" reads as a different card.
+                if (usedGb != null) Text(totalGb?.let { "%.1f / %.1f GB".format(usedGb, it) } ?: "%.1f GB".format(usedGb), style = MaterialTheme.typography.labelSmall)
             }
             Bar(tr("dialogs.systemMetrics.memory"), mem, false)
             Bar(tr("dialogs.systemMetrics.utilization"), utl, false)

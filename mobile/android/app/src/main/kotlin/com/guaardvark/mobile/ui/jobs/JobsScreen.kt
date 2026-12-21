@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.guaardvark.mobile.jobs.jobFacts
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import com.guaardvark.mobile.ui.common.SearchField
 import androidx.compose.foundation.clickable
@@ -298,8 +299,8 @@ private fun JobRow(j: JobDto, history: Boolean, actions: JobsActions, onClick: (
                 val at = machineTimeMs(if (history) j.finishedAt else j.finishedAt ?: j.startedAt)
                 Text(
                     listOfNotNull(
-                        jobKindName(j), tr("jobs.status.${j.status}"), durationText(j.durationS),
-                        at?.let {
+                        jobKindName(j), jobStatusText(j), durationText(j.durationS),
+                        at?.takeIf { scheduledForMs(j) == null && !heldForLater(j) }?.let {
                             // A machine clock a little ahead of the phone's would otherwise read "in 1 min".
                             val now = System.currentTimeMillis()
                             DateUtils.getRelativeTimeSpanString(minOf(it, now), now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()
@@ -386,6 +387,33 @@ internal fun jobName(j: JobDto, plain: PlainProgress?): String =
     plain?.title?.let { workTitle(it) } ?: plain?.let { processKindName(j.processType ?: j.kind) }
         // "Images: a field guide plate" under a line that already says Images.
         ?: j.title.removePrefix(jobKindName(j) + ": ")
+
+private fun JobDto.metaText(key: String): String? = (metadata?.get(key) as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+
+/** Held by the machine for the night shift or for a set time (job_registry's waiting mark), not waiting on other work. */
+internal fun heldForLater(j: JobDto): Boolean = j.status == "pending" && (j.metadata?.get("waiting") as? JsonPrimitive)?.booleanOrNull == true
+
+/**
+ * When a task that has not started is set to run: a held task's due time, or a repeating task's
+ * next run. Null for anything else, and once that time has passed.
+ */
+internal fun scheduledForMs(j: JobDto, now: Long = System.currentTimeMillis()): Long? {
+    if (j.status != "pending") return null
+    return machineTimeMs(j.metaText("due_date") ?: j.metaText("next_run_at"))?.takeIf { it > now }
+}
+
+/**
+ * A job's state in words. A task held for a set time reads "Scheduled" with that time, and one held
+ * for the night shift says so, since "pending" for a day looks stuck; everything else is the
+ * machine's status word.
+ */
+@Composable
+internal fun jobStatusText(j: JobDto): String {
+    val at = scheduledForMs(j)
+    if (at == null) return if (heldForLater(j)) tr("jobs.nightShift.title") else tr("jobs.status.${j.status}")
+    val time = DateUtils.formatDateTime(LocalContext.current, at, DateUtils.FORMAT_SHOW_TIME or (if (DateUtils.isToday(at)) 0 else DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH))
+    return tr("jobs.page.tiles.scheduled") + " · " + time
+}
 
 /** The process type a progress-map row carries in its metadata. */
 private val JobDto.processType: String?
@@ -503,7 +531,7 @@ private fun JobDetail(j: JobDto, actions: JobsActions) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatusMark(j.status)
                     Text(
-                        listOfNotNull(tr("jobs.status.${j.status}").replaceFirstChar { it.titlecase() }, time, at).joinToString(" · "),
+                        listOfNotNull(jobStatusText(j).replaceFirstChar { it.titlecase() }, time, at.takeIf { scheduledForMs(j) == null && !heldForLater(j) }).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("jobOutcome"),
                     )
                 }

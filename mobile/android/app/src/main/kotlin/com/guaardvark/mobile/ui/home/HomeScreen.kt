@@ -80,6 +80,7 @@ import com.guaardvark.mobile.ui.gallery.rememberMediaActions
 import com.guaardvark.mobile.ui.jobs.jobKindName
 import com.guaardvark.mobile.ui.jobs.plainDetail
 import com.guaardvark.mobile.ui.jobs.jobName
+import com.guaardvark.mobile.ui.jobs.jobStatusText
 import com.guaardvark.mobile.ui.jobs.progressRowText
 import com.guaardvark.mobile.jobs.TERMINAL_PROCESS_STATUSES
 import com.guaardvark.mobile.jobs.parseProgressEvent
@@ -497,7 +498,7 @@ private fun WorkPost(item: FeedItem.Work, now: Long, onClick: () -> Unit) {
         val plain = remember(j.label, j.metadata) { progressRowText(j) }
         Text(jobName(j, plain), maxLines = 3, overflow = TextOverflow.Ellipsis, fontSize = 15.sp)
         plain?.let { plainDetail(it) }?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 14.sp) }
-        Text(tr("jobs.status.${j.status}").replaceFirstChar { it.titlecase() }, color = if (j.status == "failed") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+        Text(jobStatusText(j).replaceFirstChar { it.titlecase() }, color = if (j.status == "failed") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         j.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         if (j.status !in JobKinds.TERMINAL) {
             val p = j.progress

@@ -240,6 +240,8 @@ private fun Strip(state: MachineSettingsUi, vm: MachineSettingsViewModel) {
             res?.let { r ->
                 val loaded = r.objs("loaded_models").mapNotNull { it.str("name") }
                 Tile(tr("settings.strip.loaded"), if (loaded.isEmpty()) tr("settings.strip.nothing") else tr("settings.strip.modelsLoaded", "count" to loaded.size) + " · " + loaded.joinToString(", "), if (loaded.isEmpty()) Tone.NEUTRAL else Tone.OK)
+                // "nothing" beside a nearly full card needs its reason: this row counts chat models only.
+                if (loaded.isEmpty()) Hint(tr("settings.strip.loadedHelp"))
             }
             val profiles = state.data(P.PROFILES)?.objs("profiles").orEmpty()
             if (profiles.isNotEmpty()) {
