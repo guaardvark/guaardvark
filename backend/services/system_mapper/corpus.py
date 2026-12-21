@@ -8,7 +8,7 @@ rest across maps). It owns the rules for:
     always-skipped folders) and which of them are tests;
   * a node id per module: the dotted name for Python
     ("backend.services.chat_turn"), the relative path for JavaScript
-    ("frontend/src/pages/ChatPage.jsx");
+    ("frontend/src/pages/ChatPage.jsx") and Kotlin;
   * which files a script or manifest starts (``entry_points``): a plugin's
     start.sh running ``uvicorn service.app:app`` or ``python3 -m
     plugins.x.service.app``, a .py path in a script or plugin.json;
@@ -18,7 +18,9 @@ rest across maps). It owns the rules for:
     and any folder holding its own packaging file (cli/ ships ``llx``).
     Relative imports resolve from the file's package. JavaScript resolves
     relative specifiers, index files, the bundler's ``@/`` alias for
-    frontend/src, and import.meta.glob patterns.
+    frontend/src, and import.meta.glob patterns. Kotlin imports a name: it
+    resolves to the file of that package declaring it, and a file also uses
+    the names of its own package without importing them.
 """
 from __future__ import annotations
 
@@ -33,7 +35,7 @@ from backend.utils import import_resolution
 from . import facts as facts_mod
 from .core import source_files
 
-CODE_SUFFIXES = facts_mod.PY_SUFFIXES + facts_mod.JS_SUFFIXES
+CODE_SUFFIXES = facts_mod.PY_SUFFIXES + facts_mod.JS_SUFFIXES + facts_mod.KT_SUFFIXES
 PACKAGING_FILES = ("pyproject.toml", "setup.py", "setup.cfg", "MANIFEST.in")
 
 
@@ -58,11 +60,12 @@ def module_name(rel: str) -> str:
 
 
 def is_test_path(rel: str) -> bool:
-    """Test code in either language: tests/ and __tests__/ folders, test_*.py,
-    *_test.py, conftest.py, *.test.js(x), *.spec.js(x), frontend/src/test/."""
+    """Test code in any language: tests/ and __tests__/ folders, test_*.py,
+    *_test.py, conftest.py, *.test.js(x), *.spec.js(x), frontend/src/test/, and
+    Kotlin's src/test/ and src/androidTest/ source sets."""
     parts = rel.split("/")
     name = parts[-1]
-    if any(p in ("tests", "test", "__tests__", "__mocks__", "e2e") for p in parts[:-1]):
+    if any(p in ("tests", "test", "__tests__", "__mocks__", "e2e", "androidTest", "testFixtures") for p in parts[:-1]):
         return True
     if name.endswith(".py"):
         return name.startswith("test_") or name.endswith("_test.py") or name == "conftest.py"
@@ -87,6 +90,7 @@ class Corpus:
     _bindings: dict[str, dict] | None = None
     _entries: dict[str, list[str]] | None = None
     _by_basename: dict[str, list[str]] | None = None
+    _kt_packages: dict[str, dict[str, list[str]]] | None = None
 
     # -- construction --------------------------------------------------------
     @classmethod
@@ -138,7 +142,38 @@ class Corpus:
         return [r for r in self.files if r.endswith(".py")]
 
     def js_files(self) -> list[str]:
-        return [r for r in self.files if not r.endswith(".py")]
+        return [r for r in self.files if r.lower().endswith(facts_mod.JS_SUFFIXES)]
+
+    def kotlin_files(self) -> list[str]:
+        return [r for r in self.files if r.lower().endswith(facts_mod.KT_SUFFIXES)]
+
+    # -- Kotlin declarations --------------------------------------------------
+    def kotlin_packages(self) -> dict[str, dict[str, list[str]]]:
+        """{package: {top-level name: [files declaring it]}}. Kotlin imports a
+        name, not a file, and a file sees its own package's names unimported."""
+        if self._kt_packages is None:
+            out: dict[str, dict[str, list[str]]] = {}
+            for rel in self.kotlin_files():
+                f = self.facts[rel]
+                names = out.setdefault(f.get("package") or "", {})
+                for name in f.get("top") or ():
+                    names.setdefault(name, []).append(rel)
+            self._kt_packages = out
+        return self._kt_packages
+
+    def resolve_kotlin(self, dotted: str) -> tuple[str | None, str]:
+        """(file, name) for an imported or fully qualified Kotlin name: the
+        file of package ``a.b`` declaring ``C`` for "a.b.C", or for "a.b.C.D"
+        (a member of C). (None, "") when it is not declared in the tree."""
+        packages = self.kotlin_packages()
+        parts = dotted.split(".")
+        for cut in range(len(parts) - 1, 0, -1):
+            names = packages.get(".".join(parts[:cut]))
+            if names is None:
+                continue
+            files = names.get(parts[cut]) or []
+            return (files[0] if len(files) == 1 else (sorted(files, key=is_test_path)[0] if files else None)), parts[cut]
+        return None, ""
 
     def roots_for(self, rel: str) -> list[str]:
         """Import roots containing ``rel``, most specific first."""
@@ -247,6 +282,9 @@ class Corpus:
                     target = self._python_module_exact(rel, 0, dotted)
                     if target and target != rel:
                         add(rel, target, "lazy", line)
+            elif f["lang"] == "kt":
+                for target, _name, line in self._kotlin_refs(rel):
+                    add(rel, target, "top", line)
             else:
                 for imp in f["imports"]:
                     if imp["kind"] == "glob":
@@ -264,7 +302,8 @@ class Corpus:
                               "flask", "playwright", "json.tool", "unittest", "ensurepip", "torch.utils"})
 
     def entry_points(self) -> dict[str, list[str]]:
-        """{file: [scripts and manifests that start it]}."""
+        """{file: [scripts and manifests that start it]}; an Android manifest
+        starts the activities, services and receivers it names."""
         import re as _re
 
         if self._entries is not None:
@@ -308,6 +347,20 @@ class Corpus:
             for t in targets:
                 if t != src:
                     out.setdefault(t, []).append(src)
+        for src in self.all_files:
+            if PurePosixPath(src).name != "AndroidManifest.xml":
+                continue
+            try:
+                text = (self.root / src).read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                continue
+            # The app module the manifest belongs to: everything above its src/.
+            module = src.split("/src/", 1)[0] + "/" if "/src/" in src else ""
+            for m in _re.finditer(r'android:name="\.?([\w.]+)"', text):
+                simple = m.group(1).rsplit(".", 1)[-1]
+                for rel in self.kotlin_files():
+                    if rel.startswith(module) and simple in (self.facts[rel].get("top") or ()):
+                        out.setdefault(rel, []).append(src)
         self._entries = out
         return out
 
@@ -349,6 +402,14 @@ class Corpus:
                     package = self.resolve_python(rel, imp["level"], imp["module"])
                     if package:
                         out[local] = (package, name)
+        elif f.get("lang") == "kt":
+            for target, name, _line in self._kotlin_refs(rel, with_star=False):
+                out.setdefault(name, (target, name))
+            for imp in f.get("imports", []):
+                if imp["alias"] and not imp["star"]:
+                    target, name = self.resolve_kotlin(imp["name"])
+                    if target:
+                        out[imp["alias"]] = (target, name)
         elif f.get("lang") == "js":
             for imp in f.get("imports", []):
                 target = self.resolve_js(rel, imp["spec"]) if imp["kind"] != "glob" else None
@@ -357,6 +418,36 @@ class Corpus:
                 for local, exported in imp["names"].items():
                     out[local] = (target, "" if exported == "*" else exported)
         self._bindings[rel] = out
+        return out
+
+
+    def _kotlin_refs(self, rel: str, with_star: bool = True) -> list[tuple[str, str, int]]:
+        """[(file, name, line)] for what a Kotlin file uses from other files of
+        the tree: its imports (a star import names every file of the package
+        when ``with_star``, else only those whose names the file uses), names
+        of its own package it uses unimported, and fully qualified names."""
+        f = self.facts[rel]
+        packages = self.kotlin_packages()
+        idents = f.get("idents") or {}
+        out: list[tuple[str, str, int]] = []
+        for imp in f.get("imports", []):
+            if imp["star"]:
+                for name, files in (packages.get(imp["name"]) or {}).items():
+                    if with_star or name in idents:
+                        out.extend((t, name, imp["line"]) for t in files if t != rel)
+                continue
+            target, name = self.resolve_kotlin(imp["name"])
+            if target and target != rel:
+                out.append((target, name, imp["line"]))
+        own = packages.get(f.get("package") or "") or {}
+        mine = set(f.get("top") or ())
+        for name, files in own.items():
+            if name in idents and name not in mine:
+                out.extend((t, name, idents[name]) for t in files if t != rel)
+        for dotted, line in f.get("qualified", []):
+            target, name = self.resolve_kotlin(dotted)
+            if target and target != rel:
+                out.append((target, name, line))
         return out
 
 

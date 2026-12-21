@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from .core import Finding, FindingKind, Severity
+from . import facts as facts_mod
 from .corpus import Corpus, module_name, node_id
 
 # A module on this many short import cycles is reported as a hub.
@@ -131,7 +132,9 @@ def analyze(root: Path, extra_excludes: frozenset[str] = frozenset(),
         if src == dst:
             continue
         edge_counts[e.kind] += 1
-        if e.kind == "top":
+        # Kotlin runs nothing when a file is imported and the files of a
+        # package use each other freely, so its references form no cycle.
+        if e.kind == "top" and not e.src.endswith(facts_mod.KT_SUFFIXES):
             graph[src].add(dst)
         elif e.kind == "lazy":
             lazy[src].add(dst)
@@ -332,7 +335,7 @@ def _lifecycle_for(rel: str, importers: set | None) -> str:
         return "test"
     if any(rel.startswith(p) for p in ("scripts/", "cli/", "training/")) or "/scripts/" in rel:
         return "script"
-    if name in ("config.py", "settings.py") or (
+    if name in ("config.py", "settings.py") or name.endswith(".gradle.kts") or (
             not rel.endswith(".py") and not rel.startswith("frontend/src/") and ".config." in name):
         return "config"
     # Blueprints, package inits and the frontend entry are loaded at runtime

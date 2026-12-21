@@ -83,7 +83,27 @@ JavaScript facts:
     exports      exported names
     default_export  the name exported as default, or ""
 
-Both carry ``tokens``: the lower-case words (three letters or more) of the
+Kotlin facts (strings and comments are blanked before anything is read):
+    package      the file's package ("com.guaardvark.mobile.net"), or ""
+    imports      [{name, alias, line, star}]: name is the imported dotted name
+                 ("a.b.C", "a.b.fn"), star for ``import a.b.*``
+    defs         [{name, qualname, kind, line, end, doc}] for classes,
+                 interfaces, objects, functions (top level and members of a
+                 class or object; local functions are left out) and top-level
+                 properties; qualname is "Outer.name"; doc is the first line of
+                 the KDoc above it; end comes from matching braces, or the end
+                 of the statement for an expression body
+    top          names declared at the top level, which the file's package
+                 exports to every other file of that package without an import
+    calls        [[line, caller, callee]]: callee as written ("c.on",
+                 "remake.open", "?.copy" when the receiver is an expression,
+                 "SoundCreateScreen" for a constructor or a composable)
+    idents       {identifier: first line} for what the code uses, for
+                 references within a package
+    qualified    [[dotted, line]] fully qualified names written in the code
+                 ("com.guaardvark.mobile.ui.gallery.LocalRemake")
+
+All three carry ``tokens``: the lower-case words (three letters or more) of the
 file's identifiers, strings and comments, for the query layer's ``where``.
 """
 from __future__ import annotations
@@ -97,10 +117,11 @@ from pathlib import Path
 from typing import Any
 
 # Bumped when the shape of the facts changes, so a stored cache is not reused.
-FACTS_VERSION = 13
+FACTS_VERSION = 14
 
 PY_SUFFIXES = (".py",)
 JS_SUFFIXES = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs")
+KT_SUFFIXES = (".kt", ".kts")
 
 _IDENT_STRING = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,79}$")
 _MODULE_FUNCTION_STRING = re.compile(r"^([A-Za-z_][\w.]*):([A-Za-z_]\w*)$")
@@ -1218,6 +1239,319 @@ def _default_export(text: str) -> str:
     return m.group(1)
 
 
+# ── Kotlin ──────────────────────────────────────────────────────────────────
+
+_KT_KEYWORDS = frozenset("""
+    if when for while do try catch finally else return throw fun class object interface init
+    constructor super this where by in is as typealias val var import package companion data enum
+    sealed override get set out vararg null true false break continue
+""".split())
+_KT_MODIFIERS = (r"(?:(?:public|private|internal|protected|open|abstract|final|override|suspend|inline|data|"
+                 r"sealed|enum|annotation|inner|value|companion|const|lateinit|operator|infix|tailrec|"
+                 r"external|actual|expect|noinline|crossinline)\s+)*")
+_KT_DECL = re.compile(
+    r"(?:^|(?<=[{;]))[ \t]*(?:@[\w.]+(?:\([^)\n]*\))?\s*)*" + _KT_MODIFIERS +
+    r"(?P<kw>fun\s+interface|class|interface|object|fun|val|var|typealias)\b(?=(?P<rest>[^\n]*))", re.M)
+_KT_IMPORT = re.compile(r"^[ \t]*import\s+([\w.`]+?)(\.\*)?(?:\s+as\s+(\w+))?[ \t]*;?[ \t]*$", re.M)
+_KT_PACKAGE = re.compile(r"^[ \t]*package\s+([\w.]+)", re.M)
+_KT_CALL = re.compile(r"(?<![\w$@])((?:[A-Za-z_]\w*\??\.)*)([A-Za-z_]\w*)\s*(?:<[^<>()\n{}]*>\s*)?[({]")
+_KT_QUALIFIED = re.compile(r"(?<![\w.])([a-z]\w*(?:\.[a-z]\w*)+\.[A-Za-z_]\w*)")
+_KT_IDENT = re.compile(r"[A-Za-z_]\w*")
+_KT_CONTINUES = (".", "?.", "?:", "&&", "||", "+", "-", "*", "/", ":", ")", "]", "->", "=", "|", "&")
+_NON_SPACE = re.compile(r"\S")
+_KT_OPEN_ENDS = ("=", "(", "[", ",", ".", "+", "-", "*", "/", "&&", "||", "->", "{", ":", "?:", "<")
+
+
+def _kt_mask(text: str) -> tuple[str, list[tuple[int, int, str]]]:
+    """``text`` with every comment and string body replaced by spaces (newlines
+    kept, so offsets and lines stay true), and the KDoc blocks as
+    (start, end, body)."""
+    out = list(text)
+    kdocs: list[tuple[int, int, str]] = []
+    i, n = 0, len(text)
+
+    def blank(a: int, b: int) -> None:
+        for k in range(a, b):
+            if out[k] != "\n":
+                out[k] = " "
+
+    while i < n:
+        c = text[i]
+        if c == "/" and text.startswith("//", i):
+            j = text.find("\n", i)
+            j = n if j < 0 else j
+            blank(i, j)
+            i = j
+        elif c == "/" and text.startswith("/*", i):
+            depth, j = 1, i + 2
+            while j < n and depth:
+                if text.startswith("/*", j):
+                    depth += 1
+                    j += 2
+                elif text.startswith("*/", j):
+                    depth -= 1
+                    j += 2
+                else:
+                    j += 1
+            if text.startswith("/**", i):
+                kdocs.append((i, j, text[i + 3:max(i + 3, j - 2)]))
+            blank(i, j)
+            i = j
+        elif c == '"' and text.startswith('"""', i):
+            j = text.find('"""', i + 3)
+            j = n if j < 0 else j + 3
+            while j < n and text[j] == '"':
+                j += 1
+            blank(i + 3, max(i + 3, j - 3))
+            i = j
+        elif c == '"':
+            j = i + 1
+            while j < n and text[j] not in '"\n':
+                j += 2 if text[j] == "\\" else 1
+            blank(i + 1, min(j, n))
+            i = j + 1
+        elif c == "'":
+            j = i + 1
+            while j < n and text[j] not in "'\n":
+                j += 2 if text[j] == "\\" else 1
+            if j - i <= 8:
+                blank(i + 1, min(j, n))
+                i = j + 1
+            else:
+                i += 1
+        else:
+            i += 1
+    return "".join(out), kdocs
+
+
+def _kt_match_brace(code: str, open_at: int) -> int:
+    """Offset just past the brace that closes the one at ``open_at``."""
+    depth = 0
+    for k in range(open_at, len(code)):
+        ch = code[k]
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return k + 1
+    return len(code)
+
+
+def _kt_statement_end(code: str, start: int) -> int:
+    """Where the statement that runs on from ``start`` ends: the first newline
+    outside brackets after which nothing continues it."""
+    depth = 0
+    k, n = start, len(code)
+    while k < n:
+        ch = code[k]
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+            if depth < 0:
+                return k
+        elif ch == "\n" and depth <= 0:
+            before = code[code.rfind("\n", 0, k) + 1:k].rstrip()
+            m = _NON_SPACE.search(code, k)
+            after = code[m.start():m.start() + 3] if m else ""
+            if not (before.endswith(_KT_OPEN_ENDS) or after.startswith(_KT_CONTINUES)):
+                return k
+        k += 1
+    return n
+
+
+def _kt_body(code: str, header_from: int) -> tuple[str, int, int]:
+    """("block", body start, end), ("expr", eq, end) or ("none", end, end) for a
+    declaration whose header starts at ``header_from``."""
+    depth = 0
+    k, n = header_from, len(code)
+    while k < n:
+        ch = code[k]
+        if ch in "([":
+            depth += 1
+        elif ch in ")]":
+            depth -= 1
+        elif depth <= 0 and ch == "{":
+            return "block", k, _kt_match_brace(code, k)
+        elif depth <= 0 and ch == "}":
+            return "none", k, k
+        elif depth <= 0 and ch == "=" and code[k + 1:k + 2] != "=" and code[k - 1:k] not in "!<>=":
+            return "expr", k, _kt_statement_end(code, k + 1)
+        elif depth <= 0 and ch == "\n":
+            before = code[code.rfind("\n", 0, k) + 1:k].rstrip()
+            m = _NON_SPACE.search(code, k)
+            after = code[m.start():m.start() + 5] if m else ""
+            if not (before.endswith(_KT_OPEN_ENDS) or after.startswith((":", ",", ")", "(", "{", "=", "where", "->"))):
+                return "none", k, k
+        k += 1
+    return "none", n, n
+
+
+def _kt_name(kw: str, rest: str) -> str:
+    """The declared name from the text after the keyword."""
+    r = rest.strip()
+    if kw == "fun":
+        if r.startswith("<"):
+            depth = 0
+            for k, ch in enumerate(r):
+                depth += ch == "<"
+                depth -= ch == ">"
+                if depth == 0:
+                    r = r[k + 1:].strip()
+                    break
+        head = re.split(r"[(=:{]", r, maxsplit=1)[0]
+        head = re.sub(r"<[^<>]*>", "", head).strip()
+        name = head.rsplit(".", 1)[-1].strip("` ")
+        return name if re.fullmatch(r"[A-Za-z_]\w*", name) else ""
+    m = re.match(r"`?([A-Za-z_]\w*)`?", r)
+    return m.group(1) if m else ""
+
+
+def kotlin_facts_from_text(text: str, rel_path: str = "") -> dict:
+    """Facts for Kotlin source ``text``."""
+    code, kdocs = _kt_mask(text)
+    index = _LineIndex(text)
+    pm = _KT_PACKAGE.search(code)
+    package = pm.group(1) if pm else ""
+    imports = [{"name": m.group(1).replace("`", ""), "alias": m.group(3) or "", "line": index.line(m.start(1)),
+                "star": bool(m.group(2))} for m in _KT_IMPORT.finditer(code)]
+
+    kdoc_ends: list[int] = []
+    kdoc_first: list[str] = []
+    for _start, end, body in kdocs:
+        first = ""
+        for ln in body.splitlines():
+            ln = ln.strip().lstrip("*").strip()
+            if ln:
+                first = ln
+                break
+        kdoc_ends.append(end)
+        kdoc_first.append(first)
+
+    def doc_before(off: int) -> str:
+        """First line of the KDoc that sits right above the declaration at
+        ``off``, with only annotation lines or blank lines between them."""
+        line_start = code.rfind("\n", 0, off) + 1
+        k = bisect.bisect_right(kdoc_ends, line_start) - 1
+        if k < 0:
+            return ""
+        gap = code[kdoc_ends[k]:line_start]
+        if all(not ln.strip() or ln.strip().startswith("@") for ln in gap.split("\n")):
+            return kdoc_first[k]
+        return ""
+
+    raw: list[dict] = []
+    for m in _KT_DECL.finditer(code):
+        kw = re.sub(r"\s+", " ", m.group("kw"))
+        rest = m.group("rest")
+        line_prefix = code[m.start():m.start("kw")]
+        if kw == "object" and "companion" in line_prefix:
+            name = _kt_name("class", rest) or "Companion"
+        elif kw == "object" and not rest.strip()[:1].isalpha() and not rest.strip().startswith("`"):
+            continue  # an object expression: object : Callback { ... }
+        else:
+            name = _kt_name("fun" if kw == "fun" else "class", rest)
+        if not name:
+            continue
+        kind = {"fun": "function", "val": "property", "var": "property", "typealias": "type",
+                "fun interface": "interface"}.get(kw, kw)
+        named = re.search(r"(?<![\w.])`?" + re.escape(name) + r"\b", rest)
+        name_at = m.start("rest") + named.start() if named else m.start("rest")
+        shape, body_at, end_off = _kt_body(code, name_at + (len(name) if named else 0))
+        raw.append({"name": name, "kind": kind, "start": m.start("kw"), "name_at": name_at,
+                    "shape": shape, "body_at": body_at, "end_off": end_off,
+                    "line": index.line(m.start("kw")), "end": index.line(max(end_off - 1, m.start("kw"))),
+                    "doc": doc_before(m.start())})
+
+    containers = [d for d in raw if d["kind"] in ("class", "interface", "object") and d["shape"] == "block"]
+    functions = [d for d in raw if d["kind"] == "function" and d["shape"] in ("block", "expr")]
+    defs: list[dict] = []
+    top: list[str] = []
+    # Functions declared inside a function: their calls stay unresolved rather
+    # than land on a same-named function elsewhere in the package.
+    local_funs: list[tuple[str, int, int]] = []
+    for d in raw:
+        at = d["start"]
+        if any(o is not d and o["start"] < at < o["body_at"] for o in raw):
+            continue  # a parameter of a constructor or a function: val x: Int = 1
+        host = [f for f in functions if f is not d and f["body_at"] < at < f["end_off"]]
+        if host:
+            if d["kind"] == "function":
+                inner = max(host, key=lambda f: f["body_at"])
+                local_funs.append((d["name"], inner["body_at"], inner["end_off"]))
+            continue  # local to a function body
+        outer = [c for c in containers if c is not d and c["body_at"] < at < c["end_off"]]
+        outer.sort(key=lambda c: c["body_at"])
+        if d["kind"] == "property" and outer:
+            continue  # members' properties are left out; top-level ones are exported names
+        qual = ".".join([c["name"] for c in outer] + [d["name"]])
+        defs.append({"name": d["name"], "qualname": qual, "kind": d["kind"], "line": d["line"],
+                     "end": max(d["end"], d["line"]), "decorated": False, "doc": d["doc"]})
+        if not outer:
+            top.append(d["name"])
+    defs.sort(key=lambda x: x["line"])
+    decl_at = {d["name_at"] for d in raw}
+
+    callable_defs = [d for d in defs if d["kind"] in ("function", "class", "object", "interface")]
+
+    def caller_at(line: int) -> str:
+        best, best_span = "", None
+        for d in callable_defs:
+            if d["line"] <= line <= d["end"]:
+                span = d["end"] - d["line"]
+                if best_span is None or span <= best_span:
+                    best, best_span = d["qualname"], span
+        return best
+
+    calls: list[list] = []
+    for m in _KT_CALL.finditer(code):
+        name = m.group(2)
+        if name in _KT_KEYWORDS or m.start(2) in decl_at:
+            continue
+        chain = m.group(1).replace("?.", ".")
+        head = chain.split(".", 1)[0] if chain else name
+        if head in _KT_KEYWORDS and head not in ("this", "super"):
+            continue
+        callee = chain + name
+        if not chain and m.start() > 0 and code[m.start() - 1] == ".":
+            callee = "?." + name
+        elif not chain and any(n == name and a < m.start() < b for n, a, b in local_funs):
+            callee = "?." + name
+        if callee.startswith("this."):
+            callee = callee[len("this."):]
+        line = index.line(m.start(2))
+        calls.append([line, caller_at(line), callee])
+
+    body = code
+    for m in _KT_IMPORT.finditer(code):
+        body = body[:m.start()] + " " * (m.end() - m.start()) + body[m.end():]
+    if pm:
+        body = body[:pm.start()] + " " * (pm.end() - pm.start()) + body[pm.end():]
+    qualified = [[m.group(1), index.line(m.start(1))] for m in _KT_QUALIFIED.finditer(body)][:400]
+
+    idents: dict[str, int] = {}
+    for m in _KT_IDENT.finditer(body):
+        if m.group(0) not in idents:
+            idents[m.group(0)] = index.line(m.start())
+    first_doc = next((d["doc"] for d in defs if d["doc"] and d["qualname"] == d["name"]), "")
+    return {
+        "lang": "kt",
+        "error": None,
+        "lines": text.count("\n") + 1,
+        "doc": first_doc,
+        "package": package,
+        "imports": imports,
+        "defs": defs,
+        "top": top,
+        "calls": calls,
+        "idents": idents,
+        "qualified": qualified,
+        "exports": set(top),
+        "tokens": tokens_of(text),
+    }
+
+
 # ── Cache ───────────────────────────────────────────────────────────────────
 
 _cache: dict[str, tuple[int, int, dict]] = {}
@@ -1230,7 +1564,7 @@ def file_facts(path: Path, rel_path: str = "") -> dict | None:
     it was last read. None for a file of another language or one that cannot
     be read."""
     suffix = path.suffix.lower()
-    if suffix not in PY_SUFFIXES and suffix not in JS_SUFFIXES:
+    if suffix not in PY_SUFFIXES and suffix not in JS_SUFFIXES and suffix not in KT_SUFFIXES:
         return None
     key = str(path)
     try:
@@ -1248,6 +1582,8 @@ def file_facts(path: Path, rel_path: str = "") -> dict | None:
         return None
     if suffix in PY_SUFFIXES:
         facts = python_facts_from_text(text)
+    elif suffix in KT_SUFFIXES:
+        facts = kotlin_facts_from_text(text, rel_path or path.name)
     else:
         facts = js_facts_from_text(text, rel_path or path.name)
     with _cache_lock:

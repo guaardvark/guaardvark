@@ -91,7 +91,7 @@ class SystemMap:
     """Complete x-ray of a codebase at one point in time."""
     root: str
     generated_at: float
-    languages: list[str]                                 # ['python', 'javascript']
+    languages: list[str]                                 # ['python', 'javascript', 'kotlin']
     file_count: int                                       # source files surveyed
 
     # Sub-graphs (each module is responsible for its own data shape)
@@ -343,7 +343,7 @@ def codebase_map(
     smap = SystemMap(
         root=str(root),
         generated_at=time.time(),
-        languages=["python", "javascript"],
+        languages=["python", "javascript", "kotlin"],
         file_count=0,
         stats={},
     )

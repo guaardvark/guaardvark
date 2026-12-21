@@ -157,7 +157,7 @@ class View:
     def describe_file(self, rel: str) -> str:
         meta = self.files.get(rel, {})
         nm = self.node_meta.get(meta.get("id"), {})
-        bits = ["Python" if meta.get("lang") == "py" else "JavaScript", f"{meta.get('lines', 0)} lines"]
+        bits = [{"py": "Python", "kt": "Kotlin"}.get(meta.get("lang"), "JavaScript"), f"{meta.get('lines', 0)} lines"]
         if meta.get("subsystem"):
             bits.append(f"subsystem: {meta['subsystem']}")
         if nm.get("lifecycle"):
@@ -274,6 +274,11 @@ class View:
             q = ".".join(parts)
             return (rel, q) if q in local else (None, None)
         return None, None
+
+    def lang_family(self, rel: str) -> str:
+        """The language a file's calls can reach: a Python call never lands in
+        Kotlin, nor a Kotlin call in JavaScript."""
+        return self.files.get(rel, {}).get("lang") or "js"
 
     def call_sites(self):
         for rel, calls in self.idx.get("calls", {}).items():
@@ -415,12 +420,13 @@ def q_symbol(v: View, arg: str) -> str:
     if len(hits) > 6:
         out.add(f"  … {len(hits) - 6} more")
     targets = {(rel, d[0]) for rel, d in hits}
+    langs = {v.lang_family(rel) for rel, _d in hits}
     bare = arg.strip().rsplit(":", 1)[-1].rsplit(".", 1)[-1].strip("()")
     resolved: list[tuple[str, int, str]] = []
     by_name: list[tuple[str, int, str]] = []
     for rel, line, caller, callee in v.call_sites():
         last = callee.rsplit(".", 1)[-1]
-        if last != bare:
+        if last != bare or v.lang_family(rel) not in langs:
             continue
         t_rel, t_q = v.resolve_call(rel, caller, callee)
         if t_rel is not None and (t_rel, t_q) in targets:
@@ -660,7 +666,7 @@ def _tests_for(v: View, rels: set[str], depth: int = 2) -> list[str]:
     ``depth`` non-test modules, plus test_<stem>.py name matches."""
     def is_test_file(f: str) -> bool:
         name = Path(f).name
-        return is_test_path(f) and (name.startswith("test_") or name.endswith("_test.py")
+        return is_test_path(f) and (name.startswith("test_") or name.endswith(("_test.py", "Test.kt"))
                                     or ".test." in name or ".spec." in name)
 
     tests: set[str] = set()
@@ -680,7 +686,7 @@ def _tests_for(v: View, rels: set[str], depth: int = 2) -> list[str]:
     for rel in rels:
         stem = Path(rel).stem
         for f in v.files:
-            if Path(f).name in (f"test_{stem}.py",) or Path(f).name.startswith(f"{stem}.test."):
+            if Path(f).name in (f"test_{stem}.py", f"{stem}Test.kt") or Path(f).name.startswith(f"{stem}.test."):
                 tests.add(f)
     return sorted(tests)
 

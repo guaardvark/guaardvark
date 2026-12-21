@@ -8,7 +8,7 @@ A static map of a codebase: its modules and imports, routes and every client tha
 
 | Field | Source | What it holds |
 |---|---|---|
-| `dependency_graph` | `dependency_graph.py` | module → modules it imports at load time (Python and JavaScript) |
+| `dependency_graph` | `dependency_graph.py` | module → modules it imports at load time (Python, JavaScript and Kotlin) |
 | `lazy_imports` | `dependency_graph.py` | module → modules it imports inside functions, by `import()`, `import.meta.glob`, `importlib.import_module` or by name |
 | `node_meta` | `dependency_graph.py`, `subsystems.py` | every module: path, language, lifecycle, importer counts (load time, inside functions, tests), lines, subsystem, the scripts that start it |
 | `reachability` | `reachability.py` | Flask routes, each with `clients` (who calls it: web UI, mobile app, CLI, plugins, scripts, backend, agent skills, or a recorded run) and `named_in` (mentions that are not calls); frontend HTTP calls with their URLs resolved; `page_endpoints`: the endpoints each page reaches |
@@ -20,17 +20,19 @@ A static map of a codebase: its modules and imports, routes and every client tha
 | `findings` | all of the above | flat, ranked list of `Finding` |
 | `stats` | all of the above | counts, and how long each analyzer took (`timings_s`) |
 
-Module ids are dotted names for Python (`backend.services.chat_turn`) and paths for JavaScript (`frontend/src/pages/ChatPage.jsx`).
+Module ids are dotted names for Python (`backend.services.chat_turn`) and paths for JavaScript (`frontend/src/pages/ChatPage.jsx`) and Kotlin (`mobile/android/.../CreateApi.kt`).
 
 With `codebase_map(root, with_index=True)` the query index is attached as `smap.index` (not part of `to_dict()`): definitions with line ranges, resolved imports with their lines, name bindings, call sites as written, the words of each file, and the English interface strings with the code that uses each one.
 
 ## How files are read
 
-`corpus.Corpus` lists the tree once and reads each file once. The listing is `core.source_files`: in a git checkout, what `git ls-files --cached --others --exclude-standard` lists (tracked files plus untracked ones git does not ignore), minus folders named in `DEFAULT_EXCLUDE_DIRS` (`venv`, `node_modules`, `data`, `logs`, `migrations`, ...); outside a checkout the tree is walked. `facts.file_facts` parses a Python file once with `ast` and scans a JavaScript file once with regular expressions, and keeps the result in memory keyed by the file's modification time and size: a rebuild after a one-file edit rereads one file.
+`corpus.Corpus` lists the tree once and reads each file once. The listing is `core.source_files`: in a git checkout, what `git ls-files --cached --others --exclude-standard` lists (tracked files plus untracked ones git does not ignore), minus folders named in `DEFAULT_EXCLUDE_DIRS` (`venv`, `node_modules`, `data`, `logs`, `migrations`, ...); outside a checkout the tree is walked. `facts.file_facts` parses a Python file once with `ast` and scans a JavaScript or Kotlin file once with regular expressions (Kotlin's strings and comments are blanked first), and keeps the result in memory keyed by the file's modification time and size: a rebuild after a one-file edit rereads one file.
 
 ## Import resolution
 
 Python imports resolve with the same functions the Code Repository analysis uses (`backend/utils/import_resolution.py`): relative imports from the file's package, then absolute names against the repository root and, for a file inside one, its own import root: each `plugins/<name>/` (whose code imports `service.x` and `core.x`) and any folder with its own packaging file (`cli/` ships `llx`). `from pkg import sub` points at `pkg/sub.py`, not at the package. `importlib.import_module("a.b")` and `import_module(f"a.b.{x}")` (every module under `a.b`) are imports made when the call runs, and so is a string constant naming one of the repository's modules (`"commands.chat"` in the Discord bot's extension list). JavaScript resolves relative specifiers, index files, the `@/` alias for `frontend/src`, `import()` and `import.meta.glob`.
+
+Kotlin imports a name, not a file: `import a.b.C` (or `a.b.C.member`) lands on the file of package `a.b` that declares `C` at its top level, `import a.b.*` on every file of that package, and a fully qualified name written in the code the same way. A file also uses its own package's names without importing them; each name it uses that another file of the package declares is an edge. Kotlin runs nothing when a file is imported and the files of a package use each other freely, so Kotlin edges count for importers and impact but form no `import-cycle` or `over-coupled` finding. The classes an `AndroidManifest.xml` names are entry points, and `src/test/` and `src/androidTest/` are tests; `FooTest.kt` is named for `Foo.kt` in `impact`.
 
 Edge kinds: `top` runs when the module is imported; `lazy` runs only when a function does; `type` sits under `if TYPE_CHECKING:` and never runs. Cycles and over-coupling use `top` edges only. Lifecycle counts `top` and `lazy` importers, but not tests: a module only tests import is `dormant`.
 
@@ -143,6 +145,7 @@ python -m backend.services.system_mapper /path/to/codebase --out /path/to/out
 - A route's clients are found from the `/api/...` text they hold. A client that assembles a path from pieces none of which contains the route's own segments is not seen until the route runs.
 - Copies are matched on identical structure. Two helpers that started as a copy and have since drifted are found only as a same-name family, or not at all when they were also renamed.
 - `never-fired` only knows the time since hits were first recorded on this install.
+- Kotlin is read with regular expressions, not a compiler: classes, interfaces, objects, functions (top level and members) and top-level properties are definitions; local functions and member properties are not. A call on a receiver whose type is not known (`vm.generate()`) matches by name only, and only against Kotlin definitions.
 - JavaScript is read with regular expressions, not a parser: definitions come from `backend/utils/code_symbol_extractor.py` (functions, arrow functions assigned to a name, classes), with end lines found by matching brackets; class methods are not definitions.
 - A frontend URL built at run time from values other than module or block constants (`` `${BASE_URL}/${path}` ``) cannot be matched to a route.
 - A module loaded by an outside program from a folder (ComfyUI's custom nodes are found through a YAML file) is only seen when a script, manifest or YAML file in the tree names it.
