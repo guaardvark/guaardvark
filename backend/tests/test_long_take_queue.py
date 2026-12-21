@@ -127,3 +127,31 @@ def test_the_take_needs_its_pictures_first(take):
     shot.save(p)
     with pytest.raises(shot.LongShotError, match="keyframe pictures"):
         shot.queue_render(pid)
+
+
+def test_an_unchanged_take_keeps_its_render_current(take):
+    pid = take["id"]
+    shot.queue_render(pid)
+    _finish(take["sent"][0][0])
+    assert shot.current(pid)["final_stale"] is False
+
+
+@pytest.mark.parametrize("patch", [{"camera": "A slow push in."}, {"look": "Watercolor."}])
+def test_a_render_made_with_an_older_camera_or_look_is_out_of_date(take, patch):
+    pid = take["id"]
+    shot.queue_render(pid)
+    shot.update_plan(pid, patch)
+    _finish(take["sent"][0][0])
+    assert shot.current(pid)["final_stale"] is True
+
+
+def test_a_stretch_by_stretch_render_is_out_of_date_when_a_note_changes(take):
+    pid = take["id"]
+    shot.update_plan(pid, {"settings": {"prompt_schedule": "stretches"},
+                           "motion": "The camera drifts right, written whole."})
+    shot.queue_render(pid)
+    # The take's one text stays the whole text; only a note changes.
+    shot.update_plan(pid, {"segments": [{"index": 1, "motion": "changed while it rendered"}]})
+    assert shot._take_motion(shot.load(pid)["plan"]) == "The camera drifts right, written whole."
+    _finish(take["sent"][0][0])
+    assert shot.current(pid)["final_stale"] is True

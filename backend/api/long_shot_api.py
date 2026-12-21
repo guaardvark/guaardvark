@@ -12,16 +12,21 @@ PATCH /api/long-shot/<id>/plan            edit title (also before a plan), brief
                                           move, follow_subject, settings.{speed_profile, keyframe_model, keyframe_chain ("auto" | "draw" | "edit"),
                                           subject_ids, nest_zoom, nest_anchor,
                                           shift_step, prompt_schedule, size, and the join settings:
-                                          pin_strength, pin_strength_low, pin_soften, pin_grain, detail_sigma,
-                                          seam_report, and
+                                          pin_strength, pin_strength_low, pin_soften, pin_grain, detail_sigma, and
                                           window: {length?, overlap?, fuse?, schedule?, freenoise?} or null}
+                                          (seam_report is no longer a setting: every render measures detail and
+                                          motion at its joins; a client that still sends it is ignored)
 POST  /api/long-shot/<id>/history         {action: undo, redo, restore or delete, version?: id}
 POST  /api/long-shot/<id>/queue           queue a render of the take as it stands; the take is not locked and
                                           finished renders arrive as its newest render, earlier ones as versions
 POST  /api/long-shot/<id>/queue/<qid>/stop   stop one queued render
 DELETE /api/long-shot/<id>/queue/<qid>    take one off the list (stopped first if it waits or runs)
-POST  /api/long-shot/<id>/segments/<i>/wand  {instruction?} the wand's note for stretch i, read from its two
-                                          keyframe pictures; suggests only, nothing is saved
+POST  /api/long-shot/<id>/wand            {} the wand writes every stretch note in one pass from the person's
+                                          words and the whole row of keyframe pictures, and saves them as one edit
+                                          (one undo step); answers with the take. 409 while a stage runs, 400 when
+                                          a keyframe has no picture. Takes up to a minute or two.
+POST  /api/long-shot/<id>/segments/<i>/wand  {instruction?, note?} the same pass, answering stretch i's note only;
+                                          note is the person's unsaved draft for it. Suggests only, nothing is saved
 POST  /api/long-shot/<id>/fork            {mode: range, start, end} or {mode: continue, brief, duration_s}
 POST  /api/long-shot/<id>/stop            stop the running stage and release the take
 DELETE /api/long-shot/<id>                delete the take and its folder
@@ -287,12 +292,24 @@ def remove_queued(pid, cid):
         return _error(e, 404)
 
 
+@bp.post("/<pid>/wand")
+def wand_all(pid):
+    """Every stretch note written from the person's words and the keyframe pictures, saved as one edit."""
+    try:
+        return jsonify(_view(long_shot.write_notes(pid)))
+    except long_shot.LongShotError as e:
+        text = str(e)
+        return _error(e, 404 if text == "unknown long shot" else 409 if "running" in text else 400)
+
+
 @bp.post("/<pid>/segments/<int:index>/wand")
 def wand(pid, index):
-    """The wand's suggested note for one stretch, from its two keyframe pictures; nothing is saved."""
+    """The wand's suggested note for one stretch, from the whole-take pass; nothing is saved."""
     body = request.get_json(silent=True) or {}
+    note = body.get("note")
     try:
-        return jsonify(long_shot.suggest_note(pid, index, body.get("instruction")))
+        return jsonify(long_shot.suggest_note(pid, index, body.get("instruction"),
+                                              note=note if isinstance(note, str) else None))
     except long_shot.LongShotError as e:
         return _error(e, 404 if str(e) == "unknown long shot" else 400)
 

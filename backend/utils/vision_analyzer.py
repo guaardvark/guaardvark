@@ -479,6 +479,49 @@ class VisionAnalyzer:
                 model_used=model,
             )
 
+    def analyze_images(
+        self,
+        images: list,
+        prompt: str,
+        model: str = None,
+        num_predict: int = 512,
+        temperature: float = 0.2,
+        system: Optional[str] = None,
+        json_format: bool = False,
+        timeout: Optional[int] = None,
+    ) -> VisionResult:
+        """Several pictures, in order, in ONE user message to a vision model.
+
+        For a question about a sequence (the keyframes of a long take) that
+        separate one-picture calls cannot answer. No fallback model: a model
+        that refuses several images answers with success False, and the caller
+        decides what to do instead.
+        """
+        import time
+        model = model or self.default_model
+        messages = [{"role": "system", "content": system}] if system else []
+        messages.append({"role": "user", "content": prompt,
+                         "images": [self.encode_image(img) for img in images]})
+        body = {"model": model, "messages": messages, "stream": False, "think": False,
+                "options": request_options(model, num_predict=num_predict, temperature=temperature)}
+        if json_format:
+            body["format"] = "json"
+        start = time.time()
+        try:
+            response = requests.post(f"{self.ollama_url}/api/chat", json=body, timeout=timeout or self.timeout)
+        except requests.Timeout:
+            return VisionResult(success=False, error=f"Ollama timed out after {timeout or self.timeout}s",
+                                model_used=model)
+        except requests.RequestException as e:
+            return VisionResult(success=False, error=f"Ollama could not be reached: {e}", model_used=model)
+        elapsed_ms = int((time.time() - start) * 1000)
+        if response.status_code != 200:
+            return VisionResult(success=False, error=f"Ollama returned {response.status_code}: {response.text[:200]}",
+                                model_used=model, inference_ms=elapsed_ms)
+        content = (response.json().get("message") or {}).get("content", "").strip()
+        return VisionResult(description=content, model_used=model, success=bool(content),
+                            error=None if content else "the model answered with nothing", inference_ms=elapsed_ms)
+
     def analyze_fullsize(
         self,
         image: Image.Image,

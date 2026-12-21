@@ -376,7 +376,8 @@ Answer with JSON only:
 
 
 def _choreographer_user(brief: str, layout: Dict[str, Any], style: Optional[str],
-                        start_caption: Optional[str], end_caption: Optional[str] = None) -> str:
+                        start_caption: Optional[str], end_caption: Optional[str] = None,
+                        kept: Optional[Dict[int, str]] = None) -> str:
     times = layout.get("keyframe_times") or [round(i * layout["segment_s"], 2) for i in range(layout["keyframes"])]
     lines = [
         f"Brief: {brief.strip()}",
@@ -390,6 +391,9 @@ def _choreographer_user(brief: str, layout: Dict[str, Any], style: Optional[str]
         lines.append(f"The shot must open on this existing picture (keyframe 0 describes it): {start_caption.strip()}")
     if end_caption:
         lines.append(f"The shot must end on this existing picture (the last keyframe describes it): {end_caption.strip()}")
+    for i, text in sorted((kept or {}).items()):
+        lines.append(f"Keyframe {i} is an existing picture that stays in the shot"
+                     + (f" (keyframe {i} describes it): {text.strip()}" if text.strip() else "."))
     return "\n".join(lines)
 
 
@@ -540,11 +544,14 @@ def keyframe_sources(move: str, count: int, chain: str = "draw") -> List[str]:
 
 def choreograph(brief: str, layout: Dict[str, Any], *, style: Optional[str] = None,
                 start_caption: Optional[str] = None, end_caption: Optional[str] = None,
-                model: Optional[str] = None, chain: str = "draw") -> Dict[str, Any]:
-    """Ask a local chat model for the shot plan; one corrective retry, then an honest error."""
+                model: Optional[str] = None, chain: str = "draw",
+                kept: Optional[Dict[int, str]] = None) -> Dict[str, Any]:
+    """Ask a local chat model for the shot plan; one corrective retry, then an
+    honest error. ``kept`` maps a keyframe slot between the first and the last
+    to the description of a picture that stays there."""
     from backend.services.music_video_director import _director_candidates
     chat_model = _director_candidates(model)[0]
-    user = _choreographer_user(brief, layout, style, start_caption, end_caption)
+    user = _choreographer_user(brief, layout, style, start_caption, end_caption, kept)
     raw = _chat_json(chat_model, CHOREOGRAPHER_SYSTEM, user)
     try:
         data = json.loads(raw)
@@ -612,6 +619,9 @@ def choreograph(brief: str, layout: Dict[str, Any], *, style: Optional[str] = No
         "segments": [
             {"index": i, "motion": str(s["motion"]).strip(), "path": None, "status": "pending",
              "error": None, "seed": None, "render_s": None,
+             # The wand keeps a note the person wrote (by_hand True); a take
+             # planned before the mark existed has none, which reads as unknown.
+             "by_hand": False,
              # A quick turn the person asked for gets the measured timing (TURN_DEFAULT).
              **({"turn": dict(TURN_DEFAULT)} if s.get("turn") is True else {})}
             for i, s in enumerate(data["segments"])
@@ -691,8 +701,9 @@ def default_settings() -> Dict[str, Any]:
         "pin_soften": 0.0,
         "pin_grain": 0.0,
         "detail_sigma": 0,
-        # "extended" adds backend/services/long_take_seams.measure to the take's seam report.
-        "seam_report": "basic",
+        # Every render's seam report includes long_take_seams.measure (detail
+        # and motion at the joins); it used to be a setting, "seam_report",
+        # which a client may still send and which is ignored like any unknown key.
     }
 
 
@@ -720,7 +731,6 @@ JOIN_SETTINGS = {
     "pin_grain": (float, 0.0, 8.0),
     "detail_sigma": (float, 0.0, 48.0),
 }
-SEAM_REPORTS = ("basic", "extended")
 
 
 # What a take's "window" setting may override of the model's declared context
@@ -803,11 +813,6 @@ def _store_join_settings(settings: Dict[str, Any], asked: Dict[str, Any]) -> boo
         if settings.get(key, off[key]) != value:
             changed = True
         settings[key] = value
-    if "seam_report" in asked:
-        value = asked["seam_report"] or "basic"
-        if value not in SEAM_REPORTS:
-            raise LongShotError(f"seam_report is one of {', '.join(SEAM_REPORTS)}")
-        settings["seam_report"] = value
     return changed
 
 
@@ -1018,7 +1023,7 @@ def create(brief: str, duration_s: float, *, style: Optional[str] = None,
         raise LongShotError(f"prompt_schedule is one of {', '.join(PROMPT_SCHEDULES)}")
     if s["keyframe_chain"] not in KEYFRAME_CHAINS:
         raise LongShotError(f"keyframe_chain is one of {', '.join(KEYFRAME_CHAINS)}")
-    _store_join_settings(s, {k: s[k] for k in (*JOIN_SETTINGS, "seam_report")})
+    _store_join_settings(s, {k: s[k] for k in JOIN_SETTINGS})
     if s["keyframe_model"] != KEYFRAME_MODEL or s["subject_ids"]:
         check_keyframe_choice(s["keyframe_model"], s["subject_ids"])
     if s["seed"] is None:
@@ -1438,39 +1443,85 @@ def _collect(p: Dict[str, Any], entry: Dict[str, Any], child: Dict[str, Any]) ->
     p.setdefault("versions", []).append({"id": version_id, "number": number, "created_at": _now(),
                                          "state": state, "queued": entry["number"]})
     p["version_number"] = number
-    def pictures(plan: Dict[str, Any]) -> List[Any]:
-        return [(k.get("path"), k.get("frame"), k.get("t")) for k in plan.get("keyframes") or []]
-
-    same_plan = pictures(child.get("plan") or {}) == pictures(p.get("plan") or {}) \
-        and _take_motion(child.get("plan") or {}) == _take_motion(p.get("plan") or {}) \
-        and child.get("settings") == p.get("settings")
+    same_plan = _render_inputs(child.get("plan") or {}, child.get("settings") or {}) \
+        == _render_inputs(p.get("plan") or {}, p.get("settings") or {})
     p.update(final_path=final, raw_path=state["raw_path"], render=child.get("render"), seams=child.get("seams"),
              final_stale=not same_plan)
     entry.update(version_id=version_id, version_number=number, seconds=(child.get("render") or {}).get("seconds"))
     shutil.rmtree(project_dir(child["id"]), ignore_errors=True)
 
 
-def suggest_note(project_id: str, index: int, instruction: Optional[str] = None) -> Dict[str, Any]:
-    """The wand's note for stretch ``index``, read from its two keyframe
-    pictures (long_take_wand). Suggests only: the note is kept when the person
-    saves it. A fresh reading of a picture is kept on its keyframe."""
-    from backend.services import long_take_wand
+def _render_inputs(plan: Dict[str, Any], settings: Dict[str, Any]) -> List[Any]:
+    """What a render is made from: the keyframe pictures, the motion text, the
+    camera and look lines and the settings, and each stretch's note when the
+    render reads the notes one by one. A finished render made from other
+    inputs than the take's is out of date."""
+    out = [[(k.get("path"), k.get("frame"), k.get("t")) for k in plan.get("keyframes") or []],
+           _take_motion(plan), (plan.get("camera") or "").strip(), (plan.get("look") or "").strip(), settings]
+    if not _one_prompt(settings):
+        out.append([(seg.get("motion") or "").strip() for seg in plan.get("segments") or []])
+    return out
+
+
+def _keep_seen(project_id: str, plan: Dict[str, Any], seen: Dict[int, str]) -> None:
+    """Keep fresh picture descriptions on the keyframes they were read from."""
+    if not seen:
+        return
+    fresh = load(project_id)
+    keys = (fresh.get("plan") or {}).get("keyframes") or []
+    for i, text in seen.items():
+        k = keys[i] if i < len(keys) else None
+        if k and k.get("path") and k.get("path") == plan["keyframes"][i].get("path"):
+            k["seen"] = {"path": k["path"], "text": text}
+    save(fresh)
+
+
+def _wand_take(project_id: str) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     p = current(project_id)
     plan = p.get("plan")
     if not plan:
         raise LongShotError("plan the shot first")
+    _settle_motion(plan)
+    return p, plan
+
+
+def suggest_note(project_id: str, index: int, instruction: Optional[str] = None,
+                 note: Optional[str] = None) -> Dict[str, Any]:
+    """The wand's note for stretch ``index``, from the same whole-take pass
+    as write_notes; ``note`` is the person's unsaved draft for that stretch and
+    counts as their words. Suggests only: the note is kept when the person
+    saves it. A fresh reading of a picture is kept on its keyframe."""
+    from backend.services import long_take_wand
+    p, plan = _wand_take(project_id)
     try:
-        out = long_take_wand.write_note(plan, int(index), instruction=instruction, brief=p.get("brief") or "")
+        out = long_take_wand.write_note(plan, int(index), instruction=instruction, note=note,
+                                        brief=p.get("brief") or "", motion_whole=motion_whole(plan))
     except long_take_wand.WandError as e:
         raise LongShotError(str(e)) from e
-    if out["seen"]:
-        fresh = load(project_id)
-        for i, text in out["seen"].items():
-            k = (fresh.get("plan") or {}).get("keyframes", [])[i] if i < len((fresh.get("plan") or {}).get("keyframes", [])) else None
-            if k and k.get("path") == plan["keyframes"][i].get("path"):
-                k["seen"] = {"path": k["path"], "text": text}
-        save(fresh)
+    _keep_seen(project_id, plan, out["seen"])
     return {"index": int(index), "note": out["note"], "pictures_read": out["pictures_read"], "status": out["status"]}
+
+
+def write_notes(project_id: str) -> Dict[str, Any]:
+    """Every stretch note written by the wand from the person's words and the
+    whole row of keyframe pictures (long_take_wand.write_notes), saved as one
+    edit: one undo step, the same staleness and motion text as notes typed by
+    hand. Answers with the take, its ``wand`` key saying how they were written."""
+    from backend.services import long_take_wand
+    p, plan = _wand_take(project_id)
+    if p.get("status") == "running":
+        raise LongShotError(f"the {p.get('stage')} stage is running")
+    try:
+        out = long_take_wand.write_notes(plan, brief=p.get("brief") or "", motion_whole=motion_whole(plan))
+    except long_take_wand.WandError as e:
+        raise LongShotError(str(e)) from e
+    now = current(project_id)
+    if [k.get("path") for k in (now.get("plan") or {}).get("keyframes") or []] != [k.get("path") for k in plan["keyframes"]]:
+        raise LongShotError("The keyframes changed while the notes were being written. Press the wand again.")
+    _keep_seen(project_id, plan, out["seen"])
+    p = update_plan(project_id, {"segments": [{"index": i, "motion": note} for i, note in enumerate(out["notes"])]},
+                    notes_by_hand=False)
+    return {**p, "wand": {"pictures_read": out["pictures_read"], "status": out["status"], "method": out["method"]}}
 
 
 def queue_view(p: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -1512,6 +1563,23 @@ def _caption(path: str) -> Optional[str]:
         return None
 
 
+def _frame_fits_picture(k: Dict[str, Any]) -> bool:
+    """Whether keyframe ``k``'s text was written for the picture it holds now:
+    typed by the person, or read from it, while this picture was there
+    (``frame_of``). A picture uploaded or picked over a planned keyframe keeps
+    the planner's text for the picture it replaced, which does not fit."""
+    return bool(k.get("path")) and k.get("frame_of") == k.get("path") and bool((k.get("frame") or "").strip())
+
+
+def _known_picture_text(k: Dict[str, Any]) -> str:
+    """Words for a kept picture that are known to be about it: the wand's
+    reading of this very picture, else its text when that fits it; else ""."""
+    seen = k.get("seen") or {}
+    if seen.get("path") == k.get("path") and seen.get("text"):
+        return seen["text"]
+    return (k.get("frame") or "").strip() if _frame_fits_picture(k) else ""
+
+
 def run_plan(project_id: str) -> Dict[str, Any]:
     p = load(project_id)
     if p.get("status") != "running" or p.get("stage") != "plan":
@@ -1524,17 +1592,28 @@ def _run_plan(p: Dict[str, Any]) -> Dict[str, Any]:
     project_id = p["id"]
     try:
         old = p.get("plan") or {}
+        kept: Dict[int, Dict[str, Any]] = {}
         if old.get("keyframes"):
             # A plan made again starts from the take as it stands: the look as
-            # edited, and the pictures a person put at either end.
+            # edited, and every picture a person put in the row (uploaded or
+            # picked: source "file"), each at its slot with its text and the
+            # wand's reading of it. Drawn and built keyframes are planned again.
             p["style"] = (old.get("look") or "").strip() or p.get("style")
-            first, last = old["keyframes"][0], old["keyframes"][-1]
-            p["start_image"] = first["path"] if first.get("source") == "file" and first.get("path") else None
-            p["end_image"] = last["path"] if last.get("source") == "file" and last.get("path") else None
+            kept = {i: k for i, k in enumerate(old["keyframes"]) if k.get("source") == "file" and k.get("path")}
+            last_slot = len(old["keyframes"]) - 1
+            p["start_image"] = kept[0]["path"] if 0 in kept else None
+            p["end_image"] = kept[last_slot]["path"] if last_slot > 0 and last_slot in kept else None
         caption = _caption(p["start_image"]) if p.get("start_image") else None
         end_caption = _caption(p["end_image"]) if p.get("end_image") else None
+        # A kept picture between the ends is described from itself: the wand's
+        # reading or its own text when known, else a caption read now, as the
+        # ends are.
+        between = {}
+        for i, k in kept.items():
+            if 0 < i < len(old["keyframes"]) - 1 and i < int(p["layout"]["keyframes"]) - 1:
+                between[i] = _known_picture_text(k) or _caption(k["path"]) or ""
         plan = choreograph(p["brief"], p["layout"], style=p.get("style"), chain=_chain(p), start_caption=caption,
-                           end_caption=end_caption)
+                           end_caption=end_caption, kept=between)
         notes = []
         if p.get("start_image"):
             plan["keyframes"][0].update(source="file", path=p["start_image"], status="done")
@@ -1552,6 +1631,19 @@ def _run_plan(p: Dict[str, Any]) -> Dict[str, Any]:
                 notes.append(f"The supplied closing picture is not built from the keyframe before it: a "
                              f"{plan['move'].replace('_', ' ')} is built forward from its opening, so the last "
                              "stretch may not join it cleanly.")
+        for i, k in kept.items():
+            if i < len(plan["keyframes"]):
+                slot = plan["keyframes"][i]
+                slot.update(source="file", path=k["path"], status="done", error=None)
+                # The new plan's text at the ends was written from the caption;
+                # a picture between them takes the words it was described by.
+                # The old text stays only when it was written for this picture.
+                if _frame_fits_picture(k):
+                    slot.update(frame=k["frame"].strip(), frame_of=k["path"])
+                elif between.get(i):
+                    slot.update(frame=between[i], frame_of=k["path"])
+                if k.get("seen"):
+                    slot["seen"] = k["seen"]
         if any(k["source"] == "edit" for k in plan["keyframes"]):
             fill_edit_changes(plan)
         plan["notes"] = notes
@@ -1575,7 +1667,7 @@ def _run_plan(p: Dict[str, Any]) -> Dict[str, Any]:
     return p
 
 
-def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
+def update_plan(project_id: str, patch: Dict[str, Any], *, notes_by_hand: bool = True) -> Dict[str, Any]:
     """Change the brief, plan text, keyframe sources, the keyframe model and
     cast, the zoom of a nested move, the speed profile or the video size
     (quick, draft or full). A changed keyframe
@@ -1585,7 +1677,9 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
     back every keyframe the keyframe model draws; a changed keyframe model or cast
     sends back every keyframe that is not a supplied picture; a changed zoom
     or travel point sends back every nested keyframe. The brief is what the
-    next plan is made from and changes nothing else."""
+    next plan is made from and changes nothing else. A stretch note saved
+    here is marked as the person's (``by_hand``), which the wand keeps, unless
+    ``notes_by_hand`` is False (the wand saving its own)."""
     p = current(project_id)
     if p.get("status") == "running":
         raise LongShotError(f"the {p.get('stage')} stage is running")
@@ -1781,6 +1875,10 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
                    / f"k{i:02d}_file_{time.time_ns()}{src.suffix.lower() or '.png'}")
             shutil.copyfile(src, dst)
             k.update(source="file", path=str(dst))
+        if isinstance(row.get("frame"), str) and k.get("frame"):
+            # Typed for the picture there now (or uploaded with it); a picture
+            # put in later makes this text the old picture's (_frame_fits_picture).
+            k["frame_of"] = k.get("path")
         if k["source"] != "nest":
             leg = i if plan.get("move") == "push_in" else i - 1
             if 0 <= leg < len(plan["segments"]):
@@ -1800,6 +1898,11 @@ def update_plan(project_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
             raise LongShotError(f"no segment {i}")
         if isinstance(row.get("motion"), str) and row["motion"].strip() != (plan["segments"][i].get("motion") or ""):
             plan["segments"][i]["motion"] = row["motion"].strip()
+            # The wand rewriting a note leaves its mark alone: the person's
+            # stays theirs (the wand was told to keep its meaning), a planner
+            # note stays the planner's, and an unmarked one stays unknown.
+            if notes_by_hand:
+                plan["segments"][i]["by_hand"] = True
             # A note typed on the row is meant for the render: the take's text
             # is made from the notes again, even after it was written whole.
             if _one_prompt(p["settings"]):
@@ -1952,14 +2055,16 @@ def edit_keyframes(project_id: str, *, order: Optional[List[int]] = None, insert
                    / f"k_file_{time.time_ns()}{src.suffix.lower() or '.png'}")
             shutil.copyfile(src, dst)
             k.update(source="file", path=str(dst), status="done")
+            if frame:
+                k["frame_of"] = k["path"]  # the person's words for this picture
         keyframes.append(k)
 
-    def motion_for(a: Optional[int], b: Optional[int]) -> str:
+    def motion_from(a: Optional[int], b: Optional[int]) -> Optional[Dict[str, Any]]:
         # The segment that left the first keyframe, else one that touched either.
         for idx in (a, None if b is None else b - 1, b, None if a is None else a - 1):
             if idx is not None and 0 <= idx < len(old_seg):
-                return old_seg[idx]["motion"]
-        return ""
+                return old_seg[idx]
+        return None
 
     segments = []
     for pos in range(len(row) - 1):
@@ -1967,8 +2072,12 @@ def edit_keyframes(project_id: str, *, order: Optional[List[int]] = None, insert
         if a is not None and b == a + 1:
             seg = old_seg[a]
         else:
-            seg = {"motion": motion_for(a, b), "path": None, "status": "pending",
+            source = motion_from(a, b) or {}
+            seg = {"motion": source.get("motion") or "", "path": None, "status": "pending",
                    "error": None, "seed": None, "render_s": None}
+            # Whose words the note is travels with it, for the wand.
+            if "by_hand" in source:
+                seg["by_hand"] = source["by_hand"]
         seg["index"] = pos
         segments.append(seg)
 
@@ -3527,9 +3636,7 @@ def _finish_joins(project_id: str, s: Dict[str, Any], raw: str, path: str, seams
         if done:
             path = done.pop("path")
             joins["detail"] = done
-    report = None
-    if s.get("seam_report") == "extended":
-        report = attempt("extended_report", "measure", lambda: continuity_report(path, seams, extended=True))
+    report = attempt("extended_report", "measure", lambda: continuity_report(path, seams, extended=True))
     if report is None:
         _set_phase(project_id, "measure")
         report = continuity_report(path, seams)

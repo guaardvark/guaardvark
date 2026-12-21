@@ -14,8 +14,7 @@ from backend.services import long_shot, long_take_seams as lts  # noqa: E402
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is needed to write the clips")
 W, H = 256, 144
-OFF = {"pin_strength": 1.0, "pin_strength_low": None, "pin_soften": 0.0, "pin_grain": 0.0, "detail_sigma": 0,
-       "seam_report": "basic"}
+OFF = {"pin_strength": 1.0, "pin_strength_low": None, "pin_soften": 0.0, "pin_grain": 0.0, "detail_sigma": 0}
 DEFAULTS = {**OFF, "pin_strength": 0.7}
 
 
@@ -56,7 +55,9 @@ def _take(keyframes, tmp_path, **settings):
 def test_a_new_take_softens_its_inner_keyframes_and_nothing_else():
     defaults = long_shot.default_settings()
     assert {k: defaults[k] for k in OFF} == DEFAULTS
-    assert set(long_shot.JOIN_SETTINGS) | {"seam_report"} == set(OFF)
+    assert set(long_shot.JOIN_SETTINGS) == set(OFF)
+    # Every render measures its joins in full; there is no setting for it.
+    assert "seam_report" not in defaults
     assert long_shot.join_pins_on(defaults)
     assert not long_shot.join_pins_on({**defaults, "pin_strength": 1.0})
     # A take made before these settings existed carries none of them.
@@ -119,13 +120,13 @@ def test_prepared_pins_are_written_at_the_video_size(keyframes, rendered, tmp_pa
 
 def test_join_settings_are_checked_and_stored():
     s = dict(long_shot.default_settings())
-    assert long_shot._store_join_settings(s, {"pin_strength": "0.7", "detail_sigma": 12, "seam_report": "extended"})
-    assert s["pin_strength"] == 0.7 and s["detail_sigma"] == 12.0 and s["seam_report"] == "extended"
+    assert long_shot._store_join_settings(s, {"pin_strength": "0.7", "detail_sigma": 12})
+    assert s["pin_strength"] == 0.7 and s["detail_sigma"] == 12.0
     assert not long_shot._store_join_settings(s, {"pin_strength": 0.7})
     assert long_shot._store_join_settings(s, {"pin_strength": None, "pin_strength_low": 0})
     assert s["pin_strength"] == 0.7 and s["pin_strength_low"] == 0.0
     for bad in ({"pin_strength": 0}, {"pin_strength": 1.2}, {"pin_soften": -1}, {"pin_grain": 9},
-                {"detail_sigma": "wide"}, {"seam_report": "everything"}):
+                {"detail_sigma": "wide"}):
         with pytest.raises(long_shot.LongShotError):
             long_shot._store_join_settings(dict(s), bad)
 
@@ -206,14 +207,15 @@ def test_default_take_is_finished_as_before(project, clip, monkeypatch):
     assert p["status"] == "done", p.get("error")
     assert p["final_path"] == p["raw_path"]                      # nothing ran on it (tone is off in this take)
     assert p["render"]["joins"] == {"pins": {"pin_strength": 0.7}}
-    assert "extended" not in p["seams"]
-    assert set(p["seams"]) == {"blend_frames", "flag_ratio", "frames", "rows", "hardest_jumps"}
+    # Detail and motion at the joins are always measured.
+    assert set(p["seams"]) == {"blend_frames", "flag_ratio", "frames", "rows", "hardest_jumps", "extended"}
+    assert p["seams"]["extended"]["summary"]["joins"] == 2
 
 
 @needs_ffmpeg
 def test_join_settings_run_after_the_render_and_are_recorded(project, clip, monkeypatch):
     monkeypatch.setattr(long_shot, "render_take", _fake_render(clip))
-    long_shot.update_plan(project, {"settings": {"detail_sigma": 6, "pin_strength": 0.7, "seam_report": "extended"}})
+    long_shot.update_plan(project, {"settings": {"detail_sigma": 6, "pin_strength": 0.7}})
     p = long_shot.run_segments(project)
     assert p["status"] == "done", p.get("error")
     assert p["final_path"].endswith("_detail.mp4") and Path(p["final_path"]).is_file()
@@ -238,3 +240,9 @@ def test_a_failed_pass_keeps_the_finished_render(project, clip, monkeypatch):
     assert p["final_path"] == p["raw_path"] and Path(p["final_path"]).is_file()
     assert p["render"]["joins"]["failed"] == {"detail": "out of memory"}
     assert p["seams"]["rows"]
+
+
+def test_a_client_that_still_sends_seam_report_is_not_refused(project):
+    p = long_shot.update_plan(project, {"settings": {"seam_report": "extended"}})
+    assert "seam_report" not in p["settings"]
+    assert not long_shot._store_join_settings(dict(p["settings"]), {"seam_report": "everything"})
