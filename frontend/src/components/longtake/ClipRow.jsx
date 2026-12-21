@@ -40,8 +40,9 @@ const NoteField = ({ label, help, value, disabled, onSave }) => {
 };
 
 const ClipRow = ({
-  take, locked, selected, noteTools, betweenSlot,
+  take, locked, selected, noteTools,
   onSelect, onNote, onAddPicture, onReplacePicture, onDelete, onMove, onRedo, onPick, onDeleteVersion, onBetween,
+  onSettleBetween,
 }) => {
   const { t } = useUiTranslation();
   const [addAnchor, setAddAnchor] = useState(null);
@@ -50,6 +51,8 @@ const ClipRow = ({
   const segments = take?.plan?.segments || [];
   const aspect = (take?.settings?.width || 16) / (take?.settings?.height || 9);
   const openVersions = versionsFor ? segments[versionsFor.index]?.versions || [] : [];
+  // Pictures painted between two others, waiting for the person to use or discard them.
+  const proposals = take?.plan?.proposals || [];
 
   const move = (position, step) => {
     const order = orderAfterMove(keyframes.length, position, step);
@@ -142,7 +145,22 @@ const ClipRow = ({
                   </Button>
                 </Box>
               )}
-              {betweenSlot && betweenSlot(k)}
+              {proposals.filter((x) => x.after_index === position).map((x) => (
+                <Box key={x.id} sx={{ width: 200, p: 0.75, borderRadius: 1.5, border: "1px dashed", borderColor: "divider" }}>
+                  <img src={longTakeFileUrl(x.url)} alt="" style={{ width: "100%", display: "block", borderRadius: 4 }} />
+                  <Typography variant="caption" sx={{ display: "block", mt: 0.5 }}>
+                    {t("longTake.clips.proposalHelp", { from: position + 1, to: position + 2 })}
+                  </Typography>
+                  <Box sx={{ display: "flex", gap: 0.5, "& .MuiButton-root": { textTransform: "none", px: 0.75, minWidth: 0 } }}>
+                    <Button size="small" variant="contained" disabled={locked} onClick={() => onSettleBetween(x.id, true)}>
+                      {t("longTake.clips.proposalUse")}
+                    </Button>
+                    <Button size="small" color="inherit" disabled={locked} onClick={() => onSettleBetween(x.id, false)}>
+                      {t("longTake.clips.proposalDiscard")}
+                    </Button>
+                  </Box>
+                </Box>
+              ))}
             </Box>
           </React.Fragment>
         );

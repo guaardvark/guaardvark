@@ -71,6 +71,8 @@ import {
   finishLongTake,
   makeLongTakeClips,
   openLongTakeInEditor,
+  paintLongTakeBetween,
+  settleLongTakeBetween,
   videoEditorAvailable,
   pickLongTakeClip,
   previewLongTakePlan,
@@ -399,6 +401,8 @@ const LongTakePage = () => {
   const [selectedClip, setSelectedClip] = useState(null);
   // A take-wide change waiting for the person's yes: { patch, preview }.
   const [wideConfirm, setWideConfirm] = useState(null);
+  // The pair of pictures a new one is about to be painted between: { index, direction }.
+  const [betweenFor, setBetweenFor] = useState(null);
   const finishing = take?.finish?.status === "running";
   const navigate = useNavigate();
   // The hand-over button shows only where the Video Editor answers.
@@ -1927,6 +1931,8 @@ const LongTakePage = () => {
       onRedo={(index) => apply(() => makeLongTakeClips(take.id, { redo: index }))}
       onPick={(index, version) => apply(() => pickLongTakeClip(take.id, index, version))}
       onDeleteVersion={(index, version) => apply(() => deleteLongTakeClipVersion(take.id, index, version))}
+      onBetween={(index) => setBetweenFor({ index, direction: "right" })}
+      onSettleBetween={(proposalId, accept) => apply(() => settleLongTakeBetween(take.id, proposalId, accept))}
     />
   );
 
@@ -2049,6 +2055,28 @@ const LongTakePage = () => {
         }}
         onClose={() => setPickerFor(null)}
       />
+      <Dialog open={Boolean(betweenFor)} onClose={() => setBetweenFor(null)} maxWidth="xs" fullWidth>
+        <DialogTitle>{t("longTake.clips.betweenTitle")}</DialogTitle>
+        <DialogContent>
+          <ToggleButtonGroup size="small" exclusive value={betweenFor?.direction || "right"}
+            onChange={(_e, value) => { if (value) setBetweenFor((current) => ({ ...current, direction: value })); }}>
+            {["left", "right", "up", "down"].map((name) => (
+              <ToggleButton key={name} value={name}>{t(`longTake.clips.direction.${name}`)}</ToggleButton>
+            ))}
+          </ToggleButtonGroup>
+          <Typography variant="body2" sx={{ mt: 1.5, opacity: 0.8 }}>{t("longTake.clips.betweenHelp")}</Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setBetweenFor(null)}>{t("longTake.tools.close")}</Button>
+          <Button variant="contained" onClick={() => {
+            const { index, direction } = betweenFor;
+            setBetweenFor(null);
+            apply(() => paintLongTakeBetween(take.id, index, direction));
+          }}>
+            {t("longTake.clips.betweenGo")}
+          </Button>
+        </DialogActions>
+      </Dialog>
       <Dialog open={Boolean(wideConfirm)} onClose={() => setWideConfirm(null)} maxWidth="xs" fullWidth>
         <DialogTitle>{t("longTake.clips.confirmRemakeTitle")}</DialogTitle>
         <DialogContent>

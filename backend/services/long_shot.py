@@ -1157,6 +1157,7 @@ def create(brief: str = "", duration_s: Optional[float] = None, *, style: Option
             "notes": [], "motion": "", "motion_whole": False,
         }
         project["status"] = "keyframes_ready"
+        _settle_clips(project)
     return save(project)
 
 
@@ -3802,9 +3803,162 @@ def _settle_clips(p: Dict[str, Any]) -> None:
             continue
         has_file = bool(seg.get("path")) and Path(seg["path"]).is_file()
         seg["status"] = "done" if state == "ready" else "stale" if has_file else "pending"
+    _note_shares(p)
     if p.get("final_path"):
         # The stitched video is current while it holds exactly the clips that are ready from the start.
         p["final_stale"] = ((p.get("finish") or {}).get("paths") or []) != _ready_run(p)
+
+
+# ── pictures that share little, and a picture painted between them ────────
+
+# Matched points (ORB inliers at NEST_MATCH_WIDTH) below which two neighbouring
+# pictures count as showing different places. Measured 2026-12-21 on a take of
+# five pictures and the three painted between them: the seven pairs whose clip
+# rendered clean shared 166 to 1118 points; the two pairs whose clip invented
+# things between them (whatever the note or seed) shared 4 and 5.
+SHARE_MIN_INLIERS = 40
+
+BETWEEN_DIRECTIONS = {"right": (1, 0), "left": (-1, 0), "up": (0, -1), "down": (0, 1)}
+
+
+def pair_shares(a_path: str, b_path: str) -> Optional[int]:
+    """How many matched points two pictures share (see SHARE_MIN_INLIERS).
+    None when a picture cannot be read or is too plain to match at all."""
+    try:
+        import cv2
+        a, b = cv2.imread(str(a_path)), cv2.imread(str(b_path))
+        if a is None or b is None:
+            return None
+        a, b = _gray(a, NEST_MATCH_WIDTH), _gray(b, NEST_MATCH_WIDTH)
+        orb = cv2.ORB_create(4000)
+        if min(len(orb.detect(a, None)), len(orb.detect(b, None))) < 20:
+            return None
+        return int(_orb_fit(a, b)[1])
+    except Exception as e:  # noqa: BLE001 — a hint, never a reason to fail an edit
+        logger.debug("long shot: pictures not compared: %s", e)
+        return None
+
+
+def _note_shares(p: Dict[str, Any]) -> None:
+    """Keep on each clip row how much its two pictures share, measured once per pair of files."""
+    plan = p.get("plan") or {}
+    keys = plan.get("keyframes") or []
+    for i, seg in enumerate(plan.get("segments") or []):
+        ends = [k.get("path") for k in keys[i:i + 2]]
+        if len(ends) < 2 or not all(ends) or not all(Path(x).is_file() for x in ends):
+            seg.pop("shares", None)
+            continue
+        seen = seg.get("shares") or {}
+        if [seen.get("start"), seen.get("end")] != ends:
+            seg["shares"] = {"start": ends[0], "end": ends[1], "inliers": pair_shares(*ends)}
+
+
+def shares_little(seg: Dict[str, Any]) -> bool:
+    inliers = (seg.get("shares") or {}).get("inliers")
+    return inliers is not None and inliers < SHARE_MIN_INLIERS
+
+
+def meet_canvas(a_path: str, b_path: str, size: tuple, direction, strip: float = 0.5):
+    """A picture to paint between two that share little: half of each side by
+    side, as a camera travelling in ``direction`` (across, down) from A would
+    find them, and the mask of the middle ``strip`` of the frame (white, soft at
+    its edges) where the two are painted into one place. Outside the mask both
+    halves stay pixel for pixel, so the new picture shares half a frame with
+    each neighbour."""
+    from PIL import Image, ImageDraw, ImageFilter
+    w, h = size
+    a = Image.open(a_path).convert("RGB").resize((w, h), Image.LANCZOS)
+    b = Image.open(b_path).convert("RGB").resize((w, h), Image.LANCZOS)
+    dx, dy = direction
+    canvas = Image.new("RGB", (w, h))
+    mask = Image.new("L", (w, h), 0)
+    draw = ImageDraw.Draw(mask)
+    if dx:
+        half = w // 2
+        first, second = (a.crop((half, 0, w, h)), b.crop((0, 0, half, h))) if dx > 0 \
+            else (b.crop((half, 0, w, h)), a.crop((0, 0, half, h)))
+        canvas.paste(first, (0, 0))
+        canvas.paste(second, (half, 0))
+        reach, sigma = strip * w / 4, strip * w / 12
+        draw.rectangle((half - reach, 0, half + reach, h), fill=255)
+    else:
+        half = h // 2
+        first, second = (a.crop((0, half, w, h)), b.crop((0, 0, w, half))) if dy > 0 \
+            else (b.crop((0, half, w, h)), a.crop((0, 0, w, half)))
+        canvas.paste(first, (0, 0))
+        canvas.paste(second, (0, half))
+        reach, sigma = strip * h / 4, strip * h / 12
+        draw.rectangle((0, half - reach, w, half + reach), fill=255)
+    # The white core is half the strip; the blur fades it out inside the other half.
+    mask = mask.filter(ImageFilter.GaussianBlur(sigma)).point(lambda v: 0 if v < 3 else v)
+    return canvas, mask
+
+
+def run_between(project_id: str, index: int, direction: str = "right") -> Dict[str, Any]:
+    """Paint a picture between picture ``index`` and the next (meet_canvas) and
+    keep it as a proposal: nothing joins the take until settle_between."""
+    p = load(project_id)
+    if p.get("status") != "running" or p.get("stage") != "keyframes":
+        _begin(p, "keyframes")
+    with _beating(p):
+        before = "keyframes_ready"
+        try:
+            plan = p.get("plan") or {}
+            keys = plan.get("keyframes") or []
+            if not is_clips(p):
+                raise LongShotError("this take is not made clip by clip")
+            if direction not in BETWEEN_DIRECTIONS:
+                raise LongShotError(f"direction is one of {', '.join(BETWEEN_DIRECTIONS)}")
+            if not 0 <= int(index) < len(keys) - 1:
+                raise LongShotError("a picture is painted between two pictures")
+            a, b = keys[int(index)], keys[int(index) + 1]
+            if any(k.get("status") != "done" or not k.get("path") for k in (a, b)):
+                raise LongShotError("both pictures are needed before one is painted between them")
+            if any(k.get("status") != "done" for k in keys):
+                before = "planned"
+            size = _keyframe_canvas(p["settings"])
+            canvas, mask = meet_canvas(a["path"], b["path"], size, BETWEEN_DIRECTIONS[direction])
+            sides = [_known_picture_text(k) or (k.get("frame") or "").strip() for k in (a, b)]
+            prompt = " ".join(x for x in [
+                "One continuous place: the two sides of this picture are the same location and join without a seam.",
+                f"On one side: {sides[0]}" if sides[0] else "",
+                f"On the other side: {sides[1]}" if sides[1] else "",
+                TRACK_HOLE_WORDS, plan.get("look") or ""] if x)
+            prop_id = _row_id()
+            out = str(project_dir(project_id) / "keyframes" / f"between_{prop_id}.png")
+            _set_phase(project_id, "painting")
+            path = _paint(canvas, mask, prompt, out, int(p["settings"]["seed"]) + 2000 + int(index), size,
+                          str(project_dir(project_id) / "keyframes" / f"between_{prop_id}"))
+            plan.setdefault("proposals", []).append(
+                {"id": prop_id, "after": a["id"], "path": path, "direction": direction, "made_at": _now()})
+            _end(p, status=before)
+        except LongShotStopped:
+            logger.info("long shot %s: painting stopped", project_id)
+        except Exception as e:  # noqa: BLE001
+            logger.exception("long shot %s: painting a picture between failed", project_id)
+            _end(p, error=str(e))
+    return p
+
+
+def settle_between(project_id: str, proposal_id: str, accept: bool) -> Dict[str, Any]:
+    """Use a painted proposal (it joins the row after the picture it was
+    painted from, adding one clip) or discard it (its file stays on disk)."""
+    with _locked(project_id):
+        p = current(project_id)
+        if p.get("status") == "running":
+            raise LongShotError(f"the {p.get('stage')} stage is running")
+        plan = p.get("plan") or {}
+        prop = _row_by_id(plan.get("proposals") or [], proposal_id)
+        if prop is None:
+            raise LongShotError("that picture is not there any more")
+        plan["proposals"].remove(prop)
+        save(p)
+        if not accept:
+            return p
+        after = next((i for i, k in enumerate(plan["keyframes"]) if k.get("id") == prop["after"]), None)
+        if after is None:
+            raise LongShotError("The picture it was painted after is gone.")
+        return _edit_keyframes(project_id, None, {"at": after + 1, "path": prop["path"]}, None)
 
 
 _disk_use: Dict[str, Tuple[str, int]] = {}

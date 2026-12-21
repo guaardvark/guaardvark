@@ -91,6 +91,14 @@ export const pickLongTakeClip = async (id, index, version) =>
 export const deleteLongTakeClipVersion = async (id, index, version) =>
   (await axios.delete(`${BASE}/${id}/clips/${index}/versions/${version}`)).data;
 
+// Paints a picture between picture `index` and the next (GPU); it comes back in plan.proposals to use or discard.
+// direction: the way the camera travels there: "right", "left", "up" or "down".
+export const paintLongTakeBetween = async (id, index, direction) =>
+  (await axios.post(`${BASE}/${id}/between`, { index, direction })).data;
+
+export const settleLongTakeBetween = async (id, proposalId, accept) =>
+  (await axios.post(`${BASE}/${id}/between/${proposalId}`, { accept })).data;
+
 // A Video Editor project holding the take's ready clips: { project_id, name, clips }. It opens as the editor's current project.
 export const openLongTakeInEditor = async (id) => (await axios.post(`${BASE}/${id}/editor`, {})).data;
 

@@ -111,6 +111,29 @@ describe("ClipRow", () => {
     expect(screen.getByText("a red barn at dusk")).toBeInTheDocument();
   });
 
+  it("warns about two pictures that show different places and offers to paint one between", () => {
+    const t = take(["ready", "ready", "ready"]);
+    t.plan.segments[1].shares_little = true;
+    t.plan.segments[2].shares_little = true; // the ending has no second picture: never shown
+    const h = handlers();
+    render(<ClipRow take={t} locked={false} selected={null} {...h} />);
+    expect(screen.getAllByText(/show different places/)).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Paint a picture between" }));
+    expect(h.onBetween).toHaveBeenCalledWith(1);
+  });
+
+  it("shows a painted picture after the one it follows, to use or discard", () => {
+    const t = take(["ready", "ready"]);
+    t.plan.proposals = [{ id: "p1", url: "/between.png", after_index: 0, direction: "right" }];
+    const h = { ...handlers(), onSettleBetween: vi.fn() };
+    render(<ClipRow take={t} locked={false} selected={null} {...h} />);
+    expect(screen.getByText("Painted between picture 1 and picture 2. Adds 5 seconds.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Use this picture" }));
+    expect(h.onSettleBetween).toHaveBeenCalledWith("p1", true);
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(h.onSettleBetween).toHaveBeenCalledWith("p1", false);
+  });
+
   it("uses none of the engine's words", () => {
     const { container } = render(<ClipRow take={take()} locked={false} selected={null} {...handlers()} />);
     expect(container.textContent).not.toMatch(/stale|engine|stretch|keyframe|segment|single pass/i);

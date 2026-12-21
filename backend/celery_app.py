@@ -123,6 +123,7 @@ def create_celery_app():
             'long_shot.keyframes': {'queue': RENDER_WORKER.queue},
             'long_shot.segments': {'queue': RENDER_WORKER.queue},
             'long_shot.clips': {'queue': RENDER_WORKER.queue},
+            'long_shot.between': {'queue': RENDER_WORKER.queue},
             'long_shot.join': {'queue': RENDER_WORKER.queue},
             'long_shot.make': {'queue': RENDER_WORKER.queue},
             'long_shot.bridge': {'queue': RENDER_WORKER.queue},

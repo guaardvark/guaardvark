@@ -156,12 +156,19 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
             plan["segments"] = [
                 {**{k: v for k, v in s.items() if k != "made_from"}, "url": _url(pid, s.get("path")),
                  "state": long_shot.clip_state(p, i),
+                 # True when this clip's two pictures show different places (long_shot.SHARE_MIN_INLIERS).
+                 "shares_little": long_shot.shares_little(s),
                  "versions": [{"id": v["id"], "url": _url(pid, v.get("path")), "seed": v.get("seed"),
                                "made_at": v.get("made_at"), "render_s": v.get("render_s")}
                               for v in s.get("versions") or []]}
                 for i, s in enumerate(plan["segments"])]
         else:
             plan["segments"] = [{**s, "url": _url(pid, s.get("path"))} for s in plan["segments"]]
+        if clips:
+            # Pictures painted between two others, waiting to be used or discarded; after_index is the picture each follows.
+            order = {k.get("id"): i for i, k in enumerate(p["plan"]["keyframes"])}
+            plan["proposals"] = [{"id": x["id"], "url": _url(pid, x.get("path")), "direction": x.get("direction"),
+                                  "after_index": order.get(x.get("after"))} for x in plan.get("proposals") or []]
         view["plan"] = plan
     if clips:
         counts = long_shot.clip_counts(p) if plan else {"total": 0, "ready": 0, "to_make": 0, "out_of_date": 0, "failed": 0}
@@ -502,6 +509,29 @@ def finish(pid):
         return jsonify(_view(long_shot.start_finish(pid))), 202
     except long_shot.LongShotError as e:
         return _error(e, 404 if str(e) == "unknown long shot" else 409)
+
+
+@bp.post("/<pid>/between")
+def between(pid):
+    """Paint a picture between picture ``index`` and the next; it waits as a proposal."""
+    body = request.get_json(silent=True) or {}
+    direction = str(body.get("direction") or "right")
+    try:
+        index = int(body.get("index"))
+        if direction not in long_shot.BETWEEN_DIRECTIONS:
+            raise long_shot.LongShotError(f"direction is one of {', '.join(long_shot.BETWEEN_DIRECTIONS)}")
+    except (TypeError, ValueError, long_shot.LongShotError) as e:
+        return _error(e)
+    return _dispatch(pid, "keyframes", "long_shot.between", pid, index, direction)
+
+
+@bp.post("/<pid>/between/<prop_id>")
+def settle_between(pid, prop_id):
+    body = request.get_json(silent=True) or {}
+    try:
+        return jsonify(_view(long_shot.settle_between(pid, prop_id, bool(body.get("accept")))))
+    except long_shot.LongShotError as e:
+        return _error(e, 404 if str(e) == "unknown long shot" else 409 if "running" in str(e) else 400)
 
 
 @bp.post("/<pid>/editor")

@@ -790,3 +790,114 @@ def test_a_clip_the_library_refuses_is_reported(takes, tmp_path):
     made(take, 0)
     with pytest.raises(long_shot.LongShotError, match="library"):
         long_shot.editor_project(take["id"], store=FakeStore(), register=lambda *a: None)
+
+
+# ── pictures that share little, and a picture painted between ────────────
+
+def textured(folder, name, seed, shift=0, size=(640, 368)):
+    """A picture with enough detail to match: random blocks, optionally slid left by ``shift`` pixels."""
+    import numpy as np
+    rng = np.random.default_rng(seed)
+    wide = rng.integers(0, 255, (size[1] // 8, (size[0] * 2) // 8, 3), dtype=np.uint8)
+    img = Image.fromarray(wide).resize((size[0] * 2, size[1]), Image.NEAREST).crop((shift, 0, shift + size[0], size[1]))
+    path = Path(folder) / f"{name}.png"
+    img.save(path)
+    return str(path)
+
+
+def test_pictures_that_overlap_share_and_unrelated_ones_do_not(tmp_path):
+    a = textured(tmp_path, "a", seed=1)
+    half_on = textured(tmp_path, "b", seed=1, shift=320)
+    other = textured(tmp_path, "c", seed=2)
+    assert long_shot.pair_shares(a, half_on) > long_shot.SHARE_MIN_INLIERS
+    assert long_shot.pair_shares(a, other) < long_shot.SHARE_MIN_INLIERS
+
+
+def test_a_picture_too_plain_to_match_is_not_judged(tmp_path):
+    assert long_shot.pair_shares(png(tmp_path, "flat1"), png(tmp_path, "flat2")) is None
+
+
+def test_the_view_marks_a_pair_that_shares_little(client, takes, tmp_path):
+    p = long_shot.create(title="Hill", pictures=[textured(tmp_path, "a", 1), textured(tmp_path, "b", 1, shift=320),
+                                                 textured(tmp_path, "c", 2)])
+    segs = client.get(f"/api/long-shot/{p['id']}").get_json()["plan"]["segments"]
+    assert [s["shares_little"] for s in segs] == [False, True, False]  # the last clip has no second picture
+
+
+def test_meet_canvas_puts_half_of_each_side_by_side(tmp_path):
+    import numpy as np
+    a, b = textured(tmp_path, "a", 1), textured(tmp_path, "b", 2)
+    canvas, mask = long_shot.meet_canvas(a, b, (640, 368), (1, 0))
+    assert canvas.size == (640, 368) and mask.size == (640, 368)
+    A, B, C, M = (np.asarray(x) for x in (Image.open(a).convert("RGB"), Image.open(b).convert("RGB"), canvas, mask))
+    # Travelling right: what was on A's right is now on the left, and B's left edge is on the right.
+    assert (C[:, :80] == A[:, 320:400]).all() and (C[:, 560:] == B[:, 240:320]).all()
+    assert M[:, :80].max() == 0 and M[:, 560:].max() == 0 and M[:, 320].min() == 255
+
+
+def test_meet_canvas_follows_the_camera_the_other_way(tmp_path):
+    import numpy as np
+    a, b = textured(tmp_path, "a", 1), textured(tmp_path, "b", 2)
+    canvas, _ = long_shot.meet_canvas(a, b, (640, 368), (-1, 0))
+    A, B, C = (np.asarray(x) for x in (Image.open(a).convert("RGB"), Image.open(b).convert("RGB"), canvas))
+    assert (C[:, 560:] == A[:, 240:320]).all() and (C[:, :80] == B[:, 320:400]).all()
+
+
+def painted(monkeypatch):
+    calls = []
+
+    def paint(canvas, mask, prompt, out, seed, size, work):
+        calls.append({"prompt": prompt, "size": size})
+        canvas.save(out)
+        return out
+    monkeypatch.setattr(long_shot, "_paint", paint)
+    return calls
+
+
+def test_a_picture_painted_between_waits_to_be_approved(takes, tmp_path, monkeypatch):
+    take = all_made(tmp_path, 3)
+    long_shot.update_plan(take["id"], {"look": "clay"})
+    calls = painted(monkeypatch)
+    p = long_shot.run_between(take["id"], 1, "right")
+    assert p["status"] != "running" and not p.get("error")
+    assert len(p["plan"]["keyframes"]) == 3  # nothing is added until the person says so
+    prop = p["plan"]["proposals"][0]
+    assert prop["after"] == p["plan"]["keyframes"][1]["id"] and Path(prop["path"]).is_file()
+    assert "clay" in calls[0]["prompt"]
+
+
+def test_using_the_painted_picture_adds_it_and_touches_one_clip(takes, tmp_path, monkeypatch):
+    take = all_made(tmp_path, 3)
+    painted(monkeypatch)
+    prop = long_shot.run_between(take["id"], 0, "right")["plan"]["proposals"][0]
+    p = long_shot.settle_between(take["id"], prop["id"], True)
+    assert len(p["plan"]["keyframes"]) == 4 and p["duration_s"] == 20.0 and p["plan"]["proposals"] == []
+    assert p["plan"]["keyframes"][1]["source"] == "file"
+    assert states(p) == ["out_of_date", "not_made", "ready", "ready"]
+
+
+def test_discarding_the_painted_picture_changes_nothing_else(takes, tmp_path, monkeypatch):
+    take = all_made(tmp_path, 3)
+    painted(monkeypatch)
+    before = long_shot.load(take["id"])["plan"]
+    prop = long_shot.run_between(take["id"], 0, "right")["plan"]["proposals"][0]
+    p = long_shot.settle_between(take["id"], prop["id"], False)
+    assert p["plan"]["proposals"] == [] and Path(prop["path"]).is_file()
+    assert {k: v for k, v in p["plan"].items() if k != "proposals"} == before
+
+
+def test_no_picture_is_painted_after_the_last_one(takes, tmp_path, monkeypatch):
+    take = all_made(tmp_path, 2)
+    painted(monkeypatch)
+    p = long_shot.run_between(take["id"], 1, "right")
+    assert p["status"] == "failed" and "two pictures" in p["error"]
+
+
+def test_between_routes(client, take3, monkeypatch):
+    started = []
+    monkeypatch.setattr(long_shot, "start_stage", lambda *a: started.append(a) or "task-1")
+    resp = client.post(f"/api/long-shot/{take3['id']}/between", json={"index": 0, "direction": "left"})
+    assert resp.status_code == 202
+    assert started == [(take3["id"], "keyframes", "long_shot.between", take3["id"], 0, "left")]
+    bad = client.post(f"/api/long-shot/{take3['id']}/between", json={"index": 0, "direction": "sideways"})
+    assert bad.status_code == 400
