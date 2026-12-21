@@ -51,7 +51,7 @@
     "resumeTriggered": "Reprise de l'indexation en attente lancée (ré-ajoute les docs correspondants)",
     "resumeFailed": "Échec de la reprise : {{error}}",
     "statusChip": "{{status}} ({{count}})",
-    "searchPlaceholder": "Rechercher par étiquette, type, statut...",
+    "searchPlaceholder": "Rechercher des tâches",
     "indexingPaused": "Indexation en pause",
     "resumeAllStarted": "Reprise de l'indexation en attente lancée",
     "resumeAllFailed": "Échec de la reprise de l'indexation en attente : {{error}}",

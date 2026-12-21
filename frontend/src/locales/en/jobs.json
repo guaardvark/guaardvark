@@ -51,7 +51,7 @@
     "resumeTriggered": "Resume pending indexing triggered (will re-queue matching docs)",
     "resumeFailed": "Resume failed: {{error}}",
     "statusChip": "{{status}} ({{count}})",
-    "searchPlaceholder": "Search by label, kind, status...",
+    "searchPlaceholder": "Search jobs",
     "indexingPaused": "Indexing Paused",
     "resumeAllStarted": "Resume pending indexing started",
     "resumeAllFailed": "Failed to resume pending indexing: {{error}}",

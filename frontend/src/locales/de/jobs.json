@@ -51,7 +51,7 @@
     "resumeTriggered": "Fortsetzen des ausstehenden Indexings gestartet (entsprechende Dokumente werden neu in die Warteschlange aufgenommen)",
     "resumeFailed": "Fortsetzen fehlgeschlagen: {{error}}",
     "statusChip": "{{status}} ({{count}})",
-    "searchPlaceholder": "Suche nach Label, Typ, Status...",
+    "searchPlaceholder": "Aufträge durchsuchen",
     "indexingPaused": "Indexierung pausiert",
     "resumeAllStarted": "Fortsetzen des ausstehenden Indexings gestartet",
     "resumeAllFailed": "Fortsetzen des ausstehenden Indexings fehlgeschlagen: {{error}}",

@@ -51,7 +51,7 @@
     "resumeTriggered": "Se activó la reanudación de indexación pendiente (se re-encolarán los documentos coincidentes)",
     "resumeFailed": "Error al reanudar: {{error}}",
     "statusChip": "{{status}} ({{count}})",
-    "searchPlaceholder": "Buscar por etiqueta, tipo, estado...",
+    "searchPlaceholder": "Buscar tareas",
     "indexingPaused": "Indexación pausada",
     "resumeAllStarted": "Iniciada la reanudación de indexación pendiente",
     "resumeAllFailed": "Error al reanudar la indexación pendiente: {{error}}",

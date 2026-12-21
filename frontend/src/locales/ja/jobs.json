@@ -51,7 +51,7 @@
     "resumeTriggered": "再開待ちのインデックス作成がトリガーされました（一致するドキュメントを再キューに追加します）",
     "resumeFailed": "再開失敗: {{error}}",
     "statusChip": "{{status}} ({{count}})",
-    "searchPlaceholder": "ラベル、種類、ステータスで検索...",
+    "searchPlaceholder": "ジョブを検索",
     "indexingPaused": "インデックス作成一時停止",
     "resumeAllStarted": "再開待ちのインデックス作成を開始しました",
     "resumeAllFailed": "再開待ちのインデックス作成に失敗しました: {{error}}",

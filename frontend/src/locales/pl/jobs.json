@@ -51,7 +51,7 @@
     "resumeTriggered": "Uruchomiono wznawianie oczekującego indeksowania (ponowne dodanie do kolejki pasujących dokumentów)",
     "resumeFailed": "Błąd wznawiania: {{error}}",
     "statusChip": "{{status}} ({{count}})",
-    "searchPlaceholder": "Szukaj po etykiecie, rodzaju, statusie...",
+    "searchPlaceholder": "Szukaj zadań",
     "indexingPaused": "Indeksowanie wstrzymane",
     "resumeAllStarted": "Rozpoczęto wznawianie oczekującego indeksowania",
     "resumeAllFailed": "Błąd wznawiania oczekującego indeksowania: {{error}}",

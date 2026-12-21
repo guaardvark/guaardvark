@@ -51,7 +51,7 @@
     "resumeTriggered": "Retomada de indexação pendente acionada (re-enfileirará documentos correspondentes)",
     "resumeFailed": "Falha ao retomar: {{error}}",
     "statusChip": "{{status}} ({{count}})",
-    "searchPlaceholder": "Pesquisar por etiqueta, tipo, status...",
+    "searchPlaceholder": "Pesquisar trabalhos",
     "indexingPaused": "Indexação Pausada",
     "resumeAllStarted": "Retomada de indexação pendente iniciada",
     "resumeAllFailed": "Falha ao retomar indexação pendente: {{error}}",

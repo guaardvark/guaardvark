@@ -51,7 +51,7 @@
     "resumeTriggered": "已触发待处理索引的恢复（将重新排队匹配的文档）",
     "resumeFailed": "恢复失败：{{error}}",
     "statusChip": "{{status}} ({{count}})",
-    "searchPlaceholder": "按标签、类型、状态搜索...",
+    "searchPlaceholder": "搜索任务",
     "indexingPaused": "索引已暂停",
     "resumeAllStarted": "已开始恢复待处理索引",
     "resumeAllFailed": "无法恢复待处理索引：{{error}}",

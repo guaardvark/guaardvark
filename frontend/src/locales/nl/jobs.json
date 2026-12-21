@@ -51,7 +51,7 @@
     "resumeTriggered": "Opnieuw indexeren van wachtende items gestart (overeenkomende documenten worden opnieuw in de wachtrij geplaatst)",
     "resumeFailed": "Opnieuw indexeren mislukt: {{error}}",
     "statusChip": "{{status}} ({{count}})",
-    "searchPlaceholder": "Zoeken op label, type, status...",
+    "searchPlaceholder": "Taken zoeken",
     "indexingPaused": "Indexeren gepauzeerd",
     "resumeAllStarted": "Opnieuw indexeren van wachtende items gestart",
     "resumeAllFailed": "Mislukt om wachtende indexering te hervatten: {{error}}",

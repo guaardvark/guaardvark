@@ -51,7 +51,7 @@
     "resumeTriggered": "Ripristino indicizzazione in sospeso attivato (verranno ri-messi in coda i documenti corrispondenti)",
     "resumeFailed": "Ripristino fallito: {{error}}",
     "statusChip": "{{status}} ({{count}})",
-    "searchPlaceholder": "Cerca per etichetta, tipo, stato...",
+    "searchPlaceholder": "Cerca lavori",
     "indexingPaused": "Indicizzazione in pausa",
     "resumeAllStarted": "Ripristino indicizzazioni in sospeso avviato",
     "resumeAllFailed": "Impossibile riprendere l'indicizzazione in sospeso: {{error}}",

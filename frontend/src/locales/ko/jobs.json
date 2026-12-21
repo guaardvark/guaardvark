@@ -51,7 +51,7 @@
     "resumeTriggered": "재개 대기 중인 인덱싱이 트리거됨 (일치하는 문서 재큐잉)",
     "resumeFailed": "재개 실패: {{error}}",
     "statusChip": "{{status}} ({{count}})",
-    "searchPlaceholder": "라벨, 종류, 상태로 검색...",
+    "searchPlaceholder": "작업 검색",
     "indexingPaused": "인덱싱 일시 중지됨",
     "resumeAllStarted": "대기 중인 인덱싱 재개 시작됨",
     "resumeAllFailed": "대기 중인 인덱싱 재개 실패: {{error}}",
