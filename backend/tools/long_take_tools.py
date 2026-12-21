@@ -297,6 +297,22 @@ class LongTakeTool(BaseTool):
         except (long_shot.LongShotError, ValueError) as e:
             return ToolResult(success=False, error=str(e))
         pid, layout = p["id"], p["layout"]
+        if long_shot.is_clips(p):
+            one = long_shot.render_estimate(p["settings"], int(layout["frames_per_segment"]))
+            each = f"About {_span(one['seconds'])} for each clip on a {one['card_vram_gb']} GB card." if one else ""
+            after = (f"When the plan is written, read it with long_take_step(take_id=\"{pid}\", action=\"status\") "
+                     "and show it to the user; action=\"render\" then draws the pictures and makes the clips."
+                     if review else
+                     f"The pictures and the clips follow on their own. Follow it with long_take_step(take_id=\"{pid}\", "
+                     "action=\"status\"); action=\"stop\" stops it.")
+            return ToolResult(
+                success=True,
+                output="\n".join(x for x in [
+                    f"Long take {pid} is being planned ({float(p['duration_s']):g} s, {layout['keyframes']} pictures, "
+                    "one clip for each).",
+                    after, each, f"Open it: {_link(self, f'/long-take?take={pid}')}"] if x),
+                metadata={"take_id": pid, "status_tool": "long_take_step", "studio_url": f"/long-take?take={pid}",
+                          "review": review})
         estimate = long_shot.render_estimate(p["settings"], layout["total_frames"])
         after = (f"When the plan is written, read it with long_take_step(take_id=\"{p['id']}\", action=\"status\") "
                  "and show it to the user; action=\"keyframes\" then makes the pictures and action=\"render\" "

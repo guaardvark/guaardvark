@@ -111,6 +111,14 @@ export const videoEditorAvailable = async () => {
   }
 };
 
+// Which ready clips a change to the row would send back, without making it: one of { order }, { delete: index }
+// or { insert: { at } }. Answers { clips_to_remake: [index], pictures_to_remake: [] }.
+export const previewLongTakeRow = async (id, { order, delete: index, insert }) => {
+  if (order) return (await axios.post(`${BASE}/${id}/keyframes/reorder`, { order, dry_run: true })).data;
+  if (index != null) return (await axios.delete(`${BASE}/${id}/keyframes/${index}`, { params: { dry_run: 1 } })).data;
+  return (await axios.post(`${BASE}/${id}/keyframes/insert`, { ...insert, frame: insert.frame || "new", dry_run: true })).data;
+};
+
 // What a change would send back, without saving it: { clips_to_remake: [index], pictures_to_remake: [index] }.
 export const previewLongTakePlan = async (id, patch) =>
   (await axios.patch(`${BASE}/${id}/plan`, { ...patch, dry_run: true })).data;

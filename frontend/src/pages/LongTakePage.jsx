@@ -76,6 +76,7 @@ import {
   videoEditorAvailable,
   pickLongTakeClip,
   previewLongTakePlan,
+  previewLongTakeRow,
   deleteLongTake,
   deleteLongTakeKeyframe,
   forkLongTake,
@@ -399,11 +400,13 @@ const LongTakePage = () => {
   const [newPictures, setNewPictures] = useState([]);
   // The clip picked in the row to watch on its own; null plays the stitched take.
   const [selectedClip, setSelectedClip] = useState(null);
-  // A take-wide change waiting for the person's yes: { patch, preview }.
+  // A change waiting for the person's yes: { preview: {clips_to_remake, pictures_to_remake}, run, text?, go? }.
   const [wideConfirm, setWideConfirm] = useState(null);
   // The pair of pictures a new one is about to be painted between: { index, direction }.
   const [betweenFor, setBetweenFor] = useState(null);
-  const finishing = take?.finish?.status === "running";
+  // A stitch still marked running after ten minutes is taken to have been lost, and Finish can be pressed again.
+  const finishing = take?.finish?.status === "running"
+    && Date.now() / 1000 - Number(take.finish.started_at || 0) < 600;
   const navigate = useNavigate();
   // The hand-over button shows only where the Video Editor answers.
   const [editorThere, setEditorThere] = useState(false);
@@ -608,11 +611,36 @@ const LongTakePage = () => {
       return null;
     }
     if (needsConfirm(preview)) {
-      setWideConfirm({ patch, preview });
+      setWideConfirm({ preview, run: () => apply(() => patchLongTakePlan(take.id, patch)) });
       return null;
     }
     return apply(() => patchLongTakePlan(take.id, patch));
   };
+
+  // A change to the row of a clip-by-clip take (move, delete, a picture added
+  // between). `ask` is the same edit as a dry run; when it would send ready
+  // clips back, or `text` says something the person should read first, they decide.
+  const editRow = async (ask, run, { text = "", go = "", always = false } = {}) => {
+    let preview = { clips_to_remake: [], pictures_to_remake: [] };
+    try {
+      if (ask) preview = await previewLongTakeRow(take.id, ask);
+    } catch (e) {
+      setError(apiError(e));
+      return;
+    }
+    if (always || needsConfirm(preview)) setWideConfirm({ preview, run, text, go });
+    else run();
+  };
+  // The same question for an edit whose reach is known on the page.
+  const askFirst = (preview, run, options = {}) => {
+    if (options.always || needsConfirm(preview)) setWideConfirm({ preview, run, text: options.text || "", go: options.go || "" });
+    else run();
+  };
+  // Ready clips among `indices`, as a preview: for edits whose reach is known here.
+  const readyAmong = (indices) => ({
+    clips_to_remake: indices.filter((i) => segments[i]?.state === "ready"),
+    pictures_to_remake: [],
+  });
 
   const durationNumber = Number(duration);
   const durationValid = Number.isFinite(durationNumber) && durationNumber >= limits.min_s && durationNumber <= limits.max_s;
@@ -1093,7 +1121,7 @@ const LongTakePage = () => {
       disabled={locked}
       title={t("imagesBatch.keyframeLoras.title")}
       onChange={(next) => {
-        if (take) apply(() => patchLongTakePlan(take.id, { settings: { image_loras: next } }));
+        if (take) patchWide({ settings: { image_loras: next } });
         else setNewImageLoras(next);
       }}
     />
@@ -1239,8 +1267,11 @@ const LongTakePage = () => {
             <Typography variant="caption">
               {take.stage === "segments"
                 ? t("longTake.clips.progress", { ready: clipCounts.ready, total: clipCounts.total, elapsed })
-                : progressText}
-              {take.heartbeat?.phase ? ` · ${t(`longTake.progress.phase.${take.heartbeat.phase}`, { defaultValue: take.heartbeat.phase })}` : ""}
+                : take.stage === "keyframes"
+                  ? t(take.heartbeat?.phase === "painting" ? "longTake.clips.painting" : "longTake.clips.drawing", { elapsed })
+                  : progressText}
+              {take.stage === "segments" && take.heartbeat?.phase
+                ? ` · ${t(`longTake.progress.phase.${take.heartbeat.phase}`, { defaultValue: take.heartbeat.phase })}` : ""}
             </Typography>
             <Button size="small" variant="outlined" color="inherit" disabled={saving} onClick={() => apply(() => stopLongTake(take.id))}>
               {t("longTake.actions.stop")}
@@ -1312,7 +1343,7 @@ const LongTakePage = () => {
             multiline
             maxRows={4}
             label={t("longTake.form.brief")}
-            helperText={t("longTake.form.briefTakeHelp")}
+            helperText={t("longTake.clips.briefHelp")}
             value={briefDraft}
             disabled={locked}
             onChange={(e) => setBriefDraft(e.target.value)}
@@ -1323,11 +1354,14 @@ const LongTakePage = () => {
             <Button color="inherit" disabled={locked || !(take.brief || "").trim()} onClick={(e) => setReplanAnchor(e.currentTarget)}>
               {t("longTake.actions.replan")}
             </Button>
-            <Tooltip title={t("longTake.wand.allHelp")}>
+            <Tooltip title={t("longTake.clips.wandAllHelp")}>
               <span>
-                <Button color="inherit" disabled={locked || wandBusy || keyframes.length < 2} onClick={runWandAll}
+                <Button color="inherit" disabled={locked || wandBusy || keyframes.length < 2}
+                  // Every note between two pictures may change, so every ready clip but the ending's may be remade.
+                  onClick={() => askFirst(readyAmong(segments.slice(0, -1).map((_seg, i) => i)), runWandAll,
+                    { text: t("longTake.clips.wandConfirm") })}
                   startIcon={wandAll ? <CircularProgress size={16} /> : <AutoFixHighIcon fontSize="small" />}>
-                  {t("longTake.wand.all")}
+                  {t("longTake.clips.wandAll")}
                 </Button>
               </span>
             </Tooltip>
@@ -1926,13 +1960,25 @@ const LongTakePage = () => {
       onNote={(index, text) => apply(() => patchLongTakePlan(take.id, { segments: [{ index, motion: text }] }))}
       onAddPicture={onAddPicture}
       onReplacePicture={(index) => setPickerFor(index)}
-      onDelete={(index, anchorEl) => setDeleteFor({ anchorEl, index, hasFile: Boolean(keyframes[index]?.path) })}
-      onMove={(order) => apply(() => reorderLongTakeKeyframes(take.id, order))}
+      onDelete={(index) => editRow({ delete: index }, () => apply(() => deleteLongTakeKeyframe(take.id, index)), {
+        always: true,
+        text: t("longTake.clips.deleteConfirm", { number: index + 1, length: lengthWith(keyframes.length - 1) }),
+        go: t("longTake.clips.deletePicture"),
+      })}
+      onMove={(order) => editRow({ order }, () => apply(() => reorderLongTakeKeyframes(take.id, order)))}
       onRedo={(index) => apply(() => makeLongTakeClips(take.id, { redo: index }))}
       onPick={(index, version) => apply(() => pickLongTakeClip(take.id, index, version))}
-      onDeleteVersion={(index, version) => apply(() => deleteLongTakeClipVersion(take.id, index, version))}
+      onDeleteVersion={(index, version) => askFirst({ clips_to_remake: [], pictures_to_remake: [] },
+        () => apply(() => deleteLongTakeClipVersion(take.id, index, version)),
+        { always: true, text: t("longTake.clips.deleteVersionConfirm", { number: index + 1 }), go: t("longTake.clips.deleteVersionGo") })}
       onBetween={(index) => setBetweenFor({ index, direction: "right" })}
-      onSettleBetween={(proposalId, accept) => apply(() => settleLongTakeBetween(take.id, proposalId, accept))}
+      onSettleBetween={(proposalId, accept) => {
+        const run = () => apply(() => settleLongTakeBetween(take.id, proposalId, accept));
+        if (!accept) return run();
+        // The picture lands after the one it was painted from: the clip that opens there gets a new ending.
+        const after = plan?.proposals?.find((x) => x.id === proposalId)?.after_index;
+        return askFirst(readyAmong(after == null ? [] : [after]), run, { text: t("longTake.clips.useProposalConfirm") });
+      }}
     />
   );
 
@@ -1996,7 +2042,7 @@ const LongTakePage = () => {
   if (pickerFor === "add" || pickerFor === "new") pickerTitle = t("longTake.clips.newPick");
   else if (pickerFor === "start") pickerTitle = t("longTake.form.pickOpening");
   else if (pickerFor === "end") pickerTitle = t("longTake.form.pickClosing");
-  else if (pickerFor != null) pickerTitle = t("longTake.dialogs.pickPicture", { number: pickerFor + 1 });
+  else if (pickerFor != null) pickerTitle = t(isClips ? "longTake.clips.pickFor" : "longTake.dialogs.pickPicture", { number: pickerFor + 1 });
 
   return (
     <PageLayout title={t("longTake.title")} subtitle={t("longTake.subtitle")}>
@@ -2051,7 +2097,12 @@ const LongTakePage = () => {
             });
           } else if (target === "start") setStartPicture(doc);
           else if (target === "end") setEndPicture(doc);
-          else apply(() => patchLongTakePlan(take.id, { keyframes: [{ index: target, image: String(doc.id) }] }));
+          else {
+            const run = () => apply(() => patchLongTakePlan(take.id, { keyframes: [{ index: target, image: String(doc.id) }] }));
+            // The clip that lands on this picture and the one that opens on it were made from the old one.
+            if (isClips) askFirst(readyAmong([target - 1, target]), run, { text: t("longTake.clips.changePictureConfirm", { number: target + 1 }) });
+            else run();
+          }
         }}
         onClose={() => setPickerFor(null)}
       />
@@ -2078,8 +2129,12 @@ const LongTakePage = () => {
         </DialogActions>
       </Dialog>
       <Dialog open={Boolean(wideConfirm)} onClose={() => setWideConfirm(null)} maxWidth="xs" fullWidth>
-        <DialogTitle>{t("longTake.clips.confirmRemakeTitle")}</DialogTitle>
+        <DialogTitle>
+          {t(wideConfirm?.preview?.clips_to_remake?.length || wideConfirm?.preview?.pictures_to_remake?.length
+            ? "longTake.clips.confirmRemakeTitle" : "longTake.clips.confirmTitle")}
+        </DialogTitle>
         <DialogContent>
+          {wideConfirm?.text && <Typography variant="body2" sx={{ mb: 1 }}>{wideConfirm.text}</Typography>}
           {wideConfirm?.preview?.clips_to_remake?.length > 0 && (
             <Typography variant="body2">{t("longTake.clips.confirmRemake", { count: wideConfirm.preview.clips_to_remake.length })}</Typography>
           )}
@@ -2089,8 +2144,8 @@ const LongTakePage = () => {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => { setWideConfirm(null); setLookDraft(plan?.look || ""); }}>{t("longTake.clips.confirmCancel")}</Button>
-          <Button variant="contained" onClick={() => { const { patch } = wideConfirm; setWideConfirm(null); apply(() => patchLongTakePlan(take.id, patch)); }}>
-            {t("longTake.clips.confirmGo")}
+          <Button variant="contained" onClick={() => { const { run } = wideConfirm; setWideConfirm(null); run(); }}>
+            {wideConfirm?.go || t("longTake.clips.confirmGo")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -2111,7 +2166,7 @@ const LongTakePage = () => {
       />
       <ConfirmPopover
         anchorEl={replanAnchor}
-        message={t("longTake.actions.replanConfirm")}
+        message={t(isClips ? "longTake.clips.replanConfirm" : "longTake.actions.replanConfirm")}
         confirmLabel={t("longTake.actions.replanConfirmLabel")}
         onConfirm={async () => {
           // Plan again reads the saved brief, so typed text is saved first.

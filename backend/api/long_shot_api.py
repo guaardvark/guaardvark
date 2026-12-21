@@ -201,8 +201,11 @@ def _lightning_installed(model: Optional[str] = None) -> bool:
     return bool(prof and prof.get("lora_installed", True))
 
 
-def _edit_keyframes(pid: str, **change):
+def _edit_keyframes(pid: str, dry_run: bool = False, **change):
     try:
+        if dry_run:
+            # Which ready clips the edit would send back, to ask about; nothing is changed.
+            return jsonify(long_shot.edit_keyframes(pid, dry_run=True, **change))
         return jsonify(_view(long_shot.edit_keyframes(pid, **change)))
     except long_shot.LongShotError as e:
         text = str(e)
@@ -435,7 +438,7 @@ def reorder_keyframes(pid):
     body = request.get_json(silent=True) or {}
     if not isinstance(body.get("order"), list):
         return jsonify({"error": "order must be a list of keyframe indices"}), 400
-    return _edit_keyframes(pid, order=body["order"])
+    return _edit_keyframes(pid, bool(body.get("dry_run")), order=body["order"])
 
 
 @bp.post("/<pid>/keyframes/insert")
@@ -449,12 +452,12 @@ def insert_keyframe(pid):
         if err:
             return jsonify({"error": err}), 400
         row["path"] = path
-    return _edit_keyframes(pid, insert=row)
+    return _edit_keyframes(pid, bool(body.get("dry_run")), insert=row)
 
 
 @bp.delete("/<pid>/keyframes/<int:index>")
 def delete_keyframe(pid, index):
-    return _edit_keyframes(pid, delete=index)
+    return _edit_keyframes(pid, request.args.get("dry_run") in ("1", "true"), delete=index)
 
 
 @bp.post("/<pid>/replan")

@@ -1241,10 +1241,31 @@ def _owns(project: Dict[str, Any]) -> bool:
     return disk.get("status") == "running" and disk.get("stage_started_at") == project.get("stage_started_at")
 
 
+STITCH_FIELDS = ("finish", "final_path", "raw_path", "final_stale", "seams", "render")
+
+
+def _keep_stitch(project: Dict[str, Any]) -> None:
+    """A clip-by-clip take can be stitched (finish_clips) while a stage works
+    on a copy read earlier. Before that copy is saved, take the stitch as it is
+    on disk, so the stage does not write an older one back over it."""
+    if not is_clips(project):
+        return
+    try:
+        disk = load(project["id"])
+    except LongShotError:
+        return
+    for key in STITCH_FIELDS:
+        if key in disk:
+            project[key] = disk[key]
+        else:
+            project.pop(key, None)
+
+
 def _checkpoint(project: Dict[str, Any]) -> None:
     """Save progress from inside a running stage, unless the run was stopped."""
     if not _owns(project):
         raise LongShotStopped("stopped")
+    _keep_stitch(project)
     save(project)
 
 
@@ -1308,6 +1329,7 @@ def _end(project: Dict[str, Any], *, error: Optional[str] = None, status: Option
         return False
     if error:
         _reset_running_rows(project)
+    _keep_stitch(project)
     project["status"] = "failed" if error else (status or "ready")
     project["error"] = error
     project["stage_started_at"] = None
@@ -1362,7 +1384,8 @@ def run_all(project_id: str) -> Dict[str, Any]:
     if p.get("status") == "planned":
         p = run_keyframes(project_id)
     if p.get("status") == "keyframes_ready":
-        p = run_segments(project_id)
+        # A take made clip by clip draws any picture still missing itself.
+        p = run_clips(project_id) if is_clips(p) else run_segments(project_id)
     return p
 
 
@@ -1442,7 +1465,9 @@ def queue_render(project_id: str) -> Dict[str, Any]:
     if len(waiting) >= QUEUE_LIMIT:
         raise LongShotError(f"{QUEUE_LIMIT} renders are already queued for this take")
     _settle_motion(plan)
-    child = create(p["brief"], float(p["duration_s"]), style=p.get("style"))
+    # Made the way its take is made; a take from before the method was recorded is a single pass.
+    child = create(p["brief"], float(p["duration_s"]), style=p.get("style"),
+                   settings={"engine": p["settings"].get("engine") or "single_pass"})
     from copy import deepcopy
     child_plan = deepcopy(plan)
     for seg in child_plan["segments"]:
@@ -2112,6 +2137,10 @@ def update_plan(project_id: str, patch: Dict[str, Any], *, notes_by_hand: bool =
         changed = False
         for j, k in enumerate(plan["keyframes"]):
             if j not in stale_kf and k["source"] in BUILT_SOURCES and _built_from(plan, j) in stale_kf:
+                if clips and k.get("path") and Path(k["path"]).is_file():
+                    # A clip-by-clip take keeps a picture that exists: it is not
+                    # sent back because the one it was built from changed.
+                    continue
                 if k["status"] == "done":
                     k["status"] = "stale"
                 stale_kf.add(j)
@@ -2172,7 +2201,7 @@ def _drop_picture(p: Dict[str, Any], path: Optional[str]) -> bool:
 
 
 def edit_keyframes(project_id: str, *, order: Optional[List[int]] = None, insert: Optional[Dict[str, Any]] = None,
-                   delete: Optional[int] = None) -> Dict[str, Any]:
+                   delete: Optional[int] = None, dry_run: bool = False) -> Dict[str, Any]:
     """Reorder, insert or delete keyframes; exactly one of the three per call.
 
     ``order`` lists the current indices in their new order. ``insert`` is
@@ -2188,11 +2217,14 @@ def edit_keyframes(project_id: str, *, order: Optional[List[int]] = None, insert
     if sum(x is not None for x in (order, insert, delete)) != 1:
         raise LongShotError("give exactly one of order, insert or delete")
     with _locked(project_id):
-        return _edit_keyframes(project_id, order, insert, delete)
+        return _edit_keyframes(project_id, order, insert, delete, dry_run)
 
 
 def _edit_keyframes(project_id: str, order: Optional[List[int]], insert: Optional[Dict[str, Any]],
-                    delete: Optional[int]) -> Dict[str, Any]:
+                    delete: Optional[int], dry_run: bool = False) -> Dict[str, Any]:
+    """With ``dry_run`` (a clip-by-clip take only) nothing is changed and the
+    answer is the clips that are ready now and would not be afterwards, by
+    their present number: ``{"clips_to_remake": [...], "pictures_to_remake": []}``."""
     p = current(project_id)
     plan = p.get("plan") or {}
     clips = is_clips(p)
@@ -2246,6 +2278,17 @@ def _edit_keyframes(project_id: str, order: Optional[List[int]], insert: Optiona
         raise LongShotError("keyframe positions must be whole numbers") from None
     if row == list(range(n)):
         return p
+    if dry_run:
+        if not clips:
+            raise LongShotError("a dry run of the row is for a take made clip by clip")
+        from copy import deepcopy
+        ready_ids = {seg["id"] for i, seg in enumerate(old_seg) if clip_state(p, i) == "ready"}
+        after = _edit_clip_row(deepcopy(p), row, frame, picture, removed, write=False)
+        still = {seg["id"] for i, seg in enumerate(after["plan"]["segments"]) if clip_state(after, i) == "ready"}
+        # A clip whose picture is removed leaves the take; it is not one to remake.
+        kept = {seg["id"] for seg in after["plan"]["segments"]}
+        return {"clips_to_remake": [i for i, seg in enumerate(old_seg) if seg["id"] in (ready_ids & kept) - still],
+                "pictures_to_remake": []}
     if clips:
         return _edit_clip_row(p, row, frame, picture, removed)
     layout = layout_for_segments(len(row) - 1, model)
@@ -2356,7 +2399,7 @@ def _edit_keyframes(project_id: str, order: Optional[List[int]], insert: Optiona
 
 
 def _edit_clip_row(p: Dict[str, Any], row: List[Optional[int]], frame: str, picture: Optional[str],
-                   removed: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+                   removed: Optional[Dict[str, Any]], write: bool = True) -> Dict[str, Any]:
     """edit_keyframes for a clip-by-clip take. ``row`` holds the old picture
     indices in their new order, None for the new picture. Each clip travels
     with the picture it opens on, with its note, file and versions; which
@@ -2379,8 +2422,9 @@ def _edit_clip_row(p: Dict[str, Any], row: List[Optional[int]], frame: str, pict
             if picture:
                 src = Path(picture)
                 dst = project_dir(p["id"]) / "keyframes" / f"k_file_{time.time_ns()}{src.suffix.lower() or '.png'}"
-                shutil.copyfile(src, dst)
-                k.update(source="file", path=str(dst), status="done")
+                if write:
+                    shutil.copyfile(src, dst)
+                k.update(source="file", path=str(dst if write else src), status="done")
                 if frame:
                     k["frame_of"] = k["path"]
             seg = _clip_row(pos)
@@ -2393,6 +2437,8 @@ def _edit_clip_row(p: Dict[str, Any], row: List[Optional[int]], frame: str, pict
     plan["keyframes"], plan["segments"] = keyframes, segments
     p["layout"] = layout
     p["duration_s"] = round(layout["segments"] * layout["segment_s"], 3)
+    if not write:
+        return p  # ``write`` False: the row as it would be, on a copy; no file or take is touched
     if removed is not None:
         for key in ("start_image", "end_image"):
             if p.get(key) and p[key] == removed.get("path"):
@@ -3767,7 +3813,9 @@ def clip_inputs(p: Dict[str, Any], i: int) -> Dict[str, Any]:
         "prompt": _segment_prompt(plan, seg),
         "width": int(s["width"]), "height": int(s["height"]),
         "model": model,
-        "speed": _speed_profile(model, s.get("speed_profile")) or "standard",
+        # As the take asks for it, not as it resolves on this machine today: a
+        # speed LoRA installed or removed later must not send finished clips back.
+        "speed": s.get("speed_profile") or "standard",
         "adapters": video_adapter_choices.effective(s, model),
         "seed": int(seg["seed"] if seg.get("seed") is not None else s.get("seed") or 0),
     }
@@ -4004,6 +4052,13 @@ def finish_clips(project_id: str) -> Dict[str, Any]:
         raise LongShotError("this take is not made clip by clip")
     paths = _ready_run(p)
     if not paths:
+        if (p.get("finish") or {}).get("status") == "running":
+            # Asked for while a clip was ready, and it no longer is: say so instead of staying "running".
+            with _locked(project_id):
+                p = load(project_id)
+                p["finish"] = {**(p.get("finish") or {}), "status": "failed",
+                               "error": "No clip was ready any more when the stitch started."}
+                save(p)
         raise LongShotError("Make the first clip before finishing.")
     total = len(p["plan"]["segments"])
     last = p.get("finish") or {}
@@ -4012,10 +4067,13 @@ def finish_clips(project_id: str) -> Dict[str, Any]:
     try:
         if not same:
             raw = str(project_dir(project_id) / f"long_take_{time.time_ns()}.mp4")
-            joined = join_clips(paths, raw, blend_frames=0, drop_leading=1)
+            # Groups already encoded for an earlier stitch are reused, so a take that grew encodes only its end.
+            joined = join_clips(paths, raw, blend_frames=0, drop_leading=1,
+                                cache_dir=project_dir(project_id) / "stitch_parts")
             joins: Dict[str, Any] = {}
             # A clip that runs free often ends nearly still; such a join is not a jump (_still_floor).
-            final, report = _finish_joins(project_id, p["settings"], raw, raw, joined["seams"], joins, still_floor=True)
+            final, report = _finish_joins(project_id, p["settings"], raw, raw, joined["seams"], joins, still_floor=True,
+                                          joins_only=True)
     except Exception as e:  # noqa: BLE001
         with _locked(project_id):
             p = load(project_id)
@@ -4087,7 +4145,7 @@ def start_finish(project_id: str) -> Dict[str, Any]:
             raise LongShotError("this take is not made clip by clip")
         if not _ready_run(p):
             raise LongShotError("Make the first clip before finishing.")
-        p["finish"] = {**(p.get("finish") or {}), "status": "running", "error": None}
+        p["finish"] = {**(p.get("finish") or {}), "status": "running", "error": None, "started_at": time.time()}
         save(p)
     celery.send_task("long_shot.finish", args=[project_id])
     return load(project_id)
@@ -4134,6 +4192,7 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
             raise LongShotStopped("stopped")
         return p
 
+    redo_seed: Dict[str, int] = {}  # row id -> the seed of the variation asked for
     tried: set = set()             # (row id, what it was made from): once each per run
     failed: Dict[str, str] = {}    # row id -> why
     p = claim
@@ -4152,8 +4211,9 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
             if redo is not None:
                 if not 0 <= int(redo) < len(segs):
                     raise LongShotError(f"no clip {redo}")
-                # A new variation is a new seed; the clip it had becomes a version.
-                segs[int(redo)]["seed"] = int.from_bytes(os.urandom(4), "big") & 0x7FFFFFFF
+                # A new variation is a new seed. It is written to the row only with the
+                # clip it made: a redo that fails or is stopped leaves the clip it had ready.
+                redo_seed[segs[int(redo)]["id"]] = int.from_bytes(os.urandom(4), "big") & 0x7FFFFFFF
                 wanted_ids = {segs[int(redo)]["id"]}
             elif only is not None:
                 wanted_ids = {segs[int(i)]["id"] for i in only if 0 <= int(i) < len(segs)}
@@ -4188,14 +4248,19 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
                 for i, seg in enumerate(plan["segments"]):
                     if wanted_ids is not None and seg["id"] not in wanted_ids:
                         continue
-                    if clip_state(p, i) not in ("not_made", "out_of_date", "failed"):
+                    if seg["id"] not in redo_seed and clip_state(p, i) not in ("not_made", "out_of_date", "failed"):
+                        continue
+                    if clip_state(p, i) in ("waiting_picture", "making"):
                         continue
                     inputs = clip_inputs(p, i)
+                    if seg["id"] in redo_seed:
+                        inputs["seed"] = redo_seed[seg["id"]]
                     key = (seg["id"], json.dumps(inputs, sort_keys=True))
                     if key in tried:
                         continue
                     tried.add(key)
                     pick = i
+                    was = seg.get("status")
                     seg.update(status="running", error=None)
                     save(p)
                     break
@@ -4225,7 +4290,12 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
                     seg = _row_by_id(p["plan"]["segments"], seg_id)
                     if seg is not None:
                         seg.update(status="failed", error=failed[seg_id])
+                        if seg_id in redo_seed:
+                            # The clip it had is untouched and still the take's clip.
+                            seg["status"] = was if was in ("done", "stale") else "pending"
+                            _settle_clips(p)
                         save(p)
+                redo_seed.pop(seg_id, None)
                 continue
             with _locked(pid):
                 p = held()
@@ -4239,6 +4309,8 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
                         "render_s": seg.get("render_s")})
                 seg.update(path=path, made_from=inputs, made_at=_now(), status="done", error=None,
                            render_s=round(time.time() - started, 1))
+                if seg_id in redo_seed:
+                    seg["seed"] = redo_seed.pop(seg_id)
                 failed.pop(seg_id, None)
                 _settle_clips(p)
                 save(p)
@@ -4247,11 +4319,12 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
             p = held()
             plan = p["plan"]
             problems = [f"Clip {seg['index'] + 1} could not be made: {failed[seg['id']]}"
-                        for seg in plan["segments"] if seg.get("id") in failed and seg.get("status") == "failed"]
+                        for seg in plan["segments"] if seg.get("id") in failed]
             problems += [f"Picture {k['index'] + 1} could not be made: {failed[k['id']]}"
                          for k in plan["keyframes"] if k.get("id") in failed and k.get("status") == "failed"]
             _settle_clips(p)
             whole = not problems and len(_ready_run(p)) == len(plan["segments"])
+            save(p)
         if whole:
             # Every clip is ready: stitch them, so the take can be played whole.
             _set_phase(pid, "stitching")
@@ -4497,8 +4570,16 @@ def _probe(path: str) -> Dict[str, Any]:
 
 
 
+# A stitch of more joins than this is measured at its joins only, without the
+# whole-take pass of long_take_seams.measure: that pass read every frame twice,
+# 31 s for a 40 s take at 832x480 (2026-12-21), which is a quarter of an hour
+# on every Finish of a 20-minute take.
+EXTENDED_REPORT_MAX_JOINS = 24
+
+
 def _finish_joins(project_id: str, s: Dict[str, Any], raw: str, path: str, seams: List[int],
-                  joins: Dict[str, Any], still_floor: bool = False) -> Tuple[str, Dict[str, Any]]:
+                  joins: Dict[str, Any], still_floor: bool = False,
+                  joins_only: bool = False) -> Tuple[str, Dict[str, Any]]:
     """Run the after-render join pass a take asks for (detail_sigma) on
     ``path`` and measure the result. A pass that fails
     is logged and recorded under joins["failed"], and the take keeps the
@@ -4525,11 +4606,13 @@ def _finish_joins(project_id: str, s: Dict[str, Any], raw: str, path: str, seams
         if done:
             path = done.pop("path")
             joins["detail"] = done
-    report = attempt("extended_report", "measure",
-                     lambda: continuity_report(path, seams, extended=True, still_floor=still_floor))
+    report = None
+    if not (joins_only and len(seams) > EXTENDED_REPORT_MAX_JOINS):
+        report = attempt("extended_report", "measure", lambda: continuity_report(
+            path, seams, extended=True, still_floor=still_floor, joins_only=joins_only))
     if report is None:
         _set_phase(project_id, "measure")
-        report = continuity_report(path, seams, still_floor=still_floor)
+        report = continuity_report(path, seams, still_floor=still_floor, joins_only=joins_only)
     return path, report
 
 
@@ -4539,14 +4622,28 @@ def _finish_joins(project_id: str, s: Dict[str, Any], raw: str, path: str, seams
 JOIN_CHUNK = 16
 
 
-def _join_in_groups(clips: List[str], output: str, drop_leading: int) -> Dict[str, Any]:
-    parts_dir = Path(output).with_name(Path(output).stem + "_parts")
+def _join_in_groups(clips: List[str], output: str, drop_leading: int, cache_dir: Optional[Path] = None) -> Dict[str, Any]:
+    """Join a long row in groups of JOIN_CHUNK. With ``cache_dir`` each encoded
+    group is kept there under a name made from its clips, and a later join
+    whose group is the same reuses it; groups no longer used are cleared."""
+    import hashlib
+    parts_dir = Path(cache_dir) if cache_dir else Path(output).with_name(Path(output).stem + "_parts")
     parts_dir.mkdir(parents=True, exist_ok=True)
     try:
         parts, seams, pos, fps = [], [], 0, None
         for g, start in enumerate(range(0, len(clips), JOIN_CHUNK)):
-            part = str(parts_dir / f"part{g:04d}.mp4")
-            joined = join_clips(clips[start:start + JOIN_CHUNK], part, drop_leading=drop_leading, drop_first=g > 0)
+            group = clips[start:start + JOIN_CHUNK]
+            key = hashlib.sha1(json.dumps([group, drop_leading, g > 0]).encode()).hexdigest()[:16]
+            part, facts = parts_dir / f"part_{key}.mp4", parts_dir / f"part_{key}.json"
+            joined = None
+            if cache_dir and part.is_file() and facts.is_file():
+                try:
+                    joined = json.loads(facts.read_text())
+                except ValueError:
+                    joined = None
+            if joined is None:
+                joined = join_clips(group, str(part), drop_leading=drop_leading, drop_first=g > 0)
+                facts.write_text(json.dumps(joined))
             if g > 0:
                 seams.append(pos)
             seams += [pos + x for x in joined["seams"]]
@@ -4554,17 +4651,23 @@ def _join_in_groups(clips: List[str], output: str, drop_leading: int) -> Dict[st
             fps = fps or joined["fps"]
             parts.append(part)
         listing = parts_dir / "parts.txt"
-        listing.write_text("".join(f"file '{Path(x).name}'\n" for x in parts))
+        listing.write_text("".join(f"file '{x.name}'\n" for x in parts))
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(listing),
                         "-c", "copy", "-movflags", "+faststart", output],
                        check=True, capture_output=True, text=True, timeout=1800, cwd=str(parts_dir))
+        if cache_dir:
+            used = {x.stem for x in parts}
+            for old in parts_dir.glob("part_*"):
+                if old.stem not in used:
+                    old.unlink(missing_ok=True)
         return {"seams": seams, "frames": pos, "fps": fps}
     finally:
-        shutil.rmtree(parts_dir, ignore_errors=True)
+        if not cache_dir:
+            shutil.rmtree(parts_dir, ignore_errors=True)
 
 
 def join_clips(clips: List[str], output: str, *, blend_frames: int = 0, drop_leading: int = 1,
-               drop_first: bool = False) -> Dict[str, Any]:
+               drop_first: bool = False, cache_dir: Optional[Path] = None) -> Dict[str, Any]:
     """Join clips whose openings repeat the end of the clip before them.
 
     Each clip after the first loses its first ``drop_leading`` frames (1 when
@@ -4579,7 +4682,7 @@ def join_clips(clips: List[str], output: str, *, blend_frames: int = 0, drop_lea
     if len(clips) > JOIN_CHUNK:
         if blend_frames > 0:
             raise LongShotError(f"a blend joins at most {JOIN_CHUNK} clips")
-        return _join_in_groups(clips, str(Path(output).resolve()), drop_leading)
+        return _join_in_groups(clips, str(Path(output).resolve()), drop_leading, cache_dir)
     info = [_probe(c) for c in clips]
     fps = info[0]["fps"]
     w, h = info[0]["width"], info[0]["height"]
@@ -4620,9 +4723,11 @@ def join_clips(clips: List[str], output: str, *, blend_frames: int = 0, drop_lea
     return {"seams": seams, "frames": total, "fps": fps}
 
 
-def _transitions(video: str, width: int = 320) -> Dict[str, Any]:
+def _transitions(video: str, width: int = 320, flow_at: Optional[set] = None) -> Dict[str, Any]:
     """Per transition between neighbouring frames: mean pixel change, mean
-    optical-flow vector (the apparent motion) and mean brightness."""
+    optical-flow vector (the apparent motion) and mean brightness. With
+    ``flow_at`` (transition numbers) the optical flow, which is nearly all of
+    the cost, is worked out only there and reads (0, 0) elsewhere."""
     import cv2
     import numpy as np
     cap = cv2.VideoCapture(video)
@@ -4637,8 +4742,11 @@ def _transitions(video: str, width: int = 320) -> Dict[str, Any]:
         bright.append(float(gray.mean()))
         if prev is not None:
             change.append(float(np.abs(small.astype(np.float32) - prev.astype(np.float32)).mean()))
-            f = cv2.calcOpticalFlowFarneback(prev_gray, gray, None, 0.5, 3, 15, 3, 5, 1.2, 0)
-            flow.append((float(f[..., 0].mean()), float(f[..., 1].mean())))
+            if flow_at is None or len(flow) in flow_at:
+                f = cv2.calcOpticalFlowFarneback(prev_gray, gray, None, 0.5, 3, 15, 3, 5, 1.2, 0)
+                flow.append((float(f[..., 0].mean()), float(f[..., 1].mean())))
+            else:
+                flow.append((0.0, 0.0))
         prev, prev_gray = small, gray
     cap.release()
     return {"change": change, "flow": flow, "brightness": bright}
@@ -4704,13 +4812,15 @@ def measure_seams(video: str, seams: List[int], *, window: int = SEAM_WINDOW,
 
 
 def continuity_report(video: str, seams: List[int], *, window: int = SEAM_WINDOW, top: int = 5,
-                      extended: bool = False, still_floor: bool = False) -> Dict[str, Any]:
+                      extended: bool = False, still_floor: bool = False, joins_only: bool = False) -> Dict[str, Any]:
     """The known seams measured, plus the hardest jumps anywhere in the take:
     a single pass has no clip seams but may still show its window joins.
     With ``extended`` the report gains "extended": the whole of
     backend/services/long_take_seams.measure for the take."""
     import numpy as np
-    t = _transitions(video)
+    # joins_only: the motion is measured only around the joins, so the cost follows their number, not the length.
+    near = {j for s in seams for j in range(s - window - 2, s + window + 2)} if joins_only else None
+    t = _transitions(video, flow_at=near)
     # still_floor: do not flag a join or jump that changes no more than the take's own motion (_still_floor).
     floor = _still_floor(t) if still_floor else None
     rows = [{"seam": n, **_seam_row(t, s, window, floor)} for n, s in enumerate(seams)]
@@ -4750,6 +4860,8 @@ def _run_join(p: Dict[str, Any], blend_frames: Optional[int]) -> Dict[str, Any]:
     project_id = p["id"]
     try:
         s = p["settings"]
+        if is_clips(p):
+            raise LongShotError("This take is made clip by clip; Finish stitches its clips.")
         if s.get("engine", "single_pass") == "single_pass":
             raise LongShotError("a single-pass take has no segments to join")
         segs = p["plan"]["segments"]
