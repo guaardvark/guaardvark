@@ -22,7 +22,7 @@ def take(monkeypatch, tmp_path):
         return f"task-{pid}"
 
     monkeypatch.setattr(shot, "start_stage", fake_start)
-    p = shot.create("a valley", 10, settings={"seed": 3})
+    p = shot.create("a valley", 10, settings={"seed": 3, "engine": "single_pass"})
     keys = []
     for i in range(3):
         path = shot.project_dir(p["id"]) / "keyframes" / f"k{i}.png"

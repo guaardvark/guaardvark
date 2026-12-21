@@ -13,7 +13,7 @@ from backend.services import long_shot as shot
 @pytest.fixture()
 def take(monkeypatch, tmp_path):
     monkeypatch.setattr(shot, "root_dir", lambda: tmp_path)
-    p = shot.create("a snowy valley", 15)
+    p = shot.create("a snowy valley", 15, settings={"engine": "single_pass"})
     count = p["layout"]["keyframes"]
     assert count >= 4
     keys = []

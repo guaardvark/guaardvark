@@ -35,12 +35,37 @@ def preserve_picture(project, target, base):
     for state in states:
         refs = [(state, "start_image"), (state, "end_image")]
         refs.extend((k, "path") for k in (state.get("plan") or {}).get("keyframes", []))
-        for obj, field in refs:
-            if obj.get(field) and Path(obj[field]).resolve() == target:
-                if not backup.exists():
-                    backup.parent.mkdir(exist_ok=True)
-                    shutil.copyfile(target, backup)
-                obj[field] = str(backup)
+        # A stored clip remembers the pictures it was made from by path; those follow the picture too.
+        for seg in (state.get("plan") or {}).get("segments", []):
+            for made in [seg.get("made_from"), seg.get("shares")] + [v.get("made_from") for v in seg.get("versions") or []]:
+                if isinstance(made, dict):
+                    refs.extend((made, field) for field in ("start", "end"))
+        _move_refs(refs, target, backup)
+    # The take itself no longer shows the picture, but its clips may have been made from it.
+    live = []
+    for seg in (project.get("plan") or {}).get("segments", []):
+        for made in [seg.get("made_from"), seg.get("shares")] + [v.get("made_from") for v in seg.get("versions") or []]:
+            if isinstance(made, dict):
+                live.extend((made, field) for field in ("start", "end"))
+    _move_refs(live, target, backup)
+
+
+def _move_refs(refs, target, backup):
+    for obj, field in refs:
+        if obj.get(field) and Path(obj[field]).resolve() == target:
+            if not backup.exists():
+                backup.parent.mkdir(exist_ok=True)
+                shutil.copyfile(target, backup)
+            obj[field] = str(backup)
+
+
+CLIP_FIELDS = ("path", "made_from", "made_at", "render_s", "seed", "versions", "error")
+
+
+def _clips_by_row(project):
+    """What each clip row of a clip-by-clip take holds now, by row id."""
+    return {seg["id"]: {key: seg.get(key) for key in CLIP_FIELDS}
+            for seg in (project.get("plan") or {}).get("segments", []) if seg.get("id")}
 
 
 def change(pid, action, version=None):
@@ -83,7 +108,21 @@ def change(pid, action, version=None):
     for key in (state.get("plan") or {}).get("keyframes", []):
         if key.get("status") == "done" and key.get("path") and not Path(key["path"]).is_file():
             raise shot.LongShotError("A saved keyframe picture is missing")
+    made = _clips_by_row(project) if shot.is_clips(project) and action in ("undo", "redo", "restore") else {}
+    stitch = {key: project.get(key) for key in shot.STITCH_FIELDS} if made else {}
     project.update(deepcopy(state))
+    if made:
+        # Undo takes back edits, not renders: each row that is still in the take
+        # keeps the clip and versions it has now, and the take keeps its stitch.
+        for seg in (project.get("plan") or {}).get("segments", []):
+            if seg.get("id") in made:
+                seg.update(deepcopy(made[seg["id"]]))
+        project.update(stitch)
     done = project.get("final_path") and not project.get("final_stale")
     project.update(status="done" if done else "planned", error=None, stage=None, task_id=None)
+    if shot.is_clips(project):
+        shot._settle_clips(project)
+        keys = (project.get("plan") or {}).get("keyframes") or []
+        if not done and keys and all(k.get("status") == "done" and k.get("path") for k in keys):
+            project["status"] = "keyframes_ready"
     return shot.save(project)

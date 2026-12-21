@@ -93,7 +93,7 @@ def test_picture_difference_tells_a_changed_picture(tmp_path):
 
 
 def _planned(move, sources, statuses=None):
-    p = long_shot.create("a duck walks through three rooms", 10.0, settings={"seed": 1})
+    p = long_shot.create("a duck walks through three rooms", 10.0, settings={"seed": 1, "engine": "single_pass"})
     n = len(sources)
     p["plan"] = {"move": move, "camera": "", "look": "", "motion": "x", "keyframes": [
         {"index": i, "t": i * 5.0, "frame": f"frame {i}", "source": s, "path": f"/k{i}.png",

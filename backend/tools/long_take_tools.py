@@ -50,10 +50,61 @@ def _estimate_line(estimate: Optional[Dict[str, Any]]) -> str:
     return line + " (scaled from rendered takes)."
 
 
+CLIP_WORDS = {"ready": "ready", "not_made": "not made", "out_of_date": "needs remaking", "making": "being made",
+              "failed": "failed", "waiting_picture": "waiting for its picture"}
+
+
+def _describe_clips(tool: BaseTool, p: Dict[str, Any]) -> str:
+    """A clip-by-clip take as text: its pictures, each clip and its note, what to do next."""
+    from backend.services import long_shot
+
+    pid, layout, plan = p["id"], p.get("layout") or {}, p.get("plan") or {}
+    counts = long_shot.clip_counts(p) if plan else {"total": int(layout.get("keyframes") or 0), "ready": 0}
+    status = {"keyframes_ready": "ready for its clips", "done": "finished", "new": "waiting to be planned"}.get(
+        p.get("status"), p.get("status"))
+    stage = {"segments": "making clips", "keyframes": "drawing pictures", "plan": "planning"}.get(p.get("stage"), p.get("stage"))
+    lines = [f"Long take {pid}: {p.get('title') or p.get('brief', '')[:80]}",
+             f"Status: {status}" + (f" ({stage})" if p.get("status") == "running" else "")
+             + f" · {layout.get('keyframes')} pictures · {float(p.get('duration_s') or 0):g} seconds · "
+             f"{counts['ready']} of {counts['total']} clips ready · "
+             f"{p['settings'].get('width')}x{p['settings'].get('height')}"]
+    if p.get("status") == "running":
+        beat = long_shot.heartbeat(p)
+        lines.append(f"Working: {beat.get('phase')}" if beat else "Waiting for a worker.")
+    if p.get("error"):
+        lines.append(f"Error: {p['error']}")
+    if plan:
+        if plan.get("look"):
+            lines.append(f"Look: {plan['look']}")
+        lines.append("Clips, one per picture (each lands on the next picture; the last runs on from its own):")
+        for i, seg in enumerate(plan["segments"]):
+            lines.append(f"  {i + 1} [{CLIP_WORDS[long_shot.clip_state(p, i)]}] {seg.get('motion') or ''}".rstrip())
+        to_draw = [k for k in plan["keyframes"] if k.get("status") != "done" or not k.get("path")]
+        if to_draw:
+            lines.append(f"{len(to_draw)} picture(s) are described but not drawn yet; they are drawn before their clips.")
+        waiting = counts["total"] - counts["ready"]
+        if p.get("status") != "running" and waiting:
+            one = long_shot.render_estimate(p["settings"], int(layout.get("frames_per_segment") or 0))
+            each = f" About {_span(one['seconds'])} for each clip on a {one['card_vram_gb']} GB card." if one else ""
+            lines.append(f"Next: long_take_step(take_id=\"{pid}\", action=\"render\") makes the {waiting} clips "
+                         f"still needed and keeps the ones that are ready.{each}")
+    if p.get("final_path"):
+        rel = long_shot.Path(p["final_path"]).resolve().relative_to(long_shot.project_dir(pid).resolve())
+        done = p.get("finish") or {}
+        part = f" (the first {done.get('clips')} of {done.get('of')} clips)" if done.get("clips") != done.get("of") else ""
+        stale = " (stitched before the take last changed)" if p.get("final_stale") else ""
+        lines.append(f"Video{part}{stale}: {_link(tool, f'/api/long-shot/{pid}/file/{rel.as_posix()}')}")
+    lines.append("A take grows by adding pictures on its page; each adds one clip.")
+    lines.append(f"Open it: {_link(tool, f'/long-take?take={pid}')}")
+    return "\n".join(lines)
+
+
 def describe(tool: BaseTool, p: Dict[str, Any]) -> str:
     """A take as text: where it stands, its plan, and its video when there is one."""
     from backend.services import long_shot
 
+    if long_shot.is_clips(p):
+        return _describe_clips(tool, p)
     pid, layout, plan = p["id"], p.get("layout") or {}, p.get("plan") or {}
     lines = [f"Long take {p['id']}: {p.get('title') or p.get('brief', '')[:80]}",
              f"Status: {p.get('status')}" + (f" ({p.get('stage')} stage)" if p.get("status") == "running" else "")
@@ -114,15 +165,17 @@ class LongTakeTool(BaseTool):
     read_only = False
     destructive = False
     description = (
-        "Make a long take: one unbroken camera move of 5 to 60 seconds (a slow push-in, pull-back, "
-        "pan or crane), rendered by the video model in a single pass through a picture pinned every "
-        "5 seconds. Use when the user asks for a long continuous shot, a one-take opening, or a slow "
+        "Make a long take: one continuous shot of 5 to 60 seconds from a brief (a slow push-in, "
+        "pull-back, pan or crane), built as a row of pictures 5 seconds apart. Each picture opens one "
+        "5-second clip that lands on the next picture, and the clips are stored and stitched; a take "
+        "grows past 60 seconds by adding pictures on its page. Use when the user asks for a long "
+        "continuous shot, a one-take opening, or a slow "
         "push or pan longer than a single clip. Pass the user's own words as the brief: what the shot "
         "shows from its first frame to its last. A local chat model plans the camera move and the "
-        "keyframes; by default the tool stops there (review) so the user can read the plan, because "
-        "the render holds the GPU for a long time (a 30 s take takes about an hour on a 16 GB card). "
-        "Then long_take_step makes the keyframe pictures and renders. Pass review=false only when the "
-        "user said to just make it: the keyframes and the render then follow on their own. ends_on "
+        "pictures; by default the tool stops there (review) so the user can read the plan, because "
+        "the clips hold the GPU for several minutes each (the status says how long). "
+        "Then long_take_step makes the pictures and the clips. Pass review=false only when the "
+        "user said to just make it: the pictures and the clips then follow on their own. ends_on "
         "and opens_on take a picture from the user's library; a push-in is built backward from the "
         "picture it ends on. Returns the take id at once; follow it with long_take_step(action="
         "\"status\"). For a clip of a few seconds use generate_video; for a film from a script use "
@@ -139,7 +192,7 @@ class LongTakeTool(BaseTool):
         ),
         "seconds": ToolParameter(
             name="seconds", type="int", required=False, default=30,
-            description="Length in seconds, 5 to 60 in steps of 5 (default 30, the length that has been rendered).",
+            description="Length in seconds, 5 to 60 in steps of 5 (default 30): one picture and one clip for every 5.",
         ),
         "look": ToolParameter(
             name="look", type="string", required=False,
@@ -244,6 +297,22 @@ class LongTakeTool(BaseTool):
         except (long_shot.LongShotError, ValueError) as e:
             return ToolResult(success=False, error=str(e))
         pid, layout = p["id"], p["layout"]
+        if long_shot.is_clips(p):
+            one = long_shot.render_estimate(p["settings"], int(layout["frames_per_segment"]))
+            each = f"About {_span(one['seconds'])} for each clip on a {one['card_vram_gb']} GB card." if one else ""
+            after = (f"When the plan is written, read it with long_take_step(take_id=\"{pid}\", action=\"status\") "
+                     "and show it to the user; action=\"render\" then draws the pictures and makes the clips."
+                     if review else
+                     f"The pictures and the clips follow on their own. Follow it with long_take_step(take_id=\"{pid}\", "
+                     "action=\"status\"); action=\"stop\" stops it.")
+            return ToolResult(
+                success=True,
+                output="\n".join(x for x in [
+                    f"Long take {pid} is being planned ({float(p['duration_s']):g} s, {layout['keyframes']} pictures, "
+                    "one clip for each).",
+                    after, each, f"Open it: {_link(self, f'/long-take?take={pid}')}"] if x),
+                metadata={"take_id": pid, "status_tool": "long_take_step", "studio_url": f"/long-take?take={pid}",
+                          "review": review})
         estimate = long_shot.render_estimate(p["settings"], layout["total_frames"])
         after = (f"When the plan is written, read it with long_take_step(take_id=\"{p['id']}\", action=\"status\") "
                  "and show it to the user; action=\"keyframes\" then makes the pictures and action=\"render\" "
@@ -274,8 +343,8 @@ class LongTakeStepTool(BaseTool):
         "Read a long take or move it on. action=\"status\" (default) returns where the take stands, its "
         "plan (camera move, motion, each keyframe) and the link to its video once rendered. "
         "action=\"keyframes\" makes the keyframe pictures still needed (GPU, about half a minute each). "
-        "action=\"render\" renders the take (GPU; the status says how long it is expected to take), only "
-        "after the user has agreed to the plan. action=\"replan\" writes a new plan from the brief. "
+        "action=\"render\" makes the clips that are not ready and keeps the rest (GPU; the status says how "
+        "long each is expected to take), only after the user has agreed to the plan. action=\"replan\" writes a new plan from the brief. "
         "action=\"stop\" stops the stage that is running. The take id comes from generate_long_take."
     )
     chat_summary = "Read a long take's plan and status, make its keyframes, render it, plan it again or stop it."
@@ -309,7 +378,10 @@ class LongTakeStepTool(BaseTool):
                     "render": ("segments", "long_shot.segments", (take_id, None, True)),
                     "replan": ("plan", "long_shot.plan", (take_id,)),
                 }[action]
-                if action == "render":
+                if action == "render" and long_shot.is_clips(long_shot.current(take_id)):
+                    # Made clip by clip: pictures still to be drawn are drawn first, then each clip not ready.
+                    task, args = "long_shot.clips", (take_id, None, None)
+                elif action == "render":
                     plan = long_shot.current(take_id).get("plan") or {}
                     waiting = [k for k in plan.get("keyframes") or [] if k.get("status") != "done" or not k.get("path")]
                     if waiting:

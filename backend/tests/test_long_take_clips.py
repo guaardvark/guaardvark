@@ -1,0 +1,1108 @@
+"""Long takes made clip by clip: one stored clip per picture, each landing on
+the next picture and the last running free. Local takes with real picture
+files; nothing renders (the video call is replaced where a test needs one)."""
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from backend.services import long_shot
+
+
+@pytest.fixture()
+def takes(tmp_path, monkeypatch):
+    root = tmp_path / "takes"
+    root.mkdir()
+    monkeypatch.setattr(long_shot, "root_dir", lambda: root)
+    return root
+
+
+def png(folder, name, color=(40, 90, 160)):
+    path = Path(folder) / f"{name}.png"
+    Image.new("RGB", (64, 64), color).save(path)
+    return str(path)
+
+
+def pictures_take(folder, count, title="Hill"):
+    return long_shot.create(title=title, pictures=[png(folder, f"p{i}", (20 * i % 255, 90, 160)) for i in range(count)])
+
+
+def test_clip_layout_has_no_upper_limit():
+    lay = long_shot.clip_layout(240)
+    assert (lay["segments"], lay["keyframes"], lay["segment_s"]) == (240, 240, 5.0)
+    assert lay["total_frames"] == 240 * 80 + 1
+
+
+def test_new_takes_are_clip_by_clip():
+    assert long_shot.default_settings()["engine"] == "clips"
+
+
+def test_take_from_pictures_alone(takes, tmp_path):
+    p = long_shot.create(title="Hill", pictures=[png(tmp_path, "a"), png(tmp_path, "b"), png(tmp_path, "c")])
+    plan = p["plan"]
+    assert p["status"] == "keyframes_ready" and p["duration_s"] == 15.0
+    assert [k["source"] for k in plan["keyframes"]] == ["file"] * 3
+    assert len(plan["segments"]) == 3 and all(s["status"] == "pending" for s in plan["segments"])
+    assert len({r["id"] for r in plan["keyframes"] + plan["segments"]}) == 6
+    assert all(str(takes) in k["path"] for k in plan["keyframes"])  # copied into the take
+    assert long_shot.load(p["id"])["title"] == "Hill"
+
+
+def test_one_picture_is_a_take(takes, tmp_path):
+    p = long_shot.create(title="One", pictures=[png(tmp_path, "a")])
+    assert p["duration_s"] == 5.0 and len(p["plan"]["segments"]) == 1
+
+
+def test_needs_a_brief_or_a_picture(takes):
+    with pytest.raises(long_shot.LongShotError, match="a brief or a picture"):
+        long_shot.create(title="Empty")
+
+
+def test_brief_take_counts_pictures_from_seconds(takes):
+    p = long_shot.create("a walk", 25)
+    assert p["layout"]["keyframes"] == 5 and p["layout"]["segments"] == 5
+
+
+def test_brief_take_keeps_the_planner_limit(takes):
+    with pytest.raises(long_shot.LongShotError, match="60"):
+        long_shot.create("a walk", 65)
+
+
+def test_prompt_leaves_out_an_empty_camera():
+    assert "Camera:" not in long_shot._prompt({"camera": "", "look": "clay"}, "she waves")
+
+
+def test_explicit_single_pass_is_unchanged(takes):
+    p = long_shot.create("a walk", 20, settings={"engine": "single_pass"})
+    assert p["layout"]["keyframes"] == 5 and p["layout"]["segments"] == 4
+
+
+def _planner(monkeypatch):
+    def choreograph(brief, layout, **kwargs):
+        n = layout["keyframes"]
+        assert layout["segments"] == n - 1
+        return {"chat_model": "m", "continuity_reviewed": False, "title": "t", "move": "other", "camera": "c",
+                "look": "l",
+                "keyframes": [dict(index=i, t=i * 5.0, frame=f"planned k{i}", source="render", path=None,
+                                   status="pending", error=None) for i in range(n)],
+                "segments": [dict(index=i, motion=f"planned m{i}", path=None, status="pending", error=None,
+                                  seed=None, render_s=None, by_hand=False) for i in range(n - 1)]}
+    monkeypatch.setattr(long_shot, "choreograph", choreograph)
+    monkeypatch.setattr(long_shot, "_caption", lambda path: "a caption")
+
+
+def test_planned_take_has_a_clip_for_every_picture(takes, monkeypatch):
+    _planner(monkeypatch)
+    p = long_shot.run_plan(long_shot.create("a walk", 15)["id"])
+    assert p["status"] == "planned", p.get("error")
+    plan = p["plan"]
+    assert len(plan["keyframes"]) == 3 and len(plan["segments"]) == 3
+    assert [s["motion"] for s in plan["segments"]] == ["planned m0", "planned m1", ""]
+    assert all(r.get("id") for r in plan["keyframes"] + plan["segments"])
+
+
+def test_planned_five_seconds_is_one_picture(takes, monkeypatch):
+    _planner(monkeypatch)
+    p = long_shot.run_plan(long_shot.create("a walk", 5)["id"])
+    assert p["status"] == "planned", p.get("error")
+    assert len(p["plan"]["keyframes"]) == 1
+    assert [s["motion"] for s in p["plan"]["segments"]] == ["planned m0"]
+
+
+# ── what a clip was made from decides its state ──────────────────────────
+
+@pytest.fixture()
+def take3(takes, tmp_path):
+    return pictures_take(tmp_path, 3)
+
+
+def made(take, i):
+    """Store a clip for row ``i`` as a render would: a file, and what it was made from."""
+    p = long_shot.load(take["id"])
+    path = long_shot.project_dir(p["id"]) / "segments" / f"seg{i}_{len(list((long_shot.project_dir(p['id']) / 'segments').iterdir()))}.mp4"
+    path.write_bytes(b"clip")
+    p["plan"]["segments"][i].update(path=str(path), made_from=long_shot.clip_inputs(p, i), status="done")
+    return long_shot.save(p)
+
+
+def states(p):
+    return [long_shot.clip_state(p, i) for i in range(len(p["plan"]["segments"]))]
+
+
+def test_a_clip_not_rendered_is_not_made(take3):
+    assert states(long_shot.load(take3["id"])) == ["not_made"] * 3
+
+
+def test_last_clip_has_no_end_picture(take3):
+    p = long_shot.load(take3["id"])
+    assert long_shot.clip_inputs(p, 1)["end"] == p["plan"]["keyframes"][2]["path"]
+    assert long_shot.clip_inputs(p, 2)["end"] is None
+
+
+def test_untouched_clip_is_ready(take3):
+    made(take3, 0)
+    assert long_shot.clip_state(long_shot.load(take3["id"]), 0) == "ready"
+
+
+def test_changed_note_only_touches_its_clip(take3):
+    for i in range(3):
+        made(take3, i)
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "motion": "she turns"}]})
+    assert states(p) == ["ready", "out_of_date", "ready"]
+    assert [s["status"] for s in p["plan"]["segments"]] == ["done", "stale", "done"]
+    assert Path(p["plan"]["segments"][1]["path"]).is_file()
+
+
+def test_note_typed_back_is_ready_again(take3):
+    for i in range(3):
+        made(take3, i)
+    long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "motion": "she turns"}]})
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "motion": ""}]})
+    assert long_shot.clip_state(p, 1) == "ready" and p["plan"]["segments"][1]["status"] == "done"
+
+
+def test_replaced_picture_touches_the_clips_on_both_sides(take3, tmp_path):
+    for i in range(3):
+        made(take3, i)
+    p = long_shot.update_plan(take3["id"], {"keyframes": [{"index": 1, "path": png(tmp_path, "new")}]})
+    assert states(p) == ["out_of_date", "out_of_date", "ready"]
+
+
+def test_missing_file_reads_as_not_made(take3):
+    made(take3, 0)
+    Path(long_shot.load(take3["id"])["plan"]["segments"][0]["path"]).unlink()
+    assert long_shot.clip_state(long_shot.load(take3["id"]), 0) == "not_made"
+
+
+def test_look_change_touches_every_clip(take3):
+    for i in range(3):
+        made(take3, i)
+    p = long_shot.update_plan(take3["id"], {"look": "watercolor"})
+    assert states(p) == ["out_of_date"] * 3
+
+
+def test_size_change_touches_every_clip(take3):
+    for i in range(3):
+        made(take3, i)
+    p = long_shot.update_plan(take3["id"], {"settings": {"size": "draft"}})
+    assert states(p) == ["out_of_date"] * 3
+
+
+def test_undo_brings_a_clip_back_without_a_render(take3):
+    from backend.services import long_take_history
+    for i in range(3):
+        made(take3, i)
+    long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "motion": "she turns"}]})
+    p = long_take_history.change(take3["id"], "undo")
+    assert states(p) == ["ready"] * 3 and p["plan"]["segments"][1]["status"] == "done"
+    assert p["status"] == "keyframes_ready"  # its pictures are there: clips can be made
+
+
+def test_whole_take_text_is_refused_on_a_clip_take(take3):
+    with pytest.raises(long_shot.LongShotError, match="clip by clip"):
+        long_shot.update_plan(take3["id"], {"motion": "one long move"})
+    with pytest.raises(long_shot.LongShotError, match="clip by clip"):
+        long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "frames": 44}]})
+
+
+# ── adding, moving and removing pictures ─────────────────────────────────
+
+def all_made(folder, count):
+    take = pictures_take(folder, count)
+    for i in range(count):
+        made(take, i)
+    return long_shot.load(take["id"])
+
+
+def test_append_only_touches_the_last_clip(takes, tmp_path):
+    take = all_made(tmp_path, 3)
+    p = long_shot.edit_keyframes(take["id"], insert={"at": 3, "path": png(tmp_path, "d")})
+    assert p["duration_s"] == 20.0 and len(p["plan"]["segments"]) == 4
+    assert p["layout"]["keyframes"] == 4 and p["layout"]["segments"] == 4
+    assert states(p) == ["ready", "ready", "out_of_date", "not_made"]
+
+
+def test_delete_middle_touches_only_the_clip_before(takes, tmp_path):
+    take = all_made(tmp_path, 3)
+    p = long_shot.edit_keyframes(take["id"], delete=1)
+    assert states(p) == ["out_of_date", "ready"] and p["duration_s"] == 10.0
+
+
+def test_reorder_keeps_clips_whose_pictures_stayed_neighbours(takes, tmp_path):
+    take = all_made(tmp_path, 4)
+    p = long_shot.edit_keyframes(take["id"], order=[0, 1, 3, 2])
+    assert states(p) == ["ready", "out_of_date", "out_of_date", "out_of_date"]
+
+
+def test_a_note_travels_with_its_opening_picture(takes, tmp_path):
+    take = pictures_take(tmp_path, 3)
+    long_shot.update_plan(take["id"], {"segments": [{"index": 2, "motion": "the last one"}]})
+    p = long_shot.edit_keyframes(take["id"], order=[2, 0, 1])
+    assert [s["motion"] for s in p["plan"]["segments"]] == ["the last one", "", ""]
+    assert [r["index"] for r in p["plan"]["segments"]] == [0, 1, 2]
+
+
+def test_a_described_picture_waits_to_be_drawn(takes, tmp_path):
+    take = all_made(tmp_path, 2)
+    p = long_shot.edit_keyframes(take["id"], insert={"at": 2, "frame": "a red barn at dusk"})
+    k = p["plan"]["keyframes"][2]
+    assert (k["source"], k["status"], k["frame"]) == ("render", "pending", "a red barn at dusk") and k["id"]
+    assert states(p) == ["ready", "waiting_picture", "waiting_picture"]
+    assert Path(p["plan"]["segments"][1]["path"]).is_file()  # the free clip made before is kept
+
+
+def test_last_picture_cannot_be_deleted(takes, tmp_path):
+    take = pictures_take(tmp_path, 1)
+    with pytest.raises(long_shot.LongShotError, match="at least one picture"):
+        long_shot.edit_keyframes(take["id"], delete=0)
+
+
+def test_append_is_allowed_while_clips_render(take3, tmp_path):
+    long_shot.mark_running(take3["id"], "segments")
+    p = long_shot.edit_keyframes(take3["id"], insert={"at": 3, "path": png(tmp_path, "d")})
+    assert len(p["plan"]["keyframes"]) == 4 and p["status"] == "running"
+    assert long_shot.load(take3["id"])["stage_started_at"] is not None  # the run keeps its claim
+
+
+def test_other_edits_are_refused_while_clips_render(take3, tmp_path):
+    long_shot.mark_running(take3["id"], "segments")
+    with pytest.raises(long_shot.LongShotError, match="running"):
+        long_shot.edit_keyframes(take3["id"], delete=0)
+    with pytest.raises(long_shot.LongShotError, match="running"):
+        long_shot.edit_keyframes(take3["id"], insert={"at": 1, "path": png(tmp_path, "mid")})
+
+
+def test_dry_run_counts_and_saves_nothing(takes, tmp_path):
+    take = all_made(tmp_path, 40)
+    before = long_shot.load(take["id"])
+    out = long_shot.update_plan(take["id"], {"settings": {"size": "draft"}}, dry_run=True)
+    assert out == {"clips_to_remake": list(range(40)), "pictures_to_remake": []}
+    assert long_shot.load(take["id"]) == before
+
+
+def test_dry_run_of_a_note_names_one_clip(takes, tmp_path):
+    take = all_made(tmp_path, 3)
+    out = long_shot.update_plan(take["id"], {"segments": [{"index": 1, "motion": "she turns"}]}, dry_run=True)
+    assert out["clips_to_remake"] == [1]
+
+
+def test_plan_again_keeps_pictures_and_written_notes(takes, tmp_path, monkeypatch):
+    take = all_made(tmp_path, 3)
+    long_shot.update_plan(take["id"], {"brief": "a walk", "segments": [{"index": 0, "motion": "she waves"}]})
+    made(take, 0)
+    _planner(monkeypatch)
+    before = long_shot.load(take["id"])["plan"]
+    p = long_shot.run_plan(take["id"])
+    assert p["status"] in ("planned", "keyframes_ready"), p.get("error")
+    plan = p["plan"]
+    assert [k["path"] for k in plan["keyframes"]] == [k["path"] for k in before["keyframes"]]
+    assert [k["source"] for k in plan["keyframes"]] == ["file"] * 3
+    assert [s["motion"] for s in plan["segments"]] == ["she waves", "planned m1", ""]
+    assert [s["id"] for s in plan["segments"]] == [s["id"] for s in before["segments"]]
+    # A clip whose note was not rewritten is still the clip it was.
+    assert states(p) == ["ready", "out_of_date", "ready"]
+
+
+@pytest.fixture()
+def client(takes):
+    from flask import Flask
+    from backend.api import long_shot_api
+    app = Flask(__name__)
+    app.register_blueprint(long_shot_api.bp)
+    return app.test_client()
+
+
+def test_the_api_answers_a_dry_run_without_saving(client, tmp_path):
+    take = all_made(tmp_path, 3)
+    before = long_shot.load(take["id"])
+    resp = client.patch(f"/api/long-shot/{take['id']}/plan", json={"look": "watercolor", "dry_run": True})
+    assert resp.status_code == 200 and resp.get_json() == {"clips_to_remake": [0, 1, 2], "pictures_to_remake": []}
+    assert long_shot.load(take["id"]) == before
+
+
+# ── making the clips ─────────────────────────────────────────────────────
+
+class Renders(list):
+    """Stands in for the video call: records what each clip was asked for and
+    writes a file. ``on_call(n, fn)`` runs ``fn`` while the nth clip renders;
+    ``fail_on(n)`` makes the nth call raise."""
+    def __init__(self):
+        super().__init__()
+        self.hooks, self.failing = {}, set()
+
+    def on_call(self, n, fn):
+        self.hooks[n] = fn
+
+    def fail_on(self, n):
+        self.failing.add(n)
+
+    def __call__(self, **kw):
+        self.append(kw)
+        n = len(self)
+        if n in self.hooks:
+            self.hooks[n]()
+        if n in self.failing:
+            raise long_shot.LongShotError("the card ran out of memory")
+        kw["out_dir"].mkdir(parents=True, exist_ok=True)
+        path = kw["out_dir"] / f"{kw['label']}_{n}.mp4"
+        path.write_bytes(b"clip %d" % n)
+        return str(path)
+
+
+@pytest.fixture()
+def renders(monkeypatch):
+    r = Renders()
+    monkeypatch.setattr(long_shot, "_render_clip", r)
+    # These clips are not real video; the stitch has its own tests below.
+    r.finished = []
+    monkeypatch.setattr(long_shot, "finish_clips", lambda pid: r.finished.append(pid))
+    return r
+
+
+def test_make_clips_renders_each_once_last_one_free(take3, renders):
+    p = long_shot.run_clips(take3["id"])
+    assert [len(r["pinned"]) for r in renders] == [2, 2, 1]
+    assert [r["pinned"][-1]["frame"] for r in renders[:2]] == [80, 80]
+    assert [r["frames"] for r in renders] == [81, 81, 81]
+    assert states(p) == ["ready"] * 3 and p["status"] != "running" and not p.get("error")
+    assert renders.finished == [take3["id"]]  # with every clip ready the take is stitched
+
+
+def test_a_second_press_renders_nothing(take3, renders):
+    long_shot.run_clips(take3["id"])
+    long_shot.run_clips(take3["id"])
+    assert len(renders) == 3
+
+
+def test_each_clip_is_told_its_own_note_and_the_look(take3, renders):
+    long_shot.update_plan(take3["id"], {"look": "clay", "segments": [{"index": 1, "motion": "she turns"}]})
+    long_shot.run_clips(take3["id"])
+    assert "she turns" in renders[1]["prompt"] and "she turns" not in renders[0]["prompt"]
+    assert all("clay" in r["prompt"] for r in renders)
+
+
+def test_only_the_changed_clip_is_made_again(take3, renders):
+    long_shot.run_clips(take3["id"])
+    long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "motion": "he waves"}]})
+    before = long_shot.load(take3["id"])["plan"]["segments"]
+    p = long_shot.run_clips(take3["id"])
+    after = p["plan"]["segments"]
+    assert len(renders) == 4 and "he waves" in renders[3]["prompt"]
+    assert [a["path"] for a in after[1:]] == [b["path"] for b in before[1:]]
+    assert after[0]["versions"][0]["path"] == before[0]["path"] and Path(before[0]["path"]).is_file()
+
+
+def test_redo_remakes_one_clip_and_keeps_the_earlier_one(take3, renders):
+    long_shot.run_clips(take3["id"])
+    first = long_shot.load(take3["id"])["plan"]["segments"][1]["path"]
+    p = long_shot.run_clips(take3["id"], redo=1)
+    seg = p["plan"]["segments"][1]
+    assert len(renders) == 4 and seg["path"] != first
+    assert seg["versions"][0]["path"] == first and Path(first).is_file()
+    assert renders[3]["seed"] != renders[1]["seed"]
+    assert states(p) == ["ready"] * 3
+
+
+def test_pick_brings_back_the_earlier_clip_without_a_render(take3, renders):
+    long_shot.run_clips(take3["id"])
+    long_shot.run_clips(take3["id"], redo=1)
+    seg = long_shot.load(take3["id"])["plan"]["segments"][1]
+    p = long_shot.pick_clip(take3["id"], 1, seg["versions"][0]["id"])
+    now = p["plan"]["segments"][1]
+    assert now["path"] == seg["versions"][0]["path"] and len(renders) == 4
+    assert now["versions"][0]["path"] == seg["path"]  # the newer one is kept in its place
+    assert long_shot.clip_state(p, 1) == "ready"
+
+
+def test_a_deleted_version_takes_its_file_with_it(take3, renders):
+    long_shot.run_clips(take3["id"])
+    long_shot.run_clips(take3["id"], redo=1)
+    seg = long_shot.load(take3["id"])["plan"]["segments"][1]
+    old = seg["versions"][0]
+    p = long_shot.delete_clip_version(take3["id"], 1, old["id"])
+    assert p["plan"]["segments"][1]["versions"] == [] and not Path(old["path"]).exists()
+    assert Path(p["plan"]["segments"][1]["path"]).is_file()
+
+
+def test_picture_appended_during_the_free_clip_gets_it_remade(take3, renders, tmp_path):
+    renders.on_call(3, lambda: long_shot.edit_keyframes(take3["id"], insert={"at": 3, "path": png(tmp_path, "d")}))
+    p = long_shot.run_clips(take3["id"])
+    assert len(p["plan"]["segments"]) == 4 and states(p) == ["ready"] * 4
+    assert [len(r["pinned"]) for r in renders] == [2, 2, 1, 2, 1]
+    assert len(p["plan"]["segments"][2]["versions"]) == 1  # the free version is kept
+
+
+def test_one_failed_clip_does_not_stop_the_rest(take3, renders):
+    renders.fail_on(2)
+    p = long_shot.run_clips(take3["id"])
+    assert states(p) == ["ready", "failed", "ready"] and p["status"] == "failed"
+    assert "Clip 2" in p["error"] and "out of memory" in p["error"]
+    assert renders.finished == []  # not stitched past a clip that is missing
+    assert len(renders) == 3  # it is not tried again in the same run
+
+
+def test_a_failed_clip_is_tried_on_the_next_press(take3, renders):
+    renders.fail_on(2)
+    long_shot.run_clips(take3["id"])
+    p = long_shot.run_clips(take3["id"])
+    assert states(p) == ["ready"] * 3 and len(renders) == 4
+
+
+def test_stop_during_a_clip_keeps_the_clips_made_before(take3, renders):
+    renders.on_call(2, lambda: long_shot.stop(take3["id"]))
+    p = long_shot.run_clips(take3["id"])
+    p = long_shot.load(take3["id"])
+    assert p["status"] == "stopped" and states(p) == ["ready", "not_made", "not_made"]
+
+
+def test_a_described_picture_is_drawn_before_its_clips(takes, tmp_path, renders, monkeypatch):
+    take = pictures_take(tmp_path, 1)
+    long_shot.edit_keyframes(take["id"], insert={"at": 1, "frame": "a red barn at dusk"})
+    drawn = []
+
+    def still(p, prompt, out, seed):
+        drawn.append(prompt)
+        Image.new("RGB", (64, 64), (200, 30, 30)).save(out)
+        return out
+    monkeypatch.setattr(long_shot, "_render_still", still)
+    p = long_shot.run_clips(take["id"])
+    assert len(drawn) == 1 and "a red barn at dusk" in drawn[0]
+    assert states(p) == ["ready", "ready"] and renders[0]["pinned"][-1]["path"] == p["plan"]["keyframes"][1]["path"]
+
+
+def test_clips_route_starts_the_clips_task(client, take3, monkeypatch):
+    started = []
+    monkeypatch.setattr(long_shot, "start_stage", lambda *a: started.append(a) or "task-1")
+    resp = client.post(f"/api/long-shot/{take3['id']}/clips", json={"redo": 1})
+    assert resp.status_code == 202
+    assert started == [(take3["id"], "segments", "long_shot.clips", take3["id"], None, 1)]
+    client.post(f"/api/long-shot/{take3['id']}/segments", json={"only": [0]})
+    assert started[1] == (take3["id"], "segments", "long_shot.clips", take3["id"], [0], None)
+
+
+# ── Finish: stitch what is stored ────────────────────────────────────────
+
+import shutil
+import subprocess
+
+needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is needed to write the clips")
+
+
+def clip(folder, name, frames=9):
+    """A real 64x64 clip at 16 fps."""
+    path = Path(folder) / f"{name}.mp4"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=64x64:rate=16",
+                    "-frames:v", str(frames), "-pix_fmt", "yuv420p", str(path)], check=True)
+    return str(path)
+
+
+def real_take(folder, count, made_rows):
+    take = pictures_take(folder, count)
+    p = long_shot.load(take["id"])
+    for i in made_rows:
+        path = clip(long_shot.project_dir(p["id"]) / "segments", f"real{i}")
+        p["plan"]["segments"][i].update(path=path, made_from=long_shot.clip_inputs(p, i), status="done")
+    return long_shot.save(p)
+
+
+@needs_ffmpeg
+def test_join_many_clips_in_groups(tmp_path, monkeypatch):
+    clips = [clip(tmp_path, f"c{i}") for i in range(40)]
+    opened = []
+    run = subprocess.run
+
+    def counting(cmd, *a, **kw):
+        if cmd[0] == "ffmpeg":
+            opened.append(cmd.count("-i"))
+        return run(cmd, *a, **kw)
+    monkeypatch.setattr(long_shot.subprocess, "run", counting)
+    out = long_shot.join_clips(clips, str(tmp_path / "out.mp4"))
+    # No one encode holds more clips open than a group: a 20-minute take is 240 clips.
+    assert max(opened) <= long_shot.JOIN_CHUNK
+    assert out["frames"] == 40 * 9 - 39 == long_shot._probe(str(tmp_path / "out.mp4"))["frames"]
+    assert out["seams"][:2] == [9, 17] and len(out["seams"]) == 39
+    assert out["seams"][15] == 16 * 8 + 1  # the join between the first group and the second
+    assert sorted(x.name for x in tmp_path.iterdir() if "out" in x.name) == ["out.mp4"]  # no parts left behind
+
+
+@needs_ffmpeg
+def test_many_clips_are_not_blended(tmp_path):
+    clips = [clip(tmp_path, f"c{i}") for i in range(long_shot.JOIN_CHUNK + 1)]
+    with pytest.raises(long_shot.LongShotError, match="blend"):
+        long_shot.join_clips(clips, str(tmp_path / "out.mp4"), blend_frames=4)
+
+
+@needs_ffmpeg
+def test_finish_stops_at_the_first_gap(takes, tmp_path):
+    take = real_take(tmp_path, 4, [0, 1, 3])
+    p = long_shot.finish_clips(take["id"])
+    assert (p["finish"]["status"], p["finish"]["clips"], p["finish"]["of"]) == ("done", 2, 4)
+    assert long_shot._probe(p["final_path"])["frames"] == 17 and p["final_stale"] is False
+    assert p["seams"]["rows"][0]["frame"] == 9
+
+
+@needs_ffmpeg
+def test_finish_twice_makes_one_video(takes, tmp_path):
+    take = real_take(tmp_path, 3, [0, 1, 2])
+    first = long_shot.finish_clips(take["id"])
+    again = long_shot.finish_clips(take["id"])
+    assert again["final_path"] == first["final_path"] and again["status"] == "done"
+    assert len(list(long_shot.project_dir(take["id"]).glob("long_take_*.mp4"))) == 1
+
+
+@needs_ffmpeg
+def test_finish_a_single_clip(takes, tmp_path):
+    take = real_take(tmp_path, 1, [0])
+    assert long_shot._probe(long_shot.finish_clips(take["id"])["final_path"])["frames"] == 9
+
+
+def test_finish_with_nothing_made_says_so(take3):
+    with pytest.raises(long_shot.LongShotError, match="first clip"):
+        long_shot.finish_clips(take3["id"])
+
+
+@needs_ffmpeg
+def test_a_changed_clip_makes_the_stitched_video_out_of_date(takes, tmp_path):
+    take = real_take(tmp_path, 2, [0, 1])
+    long_shot.finish_clips(take["id"])
+    p = long_shot.update_plan(take["id"], {"segments": [{"index": 0, "motion": "he waves"}]})
+    assert p["final_stale"] is True and Path(p["final_path"]).is_file()
+    p = long_shot.update_plan(take["id"], {"segments": [{"index": 0, "motion": ""}]})
+    assert p["final_stale"] is False
+
+
+@needs_ffmpeg
+def test_making_the_last_clip_finishes_the_take(takes, tmp_path, monkeypatch):
+    take = real_take(tmp_path, 2, [0])
+    monkeypatch.setattr(long_shot, "_render_clip",
+                        lambda **kw: clip(kw["out_dir"], kw["label"]))
+    p = long_shot.run_clips(take["id"])
+    assert p["status"] == "done" and p["finish"]["clips"] == 2 and Path(p["final_path"]).is_file()
+
+
+def test_finish_route_starts_the_stitch(client, take3, monkeypatch):
+    started = []
+    monkeypatch.setattr(long_shot, "start_finish", lambda pid: started.append(pid) or long_shot.load(pid))
+    resp = client.post(f"/api/long-shot/{take3['id']}/finish")
+    assert resp.status_code == 202 and started == [take3["id"]]
+
+
+def test_the_shared_take_renderer_refuses_a_clip_by_clip_take(tmp_path):
+    with pytest.raises(long_shot.LongShotError, match="clip by clip"):
+        long_shot.render_take(keyframes=["a.png", "b.png"], prompts=["pan"], settings={"engine": "clips"},
+                              out_dir=tmp_path, owner="ls_test", frames_per_segment=81)
+
+
+# ── what the API tells a client ──────────────────────────────────────────
+
+def test_create_from_pictures_over_the_api(client, tmp_path, monkeypatch):
+    from backend.api import long_shot_api
+    monkeypatch.setattr(long_shot_api, "_resolve_image", lambda ref, mcp=False: (str(ref) if ref else None, None))
+    started = []
+    monkeypatch.setattr(long_shot, "start_stage", lambda *a: started.append(a) or "task-1")
+    resp = client.post("/api/long-shot", json={"title": "Hill", "pictures": [png(tmp_path, "a"), png(tmp_path, "b")]})
+    body = resp.get_json()
+    assert resp.status_code == 201, body
+    assert started == []  # nothing to plan
+    assert body["method"] == "clips" and body["title"] == "Hill"
+    assert body["clips"] == {"total": 2, "ready": 0, "to_make": 2, "out_of_date": 0, "failed": 0}
+    assert [s["state"] for s in body["plan"]["segments"]] == ["not_made", "not_made"]
+    assert "take_prompt" not in body["plan"] and "motion_whole" not in body["plan"]
+    assert body["disk_bytes"] > 0
+
+
+def test_view_counts_clips_and_serves_versions(client, takes, tmp_path, renders):
+    take = pictures_take(tmp_path, 3)
+    long_shot.run_clips(take["id"])
+    long_shot.run_clips(take["id"], redo=1)
+    long_shot.update_plan(take["id"], {"segments": [{"index": 0, "motion": "he waves"}]})
+    body = client.get(f"/api/long-shot/{take['id']}").get_json()
+    assert body["clips"] == {"total": 3, "ready": 2, "to_make": 0, "out_of_date": 1, "failed": 0}
+    seg = body["plan"]["segments"][1]
+    assert seg["url"].startswith(f"/api/long-shot/{take['id']}/file/segments/")
+    assert seg["versions"][0]["url"].startswith(f"/api/long-shot/{take['id']}/file/segments/")
+    assert "made_from" not in seg and "made_from" not in seg["versions"][0]  # machine paths stay here
+    assert "clip_estimate" in body and "to_make_estimate_s" in body
+
+
+def test_an_older_take_is_called_smooth(client, takes):
+    p = long_shot.create("a walk", 20, settings={"engine": "single_pass"})
+    body = client.get(f"/api/long-shot/{p['id']}").get_json()
+    assert body["method"] == "smooth" and "clips" not in body
+
+
+def test_limits_say_a_take_has_no_upper_length(client, takes, monkeypatch):
+    monkeypatch.setattr(long_shot, "keyframe_choices", lambda: {"models": [], "cast": []})
+    limits = client.get("/api/long-shot").get_json()["limits"]
+    assert limits["take_max_s"] is None and limits["planner_max_s"] == limits["max_s"] == 60.0
+
+
+def test_copy_as_smooth_leaves_the_clip_take_alone(takes, tmp_path):
+    from backend.services import long_take_timeline
+    take = all_made(tmp_path, 3)
+    long_shot.update_plan(take["id"], {"segments": [{"index": 0, "motion": "he waves"}, {"index": 2, "motion": "it ends"}]})
+    before = long_shot.load(take["id"])
+    copy = long_take_timeline.fork(take["id"], {"mode": "smooth"})
+    assert copy["id"] != take["id"] and copy["settings"]["engine"] == "single_pass"
+    assert len(copy["plan"]["keyframes"]) == 3 and len(copy["plan"]["segments"]) == 2
+    assert [s["motion"] for s in copy["plan"]["segments"]] == ["he waves", ""]
+    assert all(s["status"] == "pending" and not s.get("path") for s in copy["plan"]["segments"])
+    assert all(copy["id"] in k["path"] and Path(k["path"]).is_file() for k in copy["plan"]["keyframes"])
+    assert copy["duration_s"] == 10.0 and copy["status"] == "keyframes_ready"
+    assert long_shot.load(take["id"]) == before
+
+
+def test_copy_as_smooth_says_when_the_take_is_too_long(takes, tmp_path):
+    from backend.services import long_take_timeline
+    take = pictures_take(tmp_path, 14)
+    with pytest.raises(long_shot.LongShotError, match="60"):
+        long_take_timeline.fork(take["id"], {"mode": "smooth"})
+
+
+def test_copy_as_clip_by_clip_from_an_older_take(takes, tmp_path):
+    from backend.services import long_take_timeline
+    old = long_shot.create("a walk", 20, settings={"engine": "single_pass"})
+    keys = [dict(index=i, t=i * 5.0, frame=f"k{i}", source="render", status="done", error=None,
+                 path=png(long_shot.project_dir(old["id"]) / "keyframes", f"k{i}")) for i in range(5)]
+    old.update(status="done", plan=dict(move="other", look="clay", camera="a track", keyframes=keys, segments=[
+        dict(index=i, motion=f"note {i}", status="done", path=None, frames=44) for i in range(4)]))
+    long_shot.save(old)
+    copy = long_take_timeline.fork(old["id"], {"mode": "clips"})
+    assert copy["settings"]["engine"] == "clips" and copy["duration_s"] == 25.0
+    assert [s["motion"] for s in copy["plan"]["segments"]] == ["note 0", "note 1", "note 2", "note 3", ""]
+    assert all("frames" not in s for s in copy["plan"]["segments"])
+    assert [long_shot.clip_state(copy, i) for i in range(5)] == ["not_made"] * 5
+    assert copy["plan"]["look"] == "clay" and long_shot.load(old["id"])["plan"]["segments"][0]["frames"] == 44
+
+
+def test_back_to_five_seconds_each(takes, tmp_path):
+    old = long_shot.create("a walk", 20, settings={"engine": "single_pass"})
+    keys = [dict(index=i, t=i * 2.75, frame=f"k{i}", source="file", status="done", error=None,
+                 path=png(long_shot.project_dir(old["id"]) / "keyframes", f"k{i}")) for i in range(5)]
+    old.update(status="keyframes_ready", plan=dict(move="other", look="", camera="c", keyframes=keys, segments=[
+        dict(index=i, motion="", status="pending", path=None, frames=44) for i in range(4)]))
+    long_shot.save(old)
+    from backend.services import long_take_timeline
+    long_take_timeline.apply_time(old)
+    long_shot.save(old)
+    assert long_shot.load(old["id"])["duration_s"] < 20
+    p = long_shot.update_plan(old["id"], {"reset_lengths": True})
+    assert p["duration_s"] == 20.0 and all("frames" not in s for s in p["plan"]["segments"])
+    assert [k["t"] for k in p["plan"]["keyframes"]] == [0.0, 5.0, 10.0, 15.0, 20.0]
+
+
+# ── the chat tool ────────────────────────────────────────────────────────
+
+def test_the_chat_tool_describes_pictures_and_clips(takes, tmp_path):
+    from backend.tools import long_take_tools
+    take = pictures_take(tmp_path, 5)
+    made(take, 0)
+    made(take, 1)
+    long_shot.update_plan(take["id"], {"segments": [{"index": 2, "motion": "she turns"}]})
+    text = long_take_tools.describe(long_take_tools.LongTakeStepTool(), long_shot.load(take["id"]))
+    assert "5 pictures" in text and "25 seconds" in text and "2 of 5 clips ready" in text
+    assert "3 [not made] she turns" in text
+    assert "single" not in text.lower() and "keyframe" not in text.lower()
+    assert 'action="render"' in text and "makes the 3 clips" in text
+
+
+def test_the_chat_tool_renders_a_clip_take_as_clips(takes, tmp_path, monkeypatch):
+    from backend.tools import long_take_tools
+    take = pictures_take(tmp_path, 2)
+    long_shot.edit_keyframes(take["id"], insert={"at": 2, "frame": "a red barn at dusk"})  # not drawn yet
+    started = []
+    monkeypatch.setattr(long_shot, "start_stage", lambda *a: started.append(a) or "task-1")
+    tool = long_take_tools.LongTakeStepTool()
+    monkeypatch.setattr(long_take_tools, "is_mcp_transport", lambda t: False)
+    result = tool.execute(take_id=take["id"], action="render")
+    assert result.success, result.error
+    assert started == [(take["id"], "segments", "long_shot.clips", take["id"], None, None)]
+
+
+def test_the_chat_tool_no_longer_promises_a_single_pass():
+    from backend.tools import long_take_tools
+    text = long_take_tools.LongTakeTool.description
+    assert "single pass" not in text and "adding pictures" in text
+
+
+# ── the notes wand on a clip-by-clip take ────────────────────────────────
+
+def test_the_wand_writes_the_notes_between_pictures_and_leaves_the_ending(take3, monkeypatch):
+    from backend.services import long_take_wand
+    seen = {}
+
+    def write_notes(plan, **kw):
+        seen["rows"] = (len(plan["keyframes"]), len(plan["segments"]))
+        return {"notes": ["one to two", "two to three"], "seen": {}, "pictures_read": 3, "status": "ok", "method": "m"}
+    monkeypatch.setattr(long_take_wand, "write_notes", write_notes)
+    long_shot.update_plan(take3["id"], {"segments": [{"index": 2, "motion": "it ends"}]})
+    p = long_shot.write_notes(take3["id"])
+    assert seen["rows"] == (3, 2)  # the wand is given the pairs of pictures
+    assert [s["motion"] for s in p["plan"]["segments"]] == ["one to two", "two to three", "it ends"]
+
+
+def test_the_wand_does_not_write_an_ending(take3):
+    with pytest.raises(long_shot.LongShotError, match="ending"):
+        long_shot.suggest_note(take3["id"], 2)
+
+
+# ── hand-over to the Video Editor ────────────────────────────────────────
+
+class FakeStore:
+    def __init__(self):
+        self.made = []
+
+    def create(self, name, editable=None):
+        self.made.append((name, editable))
+        return {"id": "proj1", "name": name}
+
+
+def fake_register(seen):
+    def register(path, name, folder):
+        seen.append((path, name, folder))
+        return {"id": 100 + len(seen), "filename": name}
+    return register
+
+
+def test_open_in_video_editor_puts_the_ready_clips_in_a_project(takes, tmp_path):
+    take = pictures_take(tmp_path, 3, title="Hill")
+    made(take, 0)
+    made(take, 1)
+    before = long_shot.load(take["id"])
+    store, seen = FakeStore(), []
+    out = long_shot.editor_project(take["id"], store=store, register=fake_register(seen))
+    assert out == {"project_id": "proj1", "name": "Hill", "clips": 2}
+    name, editable = store.made[0]
+    assert name == "Hill"
+    assert [(c["documentId"], c["clipId"], c["filename"], c["kind"]) for c in editable["timeline"]["bin"]] == [
+        (101, "doc101", "Hill clip 01.mp4", "video"), (102, "doc102", "Hill clip 02.mp4", "video")]
+    assert [s[0] for s in seen] == [seg["path"] for seg in before["plan"]["segments"][:2]]
+    assert long_shot.load(take["id"]) == before  # the take is not changed
+
+
+def test_open_in_video_editor_needs_a_clip(take3):
+    with pytest.raises(long_shot.LongShotError, match="first clip"):
+        long_shot.editor_project(take3["id"], store=FakeStore(), register=fake_register([]))
+
+
+def test_a_clip_the_library_refuses_is_reported(takes, tmp_path):
+    take = pictures_take(tmp_path, 1)
+    made(take, 0)
+    with pytest.raises(long_shot.LongShotError, match="library"):
+        long_shot.editor_project(take["id"], store=FakeStore(), register=lambda *a: None)
+
+
+# ── pictures that share little, and a picture painted between ────────────
+
+def textured(folder, name, seed, shift=0, size=(640, 368)):
+    """A picture with enough detail to match: random blocks, optionally slid left by ``shift`` pixels."""
+    import numpy as np
+    rng = np.random.default_rng(seed)
+    wide = rng.integers(0, 255, (size[1] // 8, (size[0] * 2) // 8, 3), dtype=np.uint8)
+    img = Image.fromarray(wide).resize((size[0] * 2, size[1]), Image.NEAREST).crop((shift, 0, shift + size[0], size[1]))
+    path = Path(folder) / f"{name}.png"
+    img.save(path)
+    return str(path)
+
+
+def test_pictures_that_overlap_share_and_unrelated_ones_do_not(tmp_path):
+    a = textured(tmp_path, "a", seed=1)
+    half_on = textured(tmp_path, "b", seed=1, shift=320)
+    other = textured(tmp_path, "c", seed=2)
+    assert long_shot.pair_shares(a, half_on) > long_shot.SHARE_MIN_INLIERS
+    assert long_shot.pair_shares(a, other) < long_shot.SHARE_MIN_INLIERS
+
+
+def test_a_picture_too_plain_to_match_is_not_judged(tmp_path):
+    assert long_shot.pair_shares(png(tmp_path, "flat1"), png(tmp_path, "flat2")) is None
+
+
+def test_the_view_marks_a_pair_that_shares_little(client, takes, tmp_path):
+    p = long_shot.create(title="Hill", pictures=[textured(tmp_path, "a", 1), textured(tmp_path, "b", 1, shift=320),
+                                                 textured(tmp_path, "c", 2)])
+    segs = client.get(f"/api/long-shot/{p['id']}").get_json()["plan"]["segments"]
+    assert [s["shares_little"] for s in segs] == [False, True, False]  # the last clip has no second picture
+
+
+def test_meet_canvas_puts_half_of_each_side_by_side(tmp_path):
+    import numpy as np
+    a, b = textured(tmp_path, "a", 1), textured(tmp_path, "b", 2)
+    canvas, mask = long_shot.meet_canvas(a, b, (640, 368), (1, 0))
+    assert canvas.size == (640, 368) and mask.size == (640, 368)
+    A, B, C, M = (np.asarray(x) for x in (Image.open(a).convert("RGB"), Image.open(b).convert("RGB"), canvas, mask))
+    # Travelling right: what was on A's right is now on the left, and B's left edge is on the right.
+    assert (C[:, :80] == A[:, 320:400]).all() and (C[:, 560:] == B[:, 240:320]).all()
+    assert M[:, :80].max() == 0 and M[:, 560:].max() == 0 and M[:, 320].min() == 255
+
+
+def test_meet_canvas_follows_the_camera_the_other_way(tmp_path):
+    import numpy as np
+    a, b = textured(tmp_path, "a", 1), textured(tmp_path, "b", 2)
+    canvas, _ = long_shot.meet_canvas(a, b, (640, 368), (-1, 0))
+    A, B, C = (np.asarray(x) for x in (Image.open(a).convert("RGB"), Image.open(b).convert("RGB"), canvas))
+    assert (C[:, 560:] == A[:, 240:320]).all() and (C[:, :80] == B[:, 320:400]).all()
+
+
+def painted(monkeypatch):
+    calls = []
+
+    def paint(canvas, mask, prompt, out, seed, size, work):
+        calls.append({"prompt": prompt, "size": size})
+        canvas.save(out)
+        return out
+    monkeypatch.setattr(long_shot, "_paint", paint)
+    return calls
+
+
+def test_a_picture_painted_between_waits_to_be_approved(takes, tmp_path, monkeypatch):
+    take = all_made(tmp_path, 3)
+    long_shot.update_plan(take["id"], {"look": "clay"})
+    calls = painted(monkeypatch)
+    p = long_shot.run_between(take["id"], 1, "right")
+    assert p["status"] != "running" and not p.get("error")
+    assert len(p["plan"]["keyframes"]) == 3  # nothing is added until the person says so
+    prop = p["plan"]["proposals"][0]
+    assert prop["after"] == p["plan"]["keyframes"][1]["id"] and Path(prop["path"]).is_file()
+    assert "clay" in calls[0]["prompt"]
+
+
+def test_using_the_painted_picture_adds_it_and_touches_one_clip(takes, tmp_path, monkeypatch):
+    take = all_made(tmp_path, 3)
+    painted(monkeypatch)
+    prop = long_shot.run_between(take["id"], 0, "right")["plan"]["proposals"][0]
+    p = long_shot.settle_between(take["id"], prop["id"], True)
+    assert len(p["plan"]["keyframes"]) == 4 and p["duration_s"] == 20.0 and p["plan"]["proposals"] == []
+    assert p["plan"]["keyframes"][1]["source"] == "file"
+    assert states(p) == ["out_of_date", "not_made", "ready", "ready"]
+
+
+def test_discarding_the_painted_picture_changes_nothing_else(takes, tmp_path, monkeypatch):
+    take = all_made(tmp_path, 3)
+    painted(monkeypatch)
+    before = long_shot.load(take["id"])["plan"]
+    prop = long_shot.run_between(take["id"], 0, "right")["plan"]["proposals"][0]
+    p = long_shot.settle_between(take["id"], prop["id"], False)
+    assert p["plan"]["proposals"] == [] and Path(prop["path"]).is_file()
+    assert {k: v for k, v in p["plan"].items() if k != "proposals"} == before
+
+
+def test_no_picture_is_painted_after_the_last_one(takes, tmp_path, monkeypatch):
+    take = all_made(tmp_path, 2)
+    painted(monkeypatch)
+    p = long_shot.run_between(take["id"], 1, "right")
+    assert p["status"] == "failed" and "two pictures" in p["error"]
+
+
+def test_between_routes(client, take3, monkeypatch):
+    started = []
+    monkeypatch.setattr(long_shot, "start_stage", lambda *a: started.append(a) or "task-1")
+    resp = client.post(f"/api/long-shot/{take3['id']}/between", json={"index": 0, "direction": "left"})
+    assert resp.status_code == 202
+    assert started == [(take3["id"], "keyframes", "long_shot.between", take3["id"], 0, "left")]
+    bad = client.post(f"/api/long-shot/{take3['id']}/between", json={"index": 0, "direction": "sideways"})
+    assert bad.status_code == 400
+
+
+# ── joins where the picture nearly stands still ──────────────────────────
+
+def _measured(join_change):
+    """A take that moves (change 8) and then nearly stands still (0.6), with a join in the still part."""
+    change = [8.0] * 40 + [0.6] * 10 + [join_change] + [0.6] * 10
+    return {"change": change, "flow": [(0.0, 0.0)] * len(change), "brightness": [50.0] * (len(change) + 1)}, 51
+
+
+def test_a_join_in_still_footage_is_not_flagged_for_ordinary_change():
+    t, seam = _measured(3.9)
+    plain = long_shot._seam_row(t, seam, long_shot.SEAM_WINDOW)
+    assert plain["ratio"] == 6.5 and plain["flagged"] is True  # against its still surroundings alone
+    row = long_shot._seam_row(t, seam, long_shot.SEAM_WINDOW, floor=long_shot._still_floor(t))
+    assert row["ratio"] == 6.5 and row["flagged"] is False  # no more change than the take's own motion
+
+
+def test_a_real_jump_in_still_footage_is_still_flagged():
+    t, seam = _measured(30.0)
+    assert long_shot._seam_row(t, seam, long_shot.SEAM_WINDOW, floor=long_shot._still_floor(t))["flagged"] is True
+
+
+@needs_ffmpeg
+def test_finish_measures_joins_with_the_still_floor(takes, tmp_path, monkeypatch):
+    take = real_take(tmp_path, 2, [0, 1])
+    asked = {}
+    real = long_shot.continuity_report
+
+    def report(video, seams, **kw):
+        asked.update(kw)
+        return real(video, seams, **kw)
+    monkeypatch.setattr(long_shot, "continuity_report", report)
+    long_shot.finish_clips(take["id"])
+    assert asked.get("still_floor") is True
+
+
+def test_one_clip_has_a_measured_estimate():
+    from backend.services.video_model_registry import model_capabilities
+    points = model_capabilities(long_shot.SEGMENT_MODEL)["long_take"]["measured_more"]
+    assert any(m["frames"] == 81 and (m["width"], m["height"]) == (832, 480) for m in points)
+
+
+# ── found by the whole-branch review ─────────────────────────────────────
+
+def test_a_take_made_straight_through_gets_its_clips(takes, renders, monkeypatch):
+    _planner(monkeypatch)
+
+    def still(p, prompt, out, seed):
+        Image.new("RGB", (64, 64), (200, 30, 30)).save(out)
+        return out
+    monkeypatch.setattr(long_shot, "_render_still", still)
+    p = long_shot.run_all(long_shot.create("a walk", 10)["id"])
+    assert p["status"] != "failed", p.get("error")
+    assert len(renders) == 2 and states(long_shot.load(p["id"])) == ["ready", "ready"]
+
+
+def test_undo_keeps_the_clips_made_since(take3, renders):
+    long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "motion": "he waves"}]})
+    made_paths = [s["path"] for s in long_shot.run_clips(take3["id"])["plan"]["segments"]]
+    from backend.services import long_take_history
+    p = long_take_history.change(take3["id"], "undo")
+    segs = p["plan"]["segments"]
+    assert segs[0]["motion"] == ""  # the note is undone
+    assert [s["path"] for s in segs] == made_paths  # the clips are still the take's
+    assert states(p) == ["out_of_date", "ready", "ready"]
+
+
+def test_a_redo_that_fails_leaves_the_clip_it_had_ready(take3, renders):
+    long_shot.run_clips(take3["id"])
+    before = long_shot.load(take3["id"])["plan"]["segments"][1]
+    renders.fail_on(4)
+    p = long_shot.run_clips(take3["id"], redo=1)
+    seg = p["plan"]["segments"][1]
+    assert long_shot.clip_state(p, 1) == "ready" and seg["path"] == before["path"] and seg.get("seed") == before.get("seed")
+    assert "Clip 2" in p["error"]
+
+
+def test_a_redo_that_is_stopped_leaves_the_clip_it_had_ready(take3, renders):
+    long_shot.run_clips(take3["id"])
+    renders.on_call(4, lambda: long_shot.stop(take3["id"]))
+    long_shot.run_clips(take3["id"], redo=1)
+    assert states(long_shot.load(take3["id"])) == ["ready"] * 3
+
+
+def test_deleting_a_picture_and_undoing_brings_every_clip_back(takes, tmp_path):
+    from backend.services import long_take_history
+    take = all_made(tmp_path, 4)
+    long_shot.edit_keyframes(take["id"], delete=2)
+    p = long_take_history.change(take["id"], "undo")
+    assert states(p) == ["ready"] * 4
+
+
+def test_installing_a_faster_profile_does_not_send_clips_back(take3, monkeypatch):
+    monkeypatch.setattr(long_shot, "_speed_profile", lambda model, wanted: None)  # its LoRAs are not installed
+    made(take3, 0)
+    monkeypatch.setattr(long_shot, "_speed_profile", lambda model, wanted: wanted)  # now they are
+    assert long_shot.clip_state(long_shot.load(take3["id"]), 0) == "ready"
+
+
+def test_a_stitch_that_finds_nothing_to_do_does_not_stay_running(take3):
+    p = long_shot.load(take3["id"])
+    p["finish"] = {"status": "running"}
+    long_shot.save(p)
+    with pytest.raises(long_shot.LongShotError):
+        long_shot.finish_clips(take3["id"])
+    assert long_shot.load(take3["id"])["finish"]["status"] == "failed"
+
+
+def test_a_stage_that_ends_keeps_a_stitch_made_meanwhile(take3):
+    held = long_shot.mark_running(take3["id"], "keyframes")  # the copy a stage works on
+    disk = long_shot.load(take3["id"])
+    disk.update(finish={"status": "done", "clips": 1, "of": 3, "paths": []}, final_path="/x/stitched.mp4")
+    long_shot.save(disk)
+    long_shot._end(held, status="keyframes_ready")
+    now = long_shot.load(take3["id"])
+    assert now["finish"]["status"] == "done" and now["final_path"] == "/x/stitched.mp4"
+
+
+def test_a_queued_render_of_an_older_take_keeps_its_method_and_length(takes, monkeypatch):
+    monkeypatch.setattr(long_shot, "start_stage", lambda *a: "task-1")
+    p = long_shot.create("a valley", 12, settings={"engine": "single_pass"})
+    keys = [dict(index=i, t=i * 5.0, frame=f"k{i}", source="file", status="done", error=None,
+                 path=png(long_shot.project_dir(p["id"]) / "keyframes", f"k{i}")) for i in range(p["layout"]["keyframes"])]
+    p.update(status="keyframes_ready", plan=dict(move="other", look="", camera="c", keyframes=keys, segments=[
+        dict(index=i, motion="pan", status="pending", path=None) for i in range(p["layout"]["segments"])]))
+    long_shot.save(p)
+    parent = long_shot.queue_render(p["id"])
+    child = long_shot.load(parent["queue"][0]["id"])
+    assert child["settings"]["engine"] == "single_pass" and child["duration_s"] == 12.0
+
+
+def test_the_old_join_stage_is_refused_on_a_clip_take(take3):
+    p = long_shot.run_join(take3["id"])
+    assert p["status"] == "failed" and "Finish" in p["error"]
+
+
+def test_a_row_edit_can_be_asked_first(takes, tmp_path):
+    take = all_made(tmp_path, 5)
+    before = long_shot.load(take["id"])
+    out = long_shot.edit_keyframes(take["id"], order=[0, 2, 1, 3, 4], dry_run=True)
+    assert out == {"clips_to_remake": [0, 1, 2], "pictures_to_remake": []}
+    gone = long_shot.edit_keyframes(take["id"], delete=4, dry_run=True)
+    assert gone["clips_to_remake"] == [3]  # the clip that landed on it now runs free
+    assert long_shot.load(take["id"]) == before and Path(before["plan"]["keyframes"][4]["path"]).is_file()
+
+
+def test_changing_a_picture_does_not_send_built_pictures_back(takes, tmp_path):
+    take = all_made(tmp_path, 4)
+    p = long_shot.load(take["id"])
+    p["plan"]["move"] = "pan_right"
+    for k in p["plan"]["keyframes"][1:]:
+        k["source"] = "nest"  # a planned pan: each picture built from the one before
+    long_shot.save(p)
+    p = long_shot.update_plan(take["id"], {"keyframes": [{"index": 0, "path": png(tmp_path, "new")}]})
+    assert [k["status"] for k in p["plan"]["keyframes"]] == ["done"] * 4
+    assert states(p) == ["out_of_date", "ready", "ready", "ready"]
+
+
+@needs_ffmpeg
+def test_a_longer_stitch_reuses_the_groups_it_already_encoded(tmp_path, monkeypatch):
+    clips = [clip(tmp_path, f"c{i}") for i in range(35)]
+    cache = tmp_path / "parts"
+    long_shot.join_clips(clips[:33], str(tmp_path / "a.mp4"), cache_dir=cache)
+    encodes = []
+    run = subprocess.run
+
+    def counting(cmd, *a, **kw):
+        if cmd[0] == "ffmpeg" and "-filter_complex" in cmd:
+            encodes.append(cmd.count("-i"))
+        return run(cmd, *a, **kw)
+    monkeypatch.setattr(long_shot.subprocess, "run", counting)
+    out = long_shot.join_clips(clips, str(tmp_path / "b.mp4"), cache_dir=cache)
+    assert encodes == [3]  # only the last group, which grew, is encoded again
+    assert out["frames"] == 35 * 9 - 34 == long_shot._probe(str(tmp_path / "b.mp4"))["frames"]
+    assert len(list(cache.glob("*.mp4"))) == 3  # groups no stitch uses any more are cleared
+
+
+@needs_ffmpeg
+def test_measuring_only_near_the_joins_reads_the_same_at_the_joins(tmp_path):
+    clips = [clip(tmp_path, f"c{i}", frames=33) for i in range(3)]
+    out = str(tmp_path / "out.mp4")
+    seams = long_shot.join_clips(clips, out)["seams"]
+    whole = long_shot.continuity_report(out, seams)
+    near = long_shot.continuity_report(out, seams, joins_only=True)
+    assert near["rows"] == whole["rows"] and near["frames"] == whole["frames"]
+
+
+def test_the_chat_tool_announces_a_new_take_as_pictures(takes, monkeypatch):
+    from backend.tools import long_take_tools
+    monkeypatch.setattr(long_shot, "start_stage", lambda *a: "task-1")
+    monkeypatch.setattr(long_take_tools, "is_mcp_transport", lambda t: False)
+    result = long_take_tools.LongTakeTool().execute(brief="a walk through the snow", seconds=15)
+    assert result.success, result.error
+    assert "15 s, 3 pictures" in result.output and "keyframe" not in result.output.lower()
+
+
+def test_row_edits_can_be_asked_first_over_the_api(client, takes, tmp_path):
+    take = all_made(tmp_path, 4)
+    before = long_shot.load(take["id"])
+    moved = client.post(f"/api/long-shot/{take['id']}/keyframes/reorder", json={"order": [1, 0, 2, 3], "dry_run": True})
+    assert moved.get_json() == {"clips_to_remake": [0, 1], "pictures_to_remake": []}
+    gone = client.delete(f"/api/long-shot/{take['id']}/keyframes/3?dry_run=1")
+    assert gone.get_json() == {"clips_to_remake": [2], "pictures_to_remake": []}
+    assert long_shot.load(take["id"]) == before

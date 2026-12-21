@@ -10,7 +10,7 @@ from backend.services import long_shot as shot, long_take_history as history, lo
 @pytest.fixture()
 def take(monkeypatch, tmp_path):
     monkeypatch.setattr(shot, "root_dir", lambda: tmp_path)
-    p = shot.create("a room", 10, settings={"seed": 42})
+    p = shot.create("a room", 10, settings={"seed": 42, "engine": "single_pass"})
     keys = []
     for i in range(3):
         path = shot.project_dir(p["id"]) / "keyframes" / f"k{i}.png"

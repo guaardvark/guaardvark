@@ -42,16 +42,39 @@ def _show(take: dict) -> None:
     if status == "running":
         beat = take.get("heartbeat") or {}
         status = f"running ({take.get('stage')}: {beat.get('phase') or 'waiting for a worker'})"
-    output.print_kv({
-        "Take": take.get("id", ""),
-        "Title": take.get("title") or take.get("brief", "")[:80],
-        "Status": status,
-        "Length": f"{layout.get('total_s')} s, {layout.get('keyframes')} keyframes, {settings.get('width')}x{settings.get('height')}",
-        "Render": _estimate(take),
-    })
+    clips = take.get("clips") if take.get("method") == "clips" else None
+    if clips:
+        one = take.get("clip_estimate") or {}
+        each = f"about {_span(one['seconds'])} for each clip on a {one['card_vram_gb']} GB card" if one else ""
+        output.print_kv({
+            "Take": take.get("id", ""),
+            "Title": take.get("title") or take.get("brief", "")[:80],
+            "Status": status,
+            "Length": f"{float(take.get('duration_s') or 0):g} s, {layout.get('keyframes')} pictures, {settings.get('width')}x{settings.get('height')}",
+            "Clips": f"{clips.get('ready', 0)} of {clips.get('total', 0)} ready",
+            "Render": each,
+        })
+    else:
+        output.print_kv({
+            "Take": take.get("id", ""),
+            "Title": take.get("title") or take.get("brief", "")[:80],
+            "Status": status,
+            "Length": f"{layout.get('total_s')} s, {layout.get('keyframes')} keyframes, {settings.get('width')}x{settings.get('height')}",
+            "Render": _estimate(take),
+        })
     if take.get("error"):
         output.print_warning(take["error"])
-    if plan:
+    if plan and clips:
+        if plan.get("look"):
+            console.print(f"[bold]Look[/bold] {plan['look']}")
+        words = {"ready": "ready", "not_made": "not made", "out_of_date": "needs remaking", "making": "being made",
+                 "failed": "failed", "waiting_picture": "waiting for its picture"}
+        output.print_table(
+            [{"clip": str(i + 1), "status": words.get(seg.get("state"), seg.get("state", "")),
+              "picture": (plan.get("keyframes") or [{}] * (i + 1))[i].get("frame", ""), "note": seg.get("motion", "")}
+             for i, seg in enumerate(plan.get("segments") or [])],
+            columns=["clip", "status", "picture", "note"], title="Clips")
+    elif plan:
         console.print(f"[bold]Camera[/bold] {plan.get('move', '').replace('_', ' ')}: {plan.get('camera', '')}")
         console.print(f"[bold]Motion[/bold] {plan.get('motion', '')}")
         if plan.get("look"):
@@ -105,7 +128,7 @@ def long_take_list(
 @long_take_app.command("make")
 def long_take_make(
     brief: str = typer.Argument(..., help="What the shot shows from its first frame to its last"),
-    seconds: float = typer.Option(30, "--seconds", "-t", help="Length in seconds, 5 to 60 in steps of 5"),
+    seconds: float = typer.Option(30, "--seconds", "-t", help="Length in seconds, 5 to 60 in steps of 5; a take grows past that by adding pictures on its page"),
     look: str = typer.Option(None, "--look", help="Light, palette, art style"),
     opens_on: str = typer.Option(None, "--opens-on", help="Picture the take opens on (library id, filename or path)"),
     ends_on: str = typer.Option(None, "--ends-on", help="Picture the take ends on (library id, filename or path)"),

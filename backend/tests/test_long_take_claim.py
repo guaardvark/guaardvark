@@ -16,7 +16,7 @@ def take(monkeypatch, tmp_path):
     monkeypatch.setattr(shot, "root_dir", lambda: tmp_path)
     # Sending and revoking go nowhere.
     with patch("backend.celery_app.celery", MagicMock()):
-        yield shot.create("a room", 10, settings={"seed": 42})
+        yield shot.create("a room", 10, settings={"seed": 42, "engine": "single_pass"})
 
 
 def _start(take_id, stage="plan", task="long_shot.plan"):

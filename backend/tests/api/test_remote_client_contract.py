@@ -261,7 +261,10 @@ TAKE = {"id", "created_at", "updated_at", "brief", "style", "duration_s", "start
         "settings", "status", "stage", "stage_started_at", "error", "plan", "final_path", "seams", "title"}
 TAKE_VIEW = TAKE | {"final_url", "start_image_url", "end_image_url", "raw_url", "final_stale", "estimate",
                     "aspect_ratio", "size", "heartbeat", "lightning_installed", "nest_model",
-                    "keyframe_chain_effective", "can_undo", "can_redo", "versions", "queue"}
+                    "keyframe_chain_effective", "can_undo", "can_redo", "versions", "queue", "method"}
+# A take made clip by clip (the default) also reports its clips, the estimate for one and for those still to
+# make, its last stitch and the disk it uses.
+CLIP_TAKE_VIEW = TAKE_VIEW | {"clips", "clip_estimate", "to_make_estimate_s", "finish", "disk_bytes"}
 TAKE_ROW = {"id", "title", "brief", "duration_s", "status", "stage", "created_at", "updated_at", "final_path",
             "final_url"}
 
@@ -315,7 +318,8 @@ def test_long_take_create_claims_the_plan_stage_and_names_its_task(takes):
     resp = client.post("/api/long-shot", json={"brief": "One push along the quay at dawn.", "duration_s": 5})
     body = resp.get_json()
     assert resp.status_code == 202, body
-    assert set(body) == TAKE_VIEW | {"task_id"}
+    assert set(body) == CLIP_TAKE_VIEW | {"task_id"}
+    assert body["method"] == "clips" and body["clips"]["total"] == 0 and body["finish"] is None
     assert body["task_id"] == "task-contract"
     assert body["id"].startswith("ls_") and len(body["id"]) == 15
     assert (body["status"], body["stage"]) == ("running", "plan")
@@ -338,7 +342,9 @@ def test_long_take_create_claims_the_plan_stage_and_names_its_task(takes):
 
 def test_long_take_detail_gives_urls_for_every_file_it_names(takes):
     client, root, revoked = takes
-    pid = client.post("/api/long-shot", json={"brief": "One push along the quay.", "duration_s": 5}).get_json()["id"]
+    # A take rendered in one pass: one stretch between its two keyframes.
+    pid = client.post("/api/long-shot", json={"brief": "One push along the quay.", "duration_s": 5,
+                                              "settings": {"engine": "single_pass"}}).get_json()["id"]
     stopped = client.post(f"/api/long-shot/{pid}/stop")
     assert stopped.status_code == 200 and stopped.get_json()["status"] == "stopped"
     assert revoked == ["task-contract"]
@@ -376,7 +382,8 @@ def test_long_take_detail_gives_urls_for_every_file_it_names(takes):
     row = listed["long_shots"][0]
     assert set(row) == TAKE_ROW
     assert row["id"] == pid and row["final_url"] == view["final_url"]
-    assert set(listed["limits"]) == {"min_s", "max_s", "segment_s", "lengths"}
+    assert set(listed["limits"]) == {"min_s", "max_s", "planner_max_s", "take_max_s", "segment_s", "lengths"}
+    assert listed["limits"]["take_max_s"] is None  # a take grows by adding pictures, without a limit
     assert set(listed["limits"]["lengths"][0]) == {"segments", "duration_s", "total_frames", "estimates"}
     assert set(listed["canvases"]["16:9"]) >= {"full"}
 

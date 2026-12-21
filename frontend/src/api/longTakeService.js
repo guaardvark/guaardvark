@@ -60,8 +60,68 @@ export const replanLongTake = async (id) => (await axios.post(`${BASE}/${id}/rep
 export const reorderLongTakeKeyframes = async (id, order) =>
   (await axios.post(`${BASE}/${id}/keyframes/reorder`, { order })).data;
 
-export const insertLongTakeKeyframe = async (id, { at, frame }) =>
-  (await axios.post(`${BASE}/${id}/keyframes/insert`, { at, frame })).data;
+// image: a library document id for the new picture; without one, `frame` describes a picture to draw.
+export const insertLongTakeKeyframe = async (id, { at, frame, image }) =>
+  (await axios.post(`${BASE}/${id}/keyframes/insert`, { at, frame, ...(image ? { image } : {}) })).data;
+
+// A take made clip by clip, straight from its pictures (library document ids, in order): nothing is planned.
+export const createLongTakeFromPictures = async ({ title, pictures, style, speedProfile, aspectRatio, size, loras }) =>
+  (await axios.post(BASE, {
+    ...(title ? { title } : {}),
+    pictures,
+    style: style || undefined,
+    settings: {
+      speed_profile: speedProfile,
+      aspect_ratio: aspectRatio || undefined,
+      size: size || undefined,
+      ...(loras || {}),
+    },
+  })).data;
+
+// Makes the clips that are not ready and keeps the rest. only: clip indices; redo: one clip made again as a new variation.
+export const makeLongTakeClips = async (id, { only, redo } = {}) =>
+  (await axios.post(`${BASE}/${id}/clips`, { ...(only ? { only } : {}), ...(redo != null ? { redo } : {}) })).data;
+
+// Stitches the clips that are ready, in order up to the first that is not (CPU; runs beside a render).
+export const finishLongTake = async (id) => (await axios.post(`${BASE}/${id}/finish`, {})).data;
+
+export const pickLongTakeClip = async (id, index, version) =>
+  (await axios.post(`${BASE}/${id}/clips/${index}/pick`, { version })).data;
+
+export const deleteLongTakeClipVersion = async (id, index, version) =>
+  (await axios.delete(`${BASE}/${id}/clips/${index}/versions/${version}`)).data;
+
+// Paints a picture between picture `index` and the next (GPU); it comes back in plan.proposals to use or discard.
+// direction: the way the camera travels there: "right", "left", "up" or "down".
+export const paintLongTakeBetween = async (id, index, direction) =>
+  (await axios.post(`${BASE}/${id}/between`, { index, direction })).data;
+
+export const settleLongTakeBetween = async (id, proposalId, accept) =>
+  (await axios.post(`${BASE}/${id}/between/${proposalId}`, { accept })).data;
+
+// A Video Editor project holding the take's ready clips: { project_id, name, clips }. It opens as the editor's current project.
+export const openLongTakeInEditor = async (id) => (await axios.post(`${BASE}/${id}/editor`, {})).data;
+
+// Whether the Video Editor answers on this install.
+export const videoEditorAvailable = async () => {
+  try {
+    return (await axios.get(`${API_BASE}/video-editor/health`)).status === 200;
+  } catch {
+    return false;
+  }
+};
+
+// Which ready clips a change to the row would send back, without making it: one of { order }, { delete: index }
+// or { insert: { at } }. Answers { clips_to_remake: [index], pictures_to_remake: [] }.
+export const previewLongTakeRow = async (id, { order, delete: index, insert }) => {
+  if (order) return (await axios.post(`${BASE}/${id}/keyframes/reorder`, { order, dry_run: true })).data;
+  if (index != null) return (await axios.delete(`${BASE}/${id}/keyframes/${index}`, { params: { dry_run: 1 } })).data;
+  return (await axios.post(`${BASE}/${id}/keyframes/insert`, { ...insert, frame: insert.frame || "new", dry_run: true })).data;
+};
+
+// What a change would send back, without saving it: { clips_to_remake: [index], pictures_to_remake: [index] }.
+export const previewLongTakePlan = async (id, patch) =>
+  (await axios.patch(`${BASE}/${id}/plan`, { ...patch, dry_run: true })).data;
 
 // Removes the keyframe and deletes its picture file.
 export const deleteLongTakeKeyframe = async (id, index) =>

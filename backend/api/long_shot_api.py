@@ -126,14 +126,23 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
     view["heartbeat"] = {"phase": beat.get("phase"), "age_s": round(max(0.0, time.time() - float(beat.get("at") or 0)), 1)} \
         if beat else None
     plan = p.get("plan")
+    clips = long_shot.is_clips(p)
+    # "clips": one stored clip per picture. "smooth": the whole take in one pass (or an older segment method).
+    view["method"] = "clips" if clips else "smooth"
     if plan:
         plan = dict(plan)
         plan["notes"] = long_shot.plan_notes(plan)
-        plan["motion"] = long_shot._take_motion(p["plan"])
-        # True when the take's text was written as a whole; else it is made from the stretch notes.
-        plan["motion_whole"] = long_shot.motion_whole(p["plan"])
-        # What a single-pass render gives the video model, word for word.
-        plan["take_prompt"] = long_shot.take_prompt(p["plan"])
+        if clips:
+            # Each clip is told its own note; "motion" is those notes in order, for a client that shows one text.
+            plan["motion"] = long_shot._notes_motion(p["plan"])
+            for key in ("motion_whole", "motion_stretches"):
+                plan.pop(key, None)
+        else:
+            plan["motion"] = long_shot._take_motion(p["plan"])
+            # True when the take's text was written as a whole; else it is made from the stretch notes.
+            plan["motion_whole"] = long_shot.motion_whole(p["plan"])
+            # What a single-pass render gives the video model, word for word.
+            plan["take_prompt"] = long_shot.take_prompt(p["plan"])
         plan["keyframes"] = [
             {**k, "url": _url(pid, k.get("path")), "can_nest": long_shot._nest_neighbour(p["plan"], i) is not None,
              # What an edited keyframe sends the editor, whole, so it can be read before it renders.
@@ -141,8 +150,39 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
              if k.get("source") == "edit" and k.get("change") else None}
             for i, k in enumerate(plan["keyframes"])
         ]
-        plan["segments"] = [{**s, "url": _url(pid, s.get("path"))} for s in plan["segments"]]
+        if clips:
+            # state: ready, out_of_date, not_made, making, failed or waiting_picture (clip_state).
+            # versions: earlier clips kept for this row, newest first.
+            plan["segments"] = [
+                {**{k: v for k, v in s.items() if k != "made_from"}, "url": _url(pid, s.get("path")),
+                 "state": long_shot.clip_state(p, i),
+                 # True when this clip's two pictures show different places (long_shot.SHARE_MIN_INLIERS).
+                 "shares_little": long_shot.shares_little(s),
+                 "versions": [{"id": v["id"], "url": _url(pid, v.get("path")), "seed": v.get("seed"),
+                               "made_at": v.get("made_at"), "render_s": v.get("render_s")}
+                              for v in s.get("versions") or []]}
+                for i, s in enumerate(plan["segments"])]
+        else:
+            plan["segments"] = [{**s, "url": _url(pid, s.get("path"))} for s in plan["segments"]]
+        if clips:
+            # Pictures painted between two others, waiting to be used or discarded; after_index is the picture each follows.
+            order = {k.get("id"): i for i, k in enumerate(p["plan"]["keyframes"])}
+            plan["proposals"] = [{"id": x["id"], "url": _url(pid, x.get("path")), "direction": x.get("direction"),
+                                  "after_index": order.get(x.get("after"))} for x in plan.get("proposals") or []]
         view["plan"] = plan
+    if clips:
+        counts = long_shot.clip_counts(p) if plan else {"total": 0, "ready": 0, "to_make": 0, "out_of_date": 0, "failed": 0}
+        view["clips"] = counts
+        # The estimate for one clip, and for the clips still to make (null when the model records no timing).
+        one = long_shot.render_estimate(p.get("settings") or {}, int(layout.get("frames_per_segment") or 0)) \
+            if layout.get("frames_per_segment") else None
+        view["clip_estimate"] = one
+        waiting = counts["to_make"] + counts["out_of_date"] + counts["failed"]
+        view["to_make_estimate_s"] = one["seconds"] * waiting if one else None
+        view["estimate"] = None
+        # The last stitch: {status, clips, of, seconds, at, error?}; its video is final_url.
+        view["finish"] = {k: v for k, v in (p.get("finish") or {}).items() if k != "paths"} or None
+        view["disk_bytes"] = long_shot.disk_use(p)
     settings = p.get("settings") or {}
     # How this take's keyframes are made now: "edit" or "draw" (keyframe_chain "auto" resolved for its move).
     view["keyframe_chain_effective"] = long_shot.effective_chain(p) if plan else None
@@ -161,8 +201,11 @@ def _lightning_installed(model: Optional[str] = None) -> bool:
     return bool(prof and prof.get("lora_installed", True))
 
 
-def _edit_keyframes(pid: str, **change):
+def _edit_keyframes(pid: str, dry_run: bool = False, **change):
     try:
+        if dry_run:
+            # Which ready clips the edit would send back, to ask about; nothing is changed.
+            return jsonify(long_shot.edit_keyframes(pid, dry_run=True, **change))
         return jsonify(_view(long_shot.edit_keyframes(pid, **change)))
     except long_shot.LongShotError as e:
         text = str(e)
@@ -179,6 +222,10 @@ def _dispatch(pid: str, stage: str, task: str, *args):
     except long_shot.LongShotError as e:
         return _error(e, 404 if str(e) == "unknown long shot" else 409)
     return jsonify({"task_id": task_id, **_view(long_shot.load(pid))}), 202
+
+
+def _is_clips(pid: str) -> bool:
+    return long_shot.is_clips(long_shot.load(pid))
 
 
 def _only(body: Dict[str, Any]):
@@ -199,15 +246,25 @@ def create():
     end, err = _resolve_image(body.get("end_image"))
     if err:
         return jsonify({"error": f"end image: {err}"}), 400
+    # pictures: the take's pictures in order (library ids, filenames or paths); with them no brief is needed.
+    pictures = []
+    for n, ref in enumerate(body.get("pictures") if isinstance(body.get("pictures"), list) else []):
+        path, err = _resolve_image(ref)
+        if err or not path:
+            return jsonify({"error": f"picture {n + 1}: {err or 'not found'}"}), 400
+        pictures.append(path)
     try:
         duration = float(body.get("duration_s") or 30)
         p = long_shot.create(
             body.get("brief") or "", duration, style=body.get("style"),
             start_image=start, end_image=end, settings=body.get("settings") if isinstance(body.get("settings"), dict) else None,
             title=body.get("title") if isinstance(body.get("title"), str) else None,
+            pictures=pictures or None,
         )
     except (long_shot.LongShotError, ValueError) as e:
         return _error(e)
+    if p.get("plan"):
+        return jsonify(_view(p)), 201  # made from its pictures: nothing to plan
     task = "long_shot.make" if body.get("run_through") else "long_shot.plan"
     return _dispatch(p["id"], "plan", task, p["id"])
 
@@ -215,7 +272,10 @@ def create():
 @bp.get("")
 def list_all():
     # lengths: every length a take can have, with the render estimate at each speed.
+    # max_s and planner_max_s: the longest take planned from a brief. take_max_s: the longest a take can
+    # grow by adding pictures (null: no limit).
     limits = {"min_s": long_shot.MIN_DURATION_S, "max_s": long_shot.max_duration_s(),
+              "planner_max_s": long_shot.max_duration_s(), "take_max_s": None,
               "segment_s": long_shot.segment_layout(long_shot.MIN_DURATION_S)["segment_s"],
               "lengths": long_shot.duration_choices()}
     lo, hi = long_shot.NEST_ZOOM_RANGE
@@ -269,8 +329,11 @@ def delete(pid):
 
 @bp.post("/<pid>/queue")
 def queue(pid):
-    """Queue a render of the take as it stands; the take stays editable."""
+    """Queue a render of the take as it stands; the take stays editable.
+    A clip-by-clip take has no queue: its clips are made, and it can grow meanwhile."""
     try:
+        if _is_clips(pid):
+            return _dispatch(pid, "segments", "long_shot.clips", pid, None, None)
         return jsonify(_view(long_shot.queue_render(pid))), 202
     except long_shot.LongShotError as e:
         return _error(e, 404 if str(e) == "unknown long shot" else 409)
@@ -362,6 +425,9 @@ def patch_plan(pid):
         rows.append(row)
     body["keyframes"] = rows
     try:
+        if body.pop("dry_run", False):
+            # What the change would send back, as counts to ask about; nothing is saved.
+            return jsonify(long_shot.update_plan(pid, body, dry_run=True))
         return jsonify(_view(long_shot.update_plan(pid, body)))
     except long_shot.LongShotError as e:
         return _error(e, 409 if "running" in str(e) else 400)
@@ -372,7 +438,7 @@ def reorder_keyframes(pid):
     body = request.get_json(silent=True) or {}
     if not isinstance(body.get("order"), list):
         return jsonify({"error": "order must be a list of keyframe indices"}), 400
-    return _edit_keyframes(pid, order=body["order"])
+    return _edit_keyframes(pid, bool(body.get("dry_run")), order=body["order"])
 
 
 @bp.post("/<pid>/keyframes/insert")
@@ -386,12 +452,12 @@ def insert_keyframe(pid):
         if err:
             return jsonify({"error": err}), 400
         row["path"] = path
-    return _edit_keyframes(pid, insert=row)
+    return _edit_keyframes(pid, bool(body.get("dry_run")), insert=row)
 
 
 @bp.delete("/<pid>/keyframes/<int:index>")
 def delete_keyframe(pid, index):
-    return _edit_keyframes(pid, delete=index)
+    return _edit_keyframes(pid, request.args.get("dry_run") in ("1", "true"), delete=index)
 
 
 @bp.post("/<pid>/replan")
@@ -418,9 +484,85 @@ def segments(pid):
     body = request.get_json(silent=True) or {}
     try:
         only = _only(body)
+        if _is_clips(pid):
+            return _dispatch(pid, "segments", "long_shot.clips", pid, only, None)
     except (long_shot.LongShotError, ValueError) as e:
-        return _error(e)
+        return _error(e, 404 if str(e) == "unknown long shot" else 400)
     return _dispatch(pid, "segments", "long_shot.segments", pid, only, bool(body.get("join", True)))
+
+
+@bp.post("/<pid>/clips")
+def clips(pid):
+    """Make the clips that are not ready; ``only`` names some, ``redo`` remakes one as a new variation."""
+    body = request.get_json(silent=True) or {}
+    try:
+        only = _only(body)
+        redo = int(body["redo"]) if body.get("redo") is not None else None
+        if not _is_clips(pid):
+            raise long_shot.LongShotError("this take is not made clip by clip")
+    except (long_shot.LongShotError, ValueError, TypeError) as e:
+        return _error(e, 404 if str(e) == "unknown long shot" else 400)
+    return _dispatch(pid, "segments", "long_shot.clips", pid, only, redo)
+
+
+@bp.post("/<pid>/finish")
+def finish(pid):
+    """Stitch the clips that are ready, in order up to the first that is not."""
+    try:
+        return jsonify(_view(long_shot.start_finish(pid))), 202
+    except long_shot.LongShotError as e:
+        return _error(e, 404 if str(e) == "unknown long shot" else 409)
+
+
+@bp.post("/<pid>/between")
+def between(pid):
+    """Paint a picture between picture ``index`` and the next; it waits as a proposal."""
+    body = request.get_json(silent=True) or {}
+    direction = str(body.get("direction") or "right")
+    try:
+        index = int(body.get("index"))
+        if direction not in long_shot.BETWEEN_DIRECTIONS:
+            raise long_shot.LongShotError(f"direction is one of {', '.join(long_shot.BETWEEN_DIRECTIONS)}")
+    except (TypeError, ValueError, long_shot.LongShotError) as e:
+        return _error(e)
+    return _dispatch(pid, "keyframes", "long_shot.between", pid, index, direction)
+
+
+@bp.post("/<pid>/between/<prop_id>")
+def settle_between(pid, prop_id):
+    body = request.get_json(silent=True) or {}
+    try:
+        return jsonify(_view(long_shot.settle_between(pid, prop_id, bool(body.get("accept")))))
+    except long_shot.LongShotError as e:
+        return _error(e, 404 if str(e) == "unknown long shot" else 409 if "running" in str(e) else 400)
+
+
+@bp.post("/<pid>/editor")
+def open_in_editor(pid):
+    """A Video Editor project holding the take's ready clips; it becomes the editor's current project."""
+    try:
+        return jsonify(long_shot.editor_project(pid)), 201
+    except ImportError:
+        return jsonify({"error": "The Video Editor is not installed."}), 503
+    except long_shot.LongShotError as e:
+        return _error(e, 404 if str(e) == "unknown long shot" else 409)
+
+
+@bp.post("/<pid>/clips/<int:index>/pick")
+def pick_clip(pid, index):
+    body = request.get_json(silent=True) or {}
+    try:
+        return jsonify(_view(long_shot.pick_clip(pid, index, str(body.get("version") or ""))))
+    except long_shot.LongShotError as e:
+        return _error(e, 404 if str(e) == "unknown long shot" else 409 if "running" in str(e) else 400)
+
+
+@bp.delete("/<pid>/clips/<int:index>/versions/<vid>")
+def delete_clip_version(pid, index, vid):
+    try:
+        return jsonify(_view(long_shot.delete_clip_version(pid, index, vid)))
+    except long_shot.LongShotError as e:
+        return _error(e, 404 if str(e) == "unknown long shot" else 409 if "running" in str(e) else 400)
 
 
 @bp.post("/<pid>/join")

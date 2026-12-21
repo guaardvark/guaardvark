@@ -96,7 +96,7 @@ def test_unrelated_pictures_share_nothing(tmp_path):
 @pytest.fixture()
 def take(monkeypatch, tmp_path):
     monkeypatch.setattr(shot, "root_dir", lambda: tmp_path)
-    p = shot.create("a snowy valley with a snowman", 15)
+    p = shot.create("a snowy valley with a snowman", 15, settings={"engine": "single_pass"})
     pictures = slices(tmp_path, count=4)
     keys = []
     for i, src in enumerate(pictures):
