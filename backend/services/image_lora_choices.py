@@ -9,6 +9,7 @@ the cast's LoRAs at its own strength (character_still_pipeline).
 """
 from __future__ import annotations
 
+import re
 from typing import Any, Iterable, Optional
 
 IMAGE_LORAS_KEY = "image_loras"
@@ -215,16 +216,30 @@ def signature(picks: Any, family: Optional[str]) -> list:
 def with_trigger_words(prompt: str, picks: Any, family: Optional[str]) -> str:
     """``prompt`` with the trigger words of the picked LoRAs it lacks put in
     front. Keyframe prompts are written by the Director or the screenplay, so
-    nobody is there to add a LoRA's word by hand."""
+    nobody is there to add a LoRA's word by hand.
+
+    A trigger that ends in a colon ("Next Scene:") is an opening phrase: it
+    leads the prompt as its first words, and is moved there when the prompt
+    has it further in. Measured on Qwen-Image-Edit with the Next Scene LoRA:
+    with the phrase mid-instruction the picture came back with black bars top
+    and bottom; with it leading, none."""
     entries = getattr(_generator(), "user_entries", {}) or {}
     text = prompt or ""
-    missing = []
+    missing: list = []
+    openers: list = []
     for row in for_family(picks, family):
         for word in (entries.get(row["id"]) or {}).get("trigger_words") or []:
             word = str(word or "").strip()
-            if word and word.lower() not in text.lower() and word.lower() not in (m.lower() for m in missing):
+            if not word or word.lower() in (m.lower() for m in [*missing, *openers]):
+                continue
+            if word.endswith(":"):
+                openers.append(word)
+            elif word.lower() not in text.lower():
                 missing.append(word)
-    return ", ".join([*missing, text]) if missing else text
+    for word in openers:
+        text = re.sub(r"\s*" + re.escape(word) + r"\s*", " ", text, flags=re.IGNORECASE).strip()
+    text = ", ".join([*missing, text]) if missing else text
+    return " ".join([*openers, text]) if openers else text
 
 
 def from_refs(refs: Any) -> list:

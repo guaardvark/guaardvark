@@ -1308,3 +1308,24 @@ def test_the_page_is_told_which_editors_a_take_can_use(client, takes, monkeypatc
     rows = client.get("/api/long-shot").get_json()["edit"]["editors"]
     assert [(r["id"], r["installed"], r["lora_family"]["id"]) for r in rows] == [
         ("moss-image-edit", True, "moss-image"), ("qwen-image-edit", False, "qwen-image-edit")]
+
+
+def trigger_words(monkeypatch, words):
+    from types import SimpleNamespace
+    from backend.services import image_lora_choices as choices
+    monkeypatch.setattr(choices, "_generator", lambda: SimpleNamespace(user_entries={"next": {"trigger_words": words}}))
+    monkeypatch.setattr(choices, "for_family", lambda picks, family: picks)
+    return lambda text: choices.with_trigger_words(text, [{"id": "next"}], "qwen-image-edit")
+
+
+def test_a_trigger_that_ends_in_a_colon_opens_the_instruction(monkeypatch):
+    put = trigger_words(monkeypatch, ["Next Scene:"])
+    assert put("Keep the camp as it is. She waves.") == "Next Scene: Keep the camp as it is. She waves."
+    assert put("Keep the camp as it is. next scene: She waves.") == "Next Scene: Keep the camp as it is. She waves."
+    assert put("Next Scene: She waves.") == "Next Scene: She waves."
+
+
+def test_an_opening_trigger_goes_ahead_of_the_plain_trigger_words(monkeypatch):
+    put = trigger_words(monkeypatch, ["claystyle", "Next Scene:"])
+    assert put("She waves.") == "Next Scene: claystyle, She waves."
+    assert put("She waves, claystyle.") == "Next Scene: She waves, claystyle."
