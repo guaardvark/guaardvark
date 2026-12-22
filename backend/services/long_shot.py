@@ -2648,6 +2648,8 @@ def _edit_clip_row(p: Dict[str, Any], row: List[Optional[int]], frame: str, pict
     p["layout"] = layout
     p["duration_s"] = round(layout["segments"] * layout["segment_s"], 3)
     _place(p)  # the stretches under the clips follow the new row
+    if own and is_song(p):
+        _fit_song_end(p)
     if not write:
         return p  # ``write`` False: the row as it would be, on a copy; no file or take is touched
     if removed is not None:
@@ -4388,6 +4390,35 @@ def _place_line(p: Dict[str, Any], line: List[Dict[str, Any]]) -> None:
     p["layout"] = {"segments": n, "keyframes": n, "frames_per_segment": max(e["frames"] for e in line), "fps": fps,
                    "segment_s": round(shown / fps / n, 3), "total_frames": total, "total_s": round(shown / fps, 3)}
     p["duration_s"] = round(shown / fps, 3)
+
+
+def _fit_song_end(p: Dict[str, Any]) -> None:
+    """Cut the song again under the singing clips at the end of a take that
+    now runs past the song's end (a video brought in ahead of them moved them
+    later), so the last one ends with the song. Only clips not made yet, in a
+    take whose cuts nobody set by hand; when the clips cannot cover what is
+    left of the song within span_limits, nothing changes."""
+    song, segs = p["song"], p["plan"]["segments"]
+    if song.get("cuts_by_hand"):
+        return
+    line = song_timeline(p)
+    first = len(segs)
+    while first and line[first - 1]["sing"] and not segs[first - 1].get("path"):
+        first -= 1
+    n = len(segs) - first
+    end = float(song["duration_s"])
+    if not n or line[-1]["voice"][1] <= end + 1e-6:
+        return
+    t0 = line[first]["voice"][0]
+    shortest, longest = span_limits(p)
+    left = math.floor((end - t0) / SONG_GRID_S + 1e-9) * SONG_GRID_S
+    if left < n * shortest or left > n * longest:
+        return
+    sung = [[max(0.0, a - t0), b - t0] for a, b in song.get("sung") or [] if b > t0]
+    cuts = song_cuts(left, sung, count=n)
+    for seg, a, b in zip(segs[first:], cuts, cuts[1:]):
+        seg["span_s"] = round(b - a, 3)
+    _place(p)
 
 
 def _place(p: Dict[str, Any]) -> None:

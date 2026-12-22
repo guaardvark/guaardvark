@@ -285,6 +285,17 @@ def test_a_song_starts_after_a_video_and_the_singer_carries_on_from_it(song_take
     assert not line[0]["sing"] and line[1]["sing"] and line[1]["carries"] and line[1]["voice"][0] == 2.0
     assert long_shot.clip_inputs(p, 1)["after"] == segs[0]["path"]
     assert long_shot.clip_state(p, 1) in ("not_made", "out_of_date")  # the video is ready, so it does not wait
+    # The singing clips are cut again over what is left of the song, so the take still ends with it.
+    assert line[-1]["voice"][1] == 50.0 and p["duration_s"] == 50.0
+    assert [s.get("span_s") for s in segs[1:]] == [12.0, 12.0, 12.0, 12.0]
+
+
+def test_cuts_set_by_hand_are_kept_when_a_video_is_brought_in(song_take, tmp_path):
+    pid = song_take["id"]
+    long_shot.update_plan(pid, {"segments": [{"index": 0, "span_s": 10}]})
+    before = [s.get("span_s") for s in long_shot.load(pid)["plan"]["segments"]]
+    p = long_shot.edit_keyframes(pid, insert={"at": 0, "video": mp4(tmp_path, 2)})
+    assert [s.get("span_s") for s in p["plan"]["segments"][1:]] == before
 
 
 def test_a_singing_clips_length_is_set_by_hand_within_the_models_reach(song_take):
