@@ -498,6 +498,11 @@ class UnifiedProgressSystem:
         """Call `callback` once if `process_id` is cancelled before it is cleaned up."""
         with self._lock:
             self._cancel_listeners[process_id] = callback
+
+    def has_cancel_listener(self, process_id: str) -> bool:
+        """Whether cancelling `process_id` reaches the work behind it."""
+        with self._lock:
+            return process_id in self._cancel_listeners
     
     def _finish_process(
         self,

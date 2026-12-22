@@ -1949,9 +1949,16 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
         consecutive_dead = 0
         dead_probe_limit = DEAD_PROBE_LIMIT
 
+        from backend.services import footer_jobs
+
         while True:
             now = time.time()
             elapsed = now - start_time
+
+            if footer_jobs.stop_requested():
+                self.interrupt(prompt_id)
+                from backend.services.gpu_resource_policy import RenderStopped
+                raise RenderStopped(f"while ComfyUI rendered prompt {prompt_id}")
 
             if elapsed >= hard_ceiling:
                 snap = self._gpu_activity_snapshot()

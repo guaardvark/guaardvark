@@ -52,7 +52,7 @@ const handoffOf = (task) => {
 };
 
 // Labels of render batches start with their kind, which the row already says.
-const PREFIX = /^(VideoGen( \[[^\]]*\])?|Images|Infographic|MusicVideo|Style analysis): /;
+export const PREFIX = /^(VideoGen( \[[^\]]*\])?|Images|Infographic|MusicVideo|Style analysis): /;
 
 const PREVIEW = { video_gen: ["batch-video", "completed_videos"], image_batch: ["batch-image", "completed_images"] };
 

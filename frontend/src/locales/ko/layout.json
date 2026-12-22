@@ -80,18 +80,15 @@
     "noGpuTools": "GPU 도구 없음"
   },
   "taskQueue": {
-    "fetchFailed": "대기열 데이터를 가져오지 못했습니다",
-    "summary": "작업 대기열: {{running}} 실행 중, {{pending}} 대기 중",
+    "title": "작업",
+    "summary": "작업: {{running}}개 실행 중, {{waiting}}개 대기 중",
     "runningCount": "{{count}} 실행 중",
-    "title": "작업 대기열",
-    "runningChip": "{{count}} 실행 중",
-    "pendingChip": "{{count}} 대기 중",
-    "todayChip": "{{count}} 오늘",
-    "failedChip": "{{count}} 실패",
-    "activeTasks": "활성 작업",
-    "nextScheduled": "다음 예정: {{handler}} {{time}}",
-    "byHandler": "핸들러별",
-    "empty": "대기열에 활성 작업이 없습니다"
+    "waiting": "대기 중",
+    "stopping": "중지하는 중",
+    "cannotCancel": "여기에서 취소할 수 없습니다",
+    "cancelNamed": "{{name}} 취소",
+    "fetchFailed": "작업 목록을 읽을 수 없습니다.",
+    "empty": "실행 중이거나 대기 중인 작업이 없습니다"
   },
   "windowControls": {
     "closeHint": "애플리케이션을 닫으려면 Alt+F4를 누르거나 시스템 창 제어를 사용하십시오.",

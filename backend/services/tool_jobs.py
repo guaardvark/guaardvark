@@ -247,6 +247,7 @@ def _run(job: _Job, run: Callable[[], Any], app: Any, for_mcp: bool) -> None:
                 stack.enter_context(app.app_context())
             stack.enter_context(calls_for_mcp_client(for_mcp))
             entry = stack.enter_context(footer_jobs.footer_job(job.footer_type, job.title))
+            entry.on_stop = lambda: request_stop(job.job_id)
             result = run()
             if hasattr(result, "success") and not result.success:
                 entry.fail(f"{job.title}: {getattr(result, 'error', None) or 'failed'}")

@@ -1159,9 +1159,18 @@ class RenderStopped(Exception):
     """
 
 
-def raise_if_stopped(should_stop, where: str) -> None:
-    """Raise ``RenderStopped`` when ``should_stop`` is given and says stop."""
+def stop_asked(should_stop=None) -> bool:
+    """Whether the caller's own check says stop, or a person stopped this
+    thread's work from the progress footer."""
     if should_stop is not None and should_stop():
+        return True
+    from backend.services import footer_jobs
+    return footer_jobs.stop_requested()
+
+
+def raise_if_stopped(should_stop, where: str) -> None:
+    """Raise ``RenderStopped`` when ``stop_asked``."""
+    if stop_asked(should_stop):
         raise RenderStopped(f"stopped {where}")
 
 
@@ -1221,7 +1230,7 @@ def gpu_session_when_free(
         deadline = time.monotonic() + max(0.0, float(wait_s))
         backoff = 2.0
         while True:
-            if should_stop and should_stop():
+            if stop_asked(should_stop):
                 raise GpuWaitStopped("stopped while waiting for the GPU")
             stack = contextlib.ExitStack()
             try:
@@ -1251,7 +1260,7 @@ def gpu_session_when_free(
                 end = time.monotonic() + min(POLL_S if queued else backoff, remaining)
                 touched = time.monotonic()
                 while time.monotonic() < end:
-                    if should_stop and should_stop():
+                    if stop_asked(should_stop):
                         raise GpuWaitStopped("stopped while waiting for the GPU") from e
                     time.sleep(max(0.0, min(0.5, end - time.monotonic())))
                     if admission is not None and time.monotonic() - touched >= POLL_S:

@@ -86,8 +86,12 @@ export const listJobs = async ({ kinds, statuses, since, limit = 100, perKind = 
   return res.data;
 };
 
-export const listActiveJobs = async ({ kinds, limit = 100 } = {}) => {
+// `distinct` lists each piece of work once, under the job that can be stopped,
+// and leaves out drafts and work set for later; `cancellable` is then whether a
+// cancel really stops it.
+export const listActiveJobs = async ({ kinds, limit = 100, distinct = false } = {}) => {
   const params = {};
+  if (distinct) params.distinct = 1;
   const k = _toCsv(kinds);
   if (k) params.kind = k;
   if (limit) params.limit = limit;

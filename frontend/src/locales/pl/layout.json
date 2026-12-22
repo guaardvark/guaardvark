@@ -80,18 +80,15 @@
     "noGpuTools": "BRAK NARZĘDZI GPU"
   },
   "taskQueue": {
-    "fetchFailed": "Błąd pobierania danych z kolejki",
-    "summary": "Kolejka zadań: {{running}} w trakcie, {{pending}} oczekujących",
+    "title": "Zadania",
+    "summary": "Zadania: {{running}} w toku, {{waiting}} oczekuje",
     "runningCount": "{{count}} w trakcie",
-    "title": "Kolejka zadań",
-    "runningChip": "{{count}} W trakcie",
-    "pendingChip": "{{count}} Oczekujące",
-    "todayChip": "{{count}} Dzisiaj",
-    "failedChip": "{{count}} Błędy",
-    "activeTasks": "Aktywne zadania",
-    "nextScheduled": "Następne zaplanowane: {{handler}} o {{time}}",
-    "byHandler": "Według obsługi",
-    "empty": "Brak aktywnych zadań w kolejce"
+    "waiting": "Oczekuje",
+    "stopping": "Zatrzymywanie",
+    "cannotCancel": "Nie można anulować z tego miejsca",
+    "cancelNamed": "Anuluj: {{name}}",
+    "fetchFailed": "Nie udało się odczytać listy zadań.",
+    "empty": "Nic nie działa ani nie czeka"
   },
   "windowControls": {
     "closeHint": "Aby zamknąć aplikację, naciśnij Alt+F4 lub użyj systemowych sterów okna.",

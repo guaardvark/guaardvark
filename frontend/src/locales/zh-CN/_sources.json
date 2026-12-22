@@ -23483,53 +23483,41 @@
       "en": "ba05b32271f5",
       "out": "aaa5a7c20abd"
     },
-    "taskQueue.fetchFailed": {
-      "en": "54e2abaf5e33",
-      "out": "038efb953b28"
+    "taskQueue.title": {
+      "en": "437736fdb5bb",
+      "out": "3172b317f9fc"
     },
     "taskQueue.summary": {
-      "en": "0b828a4c9bf5",
-      "out": "9dd900a369dd"
+      "en": "bbf836279ded",
+      "out": "1d2f5b426255"
     },
     "taskQueue.runningCount": {
       "en": "1e7d3a25cd64",
       "out": "1ed73c7df808"
     },
-    "taskQueue.title": {
-      "en": "9bc5b0268b6a",
-      "out": "83856208eaba"
+    "taskQueue.waiting": {
+      "en": "33d30632848d",
+      "out": "bd3488d0a929"
     },
-    "taskQueue.runningChip": {
-      "en": "eab5d5b97dbd",
-      "out": "1ed73c7df808"
+    "taskQueue.stopping": {
+      "en": "930576e83c92",
+      "out": "caa14e6a3fb4"
     },
-    "taskQueue.pendingChip": {
-      "en": "9e69b4a816c0",
-      "out": "e9ec4e837ee8"
+    "taskQueue.cannotCancel": {
+      "en": "19cdba22e246",
+      "out": "b3bd726385e1"
     },
-    "taskQueue.todayChip": {
-      "en": "c7552db50133",
-      "out": "65e43b446c18"
+    "taskQueue.cancelNamed": {
+      "en": "e9ee8628997a",
+      "out": "273576eeaea4"
     },
-    "taskQueue.failedChip": {
-      "en": "8216634df21e",
-      "out": "8d6a81b63672"
-    },
-    "taskQueue.activeTasks": {
-      "en": "cc1e56614927",
-      "out": "c9418dd72a93"
-    },
-    "taskQueue.nextScheduled": {
-      "en": "be92fb96ce82",
-      "out": "171629f80d0b"
-    },
-    "taskQueue.byHandler": {
-      "en": "48f4d82dbafc",
-      "out": "cee5fa8c3138"
+    "taskQueue.fetchFailed": {
+      "en": "14e00e65c9b3",
+      "out": "2ce8bf77dfc6"
     },
     "taskQueue.empty": {
-      "en": "97cb752ad306",
-      "out": "edbdda1a9742"
+      "en": "0efbe7b3e738",
+      "out": "58cb95353e53"
     },
     "windowControls.closeHint": {
       "en": "aa14d47dfea4",

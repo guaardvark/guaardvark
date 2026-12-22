@@ -38,11 +38,14 @@ const menuStyles = {
  *   is shown at the right of the item, e.g. its keyboard shortcut. Falsy entries are skipped, so callers can write
  *   `cond && {...}` inline.
  *
+ * @param {number} [zIndex] - for a menu opened from something drawn above MUI's
+ *   own layers, such as the progress footer
+ *
  * Pair it with hooks/useContextMenu, which supplies anchorPosition and onClose.
  * A right-click inside the open menu closes it; React would otherwise bubble
  * that event through the portal to the owner's onContextMenu and reopen it.
  */
-const EntityContextMenu = ({ anchorPosition, onClose, actions = [] }) => {
+const EntityContextMenu = ({ anchorPosition, onClose, actions = [], zIndex }) => {
   const open = Boolean(anchorPosition);
   // The submenu shown, kept with the position it was opened at so a menu
   // opened again elsewhere starts at its top level.
@@ -68,7 +71,7 @@ const EntityContextMenu = ({ anchorPosition, onClose, actions = [] }) => {
       }}
       anchorReference="anchorPosition"
       anchorPosition={anchorPosition || { top: 0, left: 0 }}
-      sx={menuStyles}
+      sx={zIndex ? { ...menuStyles, zIndex } : menuStyles}
     >
       {shown.map((action, index) => {
         const items = [];

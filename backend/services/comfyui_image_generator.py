@@ -1293,15 +1293,16 @@ class ComfyUIImageGenerator:
     def _wait(self, prompt_id: str, timeout: int = RENDER_TIMEOUT_S, should_stop=None) -> Optional[dict]:
         """Poll for the prompt's outputs; None on timeout. ``timeout`` counts
         only while the prompt runs: time spent waiting behind other prompts in
-        ComfyUI's queue does not use it up. When ``should_stop`` answers True
-        the prompt is cancelled and RenderStopped is raised."""
+        ComfyUI's queue does not use it up. When ``should_stop`` answers True,
+        or the work is stopped from the progress footer, the prompt is
+        cancelled and RenderStopped is raised."""
+        from backend.services.gpu_resource_policy import RenderStopped, stop_asked
         start = time.time()
         queued_s = 0.0
         last = start
         while time.time() - start - queued_s < timeout:
-            if should_stop is not None and should_stop():
+            if stop_asked(should_stop):
                 self._cancel(prompt_id)
-                from backend.services.gpu_resource_policy import RenderStopped
                 raise RenderStopped(f"while ComfyUI rendered prompt {prompt_id}")
             try:
                 resp = requests.get(f"{self.comfy_url}/history/{prompt_id}", timeout=5)

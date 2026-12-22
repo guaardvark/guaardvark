@@ -80,18 +80,15 @@
     "noGpuTools": "SIN HERRAMIENTAS GPU"
   },
   "taskQueue": {
-    "fetchFailed": "Error al obtener datos de la cola",
-    "summary": "Cola de tareas: {{running}} en ejecución, {{pending}} pendientes",
+    "title": "Trabajos",
+    "summary": "Trabajos: {{running}} en ejecución, {{waiting}} en espera",
     "runningCount": "{{count}} en ejecución",
-    "title": "Cola de tareas",
-    "runningChip": "{{count}} Ejecución",
-    "pendingChip": "{{count}} Pendiente",
-    "todayChip": "{{count}} Hoy",
-    "failedChip": "{{count}} Fallido",
-    "activeTasks": "Tareas activas",
-    "nextScheduled": "Próxima programada: {{handler}} a las {{time}}",
-    "byHandler": "Por gestor",
-    "empty": "Sin tareas activas en la cola"
+    "waiting": "En espera",
+    "stopping": "Deteniéndose",
+    "cannotCancel": "No se puede cancelar desde aquí",
+    "cancelNamed": "Cancelar {{name}}",
+    "fetchFailed": "No se pudo leer la lista de trabajos.",
+    "empty": "No hay nada en ejecución ni en espera"
   },
   "windowControls": {
     "closeHint": "Para cerrar la aplicación, presiona Alt+F4 o usa los controles de ventana de tu sistema.",

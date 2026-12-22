@@ -80,18 +80,15 @@
     "noGpuTools": "SEM FERRAMENTAS GPU"
   },
   "taskQueue": {
-    "fetchFailed": "Falha ao buscar dados da fila",
-    "summary": "Fila de Tarefas: {{running}} em execução, {{pending}} pendentes",
+    "title": "Trabalhos",
+    "summary": "Trabalhos: {{running}} em execução, {{waiting}} em espera",
     "runningCount": "{{count}} em execução",
-    "title": "Fila de Tarefas",
-    "runningChip": "{{count}} Executando",
-    "pendingChip": "{{count}} Pendentes",
-    "todayChip": "{{count}} Hoje",
-    "failedChip": "{{count}} Falhas",
-    "activeTasks": "Tarefas Ativas",
-    "nextScheduled": "Próxima agendada: {{handler}} às {{time}}",
-    "byHandler": "Por Manipulador",
-    "empty": "Nenhuma tarefa ativa na fila"
+    "waiting": "Em espera",
+    "stopping": "Parando",
+    "cannotCancel": "Não pode ser cancelado daqui",
+    "cancelNamed": "Cancelar {{name}}",
+    "fetchFailed": "Não foi possível ler a lista de trabalhos.",
+    "empty": "Nada em execução nem em espera"
   },
   "windowControls": {
     "closeHint": "Para fechar o aplicativo, pressione Alt+F4 ou use os controles de janela do seu Sistema.",

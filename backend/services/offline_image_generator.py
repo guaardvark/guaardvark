@@ -1603,8 +1603,7 @@ class OfflineImageGenerator:
         from backend.services.gpu_resource_policy import raise_if_stopped
 
         def _cb(pipe, step, timestep, callback_kwargs):
-            if should_stop is not None:
-                raise_if_stopped(should_stop, f"at denoise step {step}")
+            raise_if_stopped(should_stop, f"at denoise step {step}")
             if entry is not None:
                 done = min(int(step) + 1, int(total_steps))
                 entry.update(f"{entry.title}: step {done} of {total_steps}",

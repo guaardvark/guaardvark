@@ -14,7 +14,8 @@ Endpoints:
     GET  /api/jobs              List with filters: kind, status, limit, since
     GET  /api/jobs/<id>         Detail for one job (id="kind:native_id")
     GET  /api/jobs/<id>/settings  What the job was made with, as form fields
-    GET  /api/jobs/active       Currently in-flight (terminal jobs excluded)
+    GET  /api/jobs/active       Currently in-flight (terminal jobs excluded);
+                                ?distinct=1 lists each piece of work once
     GET  /api/jobs/summary      Counts per (kind, status) for dashboard chips
     GET  /api/jobs/queue        The job arbiter's line (job order setting)
     POST /api/jobs/queue/<id>/move     Move a waiting item up or down
@@ -434,6 +435,93 @@ def _row_before(row: dict, since: datetime) -> bool:
         return False
 
 
+# Kinds of footer line that name the same kind of work, for a fallback line
+# (footer_jobs.ensure) that says no more than what sort of job holds the GPU.
+_SAME_WORK = {
+    "video_gen": "video", "video_render": "video", "music_video": "video", "production": "video",
+    "image_batch": "image", "image_generation": "image",
+    "training": "training", "lora_train": "training",
+}
+
+
+def _work_kind(job: Job) -> str:
+    name = job.metadata.get("process_type") or job.kind.value
+    return _SAME_WORK.get(name, name)
+
+
+def _is_progress_line(job: Job) -> bool:
+    return bool(job.metadata.get("process_id"))
+
+
+def _jobs_behind(job: Job) -> set[str]:
+    """Ids the job that owns this progress line would have."""
+    native_id = str(job.native_id)
+    process_id = str(job.metadata.get("process_id"))
+    data = job.metadata.get("additional_data") or {}
+    ids = {f"{kind}:{process_id}" for kind in ("image_batch", "video_gen", "upscale", "audio")}
+    if process_id.startswith("video_style_"):
+        ids.add(f"video_analysis:{process_id[len('video_style_'):]}")
+    for key, kinds in (
+        ("batch_id", ("video_gen", "image_batch")),
+        ("music_video_id", ("music_video",)),
+        ("production_id", ("production",)),
+        ("task_id", ("task", "website", "publish", "outreach")),
+    ):
+        if data.get(key):
+            ids.update(f"{kind}:{data[key]}" for kind in kinds)
+    if data.get("kind") == "cast_training" and data.get("subject_id"):
+        ids.add(f"lora_train:{data['subject_id']}")
+    if job.kind == JobKind.OUTREACH:
+        ids.add(f"outreach:{native_id}")
+    return ids
+
+
+def _under_way(job: Job) -> bool:
+    """Running, or in line to run. False for a draft, a stage that waits for a
+    person, and a task set for later, which the Tasks page keeps."""
+    md = job.metadata
+    if job.kind in (JobKind.MUSIC_VIDEO, JobKind.PRODUCTION):
+        return job.status == JobStatus.RUNNING
+    if job.status == JobStatus.PENDING and (md.get("waiting") or md.get("next_run_at")):
+        return False
+    return job.status.is_active
+
+
+def _distinct(jobs: list[Job]) -> list[Job]:
+    """Each piece of work once, under the job a person can act on.
+
+    A batch reports as a job and again as its clip's progress line, its GPU
+    claim's fallback line and the task that started it; those are dropped while
+    their job is listed. A
+    line with no job of its own stays. ``cancellable`` becomes whether a cancel
+    stops the work (job_cancel.can_cancel).
+    """
+    from backend.services.job_cancel import can_cancel
+
+    jobs = [j for j in jobs if _under_way(j)]
+    owners = {j.id: j for j in jobs if not _is_progress_line(j)}
+    # A task that handed its work to a batch or a trainer: that job has the progress.
+    owners = {id_: j for id_, j in owners.items() if j.metadata.get("follows") not in owners}
+    training_ids = {j.metadata.get("job_id") for j in owners.values() if j.kind == JobKind.TRAINING}
+    clips = {j.metadata.get("current_item") for j in owners.values() if j.kind == JobKind.VIDEO_GEN}
+    kept: dict[str, Job] = dict(owners)
+    lines = [j for j in jobs if _is_progress_line(j)]
+    for line in lines:
+        process_id = line.metadata.get("process_id")
+        if process_id in training_ids or process_id in clips or _jobs_behind(line) & owners.keys():
+            continue
+        kept.setdefault(line.id, line)
+
+    def is_fallback(job: Job) -> bool:
+        return bool(job.metadata.get("fallback") or (job.metadata.get("additional_data") or {}).get("fallback"))
+
+    reported = {_work_kind(j) for j in kept.values() if not is_fallback(j)}
+    out = [j for j in kept.values() if not is_fallback(j) or _work_kind(j) not in reported]
+    for job in out:
+        job.cancellable = can_cancel(job)
+    return out
+
+
 def _parse_kinds(raw: str | None) -> set[JobKind]:
     """Parse ?kind=task,training into a set of JobKind. Empty/None = all kinds."""
     if not raw:
@@ -541,8 +629,14 @@ def active_jobs():
 
     Convenience wrapper over list_jobs with a fixed status filter — saves
     the dashboard from constructing the query string and saves a sort.
+
+    ``distinct=1`` is the footer's job list: every kind unless ``kind`` names
+    some, running work first, each piece of work once (``_distinct``).
     """
+    distinct = request.args.get("distinct") in ("1", "true")
     kinds = _parse_kinds(request.args.get("kind"))
+    if distinct and not request.args.get("kind"):
+        kinds |= _NAMED_COLLECTORS.keys()
     try:
         limit = int(request.args.get("limit", _DEFAULT_LIMIT))
     except (TypeError, ValueError):
@@ -562,6 +656,9 @@ def active_jobs():
             logger.exception("/api/jobs/active: collector %s failed: %s", kind.value, e)
 
     active.sort(key=lambda j: _sortable_time(j.started_at), reverse=True)
+    if distinct:
+        active = _distinct(active)
+        active.sort(key=lambda j: j.status != JobStatus.RUNNING)
     active = active[:limit]
 
     return jsonify({

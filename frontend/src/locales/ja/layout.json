@@ -80,18 +80,15 @@
     "noGpuTools": "GPUツールなし"
   },
   "taskQueue": {
-    "fetchFailed": "キューデータの取得に失敗しました",
-    "summary": "タスクキュー: {{running}} 実行中、{{pending}} 保留中",
+    "title": "ジョブ",
+    "summary": "ジョブ: {{running}} 件実行中、{{waiting}} 件待機中",
     "runningCount": "{{count}} 実行中",
-    "title": "タスクキュー",
-    "runningChip": "{{count}} 実行中",
-    "pendingChip": "{{count}} 保留中",
-    "todayChip": "{{count}} 本日",
-    "failedChip": "{{count}} 失敗",
-    "activeTasks": "アクティブなタスク",
-    "nextScheduled": "次回の予定: {{handler}} を {{time}} に実行",
-    "byHandler": "ハンドラ別",
-    "empty": "キュー内にアクティブなタスクはありません"
+    "waiting": "待機中",
+    "stopping": "停止中",
+    "cannotCancel": "ここではキャンセルできません",
+    "cancelNamed": "{{name}} をキャンセル",
+    "fetchFailed": "ジョブ一覧を読み込めませんでした。",
+    "empty": "実行中または待機中のものはありません"
   },
   "windowControls": {
     "closeHint": "アプリケーションを閉じるには、Alt+F4を押すか、システムのウィンドウ操作を使用してください。",
