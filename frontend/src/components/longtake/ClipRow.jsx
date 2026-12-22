@@ -10,15 +10,19 @@
 // is taken once. A picture waiting to be used or discarded (painted between
 // two others, or one redrawn in the take's style) sits after the picture it
 // belongs to. The row ends with an empty frame that adds a picture.
+// On a take with a song, each card also shows the part of the song under its
+// clip and a note mark when the clip sings; the picture's dialog has the
+// switch that makes its clip sing or not (onSing).
 import React, { useEffect, useRef, useState } from "react";
 import {
   Box, Button, ButtonBase, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Menu, MenuItem,
-  TextField, Tooltip, Typography,
+  FormControlLabel, Switch, TextField, Tooltip, Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import EastIcon from "@mui/icons-material/East";
 import ErrorIcon from "@mui/icons-material/Error";
+import MusicNoteIcon from "@mui/icons-material/MusicNote";
 import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
 import UpdateIcon from "@mui/icons-material/Update";
 import { useUiTranslation } from "../../i18n";
@@ -116,7 +120,7 @@ const NoteDialog = ({ title, help, from, to, aspect, saved, draft, onDraft, disa
 const ClipRow = ({
   take, locked, selected, noteTools, suggestions,
   onSelect, onNote, onAddPicture, onReplacePicture, onDelete, onMove, onRedo, onPick, onDeleteVersion, onBetween,
-  onSettleBetween, onMenu, onFromPrevious, onDraw, onRestyle,
+  onSettleBetween, onMenu, onFromPrevious, onDraw, onRestyle, onSing,
 }) => {
   const { t } = useUiTranslation();
   const [addAnchor, setAddAnchor] = useState(null);
@@ -126,8 +130,10 @@ const ClipRow = ({
   const [note, setNote] = useState(null);
   const keyframes = take?.plan?.keyframes || [];
   const segments = take?.plan?.segments || [];
-  // A singer take: one clip per stretch of its song, so pictures are replaced but not added, moved or removed.
+  // A take with a song: each clip has its part of the song under it and sings it unless switched off.
+  // A clip stored before the switch existed sings when it has a part of the song.
   const song = Boolean(take?.song);
+  const sings = (seg) => song && (typeof seg?.sing === "boolean" ? seg.sing : Array.isArray(seg?.voice));
   const aspect = (take?.settings?.width || 16) / (take?.settings?.height || 9);
   // Pictures waiting for the person to use or discard them: painted between two others, or one redrawn in the take's style.
   const proposals = take?.plan?.proposals || [];
@@ -192,6 +198,15 @@ const ClipRow = ({
                   {position + 1}
                 </Box>
                 <StateMark state={seg.state} />
+                {sings(seg) && (
+                  <Tooltip title={t("longTake.song.singsMark")}>
+                    <Box data-testid="clip-sings" role="img" aria-label={t("longTake.song.singsMark")}
+                      sx={{ position: "absolute", right: 4, top: 4, width: 22, height: 22, borderRadius: "50%", bgcolor: "rgba(0,0,0,0.6)",
+                        display: "flex", alignItems: "center", justifyContent: "center" }}>
+                      <MusicNoteIcon sx={{ fontSize: 15, color: "primary.light" }} />
+                    </Box>
+                  </Tooltip>
+                )}
               </ButtonBase>
               {song && Array.isArray(seg.voice) && (
                 <Typography variant="caption" data-testid="clip-song-time" sx={{ display: "block", mt: 0.25, opacity: 0.8 }}>
@@ -240,7 +255,7 @@ const ClipRow = ({
           </React.Fragment>
         );
       })}
-      {!song && <Tooltip title={t("longTake.clips.addHelp")}>
+      <Tooltip title={t("longTake.clips.addHelp")}>
         <ButtonBase
           aria-label={t("longTake.clips.addPicture")}
           onClick={(e) => setAddAnchor(e.currentTarget)}
@@ -251,7 +266,7 @@ const ClipRow = ({
           <AddIcon />
           <Typography variant="caption" aria-hidden>{t("longTake.clips.addPicture")}</Typography>
         </ButtonBase>
-      </Tooltip>}
+      </Tooltip>
       <Menu anchorEl={addAnchor} open={Boolean(addAnchor)} onClose={() => setAddAnchor(null)}>
         <MenuItem onClick={() => { setAddAnchor(null); onAddPicture("library"); }}>{t("longTake.clips.addFromLibrary")}</MenuItem>
         <MenuItem onClick={() => { setAddAnchor(null); onAddPicture("describe"); }}>{t("longTake.clips.addDescribe")}</MenuItem>
@@ -299,15 +314,28 @@ const ClipRow = ({
                   {t("longTake.clips.drawPicture")}
                 </Button>
               )}
-              {!song && <>
-                <Button size="small" variant="outlined" disabled={locked || detail === 0} onClick={act((_k, at) => move(at, -1))}>
-                  {t("longTake.clips.moveEarlier")}
-                </Button>
-                <Button size="small" variant="outlined" disabled={locked || detail === keyframes.length - 1} onClick={act((_k, at) => move(at, 1))}>
-                  {t("longTake.clips.moveLater")}
-                </Button>
-              </>}
+              <Button size="small" variant="outlined" disabled={locked || detail === 0} onClick={act((_k, at) => move(at, -1))}>
+                {t("longTake.clips.moveEarlier")}
+              </Button>
+              <Button size="small" variant="outlined" disabled={locked || detail === keyframes.length - 1} onClick={act((_k, at) => move(at, 1))}>
+                {t("longTake.clips.moveLater")}
+              </Button>
             </Box>
+            {song && (
+              <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1.5, mt: 1 }}>
+                <FormControlLabel
+                  sx={{ mr: 0 }}
+                  control={<Switch size="small" checked={sings(shownSeg)} disabled={locked || !onSing}
+                    onChange={(e) => onSing(detail, e.target.checked)} />}
+                  label={t("longTake.song.sings")}
+                />
+                {Array.isArray(shownSeg.voice) && (
+                  <Typography variant="caption" data-testid="clip-detail-song-time" sx={{ opacity: 0.8 }}>
+                    {t("longTake.song.under", { from: songTime(shownSeg.voice[0]), to: songTime(shownSeg.voice[1]) })}
+                  </Typography>
+                )}
+              </Box>
+            )}
             {shownSeg.url && (
               <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.5, mt: 1, ...plainButtons }}>
                 <Button size="small" variant="outlined" onClick={act((_k, at) => onSelect(at))}>{t("longTake.clips.playClip")}</Button>
@@ -333,10 +361,10 @@ const ClipRow = ({
             ))}
           </DialogContent>
           <DialogActions>
-            {!song && <Button color="error" disabled={locked || keyframes.length <= 1} onClick={act((k, _at, e) => onDelete(k.index, e.currentTarget))}
+            <Button color="error" disabled={locked || keyframes.length <= 1} onClick={act((k, _at, e) => onDelete(k.index, e.currentTarget))}
               sx={{ mr: "auto", textTransform: "none" }}>
               {t("longTake.clips.deletePicture")}
-            </Button>}
+            </Button>
             <Button onClick={closeDetail}>{t("longTake.tools.close")}</Button>
           </DialogActions>
         </Dialog>

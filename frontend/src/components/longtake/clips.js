@@ -16,6 +16,25 @@ export const songTime = (seconds) => {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 };
 
+// A time typed for a song, as m:ss, m:ss.s or plain seconds; null when it is not one.
+export const parseSongTime = (text) => {
+  const s = String(text ?? "").trim();
+  let m = /^(\d+):([0-5]?\d(?:\.\d+)?)$/.exec(s);
+  if (m) return Number(m[1]) * 60 + Number(m[2]);
+  m = /^\d+(?:\.\d+)?$/.exec(s);
+  return m ? Number(s) : null;
+};
+
+// How many clips a new take from `pictures` pictures and a song of `songS` seconds makes: one per stretch of
+// the song (at most `clipS` seconds each, as the backend splits it) or one per picture, whichever is more.
+// null when the song's length or the stretch length is not known.
+export const songClipCount = (pictures, songS, clipS) => {
+  const song = Number(songS);
+  const step = Number(clipS);
+  if (!(song > 0) || !(step > 0)) return null;
+  return Math.max(Number(pictures) || 0, Math.max(1, Math.ceil(song / step - 1e-9)));
+};
+
 // The label for a clip's state as the backend names it (long_shot.clip_state).
 export const clipLabelKey = (state) => `longTake.clips.state.${STATE_LABELS[state] || "notMade"}`;
 

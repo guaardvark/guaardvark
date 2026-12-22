@@ -43,7 +43,7 @@ export const createLongTake = async ({ brief, title, durationS, style, speedProf
   })).data;
 
 // patch: { brief?, motion?, camera?, look?, keyframes?: [{index, frame?, source?, image?}],
-//          segments?: [{index, motion}],
+//          segments?: [{index, motion?, sing?}] (sing: whether the clip lip-syncs the take's song),
 //          settings?: {speed_profile?, keyframe_model?, subject_ids?, picture_editor?, nest_zoom?, nest_anchor?: [x, y], shift_step?, size?,
 //                      video_adapters?: [{id, strength?}], video_text_encoder?, image_loras?: [{id, strength?}],
 //                      pin_strength?, pin_strength_low?, pin_soften?, pin_grain?, detail_sigma? (null: back to the default)} }
@@ -66,7 +66,8 @@ export const insertLongTakeKeyframe = async (id, { at, frame, image }) =>
   (await axios.post(`${BASE}/${id}/keyframes/insert`, { at, frame, ...(image ? { image } : {}) })).data;
 
 // A take made clip by clip, straight from its pictures (library document ids, in order): nothing is planned.
-// song: a library document id; the one picture then sings it, one clip per stretch of the song.
+// song: a library document id. Every clip sings its stretch of the song; there are as many clips as the
+// pictures or the song's stretches, whichever is more, and clips past the last picture open on that picture.
 export const createLongTakeFromPictures = async ({ title, pictures, song, style, speedProfile, keyframeModel, subjectIds, pictureEditor, aspectRatio, size, loras }) =>
   (await axios.post(BASE, {
     ...(title ? { title } : {}),
@@ -85,6 +86,18 @@ export const createLongTakeFromPictures = async ({ title, pictures, song, style,
       ...(loras || {}),
     },
   })).data;
+
+// Puts a song under the take, or replaces the one there: song is a library document id (left out, the take keeps
+// its song and only the offset changes), offsetS the second of the song heard at the take's start. Every clip then
+// sings its stretch. Refused while the take is running. Answers with the take.
+export const setLongTakeSong = async (id, { song, offsetS } = {}) =>
+  (await axios.put(`${BASE}/${id}/song`, {
+    ...(song != null ? { song } : {}),
+    ...(offsetS != null ? { offset_s: offsetS } : {}),
+  })).data;
+
+// Takes the song off the take; its singing clips become ordinary clips. Answers with the take.
+export const removeLongTakeSong = async (id) => (await axios.delete(`${BASE}/${id}/song`)).data;
 
 // Makes the clips that are not ready and keeps the rest. only: clip indices; redo: one clip made again as a new variation.
 export const makeLongTakeClips = async (id, { only, redo } = {}) =>

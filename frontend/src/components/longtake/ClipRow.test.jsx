@@ -216,9 +216,9 @@ describe("ClipRow", () => {
   });
 
   describe("a take that sings a song", () => {
-    const songTake = () => {
-      const t = take(["ready", "waiting_clip", "waiting_clip"], { song: { name: "carol.wav", cuts: [0, 20.25, 39.5, 60] } });
-      t.plan.segments.forEach((seg, i) => { seg.voice = t.song.cuts.slice(i, i + 2); });
+    const songTake = (sing = [true, false, true]) => {
+      const t = take(["ready", "waiting_clip", "waiting_clip"], { song: { name: "carol.wav", duration_s: 60, cuts: [0, 20.25, 39.5, 60] } });
+      t.plan.segments.forEach((seg, i) => { seg.voice = t.song.cuts.slice(i, i + 2); seg.sing = sing[i]; });
       return t;
     };
 
@@ -229,13 +229,61 @@ describe("ClipRow", () => {
       expect(screen.getAllByTestId("clip-state")[1].getAttribute("aria-label")).toBe("Waiting for the clip before");
     });
 
-    it("offers no way to add, move or remove a picture", () => {
+    it("marks the clips that sing, and only those", () => {
       show({ take: songTake() });
-      expect(screen.queryByRole("button", { name: "Add picture" })).toBeNull();
-      openPicture(2);
-      expect(screen.queryByRole("button", { name: /earlier/i })).toBeNull();
-      expect(screen.queryByRole("button", { name: "Delete picture" })).toBeNull();
-      expect(screen.getByRole("button", { name: "Change picture" })).toBeTruthy();
+      const cards = screen.getAllByTestId("clip-card");
+      expect(cards.map((card) => Boolean(within(card).queryByRole("img", { name: "Sings in this clip" })))).toEqual([true, false, true]);
     });
+
+    it("reads a clip without a sing field as singing when it has a part of the song", () => {
+      const t = songTake();
+      t.plan.segments.forEach((seg) => { delete seg.sing; });
+      delete t.plan.segments[2].voice;
+      show({ take: t });
+      expect(screen.getAllByTestId("clip-sings")).toHaveLength(2);
+    });
+
+    it("switches a clip's lip sync on and off from its picture, beside its part of the song", () => {
+      const onSing = vi.fn();
+      show({ take: songTake(), onSing });
+      openPicture(1);
+      const on = screen.getByRole("switch", { name: "Sings (lip sync)" });
+      expect(on).toBeChecked();
+      expect(screen.getByTestId("clip-detail-song-time")).toHaveTextContent("Song under this clip: 0:00 to 0:20");
+      fireEvent.click(on);
+      expect(onSing).toHaveBeenCalledWith(0, false);
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      openPicture(2);
+      const off = screen.getByRole("switch", { name: "Sings (lip sync)" });
+      expect(off).not.toBeChecked();
+      fireEvent.click(off);
+      expect(onSing).toHaveBeenCalledWith(1, true);
+    });
+
+    it("keeps the switch still while clips are being made", () => {
+      show({ take: songTake(), onSing: vi.fn(), locked: true });
+      openPicture(1);
+      expect(screen.getByRole("switch", { name: "Sings (lip sync)" })).toBeDisabled();
+    });
+
+    it("lets pictures be added, moved and removed", () => {
+      const h = show({ take: songTake() });
+      expect(screen.getByRole("button", { name: "Add picture" })).toBeEnabled();
+      openPicture(2);
+      fireEvent.click(screen.getByRole("button", { name: "Move earlier" }));
+      expect(h.onMove).toHaveBeenCalledWith([1, 0, 2]);
+      openPicture(2);
+      fireEvent.click(screen.getByRole("button", { name: "Delete picture" }));
+      expect(h.onDelete).toHaveBeenCalledWith(1, expect.anything());
+      openPicture(2);
+      expect(screen.getByRole("button", { name: "Change picture" })).toBeEnabled();
+    });
+  });
+
+  it("has no lip sync switch or singing mark on a take without a song", () => {
+    show();
+    expect(screen.queryByTestId("clip-sings")).toBeNull();
+    openPicture(1);
+    expect(screen.queryByRole("switch", { name: "Sings (lip sync)" })).toBeNull();
   });
 });

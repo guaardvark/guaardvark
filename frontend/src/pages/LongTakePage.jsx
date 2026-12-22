@@ -58,7 +58,8 @@ import LongTakeFilmstrip from "../components/longtake/LongTakeFilmstrip";
 import LongTakeJoinSettings from "../components/longtake/LongTakeJoinSettings";
 import TakeTitleBar from "../components/longtake/TakeTitleBar";
 import ClipRow from "../components/longtake/ClipRow";
-import { lengthText, makeCount, needsConfirm, sizeText } from "../components/longtake/clips";
+import TakeSong, { SongStrip } from "../components/longtake/TakeSong";
+import { lengthText, makeCount, needsConfirm, sizeText, songClipCount, songTime } from "../components/longtake/clips";
 import ScheduleRequestButton from "../components/jobs/ScheduleRequestButton";
 import { orderAfterMove } from "../components/longtake/keyframeOrder";
 import VideoLoraPanel, { loraChoicePayload, offeredFor, useVideoModelRows } from "../components/videogen/VideoLoraPanel";
@@ -400,10 +401,30 @@ const LongTakePage = () => {
   const isClips = take?.method === "clips";
   // A new take starts from pictures unless the person asks to describe it instead.
   const [fromBrief, setFromBrief] = useState(false);
-  // A song for a new take from one picture: the picture sings it (lip sync), clip by clip.
+  // A song for a new take from pictures: every clip sings its part of it (lip sync).
   const [newSong, setNewSong] = useState(null);
   const [songPickerOpen, setSongPickerOpen] = useState(false);
+  // The picked song's length in seconds, from the library's record or read by the browser; null until known.
+  const [newSongLength, setNewSongLength] = useState(null);
   const [newPictures, setNewPictures] = useState([]);
+  useEffect(() => {
+    setNewSongLength(null);
+    if (!newSong) return undefined;
+    const known = Number(newSong.metadata?.duration_seconds ?? newSong.metadata?.duration);
+    if (known > 0) {
+      setNewSongLength(known);
+      return undefined;
+    }
+    let alive = true;
+    const audio = new Audio();
+    audio.preload = "metadata";
+    audio.onloadedmetadata = () => { if (alive && Number.isFinite(audio.duration)) setNewSongLength(audio.duration); };
+    audio.src = longTakeFileUrl(`/api/files/document/${newSong.id}/download`);
+    return () => {
+      alive = false;
+      audio.removeAttribute("src");
+    };
+  }, [newSong]);
   // The clip picked in the row to watch on its own; null plays the stitched take.
   const [selectedClip, setSelectedClip] = useState(null);
   // A change waiting for the person's yes: { preview: {clips_to_remake, pictures_to_remake}, run, text?, go? }.
@@ -1159,6 +1180,15 @@ const LongTakePage = () => {
   if (!queued && take?.stage === "keyframes" && keyframes.length) progressValue = (havePicture / keyframes.length) * 100;
   else if (!queued && renderEstimateS) progressValue = Math.min(99, (elapsedS / renderEstimateS) * 100);
 
+  // What a new take with a song will be, in one sentence: the clip count when the song's length is known.
+  const newSongClips = songClipCount(newPictures.length, newSongLength, limits.song_clip_s);
+  let newSongCaption = t("longTake.song.makesUnknown");
+  if (newSongClips) {
+    newSongCaption = t("longTake.song.makes", { count: newSongClips, length: songTime(newSongLength) });
+    if (newPictures.length > 0 && newSongClips > newPictures.length) {
+      newSongCaption += ` ${t("longTake.song.reuse", { number: newPictures.length })}`;
+    }
+  }
   // The estimate for the length and speed typed into the new-take form.
   const formLength = limits.lengths?.find((row) => row.segments === Math.max(1, Math.ceil(Math.round((durationNumber / limits.segment_s) * 1000) / 1000)));
   const formEstimate = durationValid ? formLength?.estimates?.[newRatio || Object.keys(canvases)[0]]?.[formSize]?.[newSpeed] : null;
@@ -1580,7 +1610,7 @@ const LongTakePage = () => {
                 </Button>
               )}
               <Typography variant="caption" sx={{ opacity: 0.8, flex: "1 1 240px" }}>
-                {newSong && newPictures.length !== 1 ? t("longTake.song.onePicture") : t("longTake.song.help")}
+                {newSong ? newSongCaption : t("longTake.song.help")}
               </Typography>
             </Box>
             <Box sx={columns}>
@@ -1620,7 +1650,7 @@ const LongTakePage = () => {
               )}
               <Button
                 variant="contained"
-                disabled={saving || newPictures.length === 0 || (newSong && newPictures.length !== 1)}
+                disabled={saving || newPictures.length === 0}
                 startIcon={saving ? <CircularProgress size={16} color="inherit" /> : null}
                 onClick={handleCreateFromPictures}
               >
@@ -2148,6 +2178,7 @@ const LongTakePage = () => {
       onFromPrevious={(index) => fromPrevious(index)}
       onDraw={drawPictures}
       onRestyle={restylePicture}
+      onSing={(index, sing) => patchWide({ segments: [{ index, sing }] })}
       noteTools={wandTool}
       suggestions={suggestions}
       onRedo={(index) => apply(() => makeLongTakeClips(take.id, { redo: index }))}
@@ -2172,7 +2203,16 @@ const LongTakePage = () => {
     />
   );
 
-  const stripCard = clipRow || (keyframes.length ? (
+  // A clip-by-clip take's row, with its song (or the way to add one) above it and the song's bar below.
+  const clipCard = clipRow && (
+    <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
+      <TakeSong take={take} locked={locked} running={running} run={(call) => apply(call, { flush: true })} />
+      <Box sx={{ flex: 1, minHeight: 0 }}>{clipRow}</Box>
+      <SongStrip take={take} />
+    </Box>
+  );
+
+  const stripCard = clipCard || (keyframes.length ? (
     <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 1.5, pt: 0.75 }}>
         <Typography variant="caption" sx={{ flex: 1, opacity: 0.6 }}>

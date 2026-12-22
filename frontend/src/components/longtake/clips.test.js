@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { clipLabelKey, lengthText, makeCount, needsConfirm, sizeText } from "./clips";
+import { clipLabelKey, lengthText, makeCount, needsConfirm, parseSongTime, sizeText, songClipCount } from "./clips";
 
 describe("clip-by-clip take helpers", () => {
   it("counts the clips Make clips would make", () => {
@@ -21,6 +21,7 @@ describe("clip-by-clip take helpers", () => {
     expect(clipLabelKey("making")).toBe("longTake.clips.state.making");
     expect(clipLabelKey("failed")).toBe("longTake.clips.state.failed");
     expect(clipLabelKey("waiting_picture")).toBe("longTake.clips.state.pictureNotMade");
+    expect(clipLabelKey("waiting_clip")).toBe("longTake.clips.state.clipBeforeNotMade");
     expect(clipLabelKey("something new")).toBe("longTake.clips.state.notMade");
   });
 
@@ -35,5 +36,25 @@ describe("clip-by-clip take helpers", () => {
     expect(sizeText(52 * 1024 * 1024)).toBe("52 MB");
     expect(sizeText(1.5 * 1024 ** 3)).toBe("1.5 GB");
     expect(sizeText(0)).toBe("0 MB");
+  });
+
+  it("reads a song time typed as m:ss or as seconds", () => {
+    expect(parseSongTime("1:05")).toBe(65);
+    expect(parseSongTime(" 0:20.5 ")).toBe(20.5);
+    expect(parseSongTime("45")).toBe(45);
+    expect(parseSongTime("12.25")).toBe(12.25);
+    expect(parseSongTime("")).toBeNull();
+    expect(parseSongTime("1:75")).toBeNull();
+    expect(parseSongTime("-3")).toBeNull();
+    expect(parseSongTime("soon")).toBeNull();
+  });
+
+  it("counts the clips a new song take makes: a clip per stretch of the song or per picture, whichever is more", () => {
+    expect(songClipCount(1, 60, 21)).toBe(3);
+    expect(songClipCount(5, 60, 21)).toBe(5);
+    expect(songClipCount(1, 42, 21)).toBe(2);
+    expect(songClipCount(1, 5, 21)).toBe(1);
+    expect(songClipCount(2, null, 21)).toBeNull();
+    expect(songClipCount(2, 60, undefined)).toBeNull();
   });
 });
