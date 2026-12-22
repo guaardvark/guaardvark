@@ -87,6 +87,12 @@ CODE_RELEASE_SKIP_PATHS = (
     "plugins/lora_trainer/ai-toolkit",
 )
 
+# Source trees where a folder called "models" (or another name the ignore list
+# reserves for downloads and build output) is code: the weights rule dropped
+# frontend/src/components/models, which three pages import, and backend/tests/models.
+SOURCE_TREES = ("frontend/src", "backend/tests")
+SOURCE_FOLDER_NAMES = frozenset({"models", "checkpoints", "cache", "build", "env"})
+
 # Same as GLOBAL_IGNORE_PATTERNS but WITHOUT database file exclusions (*.db, *.sqlite, *.sqlite3)
 # Used when copying data directories.
 # pg_restore runs in one transaction, so a run stopped by either limit changes nothing.
@@ -143,6 +149,23 @@ def _data_ignore(project_root) -> callable:
         return ignored
 
     return ignore
+
+
+def _keep_source_folders(ignore, project_root) -> callable:
+    """Wrap a shutil ignore function so SOURCE_FOLDER_NAMES survive under SOURCE_TREES."""
+    root = Path(project_root).resolve()
+
+    def keep(dirname, names):
+        ignored = set(ignore(dirname, names))
+        try:
+            rel = Path(dirname).resolve().relative_to(root).as_posix()
+        except ValueError:
+            return ignored
+        if any(rel == tree or rel.startswith(tree + "/") for tree in SOURCE_TREES):
+            ignored -= {n for n in names if n in SOURCE_FOLDER_NAMES and os.path.isdir(os.path.join(dirname, n))}
+        return ignored
+
+    return keep
 
 
 def _staging_dir() -> str:
@@ -1414,7 +1437,7 @@ def create_full_backup(name: str | None = None) -> str:
                             shutil.copytree(
                                 src_path,
                                 dest_dir,
-                                ignore=ignore_func
+                                ignore=_keep_source_folders(ignore_func, project_root)
                             )
                             logger.info("Copied directory: %s", file_path)
                         except Exception as e:
@@ -1837,7 +1860,7 @@ def create_code_release(name: str | None = None) -> str:
                             shutil.copytree(
                                 src_path,
                                 dest_dir,
-                                ignore=ignore_func
+                                ignore=_keep_source_folders(ignore_func, project_root)
                             )
                             logger.info("Copied directory: %s", file_path)
                         except Exception as e:
