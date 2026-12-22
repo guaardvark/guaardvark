@@ -514,5 +514,20 @@
     "cancel": "Anuluj",
     "again": "Wykonaj cover ponownie",
     "start": "Wykonaj cover"
+  },
+  "tracks": {
+    "title": "Utwory",
+    "loading": "Wczytywanie utworów",
+    "loadFailed": "Nie udało się wczytać utworów.",
+    "loadFailedReason": "Nie udało się wczytać utworów: {{reason}}",
+    "retry": "Spróbuj ponownie",
+    "adjust": "Dostosuj",
+    "adjustHelp": "Wypełnia tę kartę ustawieniami utworu, aby go zmienić i utworzyć ponownie.",
+    "ageAndLength": "{{age}} · {{length}}",
+    "empty": {
+      "voice": "Tu pojawią się utworzone nagrania głosu.",
+      "music": "Tu pojawią się utworzone piosenki.",
+      "fx": "Tu pojawią się utworzone dźwięki."
+    }
   }
 }

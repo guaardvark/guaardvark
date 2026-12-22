@@ -514,5 +514,20 @@
     "cancel": "Cancelar",
     "again": "Crear cover de nuevo",
     "start": "Crear cover"
+  },
+  "tracks": {
+    "title": "Pistas",
+    "loading": "Cargando pistas",
+    "loadFailed": "No se pudieron cargar las pistas.",
+    "loadFailedReason": "No se pudieron cargar las pistas: {{reason}}",
+    "retry": "Reintentar",
+    "adjust": "Ajustar",
+    "adjustHelp": "Rellena esta pestaña con los ajustes con los que se hizo la pista, para cambiarla y volver a crearla.",
+    "ageAndLength": "{{age}} · {{length}}",
+    "empty": {
+      "voice": "Aquí aparecen las locuciones que crees.",
+      "music": "Aquí aparecen las canciones que crees.",
+      "fx": "Aquí aparecen los sonidos que crees."
+    }
   }
 }

@@ -514,5 +514,20 @@
     "cancel": "Annuleren",
     "again": "Opnieuw coveren",
     "start": "Coveren"
+  },
+  "tracks": {
+    "title": "Tracks",
+    "loading": "Tracks laden",
+    "loadFailed": "De tracks konden niet worden geladen.",
+    "loadFailedReason": "De tracks konden niet worden geladen: {{reason}}",
+    "retry": "Opnieuw proberen",
+    "adjust": "Aanpassen",
+    "adjustHelp": "Vult dit tabblad met de instellingen van de track, om hem te wijzigen en opnieuw te maken.",
+    "ageAndLength": "{{age}} · {{length}}",
+    "empty": {
+      "voice": "Stemopnames die je maakt verschijnen hier.",
+      "music": "Nummers die je maakt verschijnen hier.",
+      "fx": "Geluiden die je maakt verschijnen hier."
+    }
   }
 }

@@ -514,5 +514,20 @@
     "cancel": "Annulla",
     "again": "Crea cover di nuovo",
     "start": "Crea cover"
+  },
+  "tracks": {
+    "title": "Tracce",
+    "loading": "Caricamento delle tracce",
+    "loadFailed": "Impossibile caricare le tracce.",
+    "loadFailedReason": "Impossibile caricare le tracce: {{reason}}",
+    "retry": "Riprova",
+    "adjust": "Modifica",
+    "adjustHelp": "Compila questa scheda con le impostazioni della traccia, per cambiarla e rifarla.",
+    "ageAndLength": "{{age}} · {{length}}",
+    "empty": {
+      "voice": "Qui compaiono le voci che crei.",
+      "music": "Qui compaiono le canzoni che crei.",
+      "fx": "Qui compaiono i suoni che crei."
+    }
   }
 }

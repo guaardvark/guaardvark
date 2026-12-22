@@ -60,6 +60,7 @@ import { ActionButton, DashboardStrip, DashboardTile } from "../components/setti
 import AlertSnackbar from "../components/common/AlertSnackbar";
 import MyVoices from "../components/audio/MyVoices";
 import SingInMyVoice from "../components/audio/SingInMyVoice";
+import AudioTracks from "../components/audio/AudioTracks";
 import CoverMyRecording from "../components/audio/CoverMyRecording";
 import VoiceConsentDialog from "../components/audio/VoiceConsentDialog";
 import VoiceClipManager from "../components/audio/VoiceClipManager";
@@ -484,6 +485,8 @@ const AudioFoundryPage = () => {
   // Set with an error that Commercial-safe models can lift once a license is confirmed.
   const [licenceAsk, setLicenceAsk] = useState(null);
   const [result, setResult] = useState(null);
+  // Bumped when a new track is filed, so the Tracks card lists it.
+  const [tracksVersion, setTracksVersion] = useState(0);
   // Async-job state: a long transcript returns 202 + job_id and we poll.
   const [progress, setProgress] = useState(null);  // {current,total,status} while a job runs
   const [jobId, setJobId] = useState(null);
@@ -1009,7 +1012,29 @@ const AudioFoundryPage = () => {
       );
     } else {
       setResult({ ...data, full_url: `${API_BASE}/files/document/${docId}/download` });
+      setTracksVersion((v) => v + 1);
     }
+  };
+
+  // A track from the Tracks card, shown in the Studio Monitor as if just made.
+  const openTrack = (doc) => {
+    const meta = doc.metadata || {};
+    setError(null);
+    setResult({
+      document_id: doc.id,
+      full_url: `${API_BASE}/files/document/${doc.id}/download`,
+      duration_s: Number(meta.duration_s || meta.requested_duration_s || 0) || undefined,
+      sample_rate: meta.sample_rate,
+      path: doc.path || doc.filename,
+      meta,
+    });
+  };
+
+  // Adjust on a track takes the same road as Adjust & Retry on the Media page.
+  const adjustTrack = (doc) => {
+    const next = new URLSearchParams(searchParams);
+    next.set("retry_doc", String(doc.id));
+    setSearchParams(next, { replace: true });
   };
 
   const beginPolling = (id) => {
@@ -1933,7 +1958,7 @@ const AudioFoundryPage = () => {
           </Alert>
         )}
 
-        {/* Two cards on the shared board: what to make, and what was made. */}
+        {/* Three cards on the shared board: what to make, what was just made, and what was made before. */}
         <Box sx={{ mt: 0.5 }}>
           <CardWorkspace
             boardKey="audio-studio"
@@ -2934,7 +2959,7 @@ const AudioFoundryPage = () => {
               {
                 id: "monitor",
                 title: t("audio.monitor.title"),
-                layout: { x: 75, y: 0, w: 100, h: 86 },
+                layout: { x: 75, y: 0, w: 60, h: 86 },
                 body: (
                   <Box sx={{ ...cardBodySx, height: "100%" }}>
             <Paper elevation={0} sx={{ 
@@ -3007,10 +3032,12 @@ const AudioFoundryPage = () => {
                           <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>{t("audio.monitor.backend")}</Typography>
                           <Typography variant="body2" sx={{ fontWeight: "bold" }}>{result.meta?.backend}</Typography>
                         </Grid>
-                        <Grid size={6}>
-                          <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>{t("audio.monitor.fidelity")}</Typography>
-                          <Typography variant="body2" sx={{ fontWeight: "bold" }}>{result.sample_rate} Hz</Typography>
-                        </Grid>
+                        {result.sample_rate ? (
+                          <Grid size={6}>
+                            <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>{t("audio.monitor.fidelity")}</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: "bold" }}>{result.sample_rate} Hz</Typography>
+                          </Grid>
+                        ) : null}
                         {result.meta?.seed != null && result.meta.seed !== "" && (
                           <Grid size={6}>
                             <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>{t("audio.monitor.seed")}</Typography>
@@ -3123,6 +3150,22 @@ const AudioFoundryPage = () => {
                 </Stack>
               )}
             </Paper>
+                  </Box>
+                ),
+              },
+              {
+                id: "tracks",
+                title: t("audio.tracks.title"),
+                layout: { x: 135, y: 0, w: 40, h: 86, minW: 25, minH: 20 },
+                body: (
+                  <Box sx={{ ...cardBodySx, height: "100%", overflow: "auto" }}>
+                    <AudioTracks
+                      tab={activeTab}
+                      refreshKey={tracksVersion}
+                      currentId={result?.document_id}
+                      onOpen={openTrack}
+                      onAdjust={adjustTrack}
+                    />
                   </Box>
                 ),
               },

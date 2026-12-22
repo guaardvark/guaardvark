@@ -514,5 +514,20 @@
     "cancel": "取消",
     "again": "再次翻唱",
     "start": "翻唱"
+  },
+  "tracks": {
+    "title": "曲目",
+    "loading": "正在加载曲目",
+    "loadFailed": "无法加载曲目。",
+    "loadFailedReason": "无法加载曲目：{{reason}}",
+    "retry": "重试",
+    "adjust": "调整",
+    "adjustHelp": "用这首曲目的制作设置填充此标签页，以便修改后重新制作。",
+    "ageAndLength": "{{age}} · {{length}}",
+    "empty": {
+      "voice": "你制作的语音会显示在这里。",
+      "music": "你制作的歌曲会显示在这里。",
+      "fx": "你制作的音效会显示在这里。"
+    }
   }
 }

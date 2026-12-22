@@ -514,5 +514,20 @@
     "cancel": "Annuler",
     "again": "Refaire la reprise",
     "start": "Reprendre"
+  },
+  "tracks": {
+    "title": "Pistes",
+    "loading": "Chargement des pistes",
+    "loadFailed": "Impossible de charger les pistes.",
+    "loadFailedReason": "Impossible de charger les pistes : {{reason}}",
+    "retry": "Réessayer",
+    "adjust": "Ajuster",
+    "adjustHelp": "Remplit cet onglet avec les réglages de la piste, pour la modifier et la refaire.",
+    "ageAndLength": "{{age}} · {{length}}",
+    "empty": {
+      "voice": "Les voix que vous créez apparaissent ici.",
+      "music": "Les chansons que vous créez apparaissent ici.",
+      "fx": "Les sons que vous créez apparaissent ici."
+    }
   }
 }

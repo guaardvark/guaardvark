@@ -514,5 +514,20 @@
     "cancel": "Abbrechen",
     "again": "Nochmal covern",
     "start": "Covern"
+  },
+  "tracks": {
+    "title": "Tracks",
+    "loading": "Tracks werden geladen",
+    "loadFailed": "Die Tracks konnten nicht geladen werden.",
+    "loadFailedReason": "Die Tracks konnten nicht geladen werden: {{reason}}",
+    "retry": "Erneut versuchen",
+    "adjust": "Anpassen",
+    "adjustHelp": "Diesen Tab mit den Einstellungen des Tracks füllen, um ihn zu ändern und neu zu erstellen.",
+    "ageAndLength": "{{age}} · {{length}}",
+    "empty": {
+      "voice": "Hier erscheinen die Sprachaufnahmen, die du erstellst.",
+      "music": "Hier erscheinen die Songs, die du erstellst.",
+      "fx": "Hier erscheinen die Sounds, die du erstellst."
+    }
   }
 }

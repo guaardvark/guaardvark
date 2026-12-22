@@ -514,5 +514,20 @@
     "cancel": "취소",
     "again": "다시 커버",
     "start": "커버"
+  },
+  "tracks": {
+    "title": "트랙",
+    "loading": "트랙 불러오는 중",
+    "loadFailed": "트랙을 불러오지 못했습니다.",
+    "loadFailedReason": "트랙을 불러오지 못했습니다: {{reason}}",
+    "retry": "다시 시도",
+    "adjust": "조정",
+    "adjustHelp": "이 트랙을 만든 설정으로 이 탭을 채워 바꾸고 다시 만듭니다.",
+    "ageAndLength": "{{age}} · {{length}}",
+    "empty": {
+      "voice": "만든 음성이 여기에 표시됩니다.",
+      "music": "만든 노래가 여기에 표시됩니다.",
+      "fx": "만든 사운드가 여기에 표시됩니다."
+    }
   }
 }

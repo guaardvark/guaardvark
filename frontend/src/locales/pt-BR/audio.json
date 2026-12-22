@@ -514,5 +514,20 @@
     "cancel": "Cancelar",
     "again": "Fazer cover novamente",
     "start": "Fazer cover"
+  },
+  "tracks": {
+    "title": "Faixas",
+    "loading": "Carregando faixas",
+    "loadFailed": "Não foi possível carregar as faixas.",
+    "loadFailedReason": "Não foi possível carregar as faixas: {{reason}}",
+    "retry": "Tentar novamente",
+    "adjust": "Ajustar",
+    "adjustHelp": "Preenche esta aba com as configurações da faixa, para alterá-la e criá-la de novo.",
+    "ageAndLength": "{{age}} · {{length}}",
+    "empty": {
+      "voice": "As falas que você criar aparecem aqui.",
+      "music": "As músicas que você criar aparecem aqui.",
+      "fx": "Os sons que você criar aparecem aqui."
+    }
   }
 }

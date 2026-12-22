@@ -514,5 +514,20 @@
     "cancel": "Cancel",
     "again": "Cover again",
     "start": "Cover"
+  },
+  "tracks": {
+    "title": "Tracks",
+    "loading": "Loading tracks",
+    "loadFailed": "The tracks could not be loaded.",
+    "loadFailedReason": "The tracks could not be loaded: {{reason}}",
+    "retry": "Try again",
+    "adjust": "Adjust",
+    "adjustHelp": "Fill this tab with what the track was made with, to change it and make it again.",
+    "ageAndLength": "{{age}} · {{length}}",
+    "empty": {
+      "voice": "Voice lines you make appear here.",
+      "music": "Songs you make appear here.",
+      "fx": "Sounds you make appear here."
+    }
   }
 }
