@@ -1577,6 +1577,48 @@ VIDEO_MODEL_REGISTRY = {
             },
         },
     },
+    "wan22-s2v-14b-q4": {
+        "license": _APACHE,
+        "license_source": "huggingface.co/Wan-AI/Wan2.2-S2V-14B model card, read 2026-12-03",
+        "name": "Wan 2.2 S2V 14B singer, smaller build (GGUF Q4_K_S)",
+        "description": "The singer at Q4_K_S: 13.0 GB against 15.0 GB, so less of it waits in system "
+                       "memory on a 16 GB card. Same graph and settings as the Q5_K_M build.",
+        # Not yet measured against the Q5_K_M build: speed and lip sync are to be
+        # compared on the same Long Take singer clip before it is offered as a default.
+        "hf_repo": "QuantStack/Wan2.2-S2V-14B-GGUF",
+        "local_subdir": "unet",
+        "files": [
+            {"src": "Wan2.2-S2V-14B-Q4_K_S.gguf", "dst": "Wan2.2-S2V-14B-Q4_K_S.gguf"},
+        ],
+        "requires": ["wav2vec2-large-english", "melband-roformer-vocals", "wan-vae", "wan-umt5"],
+        "size_gb": 13.0,
+        # Booking, size limit, attention and Lightning as on wan22-s2v-14b (the Q5_K_M build), where they were measured.
+        "vram_mb": 11000,
+        "comfyui_reserve_vram_gb": 1.0,
+        "type": "wan_s2v",
+        "modes": ["s2v"],
+        "audio_in": True,
+        "dimension_alignment": 16,
+        "max_pixel_area": 832 * 480,
+        "aspect_ratios": ["16:9"],
+        "min_steps": 20,
+        "default_steps": 20,
+        "native_fps": 16,
+        "max_frames": 81,
+        # Chained passes as on the Q5_K_M build; their timing on this build is not measured yet.
+        "long_take": {"extend": True, "pass_frames": 77, "max_frames": 400},
+        "attention": "pytorch",
+        "attention_verified": {"pytorch": ["*"]},
+        "speed_profiles": {
+            "standard": {"label": "Standard (20 steps)", "steps": 20, "min_steps": 20},
+            "lightx2v-4": {
+                "label": "Lightning (4 steps, lightx2v LoRA)",
+                "lora": "wan22-t2v-lightx2v-high",
+                "strength": 1.0, "steps": 4, "min_steps": 4, "cfg": 1.0,
+                "experimental": True,
+            },
+        },
+    },
     "wav2vec2-large-english": {
         "license": _APACHE,
         "license_source": "huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-english model card, read 2026-12-03",
@@ -2989,7 +3031,7 @@ VIDEO_MODEL_REGISTRY = {
         "size_gb": 1.14,
         "vram_mb": 0,
         "type": "lora",
-        "applies_to": ["wan22-14b", "wan22-s2v-14b"],
+        "applies_to": ["wan22-14b", "wan22-s2v-14b", "wan22-s2v-14b-q4"],
     },
     "wan22-t2v-lightx2v-low": {
         "license": _APACHE,
