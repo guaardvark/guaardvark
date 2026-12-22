@@ -370,7 +370,7 @@
   },
   {
    "name": "video generation",
-   "description": "Text-to-video and image-to-video renders (Wan, CogVideoX, H3 and others), animations, batch video, the video director and render limits.",
+   "description": "Text-to-video and image-to-video renders (Wan, CogVideoX, H3 and others), animations, batch video, the video director and render limits. Every lip sync render (a singing or talking clip from Long Take, Music Video, Film Crew or the Video page) ends here, in the Wan 2.2 S2V request and graph (_build_s2v_request, _create_wan22_s2v_workflow).",
    "globs": [
     "backend/services/comfyui_video_*.py",
     "backend/services/offline_video_generator.py",
@@ -498,7 +498,7 @@
   },
   {
    "name": "film crew",
-   "description": "The five-role Film Crew: screenwriter, casting, cinematographer storyboards, keyframe renders and the editor, with human gates.",
+   "description": "The five-role Film Crew: screenwriter, casting, cinematographer storyboards, keyframe renders and the editor, with human gates. Talking shots with lip sync (film_talking_shots, which the Video page lip sync also uses) and the lip sync score, trim and seed retry (lip_sync_score).",
    "globs": [
     "backend/services/production_*.py",
     "backend/services/film_curator_service.py",
@@ -516,7 +516,7 @@
   },
   {
    "name": "music video",
-   "description": "Turns a song into a beat-synced music video: song analysis, per-cut shot prompts, storyboard keyframes, image-to-video and the cut.",
+   "description": "Turns a song into a beat-synced music video: song analysis, per-cut shot prompts, storyboard keyframes, image-to-video and the cut. Singer on camera: singing cuts with lip sync from the vocal stem (music_video_performance, _render_singing_cut).",
    "globs": [
     "backend/services/music_video_*.py",
     "backend/api/music_video_api.py",
@@ -1130,7 +1130,7 @@
   },
   {
    "name": "long take and clip bridge",
-   "description": "One continuous shot built from a row of pictures, and the footage that joins the end of one clip to the start of another. A take is made clip by clip by default: every picture opens one stored clip that lands on the next picture and the last runs free (run_clips), a clip is remade only when what it was made from changes (clip_state), Finish stitches the stored clips at any length on the CPU (finish_clips), a pair of pictures that shares little can get a picture painted between (run_between), and the clips can be handed to the Video Editor as a project. A song can lie under a clip-by-clip take from an offset (made from pictures and a song, or set_song/remove_song later), and each clip switches to sing its stretch of it with Wan 2.2 S2V, lip synced (song_timeline, _render_song_clip); Finish lays the song under the stitch. Older takes render in one pass or as chained segments. Also: projects, keyframes, the stretch notes the render reads, the render queue, the wand that writes every stretch note in one pass from the person's words and the whole row of keyframe pictures (measured as a sequence on the CPU), seams, history and versions, the bridge writer, their pages and routes.",
+   "description": "One continuous shot built from a row of pictures, and the footage that joins the end of one clip to the start of another. A take is made clip by clip by default: every picture opens one stored clip that lands on the next picture and the last runs free (run_clips), a clip is remade only when what it was made from changes (clip_state), Finish stitches the stored clips at any length on the CPU (finish_clips), a pair of pictures that shares little can get a picture painted between (run_between), and the clips can be handed to the Video Editor as a project. A song can lie under a clip-by-clip take from an offset (made from pictures and a song, or set_song/remove_song later), and each clip switches to sing its stretch of it with Wan 2.2 S2V, lip synced (song_timeline, _render_song_clip), starting from a clip of its picture moving when its note says someone or the camera travels and the speed profile holds the pose (lead_in_prompt); Finish lays the song under the stitch. Older takes render in one pass or as chained segments. Also: projects, keyframes, the stretch notes the render reads, the render queue, the wand that writes every stretch note in one pass from the person's words and the whole row of keyframe pictures (measured as a sequence on the CPU), seams, history and versions, the bridge writer, their pages and routes.",
    "globs": [
     "backend/services/long_shot.py",
     "backend/api/long_shot_api.py",
