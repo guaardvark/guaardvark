@@ -161,3 +161,35 @@ def test_a_row_naming_a_file_outside_uploads_and_outputs_is_still_refused(client
     db.session.commit()
 
     assert client.get(f"/api/files/thumbnail?document_id={doc.id}").status_code == 404
+
+
+@pytest.mark.parametrize("name", ["drawing.svg", "page.html"])
+def test_uploaded_markup_is_served_sandboxed(app, uploads, name):
+    """An uploaded page or drawing opened in a tab must not run its scripts on
+    this origin, whichever route serves it. Other files carry no sandbox, which
+    would stop the browser's PDF viewer."""
+    from backend.routes.uploads_route import uploads_bp
+    from backend.utils.cross_site_guard import sandbox_markup
+
+    app.register_blueprint(uploads_bp)
+    app.after_request(sandbox_markup)
+    client = app.test_client()
+    ids = {}
+    for filename in (name, "paper.pdf"):
+        (uploads / filename).write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
+        doc = DBDocument(filename=filename, path=filename)
+        db.session.add(doc)
+        db.session.commit()
+        ids[filename] = doc.id
+
+    def policies(filename):
+        for url in (f"/api/uploads/{filename}",
+                    f"/api/files/thumbnail?path=/{filename}",
+                    f"/api/files/document/{ids[filename]}/download"):
+            reply = client.get(url)
+            assert reply.status_code == 200, (url, reply.data[:200])
+            if not reply.headers.get("Content-Disposition", "").startswith("attachment"):
+                yield reply.headers.get("Content-Security-Policy")
+
+    assert set(policies(name)) == {"sandbox"}
+    assert set(policies("paper.pdf")) == {None}

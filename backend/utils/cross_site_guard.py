@@ -31,6 +31,10 @@ no-cors fetch), so a route must never change anything on either. Flask sends
 HEAD to the GET rule's view: a view that also takes POST or DELETE acts only
 when request.method names that method, never in an "else" after checking for
 GET (backend/tests/test_get_requests_change_nothing.py).
+
+A stored file must not become one of this install's own pages either: an
+uploaded .svg or .html opened in a tab would run its scripts on this origin.
+sandbox_markup marks every such reply, whichever route serves it.
 """
 
 from __future__ import annotations
@@ -46,6 +50,7 @@ logger = logging.getLogger(__name__)
 
 CROSS_SITE_CODE = "cross_site_request"
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+MARKUP_TYPES = frozenset({"text/html", "text/xml", "text/xsl", "application/xml"})
 CROSS_SITE_MESSAGE = (
     "Refused: a page that is not this Guaardvark's own sent this request. "
     "If it is your Guaardvark opened under another address, add that address "
@@ -99,3 +104,17 @@ def refuse_cross_site_request():
         request.method, request.path, request.remote_addr, reason,
     )
     return jsonify({"error": CROSS_SITE_MESSAGE, "code": CROSS_SITE_CODE}), 403
+
+
+def sandbox_markup(response):
+    """Keep a reply the browser would render as a document from running scripts.
+
+    The CSP sandbox gives the document an opaque origin and no scripts. It still
+    displays, and an <img> or a download of it is unaffected. A view that serves
+    a page of its own with scripts sets its own Content-Security-Policy, which
+    is kept.
+    """
+    mimetype = (response.mimetype or "").lower()
+    if mimetype in MARKUP_TYPES or mimetype.endswith("+xml"):
+        response.headers.setdefault("Content-Security-Policy", "sandbox")
+    return response

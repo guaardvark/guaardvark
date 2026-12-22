@@ -958,7 +958,7 @@ def _initialize_app_components(app):
 
     # A page on another site may not change anything here, API key or not
     # (backend/utils/cross_site_guard.py). Runs before the auth guard and every view.
-    from backend.utils.cross_site_guard import refuse_cross_site_request
+    from backend.utils.cross_site_guard import refuse_cross_site_request, sandbox_markup
     app.before_request(refuse_cross_site_request)
 
     # Network Access: other devices are refused when the mode keeps them out
@@ -1000,6 +1000,7 @@ def _initialize_app_components(app):
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+        sandbox_markup(response)
 
         if request.path.startswith('/api/'):
             response.headers['X-CSRF-Token-Required'] = 'true'
