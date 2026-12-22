@@ -741,9 +741,28 @@ def test_the_wand_writes_the_notes_between_pictures_and_leaves_the_ending(take3,
     assert [s["motion"] for s in p["plan"]["segments"]] == ["one to two", "two to three", "it ends"]
 
 
-def test_the_wand_does_not_write_an_ending(take3):
-    with pytest.raises(long_shot.LongShotError, match="ending"):
-        long_shot.suggest_note(take3["id"], 2)
+def test_the_wand_writes_an_empty_ending_and_is_given_it_apart(take3, monkeypatch):
+    from backend.services import long_take_wand
+    seen = {}
+
+    def write_notes(plan, **kw):
+        seen["ending"] = kw.get("ending")
+        return {"notes": ["one to two", "two to three", "it carries on"], "seen": {}, "pictures_read": 3,
+                "status": "ok", "method": "m"}
+    monkeypatch.setattr(long_take_wand, "write_notes", write_notes)
+    p = long_shot.write_notes(take3["id"])
+    assert seen["ending"]["seconds"] > 0 and not seen["ending"]["motion"]
+    assert [s["motion"] for s in p["plan"]["segments"]] == ["one to two", "two to three", "it carries on"]
+    # An ending note that is there stays, whoever wrote it.
+    long_shot.write_notes(take3["id"])
+    assert long_shot.load(take3["id"])["plan"]["segments"][2]["motion"] == "it carries on"
+
+
+def test_the_wand_suggests_a_note_for_the_ending(take3, monkeypatch):
+    from backend.services import long_take_wand
+    monkeypatch.setattr(long_take_wand, "write_notes", lambda plan, **kw: {
+        "notes": ["a", "b", "the walk carries on"], "seen": {}, "pictures_read": 3, "status": "ok", "method": "m"})
+    assert long_shot.suggest_note(take3["id"], 2)["note"] == "the walk carries on"
 
 
 # ── hand-over to the Video Editor ────────────────────────────────────────

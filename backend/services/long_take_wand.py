@@ -85,9 +85,13 @@ The person's words come first:
 - A note the person wrote for a stretch keeps its meaning, its subjects and its words where they fit the
   pictures. Change only what the pictures contradict.
 - A motion text the person wrote for the whole take is spread over the stretches, in order.
-- The camera move and the camera text say how the camera travels. The measurements between keyframes say
-  where it goes: which way, how far, closer or further back. Follow them.
-- The brief says what the take is about. It does not add anything to a stretch whose keyframes do not show it.
+- The camera move, the camera text and the brief say how the camera travels. A camera move the person named
+  (for example "the camera moves backwards in track with her") is written into every stretch it covers, in their
+  words. The measurements between keyframes fill in what the person left unsaid: which way, how far, closer or
+  further back. They never replace a camera move the person named.
+- The brief says what the take is about. What it says a character does, and how (for example "walks slowly and
+  sadly toward the camera"), is written into every stretch whose keyframes show that character, with the same
+  pace and mood. It adds no character or object to a stretch whose keyframes do not show it.
 
 Rules, measured on real renders; follow every one:
 - Camera first: how the camera moves from one keyframe to the next (direction, pace), in the present tense.
@@ -99,7 +103,15 @@ Rules, measured on real renders; follow every one:
 - The pictures decide how each character looks. Never give a character a hat, costume, prop or expression the
   pictures do not show, even when the brief mentions one: the video model draws it, and a familiar figure from
   a film can appear in its place. Name a character only in a stretch whose two keyframes show it.
-- Say what moves and what stays still. No colors, lighting or visual style: another line carries the look.
+- Say what moves and what stays still: what each character's body does through the stretch (walks, turns,
+  lifts an arm), as the person and the pictures give it. A character the pictures show in mid-step is walking.
+  Never write that the camera holds or stays steady unless the person said so or the measurements show the
+  same view. No colors, lighting or visual style: another line carries the look.
+- A stretch marked as the ending opens on the last keyframe and runs on with no keyframe after it. It carries
+  on what the stretch before it was doing, at the same pace, and adds nothing new.
+- A stretch marked as a singing clip opens on its first keyframe and does not travel to the next one. Write what
+  the singer's body does and how the camera travels, from the person's words. Do not mention singing, the song,
+  lips or the mouth: the renderer adds that.
 - Never a fade, a dissolve, a cut or a transition effect.
 - Each note is one or two sentences, at most 45 words.
 
@@ -227,11 +239,12 @@ def pair_sentence(a: int, b: int, m: Dict[str, Any]) -> str:
     return f"Keyframe {b} continues keyframe {a}{toward}: the view {said}; they share {_share_words(m['shared'])}."
 
 
-def measure_sequence(paths: List[Optional[str]]) -> Dict[str, Any]:
+def measure_sequence(paths: List[Optional[str]], skip: Optional[set] = None) -> Dict[str, Any]:
     """Each consecutive pair of keyframe pictures measured (measure_pair):
     ``{"pairs": [...], "facts": [sentences]}``. A keyframe given no path
-    (no current picture) leaves its pairs unmeasured. Empty when OpenCV is
-    missing."""
+    (no current picture) leaves its pairs unmeasured, and so does a pair whose
+    index is in ``skip`` (a stretch that does not travel to its next keyframe).
+    Empty when OpenCV is missing."""
     try:
         import cv2  # noqa: F401
     except ImportError:
@@ -239,6 +252,9 @@ def measure_sequence(paths: List[Optional[str]]) -> Dict[str, Any]:
         return {"pairs": [], "facts": []}
     pairs, facts = [], []
     for i in range(len(paths) - 1):
+        if skip and i in skip:
+            pairs.append({"from": i, "to": i + 1, "found": False, "why": "does not travel there"})
+            continue
         if not paths[i] or not paths[i + 1]:
             m = {"found": False, "why": "not drawn yet"}
             pairs.append({"from": i, "to": i + 1, **m})
@@ -254,7 +270,7 @@ def measure_sequence(paths: List[Optional[str]]) -> Dict[str, Any]:
         pairs.append({"from": i, "to": i + 1, **m})
         facts.append(pair_sentence(i + 1, i + 2, m))
     ways = {("right" if p["dx"] > 0 else "left") for p in pairs if p.get("found") and abs(p["dx"]) >= SHIFT_SAID}
-    if len(pairs) > 1 and all(p.get("found") and abs(p["dx"]) >= SHIFT_SAID for p in pairs) and len(ways) == 1:
+    if len(pairs) > 1 and all(p.get("found") and abs(p.get("dx") or 0) >= SHIFT_SAID for p in pairs) and len(ways) == 1:
         facts.append(f"Measured across the take: every keyframe continues the one before it to the {ways.pop()}, "
                      "as one sideways move through one place.")
     return {"pairs": pairs, "facts": facts}
@@ -421,17 +437,28 @@ def _person_lines(plan: Dict[str, Any], brief: str, motion_whole: bool) -> List[
     return lines
 
 
-def _stretch_lines(plan: Dict[str, Any], drafts: Dict[int, str]) -> List[str]:
+def _stretch_lines(plan: Dict[str, Any], drafts: Dict[int, str],
+                   ending: Optional[Dict[str, Any]] = None) -> List[str]:
     keyframes, lines = plan["keyframes"], []
-    for i, seg in enumerate(plan["segments"]):
-        seconds = round(float(keyframes[i + 1].get("t") or 0) - float(keyframes[i].get("t") or 0), 2)
-        head = f"Stretch {i + 1} (keyframe {i + 1} to keyframe {i + 2}, {seconds:g} s):"
+    for i, seg in enumerate([*plan["segments"], *([ending] if ending else [])]):
+        if i == len(plan["segments"]):
+            seconds = round(float(seg.get("seconds") or 0), 2)
+            head = (f"Stretch {i + 1} (the ending{', a singing clip' if seg.get('sings') else ''}, {seconds:g} s: "
+                    f"it opens on keyframe {i + 1} and runs on; no keyframe comes after it):")
+        elif seg.get("sings"):
+            seconds = round(float(keyframes[i + 1].get("t") or 0) - float(keyframes[i].get("t") or 0), 2)
+            head = (f"Stretch {i + 1} (a singing clip, {seconds:g} s: it opens on keyframe {i + 1} and does not "
+                    f"travel to keyframe {i + 2}):")
+        else:
+            seconds = round(float(keyframes[i + 1].get("t") or 0) - float(keyframes[i].get("t") or 0), 2)
+            head = f"Stretch {i + 1} (keyframe {i + 1} to keyframe {i + 2}, {seconds:g} s):"
         note = drafts.get(i) if i in drafts else (seg.get("motion") or "").strip()
         if note and (i in drafts or seg.get("by_hand")):
             lines.append(f"{head} the person's note: {note}")
         elif note and seg.get("by_hand") is False:
             lines.append(f"{head} the note it has now, written by the planner or an earlier wand, not by the "
-                         f"person (keep only what the pictures support): {note}")
+                         f"person (a draft: keep only what the pictures support, and where it differs from "
+                         f"the brief or the person's words, theirs win): {note}")
         elif note:
             # Notes saved before the mark existed: they may be the person's.
             lines.append(f"{head} the note it has now; whether the person wrote it is not known (keep its "
@@ -450,8 +477,12 @@ def has_current_picture(k: Dict[str, Any]) -> bool:
 
 def write_notes(plan: Dict[str, Any], *, brief: str = "", motion_whole: bool = False,
                 drafts: Optional[Dict[int, str]] = None, instruction: Optional[str] = None,
-                instruction_for: Optional[int] = None, need_pictures: bool = True) -> Dict[str, Any]:
-    """Every stretch note of ``plan`` in one pass. ``drafts`` maps a stretch
+                instruction_for: Optional[int] = None, need_pictures: bool = True,
+                ending: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Every stretch note of ``plan`` in one pass. ``ending`` is the row of a
+    clip that opens on the last keyframe and runs on (its ``motion``,
+    ``by_hand``, ``seconds`` and ``sings``); its note is written last, after
+    the stretch notes. ``drafts`` maps a stretch
     to text the person typed but has not saved; it counts as their note.
     With ``need_pictures`` every keyframe must show its current picture;
     without it, a keyframe not drawn yet (or waiting to be drawn again) is
@@ -472,15 +503,15 @@ def write_notes(plan: Dict[str, Any], *, brief: str = "", motion_whole: bool = F
     drafts = {int(i): " ".join(str(t).split()) for i, t in (drafts or {}).items() if str(t or "").strip()}
     current = [has_current_picture(k) for k in keyframes]
     paths = [k["path"] if ok else None for k, ok in zip(keyframes, current)]
-    measured = measure_sequence(paths)
-    count = len(segments)
+    measured = measure_sequence(paths, skip={i for i, seg in enumerate(segments) if seg.get("sings")})
+    count = len(segments) + (1 if ending else 0)
     lines = _person_lines(plan, brief, motion_whole)
     lines += [f"The keyframes: {len(keyframes)}, at "
               + ", ".join(f"{float(k.get('t') or 0):g} s" for k in keyframes) + "."]
     if measured["facts"]:
         lines.append("Measured between consecutive keyframe pictures:")
         lines += [f"- {fact}" for fact in measured["facts"]]
-    stretch = _stretch_lines(plan, drafts)
+    stretch = _stretch_lines(plan, drafts, ending)
     ask = [f"The person asks, for stretch {instruction_for + 1}: {instruction}"] if instruction else []
     may_read = not _gpu_held()
 
@@ -532,13 +563,15 @@ def write_notes(plan: Dict[str, Any], *, brief: str = "", motion_whole: bool = F
 
 
 def write_note(plan: Dict[str, Any], index: int, *, instruction: Optional[str] = None, note: Optional[str] = None,
-               brief: str = "", motion_whole: bool = False) -> Dict[str, Any]:
+               brief: str = "", motion_whole: bool = False,
+               ending: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """The note for stretch ``index`` alone, from the same whole-take pass;
-    ``note`` is the person's unsaved draft for it."""
+    ``note`` is the person's unsaved draft for it. With an ``ending``, the
+    index after the last stretch is its note."""
     segments = plan.get("segments") or []
-    if not 0 <= index < len(segments):
+    if not 0 <= index < len(segments) + (1 if ending else 0):
         raise WandError(f"no stretch {index}")
     drafts = {index: note} if (note or "").strip() else {}
     out = write_notes(plan, brief=brief, motion_whole=motion_whole, drafts=drafts, instruction=instruction,
-                      instruction_for=index, need_pictures=False)
+                      instruction_for=index, need_pictures=False, ending=ending)
     return {**out, "note": out["notes"][index]}

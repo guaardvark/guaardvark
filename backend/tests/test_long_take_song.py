@@ -165,3 +165,58 @@ def test_singing_clips_render_on_the_chosen_singer_build(takes, tmp_path, render
 def test_an_unknown_singer_build_falls_back_to_the_default():
     assert long_shot.singer_model({"singer_model": "wan22-14b-i2v"}) == long_shot.SONG_MODEL
     assert long_shot.singer_model({}) == long_shot.SONG_MODEL
+
+
+def test_a_singer_take_switches_between_quick_draft_and_full(song_take):
+    # A new singer take is 16:9 at draft size, among the sizes its ordinary clips render at.
+    assert long_shot._canvas_names(song_take["settings"]) == ("16:9", "draft")
+    quick = long_shot.update_plan(song_take["id"], {"settings": {"size": "quick"}})
+    assert (quick["settings"]["width"], quick["settings"]["height"]) == (640, 352)
+    assert long_shot._sing_canvas(quick["settings"]) == [640, 352]
+    full = long_shot.update_plan(song_take["id"], {"settings": {"size": "full"}})
+    assert long_shot._canvas_names(full["settings"]) == ("16:9", "full")
+    # Larger than the singer model takes: its clips render at its own size and are scaled at the join.
+    assert long_shot._sing_canvas(full["settings"]) == list(long_shot.SONG_CANVAS)
+
+
+def test_a_singer_take_can_be_made_at_a_size(takes, tmp_path):
+    take = long_shot.create(pictures=[png(tmp_path, "singer")], song=wav(tmp_path, 30), settings={"size": "quick"})
+    assert long_shot._canvas_names(take["settings"]) == ("16:9", "quick")
+
+
+def test_a_singing_clip_whose_note_travels_gets_a_moving_start_on_lightning(song_take):
+    pid = song_take["id"]
+    assert song_take["settings"]["speed_profile"] == "lightx2v-4"
+    assert "lead_in" not in long_shot.clip_inputs(song_take, 0)  # no note, nothing to move
+    p = long_shot.update_plan(pid, {"segments": [{"index": 0, "motion": "She stands and looks up at the moon."}]})
+    assert "lead_in" not in long_shot.clip_inputs(p, 0)
+    p = long_shot.update_plan(pid, {"segments": [
+        {"index": 0, "motion": "She walks slowly toward the camera."},
+        {"index": 1, "motion": "The camera tracks backward ahead of her."}]})
+    assert "walks slowly" in long_shot.clip_inputs(p, 0)["lead_in"]
+    # Clip 2 opens on the same picture and carries on from clip 1: it needs no start of its own.
+    assert "lead_in" not in long_shot.clip_inputs(p, 1)
+    # The standard profile moves the body from the note alone.
+    p = long_shot.update_plan(pid, {"settings": {"speed_profile": "standard"}})
+    assert "lead_in" not in long_shot.clip_inputs(p, 0)
+
+
+def test_the_moving_start_is_rendered_first_and_carried_on_from(song_take, monkeypatch, tmp_path):
+    pid = song_take["id"]
+    p = long_shot.update_plan(pid, {"segments": [{"index": 0, "motion": "She walks toward the camera."}]})
+    vocals = wav(tmp_path, 50)
+    p["song"]["vocals"] = vocals
+    calls = []
+
+    def render(**kw):
+        calls.append(kw)
+        out = tmp_path / f"{kw['label']}.mp4"
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=gray:s=64x64:r=16",
+                        "-frames:v", str(kw["frames"]), "-pix_fmt", "yuv420p", str(out)], check=True)
+        return str(out)
+    monkeypatch.setattr(long_shot, "_render_clip", render)
+    seg = p["plan"]["segments"][0]
+    long_shot._render_song_clip(p, seg, long_shot.clip_inputs(p, 0), on_phase=None, should_stop=None)
+    lead, sung = calls
+    assert lead["model"] == long_shot.SEGMENT_MODEL and lead["pinned"][0]["frame"] == 0 and "walks" in lead["prompt"]
+    assert [g["kind"] for g in sung["guides"]] == ["audio", "motion"]

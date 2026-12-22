@@ -343,7 +343,8 @@ const LongTakePage = () => {
   // Aspect ratios a take is offered at; the choice shows once there is more than one.
   const [canvases, setCanvases] = useState({});
   const [newRatio, setNewRatio] = useState("");
-  const [newSize, setNewSize] = useState("full");
+  // No size chosen yet: the largest the shape is offered at, or draft for a take that sings.
+  const [newSize, setNewSize] = useState("");
   // null until the backend says whether the Lightning LoRAs are on disk.
   const [lightningInstalled, setLightningInstalled] = useState(null);
   const [tool, setTool] = useState(null);
@@ -628,7 +629,7 @@ const LongTakePage = () => {
   // A change to the whole take (size, speed, look, LoRAs, picture model). On a
   // clip-by-clip take it is asked as a dry run first; when it would remake
   // clips or pictures that are ready, the person is told how many and decides.
-  const patchWide = async (patch) => {
+  const patchWide = async (patch, text = "") => {
     if (!isClips) return apply(() => patchLongTakePlan(take.id, patch));
     let preview = null;
     try {
@@ -638,7 +639,7 @@ const LongTakePage = () => {
       return null;
     }
     if (needsConfirm(preview)) {
-      setWideConfirm({ preview, run: () => apply(() => patchLongTakePlan(take.id, patch)) });
+      setWideConfirm({ preview, text, run: () => apply(() => patchLongTakePlan(take.id, patch)) });
       return null;
     }
     return apply(() => patchLongTakePlan(take.id, patch));
@@ -675,11 +676,12 @@ const LongTakePage = () => {
   // The video sizes of the take's shape (quick, draft, full); a take whose size was set by hand has no switch.
   const sizes = canvases[take ? take.aspect_ratio : newRatio || Object.keys(canvases)[0]] || {};
   // A new take falls back to the largest size its shape is offered at.
-  const formSize = sizes[newSize] ? newSize : ["full", "draft", "quick"].find((name) => sizes[name]) || "";
+  const formSize = sizes[newSize] ? newSize
+    : (newSong && !fromBrief && sizes.draft ? "draft" : ["full", "draft", "quick"].find((name) => sizes[name]) || "");
   const size = take ? take.size : formSize;
   const changeSize = (_e, value) => {
     if (!value || value === size) return;
-    if (take) patchWide({ settings: { size: value } });
+    if (take) patchWide({ settings: { size: value } }, t("longTake.size.confirm", { size: t(`longTake.size.${value}`) }));
     else setNewSize(value);
   };
 
@@ -1407,7 +1409,7 @@ const LongTakePage = () => {
               if (take && lookDraft.trim() !== (plan?.look || "").trim()) patchWide({ look: lookDraft.trim() }).then((done) => { if (!done) setLookDraft(plan?.look || ""); });
             }}
           />
-          {speedSwitch}
+          {!(take && isClips) && speedSwitch}
           <Typography variant="subtitle2">{t("longTake.settings.video")}</Typography>
           {loraPanel}
           <Typography variant="subtitle2">{t("longTake.settings.pictures")}</Typography>
@@ -1473,6 +1475,7 @@ const LongTakePage = () => {
           />
         </Box>
       )}
+      {speedSwitch}
       <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, "& .MuiButton-root": { whiteSpace: "nowrap", flexShrink: 0 } }}>
         <Tooltip title={t("longTake.clips.makeClipsHelp")}>
           <span>
@@ -1528,8 +1531,8 @@ const LongTakePage = () => {
             <Tooltip title={t("longTake.clips.wandAllHelp")}>
               <span>
                 <Button color="inherit" disabled={locked || wandBusy || keyframes.length < 2}
-                  // Every note between two pictures may change, so every ready clip but the ending's may be remade.
-                  onClick={() => askFirst(readyAmong(segments.slice(0, -1).map((_seg, i) => i)), runWandAll,
+                  // Every note between two pictures may change, and an empty ending note is written, so those ready clips may be remade.
+                  onClick={() => askFirst(readyAmong(segments.map((_seg, i) => i).filter((i) => i < segments.length - 1 || !(segments[i].motion || "").trim())), runWandAll,
                     { text: t("longTake.clips.wandConfirm") })}
                   startIcon={wandAll ? <CircularProgress size={16} /> : <AutoFixHighIcon fontSize="small" />}>
                   {t("longTake.clips.wandAll")}

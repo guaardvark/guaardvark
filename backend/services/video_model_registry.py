@@ -1574,6 +1574,14 @@ VIDEO_MODEL_REGISTRY = {
                 "lora": "wan22-t2v-lightx2v-high",
                 "strength": 1.0, "steps": 4, "min_steps": 4, "cfg": 1.0,
                 "experimental": True,
+                # At 4 steps the singer's body holds the pose of its still whatever
+                # the prompt says. Measured 2026-12-22 (832x480, 49 frames, a full
+                # figure in mid-step, seed 1234): two prompts that ask for a walk
+                # both stand in place; the standard profile walks; and this
+                # profile walks when it carries on (ref_motion) from a clip of the
+                # same still walking, made on an image-to-video model. A caller
+                # that wants the body or the camera to travel renders that start first.
+                "motion_lead_in": True,
             },
         },
     },
@@ -1615,6 +1623,8 @@ VIDEO_MODEL_REGISTRY = {
                 "label": "Lightning (4 steps, lightx2v LoRA)",
                 "lora": "wan22-t2v-lightx2v-high",
                 "strength": 1.0, "steps": 4, "min_steps": 4, "cfg": 1.0,
+                # As on the Q5_K_M build (see its note).
+                "motion_lead_in": True,
                 "experimental": True,
             },
         },

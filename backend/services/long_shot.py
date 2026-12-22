@@ -1047,7 +1047,9 @@ def _canvas_names(settings: Dict[str, Any]) -> tuple:
     """(ratio, size) of the take's video canvas among the offered ones, or
     (None, None) for a size that was set by hand."""
     wh = [int(settings.get("width") or 0), int(settings.get("height") or 0)]
-    for ratio, sizes in canvases(settings.get("segment_model") or SEGMENT_MODEL).items():
+    # A take made from a song records the singer model as its own; its shape and
+    # sizes are those of the model its ordinary clips render on.
+    for ratio, sizes in canvases(_ordinary_model(settings)).items():
         for size, canvas in sizes.items():
             if canvas == wh:
                 return ratio, size
@@ -1144,7 +1146,11 @@ def create(brief: str = "", duration_s: Optional[float] = None, *, style: Option
             raise LongShotError(lip_sync_problem({"aspect_ratio": "16:9"}) or f"{singer_model(s)} is not installed")
         song_s = _audio_seconds(song)
         s["segment_model"] = SONG_MODEL
+        # A singer take is 16:9 at the size asked for, draft when none is; a clip
+        # larger than the singer model takes is rendered at SONG_CANVAS and scaled (_sing_canvas).
         s["width"], s["height"] = SONG_CANVAS
+        if given.get("size"):
+            s["width"], s["height"] = canvas_for("16:9", given["size"], SEGMENT_MODEL)
         given = {k: v for k, v in given.items() if k not in ("aspect_ratio", "size")}
     if given.get("aspect_ratio") or given.get("size"):
         ratio = given.get("aspect_ratio") or next(iter(canvases(s["segment_model"])))
@@ -1154,7 +1160,7 @@ def create(brief: str = "", duration_s: Optional[float] = None, *, style: Option
     # set by hand is the stills' size too, unless one was asked for them.
     if given.get("keyframe_width") is None and given.get("keyframe_height") is None:
         ratio, _ = _canvas_names(s)
-        s["keyframe_width"], s["keyframe_height"] = stills_canvas(ratio, s["segment_model"]) if ratio \
+        s["keyframe_width"], s["keyframe_height"] = stills_canvas(ratio, _ordinary_model(s)) if ratio \
             else (s["width"], s["height"])
     s["subject_ids"] = _subject_ids(s["subject_ids"])
     _store_video_choices(s, given)
@@ -1701,18 +1707,29 @@ def _keep_seen(project_id: str, plan: Dict[str, Any], seen: Dict[int, str]) -> N
     save(fresh)
 
 
-def _wand_take(project_id: str) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+def _wand_take(project_id: str) -> Tuple[Dict[str, Any], Dict[str, Any], Optional[Dict[str, Any]]]:
+    """(take, the plan the wand reads, the ending row). A clip-by-clip take
+    has one more note than it has pairs of pictures, for the clip that runs on
+    from the last picture: the ending, given to the wand apart."""
     p = current(project_id)
     plan = p.get("plan")
     if not plan:
         raise LongShotError("plan the shot first")
     _settle_motion(plan)
+    ending = None
     if is_clips(p):
-        # The wand writes what happens between two pictures. A clip-by-clip
-        # take has one more note, for the clip that runs on from the last
-        # picture; that one is the person's to write.
-        plan = {**plan, "segments": plan["segments"][:-1]}
-    return p, plan
+        rows = list(plan["segments"])
+        fps = float((p.get("layout") or {}).get("fps") or 16)
+        frames = [int((p.get("layout") or {}).get("frames_per_segment") or 0)] * len(rows)
+        if is_song(p):
+            # A clip that sings runs from its own picture; the wand is told so (``sings``).
+            line = song_timeline(p)
+            rows = [{**seg, "sings": True} if line[i]["sing"] else seg for i, seg in enumerate(rows)]
+            frames = [int(e["frames"]) for e in line]
+        plan = {**plan, "segments": rows[:-1]}
+        if plan["keyframes"]:
+            ending = {**rows[-1], "seconds": round(frames[-1] / fps, 2)}
+    return p, plan, ending
 
 
 def suggest_note(project_id: str, index: int, instruction: Optional[str] = None,
@@ -1722,11 +1739,9 @@ def suggest_note(project_id: str, index: int, instruction: Optional[str] = None,
     counts as their words. Suggests only: the note is kept when the person
     saves it. A fresh reading of a picture is kept on its keyframe."""
     from backend.services import long_take_wand
-    p, plan = _wand_take(project_id)
-    if is_clips(p) and int(index) == len(plan["segments"]) and plan["keyframes"]:
-        raise LongShotError("The wand writes what happens between two pictures; the ending is yours to write.")
+    p, plan, ending = _wand_take(project_id)
     try:
-        out = long_take_wand.write_note(plan, int(index), instruction=instruction, note=note,
+        out = long_take_wand.write_note(plan, int(index), instruction=instruction, note=note, ending=ending,
                                         brief=p.get("brief") or "", motion_whole=motion_whole(plan))
     except long_take_wand.WandError as e:
         raise LongShotError(str(e)) from e
@@ -1740,18 +1755,22 @@ def write_notes(project_id: str) -> Dict[str, Any]:
     edit: one undo step, the same staleness and motion text as notes typed by
     hand. Answers with the take, its ``wand`` key saying how they were written."""
     from backend.services import long_take_wand
-    p, plan = _wand_take(project_id)
+    p, plan, ending = _wand_take(project_id)
     if p.get("status") == "running":
         raise LongShotError(f"the {p.get('stage')} stage is running")
     try:
-        out = long_take_wand.write_notes(plan, brief=p.get("brief") or "", motion_whole=motion_whole(plan))
+        out = long_take_wand.write_notes(plan, brief=p.get("brief") or "", motion_whole=motion_whole(plan),
+                                         ending=ending)
     except long_take_wand.WandError as e:
         raise LongShotError(str(e)) from e
     now = current(project_id)
     if [k.get("path") for k in (now.get("plan") or {}).get("keyframes") or []] != [k.get("path") for k in plan["keyframes"]]:
         raise LongShotError("The keyframes changed while the notes were being written. Press the wand again.")
     _keep_seen(project_id, plan, out["seen"])
-    p = update_plan(project_id, {"segments": [{"index": i, "motion": note} for i, note in enumerate(out["notes"])]},
+    # An ending note that is there already stays: only an empty one is written.
+    keep = len(plan["segments"]) if ending and (ending.get("motion") or "").strip() else None
+    p = update_plan(project_id, {"segments": [{"index": i, "motion": note} for i, note in enumerate(out["notes"])
+                                              if i != keep]},
                     notes_by_hand=False)
     return {**p, "wand": {"pictures_read": out["pictures_read"], "status": out["status"], "method": out["method"]}}
 
@@ -2128,7 +2147,7 @@ def update_plan(project_id: str, patch: Dict[str, Any], *, notes_by_hand: bool =
             raise LongShotError("this take's video size was set by hand and has no draft or full size")
         if asked["size"] != size:
             p["settings"]["width"], p["settings"]["height"] = canvas_for(
-                ratio, asked["size"], p["settings"].get("segment_model") or SEGMENT_MODEL)
+                ratio, asked["size"], _ordinary_model(p["settings"]))
             stale_seg.update(range(len(plan["segments"])))
             # Stills made smaller than the new video would be enlarged into it;
             # they are made again at its size.
@@ -3278,11 +3297,14 @@ def _render_clip(*, model: str, prompt: str, frames: int, pinned: List[Dict[str,
     from backend.services.gpu_resource_policy import gpu_session_when_free
     from backend.services.job_types import JobKind
     from backend.services import video_adapter_choices
-    from backend.services.video_model_registry import admission_vram_mb
+    from backend.services.video_model_registry import admission_vram_mb, model_capabilities
 
     out_dir.mkdir(parents=True, exist_ok=True)
+    # The model's own standard step count: the request's default is another model's.
+    steps = int(model_capabilities(model).get("default_steps") or 0)
     req = VideoGenerationRequest(
         model=model, prompt=prompt, negative_prompt=negative_prompt, duration_frames=frames,
+        **({"num_inference_steps": steps} if steps else {}),
         fps=int(settings.get("fps") or 16),
         width=int(settings["width"]), height=int(settings["height"]),
         enhance_prompt=False, seed=seed,
@@ -4096,6 +4118,30 @@ def singer_model(settings: Dict[str, Any]) -> str:
     return asked if asked and (VIDEO_MODEL_REGISTRY.get(asked) or {}).get("type") == "wan_s2v" else SONG_MODEL
 
 
+# Words in a note that say the singer or the camera travels. A singer model on a
+# speed profile marked ``motion_lead_in`` holds the still's pose whatever the note
+# says, so such a clip is started from a clip of the picture moving (lead_in_prompt).
+_TRAVEL_WORDS = re.compile(
+    r"\b(walk\w*|stride\w*|stroll\w*|wander\w*|step(s|ping)\b|march\w*|run(s|ning)?\b|jog\w*|danc\w*|"
+    r"climb\w*|rid(e|es|ing)\b|approach\w*|advanc\w*|cross(es|ing)?\b|"
+    r"(camera|shot|view)\s+(\w+\s+){0,3}(track\w*|follow\w*|mov\w*|pull\w*|push\w*|dolli\w*|dolly\w*|pan\w*|"
+    r"cran\w*|circl\w*|orbit\w*|glid\w*|travel\w*|retreat\w*|back\w*))", re.I)
+
+
+def lead_in_prompt(p: Dict[str, Any], seg: Dict[str, Any]) -> Optional[str]:
+    """The text of the moving start a singing clip is given, or None when it
+    needs none: the take's speed profile on its singer model is marked
+    ``motion_lead_in`` and the clip's note says someone or the camera travels."""
+    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+    s = p["settings"]
+    profiles = (VIDEO_MODEL_REGISTRY.get(singer_model(s)) or {}).get("speed_profiles") or {}
+    if not (profiles.get(s.get("speed_profile") or "standard") or {}).get("motion_lead_in"):
+        return None
+    if not _TRAVEL_WORDS.search(seg.get("motion") or ""):
+        return None
+    return _segment_prompt(p["plan"], seg)
+
+
 def _row_sings(seg: Dict[str, Any]) -> bool:
     # Rows of a song take made before clips could choose had a stretch and no switch: they all sang.
     return bool(seg["sing"]) if "sing" in seg else bool(seg.get("voice"))
@@ -4372,10 +4418,20 @@ def _render_song_clip(p: Dict[str, Any], seg: Dict[str, Any], inputs: Dict[str, 
     _ffmpeg(["-ss", f"{float(inputs['voice'][0]):.3f}", "-i", str(p["song"]["vocals"]), "-t", f"{voice_s:.3f}",
              "-af", "apad", "-ac", "1", "-c:a", "pcm_s16le", str(voice)], "cutting the clip's voice")
     guides = [{"kind": "audio", "path": str(voice), "frame_idx": 0, "seek_s": 0.0, "duration_s": 0.0}]
-    if inputs.get("after"):
-        before = _probe(inputs["after"])["frames"]
+    carried = inputs.get("after")
+    if not carried and inputs.get("lead_in") and _speed_profile(inputs["model"], p["settings"].get("speed_profile")):
+        # The picture set moving on the ordinary model; the singer carries on from it and the lead-in is not kept.
+        ordinary = _ordinary_model(p["settings"])
+        carried = _render_clip(
+            model=ordinary, prompt=inputs["lead_in"], frames=int(clip_layout(1, ordinary)["frames_per_segment"]),
+            pinned=[{"path": inputs["start"], "frame": 0}],
+            settings={**p["settings"], "fps": fps, "width": inputs["width"], "height": inputs["height"]},
+            seed=inputs["seed"], out_dir=work, owner=pid, label=f"lead_{seg['id']}", interpolation=1,
+            on_phase=on_phase, should_stop=should_stop)
+    if carried:
+        before = _probe(carried)["frames"]
         tail = work / f"motion_{seg['id']}_{stamp}.mp4"
-        _ffmpeg(["-i", inputs["after"], "-vf", f"select=gte(n\\,{max(0, before - 73)}),setpts=N/{fps}/TB", "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p", str(tail)], "taking the clip before's end")
+        _ffmpeg(["-i", carried, "-vf", f"select=gte(n\\,{max(0, before - 73)}),setpts=N/{fps}/TB", "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p", str(tail)], "taking the clip before's end")
         guides.append({"kind": "motion", "path": str(tail)})
     from backend.services.film_talking_shots import TALKING_NEGATIVE
     rendered = _render_clip(
@@ -4447,6 +4503,10 @@ def clip_inputs(p: Dict[str, Any], i: int) -> Dict[str, Any]:
         before = plan["segments"][i - 1] if line[i]["carries"] else None
         inputs.update(voice=line[i]["voice"], song=p["song"].get("path"),
                       after=before.get("path") if before else None)
+        lead = None if before else lead_in_prompt(p, seg)
+        if lead:
+            # Only on a clip that has one, so clips made before it existed stay as they are.
+            inputs["lead_in"] = lead
     return json.loads(json.dumps(inputs, default=str))
 
 

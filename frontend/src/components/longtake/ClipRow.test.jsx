@@ -75,7 +75,7 @@ describe("ClipRow", () => {
     expect(h.onNote).toHaveBeenCalledWith(1, "");
   });
 
-  it("puts the owner's tools beside a note between two pictures, and none beside the ending", () => {
+  it("puts the owner's tools beside every note, the ending's too", () => {
     const noteTools = vi.fn((position, draft) => <button type="button">{`wand ${position} ${draft}`}</button>);
     show({ noteTools });
     openNote("What happens from picture 2 to picture 3");
@@ -83,7 +83,7 @@ describe("ClipRow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     noteTools.mockClear();
     openNote("Ending");
-    expect(noteTools).not.toHaveBeenCalled();
+    expect(noteTools).toHaveBeenCalledWith(4, expect.any(String));
   });
 
   it("puts a proposed text into the note that is open, and not into one opened later", () => {

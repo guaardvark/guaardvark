@@ -155,7 +155,7 @@ const ClipRow = ({
     if (order) onMove(order.map((p) => keyframes[p].index));
   };
   const noteTitle = (position) => {
-    if (song) return t("longTake.song.noteTitle", { number: position + 1 });
+    if (sings(segments[position])) return t("longTake.song.noteTitle", { number: position + 1 });
     return position === keyframes.length - 1
       ? t("longTake.clips.ending")
       : t("longTake.clips.noteBetween", { from: position + 1, to: position + 2 });
@@ -174,6 +174,8 @@ const ClipRow = ({
 
   const openNote = note && segments[note.position] ? note : null;
   const openLast = openNote ? openNote.position === keyframes.length - 1 : false;
+  // A clip that sings runs from its own picture; one that does not lands on the next, song or no song.
+  const openSings = openNote ? sings(segments[openNote.position]) : false;
 
   return (
     <Box sx={{ display: "flex", alignItems: "flex-start", gap: 0.75, p: 1.5, overflowX: "auto", height: "100%", boxSizing: "border-box" }}>
@@ -181,7 +183,7 @@ const ClipRow = ({
         const seg = segments[position] || {};
         const last = position === keyframes.length - 1;
         const text = seg.motion || "";
-        const warn = !last && seg.shares_little;
+        const warn = !last && !sings(seg) && seg.shares_little;
         return (
           <React.Fragment key={k.id || k.index}>
             <Box data-testid="clip-card" sx={{ width: CARD_WIDTH, flexShrink: 0 }}>
@@ -373,16 +375,16 @@ const ClipRow = ({
       {openNote && (
         <NoteDialog
           title={noteTitle(openNote.position)}
-          help={song ? t("longTake.song.noteHelp") : openLast ? t("longTake.clips.endingHelp") : undefined}
+          help={openSings ? t("longTake.song.noteHelp") : openLast ? t("longTake.clips.endingHelp") : undefined}
           from={keyframes[openNote.position]}
-          to={openLast || song ? null : keyframes[openNote.position + 1]}
+          to={openLast || openSings ? null : keyframes[openNote.position + 1]}
           aspect={aspect}
           saved={segments[openNote.position].motion}
           draft={openNote.draft}
           onDraft={(draft) => setNote((current) => (current ? { ...current, draft } : current))}
           disabled={locked}
-          tools={!openLast && !song && noteTools ? noteTools(openNote.position, openNote.draft) : null}
-          warning={!openLast && !song && segments[openNote.position].shares_little && (
+          tools={noteTools ? noteTools(openNote.position, openNote.draft) : null}
+          warning={!openLast && !openSings && segments[openNote.position].shares_little && (
             <Box sx={{ mt: 1 }}>
               <Typography variant="caption" color="warning.main" sx={{ display: "block" }}>{t("longTake.clips.sharesLittle")}</Typography>
               <Button size="small" disabled={locked} sx={{ textTransform: "none", px: 0.75 }}
