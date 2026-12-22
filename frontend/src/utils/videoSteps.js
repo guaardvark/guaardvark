@@ -27,6 +27,25 @@ export function stepsFromProfile({ profileSpec, stepsTyped = false } = {}) {
   return { fixed: true, steps, label: shown };
 }
 
+/** Most steps a quality preset may ask for at about 1280x720 and above. */
+export const HIGH_RES_MAX_STEPS = 30;
+
+/**
+ * Steps for a high-resolution render: held to HIGH_RES_MAX_STEPS, but never
+ * below the fewest the model declares (CogVideoX 1.5 needs 50, and its native
+ * 1360x768 is always high resolution). A typed count is kept.
+ *
+ * @param {object} args
+ * @param {number} args.steps
+ * @param {number|null} [args.minSteps]  the model's or its speed profile's declared floor
+ * @param {boolean} [args.stepsTyped]  a step count typed in Advanced
+ * @returns {number}
+ */
+export function capStepsForHighRes({ steps, minSteps = null, stepsTyped = false }) {
+  if (stepsTyped) return steps;
+  return Math.min(steps, Math.max(HIGH_RES_MAX_STEPS, Number(minSteps) || 0));
+}
+
 /**
  * The line under the Steps tile.
  *

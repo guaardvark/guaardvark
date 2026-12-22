@@ -1150,6 +1150,9 @@ VIDEO_MODEL_REGISTRY = {
         "min_frames": 81,
         "frames_when_unset": 81,
         "max_frames": 81,
+        # The full 81-frame clip fits at 1360x768, the largest frame it offers
+        # (14.3 GB peak with the offload above, measured 2026-10-17).
+        "frame_caps_by_area": [],
         "min_steps": 50,
         "default_steps": 50,
     },
