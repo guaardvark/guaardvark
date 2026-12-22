@@ -400,6 +400,9 @@ const LongTakePage = () => {
   const isClips = take?.method === "clips";
   // A new take starts from pictures unless the person asks to describe it instead.
   const [fromBrief, setFromBrief] = useState(false);
+  // A song for a new take from one picture: the picture sings it (lip sync), clip by clip.
+  const [newSong, setNewSong] = useState(null);
+  const [songPickerOpen, setSongPickerOpen] = useState(false);
   const [newPictures, setNewPictures] = useState([]);
   // The clip picked in the row to watch on its own; null plays the stitched take.
   const [selectedClip, setSelectedClip] = useState(null);
@@ -683,6 +686,7 @@ const LongTakePage = () => {
   const handleCreateFromPictures = async () => {
     const data = await apply(() => createLongTakeFromPictures({
       title: newTitle.trim(), pictures: newPictures.map((doc) => String(doc.id)), style: look.trim(),
+      song: newSong ? String(newSong.id) : null,
       speedProfile: newSpeed, aspectRatio: newRatio, size: formSize,
       keyframeModel: newModel, subjectIds: newCast, pictureEditor: newEditor,
       loras: {
@@ -695,6 +699,7 @@ const LongTakePage = () => {
     if (data?.id) {
       setNewTitle("");
       setNewPictures([]);
+      setNewSong(null);
       openTake(data.id);
       refreshList();
     }
@@ -1562,6 +1567,22 @@ const LongTakePage = () => {
                 {t("longTake.clips.newPick")}
               </Button>
             </Box>
+            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, alignItems: "center" }}>
+              {newSong ? (
+                <Chip
+                  label={t("longTake.song.chip", { name: newSong.filename || newSong.name || String(newSong.id) })}
+                  onDelete={() => setNewSong(null)}
+                  deleteIcon={<CloseIcon aria-label={t("longTake.song.remove")} />}
+                />
+              ) : (
+                <Button variant="outlined" onClick={() => setSongPickerOpen(true)} sx={{ textTransform: "none" }}>
+                  {t("longTake.song.pick")}
+                </Button>
+              )}
+              <Typography variant="caption" sx={{ opacity: 0.8, flex: "1 1 240px" }}>
+                {newSong && newPictures.length !== 1 ? t("longTake.song.onePicture") : t("longTake.song.help")}
+              </Typography>
+            </Box>
             <Box sx={columns}>
               <TextField
                 variant="filled"
@@ -1592,14 +1613,14 @@ const LongTakePage = () => {
               </Button>
               {settingsButton}
               <Box sx={{ flex: 1 }} />
-              {newPictures.length > 0 && (
+              {newPictures.length > 0 && !newSong && (
                 <Typography variant="caption" sx={{ opacity: 0.8 }}>
                   {t("longTake.clips.newLength", { count: newPictures.length, length: lengthWith(newPictures.length) })}
                 </Typography>
               )}
               <Button
                 variant="contained"
-                disabled={saving || newPictures.length === 0}
+                disabled={saving || newPictures.length === 0 || (newSong && newPictures.length !== 1)}
                 startIcon={saving ? <CircularProgress size={16} color="inherit" /> : null}
                 onClick={handleCreateFromPictures}
               >
@@ -2045,7 +2066,8 @@ const LongTakePage = () => {
               src={clipUrl || playUrl || finalUrl}
               controls
               loop
-              muted
+              // A singer take's whole video carries its song; a single clip is silent.
+              muted={!(take?.song && !clipUrl)}
               onLoadedMetadata={(e) => setVideoDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : null)}
               style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
           </Box>
@@ -2227,6 +2249,14 @@ const LongTakePage = () => {
       {settingsDialog}
       <TextDialog dialog={textDialog} onClose={() => setTextDialog(null)} onSubmit={submitText} />
       <TurnDialog dialog={turnDialog} onClose={() => setTurnDialog(null)} onSubmit={submitTurn} />
+      <MediaPickerDialog
+        open={songPickerOpen}
+        kind="audio"
+        max={1}
+        title={t("longTake.song.pickTitle")}
+        onPick={(docs) => { if (docs?.[0]) setNewSong(docs[0]); }}
+        onClose={() => setSongPickerOpen(false)}
+      />
       <MediaPickerDialog
         open={pickerFor != null}
         kind="image"

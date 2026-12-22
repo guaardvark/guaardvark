@@ -66,10 +66,12 @@ export const insertLongTakeKeyframe = async (id, { at, frame, image }) =>
   (await axios.post(`${BASE}/${id}/keyframes/insert`, { at, frame, ...(image ? { image } : {}) })).data;
 
 // A take made clip by clip, straight from its pictures (library document ids, in order): nothing is planned.
-export const createLongTakeFromPictures = async ({ title, pictures, style, speedProfile, keyframeModel, subjectIds, pictureEditor, aspectRatio, size, loras }) =>
+// song: a library document id; the one picture then sings it, one clip per stretch of the song.
+export const createLongTakeFromPictures = async ({ title, pictures, song, style, speedProfile, keyframeModel, subjectIds, pictureEditor, aspectRatio, size, loras }) =>
   (await axios.post(BASE, {
     ...(title ? { title } : {}),
     pictures,
+    ...(song ? { song } : {}),
     style: style || undefined,
     settings: {
       speed_profile: speedProfile,

@@ -146,7 +146,8 @@
       "sampling": "Das Videomodell führt das Sampling aus",
       "tone": "Helligkeit ausgleichen",
       "retime": "Zoom ausgleichen",
-      "measure": "Sprünge messen"
+      "measure": "Sprünge messen",
+      "vocals": "Gesang wird vom Song getrennt"
     }
   },
   "player": {
@@ -334,5 +335,16 @@
     "length": "Dauert (s)",
     "help": "Die Einstellung bleibt auf dem vorherigen Keyframe, bis der Schwenk beginnt, schwenkt genau in der angegebenen Zeit und bleibt dann auf dem nächsten Keyframe. Beide Zeiten liegen in diesem Abschnitt von {{seconds}} s. Beschreibe den Schwenk im Bewegungstext in einfachen Worten, etwa „die Kamera dreht sich schnell nach rechts“. Eine Ansicht ohne die Figur wird am besten gezeichnet, nicht bearbeitet.",
     "chip": "Schwenk {{from}}–{{to}} s"
+  },
+  "song": {
+    "pick": "Song hinzufügen (Lippensynchron)",
+    "pickTitle": "Song zum Singen wählen",
+    "chip": "Song: {{name}}",
+    "remove": "Song entfernen",
+    "help": "Mit einem Song singt das eine Bild ihn: ein Clip für jeden Abschnitt von etwa 20 Sekunden, jeder setzt den vorherigen fort.",
+    "onePicture": "Eine Aufnahme, die einen Song singt, beginnt mit genau einem Bild: der Person, die singt.",
+    "stretch": "{{from}} bis {{to}}",
+    "noteTitle": "Was in Clip {{number}} passiert",
+    "noteHelp": "Beschreibe, was die singende Person tut und wo die Kamera in diesem Abschnitt des Songs ist. Gesicht und Kleidung kommen immer aus dem Bild."
   }
 }

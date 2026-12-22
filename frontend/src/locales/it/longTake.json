@@ -146,7 +146,8 @@
       "sampling": "Il modello video sta campionando",
       "tone": "Uniformazione della luminosità",
       "retime": "Uniformazione dello zoom",
-      "measure": "Misurazione dei salti"
+      "measure": "Misurazione dei salti",
+      "vocals": "Separazione della voce dalla canzone"
     }
   },
   "player": {
@@ -334,5 +335,16 @@
     "length": "Dura (s)",
     "help": "L'inquadratura resta sul fotogramma chiave precedente finché la rotazione non inizia, ruota esattamente nel tempo indicato, poi resta sul successivo. Entrambi i tempi cadono in questo tratto di {{seconds}} s. Descrivi la rotazione con parole semplici nel testo del movimento, come «la camera ruota rapidamente a destra». Una vista senza il personaggio viene meglio disegnata che modificata.",
     "chip": "Rotazione {{from}}–{{to}} s"
+  },
+  "song": {
+    "pick": "Aggiungi una canzone (sincronia labiale)",
+    "pickTitle": "Scegli la canzone da cantare",
+    "chip": "Canzone: {{name}}",
+    "remove": "Rimuovi la canzone",
+    "help": "Con una canzone, l'unica immagine la canta: una clip per ogni tratto di circa 20 secondi, ognuna continua la precedente.",
+    "onePicture": "Una ripresa che canta una canzone parte da una sola immagine: la persona che canta.",
+    "stretch": "da {{from}} a {{to}}",
+    "noteTitle": "Cosa succede nella clip {{number}}",
+    "noteHelp": "Descrivi cosa fa chi canta e dove si trova la telecamera in questo tratto della canzone. Volto e abiti vengono sempre dall'immagine."
   }
 }

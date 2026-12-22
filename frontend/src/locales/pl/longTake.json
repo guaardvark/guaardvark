@@ -147,7 +147,8 @@
       "sampling": "Model wideo generuje próbki",
       "tone": "Wyrównywanie jasności",
       "retime": "Wyrównywanie zoomu",
-      "measure": "Mierzenie skoków"
+      "measure": "Mierzenie skoków",
+      "vocals": "Oddzielanie wokalu od utworu"
     }
   },
   "player": {
@@ -337,5 +338,16 @@
     "length": "Trwa (s)",
     "help": "Ujęcie trzyma poprzednią klatkę kluczową do początku obrotu, obraca się dokładnie w podanym czasie, a potem trzyma następną. Oba czasy mieszczą się w tym odcinku {{seconds}} s. Opisz obrót prostymi słowami w tekście ruchu, np. „kamera szybko obraca się w prawo”. Widok bez postaci lepiej narysować niż edytować.",
     "chip": "Obrót {{from}}–{{to}} s"
+  },
+  "song": {
+    "pick": "Dodaj utwór (synchronizacja ust)",
+    "pickTitle": "Wybierz utwór do zaśpiewania",
+    "chip": "Utwór: {{name}}",
+    "remove": "Usuń utwór",
+    "help": "Z utworem jedyny obraz go śpiewa: jeden klip na każdy odcinek ok. 20 sekund, każdy kontynuuje poprzedni.",
+    "onePicture": "Ujęcie, które śpiewa utwór, zaczyna się od dokładnie jednego obrazu: osoby, która śpiewa.",
+    "stretch": "{{from}} do {{to}}",
+    "noteTitle": "Co dzieje się w klipie {{number}}",
+    "noteHelp": "Opisz, co robi osoba śpiewająca i gdzie jest kamera w tym odcinku utworu. Twarz i ubranie zawsze pochodzą z obrazu."
   }
 }

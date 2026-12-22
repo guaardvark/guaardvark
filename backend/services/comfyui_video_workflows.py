@@ -1253,6 +1253,7 @@ class ComfyUIVideoWorkflowMixin:
         chunks: int = 1,
         extra_loras: Optional[list] = None,
         text_encoder: Optional[str] = None,
+        motion_filename: Optional[str] = None,
     ) -> dict:
         """Wan 2.2 S2V: a still sings the voice track. The graph the music-video
         singing cuts were rendered and approved with: UnetLoaderGGUF ->
@@ -1267,7 +1268,12 @@ class ComfyUIVideoWorkflowMixin:
         WanSoundImageToVideoExtend conditioned on the frames already made and
         on the next stretch of the voice, as ComfyUI's video_wan2_2_14B_s2v
         template chains them. ``num_frames`` is then the length of one pass and
-        the take is ``chunks`` passes long (see ``s2v_take_frames``)."""
+        the take is ``chunks`` passes long (see ``s2v_take_frames``).
+
+        ``motion_filename`` (a video in ComfyUI's input) carries the render on
+        from that footage: its last 73 frames go to the first pass as
+        ``ref_motion``, the conditioning an Extend pass gets from the frames
+        before it, while the face and look still come from the still."""
         if seed is None:
             seed = int(time.time() * 1000) % (2**31)
         from backend.services.video_model_registry import s2v_comfyui_map
@@ -1300,6 +1306,12 @@ class ComfyUIVideoWorkflowMixin:
                 "format": "video/h264-mp4", "pix_fmt": "yuv420p", "crf": 17, "save_metadata": False,
                 "pingpong": False, "save_output": True}},
         }
+        if motion_filename:
+            nid = str(_next_node_id(workflow))
+            workflow[nid] = {"class_type": "VHS_LoadVideo", "inputs": {
+                "video": motion_filename, "force_rate": 0, "custom_width": 0, "custom_height": 0,
+                "frame_load_cap": 0, "skip_first_frames": 0, "select_every_nth": 1}}
+            workflow["11"]["inputs"]["ref_motion"] = [nid, 0]
         chain = ([{"filename": lora_file, "strength": lora_strength}] if lora_file else []) + list(extra_loras or [])
         if chain:
             model_ref, _ = self._chain_model_only_loras(workflow, ["1", 0], chain, _next_node_id(workflow))

@@ -1,0 +1,133 @@
+"""A long take whose one picture sings a song: one clip per stretch of the
+song, each carried on from the clip before. Local takes with a real audio
+file; nothing renders (the singer render is replaced)."""
+import subprocess
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from backend.services import long_shot
+
+
+@pytest.fixture()
+def takes(tmp_path, monkeypatch):
+    root = tmp_path / "takes"
+    root.mkdir()
+    monkeypatch.setattr(long_shot, "root_dir", lambda: root)
+    from backend.services import video_model_registry
+    monkeypatch.setattr(video_model_registry, "is_plan_installed", lambda model: True)
+    return root
+
+
+def png(folder, name):
+    path = Path(folder) / f"{name}.png"
+    Image.new("RGB", (64, 64), (40, 90, 160)).save(path)
+    return str(path)
+
+
+def wav(folder, seconds):
+    path = Path(folder) / "song.wav"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"sine=frequency=220:duration={seconds}",
+                    str(path)], check=True)
+    return str(path)
+
+
+@pytest.fixture()
+def song_take(takes, tmp_path):
+    return long_shot.create(title="Carol", pictures=[png(tmp_path, "singer")], song=wav(tmp_path, 50))
+
+
+class Renders(list):
+    def __call__(self, p, seg, inputs, *, on_phase, should_stop):
+        self.append(inputs)
+        out = long_shot.project_dir(p["id"]) / "segments" / f"clip_{seg['id']}_{len(self)}.mp4"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(b"clip %d" % len(self))
+        return str(out)
+
+
+@pytest.fixture()
+def renders(monkeypatch):
+    r = Renders()
+    monkeypatch.setattr(long_shot, "_render_song_clip", r)
+    monkeypatch.setattr(long_shot, "_ensure_song_vocals", lambda pid, held: None)
+    monkeypatch.setattr(long_shot, "finish_clips", lambda pid: None)
+    return r
+
+
+def test_cuts_split_evenly_on_the_frame_grid():
+    cuts = long_shot.song_cuts(156.4)
+    assert cuts[0] == 0.0 and cuts[-1] == 156.5 and len(cuts) == 9
+    assert all(abs(c / long_shot.SONG_GRID_S - round(c / long_shot.SONG_GRID_S)) < 1e-9 for c in cuts)
+
+
+def test_cuts_move_into_the_breath_between_lines():
+    sung = [[0.0, 19.0], [21.5, 40.0]]
+    cuts = long_shot.song_cuts(40.0, sung)
+    assert len(cuts) == 3 and 19.0 < cuts[1] < 21.5
+
+
+def test_every_clip_fits_the_singer_model():
+    for seconds in (12.0, 21.0, 22.0, 63.3, 156.4, 300.0):
+        cuts = long_shot.song_cuts(seconds, [[0.0, seconds]])
+        frames = [long_shot.song_frames(cuts[i:i + 2], 16) + 2 for i in range(len(cuts) - 1)]
+        assert max(frames) <= 5 * 80 - 2
+
+
+def test_song_take_has_one_clip_per_stretch(song_take):
+    p = song_take
+    segs, keys = p["plan"]["segments"], p["plan"]["keyframes"]
+    assert long_shot.is_song(p) and p["settings"]["segment_model"] == long_shot.SONG_MODEL
+    assert [p["settings"]["width"], p["settings"]["height"]] == list(long_shot.SONG_CANVAS)
+    assert len(segs) == 3 and [s["voice"] for s in segs] == [p["song"]["cuts"][i:i + 2] for i in range(3)]
+    assert len({k["path"] for k in keys}) == 1  # every clip opens on the singer's picture
+    assert p["duration_s"] == p["song"]["cuts"][-1] == 50.0
+    assert Path(p["song"]["path"]).is_file() and str(long_shot.project_dir(p["id"])) in p["song"]["path"]
+
+
+def test_a_song_needs_one_picture(takes, tmp_path):
+    with pytest.raises(long_shot.LongShotError, match="one picture"):
+        long_shot.create(title="Two", pictures=[png(tmp_path, "a"), png(tmp_path, "b")], song=wav(tmp_path, 30))
+
+
+def test_each_clip_waits_for_the_one_before(song_take):
+    p = long_shot.load(song_take["id"])
+    assert [long_shot.clip_state(p, i) for i in range(3)] == ["not_made", "waiting_clip", "waiting_clip"]
+    assert long_shot.clip_inputs(p, 0)["end"] is None and long_shot.clip_inputs(p, 0)["after"] is None
+
+
+def test_clips_carry_on_from_the_clip_before(song_take, renders):
+    p = long_shot.run_clips(song_take["id"])
+    segs = p["plan"]["segments"]
+    assert [long_shot.clip_state(p, i) for i in range(3)] == ["ready"] * 3
+    assert [r["after"] for r in renders] == [None, segs[0]["path"], segs[1]["path"]]
+    assert [r["voice"] for r in renders] == [s["voice"] for s in segs]
+    assert all("sings the song" in r["prompt"] for r in renders)
+
+
+def test_a_new_first_clip_sends_the_later_ones_back(song_take, renders):
+    long_shot.run_clips(song_take["id"])
+    p = long_shot.run_clips(song_take["id"], redo=0)
+    assert [long_shot.clip_state(p, i) for i in range(3)] == ["ready", "out_of_date", "waiting_clip"]
+    p = long_shot.run_clips(song_take["id"])
+    assert len(renders) == 6 and [long_shot.clip_state(p, i) for i in range(3)] == ["ready"] * 3
+
+
+def test_song_pictures_are_not_added_or_removed(song_take):
+    with pytest.raises(long_shot.LongShotError, match="stretch of the song"):
+        long_shot.edit_keyframes(song_take["id"], delete=1)
+
+
+def test_singer_graph_carries_on_from_footage():
+    from backend.services.comfyui_video_generator import ComfyUIVideoGenerator
+    gen = ComfyUIVideoGenerator.__new__(ComfyUIVideoGenerator)
+    args = dict(prompt="p", negative_prompt="n", image_filename="a.png", audio_filename="v.wav", num_frames=77,
+                chunks=4, interpolation_multiplier=1)
+    plain = gen._create_wan22_s2v_workflow(**args)
+    assert not any(n["class_type"] == "VHS_LoadVideo" for n in plain.values())
+    chained = gen._create_wan22_s2v_workflow(**args, motion_filename="before.mp4")
+    loaders = [k for k, n in chained.items() if n["class_type"] == "VHS_LoadVideo"]
+    assert len(loaders) == 1 and chained[loaders[0]]["inputs"]["video"] == "before.mp4"
+    assert chained["11"]["inputs"]["ref_motion"] == [loaders[0], 0]
+    assert chained["11"]["inputs"]["ref_image"] == ["10", 0]  # the face still comes from the picture

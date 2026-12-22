@@ -214,4 +214,28 @@ describe("ClipRow", () => {
     expect(document.body.textContent).not.toMatch(/stale|engine|stretch|keyframe|segment|single pass/i);
     expect(container.textContent).not.toMatch(/stale|engine|stretch|keyframe|segment|single pass/i);
   });
+
+  describe("a take that sings a song", () => {
+    const songTake = () => {
+      const t = take(["ready", "waiting_clip", "waiting_clip"], { song: { name: "carol.wav", cuts: [0, 20.25, 39.5, 60] } });
+      t.plan.segments.forEach((seg, i) => { seg.voice = t.song.cuts.slice(i, i + 2); });
+      return t;
+    };
+
+    it("shows each clip's stretch of the song and its wait for the clip before", () => {
+      show({ take: songTake() });
+      expect(screen.getAllByTestId("clip-song-time").map((el) => el.textContent)).toEqual(
+        ["0:00 to 0:20", "0:20 to 0:40", "0:40 to 1:00"]);
+      expect(screen.getAllByTestId("clip-state")[1].getAttribute("aria-label")).toBe("Waiting for the clip before");
+    });
+
+    it("offers no way to add, move or remove a picture", () => {
+      show({ take: songTake() });
+      expect(screen.queryByRole("button", { name: "Add picture" })).toBeNull();
+      openPicture(2);
+      expect(screen.queryByRole("button", { name: /earlier/i })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Delete picture" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Change picture" })).toBeTruthy();
+    });
+  });
 });

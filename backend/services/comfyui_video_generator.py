@@ -1089,8 +1089,16 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
         audio = [g for g in (request.guides or []) if (g or {}).get("kind") == "audio"]
         if len(audio) != 1 or not audio[0].get("path") or not Path(audio[0]["path"]).exists():
             return None, f"{name} needs exactly one voice track (an audio guide with a file on this machine)."
-        if any((g or {}).get("kind") != "audio" for g in request.guides or []):
-            return None, f"{name} takes only a voice track as a guide."
+        # A "motion" guide is footage the render carries on from (its last frames).
+        motion = [g for g in (request.guides or []) if (g or {}).get("kind") == "motion"]
+        if any((g or {}).get("kind") not in ("audio", "motion") for g in request.guides or []):
+            return None, f"{name} takes only a voice track and footage to carry on from as guides."
+        if len(motion) > 1 or (motion and not Path(str(motion[0].get("path") or "")).is_file()):
+            return None, f"{name} carries on from one video file on this machine."
+        if motion and not self.comfy_node_available("VHS_LoadVideo"):
+            return None, RenderFailure(RenderErrorKind.NODE_MISSING, f"Carrying {name} on from a clip needs the "
+                                       "ComfyUI node VHS_LoadVideo (ComfyUI-VideoHelperSuite), which the running "
+                                       "ComfyUI does not have.")
         profile, profile_err = self._resolve_wan_profile(request, model_key)
         if profile_err:
             return None, profile_err
@@ -1111,6 +1119,11 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
         audio_name = self._upload_input_file(voice, "audio")
         if not audio_name:
             return None, self._upload_failure("voice track")
+        motion_name = None
+        if motion:
+            motion_name = self._upload_input_file(str(motion[0]["path"]), "video")
+            if not motion_name:
+                return None, self._upload_failure("footage to carry on from")
         pass_frames, chunks = self._s2v_passes(model_key, int(request.duration_frames or 0))
         workflow = self._create_wan22_s2v_workflow(
             prompt=request.prompt,
@@ -1135,6 +1148,7 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
             speed_profile=(profile or {}).get("id"),
             extra_loras=extra_loras,
             text_encoder=te_file,
+            motion_filename=motion_name,
         )
         return workflow, None
 

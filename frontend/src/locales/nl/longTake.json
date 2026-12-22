@@ -146,7 +146,8 @@
       "sampling": "Het videomodel is aan het samplen",
       "tone": "Helderheid egaliseren",
       "retime": "Zoom egaliseren",
-      "measure": "Sprongen meten"
+      "measure": "Sprongen meten",
+      "vocals": "Zang wordt van het nummer gescheiden"
     }
   },
   "player": {
@@ -334,5 +335,16 @@
     "length": "Duurt (s)",
     "help": "Het shot blijft op het vorige keyframe tot de wending begint, draait precies in de opgegeven tijd en blijft dan op het volgende keyframe. Beide tijden vallen binnen dit stuk van {{seconds}} s. Beschrijf de wending in gewone woorden in de bewegingstekst, zoals \"de camera draait snel naar rechts\". Een beeld zonder het personage lukt beter getekend dan bewerkt.",
     "chip": "Wending {{from}}–{{to}} s"
+  },
+  "song": {
+    "pick": "Nummer toevoegen (lipsync)",
+    "pickTitle": "Kies het nummer om te zingen",
+    "chip": "Nummer: {{name}}",
+    "remove": "Nummer verwijderen",
+    "help": "Met een nummer zingt de ene afbeelding het: één clip per stuk van ongeveer 20 seconden, elk gaat verder waar de vorige ophield.",
+    "onePicture": "Een take die een nummer zingt begint met precies één afbeelding: de persoon die zingt.",
+    "stretch": "{{from}} tot {{to}}",
+    "noteTitle": "Wat er in clip {{number}} gebeurt",
+    "noteHelp": "Beschrijf wat de zanger doet en waar de camera is tijdens dit stuk van het nummer. Gezicht en kleding komen altijd uit de afbeelding."
   }
 }

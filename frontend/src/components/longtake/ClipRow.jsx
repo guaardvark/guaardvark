@@ -24,7 +24,7 @@ import UpdateIcon from "@mui/icons-material/Update";
 import { useUiTranslation } from "../../i18n";
 import { longTakeFileUrl } from "../../api/longTakeService";
 import { orderAfterMove } from "./keyframeOrder";
-import { clipLabelKey } from "./clips";
+import { clipLabelKey, songTime } from "./clips";
 
 const STATE_COLOR = { ready: "success", out_of_date: "warning", making: "info", failed: "error" };
 const CARD_WIDTH = 168;
@@ -126,6 +126,8 @@ const ClipRow = ({
   const [note, setNote] = useState(null);
   const keyframes = take?.plan?.keyframes || [];
   const segments = take?.plan?.segments || [];
+  // A singer take: one clip per stretch of its song, so pictures are replaced but not added, moved or removed.
+  const song = Boolean(take?.song);
   const aspect = (take?.settings?.width || 16) / (take?.settings?.height || 9);
   // Pictures waiting for the person to use or discard them: painted between two others, or one redrawn in the take's style.
   const proposals = take?.plan?.proposals || [];
@@ -146,9 +148,12 @@ const ClipRow = ({
     const order = orderAfterMove(keyframes.length, position, step);
     if (order) onMove(order.map((p) => keyframes[p].index));
   };
-  const noteTitle = (position) => (position === keyframes.length - 1
-    ? t("longTake.clips.ending")
-    : t("longTake.clips.noteBetween", { from: position + 1, to: position + 2 }));
+  const noteTitle = (position) => {
+    if (song) return t("longTake.song.noteTitle", { number: position + 1 });
+    return position === keyframes.length - 1
+      ? t("longTake.clips.ending")
+      : t("longTake.clips.noteBetween", { from: position + 1, to: position + 2 });
+  };
 
   const shown = detail != null ? keyframes[detail] : null;
   const shownSeg = (detail != null && segments[detail]) || {};
@@ -188,6 +193,11 @@ const ClipRow = ({
                 </Box>
                 <StateMark state={seg.state} />
               </ButtonBase>
+              {song && Array.isArray(seg.voice) && (
+                <Typography variant="caption" data-testid="clip-song-time" sx={{ display: "block", mt: 0.25, opacity: 0.8 }}>
+                  {t("longTake.song.stretch", { from: songTime(seg.voice[0]), to: songTime(seg.voice[1]) })}
+                </Typography>
+              )}
             </Box>
             <Tooltip title={text || (warn ? t("longTake.clips.sharesLittle") : t("longTake.clips.noNote"))} placement="top">
               <ButtonBase
@@ -199,7 +209,7 @@ const ClipRow = ({
                   borderColor: warn ? "warning.main" : text ? "primary.main" : "divider", bgcolor: "background.paper",
                   "&:hover": { bgcolor: "action.hover" } }}
               >
-                {last && (
+                {last && !song && (
                   <Typography component="span" sx={{ fontSize: 9, lineHeight: 1, fontWeight: "bold", opacity: 0.8 }}>
                     {t("longTake.clips.endShort")}
                   </Typography>
@@ -230,7 +240,7 @@ const ClipRow = ({
           </React.Fragment>
         );
       })}
-      <Tooltip title={t("longTake.clips.addHelp")}>
+      {!song && <Tooltip title={t("longTake.clips.addHelp")}>
         <ButtonBase
           aria-label={t("longTake.clips.addPicture")}
           onClick={(e) => setAddAnchor(e.currentTarget)}
@@ -241,7 +251,7 @@ const ClipRow = ({
           <AddIcon />
           <Typography variant="caption" aria-hidden>{t("longTake.clips.addPicture")}</Typography>
         </ButtonBase>
-      </Tooltip>
+      </Tooltip>}
       <Menu anchorEl={addAnchor} open={Boolean(addAnchor)} onClose={() => setAddAnchor(null)}>
         <MenuItem onClick={() => { setAddAnchor(null); onAddPicture("library"); }}>{t("longTake.clips.addFromLibrary")}</MenuItem>
         <MenuItem onClick={() => { setAddAnchor(null); onAddPicture("describe"); }}>{t("longTake.clips.addDescribe")}</MenuItem>
@@ -289,12 +299,14 @@ const ClipRow = ({
                   {t("longTake.clips.drawPicture")}
                 </Button>
               )}
-              <Button size="small" variant="outlined" disabled={locked || detail === 0} onClick={act((_k, at) => move(at, -1))}>
-                {t("longTake.clips.moveEarlier")}
-              </Button>
-              <Button size="small" variant="outlined" disabled={locked || detail === keyframes.length - 1} onClick={act((_k, at) => move(at, 1))}>
-                {t("longTake.clips.moveLater")}
-              </Button>
+              {!song && <>
+                <Button size="small" variant="outlined" disabled={locked || detail === 0} onClick={act((_k, at) => move(at, -1))}>
+                  {t("longTake.clips.moveEarlier")}
+                </Button>
+                <Button size="small" variant="outlined" disabled={locked || detail === keyframes.length - 1} onClick={act((_k, at) => move(at, 1))}>
+                  {t("longTake.clips.moveLater")}
+                </Button>
+              </>}
             </Box>
             {shownSeg.url && (
               <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.5, mt: 1, ...plainButtons }}>
@@ -321,10 +333,10 @@ const ClipRow = ({
             ))}
           </DialogContent>
           <DialogActions>
-            <Button color="error" disabled={locked || keyframes.length <= 1} onClick={act((k, _at, e) => onDelete(k.index, e.currentTarget))}
+            {!song && <Button color="error" disabled={locked || keyframes.length <= 1} onClick={act((k, _at, e) => onDelete(k.index, e.currentTarget))}
               sx={{ mr: "auto", textTransform: "none" }}>
               {t("longTake.clips.deletePicture")}
-            </Button>
+            </Button>}
             <Button onClick={closeDetail}>{t("longTake.tools.close")}</Button>
           </DialogActions>
         </Dialog>
@@ -333,16 +345,16 @@ const ClipRow = ({
       {openNote && (
         <NoteDialog
           title={noteTitle(openNote.position)}
-          help={openLast ? t("longTake.clips.endingHelp") : undefined}
+          help={song ? t("longTake.song.noteHelp") : openLast ? t("longTake.clips.endingHelp") : undefined}
           from={keyframes[openNote.position]}
-          to={openLast ? null : keyframes[openNote.position + 1]}
+          to={openLast || song ? null : keyframes[openNote.position + 1]}
           aspect={aspect}
           saved={segments[openNote.position].motion}
           draft={openNote.draft}
           onDraft={(draft) => setNote((current) => (current ? { ...current, draft } : current))}
           disabled={locked}
-          tools={!openLast && noteTools ? noteTools(openNote.position, openNote.draft) : null}
-          warning={!openLast && segments[openNote.position].shares_little && (
+          tools={!openLast && !song && noteTools ? noteTools(openNote.position, openNote.draft) : null}
+          warning={!openLast && !song && segments[openNote.position].shares_little && (
             <Box sx={{ mt: 1 }}>
               <Typography variant="caption" color="warning.main" sx={{ display: "block" }}>{t("longTake.clips.sharesLittle")}</Typography>
               <Button size="small" disabled={locked} sx={{ textTransform: "none", px: 0.75 }}

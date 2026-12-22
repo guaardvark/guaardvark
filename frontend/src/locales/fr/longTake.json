@@ -146,7 +146,8 @@
       "sampling": "Le modèle vidéo échantillonne",
       "tone": "Équilibrage de la luminosité",
       "retime": "Équilibrage du zoom",
-      "measure": "Mesure des sauts"
+      "measure": "Mesure des sauts",
+      "vocals": "Séparation de la voix de la chanson"
     }
   },
   "player": {
@@ -334,5 +335,16 @@
     "length": "Dure (s)",
     "help": "Le plan reste sur l'image clé précédente jusqu'au début de la rotation, tourne exactement dans le temps donné, puis reste sur l'image clé suivante. Les deux temps se situent dans ce passage de {{seconds}} s. Décrivez la rotation simplement dans le texte de mouvement, par exemple « la caméra tourne vite vers la droite ». Une vue sans le personnage rend mieux dessinée qu'éditée.",
     "chip": "Rotation {{from}}–{{to}} s"
+  },
+  "song": {
+    "pick": "Ajouter une chanson (synchro labiale)",
+    "pickTitle": "Choisir la chanson à chanter",
+    "chip": "Chanson : {{name}}",
+    "remove": "Retirer la chanson",
+    "help": "Avec une chanson, l'image unique la chante : un clip par passage d'environ 20 secondes, chacun prolongeant le précédent.",
+    "onePicture": "Une prise qui chante une chanson part d'une seule image : la personne qui chante.",
+    "stretch": "{{from}} à {{to}}",
+    "noteTitle": "Ce qui se passe dans le clip {{number}}",
+    "noteHelp": "Décrivez ce que fait la personne qui chante et où se trouve la caméra pendant ce passage. Le visage et les vêtements viennent toujours de l'image."
   }
 }

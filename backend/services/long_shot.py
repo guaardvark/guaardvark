@@ -1106,9 +1106,11 @@ def _check_picture_editor(editor: Any) -> str:
 def create(brief: str = "", duration_s: Optional[float] = None, *, style: Optional[str] = None,
            start_image: Optional[str] = None, end_image: Optional[str] = None,
            settings: Optional[Dict[str, Any]] = None, title: Optional[str] = None,
-           pictures: Optional[List[str]] = None) -> Dict[str, Any]:
+           pictures: Optional[List[str]] = None, song: Optional[str] = None) -> Dict[str, Any]:
     """A new take. From a ``brief`` it waits to be planned; from ``pictures``
-    alone (clip by clip only) it is ready for its clips, one per picture."""
+    alone (clip by clip only) it is ready for its clips, one per picture.
+    With a ``song`` (an audio file) and one picture, the picture sings the
+    song: one clip for each stretch of it (see song_cuts)."""
     brief = (brief or "").strip()
     pictures = [str(x) for x in (pictures or []) if x]
     s = default_settings()
@@ -1126,6 +1128,20 @@ def create(brief: str = "", duration_s: Optional[float] = None, *, style: Option
     for src in pictures:
         if not Path(src).is_file():
             raise LongShotError(f"picture not found: {Path(src).name}")
+    song_s = None
+    if song:
+        from backend.services.film_talking_shots import lip_sync_problem
+        from backend.services.video_model_registry import is_plan_installed
+        if not clips or len(pictures) != 1:
+            raise LongShotError("a singer take is made clip by clip from one picture: the person who sings")
+        if not Path(song).is_file() or Path(song).suffix.lower() not in SONG_AUDIO_EXT:
+            raise LongShotError(f"not a song file: {Path(song).name}")
+        if not is_plan_installed(SONG_MODEL):
+            raise LongShotError(lip_sync_problem({"aspect_ratio": "16:9"}) or f"{SONG_MODEL} is not installed")
+        song_s = _audio_seconds(song)
+        s["segment_model"] = SONG_MODEL
+        s["width"], s["height"] = SONG_CANVAS
+        given = {k: v for k, v in given.items() if k not in ("aspect_ratio", "size")}
     if given.get("aspect_ratio") or given.get("size"):
         ratio = given.get("aspect_ratio") or next(iter(canvases(s["segment_model"])))
         s["width"], s["height"] = canvas_for(ratio, given.get("size") or None, s["segment_model"])
@@ -1153,7 +1169,10 @@ def create(brief: str = "", duration_s: Optional[float] = None, *, style: Option
         check_keyframe_choice(s["keyframe_model"], s["subject_ids"])
     if s["seed"] is None:
         s["seed"] = int.from_bytes(os.urandom(4), "big") & 0x7FFFFFFF
-    if pictures:
+    if song_s:
+        cuts = song_cuts(song_s)
+        layout = _song_layout(cuts, _song_fps())
+    elif pictures:
         layout = clip_layout(len(pictures), s["segment_model"])
     elif clips:
         step_s = clip_layout(1, s["segment_model"])["segment_s"]
@@ -1166,7 +1185,9 @@ def create(brief: str = "", duration_s: Optional[float] = None, *, style: Option
         layout = clip_layout(max(1, round(duration_s / step_s)), s["segment_model"])
     else:
         layout = segment_layout(duration_s, s["segment_model"])
-    if clips:
+    if song_s:
+        duration_s = layout["total_s"]
+    elif clips:
         duration_s = round(layout["segments"] * layout["segment_s"], 3)
     pid = "ls_" + uuid.uuid4().hex[:12]
     d = project_dir(pid)
@@ -1194,17 +1215,36 @@ def create(brief: str = "", duration_s: Optional[float] = None, *, style: Option
     if (title or "").strip():
         # A name given by a person is kept through every plan made after it.
         project.update(title=title.strip()[:120], title_by_hand=True)
+    if song_s:
+        # Every clip of a song take opens on the singer's picture; one may be
+        # replaced to change what that stretch shows.
+        (d / "song").mkdir(parents=True, exist_ok=True)
+        kept = d / "song" / f"song{Path(song).suffix.lower()}"
+        shutil.copyfile(song, kept)
+        project["song"] = {"path": str(kept), "name": Path(song).name, "duration_s": round(song_s, 3),
+                           "cuts": cuts, "vocals": None}
+        pictures = pictures * layout["segments"]
     if pictures:
         keyframes = []
+        shared = None
         for i, src in enumerate(pictures):
-            dst = d / "keyframes" / f"k_file_{time.time_ns()}{Path(src).suffix.lower() or '.png'}"
-            shutil.copyfile(src, dst)
-            keyframes.append({"id": _row_id(), "index": i, "t": round(i * layout["segment_s"], 2), "frame": "",
+            if song_s and shared:
+                dst = shared
+            else:
+                dst = d / "keyframes" / f"k_file_{time.time_ns()}{Path(src).suffix.lower() or '.png'}"
+                shutil.copyfile(src, dst)
+                shared = dst
+            t = cuts[i] if song_s else round(i * layout["segment_s"], 2)
+            keyframes.append({"id": _row_id(), "index": i, "t": t, "frame": "",
                               "source": "file", "path": str(dst), "status": "done", "error": None})
-        project["title"] = project["title"] or "Untitled take"
+        project["title"] = project["title"] or (Path(song).stem if song_s else "Untitled take")
+        segments = [_clip_row(i) for i in range(len(pictures))]
+        if song_s:
+            for i, seg in enumerate(segments):
+                seg["voice"] = [cuts[i], cuts[i + 1]]
         project["plan"] = {
             "title": project["title"], "move": "other", "camera": "", "look": (style or "").strip(),
-            "keyframes": keyframes, "segments": [_clip_row(i) for i in range(len(pictures))],
+            "keyframes": keyframes, "segments": segments,
             "notes": [], "motion": "", "motion_whole": False,
         }
         project["status"] = "keyframes_ready"
@@ -2296,6 +2336,9 @@ def _edit_keyframes(project_id: str, order: Optional[List[int]], insert: Optiona
     p = current(project_id)
     plan = p.get("plan") or {}
     clips = is_clips(p)
+    if is_song(p):
+        raise LongShotError("A song take has one clip for each stretch of the song; its pictures can be "
+                            "replaced but not added, moved or removed.")
     if p.get("status") == "running":
         # A clip-by-clip take grows while its clips render: a picture may be
         # added at the end, which the render picks up when it next looks.
@@ -3195,11 +3238,14 @@ def _speed_profile(model: str, wanted: Optional[str]) -> Optional[str]:
 
 def _render_clip(*, model: str, prompt: str, frames: int, pinned: List[Dict[str, Any]], settings: Dict[str, Any],
                  seed: int, out_dir: Path, owner: str, label: str, context_window=None,
-                 interpolation: int = 1, on_phase=None, should_stop=None) -> str:
+                 interpolation: int = 1, on_phase=None, should_stop=None, image: Optional[str] = None,
+                 guides: Optional[List[Dict[str, Any]]] = None, negative_prompt: str = "") -> str:
     """One generate_video call under the GPU arbiter; returns the clip's path.
 
-    ``on_phase`` is told "gpu_wait" and "sampling"; ``should_stop`` is asked
-    once the GPU is free, before the render is queued."""
+    ``image`` is the start picture when nothing is pinned (a singer clip,
+    whose ``guides`` carry its voice). ``on_phase`` is told "gpu_wait" and
+    "sampling"; ``should_stop`` is asked once the GPU is free, before the
+    render is queued."""
     from backend.services.comfyui_prompt_owner import job_owner
     from backend.services.comfyui_video_generator import (
         VideoGenerationRequest, get_video_generator, resolve_generated_video_path,
@@ -3211,14 +3257,14 @@ def _render_clip(*, model: str, prompt: str, frames: int, pinned: List[Dict[str,
 
     out_dir.mkdir(parents=True, exist_ok=True)
     req = VideoGenerationRequest(
-        model=model, prompt=prompt, duration_frames=frames,
+        model=model, prompt=prompt, negative_prompt=negative_prompt, duration_frames=frames,
         fps=int(settings.get("fps") or 16),
         width=int(settings["width"]), height=int(settings["height"]),
         enhance_prompt=False, seed=seed,
         speed_profile=_speed_profile(model, settings.get("speed_profile")),
-        pinned_frames=pinned, context_window=context_window,
+        pinned_frames=pinned, context_window=context_window, guides=list(guides or []),
         interpolation_multiplier=interpolation, output_dir=out_dir,
-        metadata={"image_path": pinned[0]["path"], "item_id": f"{owner}_{label}",
+        metadata={"image_path": image or pinned[0]["path"], "item_id": f"{owner}_{label}",
                   "comfy_owner": job_owner("long_shot", owner)},
         **video_adapter_choices.effective(settings, model),
     )
@@ -3895,6 +3941,190 @@ def _segment_prompt(plan: Dict[str, Any], seg: Dict[str, Any]) -> str:
     return _prompt(plan, seg["motion"])
 
 
+# ── a singer for a whole song ────────────────────────────────────────────
+#
+# A song take is a clip-by-clip take whose picture sings the song: Wan 2.2 S2V
+# renders each clip from the clip's picture and its stretch of the song's
+# vocal, and a clip after the first carries on from the last frames of the one
+# before it (ref_motion, the conditioning a chained S2V pass gets from the
+# frames before it). The face and outfit come from the picture every time,
+# never from the clip before, so they cannot drift over the take. Each clip is
+# cut to exactly its stretch, so the stitched take is as long as the song and
+# the song laid over it stays in step.
+
+SONG_MODEL = "wan22-s2v-14b"
+SONG_CANVAS = (832, 480)
+# The even length a song is split into before each cut moves into a breath.
+# With SONG_CUT_REACH_S either side, a clip stays within the five passes
+# (398 frames) the model's long_take allows.
+SONG_CLIP_S = 21.0
+SONG_CUT_REACH_S = 1.75
+# Cuts fall on whole latent frames (4 frames at 16 fps), so every clip is a
+# whole number of frames long and no rounding adds up over the take.
+SONG_GRID_S = 0.25
+SONG_AUDIO_EXT = {".wav", ".mp3", ".flac", ".m4a", ".aac", ".ogg", ".opus"}
+_S2V_PASS_FRAMES = 80  # comfyui_video_workflows.S2V_PASS_AUDIO_FRAMES
+
+
+def is_song(project: Dict[str, Any]) -> bool:
+    return bool((project.get("song") or {}).get("path"))
+
+
+def _audio_seconds(path: str) -> float:
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+                         capture_output=True, text=True, timeout=60)
+    try:
+        return float(out.stdout.strip())
+    except ValueError:
+        raise LongShotError(f"could not read the length of {Path(path).name}") from None
+
+
+def song_cuts(duration_s: float, spans: Optional[List[List[float]]] = None) -> List[float]:
+    """Where a song of ``duration_s`` is cut into clips: 0, the cuts, the end.
+    Each cut starts at an even split of the song and moves, within
+    SONG_CUT_REACH_S, to the grid point farthest inside a gap between the sung
+    ``spans`` ([start, end] seconds), so a clip starts in a breath."""
+    grid = SONG_GRID_S
+    end = math.ceil(float(duration_s) / grid - 1e-9) * grid
+    n = max(1, math.ceil(end / SONG_CLIP_S))
+    cuts = [0.0]
+    for k in range(1, n):
+        even = round(k * end / n / grid) * grid
+        best, best_score = even, None
+        steps = int(SONG_CUT_REACH_S / grid)
+        for d in range(-steps, steps + 1):
+            t = even + d * grid
+            if spans:
+                inside = [min(t - s, e - t) for s, e in spans if s <= t <= e]
+                score = -max(inside) if inside else min(min(abs(t - s), abs(t - e)) for s, e in spans)
+            else:
+                score = 0.0
+            # Ties keep the cut nearest the even split.
+            key = (round(score, 3), -abs(d))
+            if best_score is None or key > best_score:
+                best, best_score = t, key
+        cuts.append(round(best, 3))
+    cuts.append(round(end, 3))
+    return cuts
+
+
+def _song_fps() -> int:
+    from backend.services.video_model_registry import model_capabilities
+    return int(model_capabilities(SONG_MODEL).get("native_fps") or 16)
+
+
+def song_frames(voice: List[float], fps: int) -> int:
+    """The frames of a clip that covers the stretch ``voice`` [start, end]."""
+    return int(round((float(voice[1]) - float(voice[0])) * fps))
+
+
+def _song_layout(cuts: List[float], fps: int) -> Dict[str, Any]:
+    n = len(cuts) - 1
+    longest = max(song_frames(cuts[i:i + 2], fps) for i in range(n))
+    return {"segments": n, "keyframes": n, "frames_per_segment": longest, "fps": fps,
+            "segment_s": round(cuts[-1] / n, 3), "total_frames": int(round(cuts[-1] * fps)),
+            "total_s": cuts[-1]}
+
+
+def song_prompt(plan: Dict[str, Any], seg: Dict[str, Any]) -> str:
+    """What S2V is given for one clip of a song take: the clip's own note and
+    the take's look, around the singing."""
+    scene = _segment_prompt(plan, seg).strip().rstrip(".")
+    return (f"Live-action, cinematic. {scene}. The person on camera sings the song; lips, jaw and throat form "
+            f"every sung word exactly in time with the voice, with the breathing and small head movements of "
+            f"natural singing.")
+
+
+def _ensure_song_vocals(pid: str, held) -> None:
+    """Split the song's vocal once and move the take's cuts into the breaths
+    between sung lines while no clip is made yet. The vocal is what the
+    mouth follows; the band would make it sing the instruments."""
+    p = held()
+    song = p["song"]
+    if song.get("vocals") and Path(song["vocals"]).is_file():
+        return
+    _set_phase(pid, "vocals")
+    from backend.services.gpu_resource_policy import gpu_session_when_free
+    from backend.services.job_types import JobKind
+    from backend.services.music_video_performance import read_mono, vocal_activity
+    from backend.services.vocal_separation.runner import separate_vocals
+    out = project_dir(pid) / "song" / "stems"
+    with gpu_session_when_free(JobKind.VIDEO_RENDER, f"long_shot_{pid}_vocals", wait_s=1800, evict_ollama=True,
+                               free_comfyui=True, vram_estimate_mb=3000, cross_process=True,
+                               slot_id=f"video_render:long_shot_{pid}_vocals", lease_seconds=900):
+        result = separate_vocals(str(Path(song["path"]).resolve()), str(out.resolve()))
+    spans = vocal_activity(read_mono(result["vocals_path"]))
+    with _locked(pid):
+        p = held()
+        song = p["song"]
+        song.update(vocals=result["vocals_path"], separator=result.get("separator"), sung=spans)
+        segs = p["plan"]["segments"]
+        if not any(seg.get("path") for seg in segs):
+            cuts = song_cuts(song["duration_s"], spans)
+            if len(cuts) - 1 == len(segs):
+                song["cuts"] = cuts
+                for i, seg in enumerate(segs):
+                    seg["voice"] = [cuts[i], cuts[i + 1]]
+                p["layout"] = _song_layout(cuts, int(p["layout"]["fps"]))
+        _settle_clips(p)
+        save(p)
+
+
+def _ffmpeg(args: List[str], what: str) -> None:
+    proc = subprocess.run(["ffmpeg", "-y", "-v", "error", *args], capture_output=True, text=True, timeout=900)
+    if proc.returncode != 0:
+        raise LongShotError(f"{what} failed: {(proc.stderr or '').strip()[-300:]}")
+
+
+def _render_song_clip(p: Dict[str, Any], seg: Dict[str, Any], inputs: Dict[str, Any], *, on_phase,
+                      should_stop) -> str:
+    """One clip of a song take: S2V from the clip's picture and its stretch of
+    the vocal, carried on from the clip before when there is one, then cut to
+    exactly the stretch's frames."""
+    pid = p["id"]
+    fps = int(p["layout"]["fps"])
+    frames = song_frames(inputs["voice"], fps)
+    # Two frames over, so a chained take (passes x 80 - 2 frames) is never short.
+    asked = frames + 2
+    passes = 1 if asked <= 81 else -(-asked // _S2V_PASS_FRAMES)
+    voice_s = (passes * _S2V_PASS_FRAMES if passes > 1 else asked) / fps + 0.1
+    work = project_dir(pid) / "song" / "work"
+    work.mkdir(parents=True, exist_ok=True)
+    stamp = time.time_ns()
+    voice = work / f"voice_{seg['id']}_{stamp}.wav"
+    # The vocal after the stretch, not silence, so the last frames before the cut move as the song does.
+    _ffmpeg(["-ss", f"{float(inputs['voice'][0]):.3f}", "-i", str(p["song"]["vocals"]), "-t", f"{voice_s:.3f}",
+             "-af", "apad", "-ac", "1", "-c:a", "pcm_s16le", str(voice)], "cutting the clip's voice")
+    guides = [{"kind": "audio", "path": str(voice), "frame_idx": 0, "seek_s": 0.0, "duration_s": 0.0}]
+    if inputs.get("after"):
+        before = _probe(inputs["after"])["frames"]
+        tail = work / f"motion_{seg['id']}_{stamp}.mp4"
+        _ffmpeg(["-i", inputs["after"], "-vf", f"select=gte(n\\,{max(0, before - 73)}),setpts=N/{fps}/TB", "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p", str(tail)], "taking the clip before's end")
+        guides.append({"kind": "motion", "path": str(tail)})
+    from backend.services.film_talking_shots import TALKING_NEGATIVE
+    rendered = _render_clip(
+        model=SONG_MODEL, prompt=inputs["prompt"], frames=asked, pinned=[], image=inputs["start"],
+        guides=guides, negative_prompt=TALKING_NEGATIVE,
+        settings={**p["settings"], "fps": fps}, seed=inputs["seed"], out_dir=work, owner=pid,
+        label=f"song_{seg['id']}", interpolation=1, on_phase=on_phase, should_stop=should_stop)
+    got = _probe(rendered)["frames"]
+    if got < frames:
+        raise LongShotError(f"the render came back {got} frames long; the clip needs {frames}")
+    out = project_dir(pid) / "segments" / f"clip_{seg['id']}_{time.time_ns()}.mp4"
+    _ffmpeg(["-i", rendered, "-frames:v", str(frames), "-an", "-c:v", "libx264", "-crf", "14",
+             "-pix_fmt", "yuv420p", str(out)], "cutting the clip to its stretch")
+    return str(out)
+
+
+def _lay_song(p: Dict[str, Any], video: str) -> str:
+    """The stitched take with the whole song under it, from its first frame,
+    as long as the picture is."""
+    out = str(Path(video).with_name(Path(video).stem + "_song.mp4"))
+    _ffmpeg(["-i", video, "-i", p["song"]["path"], "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
+             "-c:a", "aac", "-b:a", "256k", "-shortest", "-movflags", "+faststart", out], "laying the song")
+    return out
+
+
 # ── clip by clip: what a clip was made from ──────────────────────────────
 #
 # A clip-by-clip take never marks its clips out of date by hand. Each stored
@@ -3913,10 +4143,11 @@ def clip_inputs(p: Dict[str, Any], i: int) -> Dict[str, Any]:
     plan, s = p["plan"], p["settings"]
     seg, keys = plan["segments"][i], plan["keyframes"]
     model = s.get("segment_model") or SEGMENT_MODEL
+    song = is_song(p)
     inputs = {
         "start": keys[i].get("path"),
-        "end": keys[i + 1].get("path") if i + 1 < len(keys) else None,
-        "prompt": _segment_prompt(plan, seg),
+        "end": keys[i + 1].get("path") if i + 1 < len(keys) and not song else None,
+        "prompt": song_prompt(plan, seg) if song else _segment_prompt(plan, seg),
         "width": int(s["width"]), "height": int(s["height"]),
         "model": model,
         # As the take asks for it, not as it resolves on this machine today: a
@@ -3925,20 +4156,29 @@ def clip_inputs(p: Dict[str, Any], i: int) -> Dict[str, Any]:
         "adapters": video_adapter_choices.effective(s, model),
         "seed": int(seg["seed"] if seg.get("seed") is not None else s.get("seed") or 0),
     }
+    if song:
+        # A song clip is made from its stretch of the song and from the clip
+        # before it, so a new clip before it sends it back.
+        before = plan["segments"][i - 1] if i else None
+        inputs.update(voice=seg.get("voice"), song=p["song"].get("path"),
+                      after=before.get("path") if before else None)
     return json.loads(json.dumps(inputs, default=str))
 
 
 def clip_state(p: Dict[str, Any], i: int) -> str:
-    """"making", "waiting_picture" (a picture it needs is not made), "ready",
+    """"making", "waiting_picture" (a picture it needs is not made),
+    "waiting_clip" (a song clip whose clip before is not ready), "ready",
     "failed", "out_of_date" (a clip exists but was made from something else)
     or "not_made". A clip whose file is gone is not made."""
     plan = p["plan"]
     seg, keys = plan["segments"][i], plan["keyframes"]
     if seg.get("status") == "running":
         return "making"
-    ends = keys[i:i + 2]
+    ends = keys[i:i + 1] if is_song(p) else keys[i:i + 2]
     if any(k.get("status") != "done" or not k.get("path") for k in ends):
         return "waiting_picture"
+    if is_song(p) and i and clip_state(p, i - 1) != "ready":
+        return "waiting_clip"
     has_file = bool(seg.get("path")) and Path(seg["path"]).is_file()
     if has_file and seg.get("made_from") == clip_inputs(p, i):
         return "ready"
@@ -4208,7 +4448,7 @@ def clip_counts(p: Dict[str, Any]) -> Dict[str, int]:
     """How many clips a clip-by-clip take has in each state a person acts on."""
     states = [clip_state(p, i) for i in range(len((p.get("plan") or {}).get("segments") or []))]
     return {"total": len(states), "ready": states.count("ready"),
-            "to_make": sum(s in ("not_made", "waiting_picture", "making") for s in states),
+            "to_make": sum(s in ("not_made", "waiting_picture", "waiting_clip", "making") for s in states),
             "out_of_date": states.count("out_of_date"), "failed": states.count("failed")}
 
 
@@ -4249,12 +4489,15 @@ def finish_clips(project_id: str) -> Dict[str, Any]:
         if not same:
             raw = str(project_dir(project_id) / f"long_take_{time.time_ns()}.mp4")
             # Groups already encoded for an earlier stitch are reused, so a take that grew encodes only its end.
-            joined = join_clips(paths, raw, blend_frames=0, drop_leading=1,
+            # A song clip carries on from the clip before without repeating its last frame.
+            joined = join_clips(paths, raw, blend_frames=0, drop_leading=0 if is_song(p) else 1,
                                 cache_dir=project_dir(project_id) / "stitch_parts")
             joins: Dict[str, Any] = {}
             # A clip that runs free often ends nearly still; such a join is not a jump (_still_floor).
             final, report = _finish_joins(project_id, p["settings"], raw, raw, joined["seams"], joins, still_floor=True,
                                           joins_only=True)
+            if is_song(p):
+                final = _lay_song(p, final)
     except Exception as e:  # noqa: BLE001
         with _locked(project_id):
             p = load(project_id)
@@ -4400,6 +4643,9 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
                 wanted_ids = {segs[int(i)]["id"] for i in only if 0 <= int(i) < len(segs)}
             save(p)
 
+        if is_song(claim):
+            _ensure_song_vocals(pid, held)
+
         while True:
             # A picture still to be drawn, in build order.
             with _locked(pid):
@@ -4431,7 +4677,7 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
                         continue
                     if seg["id"] not in redo_seed and clip_state(p, i) not in ("not_made", "out_of_date", "failed"):
                         continue
-                    if clip_state(p, i) in ("waiting_picture", "making"):
+                    if clip_state(p, i) in ("waiting_picture", "waiting_clip", "making"):
                         continue
                     inputs = clip_inputs(p, i)
                     if seg["id"] in redo_seed:
@@ -4448,19 +4694,25 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
             if pick is None:
                 break
             seg_id = plan["segments"][pick]["id"]
-            frames = int(p["layout"]["frames_per_segment"])
+            frames = int(p["layout"]["frames_per_segment"] or 0)
             pinned = [{"path": inputs["start"], "frame": 0}]
             if inputs["end"]:
                 pinned.append({"path": inputs["end"], "frame": frames - 1})
             _set_phase(pid, f"clip {pick + 1}")
             started = time.time()
             try:
-                path = _render_clip(
-                    model=inputs["model"], prompt=inputs["prompt"], frames=frames, pinned=pinned,
-                    settings={**p["settings"], "fps": p["layout"]["fps"]}, seed=inputs["seed"],
-                    out_dir=project_dir(pid) / "segments", owner=pid, label=f"clip_{seg_id}",
-                    interpolation=CLIP_INTERPOLATION, on_phase=lambda phase: _set_phase(pid, phase),
-                    should_stop=lambda: not _owns({"id": pid, "stage_started_at": run}))
+                if is_song(p):
+                    path = _render_song_clip(
+                        p, _row_by_id(plan["segments"], seg_id), inputs,
+                        on_phase=lambda phase: _set_phase(pid, phase),
+                        should_stop=lambda: not _owns({"id": pid, "stage_started_at": run}))
+                else:
+                    path = _render_clip(
+                        model=inputs["model"], prompt=inputs["prompt"], frames=frames, pinned=pinned,
+                        settings={**p["settings"], "fps": p["layout"]["fps"]}, seed=inputs["seed"],
+                        out_dir=project_dir(pid) / "segments", owner=pid, label=f"clip_{seg_id}",
+                        interpolation=CLIP_INTERPOLATION, on_phase=lambda phase: _set_phase(pid, phase),
+                        should_stop=lambda: not _owns({"id": pid, "stage_started_at": run}))
             except LongShotStopped:
                 raise
             except Exception as e:  # noqa: BLE001 — one clip failing leaves the others to be made

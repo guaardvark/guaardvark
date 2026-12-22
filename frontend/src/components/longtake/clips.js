@@ -7,6 +7,13 @@ const STATE_LABELS = {
   out_of_date: "needsRemaking",
   failed: "failed",
   waiting_picture: "pictureNotMade",
+  waiting_clip: "clipBeforeNotMade",
+};
+
+// A time in a song as m:ss.
+export const songTime = (seconds) => {
+  const total = Math.round(Number(seconds) || 0);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 };
 
 // The label for a clip's state as the backend names it (long_shot.clip_state).

@@ -159,7 +159,8 @@
       "sampling": "The video model is sampling",
       "tone": "Evening out brightness",
       "retime": "Evening out the zoom",
-      "measure": "Measuring jumps"
+      "measure": "Measuring jumps",
+      "vocals": "Splitting the vocal from the song"
     }
   },
   "player": {
@@ -396,7 +397,8 @@
       "notMade": "Not made",
       "needsRemaking": "Needs remaking",
       "failed": "Failed",
-      "pictureNotMade": "Picture not made"
+      "pictureNotMade": "Picture not made",
+      "clipBeforeNotMade": "Waiting for the clip before"
     },
     "pictureNumber": "Picture {{number}}",
     "clipNumber": "Clip {{number}}",
@@ -523,5 +525,16 @@
     "picturesHelp": "Used when a picture is drawn from a description, made from the picture before, painted between two pictures, or redrawn in the take's style. A picture you chose or uploaded stays as it is until you redraw it.",
     "editor": "Makes a picture from the one before",
     "loraHelp": "Each LoRA loads on the model it was made for: the model that draws, the one that makes a picture from the one before, and {{painter}}, which paints between two pictures and redraws."
+  },
+  "song": {
+    "pick": "Add a song (lip sync)",
+    "pickTitle": "Pick the song to sing",
+    "chip": "Song: {{name}}",
+    "remove": "Remove the song",
+    "help": "With a song, the one picture sings it: one clip for each stretch of about 20 seconds, each carrying on from the one before.",
+    "onePicture": "A take that sings a song starts from exactly one picture: the person who sings.",
+    "stretch": "{{from}} to {{to}}",
+    "noteTitle": "What happens in clip {{number}}",
+    "noteHelp": "Describe what the singer does and where the camera is during this stretch of the song. The face and clothes always come from the picture."
   }
 }

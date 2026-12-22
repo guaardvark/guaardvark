@@ -146,7 +146,8 @@
       "sampling": "El modelo de vídeo está muestreando",
       "tone": "Equilibrando el brillo",
       "retime": "Equilibrando el zoom",
-      "measure": "Midiendo saltos"
+      "measure": "Midiendo saltos",
+      "vocals": "Separando la voz de la canción"
     }
   },
   "player": {
@@ -334,5 +335,16 @@
     "length": "Dura (s)",
     "help": "La toma se queda en el fotograma clave anterior hasta que empieza el giro, gira justo en el tiempo indicado y luego se queda en el siguiente. Ambos tiempos caen dentro de este tramo de {{seconds}} s. Describe el giro con palabras sencillas en el texto de movimiento, como «la cámara gira rápido a la derecha». Una vista sin el personaje sale mejor dibujada que editada.",
     "chip": "Giro {{from}}–{{to}} s"
+  },
+  "song": {
+    "pick": "Añadir una canción (sincronía labial)",
+    "pickTitle": "Elige la canción que se cantará",
+    "chip": "Canción: {{name}}",
+    "remove": "Quitar la canción",
+    "help": "Con una canción, la única imagen la canta: un clip por cada tramo de unos 20 segundos, cada uno continúa el anterior.",
+    "onePicture": "Una toma que canta una canción empieza con exactamente una imagen: la persona que canta.",
+    "stretch": "{{from}} a {{to}}",
+    "noteTitle": "Qué pasa en el clip {{number}}",
+    "noteHelp": "Describe qué hace quien canta y dónde está la cámara en este tramo de la canción. La cara y la ropa siempre salen de la imagen."
   }
 }

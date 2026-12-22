@@ -82,6 +82,23 @@ def _resolve_image(ref: Any, mcp: bool = False) -> Tuple[Optional[str], Optional
     return found.path, None
 
 
+def _resolve_audio(ref: Any) -> Tuple[Optional[str], Optional[str]]:
+    """(path, error) for a song given as a library document id, a filename or a path."""
+    from backend.utils.media_inputs import accepted_forms, document_file, resolve_media_ref
+    text = str(ref or "").strip()
+    if not text:
+        return None, None
+    found = resolve_media_ref(
+        text, mcp=False, label="song", document_path=document_file, within_install=True,
+        accepted=accepted_forms(mcp=False, documents=True, within_install=True),
+    )
+    if not found.path:
+        return None, found.error or "song not found"
+    if Path(found.path).suffix.lower() not in long_shot.SONG_AUDIO_EXT:
+        return None, f"not an audio file: {Path(found.path).name}"
+    return found.path, None
+
+
 def _url(pid: str, path: Optional[str]) -> Optional[str]:
     if not path:
         return None
@@ -114,6 +131,11 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
         for v in reversed(p.get("versions", [])) for state in [v["state"]]
     ]
     view["final_url"] = _url(pid, p.get("final_path"))
+    if p.get("song"):
+        # A singer take: the song it sings, where its cuts fall and whether its vocal is split yet.
+        song = p["song"]
+        view["song"] = {"name": song.get("name"), "duration_s": song.get("duration_s"), "cuts": song.get("cuts"),
+                        "url": _url(pid, song.get("path")), "vocals_ready": bool(song.get("vocals"))}
     view["queue"] = long_shot.queue_view(p)
     view.pop("queue_number", None)
     view["start_image_url"] = _url(pid, p.get("start_image"))
@@ -262,13 +284,17 @@ def create():
         if err or not path:
             return jsonify({"error": f"picture {n + 1}: {err or 'not found'}"}), 400
         pictures.append(path)
+    # song: an audio file (library id, filename or path) the one picture sings, clip by clip.
+    song, err = _resolve_audio(body.get("song"))
+    if err:
+        return jsonify({"error": f"song: {err}"}), 400
     try:
         duration = float(body.get("duration_s") or 30)
         p = long_shot.create(
             body.get("brief") or "", duration, style=body.get("style"),
             start_image=start, end_image=end, settings=body.get("settings") if isinstance(body.get("settings"), dict) else None,
             title=body.get("title") if isinstance(body.get("title"), str) else None,
-            pictures=pictures or None,
+            pictures=pictures or None, song=song,
         )
     except (long_shot.LongShotError, ValueError) as e:
         return _error(e)
