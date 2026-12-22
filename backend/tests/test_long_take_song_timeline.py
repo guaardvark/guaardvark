@@ -1,0 +1,543 @@
+"""A song under a clip-by-clip take's timeline: takes made from several
+pictures and a song, a song put under (or taken from) an existing take, each
+clip switched to sing or not, the stretch of the song under each clip, and the
+stitch that joins singing and ordinary clips and lays the song from its offset.
+Local takes with real picture and audio files; nothing renders on the GPU."""
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from backend.services import long_shot
+
+needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is needed for the media files")
+
+
+@pytest.fixture()
+def takes(tmp_path, monkeypatch):
+    root = tmp_path / "takes"
+    root.mkdir()
+    monkeypatch.setattr(long_shot, "root_dir", lambda: root)
+    from backend.services import video_model_registry
+    monkeypatch.setattr(video_model_registry, "is_plan_installed", lambda model: True)
+    return root
+
+
+def png(folder, name, color=(40, 90, 160)):
+    path = Path(folder) / f"{name}.png"
+    Image.new("RGB", (64, 64), color).save(path)
+    return str(path)
+
+
+def wav(folder, seconds, name="song"):
+    path = Path(folder) / f"{name}.wav"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"sine=frequency=220:duration={seconds}",
+                    str(path)], check=True)
+    return str(path)
+
+
+def pics(folder, count):
+    return [png(folder, f"p{i}", (30 * i % 255, 90, 160)) for i in range(count)]
+
+
+def states(p):
+    return [long_shot.clip_state(p, i) for i in range(len(p["plan"]["segments"]))]
+
+
+def made(pid, i):
+    """Store a clip for row ``i`` as a render would: a file, and what it was made from."""
+    p = long_shot.load(pid)
+    folder = long_shot.project_dir(pid) / "segments"
+    path = folder / f"seg{i}_{len(list(folder.iterdir()))}.mp4"
+    path.write_bytes(b"clip")
+    p["plan"]["segments"][i].update(path=str(path), made_from=long_shot.clip_inputs(p, i), status="done")
+    long_shot._settle_clips(p)
+    return long_shot.save(p)
+
+
+def ordinary_take(folder, count):
+    return long_shot.create(title="Hill", pictures=pics(folder, count))
+
+
+# ── cutting a song for a number of clips ────────────────────────────────────
+
+def test_cuts_for_more_clips_than_the_song_makes():
+    natural = long_shot.song_cuts(50.0)
+    assert long_shot.song_cuts(50.0, count=len(natural) - 1) == natural
+    cuts = long_shot.song_cuts(50.0, [[0.0, 50.0]], count=7)
+    assert len(cuts) == 8 and cuts[0] == 0.0 and cuts[-1] == 50.0
+    assert all(b > a for a, b in zip(cuts, cuts[1:]))  # short stretches never cross
+    assert all(abs(c / long_shot.SONG_GRID_S - round(c / long_shot.SONG_GRID_S)) < 1e-9 for c in cuts)
+
+
+def test_a_short_song_refuses_too_many_clips():
+    with pytest.raises(long_shot.LongShotError, match="at most 4 clips"):
+        long_shot.song_cuts(4.0, count=5)
+
+
+# ── a take made from several pictures and a song ───────────────────────────
+
+def test_more_pictures_than_stretches_make_one_clip_each(takes, tmp_path):
+    p = long_shot.create(title="Carol", pictures=pics(tmp_path, 4), song=wav(tmp_path, 50))
+    segs, keys = p["plan"]["segments"], p["plan"]["keyframes"]
+    assert len(segs) == 4 and len({k["path"] for k in keys}) == 4
+    assert all(s["sing"] for s in segs)
+    assert segs[0]["voice"][0] == 0.0 and segs[-1]["voice"][1] == 50.0 == p["duration_s"]
+    assert [s["voice"][1] for s in segs[:-1]] == [s["voice"][0] for s in segs[1:]]
+    # Every picture differs from the one before: each clip is a cut and starts fresh.
+    assert states(p) == ["not_made"] * 4
+    assert [long_shot.clip_inputs(p, i)["after"] for i in range(4)] == [None] * 4
+
+
+def test_clips_past_the_last_picture_carry_on_from_it(takes, tmp_path):
+    p = long_shot.create(title="Carol", pictures=pics(tmp_path, 2), song=wav(tmp_path, 100))
+    keys = p["plan"]["keyframes"]
+    assert len(keys) == 5 and len({k["path"] for k in keys[1:]}) == 1 and keys[0]["path"] != keys[1]["path"]
+    assert [e["carries"] for e in long_shot.song_timeline(p)] == [False, False, True, True, True]
+    assert states(p) == ["not_made", "not_made", "waiting_clip", "waiting_clip", "waiting_clip"]
+
+
+def test_a_picture_given_twice_is_kept_once(takes, tmp_path):
+    a = png(tmp_path, "a")
+    p = long_shot.create(title="Carol", pictures=[a, a], song=wav(tmp_path, 30))
+    keys = p["plan"]["keyframes"]
+    assert keys[0]["path"] == keys[1]["path"] and long_shot.song_timeline(p)[1]["carries"]
+
+
+def test_a_short_song_with_many_pictures_is_refused(takes, tmp_path):
+    with pytest.raises(long_shot.LongShotError, match="at most"):
+        long_shot.create(title="Carol", pictures=pics(tmp_path, 5), song=wav(tmp_path, 3))
+
+
+# ── a song put under an existing take ──────────────────────────────────────
+
+def test_a_song_under_a_take_changes_no_clip(takes, tmp_path):
+    take = ordinary_take(tmp_path, 3)
+    for i in range(3):
+        made(take["id"], i)
+    before = long_shot.load(take["id"])
+    inputs = [long_shot.clip_inputs(before, i) for i in range(3)]
+    p = long_shot.set_song(take["id"], wav(tmp_path, 40), 4.0)
+    assert states(p) == ["ready"] * 3
+    assert [long_shot.clip_inputs(p, i) for i in range(3)] == inputs
+    assert p["layout"] == before["layout"] and p["duration_s"] == before["duration_s"] == 15.0
+    assert [s["sing"] for s in p["plan"]["segments"]] == [False] * 3
+    assert [s["voice"] for s in p["plan"]["segments"]] == [[4.0, 9.0], [9.0, 14.0], [14.0, 19.0]]
+    assert p["song"]["offset_s"] == 4.0 and p["song"]["duration_s"] == 40.0 and p["song"]["vocals"] is None
+
+
+def test_offset_alone_moves_the_song(takes, tmp_path):
+    take = ordinary_take(tmp_path, 2)
+    long_shot.set_song(take["id"], wav(tmp_path, 40))
+    p = long_shot.set_song(take["id"], offset_s=10.0)
+    assert p["song"]["offset_s"] == 10.0 and p["plan"]["segments"][1]["voice"] == [15.0, 20.0]
+    with pytest.raises(long_shot.LongShotError, match="offset_s"):
+        long_shot.set_song(take["id"], offset_s=40.0)
+    with pytest.raises(long_shot.LongShotError, match="offset_s"):
+        long_shot.set_song(take["id"], offset_s=-1.0)
+
+
+def test_offset_alone_needs_a_song(takes, tmp_path):
+    take = ordinary_take(tmp_path, 2)
+    with pytest.raises(long_shot.LongShotError, match="no song"):
+        long_shot.set_song(take["id"], offset_s=2.0)
+
+
+def test_song_is_refused_while_the_take_runs(takes, tmp_path):
+    take = ordinary_take(tmp_path, 2)
+    long_shot.mark_running(take["id"], "segments")
+    with pytest.raises(long_shot.LongShotError, match="running"):
+        long_shot.set_song(take["id"], wav(tmp_path, 20))
+
+
+def test_a_smooth_take_takes_no_song(takes, tmp_path):
+    p = long_shot.create("a walk", 20, settings={"engine": "single_pass"})
+    with pytest.raises(long_shot.LongShotError, match="clip by clip"):
+        long_shot.set_song(p["id"], wav(tmp_path, 20))
+
+
+def test_taking_the_song_away_makes_every_clip_ordinary(takes, tmp_path):
+    p = long_shot.create(title="Carol", pictures=pics(tmp_path, 2), song=wav(tmp_path, 30))
+    p = long_shot.remove_song(p["id"])
+    assert not long_shot.is_song(p) and p["settings"]["segment_model"] == long_shot.SEGMENT_MODEL
+    assert all("sing" not in s and "voice" not in s for s in p["plan"]["segments"])
+    assert p["duration_s"] == 10.0 and long_shot.clip_inputs(p, 0)["end"] == p["plan"]["keyframes"][1]["path"]
+    with pytest.raises(long_shot.LongShotError, match="no song"):
+        long_shot.remove_song(p["id"])
+
+
+def test_undo_brings_the_song_back(takes, tmp_path):
+    from backend.services import long_take_history
+    take = ordinary_take(tmp_path, 2)
+    long_shot.set_song(take["id"], wav(tmp_path, 20))
+    long_shot.remove_song(take["id"])
+    p = long_take_history.change(take["id"], "undo")
+    assert long_shot.is_song(p) and [s["sing"] for s in p["plan"]["segments"]] == [False, False]
+
+
+def test_a_replaced_song_sends_back_only_the_singing_clips(takes, tmp_path):
+    take = ordinary_take(tmp_path, 3)
+    long_shot.set_song(take["id"], wav(tmp_path, 40, "first"))
+    long_shot.update_plan(take["id"], {"segments": [{"index": 1, "sing": True}]})
+    for i in range(3):
+        made(take["id"], i)
+    p = long_shot.set_song(take["id"], wav(tmp_path, 40, "second"))
+    assert [s["sing"] for s in p["plan"]["segments"]] == [False, True, False]
+    assert states(p) == ["ready", "out_of_date", "ready"]
+
+
+# ── switching a clip to sing ────────────────────────────────────────────────
+
+def test_a_clip_switched_to_sing_renders_its_stretch(takes, tmp_path):
+    take = ordinary_take(tmp_path, 3)
+    long_shot.set_song(take["id"], wav(tmp_path, 40), 2.0)
+    p = long_shot.update_plan(take["id"], {"segments": [{"index": 1, "sing": True}]})
+    sung = long_shot.clip_inputs(p, 1)
+    assert sung["model"] == long_shot.SONG_MODEL and sung["end"] is None and sung["after"] is None
+    assert sung["voice"] == [7.0, 12.0] and "sings the song" in sung["prompt"]
+    # The clip before still lands on the singing clip's picture; the one after is ordinary.
+    assert long_shot.clip_inputs(p, 0)["end"] == p["plan"]["keyframes"][1]["path"]
+    assert long_shot.clip_inputs(p, 2)["model"] == long_shot.SEGMENT_MODEL
+    assert [e["drop"] for e in long_shot.song_timeline(p)] == [0, 1, 0]
+
+
+def test_switching_a_ready_clip_is_counted_by_a_dry_run(takes, tmp_path):
+    take = ordinary_take(tmp_path, 2)
+    long_shot.set_song(take["id"], wav(tmp_path, 40))
+    for i in range(2):
+        made(take["id"], i)
+    before = long_shot.load(take["id"])
+    answer = long_shot.update_plan(take["id"], {"segments": [{"index": 1, "sing": True}]}, dry_run=True)
+    assert answer == {"clips_to_remake": [1], "pictures_to_remake": []}
+    assert long_shot.load(take["id"]) == before
+    p = long_shot.update_plan(take["id"], {"segments": [{"index": 1, "sing": True}]})
+    assert states(p) == ["ready", "out_of_date"]
+    p = long_shot.update_plan(take["id"], {"segments": [{"index": 1, "sing": False}]})
+    assert states(p) == ["ready", "ready"]
+
+
+def test_sing_needs_a_song(takes, tmp_path):
+    take = ordinary_take(tmp_path, 2)
+    with pytest.raises(long_shot.LongShotError, match="no song"):
+        long_shot.update_plan(take["id"], {"segments": [{"index": 0, "sing": True}]})
+
+
+def test_sing_needs_a_wide_take(takes, tmp_path):
+    take = long_shot.create(title="Tall", pictures=pics(tmp_path, 2), settings={"aspect_ratio": "9:16"})
+    long_shot.set_song(take["id"], wav(tmp_path, 20))
+    with pytest.raises(long_shot.LongShotError, match="16:9"):
+        long_shot.update_plan(take["id"], {"segments": [{"index": 0, "sing": True}]})
+
+
+def test_a_singing_clip_in_a_full_size_take_renders_at_the_singer_size(takes, tmp_path):
+    take = long_shot.create(title="Big", pictures=pics(tmp_path, 2), settings={"aspect_ratio": "16:9", "size": "full"})
+    long_shot.set_song(take["id"], wav(tmp_path, 20))
+    p = long_shot.update_plan(take["id"], {"segments": [{"index": 0, "sing": True}]})
+    sung, plain = long_shot.clip_inputs(p, 0), long_shot.clip_inputs(p, 1)
+    assert [sung["width"], sung["height"]] == list(long_shot.SONG_CANVAS)
+    assert [plain["width"], plain["height"]] == [p["settings"]["width"], p["settings"]["height"]] == [1280, 736]
+
+
+def test_switching_a_clip_off_moves_the_stretches_after_it(takes, tmp_path):
+    p = long_shot.create(title="Carol", pictures=pics(tmp_path, 1), song=wav(tmp_path, 50))
+    cuts = p["song"]["cuts"]
+    p = long_shot.update_plan(p["id"], {"segments": [{"index": 1, "sing": False}]})
+    segs = p["plan"]["segments"]
+    assert segs[0]["voice"] == [cuts[0], cuts[1]]
+    assert segs[1]["voice"] == [cuts[1], cuts[1] + 5.0]
+    # After an ordinary clip the next one shares its picture frame, and starts one frame before.
+    start2 = round(cuts[1] + 5.0, 3)
+    assert segs[2]["voice"] == [start2, round(start2 + cuts[3] - cuts[2], 3)]
+    assert [e["drop"] for e in long_shot.song_timeline(p)] == [0, 0, 1]
+    assert [e["carries"] for e in long_shot.song_timeline(p)] == [False, False, False]
+    # Switched back on, the clip has its stretch from the song again.
+    p = long_shot.update_plan(p["id"], {"segments": [{"index": 1, "sing": True}]})
+    assert [s["voice"] for s in p["plan"]["segments"]] == [cuts[i:i + 2] for i in range(3)]
+
+
+def test_a_take_made_before_the_switch_stays_ready(takes, tmp_path):
+    """A song take saved before clips could choose: no sing, span_s or offset_s."""
+    p = long_shot.create(title="Carol", pictures=pics(tmp_path, 1), song=wav(tmp_path, 50))
+    for seg in p["plan"]["segments"]:
+        seg.pop("sing")
+        seg.pop("span_s")
+    p["song"].pop("offset_s")
+    long_shot.save(p)
+    for i in range(3):
+        made(p["id"], i)
+    p = long_shot.load(p["id"])
+    old = {"start", "end", "prompt", "width", "height", "model", "speed", "adapters", "seed", "voice", "song", "after"}
+    assert set(long_shot.clip_inputs(p, 1)) == old
+    assert states(p) == ["ready"] * 3 and long_shot.song_timeline(p)[2]["carries"]
+
+
+# ── the pictures of a song take ────────────────────────────────────────────
+
+def test_a_picture_added_to_a_song_take_sings_and_moves_the_rest(takes, tmp_path):
+    p = long_shot.create(title="Carol", pictures=pics(tmp_path, 1), song=wav(tmp_path, 50))
+    cuts = p["song"]["cuts"]
+    dry = long_shot.edit_keyframes(p["id"], insert={"at": 1, "path": png(tmp_path, "new")}, dry_run=True)
+    assert dry == {"clips_to_remake": [], "pictures_to_remake": []}
+    p = long_shot.edit_keyframes(p["id"], insert={"at": 1, "path": png(tmp_path, "new")})
+    segs = p["plan"]["segments"]
+    assert len(segs) == 4 and segs[1]["sing"] is True and "span_s" not in segs[1]
+    assert segs[1]["voice"] == [cuts[1], cuts[1] + 5.0] and segs[2]["voice"][0] == cuts[1] + 5.0
+    assert p["plan"]["keyframes"][2]["t"] == cuts[1] + 5.0
+    # The new picture is a cut on both sides: its own clip and the one after start fresh.
+    assert [e["carries"] for e in long_shot.song_timeline(p)] == [False, False, False, True]
+
+
+def test_moving_song_pictures_keeps_each_clip_its_stretch(takes, tmp_path):
+    p = long_shot.create(title="Carol", pictures=pics(tmp_path, 3), song=wav(tmp_path, 50))
+    spans = [s["span_s"] for s in p["plan"]["segments"]]
+    p = long_shot.edit_keyframes(p["id"], order=[2, 0, 1])
+    assert [s["span_s"] for s in p["plan"]["segments"]] == [spans[2], spans[0], spans[1]]
+    assert p["plan"]["segments"][1]["voice"][0] == spans[2]
+
+
+# ── the vocal and the cuts ─────────────────────────────────────────────────
+
+def test_vocals_recut_a_take_made_from_the_song_for_its_clip_count(takes, tmp_path, monkeypatch):
+    import contextlib
+    from backend.services import gpu_resource_policy, music_video_performance
+    from backend.services.vocal_separation import runner
+    p = long_shot.create(title="Carol", pictures=pics(tmp_path, 4), song=wav(tmp_path, 50))
+    monkeypatch.setattr(gpu_resource_policy, "gpu_session_when_free", lambda *a, **k: contextlib.nullcontext())
+    monkeypatch.setattr(runner, "separate_vocals", lambda src, out: {"vocals_path": src})
+    monkeypatch.setattr(music_video_performance, "read_mono", lambda path: None)
+    monkeypatch.setattr(music_video_performance, "vocal_activity", lambda audio: [[0.0, 11.0], [14.0, 50.0]])
+    long_shot._ensure_song_vocals(p["id"], lambda: long_shot.load(p["id"]))
+    p = long_shot.load(p["id"])
+    assert len(p["song"]["cuts"]) == 5 and 11.0 < p["song"]["cuts"][1] < 14.0
+    assert [s["voice"] for s in p["plan"]["segments"]] == [p["song"]["cuts"][i:i + 2] for i in range(4)]
+
+
+def test_vocals_leave_a_song_under_a_take_uncut(takes, tmp_path, monkeypatch):
+    import contextlib
+    from backend.services import gpu_resource_policy, music_video_performance
+    from backend.services.vocal_separation import runner
+    take = ordinary_take(tmp_path, 2)
+    long_shot.set_song(take["id"], wav(tmp_path, 30))
+    p = long_shot.update_plan(take["id"], {"segments": [{"index": 0, "sing": True}, {"index": 1, "sing": True}]})
+    monkeypatch.setattr(gpu_resource_policy, "gpu_session_when_free", lambda *a, **k: contextlib.nullcontext())
+    monkeypatch.setattr(runner, "separate_vocals", lambda src, out: {"vocals_path": src})
+    monkeypatch.setattr(music_video_performance, "read_mono", lambda path: None)
+    monkeypatch.setattr(music_video_performance, "vocal_activity", lambda audio: [[0.0, 3.0], [6.0, 30.0]])
+    long_shot._ensure_song_vocals(p["id"], lambda: long_shot.load(p["id"]))
+    p = long_shot.load(p["id"])
+    assert p["song"]["vocals"] and [s["voice"] for s in p["plan"]["segments"]] == [[0.0, 5.0], [5.0, 10.0]]
+
+
+# ── rendering ──────────────────────────────────────────────────────────────
+
+def test_a_run_renders_singing_and_ordinary_clips_each_their_way(takes, tmp_path, monkeypatch):
+    take = ordinary_take(tmp_path, 3)
+    long_shot.set_song(take["id"], wav(tmp_path, 40))
+    long_shot.update_plan(take["id"], {"segments": [{"index": 1, "sing": True}]})
+    sung, plain, vocals = [], [], []
+
+    def song_clip(p, seg, inputs, *, on_phase, should_stop):
+        sung.append(inputs)
+        out = long_shot.project_dir(p["id"]) / "segments" / f"sung_{seg['id']}.mp4"
+        out.write_bytes(b"sung")
+        return str(out)
+
+    def ordinary(**kw):
+        plain.append(kw)
+        out = kw["out_dir"] / f"{kw['label']}.mp4"
+        out.write_bytes(b"plain")
+        return str(out)
+    monkeypatch.setattr(long_shot, "_render_song_clip", song_clip)
+    monkeypatch.setattr(long_shot, "_render_clip", ordinary)
+    monkeypatch.setattr(long_shot, "_ensure_song_vocals", lambda pid, held: vocals.append(pid))
+    monkeypatch.setattr(long_shot, "finish_clips", lambda pid: None)
+    p = long_shot.run_clips(take["id"])
+    assert states(p) == ["ready"] * 3 and vocals == [take["id"]]
+    assert len(sung) == 1 and sung[0]["voice"] == [5.0, 10.0]
+    assert [k["frames"] for k in plain] == [81, 81] and [len(k["pinned"]) for k in plain] == [2, 1]
+    assert all(k["model"] == long_shot.SEGMENT_MODEL for k in plain)
+
+
+def test_no_singing_clip_splits_no_vocal(takes, tmp_path, monkeypatch):
+    take = ordinary_take(tmp_path, 1)
+    long_shot.set_song(take["id"], wav(tmp_path, 20))
+    monkeypatch.setattr(long_shot, "_ensure_song_vocals", lambda pid, held: pytest.fail("split a vocal"))
+    monkeypatch.setattr(long_shot, "_render_clip", lambda **kw: str(kw["out_dir"] / "x.mp4"))
+    monkeypatch.setattr(long_shot, "finish_clips", lambda pid: None)
+    long_shot.run_clips(take["id"])
+
+
+def test_a_five_second_singing_clip_is_one_pass(takes, tmp_path, monkeypatch):
+    take = ordinary_take(tmp_path, 1)
+    long_shot.set_song(take["id"], wav(tmp_path, 20))
+    p = long_shot.update_plan(take["id"], {"segments": [{"index": 0, "sing": True}]})
+    p["song"]["vocals"] = p["song"]["path"]
+    asked = {}
+    monkeypatch.setattr(long_shot, "_ffmpeg", lambda args, what: None)
+    monkeypatch.setattr(long_shot, "_probe", lambda path: {"frames": 81})
+
+    def render(**kw):
+        asked.update(kw)
+        return "rendered.mp4"
+    monkeypatch.setattr(long_shot, "_render_clip", render)
+    inputs = long_shot.clip_inputs(p, 0)
+    long_shot._render_song_clip(p, p["plan"]["segments"][0], inputs, on_phase=None, should_stop=None)
+    assert asked["frames"] == 81 and asked["model"] == long_shot.SONG_MODEL
+    assert [asked["settings"]["width"], asked["settings"]["height"]] == [inputs["width"], inputs["height"]]
+
+
+# ── joining and the song under the stitch ──────────────────────────────────
+
+def clip(folder, name, frames=9, size="64x64"):
+    path = Path(folder) / f"{name}.mp4"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"testsrc=size={size}:rate=16",
+                    "-frames:v", str(frames), "-pix_fmt", "yuv420p", str(path)], check=True)
+    return str(path)
+
+
+@needs_ffmpeg
+def test_join_drops_frames_per_join(tmp_path):
+    clips = [clip(tmp_path, f"c{i}") for i in range(4)]
+    out = long_shot.join_clips(clips, str(tmp_path / "out.mp4"), drop_leading=[0, 1, 0, 1])
+    assert out["frames"] == 4 * 9 - 2 == long_shot._probe(str(tmp_path / "out.mp4"))["frames"]
+    assert out["seams"] == [9, 17, 26]
+    with pytest.raises(long_shot.LongShotError, match="drop counts"):
+        long_shot.join_clips(clips, str(tmp_path / "bad.mp4"), drop_leading=[1, 1])
+
+
+@needs_ffmpeg
+def test_join_in_groups_drops_frames_per_join(tmp_path, monkeypatch):
+    monkeypatch.setattr(long_shot, "JOIN_CHUNK", 3)
+    clips = [clip(tmp_path, f"c{i}") for i in range(7)]
+    drops = [0, 1, 0, 0, 1, 1, 0]
+    out = long_shot.join_clips(clips, str(tmp_path / "out.mp4"), drop_leading=drops, cache_dir=tmp_path / "parts")
+    assert out["frames"] == 7 * 9 - 3 == long_shot._probe(str(tmp_path / "out.mp4"))["frames"]
+    assert out["seams"] == [9, 17, 26, 35, 43, 51]
+
+
+@needs_ffmpeg
+def test_join_scales_every_clip_to_the_size_asked(tmp_path):
+    clips = [clip(tmp_path, "small", size="32x32"), clip(tmp_path, "big")]
+    long_shot.join_clips(clips, str(tmp_path / "out.mp4"), size=(64, 64))
+    meta = long_shot._probe(str(tmp_path / "out.mp4"))
+    assert (meta["width"], meta["height"]) == (64, 64)
+
+
+def audio_seconds(path):
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=duration",
+                          "-of", "csv=p=0", path], capture_output=True, text=True, check=True)
+    return float(out.stdout.strip())
+
+
+@needs_ffmpeg
+def test_the_song_lies_under_the_take_from_its_offset(tmp_path):
+    video = clip(tmp_path, "take", frames=48)  # 3 s
+    song = wav(tmp_path, 2)
+    out = long_shot._lay_song({"song": {"path": song, "offset_s": 0.5}}, video)
+    # 1.5 s of song after the offset, then silence to the end of the picture.
+    assert abs(audio_seconds(out) - 3.0) < 0.1 and long_shot._probe(out)["frames"] == 48
+
+
+@needs_ffmpeg
+def test_finish_joins_singing_and_ordinary_clips_and_lays_the_song(takes, tmp_path, monkeypatch):
+    take = ordinary_take(tmp_path, 3)
+    long_shot.set_song(take["id"], wav(tmp_path, 20), 1.0)
+    long_shot.update_plan(take["id"], {"segments": [{"index": 1, "sing": True}, {"index": 2, "sing": True}]})
+    p = long_shot.load(take["id"])
+    for i in range(3):
+        path = clip(long_shot.project_dir(p["id"]) / "segments", f"real{i}")
+        p["plan"]["segments"][i].update(path=path, made_from=long_shot.clip_inputs(p, i), status="done")
+    long_shot.save(p)
+    asked = {}
+    join = long_shot.join_clips
+
+    def recording(clips, output, **kw):
+        asked.update(kw)
+        return join(clips, output, **kw)
+    monkeypatch.setattr(long_shot, "join_clips", recording)
+    p = long_shot.finish_clips(take["id"])
+    assert asked["drop_leading"] == [0, 1, 0] and asked["size"] == (p["settings"]["width"], p["settings"]["height"])
+    assert p["final_path"].endswith("_song.mp4") and audio_seconds(p["final_path"]) > 0
+    assert p["final_stale"] is False
+    # A new offset is a new song under the take: the stitch is out of date, and made again.
+    p = long_shot.set_song(take["id"], offset_s=2.0)
+    assert p["final_stale"] is True
+    again = long_shot.finish_clips(take["id"])
+    assert again["final_path"] != p["final_path"] and again["final_stale"] is False
+
+
+@needs_ffmpeg
+def test_finish_without_a_song_joins_as_before(takes, tmp_path, monkeypatch):
+    take = ordinary_take(tmp_path, 2)
+    p = long_shot.load(take["id"])
+    for i in range(2):
+        path = clip(long_shot.project_dir(p["id"]) / "segments", f"real{i}")
+        p["plan"]["segments"][i].update(path=path, made_from=long_shot.clip_inputs(p, i), status="done")
+    long_shot.save(p)
+    asked = {}
+    join = long_shot.join_clips
+
+    def recording(clips, output, **kw):
+        asked.update(kw)
+        return join(clips, output, **kw)
+    monkeypatch.setattr(long_shot, "join_clips", recording)
+    p = long_shot.finish_clips(take["id"])
+    assert asked["drop_leading"] == 1 and asked["size"] is None and "song" not in p["finish"]
+    assert not p["final_path"].endswith("_song.mp4")
+
+
+# ── the page's view ────────────────────────────────────────────────────────
+
+@pytest.fixture()
+def client(takes, monkeypatch):
+    from flask import Flask
+    from backend.api import long_shot_api
+    # The library resolver accepts files inside the install only; these live in the test's folder.
+    monkeypatch.setattr(long_shot_api, "_resolve_audio", lambda ref: (str(ref), None) if ref else (None, None))
+    monkeypatch.setattr(long_shot_api, "_resolve_image",
+                        lambda ref, mcp=False: (str(ref), None) if ref else (None, None))
+    app = Flask(__name__)
+    app.register_blueprint(long_shot_api.bp)
+    return app.test_client()
+
+
+def test_the_api_puts_a_song_under_a_take_and_switches_a_clip(client, takes, tmp_path):
+    take = ordinary_take(tmp_path, 2)
+    resp = client.put(f"/api/long-shot/{take['id']}/song", json={"song": wav(tmp_path, 30), "offset_s": 3})
+    assert resp.status_code == 200, resp.get_json()
+    body = resp.get_json()
+    assert body["song"]["offset_s"] == 3.0 and body["song"]["duration_s"] == 30.0
+    assert body["song"]["cuts"] == [3.0, 8.0, 13.0] and body["song"]["url"].startswith(f"/api/long-shot/{take['id']}/file/song/")
+    assert [(s["sing"], s["voice"]) for s in body["plan"]["segments"]] == [(False, [3.0, 8.0]), (False, [8.0, 13.0])]
+    resp = client.patch(f"/api/long-shot/{take['id']}/plan", json={"segments": [{"index": 1, "sing": True}]})
+    assert resp.status_code == 200 and resp.get_json()["plan"]["segments"][1]["sing"] is True
+    resp = client.put(f"/api/long-shot/{take['id']}/song", json={"offset_s": 5})
+    assert resp.status_code == 200 and resp.get_json()["song"]["offset_s"] == 5.0
+    assert client.put(f"/api/long-shot/{take['id']}/song", json={"offset_s": "soon"}).status_code == 400
+    resp = client.delete(f"/api/long-shot/{take['id']}/song")
+    body = resp.get_json()
+    assert resp.status_code == 200 and "song" not in body and "sing" not in body["plan"]["segments"][0]
+    assert client.delete(f"/api/long-shot/{take['id']}/song").status_code == 400
+
+
+def test_the_api_refuses_a_song_while_running(client, takes, tmp_path):
+    take = ordinary_take(tmp_path, 2)
+    long_shot.mark_running(take["id"], "segments")
+    resp = client.put(f"/api/long-shot/{take['id']}/song", json={"song": wav(tmp_path, 30)})
+    assert resp.status_code == 409
+
+
+def test_the_api_takes_several_pictures_with_a_song(client, takes, tmp_path):
+    resp = client.post("/api/long-shot", json={"pictures": pics(tmp_path, 3), "song": wav(tmp_path, 50)})
+    assert resp.status_code == 201, resp.get_json()
+    body = resp.get_json()
+    assert len(body["plan"]["segments"]) == 3 and all(s["sing"] for s in body["plan"]["segments"])
+    assert body["song"]["offset_s"] == 0.0 and "span_s" not in body["plan"]["segments"][0]
+
+
+def test_limits_say_how_long_a_song_stretch_is(client, takes, monkeypatch):
+    monkeypatch.setattr(long_shot, "keyframe_choices", lambda: {"models": [], "cast": []})
+    body = client.get("/api/long-shot").get_json()
+    assert body["limits"]["song_clip_s"] == long_shot.SONG_CLIP_S

@@ -16,6 +16,11 @@ PATCH /api/long-shot/<id>/plan            edit title (also before a plan), brief
                                           window: {length?, overlap?, fuse?, schedule?, freenoise?} or null}
                                           (seam_report is no longer a setting: every render measures detail and
                                           motion at its joins; a client that still sends it is ignored)
+                                          segments[].sing: true | false, on a take with a song: the clip sings its stretch
+PUT   /api/long-shot/<id>/song            {song?: library id | path, offset_s?: seconds} put a song under a clip-by-clip take
+                                          or replace it (offset_s 0 unless given); offset_s alone moves the song it has.
+                                          No clip is cut again and none sings until switched on. 409 while a stage runs
+DELETE /api/long-shot/<id>/song           take the song away: every clip is an ordinary clip again
 POST  /api/long-shot/<id>/history         {action: undo, redo, restore or delete, version?: id}
 POST  /api/long-shot/<id>/queue           queue a render of the take as it stands; the take is not locked and
                                           finished renders arrive as its newest render, earlier ones as versions
@@ -131,11 +136,12 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
         for v in reversed(p.get("versions", [])) for state in [v["state"]]
     ]
     view["final_url"] = _url(pid, p.get("final_path"))
-    if p.get("song"):
-        # A singer take: the song it sings, where its cuts fall and whether its vocal is split yet.
-        song = p["song"]
-        view["song"] = {"name": song.get("name"), "duration_s": song.get("duration_s"), "cuts": song.get("cuts"),
-                        "url": _url(pid, song.get("path")), "vocals_ready": bool(song.get("vocals"))}
+    if long_shot.is_song(p):
+        # A take with a song under it: the song's whole length, the song's time at the take's first frame
+        # (offset_s), the edges of the stretches under the clips in song time (cuts), and whether its vocal is split.
+        view["song"] = {**long_shot.song_view(p), "url": _url(pid, p["song"].get("path"))}
+    else:
+        view.pop("song", None)
     view["queue"] = long_shot.queue_view(p)
     view.pop("queue_number", None)
     view["start_image_url"] = _url(pid, p.get("start_image"))
@@ -175,11 +181,14 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
              if k.get("source") == "edit" and k.get("change") else None}
             for i, k in enumerate(plan["keyframes"])
         ]
+        line = long_shot.song_timeline(p) if clips and long_shot.is_song(p) else None
         if clips:
-            # state: ready, out_of_date, not_made, making, failed or waiting_picture (clip_state).
+            # state: ready, out_of_date, not_made, making, failed, waiting_picture or waiting_clip (clip_state).
             # versions: earlier clips kept for this row, newest first.
+            # On a take with a song: sing, whether the clip sings; voice, [start_s, end_s] of the song under it.
             plan["segments"] = [
-                {**{k: v for k, v in s.items() if k != "made_from"}, "url": _url(pid, s.get("path")),
+                {**{k: v for k, v in s.items() if k not in ("made_from", "span_s")}, "url": _url(pid, s.get("path")),
+                 **({"sing": line[i]["sing"], "voice": line[i]["voice"]} if line else {}),
                  "state": long_shot.clip_state(p, i),
                  # True when this clip's two pictures show different places (long_shot.SHARE_MIN_INLIERS).
                  "shares_little": long_shot.shares_little(s),
@@ -209,7 +218,7 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
         view["to_make_estimate_s"] = one["seconds"] * waiting if one else None
         view["estimate"] = None
         # The last stitch: {status, clips, of, seconds, at, error?}; its video is final_url.
-        view["finish"] = {k: v for k, v in (p.get("finish") or {}).items() if k != "paths"} or None
+        view["finish"] = {k: v for k, v in (p.get("finish") or {}).items() if k not in ("paths", "song")} or None
         view["disk_bytes"] = long_shot.disk_use(p)
     settings = p.get("settings") or {}
     # How this take's keyframes are made now: "edit" or "draw" (keyframe_chain "auto" resolved for its move).
@@ -312,7 +321,9 @@ def list_all():
     limits = {"min_s": long_shot.MIN_DURATION_S, "max_s": long_shot.max_duration_s(),
               "planner_max_s": long_shot.max_duration_s(), "take_max_s": None,
               "segment_s": long_shot.segment_layout(long_shot.MIN_DURATION_S)["segment_s"],
-              "lengths": long_shot.duration_choices()}
+              "lengths": long_shot.duration_choices(),
+              # A song makes one clip per song_clip_s seconds (more when there are more pictures).
+              "song_clip_s": long_shot.SONG_CLIP_S}
     lo, hi = long_shot.NEST_ZOOM_RANGE
     try:
         choices = long_shot.keyframe_choices()
@@ -470,6 +481,35 @@ def patch_plan(pid):
         return jsonify(_view(long_shot.update_plan(pid, body)))
     except long_shot.LongShotError as e:
         return _error(e, 409 if "running" in str(e) else 400)
+
+
+@bp.put("/<pid>/song")
+def put_song(pid):
+    body = request.get_json(silent=True) or {}
+    song = None
+    if body.get("song") not in (None, ""):
+        song, err = _resolve_audio(body.get("song"))
+        if err or not song:
+            return jsonify({"error": f"song: {err or 'not found'}"}), 400
+    offset = body.get("offset_s")
+    try:
+        if offset is not None:
+            offset = float(offset)
+        return jsonify(_view(long_shot.set_song(pid, song, offset)))
+    except (TypeError, ValueError):
+        return jsonify({"error": "offset_s is a number of seconds"}), 400
+    except long_shot.LongShotError as e:
+        text = str(e)
+        return _error(e, 409 if "running" in text else 404 if text == "unknown long shot" else 400)
+
+
+@bp.delete("/<pid>/song")
+def delete_song(pid):
+    try:
+        return jsonify(_view(long_shot.remove_song(pid)))
+    except long_shot.LongShotError as e:
+        text = str(e)
+        return _error(e, 409 if "running" in text else 404 if text == "unknown long shot" else 400)
 
 
 @bp.post("/<pid>/keyframes/reorder")

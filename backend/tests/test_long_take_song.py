@@ -86,9 +86,9 @@ def test_song_take_has_one_clip_per_stretch(song_take):
     assert Path(p["song"]["path"]).is_file() and str(long_shot.project_dir(p["id"])) in p["song"]["path"]
 
 
-def test_a_song_needs_one_picture(takes, tmp_path):
-    with pytest.raises(long_shot.LongShotError, match="one picture"):
-        long_shot.create(title="Two", pictures=[png(tmp_path, "a"), png(tmp_path, "b")], song=wav(tmp_path, 30))
+def test_a_song_needs_a_picture(takes, tmp_path):
+    with pytest.raises(long_shot.LongShotError, match="pictures of the person who sings"):
+        long_shot.create(title="None", song=wav(tmp_path, 30), settings={"engine": "clips"}, brief="a singer")
 
 
 def test_each_clip_waits_for_the_one_before(song_take):
@@ -114,9 +114,9 @@ def test_a_new_first_clip_sends_the_later_ones_back(song_take, renders):
     assert len(renders) == 6 and [long_shot.clip_state(p, i) for i in range(3)] == ["ready"] * 3
 
 
-def test_song_pictures_are_not_added_or_removed(song_take):
-    with pytest.raises(long_shot.LongShotError, match="stretch of the song"):
-        long_shot.edit_keyframes(song_take["id"], delete=1)
+def test_song_pictures_can_be_removed(song_take):
+    p = long_shot.edit_keyframes(song_take["id"], delete=1)
+    assert len(p["plan"]["segments"]) == 2 and Path(p["plan"]["keyframes"][0]["path"]).is_file()
 
 
 def test_singer_graph_carries_on_from_footage():

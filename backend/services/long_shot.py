@@ -45,7 +45,7 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 from backend.services import long_take_history as history, long_take_timeline as timeline
 
@@ -1109,8 +1109,10 @@ def create(brief: str = "", duration_s: Optional[float] = None, *, style: Option
            pictures: Optional[List[str]] = None, song: Optional[str] = None) -> Dict[str, Any]:
     """A new take. From a ``brief`` it waits to be planned; from ``pictures``
     alone (clip by clip only) it is ready for its clips, one per picture.
-    With a ``song`` (an audio file) and one picture, the picture sings the
-    song: one clip for each stretch of it (see song_cuts)."""
+    With a ``song`` (an audio file) the pictures sing it: one clip for each
+    stretch of the song (see song_cuts), or one per picture when there are
+    more pictures than stretches. Picture i opens clip i; clips past the last
+    picture open on it again and carry on from the clip before."""
     brief = (brief or "").strip()
     pictures = [str(x) for x in (pictures or []) if x]
     s = default_settings()
@@ -1132,8 +1134,8 @@ def create(brief: str = "", duration_s: Optional[float] = None, *, style: Option
     if song:
         from backend.services.film_talking_shots import lip_sync_problem
         from backend.services.video_model_registry import is_plan_installed
-        if not clips or len(pictures) != 1:
-            raise LongShotError("a singer take is made clip by clip from one picture: the person who sings")
+        if not clips or not pictures:
+            raise LongShotError("a singer take is made clip by clip from pictures of the person who sings")
         if not Path(song).is_file() or Path(song).suffix.lower() not in SONG_AUDIO_EXT:
             raise LongShotError(f"not a song file: {Path(song).name}")
         if not is_plan_installed(SONG_MODEL):
@@ -1170,7 +1172,7 @@ def create(brief: str = "", duration_s: Optional[float] = None, *, style: Option
     if s["seed"] is None:
         s["seed"] = int.from_bytes(os.urandom(4), "big") & 0x7FFFFFFF
     if song_s:
-        cuts = song_cuts(song_s)
+        cuts = song_cuts(song_s, count=max(len(pictures), len(song_cuts(song_s)) - 1))
         layout = _song_layout(cuts, _song_fps())
     elif pictures:
         layout = clip_layout(len(pictures), s["segment_model"])
@@ -1216,24 +1218,26 @@ def create(brief: str = "", duration_s: Optional[float] = None, *, style: Option
         # A name given by a person is kept through every plan made after it.
         project.update(title=title.strip()[:120], title_by_hand=True)
     if song_s:
-        # Every clip of a song take opens on the singer's picture; one may be
-        # replaced to change what that stretch shows.
+        # Clips past the last picture open on it again; one may be replaced to
+        # change what that stretch shows.
         (d / "song").mkdir(parents=True, exist_ok=True)
         kept = d / "song" / f"song{Path(song).suffix.lower()}"
         shutil.copyfile(song, kept)
         project["song"] = {"path": str(kept), "name": Path(song).name, "duration_s": round(song_s, 3),
-                           "cuts": cuts, "vocals": None}
-        pictures = pictures * layout["segments"]
+                           "cuts": cuts, "vocals": None, "offset_s": 0.0}
+        pictures = pictures + [pictures[-1]] * (layout["segments"] - len(pictures))
     if pictures:
         keyframes = []
-        shared = None
+        # A song take keeps one file per picture given, so the clips that open on
+        # the same picture carry on from each other (song_timeline).
+        shared: Dict[str, Path] = {}
         for i, src in enumerate(pictures):
-            if song_s and shared:
-                dst = shared
+            if song_s and src in shared:
+                dst = shared[src]
             else:
                 dst = d / "keyframes" / f"k_file_{time.time_ns()}{Path(src).suffix.lower() or '.png'}"
                 shutil.copyfile(src, dst)
-                shared = dst
+                shared[src] = dst
             t = cuts[i] if song_s else round(i * layout["segment_s"], 2)
             keyframes.append({"id": _row_id(), "index": i, "t": t, "frame": "",
                               "source": "file", "path": str(dst), "status": "done", "error": None})
@@ -1241,7 +1245,7 @@ def create(brief: str = "", duration_s: Optional[float] = None, *, style: Option
         segments = [_clip_row(i) for i in range(len(pictures))]
         if song_s:
             for i, seg in enumerate(segments):
-                seg["voice"] = [cuts[i], cuts[i + 1]]
+                seg.update(sing=True, span_s=round(cuts[i + 1] - cuts[i], 3), voice=[cuts[i], cuts[i + 1]])
         project["plan"] = {
             "title": project["title"], "move": "other", "camera": "", "look": (style or "").strip(),
             "keyframes": keyframes, "segments": segments,
@@ -1943,7 +1947,9 @@ def update_plan(project_id: str, patch: Dict[str, Any], *, notes_by_hand: bool =
     or travel point sends back every nested keyframe. The brief is what the
     next plan is made from and changes nothing else. A stretch note saved
     here is marked as the person's (``by_hand``), which the wand keeps, unless
-    ``notes_by_hand`` is False (the wand saving its own).
+    ``notes_by_hand`` is False (the wand saving its own). On a take with a
+    song, a segment row's ``sing`` (true or false) switches whether that clip
+    sings its stretch of the song (see song_timeline).
 
     With ``dry_run`` nothing is saved and the answer is what the change would
     send back: ``{"clips_to_remake": [...], "pictures_to_remake": [...]}``,
@@ -2226,6 +2232,17 @@ def update_plan(project_id: str, patch: Dict[str, Any], *, notes_by_hand: bool =
             timeline.edit(p, row, stale_kf, stale_seg)
         if "seed" in row:
             plan["segments"][i]["seed"] = int(row["seed"]) if row["seed"] not in (None, "") else None
+        if "sing" in row:
+            if not is_song(p):
+                raise LongShotError("This take has no song; put one under it before a clip can sing.")
+            if row["sing"] not in (True, False):
+                raise LongShotError("sing is true or false")
+            seg = plan["segments"][i]
+            if row["sing"] and not _row_sings(seg):
+                _check_can_sing(p)
+            if "sing" not in seg:
+                _place_song(p)  # a row from before the switch: its stretch is kept
+            seg["sing"] = row["sing"]
         # A stretch-by-stretch render reads each note on its own; a single pass
         # reads the take's one text, checked for the whole take below.
         if not _one_prompt(p["settings"]) or "seed" in row:
@@ -2336,9 +2353,6 @@ def _edit_keyframes(project_id: str, order: Optional[List[int]], insert: Optiona
     p = current(project_id)
     plan = p.get("plan") or {}
     clips = is_clips(p)
-    if is_song(p):
-        raise LongShotError("A song take has one clip for each stretch of the song; its pictures can be "
-                            "replaced but not added, moved or removed.")
     if p.get("status") == "running":
         # A clip-by-clip take grows while its clips render: a picture may be
         # added at the end, which the render picks up when it next looks.
@@ -2545,9 +2559,18 @@ def _edit_clip_row(p: Dict[str, Any], row: List[Optional[int]], frame: str, pict
         seg["index"] = pos
         keyframes.append(k)
         segments.append(seg)
+    if is_song(p):
+        # A new picture's clip sings when the clip it is put after sings (the one after, at the start).
+        for pos, j in enumerate(row):
+            if j is None:
+                beside = old_seg[row[pos - 1]] if pos and row[pos - 1] is not None else \
+                    (old_seg[row[pos + 1]] if pos + 1 < len(row) and row[pos + 1] is not None else {})
+                segments[pos]["sing"] = _row_sings(beside) if beside else False
     plan["keyframes"], plan["segments"] = keyframes, segments
     p["layout"] = layout
     p["duration_s"] = round(layout["segments"] * layout["segment_s"], 3)
+    if is_song(p):
+        _place_song(p)  # the stretches under the clips follow the new row
     if not write:
         return p  # ``write`` False: the row as it would be, on a copy; no file or take is touched
     if removed is not None:
@@ -3953,14 +3976,23 @@ def _segment_prompt(plan: Dict[str, Any], seg: Dict[str, Any]) -> str:
 
 # ── a singer for a whole song ────────────────────────────────────────────
 #
-# A song take is a clip-by-clip take whose picture sings the song: Wan 2.2 S2V
-# renders each clip from the clip's picture and its stretch of the song's
-# vocal, and a clip after the first carries on from the last frames of the one
-# before it (ref_motion, the conditioning a chained S2V pass gets from the
-# frames before it). The face and outfit come from the picture every time,
-# never from the clip before, so they cannot drift over the take. Each clip is
-# cut to exactly its stretch, so the stitched take is as long as the song and
-# the song laid over it stays in step.
+# A song take is a clip-by-clip take with a song under it. The song lies under
+# the take's timeline from ``offset_s`` (the song's time at the take's first
+# frame), and each clip says whether it sings (``sing`` on its row). A singing
+# clip is rendered by Wan 2.2 S2V from its picture and its stretch of the
+# song's vocal: the stretch under it on the timeline (song_timeline). It
+# carries on from the last frames of the clip before it (ref_motion, the
+# conditioning a chained S2V pass gets from the frames before it) when that
+# clip also sings and opens on the same picture file; otherwise it starts
+# fresh from its picture, a cut. The face and outfit come from the picture
+# every time, never from the clip before, so they cannot drift over the take.
+# A singing clip is cut to exactly its stretch, so the song laid under the
+# stitched take stays in step. A clip that does not sing is an ordinary clip.
+#
+# A take made from a song cuts it into stretches at breaths (song_cuts), one
+# clip each, every clip singing; each row keeps its stretch length
+# (``span_s``). A song put under an existing take changes no clip: each keeps
+# its picture and its ordinary length until it is switched to sing.
 
 SONG_MODEL = "wan22-s2v-14b"
 SONG_CANVAS = (832, 480)
@@ -3973,6 +4005,9 @@ SONG_CUT_REACH_S = 1.75
 # whole number of frames long and no rounding adds up over the take.
 SONG_GRID_S = 0.25
 SONG_AUDIO_EXT = {".wav", ".mp3", ".flac", ".m4a", ".aac", ".ogg", ".opus"}
+# The shortest stretch a song is cut into when a take has many pictures. A
+# floor against empty and one-frame clips, not a measured quality limit.
+SONG_MIN_CLIP_S = 1.0
 _S2V_PASS_FRAMES = 80  # comfyui_video_workflows.S2V_PASS_AUDIO_FRAMES
 
 
@@ -3989,19 +4024,26 @@ def _audio_seconds(path: str) -> float:
         raise LongShotError(f"could not read the length of {Path(path).name}") from None
 
 
-def song_cuts(duration_s: float, spans: Optional[List[List[float]]] = None) -> List[float]:
+def song_cuts(duration_s: float, spans: Optional[List[List[float]]] = None,
+              count: Optional[int] = None) -> List[float]:
     """Where a song of ``duration_s`` is cut into clips: 0, the cuts, the end.
-    Each cut starts at an even split of the song and moves, within
-    SONG_CUT_REACH_S, to the grid point farthest inside a gap between the sung
-    ``spans`` ([start, end] seconds), so a clip starts in a breath."""
+    The song makes one clip per SONG_CLIP_S, or ``count`` clips when that is
+    given (a take with more pictures than the song makes clips). Each cut
+    starts at an even split of the song and moves, within SONG_CUT_REACH_S and
+    less than half a stretch, to the grid point farthest inside a gap between
+    the sung ``spans`` ([start, end] seconds), so a clip starts in a breath."""
     grid = SONG_GRID_S
     end = math.ceil(float(duration_s) / grid - 1e-9) * grid
-    n = max(1, math.ceil(end / SONG_CLIP_S))
+    n = max(1, int(count) if count else math.ceil(end / SONG_CLIP_S))
+    if end / n < SONG_MIN_CLIP_S:
+        raise LongShotError(f"a song of {float(duration_s):g} s sings over at most "
+                            f"{max(1, int(end // SONG_MIN_CLIP_S))} clips; {n} were asked for")
+    # Neighbouring cuts never cross: each stays within its own half of the stretches beside it.
+    steps = max(0, min(int(SONG_CUT_REACH_S / grid), int((end / n / 2 - grid) / grid)))
     cuts = [0.0]
     for k in range(1, n):
         even = round(k * end / n / grid) * grid
         best, best_score = even, None
-        steps = int(SONG_CUT_REACH_S / grid)
         for d in range(-steps, steps + 1):
             t = even + d * grid
             if spans:
@@ -4036,6 +4078,136 @@ def _song_layout(cuts: List[float], fps: int) -> Dict[str, Any]:
             "total_s": cuts[-1]}
 
 
+def _ordinary_model(settings: Dict[str, Any]) -> str:
+    """The model a clip that does not sing renders on. A take made from a song
+    records the singer model as its own, so its ordinary clips use the default."""
+    model = settings.get("segment_model") or SEGMENT_MODEL
+    return SEGMENT_MODEL if model == SONG_MODEL else model
+
+
+def _row_sings(seg: Dict[str, Any]) -> bool:
+    # Rows of a song take made before clips could choose had a stretch and no switch: they all sang.
+    return bool(seg["sing"]) if "sing" in seg else bool(seg.get("voice"))
+
+
+def _row_span(seg: Dict[str, Any]) -> Optional[float]:
+    if seg.get("span_s"):
+        return float(seg["span_s"])
+    voice = seg.get("voice")
+    if "sing" not in seg and voice:
+        return float(voice[1]) - float(voice[0])
+    return None
+
+
+def song_timeline(p: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Where each clip of a song take falls, one entry per clip:
+    ``sing``; ``frames`` it renders; ``drop``, the frames the join takes off its
+    start (1 after a clip that does not sing, which lands on this clip's
+    picture; 0 after a singing clip); ``carries``, whether it carries on from
+    the clip before; ``start_s``, where its first frame falls in the take; and
+    ``voice``, [start, end] of the song under it, in song time.
+
+    A clip that does not sing is the ordinary model's clip; one that sings is
+    its row's stretch (``span_s``), or an ordinary clip's length when it has
+    none. Clip i starts where clip i-1 started plus clip i-1's frames, less
+    clip i's drop, so a dropped first frame lies under the frame it repeats."""
+    plan, s = p["plan"], p["settings"]
+    segs, keys = plan["segments"], plan["keyframes"]
+    fps = int((p.get("layout") or {}).get("fps") or _song_fps())
+    ordinary = int(clip_layout(1, _ordinary_model(s))["frames_per_segment"])
+    offset = float((p.get("song") or {}).get("offset_s") or 0.0)
+    out, start, before = [], 0, None
+    for i, seg in enumerate(segs):
+        sing = _row_sings(seg)
+        span = _row_span(seg)
+        frames = int(round(span * fps)) if sing and span else (ordinary - 1 if sing else ordinary)
+        drop = 0 if i == 0 or before["sing"] else 1
+        if before is not None:
+            start += before["frames"] - drop
+        carries = bool(sing and before is not None and before["sing"] and i < len(keys)
+                       and keys[i - 1].get("path") and keys[i - 1].get("path") == keys[i].get("path"))
+        # What the clip shows of the take: an ordinary clip's last frame is the next clip's first.
+        shown = frames if sing else frames - 1
+        entry = {"sing": sing, "frames": frames, "drop": drop, "carries": carries, "start_s": round(start / fps, 3),
+                 "voice": [round(offset + start / fps, 3), round(offset + (start + shown) / fps, 3)]}
+        out.append(entry)
+        before = entry
+    return out
+
+
+def _place_song(p: Dict[str, Any]) -> None:
+    """Write a song take's timeline into it: each row's ``sing`` and
+    ``voice``, each picture's time, the layout and the length. A take where no
+    clip sings keeps the layout of an ordinary clip-by-clip take."""
+    plan = p["plan"]
+    song = p["song"]
+    song.setdefault("offset_s", 0.0)
+    for seg in plan["segments"]:
+        if "sing" not in seg:
+            span = _row_span(seg)
+            seg["sing"] = _row_sings(seg)
+            if span:
+                seg["span_s"] = round(span, 3)
+    line = song_timeline(p)
+    n = len(line)
+    if not n:
+        return
+    fps = int((p.get("layout") or {}).get("fps") or _song_fps())
+    for seg, k, entry in zip(plan["segments"], plan["keyframes"], line):
+        seg["voice"] = entry["voice"]
+        k["t"] = entry["start_s"]
+    if not any(entry["sing"] for entry in line):
+        layout = clip_layout(n, _ordinary_model(p["settings"]))
+        p["layout"], p["duration_s"] = layout, round(layout["segments"] * layout["segment_s"], 3)
+        return
+    last = line[-1]
+    total = int(round(last["start_s"] * fps)) + last["frames"]
+    shown = total - (0 if last["sing"] else 1)
+    p["layout"] = {"segments": n, "keyframes": n, "frames_per_segment": max(e["frames"] for e in line), "fps": fps,
+                   "segment_s": round(shown / fps / n, 3), "total_frames": total, "total_s": round(shown / fps, 3)}
+    p["duration_s"] = round(shown / fps, 3)
+
+
+def song_view(p: Dict[str, Any]) -> Dict[str, Any]:
+    """What a page shows of a take's song: its length, where it starts under
+    the take, and the edges of the stretches under the clips, in song time."""
+    song = p["song"]
+    line = song_timeline(p) if (p.get("plan") or {}).get("segments") else []
+    cuts = ([line[0]["voice"][0]] + [e["voice"][1] for e in line]) if line else song.get("cuts")
+    return {"name": song.get("name"), "duration_s": song.get("duration_s"),
+            "offset_s": float(song.get("offset_s") or 0.0), "cuts": cuts,
+            "vocals_ready": bool(song.get("vocals"))}
+
+
+def _sing_canvas(settings: Dict[str, Any]) -> List[int]:
+    """The size a singing clip renders at: the take's own when the singer
+    model takes it (16:9, within its pixel area), else SONG_CANVAS, scaled to
+    the take's size when the clips are joined."""
+    from backend.services.video_model_registry import model_capabilities
+    w, h = int(settings["width"]), int(settings["height"])
+    area = int(model_capabilities(SONG_MODEL).get("max_pixel_area") or SONG_CANVAS[0] * SONG_CANVAS[1])
+    if w * h <= area and abs(w / h - 16 / 9) < 0.05:
+        return [w, h]
+    return list(SONG_CANVAS)
+
+
+def _check_can_sing(p: Dict[str, Any]) -> None:
+    """Refuse switching a clip to sing where the singer model cannot render it."""
+    from backend.services.film_talking_shots import lip_sync_problem
+    from backend.services.video_model_registry import is_plan_installed
+    w, h = int(p["settings"]["width"]), int(p["settings"]["height"])
+    if abs(w / h - 16 / 9) >= 0.05:
+        raise LongShotError("A clip sings in a 16:9 take only; this take has another frame shape.")
+    if not is_plan_installed(SONG_MODEL):
+        raise LongShotError(lip_sync_problem({"aspect_ratio": "16:9"}) or f"{SONG_MODEL} is not installed")
+
+
+def _song_mark(p: Dict[str, Any]) -> Optional[List[Any]]:
+    """The song a stitch lays under the take, and from where; None without one."""
+    song = p.get("song") or {}
+    return [song["path"], float(song.get("offset_s") or 0.0)] if song.get("path") else None
+
+
 def song_prompt(plan: Dict[str, Any], seg: Dict[str, Any]) -> str:
     """What S2V is given for one clip of a song take: the clip's own note and
     the take's look, around the singing."""
@@ -4046,13 +4218,15 @@ def song_prompt(plan: Dict[str, Any], seg: Dict[str, Any]) -> str:
 
 
 def _ensure_song_vocals(pid: str, held) -> None:
-    """Split the song's vocal once and move the take's cuts into the breaths
-    between sung lines while no clip is made yet. The vocal is what the
-    mouth follows; the band would make it sing the instruments."""
+    """Split the song's vocal once and, in a take cut from the song whose
+    clips are not made yet, move the cuts into the breaths between sung
+    lines. The vocal is what the mouth follows; the band would make it sing
+    the instruments. Clips that exist are never cut again."""
     p = held()
     song = p["song"]
     if song.get("vocals") and Path(song["vocals"]).is_file():
         return
+    held_song = song.get("path")
     _set_phase(pid, "vocals")
     from backend.services.gpu_resource_policy import gpu_session_when_free
     from backend.services.job_types import JobKind
@@ -4067,17 +4241,97 @@ def _ensure_song_vocals(pid: str, held) -> None:
     with _locked(pid):
         p = held()
         song = p["song"]
+        if song.get("path") != held_song:
+            return  # the song was replaced while its vocal was split; the next run splits the new one
         song.update(vocals=result["vocals_path"], separator=result.get("separator"), sung=spans)
         segs = p["plan"]["segments"]
-        if not any(seg.get("path") for seg in segs):
-            cuts = song_cuts(song["duration_s"], spans)
-            if len(cuts) - 1 == len(segs):
-                song["cuts"] = cuts
-                for i, seg in enumerate(segs):
-                    seg["voice"] = [cuts[i], cuts[i + 1]]
-                p["layout"] = _song_layout(cuts, int(p["layout"]["fps"]))
+        _place_song(p)
+        # Only a take cut from this song, still singing every stretch from its start, with no clip made yet.
+        cut_for = song.get("cuts") or []
+        if (len(cut_for) - 1 == len(segs) and not float(song.get("offset_s") or 0)
+                and all(seg.get("sing") and seg.get("span_s") for seg in segs)
+                and not any(seg.get("path") for seg in segs)):
+            cuts = song_cuts(song["duration_s"], spans, count=len(segs))
+            song["cuts"] = cuts
+            for i, seg in enumerate(segs):
+                seg["span_s"] = round(cuts[i + 1] - cuts[i], 3)
         _settle_clips(p)
         save(p)
+
+
+def set_song(project_id: str, song: Optional[str] = None, offset_s: Optional[float] = None) -> Dict[str, Any]:
+    """Put ``song`` (an audio file) under a clip-by-clip take, or replace the
+    one it has, with the song's ``offset_s`` at the take's first frame (0 when
+    a song is given without one). Without ``song`` only the offset of the
+    song it has changes. No clip is cut again: a song put under a take sings
+    in no clip until one is switched on (update_plan ``sing``), and a
+    replaced song keeps each clip's switch and length. The vocal of a new
+    song is split on the next clip run that needs it."""
+    with _locked(project_id):
+        p = current(project_id)
+        if p.get("status") == "running":
+            raise LongShotError(f"the {p.get('stage')} stage is running")
+        if not is_clips(p) or not p.get("plan"):
+            raise LongShotError("A song goes under a take made clip by clip from its pictures.")
+        if not song and not is_song(p):
+            raise LongShotError("This take has no song yet; give one.")
+        history.remember_render(p, p["updated_at"])
+        history.record(p)
+        if p.get("finish") and "song" not in p["finish"]:
+            # The song the last stitch was laid with, so a change makes it out of date.
+            p["finish"]["song"] = _song_mark(p)
+        if is_song(p):
+            _place_song(p)  # rows from before the switch keep their stretches
+        if song:
+            if not Path(song).is_file() or Path(song).suffix.lower() not in SONG_AUDIO_EXT:
+                raise LongShotError(f"not a song file: {Path(song).name}")
+            seconds = _audio_seconds(song)
+            folder = project_dir(project_id) / "song"
+            folder.mkdir(parents=True, exist_ok=True)
+            # A new name each time, so the clips made from the song before know it changed.
+            kept = folder / f"song_{time.time_ns()}{Path(song).suffix.lower()}"
+            shutil.copyfile(song, kept)
+            if not is_song(p):
+                for seg in p["plan"]["segments"]:
+                    seg["sing"] = False
+                    seg.pop("span_s", None)
+            p["song"] = {"path": str(kept), "name": Path(song).name, "duration_s": round(seconds, 3),
+                         "cuts": None, "vocals": None, "offset_s": 0.0}
+        if song or offset_s is not None:
+            offset = float(offset_s or 0.0)
+            if not math.isfinite(offset) or not 0 <= offset < float(p["song"]["duration_s"]):
+                raise LongShotError(f"offset_s runs from 0 to the song's length, {p['song']['duration_s']:g} s")
+            p["song"]["offset_s"] = round(offset, 3)
+        _settle_clips(p)
+        return save(p)
+
+
+def remove_song(project_id: str) -> Dict[str, Any]:
+    """Take the song from under a take: every clip is an ordinary clip again.
+    The song's file stays in the take's folder, for undo and earlier renders."""
+    with _locked(project_id):
+        p = current(project_id)
+        if p.get("status") == "running":
+            raise LongShotError(f"the {p.get('stage')} stage is running")
+        if not is_song(p):
+            raise LongShotError("This take has no song.")
+        history.remember_render(p, p["updated_at"])
+        history.record(p)
+        if p.get("finish") and "song" not in p["finish"]:
+            p["finish"]["song"] = _song_mark(p)
+        p["song"] = None
+        # A take made from a song recorded the singer model as its own.
+        p["settings"]["segment_model"] = _ordinary_model(p["settings"])
+        for seg in (p.get("plan") or {}).get("segments") or []:
+            for key in ("sing", "voice", "span_s"):
+                seg.pop(key, None)
+        plan = p["plan"]
+        layout = clip_layout(len(plan["segments"]), _ordinary_model(p["settings"]))
+        p["layout"], p["duration_s"] = layout, round(layout["segments"] * layout["segment_s"], 3)
+        for i, k in enumerate(plan["keyframes"]):
+            k["t"] = round(i * layout["segment_s"], 2)
+        _settle_clips(p)
+        return save(p)
 
 
 def _ffmpeg(args: List[str], what: str) -> None:
@@ -4094,8 +4348,9 @@ def _render_song_clip(p: Dict[str, Any], seg: Dict[str, Any], inputs: Dict[str, 
     pid = p["id"]
     fps = int(p["layout"]["fps"])
     frames = song_frames(inputs["voice"], fps)
-    # Two frames over, so a chained take (passes x 80 - 2 frames) is never short.
-    asked = frames + 2
+    # Two frames over, so a chained take (passes x 80 - 2 frames) is never short; a
+    # stretch one pass covers (81 frames) is asked as one pass, not two.
+    asked = frames + 2 if frames + 2 <= 81 or frames > 81 else 81
     passes = 1 if asked <= 81 else -(-asked // _S2V_PASS_FRAMES)
     voice_s = (passes * _S2V_PASS_FRAMES if passes > 1 else asked) / fps + 0.1
     work = project_dir(pid) / "song" / "work"
@@ -4115,8 +4370,8 @@ def _render_song_clip(p: Dict[str, Any], seg: Dict[str, Any], inputs: Dict[str, 
     rendered = _render_clip(
         model=SONG_MODEL, prompt=inputs["prompt"], frames=asked, pinned=[], image=inputs["start"],
         guides=guides, negative_prompt=TALKING_NEGATIVE,
-        settings={**p["settings"], "fps": fps}, seed=inputs["seed"], out_dir=work, owner=pid,
-        label=f"song_{seg['id']}", interpolation=1, on_phase=on_phase, should_stop=should_stop)
+        settings={**p["settings"], "fps": fps, "width": inputs["width"], "height": inputs["height"]},
+        seed=inputs["seed"], out_dir=work, owner=pid, label=f"song_{seg['id']}", interpolation=1, on_phase=on_phase, should_stop=should_stop)
     got = _probe(rendered)["frames"]
     if got < frames:
         raise LongShotError(f"the render came back {got} frames long; the clip needs {frames}")
@@ -4127,11 +4382,14 @@ def _render_song_clip(p: Dict[str, Any], seg: Dict[str, Any], inputs: Dict[str, 
 
 
 def _lay_song(p: Dict[str, Any], video: str) -> str:
-    """The stitched take with the whole song under it, from its first frame,
-    as long as the picture is."""
+    """The stitched take with the song under it, the song's ``offset_s`` at
+    the take's first frame, as long as the picture is (silence after a song
+    that ends first)."""
     out = str(Path(video).with_name(Path(video).stem + "_song.mp4"))
-    _ffmpeg(["-i", video, "-i", p["song"]["path"], "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
-             "-c:a", "aac", "-b:a", "256k", "-shortest", "-movflags", "+faststart", out], "laying the song")
+    offset = float(p["song"].get("offset_s") or 0.0)
+    _ffmpeg(["-i", video, "-ss", f"{offset:.3f}", "-i", p["song"]["path"], "-map", "0:v:0", "-map", "1:a:0",
+             "-c:v", "copy", "-af", "apad", "-c:a", "aac", "-b:a", "256k", "-shortest", "-movflags", "+faststart",
+             out], "laying the song")
     return out
 
 
@@ -4153,12 +4411,18 @@ def clip_inputs(p: Dict[str, Any], i: int) -> Dict[str, Any]:
     plan, s = p["plan"], p["settings"]
     seg, keys = plan["segments"][i], plan["keyframes"]
     model = s.get("segment_model") or SEGMENT_MODEL
-    song = is_song(p)
+    line = song_timeline(p) if is_song(p) else None
+    sings = bool(line and line[i]["sing"])
+    if line and not sings:
+        model = _ordinary_model(s)
+    elif sings:
+        model = SONG_MODEL
+    width, height = _sing_canvas(s) if sings else (int(s["width"]), int(s["height"]))
     inputs = {
         "start": keys[i].get("path"),
-        "end": keys[i + 1].get("path") if i + 1 < len(keys) and not song else None,
-        "prompt": song_prompt(plan, seg) if song else _segment_prompt(plan, seg),
-        "width": int(s["width"]), "height": int(s["height"]),
+        "end": keys[i + 1].get("path") if i + 1 < len(keys) and not sings else None,
+        "prompt": song_prompt(plan, seg) if sings else _segment_prompt(plan, seg),
+        "width": int(width), "height": int(height),
         "model": model,
         # As the take asks for it, not as it resolves on this machine today: a
         # speed LoRA installed or removed later must not send finished clips back.
@@ -4166,28 +4430,29 @@ def clip_inputs(p: Dict[str, Any], i: int) -> Dict[str, Any]:
         "adapters": video_adapter_choices.effective(s, model),
         "seed": int(seg["seed"] if seg.get("seed") is not None else s.get("seed") or 0),
     }
-    if song:
-        # A song clip is made from its stretch of the song and from the clip
-        # before it, so a new clip before it sends it back.
-        before = plan["segments"][i - 1] if i else None
-        inputs.update(voice=seg.get("voice"), song=p["song"].get("path"),
+    if sings:
+        # A singing clip is made from its stretch of the song and, when it
+        # carries on, from the clip before it, so a new clip before it sends it back.
+        before = plan["segments"][i - 1] if line[i]["carries"] else None
+        inputs.update(voice=line[i]["voice"], song=p["song"].get("path"),
                       after=before.get("path") if before else None)
     return json.loads(json.dumps(inputs, default=str))
 
 
 def clip_state(p: Dict[str, Any], i: int) -> str:
     """"making", "waiting_picture" (a picture it needs is not made),
-    "waiting_clip" (a song clip whose clip before is not ready), "ready",
-    "failed", "out_of_date" (a clip exists but was made from something else)
-    or "not_made". A clip whose file is gone is not made."""
+    "waiting_clip" (a singing clip that carries on from a clip not ready),
+    "ready", "failed", "out_of_date" (a clip exists but was made from
+    something else) or "not_made". A clip whose file is gone is not made."""
     plan = p["plan"]
     seg, keys = plan["segments"][i], plan["keyframes"]
     if seg.get("status") == "running":
         return "making"
-    ends = keys[i:i + 1] if is_song(p) else keys[i:i + 2]
+    entry = song_timeline(p)[i] if is_song(p) else None
+    ends = keys[i:i + 1] if entry and entry["sing"] else keys[i:i + 2]
     if any(k.get("status") != "done" or not k.get("path") for k in ends):
         return "waiting_picture"
-    if is_song(p) and i and clip_state(p, i - 1) != "ready":
+    if entry and entry["carries"] and clip_state(p, i - 1) != "ready":
         return "waiting_clip"
     has_file = bool(seg.get("path")) and Path(seg["path"]).is_file()
     if has_file and seg.get("made_from") == clip_inputs(p, i):
@@ -4201,6 +4466,8 @@ def _settle_clips(p: Dict[str, Any]) -> None:
     """Write each clip row's status from its state: the one place a
     clip-by-clip take's clips become done, stale or pending."""
     plan = p.get("plan") or {}
+    if is_song(p) and plan.get("segments"):
+        _place_song(p)
     for i, seg in enumerate(plan.get("segments") or []):
         state = clip_state(p, i)
         if state in ("making", "failed"):
@@ -4209,8 +4476,11 @@ def _settle_clips(p: Dict[str, Any]) -> None:
         seg["status"] = "done" if state == "ready" else "stale" if has_file else "pending"
     _note_shares(p)
     if p.get("final_path"):
-        # The stitched video is current while it holds exactly the clips that are ready from the start.
-        p["final_stale"] = ((p.get("finish") or {}).get("paths") or []) != _ready_run(p)
+        # The stitched video is current while it holds exactly the clips that are ready from the start,
+        # with the song it was laid with (a stitch made before songs were recorded counts as current).
+        finish = p.get("finish") or {}
+        p["final_stale"] = ((finish.get("paths") or []) != _ready_run(p)
+                            or finish.get("song", _song_mark(p)) != _song_mark(p))
 
 
 # ── pictures that share little, and a picture painted between them ────────
@@ -4493,20 +4763,31 @@ def finish_clips(project_id: str) -> Dict[str, Any]:
         raise LongShotError("Make the first clip before finishing.")
     total = len(p["plan"]["segments"])
     last = p.get("finish") or {}
-    same = (last.get("paths") == paths and p.get("final_path") and Path(p["final_path"]).is_file())
+    mark = _song_mark(p)
+    same = (last.get("paths") == paths and p.get("final_path") and Path(p["final_path"]).is_file()
+            and last.get("song", mark) == mark)
+    line = song_timeline(p)[:len(paths)] if is_song(p) else []
+    singing = any(e["sing"] for e in line)
     started = time.time()
     try:
         if not same:
             raw = str(project_dir(project_id) / f"long_take_{time.time_ns()}.mp4")
             # Groups already encoded for an earlier stitch are reused, so a take that grew encodes only its end.
-            # A song clip carries on from the clip before without repeating its last frame.
-            joined = join_clips(paths, raw, blend_frames=0, drop_leading=0 if is_song(p) else 1,
+            # Neighbours share a picture frame, dropped once (1); a clip after a singing clip shares none (0),
+            # so one that carries on does not repeat the clip before's last frame.
+            drop: Any = 1
+            size = None
+            if singing:
+                drop = [e["drop"] for e in line]
+                # A singing clip may render smaller than the take; every clip is joined at the take's size.
+                size = (int(p["settings"]["width"]), int(p["settings"]["height"]))
+            joined = join_clips(paths, raw, blend_frames=0, drop_leading=drop, size=size,
                                 cache_dir=project_dir(project_id) / "stitch_parts")
             joins: Dict[str, Any] = {}
             # A clip that runs free often ends nearly still; such a join is not a jump (_still_floor).
             evened = raw
             sigma = float(p["settings"].get("tone_sigma") or 0)
-            if is_song(p) and sigma > 0:
+            if singing and sigma > 0:
                 # A singer clip can dip in brightness for a frame; the smoothing used on one-pass takes evens it out.
                 _set_phase(project_id, "tone")
                 evened = stabilise_tone(raw, str(Path(raw).with_name(Path(raw).stem + "_tone.mp4")), sigma)
@@ -4530,7 +4811,7 @@ def finish_clips(project_id: str) -> Dict[str, Any]:
                            "speed_profile": p["settings"].get("speed_profile"), **({"joins": joins} if joins else {})}
         p["finish"] = {"status": "done", "clips": len(paths), "of": total, "paths": paths,
                        "seconds": round(time.time() - started, 1) if not same else last.get("seconds"),
-                       "at": _now()}
+                       "at": _now(), **({"song": mark} if mark or "song" in last else {})}
         _settle_clips(p)
         if p.get("status") != "running" and len(paths) == total and not p["final_stale"]:
             p.update(status="done", error=None)
@@ -4659,7 +4940,7 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
                 wanted_ids = {segs[int(i)]["id"] for i in only if 0 <= int(i) < len(segs)}
             save(p)
 
-        if is_song(claim):
+        if is_song(claim) and any(e["sing"] for e in song_timeline(claim)):
             _ensure_song_vocals(pid, held)
 
         while True:
@@ -4711,13 +4992,16 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
                 break
             seg_id = plan["segments"][pick]["id"]
             frames = int(p["layout"]["frames_per_segment"] or 0)
+            if is_song(p):
+                # A song take's layout is its longest clip; a clip that does not sing is the model's own length.
+                frames = int(clip_layout(1, inputs["model"])["frames_per_segment"]) if "voice" not in inputs else 0
             pinned = [{"path": inputs["start"], "frame": 0}]
             if inputs["end"]:
                 pinned.append({"path": inputs["end"], "frame": frames - 1})
             _set_phase(pid, f"clip {pick + 1}")
             started = time.time()
             try:
-                if is_song(p):
+                if "voice" in inputs:
                     path = _render_song_clip(
                         p, _row_by_id(plan["segments"], seg_id), inputs,
                         on_phase=lambda phase: _set_phase(pid, phase),
@@ -5071,10 +5355,12 @@ def _finish_joins(project_id: str, s: Dict[str, Any], raw: str, path: str, seams
 JOIN_CHUNK = 16
 
 
-def _join_in_groups(clips: List[str], output: str, drop_leading: int, cache_dir: Optional[Path] = None) -> Dict[str, Any]:
+def _join_in_groups(clips: List[str], output: str, drop_leading: Union[int, List[int]],
+                    cache_dir: Optional[Path] = None, size: Optional[Tuple[int, int]] = None) -> Dict[str, Any]:
     """Join a long row in groups of JOIN_CHUNK. With ``cache_dir`` each encoded
     group is kept there under a name made from its clips, and a later join
-    whose group is the same reuses it; groups no longer used are cleared."""
+    whose group is the same reuses it; groups no longer used are cleared.
+    ``drop_leading`` and ``size`` are as join_clips takes them."""
     import hashlib
     parts_dir = Path(cache_dir) if cache_dir else Path(output).with_name(Path(output).stem + "_parts")
     parts_dir.mkdir(parents=True, exist_ok=True)
@@ -5082,7 +5368,9 @@ def _join_in_groups(clips: List[str], output: str, drop_leading: int, cache_dir:
         parts, seams, pos, fps = [], [], 0, None
         for g, start in enumerate(range(0, len(clips), JOIN_CHUNK)):
             group = clips[start:start + JOIN_CHUNK]
-            key = hashlib.sha1(json.dumps([group, drop_leading, g > 0]).encode()).hexdigest()[:16]
+            drop = drop_leading[start:start + JOIN_CHUNK] if isinstance(drop_leading, list) else drop_leading
+            named = [group, drop, g > 0] + ([list(size)] if size else [])
+            key = hashlib.sha1(json.dumps(named).encode()).hexdigest()[:16]
             part, facts = parts_dir / f"part_{key}.mp4", parts_dir / f"part_{key}.json"
             joined = None
             if cache_dir and part.is_file() and facts.is_file():
@@ -5091,7 +5379,7 @@ def _join_in_groups(clips: List[str], output: str, drop_leading: int, cache_dir:
                 except ValueError:
                     joined = None
             if joined is None:
-                joined = join_clips(group, str(part), drop_leading=drop_leading, drop_first=g > 0)
+                joined = join_clips(group, str(part), drop_leading=drop, drop_first=g > 0, size=size)
                 facts.write_text(json.dumps(joined))
             if g > 0:
                 seams.append(pos)
@@ -5115,26 +5403,37 @@ def _join_in_groups(clips: List[str], output: str, drop_leading: int, cache_dir:
             shutil.rmtree(parts_dir, ignore_errors=True)
 
 
-def join_clips(clips: List[str], output: str, *, blend_frames: int = 0, drop_leading: int = 1,
-               drop_first: bool = False, cache_dir: Optional[Path] = None) -> Dict[str, Any]:
+def join_clips(clips: List[str], output: str, *, blend_frames: int = 0, drop_leading: Union[int, List[int]] = 1,
+               drop_first: bool = False, cache_dir: Optional[Path] = None,
+               size: Optional[Tuple[int, int]] = None) -> Dict[str, Any]:
     """Join clips whose openings repeat the end of the clip before them.
 
     Each clip after the first loses its first ``drop_leading`` frames (1 when
     neighbours share one keyframe; the handoff length when a clip starts on
-    the previous clip's tail). With ``blend_frames`` > 0 the end of one clip
-    dissolves into the next instead. Returns the output frame of every seam
-    (the first frame that came from the later clip). More than JOIN_CHUNK
-    clips are joined in groups (not with a blend). ``drop_first`` trims the
-    first clip too, for a group that follows another."""
+    the previous clip's tail). A list gives each clip its own count, one per
+    clip, the first used only with ``drop_first`` (a blend takes one count).
+    With ``blend_frames`` > 0 the end of one clip dissolves into the next
+    instead. Returns the output frame of every seam (the first frame that came
+    from the later clip). More than JOIN_CHUNK clips are joined in groups (not
+    with a blend). ``drop_first`` trims the first clip too, for a group that
+    follows another. Every clip is scaled to ``size`` (width, height), or to
+    the first clip's size without one."""
     if not clips:
         raise LongShotError("no clips to join")
+    if isinstance(drop_leading, (list, tuple)):
+        drops = [int(x) for x in drop_leading]
+        if len(drops) != len(clips):
+            raise LongShotError(f"{len(drops)} drop counts for {len(clips)} clips")
+        if blend_frames > 0:
+            raise LongShotError("a blend takes one drop count for every join")
+        drop_leading = drops
     if len(clips) > JOIN_CHUNK:
         if blend_frames > 0:
             raise LongShotError(f"a blend joins at most {JOIN_CHUNK} clips")
-        return _join_in_groups(clips, str(Path(output).resolve()), drop_leading, cache_dir)
+        return _join_in_groups(clips, str(Path(output).resolve()), drop_leading, cache_dir, size)
     info = [_probe(c) for c in clips]
     fps = info[0]["fps"]
-    w, h = info[0]["width"], info[0]["height"]
+    w, h = (int(size[0]), int(size[1])) if size else (info[0]["width"], info[0]["height"])
     cmd = ["ffmpeg", "-y", "-v", "error"]
     for c in clips:
         cmd += ["-i", c]
@@ -5143,11 +5442,12 @@ def join_clips(clips: List[str], output: str, *, blend_frames: int = 0, drop_lea
         pos = 0
         for i, meta in enumerate(info):
             trimmed = i > 0 or drop_first
-            trim = f"trim=start_frame={drop_leading}," if trimmed else ""
+            cut = drop_leading[i] if isinstance(drop_leading, list) else drop_leading
+            trim = f"trim=start_frame={cut}," if trimmed else ""
             chains.append(f"[{i}:v]{trim}setpts=PTS-STARTPTS,scale={w}:{h},fps={fps}[v{i}]")
             if i > 0:
                 seams.append(pos)
-            pos += meta["frames"] - (drop_leading if trimmed else 0)
+            pos += meta["frames"] - (cut if trimmed else 0)
         graph = ";".join(chains) + ";" + "".join(f"[v{i}]" for i in range(len(clips))) \
             + f"concat=n={len(clips)}:v=1:a=0[out]"
         total = pos

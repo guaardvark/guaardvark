@@ -383,7 +383,8 @@ def test_long_take_detail_gives_urls_for_every_file_it_names(takes):
     row = listed["long_shots"][0]
     assert set(row) == TAKE_ROW
     assert row["id"] == pid and row["final_url"] == view["final_url"]
-    assert set(listed["limits"]) == {"min_s", "max_s", "planner_max_s", "take_max_s", "segment_s", "lengths"}
+    assert set(listed["limits"]) == {"min_s", "max_s", "planner_max_s", "take_max_s", "segment_s", "lengths",
+                                     "song_clip_s"}
     assert listed["limits"]["take_max_s"] is None  # a take grows by adding pictures, without a limit
     assert set(listed["limits"]["lengths"][0]) == {"segments", "duration_s", "total_frames", "estimates"}
     assert set(listed["canvases"]["16:9"]) >= {"full"}

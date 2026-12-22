@@ -5,7 +5,7 @@ import shutil
 import uuid
 
 FIELDS = ("brief", "title", "style", "duration_s", "layout", "settings", "plan",
-          "start_image", "end_image", "final_path", "raw_path", "final_stale", "render", "seams")
+          "start_image", "end_image", "final_path", "raw_path", "final_stale", "render", "seams", "song")
 LIMIT = 30
 
 
