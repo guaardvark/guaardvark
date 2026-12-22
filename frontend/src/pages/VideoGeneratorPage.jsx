@@ -68,7 +68,7 @@ import {
   applicableAdapters as applicableAdapterModels,
   applicableEncoders as applicableEncoderModels,
 } from "../utils/videoAdapters";
-import { stepsFromProfile, stepsTileNote } from "../utils/videoSteps";
+import { capStepsForHighRes, stepsFromProfile, stepsTileNote } from "../utils/videoSteps";
 import { promptControlsState } from "../utils/videoPromptControls";
 import { joinPreviews,  promptsToPreview } from "../utils/videoPreviewPrompts";
 import { applyClipRename, applyClipRenameToPlayer, clipFileName } from "../utils/videoRename";
@@ -1089,11 +1089,8 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     const pixelArea = width * height;
     const isHighRes = pixelArea >= 900_000; // ≈1280×720
     if (isHighRes && !lowVramMode) {
-      // Cap steps — more pixels per step means fewer steps needed for quality
-      const userOverrodeSteps = advancedParams.num_inference_steps !== null && advancedParams.num_inference_steps !== undefined;
-      if (!userOverrodeSteps && effectiveSteps > 30) {
-        effectiveSteps = 30;
-      }
+      // Cap steps to keep a high-resolution render's time in check, never below the model's floor
+      effectiveSteps = capStepsForHighRes({ steps: effectiveSteps, minSteps: declaredMin, stepsTyped });
       // Cap frames to keep VRAM in check on 16GB cards. The caps are declared
       // per model in the registry; a model whose full clip fits declares none.
       const frameCaps = modelCaps?.frame_caps_by_area ?? FRAME_CAPS_WHEN_UNDECLARED;
