@@ -248,6 +248,22 @@ def test_code_release_includes_cluster_middleware(app):
         assert meta["backup_type"] == "code_release"
 
 
+def test_code_release_carries_everything_the_interconnector_syncs(app):
+    """A release unpacked on a fresh machine must start: every file the sync
+    list names, and that exists here, is in the zip."""
+    from backend.services.interconnector_file_sync_service import InterconnectorFileSyncService
+    root = Path(backup_service.__file__).parent.parent.parent
+    with app.app_context():
+        path = backup_service.create_code_release()
+    with zipfile.ZipFile(path, "r") as zf:
+        names = set(zf.namelist())
+    wanted = [p for p in InterconnectorFileSyncService().default_sync_paths
+              if not p.endswith("/") and (root / p).is_file()]
+    wanted += ["extensions/__init__.py", "data/agent/self_knowledge.md"]
+    assert [p for p in wanted if p not in names] == []
+    assert "backend/profiles/__init__.py" in names or not (root / "backend/profiles/__init__.py").exists()
+
+
 def test_code_release_includes_platform_and_docker_essentials(app):
     """Regression: Ubuntu/Docker/MCP paths omitted by the old allowlist must ship."""
     with app.app_context():

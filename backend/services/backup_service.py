@@ -1373,16 +1373,7 @@ def create_full_backup(name: str | None = None) -> str:
                 "backend/tools/voice/piper"
             ]
 
-            # Everything the Interconnector syncs is what a running install
-            # needs; its list is kept complete by a test, where this hand
-            # list missed backend files the app imports at start.
-            try:
-                from backend.services.interconnector_file_sync_service import InterconnectorFileSyncService
-                for synced in InterconnectorFileSyncService().default_sync_paths:
-                    if synced not in critical_files:
-                        critical_files.append(synced)
-            except Exception as e:
-                logger.warning("Code release: the Interconnector's file list was not read: %s", e)
+            _add_synced_paths(critical_files)
 
             # Copy critical files and directories
             for file_path in critical_files:
@@ -1554,6 +1545,35 @@ The startup script handles everything: dependencies, database, frontend build, a
             except Exception:
                 pass
             ctx.pop()
+
+
+def _add_synced_paths(critical_files: list) -> None:
+    """Add what the Interconnector syncs to a backup's hand-kept file list.
+
+    Everything the Interconnector syncs is what a running install needs; its
+    list is kept complete by a test, where the hand lists missed backend
+    files the app imports at start.
+    """
+    try:
+        from backend.services.interconnector_file_sync_service import InterconnectorFileSyncService
+        for synced in InterconnectorFileSyncService().default_sync_paths:
+            if synced not in critical_files:
+                critical_files.append(synced)
+    except Exception as e:
+        logger.warning("Backup: the Interconnector's file list was not read: %s", e)
+
+
+def _add_shipped_extras(critical_files: list) -> None:
+    """Add what a fresh machine needs that no sync carries: the tracked part of
+    extensions/ and the agent knowledge files that ship with the product."""
+    try:
+        from backend.services.agent_knowledge import SHIPPED_FILES
+        from backend.services.interconnector_file_sync_service import EXTENSIONS_SCAFFOLD
+        for extra in (*EXTENSIONS_SCAFFOLD, *(f"data/agent/{name}" for name in SHIPPED_FILES)):
+            if extra not in critical_files:
+                critical_files.append(extra)
+    except Exception as e:
+        logger.warning("Code release: the shipped extras were not read: %s", e)
 
 
 def create_code_release(name: str | None = None) -> str:
@@ -1745,6 +1765,8 @@ def create_code_release(name: str | None = None) -> str:
                 # GitHub configuration
                 ".github/",
             ]
+            _add_synced_paths(critical_files)
+            _add_shipped_extras(critical_files)
 
             # Empty directories to create (for runtime use on new machine)
             empty_dirs = [
