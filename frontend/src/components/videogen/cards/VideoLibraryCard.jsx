@@ -36,7 +36,6 @@ import {
   Close as CloseIcon,
   Pause as PauseIcon,
   OpenInNew as OpenInNewIcon,
-  DeleteOutlined as DeleteIcon,
   StopCircleOutlined as CancelIcon,
 } from "@mui/icons-material";
 import { formatUiError } from "../../../utils/uiError";
@@ -269,7 +268,6 @@ function OpenBatch({
         {finished && (
           <ToolIcon
             title={t("videoGenerator.progress.delete")}
-            color="error"
             onClick={() => setConfirmAction({
               title: t("videoGenerator.confirm.deleteBatchTitle", { name }),
               description: t("videoGenerator.confirm.deleteBatchText"),
@@ -279,7 +277,7 @@ function OpenBatch({
               run: () => handleDeleteBatch(batchStatus.batch_id),
             })}
           >
-            <DeleteIcon fontSize="small" />
+            <CloseIcon fontSize="small" />
           </ToolIcon>
         )}
       </Box>

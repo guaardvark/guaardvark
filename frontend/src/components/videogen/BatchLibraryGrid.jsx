@@ -138,7 +138,7 @@ function BatchLibraryGrid({ batches, onOpen, onOpenMenu, onDelete, statusLabel }
                       width: 24, height: 24,
                       bgcolor: 'rgba(0,0,0,0.6)', color: 'white',
                       opacity: 0, transition: 'opacity 0.2s',
-                      '&:hover': { bgcolor: 'error.main' },
+                      '&:hover': { bgcolor: 'rgba(0,0,0,0.85)' },
                     }}
                   >
                     <CloseIcon sx={{ fontSize: 16 }} />
