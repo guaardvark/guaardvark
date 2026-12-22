@@ -296,3 +296,57 @@ def test_a_singing_clips_length_is_set_by_hand_within_the_models_reach(song_take
     assert segs[0]["voice"] == [0.0, 10.0] and segs[1]["voice"][0] == 10.0 and p["song"]["cuts_by_hand"]
     with pytest.raises(long_shot.LongShotError, match="from 1 to 24.75"):
         long_shot.update_plan(pid, {"segments": [{"index": 0, "span_s": 30}]})
+
+
+# ── a singing clip that ends by travelling to the next picture ────────────
+
+def two_singers(tmp_path):
+    a, b = Path(png(tmp_path, "a")), Path(tmp_path) / "b.png"
+    Image.new("RGB", (64, 64), (160, 90, 40)).save(b)
+    return long_shot.create(title="Walk", pictures=[str(a), str(b)], song=wav(tmp_path, 40))
+
+
+def test_a_singing_clip_travels_to_a_different_next_picture(takes, tmp_path):
+    p = two_singers(tmp_path)
+    keys, line = p["plan"]["keyframes"], long_shot.song_timeline(p)
+    assert keys[0]["path"] != keys[1]["path"]
+    first, second = line
+    assert first["travel"] == long_shot.SONG_TRAVEL_FRAMES and not first["free"]
+    # It lands on the second picture, so the next clip drops that frame and carries on from it; the last runs free.
+    assert second["drop"] == 1 and second["carries"] and not second["travel"] and second["free"]
+    inputs = long_shot.clip_inputs(p, 0)
+    assert inputs["end"] == keys[1]["path"] and inputs["travel"] == long_shot.SONG_TRAVEL_FRAMES
+    assert long_shot.clip_inputs(p, 1)["after"] is None and "travel" not in long_shot.clip_inputs(p, 1)
+    assert long_shot.clip_state(p, 1) == "waiting_clip"
+
+
+def test_one_picture_and_a_switched_off_take_do_not_travel(song_take, takes, tmp_path):
+    assert not any(e["travel"] for e in long_shot.song_timeline(song_take))
+    p = two_singers(tmp_path)
+    p = long_shot.update_plan(p["id"], {"settings": {"sing_travel": False}})
+    line = long_shot.song_timeline(p)
+    assert not any(e["travel"] for e in line) and line[1]["drop"] == 0 and not line[1]["carries"]
+    assert "travel" not in long_shot.clip_inputs(p, 0) and long_shot.clip_inputs(p, 0)["end"] is None
+
+
+def test_the_travel_is_rendered_from_the_last_sung_frame_to_the_next_picture(takes, tmp_path, monkeypatch):
+    p = two_singers(tmp_path)
+    p["song"]["vocals"] = wav(tmp_path, 40)
+    calls = []
+
+    def render(**kw):
+        calls.append(kw)
+        out = tmp_path / f"{kw['label']}.mp4"
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=gray:s=64x64:r=16",
+                        "-frames:v", str(kw["frames"]), "-pix_fmt", "yuv420p", str(out)], check=True)
+        return str(out)
+    monkeypatch.setattr(long_shot, "_render_clip", render)
+    inputs = long_shot.clip_inputs(p, 0)
+    out = long_shot._render_song_clip(p, p["plan"]["segments"][0], inputs, on_phase=None, should_stop=None)
+    sung, travel = calls
+    whole = long_shot.song_timeline(p)[0]["frames"]
+    assert sung["guides"][0]["kind"] == "audio" and travel["model"] == long_shot.SEGMENT_MODEL
+    assert travel["frames"] == long_shot.SONG_TRAVEL_FRAMES
+    assert [x["frame"] for x in travel["pinned"]] == [0, long_shot.SONG_TRAVEL_FRAMES - 1]
+    assert travel["pinned"][1]["path"] == p["plan"]["keyframes"][1]["path"]
+    assert long_shot._probe(out)["frames"] == whole

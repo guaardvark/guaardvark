@@ -451,8 +451,12 @@ def _stretch_lines(plan: Dict[str, Any], drafts: Dict[int, str],
                     f"and is not rendered, so its note is not used; write one short line saying it plays as it is):")
         elif seg.get("sings"):
             seconds = round(float(keyframes[i + 1].get("t") or 0) - float(keyframes[i].get("t") or 0), 2)
-            head = (f"Stretch {i + 1} (a singing clip, {seconds:g} s: it opens on keyframe {i + 1} and does not "
-                    f"travel to keyframe {i + 2}):")
+            if seg.get("travels"):
+                head = (f"Stretch {i + 1} (a singing clip, {seconds:g} s: it opens on keyframe {i + 1}, stays with it "
+                        f"while the song is sung, and in its last seconds travels to keyframe {i + 2}):")
+            else:
+                head = (f"Stretch {i + 1} (a singing clip, {seconds:g} s: it opens on keyframe {i + 1} and does not "
+                        f"travel to keyframe {i + 2}):")
         else:
             seconds = round(float(keyframes[i + 1].get("t") or 0) - float(keyframes[i].get("t") or 0), 2)
             head = f"Stretch {i + 1} (keyframe {i + 1} to keyframe {i + 2}, {seconds:g} s):"

@@ -789,6 +789,8 @@ def default_settings() -> Dict[str, Any]:
         "engine": "clips",
         # The S2V build singing clips render on (any wan_s2v row); None is SONG_MODEL.
         "singer_model": None,
+        # A singing clip followed by a different picture ends by travelling to it (SONG_TRAVEL_FRAMES).
+        "sing_travel": True,
         "handoff_frames": 9,
         # Context-window overrides for single_pass; the model's declared
         # long_take window otherwise.
@@ -1725,7 +1727,8 @@ def _wand_take(project_id: str) -> Tuple[Dict[str, Any], Dict[str, Any], Optiona
             # A clip that sings runs from its own picture; the wand is told so (``sings``). A brought-in
             # video carries ``own`` on its row.
             line = song_timeline(p)
-            rows = [{**seg, "sings": True} if line[i]["sing"] else seg for i, seg in enumerate(rows)]
+            rows = [{**seg, "sings": True, "travels": bool(line[i]["travel"])} if line[i]["sing"] else seg
+                    for i, seg in enumerate(rows)]
             frames = [int(e["frames"]) for e in line]
         plan = {**plan, "segments": rows[:-1]}
         if plan["keyframes"]:
@@ -2046,6 +2049,10 @@ def update_plan(project_id: str, patch: Dict[str, Any], *, notes_by_hand: bool =
         p["settings"]["speed_profile"] = speed
         stale_seg.update(range(len(plan["segments"])))
     asked = patch.get("settings") or {}
+    if "sing_travel" in asked:
+        if asked["sing_travel"] not in (True, False):
+            raise LongShotError("sing_travel is true or false")
+        p["settings"]["sing_travel"] = asked["sing_travel"]
     if _store_video_choices(p["settings"], asked):
         stale_seg.update(range(len(plan["segments"])))
     editor_asked = asked.get("picture_editor")
@@ -4081,6 +4088,16 @@ SONG_AUDIO_EXT = {".wav", ".mp3", ".flac", ".m4a", ".aac", ".ogg", ".opus"}
 # The shortest stretch a song is cut into when a take has many pictures. A
 # floor against empty and one-frame clips, not a measured quality limit.
 SONG_MIN_CLIP_S = 1.0
+# A singing clip followed by a different picture ends by travelling to it: the
+# singer model takes no picture to land on, so the last SONG_TRAVEL_FRAMES of
+# the clip are the ordinary model's, from the singing's last frame to the next
+# picture, and the mouth does not follow the song there. 49 frames is 3 s at
+# 16 fps: the length a Lightning clip of a walking figure rendered clean at
+# 832x480 on 2026-12-22 (from one picture; a travel between two pictures is
+# not measured yet). A clip keeps at least SONG_TRAVEL_MIN_SUNG sung frames
+# or it does not travel. ``sing_travel`` False on a take turns it off.
+SONG_TRAVEL_FRAMES = 49
+SONG_TRAVEL_MIN_SUNG = 33
 _S2V_PASS_FRAMES = 80  # comfyui_video_workflows.S2V_PASS_AUDIO_FRAMES
 
 # ── a finished video brought in as a clip ─────────────────────────────────
@@ -4305,21 +4322,29 @@ def song_timeline(p: Dict[str, Any]) -> List[Dict[str, Any]]:
             frames = int(seg["own"]["frames"])
         else:
             frames = int(round(span * fps)) if sing and span else (ordinary - 1 if sing else ordinary)
+        # ``travel``: frames at the end of a singing clip that go to the next picture, when that is another one.
+        travel = 0
+        if (sing and s.get("sing_travel", True) and i + 1 < len(keys) and keys[i + 1].get("path") != keys[i].get("path")
+                and frames - SONG_TRAVEL_FRAMES + 2 >= SONG_TRAVEL_MIN_SUNG):
+            travel = SONG_TRAVEL_FRAMES
+            # One frame more: its last frame is the next clip's first, and the stretch of the song stays whole.
+            frames += 1
         # ``free``: the clip lands on no picture, so the clip after it shares no frame with it.
-        free = sing or own
+        free = (sing and not travel) or own
         drop = 0 if i == 0 or before["free"] else 1
         if before is not None:
             start += before["frames"] - drop
         same_picture = (before is not None and before["sing"] and i < len(keys)
                         and keys[i - 1].get("path") and keys[i - 1].get("path") == keys[i].get("path"))
-        # A singing clip also carries on from a brought-in video when it opens on that video's last frame.
+        # A singing clip also carries on from a brought-in video when it opens on that video's last frame,
+        # and from a singing clip that travelled to its picture.
         from_own = (before is not None and before["own"] and i < len(keys)
                     and keys[i].get("path") and keys[i].get("path") == (segs[i - 1].get("own") or {}).get("last"))
-        carries = bool(sing and (same_picture or from_own))
-        # What the clip shows of the take: an ordinary clip's last frame is the next clip's first.
+        carries = bool(sing and (same_picture or from_own or (before is not None and before["travel"])))
+        # What the clip shows of the take: a clip that lands on the next picture ends on the next clip's first frame.
         shown = frames if free else frames - 1
-        entry = {"sing": sing, "own": own, "free": free, "frames": frames, "drop": drop, "carries": carries,
-                 "start_s": round(start / fps, 3),
+        entry = {"sing": sing, "own": own, "free": free, "travel": travel, "frames": frames, "drop": drop,
+                 "carries": carries, "start_s": round(start / fps, 3),
                  "voice": [round(offset + start / fps, 3), round(offset + (start + shown) / fps, 3)]}
         out.append(entry)
         before = entry
@@ -4353,7 +4378,7 @@ def _place_line(p: Dict[str, Any], line: List[Dict[str, Any]]) -> None:
     fps = _take_fps(p)
     for k, entry in zip(plan["keyframes"], line):
         k["t"] = entry["start_s"]
-    if not any(entry["free"] for entry in line):
+    if not any(entry["sing"] or entry["own"] for entry in line):
         layout = clip_layout(n, _ordinary_model(p["settings"]))
         p["layout"], p["duration_s"] = layout, round(layout["segments"] * layout["segment_s"], 3)
         return
@@ -4555,7 +4580,10 @@ def _render_song_clip(p: Dict[str, Any], seg: Dict[str, Any], inputs: Dict[str, 
     exactly the stretch's frames."""
     pid = p["id"]
     fps = int(p["layout"]["fps"])
-    frames = song_frames(inputs["voice"], fps)
+    travel = int(inputs.get("travel") or 0)
+    # A clip that travels sings up to the frame the travel starts from; that frame is shared.
+    whole = int(inputs.get("frames") or song_frames(inputs["voice"], fps))
+    frames = whole - travel + 1 if travel else whole
     # Two frames over, so a chained take (passes x 80 - 2 frames) is never short; a
     # stretch one pass covers (81 frames) is asked as one pass, not two.
     asked = frames + 2 if frames + 2 <= 81 or frames > 81 else 81
@@ -4594,8 +4622,31 @@ def _render_song_clip(p: Dict[str, Any], seg: Dict[str, Any], inputs: Dict[str, 
     if got < frames:
         raise LongShotError(f"the render came back {got} frames long; the clip needs {frames}")
     out = project_dir(pid) / "segments" / f"clip_{seg['id']}_{time.time_ns()}.mp4"
+    if not travel:
+        _ffmpeg(["-i", rendered, "-frames:v", str(frames), "-an", "-c:v", "libx264", "-crf", "14",
+                 "-pix_fmt", "yuv420p", str(out)], "cutting the clip to its stretch")
+        return str(out)
+    sung = work / f"sung_{seg['id']}_{stamp}.mp4"
     _ffmpeg(["-i", rendered, "-frames:v", str(frames), "-an", "-c:v", "libx264", "-crf", "14",
-             "-pix_fmt", "yuv420p", str(out)], "cutting the clip to its stretch")
+             "-pix_fmt", "yuv420p", str(sung)], "cutting the clip to its stretch")
+    leaves = work / f"leaves_{seg['id']}_{stamp}.png"
+    _ffmpeg(["-i", str(sung), "-vf", f"select=eq(n\\,{frames - 1})", "-frames:v", "1", str(leaves)],
+            "reading the frame the travel starts from")
+    ordinary = _ordinary_model(p["settings"])
+    moved = _render_clip(
+        model=ordinary, prompt=inputs.get("travel_prompt") or inputs["prompt"], frames=travel,
+        pinned=[{"path": str(leaves), "frame": 0}, {"path": inputs["end"], "frame": travel - 1}],
+        settings={**p["settings"], "fps": fps, "width": inputs["width"], "height": inputs["height"]},
+        seed=inputs["seed"], out_dir=work, owner=pid, label=f"travel_{seg['id']}", interpolation=1,
+        on_phase=on_phase, should_stop=should_stop)
+    w, h = int(inputs["width"]), int(inputs["height"])
+    _ffmpeg(["-i", str(sung), "-i", moved, "-filter_complex",
+             f"[0:v]scale={w}:{h},setsar=1,fps={fps}[a];"
+             f"[1:v]trim=start_frame=1,setpts=PTS-STARTPTS,scale={w}:{h},setsar=1,fps={fps}[b];[a][b]concat=n=2:v=1[v]",
+             "-map", "[v]", "-frames:v", str(whole), "-an", "-c:v", "libx264", "-crf", "14", "-pix_fmt", "yuv420p",
+             str(out)], "joining the singing to its travel")
+    if _probe(str(out))["frames"] != whole:
+        raise LongShotError(f"the clip came out {_probe(str(out))['frames']} frames long; it needs {whole}")
     return str(out)
 
 
@@ -4641,7 +4692,7 @@ def clip_inputs(p: Dict[str, Any], i: int) -> Dict[str, Any]:
     width, height = _sing_canvas(s) if sings else (int(s["width"]), int(s["height"]))
     inputs = {
         "start": keys[i].get("path"),
-        "end": keys[i + 1].get("path") if i + 1 < len(keys) and not sings else None,
+        "end": keys[i + 1].get("path") if i + 1 < len(keys) and (not sings or line[i]["travel"]) else None,
         "prompt": song_prompt(plan, seg) if sings else _segment_prompt(plan, seg),
         "width": int(width), "height": int(height),
         "model": model,
@@ -4657,6 +4708,9 @@ def clip_inputs(p: Dict[str, Any], i: int) -> Dict[str, Any]:
         before = plan["segments"][i - 1] if line[i]["carries"] else None
         inputs.update(voice=line[i]["voice"], song=p["song"].get("path"),
                       after=before.get("path") if before else None)
+        if line[i]["travel"]:
+            # Only on a clip that travels, so clips made before it existed stay as they are.
+            inputs.update(frames=line[i]["frames"], travel=line[i]["travel"], travel_prompt=_segment_prompt(plan, seg))
         lead = None if before else lead_in_prompt(p, seg)
         if lead:
             # Only on a clip that has one, so clips made before it existed stay as they are.
@@ -4992,7 +5046,7 @@ def finish_clips(project_id: str) -> Dict[str, Any]:
             and last.get("song", mark) == mark)
     line = song_timeline(p)[:len(paths)] if _timed(p) else []
     singing = any(e["sing"] for e in line)
-    uneven = any(e["free"] for e in line)
+    uneven = any(e["sing"] or e["own"] for e in line)
     started = time.time()
     try:
         if not same:

@@ -214,6 +214,8 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
                      "length_s": round((line[i]["frames"] - (0 if line[i]["free"] else 1)) / long_shot._take_fps(p), 3)}
                     if line else {}),
                  **({"own": {"name": s["own"].get("name")}} if s.get("own") else {}),
+                 # travels: a singing clip that ends by going to the next picture, so no cut follows it.
+                 **({"travels": True} if line and line[i]["travel"] else {}),
                  "state": long_shot.clip_state(p, i),
                  # True when this clip's two pictures show different places (long_shot.SHARE_MIN_INLIERS).
                  "shares_little": long_shot.shares_little(s),
