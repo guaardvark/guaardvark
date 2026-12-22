@@ -17,7 +17,7 @@
 
 # Guaardvark
 
-**The self-hosted AI studio.** Chat with your own files, hand tasks to agents that use a real desktop and browser, run parallel coding agents, and generate video, images, music and voice. Everything runs locally, on your own GPU.
+**The self-hosted AI studio.** Chat with your own files, hand tasks to agents that use a real desktop and browser, run parallel coding agents, and generate video, images, music and voice. Everything runs locally, on your own GPU, and the [Android app](#android-app) runs it from your phone.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![CI](https://github.com/guaardvark/guaardvark/actions/workflows/ci.yml/badge.svg)](https://github.com/guaardvark/guaardvark/actions/workflows/ci.yml)
@@ -26,10 +26,11 @@
 [![GitHub stars](https://img.shields.io/github/stars/guaardvark/guaardvark?style=social)](https://github.com/guaardvark/guaardvark/stargazers)
 [![Sponsor](https://img.shields.io/badge/Sponsor-Guaardvark-ff69b4?logo=github-sponsors)](https://github.com/sponsors/guaardvark)
 [![GPU: NVIDIA | AMD ROCm](https://img.shields.io/badge/GPU-NVIDIA%20%7C%20AMD%20ROCm-76B900)](docs/HARDWARE.md)
+[![Android app on Google Play](https://img.shields.io/badge/Google%20Play-Android%20app-34A853?logo=googleplay&logoColor=white)](https://play.google.com/store/apps/details?id=com.guaardvark.mobile)
 [![Agent Skills: 31](https://img.shields.io/badge/Agent%20Skills-31-blueviolet)](.agents/skills/README.md)
 [![Reddit: r/Guaardvark](https://img.shields.io/badge/Reddit-r%2FGuaardvark-FF4500?logo=reddit&logoColor=white)](https://www.reddit.com/r/Guaardvark/)
 
-[Quick start](#quick-start) · [Connect your coding agent](#connect-your-coding-agent) · [Will it run on my machine?](#will-it-run-on-my-machine) · [Features](#features) · [Videos](#watch-it-work) · [FAQ](#faq) · [Full capability list](CAPABILITIES.md) · [guaardvark.com](https://guaardvark.com)
+[Quick start](#quick-start) · [Connect your coding agent](#connect-your-coding-agent) · [Will it run on my machine?](#will-it-run-on-my-machine) · [Android app](#android-app) · [Features](#features) · [Videos](#watch-it-work) · [FAQ](#faq) · [Full capability list](CAPABILITIES.md) · [guaardvark.com](https://guaardvark.com)
 
 https://github.com/user-attachments/assets/e7bab24c-e92f-4f40-80df-e4ed65fa9add
 
@@ -90,6 +91,19 @@ guaardvark mcp install
 | **AMD Radeon on Linux** | The ROCm image, `guaardvark/guaardvark:latest-rocm`; on an RX 7900 XTX it ran chat on a 27B model, document search, SDXL Turbo pictures and Wan 2.2 14B video |
 
 Measured numbers per tier are in [docs/HARDWARE.md](docs/HARDWARE.md); Windows 11 and macOS are under [Platforms](#requirements).
+
+## Android app
+
+<p align="center"><img src="docs/media/readme/android.gif" width="100%" alt="Guaardvark on an Android phone: a picture prompt typed on the phone, then the finished picture, video and song playing in the app, and its model picker, agents, media viewer and System Map"></p>
+
+**Your phone sends the job; the GPU in your computer does the work.** [Guaardvark Mobile](https://play.google.com/store/apps/details?id=com.guaardvark.mobile) is free on Google Play for Android 8 and newer (search the store for "guaardvark mobile"), and its source is in this repository under [`mobile/android`](mobile/android/README.md). The phone runs no models.
+
+- **Make things.** Type a prompt for a picture, a video or a song, pick the model, and the result comes back to the phone to play, save, share, adjust or retry.
+- **Chat and talk.** Streaming chat with your machine's models, pictures and documents as attachments, plan cards to approve, and hands-free voice.
+- **Keep an eye on it.** Follow running jobs, watch the agent's screen live, approve or reject what is waiting for you, get a notification when a render finishes or fails, and stop everything with the kill switch.
+- **The rest of the studio.** Documents, the Code Editor, the System Map, agent memory, Film Crew and music video progress, the Cast Library and the machine's settings. [The full list](mobile/android/README.md#what-is-native-and-what-opens-the-web-ui) says which parts are native and which open the web UI.
+
+At home, add the machine by its address on your network. To use it away from home, turn on Remote Access in Settings and scan its QR code: the phone connects through your own Tailscale network, nothing is opened to the internet, and you can revoke the phone from the machine.
 
 ## Features
 
@@ -378,7 +392,7 @@ The local-AI ecosystem has excellent tools for every slice: chat UIs, RAG worksp
 | Self-improvement behind human gates | — | — | — | — | — | core ([Ep 11](https://www.youtube.com/watch?v=RuduOwfy2fI)) |
 | One-GPU resource arbitration | — | — | — | — | — | core ([Ep 12](https://www.youtube.com/watch?v=A1-_ykcHOhQ)) |
 | Integrations and plugins | varies | varies | **enormous** | growing | **enormous** | 11 first-party plugins, plus MCP both ways |
-| Hosted or mobile option | often | often | often | often | often | none, by design: it's your machine |
+| Hosted or mobile option | often | often | often | often | often | [Android app](#android-app) for your own machine; no hosted version, by design |
 
 *Columns describe the typical shape of each category, not any single project; several projects exceed their category in places.*
 

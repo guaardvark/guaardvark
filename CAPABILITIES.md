@@ -29,6 +29,7 @@ This document is the comprehensive reference of everything Guaardvark can do (mo
 - [File & Document Management](#file--document-management)
 - [Dashboard & Monitoring](#dashboard--monitoring)
 - [Settings & Configuration](#settings--configuration)
+- [Android App](#android-app)
 - [Multi-Machine Interconnector](#multi-machine-interconnector)
 - [WordPress Integration](#wordpress-integration)
 - [Automation Tools](#automation-tools)
@@ -656,6 +657,12 @@ Centralized configuration across six sections.
 - **System diagnostics** — Basic, Quick, and Full diagnostic modes
 - **Test suite** — run backend tests from the UI
 - **Backup/restore** — system configuration backup
+
+---
+
+## Android App
+
+[Guaardvark Mobile](https://play.google.com/store/apps/details?id=com.guaardvark.mobile) drives a Guaardvark machine from an Android 8 or newer phone; the phone runs no models. It covers chat, voice, picture, video and song generation, media, documents, jobs, approvals, notifications, the live agent screen, the Code Editor, the System Map and the machine's settings. It connects over the home network, or away from home through the Remote Access plugin (Tailscale, paired by QR code, revocable per phone). [mobile/android/README.md](mobile/android/README.md) lists what is native and what opens the web UI.
 
 ---
 
