@@ -3534,28 +3534,38 @@ def stabilise_tone(src: str, dst: str, sigma: float) -> str:
     import cv2
     import numpy as np
     from scipy.ndimage import gaussian_filter1d
+
+    def lab_frames():
+        cap = cv2.VideoCapture(src)
+        try:
+            while True:
+                ok, f = cap.read()
+                if not ok:
+                    return
+                yield cv2.cvtColor(f, cv2.COLOR_BGR2LAB)
+        finally:
+            cap.release()
+
+    # Two reads of the video, so a take of any length is never held in memory whole.
     cap = cv2.VideoCapture(src)
     fps = cap.get(cv2.CAP_PROP_FPS) or 16
-    frames = []
-    while True:
-        ok, f = cap.read()
-        if not ok:
-            break
-        frames.append(cv2.cvtColor(f, cv2.COLOR_BGR2LAB))
     cap.release()
-    if not frames:
+    means, spreads, h, w = [], [], 0, 0
+    for f in lab_frames():
+        h, w = f.shape[:2]
+        means.append(f.reshape(-1, 3).mean(0))
+        spreads.append(f.reshape(-1, 3).std(0))
+    if not means:
         raise LongShotError(f"no frames in {Path(src).name}")
-    means = np.array([f.reshape(-1, 3).mean(0) for f in frames])
-    spreads = np.array([f.reshape(-1, 3).std(0) for f in frames])
+    means, spreads = np.array(means), np.array(spreads)
     means_s = gaussian_filter1d(means, sigma, axis=0, mode="nearest")
     spreads_s = gaussian_filter1d(spreads, sigma, axis=0, mode="nearest")
-    h, w = frames[0].shape[:2]
     proc = subprocess.Popen(
         ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", str(fps),
          "-i", "-", "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-pix_fmt", "yuv420p",
          "-movflags", "+faststart", dst],
         stdin=subprocess.PIPE)
-    for f, m, sd, ms, ss in zip(frames, means, spreads, means_s, spreads_s):
+    for f, m, sd, ms, ss in zip(lab_frames(), means, spreads, means_s, spreads_s):
         g = (f.astype(np.float32) - m) / np.maximum(sd, 1e-3) * ss + ms
         proc.stdin.write(cv2.cvtColor(np.clip(g, 0, 255).astype(np.uint8), cv2.COLOR_LAB2BGR).tobytes())
     proc.stdin.close()
@@ -4494,8 +4504,14 @@ def finish_clips(project_id: str) -> Dict[str, Any]:
                                 cache_dir=project_dir(project_id) / "stitch_parts")
             joins: Dict[str, Any] = {}
             # A clip that runs free often ends nearly still; such a join is not a jump (_still_floor).
-            final, report = _finish_joins(project_id, p["settings"], raw, raw, joined["seams"], joins, still_floor=True,
-                                          joins_only=True)
+            evened = raw
+            sigma = float(p["settings"].get("tone_sigma") or 0)
+            if is_song(p) and sigma > 0:
+                # A singer clip can dip in brightness for a frame; the smoothing used on one-pass takes evens it out.
+                _set_phase(project_id, "tone")
+                evened = stabilise_tone(raw, str(Path(raw).with_name(Path(raw).stem + "_tone.mp4")), sigma)
+            final, report = _finish_joins(project_id, p["settings"], raw, evened, joined["seams"], joins,
+                                          still_floor=True, joins_only=True)
             if is_song(p):
                 final = _lay_song(p, final)
     except Exception as e:  # noqa: BLE001

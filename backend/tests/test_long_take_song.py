@@ -131,3 +131,25 @@ def test_singer_graph_carries_on_from_footage():
     assert len(loaders) == 1 and chained[loaders[0]]["inputs"]["video"] == "before.mp4"
     assert chained["11"]["inputs"]["ref_motion"] == [loaders[0], 0]
     assert chained["11"]["inputs"]["ref_image"] == ["10", 0]  # the face still comes from the picture
+
+
+def test_tone_smoothing_evens_a_one_frame_dip(tmp_path):
+    import cv2
+    import numpy as np
+    src, dst = tmp_path / "dip.mp4", tmp_path / "even.mp4"
+    frames = [np.full((64, 96, 3), 120 if i != 20 else 90, np.uint8) for i in range(40)]
+    for f in frames:
+        f[:, :48] //= 2  # some contrast, as a real frame has
+    w = cv2.VideoWriter(str(src), cv2.VideoWriter_fourcc(*"mp4v"), 16, (96, 64))
+    for f in frames:
+        w.write(f)
+    w.release()
+    long_shot.stabilise_tone(str(src), str(dst), 16)
+    cap, means = cv2.VideoCapture(str(dst)), []
+    while True:
+        ok, f = cap.read()
+        if not ok:
+            break
+        means.append(f.mean())
+    assert len(means) == 40
+    assert max(abs(a - b) for a, b in zip(means, means[1:])) < 3
