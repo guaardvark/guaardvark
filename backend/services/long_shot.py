@@ -4095,8 +4095,11 @@ SONG_MIN_CLIP_S = 1.0
 # the clip are the ordinary model's, from the singing's last frame to the next
 # picture, and the mouth does not follow the song there. 49 frames is 3 s at
 # 16 fps: the length a Lightning clip of a walking figure rendered clean at
-# 832x480 on 2026-12-22 (from one picture; a travel between two pictures is
-# not measured yet). A clip keeps at least SONG_TRAVEL_MIN_SUNG sung frames
+# 832x480 on 2026-12-22. Measured between two pictures the same day (640x352,
+# a close framing to a wide one of the same figure): no cut, 320 frames for a
+# 20 s song, but the change of picture happens within about half a second of
+# the travel, as a morph; pictures that are close to each other are what makes
+# it read as one walk. A clip keeps at least SONG_TRAVEL_MIN_SUNG sung frames
 # or it does not travel. ``sing_travel`` False on a take turns it off.
 SONG_TRAVEL_FRAMES = 49
 SONG_TRAVEL_MIN_SUNG = 33
