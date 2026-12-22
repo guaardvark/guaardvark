@@ -104,3 +104,14 @@ def test_data_ignore_keeps_trained_loras_and_drops_other_weights(tmp_path):
     assert "Ivy_v1.safetensors" not in ignore(str(loras), ["Ivy_v1.safetensors", "notes.tmp"])
     assert "notes.tmp" in ignore(str(loras), ["Ivy_v1.safetensors", "notes.tmp"])
     assert "model.safetensors" in ignore(str(other), ["model.safetensors", "a.txt"])
+
+
+def test_a_named_backup_is_listed_by_what_its_manifest_says(backup_dir):
+    import json, zipfile
+    for name, kind in (("before the move_20260101_000000.zip", "code_release"), ("mine_20260101_000001.zip", "full")):
+        with zipfile.ZipFile(backup_dir / name, "w") as zf:
+            zf.writestr("guaardvark_backup.json", json.dumps({"backup_type": kind}))
+    _zip(backup_dir, "unreadable_20260101_000002.zip", 1)
+    listed = {e["name"]: e["type"] for e in backup_service.list_backups()}
+    assert listed == {"before the move_20260101_000000.zip": "code", "mine_20260101_000001.zip": "full",
+                      "unreadable_20260101_000002.zip": "data"}

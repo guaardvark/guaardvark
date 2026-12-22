@@ -2510,6 +2510,19 @@ def restore_backup(zip_file: str) -> Dict[str, int]:
     return summary
 
 
+# Manifest backup_type -> the type the listing shows.
+_LISTED_TYPES = {"full": "full", "code_release": "code", "data": "data"}
+
+
+def _manifest_type(zip_path: str) -> Optional[str]:
+    """The backup_type a zip's manifest records, or None when it cannot be read."""
+    try:
+        with ZipFile(zip_path) as zf:
+            return json.loads(zf.read("guaardvark_backup.json")).get("backup_type")
+    except Exception:
+        return None
+
+
 def list_backups() -> list:
     """Return list of backup entries with metadata (name, size, type, date)."""
     if not os.path.isdir(config.BACKUP_DIR):
@@ -2528,7 +2541,7 @@ def list_backups() -> list:
             size = 0
             mtime = 0
 
-        # Detect backup type from filename
+        # The file name tells the type, except for a backup the person named.
         if "full_backup" in f or "system_backup" in f:
             btype = "full"
         elif "code_release" in f:
@@ -2536,7 +2549,7 @@ def list_backups() -> list:
         elif "auto_daily" in f:
             btype = "auto"
         else:
-            btype = "data"
+            btype = _LISTED_TYPES.get(_manifest_type(path), "data")
 
         entries.append({
             "name": f,
