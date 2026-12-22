@@ -104,6 +104,23 @@ def _resolve_audio(ref: Any) -> Tuple[Optional[str], Optional[str]]:
     return found.path, None
 
 
+def _resolve_video(ref: Any) -> Tuple[Optional[str], Optional[str]]:
+    """(path, error) for a video given as a library document id, a filename or a path."""
+    from backend.utils.media_inputs import accepted_forms, document_file, resolve_media_ref
+    text = str(ref or "").strip()
+    if not text:
+        return None, None
+    found = resolve_media_ref(
+        text, mcp=False, label="video", document_path=document_file, within_install=True,
+        accepted=accepted_forms(mcp=False, documents=True, within_install=True),
+    )
+    if not found.path:
+        return None, found.error or "video not found"
+    if Path(found.path).suffix.lower() not in long_shot.OWN_VIDEO_EXT:
+        return None, f"not a video file: {Path(found.path).name}"
+    return found.path, None
+
+
 def _url(pid: str, path: Optional[str]) -> Optional[str]:
     if not path:
         return None
@@ -139,7 +156,9 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
     if long_shot.is_song(p):
         # A take with a song under it: the song's whole length, the song's time at the take's first frame
         # (offset_s), the edges of the stretches under the clips in song time (cuts), and whether its vocal is split.
-        view["song"] = {**long_shot.song_view(p), "url": _url(pid, p["song"].get("path"))}
+        # span: the shortest and longest stretch one singing clip covers, [min_s, max_s].
+        view["song"] = {**long_shot.song_view(p), "url": _url(pid, p["song"].get("path")),
+                        "span": list(long_shot.span_limits(p))}
     else:
         view.pop("song", None)
     view["queue"] = long_shot.queue_view(p)
@@ -181,14 +200,20 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
              if k.get("source") == "edit" and k.get("change") else None}
             for i, k in enumerate(plan["keyframes"])
         ]
-        line = long_shot.song_timeline(p) if clips and long_shot.is_song(p) else None
+        line = long_shot.song_timeline(p) if clips and long_shot._timed(p) else None
         if clips:
             # state: ready, out_of_date, not_made, making, failed, waiting_picture or waiting_clip (clip_state).
             # versions: earlier clips kept for this row, newest first.
             # On a take with a song: sing, whether the clip sings; voice, [start_s, end_s] of the song under it.
             plan["segments"] = [
                 {**{k: v for k, v in s.items() if k not in ("made_from", "span_s")}, "url": _url(pid, s.get("path")),
-                 **({"sing": line[i]["sing"], "voice": line[i]["voice"]} if line else {}),
+                 **({"sing": line[i]["sing"], "voice": line[i]["voice"]} if line and long_shot.is_song(p) else {}),
+                 # start_s, length_s: where the clip falls in the take. own: a video the person brought in
+                 # ({name}); it is never rendered.
+                 **({"start_s": line[i]["start_s"],
+                     "length_s": round((line[i]["frames"] - (0 if line[i]["free"] else 1)) / long_shot._take_fps(p), 3)}
+                    if line else {}),
+                 **({"own": {"name": s["own"].get("name")}} if s.get("own") else {}),
                  "state": long_shot.clip_state(p, i),
                  # True when this clip's two pictures show different places (long_shot.SHARE_MIN_INLIERS).
                  "shares_little": long_shot.shares_little(s),
@@ -531,6 +556,13 @@ def insert_keyframe(pid):
         if err:
             return jsonify({"error": err}), 400
         row["path"] = path
+    if body.get("video"):
+        # A finished video brought in as the new row's clip; then_last_frame adds its last frame as the next picture.
+        path, err = _resolve_video(body["video"])
+        if err or not path:
+            return jsonify({"error": err or "video not found"}), 400
+        row["video"] = path
+        row["then_last_frame"] = bool(body.get("then_last_frame"))
     return _edit_keyframes(pid, bool(body.get("dry_run")), insert=row)
 
 

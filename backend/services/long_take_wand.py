@@ -445,6 +445,10 @@ def _stretch_lines(plan: Dict[str, Any], drafts: Dict[int, str],
             seconds = round(float(seg.get("seconds") or 0), 2)
             head = (f"Stretch {i + 1} (the ending{', a singing clip' if seg.get('sings') else ''}, {seconds:g} s: "
                     f"it opens on keyframe {i + 1} and runs on; no keyframe comes after it):")
+        elif seg.get("own"):
+            seconds = round(float(keyframes[i + 1].get("t") or 0) - float(keyframes[i].get("t") or 0), 2)
+            head = (f"Stretch {i + 1} (a finished video the person brought in, {seconds:g} s: it plays as it is "
+                    f"and is not rendered, so its note is not used; write one short line saying it plays as it is):")
         elif seg.get("sings"):
             seconds = round(float(keyframes[i + 1].get("t") or 0) - float(keyframes[i].get("t") or 0), 2)
             head = (f"Stretch {i + 1} (a singing clip, {seconds:g} s: it opens on keyframe {i + 1} and does not "
@@ -503,7 +507,7 @@ def write_notes(plan: Dict[str, Any], *, brief: str = "", motion_whole: bool = F
     drafts = {int(i): " ".join(str(t).split()) for i, t in (drafts or {}).items() if str(t or "").strip()}
     current = [has_current_picture(k) for k in keyframes]
     paths = [k["path"] if ok else None for k, ok in zip(keyframes, current)]
-    measured = measure_sequence(paths, skip={i for i, seg in enumerate(segments) if seg.get("sings")})
+    measured = measure_sequence(paths, skip={i for i, seg in enumerate(segments) if seg.get("sings") or seg.get("own")})
     count = len(segments) + (1 if ending else 0)
     lines = _person_lines(plan, brief, motion_whole)
     lines += [f"The keyframes: {len(keyframes)}, at "

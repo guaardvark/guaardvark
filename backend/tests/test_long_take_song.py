@@ -215,8 +215,84 @@ def test_the_moving_start_is_rendered_first_and_carried_on_from(song_take, monke
                         "-frames:v", str(kw["frames"]), "-pix_fmt", "yuv420p", str(out)], check=True)
         return str(out)
     monkeypatch.setattr(long_shot, "_render_clip", render)
+    # As on an install that has the Lightning files; without them the take renders at standard steps.
+    monkeypatch.setattr(long_shot, "_speed_profile", lambda model, wanted: wanted)
     seg = p["plan"]["segments"][0]
     long_shot._render_song_clip(p, seg, long_shot.clip_inputs(p, 0), on_phase=None, should_stop=None)
     lead, sung = calls
     assert lead["model"] == long_shot.SEGMENT_MODEL and lead["pinned"][0]["frame"] == 0 and "walks" in lead["prompt"]
     assert [g["kind"] for g in sung["guides"]] == ["audio", "motion"]
+
+
+# ── a finished video brought in as a clip, and cuts moved by hand ──────────
+
+def mp4(folder, seconds, name="intro", size="96x54", rate=24):
+    path = Path(folder) / f"{name}.mp4"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"testsrc=size={size}:rate={rate}:duration={seconds}",
+                    "-pix_fmt", "yuv420p", str(path)], check=True)
+    return str(path)
+
+
+def test_a_video_is_brought_in_as_a_clip_that_is_always_ready(takes, tmp_path):
+    p = long_shot.create(title="Walk", pictures=[png(tmp_path, "a"), png(tmp_path, "b")])
+    p = long_shot.edit_keyframes(p["id"], insert={"at": 0, "video": mp4(tmp_path, 2), "then_last_frame": True})
+    segs, keys = p["plan"]["segments"], p["plan"]["keyframes"]
+    fps = long_shot._take_fps(p)
+    assert len(segs) == 4 and segs[0]["own"]["name"] == "intro.mp4" and segs[0]["own"]["frames"] == 2 * fps
+    assert long_shot.clip_state(p, 0) == "ready" and long_shot.clip_counts(p)["ready"] == 1
+    assert Path(keys[0]["path"]).is_file() and keys[1]["path"] == segs[0]["own"]["last"]
+    probe = long_shot._probe(segs[0]["path"])
+    assert (probe["width"], probe["height"]) == (p["settings"]["width"], p["settings"]["height"])
+    line = long_shot.song_timeline(p)
+    # The clip after the video shares no frame with it and starts where the video ends.
+    assert line[0]["free"] and line[1]["drop"] == 0 and line[1]["start_s"] == 2.0 and keys[1]["t"] == 2.0
+    ordinary = long_shot.clip_layout(1)["frames_per_segment"]
+    assert p["layout"]["total_frames"] == 2 * fps + 3 * ordinary - 2
+    # No size, speed or seed sends it back, and nothing renders it.
+    p = long_shot.update_plan(p["id"], {"speed_profile": "standard", "seed": 7})
+    assert long_shot.clip_state(p, 0) == "ready"
+    with pytest.raises(long_shot.LongShotError, match="brought in"):
+        long_shot.update_plan(p["id"], {"segments": [{"index": 0, "sing": True}]})
+
+
+def test_a_brought_in_video_is_stitched_as_it_is(takes, tmp_path):
+    p = long_shot.create(title="Intro", pictures=[png(tmp_path, "a")])
+    p = long_shot.edit_keyframes(p["id"], insert={"at": 0, "video": mp4(tmp_path, 1.5)})
+    p = long_shot.finish_clips(p["id"])
+    assert p["finish"]["clips"] == 1 and p["finish"]["of"] == 2
+    assert long_shot._probe(p["final_path"])["frames"] == p["plan"]["segments"][0]["own"]["frames"]
+
+
+def test_a_video_travels_with_its_row_and_is_never_rendered(takes, tmp_path, renders, monkeypatch):
+    made = []
+    monkeypatch.setattr(long_shot, "_render_clip", lambda **kw: made.append(kw) or mp4(tmp_path, 1, name=f"r{len(made)}"))
+    p = long_shot.create(title="Walk", pictures=[png(tmp_path, "a")])
+    p = long_shot.edit_keyframes(p["id"], insert={"at": 1, "video": mp4(tmp_path, 1)})
+    p = long_shot.edit_keyframes(p["id"], order=[1, 0])
+    assert [bool(s.get("own")) for s in p["plan"]["segments"]] == [True, False]
+    long_shot.mark_running(p["id"], "segments")
+    p = long_shot.run_clips(p["id"])
+    assert len(made) == 1 and long_shot.clip_state(p, 0) == "ready"
+    long_shot.mark_running(p["id"], "segments")
+    assert "brought in" in long_shot.run_clips(p["id"], redo=0)["error"] and len(made) == 1
+
+
+def test_a_song_starts_after_a_video_and_the_singer_carries_on_from_it(song_take, tmp_path):
+    p = long_shot.edit_keyframes(song_take["id"], insert={"at": 0, "video": mp4(tmp_path, 2), "then_last_frame": True})
+    segs = p["plan"]["segments"]
+    line = long_shot.song_timeline(p)
+    assert [e["own"] for e in line] == [True, False, False, False, False]
+    assert not line[0]["sing"] and line[1]["sing"] and line[1]["carries"] and line[1]["voice"][0] == 2.0
+    assert long_shot.clip_inputs(p, 1)["after"] == segs[0]["path"]
+    assert long_shot.clip_state(p, 1) in ("not_made", "out_of_date")  # the video is ready, so it does not wait
+
+
+def test_a_singing_clips_length_is_set_by_hand_within_the_models_reach(song_take):
+    pid = song_take["id"]
+    low, high = long_shot.span_limits(song_take)
+    assert (low, high) == (1.0, 24.75)
+    p = long_shot.update_plan(pid, {"segments": [{"index": 0, "span_s": 10.1}]})
+    segs = p["plan"]["segments"]
+    assert segs[0]["voice"] == [0.0, 10.0] and segs[1]["voice"][0] == 10.0 and p["song"]["cuts_by_hand"]
+    with pytest.raises(long_shot.LongShotError, match="from 1 to 24.75"):
+        long_shot.update_plan(pid, {"segments": [{"index": 0, "span_s": 30}]})
