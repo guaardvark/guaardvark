@@ -1962,6 +1962,7 @@ const AudioFoundryPage = () => {
         <Box sx={{ mt: 0.5 }}>
           <CardWorkspace
             boardKey="audio-studio"
+            version={2}
             cards={[
               {
                 id: "create",
