@@ -81,6 +81,7 @@ const BatchQueuePanel = ({ queue, onCancel, onClearCompleted, dense = false }) =
           spacing={dense ? 0.5 : 1}
           // About five lines, then it scrolls, so the queue never pushes the results down.
           sx={dense ? { maxHeight: 172, overflowY: 'auto', pr: 0.25 } : undefined}
+          data-testid="image-queue-strip"
         >
           {queue.map((q, idx) => {
             const total = q.total_images || 0;
@@ -97,6 +98,9 @@ const BatchQueuePanel = ({ queue, onCancel, onClearCompleted, dense = false }) =
                   sx={{
                     position: 'relative',
                     overflow: 'hidden',
+                    // A row that hides its overflow may be shrunk to nothing by the
+                    // capped list around it; the list scrolls instead.
+                    flexShrink: 0,
                     px: 0.75,
                     border: '1px solid',
                     borderColor: q.is_running ? 'primary.main' : 'divider',
