@@ -58,7 +58,8 @@ import LongTakeFilmstrip from "../components/longtake/LongTakeFilmstrip";
 import LongTakeJoinSettings from "../components/longtake/LongTakeJoinSettings";
 import TakeTitleBar from "../components/longtake/TakeTitleBar";
 import ClipRow from "../components/longtake/ClipRow";
-import TakeSong, { SongStrip } from "../components/longtake/TakeSong";
+import TakeSong from "../components/longtake/TakeSong";
+import TakeTimeline from "../components/longtake/TakeTimeline";
 import { lengthText, makeCount, needsConfirm, sizeText, songClipCount, songTime } from "../components/longtake/clips";
 import ScheduleRequestButton from "../components/jobs/ScheduleRequestButton";
 import { orderAfterMove } from "../components/longtake/keyframeOrder";
@@ -1035,6 +1036,10 @@ const LongTakePage = () => {
     go: t("longTake.clips.deletePicture"),
   });
   const moveClipPicture = (order) => editRow({ order }, () => apply(() => reorderLongTakeKeyframes(take.id, order)));
+  // A finished video brought in as a clip; the clip before it now lands on the video's first frame.
+  const addVideo = ({ at, video, thenLastFrame }) => editRow(
+    { insert: { at, video, then_last_frame: thenLastFrame } },
+    () => apply(() => insertLongTakeKeyframe(take.id, { at, video, thenLastFrame })));
   // The right-click menu of a picture in a clip-by-clip take.
   const clipMenuActions = (k, position) => {
     const seg = segments[position] || {};
@@ -2209,9 +2214,15 @@ const LongTakePage = () => {
   // A clip-by-clip take's row, with its song (or the way to add one) above it and the song's bar below.
   const clipCard = clipRow && (
     <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
-      <TakeSong take={take} locked={locked} running={running} run={(call) => apply(call, { flush: true })} />
+      <TakeSong take={take} locked={locked} running={running} run={(call) => apply(call, { flush: true })} onAddVideo={addVideo} />
       <Box sx={{ flex: 1, minHeight: 0 }}>{clipRow}</Box>
-      <SongStrip take={take} />
+      <TakeTimeline
+        take={take}
+        locked={locked}
+        onMove={moveClipPicture}
+        onSpan={(index, seconds) => patchWide({ segments: [{ index, span_s: seconds }] })}
+        onSelect={setSelectedClip}
+      />
     </Box>
   );
 

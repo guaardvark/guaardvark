@@ -6,7 +6,8 @@
 // covers marked on it, the singing clips in the accent color.
 import React, { useEffect, useState } from "react";
 import {
-  Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField, Tooltip, Typography,
+  Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, TextField,
+  Tooltip, Typography,
 } from "@mui/material";
 import MusicNoteIcon from "@mui/icons-material/MusicNote";
 import { useUiTranslation } from "../../i18n";
@@ -23,13 +24,17 @@ const offsetText = (seconds) => {
   return tenths ? `${songTime(whole)}.${tenths}` : songTime(whole);
 };
 
-export const TakeSong = ({ take, locked, running, run }) => {
+export const TakeSong = ({ take, locked, running, run, onAddVideo }) => {
   const { t } = useUiTranslation();
   const song = take?.song || null;
   const [pickerOpen, setPickerOpen] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [offsetDraft, setOffsetDraft] = useState(offsetText(song?.offset_s));
   const [offsetError, setOffsetError] = useState("");
+  // A finished video being brought in as a clip: picking it, then where it goes.
+  const [videoPicker, setVideoPicker] = useState(false);
+  const [video, setVideo] = useState(null);
+  const clipCount = (take?.plan?.keyframes || []).length;
 
   useEffect(() => {
     setOffsetDraft(offsetText(song?.offset_s));
@@ -115,6 +120,48 @@ export const TakeSong = ({ take, locked, running, run }) => {
           <Typography variant="caption" sx={{ opacity: 0.8 }}>{t("longTake.song.addHelp")}</Typography>
         </>
       )}
+      {onAddVideo && (
+        <Tooltip title={why || t("longTake.video.addHelp")}>
+          <span style={{ marginLeft: "auto" }}>
+            <Button size="small" variant="outlined" disabled={disabled} onClick={() => setVideoPicker(true)} sx={{ textTransform: "none" }}>
+              {t("longTake.video.add")}
+            </Button>
+          </span>
+        </Tooltip>
+      )}
+      <MediaPickerDialog
+        open={videoPicker}
+        kind="video"
+        max={1}
+        title={t("longTake.video.pickTitle")}
+        onPick={(docs) => { if (docs?.[0]) setVideo({ doc: docs[0], at: 0, last: true }); }}
+        onClose={() => setVideoPicker(false)}
+      />
+      <Dialog open={Boolean(video)} onClose={() => setVideo(null)} maxWidth="xs" fullWidth>
+        <DialogTitle>{t("longTake.video.placeTitle")}</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" sx={{ mb: 1.5 }}>{t("longTake.video.placeHelp", { name: video?.doc?.filename || "" })}</Typography>
+          <TextField select fullWidth size="small" label={t("longTake.video.where")} value={video?.at ?? 0}
+            onChange={(e) => setVideo((v) => (v ? { ...v, at: Number(e.target.value) } : v))}>
+            <MenuItem value={0}>{t("longTake.video.atStart")}</MenuItem>
+            {Array.from({ length: clipCount }, (_, n) => (
+              <MenuItem key={n + 1} value={n + 1}>{t("longTake.video.afterClip", { number: n + 1 })}</MenuItem>
+            ))}
+          </TextField>
+          <FormControlLabel sx={{ mt: 1, alignItems: "flex-start" }}
+            control={<Checkbox size="small" checked={Boolean(video?.last)}
+              onChange={(e) => setVideo((v) => (v ? { ...v, last: e.target.checked } : v))} />}
+            label={<Typography variant="body2" sx={{ pt: 0.75 }}>{t("longTake.video.lastFrame")}</Typography>}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setVideo(null)}>{t("common.cancel")}</Button>
+          <Button variant="contained" disabled={disabled}
+            onClick={() => { const v = video; setVideo(null); onAddVideo({ at: v.at, video: String(v.doc.id), thenLastFrame: v.last }); }}>
+            {t("longTake.video.go")}
+          </Button>
+        </DialogActions>
+      </Dialog>
       <MediaPickerDialog
         open={pickerOpen}
         kind="audio"

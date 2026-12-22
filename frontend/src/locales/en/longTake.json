@@ -532,12 +532,12 @@
     "pickTitle": "Pick the song to sing",
     "chip": "Song: {{name}}",
     "remove": "Remove the song",
-    "help": "With a song, every clip sings its stretch of it (lip sync), about 20 seconds each. A song can also be added after the take is made.",
+    "help": "With a song, every clip sings its stretch of it (lip sync), about 20 seconds each. With several pictures, each clip ends by travelling to the next picture, so there are no cuts. A song can also be added after the take is made.",
     "stretch": "{{from}} to {{to}}",
     "noteTitle": "What happens in clip {{number}}",
     "noteHelp": "Describe what the singer does and where the camera is during this stretch of the song. The face and clothes always come from the picture.",
     "makes_one": "Makes {{count}} clip that sings the whole song ({{length}}).",
-    "makes_other": "Makes {{count}} clips; each sings its stretch of the song ({{length}}).",
+    "makes_other": "Makes {{count}} clips, each up to about 20 seconds long; each sings its stretch of the song ({{length}}).",
     "makesUnknown": "Each clip sings its stretch of the song.",
     "reuse": "Picture {{number}} also opens the clips after it.",
     "add": "Add a song",
@@ -557,5 +557,29 @@
     "stripLabel": "The song under each clip",
     "barSings": "Clip {{number}}: {{from}} to {{to}}, sings",
     "barSilent": "Clip {{number}}: {{from}} to {{to}}, no lip sync"
+  },
+  "video": {
+    "add": "Add a video",
+    "addHelp": "Brings a finished video into the take as a clip, such as an intro with no singing. It plays as it is and is never rendered again.",
+    "pickTitle": "Pick the video to bring in",
+    "placeTitle": "Where does the video go?",
+    "placeHelp": "{{name}} becomes a clip of this take, fitted to the take's size without its own sound. Drag it on the timeline to move it later.",
+    "where": "Place",
+    "atStart": "At the start",
+    "afterClip": "After clip {{number}}",
+    "lastFrame": "Add its last frame as the next picture, so the clip after it carries straight on with no cut",
+    "go": "Bring in",
+    "mark": "Your video: {{name}}",
+    "detail": "This clip is your video {{name}}. It plays as it is; its note is not used."
+  },
+  "timeline": {
+    "label": "The clips in time",
+    "plain": "Clip {{number}}: {{from}} to {{to}}",
+    "sings": "Clip {{number}}: {{from}} to {{to}}, sings",
+    "own": "Clip {{number}}: {{from}} to {{to}}, your video {{name}}",
+    "edge": "End of clip {{number}}",
+    "edgeHelp": "Drag to make this clip sing a longer or shorter stretch, {{min}} to {{max}} seconds. The clips after it move with it.",
+    "length": "{{length}} seconds",
+    "wave": "The song {{name}} under the take"
   }
 }

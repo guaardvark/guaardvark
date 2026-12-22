@@ -62,8 +62,12 @@ export const reorderLongTakeKeyframes = async (id, order) =>
   (await axios.post(`${BASE}/${id}/keyframes/reorder`, { order })).data;
 
 // image: a library document id for the new picture; without one, `frame` describes a picture to draw.
-export const insertLongTakeKeyframe = async (id, { at, frame, image }) =>
-  (await axios.post(`${BASE}/${id}/keyframes/insert`, { at, frame, ...(image ? { image } : {}) })).data;
+// video: a library document id of a finished video brought in as the new row's clip (never rendered);
+// thenLastFrame adds its last frame as the next picture, so the clip after it carries straight on.
+export const insertLongTakeKeyframe = async (id, { at, frame, image, video, thenLastFrame }) =>
+  (await axios.post(`${BASE}/${id}/keyframes/insert`, {
+    at, frame, ...(image ? { image } : {}), ...(video ? { video, then_last_frame: Boolean(thenLastFrame) } : {}),
+  })).data;
 
 // A take made clip by clip, straight from its pictures (library document ids, in order): nothing is planned.
 // song: a library document id. Every clip sings its stretch of the song; there are as many clips as the

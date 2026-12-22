@@ -22,6 +22,7 @@ import AddIcon from "@mui/icons-material/Add";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import EastIcon from "@mui/icons-material/East";
 import ErrorIcon from "@mui/icons-material/Error";
+import MovieIcon from "@mui/icons-material/Movie";
 import MusicNoteIcon from "@mui/icons-material/MusicNote";
 import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
 import UpdateIcon from "@mui/icons-material/Update";
@@ -200,6 +201,15 @@ const ClipRow = ({
                   {position + 1}
                 </Box>
                 <StateMark state={seg.state} />
+                {seg.own && (
+                  <Tooltip title={t("longTake.video.mark", { name: seg.own.name || "" })}>
+                    <Box data-testid="clip-own" role="img" aria-label={t("longTake.video.mark", { name: seg.own.name || "" })}
+                      sx={{ position: "absolute", right: 4, top: 4, width: 22, height: 22, borderRadius: "50%", bgcolor: "rgba(0,0,0,0.6)",
+                        display: "flex", alignItems: "center", justifyContent: "center" }}>
+                      <MovieIcon sx={{ fontSize: 15, color: "#fff" }} />
+                    </Box>
+                  </Tooltip>
+                )}
                 {sings(seg) && (
                   <Tooltip title={t("longTake.song.singsMark")}>
                     <Box data-testid="clip-sings" role="img" aria-label={t("longTake.song.singsMark")}
@@ -323,7 +333,10 @@ const ClipRow = ({
                 {t("longTake.clips.moveLater")}
               </Button>
             </Box>
-            {song && (
+            {shownSeg.own && (
+              <Typography variant="body2" sx={{ mt: 1 }}>{t("longTake.video.detail", { name: shownSeg.own.name || "" })}</Typography>
+            )}
+            {song && !shownSeg.own && (
               <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1.5, mt: 1 }}>
                 <FormControlLabel
                   sx={{ mr: 0 }}
@@ -341,11 +354,13 @@ const ClipRow = ({
             {shownSeg.url && (
               <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.5, mt: 1, ...plainButtons }}>
                 <Button size="small" variant="outlined" onClick={act((_k, at) => onSelect(at))}>{t("longTake.clips.playClip")}</Button>
-                <Tooltip title={t("longTake.clips.redoHelp")}>
-                  <span>
-                    <Button size="small" variant="outlined" disabled={locked} onClick={act((_k, at) => onRedo(at))}>{t("longTake.clips.redoClip")}</Button>
-                  </span>
-                </Tooltip>
+                {!shownSeg.own && (
+                  <Tooltip title={t("longTake.clips.redoHelp")}>
+                    <span>
+                      <Button size="small" variant="outlined" disabled={locked} onClick={act((_k, at) => onRedo(at))}>{t("longTake.clips.redoClip")}</Button>
+                    </span>
+                  </Tooltip>
+                )}
               </Box>
             )}
             {(shownSeg.versions || []).map((v, n) => (
@@ -377,7 +392,7 @@ const ClipRow = ({
           title={noteTitle(openNote.position)}
           help={openSings ? t("longTake.song.noteHelp") : openLast ? t("longTake.clips.endingHelp") : undefined}
           from={keyframes[openNote.position]}
-          to={openLast || openSings ? null : keyframes[openNote.position + 1]}
+          to={openLast || (openSings && !segments[openNote.position].travels) ? null : keyframes[openNote.position + 1]}
           aspect={aspect}
           saved={segments[openNote.position].motion}
           draft={openNote.draft}
