@@ -3,7 +3,7 @@
 diffusers==0.38.0
 peft==0.16.0
 accelerate==1.10.0
-transformers==5.10.1
+transformers==5.25.0
 safetensors==0.8.0
 Pillow==13.0.0
 huggingface_hub==1.33.0  # transformers 5.x needs >=1.5,<2
