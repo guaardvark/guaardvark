@@ -259,7 +259,7 @@ def test_code_release_carries_everything_the_interconnector_syncs(app):
         names = set(zf.namelist())
     wanted = [p for p in InterconnectorFileSyncService().default_sync_paths
               if not p.endswith("/") and (root / p).is_file()]
-    wanted += ["extensions/__init__.py", "data/agent/self_knowledge.md"]
+    wanted += ["extensions/__init__.py", "data/agent/self_knowledge.md", "CHANGELOG.md"]
     # A source folder named like a weights folder is still source.
     wanted += [p for p in ("frontend/src/components/models/CommercialBlock.jsx",
                            "backend/tests/models/test_production_models.py") if (root / p).is_file()]

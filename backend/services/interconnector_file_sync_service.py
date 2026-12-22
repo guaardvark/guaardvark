@@ -224,6 +224,9 @@ class InterconnectorFileSyncService:
             # app.py and /api/system/version read this; a client that never
             # receives it reports the version it was first cloned at.
             "VERSION",
+            # "What's new" reads the installed version's section from this file;
+            # without it an updated machine announces a version with no notes.
+            "CHANGELOG.md",
         ]
         
         self.exclude_patterns = [
