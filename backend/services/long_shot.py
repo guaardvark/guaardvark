@@ -787,6 +787,8 @@ def default_settings() -> Dict[str, Any]:
         # single pass melted its subject between pictures and re-sampled the
         # whole take on every change; clip by clip kept it whole.
         "engine": "clips",
+        # The S2V build singing clips render on (any wan_s2v row); None is SONG_MODEL.
+        "singer_model": None,
         "handoff_frames": 9,
         # Context-window overrides for single_pass; the model's declared
         # long_take window otherwise.
@@ -1138,8 +1140,8 @@ def create(brief: str = "", duration_s: Optional[float] = None, *, style: Option
             raise LongShotError("a singer take is made clip by clip from pictures of the person who sings")
         if not Path(song).is_file() or Path(song).suffix.lower() not in SONG_AUDIO_EXT:
             raise LongShotError(f"not a song file: {Path(song).name}")
-        if not is_plan_installed(SONG_MODEL):
-            raise LongShotError(lip_sync_problem({"aspect_ratio": "16:9"}) or f"{SONG_MODEL} is not installed")
+        if not is_plan_installed(singer_model(s)):
+            raise LongShotError(lip_sync_problem({"aspect_ratio": "16:9"}) or f"{singer_model(s)} is not installed")
         song_s = _audio_seconds(song)
         s["segment_model"] = SONG_MODEL
         s["width"], s["height"] = SONG_CANVAS
@@ -4081,8 +4083,17 @@ def _song_layout(cuts: List[float], fps: int) -> Dict[str, Any]:
 def _ordinary_model(settings: Dict[str, Any]) -> str:
     """The model a clip that does not sing renders on. A take made from a song
     records the singer model as its own, so its ordinary clips use the default."""
+    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
     model = settings.get("segment_model") or SEGMENT_MODEL
-    return SEGMENT_MODEL if model == SONG_MODEL else model
+    return SEGMENT_MODEL if (VIDEO_MODEL_REGISTRY.get(model) or {}).get("type") == "wan_s2v" else model
+
+
+def singer_model(settings: Dict[str, Any]) -> str:
+    """The S2V build the take's singing clips render on: its ``singer_model``
+    when that names a singer row, else SONG_MODEL."""
+    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+    asked = settings.get("singer_model")
+    return asked if asked and (VIDEO_MODEL_REGISTRY.get(asked) or {}).get("type") == "wan_s2v" else SONG_MODEL
 
 
 def _row_sings(seg: Dict[str, Any]) -> bool:
@@ -4185,7 +4196,7 @@ def _sing_canvas(settings: Dict[str, Any]) -> List[int]:
     the take's size when the clips are joined."""
     from backend.services.video_model_registry import model_capabilities
     w, h = int(settings["width"]), int(settings["height"])
-    area = int(model_capabilities(SONG_MODEL).get("max_pixel_area") or SONG_CANVAS[0] * SONG_CANVAS[1])
+    area = int(model_capabilities(singer_model(settings)).get("max_pixel_area") or SONG_CANVAS[0] * SONG_CANVAS[1])
     if w * h <= area and abs(w / h - 16 / 9) < 0.05:
         return [w, h]
     return list(SONG_CANVAS)
@@ -4198,8 +4209,8 @@ def _check_can_sing(p: Dict[str, Any]) -> None:
     w, h = int(p["settings"]["width"]), int(p["settings"]["height"])
     if abs(w / h - 16 / 9) >= 0.05:
         raise LongShotError("A clip sings in a 16:9 take only; this take has another frame shape.")
-    if not is_plan_installed(SONG_MODEL):
-        raise LongShotError(lip_sync_problem({"aspect_ratio": "16:9"}) or f"{SONG_MODEL} is not installed")
+    if not is_plan_installed(singer_model(p["settings"])):
+        raise LongShotError(lip_sync_problem({"aspect_ratio": "16:9"}) or f"{singer_model(p['settings'])} is not installed")
 
 
 def _song_mark(p: Dict[str, Any]) -> Optional[List[Any]]:
@@ -4368,7 +4379,7 @@ def _render_song_clip(p: Dict[str, Any], seg: Dict[str, Any], inputs: Dict[str, 
         guides.append({"kind": "motion", "path": str(tail)})
     from backend.services.film_talking_shots import TALKING_NEGATIVE
     rendered = _render_clip(
-        model=SONG_MODEL, prompt=inputs["prompt"], frames=asked, pinned=[], image=inputs["start"],
+        model=inputs["model"], prompt=inputs["prompt"], frames=asked, pinned=[], image=inputs["start"],
         guides=guides, negative_prompt=TALKING_NEGATIVE,
         settings={**p["settings"], "fps": fps, "width": inputs["width"], "height": inputs["height"]},
         seed=inputs["seed"], out_dir=work, owner=pid, label=f"song_{seg['id']}", interpolation=1, on_phase=on_phase, should_stop=should_stop)
@@ -4416,7 +4427,7 @@ def clip_inputs(p: Dict[str, Any], i: int) -> Dict[str, Any]:
     if line and not sings:
         model = _ordinary_model(s)
     elif sings:
-        model = SONG_MODEL
+        model = singer_model(s)
     width, height = _sing_canvas(s) if sings else (int(s["width"]), int(s["height"]))
     inputs = {
         "start": keys[i].get("path"),

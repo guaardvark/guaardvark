@@ -153,3 +153,15 @@ def test_tone_smoothing_evens_a_one_frame_dip(tmp_path):
         means.append(f.mean())
     assert len(means) == 40
     assert max(abs(a - b) for a, b in zip(means, means[1:])) < 3
+
+
+def test_singing_clips_render_on_the_chosen_singer_build(takes, tmp_path, renders):
+    p = long_shot.create(title="Small", pictures=[png(tmp_path, "singer")], song=wav(tmp_path, 30),
+                         settings={"singer_model": "wan22-s2v-14b-q4"})
+    long_shot.run_clips(p["id"])
+    assert renders and all(r["model"] == "wan22-s2v-14b-q4" for r in renders)
+
+
+def test_an_unknown_singer_build_falls_back_to_the_default():
+    assert long_shot.singer_model({"singer_model": "wan22-14b-i2v"}) == long_shot.SONG_MODEL
+    assert long_shot.singer_model({}) == long_shot.SONG_MODEL
