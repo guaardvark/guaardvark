@@ -1266,7 +1266,8 @@ def _write_lora_sidecar(base: Path, uf: dict) -> None:
 
 def resolve_user_loras(generator, model: str, adapters: list,
                        family: str | None = None) -> tuple[list, float | None, str | None]:
-    """User LoRA ids → (file paths, strength, None) or ([], None, message).
+    """User LoRA ids → (file paths, the largest strength asked for, None) or
+    ([], None, message). ``lora_strength`` gives each LoRA's own.
 
     ``family`` names the LoRA family the render stacks when ``model`` does not
     say it (the editing packs: MOSS-Image Edit stacks MOSS-Image LoRAs)."""
@@ -1345,8 +1346,7 @@ def model_label(generator, model: str, fallback: str | None = None) -> str:
 
 def lora_strength(entry: dict, raw) -> float:
     """The strength one LoRA request asks for: the request's own, else its catalog
-    entry's, else DEFAULT_LORA_STRENGTH. A stack renders at the largest of these
-    (resolve_user_loras), so this is what the LoRA asked for, not what it rendered at."""
+    entry's, else DEFAULT_LORA_STRENGTH."""
     s = _adapter_strength(raw)
     return float(s if s is not None else (entry or {}).get("strength") or DEFAULT_LORA_STRENGTH)
 

@@ -98,9 +98,11 @@ class BatchPrompt:
     # {"path", "strength"}; checked against the cast's base at API time.
     cast_extra_loras: List[Dict[str, Any]] = field(default_factory=list)
     # User-catalog LoRA files (Manage Image Models) stacked on the plain stills
-    # path; resolved to paths and one strength at API time.
+    # path; resolved to paths at API time. Each loads at its strength in
+    # adapter_scales (by path), a file without one at adapter_scale.
     adapter_loras: List[str] = field(default_factory=list)
     adapter_scale: float = 0.8
+    adapter_scales: Dict[str, float] = field(default_factory=dict)
     # User text encoders (Manage Image Models) for a ComfyUI stills render,
     # {slot: loader filename}; resolved at API time like the LoRAs.
     text_encoders: Dict[str, str] = field(default_factory=dict)
@@ -1167,6 +1169,7 @@ class BatchImageGenerator:
             gen = ComfyUIImageGenerator(
                 model=model_tag,
                 lora_strength=float(getattr(prompt, "adapter_scale", 0.8) or 0.8),
+                lora_strengths=dict(getattr(prompt, "adapter_scales", None) or {}),
                 flux_unet=unet if model_tag == "flux-schnell" else None,
                 flux_dev_unet=unet if model_tag == "flux-dev" else None,
                 qwen21_unet=unet if family == "qwen-image-21" else None,
@@ -1269,9 +1272,12 @@ class BatchImageGenerator:
         loras = list(getattr(prompt, "adapter_loras", None) or [])
         strength = float(getattr(prompt, "adapter_scale", 0.8) or 0.8)
         try:
-            # The same strength the offline engine gives every LoRA in the stack
-            # (ImageGenerationRequest.lora_scale), so the route does not change the look.
-            gen = ComfyUIImageGenerator(model="zimage", lora_strength=strength)
+            # The strengths the offline engine gives the stack (ImageGenerationRequest
+            # lora_scale and lora_scales), so the route does not change the look.
+            gen = ComfyUIImageGenerator(
+                model="zimage", lora_strength=strength,
+                lora_strengths=dict(getattr(prompt, "adapter_scales", None) or {}),
+            )
             path = gen.generate_image(
                 prompt=prompt.prompt,
                 loras=loras,
@@ -1459,6 +1465,7 @@ class BatchImageGenerator:
                     replace_legacy_sd_markers=True,
                     loras=list(getattr(prompt, "adapter_loras", None) or []) or None,
                     lora_scale=float(getattr(prompt, "adapter_scale", 0.8) or 0.8),
+                    lora_scales=dict(getattr(prompt, "adapter_scales", None) or {}) or None,
                 )
                 still = stills[0] if stills else None
                 if still and still.success:
@@ -3024,8 +3031,8 @@ class BatchImageGenerator:
                         'negative_prompt',
                         'content_preset', 'auto_enhance', 'enhance', 'enhance_anatomy',
                         'enhance_faces', 'enhance_hands', 'loras', 'subject_ids',
-                        'trigger_word', 'adapter_loras', 'adapter_scale', 'text_encoders',
-                        'lora_strength', 'cast_extra_loras']
+                        'trigger_word', 'adapter_loras', 'adapter_scale', 'adapter_scales',
+                        'text_encoders', 'lora_strength', 'cast_extra_loras']
 
         model = kwargs.get("model") or "auto"
         resolved = resolve_stills_defaults(

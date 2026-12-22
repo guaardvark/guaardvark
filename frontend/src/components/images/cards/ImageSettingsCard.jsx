@@ -54,6 +54,10 @@ const readMoreOpen = () => {
   }
 };
 
+// A picked LoRA's strength: above 0 and at most 2 is what the backend takes
+// beside a character (video_adapter_choices.clean_adapters).
+const LORA_STRENGTH = { min: 0.05, max: 2, step: 0.05 };
+
 const infoSx = { fontSize: 15, color: 'text.secondary', verticalAlign: 'middle', ml: 0.5 };
 
 /** A slider with its label and value on one line above it, and its explanation on an info mark. */
@@ -115,11 +119,13 @@ function ImageSettingsCard({
   qualityPresets,
   quantity,
   seedText,
+  loraStrengths,
   selectedAdapters,
   selectedEncoders,
   setParams,
   setQuantity,
   setSeedText,
+  setLoraStrengths,
   setSelectedAdapters,
   setSelectedEncoders,
   styleOptions,
@@ -452,8 +458,8 @@ function ImageSettingsCard({
               {t('imagesBatch.advanced.lorasOtherThanCast', { model: castLoraModel })}
             </Typography>
           )}
-          {/* Chips wrap in a row; a LoRA with trigger words takes a
-              line of its own for them and their insert control. */}
+          {/* Chips wrap in a row; a LoRA that is on, or has trigger words,
+              takes a line of its own for its strength and its words. */}
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
             {applicableAdapters.map((a) => {
               // A pick that does not reach this render is not shown as on.
@@ -479,13 +485,33 @@ function ImageSettingsCard({
                   }
                 />
               );
-              if (words.length === 0) return chip;
+              if (words.length === 0 && !on) return chip;
+              const own = Number(a.strength ?? 0.8);
+              const strength = Number(loraStrengths[a.id] ?? own);
               return (
                 <Box key={a.id} sx={{ flexBasis: '100%', display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1, rowGap: 0.25 }}>
                   {chip}
-                  <Typography variant="caption" sx={{ color: "text.secondary", overflowWrap: 'anywhere' }}>
-                    {t('imagesBatch.advanced.triggerWords', { words: words.join(', ') })}
-                  </Typography>
+                  {on && (
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: '1 1 160px', minWidth: 140, maxWidth: 320, px: 0.5 }}>
+                      {/* The mark is the LoRA's own strength. */}
+                      <Slider
+                        size="small"
+                        {...LORA_STRENGTH}
+                        marks={[{ value: own }]}
+                        value={strength}
+                        onChange={(_e, value) => setLoraStrengths((prev) => ({ ...prev, [a.id]: Math.round(value * 100) / 100 }))}
+                        aria-label={t('imageEdit.loras.strengthOf', { name: a.name })}
+                      />
+                      <Typography variant="caption" sx={{ color: "text.secondary", width: 30, flexShrink: 0 }}>
+                        {strength.toFixed(2)}
+                      </Typography>
+                    </Box>
+                  )}
+                  {words.length > 0 && (
+                    <Typography variant="caption" sx={{ color: "text.secondary", overflowWrap: 'anywhere' }}>
+                      {t('imagesBatch.advanced.triggerWords', { words: words.join(', ') })}
+                    </Typography>
+                  )}
                   {canInsert && (
                     <Button
                       size="small"

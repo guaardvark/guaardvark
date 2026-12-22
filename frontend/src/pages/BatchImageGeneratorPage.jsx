@@ -200,6 +200,7 @@ const openingSettings = () => {
     settings.params[key] = savedValue(params, key, fallback);
   });
   settings.selectedAdapters = Array.isArray(saved?.selectedAdapters) ? saved.selectedAdapters : [];
+  settings.loraStrengths = plainObject(saved?.loraStrengths) || {};
   settings.selectedEncoders = plainObject(saved?.selectedEncoders) || {};
   return settings;
 };
@@ -343,6 +344,8 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   // LoRAs added in Manage Image Models whose file is not on disk yet.
   const [notInstalledAdapterCount, setNotInstalledAdapterCount] = useState(0);
   const [selectedAdapters, setSelectedAdapters] = useState(opening.selectedAdapters);
+  // {id: strength} for the LoRAs whose slider was moved; the rest load at their own.
+  const [loraStrengths, setLoraStrengths] = useState(opening.loraStrengths);
   // User text encoders (Manage Image Models) and the one picked per slot for
   // this run, {slot: id}; an unpicked slot uses the shipped encoder.
   const [userEncoders, setUserEncoders] = useState([]);
@@ -1115,11 +1118,11 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   useEffect(() => {
     if (!modelsChecked) return;
     writeSavedSettings(SAVED_SETTINGS_PAGE, {
-      lookAndFeel, negativePrompt, quantity, params, selectedAdapters, selectedEncoders,
+      lookAndFeel, negativePrompt, quantity, params, selectedAdapters, loraStrengths, selectedEncoders,
     });
   }, [modelsChecked, lookAndFeel, negativePrompt, quantity,
     params,
-    selectedAdapters, selectedEncoders]);
+    selectedAdapters, loraStrengths, selectedEncoders]);
 
   // Reset settings: back to a first visit's values. The prompt, any file and
   // the cast stay.
@@ -1130,6 +1133,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
     setQuantity(SETTING_DEFAULTS.quantity);
     setParams({ ...PARAM_DEFAULTS });
     setSelectedAdapters([]);
+    setLoraStrengths({});
     setSelectedEncoders({});
     toast?.showMessage(t('layout.savedSettings.resetDone'), 'success');
   };
@@ -1267,7 +1271,9 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
 
         // User LoRAs switched on below the model select that reach this render:
         // the family of the current model, or of the cast character's LoRA.
-        const sentAdapterIds = selectedAdapters.filter((id) => applicableAdapters.some((a) => a.id === id));
+        const sentAdapters = selectedAdapters
+          .filter((id) => applicableAdapters.some((a) => a.id === id))
+          .map((id) => (loraStrengths[id] != null ? { id, strength: loraStrengths[id] } : { id }));
         const uiConfig = {
           inputMode,
           batchItems: typed,
@@ -1280,8 +1286,9 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           seedText,
           // Every pick, kept so a reload restores picks for other families too.
           selectedAdapters,
+          loraStrengths,
           // The LoRAs this request sends, which a Media-page Regenerate asks for.
-          adapters: sentAdapterIds,
+          adapters: sentAdapters,
           selectedEncoders,
           // The encoders this request sends (picks for another family are not),
           // so a Regenerate from the Media page asks for the same ones.
@@ -1296,9 +1303,9 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           // Cast characters: backend resolves these to LoRA paths + trigger.
           subject_ids: castSubjectIds,
           ...(castLocked && castLoraStrength != null ? { lora_strength: castLoraStrength } : {}),
-          adapters: sentAdapterIds.map((id) => ({ id })),
+          adapters: sentAdapters,
           // Picked LoRAs are not swapped for a cast member the prompt happens to name.
-          ...(sentAdapterIds.length ? { auto_cast: false } : {}),
+          ...(sentAdapters.length ? { auto_cast: false } : {}),
           // Text encoders picked under the model select; none = shipped.
           ...(pickedEncoderIds.length ? { text_encoders: pickedEncoderIds } : {}),
           // No enhance named: each prompt goes with the Style's words only
@@ -1467,6 +1474,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
         setCastLoraStrength(typeof cfg.castLoraStrength === 'number' ? cfg.castLoraStrength : null);
         setSeedText(typeof cfg.seedText === 'string' ? cfg.seedText : '');
         if (Array.isArray(cfg.selectedAdapters)) setSelectedAdapters(cfg.selectedAdapters);
+        setLoraStrengths(plainObject(cfg.loraStrengths) || {});
         setSelectedEncoders(
           cfg.selectedEncoders && typeof cfg.selectedEncoders === 'object' ? cfg.selectedEncoders : {},
         );
@@ -1947,11 +1955,13 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 qualityPresets={qualityPresets}
                 quantity={quantity}
                 seedText={seedText}
+                loraStrengths={loraStrengths}
                 selectedAdapters={selectedAdapters}
                 selectedEncoders={selectedEncoders}
                 setParams={setParams}
                 setQuantity={setQuantity}
                 setSeedText={setSeedText}
+                setLoraStrengths={setLoraStrengths}
                 setSelectedAdapters={setSelectedAdapters}
                 setSelectedEncoders={setSelectedEncoders}
                 styleOptions={styleOptions}

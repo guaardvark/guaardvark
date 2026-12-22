@@ -138,8 +138,7 @@ def test_auto_with_loras_on_a_machine_with_no_model_gets_the_install_failure(que
 
 
 def test_each_lora_is_recorded_at_the_strength_it_asked_for(queued):
-    """Retry data keeps each LoRA's own strength, not the stack's: resolving them
-    again gives the same render today and stays right once strengths are per LoRA."""
+    """Each LoRA loads at its own strength, and retry data keeps it."""
     from backend.services.user_image_models import DEFAULT_LORA_STRENGTH
 
     gen = _Gen(routed="zimage-turbo")
@@ -158,6 +157,7 @@ def test_each_lora_is_recorded_at_the_strength_it_asked_for(queued):
         {"id": "user-lora-plain", "strength": DEFAULT_LORA_STRENGTH},
         {"id": "user-lora-alias", "strength": 0.4},
     ]
+    assert seen["params"]["adapter_scales"] == {"/loras/style.safetensors": 0.9}
 
 
 # --- LoRAs picked beside a cast character ------------------------------------

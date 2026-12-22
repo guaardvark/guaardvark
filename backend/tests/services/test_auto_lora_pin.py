@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
 from backend.services.batch_image_generator import (
     BatchImageGenerator,
     BatchImageRequest,
@@ -162,8 +164,34 @@ def test_a_zimage_lora_row_renders_on_the_comfy_graph_with_its_loras_and_strengt
     monkeypatch.setattr(cig, "ComfyUIImageGenerator", FakeComfy)
     row = _row(model="zimage-turbo")
     row.adapter_scale = 0.6
+    row.adapter_scales = {LORA[0]: 0.4}
     result = _batch(None)._generate_with_comfyui_zimage(row)
     assert result.success
-    assert seen["init"] == {"model": "zimage", "lora_strength": 0.6}
+    assert seen["init"] == {"model": "zimage", "lora_strength": 0.6, "lora_strengths": {LORA[0]: 0.4}}
     assert seen["call"]["loras"] == LORA and seen["call"]["model"] == "zimage"
     assert result.success and result.metadata == {"steps": seen["call"]["steps"]}
+
+
+def test_two_loras_of_one_file_name_keep_their_own_strengths_in_comfyui(monkeypatch, tmp_path):
+    from backend.services import comfyui_image_generator as cig, lora_library_paths
+
+    paths = [str(tmp_path / d / "style.safetensors") for d in ("a", "b")]
+    seen = {}
+
+    class Built(Exception):
+        pass
+
+    def build(self, *, lora_names, **kw):
+        seen["strengths"] = [self._lora_strength_for(n) for n in lora_names]
+        raise Built
+
+    monkeypatch.setattr(cig, "_comfyui_loras_dir", lambda: tmp_path)
+    monkeypatch.setattr(lora_library_paths, "require_library_loras", lambda *a, **k: None)
+    monkeypatch.setattr(cig.ComfyUIImageGenerator, "_require_up", lambda self, *a, **k: None)
+    monkeypatch.setattr(cig.ComfyUIImageGenerator, "_preflight_loras", lambda self, *a, **k: None)
+    monkeypatch.setattr(cig.ComfyUIImageGenerator, "_loras_on_zimage_graph", staticmethod(lambda *a: False))
+    monkeypatch.setattr(cig.ComfyUIImageGenerator, "_build_workflow", build)
+    gen = cig.ComfyUIImageGenerator(lora_strength=0.8, lora_strengths=dict(zip(paths, (0.3, 0.7))))
+    with pytest.raises(Built):
+        gen.generate_image(prompt="p", loras=paths, output_path=str(tmp_path / "o.png"), width=512, height=512)
+    assert seen["strengths"] == [0.3, 0.7]

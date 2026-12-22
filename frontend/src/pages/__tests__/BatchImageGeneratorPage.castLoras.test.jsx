@@ -77,4 +77,19 @@ describe("Image Gen LoRAs beside a cast character", () => {
     fireEvent.click(chip("Portrait"));
     expect(chip("Portrait")).toHaveClass("MuiChip-filled");
   });
+
+  it("gives a LoRA that is on its own strength, and keeps it for the next visit", async () => {
+    await act(async () => {
+      render(<MemoryRouter><BatchImageGeneratorPage /></MemoryRouter>);
+    });
+    await act(async () => { fireEvent.click(screen.getByText("pick cast")); });
+    await waitFor(() => expect(screen.getByText("Portrait")).toBeInTheDocument());
+    expect(screen.queryByLabelText("Strength of Portrait")).toBeNull();
+    fireEvent.click(screen.getByText("Portrait").closest(".MuiChip-root"));
+    const slider = screen.getByLabelText("Strength of Portrait");
+    expect(slider).toHaveValue("0.8");
+    fireEvent.change(slider, { target: { value: 0.4 } });
+    expect(screen.getByLabelText("Strength of Portrait")).toHaveValue("0.4");
+    await waitFor(() => expect(JSON.stringify({ ...localStorage })).toMatch(/loraStrengths[^}]*portrait[^}]*0\.4/));
+  });
 });

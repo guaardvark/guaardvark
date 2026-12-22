@@ -722,6 +722,9 @@ class ComfyUIImageGenerator:
         self.comfy_url = (comfy_url or _COMFY_URL).rstrip("/")
         # A strength of its own for some LoRAs, by file name; the rest load at lora_strength.
         self.lora_strengths = {Path(str(k)).name: float(v) for k, v in (lora_strengths or {}).items()}
+        # The same by path: generate_image files these under the name each LoRA loads
+        # by, which tells two files of one name apart and follows a renamed copy.
+        self._lora_path_strengths = {str(k): float(v) for k, v in (lora_strengths or {}).items()}
         # The catalog key an SDXL LoRA render was asked for (sdxl_diffusers_folder).
         self.sdxl_model = sdxl_model
         self.lora_strength = lora_strength
@@ -753,6 +756,8 @@ class ComfyUIImageGenerator:
     def _lora_strength_for(self, name: str) -> float:
         """The strength one LoRA loads at: its own when the caller gave one for
         its file, else the generator's."""
+        if str(name) in self.lora_strengths:
+            return self.lora_strengths[str(name)]
         return self.lora_strengths.get(Path(str(name)).name, self.lora_strength)
 
     def _available(self) -> bool:
@@ -2879,6 +2884,10 @@ class ComfyUIImageGenerator:
             # layout it cannot read into a copy it can (comfyui_zimage_lora).
             from backend.services.comfyui_zimage_lora import comfy_lora_names
             lora_names = comfy_lora_names(lora_paths, _comfyui_loras_dir())
+        self.lora_strengths.update({
+            name: self._lora_path_strengths[str(path)]
+            for path, name in zip(lora_paths, lora_names) if str(path) in self._lora_path_strengths
+        })
 
         # Align model tag with LoRA base when possible (SDXL vs FLUX).
         if lora_paths:

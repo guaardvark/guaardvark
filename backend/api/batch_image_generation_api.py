@@ -2359,10 +2359,12 @@ def queue_prompts_batch(data: dict) -> dict:
             raise BatchRequestError(lora_err)
         params["adapter_loras"] = paths
         params["adapter_scale"] = scale
-        # Each LoRA with the strength it asked for, so a retry or the Media
-        # page's Regenerate asks for the same. The stack renders at the largest
-        # of them (``scale``), which resolving these again gives back.
+        # Each LoRA with the strength it loads at, so a retry or the Media
+        # page's Regenerate asks for the same.
         params["adapters"] = _recorded_adapters(gen, adapters)
+        params["adapter_scales"] = {
+            path: row["strength"] for path, row in zip(paths, params["adapters"])
+        }
         # Auto is resolved once, here: batch intake renders every Auto prompt
         # of this batch with the model the LoRAs were checked against, instead
         # of routing each prompt on its own (BatchImageGenerator._apply_stills_default_to_auto).
