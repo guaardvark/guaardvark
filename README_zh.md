@@ -28,7 +28,7 @@
 [![GitHub stars](https://img.shields.io/github/stars/guaardvark/guaardvark?style=social)](https://github.com/guaardvark/guaardvark/stargazers)
 [![Sponsor](https://img.shields.io/badge/Sponsor-Guaardvark-ff69b4?logo=github-sponsors)](https://github.com/sponsors/guaardvark)
 
-[快速开始](#quick-start) · [功能](#features) · [视频](#watch-it-work) · [常见问题](#faq) · [完整功能清单](CAPABILITIES.md) · [guaardvark.com](https://guaardvark.com)
+[快速开始](#quick-start) · [Android 应用](#android-app) · [功能](#features) · [视频](#watch-it-work) · [常见问题](#faq) · [完整功能清单](CAPABILITIES.md) · [guaardvark.com](https://guaardvark.com)
 
 https://github.com/user-attachments/assets/e7bab24c-e92f-4f40-80df-e4ed65fa9add
 
@@ -59,6 +59,14 @@ curl -fsSL https://guaardvark.com/install.sh | bash
 ```
 
 其他安装方式：[通过 WSL2 在 Windows 11 上安装](INSTALL.md#install-windows-11-through-wsl2) · [Docker（Linux，或 Windows 11 上的 Docker Desktop）](INSTALL.md#alternative-docker-linux) · [Apple Silicon 上的 macOS](INSTALL.md#install-macos-apple-silicon) · [从 PyPI 安装 CLI](#cli) · [完整安装指南](INSTALL.md)。当前版本号见 [VERSION](VERSION) 文件。
+
+## <a id="android-app"></a>Android 应用
+
+<p align="center"><img src="docs/media/readme/android.gif" width="100%" alt="Android 手机上的 Guaardvark：在手机上输入图片提示词，随后在应用中查看生成的图片、视频和歌曲，以及模型选择、智能体、媒体查看器和系统地图"></p>
+
+**手机发出任务，你电脑里的 GPU 完成工作。** [Guaardvark Mobile](https://play.google.com/store/apps/details?id=com.guaardvark.mobile) 可在 Google Play 免费下载，支持 Android 8 及以上版本（在商店中搜索 “guaardvark mobile”），源代码位于本仓库的 [`mobile/android`](mobile/android/README.md)。手机本身不运行任何模型。
+
+你可以用它生成图片、视频和歌曲，与自己机器上的模型对话，查看任务进度，实时观看智能体的屏幕，并批准等待你确认的操作。在家时，用局域网地址添加机器；外出时，在设置中打开 Remote Access 并扫描二维码，手机会通过你自己的 Tailscale 网络连接，不会向互联网开放任何端口。
 
 ## <a id="features"></a>功能
 
@@ -322,7 +330,7 @@ Audio Foundry 插件运行三个音频后端，并共享 GPU 仲裁，因此它�
 | 有人工关口把关的自我优化 | — | — | — | — | — | 核心（[Ep 11](https://www.youtube.com/watch?v=RuduOwfy2fI)） |
 | 单 GPU 资源仲裁 | — | — | — | — | — | 核心（[Ep 12](https://www.youtube.com/watch?v=A1-_ykcHOhQ)） |
 | 集成与插件 | 不一 | 不一 | **极其丰富** | 持续增加 | **极其丰富** | 11 个官方插件，外加双向 MCP |
-| 托管或移动端选项 | 常见 | 常见 | 常见 | 常见 | 常见 | 没有，这是有意为之：这是你自己的机器 |
+| 托管或移动端选项 | 常见 | 常见 | 常见 | 常见 | 常见 | [Android 应用](#android-app)，连接你自己的机器；有意不提供托管版本 |
 
 *各列描述的是每一类工具的典型形态，而非某个具体项目；有些项目在某些方面超出了其所属类别。*
 
