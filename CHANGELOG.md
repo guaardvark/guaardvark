@@ -1,5 +1,36 @@
 # Changelog
 
+## 3.11.0 — Long takes you can direct, LoRAs on every render, search everywhere, and the Android app
+
+- **Before you update:**
+  - The Approvals page is gone. Each approval now sits on the page it belongs to, and social accounts and their posts moved into the Outreach page.
+  - WordPress Sites and WordPress Pages are tabs on the Websites page, and Video Text is a card on the Video Editor.
+  - On most pages the main action (Generate, Render, New and the like) moved to the page header, in the same place on every page.
+  - Copying your browser sign-ins into the agent's browser is now a switch in Settings, off until you turn it on, and it copies sign-ins only.
+  - The Long Take join settings that rendered worse were removed; a bridge can even out brightness and color across the join instead.
+  - A new long take is made one clip per picture, five seconds each, instead of in one pass. The one-pass method is still there, and takes you already made open as before.
+  - Waiting GPU jobs are now ordered by kind of work (Balanced) instead of strictly first come, first served. Settings has a three-step slider to change it.
+  - On an NVIDIA card with driver 580 or newer, the first start after the update downloads about 0.7 GB so speech-to-text can run on the GPU.
+  - The Cast angle check uses its own vision model, picked from what you have installed, and is skipped when none fits.
+- **Long takes you can direct.** Tracking moves, a follow move, quick camera turns and a Follow builder join the push-ins and pans. A take can be 16:9, 9:16 or 1:1 at quick, draft or full size, choose its keyframe model and Cast members, and time each camera move. Undo steps back through your edits, earlier renders are kept as versions you can return to, and a review pass looks over the result. Start one from chat, the CLI or MCP.
+- **Long takes, clip by clip.** Put pictures in a row, write a note between them, and each stretch renders as its own clip. Change one picture and only the clips beside it are made again. A wand writes the note between two pictures from what they show, renders queue while you keep editing, and a finished take opens as a Video Editor project.
+- **Bridge clips.** Give Guaardvark the end of one video and the start of another and it renders the footage between them and joins all three. Describe the bridge in a plain sentence.
+- **Your LoRAs on every render.** Image, edit, video, keyframe and storyboard renders take the LoRAs you pick, each at its own strength, on the Music Video, Film Crew, Long Take and Video pages and from chat, the CLI and MCP. One cut or shot can carry its own. On Image Gen, LoRAs also stack with a Cast character. Image Edit now sees LoRAs added while it is open, and Qwen LoRAs from Hugging Face are filed under the model they load on.
+- **Lip sync.** The Video page lip-syncs a clip to a voice track, Film Crew lip-syncs talking shots, and singing cuts in a music video are scored so a weak one can be rendered again. Paste the lyrics to check against.
+- **Search.** Ctrl+K searches pages, settings, files and memories from anywhere. Folder windows search inside themselves and the folders below them.
+- **Cast.** A face can be built from a member's own photos, a member gets a cover image, the sheet can be drawn with a different model from the LoRA's base, and LoRA strength is set per render. MOSS-Image and Ideogram 4 are train bases, and ai-toolkit installs from the Cast page.
+- **Voice chat.** Speech-to-text runs on current NVIDIA drivers' GPU build: a 7-second clip took 24 seconds before and half a second after. Silence and stray noise are no longer sent as messages.
+- **Music and voice.** Cover a recording from your library with ACE-Step 1.5, download songs as WAV or MP3, mark up a voice script for pace and emphasis, add the optional Chatterbox Turbo, and set a default saved voice per language. Stable Audio 3 runs in ComfyUI as a sound-effects engine.
+- **Models.** LTX-2.5 GGUF for machines short on system RAM, Ideogram 4, a lookup on Ollama before Install is offered for a chat model, and a Check for updates button on Chat Models. Both Ollama lookups happen only when you press the button.
+- **Chat.** Replies start sooner in long conversations, which now keep a running summary, and a meter shows how much of the model's window a chat uses. Questions about your own clients, projects and files are answered from the records. Context cards and a lookup over earlier chats and outputs are available, off by default.
+- **Jobs.** One card shows every job with the exact request behind it, and a finished batch can run again with edits. Long renders and trainings run in a worker of their own, so scheduled jobs, indexing and health checks keep going meanwhile, and a job started from chat or an agent waits up to an hour for a busy GPU instead of failing after ten minutes.
+- **Cards.** Save card layouts and switch them with Alt+Shift+1-9, stack cards behind tabs, and keep minimized cards where you put them. The 3D page and Film Crew are on the card board.
+- **For coding agents.** 31 agent skills, up from 17, and a check in CI that every route and tool they name exists. Three switches in Settings → Agents, all off by default, let a connected agent talk to Guaardvark's own chat, start self-improvement fixes, or run tasks on the agent screen. Generated files come back as absolute links.
+- **Remote Access and Android.** Remote Access is a plugin with its own switch in Settings, off by default, and the Guaardvark Android app's source is in the repository under `mobile/`.
+- **Security.** An HTML or SVG file stored in Guaardvark no longer runs its scripts when it is opened in a browser tab. Update if other people can add files to your install.
+- **Installing.** start.sh supports Fedora and other dnf systems, installs ComfyUI over a folder that already holds models, and names the system tools it could not find. A catalogued extension installs in one step from the Plugins page or the CLI. An opt-in install counter is in Settings, off unless you turn it on.
+- **Also:** CSV tables of any length are written a few rows at a time; Results lists scroll on their own; VarkVid has named styles; the kill switch stops chat replies and unloads the models; the agent browser and website crawls are held to Network Access for local addresses; AMD cards get ROCm fixes for ACE-Step 1.5, Stable Audio 3 and LoRA training; the source ZIP from GitHub is about 25 MB instead of 92.
+
 ## 3.10.0 — Videos you review before they render, long takes, and Video to GIF
 
 - **Before you update:**
