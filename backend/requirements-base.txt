@@ -35,7 +35,7 @@ regex>=2026.9.29
 
 # Web Scraping & File Processing
 beautifulsoup4==4.15.0
-lxml==6.1.3
+lxml==6.2.1
 pypdf==6.21.4
 requests==2.34.2
 # Transitive dependencies (Flask, requests, llama-index-core, mcp and others)
