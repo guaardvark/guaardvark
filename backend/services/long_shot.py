@@ -837,6 +837,9 @@ def default_settings() -> Dict[str, Any]:
         # Measure lip sync and retry/trim off-voice singing clips (shared lip_sync_score loop).
         "lip_sync_check": False,
         "lip_sync_max_tries": 3,
+        # Playback pace of a singing clip's motion lead-in (0.25..1.0). Values below 1.0
+        # smoothly slow the lead-in motion guide before S2V while keeping vocal audio at 1x.
+        "lead_in_pace": 1.0,
         # Interpolate the stitched clip-by-clip video to 2x fps (32 fps) via RIFE after joining.
         # Kept off by default so Finish stays CPU-only and fast; individual clips stay at native 16 fps.
         "post_rife": False,
@@ -1165,6 +1168,15 @@ def _lip_sync_limit(value):
     return value
 
 
+def _lead_in_pace(value) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+        raise LongShotError("lead_in_pace must be a number from 0.25 to 1.0")
+    v = round(float(value), 2)
+    if not 0.25 <= v <= 1.0:
+        raise LongShotError("lead_in_pace must be a number from 0.25 to 1.0")
+    return v
+
+
 def create(brief: str = "", duration_s: Optional[float] = None, *, style: Optional[str] = None,
            start_image: Optional[str] = None, end_image: Optional[str] = None,
            settings: Optional[Dict[str, Any]] = None, title: Optional[str] = None,
@@ -1183,6 +1195,7 @@ def create(brief: str = "", duration_s: Optional[float] = None, *, style: Option
         if k in s and v is not None:
             s[k] = v
     _lip_sync_limit(s["lip_sync_max_tries"])
+    s["lead_in_pace"] = _lead_in_pace(s["lead_in_pace"])
     if s["engine"] not in ENGINES:
         raise LongShotError(f"unknown engine {s['engine']}")
     clips = s["engine"] == "clips"
@@ -2126,6 +2139,8 @@ def _update_plan_body(project_id: str, patch: Dict[str, Any], *, notes_by_hand: 
         p["settings"]["sing_travel"] = asked["sing_travel"]
     if "lip_sync_max_tries" in asked:
         p["settings"]["lip_sync_max_tries"] = _lip_sync_limit(asked["lip_sync_max_tries"])
+    if "lead_in_pace" in asked:
+        p["settings"]["lead_in_pace"] = _lead_in_pace(asked["lead_in_pace"])
     if "lip_sync_check" in asked:
         if asked["lip_sync_check"] not in (True, False):
             raise LongShotError("lip_sync_check is true or false")
@@ -4814,7 +4829,21 @@ def _render_song_clip(p: Dict[str, Any], seg: Dict[str, Any], inputs: Dict[str, 
     if carried:
         before = _probe(carried)["frames"]
         tail = work / f"motion_{seg['id']}_{stamp}.mp4"
-        _ffmpeg(["-i", carried, "-vf", f"select=gte(n\\,{max(0, before - 73)}),setpts=N/{fps}/TB,scale={int(inputs['width'])}:{int(inputs['height'])}", "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p", str(tail)], "taking the clip before's end")
+        w, h = int(inputs["width"]), int(inputs["height"])
+        pace = _lead_in_pace(inputs.get("lead_in_pace", 1.0)) if not inputs.get("after") and inputs.get("lead_in") else 1.0
+        if pace < 1.0:
+            src_frames = min(before, math.ceil(73 * pace) + 2)
+            start_n = max(0, before - src_frames)
+            vf = (f"select=gte(n\\,{start_n}),setpts=(N/{fps}/TB)/{pace:.6f},"
+                  f"minterpolate=fps={fps}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1,"
+                  f"scale={w}:{h}")
+            _ffmpeg(["-i", carried, "-vf", vf, "-frames:v", "73",
+                     "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p", str(tail)],
+                    "slowing the lead-in motion guide")
+        else:
+            _ffmpeg(["-i", carried, "-vf", f"select=gte(n\\,{max(0, before - 73)}),setpts=N/{fps}/TB,scale={w}:{h}",
+                     "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p", str(tail)],
+                    "taking the clip before's end")
         motion_guide = {"kind": "motion", "path": str(tail)}
 
     # Fresh-start clips use PREROLL_S (0.5 s) to skip S2V's unstable opening frames;
@@ -4954,6 +4983,9 @@ def clip_inputs(p: Dict[str, Any], i: int) -> Dict[str, Any]:
         if lead:
             # Only on a clip that has one, so clips made before it existed stay as they are.
             inputs["lead_in"] = lead
+            pace = _lead_in_pace(s.get("lead_in_pace", 1.0))
+            if pace < 1.0:
+                inputs["lead_in_pace"] = pace
     return json.loads(json.dumps(inputs, default=str))
 
 

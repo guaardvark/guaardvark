@@ -562,3 +562,17 @@ def test_lead_in_cache_reuses_across_takes_and_invalidates(takes, monkeypatch, t
                                 on_phase=None, should_stop=None)
     assert [c["model"] for c in calls] == [long_shot.SEGMENT_MODEL, long_shot.SONG_MODEL]
     assert long_shot._probe(str(cached_files[0]))["frames"] > 0
+
+    # Slowing lead_in_pace reuses the same 1x cached lead-in and builds a 73-frame slowed motion guide.
+    for bad in (0, 0.1, 1.5, True, "0.5"):
+        with pytest.raises(long_shot.LongShotError, match="lead_in_pace"):
+            long_shot.update_plan(second["id"], {"settings": {"lead_in_pace": bad}})
+    slow = long_shot.update_plan(second["id"], {"settings": {"lead_in_pace": 0.5}})
+    slow["song"]["vocals"] = vocals
+    slow_inputs = long_shot.clip_inputs(slow, 0)
+    assert slow_inputs["lead_in_pace"] == 0.5
+    calls.clear()
+    long_shot._render_song_clip(slow, slow["plan"]["segments"][0], slow_inputs, on_phase=None, should_stop=None)
+    assert [c["model"] for c in calls] == [long_shot.SONG_MODEL]
+    motion_path = [g["path"] for g in calls[0]["guides"] if g["kind"] == "motion"][0]
+    assert long_shot._probe(motion_path)["frames"] == 73
