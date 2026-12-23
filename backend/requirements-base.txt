@@ -62,7 +62,7 @@ banks>=2.5.1
 cryptography>=51.0.1
 # HTTP client for web search (backend/utils/bing_search.py): requests with a
 # browser's TLS and header profile.
-primp==2.0.1
+primp==2.0.2
 
 # Database & Utilities
 psycopg2-binary==2.9.9
