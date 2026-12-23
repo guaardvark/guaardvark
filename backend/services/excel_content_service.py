@@ -154,7 +154,7 @@ class ExcelContentExtractor:
                 'created': str(props.created) if props.created else None,
                 'modified': str(props.modified) if props.modified else None,
                 'last_saved_by': props.lastModifiedBy,
-                'application': props.application,
+                'application': getattr(props, 'application', None),  # not in openpyxl's core properties
                 'security': getattr(props, 'security', 0)
             })
             
@@ -344,8 +344,14 @@ class ExcelContentExtractor:
                                     formulas.append({
                                         'address': cell.coordinate,
                                         'formula': cell.value,
-                                        'result': cell.displayed_value
+                                        'result': None
                                     })
+                        if formulas:
+                            # The results Excel saved; None when the file was never calculated.
+                            calculated = openpyxl.load_workbook(file_path, data_only=True)
+                            for found in formulas:
+                                found['result'] = calculated[sheet_name][found['address']].value
+                            calculated.close()
                         
                         content['formulas'] = formulas
                         

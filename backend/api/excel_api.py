@@ -10,6 +10,27 @@ logger = logging.getLogger(__name__)
 
 excel_bp = Blueprint("excel_api", __name__, url_prefix="/api/excel")
 
+
+def _extraction_summary(extraction_result: dict) -> dict:
+    """What an extraction found, without the cell contents."""
+    summary = {
+        "success": extraction_result.get('success', False),
+        "error": extraction_result.get('error'),
+        "text_length": len(extraction_result.get('text_content', '')),
+        "worksheets_count": len(extraction_result.get('worksheets', [])),
+        "processing_info": extraction_result.get('processing_info', {}),
+    }
+    metadata = extraction_result.get('metadata')
+    if metadata:
+        summary["metadata"] = {
+            "total_sheets": getattr(metadata, 'total_sheets', 0),
+            "total_rows": getattr(metadata, 'total_rows', 0),
+            "total_columns": getattr(metadata, 'total_columns', 0),
+            "file_format": getattr(metadata, 'file_format', 'unknown'),
+            "has_formulas": getattr(metadata, 'has_formulas', False)
+        }
+    return summary
+
 @excel_bp.route("/status", methods=["GET"])
 def excel_service_status():
     """Get status of Excel content extraction service."""
@@ -86,29 +107,20 @@ def extract_content_from_uploaded_excel():
             # Clean up temp file
             os.unlink(temp_path)
             
-            # Prepare response with summary info
+            summary = _extraction_summary(extraction_result)
+            if not summary["success"]:
+                return jsonify({
+                    "status": "error",
+                    "error": summary["error"] or "The workbook could not be read",
+                    "filename": excel_file.filename,
+                    "extraction_summary": summary
+                }), 422
+
             response_data = {
                 "status": "success",
                 "filename": excel_file.filename,
-                "extraction_summary": {
-                    "success": extraction_result.get('success', False),
-                    "error": extraction_result.get('error'),
-                    "text_length": len(extraction_result.get('text_content', '')),
-                    "worksheets_count": len(extraction_result.get('worksheets', [])),
-                    "processing_info": extraction_result.get('processing_info', {}),
-                }
+                "extraction_summary": summary
             }
-            
-            # Add metadata summary if available
-            metadata = extraction_result.get('metadata')
-            if metadata:
-                response_data["extraction_summary"]["metadata"] = {
-                    "total_sheets": getattr(metadata, 'total_sheets', 0),
-                    "total_rows": getattr(metadata, 'total_rows', 0),
-                    "total_columns": getattr(metadata, 'total_columns', 0),
-                    "file_format": getattr(metadata, 'file_format', 'unknown'),
-                    "has_formulas": getattr(metadata, 'has_formulas', False)
-                }
             
             # Include first 1000 characters of text content as preview
             text_content = extraction_result.get('text_content', '')
@@ -166,19 +178,60 @@ def get_supported_excel_formats():
 
 @excel_bp.route("/process-summary/<int:document_id>", methods=["GET"])
 def get_excel_processing_summary(document_id):
-    """Get processing summary for a specific Excel document."""
+    """Get processing summary for a specific Excel document: how its indexing
+    went, from its row, and what the workbook on disk holds, sheet by sheet."""
     try:
-        # This would typically query the database for processing results
-        # For now, return a placeholder response
-        return jsonify({
-            "status": "success",
-            "document_id": document_id,
-            "message": "Excel processing summary endpoint - to be implemented with database integration"
-        }), 200
-        
+        from backend.models import Document, db
+        from backend.services.document_path_resolver import resolve_document_path
+        from backend.services.excel_content_service import extract_excel_content, is_excel_file
+        from backend.utils.clock import iso_local
+
+        document = db.session.get(Document, document_id)
+        if document is None:
+            return jsonify({"status": "error", "error": f"Document {document_id} was not found"}), 404
+        if not is_excel_file(document.filename):
+            return jsonify({
+                "status": "error",
+                "error": f"{document.filename} is not an Excel workbook"
+            }), 400
+
+        response_data = {
+            "document_id": document.id,
+            "filename": document.filename,
+            "indexing": {
+                "status": document.index_status,
+                "indexed_at": iso_local(document.indexed_at),
+                "error": document.error_message
+            }
+        }
+        path = resolve_document_path(document)
+        if path is None:
+            return jsonify({
+                **response_data, "status": "error",
+                "error": f"The file of {document.filename} is no longer on disk"
+            }), 404
+
+        result = extract_excel_content(str(path))
+        summary = _extraction_summary(result)
+        if not summary["success"]:
+            return jsonify({
+                **response_data, "status": "error",
+                "error": summary["error"] or "The workbook could not be read",
+                "extraction_summary": summary
+            }), 422
+
+        summary["worksheets"] = [
+            {
+                "name": sheet.name, "rows": sheet.row_count, "columns": sheet.column_count,
+                "has_data": sheet.has_data, "visible": sheet.visible
+            }
+            for sheet in result["metadata"].worksheets
+        ]
+        return jsonify({**response_data, "status": "success", "extraction_summary": summary}), 200
+
     except Exception as e:
         logger.error(f"Error getting Excel processing summary: {e}")
         return jsonify({
             "status": "error",
             "error": str(e)
-        }), 500 
+        }), 500
