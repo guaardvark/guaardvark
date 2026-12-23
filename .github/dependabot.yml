@@ -11,10 +11,14 @@ updates:
       # old scipy from source and fails. Lift this with the numpy 2 migration.
       - dependency-name: librosa
         update-types: ["version-update:semver-major"]
-      # pyarrow 26+ refuses numpy 1.x at import, and newer tifffile requires
-      # numpy 2 (see backend/constraints.txt). Lift both with the same migration.
+      # pyarrow 26+ refuses numpy 1.x at import, and newer tifffile and opencv
+      # require numpy 2. The three opencv distributions stay on one version (see
+      # backend/constraints.txt). Lift all of these with the same migration.
       - dependency-name: pyarrow
       - dependency-name: tifffile
+      - dependency-name: opencv-python
+      - dependency-name: opencv-python-headless
+      - dependency-name: opencv-contrib-python
       # The pinned datasets 4.8.5 (Training libraries) requires fsspec<=2026.2.0.
       # Lift this when that pin moves (see backend/constraints.txt).
       - dependency-name: fsspec
