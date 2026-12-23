@@ -32,10 +32,7 @@ class Connections @Inject constructor(
     private val caches: MediaCaches,
 ) {
     /** The machine behind the demo entry: bundled sample data under assets/demo, no network. */
-    val demo = DemoMachine(DemoAssets { path ->
-        val open = { name: String -> runCatching { context.assets.open("demo/$name") }.getOrNull() }
-        if (path == "seed.json") demoSeedNames(context).firstNotNullOfOrNull(open) else open(path)
-    })
+    val demo = DemoMachine(demoAssets(context))
 
     private val clients = ConcurrentHashMap<String, GxClient>()
     private val sockets = ConcurrentHashMap<String, GxSocket>()
@@ -121,6 +118,12 @@ fun ProbeResult.toEntity(machineId: String) = MachineStatusEntity(
     needsUpdate = needsUpdate,
     checkedAt = System.currentTimeMillis(),
 )
+
+/** The demo's files under assets/demo, with its sample content in the app's language. */
+internal fun demoAssets(context: Context) = DemoAssets { path ->
+    val open = { name: String -> runCatching { context.assets.open("demo/$name") }.getOrNull() }
+    if (path == "seed.json") demoSeedNames(context).firstNotNullOfOrNull(open) else open(path)
+}
 
 /**
  * The demo's sample content in the app's language where a translation is bundled

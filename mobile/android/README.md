@@ -139,7 +139,7 @@ To create the upload key once: `tools/make_upload_key.sh [path]` makes a PKCS12 
 
 Before a bundle goes to Google Play:
 
-1. Check it with `tools/check_release.py`, next to the last bundle that was uploaded. It stops on the wrong package or version, an unshrunk build, a permission that was added or removed, and code that grew by more than a tenth. It needs Google's [Android CLI](https://developer.android.com/tools/agents/android-cli) (`android`) and Python 3.
+1. Check it with `tools/check_release.py`, next to the last bundle that was uploaded. It stops on the wrong package or version, a missing signature, an unshrunk build, a permission that was added or removed, and code that grew by more than a tenth. It needs Google's [Android CLI](https://developer.android.com/tools/agents/android-cli) (`android`) and Python 3.
 2. Install that same bundle on a phone and open it. The check reads the bundle and never runs it, so a crash at launch only shows here.
 
 ```bash

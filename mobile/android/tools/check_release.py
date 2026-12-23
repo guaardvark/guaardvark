@@ -3,15 +3,15 @@
 
 Usage: tools/check_release.py NEW.aab [--previous OLD.aab] [--expect-permission-change]
 
-Fails when the bundle is not the app, its versionName is not the one in app/build.gradle.kts, R8 did
-not shrink and rename it in full mode, or its resources were not shrunk. With the last uploaded
+Fails when the bundle is not the app or not signed, its versionName is not the one in
+app/build.gradle.kts, R8 did not shrink and rename it in full mode, or its resources were not shrunk. With the last uploaded
 bundle as --previous it also fails when the versionCode is not newer, when a permission was added or
 removed (pass --expect-permission-change when that was the point; Play may ask for a declaration),
-and when shrinking fell or the code grew by more than a tenth.
+and when shrinking fell by more than a tenth or the code grew by more than a tenth.
 
 It reads the bundle and does not run it: a release still has to be installed and opened on a phone
 before it is uploaded. Get the CLI from https://developer.android.com/tools/agents/android-cli; it is
-run with --no-metrics. The first run downloads its analyzer (about 80 MB).
+run with --no-metrics. The first run downloads its analyzer.
 """
 import argparse
 import json
@@ -19,10 +19,17 @@ import re
 import shutil
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 PACKAGE = "com.guaardvark.mobile"
 GRADLE = Path(__file__).resolve().parent.parent / "app" / "build.gradle.kts"
+
+
+def signed(bundle: Path) -> bool:
+    """True when the bundle carries a signature. Whose key it is, Play checks."""
+    with zipfile.ZipFile(bundle) as z:
+        return any(re.fullmatch(r"META-INF/[^/]+\.(RSA|DSA|EC)", n) for n in z.namelist())
 
 
 def analyze(bundle: Path) -> dict:
@@ -44,7 +51,7 @@ def analyze(bundle: Path) -> dict:
         if permissions.get("error"):
             sys.exit(f"android analyze could not read the permissions of {bundle}: {permissions.get('errorMessage')}")
         return {
-            "package": info["packageName"], "name": info["versionName"], "code": int(info["versionCode"]),
+            "signed": signed(bundle), "package": info["packageName"], "name": info["versionName"], "code": int(info["versionCode"]),
             "r8": bool(marker.get("r8Enabled") and marker.get("fullModeEnabled")),
             "resources": r8.get("resourceOptimizationStatus", "").endswith("_OPTIMIZED"),
             "shrunk": r8.get("stats", {}).get("shrinkingRatio", 0.0),
@@ -74,6 +81,7 @@ def main() -> int:
 
     check(new["package"] == PACKAGE, f"package {new['package']}")
     check(new["name"] == wanted, f"versionName {new['name']} (app/build.gradle.kts says {wanted}), versionCode {new['code']}")
+    check(new["signed"], "signed" if new["signed"] else "not signed: no upload key was found when it was built")
     check(new["r8"], "R8 ran in full mode")
     check(new["resources"], "resources shrunk")
     check(new["shrunk"] > 0 and new["renamed"] > 0, f"code open to shrinking {new['shrunk']:.1%}, to renaming {new['renamed']:.1%}; {new['dex'] / 1e6:.1f} MB of code")

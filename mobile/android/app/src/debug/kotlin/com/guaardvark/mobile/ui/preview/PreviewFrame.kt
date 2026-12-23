@@ -24,8 +24,8 @@ import coil3.compose.LocalAsyncImagePreviewHandler
 import com.guaardvark.mobile.data.AppSettings
 import com.guaardvark.mobile.data.SavedMachine
 import com.guaardvark.mobile.data.ThemeMode
+import com.guaardvark.mobile.data.demoAssets
 import com.guaardvark.mobile.demo.Demo
-import com.guaardvark.mobile.demo.DemoAssets
 import com.guaardvark.mobile.demo.DemoMachine
 import com.guaardvark.mobile.i18n.I18n
 import com.guaardvark.mobile.i18n.LocalI18n
@@ -67,7 +67,7 @@ private const val PHONE = "spec:width=411dp,height=891dp,dpi=420"
  */
 class PreviewMachine(context: Context) {
     val machine = SavedMachine(id = "preview", name = "Studio", addresses = listOf(Demo.address))
-    private val demo = DemoMachine(DemoAssets { path -> runCatching { context.assets.open("demo/$path") }.getOrNull() })
+    private val demo = DemoMachine(demoAssets(context))
 
     fun url(path: String) = "${Demo.address.apiBase}${path.trimStart('/')}"
 
