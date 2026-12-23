@@ -67,7 +67,7 @@ primp==2.0.1
 # Database & Utilities
 psycopg2-binary==2.9.9
 python-slugify==8.0.4
-loguru==0.7.2
+loguru==0.8.0
 
 # LLM/AI Dependencies (without torch)
 llama-index-core>=0.14.26,<0.15.0
