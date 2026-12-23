@@ -1237,6 +1237,7 @@ def create_full_backup(name: str | None = None) -> str:
                 "pytest.ini",
                 "docker-compose.yml",
                 "docker-compose.gpu.yml",
+                "docker-compose.rocm.yml",
                 ".dockerignore",
                 "docker/",
 
@@ -1739,6 +1740,7 @@ def create_code_release(name: str | None = None) -> str:
                 "docs/screenshots/",
                 "docker-compose.yml",
                 "docker-compose.gpu.yml",
+                "docker-compose.rocm.yml",
                 ".dockerignore",
                 "docker/",
 

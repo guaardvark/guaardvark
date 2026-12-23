@@ -1,0 +1,36 @@
+# AMD (ROCm) override — use with: docker compose -f docker-compose.yml -f docker-compose.rocm.yml up
+# Runs the published -rocm backend image (PyTorch 2.14.1 on ROCm 7.2) and Ollama's
+# ROCm build. The host needs the amdgpu kernel driver (/dev/kfd present); the
+# images carry their own ROCm libraries.
+#
+# group_add names resolve in the container's own group file, which has video but no
+# render group, so render goes in by the host's number: put
+# GUAARDVARK_RENDER_GID=<output of `getent group render | cut -d: -f3`> in the .env
+# next to docker-compose.yml. Unset, the line repeats video.
+#
+# A machine with an integrated GPU beside the Radeon card: add HIP_VISIBLE_DEVICES=0
+# to both services' environment (docs/HARDWARE.md, AMD).
+
+services:
+  ollama:
+    image: ollama/ollama:rocm
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    group_add:
+      - video
+      - "${GUAARDVARK_RENDER_GID:-video}"
+
+  backend:
+    image: docker.io/guaardvark/guaardvark:latest-rocm
+    pull_policy: missing
+    # `up --build` builds the same ROCm image here instead of a CUDA one.
+    build:
+      args:
+        TORCH_CHANNEL: rocm7.2
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    group_add:
+      - video
+      - "${GUAARDVARK_RENDER_GID:-video}"
