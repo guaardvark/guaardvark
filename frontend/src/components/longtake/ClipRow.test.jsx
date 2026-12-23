@@ -287,3 +287,12 @@ describe("ClipRow", () => {
     expect(screen.queryByRole("switch", { name: "Sings (lip sync)" })).toBeNull();
   });
 });
+
+it("separates vocal timing from mouth opening for the retained frames", () => {
+  const song = take(["ready"], { song: { name: "song" } });
+  Object.assign(song.plan.segments[0], { voice: [0, 5], sing: true,
+    lip_sync: { scored_window: "kept", r: 0.76, open_share: 0.2, tries: 2 } });
+  show({ take: song });
+  openPicture(1);
+  expect(screen.getByText(/Vocal timing correlation 0.76 · Mouth open in 20%.*Attempts 2/)).toBeInTheDocument();
+});

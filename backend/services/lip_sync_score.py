@@ -155,12 +155,7 @@ def correlate(openings: List[Optional[float]], voice: List[Optional[float]], pad
     return out
 
 
-def measure(clip_path: str, voice_path: str, voice_seek_s: float = 0.0,
-            word_spans: Optional[List[List[float]]] = None) -> Optional[Dict[str, Any]]:
-    """Score ``clip_path`` against the voice it was rendered to. ``voice_seek_s``
-    is where the clip's first frame sits in ``voice_path``; ``word_spans`` are
-    the sung words' ``[start_s, end_s]`` on the clip's own clock. None when no
-    score can be made (unavailable_reason, or the measuring failed)."""
+def _read_series(clip_path: str, voice_path: str, voice_seek_s: float) -> Optional[Dict[str, Any]]:
     root = _model_root()
     if root is None:
         return None
@@ -184,6 +179,55 @@ def measure(clip_path: str, voice_path: str, voice_seek_s: float = 0.0,
     except ValueError:
         logger.warning("lip sync: unreadable measuring output: %s", done.stdout[-300:])
         return None
+    return series
+
+
+def singing_verdict(clip_path: str, vocals: str, seek_s: float, *, preroll_s: float,
+                    duration_s: float, correct: bool) -> Optional[Dict[str, Any]]:
+    """Compare only the retained picture with the corresponding original vocal.
+    A timing correction moves the picture window, never the vocal window."""
+    series = _read_series(clip_path, vocals, seek_s)
+    if not series:
+        return None
+    openings = series["openings"]
+    pad = series["pad_frames"]
+    start = round(preroll_s * FPS)
+    count = round(duration_s * FPS)
+    if len(openings) < count or count <= 0:
+        return None
+    start = min(start, len(openings) - count)
+
+    def score(first):
+        return correlate(openings[first:first + count], series["voice"], pad)
+
+    raw = score(start)
+    # Offsets in correlate are rounded to milliseconds. Match that precision
+    # at both ends so a correction exactly on the boundary still fits.
+    result = judge(raw, round(start / FPS, 3), round((len(openings) - count - start) / FPS, 3))
+    if not result:
+        return None
+    if result["state"] == CORRECTABLE:
+        shift = round(result["correction_s"] * FPS)
+        moved = judge(score(start + shift)) if correct else None
+        if moved and moved["state"] == IN_SYNC and moved["r"] > result["r"]:
+            start += shift
+            result = dict(moved, correction_s=shift / FPS, original_r=result["r"])
+        else:
+            result = judge(raw)
+    result.update(trim_start_s=start / FPS, scored_window="kept")
+    return result
+
+
+def measure(clip_path: str, voice_path: str, voice_seek_s: float = 0.0,
+            word_spans: Optional[List[List[float]]] = None) -> Optional[Dict[str, Any]]:
+    """Score ``clip_path`` against the voice it was rendered to. ``voice_seek_s``
+    is where the clip's first frame sits in ``voice_path``; ``word_spans`` are
+    the sung words' ``[start_s, end_s]`` on the clip's own clock. None when no
+    score can be made (unavailable_reason, or the measuring failed)."""
+    series = _read_series(clip_path, voice_path, voice_seek_s)
+    if not series:
+        return None
+    pad = series["pad_frames"]
     frames = len(series.get("openings") or [])
     word_frames = None
     if word_spans:

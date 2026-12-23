@@ -1,4 +1,4 @@
-"""Camera timing for the single-pass renderer. Frame numbers precede interpolation."""
+"""Independent take drafts and camera timing before frame interpolation."""
 from pathlib import Path
 
 FORWARD = ("pull_back", "pan_left", "pan_right", "crane_up", "crane_down")
@@ -169,8 +169,69 @@ def prepare(project, prompts, folder: Path):
     return paths, texts, frames
 
 
+# 64 visible frames plus 8 warm-up frames at 16 fps fit one singer pass
+# (81 frames). Five seconds with the same warm-up would need two passes.
+SONG_PREVIEW_S = 4
+
+
+def _song_preview(source, body):
+    """Keep one singing picture and the matching music and vocal excerpt."""
+    import shutil
+    from tempfile import TemporaryDirectory
+    from backend.services import long_shot as shot
+
+    index, start = body.get("index"), body.get("start_s")
+    if not shot.is_clips(source) or not shot.is_song(source):
+        raise shot.LongShotError("Select a take with a song")
+    line = shot.song_timeline(source)
+    if type(index) is not int or not 0 <= index < len(line) or not line[index]["sing"]:
+        raise shot.LongShotError("Select a singing clip")
+    song = source["song"]
+    lo, hi = line[index]["voice"]
+    if type(start) not in (int, float) or not lo <= start <= min(hi, song["duration_s"]) - SONG_PREVIEW_S:
+        raise shot.LongShotError("Keep all four seconds inside one singing clip and the song")
+    plan = source["plan"]
+    key, seg = plan["keyframes"][index], plan["segments"][index]
+    if key.get("status") != "done" or not Path(key.get("path") or "").is_file():
+        raise shot.LongShotError("Make the singing picture first")
+    if not Path(song["path"]).is_file():
+        raise shot.LongShotError("The song is missing")
+    settings = dict(source["settings"], size="quick", lip_sync_check=True, lip_sync_max_tries=1,
+                    sing_travel=False, post_rife=False)
+    title = f"Preview · {start:g}–{start + SONG_PREVIEW_S:g} s · {source.get('title') or 'Song'}"
+
+    def excerpt(path, dest):
+        shot._ffmpeg(["-ss", f"{start:.6f}", "-i", str(path), "-t", str(SONG_PREVIEW_S),
+                      "-map", "0:a:0", "-c:a", "pcm_s16le", str(dest)], "cutting the preview audio")
+        if abs(shot._audio_seconds(str(dest)) - SONG_PREVIEW_S) > 0.001:
+            raise shot.LongShotError("The preview audio ends before the selection")
+
+    with TemporaryDirectory() as folder:
+        mix, vocal = Path(folder) / "preview.wav", Path(folder) / "vocals.wav"
+        excerpt(song["path"], mix)
+        if song.get("vocals") and Path(song["vocals"]).is_file():
+            excerpt(song["vocals"], vocal)
+        draft = shot.create(title=title, pictures=[key["path"]], song=str(mix),
+                            style=plan.get("look"), settings=settings)
+        root = shot.project_dir(draft["id"])
+        try:
+            # The preview owns all its inputs, even when the source is later removed.
+            if vocal.exists():
+                dest = root / "song" / vocal.name
+                shutil.copyfile(vocal, dest)
+                draft["song"].update(vocals=str(dest), separator=song.get("separator"))
+            draft["plan"]["camera"] = plan.get("camera") or ""
+            draft["plan"]["keyframes"][0]["frame"] = key.get("frame") or ""
+            draft["plan"]["segments"][0].update(motion=seg.get("motion") or "", seed=seg.get("seed"),
+                                                by_hand=bool(seg.get("by_hand")))
+            return shot.save(draft)
+        except Exception:
+            shutil.rmtree(root, ignore_errors=True)
+            raise
+
+
 def fork(pid, body):
-    """Make an independent range or continuation draft. Never dispatch a render."""
+    """Make an independent draft. Never dispatch a render."""
     from copy import deepcopy
     from tempfile import TemporaryDirectory
     import shutil
@@ -181,6 +242,8 @@ def fork(pid, body):
         raise shot.LongShotError("Wait for the current plan to finish")
     # A take from before the method was recorded is a single pass.
     settings = {**source["settings"], "engine": source["settings"].get("engine") or "single_pass"}
+    if body.get("mode") == "song_preview":
+        return _song_preview(source, body)
     if body.get("mode") in ("smooth", "clips"):
         return _copy_as(source, settings, body["mode"])
     if body.get("mode") == "continue":

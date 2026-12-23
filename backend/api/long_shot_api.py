@@ -36,6 +36,7 @@ POST  /api/long-shot/<id>/wand            {} the wand writes every stretch note 
 POST  /api/long-shot/<id>/segments/<i>/wand  {instruction?, note?} the same pass, answering stretch i's note only;
                                           note is the person's unsaved draft for it. Suggests only, nothing is saved
 POST  /api/long-shot/<id>/fork            {mode: range, start, end} or {mode: continue, brief, duration_s}
+                                          {mode: song_preview, index, start_s} independent four-second singing draft
 POST  /api/long-shot/<id>/stop            stop the running stage and release the take
 DELETE /api/long-shot/<id>                delete the take and its folder
 POST  /api/long-shot/<id>/keyframes/reorder   {order: [i]} current indices in their new order

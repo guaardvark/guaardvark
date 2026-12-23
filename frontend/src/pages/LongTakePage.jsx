@@ -1366,7 +1366,7 @@ const LongTakePage = () => {
     }
   };
   const fork = async (body) => {
-    const draft = await apply(() => forkLongTake(take.id, body));
+    const draft = await apply(() => forkLongTake(take.id, body), { flush: body.mode === "song_preview" });
     if (draft?.id) {
       setTool(null);
       openTake(draft.id);
@@ -1469,6 +1469,14 @@ const LongTakePage = () => {
                 <Typography variant="caption" sx={{ display: "block", opacity: 0.7 }}>
                   {t("longTake.settings.lipSyncCheckHelp")}
                 </Typography>
+                {take.settings?.lip_sync_check && (
+                  <TextField select size="small" fullWidth sx={{ mt: 1.5 }} disabled={locked}
+                    label={t("longTake.settings.attempts")}
+                    value={take.settings.lip_sync_max_tries ?? 3}
+                    onChange={(e) => patchWide({ settings: { lip_sync_max_tries: Number(e.target.value) } })}>
+                    {[1, 2, 3].map((n) => <MenuItem key={n} value={n}>{n}</MenuItem>)}
+                  </TextField>
+                )}
               </Box>
               <Box>
                 <FormControlLabel
@@ -2300,7 +2308,7 @@ const LongTakePage = () => {
     <Box sx={{ height: "100%", display: "flex", flexDirection: "column", overflow: "auto" }}>
       <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 0.5, pr: 1 }}>
         <Box sx={{ flex: "1 1 auto", minWidth: 0 }}>
-          <TakeSong take={take} locked={locked} running={running} run={(call) => apply(call, { flush: true })} onAddVideo={addVideo} />
+          <TakeSong take={take} locked={locked} running={running} run={(call) => apply(call, { flush: true })} onAddVideo={addVideo} onDraft={fork} />
         </Box>
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.25, pt: 0.75, flexShrink: 0 }}>
           {["undo", "redo"].map((action) => (

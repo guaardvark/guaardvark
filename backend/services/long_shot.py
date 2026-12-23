@@ -32,6 +32,7 @@ state in project.json; there is no database table.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import math
@@ -835,6 +836,7 @@ def default_settings() -> Dict[str, Any]:
         "sing_travel": False,
         # Measure lip sync and retry/trim off-voice singing clips (shared lip_sync_score loop).
         "lip_sync_check": False,
+        "lip_sync_max_tries": 3,
         # Interpolate the stitched clip-by-clip video to 2x fps (32 fps) via RIFE after joining.
         # Kept off by default so Finish stays CPU-only and fast; individual clips stay at native 16 fps.
         "post_rife": False,
@@ -1156,6 +1158,13 @@ def _check_picture_editor(editor: Any) -> str:
     return editor
 
 
+def _lip_sync_limit(value):
+    from backend.services.lip_sync_score import MAX_TRIES
+    if type(value) is not int or not 1 <= value <= MAX_TRIES:
+        raise LongShotError(f"lip_sync_max_tries must be an integer from 1 to {MAX_TRIES}")
+    return value
+
+
 def create(brief: str = "", duration_s: Optional[float] = None, *, style: Optional[str] = None,
            start_image: Optional[str] = None, end_image: Optional[str] = None,
            settings: Optional[Dict[str, Any]] = None, title: Optional[str] = None,
@@ -1173,6 +1182,7 @@ def create(brief: str = "", duration_s: Optional[float] = None, *, style: Option
     for k, v in given.items():
         if k in s and v is not None:
             s[k] = v
+    _lip_sync_limit(s["lip_sync_max_tries"])
     if s["engine"] not in ENGINES:
         raise LongShotError(f"unknown engine {s['engine']}")
     clips = s["engine"] == "clips"
@@ -2114,6 +2124,8 @@ def _update_plan_body(project_id: str, patch: Dict[str, Any], *, notes_by_hand: 
         if asked["sing_travel"] not in (True, False):
             raise LongShotError("sing_travel is true or false")
         p["settings"]["sing_travel"] = asked["sing_travel"]
+    if "lip_sync_max_tries" in asked:
+        p["settings"]["lip_sync_max_tries"] = _lip_sync_limit(asked["lip_sync_max_tries"])
     if "lip_sync_check" in asked:
         if asked["lip_sync_check"] not in (True, False):
             raise LongShotError("lip_sync_check is true or false")
@@ -4695,6 +4707,65 @@ def _ffmpeg(args: List[str], what: str) -> None:
         raise LongShotError(f"{what} failed: {(proc.stderr or '').strip()[-300:]}")
 
 
+LEAD_IN_CACHE_DIR = "_lead_in_cache"
+
+
+def _file_sha256(path: str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _lead_in_cache_path(*, model: str, speed_profile: Optional[str], prompt: str,
+                        frames: int, fps: int, width: int, height: int, seed: int,
+                        image_path: str, adapters: Dict[str, Any]) -> Path:
+    """Content-addressed cache path for a singing clip's motion lead-in video.
+    Hashes the start picture's bytes (not its path) so preview forks and other
+    takes sharing the same picture, prompt, size, model, speed and seed reuse
+    the lead-in instead of re-rendering it."""
+    payload = {
+        "v": 1,
+        "model": model,
+        "speed": speed_profile or "standard",
+        "prompt": prompt,
+        "frames": int(frames),
+        "fps": int(fps),
+        "width": int(width),
+        "height": int(height),
+        "seed": int(seed),
+        "image_sha256": _file_sha256(image_path),
+        "adapters": adapters,
+    }
+    digest = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()[:32]
+    return root_dir() / LEAD_IN_CACHE_DIR / f"{digest}.mp4"
+
+
+def _usable_cached_lead_in(path: Path, expected_frames: int) -> bool:
+    if not path.is_file() or path.stat().st_size == 0:
+        return False
+    try:
+        return _probe(str(path))["frames"] >= expected_frames
+    except Exception:
+        return False
+
+
+def _save_cached_lead_in(src: str, dest: Path) -> None:
+    tmp = None
+    try:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dest.with_name(f".{dest.stem}_{time.time_ns()}.tmp.mp4")
+        shutil.copyfile(src, tmp)
+        os.replace(tmp, dest)
+    except OSError as e:
+        logger.warning("long_shot: could not cache lead-in %s: %s", dest.name, e)
+        if tmp and tmp.exists():
+            tmp.unlink(missing_ok=True)
+
+
 def _render_song_clip(p: Dict[str, Any], seg: Dict[str, Any], inputs: Dict[str, Any], *, on_phase,
                       should_stop) -> str:
     """One clip of a song take via the shared lip-sync pipeline: S2V from the
@@ -4718,13 +4789,27 @@ def _render_song_clip(p: Dict[str, Any], seg: Dict[str, Any], inputs: Dict[str, 
     resolved_speed = _speed_profile(inputs["model"], p["settings"].get("speed_profile"))
     if not carried and inputs.get("lead_in") and resolved_speed:
         # The picture set moving on the ordinary model; the singer carries on from it and the lead-in is not kept.
+        from backend.services import video_adapter_choices
         ordinary = _ordinary_model(p["settings"])
-        carried = _render_clip(
-            model=ordinary, prompt=inputs["lead_in"], frames=int(clip_layout(1, ordinary)["frames_per_segment"]),
-            pinned=[{"path": inputs["start"], "frame": 0}],
-            settings={**p["settings"], "fps": fps, "width": inputs["width"], "height": inputs["height"]},
-            seed=inputs["seed"], out_dir=work, owner=pid, label=f"lead_{seg['id']}", interpolation=1,
-            on_phase=on_phase, should_stop=should_stop)
+        lead_frames = int(clip_layout(1, ordinary)["frames_per_segment"])
+        lead_speed = _speed_profile(ordinary, p["settings"].get("speed_profile"))
+        cached_lead = _lead_in_cache_path(
+            model=ordinary, speed_profile=lead_speed, prompt=inputs["lead_in"],
+            frames=lead_frames, fps=fps, width=int(inputs["width"]), height=int(inputs["height"]),
+            seed=int(inputs["seed"]), image_path=inputs["start"],
+            adapters=video_adapter_choices.effective(p["settings"], ordinary),
+        )
+        if _usable_cached_lead_in(cached_lead, lead_frames):
+            logger.info("long_shot %s: reusing cached lead-in %s", pid, cached_lead.name)
+            carried = str(cached_lead)
+        else:
+            carried = _render_clip(
+                model=ordinary, prompt=inputs["lead_in"], frames=lead_frames,
+                pinned=[{"path": inputs["start"], "frame": 0}],
+                settings={**p["settings"], "fps": fps, "width": inputs["width"], "height": inputs["height"]},
+                seed=inputs["seed"], out_dir=work, owner=pid, label=f"lead_{seg['id']}", interpolation=1,
+                on_phase=on_phase, should_stop=should_stop)
+            _save_cached_lead_in(carried, cached_lead)
     motion_guide = None
     if carried:
         before = _probe(carried)["frames"]
@@ -4762,11 +4847,11 @@ def _render_song_clip(p: Dict[str, Any], seg: Dict[str, Any], inputs: Dict[str, 
         label=f"{seg['id']}_{stamp}",
         preroll_s=preroll_s,
         check=check,
+        max_tries=p["settings"].get("lip_sync_max_tries"),
         render_attempt=_attempt,
         should_stop=should_stop,
     )
-    if record is not None:
-        seg["lip_sync"] = record
+    seg["lip_sync"] = record
     trim_frames = int(round(trim_start_s * fps))
     got = _probe(rendered)["frames"]
     if got < frames:
@@ -5574,12 +5659,12 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
                     seg.setdefault("versions", []).insert(0, {
                         "id": _row_id(), "path": seg["path"], "made_from": seg.get("made_from"),
                         "seed": (seg.get("made_from") or {}).get("seed"), "made_at": seg.get("made_at"),
-                        "render_s": seg.get("render_s")})
+                        "render_s": seg.get("render_s"), "lip_sync": seg.get("lip_sync")})
                 seg.update(path=path, made_from=inputs, made_at=_now(), status="done", error=None,
                            render_s=round(time.time() - started, 1))
                 if lip_sync_rec is not None:
                     seg["lip_sync"] = lip_sync_rec
-                elif "voice" not in inputs:
+                else:
                     seg.pop("lip_sync", None)
                 if seg_id in redo_seed:
                     seg["seed"] = redo_seed.pop(seg_id)
@@ -5677,11 +5762,15 @@ def pick_clip(project_id: str, index: int, version_id: str) -> Dict[str, Any]:
         at = seg["versions"].index(chosen)
         seg["versions"][at] = {"id": _row_id(), "path": seg.get("path"), "made_from": seg.get("made_from"),
                                "seed": (seg.get("made_from") or {}).get("seed"), "made_at": seg.get("made_at"),
-                               "render_s": seg.get("render_s")}
+                               "render_s": seg.get("render_s"), "lip_sync": seg.get("lip_sync")}
         if not seg["versions"][at]["path"]:
             del seg["versions"][at]
         seg.update(path=chosen["path"], made_from=chosen.get("made_from"), made_at=chosen.get("made_at"),
                    render_s=chosen.get("render_s"), error=None, status="done")
+        if chosen.get("lip_sync"):
+            seg["lip_sync"] = chosen["lip_sync"]
+        else:
+            seg.pop("lip_sync", None)
         # The clip is the one made with that seed; the row asks for it so it reads as ready.
         if (chosen.get("made_from") or {}).get("seed") is not None:
             seg["seed"] = chosen["made_from"]["seed"]

@@ -387,7 +387,7 @@ def test_a_five_second_singing_clip_includes_preroll_and_trims(takes, tmp_path, 
     monkeypatch.setattr(long_shot, "_ffmpeg", lambda args, what: None)
     monkeypatch.setattr(long_shot, "_probe", lambda path: {"frames": 90})
     from backend.services import lip_sync_score
-    monkeypatch.setattr(lip_sync_score, "measure", lambda *a, **k: None)
+    monkeypatch.setattr(lip_sync_score, "singing_verdict", lambda *a, **k: None)
 
     def render(**kw):
         asked.update(kw)
@@ -554,3 +554,80 @@ def test_limits_say_how_long_a_song_stretch_is(client, takes, monkeypatch):
     monkeypatch.setattr(long_shot, "keyframe_choices", lambda: {"models": [], "cast": []})
     body = client.get("/api/long-shot").get_json()
     assert body["limits"]["song_clip_s"] == long_shot.SONG_CLIP_S
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("walking", [False, True])
+def test_song_preview_forks_only_selected_audio_and_picture(client, takes, tmp_path, monkeypatch, walking):
+    import wave
+    from backend.services import lip_sync_score, video_render_limits
+    from backend.services.comfyui_video_generator import ComfyUIVideoGenerator
+
+    speed = "lightx2v-4" if walking else "standard"
+    note = "She walks" if walking else "She turns"
+    source = long_shot.create(pictures=pics(tmp_path, 2), song=wav(tmp_path, 24), style="Moonlit",
+                              settings={"speed_profile": speed, "post_rife": True})
+    source["plan"]["camera"] = "fixed"
+    source["plan"]["segments"][1].update(seed=987, motion=note, by_hand=True)
+    source["song"]["vocals"] = wav(tmp_path, 24, "isolated")
+    long_shot.save(source)
+    pid = source["id"]
+    before = long_shot.load(pid)
+    resp = client.post(f"/api/long-shot/{pid}/fork", json={"mode": "song_preview", "index": 1, "start_s": 14.123})
+    assert resp.status_code == 201, resp.get_json()
+    body = resp.get_json()
+    assert body["size"] == "quick" and body["duration_s"] == 4
+    assert body["clips"]["total"] == 1 and body["clips"]["ready"] == 0
+    draft = long_shot.load(body["id"])
+    assert draft["id"] != pid and draft["status"] == "keyframes_ready"
+    assert draft["settings"]["lip_sync_max_tries"] == 1 and draft["settings"]["lip_sync_check"]
+    assert not draft["settings"]["post_rife"]
+    inputs = long_shot.clip_inputs(draft, 0)
+    assert inputs["voice"] == [0, 4] and inputs["seed"] == 987 and not inputs["after"]
+    assert all(word in inputs["prompt"] for word in ("Moonlit", "fixed", note))
+    assert Path(inputs["start"]).read_bytes() == Path(source["plan"]["keyframes"][1]["path"]).read_bytes()
+    for field in ("path", "vocals"):
+        path = Path(draft["song"][field])
+        assert path.is_relative_to(long_shot.project_dir(draft["id"]))
+        with wave.open(str(path)) as excerpt, wave.open(source["song"][field]) as original:
+            rate = original.getframerate()
+            original.setpos(round(rate * 14.123))
+            assert excerpt.getnframes() == 4 * rate
+            assert excerpt.readframes(4 * rate) == original.readframes(4 * rate)
+    assert long_shot.load(pid) == before
+
+    # Exercise the normal render path through trim and mux with a synthetic video.
+    calls = []
+
+    def fake_clip(**kwargs):
+        calls.append(kwargs)
+        return clip(tmp_path, kwargs["label"], frames=kwargs["frames"])
+    monkeypatch.setattr(long_shot, "_render_clip", fake_clip)
+    monkeypatch.setattr(long_shot, "_speed_profile", lambda model, wanted: wanted if walking else None)
+    monkeypatch.setattr(lip_sync_score, "singing_verdict", lambda *a, **kw: {"state": "low"})
+    result = long_shot.run_clips(draft["id"])
+    assert len(calls) == (2 if walking else 1)
+    assert calls[-1]["model"] == inputs["model"]
+    assert any(g["kind"] == "motion" for g in calls[-1]["guides"]) == walking
+    frames = video_render_limits.resolve_frames(inputs["model"], calls[-1]["frames"])
+    assert ComfyUIVideoGenerator._s2v_passes(inputs["model"], frames)[1] == 1
+    assert long_shot._probe(result["final_path"])["frames"] == 64
+    assert abs(audio_seconds(result["final_path"]) - 4) < 0.05
+    assert long_shot.load(pid) == before
+
+
+@needs_ffmpeg
+def test_song_preview_refuses_wrong_clip_and_respects_offset(client, takes, tmp_path):
+    source = ordinary_take(tmp_path, 2)
+    pid = source["id"]
+    long_shot.set_song(pid, wav(tmp_path, 15), 3, sing="none")
+    long_shot.update_plan(pid, {"segments": [{"index": 1, "sing": True}]})
+    def fork(index, start):
+        return client.post(f"/api/long-shot/{pid}/fork",
+                           json={"mode": "song_preview", "index": index, "start_s": start})
+    for index, start in [(0, 3), (1, 7.99), (1, 9.1), (-1, 8), (True, 8), (1, "8")]:
+        assert fork(index, start).status_code == 400
+    assert len(list(takes.iterdir())) == 1
+    response = fork(1, 9)
+    assert response.status_code == 201, response.get_json()
+    assert not response.get_json()["song"]["vocals_ready"]

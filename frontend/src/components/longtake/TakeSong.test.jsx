@@ -147,3 +147,59 @@ describe("SongStrip", () => {
     expect(container).toBeEmptyDOMElement();
   });
 });
+
+it("auditions a five second selection across a picture change without editing", async () => {
+  const take = withSong();
+  take.plan.keyframes.forEach((k) => { k.url = "/still" + k.index; });
+  show(take);
+  fireEvent.click(screen.getByRole("button", { name: "Preview timing" }));
+  const dialog = screen.getByRole("dialog");
+  const audio = dialog.querySelector("audio");
+  audio.play = vi.fn(async () => {});
+  audio.pause = vi.fn();
+  fireEvent.change(screen.getByRole("slider"), { target: { value: "18" } });
+  expect(screen.getByRole("img")).toHaveAttribute("src", "/still0");
+  fireEvent.click(screen.getByRole("button", { name: "Play selection" }));
+  await screen.findByRole("button", { name: "Stop preview" });
+  expect(audio.currentTime).toBe(18);
+  audio.currentTime = 20.25;
+  await waitFor(() => expect(screen.getByRole("img")).toHaveAttribute("src", "/still1"));
+  audio.currentTime = 23;
+  await waitFor(() => expect(audio.pause).toHaveBeenCalled());
+  expect(run).not.toHaveBeenCalled();
+});
+
+it("limits a short audition to the song end and respects the offset", () => {
+  const take = withSong({ duration_s: 3.5, offset_s: 1 });
+  take.plan.segments = [{ index: 0, voice: [1, 6] }];
+  show(take);
+  fireEvent.click(screen.getByRole("button", { name: "Preview timing" }));
+  expect(screen.getByText("0:01.0 – 0:03.5")).toBeInTheDocument();
+  expect(screen.queryByRole("slider")).toBeNull();
+});
+
+it("opens an independent draft only for a four-second range inside a singing clip", () => {
+  const take = withSong();
+  take.plan.keyframes.forEach((k) => { k.status = "done"; });
+  const onDraft = vi.fn();
+  show(take, { onDraft });
+  fireEvent.click(screen.getByRole("button", { name: "Preview timing" }));
+  fireEvent.mouseDown(screen.getByRole("combobox", { name: /Preview range/ }));
+  expect(screen.queryByRole("option", { name: /Clip 2/ })).toBeNull();
+  fireEvent.click(screen.getByRole("option", { name: /Clip 3/ }));
+  const slider = screen.getByRole("slider");
+  expect(slider).toHaveAttribute("min", "39.5");
+  expect(slider).toHaveAttribute("max", "56");
+  fireEvent.change(slider, { target: { value: "51.5" } });
+  expect(screen.getByText("0:51.5 – 0:55.5")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Open 4-second draft" }));
+  expect(onDraft).toHaveBeenCalledWith({ mode: "song_preview", index: 2, start_s: 51.5 });
+  expect(run).not.toHaveBeenCalled();
+});
+
+it("keeps timing available without offering a draft when no singing picture is ready", () => {
+  show(withSong(), { onDraft: vi.fn() });
+  fireEvent.click(screen.getByRole("button", { name: "Preview timing" }));
+  expect(screen.getByText(/A motion draft needs/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Open 4-second draft" })).toBeNull();
+});

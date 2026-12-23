@@ -397,6 +397,16 @@ const ClipRow = ({
                 )}
               </Box>
             )}
+            {sings(shownSeg) && shownSeg.state === "ready" && shownSeg.lip_sync && (
+              <Typography variant="body2" sx={{ mt: 1 }}>
+                {shownSeg.lip_sync.scored_window === "kept" && Number.isFinite(shownSeg.lip_sync.r)
+                  ? t("longTake.song.measurements", {
+                    r: shownSeg.lip_sync.r, share: Math.round(shownSeg.lip_sync.open_share * 100),
+                    attempts: shownSeg.lip_sync.tries,
+                  })
+                  : t("longTake.song.unverified")}
+              </Typography>
+            )}
             {shownSeg.url && (
               <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.5, mt: 1, ...plainButtons }}>
                 <Button size="small" variant="outlined" onClick={act((_k, at) => onSelect(at))}>{t("longTake.clips.playClip")}</Button>

@@ -202,6 +202,8 @@ def test_a_singing_clip_whose_note_travels_gets_a_moving_start_on_lightning(song
 
 
 def test_the_moving_start_is_rendered_first_and_carried_on_from(song_take, monkeypatch, tmp_path):
+    from backend.services import lip_sync_score
+    monkeypatch.setattr(lip_sync_score, "singing_verdict", lambda *a, **k: None)
     pid = song_take["id"]
     p = long_shot.update_plan(pid, {"segments": [{"index": 0, "motion": "She walks toward the camera."}]})
     vocals = wav(tmp_path, 50)
@@ -359,7 +361,7 @@ def test_the_travel_is_rendered_from_the_last_sung_frame_to_the_next_picture(tak
         return str(out)
     monkeypatch.setattr(long_shot, "_render_clip", render)
     from backend.services import lip_sync_score
-    monkeypatch.setattr(lip_sync_score, "measure", lambda *a, **k: None)
+    monkeypatch.setattr(lip_sync_score, "singing_verdict", lambda *a, **k: None)
     inputs = long_shot.clip_inputs(p, 0)
     out = long_shot._render_song_clip(p, p["plan"]["segments"][0], inputs, on_phase=None, should_stop=None)
     sung, travel = calls
@@ -392,8 +394,7 @@ def test_shared_lip_sync_uses_lightning_direction_performance_negative_and_score
         {"state": lip_sync_score.LOW, "r": 0.25, "best_r": 0.30, "shift_s": 0.0, "correction_s": 0.0},
         {"state": lip_sync_score.IN_SYNC, "r": 0.78, "best_r": 0.80, "shift_s": 0.0, "correction_s": 0.0},
     ])
-    monkeypatch.setattr(lip_sync_score, "measure", lambda *a, **k: {"ok": True})
-    monkeypatch.setattr(lip_sync_score, "judge", lambda *a, **k: next(scores))
+    monkeypatch.setattr(lip_sync_score, "singing_verdict", lambda *a, **k: next(scores))
     seg = p["plan"]["segments"][0]
     out = long_shot._render_song_clip(p, seg, inputs, on_phase=None, should_stop=None)
     assert len(calls) == 2
@@ -439,3 +440,115 @@ def test_set_song_all_and_list_projects_clip_counts_and_reentrant_lock(takes, tm
     with long_shot._locked(p["id"]):
         with long_shot._locked(p["id"]):
             assert long_shot.load(p["id"])["id"] == p["id"]
+
+
+def test_singing_score_excludes_handles_and_rechecks_shift(monkeypatch):
+    import random
+    from backend.services import lip_sync_score as score
+    rng = random.Random(124)
+    voice = [rng.random() for _ in range(96)]
+    series = {"voice": voice, "pad_frames": 16,
+              "openings": [0.8] * 8 + [v * 0.07 for v in voice[12:76]] + [0.8] * 8}
+    monkeypatch.setattr(score, "_read_series", lambda *args: series)
+    def verdict(correct):
+        return score.singing_verdict("clip", "vocals", 4, preroll_s=0.5, duration_s=3, correct=correct)
+    raw = verdict(False)
+    assert raw["trim_start_s"] == 0.5 and raw["open_share"] == 0
+    assert raw["frames"] == 48 and raw["state"] == score.OFFSET
+    fixed = verdict(True)
+    assert fixed["state"] == score.IN_SYNC and fixed["r"] == 1
+    assert fixed["trim_start_s"] == 0.75 and fixed["original_r"] == raw["r"]
+    assert fixed["open_share"] == 0 and fixed["frames"] == 48
+    series["openings"][56:60] = [1] * 4
+    assert verdict(True)["trim_start_s"] == 0.5
+
+
+def test_song_retry_budget(song_take, monkeypatch, tmp_path):
+    from backend.services import film_talking_shots as shots, lip_sync_score as score
+    pid = song_take["id"]
+    for invalid in (0, 4, True, 1.5, "2"):
+        with pytest.raises(long_shot.LongShotError, match="lip_sync_max_tries"):
+            long_shot.update_plan(pid, {"settings": {"lip_sync_max_tries": invalid}})
+    p = long_shot.update_plan(pid, {"settings": {"lip_sync_max_tries": 1}})
+    monkeypatch.setattr(shots, "prepare_sing_voice", lambda *a, **kw: 0)
+    monkeypatch.setattr(score, "singing_verdict", lambda *a, **kw: {"state": score.LOW})
+    attempts = []
+    _, _, record = shots.render_scored_s2v_clip(
+        vocals_path="voice", seek_s=0, target_frames=64, fps=16, model=long_shot.SONG_MODEL,
+        speed_profile=None, seed=4, work_dir=tmp_path, label="test", preroll_s=0,
+        check=True, max_tries=p["settings"]["lip_sync_max_tries"],
+        render_attempt=lambda *args: attempts.append(args) or "clip")
+    assert len(attempts) == record["tries"] == 1
+
+
+def test_lip_measurements_follow_the_chosen_version(song_take, renders, monkeypatch):
+    def scored(p, seg, inputs, **kwargs):
+        seg["lip_sync"] = {"r": 0.7} if not renders else None
+        return renders(p, seg, inputs, **kwargs)
+
+    monkeypatch.setattr(long_shot, "_render_song_clip", scored)
+    pid = song_take["id"]
+    long_shot.run_clips(pid)
+    seg = long_shot.run_clips(pid, redo=0)["plan"]["segments"][0]
+    assert not seg.get("lip_sync")
+    first = long_shot.pick_clip(pid, 0, seg["versions"][0]["id"])["plan"]["segments"][0]
+    assert first["lip_sync"] == {"r": 0.7}
+    again = long_shot.pick_clip(pid, 0, first["versions"][0]["id"])["plan"]["segments"][0]
+    assert not again.get("lip_sync")
+
+
+def test_lead_in_cache_reuses_across_takes_and_invalidates(takes, monkeypatch, tmp_path):
+    from backend.services import lip_sync_score
+    monkeypatch.setattr(lip_sync_score, "singing_verdict", lambda *a, **k: None)
+    monkeypatch.setattr(long_shot, "_speed_profile", lambda model, wanted: wanted)
+    pic = png(tmp_path, "singer")
+    song = wav(tmp_path, 20)
+    vocals = song
+    calls = []
+
+    def render(**kw):
+        calls.append(kw)
+        out = tmp_path / f"{len(calls)}_{kw['label']}.mp4"
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=gray:s=64x64:r=16",
+                        "-frames:v", str(kw["frames"]), "-pix_fmt", "yuv420p", str(out)], check=True)
+        return str(out)
+    monkeypatch.setattr(long_shot, "_render_clip", render)
+
+    def make_take(motion, seed=42, size="quick"):
+        p = long_shot.create(pictures=[pic], song=song, settings={"size": size, "seed": seed})
+        p = long_shot.update_plan(p["id"], {"segments": [{"index": 0, "motion": motion}]})
+        p["song"]["vocals"] = vocals
+        return p
+
+    # First take renders both lead-in and singer, and caches the lead-in.
+    first = make_take("She walks slowly toward the camera.")
+    long_shot._render_song_clip(first, first["plan"]["segments"][0], long_shot.clip_inputs(first, 0),
+                                on_phase=None, should_stop=None)
+    assert [c["model"] for c in calls] == [long_shot.SEGMENT_MODEL, long_shot.SONG_MODEL]
+    cached_files = list((long_shot.root_dir() / long_shot.LEAD_IN_CACHE_DIR).glob("*.mp4"))
+    assert len(cached_files) == 1
+    assert all(row["id"] != long_shot.LEAD_IN_CACHE_DIR for row in long_shot.list_projects())
+
+    # Second take copies the picture to a new path, but matching bytes/prompt/size/seed hit the cache.
+    calls.clear()
+    second = make_take("She walks slowly toward the camera.")
+    assert second["plan"]["keyframes"][0]["path"] != first["plan"]["keyframes"][0]["path"]
+    long_shot._render_song_clip(second, second["plan"]["segments"][0], long_shot.clip_inputs(second, 0),
+                                on_phase=None, should_stop=None)
+    assert [c["model"] for c in calls] == [long_shot.SONG_MODEL]
+    assert [g["kind"] for g in calls[0]["guides"]] == ["audio", "motion"]
+
+    # A different seed misses the cache and renders a fresh lead-in.
+    calls.clear()
+    reseeded = make_take("She walks slowly toward the camera.", seed=43)
+    long_shot._render_song_clip(reseeded, reseeded["plan"]["segments"][0], long_shot.clip_inputs(reseeded, 0),
+                                on_phase=None, should_stop=None)
+    assert [c["model"] for c in calls] == [long_shot.SEGMENT_MODEL, long_shot.SONG_MODEL]
+
+    # A corrupt cache file is ignored and replaced by a fresh render.
+    calls.clear()
+    cached_files[0].write_bytes(b"not a video")
+    long_shot._render_song_clip(second, second["plan"]["segments"][0], long_shot.clip_inputs(second, 0),
+                                on_phase=None, should_stop=None)
+    assert [c["model"] for c in calls] == [long_shot.SEGMENT_MODEL, long_shot.SONG_MODEL]
+    assert long_shot._probe(str(cached_files[0]))["frames"] > 0

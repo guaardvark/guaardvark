@@ -148,7 +148,7 @@ def prepare_sing_voice(vocals_path: str, *, seek_s: float, voice_s: float, prero
 
 def render_scored_s2v_clip(*, vocals_path: str, seek_s: float, target_frames: int, fps: int,
                            model: str, speed_profile: Optional[str], seed: int, work_dir: Path,
-                           label: str, preroll_s: float, check: bool,
+                           label: str, preroll_s: float, check: bool, max_tries: Optional[int] = None,
                            render_attempt: Callable[[int, str, int, int], str],
                            should_stop: Optional[Callable[[], bool]] = None) -> tuple:
     """Run one S2V render (or up to MAX_TRIES when ``check`` is True), score lip
@@ -169,7 +169,7 @@ def render_scored_s2v_clip(*, vocals_path: str, seek_s: float, target_frames: in
     if target_frames + pre_frames + 2 > hard_max:
         pre_frames = max(0, hard_max - target_frames - 2)
         pre = pre_frames / float(fps)
-    tries = lip_sync_score.MAX_TRIES if check else 1
+    tries = (max_tries or lip_sync_score.MAX_TRIES) if check else 1
     best = None
     best_pre = pre
     attempt = 0
@@ -198,12 +198,11 @@ def render_scored_s2v_clip(*, vocals_path: str, seek_s: float, target_frames: in
                 attempt -= 1
                 break
             raise
-        late_margin_s = max(0.0, (asked - pre_frames - target_frames - 1) / float(fps))
         record = None
         try:
-            record = lip_sync_score.judge(
-                lip_sync_score.measure(str(rendered), guide, 0.0),
-                early_margin_s=actual_pre, late_margin_s=late_margin_s)
+            record = lip_sync_score.singing_verdict(
+                str(rendered), vocals_path, seek_s, preroll_s=actual_pre,
+                duration_s=target_frames / fps, correct=check)
         except Exception as e:  # noqa: BLE001 - a score check never fails a rendered clip
             logger.warning("lip sync %s: score unavailable: %s", label, e)
         if record is not None:
@@ -217,14 +216,10 @@ def render_scored_s2v_clip(*, vocals_path: str, seek_s: float, target_frames: in
         if not check or lip_sync_score.passes(record):
             break
     rendered, record = best
-    correction_s = 0.0
+    trim_start_s = best_pre
     if record is not None:
         record["tries"] = attempt + 1
-        if check:
-            correction_s = float(record.get("correction_s") or 0.0)
-        else:
-            record.pop("correction_s", None)
-    trim_start_s = max(0.0, best_pre + correction_s)
+        trim_start_s = record.get("trim_start_s", best_pre)
     return rendered, trim_start_s, record
 
 

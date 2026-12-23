@@ -9,6 +9,7 @@ import {
   Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, TextField,
   Tooltip, Typography,
 } from "@mui/material";
+import SongPreview from "./SongPreview";
 import MusicNoteIcon from "@mui/icons-material/MusicNote";
 import { useUiTranslation } from "../../i18n";
 import MediaPickerDialog from "../common/MediaPickerDialog";
@@ -24,7 +25,7 @@ const offsetText = (seconds) => {
   return tenths ? `${songTime(whole)}.${tenths}` : songTime(whole);
 };
 
-export const TakeSong = ({ take, locked, running, run, onAddVideo }) => {
+export const TakeSong = ({ take, locked, running, run, onAddVideo, onDraft }) => {
   const { t } = useUiTranslation();
   const song = take?.song || null;
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -85,6 +86,7 @@ export const TakeSong = ({ take, locked, running, run, onAddVideo }) => {
           {Number(song.duration_s) > 0 && (
             <Typography variant="caption" sx={{ opacity: 0.8 }}>{songTime(song.duration_s)}</Typography>
           )}
+          <SongPreview take={take} onDraft={onDraft} locked={disabled} />
           <Tooltip title={why || t("longTake.song.offsetHelp")}>
             <TextField
               size="small"
