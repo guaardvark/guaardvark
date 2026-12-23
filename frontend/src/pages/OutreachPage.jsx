@@ -45,7 +45,6 @@ import PowerSettingsNewIcon from "@mui/icons-material/PowerSettingsNew";
 import StopCircleIcon from "@mui/icons-material/StopCircle";
 import AddCommentIcon from "@mui/icons-material/AddComment";
 import AddIcon from "@mui/icons-material/Add";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import EditIcon from "@mui/icons-material/Edit";
 import SaveIcon from "@mui/icons-material/Save";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
@@ -2051,7 +2050,7 @@ const OutreachPage = () => {
                 />
                 <Tooltip title={t("outreach.profileDialog.remove")}>
                   <IconButton size="small" onClick={() => removeProfileRow("videos", i)} sx={{ mt: 0.25 }}>
-                    <DeleteOutlineIcon fontSize="small" />
+                    <CloseIcon fontSize="small" />
                   </IconButton>
                 </Tooltip>
               </Stack>
@@ -2106,7 +2105,7 @@ const OutreachPage = () => {
                 />
                 <Tooltip title={t("outreach.profileDialog.remove")}>
                   <IconButton size="small" onClick={() => removeProfileRow("features", i)} sx={{ mt: 0.25 }}>
-                    <DeleteOutlineIcon fontSize="small" />
+                    <CloseIcon fontSize="small" />
                   </IconButton>
                 </Tooltip>
               </Stack>
