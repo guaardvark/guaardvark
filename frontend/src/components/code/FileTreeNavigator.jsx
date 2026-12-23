@@ -26,7 +26,7 @@ import {
   Add as AddIcon,
   CreateNewFolder as CreateFolderIcon,
   NoteAdd as CreateFileIcon,
-  Delete as DeleteIcon,
+  Close as CloseIcon,
   Edit as RenameIcon,
   ExpandMore as ExpandMoreIcon,
   ChevronRight as ChevronRightIcon,
@@ -180,8 +180,8 @@ const TreeNode = ({
           <RenameIcon fontSize="small" sx={{ mr: 1 }} />
           {t("codeEditor.rename.confirm")}
         </MenuItem>
-        <MenuItem onClick={() => handleAction("delete")} sx={{ color: "error.main" }}>
-          <DeleteIcon fontSize="small" sx={{ mr: 1 }} />
+        <MenuItem onClick={() => handleAction("delete")}>
+          <CloseIcon fontSize="small" sx={{ mr: 1 }} />
           {t("codeEditor.fileTree.delete")}
         </MenuItem>
       </Menu>

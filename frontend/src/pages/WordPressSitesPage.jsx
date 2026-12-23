@@ -28,7 +28,7 @@ import {
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import EditIcon from "@mui/icons-material/Edit";
-import DeleteIcon from "@mui/icons-material/Delete";
+import CloseIcon from "@mui/icons-material/Close";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import * as wordpressService from "../api/wordpressService";
 import { getClients, getProjects } from "../api";
@@ -374,8 +374,8 @@ function WordPressSitesPage() {
                     </IconButton>
                   </Tooltip>
                   <Tooltip title={t("wordpress.sites.delete")}>
-                    <IconButton size="small" onClick={() => handleDelete(site)} color="error">
-                      <DeleteIcon />
+                    <IconButton size="small" onClick={() => handleDelete(site)}>
+                      <CloseIcon />
                     </IconButton>
                   </Tooltip>
                 </Box>
@@ -440,8 +440,8 @@ function WordPressSitesPage() {
                         </IconButton>
                       </Tooltip>
                       <Tooltip title={t("wordpress.sites.delete")}>
-                        <IconButton size="small" onClick={() => handleDelete(site)} color="error">
-                          <DeleteIcon />
+                        <IconButton size="small" onClick={() => handleDelete(site)}>
+                          <CloseIcon />
                         </IconButton>
                       </Tooltip>
                     </Stack>

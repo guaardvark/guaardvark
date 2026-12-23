@@ -19,7 +19,7 @@ import {
 } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
 import AddIcon from "@mui/icons-material/Add";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
+import CloseIcon from "@mui/icons-material/Close";
 import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutlineOutlined";
 import SmartToyIcon from "@mui/icons-material/SmartToy";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
@@ -227,13 +227,13 @@ const ChatSessionDrawer = ({
                     opacity: 0,
                     transition: "opacity 0.15s",
                     ".MuiListItemButton-root:hover &": { opacity: 0.5 },
-                    "&:hover": { opacity: "1 !important", color: "error.main" },
+                    "&:hover": { opacity: "1 !important" },
                     mt: -0.5,
                     flexShrink: 0,
                     p: 0.25,
                   }}
                 >
-                  <DeleteOutlineIcon sx={{ fontSize: 15 }} />
+                  <CloseIcon sx={{ fontSize: 15 }} />
                 </IconButton>
               </Tooltip>
             </Box>

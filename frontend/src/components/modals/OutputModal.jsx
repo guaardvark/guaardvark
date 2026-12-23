@@ -36,7 +36,6 @@ import {
 import {
   Close as CloseIcon,
   Download as DownloadIcon,
-  Delete as DeleteIcon,
   ExpandMore as ExpandMoreIcon,
   CheckCircle as CheckCircleIcon,
   Warning as WarningIcon,
@@ -496,7 +495,7 @@ const OutputModal = ({
         )}
         <Button
           variant="outlined"
-          startIcon={actionLoading.delete ? <CircularProgress size={16} /> : <DeleteIcon />}
+          startIcon={actionLoading.delete ? <CircularProgress size={16} /> : <CloseIcon />}
           onClick={handleDelete}
           disabled={actionLoading.xml || actionLoading.csv || actionLoading.delete || actionLoading.retry}
           sx={{

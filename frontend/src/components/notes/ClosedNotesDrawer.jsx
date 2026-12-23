@@ -15,7 +15,7 @@ import {
   Tooltip,
 } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
+import CloseIcon from "@mui/icons-material/Close";
 import StickyNote2OutlinedIcon from "@mui/icons-material/StickyNote2Outlined";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
 import { useUiTranslation, translate, uiLocale } from "../../i18n";
@@ -111,13 +111,13 @@ const ClosedNotesDrawer = ({ open, onClose, closedNotes, onReopen, onDeleteReque
                     opacity: 0,
                     transition: "opacity 0.15s",
                     ".MuiListItemButton-root:hover &": { opacity: 0.5 },
-                    "&:hover": { opacity: "1 !important", color: "error.main" },
+                    "&:hover": { opacity: "1 !important" },
                     mt: -0.5,
                     flexShrink: 0,
                     p: 0.25,
                   }}
                 >
-                  <DeleteOutlineIcon sx={{ fontSize: 15 }} />
+                  <CloseIcon sx={{ fontSize: 15 }} />
                 </IconButton>
               </Tooltip>
             </Box>

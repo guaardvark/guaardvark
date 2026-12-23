@@ -832,9 +832,6 @@ const RulesPage = () => {
                           onClick={() => handleDeleteRule(rule.id)}
                           size="small"
                           color="primary"
-                          sx={{
-                            "&:hover": { color: theme.palette.error.light },
-                          }}
                         >
                           <CloseIcon fontSize="small" />
                         </IconButton>

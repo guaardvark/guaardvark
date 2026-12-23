@@ -27,7 +27,6 @@ import {
   Tooltip,
   Switch,
 } from "@mui/material";
-import { alpha } from "@mui/material/styles";
 import {
   Science as ScienceIcon,
   Refresh as RefreshIcon,
@@ -37,7 +36,6 @@ import {
   NightsStay as NightIcon,
   Stop as StopIcon,
   Check as SavedIcon,
-  DeleteSweep as ResetDefaultsIcon,
 } from "@mui/icons-material";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -793,27 +791,16 @@ const AutoresearchPage = () => {
           </Typography>
           <Button
             variant="outlined"
-            color="error"
             size="small"
             startIcon={
               resettingConfig ? (
                 <CircularProgress size={16} />
               ) : (
-                <ResetDefaultsIcon />
+                <RevertIcon />
               )
             }
             onClick={handleResetToDefaults}
             disabled={resettingConfig}
-            // The active theme flattens every outlined button to grey; a
-            // destructive action has to keep reading as destructive.
-            sx={(t) => ({
-              color: "error.main",
-              borderColor: alpha(t.palette.error.main, 0.6),
-              "&:hover": {
-                borderColor: "error.main",
-                backgroundColor: alpha(t.palette.error.main, 0.08),
-              },
-            })}
           >
             {t("autoresearch.settings.reset")}
           </Button>

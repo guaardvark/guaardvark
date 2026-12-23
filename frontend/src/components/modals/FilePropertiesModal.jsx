@@ -19,7 +19,6 @@ import {
 } from '@mui/material';
 import {
   Close as CloseIcon,
-  Delete as DeleteIcon,
   Sync as SyncIcon,
 } from '@mui/icons-material';
 import axios from 'axios';
@@ -310,9 +309,8 @@ const FilePropertiesModal = ({
             </Button>
           )}
           <Button
-            startIcon={deleting ? <CircularProgress size={16} /> : <DeleteIcon />}
+            startIcon={deleting ? <CircularProgress size={16} /> : <CloseIcon />}
             onClick={handleDelete}
-            color="error"
             variant="outlined"
             size="small"
             disabled={reindexing || deleting}

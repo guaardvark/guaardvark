@@ -955,7 +955,6 @@ const LongTakePage = () => {
         icon: <CloseIcon fontSize="small" />,
         dividerBefore: true,
         disabled: locked || keyframes.length <= 2,
-        color: "error.main",
         onClick: () => setDeleteFor({ index: k.index, hasFile: Boolean(k.path), anchorEl: cardEls.current[k.index] || null }),
       },
     ];

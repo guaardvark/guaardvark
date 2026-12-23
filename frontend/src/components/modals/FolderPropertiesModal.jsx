@@ -23,7 +23,6 @@ import {
 } from '@mui/material';
 import {
   Close as CloseIcon,
-  Delete as DeleteIcon,
   Warning as WarningIcon,
 } from '@mui/icons-material';
 import * as apiService from '../../api';
@@ -437,9 +436,8 @@ const FolderPropertiesModal = ({
         <Box sx={{ display: 'flex', gap: 1 }}>
           {onDelete && (
             <Button
-              startIcon={deleting ? <CircularProgress size={16} /> : <DeleteIcon />}
+              startIcon={deleting ? <CircularProgress size={16} /> : <CloseIcon />}
               onClick={() => setConfirmingDelete(true)}
-              color="error"
               variant="outlined"
               size="small"
               disabled={saving || deleting}

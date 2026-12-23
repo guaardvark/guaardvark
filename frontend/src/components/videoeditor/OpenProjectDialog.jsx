@@ -32,9 +32,9 @@ import {
 import {
   MovieFilter as PosterPlaceholderIcon,
   Search as SearchIcon,
-  Delete as DeleteIcon,
+  Close as DeleteIcon,
   Check as ConfirmIcon,
-  Close as CancelIcon,
+  Undo as CancelIcon,
 } from "@mui/icons-material";
 import {
   listProjects,
@@ -249,7 +249,7 @@ const OpenProjectDialog = ({ open, onClose, onOpenProject, currentId }) => {
                       </CardContent>
                     </CardActionArea>
 
-                    {/* Delete control: trash → inline confirm/cancel */}
+                    {/* Delete control: X, then a check to confirm or an arrow to go back */}
                     <Box sx={{ position: "absolute", top: 4, right: 4 }}>
                       {isConfirming ? (
                         <Stack direction="row" spacing={0.25}>
@@ -257,7 +257,6 @@ const OpenProjectDialog = ({ open, onClose, onOpenProject, currentId }) => {
                             <span>
                               <IconButton
                                 size="small"
-                                color="error"
                                 disabled={isDeleting}
                                 onClick={() => handleDelete(project.id)}
                                 sx={{ bgcolor: "background.paper" }}

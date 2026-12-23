@@ -21,7 +21,7 @@ import {
   Info as InfoIcon,
   CheckCircle as SuccessIcon,
   Terminal as TerminalIcon,
-  DeleteSweep as ClearIcon,
+  Close as ClearIcon,
 } from "@mui/icons-material";
 
 import DashboardCardWrapper from "../dashboard/DashboardCardWrapper";

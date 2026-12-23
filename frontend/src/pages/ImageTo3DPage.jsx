@@ -27,7 +27,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
+import CloseIcon from "@mui/icons-material/Close";
 import DownloadIcon from "@mui/icons-material/Download";
 import CasinoIcon from "@mui/icons-material/Casino";
 import ViewInArIcon from "@mui/icons-material/ViewInAr";
@@ -432,9 +432,11 @@ const ImageTo3DPage = () => {
                     {row.cast?.name || fullDateTime(row.created_at) || row.created_at}
                   </Typography>
                 </CardActionArea>
-                <IconButton size="small" aria-label={t("imageTo3d.delete")} onClick={() => remove(row)} sx={{ position: "absolute", top: 2, right: 2, bgcolor: "background.paper" }}>
-                  <DeleteOutlineIcon fontSize="small" />
-                </IconButton>
+                <Tooltip title={t("imageTo3d.delete")}>
+                  <IconButton size="small" aria-label={t("imageTo3d.delete")} onClick={() => remove(row)} sx={{ position: "absolute", top: 2, right: 2, bgcolor: "background.paper" }}>
+                    <CloseIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
               </Card>
             ))}
           </Box>

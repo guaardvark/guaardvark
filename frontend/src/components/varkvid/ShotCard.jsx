@@ -21,7 +21,7 @@ import {
 import {
   ArrowDownward as DownIcon,
   ArrowUpward as UpIcon,
-  DeleteOutlined as DeleteIcon,
+  Close as RemoveIcon,
   ExpandLess as CloseIcon,
   UploadFile as UploadIcon,
   WarningAmber as WarningIcon,
@@ -166,7 +166,7 @@ const ShotCard = React.memo(function ShotCard({
       <Tooltip title={t("varkvid.shot.remove")}>
         <span>
           <IconButton size="small" sx={iconSx} disabled={count <= 2} onClick={() => onRemove(index)}>
-            <DeleteIcon sx={{ fontSize: 16 }} />
+            <RemoveIcon sx={{ fontSize: 16 }} />
           </IconButton>
         </span>
       </Tooltip>

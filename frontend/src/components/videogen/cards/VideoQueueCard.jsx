@@ -355,7 +355,6 @@ function VideoQueueCard({
               <Button
                 startIcon={<CloseIcon />}
                 variant="outlined"
-                color="error"
                 sx={{ flex: '1 1 auto' }}
                 onClick={() => setConfirmAction({
                   title: t("videoGenerator.confirm.deleteBatchTitle", { name: batchStatus.display_name || batchStatus.batch_id.slice(0, 8) }),

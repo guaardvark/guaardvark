@@ -816,7 +816,7 @@ private fun ClipSheet(c: BinClip, state: EditorUiState, actions: EditorActions, 
                 "image" -> Muted(tr("videoEditor.options.imageSoon"))
                 else -> DirectorsNotes(c, state, actions)
             }
-            OutlinedButton(onClick = { actions.remove(c.clipId); onDismiss() }, colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+            OutlinedButton(onClick = { actions.remove(c.clipId); onDismiss() }) {
                 Icon(Icons.Outlined.Close, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("videoEditor.bin.remove"))
             }
         }

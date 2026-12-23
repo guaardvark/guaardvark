@@ -830,6 +830,8 @@ Please try a different image or check if the vision model is properly loaded.`;
                     )}
                     <IconButton
                       size="small"
+                      title={t("chat.floating.removeImage")}
+                      aria-label={t("chat.floating.removeImage")}
                       onClick={() => clearImage(img.id)}
                       disabled={imageState.analyzing}
                       sx={{
@@ -841,7 +843,7 @@ Please try a different image or check if the vision model is properly loaded.`;
                         borderColor: "divider",
                         width: 20,
                         height: 20,
-                        "&:hover": { bgcolor: "error.light", color: "white" },
+                        "&:hover": { bgcolor: "background.default" },
                       }}
                     >
                       <CloseIcon sx={{ fontSize: 12 }} />

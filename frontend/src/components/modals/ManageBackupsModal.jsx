@@ -19,7 +19,8 @@ import {
   Alert,
 } from "@mui/material";
 import RestoreIcon from "@mui/icons-material/Restore";
-import DeleteIcon from "@mui/icons-material/Delete";
+import CheckIcon from "@mui/icons-material/Check";
+import CloseIcon from "@mui/icons-material/Close";
 import DownloadIcon from "@mui/icons-material/Download";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import PushPinIcon from "@mui/icons-material/PushPin";
@@ -257,12 +258,11 @@ const ManageBackupsModal = ({
                         <span>
                           <IconButton
                             onClick={() => handleDelete(backup.name)}
-                            color={isConfirming ? "error" : "default"}
                             size="small"
                             disabled={pinned}
                             sx={isConfirming ? { animation: "pulse 0.5s" } : {}}
                           >
-                            <DeleteIcon fontSize="small" />
+                            {isConfirming ? <CheckIcon fontSize="small" /> : <CloseIcon fontSize="small" />}
                           </IconButton>
                         </span>
                       </Tooltip>
