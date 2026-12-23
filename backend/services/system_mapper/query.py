@@ -691,6 +691,15 @@ def _tests_for(v: View, rels: set[str], depth: int = 2) -> list[str]:
     return sorted(tests)
 
 
+def covering_tests(v: View, rels) -> list[str]:
+    """The tests ``impact`` lists first for ``rels``: those that import one of
+    them directly or are named for it. A test named for a file comes first."""
+    seeds = _with_barrels(v, {r for r in rels if r in v.files})
+    stems = {Path(r).stem for r in rels}
+    return sorted(_tests_for(v, seeds, depth=0),
+                  key=lambda t: (Path(t).stem.removeprefix("test_") not in stems, t))
+
+
 def q_impact(v: View, arg: str) -> str:
     out = _Out()
     rel, cands = v.resolve_file(arg)

@@ -30,6 +30,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from backend.utils.isolated_env import isolated_env
 from backend.utils.node_identity import local_node_id
 
 logger = logging.getLogger(__name__)
@@ -59,7 +60,9 @@ STALE_RUN_REASON = "Interrupted: the worker running this scan stopped before it 
 
 
 def _test_env(**extra) -> Dict[str, str]:
-    env = dict(os.environ)
+    # Nor the task queue, Redis or ComfyUI: a test that covers a fix can be any
+    # test in the tree.
+    env = isolated_env()
     # COLUMNS: pytest cuts its failure summary to the terminal width, and with
     # no terminal that is 80 columns, which drops the error message.
     env.update(DATABASE_URL=_UNREACHABLE_DATABASE_URL, GUAARDVARK_MODE="test", COLUMNS="240", **extra)
@@ -529,16 +532,9 @@ class SelfImprovementService:
                 new = [f for f in self._staged_fixes(run_id) if f.id not in before]
                 staged = self._staged_changes(new, failure, answer)
                 if new and not self._cancel_requested(run_id):
-                    self._emit_progress("verifying", f"Testing the fix for {failure['test_name']} in a scratch copy",
-                                        progress, current_fix=i+1, total_fixes=len(failures))
-                    verification = self._verify_fix([failure["file"]], new)
-                    self._attach_verification(new, verification)
-                    summary = {k: verification.get(k) for k in
-                               ("tests", "all_passed", "total_failures", "return_code", "error")}
-                    for change in staged:
-                        change["verification"] = summary
-                    verifications.append({"test": failure["test_name"],
-                                          "pending_fix_ids": [f.id for f in new], **verification})
+                    verifications.append(self._verify_staged(
+                        new, staged, failure["test_name"], [failure["file"]], progress,
+                        current_fix=i+1, total_fixes=len(failures)))
                 changes.extend(staged)
 
             if self._cancel_requested(run_id):
@@ -638,32 +634,60 @@ class SelfImprovementService:
             logger.error(f"Agent fix attempt failed for {failure['test_name']}: {e}", exc_info=True)
             return None
 
+    def _verify_staged(self, fixes: list, changes: List[Dict[str, Any]], label: str,
+                       test_files: List[str] = (), progress: float = 0.9, **emit) -> Dict[str, Any]:
+        """Test staged fixes in a scratch copy, and write the result on each
+        pending fix and change record. Every mode's fixes go through here.
+        Returns the entry for the run's ``test_results_after``."""
+        self._emit_progress("verifying", f"Testing the fix for {label} in a scratch copy", progress, **emit)
+        verification = self._verify_fix(list(test_files), fixes)
+        self._attach_verification(fixes, verification)
+        summary = {k: verification.get(k) for k in
+                   ("tests", "all_passed", "total_failures", "return_code", "error", "still_failing", "not_run")}
+        ids = [f.id for f in fixes]
+        for change in changes:
+            if change.get("pending_fix_id") in ids:
+                change["verification"] = summary
+        return {"test": label, "pending_fix_ids": ids, **verification}
+
     # The same limit as the self-check's own test run.
     VERIFY_TIMEOUT_SECONDS = 300
+    # The tests that cover the changed files run after the failing one, inside
+    # this much time and up to this many files; the note names what was left out.
+    COVERING_TIMEOUT_SECONDS = 180
+    MAX_COVERING_TEST_FILES = 8
 
     def _verify_fix(self, test_files: List[str], fixes: list) -> Dict[str, Any]:
-        """Run the failing test file(s) with staged fixes applied, in a scratch copy.
+        """Check staged fixes in a scratch copy: the changed modules import, the
+        failing test file(s) pass, and so do the tests that cover the changed files.
 
         The copy is a temporary git worktree, in the system temp dir, of the
         checkout as it is now (uncommitted changes to tracked files included);
         the fixes' exact replacements are made there and nowhere else, and the
-        copy is removed afterwards. Only the named test files run, with
-        GUAARDVARK_MODE=test, GUAARDVARK_ROOT pointing at the copy and
-        DATABASE_URL pointed at an address nothing listens on, so the tests cannot reach a database.
+        copy is removed afterwards. ``test_files`` are the failing tests, empty
+        for a runtime error or a directed task; the covering tests come from
+        the System Mapper. Each file runs on its own with an environment that
+        reaches no database, task queue, Redis or ComfyUI, and GUAARDVARK_ROOT
+        pointing at the copy.
 
-        Returns all_passed, total_failures, failures and return_code from that
-        run, the test files run, and ``error`` saying why nothing ran (no test
-        file, no git checkout, a fix that no longer matches, a timeout).
+        Returns all_passed (True only when a test ran and none failed), the
+        test files run, total_failures, failures and return_code (what the fix
+        broke or did not repair of ``test_files``), ``still_failing`` (covering
+        tests that fail with the fix and without it: nothing it broke, and
+        nothing it repaired), ``not_run`` (covering tests left out), and ``error`` saying why nothing was
+        decided (no test, no git checkout, a fix that no longer matches, a timeout).
         """
         result: Dict[str, Any] = {
-            "tests": self._runnable_test_files(test_files), "all_passed": False,
-            "total_failures": 0, "failures": [], "return_code": None, "error": None,
+            "tests": [], "failed_tests": [], "still_failing": [], "not_run": [], "all_passed": False,
+            "total_failures": 0, "failures": [], "return_code": None, "import_error": None, "error": None,
         }
-        if not result["tests"]:
-            result["error"] = "no failing test file to run"
-            return result
+        for fix in fixes:
+            if fix.original_content is None or fix.proposed_new_content is None:
+                result["error"] = f"pending fix #{fix.id} has no exact replacement to apply"
+                return result
 
         root = Path(os.environ.get("GUAARDVARK_ROOT", ".")).resolve()
+        named = self._runnable_test_files(test_files)
         scratch = Path(tempfile.mkdtemp(prefix="guaardvark-verify-"))
         tree = scratch / "checkout"
         made = False
@@ -678,22 +702,65 @@ class SelfImprovementService:
                 return result
             made = True
 
+            unfixed: Dict[Path, str] = {}  # the changed files as they were
             for fix in fixes:
-                problem = self._apply_in_copy(fix, root, tree)
+                problem = self._apply_in_copy(fix, root, tree, unfixed)
                 if problem:
                     result["error"] = problem
                     return result
+            fixed = {path: path.read_text(encoding="utf-8") for path in unfixed}
+            changed = [path.relative_to(tree).as_posix() for path in fixed]
 
-            env = _test_env(GUAARDVARK_ROOT=str(tree))
-            run = subprocess.run(
-                ["python3", "-m", "pytest", *result["tests"], "-v", "--tb=short", "--no-header"],
-                capture_output=True, text=True, timeout=self.VERIFY_TIMEOUT_SECONDS,
-                cwd=str(tree), env=env,
-            )
-            failures = self._parse_test_failures(run.stdout + run.stderr)
-            result.update(failures=failures, total_failures=len(failures),
-                          return_code=run.returncode,
-                          all_passed=run.returncode == 0 and not failures)
+            result["import_error"] = self._import_error(tree, changed, unfixed, fixed)
+            if result["import_error"]:
+                result.update(total_failures=1, failures=[{
+                    "file": changed[0], "test_name": "import", "error": result["import_error"]}])
+                return result
+
+            for test in named:
+                run = self._run_test_file(tree, test, self.VERIFY_TIMEOUT_SECONDS)
+                self._record_test_run(result, test, run, self._parse_test_failures(run.stdout + run.stderr))
+
+            covering = [t for t in self._covering_tests(root, changed)
+                        if t not in named and (tree / t).is_file()]
+            result["not_run"] = covering[self.MAX_COVERING_TEST_FILES:]
+            deadline = time.monotonic() + self.COVERING_TIMEOUT_SECONDS
+            for test in covering[:self.MAX_COVERING_TEST_FILES]:
+                left = deadline - time.monotonic()
+                if left < 1 or self._cancel_requested(self._current_run_id):
+                    result["not_run"].append(test)
+                    continue
+                try:
+                    run = self._run_test_file(tree, test, left, "-m", "not integration")
+                    if run.returncode == 5:
+                        continue  # every test in it needs a live model
+                    failures = self._parse_test_failures(run.stdout + run.stderr)
+                    if run.returncode != 0:
+                        # Was it like this before the fix?
+                        self._write_files(unfixed)
+                        try:
+                            before = self._run_test_file(
+                                tree, test, max(1.0, deadline - time.monotonic()), "-m", "not integration")
+                        finally:
+                            self._write_files(fixed)
+                        known = {f["test_name"] for f in self._parse_test_failures(before.stdout + before.stderr)}
+                        broke = [f for f in failures if f["test_name"] not in known]
+                        if before.returncode != 0 and not broke:
+                            result["tests"].append(test)
+                            result["still_failing"].append(test)
+                            continue
+                        failures = broke
+                except subprocess.TimeoutExpired:
+                    result["not_run"].append(test)
+                    continue
+                self._record_test_run(result, test, run, failures)
+
+            if not result["tests"]:
+                result["error"] = (f"no test that can run here covers {', '.join(changed)}"
+                                   if not result["not_run"] else
+                                   "the tests that cover it did not finish in time")
+            result["all_passed"] = (bool(result["tests"]) and not result["failed_tests"]
+                                    and not result["still_failing"])
         except subprocess.TimeoutExpired as e:
             result["error"] = f"timed out after {e.timeout:g} s"
         except Exception as e:
@@ -702,6 +769,73 @@ class SelfImprovementService:
         finally:
             self._remove_scratch_copy(root, tree, scratch, made)
         return result
+
+    @staticmethod
+    def _run_test_file(tree: Path, test: str, timeout: float, *options: str) -> subprocess.CompletedProcess:
+        # PYTHONPATH: an inherited one names the live checkout, whose code would
+        # be tested in place of the fixed copy.
+        run = subprocess.run(
+            ["python3", "-m", "pytest", test, *options, "-v", "--tb=short", "--no-header"],
+            capture_output=True, text=True, timeout=timeout, cwd=str(tree),
+            env=_test_env(GUAARDVARK_ROOT=str(tree), PYTHONPATH=str(tree)),
+        )
+        if run.returncode != 0 and not run.stdout.strip() and "No module named pytest" in run.stderr:
+            raise RuntimeError("pytest is not installed in this Python")
+        return run
+
+    @staticmethod
+    def _record_test_run(result: Dict[str, Any], test: str, run, failures: List[Dict[str, str]]) -> None:
+        result["tests"].append(test)
+        # The first failing exit code, else 0.
+        result["return_code"] = result["return_code"] or run.returncode
+        if run.returncode != 0 or failures:
+            result["failed_tests"].append(test)
+            result["failures"].extend(failures)
+            result["total_failures"] = len(result["failures"])
+
+    @staticmethod
+    def _write_files(files: Dict[Path, str]) -> None:
+        for path, text in files.items():
+            path.write_text(text, encoding="utf-8")
+
+    def _import_error(self, tree: Path, changed: List[str], unfixed: Dict[Path, str],
+                      fixed: Dict[Path, str]) -> Optional[str]:
+        """Why the changed files no longer parse or import with the fix, or
+        None. A module that did not import before the fix either is no reason."""
+        from backend.services import self_edit
+        for path in fixed:
+            _checked, problem = self_edit._syntax(path)
+            if problem:
+                return f"{path.relative_to(tree).as_posix()}: {problem}"
+        modules = [m for m in map(self_edit._module_of, changed) if m]
+        problem = self_edit._import_check(modules, tree)
+        if problem is None:
+            return None
+        self._write_files(unfixed)
+        try:
+            return problem if self_edit._import_check(modules, tree) is None else None
+        finally:
+            self._write_files(fixed)
+
+    @staticmethod
+    def _covering_tests(root: Path, changed: List[str]) -> List[str]:
+        """Python test files that cover ``changed``, as the System Mapper's
+        ``impact`` lists them, and any changed file that is itself a test."""
+        def is_python_test(name: str) -> bool:
+            return Path(name).name.startswith("test_") and name.endswith(".py")
+
+        tests = [c for c in changed if is_python_test(c)]
+        try:
+            from backend.services.system_mapper import query, store
+            snapshot, _age = store.read_snapshot(root)
+            index = store.load_index(root, snapshot) if snapshot else None
+            if index is None:
+                snapshot = store.build(root)
+                index = store.load_index(root, snapshot)
+            tests += query.covering_tests(query.view_for(root, snapshot, index), changed)
+        except Exception as e:  # noqa: BLE001 - verification goes on with the tests it has
+            logger.warning(f"System map unavailable for choosing tests: {e}")
+        return [t for t in dict.fromkeys(tests) if is_python_test(t)]
 
     @staticmethod
     def _runnable_test_files(test_files: List[str]) -> List[str]:
@@ -722,11 +856,10 @@ class SelfImprovementService:
                               capture_output=True, text=True, timeout=120)
 
     @staticmethod
-    def _apply_in_copy(fix, root: Path, tree: Path) -> Optional[str]:
-        """Make one staged replacement in the scratch copy; the reason when it cannot be made."""
+    def _apply_in_copy(fix, root: Path, tree: Path, unfixed: Dict[Path, str]) -> Optional[str]:
+        """Make one staged replacement in the scratch copy; the reason when it
+        cannot be made. ``unfixed`` collects each changed file's first text."""
         old, new = fix.original_content, fix.proposed_new_content
-        if old is None or new is None:
-            return f"pending fix #{fix.id} has no exact replacement to apply"
         path = Path(fix.file_path)
         if not path.is_absolute():
             path = root / path
@@ -741,6 +874,7 @@ class SelfImprovementService:
         text = target.read_text(encoding="utf-8")
         if text.count(old) != 1:
             return f"pending fix #{fix.id} no longer matches {relative.as_posix()}"
+        unfixed.setdefault(target, text)
         target.write_text(text.replace(old, new, 1), encoding="utf-8")
         return None
 
@@ -756,21 +890,39 @@ class SelfImprovementService:
 
     @staticmethod
     def _verification_note(verification: Dict[str, Any]) -> str:
-        """One line on the pending fix saying how its failing test did."""
+        """One line on the pending fix saying what testing it showed."""
         from backend.utils.display_paths import display_text
-        tests = ", ".join(verification.get("tests") or []) or "the failing test"
+        if verification.get("import_error"):
+            return ("Scratch-copy test run: the change breaks the code it is in "
+                    f"({display_text(verification['import_error'])}).")
         if verification.get("error"):
             return f"Scratch-copy test run: not run ({display_text(verification['error'])})."
+        left_out = verification.get("not_run") or []
+        also = ""
+        if left_out:
+            more = f" and {len(left_out) - 3} more" if len(left_out) > 3 else ""
+            also = f" Not run: {', '.join(left_out[:3])}{more}."
+        still = verification.get("still_failing") or []
+        if still:
+            also = (f" {', '.join(still)} {'fails' if len(still) == 1 else 'fail'} "
+                    f"with this fix and without it.{also}")
         if verification.get("all_passed"):
-            return f"Scratch-copy test run: {tests} passed with this fix applied."
+            return (f"Scratch-copy test run: {', '.join(verification['tests'])} "
+                    f"passed with this fix applied.{also}")
+        if still and not verification.get("failed_tests"):
+            passed = [t for t in verification["tests"] if t not in still]
+            return ("Scratch-copy test run:"
+                    + (f" {', '.join(passed)} passed with this fix applied." if passed else "") + also)
+        failed = verification.get("failed_tests") or verification.get("tests") or ["the failing test"]
+        tests, fails = ", ".join(failed), "fails" if len(failed) == 1 else "fail"
         failures = verification.get("failures") or []
         if failures:
             names = ", ".join(f["test_name"] for f in failures[:5])
             if len(failures) > 5:
                 names += f" and {len(failures) - 5} more"
-            return f"Scratch-copy test run: {tests} fails with this fix applied ({names})."
+            return f"Scratch-copy test run: {tests} {fails} with this fix applied ({names}).{also}"
         return (f"Scratch-copy test run: {tests} did not pass with this fix applied "
-                f"(pytest exit code {verification.get('return_code')}).")
+                f"(pytest exit code {verification.get('return_code')}).{also}")
 
     def _attach_verification(self, fixes: list, verification: Dict[str, Any]) -> None:
         """Add the verification line to each fix's description.
@@ -872,7 +1024,13 @@ class SelfImprovementService:
             answer = self._attempt_fix(failure)
 
             # Same rule as a directed run: success means a fix was staged.
-            changes = self._staged_changes(self._staged_fixes(run_record.id), failure, answer)
+            staged = self._staged_fixes(run_record.id)
+            changes = self._staged_changes(staged, failure, answer)
+            if staged and not self._cancel_requested(run_record.id):
+                # The error came from a live request, not a test: the tests that
+                # cover the changed files are what there is to run.
+                run_record.test_results_after = json.dumps([self._verify_staged(
+                    staged, changes, f"{error_type} in {Path(file).name}")])
             if self._cancel_requested(run_record.id):
                 run_record.status = self.CANCELLED
             elif changes:
@@ -1037,6 +1195,12 @@ class SelfImprovementService:
             # listing, and were recorded as "success" with nothing in the queue.
             from backend.models import PendingFix
             staged = PendingFix.query.filter_by(run_id=run_record.id).all()
+            changes = [{"file": f.file_path, "pending_fix_id": f.id,
+                        "fix_description": (f.fix_description or "")[:500]} for f in staged]
+            verification = None
+            if staged and not self._cancel_requested(run_record.id):
+                verification = self._verify_staged(staged, changes, "the directed task")
+                run_record.test_results_after = json.dumps([verification])
             if self._cancel_requested(run_record.id):
                 run_record.status = self.CANCELLED
                 run_record.changes_made = "[]"
@@ -1045,11 +1209,7 @@ class SelfImprovementService:
                         "change": change, "pending_fix_ids": [f.id for f in staged]}
             if staged:
                 run_record.status = "success"
-                run_record.changes_made = json.dumps([
-                    {"file": f.file_path, "pending_fix_id": f.id,
-                     "fix_description": (f.fix_description or "")[:500]}
-                    for f in staged
-                ])
+                run_record.changes_made = json.dumps(changes)
             else:
                 run_record.status = "no_change"
                 run_record.changes_made = "[]"
@@ -1059,6 +1219,9 @@ class SelfImprovementService:
 
             result = {"success": bool(staged), "change": change, "run_id": run_record.id,
                       "pending_fix_ids": [f.id for f in staged]}
+            if verification:
+                result["verified"] = verification["all_passed"]
+                result["verification"] = self._verification_note(verification)
             if not staged:
                 # The caller is a person or a model deciding what to do next:
                 # a bare failure reads as a broken tool and gets retried.
