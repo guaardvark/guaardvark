@@ -118,10 +118,10 @@ def _safe_root(root_arg: Optional[str]) -> Path:
         rel = candidate.relative_to(base)
     except ValueError as exc:
         raise ValueError("root must be inside Guaardvark's checkout") from exc
-    # The mapper skips these folders at any depth below the checkout, so a root
+    # The mapper skips these folders below the checkout, so a root
     # inside one (data/uploads, logs, a venv) is refused rather than mapped.
-    from backend.services.system_mapper.core import DEFAULT_EXCLUDE_DIRS
-    skipped = next((part for part in rel.parts if part in DEFAULT_EXCLUDE_DIRS), None)
+    from backend.services.system_mapper.core import excluded_part
+    skipped = excluded_part(rel.parts)
     if skipped:
         raise ValueError(
             f"root is inside '{skipped}', a folder the System Mapper always skips. "

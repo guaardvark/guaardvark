@@ -143,7 +143,8 @@ class SystemMap:
         }
 
 
-# Default exclusions — anything in these directory names is skipped at any depth.
+# Default exclusions — anything in these directory names is skipped at any depth,
+# except the TOP_LEVEL_ONLY ones.
 # Consumers can override via codebase_map(..., extra_excludes=...).
 DEFAULT_EXCLUDE_DIRS: frozenset[str] = frozenset({
     # Python venvs (any name pattern)
@@ -153,7 +154,7 @@ DEFAULT_EXCLUDE_DIRS: frozenset[str] = frozenset({
     "dist", "build", "htmlcov", ".pytest_cache", "coverage",
     ".cursor", ".vscode", ".ipynb_checkpoints",
     # Vendored ML / heavy libs (Guaardvark-specific)
-    "ComfyUI", "voice",
+    "ComfyUI", "whisper.cpp",
     # Stale swarm worktrees
     ".swarm-worktrees",
     # Non-source data dirs (Guaardvark-specific but generally safe)
@@ -161,6 +162,11 @@ DEFAULT_EXCLUDE_DIRS: frozenset[str] = frozenset({
     # Migrations rarely have testable logic
     "migrations",
 })
+
+# Skipped only directly below the root, where it holds the install's own files.
+# Deeper down the same name is an ordinary source package (the Android app's
+# .../mobile/data).
+TOP_LEVEL_ONLY: frozenset[str] = frozenset({"data"})
 
 
 def is_excluded(
@@ -185,7 +191,13 @@ def _has_excluded_part(path: Path, excludes: frozenset[str], root: Path | None) 
             parts = path.relative_to(root).parts
         except ValueError:
             pass
-    return any(part in excludes for part in parts)
+    return excluded_part(parts, excludes) is not None
+
+
+def excluded_part(parts: tuple[str, ...], excludes: frozenset[str] = DEFAULT_EXCLUDE_DIRS) -> str | None:
+    """The first of ``parts`` (a path below the root) that leaves it out, or None."""
+    return next((part for i, part in enumerate(parts)
+                 if part in excludes and (i == 0 or part not in TOP_LEVEL_ONLY)), None)
 
 
 # How long the mapper waits for git to list a checkout before it walks the tree
@@ -219,12 +231,12 @@ def _git_listed_files(start: Path) -> list[str] | None:
     return [os.fsdecode(entry) for entry in proc.stdout.split(b"\0") if entry]
 
 
-def _walked_files(start: Path, exclude_dirs: frozenset[str]) -> list[Path]:
-    """Every file below ``start``, not descending into folders named in
-    ``exclude_dirs`` or into symlinked folders."""
+def _walked_files(start: Path, exclude_dirs: frozenset[str], root: Path) -> list[Path]:
+    """Every file below ``start``, not descending into the folders that
+    ``exclude_dirs`` leaves out below ``root``, or into symlinked folders."""
     found: list[Path] = []
     for dirpath, dirnames, filenames in os.walk(start):
-        dirnames[:] = [d for d in dirnames if d not in exclude_dirs]
+        dirnames[:] = [d for d in dirnames if not _has_excluded_part(Path(dirpath, d), exclude_dirs, root)]
         found.extend(Path(dirpath, name) for name in filenames)
     return found
 
@@ -257,7 +269,7 @@ def source_files(
     excludes = (DEFAULT_EXCLUDE_DIRS | extra_excludes) if exclude_dirs is None else exclude_dirs
     listed = _git_listed_files(start)
     if listed is None:
-        candidates = _walked_files(start, excludes)
+        candidates = _walked_files(start, excludes, root)
     else:
         # A trailing slash marks a nested repository.
         candidates = [start / rel for rel in listed if not rel.endswith("/")]

@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from backend.services.system_mapper import dependency_graph, reachability
-from backend.services.system_mapper.core import codebase_map, is_excluded
+from backend.services.system_mapper.core import codebase_map, is_excluded, source_files
 
 
 def _tree(base: Path) -> Path:
@@ -41,6 +41,18 @@ def test_is_excluded_tests_only_the_part_below_root():
     # Without root every part counts, which suits a path already relative to it.
     assert is_excluded(Path("data/x.py"))
     assert not is_excluded(Path("backend/app.py"))
+
+
+def test_a_source_package_named_data_or_voice_is_mapped(tmp_path):
+    root = tmp_path / "checkout"
+    kept = ["mobile/app/data/Connections.kt", "frontend/src/components/voice/Panel.jsx", "backend/tools/voice/get.py"]
+    left_out = ["data/uploads/x.py", "backend/tools/voice/whisper.cpp/x.py", "backend/venv/data/x.py"]
+    for name in kept + left_out:
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text("")
+    for start in (None, root / "backend"):
+        want = sorted(root / n for n in kept if start is None or n.startswith("backend/"))
+        assert source_files(root, under=start) == want
 
 
 @pytest.mark.parametrize("parent", ["plain", "data", "build", "env", "tests"])
