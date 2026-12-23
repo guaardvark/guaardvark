@@ -304,7 +304,6 @@ class HomeViewModel @Inject constructor(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     onAddMachine: () -> Unit,
@@ -326,47 +325,69 @@ fun HomeScreen(
         }
     }
     val media = rememberMachineMedia(state.machine?.id, state.machine?.let { vm.client() })
+    CompositionLocalProvider(LocalMachineMedia provides media) {
+        HomeContent(
+            state, now,
+            HomeActions(
+                addMachine = onAddMachine, tryDemo = { vm.tryDemo() }, addKey = onAddKey,
+                openMedia = { vm.openInMedia(it); onOpenMedia() }, openJobs = onOpenJobs, refresh = { vm.refresh(pulled = true) },
+            ),
+        )
+    }
+}
+
+data class HomeActions(
+    val addMachine: () -> Unit = {},
+    val tryDemo: () -> Unit = {},
+    val addKey: (String) -> Unit = {},
+    val openMedia: (FileDto) -> Unit = {},
+    val openJobs: () -> Unit = {},
+    val refresh: () -> Unit = {},
+)
+
+/** Home from its state alone; [now] is the time the posts' ages are counted from. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeContent(state: HomeUiState, now: Long, actions: HomeActions) {
     if (state.checked && state.machine == null) {
-        Welcome(onAddMachine = onAddMachine, onTryDemo = { vm.tryDemo() })
+        Welcome(onAddMachine = actions.addMachine, onTryDemo = actions.tryDemo)
         return
     }
-    CompositionLocalProvider(LocalMachineMedia provides media) {
-        PullToRefreshBox(state.loading, { vm.refresh(pulled = true) }, Modifier.fillMaxSize()) {
-            when {
-                state.items.isNotEmpty() -> {
-                    val listState = rememberLazyListState()
-                    // A lazy list keeps its first visible post in place when posts arrive above it, so a
-                    // new picture would land above the screen and Home would look unchanged. While the
-                    // feed is at the top it stays there, and the new post shows.
-                    if (Snapshot.withoutReadObservation { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 }) {
-                        listState.requestScrollToItem(0)
-                    }
-                    LazyColumn(Modifier.fillMaxSize().testTag("homeFeed"), state = listState) {
-                        state.savedAt?.let { at -> item { SavedCopyBar(at, { vm.refresh(pulled = true) }) } }
-                        state.error?.let { e -> item { HomeError(e, state.machine, onAddKey) } }
-                        items(state.items, key = { it.key }) { item ->
-                            when (item) {
-                                is FeedItem.Made -> MadePost(item, now) { vm.openInMedia(item.file); onOpenMedia() }
-                                is FeedItem.Work -> WorkPost(item, now, onOpenJobs)
-                            }
-                            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+    PullToRefreshBox(state.loading, actions.refresh, Modifier.fillMaxSize()) {
+        when {
+            state.items.isNotEmpty() -> {
+                val listState = rememberLazyListState()
+                // A lazy list keeps its first visible post in place when posts arrive above it, so a
+                // new picture would land above the screen and Home would look unchanged. While the
+                // feed is at the top it stays there, and the new post shows.
+                if (Snapshot.withoutReadObservation { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 }) {
+                    listState.requestScrollToItem(0)
+                }
+                LazyColumn(Modifier.fillMaxSize().testTag("homeFeed"), state = listState) {
+                    state.savedAt?.let { at -> item { SavedCopyBar(at, actions.refresh) } }
+                    state.error?.let { e -> item { HomeError(e, state.machine, actions.addKey) } }
+                    items(state.items, key = { it.key }) { item ->
+                        when (item) {
+                            is FeedItem.Made -> MadePost(item, now) { actions.openMedia(item.file) }
+                            is FeedItem.Work -> WorkPost(item, now, actions.openJobs)
                         }
+                        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
-                state.error != null -> LazyColumn(Modifier.fillMaxSize()) {
-                    item {
-                        val e = state.error!!
-                        // Away from the machine is an ordinary state, not a fault: say it calmly and offer the way back.
-                        if (e.isAway()) Message(
-                            stringResource(R.string.home_away_title, state.machine?.name.orEmpty()), stringResource(R.string.home_away_body),
-                            icon = Icons.Outlined.CloudOff,
-                        ) { Button(onClick = { vm.refresh(pulled = true) }, modifier = Modifier.testTag("homeRetry")) { Text(tr("common.retry")) } }
-                        else HomeError(e, state.machine, onAddKey)
-                    }
+            }
+            state.error != null -> LazyColumn(Modifier.fillMaxSize()) {
+                item {
+                    val e = state.error!!
+                    // Away from the machine is an ordinary state, not a fault: say it calmly and offer the way back.
+                    if (e.isAway()) Message(
+                        stringResource(R.string.home_away_title, state.machine?.name.orEmpty()), stringResource(R.string.home_away_body),
+                        icon = Icons.Outlined.CloudOff,
+                    ) { Button(onClick = actions.refresh, modifier = Modifier.testTag("homeRetry")) { Text(tr("common.retry")) } }
+                    else HomeError(e, state.machine, actions.addKey)
                 }
-                !state.loading -> LazyColumn(Modifier.fillMaxSize()) {
-                    item { Message(stringResource(R.string.home_empty_title), stringResource(R.string.home_empty_body)) }
-                }
+            }
+            !state.loading -> LazyColumn(Modifier.fillMaxSize()) {
+                item { Message(stringResource(R.string.home_empty_title), stringResource(R.string.home_empty_body)) }
             }
         }
     }

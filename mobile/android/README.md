@@ -118,6 +118,8 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 The debug build is a separate app, `com.guaardvark.mobile.dev`, named "Guaardvark Dev" in the launcher, so it installs beside a released copy without touching its machines, keys or settings. Its pairing links use the scheme `guaardvark-dev://`, so a QR code read by the camera opens the released app; to pair the debug build from a computer, hand it the machine's link directly: `adb shell am start -n com.guaardvark.mobile.dev/com.guaardvark.mobile.pair.PairLinkActivity -a android.intent.action.VIEW -d '<guaardvark://pair?... link>'`.
 
+### Releasing
+
 Release builds are signed only when a properties file with `storeFile`, `storePassword`,
 `keyAlias` and `keyPassword` is found: the path in the Gradle property
 `guaardvarkUploadProperties` (set it in `~/.gradle/gradle.properties`) or in the environment
@@ -135,6 +137,15 @@ newer than the last; `-PversionCode=<n>` pins it. `versionName` is set by hand i
 
 To create the upload key once: `tools/make_upload_key.sh [path]` makes a PKCS12 upload key outside the repository (default `~/.android-keys/guaardvark-mobile-upload.jks`) with a random password, writes `keystore.properties` (mode 600) and prints the certificate's SHA-256, which Play Console shows when you register or reset the upload key. Use Play App Signing, so Google keeps the key that signs what users install, and back up the keystore and `keystore.properties` together, outside this clone. A release build without signing properties is unsigned and says so in one line.
 
+Before a bundle goes to Google Play:
+
+1. Check it with `tools/check_release.py`, next to the last bundle that was uploaded. It stops on the wrong package or version, an unshrunk build, a permission that was added or removed, and code that grew by more than a tenth. It needs Google's [Android CLI](https://developer.android.com/tools/agents/android-cli) (`android`) and Python 3.
+2. Install that same bundle on a phone and open it. The check reads the bundle and never runs it, so a crash at launch only shows here.
+
+```bash
+tools/check_release.py app/build/outputs/bundle/release/app-release.aab --previous last-uploaded.aab
+```
+
 Release builds are shrunk by R8 (code and resources; rules in `app/proguard-rules.pro`). To try the
 shrunk app on a test phone before a release key exists, build the `minified` type: the release
 build signed with the debug key, so it installs over a debug build and keeps its data.
@@ -142,6 +153,19 @@ build signed with the debug key, so it installs over a debug build and keeps its
 ```bash
 ./gradlew assembleMinified                 # APK: app/build/outputs/apk/minified/app-minified.apk
 ```
+
+### Previews
+
+The main screens have previews with the demo's sample data, each in dark, light, large text and German: `app/src/debug/kotlin/com/guaardvark/mobile/ui/preview/ScreenPreviews.kt`. Android Studio shows them beside the code, and the [Android CLI](https://developer.android.com/tools/agents/android-cli) renders them to PNG files without a phone or emulator:
+
+```bash
+android --no-metrics preview list :app
+android --no-metrics preview render :app --fqn=com.guaardvark.mobile.ui.preview.ScreenPreviewsKt.HomePreview --daemon --output=app/build/previews
+```
+
+`--daemon` keeps the renderer running, so the next render is quicker; `android preview release` stops it, and also clears a failure it keeps repeating after the code is fixed. A preview has no machine to talk to, so Save and Share under a picture are missing there, and nothing in it can be tapped.
+
+### Checking against a machine
 
 The live check runs the app's network layer against a real machine and prints what came back:
 
