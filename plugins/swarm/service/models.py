@@ -36,6 +36,15 @@ TERMINAL_STATUSES = frozenset({
 })
 
 
+# The agent did not get the task done. NEEDS_REVIEW and CANCELLED are not here:
+# a person has yet to look at the first, and stopped the second on purpose.
+FAILED_STATUSES = frozenset({SwarmStatus.FAILED, SwarmStatus.TIMED_OUT, SwarmStatus.NO_CHANGES})
+
+# How finished work gets into the base branch: one merge commit a task, or the
+# task's own commits replayed on top of it.
+INTEGRATIONS = ("merge", "cherry-pick")
+
+
 class AgentStatus(str, Enum):
     """What the backend process is doing right now."""
     STARTING = "starting"
@@ -179,6 +188,8 @@ class SwarmResult:
     started_at: float
     completed_at: float | None = None
     flight_mode: bool = False
+    integration: str = "merge"
+    remove_failed_branches: bool = False
     timeline: list[TimelineEvent] = field(default_factory=list)
     merge_results: dict[str, MergeResult] = field(default_factory=dict)
 
@@ -258,6 +269,8 @@ class SwarmResult:
             # length of the reply, which the page does not show.
             "usage_reported": True,
             "flight_mode": self.flight_mode,
+            "integration": self.integration,
+            "remove_failed_branches": self.remove_failed_branches,
             "timeline": [e.to_dict() for e in self.timeline],
             "merge_results": {k: v.to_dict() for k, v in self.merge_results.items()},
             "summary": self.summary(),

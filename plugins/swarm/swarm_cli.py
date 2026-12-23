@@ -3,12 +3,13 @@
 Swarm CLI — launch and manage agent swarms from the command line.
 
 Usage:
-    python swarm_cli.py launch <plan.md> [--flight-mode] [--max-agents N] [--auto-merge] [--dry-run]
+    python swarm_cli.py launch <plan.md> [--flight-mode] [--max-agents N] [--auto-merge]
+                        [--integration merge|cherry-pick] [--remove-failed] [--dry-run]
     python swarm_cli.py status [swarm_id]
     python swarm_cli.py logs <task_id>
     python swarm_cli.py cancel <swarm_id>
-    python swarm_cli.py merge <swarm_id>
-    python swarm_cli.py cleanup [swarm_id] [--all]
+    python swarm_cli.py merge <swarm_id> [--integration merge|cherry-pick]
+    python swarm_cli.py cleanup [swarm_id] [--remove-failed] [--all]
     python swarm_cli.py templates
 """
 
@@ -26,10 +27,10 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from service.backend_url import backend_api_url
 from service.config import SwarmConfig, load_config
-from service.models import SwarmStatus, TimelineEvent, generate_swarm_id
+from service.models import INTEGRATIONS, SwarmStatus, TimelineEvent, generate_swarm_id
 from service.orchestrator import SwarmOrchestrator
 from service.plan_parser import parse_plan, predict_conflicts
-from service.worktree_manager import WorktreeManager
+from service.worktree_manager import WorktreeManager, remove_all_swarms
 
 
 # ─── ANSI colors for terminal output ─────────────────────────────────
@@ -72,6 +73,8 @@ def cmd_launch(args: argparse.Namespace, config: SwarmConfig) -> None:
     flight_mode = args.flight_mode or config.flight_mode
     max_agents = args.max_agents or config.max_concurrent_agents
     auto_merge = args.auto_merge or config.auto_merge
+    integration = args.integration or config.integration
+    remove_failed = args.remove_failed or config.remove_failed_branches
 
     print(f"{C.BOLD}Swarm Launch{C.RESET}")
     print(f"  Plan: {plan_path}")
@@ -79,6 +82,8 @@ def cmd_launch(args: argparse.Namespace, config: SwarmConfig) -> None:
     print(f"  Mode: {'FLIGHT MODE (offline)' if flight_mode else 'online'}")
     print(f"  Max agents: {max_agents}")
     print(f"  Auto-merge: {auto_merge}")
+    print(f"  Integration: {integration}")
+    print(f"  Remove failed branches: {remove_failed}")
     print()
 
     if args.dry_run:
@@ -100,6 +105,8 @@ def cmd_launch(args: argparse.Namespace, config: SwarmConfig) -> None:
             flight_mode=flight_mode,
             max_agents=max_agents,
             auto_merge=auto_merge,
+            integration=integration,
+            remove_failed_branches=remove_failed,
         )
     except KeyboardInterrupt:
         print(f"\n{C.YELLOW}Interrupted — cancelling swarm...{C.RESET}")
@@ -122,7 +129,7 @@ def cmd_launch(args: argparse.Namespace, config: SwarmConfig) -> None:
             if mr.success:
                 print(f"  {C.GREEN}[merged]{C.RESET} {task_id}")
             else:
-                print(f"  {C.RED}[conflict]{C.RESET} {task_id}: {', '.join(mr.conflict_files)}")
+                print(f"  {C.RED}[conflict]{C.RESET} {task_id}: {', '.join(mr.conflict_files) or mr.error}")
 
     # show any tasks needing attention
     needs_review = [t for t in result.tasks if t.status == SwarmStatus.NEEDS_REVIEW]
@@ -132,6 +139,13 @@ def cmd_launch(args: argparse.Namespace, config: SwarmConfig) -> None:
         for t in needs_review:
             print(f"  {t.id}: {t.error or 'merge conflict'}")
             print(f"    Branch: {t.branch_name}")
+
+    removed = [t for t in result.tasks if t.tags.get("saved_work")]
+    if removed:
+        print()
+        print(f"{C.YELLOW}Failed branches removed, their work saved:{C.RESET}")
+        for t in removed:
+            print(f"  {t.id}: {t.tags['saved_work']}")
 
 
 def cmd_status(args: argparse.Namespace, config: SwarmConfig) -> None:
@@ -277,6 +291,8 @@ def cmd_merge(args: argparse.Namespace, config: SwarmConfig) -> None:
             branch_name=td.get("branch_name"),
             worktree_path=td.get("worktree_path"),
             status=SwarmStatus(td.get("status", "done")),
+            dependencies=td.get("dependencies") or [],
+            tags=td.get("tags") or {},
         )
         tasks.append(task)
 
@@ -295,11 +311,12 @@ def cmd_merge(args: argparse.Namespace, config: SwarmConfig) -> None:
         repo_path, 
         base_branch,
         enable_merger_agent=config.enable_merger_agent,
-        backend_url=backend_api_url()
+        backend_url=backend_api_url(),
+        integration=args.integration or data.get("integration") or config.integration,
     )
 
     merge_queue = mgr.merge_queue(tasks)
-    print(f"{C.BOLD}Merging {len(merge_queue)} branches:{C.RESET}")
+    print(f"{C.BOLD}Merging {len(merge_queue)} branches ({mgr.integration}):{C.RESET}")
 
     for task in merge_queue:
         print(f"  Merging {task.branch_name}...", end=" ")
@@ -307,7 +324,7 @@ def cmd_merge(args: argparse.Namespace, config: SwarmConfig) -> None:
         if result.success:
             print(f"{C.GREEN}OK{C.RESET}")
         else:
-            print(f"{C.RED}CONFLICT{C.RESET} ({', '.join(result.conflict_files)})")
+            print(f"{C.RED}CONFLICT{C.RESET} ({', '.join(result.conflict_files) or result.error})")
 
 
 def cmd_cleanup(args: argparse.Namespace, config: SwarmConfig) -> None:
@@ -317,12 +334,12 @@ def cmd_cleanup(args: argparse.Namespace, config: SwarmConfig) -> None:
     if args.all:
         swarm_base = repo_path / config.worktree_base
         if swarm_base.exists():
-            import shutil
-            # clean up git worktree references first
-            import subprocess
-            subprocess.run(["git", "-C", str(repo_path), "worktree", "prune"], capture_output=True)
-            shutil.rmtree(swarm_base)
+            kept = remove_all_swarms(repo_path, config.worktree_base)
             print(f"{C.GREEN}Cleaned up all swarm worktrees{C.RESET}")
+            if kept:
+                print("Kept the saved work of failed tasks in:")
+                for folder in kept:
+                    print(f"  {folder}")
         else:
             print("Nothing to clean up.")
         return
@@ -336,12 +353,14 @@ def cmd_cleanup(args: argparse.Namespace, config: SwarmConfig) -> None:
         print(f"{C.RED}No swarm found: {args.swarm_id}{C.RESET}")
         sys.exit(1)
 
-    count = mgr.cleanup_all(delete_branches=True)
+    count = mgr.cleanup_all(delete_branches=True, remove_failed=args.remove_failed or None)
     print(f"{C.GREEN}Cleaned up {count} worktrees for {args.swarm_id}{C.RESET}")
     if mgr.kept_branches:
         print(f"{C.YELLOW}Kept {len(mgr.kept_branches)} branch(es) whose work was never merged:{C.RESET}")
         for branch in mgr.kept_branches:
             print(f"  {branch}")
+    if mgr.retired:
+        print(f"Removed {len(mgr.retired)} failed branch(es); their work is saved in {mgr.retired[0]['folder']}")
 
 
 def cmd_templates(args: argparse.Namespace, config: SwarmConfig) -> None:
@@ -514,6 +533,10 @@ def build_parser() -> argparse.ArgumentParser:
     launch_p.add_argument("--flight-mode", action="store_true", help="Use only offline backends")
     launch_p.add_argument("--max-agents", type=int, help="Max concurrent agents")
     launch_p.add_argument("--auto-merge", action="store_true", help="Auto-merge completed branches")
+    launch_p.add_argument("--integration", choices=INTEGRATIONS,
+                          help="How finished work gets into the base branch (default: config.yaml)")
+    launch_p.add_argument("--remove-failed", action="store_true",
+                          help="Remove the branches of failed tasks when the swarm ends, their work saved first")
     launch_p.add_argument("--dry-run", action="store_true", help="Parse plan only, don't launch")
 
     # status
@@ -532,10 +555,13 @@ def build_parser() -> argparse.ArgumentParser:
     # merge
     merge_p = subs.add_parser("merge", help="Merge completed swarm branches")
     merge_p.add_argument("swarm_id", help="Swarm ID to merge")
+    merge_p.add_argument("--integration", choices=INTEGRATIONS, help="Default: what the swarm was launched with")
 
     # cleanup
     cleanup_p = subs.add_parser("cleanup", help="Remove worktrees and branches")
     cleanup_p.add_argument("swarm_id", nargs="?", help="Swarm ID to clean up")
+    cleanup_p.add_argument("--remove-failed", action="store_true",
+                           help="Also remove the branches of failed tasks, their work saved first")
     cleanup_p.add_argument("--all", action="store_true", help="Clean up ALL swarm worktrees")
 
     # templates
