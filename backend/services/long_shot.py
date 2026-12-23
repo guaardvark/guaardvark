@@ -5314,60 +5314,89 @@ def start_finish(project_id: str) -> Dict[str, Any]:
     return load(project_id)
 
 
+# Frames RIFE is given per ComfyUI prompt when smoothing a joined take. The
+# loader holds every frame it reads as float32, so a whole three-minute song at
+# 832x480 would ask for tens of GB of RAM; 240 frames (15 s at 16 fps) is about
+# 1.2 GB in and 2.3 GB out. Neighbouring pieces share one frame, and RIFE only
+# looks at pairs of frames, so the pieces join into exactly the whole result.
+RIFE_PIECE_FRAMES = 240
+
+
 def _interpolate_stitched(video: str, base_fps: int, *, multiplier: int = 2, owner: str) -> str:
-    """Smooth a finished clip-by-clip video to ``base_fps * multiplier`` via
-    ComfyUI's RIFE VFI node, after joining so join steps smooth evenly with
-    in-clip steps. Falls back with an honest error if RIFE/ComfyUI is missing."""
+    """Smooth a joined clip-by-clip video to ``base_fps * multiplier`` with
+    ComfyUI's RIFE VFI node. It runs after the join so the step across a join
+    is cut like every step inside a clip (interpolating each clip on its own
+    made joins stand out, see CLIP_INTERPOLATION). Returns the smoothed file;
+    raises LongShotError when ComfyUI or RIFE cannot do it."""
+    from backend.services.comfyui_prompt_owner import job_owner
     from backend.services.comfyui_video_generator import get_video_generator
     from backend.services.gpu_resource_policy import gpu_session_when_free
     from backend.services.job_types import JobKind
 
-    out = str(Path(video).with_name(Path(video).stem + f"_rife{multiplier}x.mp4"))
+    m = int(multiplier)
+    out = str(Path(video).with_name(Path(video).stem + f"_rife{m}x.mp4"))
+    total = _probe(video)["frames"]
+    if total < 2:
+        raise LongShotError("The joined video is too short to smooth.")
     gen = get_video_generator()
-    if not gen.is_available():
-        raise LongShotError("Smoothing to 32 fps needs ComfyUI running; start ComfyUI or turn off smoothing.")
-    uploaded = gen._upload_image_to_comfyui(video) if hasattr(gen, "_upload_image_to_comfyui") else None
-    if not uploaded:
-        import requests
-        with open(video, "rb") as f:
-            r = requests.post(f"{gen.comfyui_url}/upload/image", files={"image": (Path(video).name, f, "video/mp4")},
-                              data={"overwrite": "true"}, timeout=120)
-        if not r.ok:
-            raise LongShotError(f"Could not upload stitched video for RIFE smoothing: {r.status_code}")
-        uploaded = r.json().get("name")
-    prefix = f"long_take_rife_{owner}_{time.time_ns()}"
-    workflow = {
-        "1": {"class_type": "VHS_LoadVideo", "inputs": {
-            "video": uploaded, "force_rate": 0, "force_size": "Disabled", "custom_width": 0, "custom_height": 0,
-            "frame_load_cap": 0, "skip_first_frames": 0, "select_every_nth": 1}},
-        "2": {"class_type": "RIFE VFI", "inputs": {
-            "frames": ["1", 0], "ckpt_name": "rife49.pth", "clear_cache_after_n_frames": 20,
-            "multiplier": int(multiplier), "fast_mode": True, "ensemble": True,
-            "scale_factor": 1.0, "dtype": "float32", "torch_compile": False, "batch_size": 1}},
-        "3": {"class_type": "VHS_VideoCombine", "inputs": {
-            "images": ["2", 0], "frame_rate": int(base_fps * multiplier), "loop_count": 0,
-            "filename_prefix": prefix, "format": "video/h264-mp4", "pix_fmt": "yuv420p", "crf": 14,
-            "save_metadata": False, "trim_to_audio": False, "pingpong": False, "save_output": True}},
-    }
+    if not gen._check_comfyui_connection():
+        raise LongShotError(f"Smoothing to {base_fps * m} fps needs ComfyUI running; start ComfyUI or turn smoothing off.")
+    work = Path(video).parent / f"rife_{time.time_ns()}"
+    work.mkdir(parents=True, exist_ok=True)
+    starts = list(range(0, total - 1, RIFE_PIECE_FRAMES))
+    pieces: List[str] = []
     with gpu_session_when_free(JobKind.VIDEO_RENDER, f"long_shot_{owner}_rife", wait_s=1800,
                                evict_ollama=True, free_comfyui=True, vram_estimate_mb=4000,
                                cross_process=True, slot_id=f"video_render:long_shot_{owner}_rife",
-                               lease_seconds=1800):
-        prompt_id = gen._queue_prompt(workflow)
-        if not prompt_id:
-            raise LongShotError("Could not queue RIFE smoothing on ComfyUI.")
-        done = gen._wait_for_completion(prompt_id, timeout=1800)
-    if not done or not done.get("success"):
-        raise LongShotError((done or {}).get("error") or "RIFE smoothing failed on ComfyUI.")
-    videos = done.get("videos") or []
-    if not videos:
-        raise LongShotError("RIFE smoothing returned no video file.")
-    src = Path(videos[0])
-    if not src.is_file():
-        src = Path(gen.output_dir) / videos[0]
-    if not src.is_file():
-        raise LongShotError("RIFE smoothing output video was not found on disk.")
-    shutil.copyfile(src, out)
+                               lease_seconds=3600):
+        uploaded = gen._upload_input_file(video, "video")
+        if not uploaded:
+            raise LongShotError("Could not hand the joined video to ComfyUI for smoothing.")
+        for n, first in enumerate(starts):
+            workflow = {
+                "1": {"class_type": "VHS_LoadVideo", "inputs": {
+                    "video": uploaded, "force_rate": 0, "custom_width": 0, "custom_height": 0,
+                    "frame_load_cap": min(RIFE_PIECE_FRAMES + 1, total - first),
+                    "skip_first_frames": first, "select_every_nth": 1}},
+                "2": {"class_type": "RIFE VFI", "inputs": {
+                    "frames": ["1", 0], "ckpt_name": "rife49.pth", "clear_cache_after_n_frames": 10,
+                    "multiplier": m, "fast_mode": True, "ensemble": True, "scale_factor": 1.0,
+                    "dtype": "float32", "torch_compile": False, "batch_size": 1}},
+                "3": {"class_type": "VHS_VideoCombine", "inputs": {
+                    "images": ["2", 0], "frame_rate": int(base_fps * m), "loop_count": 0,
+                    "filename_prefix": f"long_take_rife_{owner}_{n}", "format": "video/h264-mp4",
+                    "pix_fmt": "yuv420p", "crf": 12, "save_metadata": False, "trim_to_audio": False,
+                    "pingpong": False, "save_output": True}},
+            }
+            prompt_id = gen._queue_prompt(workflow, owner=job_owner("long_shot", owner))
+            if not prompt_id:
+                raise LongShotError(f"ComfyUI would not take the smoothing job: {gen._last_queue_error or 'no reason given'}")
+            try:
+                outputs = gen._wait_for_completion(prompt_id, timeout=1800)
+            finally:
+                gen._forget_prompt(prompt_id)
+            if not outputs:
+                raise LongShotError("Smoothing failed on ComfyUI (is ComfyUI-Frame-Interpolation installed?).")
+            got = [f for f in gen._download_result(outputs, work / str(n)) if f.endswith(".mp4")]
+            if not got:
+                raise LongShotError("Smoothing returned no video.")
+            pieces.append(got[0])
+    # Every piece after the first starts on the frame the one before ended on.
+    inputs: List[str] = []
+    chains = []
+    for k, piece in enumerate(pieces):
+        inputs += ["-i", piece]
+        chains.append(f"[{k}:v]" + ("trim=start_frame=1," if k else "") + f"setpts=PTS-STARTPTS[v{k}]")
+    # RIFE gives (n - 1) * m + 1 frames; the last frame is held m - 1 more so the
+    # smoothed take lasts exactly as long as the joined one and the song still fits.
+    graph = ";".join(chains) + ";" + "".join(f"[v{k}]" for k in range(len(pieces))) + \
+        f"concat=n={len(pieces)}:v=1:a=0,tpad=stop={m - 1}:stop_mode=clone[out]"
+    _ffmpeg([*inputs, "-filter_complex", graph, "-map", "[out]", "-r", str(int(base_fps * m)),
+             "-c:v", "libx264", "-crf", "14", "-pix_fmt", "yuv420p", out], "joining the smoothed pieces")
+    made = _probe(out)["frames"]
+    if made != total * m:
+        raise LongShotError(f"Smoothing came back {made} frames long; {total * m} were expected.")
+    shutil.rmtree(work, ignore_errors=True)
     return out
 
 

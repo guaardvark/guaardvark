@@ -266,8 +266,10 @@ TAKE_VIEW = TAKE | {"final_url", "start_image_url", "end_image_url", "raw_url", 
 # A take made clip by clip (the default) also reports its clips, the estimate for one and for those still to
 # make, its last stitch and the disk it uses.
 CLIP_TAKE_VIEW = TAKE_VIEW | {"clips", "clip_estimate", "to_make_estimate_s", "finish", "disk_bytes"}
+# A row of the take list; "method" is "clips" or "smooth", and a clip-by-clip row also counts its clips.
 TAKE_ROW = {"id", "title", "brief", "duration_s", "status", "stage", "created_at", "updated_at", "final_path",
-            "final_url"}
+            "final_url", "method"}
+CLIP_TAKE_ROW = TAKE_ROW | {"clips_total", "clips_ready"}
 
 
 @pytest.fixture
@@ -378,10 +380,10 @@ def test_long_take_detail_gives_urls_for_every_file_it_names(takes):
     assert hidden.status_code == 404 and hidden.get_json() == {"error": "not found"}
 
     listed = client.get("/api/long-shot").get_json()
-    assert set(listed) >= {"long_shots", "limits", "lightning_installed", "nest", "shift", "canvases",
+    assert set(listed) >= {"long_shots", "limits", "lightning_installed", "singer_models", "nest", "shift", "canvases",
                            "default_keyframe_model", "segment_model", "keyframe_models", "cast"}
     row = listed["long_shots"][0]
-    assert set(row) == TAKE_ROW
+    assert set(row) == (CLIP_TAKE_ROW if row["method"] == "clips" else TAKE_ROW)
     assert row["id"] == pid and row["final_url"] == view["final_url"]
     assert set(listed["limits"]) == {"min_s", "max_s", "planner_max_s", "take_max_s", "segment_s", "lengths",
                                      "song_clip_s"}
