@@ -175,6 +175,21 @@ class TestLearnStatus:
         assert data["learning"] is True
         assert data["demonstration_id"] == 42
 
+    def test_a_state_that_cannot_be_read_is_not_reported_as_idle(self, client):
+        with patch(
+            "backend.services.agent_control_service.get_agent_control_service",
+            side_effect=RuntimeError("recorder unavailable"),
+        ):
+            resp = client.get("/api/agent-control/learn/status")
+        data = resp.get_json()
+        assert resp.status_code == 200
+        assert data["success"] is False and data["learning"] is None
+        assert "recorder unavailable" in data["error"]
+
+        # The scheduled replay that polls this route goes on instead of failing.
+        from backend.services.job_handoff import _read_lesson_replay
+        assert _read_lesson_replay(data)["ended"] is None
+
 
 # ---------------------------------------------------------------------------
 # GET /learn/demonstrations

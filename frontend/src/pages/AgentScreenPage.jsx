@@ -122,7 +122,8 @@ export default function AgentScreenPage() {
     const check = async () => {
       try {
         const res = await axios.get(`${BASE_URL}/agent-control/learn/status`);
-        setTraining(res.data?.learning === true);
+        // success false: the state could not be read, so the last one stands.
+        if (res.data?.success !== false) setTraining(res.data?.learning === true);
       } catch {
         setTraining(false);
       }

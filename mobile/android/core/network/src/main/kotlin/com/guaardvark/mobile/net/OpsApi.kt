@@ -243,7 +243,7 @@ data class AgentResultDto(
 data class IdleBody(val seconds: Int = 300)
 
 @Serializable
-data class LearnStatusDto(val learning: Boolean = false, @SerialName("demonstration_id") val demonstrationId: Int? = null, @SerialName("steps_count") val stepsCount: Int = 0)
+data class LearnStatusDto(val success: Boolean = true, val learning: Boolean = false, @SerialName("demonstration_id") val demonstrationId: Int? = null, @SerialName("steps_count") val stepsCount: Int = 0)
 
 @Serializable
 data class DemonstrationsDto(val demonstrations: List<DemonstrationDto> = emptyList())

@@ -127,6 +127,9 @@ def _read_music_video(data: dict) -> dict:
 
 
 def _read_lesson_replay(data: dict) -> dict:
+    if data.get("success") is False:
+        # The state could not be read, which says nothing about the replay.
+        return {"ended": None, "percent": None, "summary": "", "error": None}
     attempt = data.get("attempt")
     if isinstance(attempt, dict):
         total = int(attempt.get("total_steps") or 0)

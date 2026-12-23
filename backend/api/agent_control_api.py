@@ -308,10 +308,11 @@ def _dict_or_none(value):
 def learn_status():
     """Get current learning mode state.
 
-    Always returns a 200 with safe defaults on any internal error so that
-    the AgentScreenViewer (and any training UI) polling does not spam the
-    browser console with 500s. The viewer starts this poll as soon as it
-    opens (to react to backend learning mode being toggled externally).
+    An internal error answers 200 with success false and null for what could
+    not be read, so that the AgentScreenViewer (and any training UI) polling
+    does not spam the browser console with 500s; a client then keeps the last
+    state it knew. The viewer starts this poll as soon as it opens (to react
+    to backend learning mode being toggled externally).
     """
     try:
         from backend.services.agent_control_service import get_agent_control_service
@@ -344,13 +345,13 @@ def learn_status():
         })
     except Exception as e:
         logger.error(f"Error getting learning status: {e}", exc_info=True)
-        # Safe idle response — prevents console spam from the viewer's 2s poll.
-        # The frontend already treats any failure as "not training".
+        # Not "idle": a recording or a replay may be under way.
         return jsonify({
-            "success": True,
-            "learning": False,
+            "success": False,
+            "error": str(e),
+            "learning": None,
             "demonstration_id": None,
-            "steps_count": 0,
+            "steps_count": None,
         })
 
 

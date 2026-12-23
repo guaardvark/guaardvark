@@ -338,7 +338,8 @@ export default function AgentScreenViewer({ open, onClose }) {
     const checkTraining = async () => {
       try {
         const res = await axios.get(`${API_BASE}/agent-control/learn/status`);
-        setIsTraining(res.data?.learning === true);
+        // success false: the state could not be read, so the last one stands.
+        if (res.data?.success !== false) setIsTraining(res.data?.learning === true);
       } catch { setIsTraining(false); }
     };
     checkTraining();
