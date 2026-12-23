@@ -44,11 +44,14 @@ const pickFromLibrary = async () => {
 describe("TakeSong", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("offers to add a song to a take that has none, and attaches the one picked", async () => {
+  it("offers to add a song to a take that has none, asks which clips sing, and attaches the one picked", async () => {
     show(without());
     fireEvent.click(screen.getByRole("button", { name: "Add a song" }));
     await pickFromLibrary();
-    expect(setLongTakeSong).toHaveBeenCalledWith("ls_1", { song: "7", offsetS: 0 });
+    const ask = await screen.findByRole("dialog");
+    expect(ask).toHaveTextContent("Which clips should sing?");
+    fireEvent.click(within(ask).getByRole("button", { name: "All clips sing" }));
+    expect(setLongTakeSong).toHaveBeenCalledWith("ls_1", { song: "7", offsetS: 0, sing: "all" });
     expect(run).toHaveBeenCalledTimes(1);
   });
 
@@ -108,7 +111,7 @@ describe("TakeSong", () => {
     show(withSong());
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     const dialog = screen.getByRole("dialog");
-    expect(dialog).toHaveTextContent("The singing clips become ordinary clips with no lip sync");
+    expect(dialog).toHaveTextContent("The singing clips become ordinary clips (they will need remaking");
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(removeLongTakeSong).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

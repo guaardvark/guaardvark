@@ -366,7 +366,6 @@ function VideoSettingsCard({
               on={lipSync}
               onChange={setLipSync}
               rows={modelRows}
-              videoModel={model}
               onInstalled={onModelsChanged}
               hintKey="videoGenerator.lipSync.pageHint"
             />

@@ -30,10 +30,11 @@ import { useUiTranslation } from "../../i18n";
 import { longTakeFileUrl } from "../../api/longTakeService";
 import { orderAfterMove } from "./keyframeOrder";
 import { clipLabelKey, songTime } from "./clips";
+import { lipSyncChip } from "../../utils/lipSync";
 
 const STATE_COLOR = { ready: "success", out_of_date: "warning", making: "info", failed: "error" };
 const CARD_WIDTH = 168;
-const SQUARE = 32;
+const NOTE_MIN_H = 54;
 
 const plainButtons = { "& .MuiButton-root": { minWidth: 0, px: 0.75, textTransform: "none" } };
 
@@ -73,7 +74,7 @@ const Frame = ({ keyframe, aspect, alt, lines = 4 }) => (
 // One note opened to read or edit. Enter or Save keeps the text (an emptied
 // note is saved empty), Shift+Enter starts a new line, Escape or Cancel
 // closes without saving.
-const NoteDialog = ({ title, help, from, to, aspect, saved, draft, onDraft, disabled, tools, warning, onSave, onClose }) => {
+const NoteDialog = ({ title, help, remakeHint, from, to, aspect, saved, draft, prevDraft, onKeepMine, onDraft, disabled, tools, warning, onSave, onClose }) => {
   const { t } = useUiTranslation();
   const save = () => {
     if (disabled) return;
@@ -97,7 +98,7 @@ const NoteDialog = ({ title, help, from, to, aspect, saved, draft, onDraft, disa
           maxRows={10}
           value={draft}
           placeholder={t("longTake.clips.notePlaceholder")}
-          helperText={help}
+          helperText={[help, remakeHint].filter(Boolean).join(" ")}
           onChange={(e) => onDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
@@ -107,7 +108,16 @@ const NoteDialog = ({ title, help, from, to, aspect, saved, draft, onDraft, disa
           }}
           slotProps={{ htmlInput: { "aria-label": title, readOnly: disabled } }}
         />
-        {tools && <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mt: 1, flexWrap: "wrap" }}>{tools}</Box>}
+        {(tools || prevDraft != null) && (
+          <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mt: 1, flexWrap: "wrap" }}>
+            {tools}
+            {prevDraft != null && (
+              <Button size="small" color="inherit" onClick={onKeepMine} sx={{ textTransform: "none" }}>
+                {t("longTake.clips.keepMine")}
+              </Button>
+            )}
+          </Box>
+        )}
         {warning}
       </DialogContent>
       <DialogActions>
@@ -138,7 +148,8 @@ const ClipRow = ({
   const aspect = (take?.settings?.width || 16) / (take?.settings?.height || 9);
   // Pictures waiting for the person to use or discard them: painted between two others, or one redrawn in the take's style.
   const proposals = take?.plan?.proposals || [];
-  const squareTop = Math.max(0, Math.round(CARD_WIDTH / aspect / 2 - SQUARE / 2));
+  const clipSeconds = Math.round(Number(take?.layout?.segment_s || 5) * 100) / 100;
+  const noteTop = Math.max(0, Math.round(CARD_WIDTH / aspect / 2 - NOTE_MIN_H / 2));
 
   // A proposed text goes into the note that is open; one that arrives for a
   // note that is closed is dropped, so it never replaces a later draft.
@@ -147,7 +158,9 @@ const ClipRow = ({
     Object.entries(suggestions || {}).forEach(([key, s]) => {
       if (!s?.text || taken.current[key] === s.at) return;
       taken.current[key] = s.at;
-      setNote((current) => (current && String(current.position) === key ? { ...current, draft: s.text } : current));
+      setNote((current) => (current && String(current.position) === key
+        ? { ...current, prevDraft: current.draft.trim() ? current.draft : current.prevDraft, draft: s.text }
+        : current));
     });
   }, [suggestions]);
 
@@ -184,7 +197,8 @@ const ClipRow = ({
         const seg = segments[position] || {};
         const last = position === keyframes.length - 1;
         const text = seg.motion || "";
-        const warn = !last && !sings(seg) && seg.shares_little;
+        const segSings = sings(seg);
+        const warn = !last && (!segSings || seg.travels) && seg.shares_little;
         return (
           <React.Fragment key={k.id || k.index}>
             <Box data-testid="clip-card" sx={{ width: CARD_WIDTH, flexShrink: 0 }}>
@@ -230,20 +244,28 @@ const ClipRow = ({
               <ButtonBase
                 data-testid="note-square"
                 aria-label={noteTitle(position)}
-                onClick={() => setNote({ position, draft: text })}
-                style={{ marginTop: squareTop }}
-                sx={{ width: SQUARE, height: SQUARE, flexShrink: 0, flexDirection: "column", gap: "3px", border: 1, borderRadius: 1,
-                  borderColor: warn ? "warning.main" : text ? "primary.main" : "divider", bgcolor: "background.paper",
-                  "&:hover": { bgcolor: "action.hover" } }}
+                onClick={() => setNote({ position, draft: text, prevDraft: null })}
+                style={{ marginTop: noteTop }}
+                sx={{ minWidth: 104, maxWidth: 140, minHeight: NOTE_MIN_H, px: 1, py: 0.5, flexShrink: 0,
+                  flexDirection: "column", alignItems: "flex-start", justifyContent: "center", gap: 0.25,
+                  textAlign: "left", border: 1, borderRadius: 1.5,
+                  borderColor: warn ? "warning.main" : text ? "primary.main" : "divider",
+                  bgcolor: "background.paper", "&:hover": { bgcolor: "action.hover" } }}
               >
-                {last && !song && (
-                  <Typography component="span" sx={{ fontSize: 9, lineHeight: 1, fontWeight: "bold", opacity: 0.8 }}>
-                    {t("longTake.clips.endShort")}
+                <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, width: "100%" }}>
+                  <Box component="span" data-filled={text ? "yes" : "no"}
+                    sx={{ width: 6, height: 6, flexShrink: 0, borderRadius: "50%", border: 1,
+                      borderColor: warn ? "warning.main" : text ? "primary.main" : "text.disabled",
+                      bgcolor: warn ? "warning.main" : text ? "primary.main" : "transparent" }} />
+                  <Typography component="span" sx={{ fontSize: 10, fontWeight: 600, opacity: 0.75, lineHeight: 1.2 }}>
+                    {last && !segSings ? t("longTake.clips.endShort") : text ? t("longTake.clips.clipNumber", { number: position + 1 }) : t("longTake.clips.addNote")}
+                  </Typography>
+                </Box>
+                {text && (
+                  <Typography component="span" variant="caption" sx={{ fontSize: 11, lineHeight: 1.25, opacity: 0.9, ...clamp(2) }}>
+                    {text}
                   </Typography>
                 )}
-                <Box component="span" data-filled={text ? "yes" : "no"}
-                  sx={{ width: 7, height: 7, borderRadius: "50%", border: 1, borderColor: text ? "primary.main" : "text.disabled",
-                    bgcolor: text ? "primary.main" : "transparent" }} />
               </ButtonBase>
             </Tooltip>
             {proposals.filter((x) => x.after_index === position).map((x) => (
@@ -252,7 +274,7 @@ const ClipRow = ({
                 <Typography variant="caption" sx={{ display: "block", mt: 0.5 }}>
                   {x.kind === "restyle"
                     ? t("longTake.clips.restyleHelp", { number: position + 1 })
-                    : t("longTake.clips.proposalHelp", { from: position + 1, to: position + 2 })}
+                    : t("longTake.clips.proposalHelp", { from: position + 1, to: position + 2, seconds: clipSeconds })}
                 </Typography>
                 <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, mt: 0.5, ...plainButtons, "& .MuiButton-root": { ...plainButtons["& .MuiButton-root"], whiteSpace: "nowrap", letterSpacing: 0 } }}>
                   <Button size="small" variant="contained" disabled={locked} onClick={() => onSettleBetween(x.id, true)}>
@@ -297,7 +319,31 @@ const ClipRow = ({
               label={`${t("longTake.clips.clipNumber", { number: detail + 1 })}: ${t(clipLabelKey(shownSeg.state))}`} />
           </DialogTitle>
           <DialogContent>
-            <Frame keyframe={shown} aspect={aspect} alt={t("longTake.clips.pictureNumber", { number: detail + 1 })} lines={8} />
+            {shownSeg.url ? (
+              <Box sx={{ width: "100%", aspectRatio: String(aspect), borderRadius: 1.5, overflow: "hidden", bgcolor: "#000" }}>
+                <video
+                  key={shownSeg.url}
+                  src={longTakeFileUrl(shownSeg.url)}
+                  poster={shown.url ? longTakeFileUrl(shown.url) : undefined}
+                  controls
+                  loop
+                  muted
+                  style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
+                />
+              </Box>
+            ) : (
+              <Frame keyframe={shown} aspect={aspect} alt={t("longTake.clips.pictureNumber", { number: detail + 1 })} lines={8} />
+            )}
+            {shownSeg.lip_sync && (() => {
+              const chip = lipSyncChip(shownSeg.lip_sync);
+              return chip ? (
+                <Box sx={{ mt: 0.75 }}>
+                  <Tooltip title={chip.tooltip || ""}>
+                    <Chip size="small" color={chip.color || "default"} variant="outlined" label={chip.label} />
+                  </Tooltip>
+                </Box>
+              ) : null;
+            })()}
             {!shown.url && <Typography variant="caption" sx={{ display: "block", mt: 0.5, opacity: 0.7 }}>{t("longTake.clips.notDrawn")}</Typography>}
             {shown.status === "failed" && shown.error && <Typography variant="caption" color="error" sx={{ display: "block", mt: 0.5 }}>{shown.error}</Typography>}
             {shownSeg.state === "failed" && shownSeg.error && (
@@ -390,16 +436,20 @@ const ClipRow = ({
       {openNote && (
         <NoteDialog
           title={noteTitle(openNote.position)}
-          help={openSings ? t("longTake.song.noteHelp") : openLast ? t("longTake.clips.endingHelp") : undefined}
+          help={openSings ? t("longTake.song.noteHelp") : openLast ? t("longTake.clips.endingHelp", { seconds: clipSeconds }) : undefined}
+          remakeHint={segments[openNote.position].state === "ready"
+            ? t("longTake.clips.noteRemakeHint", { number: openNote.position + 1 }) : undefined}
           from={keyframes[openNote.position]}
           to={openLast || (openSings && !segments[openNote.position].travels) ? null : keyframes[openNote.position + 1]}
           aspect={aspect}
           saved={segments[openNote.position].motion}
           draft={openNote.draft}
+          prevDraft={openNote.prevDraft}
+          onKeepMine={() => setNote((current) => (current ? { ...current, draft: current.prevDraft ?? current.draft, prevDraft: null } : current))}
           onDraft={(draft) => setNote((current) => (current ? { ...current, draft } : current))}
           disabled={locked}
           tools={noteTools ? noteTools(openNote.position, openNote.draft) : null}
-          warning={!openLast && !openSings && segments[openNote.position].shares_little && (
+          warning={!openLast && (!openSings || segments[openNote.position].travels) && segments[openNote.position].shares_little && (
             <Box sx={{ mt: 1 }}>
               <Typography variant="caption" color="warning.main" sx={{ display: "block" }}>{t("longTake.clips.sharesLittle")}</Typography>
               <Button size="small" disabled={locked} sx={{ textTransform: "none", px: 0.75 }}

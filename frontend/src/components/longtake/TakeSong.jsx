@@ -28,6 +28,7 @@ export const TakeSong = ({ take, locked, running, run, onAddVideo }) => {
   const { t } = useUiTranslation();
   const song = take?.song || null;
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [pendingSong, setPendingSong] = useState(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [offsetDraft, setOffsetDraft] = useState(offsetText(song?.offset_s));
   const [offsetError, setOffsetError] = useState("");
@@ -46,7 +47,13 @@ export const TakeSong = ({ take, locked, running, run, onAddVideo }) => {
 
   const pick = (docs) => {
     const doc = docs?.[0];
-    if (doc) run(() => setLongTakeSong(take.id, { song: String(doc.id), offsetS: 0 }));
+    if (!doc) return;
+    if (!song) {
+      // Adding a song for the first time: ask whether all clips should sing or none yet.
+      setPendingSong(doc);
+      return;
+    }
+    run(() => setLongTakeSong(take.id, { song: String(doc.id), offsetS: 0 }));
   };
 
   const saveOffset = () => {
@@ -170,6 +177,25 @@ export const TakeSong = ({ take, locked, running, run, onAddVideo }) => {
         onPick={pick}
         onClose={() => setPickerOpen(false)}
       />
+      <Dialog open={Boolean(pendingSong)} onClose={() => setPendingSong(null)} maxWidth="xs" fullWidth>
+        <DialogTitle>{t("longTake.song.whichSingTitle")}</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2">
+            {t("longTake.song.whichSingHelp", { name: pendingSong?.filename || pendingSong?.name || "" })}
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setPendingSong(null)}>{t("common.cancel")}</Button>
+          <Button color="inherit" disabled={disabled}
+            onClick={() => { const doc = pendingSong; setPendingSong(null); run(() => setLongTakeSong(take.id, { song: String(doc.id), offsetS: 0, sing: "none" })); }}>
+            {t("longTake.song.whichSingNone")}
+          </Button>
+          <Button variant="contained" disabled={disabled}
+            onClick={() => { const doc = pendingSong; setPendingSong(null); run(() => setLongTakeSong(take.id, { song: String(doc.id), offsetS: 0, sing: "all" })); }}>
+            {t("longTake.song.whichSingAll")}
+          </Button>
+        </DialogActions>
+      </Dialog>
       <Dialog open={confirmRemove} onClose={() => setConfirmRemove(false)} maxWidth="xs" fullWidth>
         <DialogTitle>{t("longTake.song.removeTitle")}</DialogTitle>
         <DialogContent>

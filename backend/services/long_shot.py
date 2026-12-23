@@ -42,7 +42,7 @@ import subprocess
 import threading
 import time
 import uuid
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
@@ -207,20 +207,49 @@ def save(project: Dict[str, Any]) -> Dict[str, Any]:
     return project
 
 
+_LOCK_STATE = threading.local()
+
+
 @contextmanager
 def _locked(project_id: str):
-    """Hold the take's file lock: a render writing a finished clip back and a
-    person adding a picture meanwhile each load, change and save under it."""
+    """Hold the take's file lock (re-entrant per thread): a render writing a
+    finished clip back and a person editing the take meanwhile each load,
+    change and save under it."""
     import fcntl
     d = project_dir(project_id)
     if not d.is_dir():
         raise LongShotError("unknown long shot")
-    with open(d / "project.lock", "w") as handle:
-        fcntl.flock(handle, fcntl.LOCK_EX)
+    held = getattr(_LOCK_STATE, "held", None)
+    if held is None:
+        held = {}
+        _LOCK_STATE.held = held
+    key = str(d.resolve())
+    depth = held.get(key, 0)
+    if depth > 0:
+        held[key] = depth + 1
         try:
             yield
         finally:
+            held[key] -= 1
+        return
+    with open(d / "project.lock", "w") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        held[key] = 1
+        try:
+            yield
+        finally:
+            held.pop(key, None)
             fcntl.flock(handle, fcntl.LOCK_UN)
+
+
+def _stage_running_error(p: Dict[str, Any]) -> str:
+    stage = p.get("stage")
+    if is_clips(p):
+        if stage == "keyframes":
+            return "pictures are already running"
+        if stage == "segments":
+            return "clips are already running"
+    return f"the {stage} stage is running"
 
 
 def list_projects(limit: int = 50) -> List[Dict[str, Any]]:
@@ -232,8 +261,19 @@ def list_projects(limit: int = 50) -> List[Dict[str, Any]]:
             continue
         if data.get("parent"):
             continue  # a queued render belongs to its take, not to the list
-        out.append({k: data.get(k) for k in ("id", "title", "brief", "duration_s", "status", "stage",
-                                            "created_at", "updated_at", "final_path")})
+        row = {k: data.get(k) for k in ("id", "title", "brief", "duration_s", "status", "stage",
+                                        "created_at", "updated_at", "final_path")}
+        clips = is_clips(data)
+        row["method"] = "clips" if clips else "smooth"
+        if clips:
+            segs = (data.get("plan") or {}).get("segments") or []
+            row["clips_total"] = len(segs)
+            row["clips_ready"] = sum(
+                1 for s in segs
+                if (s.get("own") and s["own"].get("path"))
+                or (s.get("status") == "done" and s.get("path"))
+            )
+        out.append(row)
     return out
 
 
@@ -790,7 +830,14 @@ def default_settings() -> Dict[str, Any]:
         # The S2V build singing clips render on (any wan_s2v row); None is SONG_MODEL.
         "singer_model": None,
         # A singing clip followed by a different picture ends by travelling to it (SONG_TRAVEL_FRAMES).
-        "sing_travel": True,
+        # Off by default: travelling uses an audio-less ordinary pass, which mutes singing and can morph
+        # across differing scenes/costumes (measured 2026-12-22). Switch on explicitly when pictures match closely.
+        "sing_travel": False,
+        # Measure lip sync and retry/trim off-voice singing clips (shared lip_sync_score loop).
+        "lip_sync_check": False,
+        # Interpolate the stitched clip-by-clip video to 2x fps (32 fps) via RIFE after joining.
+        # Kept off by default so Finish stays CPU-only and fast; individual clips stay at native 16 fps.
+        "post_rife": False,
         "handoff_frames": 9,
         # Context-window overrides for single_pass; the model's declared
         # long_take window otherwise.
@@ -1145,7 +1192,8 @@ def create(brief: str = "", duration_s: Optional[float] = None, *, style: Option
         if not Path(song).is_file() or Path(song).suffix.lower() not in SONG_AUDIO_EXT:
             raise LongShotError(f"not a song file: {Path(song).name}")
         if not is_plan_installed(singer_model(s)):
-            raise LongShotError(lip_sync_problem({"aspect_ratio": "16:9"}) or f"{singer_model(s)} is not installed")
+            raise LongShotError(lip_sync_problem({"aspect_ratio": "16:9"}, model=singer_model(s))
+                                or f"{singer_model(s)} is not installed")
         song_s = _audio_seconds(song)
         s["segment_model"] = SONG_MODEL
         # A singer take is 16:9 at the size asked for, draft when none is; a clip
@@ -1505,19 +1553,21 @@ def stop(project_id: str) -> Dict[str, Any]:
     revoked, its ComfyUI prompt is stopped, and the claim is cleared so the
     worker keeps nothing it finishes afterwards. A keyframe picture that is
     being made when Stop is pressed finishes on the GPU and is discarded."""
-    p = load(project_id)
-    if p.get("status") != "running":
-        return p
-    stage = p.get("stage")
-    if p.get("task_id"):
+    with _locked(project_id):
+        p = load(project_id)
+        if p.get("status") != "running":
+            return p
+        stage = p.get("stage")
+        task_id = p.get("task_id")
+        _reset_running_rows(p)
+        p.update(status="stopped", stage_started_at=None, error=None)
+        save(p)
+    if task_id:
         try:
             from backend.celery_app import celery
-            celery.control.revoke(p["task_id"])
+            celery.control.revoke(task_id)
         except Exception as e:  # noqa: BLE001 — the claim is cleared either way
-            logger.warning("long shot %s: could not revoke task %s: %s", project_id, p["task_id"], e)
-    _reset_running_rows(p)
-    p.update(status="stopped", stage_started_at=None, error=None)
-    save(p)
+            logger.warning("long shot %s: could not revoke task %s: %s", project_id, task_id, e)
     if stage in ("segments", "keyframes"):
         _stop_renders(project_id)
     return p
@@ -1630,28 +1680,33 @@ def remove_queued(project_id: str, child_id: str) -> Dict[str, Any]:
 
 def collect_queue(p: Dict[str, Any]) -> Dict[str, Any]:
     """Bring finished queued renders into the take, oldest first."""
-    changed = False
-    for entry in p.get("queue") or []:
-        if entry.get("version_id") or entry.get("ended"):
-            continue
-        child = _queued_state(entry["id"])
-        if child is None:
-            entry.update(ended="missing")
+    pending = [e for e in p.get("queue") or [] if not e.get("version_id") and not e.get("ended")]
+    if not pending:
+        return p
+    with _locked(p["id"]):
+        p = load(p["id"])
+        changed = False
+        for entry in p.get("queue") or []:
+            if entry.get("version_id") or entry.get("ended"):
+                continue
+            child = _queued_state(entry["id"])
+            if child is None:
+                entry.update(ended="missing")
+                changed = True
+                continue
+            if child.get("status") in ("failed", "stopped"):
+                entry.update(ended=child["status"], error=child.get("error"))
+                changed = True
+                continue
+            if child.get("status") != "done" or not child.get("final_path"):
+                continue
+            try:
+                _collect(p, entry, child)
+            except OSError as e:
+                logger.exception("long shot %s: could not collect queued render %s", p["id"], entry["id"])
+                entry.update(ended="failed", error=f"could not bring the render into the take: {e}")
             changed = True
-            continue
-        if child.get("status") in ("failed", "stopped"):
-            entry.update(ended=child["status"], error=child.get("error"))
-            changed = True
-            continue
-        if child.get("status") != "done" or not child.get("final_path"):
-            continue
-        try:
-            _collect(p, entry, child)
-        except OSError as e:
-            logger.exception("long shot %s: could not collect queued render %s", p["id"], entry["id"])
-            entry.update(ended="failed", error=f"could not bring the render into the take: {e}")
-        changed = True
-    return save(p) if changed else p
+        return save(p) if changed else p
 
 
 def _collect(p: Dict[str, Any], entry: Dict[str, Any], child: Dict[str, Any]) -> None:
@@ -1981,9 +2036,15 @@ def update_plan(project_id: str, patch: Dict[str, Any], *, notes_by_hand: bool =
     send back: ``{"clips_to_remake": [...], "pictures_to_remake": [...]}``,
     the clips and pictures that are ready now and would not be. It is for the
     choices that touch a whole take; a picture file in the patch is not read."""
+    with nullcontext() if dry_run else _locked(project_id):
+        return _update_plan_body(project_id, patch, notes_by_hand=notes_by_hand, dry_run=dry_run)
+
+
+def _update_plan_body(project_id: str, patch: Dict[str, Any], *, notes_by_hand: bool = True,
+                      dry_run: bool = False) -> Dict[str, Any]:
     p = current(project_id)
     if p.get("status") == "running":
-        raise LongShotError(f"the {p.get('stage')} stage is running")
+        raise LongShotError(_stage_running_error(p))
     if dry_run:
         patch = {**patch, "keyframes": [{k: v for k, v in row.items() if k != "path"}
                                         for row in patch.get("keyframes") or []]}
@@ -2053,6 +2114,25 @@ def update_plan(project_id: str, patch: Dict[str, Any], *, notes_by_hand: bool =
         if asked["sing_travel"] not in (True, False):
             raise LongShotError("sing_travel is true or false")
         p["settings"]["sing_travel"] = asked["sing_travel"]
+    if "lip_sync_check" in asked:
+        if asked["lip_sync_check"] not in (True, False):
+            raise LongShotError("lip_sync_check is true or false")
+        p["settings"]["lip_sync_check"] = asked["lip_sync_check"]
+    if "post_rife" in asked:
+        if asked["post_rife"] not in (True, False):
+            raise LongShotError("post_rife is true or false")
+        if asked["post_rife"] != bool(p["settings"].get("post_rife")):
+            p["settings"]["post_rife"] = asked["post_rife"]
+            _out_of_date(p)
+    if "singer_model" in asked:
+        sm = asked["singer_model"]
+        if sm in ("", None):
+            p["settings"]["singer_model"] = None
+        else:
+            from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+            if (VIDEO_MODEL_REGISTRY.get(sm) or {}).get("type") != "wan_s2v":
+                raise LongShotError(f"unknown singer model {sm}")
+            p["settings"]["singer_model"] = sm
     if _store_video_choices(p["settings"], asked):
         stale_seg.update(range(len(plan["segments"])))
     editor_asked = asked.get("picture_editor")
@@ -3370,7 +3450,7 @@ def _render_clip(*, model: str, prompt: str, frames: int, pinned: List[Dict[str,
         pinned_frames=pinned, context_window=context_window, guides=list(guides or []),
         interpolation_multiplier=interpolation, output_dir=out_dir,
         metadata={"image_path": image or pinned[0]["path"], "item_id": f"{owner}_{label}",
-                  "comfy_owner": job_owner("long_shot", owner)},
+                  "comfy_owner": job_owner("long_shot", owner), "batch_controlled": True},
         **video_adapter_choices.effective(settings, model),
     )
     if on_phase:
@@ -4329,7 +4409,7 @@ def song_timeline(p: Dict[str, Any]) -> List[Dict[str, Any]]:
             frames = int(round(span * fps)) if sing and span else (ordinary - 1 if sing else ordinary)
         # ``travel``: frames at the end of a singing clip that go to the next picture, when that is another one.
         travel = 0
-        if (sing and s.get("sing_travel", True) and i + 1 < len(keys) and keys[i + 1].get("path") != keys[i].get("path")
+        if (sing and s.get("sing_travel", False) and i + 1 < len(keys) and keys[i + 1].get("path") != keys[i].get("path")
                 and frames - SONG_TRAVEL_FRAMES + 2 >= SONG_TRAVEL_MIN_SUNG):
             travel = SONG_TRAVEL_FRAMES
             # One frame more: its last frame is the next clip's first, and the stretch of the song stays whole.
@@ -4464,8 +4544,9 @@ def _check_can_sing(p: Dict[str, Any]) -> None:
     w, h = int(p["settings"]["width"]), int(p["settings"]["height"])
     if abs(w / h - 16 / 9) >= 0.05:
         raise LongShotError("A clip sings in a 16:9 take only; this take has another frame shape.")
-    if not is_plan_installed(singer_model(p["settings"])):
-        raise LongShotError(lip_sync_problem({"aspect_ratio": "16:9"}) or f"{singer_model(p['settings'])} is not installed")
+    model = singer_model(p["settings"])
+    if not is_plan_installed(model):
+        raise LongShotError(lip_sync_problem({"aspect_ratio": "16:9"}, model=model) or f"{model} is not installed")
 
 
 def _song_mark(p: Dict[str, Any]) -> Optional[List[Any]]:
@@ -4474,13 +4555,12 @@ def _song_mark(p: Dict[str, Any]) -> Optional[List[Any]]:
     return [song["path"], float(song.get("offset_s") or 0.0)] if song.get("path") else None
 
 
-def song_prompt(plan: Dict[str, Any], seg: Dict[str, Any]) -> str:
+def song_prompt(plan: Dict[str, Any], seg: Dict[str, Any], *, fast: bool = False) -> str:
     """What S2V is given for one clip of a song take: the clip's own note and
-    the take's look, around the singing."""
+    the take's look, around the singing, via the shared lip-sync prompt builder."""
+    from backend.services.film_talking_shots import lip_sync_prompt
     scene = _segment_prompt(plan, seg).strip().rstrip(".")
-    return (f"Live-action, cinematic. {scene}. The person on camera sings the song; lips, jaw and throat form "
-            f"every sung word exactly in time with the voice, with the breathing and small head movements of "
-            f"natural singing.")
+    return lip_sync_prompt(scene, mode="sing", fast=fast)
 
 
 def _ensure_song_vocals(pid: str, held) -> None:
@@ -4526,22 +4606,26 @@ def _ensure_song_vocals(pid: str, held) -> None:
         save(p)
 
 
-def set_song(project_id: str, song: Optional[str] = None, offset_s: Optional[float] = None) -> Dict[str, Any]:
+def set_song(project_id: str, song: Optional[str] = None, offset_s: Optional[float] = None,
+             *, sing: Optional[str] = None) -> Dict[str, Any]:
     """Put ``song`` (an audio file) under a clip-by-clip take, or replace the
     one it has, with the song's ``offset_s`` at the take's first frame (0 when
     a song is given without one). Without ``song`` only the offset of the
-    song it has changes. No clip is cut again: a song put under a take sings
-    in no clip until one is switched on (update_plan ``sing``), and a
-    replaced song keeps each clip's switch and length. The vocal of a new
-    song is split on the next clip run that needs it."""
+    song it has changes. ``sing`` may be "all" (every non-video clip sings) or
+    "none" (default: no clip sings until switched on). A replaced song keeps
+    each clip's switch and length unless ``sing`` is passed."""
     with _locked(project_id):
         p = current(project_id)
         if p.get("status") == "running":
-            raise LongShotError(f"the {p.get('stage')} stage is running")
+            raise LongShotError(_stage_running_error(p))
         if not is_clips(p) or not p.get("plan"):
             raise LongShotError("A song goes under a take made clip by clip from its pictures.")
         if not song and not is_song(p):
             raise LongShotError("This take has no song yet; give one.")
+        if sing not in (None, "all", "none"):
+            raise LongShotError("sing is 'all' or 'none'")
+        if sing == "all":
+            _check_can_sing(p)
         history.remember_render(p, p["updated_at"])
         history.record(p)
         if p.get("finish") and "song" not in p["finish"]:
@@ -4560,8 +4644,12 @@ def set_song(project_id: str, song: Optional[str] = None, offset_s: Optional[flo
             shutil.copyfile(song, kept)
             if not is_song(p):
                 for seg in p["plan"]["segments"]:
-                    seg["sing"] = False
+                    seg["sing"] = (sing == "all") and not _row_own(seg)
                     seg.pop("span_s", None)
+            elif sing is not None:
+                for seg in p["plan"]["segments"]:
+                    if not _row_own(seg):
+                        seg["sing"] = (sing == "all")
             p["song"] = {"path": str(kept), "name": Path(song).name, "duration_s": round(seconds, 3),
                          "cuts": None, "vocals": None, "offset_s": 0.0}
         if song or offset_s is not None:
@@ -4609,30 +4697,26 @@ def _ffmpeg(args: List[str], what: str) -> None:
 
 def _render_song_clip(p: Dict[str, Any], seg: Dict[str, Any], inputs: Dict[str, Any], *, on_phase,
                       should_stop) -> str:
-    """One clip of a song take: S2V from the clip's picture and its stretch of
-    the vocal, carried on from the clip before when there is one, then cut to
-    exactly the stretch's frames."""
+    """One clip of a song take via the shared lip-sync pipeline: S2V from the
+    clip's picture and its stretch of the vocal (with pre-roll on fresh starts,
+    Lightning mouth direction, PERFORMANCE_NEGATIVE, and optional lip-sync
+    score trim/retry), carried on from the clip before when there is one, then
+    cut to exactly the stretch's frames."""
+    from backend.services.film_talking_shots import (
+        PREROLL_S, lip_sync_negative, render_scored_s2v_clip,
+    )
     pid = p["id"]
     fps = int(p["layout"]["fps"])
     travel = int(inputs.get("travel") or 0)
     # A clip that travels sings up to the frame the travel starts from; that frame is shared.
     whole = int(inputs.get("frames") or song_frames(inputs["voice"], fps))
     frames = whole - travel + 1 if travel else whole
-    # Two frames over, so a chained take (passes x 80 - 2 frames) is never short; a
-    # stretch one pass covers (81 frames) is asked as one pass, not two.
-    asked = frames + 2 if frames + 2 <= 81 or frames > 81 else 81
-    passes = 1 if asked <= 81 else -(-asked // _S2V_PASS_FRAMES)
-    voice_s = (passes * _S2V_PASS_FRAMES if passes > 1 else asked) / fps + 0.1
     work = project_dir(pid) / "song" / "work"
     work.mkdir(parents=True, exist_ok=True)
     stamp = time.time_ns()
-    voice = work / f"voice_{seg['id']}_{stamp}.wav"
-    # The vocal after the stretch, not silence, so the last frames before the cut move as the song does.
-    _ffmpeg(["-ss", f"{float(inputs['voice'][0]):.3f}", "-i", str(p["song"]["vocals"]), "-t", f"{voice_s:.3f}",
-             "-af", "apad", "-ac", "1", "-c:a", "pcm_s16le", str(voice)], "cutting the clip's voice")
-    guides = [{"kind": "audio", "path": str(voice), "frame_idx": 0, "seek_s": 0.0, "duration_s": 0.0}]
     carried = inputs.get("after")
-    if not carried and inputs.get("lead_in") and _speed_profile(inputs["model"], p["settings"].get("speed_profile")):
+    resolved_speed = _speed_profile(inputs["model"], p["settings"].get("speed_profile"))
+    if not carried and inputs.get("lead_in") and resolved_speed:
         # The picture set moving on the ordinary model; the singer carries on from it and the lead-in is not kept.
         ordinary = _ordinary_model(p["settings"])
         carried = _render_clip(
@@ -4641,27 +4725,62 @@ def _render_song_clip(p: Dict[str, Any], seg: Dict[str, Any], inputs: Dict[str, 
             settings={**p["settings"], "fps": fps, "width": inputs["width"], "height": inputs["height"]},
             seed=inputs["seed"], out_dir=work, owner=pid, label=f"lead_{seg['id']}", interpolation=1,
             on_phase=on_phase, should_stop=should_stop)
+    motion_guide = None
     if carried:
         before = _probe(carried)["frames"]
         tail = work / f"motion_{seg['id']}_{stamp}.mp4"
         _ffmpeg(["-i", carried, "-vf", f"select=gte(n\\,{max(0, before - 73)}),setpts=N/{fps}/TB,scale={int(inputs['width'])}:{int(inputs['height'])}", "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p", str(tail)], "taking the clip before's end")
-        guides.append({"kind": "motion", "path": str(tail)})
-    from backend.services.film_talking_shots import TALKING_NEGATIVE
-    rendered = _render_clip(
-        model=inputs["model"], prompt=inputs["prompt"], frames=asked, pinned=[], image=inputs["start"],
-        guides=guides, negative_prompt=TALKING_NEGATIVE,
-        settings={**p["settings"], "fps": fps, "width": inputs["width"], "height": inputs["height"]},
-        seed=inputs["seed"], out_dir=work, owner=pid, label=f"song_{seg['id']}", interpolation=1, on_phase=on_phase, should_stop=should_stop)
+        motion_guide = {"kind": "motion", "path": str(tail)}
+
+    # Fresh-start clips use PREROLL_S (0.5 s) to skip S2V's unstable opening frames;
+    # carried clips attach straight to the preceding motion with no pre-roll.
+    preroll_s = 0.0 if motion_guide else PREROLL_S
+    check = bool(p["settings"].get("lip_sync_check"))
+    neg = lip_sync_negative("sing")
+
+    def _attempt(asked_frames: int, guide_wav: str, try_seed: int, attempt_idx: int) -> str:
+        guides = [{"kind": "audio", "path": guide_wav, "frame_idx": 0, "seek_s": 0.0, "duration_s": 0.0}]
+        if motion_guide:
+            guides.append(motion_guide)
+        return _render_clip(
+            model=inputs["model"], prompt=inputs["prompt"], frames=asked_frames, pinned=[], image=inputs["start"],
+            guides=guides, negative_prompt=neg,
+            settings={**p["settings"], "fps": fps, "width": inputs["width"], "height": inputs["height"]},
+            seed=try_seed, out_dir=work, owner=pid,
+            label=f"song_{seg['id']}" + (f"_t{attempt_idx}" if attempt_idx else ""),
+            interpolation=1, on_phase=on_phase, should_stop=should_stop)
+
+    rendered, trim_start_s, record = render_scored_s2v_clip(
+        vocals_path=str(p["song"]["vocals"]),
+        seek_s=float(inputs["voice"][0]),
+        target_frames=frames,
+        fps=fps,
+        model=inputs["model"],
+        speed_profile=resolved_speed,
+        seed=int(inputs["seed"]),
+        work_dir=work,
+        label=f"{seg['id']}_{stamp}",
+        preroll_s=preroll_s,
+        check=check,
+        render_attempt=_attempt,
+        should_stop=should_stop,
+    )
+    if record is not None:
+        seg["lip_sync"] = record
+    trim_frames = int(round(trim_start_s * fps))
     got = _probe(rendered)["frames"]
     if got < frames:
         raise LongShotError(f"the render came back {got} frames long; the clip needs {frames}")
+    # Clamp trim so we always keep at least ``frames`` frames.
+    trim_frames = min(trim_frames, max(0, got - frames))
+    vf_trim = ["-vf", f"select=gte(n\\,{trim_frames}),setpts=N/{fps}/TB"] if trim_frames > 0 else []
     out = project_dir(pid) / "segments" / f"clip_{seg['id']}_{time.time_ns()}.mp4"
     if not travel:
-        _ffmpeg(["-i", rendered, "-frames:v", str(frames), "-an", "-c:v", "libx264", "-crf", "14",
+        _ffmpeg(["-i", rendered, *vf_trim, "-frames:v", str(frames), "-an", "-c:v", "libx264", "-crf", "14",
                  "-pix_fmt", "yuv420p", str(out)], "cutting the clip to its stretch")
         return str(out)
     sung = work / f"sung_{seg['id']}_{stamp}.mp4"
-    _ffmpeg(["-i", rendered, "-frames:v", str(frames), "-an", "-c:v", "libx264", "-crf", "14",
+    _ffmpeg(["-i", rendered, *vf_trim, "-frames:v", str(frames), "-an", "-c:v", "libx264", "-crf", "14",
              "-pix_fmt", "yuv420p", str(sung)], "cutting the clip to its stretch")
     leaves = work / f"leaves_{seg['id']}_{stamp}.png"
     _ffmpeg(["-i", str(sung), "-vf", f"select=eq(n\\,{frames - 1})", "-frames:v", "1", str(leaves)],
@@ -4724,10 +4843,11 @@ def clip_inputs(p: Dict[str, Any], i: int) -> Dict[str, Any]:
     elif sings:
         model = singer_model(s)
     width, height = _sing_canvas(s) if sings else (int(s["width"]), int(s["height"]))
+    fast_sing = sings and bool(s.get("speed_profile") and s.get("speed_profile") != "standard")
     inputs = {
         "start": keys[i].get("path"),
         "end": keys[i + 1].get("path") if i + 1 < len(keys) and (not sings or line[i]["travel"]) else None,
-        "prompt": song_prompt(plan, seg) if sings else _segment_prompt(plan, seg),
+        "prompt": song_prompt(plan, seg, fast=fast_sing) if sings else _segment_prompt(plan, seg),
         "width": int(width), "height": int(height),
         "model": model,
         # As the take asks for it, not as it resolves on this machine today: a
@@ -4792,7 +4912,8 @@ def _settle_clips(p: Dict[str, Any]) -> None:
         # with the song it was laid with (a stitch made before songs were recorded counts as current).
         finish = p.get("finish") or {}
         p["final_stale"] = ((finish.get("paths") or []) != _ready_run(p)
-                            or finish.get("song", _song_mark(p)) != _song_mark(p))
+                            or finish.get("song", _song_mark(p)) != _song_mark(p)
+                            or bool(finish.get("post_rife", False)) != bool((p.get("settings") or {}).get("post_rife")))
 
 
 # ── pictures that share little, and a picture painted between them ────────
@@ -5076,12 +5197,14 @@ def finish_clips(project_id: str) -> Dict[str, Any]:
     total = len(p["plan"]["segments"])
     last = p.get("finish") or {}
     mark = _song_mark(p)
+    post_rife = bool(p["settings"].get("post_rife"))
     same = (last.get("paths") == paths and p.get("final_path") and Path(p["final_path"]).is_file()
-            and last.get("song", mark) == mark)
+            and last.get("song", mark) == mark and bool(last.get("post_rife", False)) == post_rife)
     line = song_timeline(p)[:len(paths)] if _timed(p) else []
     singing = any(e["sing"] for e in line)
     uneven = any(e["sing"] or e["own"] for e in line)
     started = time.time()
+    interpolated = CLIP_INTERPOLATION > 1
     try:
         if not same:
             raw = str(project_dir(project_id) / f"long_take_{time.time_ns()}.mp4")
@@ -5107,6 +5230,10 @@ def finish_clips(project_id: str) -> Dict[str, Any]:
                 evened = stabilise_tone(raw, str(Path(raw).with_name(Path(raw).stem + "_tone.mp4")), sigma)
             final, report = _finish_joins(project_id, p["settings"], raw, evened, joined["seams"], joins,
                                           still_floor=True, joins_only=True)
+            if post_rife:
+                _set_phase(project_id, "smoothing")
+                final = _interpolate_stitched(final, int(_take_fps(p)), multiplier=2, owner=project_id)
+                interpolated = True
             if is_song(p):
                 final = _lay_song(p, final)
     except Exception as e:  # noqa: BLE001
@@ -5121,11 +5248,12 @@ def finish_clips(project_id: str) -> Dict[str, Any]:
             history.remember_render(p, p["updated_at"])
             p.update(raw_path=raw, final_path=final, seams={"blend_frames": 0, **report})
             p["render"] = {"engine": "clips", "seconds": round(time.time() - started, 1),
-                           "interpolated": CLIP_INTERPOLATION > 1, "seam_frames": joined["seams"],
+                           "interpolated": interpolated, "seam_frames": joined["seams"],
                            "speed_profile": p["settings"].get("speed_profile"), **({"joins": joins} if joins else {})}
         p["finish"] = {"status": "done", "clips": len(paths), "of": total, "paths": paths,
                        "seconds": round(time.time() - started, 1) if not same else last.get("seconds"),
-                       "at": _now(), **({"song": mark} if mark or "song" in last else {})}
+                       "at": _now(), **({"post_rife": True} if post_rife else {}),
+                       **({"song": mark} if mark or "song" in last else {})}
         _settle_clips(p)
         if p.get("status") != "running" and len(paths) == total and not p["final_stale"]:
             p.update(status="done", error=None)
@@ -5186,13 +5314,70 @@ def start_finish(project_id: str) -> Dict[str, Any]:
     return load(project_id)
 
 
+def _interpolate_stitched(video: str, base_fps: int, *, multiplier: int = 2, owner: str) -> str:
+    """Smooth a finished clip-by-clip video to ``base_fps * multiplier`` via
+    ComfyUI's RIFE VFI node, after joining so join steps smooth evenly with
+    in-clip steps. Falls back with an honest error if RIFE/ComfyUI is missing."""
+    from backend.services.comfyui_video_generator import get_video_generator
+    from backend.services.gpu_resource_policy import gpu_session_when_free
+    from backend.services.job_types import JobKind
+
+    out = str(Path(video).with_name(Path(video).stem + f"_rife{multiplier}x.mp4"))
+    gen = get_video_generator()
+    if not gen.is_available():
+        raise LongShotError("Smoothing to 32 fps needs ComfyUI running; start ComfyUI or turn off smoothing.")
+    uploaded = gen._upload_image_to_comfyui(video) if hasattr(gen, "_upload_image_to_comfyui") else None
+    if not uploaded:
+        import requests
+        with open(video, "rb") as f:
+            r = requests.post(f"{gen.comfyui_url}/upload/image", files={"image": (Path(video).name, f, "video/mp4")},
+                              data={"overwrite": "true"}, timeout=120)
+        if not r.ok:
+            raise LongShotError(f"Could not upload stitched video for RIFE smoothing: {r.status_code}")
+        uploaded = r.json().get("name")
+    prefix = f"long_take_rife_{owner}_{time.time_ns()}"
+    workflow = {
+        "1": {"class_type": "VHS_LoadVideo", "inputs": {
+            "video": uploaded, "force_rate": 0, "force_size": "Disabled", "custom_width": 0, "custom_height": 0,
+            "frame_load_cap": 0, "skip_first_frames": 0, "select_every_nth": 1}},
+        "2": {"class_type": "RIFE VFI", "inputs": {
+            "frames": ["1", 0], "ckpt_name": "rife49.pth", "clear_cache_after_n_frames": 20,
+            "multiplier": int(multiplier), "fast_mode": True, "ensemble": True,
+            "scale_factor": 1.0, "dtype": "float32", "torch_compile": False, "batch_size": 1}},
+        "3": {"class_type": "VHS_VideoCombine", "inputs": {
+            "images": ["2", 0], "frame_rate": int(base_fps * multiplier), "loop_count": 0,
+            "filename_prefix": prefix, "format": "video/h264-mp4", "pix_fmt": "yuv420p", "crf": 14,
+            "save_metadata": False, "trim_to_audio": False, "pingpong": False, "save_output": True}},
+    }
+    with gpu_session_when_free(JobKind.VIDEO_RENDER, f"long_shot_{owner}_rife", wait_s=1800,
+                               evict_ollama=True, free_comfyui=True, vram_estimate_mb=4000,
+                               cross_process=True, slot_id=f"video_render:long_shot_{owner}_rife",
+                               lease_seconds=1800):
+        prompt_id = gen._queue_prompt(workflow)
+        if not prompt_id:
+            raise LongShotError("Could not queue RIFE smoothing on ComfyUI.")
+        done = gen._wait_for_completion(prompt_id, timeout=1800)
+    if not done or not done.get("success"):
+        raise LongShotError((done or {}).get("error") or "RIFE smoothing failed on ComfyUI.")
+    videos = done.get("videos") or []
+    if not videos:
+        raise LongShotError("RIFE smoothing returned no video file.")
+    src = Path(videos[0])
+    if not src.is_file():
+        src = Path(gen.output_dir) / videos[0]
+    if not src.is_file():
+        raise LongShotError("RIFE smoothing output video was not found on disk.")
+    shutil.copyfile(src, out)
+    return out
+
+
 # Frames a clip-by-clip take's clips are interpolated to, times the model's
 # own rate. 1: as rendered (16 fps on Wan). Measured 2026-12-21 on two
 # neighbouring clips (832x480, Lightning, same seed): interpolating each clip
 # to 32 fps before joining made the join stand out, 2.01x the change around
 # it against 1.14x at 16 fps, because the frames inside a clip become half
-# steps while the step across the join stays whole. Smoother motion has to
-# come from interpolating the stitched take, which is not built.
+# steps while the step across the join stays whole. Smoother motion comes from
+# post-stitch RIFE (settings.post_rife -> _interpolate_stitched).
 CLIP_INTERPOLATION = 1
 
 
@@ -5319,11 +5504,14 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
             _set_phase(pid, f"clip {pick + 1}")
             started = time.time()
             try:
+                lip_sync_rec = None
                 if "voice" in inputs:
+                    seg_copy = _row_by_id(plan["segments"], seg_id)
                     path = _render_song_clip(
-                        p, _row_by_id(plan["segments"], seg_id), inputs,
+                        p, seg_copy, inputs,
                         on_phase=lambda phase: _set_phase(pid, phase),
                         should_stop=lambda: not _owns({"id": pid, "stage_started_at": run}))
+                    lip_sync_rec = seg_copy.get("lip_sync")
                 else:
                     path = _render_clip(
                         model=inputs["model"], prompt=inputs["prompt"], frames=frames, pinned=pinned,
@@ -5360,6 +5548,10 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
                         "render_s": seg.get("render_s")})
                 seg.update(path=path, made_from=inputs, made_at=_now(), status="done", error=None,
                            render_s=round(time.time() - started, 1))
+                if lip_sync_rec is not None:
+                    seg["lip_sync"] = lip_sync_rec
+                elif "voice" not in inputs:
+                    seg.pop("lip_sync", None)
                 if seg_id in redo_seed:
                     seg["seed"] = redo_seed.pop(seg_id)
                 failed.pop(seg_id, None)
@@ -5437,7 +5629,7 @@ def _draw_clip_picture(p: Dict[str, Any], i: int, held, failed: Dict[str, str]) 
 def _clip_for_change(project_id: str, index: int) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     p = current(project_id)
     if p.get("status") == "running":
-        raise LongShotError(f"the {p.get('stage')} stage is running")
+        raise LongShotError(_stage_running_error(p))
     segs = (p.get("plan") or {}).get("segments") or []
     if not is_clips(p) or not 0 <= int(index) < len(segs):
         raise LongShotError(f"no clip {index}")

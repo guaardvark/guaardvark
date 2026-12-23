@@ -358,8 +358,14 @@ def list_all():
         logger.warning("long shot: keyframe choices unavailable: %s", e)
         choices = {"models": [], "cast": []}
     takes = [{**row, "final_url": _row_final_url(row)} for row in long_shot.list_projects()]
+    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY, is_plan_installed
+    singer_models = [
+        {"id": mid, "name": entry.get("name") or mid, "installed": is_plan_installed(mid)}
+        for mid, entry in VIDEO_MODEL_REGISTRY.items() if entry.get("type") == "wan_s2v"
+    ]
     return jsonify({"long_shots": takes, "limits": limits,
                     "lightning_installed": _lightning_installed(),
+                    "singer_models": singer_models,
                     "nest": {"default_zoom": long_shot.DEFAULT_NEST_ZOOM, "min_zoom": lo, "max_zoom": hi,
                              "moves": sorted(m for m, b in long_shot.KEYFRAME_BUILDERS.items() if b.startswith("nest"))},
                     # default_steps: the travel per keyframe each pan and crane move uses unless one is typed.
@@ -519,10 +525,11 @@ def put_song(pid):
         if err or not song:
             return jsonify({"error": f"song: {err or 'not found'}"}), 400
     offset = body.get("offset_s")
+    sing = body.get("sing")
     try:
         if offset is not None:
             offset = float(offset)
-        return jsonify(_view(long_shot.set_song(pid, song, offset)))
+        return jsonify(_view(long_shot.set_song(pid, song, offset, sing=sing)))
     except (TypeError, ValueError):
         return jsonify({"error": "offset_s is a number of seconds"}), 400
     except long_shot.LongShotError as e:

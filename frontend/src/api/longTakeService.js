@@ -92,12 +92,13 @@ export const createLongTakeFromPictures = async ({ title, pictures, song, style,
   })).data;
 
 // Puts a song under the take, or replaces the one there: song is a library document id (left out, the take keeps
-// its song and only the offset changes), offsetS the second of the song heard at the take's start. Every clip then
-// sings its stretch. Refused while the take is running. Answers with the take.
-export const setLongTakeSong = async (id, { song, offsetS } = {}) =>
+// its song and only the offset changes), offsetS the second of the song heard at the take's start, sing is "all"
+// or "none" (optional). Refused while the take is running. Answers with the take.
+export const setLongTakeSong = async (id, { song, offsetS, sing } = {}) =>
   (await axios.put(`${BASE}/${id}/song`, {
     ...(song != null ? { song } : {}),
     ...(offsetS != null ? { offset_s: offsetS } : {}),
+    ...(sing != null ? { sing } : {}),
   })).data;
 
 // Takes the song off the take; its singing clips become ordinary clips. Answers with the take.

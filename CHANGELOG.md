@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Long takes that sing.** Put a song under a clip-by-clip take and choose which clips sing. A timeline shows the clips over the song's waveform: drag a clip to move it, drag a singing clip's edge to change how much of the song it sings. Add a video brings in footage you already have as a clip that is never rendered.
+
 ## 3.11.0 — Long takes you can direct, LoRAs on every render, search everywhere, and the Android app
 
 - **Before you update:**
@@ -14,7 +18,6 @@
   - The Cast angle check uses its own vision model, picked from what you have installed, and is skipped when none fits.
 - **Long takes you can direct.** Tracking moves, a follow move, quick camera turns and a Follow builder join the push-ins and pans. A take can be 16:9, 9:16 or 1:1 at quick, draft or full size, choose its keyframe model and Cast members, and time each camera move. Undo steps back through your edits, earlier renders are kept as versions you can return to, and a review pass looks over the result. Start one from chat, the CLI or MCP.
 - **Long takes, clip by clip.** Put pictures in a row, write a note between them, and each stretch renders as its own clip. Change one picture and only the clips beside it are made again. A wand writes the note between two pictures from what they show, renders queue while you keep editing, and a finished take opens as a Video Editor project.
-- **Long takes that sing.** Put a song under a clip-by-clip take and choose which clips sing. A timeline shows the clips over the song's waveform: drag a clip to move it, drag a singing clip's edge to change how much of the song it sings. Add a video brings in footage you already have as a clip that is never rendered, and a singing clip followed by a different picture moves to that picture instead of cutting. A singer whose note says they walk now walks.
 - **Bridge clips.** Give Guaardvark the end of one video and the start of another and it renders the footage between them and joins all three. Describe the bridge in a plain sentence.
 - **Your LoRAs on every render.** Image, edit, video, keyframe and storyboard renders take the LoRAs you pick, each at its own strength, on the Music Video, Film Crew, Long Take and Video pages and from chat, the CLI and MCP. One cut or shot can carry its own. On Image Gen, LoRAs also stack with a Cast character. Image Edit now sees LoRAs added while it is open, and Qwen LoRAs from Hugging Face are filed under the model they load on.
 - **Lip sync.** The Video page lip-syncs a clip to a voice track, Film Crew lip-syncs talking shots, and singing cuts in a music video are scored so a weak one can be rendered again. Paste the lyrics to check against.

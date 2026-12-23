@@ -104,7 +104,7 @@ describe("ClipRow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Play clip" }));
     expect(h.onSelect).toHaveBeenCalledWith(1);
     openPicture(2);
-    fireEvent.click(screen.getByRole("button", { name: "Redo clip" }));
+    fireEvent.click(screen.getByRole("button", { name: "Make another version" }));
     expect(h.onRedo).toHaveBeenCalledWith(1);
     openPicture(2);
     fireEvent.click(screen.getByRole("button", { name: "Change picture" }));
@@ -117,11 +117,11 @@ describe("ClipRow", () => {
     expect(h.onDelete).toHaveBeenCalledWith(1, expect.anything());
   });
 
-  it("offers Play and Redo only for a clip that exists", () => {
+  it("offers Play and Make another version only for a clip that exists", () => {
     show();
     openPicture(4);
     expect(screen.queryByRole("button", { name: "Play clip" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Redo clip" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Make another version" })).toBeNull();
   });
 
   it("lets an earlier version be brought back or deleted", () => {
@@ -144,7 +144,7 @@ describe("ClipRow", () => {
     show({ locked: true });
     expect(screen.getByRole("button", { name: "Add picture" })).toBeEnabled();
     openPicture(2);
-    ["Change picture", "Move earlier", "Move later", "Redo clip", "Delete picture"].forEach((name) =>
+    ["Change picture", "Move earlier", "Move later", "Make another version", "Delete picture"].forEach((name) =>
       expect(screen.getByRole("button", { name })).toBeDisabled());
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     openNote("What happens from picture 1 to picture 2");

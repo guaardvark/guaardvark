@@ -1359,7 +1359,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
   const lipSyncActive =
     lipSync && inputMode === "image" && !lastFrameOnly &&
     Boolean(modelRows.find((m) => m.id === TALKING_MODEL_ID)?.is_ready) &&
-    !lipSyncBlock(t, modelRows, model);
+    !lipSyncBlock(t, modelRows);
   // The board follows the reference model's ref_limits, also while the model
   // list is still switching over to it.
   const refLimits = (modelCaps?.modes || []).includes("ref2v")

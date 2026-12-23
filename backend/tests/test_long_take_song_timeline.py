@@ -86,23 +86,24 @@ def test_more_pictures_than_stretches_make_one_clip_each(takes, tmp_path):
     assert all(s["sing"] for s in segs)
     assert segs[0]["voice"][0] == 0.0 and segs[-1]["voice"][1] == 50.0 == p["duration_s"]
     assert [s["voice"][1] for s in segs[:-1]] == [s["voice"][0] for s in segs[1:]]
-    # Every picture differs from the one before: each clip travels to the next picture and the next
-    # carries on from it, so there is no cut; the last runs free.
+    # By default sing_travel is off: each picture starts cleanly as a cut.
+    assert [bool(e["travel"]) for e in long_shot.song_timeline(p)] == [False, False, False, False]
+    assert states(p) == ["not_made"] * 4
+    assert [long_shot.clip_inputs(p, i)["after"] for i in range(4)] == [None] * 4
+    # With sing_travel enabled, each clip travels to the next picture and the next carries on from it.
+    p = long_shot.update_plan(p["id"], {"settings": {"sing_travel": True}})
     assert [bool(e["travel"]) for e in long_shot.song_timeline(p)] == [True, True, True, False]
     assert states(p) == ["not_made", "waiting_clip", "waiting_clip", "waiting_clip"]
     assert [long_shot.clip_inputs(p, i)["end"] for i in range(4)] == [k["path"] for k in keys[1:]] + [None]
-    # With the take's switch off each clip is a cut and starts fresh, as before.
-    p = long_shot.update_plan(p["id"], {"settings": {"sing_travel": False}})
-    assert states(p) == ["not_made"] * 4
-    assert [long_shot.clip_inputs(p, i)["after"] for i in range(4)] == [None] * 4
 
 
 def test_clips_past_the_last_picture_carry_on_from_it(takes, tmp_path):
     p = long_shot.create(title="Carol", pictures=pics(tmp_path, 2), song=wav(tmp_path, 100))
     keys = p["plan"]["keyframes"]
     assert len(keys) == 5 and len({k["path"] for k in keys[1:]}) == 1 and keys[0]["path"] != keys[1]["path"]
-    assert [e["carries"] for e in long_shot.song_timeline(p)] == [False, True, True, True, True]
-    assert states(p) == ["not_made", "waiting_clip", "waiting_clip", "waiting_clip", "waiting_clip"]
+    # Clip 1 opens on a new picture (no carry-on when sing_travel is off); clips 2..4 reuse picture 2 and carry on.
+    assert [e["carries"] for e in long_shot.song_timeline(p)] == [False, False, True, True, True]
+    assert states(p) == ["not_made", "not_made", "waiting_clip", "waiting_clip", "waiting_clip"]
 
 
 def test_a_picture_given_twice_is_kept_once(takes, tmp_path):
@@ -201,14 +202,14 @@ def test_a_clip_switched_to_sing_renders_its_stretch(takes, tmp_path):
     long_shot.set_song(take["id"], wav(tmp_path, 40), 2.0)
     p = long_shot.update_plan(take["id"], {"segments": [{"index": 1, "sing": True}]})
     sung = long_shot.clip_inputs(p, 1)
-    # It ends by travelling to the next picture, so no cut follows it.
+    # By default sing_travel is off, so the singing clip runs on its own picture with no morph bridge.
     assert sung["model"] == long_shot.SONG_MODEL and sung["after"] is None
-    assert sung["end"] == p["plan"]["keyframes"][2]["path"] and sung["travel"] == long_shot.SONG_TRAVEL_FRAMES
+    assert sung["end"] is None and "travel" not in sung
     assert sung["voice"] == [7.0, 12.0] and "sings the song" in sung["prompt"]
-    # The clip before still lands on the singing clip's picture; the one after is ordinary.
+    # The clip before still lands on the singing clip's picture; the one after is ordinary (no shared frame).
     assert long_shot.clip_inputs(p, 0)["end"] == p["plan"]["keyframes"][1]["path"]
     assert long_shot.clip_inputs(p, 2)["model"] == long_shot.SEGMENT_MODEL
-    assert [e["drop"] for e in long_shot.song_timeline(p)] == [0, 1, 1]
+    assert [e["drop"] for e in long_shot.song_timeline(p)] == [0, 1, 0]
 
 
 def test_switching_a_ready_clip_is_counted_by_a_dry_run(takes, tmp_path):
@@ -293,8 +294,8 @@ def test_a_picture_added_to_a_song_take_sings_and_moves_the_rest(takes, tmp_path
     assert len(segs) == 4 and segs[1]["sing"] is True and "span_s" not in segs[1]
     assert segs[1]["voice"] == [cuts[1], cuts[1] + 5.0] and segs[2]["voice"][0] == cuts[1] + 5.0
     assert p["plan"]["keyframes"][2]["t"] == cuts[1] + 5.0
-    # The clip before travels to the new picture and the new picture's clip travels on, so neither side is a cut.
-    assert [e["carries"] for e in long_shot.song_timeline(p)] == [False, True, True, True]
+    # With sing_travel off by default, clip 1 opens on the new picture (no carry); clip 3 reuses picture 1's peer and carries on.
+    assert [e["carries"] for e in long_shot.song_timeline(p)] == [False, False, False, True]
 
 
 def test_moving_song_pictures_keeps_each_clip_its_stretch(takes, tmp_path):
@@ -377,14 +378,16 @@ def test_no_singing_clip_splits_no_vocal(takes, tmp_path, monkeypatch):
     long_shot.run_clips(take["id"])
 
 
-def test_a_five_second_singing_clip_is_one_pass(takes, tmp_path, monkeypatch):
+def test_a_five_second_singing_clip_includes_preroll_and_trims(takes, tmp_path, monkeypatch):
     take = ordinary_take(tmp_path, 1)
     long_shot.set_song(take["id"], wav(tmp_path, 20))
     p = long_shot.update_plan(take["id"], {"segments": [{"index": 0, "sing": True}]})
     p["song"]["vocals"] = p["song"]["path"]
     asked = {}
     monkeypatch.setattr(long_shot, "_ffmpeg", lambda args, what: None)
-    monkeypatch.setattr(long_shot, "_probe", lambda path: {"frames": 81})
+    monkeypatch.setattr(long_shot, "_probe", lambda path: {"frames": 90})
+    from backend.services import lip_sync_score
+    monkeypatch.setattr(lip_sync_score, "measure", lambda *a, **k: None)
 
     def render(**kw):
         asked.update(kw)
@@ -392,7 +395,8 @@ def test_a_five_second_singing_clip_is_one_pass(takes, tmp_path, monkeypatch):
     monkeypatch.setattr(long_shot, "_render_clip", render)
     inputs = long_shot.clip_inputs(p, 0)
     long_shot._render_song_clip(p, p["plan"]["segments"][0], inputs, on_phase=None, should_stop=None)
-    assert asked["frames"] == 81 and asked["model"] == long_shot.SONG_MODEL
+    # 5 s (80 frames) + 0.5 s pre-roll (8 frames) + 2 spare frames = 90 frames asked.
+    assert asked["frames"] == 90 and asked["model"] == long_shot.SONG_MODEL
     assert [asked["settings"]["width"], asked["settings"]["height"]] == [inputs["width"], inputs["height"]]
 
 
@@ -466,8 +470,8 @@ def test_finish_joins_singing_and_ordinary_clips_and_lays_the_song(takes, tmp_pa
         return join(clips, output, **kw)
     monkeypatch.setattr(long_shot, "join_clips", recording)
     p = long_shot.finish_clips(take["id"])
-    # The middle clip sings and travels to the last picture, so the last clip drops the frame they share.
-    assert asked["drop_leading"] == [0, 1, 1] and asked["size"] == (p["settings"]["width"], p["settings"]["height"])
+    # With sing_travel off by default, the singing clip does not land on the last picture, so drop_leading is [0, 1, 0].
+    assert asked["drop_leading"] == [0, 1, 0] and asked["size"] == (p["settings"]["width"], p["settings"]["height"])
     assert p["final_path"].endswith("_song.mp4") and audio_seconds(p["final_path"]) > 0
     assert p["final_stale"] is False
     # A new offset is a new song under the take: the stitch is out of date, and made again.

@@ -61,7 +61,33 @@ export default function RenderReview({ take, locked, history }) {
       main.current.play().catch(() => {});
     }
   };
-  const marks = issues(take, duration);
+  const isClips = take?.method === "clips";
+  const marks = isClips ? [] : issues(take, duration);
+  if (isClips) {
+    return <Stack spacing={1.5}>
+      {take.final_stale && <Alert severity="warning">{t("longTake.clips.playerStale")}</Alert>}
+      {take.final_url && (
+        <video ref={main} controls muted={!take.song} loop src={longTakeFileUrl(take.final_url)}
+          style={{ width: "100%", maxHeight: "42vh", background: "black", borderRadius: 8 }} />
+      )}
+      <Typography variant="subtitle2">{t("longTake.clips.earlierJoined")}</Typography>
+      {(take.versions || []).map((v, i) => <Stack key={v.id} direction="row" alignItems="center" gap={1} flexWrap="wrap"
+        sx={{ p: 1, borderRadius: 1, bgcolor: "action.hover" }}>
+        <Box sx={{ flex: 1 }}>
+          <Typography variant="body2">#{v.number ?? take.versions.length - i} · {v.size ? t(`longTake.size.${v.size}`, { defaultValue: v.size }) : ""} · {v.duration_s} s · {new Date(v.created_at).toLocaleString()}</Typography>
+        </Box>
+        <Button component="a" href={longTakeFileUrl(v.url)} download sx={{ textTransform: "none" }}>{t("longTake.actions.download")}</Button>
+        {(!v.current || take.final_stale) && <Button disabled={locked} onClick={() => history("restore", v.id)} sx={{ textTransform: "none" }}>
+          {t("longTake.clips.restoreJoined")}
+        </Button>}
+        {!v.current && <Button color="error" disabled={locked} sx={{ textTransform: "none" }} onClick={() => {
+          if (remove !== v.id) setRemove(v.id);
+          else history("delete", v.id);
+        }}>{t(remove === v.id ? "longTake.tools.confirm" : "longTake.tools.delete")}</Button>}
+        {remove === v.id && <Button onClick={() => setRemove(null)} sx={{ textTransform: "none" }}>{t("common.cancel")}</Button>}
+      </Stack>)}
+    </Stack>;
+  }
   return <Stack spacing={1.5}>
     {take.final_stale && <Alert severity="warning">{t("longTake.player.stale")}</Alert>}
     {take.final_url && <>

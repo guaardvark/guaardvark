@@ -19,7 +19,9 @@ import subprocess
 from pathlib import Path
 from typing import Callable, Optional
 
-from backend.services.music_video_performance import FAST_PROFILE, PERFORMANCE_MODEL
+from backend.services.music_video_performance import (
+    FAST_PROFILE, FAST_SINGER_DIRECTION, PERFORMANCE_MODEL, PERFORMANCE_NEGATIVE,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -43,12 +45,12 @@ def lip_sync_on(settings: Optional[dict]) -> bool:
     return bool((settings or {}).get(LIP_SYNC_KEY))
 
 
-def clip_canvas(settings: Optional[dict]) -> Optional[tuple]:
-    """The canvas a production's talking shots render at, or None when the
-    talking model does not declare the production's frame shape."""
+def clip_canvas(settings: Optional[dict], model: str = TALKING_MODEL) -> Optional[tuple]:
+    """The canvas a production's talking or singing shots render at, or None when
+    the model does not declare the production's frame shape."""
     from backend.services.production_service import FILM_DEFAULT_ASPECT, film_frame_shape
     from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
-    entry = VIDEO_MODEL_REGISTRY.get(TALKING_MODEL) or {}
+    entry = VIDEO_MODEL_REGISTRY.get(model) or VIDEO_MODEL_REGISTRY.get(TALKING_MODEL) or {}
     aspect = str((settings or {}).get("aspect_ratio") or FILM_DEFAULT_ASPECT)
     shape = film_frame_shape(settings)
     if not shape or aspect not in (entry.get("aspect_ratios") or []):
@@ -59,23 +61,171 @@ def clip_canvas(settings: Optional[dict]) -> Optional[tuple]:
     return int(width), int(height)
 
 
-def lip_sync_problem(settings: Optional[dict], video_model: Optional[str] = None) -> Optional[str]:
+def lip_sync_problem(settings: Optional[dict], video_model: Optional[str] = None,
+                     model: str = TALKING_MODEL) -> Optional[str]:
     """Why lip sync cannot be switched on for this production, in a sentence
-    for the person, or None. ``video_model`` is the model its clips render with."""
+    for the person, or None. ``video_model`` is the model its clips render with,
+    and ``model`` is the S2V build to check (defaults to TALKING_MODEL)."""
     from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY, is_plan_installed, model_capabilities
-    entry = VIDEO_MODEL_REGISTRY.get(TALKING_MODEL) or {}
-    name = entry.get("name") or TALKING_MODEL
+    target = model or TALKING_MODEL
+    entry = VIDEO_MODEL_REGISTRY.get(target) or {}
+    name = entry.get("name") or target
     if video_model:
         from backend.services.film_render_plan import renders_scene_windows
         if renders_scene_windows(model_capabilities(video_model)):
             spoken = (VIDEO_MODEL_REGISTRY.get(video_model) or {}).get("name") or video_model
             return f"{spoken} speaks the lines itself, so lip sync has nothing to add to this production."
-    if clip_canvas(settings) is None:
+    if clip_canvas(settings, model=target) is None:
         shapes = ", ".join(entry.get("aspect_ratios") or [])
         return f"Lip sync renders {shapes} only; this production has another frame shape."
-    if not is_plan_installed(TALKING_MODEL):
+    if not is_plan_installed(target):
         return f"Lip sync needs {name}. Install it from Manage Video Models, then switch it on again."
     return None
+
+
+def lip_sync_negative(mode: str = "speak") -> str:
+    """Negative prompt for lip-sync renders: singing excludes duplicate faces."""
+    return PERFORMANCE_NEGATIVE if mode == "sing" else TALKING_NEGATIVE
+
+
+def lip_sync_prompt(scene_prompt: str, *, mode: str = "speak", line: str = "",
+                    name: Optional[str] = None, fast: bool = False) -> str:
+    """Shared prompt builder for speaking and singing lip-sync clips.
+
+    Under Lightning (``fast=True``, CFG 1.0 where negatives do nothing), adds
+    explicit mouth-opening direction so held notes and words do not stay half-closed."""
+    if mode != "sing":
+        prompt = talking_prompt(scene_prompt, line, name)
+        if fast:
+            prompt = (f"{prompt} The mouth opens clearly on every syllable, jaw moving naturally, "
+                      f"lips parting cleanly with the voice.")
+        return prompt
+    scene = " ".join((scene_prompt or "").split()).rstrip(".")
+    who = (name or "").strip() or "The person on camera"
+    sung = " ".join((line or "").split()).strip('"“”')
+    quoted = f', singing "{sung}"' if sung else ""
+    prompt = (f"Live-action, cinematic. {scene}. {who} sings the song{quoted}; lips, jaw and throat form "
+              f"every sung word exactly in time with the voice, with the breathing and small head movements "
+              f"of natural singing.")
+    if fast:
+        direction = FAST_SINGER_DIRECTION.format(pronoun="The singer", possessive="their")
+        prompt = f"{prompt} {direction}"
+    return prompt
+
+
+def s2v_pass_audio_s(asked_frames: int, *, fps: int, model: str = TALKING_MODEL) -> float:
+    """Audio duration (seconds) S2V needs for ``asked_frames``, reading the
+    single-pass cap from the registry and the chained pass length from the graph."""
+    from backend.services.comfyui_video_workflows import S2V_PASS_AUDIO_FRAMES
+    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+    single_max = int((VIDEO_MODEL_REGISTRY.get(model) or {}).get("max_frames") or 81)
+    if asked_frames <= single_max:
+        return asked_frames / float(fps) + 0.1
+    passes = -(-asked_frames // S2V_PASS_AUDIO_FRAMES)
+    return (passes * S2V_PASS_AUDIO_FRAMES) / float(fps) + 0.1
+
+
+def prepare_sing_voice(vocals_path: str, *, seek_s: float, voice_s: float, preroll_s: float,
+                       out_wav: str) -> float:
+    """Cut a mono PCM vocal guide for S2V, returning the actual pre-roll seconds
+    prepended before ``seek_s``. Uses real preceding vocal audio when ``seek_s``
+    allows, or silent ``adelay`` at the start of a song."""
+    pre = max(0.0, float(preroll_s or 0.0))
+    start = max(0.0, float(seek_s or 0.0))
+    if pre > 0.0 and start >= pre:
+        _ffmpeg(["-ss", f"{start - pre:.3f}", "-i", vocals_path, "-t", f"{voice_s:.3f}",
+                 "-af", "apad", "-ac", "1", "-c:a", "pcm_s16le", out_wav])
+        return pre
+    if pre > 0.0:
+        delay_ms = int(round((pre - start) * 1000))
+        _ffmpeg(["-ss", "0.000", "-i", vocals_path, "-af", f"adelay={delay_ms}:all=1,apad",
+                 "-t", f"{voice_s:.3f}", "-ac", "1", "-c:a", "pcm_s16le", out_wav])
+        return pre
+    _ffmpeg(["-ss", f"{start:.3f}", "-i", vocals_path, "-t", f"{voice_s:.3f}",
+             "-af", "apad", "-ac", "1", "-c:a", "pcm_s16le", out_wav])
+    return 0.0
+
+
+def render_scored_s2v_clip(*, vocals_path: str, seek_s: float, target_frames: int, fps: int,
+                           model: str, speed_profile: Optional[str], seed: int, work_dir: Path,
+                           label: str, preroll_s: float, check: bool,
+                           render_attempt: Callable[[int, str, int, int], str],
+                           should_stop: Optional[Callable[[], bool]] = None) -> tuple:
+    """Run one S2V render (or up to MAX_TRIES when ``check`` is True), score lip
+    sync on each attempt, and return ``(best_rendered_path, trim_start_s, record)``.
+
+    ``render_attempt(asked_frames, guide_wav_path, try_seed, attempt_index)``
+    executes the underlying render and returns the produced video path."""
+    from backend.services import lip_sync_score
+    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+
+    entry = VIDEO_MODEL_REGISTRY.get(model) or {}
+    single_max = int(entry.get("max_frames") or 81)
+    lt = entry.get("long_take") or {}
+    hard_max = max(single_max, int(lt.get("max_frames") or single_max)) if lt.get("extend") else single_max
+    pre = max(0.0, float(preroll_s or 0.0))
+    pre_frames = int(round(pre * fps))
+    # Never exceed S2V's hard frame cap; trim pre-roll if a max-length clip leaves no headroom.
+    if target_frames + pre_frames + 2 > hard_max:
+        pre_frames = max(0, hard_max - target_frames - 2)
+        pre = pre_frames / float(fps)
+    tries = lip_sync_score.MAX_TRIES if check else 1
+    best = None
+    best_pre = pre
+    attempt = 0
+    for attempt in range(tries):
+        if attempt and should_stop and should_stop():
+            break
+        try_seed = (int(seed) + attempt) if attempt else int(seed)
+        spare_frames = int(round(lip_sync_score.CHECK_POSTROLL_S * fps)) if attempt else 0
+        need_frames = min(hard_max, target_frames + pre_frames + spare_frames)
+        # Two frames over, so a chained take (passes x 80 - 2 frames) is never short;
+        # a stretch one pass covers stays in one pass.
+        if need_frames <= single_max:
+            asked = min(single_max, need_frames + 2)
+        else:
+            asked = min(hard_max, need_frames + 2)
+        voice_s = s2v_pass_audio_s(asked, fps=fps, model=model)
+        guide = str(work_dir / f"voice_{label}_try{attempt}.wav")
+        actual_pre = prepare_sing_voice(vocals_path, seek_s=seek_s, voice_s=voice_s,
+                                        preroll_s=pre, out_wav=guide)
+        try:
+            rendered = render_attempt(asked, guide, try_seed, attempt)
+        except Exception as e:
+            if best is not None:
+                logger.warning("lip sync %s: try %d of %d failed, keeping best so far: %s",
+                               label, attempt + 1, tries, e)
+                attempt -= 1
+                break
+            raise
+        late_margin_s = max(0.0, (asked - pre_frames - target_frames - 1) / float(fps))
+        record = None
+        try:
+            record = lip_sync_score.judge(
+                lip_sync_score.measure(str(rendered), guide, 0.0),
+                early_margin_s=actual_pre, late_margin_s=late_margin_s)
+        except Exception as e:  # noqa: BLE001 - a score check never fails a rendered clip
+            logger.warning("lip sync %s: score unavailable: %s", label, e)
+        if record is not None:
+            record["checked"] = check
+            record["seed"] = try_seed
+            logger.info("lip sync %s, try %d of %d: %s", label, attempt + 1, tries,
+                        lip_sync_score.describe(record))
+        if best is None or lip_sync_score.better(record, best[1]):
+            best = (rendered, record)
+            best_pre = actual_pre
+        if not check or lip_sync_score.passes(record):
+            break
+    rendered, record = best
+    correction_s = 0.0
+    if record is not None:
+        record["tries"] = attempt + 1
+        if check:
+            correction_s = float(record.get("correction_s") or 0.0)
+        else:
+            record.pop("correction_s", None)
+    trim_start_s = max(0.0, best_pre + correction_s)
+    return rendered, trim_start_s, record
 
 
 def talking_prompt(shot_prompt: str, line: str = "", name: Optional[str] = None) -> str:
