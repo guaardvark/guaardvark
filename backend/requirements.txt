@@ -81,7 +81,7 @@ google-auth==2.62.0
 # Ed25519). google-auth installs it too; it is named here because the fleet's
 # signing depends on it. The floor is the version these signatures were built on.
 cryptography>=51.0.1
-websocket-client==1.8.0
+websocket-client==1.9.2
 # HTTP client for web search (backend/utils/bing_search.py): requests with a
 # browser's TLS and header profile.
 primp==2.0.2
