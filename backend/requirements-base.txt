@@ -20,7 +20,7 @@ celery==5.7.0
 kombu==5.7.0
 redis==8.1.0
 # Cron expressions for scheduled tasks (backend/api/task_scheduler_api.py).
-croniter==7.0.0
+croniter==8.0.1
 
 # Data Processing & Analysis
 numpy<2.0,>=1.26.4  # Pin to <2.0 for PyTorch compatibility
@@ -59,7 +59,7 @@ opentelemetry-api>=1.46.1
 banks>=2.5.1
 # Interconnector machine keys and request signatures (backend/utils/node_auth.py,
 # Ed25519); kept in step with requirements.txt.
-cryptography>=50.0.2
+cryptography>=51.0.1
 # HTTP client for web search (backend/utils/bing_search.py): requests with a
 # browser's TLS and header profile.
 primp==2.0.1
@@ -142,7 +142,7 @@ playwright==1.65.2
 # Desktop Automation Dependencies
 pyautogui>=0.9.54      # GUI automation (mouse, keyboard)
 pynput>=1.8.2          # Keyboard/mouse monitoring
-watchdog>=6.0.0        # File system monitoring
+watchdog>=7.1.1        # File system monitoring
 pyperclip>=1.8.2       # Cross-platform clipboard
 plyer>=2.1.0           # Native notifications
 pathspec>=1.1.1       # gitignore_filter / upload_api — required for upload blueprint
