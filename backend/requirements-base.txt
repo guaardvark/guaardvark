@@ -35,7 +35,7 @@ regex>=2026.9.29
 
 # Web Scraping & File Processing
 beautifulsoup4==4.15.0
-lxml==6.1.3
+lxml==6.2.1
 pypdf==6.21.4
 requests==2.34.2
 # Transitive dependencies (Flask, requests, llama-index-core, mcp and others)
@@ -80,7 +80,7 @@ llama-index-readers-file>=0.5.0  # Updated for llama-index-core 0.14.x
 # rank 1 once installed. Without sentence-transformers the cross-encoder rerank
 # is skipped. Verified at 0.8.1 / 6.0.0 against llama-index-core 0.14.24.
 llama-index-vector-stores-postgres>=0.10.0
-sentence-transformers>=6.0.1
+sentence-transformers>=6.3.0
 # Layout-aware parsing for .pdf/.docx/.pptx (backend/utils/docling_loader.py).
 # Without it those formats have no reader at all and fall through to a legacy
 # path that raises. Pulls rapidocr, which requires opencv-python>=4.5 with no
@@ -136,7 +136,7 @@ onnxruntime==1.30.0
 # Testing Dependencies
 pytest==9.2.0
 pytest-timeout==2.4.0
-pytest-playwright==0.8.0  # 0.7.0 caps pytest<9.0.0; 0.8.0 supports pytest 9.x
+pytest-playwright==0.10.0  # 0.7.0 caps pytest<9.0.0; 0.8.0 supports pytest 9.x
 playwright==1.65.2
 
 # Desktop Automation Dependencies

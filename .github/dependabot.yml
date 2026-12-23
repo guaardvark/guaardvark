@@ -11,6 +11,10 @@ updates:
       # old scipy from source and fails. Lift this with the numpy 2 migration.
       - dependency-name: librosa
         update-types: ["version-update:semver-major"]
+      # pyarrow 26+ refuses numpy 1.x at import, and newer tifffile requires
+      # numpy 2 (see backend/constraints.txt). Lift both with the same migration.
+      - dependency-name: pyarrow
+      - dependency-name: tifffile
   - package-ecosystem: pip
     directory: /cli
     schedule:
