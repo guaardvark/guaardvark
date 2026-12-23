@@ -16,7 +16,7 @@ Flask==3.1.3
 Flask-Executor==1.0.0
 Flask-Migrate==4.1.0
 Flask-SQLAlchemy==3.1.1
-Flask-SocketIO==5.7.2
+Flask-SocketIO==5.7.3
 flask-cors==6.0.5
 alembic==1.20.0
 anthropic>=1.13.0
@@ -84,12 +84,12 @@ cryptography>=51.0.1
 websocket-client==1.8.0
 # HTTP client for web search (backend/utils/bing_search.py): requests with a
 # browser's TLS and header profile.
-primp==2.0.1
+primp==2.0.2
 
 # Database & Utilities
 psycopg2-binary==2.9.9
 python-slugify==8.0.4
-loguru==0.7.2
+loguru==0.8.0
 
 # LLM/AI Dependencies
 ollama>=0.6.3
