@@ -15,6 +15,9 @@ updates:
       # numpy 2 (see backend/constraints.txt). Lift both with the same migration.
       - dependency-name: pyarrow
       - dependency-name: tifffile
+      # The pinned datasets 4.8.5 (Training libraries) requires fsspec<=2026.2.0.
+      # Lift this when that pin moves (see backend/constraints.txt).
+      - dependency-name: fsspec
   - package-ecosystem: pip
     directory: /cli
     schedule:
@@ -31,6 +34,13 @@ updates:
       # plugin bumps plus the flat-config migration (PR #210 closed 2026-09-19).
       - dependency-name: eslint
         update-types: ["version-update:semver-major"]
+    groups:
+      # react-router-dom pins the exact react-router version, so updating one alone
+      # installs two copies of the router.
+      react-router:
+        patterns:
+          - "react-router"
+          - "react-router-dom"
   - package-ecosystem: github-actions
     directory: /
     schedule:
