@@ -15,6 +15,8 @@ from typing import Any
 
 import yaml
 
+from .models import INTEGRATIONS
+
 logger = logging.getLogger("swarm.config")
 
 # where the plugin lives — everything resolves from here
@@ -81,6 +83,11 @@ class SwarmConfig:
     max_concurrent_agents: int = 5
     worktree_base: str = ".swarm-worktrees"
     auto_merge: bool = False
+    # How finished work gets into the base branch: "merge" or "cherry-pick".
+    integration: str = "merge"
+    # Remove the branch of a task that failed, timed out or changed nothing
+    # when the swarm ends, its work saved in the swarm's folder first.
+    remove_failed_branches: bool = False
     # The merger agent writes resolved conflict content to source. Default OFF:
     # autonomous conflict resolution must be opted into, and self-repo writes are
     # routed through the guarded_code_service chokepoint (see merger_agent.py).
@@ -272,6 +279,8 @@ def load_config(
         max_concurrent_agents=int(env_max) if env_max else defaults.get("max_concurrent_agents", 5),
         worktree_base=defaults.get("worktree_base", ".swarm-worktrees"),
         auto_merge=defaults.get("auto_merge", False),
+        integration=str(defaults.get("integration", "merge")),
+        remove_failed_branches=bool(defaults.get("remove_failed_branches", False)),
         enable_merger_agent=defaults.get("enable_merger_agent", False),
         enable_diagnostic_agent=defaults.get("enable_diagnostic_agent", True),
         run_tests_before_merge=defaults.get("run_tests_before_merge", True),
@@ -295,6 +304,11 @@ def load_config(
                 continue
             if hasattr(config, key):
                 setattr(config, key, val)
+
+    if config.integration not in INTEGRATIONS:
+        logger.error(f"Unknown integration '{config.integration}' in {path} "
+                     f"(use one of: {', '.join(INTEGRATIONS)}); using merge")
+        config.integration = "merge"
 
     if not config.backends:
         logger.warning("No backends configured — swarm won't be able to launch agents")

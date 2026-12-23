@@ -162,6 +162,9 @@ const SwarmPage = () => {
   const [flightMode, setFlightMode] = useState(false);
   const [maxAgents, setMaxAgents] = useState(5);
   const [autoMerge, setAutoMerge] = useState(false);
+  // Null until chosen here: the launch then follows the plugin's config.
+  const [integrationPick, setIntegrationPick] = useState(null);
+  const [removeFailedPick, setRemoveFailedPick] = useState(null);
   const [dirtyTreeSeen, setDirtyTreeSeen] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState("");
   const [launching, setLaunching] = useState(false);
@@ -274,6 +277,9 @@ const SwarmPage = () => {
     }
   };
 
+  const integration = integrationPick ?? connectivity?.integration ?? "merge";
+  const removeFailed = removeFailedPick ?? connectivity?.remove_failed_branches ?? false;
+
   // Backends this launch could run on: installed, and local when Flight Mode
   // is on. A local one is what the service uses anyway, so it is preselected;
   // a hosted one runs only when the person picks it.
@@ -305,6 +311,8 @@ const SwarmPage = () => {
         flightMode,
         maxAgents,
         autoMerge,
+        integration: integrationPick ?? undefined,
+        removeFailedBranches: removeFailedPick ?? undefined,
         acknowledgeDirtyTree: dirtyTreeSeen,
         defaultBackend: runOn?.name,
       });
@@ -895,6 +903,37 @@ const SwarmPage = () => {
               />
             </Stack>
 
+            <FormControl fullWidth size="small">
+              <InputLabel id="swarm-integration-label">{t("swarm.launchDialog.integration")}</InputLabel>
+              <Select
+                labelId="swarm-integration-label"
+                value={integration}
+                label={t("swarm.launchDialog.integration")}
+                onChange={(e) => setIntegrationPick(e.target.value)}
+              >
+                <MenuItem value="merge">{t("swarm.launchDialog.integrationMerge")}</MenuItem>
+                <MenuItem value="cherry-pick">{t("swarm.launchDialog.integrationCherryPick")}</MenuItem>
+              </Select>
+              <FormHelperText>
+                {integration === "cherry-pick"
+                  ? t("swarm.launchDialog.integrationCherryPickHelp")
+                  : t("swarm.launchDialog.integrationMergeHelp")}
+              </FormHelperText>
+            </FormControl>
+
+            <Box>
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={removeFailed}
+                    onChange={(e) => setRemoveFailedPick(e.target.checked)}
+                  />
+                }
+                label={t("swarm.launchDialog.removeFailed")}
+              />
+              <FormHelperText>{t("swarm.launchDialog.removeFailedHelp")}</FormHelperText>
+            </Box>
+
             {flightMode && runOnOptions.length > 0 && (
               <Alert severity="info" variant="outlined">
                 {t("swarm.launchDialog.flightModeInfo")}
@@ -923,6 +962,8 @@ const SwarmPage = () => {
                 flight_mode: flightMode,
                 max_agents: maxAgents,
                 auto_merge: autoMerge,
+                integration: integrationPick ?? undefined,
+                remove_failed_branches: removeFailedPick ?? undefined,
                 default_backend: runOn?.name,
                 dry_run: false,
                 self_code: false,
