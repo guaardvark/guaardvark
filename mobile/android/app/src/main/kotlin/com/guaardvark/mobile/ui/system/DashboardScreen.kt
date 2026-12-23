@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -52,6 +53,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -79,6 +81,7 @@ import com.guaardvark.mobile.net.GxError
 import com.guaardvark.mobile.net.ProgressJobDto
 import com.guaardvark.mobile.ui.common.RefusalNotice
 import com.guaardvark.mobile.ui.common.errorText
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -120,11 +123,16 @@ fun DashboardScreen(
     var familyOpen by rememberSaveable { mutableStateOf(false) }
     val addKey = { state.machine?.let { onAddKey(it.id) }; Unit }
 
+    val list = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    // Above the first service card: the summary, a notice, a refusal and the controls.
+    val firstCard = 2 + listOfNotNull(state.notice, state.refusal).size
+
     LazyColumn(
-        Modifier.fillMaxSize().testTag("systemDashboard"),
+        Modifier.fillMaxSize().testTag("systemDashboard"), state = list,
         contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { Summary(state) }
+        item { Summary(state) { service -> scope.launch { list.animateScrollToItem(firstCard + service) } } }
         state.notice?.let { n -> item { NoticeLine(n, vm::clearNotice) } }
         state.refusal?.let { r -> item { RefusalNotice(r, addKey) } }
 
@@ -152,6 +160,7 @@ fun DashboardScreen(
             }
         }
 
+        // In the order of the summary's chips, which scroll here.
         item { BackendCard(state, vm::refreshAll) }
         item { DatabaseCard(state, vm::refreshAll) }
         item { CeleryCard(state, vm::refreshAll) }
@@ -232,18 +241,20 @@ private fun JsonObject.num(k: String) = (this[k] as? JsonPrimitive)?.doubleOrNul
 @Composable
 private fun healthWord(ok: Boolean) = if (ok) tr("devTools.status.healthy") else tr("devTools.status.error")
 
+/** The four services at a glance; a tap goes to that service's card, where its version, queue or error is. */
 @Composable
-private fun Summary(state: DashboardUiState) {
+private fun Summary(state: DashboardUiState, onOpen: (Int) -> Unit) {
     val loading = state.backend.loading
     FlowRow(Modifier.fillMaxWidth().testTag("dashSummary"), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(
             "devTools.summary.backend" to state.backend, "devTools.summary.database" to state.database,
             "devTools.summary.celery" to state.celery, "devTools.summary.redis" to state.redis,
-        ).forEach { (key, read) ->
+        ).forEachIndexed { i, (key, read) ->
             val ok = read.healthy
             val color = if (read.loading) MaterialTheme.colorScheme.onSurfaceVariant else if (ok) Color(0xFF2E9D5B) else MaterialTheme.colorScheme.error
             AssistChip(
-                onClick = {},
+                onClick = { onOpen(i) },
+                modifier = Modifier.testTag("$key.chip"),
                 label = { Text(if (loading && read.loading) tr(key, "state" to tr("devTools.checking")) else tr(key, "state" to healthWord(ok))) },
                 leadingIcon = { Icon(if (ok) Icons.Default.CheckCircle else Icons.Default.Error, null, Modifier.size(18.dp), tint = color) },
             )

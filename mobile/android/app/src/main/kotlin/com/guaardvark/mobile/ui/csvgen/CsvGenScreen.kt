@@ -35,11 +35,11 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -91,7 +91,6 @@ import com.guaardvark.mobile.ui.library.Msg
 import com.guaardvark.mobile.ui.library.formatSize
 import com.guaardvark.mobile.ui.library.msgText
 import com.guaardvark.mobile.ui.library.rememberSaveWithPermission
-import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
@@ -189,23 +188,24 @@ private fun parseTime(ts: String?): LocalDateTime? {
 private fun formatTime(ts: String?, style: FormatStyle): String =
     parseTime(ts)?.format(DateTimeFormatter.ofLocalizedDateTime(style).withLocale(Locale.getDefault())) ?: (ts?.takeIf { it.isNotBlank() } ?: "-")
 
-/** The page's three counters: all outputs, made today, made in the last seven days. */
-private data class Stats(val total: Int, val today: Int, val week: Int)
+/** The page's three counters, and what the list shows when one is tapped: all outputs, made today, made in the last seven days. */
+internal enum class Period(val key: String) { TOTAL("library.stats.total"), TODAY("library.stats.today"), WEEK("library.stats.thisWeek") }
 
-private fun stats(outputs: List<OutputDto>): Stats {
-    val today = LocalDate.now()
-    val weekAgo = LocalDateTime.now().minusDays(7)
-    val made = outputs.map { parseTime(it.createdAt) }
-    return Stats(outputs.size, made.count { it?.toLocalDate() == today }, made.count { it != null && it.isAfter(weekAgo) })
+internal fun madeIn(outputs: List<OutputDto>, period: Period, now: LocalDateTime = LocalDateTime.now()): List<OutputDto> = when (period) {
+    Period.TOTAL -> outputs
+    Period.TODAY -> outputs.filter { parseTime(it.createdAt)?.toLocalDate() == now.toLocalDate() }
+    Period.WEEK -> outputs.filter { parseTime(it.createdAt)?.isAfter(now.minusDays(7)) == true }
 }
 
 /** ContentLibraryPage.jsx for a phone: counters and Clear All, one card per output, its sheet; stateless. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CsvGenContent(state: CsvGenUiState, actions: CsvGenActions) {
+    var period by rememberSaveable { mutableStateOf(Period.TOTAL) }
+    val shown = remember(state.outputs, period) { madeIn(state.outputs, period) }
     PullToRefreshBox(state.loading && state.outputs.isNotEmpty(), actions.refresh, Modifier.fillMaxSize().testTag("csvgen")) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item { Header(state, actions) }
+            item { Header(state, actions, period, onPeriod = { period = it }) }
             state.notice?.takeIf { state.open == null }?.let { n -> item { NoticeCard(n, actions.dismissNotice) } }
             state.error?.let { e ->
                 item {
@@ -226,7 +226,7 @@ fun CsvGenContent(state: CsvGenUiState, actions: CsvGenActions) {
                     }
                 }
                 state.outputs.isEmpty() && state.error == null -> item { Empty() }
-                else -> items(state.outputs, key = { it.filename }) { o ->
+                else -> items(shown, key = { it.filename }) { o ->
                     OutputCard(o, retrying = o.filename in state.retrying, onOpen = { actions.open(o) }, onRetry = { actions.retry(o) }, onDelete = { actions.askDelete(o) })
                 }
             }
@@ -261,12 +261,12 @@ fun CsvGenContent(state: CsvGenUiState, actions: CsvGenActions) {
 }
 
 @Composable
-private fun Header(state: CsvGenUiState, actions: CsvGenActions) {
-    val s = remember(state.outputs) { stats(state.outputs) }
+private fun Header(state: CsvGenUiState, actions: CsvGenActions, period: Period, onPeriod: (Period) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr("library.pageTitle"), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            if (state.outputs.isNotEmpty()) {
+            // It clears every output, so it is offered only while every output is listed.
+            if (state.outputs.isNotEmpty() && period == Period.TOTAL) {
                 TextButton(onClick = actions.askClearAll, enabled = !state.loading && !state.clearing, modifier = Modifier.testTag("clearAll")) {
                     Icon(Icons.Outlined.ClearAll, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
@@ -276,17 +276,17 @@ private fun Header(state: CsvGenUiState, actions: CsvGenActions) {
             IconButton(onClick = actions.refresh, enabled = !state.loading) { Icon(Icons.Outlined.Refresh, tr("library.refresh")) }
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatChip(tr("library.stats.total", "count" to s.total))
-            StatChip(tr("library.stats.today", "count" to s.today))
-            StatChip(tr("library.stats.thisWeek", "count" to s.week))
+            Period.entries.forEach { p ->
+                val count = remember(state.outputs) { madeIn(state.outputs, p).size }
+                FilterChip(
+                    selected = p == period, onClick = { onPeriod(p) },
+                    label = { Text(tr(p.key, "count" to count), fontWeight = FontWeight.Bold) },
+                    modifier = Modifier.testTag("period-${p.name}"),
+                )
+            }
         }
         if (state.clearing) LinearProgressIndicator(Modifier.fillMaxWidth())
     }
-}
-
-@Composable
-private fun StatChip(text: String) {
-    AssistChip(onClick = {}, label = { Text(text, fontWeight = FontWeight.Bold) })
 }
 
 @Composable

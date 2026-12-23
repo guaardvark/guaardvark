@@ -27,7 +27,6 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -75,6 +74,8 @@ import com.guaardvark.mobile.i18n.tr
 import com.guaardvark.mobile.net.ConnectionFullDto
 import com.guaardvark.mobile.net.GxError
 import com.guaardvark.mobile.net.ProviderSpecDto
+import com.guaardvark.mobile.ui.code.Pill
+import com.guaardvark.mobile.ui.code.Tone
 import com.guaardvark.mobile.ui.common.RefusalNotice
 import com.guaardvark.mobile.ui.common.SecureScreen
 import com.guaardvark.mobile.ui.common.errorText
@@ -173,7 +174,7 @@ fun ConnectionsScreen(onAddKey: (String) -> Unit, onOpenApprovals: () -> Unit, v
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(spec.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                        if (spec.reviewRequired) AssistChip(onClick = {}, label = { Text(tr("connections.page.appReview")) })
+                        if (spec.reviewRequired) Pill(tr("connections.page.appReview"), Tone.INFO)
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -338,7 +339,7 @@ private fun EnvironmentCard(state: ConnectionsUiState) {
             if (state.environment.isNotEmpty()) {
                 Text(tr("connections.page.environmentNote"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    state.environment.forEach { e -> AssistChip(onClick = {}, label = { Text("${e.envKey} · ${e.hint}") }) }
+                    state.environment.forEach { e -> Pill("${e.envKey} · ${e.hint}", outlined = true) }
                 }
             }
             state.storeHealth?.let { h ->
