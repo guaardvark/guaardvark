@@ -761,7 +761,8 @@
     "scripts/pre-push",
     "scripts/commit-msg",
     "scripts/install_hooks.sh",
-    "scripts/check_portable.sh"
+    "scripts/check_portable.sh",
+    "scripts/check_fakes.py"
    ]
   },
   {

@@ -2,7 +2,7 @@
 #
 # Pre-commit hook: refuse to commit machine-specific paths, operator identity
 # or secrets. A push cannot be taken back, so this is the last cheap place to
-# catch them.
+# catch them. Then refuse controls and results that only pretend to work.
 #
 # Install with scripts/install_hooks.sh, which links it into the hooks directory
 # every worktree shares.
@@ -24,4 +24,15 @@ if [ -f "$(git rev-parse --git-path MERGE_HEAD)" ] && [ -x "$inbound_hook" ]; th
     "$inbound_hook" || exit 1
 fi
 
-exec "$repo_root/scripts/check_portable.sh" --staged
+"$repo_root/scripts/check_portable.sh" --staged || exit 1
+
+# Only its own verdict (exit 3) refuses a commit. A branch without the script, a
+# machine without python3 or a fault in the check lets the commit through. A merge
+# brings in lines written elsewhere, so it is not judged here.
+fakes="$repo_root/scripts/check_fakes.py"
+if [ -f "$fakes" ] && command -v python3 >/dev/null 2>&1 \
+    && [ ! -f "$(git rev-parse --git-path MERGE_HEAD)" ]; then
+    python3 "$fakes" --staged
+    [ $? -eq 3 ] && exit 1
+fi
+exit 0
