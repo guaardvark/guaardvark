@@ -92,6 +92,7 @@ import com.guaardvark.mobile.data.ChatRepository
 import com.guaardvark.mobile.data.ChatSessionEntity
 import com.guaardvark.mobile.data.MachineStore
 import com.guaardvark.mobile.data.SavedMachine
+import com.guaardvark.mobile.ui.common.edgeFade
 import com.guaardvark.mobile.ui.common.pickable
 import com.guaardvark.mobile.i18n.tr
 import com.guaardvark.mobile.net.GxError
@@ -230,7 +231,7 @@ fun ChatsContent(
                 com.guaardvark.mobile.ui.common.SelectionAction(
                     stringResource(if (showArchived) R.string.chat_unarchive else R.string.chat_archive), "archivePicked",
                 ) { move(livePicked) }
-                com.guaardvark.mobile.ui.common.SelectionAction(com.guaardvark.mobile.ui.common.deleteWord(), "deletePicked", danger = true) { confirmDelete = livePicked }
+                com.guaardvark.mobile.ui.common.SelectionAction(com.guaardvark.mobile.ui.common.deleteWord(), "deletePicked") { confirmDelete = livePicked }
             }
         } else if (showArchived || archived.any { id -> sessions.any { it.sessionId == id } }) {
             // Chats and Archived: shown once something is archived, so a first-time list stays plain.
@@ -296,7 +297,7 @@ fun ChatsContent(
             text = { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.chats_delete_body, ids.size, ids.size)) },
             confirmButton = {
                 TextButton(onClick = { actions.delete(ids); picked = emptySet(); confirmDelete = null }, modifier = Modifier.testTag("confirmDeleteChats")) {
-                    Text(com.guaardvark.mobile.ui.common.deleteWord(), color = MaterialTheme.colorScheme.error)
+                    Text(com.guaardvark.mobile.ui.common.deleteWord())
                 }
             },
             dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(tr("common.cancel")) } },
@@ -551,7 +552,8 @@ fun ChatContent(state: ChatUiState, actions: ChatActions, voice: VoiceSlots? = n
         }
         state.uploading?.let { Text(tr("chat.input.uploading", "name" to it), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 12.dp)) }
         if (state.attachments.isNotEmpty()) {
-            LazyRow(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val strip = rememberLazyListState()
+            LazyRow(Modifier.padding(horizontal = 8.dp).edgeFade(strip), state = strip, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(state.attachments, key = { it.id }) { a ->
                     InputChip(selected = false, onClick = { actions.removeAttachment(a.id) },
                         label = { Text("${a.name} · ${a.byteLength / 1024} KB") },

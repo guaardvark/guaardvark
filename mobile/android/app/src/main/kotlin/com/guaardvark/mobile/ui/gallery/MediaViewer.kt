@@ -132,6 +132,7 @@ import com.guaardvark.mobile.net.downloadPath
 import com.guaardvark.mobile.net.kindOf
 import com.guaardvark.mobile.net.thumbnailPath
 import com.guaardvark.mobile.net.upscalable
+import com.guaardvark.mobile.ui.common.edgeFade
 import com.guaardvark.mobile.ui.common.findActivity
 import com.guaardvark.mobile.ui.library.formatSize
 import com.guaardvark.mobile.ui.library.kindIcon
@@ -311,7 +312,7 @@ private fun Filmstrip(pages: List<FileDto>, current: Int, onPick: (Int) -> Unit)
     val row = rememberLazyListState()
     LaunchedEffect(current) { row.animateScrollToItem((current - 2).coerceAtLeast(0)) }
     LazyRow(
-        Modifier.fillMaxWidth().testTag("viewerStrip"), state = row,
+        Modifier.fillMaxWidth().edgeFade(row).testTag("viewerStrip"), state = row,
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         itemsIndexed(pages, key = { _, p -> p.id.toString() }) { i, p ->

@@ -16,7 +16,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -81,6 +80,7 @@ import com.guaardvark.mobile.net.SpeechModelDto
 import com.guaardvark.mobile.net.VoiceStatusDto
 import com.guaardvark.mobile.net.VoicesDto
 import com.guaardvark.mobile.ui.common.errorText
+import com.guaardvark.mobile.ui.common.sideScroll
 import com.guaardvark.mobile.voice.ActivationMode
 import com.guaardvark.mobile.voice.VoiceNotice
 import com.guaardvark.mobile.voice.VoicePhase
@@ -310,7 +310,7 @@ fun VoicePanel(state: VoiceState, settings: VoiceSettings, actions: VoiceActions
     Column(Modifier.fillMaxWidth().padding(12.dp).testTag("voicePanel"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // The modes scroll when they do not fit (large text, long translations), so the settings button keeps its size.
-            Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f, fill = false).sideScroll(), verticalAlignment = Alignment.CenterVertically) {
                 ActivationMode.entries.forEach { m ->
                     FilterChip(
                         selected = settings.mode == m,

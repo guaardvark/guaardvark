@@ -526,7 +526,7 @@ fun AccessSection(state: MachineSettingsUi, vm: MachineSettingsViewModel, nav: S
                         }, busy = state.isBusy("key"), primary = true)
                     } else {
                         Act(tr("$k.replace"), { confirm = "replace" }, busy = state.isBusy("key"))
-                        Act(tr("$k.remove"), { confirm = "remove" }, busy = state.isBusy("key"), destructive = true)
+                        Act(tr("$k.remove"), { confirm = "remove" }, busy = state.isBusy("key"))
                     }
                 }
                 if (!keyRequired) Hint(tr("$k.createTooltip"))

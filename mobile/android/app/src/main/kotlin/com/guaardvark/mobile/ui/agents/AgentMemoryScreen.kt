@@ -168,7 +168,7 @@ fun AgentMemoryScreen(onAddKey: (String) -> Unit, vm: AgentMemoryViewModel = hil
                                 }
                             }
                             TextButton(onClick = { vm.askDelete("all") }, modifier = Modifier.testTag("clearAllMemories")) {
-                                Text(tr("settingsMemory.clearAll"), color = MaterialTheme.colorScheme.error)
+                                Text(tr("settingsMemory.clearAll"))
                             }
                         }
                     }
@@ -188,7 +188,7 @@ fun AgentMemoryScreen(onAddKey: (String) -> Unit, vm: AgentMemoryViewModel = hil
                 if ((m.status ?: "active") != "active") MenuRow(tr("settingsMemory.menu.restore")) { menuFor = null; vm.setStatus(m, "active") }
                 MenuRow(tr("settingsMemory.menu.archive"), enabled = m.status != "archived") { menuFor = null; vm.setStatus(m, "archived") }
                 MenuRow(tr("settingsMemory.menu.markWrong"), enabled = m.status != "wrong") { menuFor = null; vm.setStatus(m, "wrong") }
-                MenuRow(tr("settingsMemory.menu.delete"), danger = true) { menuFor = null; vm.askDelete(m.id) }
+                MenuRow(tr("settingsMemory.menu.delete")) { menuFor = null; vm.askDelete(m.id) }
             }
         }
     }
@@ -342,7 +342,7 @@ private fun EditMemorySheet(m: MemoryDto, state: MemoryUiState, vm: AgentMemoryV
                 }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { vm.askDelete(m.id) }, enabled = !busy) { Text(tr("settingsMemory.edit.delete"), color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = { vm.askDelete(m.id) }, enabled = !busy) { Text(tr("settingsMemory.edit.delete")) }
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = vm::closeEdit, enabled = !busy) { Text(tr("settingsMemory.edit.cancel")) }
                 Button(onClick = vm::saveEdit, enabled = !busy && state.editText.isNotBlank(), modifier = Modifier.testTag("saveMemoryEdit")) {
@@ -373,7 +373,7 @@ private fun MergePicker(state: MemoryUiState, vm: AgentMemoryViewModel) {
         },
         confirmButton = {
             TextButton(onClick = { vm.askMerge(true) }, enabled = state.mergeTargetId != null && !state.merging) {
-                Text(tr("settingsMemory.mergePicker.merge"), color = MaterialTheme.colorScheme.error)
+                Text(tr("settingsMemory.mergePicker.merge"))
             }
         },
         dismissButton = { TextButton(onClick = { vm.openMergePicker(false) }) { Text(tr("settingsMemory.mergePicker.cancel")) } },
@@ -454,7 +454,7 @@ private fun LessonSheet(d: LessonDraft, vm: AgentMemoryViewModel) {
             }
             d.error?.let { Text(if (it == stepRequired) it else tr("dialogs.lessonSummary.saveFailed", "error" to it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { vm.askDelete(d.id) }, enabled = !d.saving) { Text(tr("dialogs.shared.delete"), color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = { vm.askDelete(d.id) }, enabled = !d.saving) { Text(tr("dialogs.shared.delete")) }
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = vm::closeLesson, enabled = !d.saving) { Text(tr("dialogs.shared.cancel")) }
                 Button(onClick = { vm.saveLesson(stepRequired) }, enabled = !d.saving) {

@@ -294,7 +294,7 @@ private fun AccountBlock(
             TextButton(onClick = onTest, enabled = !testing) { Text(if (testing) "…" else tr("social.accounts.test")) }
             TextButton(onClick = onEdit) { Text(tr("social.accounts.edit")) }
             TextButton(onClick = onPosts) { Text(tr("social.accounts.posts")) }
-            TextButton(onClick = onRemove) { Text(tr("social.accounts.remove"), color = MaterialTheme.colorScheme.error) }
+            TextButton(onClick = onRemove) { Text(tr("social.accounts.remove")) }
         }
     }
 }

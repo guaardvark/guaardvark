@@ -281,7 +281,7 @@ private fun NoteEditor(n: Note, save: SaveState?, actions: NotesActions) {
                 var menu by remember { mutableStateOf(false) }
                 IconButton(onClick = { menu = true }, modifier = Modifier.testTag("noteMenu")) { Icon(Icons.Default.MoreVert, tr("common.open")) }
                 androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
-                    androidx.compose.material3.DropdownMenuItem({ Text(tr("notes.actions.delete"), color = MaterialTheme.colorScheme.error) },
+                    androidx.compose.material3.DropdownMenuItem({ Text(tr("notes.actions.delete")) },
                         { menu = false; confirmDelete = true }, modifier = Modifier.testTag("deleteNote"))
                 }
             }

@@ -1,6 +1,8 @@
 package com.guaardvark.mobile.ui.create
 
 import android.content.ActivityNotFoundException
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.net.toUri
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -14,7 +16,6 @@ import com.guaardvark.mobile.ui.gallery.LocalMachineMedia
 import com.guaardvark.mobile.net.thumbnailPath
 import com.guaardvark.mobile.net.downloadPath
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -453,8 +454,8 @@ fun VideoCreateContent(
         canGenerate = ready,
         below = {
             if (state.takesImage || state.imageMode) {
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(onClick = camera, modifier = Modifier.testTag("camera")) {
                         Icon(Icons.Outlined.PhotoCamera, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.create_camera))
                     }
@@ -462,8 +463,8 @@ fun VideoCreateContent(
                         Icon(Icons.Outlined.PhotoLibrary, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.create_photos))
                     }
                     state.startImages.forEach { i ->
-                        InputChip(true, { removePhoto(i) }, label = { Text(if (i.uploading) stringResource(R.string.create_uploading) else i.name, maxLines = 1) },
-                            trailingIcon = { Text("×") })
+                        InputChip(true, { removePhoto(i) }, label = { Text(if (i.uploading) stringResource(R.string.create_uploading) else i.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            trailingIcon = { Icon(Icons.Default.Close, tr("dialogs.shared.remove"), Modifier.size(18.dp)) })
                     }
                 }
             }

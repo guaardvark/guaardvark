@@ -1,6 +1,6 @@
 {
   "title": "Freigaben",
-  "subtitle": "Ich warte auf dich: Veröffentliche und Kontaktaufnahme-Posts vor dem Versand, Code vor dem Mergen",
+  "subtitle": "Wartet auf dich: Veröffentlichungen und Kontaktaufnahme-Posts vor dem Versand, Code vor dem Mergen",
   "notifyMe": "Benachrichtige mich",
   "notifyBlocked": "Der Browser hat Benachrichtigungen blockiert. Das Abzeichen in der Seitenleiste funktioniert weiterhin.",
   "noText": "(kein Text)",
@@ -55,7 +55,7 @@
     "reason": "Grund: {{reason}}",
     "viewPost": "Veröffentlichten Beitrag ansehen",
     "approveSchedules": "Freigabe des Zeitplans für {{when}}; es geht dann an {{account}}.",
-    "approveSends": "Freigabe des Versands an {{account}} beim nächsten Durchgang.",
+    "approveSends": "Mit der Freigabe geht dies beim nächsten Durchgang an {{account}}.",
     "approve": "Freigeben",
     "edit": "Bearbeiten",
     "reject": "Ablehnen",

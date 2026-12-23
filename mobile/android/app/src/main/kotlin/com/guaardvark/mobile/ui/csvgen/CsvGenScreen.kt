@@ -4,7 +4,6 @@ import android.content.ActivityNotFoundException
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccessTime
@@ -44,6 +42,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -87,6 +86,7 @@ import com.guaardvark.mobile.net.OutputStatus
 import com.guaardvark.mobile.net.RowRecordDto
 import com.guaardvark.mobile.ui.common.RefusalNotice
 import com.guaardvark.mobile.ui.common.errorText
+import com.guaardvark.mobile.ui.common.sideScroll
 import com.guaardvark.mobile.ui.library.Msg
 import com.guaardvark.mobile.ui.library.formatSize
 import com.guaardvark.mobile.ui.library.msgText
@@ -239,7 +239,7 @@ fun CsvGenContent(state: CsvGenUiState, actions: CsvGenActions) {
             text = { Text(tr("dialogs.output.deleteConfirm", "name" to o.jobId)) },
             confirmButton = {
                 TextButton(onClick = actions.confirmDelete, modifier = Modifier.testTag("confirmDeleteOutput")) {
-                    Text(tr("common.delete"), color = MaterialTheme.colorScheme.error)
+                    Text(tr("common.delete"))
                 }
             },
             dismissButton = { TextButton(onClick = actions.cancelDelete) { Text(tr("common.cancel")) } },
@@ -252,7 +252,7 @@ fun CsvGenContent(state: CsvGenUiState, actions: CsvGenActions) {
             text = { Text(tr("library.clearConfirm", "count" to state.outputs.size)) },
             confirmButton = {
                 TextButton(onClick = actions.confirmClearAll, modifier = Modifier.testTag("confirmClearAll")) {
-                    Text(tr("library.clearAll"), color = MaterialTheme.colorScheme.error)
+                    Text(tr("library.clearAll"))
                 }
             },
             dismissButton = { TextButton(onClick = actions.cancelClearAll) { Text(tr("common.cancel")) } },
@@ -275,7 +275,7 @@ private fun Header(state: CsvGenUiState, actions: CsvGenActions, period: Period,
             }
             IconButton(onClick = actions.refresh, enabled = !state.loading) { Icon(Icons.Outlined.Refresh, tr("library.refresh")) }
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.sideScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Period.entries.forEach { p ->
                 val count = remember(state.outputs) { madeIn(state.outputs, p).size }
                 FilterChip(
@@ -482,10 +482,11 @@ private fun SheetActions(o: OutputDto, state: CsvGenUiState, busy: Boolean, acti
     @Composable
     fun Btn(label: String, icon: ImageVector?, working: Boolean, tag: String, color: Color? = null, onClick: () -> Unit) {
         OutlinedButton(onClick = onClick, enabled = !busy, modifier = Modifier.testTag(tag)) {
+            val tint = color.takeUnless { busy } ?: LocalContentColor.current
             if (working) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-            else if (icon != null) Icon(icon, null, Modifier.size(18.dp), tint = color ?: MaterialTheme.colorScheme.primary)
+            else if (icon != null) Icon(icon, null, Modifier.size(18.dp), tint = tint)
             if (working || icon != null) Spacer(Modifier.width(6.dp))
-            Text(label, color = color ?: MaterialTheme.colorScheme.primary)
+            Text(label, color = tint)
         }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -495,7 +496,7 @@ private fun SheetActions(o: OutputDto, state: CsvGenUiState, busy: Boolean, acti
         if (o.inactiveRows > 0) {
             Btn(tr("dialogs.output.retryFailedButton"), Icons.Outlined.Refresh, o.filename in state.retrying, "retryOutput", Warning) { actions.retry(o) }
         }
-        Btn(tr("dialogs.output.deleteButton"), null, state.action == OutputAction.DELETE, "deleteOutput", MaterialTheme.colorScheme.error) { actions.askDelete(o) }
+        Btn(tr("dialogs.output.deleteButton"), null, state.action == OutputAction.DELETE, "deleteOutput") { actions.askDelete(o) }
     }
 }
 

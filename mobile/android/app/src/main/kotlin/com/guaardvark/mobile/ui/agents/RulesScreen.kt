@@ -180,7 +180,7 @@ fun RulesScreen(onAddKey: (String) -> Unit, vm: RulesViewModel = hiltViewModel()
                 MenuRow(tr("rules.page.menu.duplicate")) { menuFor = null; vm.duplicate(item) }
                 MenuRow(tr("rules.page.menu.linkToProjects")) { menuFor = null; vm.openLinks(r) }
                 MenuRow(tr("rules.page.menu.copyId")) { menuFor = null; clipboard.setText(AnnotatedString(r.id.toString())) }
-                MenuRow(tr("rules.page.menu.delete"), danger = true) { menuFor = null; vm.askDelete(r) }
+                MenuRow(tr("rules.page.menu.delete")) { menuFor = null; vm.askDelete(r) }
             }
         }
     }
@@ -192,7 +192,7 @@ fun RulesScreen(onAddKey: (String) -> Unit, vm: RulesViewModel = hiltViewModel()
             onDismissRequest = { vm.askDelete(null) },
             title = { Text(r.name ?: tr("rules.page.unnamed")) },
             text = { Text(tr("rules.page.deleteConfirm")) },
-            confirmButton = { TextButton(onClick = vm::confirmDelete) { Text(tr("rules.page.menu.delete"), color = MaterialTheme.colorScheme.error) } },
+            confirmButton = { TextButton(onClick = vm::confirmDelete) { Text(tr("rules.page.menu.delete")) } },
             dismissButton = { TextButton(onClick = { vm.askDelete(null) }) { Text(tr("dialogs.shared.cancel")) } },
         )
     }
@@ -317,7 +317,7 @@ private fun RuleSheet(ed: RuleEditor, vm: RulesViewModel) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (!isNew) {
                     TextButton(onClick = { ed.rule?.let(vm::openLinks) }, enabled = !ed.saving) { Text(tr("dialogs.ruleAction.links")) }
-                    TextButton(onClick = { ed.rule?.let(vm::askDelete) }, enabled = !ed.saving) { Text(tr("dialogs.shared.delete"), color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = { ed.rule?.let(vm::askDelete) }, enabled = !ed.saving) { Text(tr("dialogs.shared.delete")) }
                 }
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = vm::closeEditor, enabled = !ed.saving) { Text(tr("dialogs.shared.cancel")) }
@@ -342,7 +342,7 @@ private fun TargetModels(targets: List<String>, models: List<String>?, onChange:
                 InputChip(
                     selected = true, onClick = { onChange(targets - t) },
                     label = { Text(if (t == Rules.ALL_MODELS) tr("dialogs.ruleAction.allModels") else t) },
-                    trailingIcon = { Icon(Icons.Outlined.Close, null, Modifier.size(16.dp)) },
+                    trailingIcon = { Icon(Icons.Outlined.Close, tr("dialogs.shared.remove"), Modifier.size(16.dp)) },
                 )
             }
             Box {

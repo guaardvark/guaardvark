@@ -1,7 +1,6 @@
 package com.guaardvark.mobile.ui.workpages
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -33,7 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -65,6 +64,8 @@ import com.guaardvark.mobile.net.WordPressSiteDto
 import com.guaardvark.mobile.net.WpPageDto
 import com.guaardvark.mobile.ui.common.PullRefresh
 import com.guaardvark.mobile.ui.common.RefreshBox
+import com.guaardvark.mobile.ui.common.edgeFade
+import com.guaardvark.mobile.ui.common.sideScroll
 import com.guaardvark.mobile.ui.jobs.localShortTime
 import com.guaardvark.mobile.ui.library.Msg
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -308,13 +309,13 @@ fun WordPressPagesScreen(onAddKey: (String) -> Unit, vm: WordPressPagesViewModel
                                 { s -> s?.let { vm.selectSite(it.id) } })
                         }
                         Text(tr("wordpress.pages.pullStatusLabel"), style = MaterialTheme.typography.labelMedium)
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.sideScroll(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf("all", "pulled", "pending", "error").forEach { f ->
                                 FilterChip(state.pullFilter == f, { vm.setPullFilter(f) }, label = { Text(tr("wordpress.pages.filters.$f")) })
                             }
                         }
                         Text(tr("wordpress.pages.processStatusLabel"), style = MaterialTheme.typography.labelMedium)
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.sideScroll(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf("all", "pending", "processing", "completed", "approved").forEach { f ->
                                 FilterChip(state.processFilter == f, { vm.setProcessFilter(f) }, label = { Text(tr("wordpress.pages.filters.$f")) })
                             }
@@ -439,7 +440,8 @@ private fun WpPageSheet(p: WpPageDto, processing: Boolean, vm: WordPressPagesVie
                 Text(tr("wordpress.pages.processingInProgress"), Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.tertiary)
                 LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp))
             }
-            ScrollableTabRow(selectedTabIndex = tab, edgePadding = 12.dp) {
+            val strip = rememberScrollState()
+            PrimaryScrollableTabRow(selectedTabIndex = tab, modifier = Modifier.edgeFade(strip), scrollState = strip, edgePadding = 12.dp) {
                 listOf("title", "content", "excerpt", "seo", "metadata").forEachIndexed { i, k ->
                     Tab(tab == i, { tab = i }, text = { Text(tr("wordpress.pages.tabs.$k")) })
                 }

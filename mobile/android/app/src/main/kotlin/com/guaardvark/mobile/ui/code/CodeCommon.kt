@@ -208,7 +208,7 @@ fun ConfirmActionDialog(
     keeps: String? = null,
     reversible: Boolean = false,
     extra: String? = null,
-    destructive: Boolean = true,
+    red: Boolean = false,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -226,7 +226,7 @@ fun ConfirmActionDialog(
         },
         confirmButton = {
             TextButton(onClick = onConfirm, modifier = Modifier.testTag("confirmAction")) {
-                Text(confirmLabel, color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                Text(confirmLabel, color = if (red) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(tr("settings.ui.confirmDialog.cancel")) } },

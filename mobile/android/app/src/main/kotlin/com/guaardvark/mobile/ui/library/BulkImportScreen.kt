@@ -467,7 +467,7 @@ private fun ServerFolderPicker(state: BulkImportUiState, vm: BulkImportViewModel
                         InputChip(
                             selected = false, onClick = { vm.browse(r) },
                             label = { Text(r.trimEnd('/').substringAfterLast('/').ifEmpty { r }) },
-                            trailingIcon = { Icon(Icons.Outlined.Close, null, Modifier.size(16.dp).clickable { vm.forgetRecent(r) }) },
+                            trailingIcon = { Icon(Icons.Outlined.Close, tr("dialogs.shared.remove"), Modifier.size(16.dp).clickable { vm.forgetRecent(r) }) },
                         )
                     }
                 }

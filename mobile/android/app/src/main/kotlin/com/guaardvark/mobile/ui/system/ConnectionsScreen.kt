@@ -188,7 +188,7 @@ fun ConnectionsScreen(onAddKey: (String) -> Unit, onOpenApprovals: () -> Unit, v
             onDismissRequest = { removing = null },
             title = { Text(stringResource(R.string.connections_remove_confirm, "$name · ${conn.accountLabel}")) },
             confirmButton = {
-                TextButton(onClick = { removing = null; vm.remove(conn) }) { Text(tr("connections.page.remove"), color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = { removing = null; vm.remove(conn) }) { Text(tr("connections.page.remove")) }
             },
             dismissButton = { TextButton(onClick = { removing = null }) { Text(tr("dialogs.shared.cancel")) } },
         )
@@ -325,7 +325,7 @@ private fun ConnectionCard(
                 TextButton(onClick = onTest, enabled = !testing) { Text(if (testing) tr("connections.page.testing") else tr("connections.page.test")) }
                 TextButton(onClick = onEdit, enabled = spec != null) { Text(tr("connections.page.edit")) }
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onRemove) { Text(tr("connections.page.remove"), color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onRemove) { Text(tr("connections.page.remove")) }
             }
         }
     }

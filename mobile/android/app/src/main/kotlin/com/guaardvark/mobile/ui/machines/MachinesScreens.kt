@@ -457,7 +457,7 @@ fun MachineDetailScreen(
         OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.field_name)) }, singleLine = true)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = { vm.rename(name) }, enabled = name.isNotBlank() && name != m.name) { Text(stringResource(R.string.rename)) }
-            TextButton(onClick = { confirmRemove = true }, enabled = !removing) { Text(stringResource(R.string.machine_remove), color = MaterialTheme.colorScheme.error) }
+            TextButton(onClick = { confirmRemove = true }, enabled = !removing) { Text(stringResource(R.string.machine_remove)) }
             if (removing) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
         }
     }

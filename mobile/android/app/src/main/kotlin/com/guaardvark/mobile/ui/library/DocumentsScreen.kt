@@ -1,6 +1,7 @@
 package com.guaardvark.mobile.ui.library
 
 import com.guaardvark.mobile.ui.common.SearchField
+import com.guaardvark.mobile.ui.common.sideScroll
 import com.guaardvark.mobile.ui.jobs.localShortTime
 import android.Manifest
 import android.content.ActivityNotFoundException
@@ -11,7 +12,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,7 +42,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -167,7 +166,7 @@ fun DocumentsContent(state: DocumentsUiState, actions: DocumentsActions, refresh
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).testTag("crumbs"), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).sideScroll().testTag("crumbs"), verticalAlignment = Alignment.CenterVertically) {
                     state.crumbs.forEachIndexed { i, c ->
                         if (i > 0) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
                         TextButton(onClick = { actions.crumb(c.path) }, enabled = i < state.crumbs.lastIndex || state.results != null) {
@@ -220,7 +219,7 @@ fun DocumentsContent(state: DocumentsUiState, actions: DocumentsActions, refresh
             title = { Text(tr("documents.delete.confirmTitle")) },
             text = { Text(tr("documents.delete.confirmBody", "count" to keys.size)) },
             confirmButton = {
-                Button(onClick = actions.confirmDelete, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                Button(onClick = actions.confirmDelete,
                     modifier = Modifier.testTag("confirmDelete")) { Text(tr("documents.delete.confirm")) }
             },
             dismissButton = { TextButton(onClick = actions.cancelDelete) { Text(tr("documents.actions.cancel")) } },
@@ -357,7 +356,7 @@ private fun FileDetail(f: FileDto, actions: DocumentsActions) {
                         OutlinedButton(onClick = { actions.index(listOf(fileKey(f))) }, enabled = f.indexStatus !in IndexStatus.IN_PROGRESS,
                             modifier = Modifier.testTag("indexFile")) { Text(tr("documents.contextMenu.index")) }
                         OutlinedButton(onClick = { actions.askDelete(listOf(fileKey(f))) }, modifier = Modifier.testTag("deleteFile")) {
-                            Text(tr("documents.contextMenu.delete"), color = MaterialTheme.colorScheme.error)
+                            Text(tr("documents.contextMenu.delete"))
                         }
                     }
                 }

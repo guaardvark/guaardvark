@@ -26,6 +26,7 @@ import com.guaardvark.mobile.ui.create.CreateCommon
 import com.guaardvark.mobile.ui.create.CreateNav
 import com.guaardvark.mobile.ui.create.ImageCreateContent
 import com.guaardvark.mobile.ui.create.ImageCreateState
+import com.guaardvark.mobile.ui.create.StartImage
 import com.guaardvark.mobile.ui.create.VideoCreateContent
 import com.guaardvark.mobile.ui.create.VideoCreateState
 import com.guaardvark.mobile.ui.gallery.GalleryActions
@@ -99,7 +100,7 @@ fun ImageCreatePreview() = PreviewShell(Workspaces.STUDIO, "image-gen", null) { 
 fun VideoCreatePreview() = PreviewShell(Workspaces.STUDIO, "video-gen", null) { m ->
     val state = remember {
         val models = m.get<Envelope<VideoModelsDto>>("api/batch-video/models").data!!
-        VideoCreateState(models = models.models, activeT2v = models.activeT2v, activeI2v = models.activeI2v)
+        VideoCreateState(models = models.models, activeT2v = models.activeT2v, activeI2v = models.activeI2v, startImages = listOf(StartImage("diner-at-dusk.jpg", 1, false)))
     }
     VideoCreateContent(CreateCommon(m.machine, prompt = "The red roadster drives a desert road at dusk"), state, CommonActions(), {}, {}, {}, {}, CreateNav())
 }

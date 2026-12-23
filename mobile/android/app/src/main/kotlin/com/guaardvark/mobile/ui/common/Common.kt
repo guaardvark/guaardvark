@@ -167,12 +167,12 @@ fun SearchField(value: String, onValueChange: (String) -> Unit, placeholder: Str
         decorationBox = { inner ->
             Row(
                 Modifier.background(colors.surfaceContainer, androidx.compose.foundation.shape.CircleShape)
-                    .heightIn(min = 44.dp).padding(start = 14.dp, end = 4.dp),
+                    .heightIn(min = 44.dp).padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             ) {
                 androidx.compose.material3.Icon(Icons.Outlined.Search, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
-                androidx.compose.foundation.layout.Box(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                    if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                androidx.compose.foundation.layout.Box(Modifier.weight(1f).padding(horizontal = 10.dp), contentAlignment = androidx.compose.ui.Alignment.CenterStart) {
+                    if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     inner()
                 }
                 if (value.isNotEmpty()) {

@@ -307,7 +307,7 @@ fun WordPressSitesScreen(onOpenPages: (Int) -> Unit, onAddKey: (String) -> Unit,
                                     TextButton(onClick = { vm.test(site) }) { Text(tr("wordpress.sites.testConnection")) }
                                     TextButton(onClick = { vm.edit(site) }) { Text(tr("wordpress.sites.edit")) }
                                     TextButton(onClick = { clipboard.setText(AnnotatedString(site.url)) }) { Text(tr("wordpress.sites.menu.copyUrl")) }
-                                    TextButton(onClick = { vm.askDelete(site) }) { Text(tr("wordpress.sites.delete"), color = MaterialTheme.colorScheme.error) }
+                                    TextButton(onClick = { vm.askDelete(site) }) { Text(tr("wordpress.sites.delete")) }
                                 }
                             }
                         }

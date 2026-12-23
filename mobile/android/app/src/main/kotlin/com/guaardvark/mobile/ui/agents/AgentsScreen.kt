@@ -69,6 +69,7 @@ import com.guaardvark.mobile.net.AgentGroups
 import com.guaardvark.mobile.net.AgentTest
 import com.guaardvark.mobile.ui.common.RefreshBox
 import com.guaardvark.mobile.ui.common.errorText
+import com.guaardvark.mobile.ui.common.sideScroll
 import com.guaardvark.mobile.ui.library.Msg
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -156,7 +157,7 @@ fun AgentsScreen(onAddKey: (String) -> Unit, vm: AgentsViewModel = hiltViewModel
                     clipboard.setText(AnnotatedString(a.id))
                     vm.notify(Msg.of("agents.page.copied", "id" to a.id))
                 }
-                MenuRow(tr("agents.actions.resetToDefault"), enabled = a.edits.isNotEmpty(), danger = true) { menuFor = null; vm.askReset(a) }
+                MenuRow(tr("agents.actions.resetToDefault"), enabled = a.edits.isNotEmpty()) { menuFor = null; vm.askReset(a) }
             }
         }
     }
@@ -178,13 +179,12 @@ fun AgentsScreen(onAddKey: (String) -> Unit, vm: AgentsViewModel = hiltViewModel
 }
 
 @Composable
-fun MenuRow(label: String, enabled: Boolean = true, danger: Boolean = false, onClick: () -> Unit) {
+fun MenuRow(label: String, enabled: Boolean = true, onClick: () -> Unit) {
     Text(
         label,
         Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp),
         color = when {
             !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-            danger -> MaterialTheme.colorScheme.error
             else -> MaterialTheme.colorScheme.onSurface
         },
         style = MaterialTheme.typography.bodyLarge,
@@ -285,9 +285,9 @@ private fun AgentEditSheet(a: AgentDto, state: AgentsUiState, vm: AgentsViewMode
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth().sideScroll(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = { d?.let { vm.askReset(it) } }, enabled = d != null && d.edits.isNotEmpty()) {
-                    Text(tr("agents.actions.resetToDefault"), color = if (d != null && d.edits.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f))
+                    Text(tr("agents.actions.resetToDefault"))
                 }
                 OutlinedButton(onClick = { vm.openTest(a) }, enabled = d != null) {
                     Icon(Icons.Default.PlayArrow, null, Modifier.size(18.dp)); Text(tr("agents.actions.test"))

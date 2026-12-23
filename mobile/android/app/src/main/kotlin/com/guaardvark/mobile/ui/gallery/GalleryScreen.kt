@@ -8,7 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +27,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -234,7 +232,7 @@ fun GalleryContent(state: GalleryUiState, actions: GalleryActions, refreshing: B
                 IconButton(onClick = actions.shareSelected, modifier = Modifier.testTag("galleryShareSelected")) { Icon(Icons.Default.Share, stringResource(R.string.share)) }
             }
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(state.kinds.isEmpty(), actions.allKinds, label = { Text(tr("documents.page.kindAll")) })
             MEDIA_KINDS.forEach { k ->
                 FilterChip(k in state.kinds, { actions.toggleKind(k) }, modifier = Modifier.testTag("kind-$k"), label = {

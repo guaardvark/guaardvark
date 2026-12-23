@@ -22,7 +22,6 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import com.guaardvark.mobile.ui.common.SearchField
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -210,7 +209,7 @@ fun JobsContent(state: JobsUiState, actions: JobsActions, showScopes: Boolean = 
             Tab(!state.history, { actions.history(false) }, text = { Text(stringResource(R.string.jobs_recent)) })
             Tab(state.history, { actions.history(true) }, text = { Text(stringResource(R.string.jobs_history)) })
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val counts = source.groupingBy { it.status }.eachCount()
             JobKinds.STATUSES.filter { counts[it] != null || it in state.statuses }.forEach { s ->
                 FilterChip(s in state.statuses, { actions.status(s) },

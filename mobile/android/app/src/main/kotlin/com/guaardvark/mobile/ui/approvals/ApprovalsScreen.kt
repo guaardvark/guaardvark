@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.guaardvark.mobile.R
 import com.guaardvark.mobile.i18n.tr
+import com.guaardvark.mobile.ui.common.edgeFade
 import com.guaardvark.mobile.ui.jobs.localTime
 import com.guaardvark.mobile.net.GxError
 import com.guaardvark.mobile.net.OutreachDraftDto
@@ -150,7 +151,8 @@ fun ApprovalsContent(state: ApprovalsState, actions: ApprovalActions, refreshing
     }
     Column(Modifier.fillMaxSize()) {
         Text(tr("approvals.subtitle"), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
-        PrimaryScrollableTabRow(selectedTabIndex = tab) {
+        val strip = rememberScrollState()
+        PrimaryScrollableTabRow(selectedTabIndex = tab, modifier = Modifier.edgeFade(strip), scrollState = strip, edgePadding = 0.dp) {
             Tab(tab == 0, { tab = 0; settled = true }, text = {
                 Text(state.publishes.rows.size.takeIf { it > 0 }?.let { tr("approvals.tabs.publishesCount", "count" to it) } ?: tr("approvals.tabs.publishes"))
             })

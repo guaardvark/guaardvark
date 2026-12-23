@@ -66,7 +66,6 @@ import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -924,7 +923,7 @@ private fun TextSheet(t: TextElement, actions: EditorActions, onDismiss: () -> U
                 OutlinedTextField(t.x.toString(), { update("x" to JsonPrimitive(it.toIntOrNull() ?: 0)) }, label = { Text(tr("videoEditor.options.x")) }, singleLine = true, keyboardOptions = number, modifier = Modifier.weight(1f))
                 OutlinedTextField(t.y.toString(), { update("y" to JsonPrimitive(it.toIntOrNull() ?: 0)) }, label = { Text(tr("videoEditor.options.y")) }, singleLine = true, keyboardOptions = number, modifier = Modifier.weight(1f))
             }
-            OutlinedButton(onClick = { actions.deleteText(t.id); onDismiss() }, colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+            OutlinedButton(onClick = { actions.deleteText(t.id); onDismiss() }) {
                 Text(tr("videoEditor.options.deleteElement"))
             }
         }
@@ -1008,7 +1007,7 @@ private fun ProjectRow(
         when {
             deleting -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             confirming -> {
-                TextButton(onClick = onDelete, modifier = Modifier.testTag("confirmEditorProjectDelete")) { Text(tr("common.delete"), color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onDelete, modifier = Modifier.testTag("confirmEditorProjectDelete")) { Text(tr("common.delete")) }
                 TextButton(onClick = onCancel) { Text(tr("common.cancel")) }
             }
             else -> {}
