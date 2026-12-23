@@ -480,6 +480,16 @@ def test_song_retry_budget(song_take, monkeypatch, tmp_path):
         render_attempt=lambda *args: attempts.append(args) or "clip")
     assert len(attempts) == record["tries"] == 1
 
+    # Retries on a single-pass clip (e.g. 64 frames + 18 post-roll = 82 > 81) must stay
+    # clamped to single_max (81) instead of overflowing into a second S2V pass.
+    retry_asked = []
+    shots.render_scored_s2v_clip(
+        vocals_path="voice", seek_s=0, target_frames=64, fps=16, model=long_shot.SONG_MODEL,
+        speed_profile=None, seed=4, work_dir=tmp_path, label="clamp", preroll_s=0,
+        check=True, max_tries=3,
+        render_attempt=lambda asked, *rest: retry_asked.append(asked) or "clip")
+    assert retry_asked == [66, 81, 81]
+
 
 def test_lip_measurements_follow_the_chosen_version(song_take, renders, monkeypatch):
     def scored(p, seg, inputs, **kwargs):

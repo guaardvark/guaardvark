@@ -178,12 +178,14 @@ def render_scored_s2v_clip(*, vocals_path: str, seek_s: float, target_frames: in
             break
         try_seed = (int(seed) + attempt) if attempt else int(seed)
         spare_frames = int(round(lip_sync_score.CHECK_POSTROLL_S * fps)) if attempt else 0
-        need_frames = min(hard_max, target_frames + pre_frames + spare_frames)
-        # Two frames over, so a chained take (passes x 80 - 2 frames) is never short;
-        # a stretch one pass covers stays in one pass.
-        if need_frames <= single_max:
+        base_frames = target_frames + pre_frames
+        if base_frames <= single_max:
+            # Never let retry post-roll push a single-pass clip into a second S2V pass
+            # (e.g. 64 target + 18 post-roll = 82 > 81 doubles GPU time for one extra frame).
+            need_frames = min(single_max, base_frames + spare_frames)
             asked = min(single_max, need_frames + 2)
         else:
+            need_frames = min(hard_max, base_frames + spare_frames)
             asked = min(hard_max, need_frames + 2)
         voice_s = s2v_pass_audio_s(asked, fps=fps, model=model)
         guide = str(work_dir / f"voice_{label}_try{attempt}.wav")
