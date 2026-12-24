@@ -119,7 +119,8 @@ def test_a_closure_is_never_blended_with_its_neighbors():
     w = mp.shape_weights(codes, [1.0] * 13, [False] * 13, TABLE)
     assert w[3] == {} and w[4] == {}                       # the footage's closed mouth is the closure
     assert w[8] == {"FV": pytest.approx(1.0)} == w[9]
-    assert "FV" in w[7] and "FV" in w[10] and "FV" in w[6] and "FV" in w[11]
+    # A painted closure is cut, not dissolved: beside it the next shape fades in from the footage alone.
+    assert all("FV" not in w[i] for i in (6, 7, 10, 11)) and 0.5 < sum(w[10].values()) < 1 and set(w[10]) <= {"EH", "BREATH"}
     # The vowel beside the footage's closure leaves through its smaller shape and is not whole on the last frame.
     assert sum(w[2].values()) < 0.75 and "EH" in w[2] and sum(w[5].values()) < 0.75
     without_fv = mp.shape_table(["AH", "EH"], closed_source=True)
@@ -128,6 +129,9 @@ def test_a_closure_is_never_blended_with_its_neighbors():
     painted = mp.shape_table([s for s in mp.PAINTED], closed_source=False)
     w = mp.shape_weights(["REST"] * 3 + ["FV"] * 2 + ["AH"] * 4 + ["MBP"] * 2 + ["AH"] * 4, [1.0] * 15, [False] * 15, painted)
     assert w[3] == {"FV": pytest.approx(1.0)} == w[4] and w[9] == {"MBP": pytest.approx(1.0)} == w[10]
+    assert not any(name in mp.CLOSURES for i in (0, 1, 2, 5, 6, 7, 8, 11, 12, 13, 14) for name in w[i])
+    w = mp.shape_weights(["FV"] * 3 + ["SH"] * 4, [1.0] * 7, [False] * 7, painted)
+    assert w[2] == {"FV": pytest.approx(1.0)} and set(w[3]) == {"SH"} and w[3]["SH"] == pytest.approx(0.7)
 
 
 def test_the_still_is_fitted_by_mouth_and_nose_whatever_the_brows_do():

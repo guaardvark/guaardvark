@@ -1447,7 +1447,10 @@ def shape_weights(codes: Sequence[str], open_: Sequence[float], narrow: Sequence
     not painted the cue keeps its own. A change of more than one step of OPENING_STEP then
     passes through the next smaller shape (_ease_jumps), and shapes cross-fade over neighboring
     frames with fade_kernel(fps), except on a lip closure, which keeps exactly what its own cue
-    gave it: a closure blended with the vowel beside it is no longer closed.
+    gave it: a closure blended with the vowel beside it is no longer closed. A painted closure
+    is likewise shown on its own frames only, and the frames beside it fade from the footage:
+    dissolved into the shape after it (teeth on the lip into pushed-out lips, on one take) it
+    was two mouths at once, and lips leave a closure in a frame anyway.
     """
     n = len(codes)
     low, high = OPEN_RANGE
@@ -1490,7 +1493,8 @@ def shape_weights(codes: Sequence[str], open_: Sequence[float], narrow: Sequence
     weights = []
     for i, code in enumerate(codes):
         row = before[i] if code in CLOSURES else faded[i]
-        weights.append({name: float(w) for name, w in zip(names, row) if w >= MIN_WEIGHT})
+        weights.append({name: float(w) for name, w in zip(names, row)
+                        if w >= MIN_WEIGHT and (code in CLOSURES or name not in CLOSURES)})
     return weights
 
 
