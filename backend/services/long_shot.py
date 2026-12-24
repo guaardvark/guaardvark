@@ -3232,8 +3232,9 @@ def paint_mouth_shape(key_png: str, mask_png: str, shape: str, out: str, seed: i
 # ── the mouth pass: a take's shapes ──────────────────────────────────────
 
 # Seeds tried for one shape. In the painter trial AH passed on its second seed
-# and OH failed on two.
-SHAPE_TRIES = 4
+# and OH failed on two; since each shape also has a largest opening, more
+# pictures are refused and a shape gets more seeds to pass on.
+SHAPE_TRIES = 6
 SHAPES_SCHEMA = "mouth_shapes/1"
 _SHAPE_SHEET_PX = 240
 _NOT_TALLEST = "the mouth opens less than a smaller vowel"
@@ -3354,7 +3355,9 @@ def mouth_shapes(project_id: str, video: str, track: Dict[str, Any], plan: Dict[
     if not encoded:
         raise LongShotError("The key crop could not be written.")
     key_bytes = key_bytes.tobytes()
-    words = hashlib.sha256(mouth_pass.shape_prompt("AH").encode("utf-8")).hexdigest()
+    # The prompt's frame and the number of seeds a shape gets; the shapes' own words and limits
+    # are in the key already.
+    words = hashlib.sha256(f'{mouth_pass.shape_prompt("AH")}|{SHAPE_TRIES}'.encode("utf-8")).hexdigest()
     name = mouth_pass.shapes_key(hashlib.sha256(key_bytes).hexdigest(), MOUTH_PAINTER, words, _mouth_lora_ids(settings))
     folder = project_dir(project_id) / MOUTH_DIR / f"shapes_{name}"
     kept_record = _kept_shapes(folder)

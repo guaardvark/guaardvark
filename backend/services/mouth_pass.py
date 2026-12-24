@@ -470,7 +470,8 @@ def shape_of(phoneme: str):
 # --- The painted shapes -----------------------------------------------------------------------
 
 PAINTED = SHAPES[1:]
-# Part of a painted set's cache key: raise it when the words, the masks or the checks change.
+# Part of a painted set's cache key, beside the words, masks and limits themselves (see
+# shapes_key): raise it when the code that paints or checks a shape changes what a set holds.
 SHAPE_SET_VERSION = 1
 # The side a shape is painted at: the size the painter trial ran at.
 PAINT_PX = 960
@@ -496,7 +497,7 @@ SHAPE_WORDS: Dict[str, str] = {
     "TEETH": "the lips are slightly parted and the upper and lower teeth are almost touching, both rows just visible, as when saying the sound S.",
     "EE": "the mouth is gently spread in the vowel EE, lips stretched a little sideways, a narrow opening, the edge of the upper teeth just showing.",
     "EH": "the mouth is open a medium amount for the vowel EH as in bed, jaw dropped a little, lips relaxed, upper teeth just visible.",
-    "AH": "the mouth is open wide for the sung vowel AH, jaw dropped, both lips clearly visible around a tall oval opening, upper teeth visible, tongue resting low.",
+    "AH": "the mouth is open for the sung vowel AH, jaw dropped a moderate amount, both lips clearly visible around a soft oval opening, upper teeth just visible.",
     "OH": "the lips are softly rounded into a small oval for the vowel OH, jaw dropped a little, the opening dark.",
     "OO": "the lips are pushed forward and rounded into a small circle for the vowel OO as in moon, with a small dark opening.",
     "SH": "the lips are pushed slightly forward and parted, teeth close together and just visible, as when saying the sound SH.",
@@ -521,15 +522,22 @@ MOUTH_TURN_MAX_DEG = 6.0       # the line between the mouth's corners against th
 LIP_WIDTH_RANGE = (0.6, 1.5)   # corner-to-corner width over the key's: an outline that is there
 # Openings are gains over the key's, over the face's width; widths are over the key's mouth
 # width; dark_max and teeth_min are shares of the inside of the mouth.
+#
+# opening_max keeps a shape no bigger than a softly sung line shows; closed_max is the most a
+# closure may open. The opening_max values are provisional, set from one painted set on one
+# face: AH read 0.195 as a full yawn and TEETH 0.096 with oversized teeth, while the shapes that
+# looked right read BREATH 0.065, EH 0.087, OH 0.068, OO 0.071, SH 0.061 and FV 0.077.
 SHAPE_GEOMETRY: Dict[str, Dict[str, float]] = {
-    "AH": {"opening_min": 0.05, "dark_max": 0.9},
-    "EH": {"opening_min": 0.02},
-    "OH": {"opening_min": 0.02, "width_max": 0.92},
-    "OO": {"width_max": 0.85},
-    "SH": {"width_max": 0.95},
-    "EE": {"width_min": 1.03},
-    "TEETH": {"teeth_min": 0.05},
-    "MBP": {"opening_max": 0.02},
+    "AH": {"opening_min": 0.05, "opening_max": 0.15, "dark_max": 0.9},
+    "EH": {"opening_min": 0.02, "opening_max": 0.11},
+    "OH": {"opening_min": 0.02, "opening_max": 0.10, "width_max": 0.92},
+    "OO": {"opening_max": 0.085, "width_max": 0.85},
+    "SH": {"opening_max": 0.08, "width_max": 0.95},
+    "EE": {"opening_max": 0.085, "width_min": 1.03},
+    "TEETH": {"opening_max": 0.085, "teeth_min": 0.05},
+    "FV": {"opening_max": 0.085},
+    "BREATH": {"opening_max": 0.075},
+    "MBP": {"closed_max": 0.02},
 }
 
 # The area a shape may claim, in pixels of a 960 px picture (the trial's values).
@@ -674,6 +682,8 @@ def shape_check(shape: str, marks_shape, marks_key, inner: Optional[Mapping[str,
     if "opening_min" in limits and opening < limits["opening_min"]:
         return failed("the mouth did not open")
     if "opening_max" in limits and opening > limits["opening_max"]:
+        return failed("the mouth is open too far")
+    if "closed_max" in limits and opening > limits["closed_max"]:
         return failed("the lips did not close")
     if "width_max" in limits and width > limits["width_max"]:
         return failed("the mouth is not rounded")
@@ -779,9 +789,13 @@ def key_frames(track: dict, first: int = 0, end: Optional[int] = None, count: in
 
 def shapes_key(crop_sha256: str, painter: str, prompt_sha256: str, lora_ids: Sequence[str] = ()) -> str:
     """The name a painted set is kept under: 16 hex characters over the key crop, the painter,
-    the prompt, the LoRAs in the order they are applied, and the shape set's version."""
+    the prompt, the LoRAs in the order they are applied, the shape set's version, and what a set
+    is painted and judged by: every shape's words, the masks and the limits. A set kept under
+    other words or limits is therefore not read back; it is painted again."""
+    recipe = [SHAPE_WORDS, PAINT_MASKS, TIGHT_SHAPES, SHAPE_GEOMETRY, OUTSIDE_PAINT_MAX, MOUTH_SHIFT_MAX,
+              MOUTH_TURN_MAX_DEG, LIP_WIDTH_RANGE]
     told = json.dumps([SHAPE_SET_VERSION, str(crop_sha256), str(painter), str(prompt_sha256),
-                       [str(lora) for lora in lora_ids]])
+                       [str(lora) for lora in lora_ids], recipe], sort_keys=True)
     return hashlib.sha256(told.encode("utf-8")).hexdigest()[:16]
 
 

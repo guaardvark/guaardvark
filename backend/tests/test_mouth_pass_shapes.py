@@ -74,6 +74,25 @@ def test_each_shape_has_its_own_geometry_and_only_the_lips_are_read():
     assert mp.tallest({"AH": 0.05, "EH": 0.07, "OH": 0.04}) == ["AH"] and mp.tallest({"AH": 0.09, "EH": 0.07}) == []
 
 
+def test_a_shape_opened_further_than_a_softly_sung_line_is_refused():
+    assert set(mp.PAINTED) - {"MBP"} == {s for s, limits in mp.SHAPE_GEOMETRY.items() if "opening_max" in limits}
+    # what the first product set read: a yawning AH and a TEETH with oversized teeth
+    assert mp.shape_check("AH", _mouth(opening=0.195), KEY)["why"] == "the mouth is open too far"
+    assert mp.shape_check("TEETH", _mouth(opening=0.096), KEY, {"dark_frac": 0.2, "teeth_frac": 0.5})["why"] == "the mouth is open too far"
+    # and the shapes of that set that looked right
+    looked_right = {"BREATH": 0.065, "EH": 0.087, "OH": 0.068, "OO": 0.071, "SH": 0.061, "FV": 0.077}
+    for shape, opening in looked_right.items():
+        width = 0.8 if shape in mp.TIGHT_SHAPES else 1.0
+        assert mp.shape_check(shape, _mouth(opening=opening, width=width), KEY)["ok"] is True, shape
+    for shape, limits in mp.SHAPE_GEOMETRY.items():
+        if "opening_max" not in limits:
+            continue
+        width = 0.8 if shape in mp.TIGHT_SHAPES else 1.08 if shape == "EE" else 1.0
+        assert mp.shape_check(shape, _mouth(opening=limits["opening_max"], width=width), KEY)["ok"] is True, shape
+        assert mp.shape_check(shape, _mouth(opening=limits["opening_max"] + 0.01, width=width), KEY)["why"] == "the mouth is open too far"
+    assert mp.shape_check("AH", _mouth(opening=0.10), KEY)["ok"] is True
+
+
 def _still_and_shape():
     """A flat skin-colored still with lips, and the same picture with redder lips around a dark opening."""
     marks = fx.marks(480, 456, 600)
@@ -128,3 +147,11 @@ def test_the_cache_key_covers_the_crop_the_painter_the_prompt_and_the_loras():
     assert len(a) == 16 and a == mp.shapes_key("ab" * 32, "p1", "cd" * 32)
     assert len({a, mp.shapes_key("ab" * 32, "p2", "cd" * 32), mp.shapes_key("ab" * 32, "p1", "ef" * 32),
                 mp.shapes_key("ef" * 32, "p1", "cd" * 32), mp.shapes_key("ab" * 32, "p1", "cd" * 32, ["lora-1"])}) == 5
+
+
+def test_a_set_kept_under_other_words_or_limits_is_not_read_back(monkeypatch):
+    kept = mp.shapes_key("ab" * 32, "p1", "cd" * 32)
+    monkeypatch.setitem(mp.SHAPE_WORDS, "EH", mp.SHAPE_WORDS["EH"] + " The tongue rests low.")
+    reworded = mp.shapes_key("ab" * 32, "p1", "cd" * 32)
+    monkeypatch.setitem(mp.SHAPE_GEOMETRY, "EH", {**mp.SHAPE_GEOMETRY["EH"], "opening_max": 0.09})
+    assert len({kept, reworded, mp.shapes_key("ab" * 32, "p1", "cd" * 32)}) == 3
