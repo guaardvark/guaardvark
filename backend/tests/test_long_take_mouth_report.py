@@ -315,3 +315,46 @@ def test_a_mouth_too_far_off_its_crop_for_the_mask_is_read_at_the_ellipses_spot_
     assert len(listed) == 1 and listed[0]["reason"].startswith("3 frames")
     clean = lts.mouth_report(video, video, str(tmp_path / "o2"), track=track, read_faces=False)
     assert not [m for m in clean["not_measured"] if m["what"] == "mask_on_mouth"]
+
+
+def _identities(refaced, by_frame):
+    for i, row in enumerate(refaced["frames"]):
+        row["id_cos"] = by_frame(i)
+    return refaced
+
+
+def test_identity_is_judged_where_the_mouth_should_be_closed(tmp_path):
+    # What a painted take the eye accepts reads: 0.98 with the mouth closed, about 0.6 with it open.
+    openings = [0.0] * 8 + [0.12] * 6 + [0.0] * 6
+    video, track, refaced, cues = _sung(tmp_path, openings)
+    sings = _identities(refaced, lambda i: 0.60 if CUE_CODES[i] == "AH" else 0.98)
+    report = lts.mouth_report(video, video, str(tmp_path / "a"), track=track, refaced=sings, read_faces=False, cues=cues)
+    clip = report["clip"]
+    assert clip["id_min"] == pytest.approx(0.98) and clip["id_min_frames"] == 14
+    assert clip["id_open_min"] == pytest.approx(0.60) and clip["id_open_frames"] == 6
+    assert "id_frame" not in clip["verdict"] and clip["judged"] is True
+    assert not any("id" in row["flags"] for row in report["frames"])
+    # Another face on a frame at rest, and on a lip closure, is still refused and flagged there.
+    for bad in (2, 7):
+        other = _identities(refaced, lambda i: 0.55 if i == bad else 0.60 if CUE_CODES[i] == "AH" else 0.98)
+        report = lts.mouth_report(video, video, str(tmp_path / f"b{bad}"), track=track, refaced=other, read_faces=False, cues=cues)
+        assert "id_frame" in report["clip"]["verdict"] and report["clip"]["id_min"] == pytest.approx(0.55)
+        assert [row["frame"] for row in report["frames"] if "id" in row["flags"]] == [bad]
+    assert lts.MOUTH_THRESHOLDS["id_frame_min"] == 0.70 and lts.ID_CLOSED_CUES == ("REST", "MBP")
+
+
+def test_without_a_cue_track_identity_is_judged_where_the_result_reads_closed(tmp_path):
+    openings = [0.0] * 8 + [0.12] * 6 + [0.0] * 6
+    video, track, refaced, _ = _sung(tmp_path, openings)
+    sings = _identities(refaced, lambda i: 0.60 if openings[i] else 0.98)
+    report = lts.mouth_report(video, video, str(tmp_path / "a"), track=track, refaced=sings, read_faces=False)
+    clip = report["clip"]
+    assert clip["id_min"] == pytest.approx(0.98) and clip["id_open_min"] == pytest.approx(0.60) and "id_frame" not in clip["verdict"]
+    assert not any("id" in row["flags"] for row in report["frames"])
+    other = _identities(refaced, lambda i: 0.55 if i == 3 else 0.60 if openings[i] else 0.98)
+    report = lts.mouth_report(video, video, str(tmp_path / "b"), track=track, refaced=other, read_faces=False)
+    assert "id_frame" in report["clip"]["verdict"] and "id" in report["frames"][3]["flags"]
+    # No frame compared: neither minimum is read, and nothing is judged on identity.
+    none = _identities(refaced, lambda i: None)
+    clip = lts.mouth_report(video, video, str(tmp_path / "c"), track=track, refaced=none, read_faces=False)["clip"]
+    assert clip["id_min"] is None and clip["id_open_min"] is None and clip["id_min_frames"] == 0 and "id_frame" not in clip["verdict"]

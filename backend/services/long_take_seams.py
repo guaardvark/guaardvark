@@ -678,6 +678,8 @@ def comparison_sheet(videos: Dict[str, str], seam: int, dst: str, *, span: int =
 # Three of the flags come from the cue track: shut (the lips stayed apart
 # through an m, b or p), fv (no teeth on the lip on an f or v) and flat (the
 # mouth did not open on an open vowel).
+# The id flag is set only on frames whose mouth should be closed: an open
+# mouth lowers the identity reading by itself.
 STRIP_LAYOUTS = {"B": {"cell": (96, 72), "per_row": 16, "rows": 5}, "A": {"cell": (128, 96), "per_row": 12, "rows": 4}}
 STRIP_LEFT = 44
 STRIP_WAVE_H = 44
@@ -1254,6 +1256,13 @@ def stabilize_detail(src: str, dst: str, sigma: float) -> Dict[str, Any]:
 # skin dE 0.11, detail 1.02, boil 1.01, pump 1.01, identity 0.990 over closed
 # frames and 0.976 at worst. Re-measure on a second face before any line gates
 # a default.
+#
+# id_frame_min is the worst single frame among those whose mouth should be
+# closed (_id_closed_frame), not among all: the raw embedding cosine falls as
+# a mouth opens, whoever it belongs to. On one painted take the eye accepted
+# it read 0.98 on closed frames and 0.58 to 0.63 on open ones, so over every
+# frame the line failed any take that sings. The worst open frame is reported
+# beside it (clip.id_open_min) and judged by nothing.
 MOUTH_THRESHOLDS = {"seam_step_mean": 2.0, "seam_step_p95": 4.5, "id_closed_min": 0.90, "id_frame_min": 0.70,
                     "detail_ratio": [0.8, 1.25], "boil_ratio": [0.75, 1.5], "pump_ratio_max": 1.4,
                     "lip_chroma_gain_max": 3.0, "skin_dE_max": 2.0, "provisional": True}
@@ -1262,6 +1271,8 @@ MOUTH_THRESHOLDS = {"seam_step_mean": 2.0, "seam_step_p95": 4.5, "id_closed_min"
 # IDENTITY_EVERY-th frame, and on the frames another meter flagged.
 ID_CLOSED_OPENING = 0.02
 IDENTITY_EVERY = 5
+# The cues under which a mouth is closed, in the footage or by the pass.
+ID_CLOSED_CUES = ("REST", "MBP")
 # Frames on each side of a clip join whose seam, boil and pump are set against the take's.
 JOIN_REACH = 8
 # Teeth: brighter than the skin by this much L*, a share that moves this far
@@ -1432,8 +1443,21 @@ def _report_frame(cut: tuple, patch_film, marks_source, marks_result, kit: Dict[
     return out
 
 
+def _id_closed_frame(row: Dict[str, Any], cued: bool, closed_level: Optional[float]) -> bool:
+    """Whether a frame's identity is held to id_frame_min: one whose mouth
+    should be closed. With a cue track (``cued``) that is a frame at rest or
+    on a lip closure; without one, a frame whose result opening is at or under
+    the source's closed level, or ID_CLOSED_OPENING where that is higher."""
+    if cued:
+        return row.get("cue") in ID_CLOSED_CUES
+    opening = row.get("opening")
+    return opening is not None and opening <= max(closed_level or 0.0, ID_CLOSED_OPENING)
+
+
 def _report_flags(rows: Sequence[Dict[str, Any]], side: Sequence[Dict[str, Any]], i: int) -> List[str]:
-    """The flags of frame ``i``, from its finished row, its neighbors' and the readings kept beside the rows."""
+    """The flags of frame ``i``, from its finished row, its neighbors' and the
+    readings kept beside the rows. ``id`` is flagged on closed-mouth frames
+    only (``id_closed`` beside the row, from _id_closed_frame)."""
     lines = MOUTH_THRESHOLDS
     row, kept = rows[i], side[i]
 
@@ -1453,7 +1477,7 @@ def _report_flags(rows: Sequence[Dict[str, Any]], side: Sequence[Dict[str, Any]]
     boil_low, boil_high = lines["boil_ratio"]
     hits = (
         ("col", above(row["skin_dE"], lines["skin_dE_max"]) or above(row["lip_chroma_gain"], lines["lip_chroma_gain_max"])),
-        ("id", below(row["id_cos"], lines["id_frame_min"])),
+        ("id", bool(kept.get("id_closed")) and below(row["id_cos"], lines["id_frame_min"])),
         ("seam", above(row["seam_step"], lines["seam_step_p95"])),
         ("soft", below(row["detail_ratio"], lines["detail_ratio"][0])),
         ("boil", below(row["boil_ratio"], boil_low) or above(row["boil_ratio"], boil_high)),
@@ -1487,6 +1511,8 @@ def _report_clip(rows: Sequence[Dict[str, Any]], side: Sequence[Dict[str, Any]],
     worst = max(measured, key=lambda i: steps[i]) if measured else None
     sampled = [r for r in rows if r["id_cos"] is not None]
     closed = [r["id_cos"] for r in sampled if r["opening"] is not None and r["opening"] < ID_CLOSED_OPENING]
+    held = [r["id_cos"] for r, kept in zip(rows, side) if r["id_cos"] is not None and kept.get("id_closed")]
+    free = [r["id_cos"] for r, kept in zip(rows, side) if r["id_cos"] is not None and not kept.get("id_closed")]
     boil_c, boil_s = column("boil", side), column("boil_source", side)
     pump_c, pump_s = column("pump", side), column("pump_source", side)
     clip: Dict[str, Any] = {
@@ -1495,7 +1521,10 @@ def _report_clip(rows: Sequence[Dict[str, Any]], side: Sequence[Dict[str, Any]],
         "skin_dE": {"mean": _mean(column("skin_dE")), "p95": p95(column("skin_dE"))},
         "lip_chroma_gain": _mean(column("lip_chroma_gain")),
         "id_closed": _mean(closed), "id_closed_frames": len(closed),
-        "id_min": min((r["id_cos"] for r in sampled), default=None),
+        # The worst frame among those whose mouth should be closed, which id_frame_min judges, and
+        # among the others, which nothing judges.
+        "id_min": min(held, default=None), "id_min_frames": len(held),
+        "id_open_min": min(free, default=None), "id_open_frames": len(free),
         "detail_ratio": _mean(column("detail", side)),
         "boil_ratio": ratio_of_means(boil_c, boil_s), "pump_ratio": ratio_of_means(pump_c, pump_s),
         "teeth_open_frames": sum(1 for r in rows if r["teeth_frac"]),
@@ -1599,7 +1628,11 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
     Whatever a machine or a take cannot give is listed under ``not_measured``
     with the reason, and the rest is still measured. ``clip.judged`` is false
     when no hard line could be read, so an empty ``clip.verdict`` is not taken
-    for a pass. Every line in
+    for a pass. ``clip.id_min`` is the lowest identity among the frames whose
+    mouth should be closed (at rest or on a lip closure by the cue track;
+    without one, by the result's opening) and is what ``id_frame_min`` judges;
+    ``clip.id_open_min`` is the lowest among the other frames and is not
+    judged. Every line in
     ``thresholds`` is provisional. Per frame only numbers are kept; the
     videos are read a second time to draw the sheets.
     """
@@ -1804,6 +1837,13 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
         skip(("mask_on_mouth",), f"{len(strayed)} frames have the mouth too far off the crop for the mask to sit on it "
                                  f"(the first is frame {strayed[0]}); they were read through the mask at its own spot.")
 
+    # The frames whose identity is held to the line: known before the flags are made.
+    cued = any(row["cue"] for row in rows)
+    openings = [k["opening_source"] for k in side if k.get("opening_source") is not None] if landmarks else []
+    closed_level = float(np.percentile(openings, 10)) if openings else None
+    for row, kept in zip(rows, side):
+        kept["id_closed"] = _id_closed_frame(row, cued, closed_level)
+
     # What is read over time: detail as a running median, boil and pump as running means over the source's.
     pumps = {"pump": pump([k.get("ring_L") for k in side]), "pump_source": pump([k.get("ring_L_source") for k in side])}
     details = rolling([k.get("detail") for k in side])
@@ -1852,13 +1892,11 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
 
     # The mouth against its cue track. Its flags go on the rows after the clip
     # block is made and no rate enters the verdict: no line is measured for them yet.
-    openings = [k["opening_source"] for k in side if k.get("opening_source") is not None] if landmarks else []
-    closed_level = float(np.percentile(openings, 10)) if openings else None
     open_level = float(np.percentile(openings, 90)) if openings else None
     if open_level is not None and not (open_level >= ID_CLOSED_OPENING and open_level >= 3 * closed_level):
         open_level = None
     checks = None
-    if any(row["cue"] for row in rows):
+    if cued:
         checks = lip_sync_score.shape_checks(rows, fps, closed_level=closed_level)
         if checks is None:
             skip(("shape_checks",), "The result's mouth was not read.")
