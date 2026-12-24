@@ -17,7 +17,7 @@ PATCH /api/long-shot/<id>/plan            edit title (also before a plan), brief
                                           (seam_report is no longer a setting: every render measures detail and
                                           motion at its joins; a client that still sends it is ignored)
                                           segments[].sing: true | false, on a take with a song: the clip sings its stretch
-PUT   /api/long-shot/<id>/song            {song?: library id | path, offset_s?: seconds} put a song under a clip-by-clip take
+PUT   /api/long-shot/<id>/song            {song?: library id | path, offset_s?: seconds, lyrics?: text} put a song under a clip-by-clip take
                                           or replace it (offset_s 0 unless given); offset_s alone moves the song it has.
                                           No clip is cut again and none sings until switched on. 409 while a stage runs
 DELETE /api/long-shot/<id>/song           take the song away: every clip is an ordinary clip again
@@ -54,6 +54,7 @@ and changed before any clip is rendered. See backend/services/long_shot.py.
 
 from __future__ import annotations
 
+import json
 import logging
 import time
 from pathlib import Path
@@ -517,20 +518,59 @@ def patch_plan(pid):
         return _error(e, 409 if "running" in str(e) else 400)
 
 
+def lyrics_from_metadata(file_metadata: Any) -> Optional[str]:
+    """The lyrics a library record's metadata carries (a dict, or its JSON text), else None."""
+    meta = file_metadata
+    if isinstance(meta, str):
+        try:
+            meta = json.loads(meta)
+        except ValueError:
+            return None
+    text = meta.get("lyrics") if isinstance(meta, dict) else None
+    return (text.strip() or None) if isinstance(text, str) else None
+
+
+def _record_lyrics(ref: Any) -> Optional[str]:
+    """The lyrics stored with a song that is a library document; None for a
+    song given by path or name, or a record without any. Stored lyrics a take
+    would refuse (no sung words, over the limit) are left out, so they cannot
+    stop the song itself from going under the take."""
+    from backend.utils.media_inputs import document_id_from_ref
+    doc_id = document_id_from_ref(ref)
+    if doc_id is None:
+        return None
+    try:
+        from backend.models import Document, db
+        doc = db.session.get(Document, doc_id)
+        text = lyrics_from_metadata(doc.file_metadata) if doc else None
+        from backend.services.music_video_lyrics import MAX_LYRICS_CHARS, lyric_words
+        return text if text and len(text) <= MAX_LYRICS_CHARS and lyric_words(text) else None
+    except Exception as e:
+        logger.warning("long shot: lyrics of document %s unavailable: %s", doc_id, e)
+        return None
+
+
 @bp.put("/<pid>/song")
 def put_song(pid):
     body = request.get_json(silent=True) or {}
+    lyrics, lyrics_from = body.get("lyrics"), "pasted"
+    if lyrics is not None and not isinstance(lyrics, str):
+        return jsonify({"error": "lyrics is text"}), 400
     song = None
     if body.get("song") not in (None, ""):
         song, err = _resolve_audio(body.get("song"))
         if err or not song:
             return jsonify({"error": f"song: {err or 'not found'}"}), 400
+        if lyrics is None:
+            lyrics = _record_lyrics(body.get("song"))
+            lyrics_from = "record"
     offset = body.get("offset_s")
     sing = body.get("sing")
     try:
         if offset is not None:
             offset = float(offset)
-        return jsonify(_view(long_shot.set_song(pid, song, offset, sing=sing)))
+        return jsonify(_view(long_shot.set_song(pid, song, offset, sing=sing, lyrics=lyrics,
+                                                lyrics_from=lyrics_from)))
     except (TypeError, ValueError):
         return jsonify({"error": "offset_s is a number of seconds"}), 400
     except long_shot.LongShotError as e:

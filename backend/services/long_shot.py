@@ -4549,7 +4549,8 @@ def song_view(p: Dict[str, Any]) -> Dict[str, Any]:
     cuts = ([line[0]["voice"][0]] + [e["voice"][1] for e in line]) if line else song.get("cuts")
     return {"name": song.get("name"), "duration_s": song.get("duration_s"),
             "offset_s": float(song.get("offset_s") or 0.0), "cuts": cuts,
-            "vocals_ready": bool(song.get("vocals"))}
+            "vocals_ready": bool(song.get("vocals")),
+            "lyrics": song.get("lyrics") or None, "lyrics_from": song.get("lyrics_from") or None}
 
 
 def _sing_canvas(settings: Dict[str, Any]) -> List[int]:
@@ -4634,13 +4635,18 @@ def _ensure_song_vocals(pid: str, held) -> None:
 
 
 def set_song(project_id: str, song: Optional[str] = None, offset_s: Optional[float] = None,
-             *, sing: Optional[str] = None) -> Dict[str, Any]:
+             *, sing: Optional[str] = None, lyrics: Optional[str] = None,
+             lyrics_from: str = "pasted") -> Dict[str, Any]:
     """Put ``song`` (an audio file) under a clip-by-clip take, or replace the
     one it has, with the song's ``offset_s`` at the take's first frame (0 when
     a song is given without one). Without ``song`` only the offset of the
     song it has changes. ``sing`` may be "all" (every non-video clip sings) or
     "none" (default: no clip sings until switched on). A replaced song keeps
-    each clip's switch and length unless ``sing`` is passed."""
+    each clip's switch and length unless ``sing`` is passed. ``lyrics`` are the
+    song's written words, kept with it (``lyrics_from`` says whether they were
+    "pasted" or read from the song's library "record"): None leaves them as
+    they are, "" clears them, and a replaced song starts without any unless
+    the call carries them."""
     with _locked(project_id):
         p = current(project_id)
         if p.get("status") == "running":
@@ -4653,6 +4659,15 @@ def set_song(project_id: str, song: Optional[str] = None, offset_s: Optional[flo
             raise LongShotError("sing is 'all' or 'none'")
         if sing == "all":
             _check_can_sing(p)
+        if lyrics is not None:
+            from backend.services.music_video_lyrics import MAX_LYRICS_CHARS, lyric_words
+            if lyrics_from not in ("pasted", "record"):
+                raise LongShotError("lyrics_from is 'pasted' or 'record'")
+            lyrics = str(lyrics).strip()
+            if len(lyrics) > MAX_LYRICS_CHARS:
+                raise LongShotError(f"Lyrics run to {MAX_LYRICS_CHARS:,} characters at most.")
+            if lyrics and not lyric_words(lyrics):
+                raise LongShotError("Those lyrics hold no words to sing.")
         history.remember_render(p, p["updated_at"])
         history.record(p)
         if p.get("finish") and "song" not in p["finish"]:
@@ -4678,12 +4693,16 @@ def set_song(project_id: str, song: Optional[str] = None, offset_s: Optional[flo
                     if not _row_own(seg):
                         seg["sing"] = (sing == "all")
             p["song"] = {"path": str(kept), "name": Path(song).name, "duration_s": round(seconds, 3),
-                         "cuts": None, "vocals": None, "offset_s": 0.0}
+                         "cuts": None, "vocals": None, "offset_s": 0.0,
+                         "lyrics": None, "lyrics_from": None}
         if song or offset_s is not None:
             offset = float(offset_s or 0.0)
             if not math.isfinite(offset) or not 0 <= offset < float(p["song"]["duration_s"]):
                 raise LongShotError(f"offset_s runs from 0 to the song's length, {p['song']['duration_s']:g} s")
             p["song"]["offset_s"] = round(offset, 3)
+        if lyrics is not None:
+            p["song"]["lyrics"] = lyrics or None
+            p["song"]["lyrics_from"] = lyrics_from if lyrics else None
         _settle_clips(p)
         return save(p)
 

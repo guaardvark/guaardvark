@@ -195,6 +195,53 @@ def test_a_replaced_song_sends_back_only_the_singing_clips(takes, tmp_path):
     assert states(p) == ["ready", "out_of_date", "ready"]
 
 
+# ── lyrics on the song ──────────────────────────────────────────────────────
+
+SUNG = "[Verse]\nWalk with me down to the river\nCount every stone we find\n"
+
+
+def test_lyrics_are_kept_with_the_song(takes, tmp_path):
+    take = ordinary_take(tmp_path, 2)
+    long_shot.set_song(take["id"], wav(tmp_path, 40), 4.0)
+    p = long_shot.set_song(take["id"], lyrics=SUNG)
+    assert p["song"]["lyrics"] == SUNG.strip() and p["song"]["lyrics_from"] == "pasted"
+    assert long_shot.song_view(p)["lyrics"] == SUNG.strip() and long_shot.song_view(p)["lyrics_from"] == "pasted"
+    kept = p["song"]["path"]
+    p = long_shot.set_song(take["id"], offset_s=2.0)
+    assert p["song"]["lyrics"] == SUNG.strip() and p["song"]["path"] == kept and p["song"]["offset_s"] == 2.0
+    p = long_shot.set_song(take["id"], lyrics="")
+    assert p["song"]["lyrics"] is None and p["song"]["lyrics_from"] is None
+
+
+def test_a_replaced_song_does_not_keep_the_old_songs_lyrics(takes, tmp_path):
+    take = ordinary_take(tmp_path, 2)
+    long_shot.set_song(take["id"], wav(tmp_path, 40), lyrics=SUNG)
+    p = long_shot.set_song(take["id"], wav(tmp_path, 30, name="second"))
+    assert p["song"]["lyrics"] is None and p["song"]["lyrics_from"] is None
+    p = long_shot.set_song(take["id"], wav(tmp_path, 30, name="third"), lyrics=SUNG, lyrics_from="record")
+    assert p["song"]["lyrics"] == SUNG.strip() and p["song"]["lyrics_from"] == "record"
+
+
+def test_lyrics_with_nothing_to_sing_or_too_long_are_refused(takes, tmp_path):
+    take = ordinary_take(tmp_path, 2)
+    long_shot.set_song(take["id"], wav(tmp_path, 40))
+    with pytest.raises(long_shot.LongShotError, match="no words to sing"):
+        long_shot.set_song(take["id"], lyrics="[Chorus]\n[Bridge]")
+    with pytest.raises(long_shot.LongShotError, match="20,000 characters"):
+        long_shot.set_song(take["id"], lyrics="la " * 7000)
+    assert long_shot.load(take["id"])["song"]["lyrics"] is None
+    with pytest.raises(long_shot.LongShotError, match="no song yet"):
+        long_shot.set_song(ordinary_take(tmp_path, 2)["id"], lyrics=SUNG)
+
+
+def test_lyrics_come_out_of_a_songs_record():
+    from backend.api.long_shot_api import lyrics_from_metadata
+    assert lyrics_from_metadata('{"lyrics": " Count every stone we find ", "style_prompt": "folk"}') == "Count every stone we find"
+    assert lyrics_from_metadata({"lyrics": "la la"}) == "la la"
+    assert lyrics_from_metadata('{"caption": "x"}') is None and lyrics_from_metadata("not json") is None
+    assert lyrics_from_metadata(None) is None and lyrics_from_metadata({"lyrics": "   "}) is None
+
+
 # ── switching a clip to sing ────────────────────────────────────────────────
 
 def test_a_clip_switched_to_sing_renders_its_stretch(takes, tmp_path):
@@ -533,6 +580,20 @@ def test_the_api_puts_a_song_under_a_take_and_switches_a_clip(client, takes, tmp
     body = resp.get_json()
     assert resp.status_code == 200 and "song" not in body and "sing" not in body["plan"]["segments"][0]
     assert client.delete(f"/api/long-shot/{take['id']}/song").status_code == 400
+
+
+def test_the_api_takes_lyrics_with_a_song_and_alone(client, takes, tmp_path):
+    take = ordinary_take(tmp_path, 2)
+    url = f"/api/long-shot/{take['id']}/song"
+    # A song given by path has no library record, so it arrives without lyrics.
+    resp = client.put(url, json={"song": wav(tmp_path, 30)})
+    assert resp.status_code == 200 and resp.get_json()["song"]["lyrics"] is None
+    resp = client.put(url, json={"lyrics": SUNG})
+    assert resp.status_code == 200, resp.get_json()
+    assert resp.get_json()["song"]["lyrics"] == SUNG.strip() and resp.get_json()["song"]["lyrics_from"] == "pasted"
+    assert client.put(url, json={"lyrics": ["la"]}).status_code == 400
+    assert client.put(url, json={"lyrics": "[Chorus]"}).status_code == 400
+    assert long_shot.load(take["id"])["song"]["lyrics"] == SUNG.strip()
 
 
 def test_the_api_refuses_a_song_while_running(client, takes, tmp_path):
