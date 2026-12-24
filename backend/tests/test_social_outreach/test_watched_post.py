@@ -474,3 +474,97 @@ def test_the_last_outcome_is_kept_as_json(outreach):
     watched_post._remember(7, False, "no")
 
     assert json.loads(outreach.redis.get(watched_post.LAST_KEY))["event_id"] == 7
+
+
+def test_rejection_preview_covers_every_page(outreach):
+    base = "/api/social-outreach"
+    for status, count in (("drafted", 201), ("approved", 51)):
+        db.session.add_all([
+            SocialOutreachLog(platform="reddit", action="comment", status=status, draft_text="hello")
+            for _ in range(count)
+        ])
+    db.session.commit()
+    posted = outreach.add(status="posted")
+    for path, size in (("queue", 200), ("approved", 50)):
+        legacy = outreach.client.get(f"{base}/{path}").get_json()
+        page = outreach.client.get(f"{base}/{path}?page=2").get_json()
+        assert len(legacy) == size
+        assert page["total"] == size + 1
+        assert len(page["items"]) == 1
+        assert page["items"][0]["id"] not in {r["id"] for r in legacy}
+    preview = outreach.client.get(f"{base}/rejection-preview").get_json()
+    assert (preview["drafted"], preview["approved"]) == (201, 51)
+    response = outreach.client.post(f"{base}/reject-confirmed", json=preview)
+    assert response.get_json() == {"rejected": 252}
+    assert outreach.row(posted).status == "posted"
+    assert SocialOutreachLog.query.filter_by(status="rejected").count() == 252
+
+
+@pytest.mark.parametrize("change", ["new", "edit", "claim", "approve"])
+def test_changed_preview_never_rejects_any_drafts(outreach, change):
+    base = "/api/social-outreach"
+    waiting = outreach.add(status="drafted")
+    approved = outreach.add()
+    preview = outreach.client.get(f"{base}/rejection-preview").get_json()
+    if change == "new":
+        outreach.add()
+    elif change == "edit":
+        outreach.row(waiting).draft_text = "revised"
+    elif change == "claim":
+        outreach.row(approved).status = "processing"
+    else:
+        outreach.row(waiting).status = "approved"
+    db.session.commit()
+    assert outreach.client.post(f"{base}/reject-confirmed", json=preview).status_code == 409
+    assert outreach.client.post(f"{base}/reject-confirmed", json={}).status_code == 400
+    assert SocialOutreachLog.query.filter_by(status="rejected").count() == 0
+
+
+def test_saved_approved_edit_returns_to_review_and_blocks_stale_approval(outreach):
+    base = "/api/social-outreach"
+    row_id = outreach.add()
+    old = outreach.client.get(f"{base}/approved").get_json()[0]
+    updated = outreach.client.patch(f"{base}/drafts/{row_id}", json={
+        "revision": old["revision"], "draft_text": "changed words",
+    }).get_json()
+    assert updated["status"] == "drafted"
+    assert updated["text"] == "changed words"
+    assert updated["revision"] != old["revision"]
+    for method, route in (("patch", "drafts"), ("post", "approve")):
+        response = getattr(outreach.client, method)(f"{base}/{route}/{row_id}", json={
+            "revision": old["revision"], "draft_text": "stale",
+        })
+        assert response.status_code == 409
+    assert outreach.row(row_id).draft_text == "changed words"
+    assert outreach.client.post(f"{base}/approve/{row_id}", json={"revision": updated["revision"]}).status_code == 200
+
+
+@pytest.mark.parametrize("outcome", ["success", "offline", "changed"])
+def test_regrade_only_updates_the_reviewed_text(outreach, monkeypatch, outcome):
+    base = "/api/social-outreach"
+    row_id = outreach.add(status="drafted")
+    row = outreach.row(row_id)
+    row.source_json = '{"title":"Title","text":"Question"}'
+    db.session.commit()
+    draft = outreach.client.get(f"{base}/queue").get_json()[0]
+
+    def grade(words, context, **kwargs):
+        assert (words, context) == ("hello", "Title\nQuestion")
+        if outcome == "changed":
+            outreach.row(row_id).draft_text = "new words"
+            db.session.commit()
+        return {"checked": outcome != "offline", "grade": 0.85, "reason": "review"}
+
+    monkeypatch.setattr(social_outreach_api.external_grader, "grade_draft_externally", grade)
+    response = outreach.client.post(f"{base}/drafts/{row_id}/regrade", json={"revision": draft["revision"]})
+    assert response.status_code == {"success": 200, "offline": 503, "changed": 409}[outcome]
+    assert outreach.row(row_id).grade_score == (0.85 if outcome == "success" else None)
+    assert outreach.row(row_id).status == "drafted"
+
+
+def test_manual_draft_retains_context_for_regrading(outreach):
+    response = outreach.client.post("/api/social-outreach/drafts", json={
+        "platform": "reddit", "draft_text": "hello", "thread_context": "Question",
+    })
+    assert response.status_code == 201
+    assert response.get_json()["source"]["text"] == "Question"

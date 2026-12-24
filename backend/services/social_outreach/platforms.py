@@ -133,7 +133,7 @@ def after_approval(platform: Optional[str]) -> str:
     if policy and policy.mode == WATCHED:
         return (
             "It is in the posting queue and posts on its own, one draft at a "
-            "time, as the posting limits allow."
+            "time, as the posting limits allow. Use Post now to move it ahead of the queue."
         )
     if policy and policy.mode == BOT:
         return f"The {policy.label} bot sends it on its next poll."

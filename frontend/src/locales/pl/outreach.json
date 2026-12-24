@@ -1,4 +1,41 @@
 {
+  "inbox": {
+    "title": "Okazje",
+    "conversation": "Rozmowa",
+    "help": "Znajdź rozmowy do przejrzenia przed napisaniem odpowiedzi. Wyszukiwanie korzysta z profilu i zapisanych celów.",
+    "platform": "Platforma",
+    "topic": "Temat (opcjonalnie)",
+    "find": "Znajdź rozmowy",
+    "task": "Śledź wyszukiwanie nr {{id}} w zadaniach",
+    "filter": "Filtruj według tematu, autora lub społeczności",
+    "all": "Wszystkie",
+    "saved": "Zapisane",
+    "muted": "Wyciszone ({{count}})",
+    "unmute": "Wyłącz wyciszenie",
+    "empty": "Nie ma jeszcze rozmów. Rozpocznij wyszukiwanie powyżej, aby zobaczyć tu wyniki.",
+    "noMatches": "Żadna rozmowa nie pasuje do filtrów.",
+    "held": "Zablokowano",
+    "select": "Wybierz rozmowę, przeczytaj oryginał i zdecyduj, czy odpowiedzieć.",
+    "score": "Ocena okazji {{score}}/100",
+    "found": "Znaleziono {{age}}",
+    "open": "Otwórz oryginalną rozmowę",
+    "why": "Skąd ta pozycja w rankingu",
+    "fit": "Trafność {{n}}/70",
+    "unchecked": "Nie sprawdzono trafności",
+    "age": "Aktualność {{n}}/15",
+    "unknown": "Nieznana data wpisu",
+    "question": "Pytanie {{n}}/15",
+    "feature": "Dopasowany temat · {{feature}}",
+    "replyTip": "Odpowiedz na konkretny komentarz widza i wskaż odpowiedni fragment filmu.",
+    "answerTip": "Najpierw odpowiedz na pytanie. Polecając własny produkt, wyjaśnij swój związek z nim.",
+    "discussTip": "Podaj konkretny przykład lub zadaj przydatne pytanie. Pomiń rozmowę, jeśli sprawa jest rozwiązana.",
+    "auto": "Zaplanowane zadanie może utworzyć szkic. Zapisz rozmowę, aby sprawdzić ją ręcznie.",
+    "draft": "Utwórz szkic odpowiedzi",
+    "save": "Zapisz",
+    "unsave": "Usuń z zapisanych",
+    "dismiss": "Odrzuć",
+    "mute": "Wycisz społeczność w skrzynce"
+  },
   "limits": {
     "reddit": "Komentarz na Reddit",
     "redditShare": "Tytuł na Reddit",
@@ -111,6 +148,8 @@
     "empty": "Nic do promowania. Szkice, udostępnienia własne i fragmenty pozostaną puste, dopóki nie dodasz nazwy i opisu."
   },
   "queue": {
+    "changed": "Szkic zmieniono w innym miejscu. Ponowne wczytanie usunie niezapisane zmiany.",
+    "loadMore": "Wczytaj więcej szkiców",
     "title": "Kolejka ({{count}})",
     "newTooltip": "Rozpocznij nowy szkic od zera",
     "new": "Nowy",
@@ -132,7 +171,7 @@
     "emptyDraft": "(pusty szkic)",
     "rejectAll": "Odrzuć wszystkie ({{count}})",
     "rejectAllTooltip": "Odrzuć wszystkie szkice tutaj, czekające lub zatwierdzone, aby żadna z nich nie została opublikowana",
-    "approvedEditNote": "Zatwierdzone i w kolejce publikacji. Można je tutaj jeszcze przeredagować przed rozpoczęciem publikacji; zapisy zmian zachowują swoje miejsce w kolejce.",
+    "approvedEditNote": "Do chwili zapisania zmian zatwierdzona wersja może zostać opublikowana. Po zapisaniu wymaga ponownej akceptacji.",
     "postTo": "opublikuj w {{account}}",
     "newDraft": "Odpowiedz lub udostępnij szkic",
     "newPost": "Opublikuj na koncie"
@@ -174,6 +213,7 @@
     "insert": "Wstaw cytowanie"
   },
   "preflight": {
+    "ungraded": "Bez oceny",
     "title": "Przedlot",
     "draftPresent": "Wersja robocza obecna",
     "lengthOk": "Długość OK",
@@ -181,10 +221,13 @@
     "noCap": "(brak limitu platformy)",
     "linksOk": "Linki poprawne",
     "none": "(brak)",
-    "gradeOk": "Ocena własna ≥ 0.7",
+    "gradeOk": "Ocena ≥ 0,7",
     "noDraftSelected": "(brak wybranej wersji roboczej)"
   },
   "action": {
+    "saveForReview": "Zapisz do sprawdzenia",
+    "regrade": "Oceń ponownie zapisany szkic",
+    "reload": "Wczytaj szkic ponownie",
     "title": "Akcja",
     "approve": "Zatwierdź do publikacji",
     "fixWarnings": "Napraw ostrzeżenia przedlotu (długość / ocena / pusta wersja robocza) przed zatwierdzeniem.",

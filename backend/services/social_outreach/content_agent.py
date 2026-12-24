@@ -116,7 +116,7 @@ class ContentAgent:
     summary without re-querying the DB.
     """
 
-    def draft_candidate(self, audit_id: int) -> dict:
+    def draft_candidate(self, audit_id: int, *, claim=None) -> dict:
         """Draft this one candidate row. Returns {status, grade, reason}.
 
         On any failure path the row is moved out of "candidate" status
@@ -128,24 +128,27 @@ class ContentAgent:
         row = SocialOutreachLog.query.get(audit_id)
         if row is None:
             return {"status": "missing", "grade": None, "reason": f"audit_id {audit_id} not found"}
-        if row.status != "candidate":
+        if not audit.owns_candidate(row, claim):
             return {
                 "status": "skipped",
                 "grade": None,
                 "reason": f"already {row.status}, not candidate",
             }
 
+        def reject(reason, draft=None):
+            audit.mark_rejected(audit_id, reason, draft, candidate_only=True, claim=claim)
+
         # Defense in depth — Recon emits action="comment" / "share" / "reply".
         # An unknown action shouldn't silently be drafted; fail loud now,
         # better than a phantom row with garbage text.
         if row.action not in ("comment", "share", "reply", "post"):
-            audit.mark_rejected(audit_id, f"unsupported action: {row.action!r}")
+            reject(f"unsupported action: {row.action!r}")
             return {"status": "rejected", "grade": None, "reason": "unsupported_action"}
 
         try:
             payload = json.loads(row.draft_text or "{}")
         except json.JSONDecodeError:
-            audit.mark_rejected(audit_id, "draft_text JSON unparseable (legacy or corrupt row)")
+            reject("draft_text JSON unparseable (legacy or corrupt row)")
             return {"status": "rejected", "grade": None, "reason": "json_decode_error"}
 
         feature_hint = payload.get("feature_hint")
@@ -156,7 +159,7 @@ class ContentAgent:
         # for a thread it already commented in.
         guarded = post_guard.candidate_refusal(row, payload)
         if guarded:
-            audit.mark_rejected(audit_id, guarded.reason)
+            reject(guarded.reason)
             return {"status": "rejected", "grade": None, "reason": guarded.code}
 
         try:
@@ -221,7 +224,8 @@ class ContentAgent:
                 )
         except Exception as e:
             logger.warning("ContentAgent.draft_candidate %s: persona call raised: %s", audit_id, e)
-            audit.mark_rejected(audit_id, f"draft_call_failed: {e}")
+            if not claim:  # Keep a manually selected opportunity available for retry.
+                reject(f"draft_call_failed: {e}")
             return {"status": "rejected", "grade": None, "reason": "draft_call_failed"}
 
         draft_text = (result.get("draft") or "").strip()
@@ -231,12 +235,12 @@ class ContentAgent:
             # The persona says why when it made no draft at all (nothing to
             # promote, no link to give); otherwise the model declined.
             why = (result.get("reason") or "").strip() if grade == 0.0 else ""
-            audit.mark_rejected(audit_id, f"empty draft: {why}" if why else "empty draft from LLM")
+            reject(f"empty draft: {why}" if why else "empty draft from LLM")
             return {"status": "rejected", "grade": grade, "reason": "empty_draft"}
 
         grade_threshold = MIN_REPLY_GRADE if row.action == "reply" else MIN_GRADE
         if grade < grade_threshold:
-            audit.mark_rejected(audit_id, f"grade_too_low:{grade:.2f}", draft=draft_text)
+            reject(f"grade_too_low:{grade:.2f}", draft=draft_text)
             return {"status": "rejected", "grade": grade, "reason": "grade_too_low"}
 
         # A share has no thread for the rubric at all. A reply on the
@@ -250,7 +254,7 @@ class ContentAgent:
             )
             if link_problems:
                 reason = f"{post_guard.LINK_CHECK_FAILED}: {'; '.join(link_problems)}"
-                audit.mark_rejected(audit_id, reason, draft=draft_text)
+                reject(reason, draft=draft_text)
                 return {"status": "rejected", "grade": grade, "reason": post_guard.LINK_CHECK_FAILED}
             ext = {"checked": False, "skipped": True, "reason": "share_not_graded"}
         elif row.action == "reply":
@@ -268,7 +272,7 @@ class ContentAgent:
             asked = ext.get("questions") or external_grader.RUBRIC_QUESTIONS
             missed = ",".join(q for q in asked if not ext.get(q))
             reason = f"external_check_failed:{missed or 'not_passed'} ({ext.get('reason', '')[:120]})"
-            audit.mark_rejected(audit_id, reason, draft=draft_text)
+            reject(reason, draft=draft_text)
             return {
                 "status": "rejected",
                 "grade": grade,
@@ -329,6 +333,7 @@ class ContentAgent:
             grade_score=grade,
             posted_text=posted_text,
             status=promote_status,
+            claim=claim,
         )
         if not promoted:
             # Race: someone else moved it out of "candidate" between fetch

@@ -9,6 +9,7 @@ drafts they wrote, ready to show for approval.
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 import logging
 from typing import Any, Iterable, Optional
@@ -45,12 +46,22 @@ _REASONS = {
 }
 
 
+def revision(row) -> str:
+    """A content revision, including what is sent, where and its review state."""
+    values = [getattr(row, key, None) for key in (
+        "id", "status", "platform", "action", "target_url", "target_thread_id",
+        "draft_text", "posted_text", "media_json", "source_json", "grade_score", "abort_reason",
+    )]
+    return hashlib.sha256(json.dumps(values, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
 def presentable(row) -> dict[str, Any]:
     """A draft row as a person reads it: ``text`` is the words that would
     post, ``source`` the post or comment it answers, ``replying_to`` the
     comment a reply answers, and ``image_url`` / ``image_alt`` /
     ``image_document_id`` the infographic it posts with (None without one)."""
     out = row.to_dict()
+    out["revision"] = revision(row)
     text = row.draft_text or ""
     replying_to = None
     if text.lstrip().startswith("{"):
@@ -256,7 +267,7 @@ def _turned_away(after_id: int, platform: Optional[str]) -> list[str]:
     return lines
 
 
-def _task_notes(task) -> list[str]:
+def task_notes(task) -> list[str]:
     if task.status == "failed":
         return [f"Task #{task.id} failed: {getattr(task, 'error_message', None) or 'no reason recorded'}."]
     if task.status == "cancelled":
@@ -310,7 +321,7 @@ def run_result(
     notes: list[str] = []
     if done:
         for task in tasks:
-            notes.extend(_task_notes(task))
+            notes.extend(task_notes(task))
         notes.extend(_turned_away(after_id, platform))
     return {
         "done": done,

@@ -661,7 +661,7 @@ def execute_unified_task(self, task_id: int):
                     before_id = outreach_audit.latest_id()
                     if searches:
                         update_progress(35, f"Searching Reddit for {', '.join(searches[:3])}")
-                        output = RecondAgent().scout_reddit_search(
+                        output = RecondAgent(inbox_only=bool(wf.get("inbox_only"))).scout_reddit_search(
                             searches, subreddit=subreddit or None, max_candidates=wanted,
                         )
                     else:
@@ -676,7 +676,7 @@ def execute_unified_task(self, task_id: int):
                             output = {"skipped": True, "reason": "no_targets"}
                         else:
                             update_progress(35, f"Scouting Outreach candidates in r/{subreddit}")
-                            output = RecondAgent().scout_reddit(
+                            output = RecondAgent(inbox_only=bool(wf.get("inbox_only"))).scout_reddit(
                                 subreddit,
                                 max_candidates=wanted,
                                 topic_filters=topic_filters or None,
@@ -699,14 +699,14 @@ def execute_unified_task(self, task_id: int):
                     post_url = (wf.get('post_url') or '').strip()
                     if post_url:
                         update_progress(35, "Reading the Facebook post")
-                        output = RecondAgent().scout_facebook_post(post_url)
+                        output = RecondAgent(inbox_only=bool(wf.get("inbox_only"))).scout_facebook_post(post_url)
                     else:
                         groups = list(wf.get("groups") or [])
                         if not groups:
                             from backend.tasks.social_outreach_tasks import _load_targets
                             groups = list((_load_targets().get("facebook") or {}).get("groups") or [])
                         update_progress(35, "Reading your Facebook groups")
-                        output = RecondAgent().scout_facebook_groups(
+                        output = RecondAgent(inbox_only=bool(wf.get("inbox_only"))).scout_facebook_groups(
                             groups or None,
                             max_candidates=wanted,
                             topic_filters=list(wf.get("keyword_profiles") or []) or None,
@@ -775,7 +775,7 @@ def execute_unified_task(self, task_id: int):
                     if not profiles:
                         output = {"skipped": True, "reason": "no_targets"}
                     else:
-                        agent = RecondAgent()
+                        agent = RecondAgent(inbox_only=bool(wf.get("inbox_only")))
                         reports = []
                         for idx, profile in enumerate(profiles):
                             update_progress(

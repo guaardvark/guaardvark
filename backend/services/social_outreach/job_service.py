@@ -60,6 +60,7 @@ def queue_outreach_run(
     communities: list[str] | None = None,
     topic: str | None = None,
     chain_draft: bool = False,
+    inbox_only: bool = False,
     priority: int = 2,
     created_by: str = "outreach",
     when: str | None = None,
@@ -96,6 +97,10 @@ def queue_outreach_run(
         "created_by": created_by,
         "chain_draft": bool(chain_draft),
     }
+    if inbox_only:
+        if normalized not in ("recon", "youtube", "facebook") or chain_draft:
+            raise ValueError("Inbox searches only scout Reddit, YouTube or Facebook.")
+        workflow_config["inbox_only"] = True
     if subreddit:
         workflow_config["subreddit"] = subreddit.strip().lstrip("/").removeprefix("r/")
     # A share pass without a link picks one from the materials bin.
@@ -224,6 +229,8 @@ def _task_name(platform: str, workflow_config: dict[str, Any]) -> str:
 
 
 def _task_description(platform: str, workflow_config: dict[str, Any]) -> str:
+    if workflow_config.get("inbox_only"):
+        return "Find conversations for the opportunity inbox. Draft only when selected."
     if platform == "reddit":
         subreddit = workflow_config.get("subreddit") or "next target from social_outreach_targets.json"
         return f"Discover and draft a Reddit Outreach comment for {subreddit}."

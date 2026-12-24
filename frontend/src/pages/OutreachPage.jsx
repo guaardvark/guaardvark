@@ -32,6 +32,8 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import { OpportunityList, OpportunityDetail, useOpportunityInbox } from "../components/outreach/OpportunityInbox";
+import { useDraftQueue } from "../components/outreach/useDraftQueue";
 import PageLayout from "../components/layout/PageLayout";
 import { PagePrimaryAction } from "../components/layout/PageStatus";
 import CloseIcon from "@mui/icons-material/Close";
@@ -115,7 +117,7 @@ const platformOptions = () => [
 // Terminal statuses the History panel lists ("all" shows these together).
 const HISTORY_STATUSES = ["posted", "aborted", "rejected", "unsupported"];
 
-const VIEWS = ["waiting", "queue", "history"];
+const VIEWS = ["waiting", "queue", "history", "opportunities"];
 
 // When Clear was last pressed on the History view; posts to connected accounts
 // finished before it stay hidden in this browser. (Outreach rows are hidden by
@@ -214,8 +216,7 @@ function formatGate(passed) {
 const OutreachPage = () => {
   const { t } = useUiTranslation();
   const [status, setStatus] = useState(null);
-  const [queue, setQueue] = useState([]);
-  const [approved, setApproved] = useState([]);
+
   const [selected, setSelected] = useState(null);
   const [modalError, setModalError] = useState(null);
   // The words being edited. A link post (share) is edited as its title and
@@ -233,7 +234,7 @@ const OutreachPage = () => {
   const [newAnchor, setNewAnchor] = useState(null);
   // A desktop notification when a draft or a post starts waiting for approval.
   const [notifyEnabled, setNotifyEnabled] = useState(desktopNotificationsGranted);
-  usePendingApprovals({ notify: notifyEnabled });
+  const { watched } = usePendingApprovals({ notify: notifyEnabled });
   const handleToggleNotify = async (checked) => {
     if (!checked) {
       setNotifyEnabled(false);
@@ -268,7 +269,7 @@ const OutreachPage = () => {
   const [profileForm, setProfileForm] = useState(EMPTY_PROFILE_FORM);
   const [profileBusy, setProfileBusy] = useState(false);
   const [profileError, setProfileError] = useState(null);
-  const [loadingQueue, setLoadingQueue] = useState(false);
+
   const [loadingSnippets, setLoadingSnippets] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -310,23 +311,14 @@ const OutreachPage = () => {
     }
   }, []);
 
-  const fetchQueue = useCallback(async () => {
-    setLoadingQueue(true);
-    try {
-      const rows = await outreachApi.fetchQueue();
-      const list = Array.isArray(rows) ? rows : [];
-      setQueue(list);
-      setSelected((prev) => {
-        // A draft picked from the posting queue or the history stays on show.
-        if (!prev || prev.status !== "drafted") return prev;
-        return list.find((r) => r.id === prev.id) || null;
-      });
-    } catch (e) {
-      setError(t("outreach.errors.queueFetch", { error: e.message }));
-    } finally {
-      setLoadingQueue(false);
-    }
-  }, []);
+  const queueError = useCallback((e) => setError(t("outreach.errors.queueFetch", { error: e.message })), [t]);
+  const approvedError = useCallback((e) => setError(t("outreach.errors.approvedFetch", { error: e.message })), [t]);
+  const waitingList = useDraftQueue("queue", queueError);
+  const approvedList = useDraftQueue("approved", approvedError);
+  const { rows: queue, refresh: fetchQueue } = waitingList;
+  const { rows: approved, refresh: fetchApproved } = approvedList;
+  const activeList = view === "waiting" ? waitingList : approvedList;
+  const draftCount = waitingList.total + approvedList.total;
 
   const fetchBin = useCallback(async () => {
     try {
@@ -335,17 +327,6 @@ const OutreachPage = () => {
     } catch {
       // An older backend has no bin; drafts then show no item to change.
       setBin([]);
-    }
-  }, []);
-
-  const fetchApproved = useCallback(async () => {
-    try {
-      const rows = await outreachApi.fetchApproved();
-      setApproved(Array.isArray(rows) ? rows : []);
-    } catch (e) {
-      console.warn(`approved fetch failed: ${e.message}`);
-      // The approved list would read as empty; say it did not load.
-      setError(t("outreach.errors.approvedFetch", { error: e.message }));
     }
   }, []);
 
@@ -478,6 +459,13 @@ const OutreachPage = () => {
     setInfo(null);
   };
 
+  const inInbox = view === "opportunities";
+  const inbox = useOpportunityInbox(inInbox, (row) => {
+    selectQueueItem(row);
+    setView("waiting");
+    fetchQueue();
+  });
+
   const share = shareParts(selected);
   // The item the draft shares: the picker's, unless a person changed it here.
   // A draft written before the bin existed records none; the bin item whose
@@ -511,7 +499,16 @@ const OutreachPage = () => {
   const lengthOk = limit.max === 0 ? null : charCount > 0 && charCount <= limit.max;
   const linkOk = urls.length === 0 ? null : urls.every(u => /^https?:\/\/[^\s]+$/.test(u));
   const draftPresent = (share ? draftTitle : draft).trim().length > 0;
-  const gradeOk = selected && selected.grade_score != null ? selected.grade_score >= 0.7 : null;
+  const dirty = selected && (materialChoice !== undefined || platform !== selected.platform ||
+    (share ? draftTitle !== share.title || draft !== share.body : draft !== draftWords(selected)));
+  const grade = dirty ? null : selected?.grade_score;
+  const latest = selected?.status === "drafted" ? queue.find((row) => row.id === selected.id)
+    : selected?.status === "approved" ? approved.find((row) => row.id === selected.id) : null;
+  const changedElsewhere = latest && selected.revision && latest.revision !== selected.revision;
+  const gradeOk = grade == null ? null : grade >= 0.7;
+  const editPayload = () => ({
+    revision: selected.revision, draft_text: composedDraft(), platform, ...materialPatch(),
+  });
 
   const preflightBlocksApprove = lengthOk === false || titleOk === false || gradeOk === false || !draftPresent;
 
@@ -520,11 +517,12 @@ const OutreachPage = () => {
     setBusy(true);
     setError(null); setInfo(null);
     try {
-      // A changed item is recorded with the text before the approval.
+      let reviewed = selected;
       if (materialChoice !== undefined) {
-        await outreachApi.patchDraft(selected.id, { draft_text: composedDraft(), platform, ...materialPatch() });
+        reviewed = await outreachApi.patchDraft(selected.id, editPayload());
+        setSelected(reviewed);
       }
-      const row = await outreachApi.approveDraft(selected.id, materialChoice !== undefined ? null : composedDraft());
+      const row = await outreachApi.approveDraft(selected.id, materialChoice !== undefined ? null : composedDraft(), reviewed.revision);
       setInfo(`${t("outreach.info.approved", { id: selected.id })} ${row?.next || ""}`.trim());
       setSelected(null);
       setDraft("");
@@ -557,16 +555,31 @@ const OutreachPage = () => {
   // "rejectAll" | "clearHistory" while that confirmation is open.
   const [confirmBulk, setConfirmBulk] = useState(null);
 
+  const [preview, setPreview] = useState(null);
+  const openRejection = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const snapshot = await outreachApi.previewRejection();
+      if (snapshot.drafted + snapshot.approved > 0) {
+        setPreview(snapshot);
+        setConfirmBulk("rejectAll");
+      } else {
+        await Promise.all([fetchQueue(), fetchApproved()]);
+      }
+    } catch (e) {
+      setError(t("outreach.rejectAllDialog.failed", { error: e.message }));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleRejectAll = async () => {
     setBusy(true);
     setError(null); setInfo(null);
     try {
-      const out = await outreachApi.rejectAllDrafts("all");
-      setInfo(
-        out?.left
-          ? t("outreach.rejectAllDialog.doneLeft", { count: out.rejected, left: out.left })
-          : t("outreach.rejectAllDialog.done", { count: out?.rejected ?? 0 }),
-      );
+      const out = await outreachApi.rejectConfirmed(preview.revision);
+      setInfo(t("outreach.rejectAllDialog.done", { count: out.rejected }));
       setSelected(null);
       setDraft("");
     } catch (e) {
@@ -636,13 +649,30 @@ const OutreachPage = () => {
     }
   };
 
+  const handleRegrade = async () => {
+    setBusy(true);
+    setError(null);
+    setInfo(null);
+    try {
+      const result = await outreachApi.regradeDraft(selected.id, selected.revision);
+      setSelected((current) => current?.revision === selected.revision ? result.draft : current);
+      setInfo(result.reason || null);
+      await fetchQueue();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleSaveEdit = async () => {
     if (!selected) return;
     setBusy(true);
     setError(null); setInfo(null);
     try {
-      const updated = await outreachApi.patchDraft(selected.id, { draft_text: composedDraft(), platform, ...materialPatch() });
-      setSelected(updated);
+      const updated = await outreachApi.patchDraft(selected.id, editPayload());
+      selectQueueItem(updated);
+      if (selected.status === "approved" && updated.status === "drafted") setView("waiting");
       setInfo(t("outreach.info.saved", { id: selected.id }));
       await Promise.all([fetchQueue(), fetchApproved()]);
     } catch (e) {
@@ -729,6 +759,7 @@ const OutreachPage = () => {
         target_url: ndUrl || null,
         target_thread_id: ndThreadId || null,
         draft_text: ndBody,
+        thread_context: ndContext,
         ...(ndSeededId ? {} : { grade_score: ndGrade }),
       };
       const row = ndSeededId
@@ -741,6 +772,7 @@ const OutreachPage = () => {
           : t("outreach.info.createdDraft", { id: row.id }),
       );
       await fetchQueue();
+      setView("waiting");
       // Auto-select the freshly saved row so the user can immediately keep
       // editing or hit Approve without hunting for it in the list.
       selectQueueItem(row);
@@ -950,12 +982,12 @@ const OutreachPage = () => {
             new Date(r.created_at).getTime() > postsClearedAt &&
             (historyFilter === "all" || POST_HISTORY_FILTER[r.status] === historyFilter),
         )
-      : posts.byView[view];
+      : posts.byView[view] || [];
   // One list, in the order each view reads: the posting queue oldest first, the rest newest first.
   const listRows = [...draftRows, ...postRows.map((record) => ({ post: record, created_at: record.created_at }))].sort(
     (a, b) => (view === "queue" ? 1 : -1) * (a.created_at || "").localeCompare(b.created_at || ""),
   );
-  // An approved draft can still be rewritten until a poster picks it up.
+  // Saving a queued edit sends it back for approval.
   const queued = selected?.status === "approved";
   const editable = selected?.status === "drafted" || queued;
   const source = selected?.source || null;
@@ -1010,6 +1042,7 @@ const OutreachPage = () => {
     </ListItemButton>
   );
 
+  const holds = new Map((watched?.waiting || []).map((item) => [item.id, item.post_wait || item.post_refusal]));
   const renderRow = (row) => row.post ? renderPostRow(row.post) : (
     <ListItemButton
       key={row.id}
@@ -1052,6 +1085,11 @@ const OutreachPage = () => {
             variant="caption"
             sx={{ color: "text.secondary", mt: 0.25, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}
           >
+            {row.status === "approved" && holds.get(row.id) && (
+              <Box component="span" sx={{ color: "warning.main", display: "block" }}>
+                {t("approvals.outreach.queueHeld", { reason: holds.get(row.id) })}
+              </Box>
+            )}
             {(row.status === "posted" && row.posted_text) || draftWords(row) || t("outreach.queue.emptyDraft")}
           </Typography>
         }
@@ -1126,7 +1164,7 @@ const OutreachPage = () => {
           <Tooltip title={t("outreach.header.refresh")}>
             <IconButton
               size="small"
-              onClick={() => { fetchStatus(); fetchQueue(); fetchApproved(); fetchHistory(); fetchSnippets(); fetchProfile(); posts.reload(); }}
+              onClick={() => { fetchStatus(); fetchQueue(); fetchApproved(); fetchHistory(); fetchSnippets(); fetchProfile(); posts.reload(); if (inInbox) inbox.refresh(); }}
             >
               <RefreshIcon />
             </IconButton>
@@ -1154,13 +1192,14 @@ const OutreachPage = () => {
         cards={groupCards([
           {
             id: "drafts",
-            title: t("outreach.cards.drafts"),
+            title: t(inInbox ? "outreach.inbox.title" : "outreach.cards.drafts"),
             body: (
               <Box sx={{ p: 1.5, display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
                 <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", mb: 1, flexWrap: "wrap", rowGap: 0.5 }}>
                   {[
-                    ["waiting", t("outreach.views.waiting", { count: queue.length + posts.byView.waiting.length })],
-                    ["queue", t("outreach.views.queue", { count: approved.length + posts.byView.queue.length })],
+                    ["opportunities", t("outreach.inbox.title")],
+                    ["waiting", t("outreach.views.waiting", { count: waitingList.total + posts.byView.waiting.length })],
+                    ["queue", t("outreach.views.queue", { count: approvedList.total + posts.byView.queue.length })],
                     ["history", t("outreach.views.history")],
                   ].map(([id, label]) => (
                     <Chip
@@ -1174,67 +1213,78 @@ const OutreachPage = () => {
                   ))}
                   <Box sx={{ flex: 1 }} />
                 </Stack>
-                {view === "history" ? (
-                  <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", mb: 1, flexWrap: "wrap", rowGap: 0.5 }}>
-                    {[...HISTORY_STATUSES, "all"].map((f) => (
-                      <Chip
-                        key={f}
-                        size="small"
-                        label={statusLabels()[f] || f}
-                        variant={historyFilter === f ? "filled" : "outlined"}
-                        onClick={() => setHistoryFilter(f)}
-                        sx={{ textTransform: "capitalize", height: 20, fontSize: "0.7rem" }}
-                      />
-                    ))}
-                    <Box sx={{ flex: 1 }} />
-                    {(history.some((r) => HISTORY_STATUSES.includes(r.status)) || postRows.length > 0) && (
-                      <Tooltip title={t("outreach.history.clearTooltip")}>
-                        <span>
-                          <Button size="small" disabled={busy} onClick={() => setConfirmBulk("clearHistory")} sx={{ textTransform: "none", py: 0 }}>
-                            {t("outreach.history.clear")}
-                          </Button>
-                        </span>
-                      </Tooltip>
+                {inInbox ? <OpportunityList inbox={inbox} /> : (
+                  <>
+                    {view === "history" ? (
+                      <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", mb: 1, flexWrap: "wrap", rowGap: 0.5 }}>
+                        {[...HISTORY_STATUSES, "all"].map((f) => (
+                          <Chip
+                            key={f}
+                            size="small"
+                            label={statusLabels()[f] || f}
+                            variant={historyFilter === f ? "filled" : "outlined"}
+                            onClick={() => setHistoryFilter(f)}
+                            sx={{ textTransform: "capitalize", height: 20, fontSize: "0.7rem" }}
+                          />
+                        ))}
+                        <Box sx={{ flex: 1 }} />
+                        {(history.some((r) => HISTORY_STATUSES.includes(r.status)) || postRows.length > 0) && (
+                          <Tooltip title={t("outreach.history.clearTooltip")}>
+                            <span>
+                              <Button size="small" disabled={busy} onClick={() => setConfirmBulk("clearHistory")} sx={{ textTransform: "none", py: 0 }}>
+                                {t("outreach.history.clear")}
+                              </Button>
+                            </span>
+                          </Tooltip>
+                        )}
+                      </Stack>
+                    ) : (
+                      <Stack direction="row" sx={{ alignItems: "center", mb: 1 }}>
+                        <Typography variant="caption" sx={{ color: "text.secondary", flex: 1 }}>
+                          {view === "waiting" ? t("outreach.views.waitingHelp") : t("outreach.views.queueHelp")}
+                        </Typography>
+                        {draftCount > 0 && (
+                          <Tooltip title={t("outreach.queue.rejectAllTooltip")}>
+                            <span>
+                              <Button size="small" color="error" disabled={busy} onClick={openRejection} sx={{ textTransform: "none", py: 0, flexShrink: 0 }}>
+                                {t("outreach.queue.rejectAll", { count: draftCount })}
+                              </Button>
+                            </span>
+                          </Tooltip>
+                        )}
+                      </Stack>
                     )}
-                  </Stack>
-                ) : (
-                  <Stack direction="row" sx={{ alignItems: "center", mb: 1 }}>
-                    <Typography variant="caption" sx={{ color: "text.secondary", flex: 1 }}>
-                      {view === "waiting" ? t("outreach.views.waitingHelp") : t("outreach.views.queueHelp")}
-                    </Typography>
-                    {queue.length + approved.length > 0 && (
-                      <Tooltip title={t("outreach.queue.rejectAllTooltip")}>
-                        <span>
-                          <Button size="small" color="error" disabled={busy} onClick={() => setConfirmBulk("rejectAll")} sx={{ textTransform: "none", py: 0, flexShrink: 0 }}>
-                            {t("outreach.queue.rejectAll", { count: queue.length + approved.length })}
-                          </Button>
-                        </span>
-                      </Tooltip>
-                    )}
-                  </Stack>
+                    <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
+                      {(view === "history" ? loadingHistory && history.length === 0 : activeList.loading && activeList.rows.length === 0) ? (
+                        <CircularProgress size={20} />
+                      ) : listRows.length === 0 ? (
+                        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                          {view === "waiting"
+                            ? t("outreach.queue.empty")
+                            : view === "queue"
+                              ? t("outreach.views.queueEmpty")
+                              : t("outreach.views.historyEmpty")}
+                        </Typography>
+                      ) : (
+                        <>
+                          <List dense disablePadding>{listRows.map(renderRow)}</List>
+                          {view !== "history" && activeList.rows.length < activeList.total && (
+                            <Button fullWidth disabled={activeList.loading} onClick={activeList.loadMore}>
+                              {t("outreach.queue.loadMore")}
+                            </Button>
+                          )}
+                        </>
+                      )}
+                    </Box>
+                  </>
                 )}
-                <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
-                  {(view === "history" ? loadingHistory && history.length === 0 : loadingQueue && queue.length === 0) ? (
-                    <CircularProgress size={20} />
-                  ) : listRows.length === 0 ? (
-                    <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                      {view === "waiting"
-                        ? t("outreach.queue.empty")
-                        : view === "queue"
-                          ? t("outreach.views.queueEmpty")
-                          : t("outreach.views.historyEmpty")}
-                    </Typography>
-                  ) : (
-                    <List dense disablePadding>{listRows.map(renderRow)}</List>
-                  )}
-                </Box>
               </Box>
             ),
           },
           {
             id: "draft",
-            title: t("outreach.cards.draft"),
-            body: selectedPost ? (
+            title: t(inInbox ? "outreach.inbox.conversation" : "outreach.cards.draft"),
+            body: inInbox ? <OpportunityDetail inbox={inbox} /> : selectedPost ? (
               <PostDetail
                 key={postKey(selectedPost)}
                 record={selectedPost}
@@ -1257,12 +1307,12 @@ const OutreachPage = () => {
                   <Typography variant="subtitle1" sx={{ fontWeight: 600, textTransform: "capitalize" }}>{selected.platform}</Typography>
                   <Chip size="small" variant="outlined" label={selected.action} />
                   <Chip size="small" label={statusLabels()[selected.status] || selected.status} color={STATUS_COLORS[selected.status] || "default"} />
-                  {selected.grade_score != null && (
+                  {grade != null && (
                     <Chip
                       size="small"
                       variant="outlined"
-                      color={selected.grade_score >= 0.7 ? "success" : "warning"}
-                      label={t("outreach.queue.grade", { grade: selected.grade_score.toFixed(2) })}
+                      color={grade >= 0.7 ? "success" : "warning"}
+                      label={t("outreach.queue.grade", { grade: grade.toFixed(2) })}
                     />
                   )}
                   <Typography variant="caption" sx={{ color: "text.secondary" }}>#{selected.id}</Typography>
@@ -1274,12 +1324,19 @@ const OutreachPage = () => {
                     {fullDateTime(selected.created_at)}
                   </Typography>
                 </Stack>
+                {changedElsewhere && (
+                  <Alert severity="warning" action={
+                    <Button color="inherit" onClick={() => selectQueueItem(latest)}>{t("outreach.action.reload")}</Button>
+                  }>
+                    {t("outreach.queue.changed")}
+                  </Alert>
+                )}
                 {selected.target_url && (
                   <Link href={selected.target_url} target="_blank" rel="noopener" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, fontSize: "0.85rem", wordBreak: "break-all" }}>
                     {selected.target_url} <OpenInNewIcon fontSize="inherit" />
                   </Link>
                 )}
-                {source && (source.title || source.text) && (
+                {source && (source.title || source.text || source.why) && (
                   <Box sx={{ borderLeft: 3, borderColor: "divider", pl: 1 }}>
                     <Typography variant="caption" sx={{ color: "text.secondary" }}>
                       {source.author
@@ -1287,6 +1344,7 @@ const OutreachPage = () => {
                         : t("approvals.outreach.chat.answering")}
                       {source.community ? ` ${t("approvals.outreach.chat.answeringIn", { community: source.community })}` : ""}
                     </Typography>
+                    {source.why && <Typography variant="body2">{t("approvals.outreach.chat.pickedBecause", { why: source.why })}</Typography>}
                     {source.title && <Typography variant="subtitle2">{source.title}</Typography>}
                     {source.text && (
                       <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", maxHeight: 120, overflowY: "auto", color: "text.secondary" }}>
@@ -1365,7 +1423,7 @@ const OutreachPage = () => {
                       {[
                         [lengthOk, `${t("outreach.drafting.chars", { count: charCount })}${limit.max > 0 ? ` / ${limit.max}` : ""}`],
                         [linkOk, t("outreach.drafting.linkCount", { count: urls.length })],
-                        [gradeOk, t("outreach.preflight.gradeOk")],
+                        [gradeOk, t(grade == null ? "outreach.preflight.ungraded" : "outreach.preflight.gradeOk")],
                       ].map(([passed, label]) => (
                         <Stack key={label} direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
                           {formatGate(passed)}
@@ -1378,18 +1436,23 @@ const OutreachPage = () => {
                     </Stack>
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 1 }}>
                       {!queued && (
-                        <Button variant="contained" startIcon={<SendIcon />} disabled={preflightBlocksApprove || busy} onClick={handleApprove}>
+                        <Button variant="contained" startIcon={<SendIcon />} disabled={preflightBlocksApprove || changedElsewhere || busy} onClick={handleApprove}>
                           {t("outreach.action.approve")}
                         </Button>
                       )}
                       <Button
                         variant={queued ? "contained" : "outlined"}
                         startIcon={<SaveIcon />}
-                        disabled={!draftPresent || busy || (queued && preflightBlocksApprove)}
+                        disabled={!draftPresent || busy || Boolean(changedElsewhere) || (queued && !dirty)}
                         onClick={handleSaveEdit}
                       >
-                        {t("outreach.action.saveEdits")}
+                        {t(queued ? "outreach.action.saveForReview" : "outreach.action.saveEdits")}
                       </Button>
+                      {!queued && selected.revision && ["comment", "reply"].includes(selected.action) && (source?.title || source?.text) && (
+                        <Button variant="outlined" disabled={busy || dirty || !draftPresent || Boolean(changedElsewhere)} onClick={handleRegrade}>
+                          {t("outreach.action.regrade")}
+                        </Button>
+                      )}
                       {queued && (
                         <Button variant="outlined" disabled={busy} onClick={handleUnapprove}>
                           {t("outreach.action.backToWaiting")}
@@ -1418,7 +1481,7 @@ const OutreachPage = () => {
                         </Typography>
                         <QueuedDraftState
                           draft={selected}
-                          disabled={busy}
+                          disabled={busy || dirty}
                           onInfo={(message) => { setError(null); setInfo(message); }}
                           onError={(message) => setError(message)}
                         />
@@ -1907,7 +1970,7 @@ const OutreachPage = () => {
                 label={t("outreach.newDraft.body")}
                 placeholder={t("outreach.newDraft.bodyPlaceholder")}
                 value={ndBody}
-                onChange={(e) => setNdBody(e.target.value)}
+                onChange={(e) => { setNdBody(e.target.value); setNdGrade(null); }}
                 multiline
                 minRows={10}
                 maxRows={20}
@@ -2136,11 +2199,11 @@ const OutreachPage = () => {
 
       <ConfirmActionDialog
         open={confirmBulk === "rejectAll"}
-        title={t("outreach.rejectAllDialog.title", { count: queue.length + approved.length })}
+        title={t("outreach.rejectAllDialog.title", { count: (preview?.drafted ?? 0) + (preview?.approved ?? 0) })}
         description={t("outreach.rejectAllDialog.description")}
         facts={[
-          { label: t("outreach.rejectAllDialog.waiting"), value: queue.length },
-          { label: t("outreach.rejectAllDialog.approved"), value: approved.length },
+          { label: t("outreach.rejectAllDialog.waiting"), value: preview?.drafted },
+          { label: t("outreach.rejectAllDialog.approved"), value: preview?.approved },
         ]}
         keeps={t("outreach.rejectAllDialog.keeps")}
         confirmLabel={t("outreach.rejectAllDialog.confirm")}

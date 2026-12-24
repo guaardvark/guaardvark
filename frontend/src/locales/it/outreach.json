@@ -1,4 +1,41 @@
 {
+  "inbox": {
+    "title": "Opportunità",
+    "conversation": "Conversazione",
+    "help": "Trova conversazioni da esaminare prima di scrivere. La ricerca usa il profilo e le destinazioni salvate.",
+    "platform": "Piattaforma",
+    "topic": "Argomento (facoltativo)",
+    "find": "Cerca conversazioni",
+    "task": "Segui la ricerca n. {{id}} nelle attività",
+    "filter": "Filtra per argomento, autore o comunità",
+    "all": "Tutte",
+    "saved": "Salvate",
+    "muted": "Silenziate ({{count}})",
+    "unmute": "Riattiva",
+    "empty": "Nessuna conversazione. Avvia una ricerca qui sopra per vedere i risultati.",
+    "noMatches": "Nessuna conversazione corrisponde ai filtri.",
+    "held": "Bloccata",
+    "select": "Seleziona una conversazione per leggere il messaggio e decidere se rispondere.",
+    "score": "Opportunità {{score}}/100",
+    "found": "Trovata {{age}}",
+    "open": "Apri conversazione originale",
+    "why": "Dettagli del punteggio",
+    "fit": "Pertinenza {{n}}/70",
+    "unchecked": "Pertinenza non verificata",
+    "age": "Attualità {{n}}/15",
+    "unknown": "Data sconosciuta",
+    "question": "Domanda {{n}}/15",
+    "feature": "Argomento corrispondente · {{feature}}",
+    "replyTip": "Rispondi al commento dello spettatore indicando la parte pertinente del video.",
+    "answerTip": "Rispondi prima alla domanda. Se consigli il tuo prodotto, spiega il tuo legame con esso.",
+    "discussTip": "Aggiungi un esempio concreto o fai una domanda utile. Se la questione è risolta, evita di rispondere.",
+    "auto": "Un’attività pianificata può creare una bozza. Salva la conversazione per esaminarla manualmente.",
+    "draft": "Prepara risposta",
+    "save": "Salva",
+    "unsave": "Rimuovi dalle salvate",
+    "dismiss": "Scarta",
+    "mute": "Silenzia comunità nella posta in arrivo"
+  },
   "limits": {
     "reddit": "Commento Reddit",
     "redditShare": "Titolo Reddit",
@@ -106,6 +143,8 @@
     "empty": "Nulla da promuovere ancora. Bozze, condivisioni personali e frammenti rimangono vuoti finché non aggiungi un nome e una presentazione."
   },
   "queue": {
+    "changed": "La bozza è stata modificata altrove. Ricaricandola perderai le modifiche non salvate.",
+    "loadMore": "Carica altre bozze",
     "title": "Coda ({{count}})",
     "newTooltip": "Inizia una nuova bozza da zero",
     "new": "Nuovo",
@@ -127,7 +166,7 @@
     "emptyDraft": "(bozza vuota)",
     "rejectAll": "Rifiuta tutto ({{count}})",
     "rejectAllTooltip": "Rifiuta ogni draft qui, in attesa o approvato, in modo che nessuno di essi venga pubblicato",
-    "approvedEditNote": "Approvata e in coda per la pubblicazione. Può ancora essere riscritta qui finché la pubblicazione non inizia; il salvataggio delle modifiche mantiene il suo posto in coda.",
+    "approvedEditNote": "La versione approvata può essere pubblicata fino al salvataggio. Le modifiche salvate richiedono una nuova approvazione.",
     "postTo": "pubblica su {{account}}",
     "newDraft": "Rispondi o condividi bozza",
     "newPost": "Pubblica su un account"
@@ -168,6 +207,7 @@
     "insert": "Inserisci citazione"
   },
   "preflight": {
+    "ungraded": "Da valutare",
     "title": "Pre-volo",
     "draftPresent": "Bozza presente",
     "lengthOk": "Lunghezza OK",
@@ -175,10 +215,13 @@
     "noCap": "(nessun limite piattaforma)",
     "linksOk": "Link ben formati",
     "none": "(nessuno)",
-    "gradeOk": "Autovalutazione ≥ 0.7",
+    "gradeOk": "Voto ≥ 0,7",
     "noDraftSelected": "(nessuna bozza selezionata)"
   },
   "action": {
+    "saveForReview": "Salva per revisione",
+    "regrade": "Rivaluta la bozza salvata",
+    "reload": "Ricarica bozza",
     "title": "Azione",
     "approve": "Approva per la pubblicazione",
     "fixWarnings": "Correggi gli avvisi di pre-volo (lunghezza / grado / bozza vuota) prima di approvare.",

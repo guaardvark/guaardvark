@@ -96,7 +96,7 @@ const DraftCard = ({ draft, watched, onChanged, review }) => {
         <Chip label={`#${draft.id}`} size="small" />
         <Chip label={draft.platform} size="small" variant="outlined" />
         <Chip label={t(`approvals.outreach.status.${status}`, { defaultValue: status })} size="small" color={statusColor} />
-        {draft.grade_score != null && (
+        {editedDraftText() === null && draft.grade_score != null && (
           <Chip
             label={t("approvals.outreach.grade", { score: Number(draft.grade_score).toFixed(2) })}
             size="small"
@@ -216,7 +216,7 @@ const DraftCard = ({ draft, watched, onChanged, review }) => {
               disabled={busy || !(share ? title : text).trim()}
               onClick={() =>
                 run(async () => {
-                  const row = await approveDraft(draft.id, editedDraftText());
+                  const row = await approveDraft(draft.id, editedDraftText(), draft.revision);
                   return { message: t("approvals.outreach.approvedNext", { next: row?.next || "" }).trim() };
                 })
               }

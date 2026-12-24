@@ -329,7 +329,7 @@ def _recorded_author(row) -> str:
     return str(envelope.get("incoming_author") or envelope.get("author") or "")
 
 
-def candidate_refusal(row, payload: dict) -> Optional[Refusal]:
+def candidate_refusal(row, payload: dict, *, prior=None) -> Optional[Refusal]:
     """``record_refusal`` for a scout's candidate, before any words are
     written for it. ``payload`` is the candidate's recon payload."""
     payload = payload if isinstance(payload, dict) else {}
@@ -338,7 +338,7 @@ def candidate_refusal(row, payload: dict) -> Optional[Refusal]:
         exclude_id=row.id,
         author=str(payload.get("incoming_author") or payload.get("author") or ""),
         follow_up=follow_up_allowed(row),
-        extra_names=[str(payload.get("posts_as") or "")],
+        extra_names=[str(payload.get("posts_as") or "")], prior=prior,
     )
 
 

@@ -1,4 +1,41 @@
 {
+  "inbox": {
+    "title": "Gelegenheiten",
+    "conversation": "Diskussion",
+    "help": "Finde Diskussionen und prüfe sie vor dem Schreiben. Die Suche nutzt dein Outreach-Profil und gespeicherte Ziele.",
+    "platform": "Plattform",
+    "topic": "Thema (optional)",
+    "find": "Diskussionen finden",
+    "task": "Suche #{{id}} unter Aufgaben verfolgen",
+    "filter": "Nach Thema, Autor oder Community filtern",
+    "all": "Alle",
+    "saved": "Gespeichert",
+    "muted": "Stumm ({{count}})",
+    "unmute": "Stummschaltung aufheben",
+    "empty": "Noch keine Diskussionen. Starte oben eine Suche. Ergebnisse erscheinen hier.",
+    "noMatches": "Keine passenden Diskussionen.",
+    "held": "Gesperrt",
+    "select": "Wähle eine Diskussion aus, um den Beitrag zu lesen und über eine Antwort zu entscheiden.",
+    "score": "Potenzial {{score}}/100",
+    "found": "Gefunden {{age}}",
+    "open": "Original öffnen",
+    "why": "So ergibt sich die Bewertung",
+    "fit": "Relevanz {{n}}/70",
+    "unchecked": "Relevanz ungeprüft",
+    "age": "Aktualität {{n}}/15",
+    "unknown": "Datum unbekannt",
+    "question": "Frage {{n}}/15",
+    "feature": "Passendes Thema · {{feature}}",
+    "replyTip": "Geh auf den Kommentar ein und beziehe dich auf die passende Stelle im Video.",
+    "answerTip": "Beantworte zuerst die Frage. Wenn du dein Produkt empfiehlst, erkläre deine Verbindung dazu.",
+    "discussTip": "Gib ein konkretes Beispiel oder stelle eine hilfreiche Rückfrage. Ist alles geklärt, verzichte auf eine Antwort.",
+    "auto": "Eine geplante Aufgabe kann einen Entwurf erstellen. Speichere die Diskussion für die manuelle Prüfung.",
+    "draft": "Antwort entwerfen",
+    "save": "Speichern",
+    "unsave": "Aus gespeicherten entfernen",
+    "dismiss": "Verwerfen",
+    "mute": "Community im Posteingang stummschalten"
+  },
   "limits": {
     "reddit": "Reddit-Kommentar",
     "redditShare": "Reddit-Titel",
@@ -106,6 +143,8 @@
     "empty": "Noch nichts zu bewerben. Entwürfe, Selbst-Shares und Snippets bleiben leer, bis du einen Namen und einen Pitch hinzufügst."
   },
   "queue": {
+    "changed": "Dieser Entwurf wurde anderswo geändert. Beim Neuladen gehen ungespeicherte Änderungen verloren.",
+    "loadMore": "Weitere Entwürfe laden",
     "title": "Warteschlange ({{count}})",
     "newTooltip": "Einen neuen Entwurf von Grund auf erstellen",
     "new": "Neu",
@@ -127,7 +166,7 @@
     "emptyDraft": "(leerer Entwurf)",
     "rejectAll": "Alle ablehnen ({{count}})",
     "rejectAllTooltip": "Lehne jeden Entwurf hier ab, egal ob wartend oder freigegeben, damit keiner davon gepostet wird",
-    "approvedEditNote": "Genehmigt und in der Post-Warteschlange. Es kann hier noch umgeschrieben werden, bis das Posten beginnt; Gespeicherte Änderungen behalten ihren Platz in der Warteschlange.",
+    "approvedEditNote": "Die genehmigte Version kann bis zum Speichern veröffentlicht werden. Gespeicherte Änderungen müssen erneut genehmigt werden.",
     "postTo": "an {{account}} posten",
     "newDraft": "Antwort- oder Share-Entwurf",
     "newPost": "An ein Konto posten"
@@ -168,6 +207,7 @@
     "insert": "Zitat einfügen"
   },
   "preflight": {
+    "ungraded": "Ohne Bewertung",
     "title": "Pre-Flight",
     "draftPresent": "Entwurf vorhanden",
     "lengthOk": "Länge OK",
@@ -175,10 +215,13 @@
     "noCap": "(keine Plattformbegrenzung)",
     "linksOk": "Links korrekt formatiert",
     "none": "(keine)",
-    "gradeOk": "Selbstbewertung ≥ 0,7",
+    "gradeOk": "Bewertung ≥ 0,7",
     "noDraftSelected": "(kein Entwurf ausgewählt)"
   },
   "action": {
+    "saveForReview": "Zur Prüfung speichern",
+    "regrade": "Gespeicherten Entwurf neu bewerten",
+    "reload": "Entwurf neu laden",
     "title": "Aktion",
     "approve": "Für Veröffentlichung freigeben",
     "fixWarnings": "Prüfungs-Warnungen beheben (Länge / Bewertung / leerer Entwurf), bevor du freigibst.",

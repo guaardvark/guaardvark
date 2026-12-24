@@ -7,6 +7,15 @@ from backend.models import db
 
 
 @pytest.fixture(autouse=True)
+def _isolated_outreach_audit(tmp_path, monkeypatch):
+    """Keep the file audit trail as isolated as the in-memory test database."""
+    from backend.services.social_outreach import audit
+
+    monkeypatch.setattr(audit, "AUDIT_DIR", tmp_path)
+    monkeypatch.setattr(audit, "AUDIT_FILE", tmp_path / "audit.jsonl")
+
+
+@pytest.fixture(autouse=True)
 def _agent_browser_left_alone(monkeypatch):
     """A watched post restarts the agent Firefox with its control port around
     the post (backend/utils/agent_browser_control.py). Here that is a no-op,
