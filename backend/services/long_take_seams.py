@@ -8,7 +8,11 @@ measure           per join: the step in detail (two bands), in apparent motion
                   (speed, direction, camera), how much of the picture changed
                   that motion does not explain, and how much the frames read
                   as a dissolve; each also set against the take's frames away
-                  from its joins. Runs on any mp4.
+                  from its joins. Under "pace": how fast each clip between
+                  joins moves (zoom rate or background speed, in eighths),
+                  the pace of each clip over the one before it, and whether
+                  motion alternates between full and part steps (cadence).
+                  Runs on any mp4.
 contact_sheet     the frames on each side of every join, side by side.
 prepare_pin       a keyframe still brought closer to what the video model
                   renders before it is pinned (size, softening, grain).
@@ -55,6 +59,36 @@ SEAM_WINDOW = 8
 # Frames on each side of a join that belong to it.
 SEAM_REACH = 2
 MEASURES = ("detail_fine", "detail_mid", "speed", "camera", "residual", "ghost")
+
+# Pace and cadence of each clip between joins. Starting lines, not tuned: on a
+# three-clip Lightning walk (241 frames, joins at 81 and 161) the clips read
+# 0.56, 0.67 and 0.13 percent of zoom per frame and a lag-1 autocorrelation of
+# -0.65, -0.65 and -0.40, where every other transition was a part step.
+#
+# The outer strips taken as background when no subject box is known (100 of
+# 416 columns on each side in that measurement).
+PACE_SIDE_SHARE = 0.24
+# A take is paced by its zoom when any clip zooms at least this many percent
+# per frame, else by its background speed.
+PACE_ZOOM_MIN_PCT = 0.05
+# A clip's pace over the pace of the clip before it, outside this, is flagged.
+PACE_RATIO_RANGE = (0.8, 1.25)
+# A clip with an eighth under this share of its own mean pace is uneven.
+PACE_EIGHTH_MIN = 0.6
+# Background speed, px per frame at FLOW_WIDTH, under which a clip is taken as
+# still and its pace is not judged (the level _seam_row uses for speed_change).
+PACE_SPEED_MIN = 0.05
+# Motion that alternates: neighboring transitions' speeds, with the trend
+# removed, correlate below the first, and ripple by at least the second share
+# of the mean speed. A steady clip's flow has a little noise of its own whose
+# autocorrelation means nothing; the walk's alternating series rippled by
+# about a quarter of its mean.
+CADENCE_AUTOCORR_MIN = -0.3
+CADENCE_RIPPLE_MIN = 0.1
+# Transitions the trend is averaged over, and the share of the trend under
+# which a transition is a part step.
+CADENCE_TREND = 9
+CADENCE_PART = 0.8
 
 
 class SeamError(RuntimeError):
@@ -140,16 +174,67 @@ def _residual(before, frame, flow, grid_xy) -> float:
     return float(np.abs(frame.astype(np.float32) - carried.astype(np.float32))[my:h - my, mx:w - mx].mean())
 
 
-def scan(video: str, width: int = FLOW_WIDTH) -> Dict[str, List[Any]]:
+def _background(shape: tuple, box: Optional[Sequence[float]]):
+    """The pixels of a flow field of ``shape`` (height, width) taken as
+    background. With no box, the two outer strips of PACE_SIDE_SHARE of the
+    width. With a face box (x0, y0, x1, y1 at the field's size), everything
+    outside the subject: the columns within 1.5 face widths of the box's
+    center, from half a face height above the box to the bottom of the frame
+    (the face stands for the body under it). A subject that leaves under a
+    tenth of the frame falls back to the strips."""
+    import numpy as np
+    h, w = shape
+    mask = np.zeros((h, w), bool)
+    if box is not None:
+        x0, y0, x1, y1 = (float(v) for v in box)
+        middle, reach = (x0 + x1) / 2, 1.5 * abs(x1 - x0)
+        left, right = max(0, int(math.floor(middle - reach))), min(w, int(math.ceil(middle + reach)) + 1)
+        top = max(0, int(math.floor(min(y0, y1) - abs(y1 - y0) / 2)))
+        mask[:] = True
+        mask[top:, left:right] = False
+        if mask.sum() >= 0.1 * mask.size:
+            return mask
+        mask[:] = False
+    side = max(1, int(round(PACE_SIDE_SHARE * w)))
+    mask[:, :side] = True
+    mask[:, w - side:] = True
+    return mask
+
+
+def _pace_fit(mask, grid) -> tuple:
+    """What _zoom_and_speed needs of a background mask, worked out once."""
+    x, y = grid[0][mask], grid[1][mask]
+    x, y = x - x.mean(), y - y.mean()
+    return mask, x, y, float((x * x + y * y).sum())
+
+
+def _zoom_and_speed(flow, fit) -> tuple:
+    """(zoom, speed) of the background of a flow field. Zoom is ``s`` of the
+    least-squares fit ``flow = s * (position - center) + t`` as a fraction per
+    frame, negative when the picture shrinks toward its center; speed is the
+    median flow length in pixels per frame."""
+    import numpy as np
+    mask, x, y, spread = fit
+    u, v = flow[..., 0][mask], flow[..., 1][mask]
+    zoom = float(((u - u.mean()) * x + (v - v.mean()) * y).sum() / spread) if spread > 0 else 0.0
+    return zoom, float(np.median(np.hypot(u, v)))
+
+
+def scan(video: str, width: int = FLOW_WIDTH, boxes: Optional[Sequence[Any]] = None) -> Dict[str, List[Any]]:
     """Per frame: fine and mid detail (full size). Per transition between
     neighboring frames: mean flow speed, the camera motion and the change
-    the flow does not explain, at ``width`` pixels across."""
+    the flow does not explain, at ``width`` pixels across; and over the
+    background alone, the zoom rate ("zoom") and the median flow speed
+    ("bg_speed"). ``boxes`` holds one face box per frame in the video's own
+    pixels (or None for a frame without one); the subject under the box of
+    the frame a transition arrives at is left out of the background."""
     import cv2
     import numpy as np
-    fine, mid, speed, camera, residual = [], [], [], [], []
+    fine, mid, speed, camera, residual, zoom, bg_speed = [], [], [], [], [], [], []
     before = None
     grid = grid_xy = None
-    for frame in _frames(video):
+    fits: Dict[Any, tuple] = {}
+    for index, frame in enumerate(_frames(video)):
         full = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         f, m = _bands(full)
         fine.append(f)
@@ -168,8 +253,93 @@ def scan(video: str, width: int = FLOW_WIDTH) -> Dict[str, List[Any]]:
             speed.append(float(np.hypot(flow[..., 0], flow[..., 1]).mean()))
             camera.append(_camera(flow, grid))
             residual.append(_residual(before, gray, flow, grid_xy))
+            box = boxes[index] if boxes is not None and index < len(boxes) else None
+            if box is not None:
+                k = gray.shape[1] / frame.shape[1]
+                box = tuple(int(round(float(v) * k)) for v in box)
+            if box not in fits:
+                fits[box] = _pace_fit(_background(gray.shape, box), grid)
+            z, b = _zoom_and_speed(flow, fits[box])
+            zoom.append(z)
+            bg_speed.append(b)
         before = gray
-    return {"detail_fine": fine, "detail_mid": mid, "speed": speed, "camera": camera, "residual": residual}
+    return {"detail_fine": fine, "detail_mid": mid, "speed": speed, "camera": camera, "residual": residual,
+            "zoom": zoom, "bg_speed": bg_speed}
+
+
+def _clip_pace(zoom, bg_speed) -> Dict[str, Any]:
+    """Zoom, speed and cadence of one clip's transitions."""
+    import numpy as np
+    out: Dict[str, Any] = {"zoom_pct_per_frame": round(float(zoom.mean()) * 100, 4),
+                           "speed_px_per_frame": round(float(bg_speed.mean()), 3)}
+    half = CADENCE_TREND // 2
+    trend = np.convolve(np.pad(bg_speed, half, mode="edge"), np.ones(CADENCE_TREND) / CADENCE_TREND, mode="valid")
+    d = bg_speed - trend
+    mean = float(bg_speed.mean())
+    ripple = float(d.std() / mean) if mean > 1e-6 else 0.0
+    autocorr = None
+    if len(d) >= 16 and ripple >= 1e-6:
+        r = float(np.corrcoef(d[:-1], d[1:])[0, 1])
+        autocorr = round(r, 3) if math.isfinite(r) else None
+    rel = bg_speed / np.maximum(trend, 1e-6)
+    full, part = rel[rel >= 1.0], rel[rel < CADENCE_PART]
+    out.update(cadence_autocorr=autocorr, ripple=round(ripple, 4), part_steps=int(part.size),
+               full_to_part=round(float(full.mean() / part.mean()), 3) if full.size and part.size and part.mean() > 1e-6
+               else None)
+    return out
+
+
+def pace(s: Dict[str, List[Any]], seams: Sequence[int]) -> Dict[str, Any]:
+    """How fast each clip of a take moves, from a scan of it.
+
+    A clip is the run of transitions between two joins (a join's frame is the
+    later clip's first frame; with no joins the take is one clip). Its pace
+    is the mean absolute zoom rate, or the mean background speed for a take
+    in which no clip zooms; "eighths_of" names which, chosen once for the
+    take so a join compares like with like. A clip is "uneven" when an eighth
+    of it runs under PACE_EIGHTH_MIN of its own pace, and has a "cadence"
+    when its motion alternates between full and part steps; a join is flagged
+    "pace" when the later clip's pace over the earlier one's is outside
+    PACE_RATIO_RANGE. A clip that barely moves is not judged, and a join
+    after one, or outside the video, has no ratio."""
+    import numpy as np
+    zoom, bg_speed = np.asarray(s["zoom"], np.float64), np.asarray(s["bg_speed"], np.float64)
+    total = len(bg_speed)
+    inside = sorted({int(f) for f in seams if 0 < int(f) - 1 < total})
+    bounds = [0] + [f - 1 for f in inside] + [total]
+    spans = [(a, b) for a, b in zip(bounds, bounds[1:]) if b > a]
+    clips = [{"clip": i + 1, "transitions": [a, b - 1], **_clip_pace(zoom[a:b], bg_speed[a:b])}
+             for i, (a, b) in enumerate(spans)]
+    by_zoom = any(abs(c["zoom_pct_per_frame"]) >= PACE_ZOOM_MIN_PCT for c in clips)
+    of = "zoom" if by_zoom else "speed"
+    floor = PACE_ZOOM_MIN_PCT if by_zoom else PACE_SPEED_MIN
+    paces = []
+    for clip, (a, b) in zip(clips, spans):
+        series = np.abs(zoom[a:b]) * 100 if by_zoom else bg_speed[a:b]
+        mean = float(series.mean())
+        paces.append(mean)
+        eighths = [float(part.mean()) for part in np.array_split(series, 8)] if len(series) >= 8 else []
+        clip["eighths_of"] = of
+        clip["eighths"] = [round(e, 4) for e in eighths]
+        clip["flags"] = [name for name, hit in (
+            ("uneven", mean >= floor and any(e < PACE_EIGHTH_MIN * mean for e in eighths)),
+            ("cadence", clip["cadence_autocorr"] is not None and clip["cadence_autocorr"] < CADENCE_AUTOCORR_MIN
+             and clip["ripple"] >= CADENCE_RIPPLE_MIN),
+        ) if hit]
+    joins = []
+    for f in seams:
+        ratio = None
+        if int(f) in inside:
+            k = inside.index(int(f))
+            if paces[k] >= floor:
+                ratio = round(paces[k + 1] / paces[k], 3)
+        joins.append({"join": int(f), "pace_ratio": ratio,
+                      "flags": ["pace"] if ratio is not None
+                      and not PACE_RATIO_RANGE[0] <= ratio <= PACE_RATIO_RANGE[1] else []})
+    return {"clips": clips, "eighths_of": of, "joins": joins,
+            "levels": {"zoom_min_pct": PACE_ZOOM_MIN_PCT, "ratio_range": list(PACE_RATIO_RANGE),
+                       "eighth_min": PACE_EIGHTH_MIN, "cadence_autocorr": CADENCE_AUTOCORR_MIN,
+                       "cadence_ripple": CADENCE_RIPPLE_MIN, "provisional": True}}
 
 
 def _against_surroundings(series: Sequence[float], window: int, floor: float = 0.0):
@@ -287,7 +457,7 @@ def _seam_row(s: Dict[str, List[Any]], scores: Dict[str, Any], zoned: Dict[str, 
 
 
 def measure(video: str, seams: Optional[Sequence[int]] = None, *, window: int = SEAM_WINDOW,
-            reach: int = SEAM_REACH, top: int = 5) -> Dict[str, Any]:
+            reach: int = SEAM_REACH, top: int = 5, boxes: Optional[Sequence[Any]] = None) -> Dict[str, Any]:
     """What a viewer could see at each join of ``video`` (``seams``: the
     frame each pinned keyframe lands on), and the frames that stand out most
     anywhere in it, which is all there is for a video with no known joins.
@@ -299,10 +469,16 @@ def measure(video: str, seams: Optional[Sequence[int]] = None, *, window: int = 
     across it, the largest departure of the camera motion, the change motion
     does not explain, the highest ghost score, and under "stands_out" how
     many typical deviations each measure sits above the take's frames away
-    from its joins."""
+    from its joins.
+
+    "pace" holds the pace and cadence of each clip between the joins (see
+    pace); ``boxes``, one face box per frame, keeps the subject out of the
+    background it is read from. A pace flag is a reading of a whole clip, not
+    a join a viewer finds in one frame, so the rows and the summary do not
+    count it."""
     import numpy as np
     from scipy.ndimage import maximum_filter1d
-    s = scan(video)
+    s = scan(video, boxes=boxes)
     n = len(s["detail_fine"])
     if n < 3:
         raise SeamError(f"{Path(video).name} is too short to measure")
@@ -324,6 +500,7 @@ def measure(video: str, seams: Optional[Sequence[int]] = None, *, window: int = 
         order = np.argsort(scores[m])[::-1][:top]
         outliers[m] = [{"frame": int(i), "score": round(float(scores[m][i]), 3)} for i in order]
     return {"frames": n, "window": window, "reach": reach, "rows": rows, "summary": summary, "outliers": outliers,
+            "pace": pace(s, seams or []),
             "levels": {"detail_ratio": DETAIL_FLAG_RATIO, "speed_ratio": SPEED_FLAG_RATIO,
                        "direction_deg": DIRECTION_FLAG_DEG, "residual_ratio": RESIDUAL_FLAG_RATIO,
                        "ghost": GHOST_FLAG, "findable_deviations": FINDABLE_DEVIATIONS}}
@@ -805,6 +982,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--every", type=int, default=0, help="a join every this many frames, in place of --seams")
     ap.add_argument("--window", type=int, default=SEAM_WINDOW)
     ap.add_argument("--reach", type=int, default=SEAM_REACH)
+    ap.add_argument("--track", default="", help="a face track (json) whose boxes keep the subject out of the pace reading")
     ap.add_argument("--json", default="", help="write the report here; otherwise it is printed")
     ap.add_argument("--sheet", default="", help="write a contact sheet of the joins here (png)")
     args = ap.parse_args(argv)
@@ -815,7 +993,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
         cap.release()
         seams = list(range(args.every, total - 1, args.every))
-    report = measure(args.video, seams, window=args.window, reach=args.reach)
+    boxes = None
+    if args.track:
+        boxes = [row.get("box") if row else None for row in json.loads(Path(args.track).read_text())["frames"]]
+    report = measure(args.video, seams, window=args.window, reach=args.reach, boxes=boxes)
     text = json.dumps(report, indent=2)
     if args.json:
         Path(args.json).write_text(text)

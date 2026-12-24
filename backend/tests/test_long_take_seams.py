@@ -160,6 +160,87 @@ def test_command_line_writes_report_and_sheet(clips, tmp_path):
     assert cv2.imread(str(sheet)) is not None
 
 
+# ── pace and cadence ─────────────────────────────────────────────────────
+
+def _zoomed(scale):
+    m = cv2.getRotationMatrix2D((W * 2.0, H * 1.5), 0, scale)
+    m[0, 2] -= W * 2.0 - W / 2
+    m[1, 2] -= H * 1.5 - H / 2
+    return cv2.GaussianBlur(cv2.warpAffine(WORLD, m, (W, H), flags=cv2.INTER_LINEAR), (0, 0), 0.9)
+
+
+def _zoom_clip(rates, per=40):
+    frames, scale = [], 1.6
+    for rate in rates:
+        for _ in range(per):
+            frames.append(_zoomed(scale))
+            scale *= 1 - rate
+    return frames
+
+
+def _pan_clip(steps):
+    frames, x = [], 100.0
+    for step in steps:
+        frames.append(_view(x))
+        x += step
+    return frames
+
+
+def test_pace_reads_the_zoom_rate_of_each_clip(tmp_path):
+    path = _write(_zoom_clip([0.006, 0.006, 0.0012]), tmp_path / "walk.mp4")
+    pace = lts.measure(path, [40, 80])["pace"]
+    rates = [c["zoom_pct_per_frame"] for c in pace["clips"]]
+    assert [c["transitions"] for c in pace["clips"]] == [[0, 38], [39, 78], [79, 118]]
+    assert abs(rates[0] + 0.6) < 0.1 and abs(rates[1] + 0.6) < 0.1 and abs(rates[2] + 0.12) < 0.08
+    assert pace["eighths_of"] == "zoom" and all(c["eighths_of"] == "zoom" and len(c["eighths"]) == 8 for c in pace["clips"])
+    assert pace["joins"][0]["flags"] == [] and pace["joins"][1]["flags"] == ["pace"]
+    assert 0.05 < pace["joins"][1]["pace_ratio"] < 0.4
+
+
+def test_a_clip_that_eases_in_is_uneven(tmp_path):
+    path = _write(_pan_clip(list(np.linspace(0.3, 4.0, 48))), tmp_path / "ease.mp4")
+    clip = lts.measure(path)["pace"]["clips"][0]
+    assert clip["eighths_of"] == "speed" and "uneven" in clip["flags"]
+
+
+def test_alternating_full_and_part_steps_are_a_cadence(tmp_path):
+    judder = lts.measure(_write(_pan_clip([4.0, 2.0] * 24), tmp_path / "judder.mp4"))["pace"]["clips"][0]
+    assert judder["cadence_autocorr"] < -0.5 and "cadence" in judder["flags"]
+    assert judder["part_steps"] >= 16 and 1.5 < judder["full_to_part"] < 2.5
+    steady = lts.measure(_write(_pan_clip([3.0] * 48), tmp_path / "steady.mp4"))["pace"]["clips"][0]
+    assert "cadence" not in steady["flags"] and "uneven" not in steady["flags"] and steady["ripple"] < 0.1
+
+
+def test_a_subject_box_is_left_out_of_the_background(tmp_path):
+    path = _write(_zoom_clip([0.006], per=24), tmp_path / "boxed.mp4")
+    box = [W / 2 - 20, H / 2 - 30, W / 2 + 20, H / 2 + 30]
+    with_box = lts.measure(path, boxes=[box] * 24)["pace"]["clips"][0]["zoom_pct_per_frame"]
+    assert abs(with_box + 0.6) < 0.1
+
+
+def test_pace_leaves_the_join_rows_as_they_were(reports):
+    report = reports["hitch"]
+    assert "pace" in report and len(report["pace"]["clips"]) == 3
+    assert all("pace" not in row["flags"] for row in report["rows"])
+
+
+def test_a_still_clip_and_a_join_outside_the_video_are_not_judged(tmp_path):
+    path = _write([_view(100.0)] * 24, tmp_path / "still.mp4")
+    pace = lts.measure(path, [12, 400])["pace"]
+    assert [c["flags"] for c in pace["clips"]] == [[], []]
+    assert [(j["join"], j["pace_ratio"], j["flags"]) for j in pace["joins"]] == [(12, None, []), (400, None, [])]
+    json.dumps(pace)
+
+
+def test_command_line_takes_boxes_from_a_face_track(tmp_path):
+    path = _write(_zoom_clip([0.006], per=24), tmp_path / "tracked.mp4")
+    box = [W / 2 - 20, H / 2 - 30, W / 2 + 20, H / 2 + 30]
+    track, out = tmp_path / "face_track.json", tmp_path / "report.json"
+    track.write_text(json.dumps({"frames": [{"box": box}] * 12 + [None] * 12}))
+    assert lts.main([path, "--track", str(track), "--json", str(out)]) == 0
+    assert abs(json.loads(out.read_text())["pace"]["clips"][0]["zoom_pct_per_frame"] + 0.6) < 0.1
+
+
 # ── measure_seams keeps what it gave ─────────────────────────────────────
 
 def test_measure_seams_is_unchanged_unless_extended(clips):
