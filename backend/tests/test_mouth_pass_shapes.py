@@ -1,0 +1,130 @@
+import cv2
+import numpy as np
+
+from backend.services import mouth_pass as mp
+from backend.tests import mouth_fixtures as fx
+
+KEY = fx.marks(240, 228, 300)
+
+
+def _mouth(opening=0.0, width=1.0, shift=(0.0, 0.0), turn_deg=0.0):
+    """KEY with its mouth marks widened, moved or turned about the mouth's center."""
+    m = fx.marks(240, 228, 300, opening=opening)
+    center = m[52:72].mean(0)
+    a = np.radians(turn_deg)
+    turn = np.float32([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+    m[52:72] = ((m[52:72] - center) * np.float32([width, 1.0])) @ turn.T + center + np.float32(shift)
+    return m
+
+
+def test_shape_words_name_no_one_and_the_prompt_describes_the_picture_first():
+    assert len(mp.PAINTED) == 10 and set(mp.SHAPE_WORDS) == set(mp.PAINTED) and "REST" not in mp.PAINTED
+    for shape in mp.PAINTED:
+        words = set(mp.shape_prompt(shape).lower().replace(",", " ").replace(".", " ").split())
+        assert not {"her", "his", "she", "he", "woman", "man"} & words and "softly:" in mp.shape_prompt(shape)
+    prompt = mp.shape_prompt("OO", "A hiker in a gray hood at dusk in falling snow")
+    assert prompt.startswith("A hiker in a gray hood") and "unpainted lips" in prompt and prompt.endswith(mp.SHAPE_WORDS["OO"])
+    assert "centered under the nose" in prompt and "centered under the nose" not in mp.shape_prompt("AH")
+    assert mp.shape_prompt("AH").startswith(mp.SCENE_FALLBACK)
+
+
+def test_rounded_shapes_are_painted_through_a_tighter_mask_sized_from_the_mouth():
+    marks = fx.marks(480, 456, 600)                      # the 480 crop's face at 960: a mouth 216 px wide
+    cx, cy = (int(v) for v in marks[52:72].mean(0))
+    wide, tight = mp.paint_mask(marks, "AH"), mp.paint_mask(marks, "OO")
+    assert wide.shape == tight.shape == (960, 960) and wide[cy + 20, cx] > 0.99 and tight[cy, cx] > 0.99
+    assert wide[cy + 150, cx] > 0.5 and tight[cy + 150, cx] < 0.05 and wide.sum() > 2 * tight.sum()
+    assert max(wide[0].max(), wide[-1].max(), wide[:, 0].max(), wide[:, -1].max()) < 0.01
+    half = mp.paint_mask(fx.marks(240, 228, 300), "AH", 480)
+    assert abs(half.sum() * 4 - wide.sum()) < 0.02 * wide.sum()
+
+
+def test_a_missing_shape_shows_its_neighbor_and_a_closed_source_is_its_own_closure():
+    assert mp.shape_table(mp.PAINTED) == {**{s: s for s in mp.PAINTED}, "REST": "REST"}
+    table = mp.shape_table(["EH", "OO"], closed_source=True)
+    assert (table["AH"], table["OH"], table["EE"], table["FV"], table["BREATH"], table["MBP"]) == ("EH", "OO", "EH", "REST", "REST", "REST")
+    assert mp.shape_table(["MBP", "EE", "OO"]) is None
+
+
+def test_the_three_failures_the_painter_made_are_caught():
+    # painted down and to the side, and turned toward profile (OO, SH, OH through the wide mask)
+    assert mp.shape_check("OO", _mouth(width=0.8, shift=(18, 15)), KEY)["why"] == "the mouth moved"
+    assert mp.shape_check("SH", _mouth(width=0.9, turn_deg=12), KEY)["why"] == "the mouth turned"
+    # in place and not rounded (OH on another seed)
+    assert mp.shape_check("OH", _mouth(opening=0.05, width=1.0), KEY)["why"] == "the mouth is not rounded"
+    assert mp.shape_check("OH", _mouth(opening=0.05, width=0.85), KEY)["ok"] is True
+    # a black box with no upper lip (AH)
+    assert mp.shape_check("AH", _mouth(opening=0.10), KEY, {"dark_frac": 0.98, "teeth_frac": 0.0})["why"] == "the mouth is a dark hole"
+    assert mp.shape_check("AH", _mouth(opening=0.10, width=0.4), KEY)["why"] == "the lips are missing"
+    assert mp.shape_check("AH", None, KEY)["why"] == "the face was not found"
+    assert mp.shape_check("AH", _mouth(opening=0.10), KEY, {"dark_frac": 0.6, "teeth_frac": 0.1})["ok"] is True
+
+
+def test_each_shape_has_its_own_geometry_and_only_the_lips_are_read():
+    assert mp.shape_check("AH", _mouth(opening=0.03), KEY)["why"] == "the mouth did not open"
+    assert mp.shape_check("EE", _mouth(opening=0.02, width=1.0), KEY)["why"] == "the mouth is not spread"
+    assert mp.shape_check("EE", _mouth(opening=0.02, width=1.08), KEY)["ok"] is True
+    assert mp.shape_check("MBP", _mouth(opening=0.08), KEY)["why"] == "the lips did not close"
+    assert mp.shape_check("TEETH", _mouth(opening=0.02), KEY, {"dark_frac": 0.3, "teeth_frac": 0.0})["why"] == "no teeth show"
+    assert mp.shape_check("TEETH", _mouth(opening=0.02), KEY, None)["ok"] is True      # not read is not judged
+    brows_misread = _mouth(opening=0.02)
+    brows_misread[33:52] += 25                            # a re-read that puts the brows elsewhere changes nothing
+    assert mp.shape_check("EH", brows_misread, KEY)["ok"] is True
+    assert mp.shape_check("EH", _mouth(opening=0.02), KEY, None, outside=9)["why"] == "the picture changed outside the mask"
+    assert mp.tallest({"AH": 0.05, "EH": 0.07, "OH": 0.04}) == ["AH"] and mp.tallest({"AH": 0.09, "EH": 0.07}) == []
+
+
+def _still_and_shape():
+    """A flat skin-colored still with lips, and the same picture with redder lips around a dark opening."""
+    marks = fx.marks(480, 456, 600)
+    lab = np.zeros((960, 960, 3), np.float32)
+    lab[..., 0], lab[..., 1], lab[..., 2] = 62, 10, 16
+    lips = np.zeros((960, 960), np.uint8)
+    cv2.fillPoly(lips, [np.round(marks[list(mp.OUTER)]).astype(np.int32)], 1)
+    still_lab, shape_lab = lab.copy(), lab.copy()
+    still_lab[lips > 0] = (55, 20, 12)
+    shape_lab[cv2.dilate(lips, np.ones((9, 9), np.uint8)) > 0] = (55, 34, 12)
+    to_bgr = lambda x: np.clip(cv2.cvtColor(x, cv2.COLOR_Lab2BGR) * 255, 0, 255).astype(np.uint8)
+    still, shape = to_bgr(still_lab), to_bgr(shape_lab)
+    cx, cy = (int(v) for v in marks[52:72].mean(0))
+    cv2.ellipse(shape, (cx, cy), (60, 25), 0, 0, 360, (12, 12, 20), -1)
+    return still, shape, marks, lips > 0, (cx, cy)
+
+
+def test_the_area_a_shape_may_claim_is_where_it_differs_from_the_still():
+    still, shape, marks, lips, (cx, cy) = _still_and_shape()
+    area = mp.change_area(shape, still)
+    assert area.shape == (960, 960) and area[cy, cx] > 0.99 and area[cy - 300, cx] < 0.01 and area[100, 100] == 0
+    assert mp.change_area(still, still).max() == 0
+    assert mp.outside_change(shape, still, mp.paint_mask(marks, "AH")) == 0
+    spoiled = shape.copy()
+    spoiled[40:60, 40:60] += 30
+    assert mp.outside_change(spoiled, still, mp.paint_mask(marks, "AH")) >= 30
+
+
+def test_painted_lips_are_pulled_to_the_stills_own_lip_color_and_skin_is_not():
+    still, shape, marks, lips, (cx, cy) = _still_and_shape()
+    pulled, shift = mp.pull_lips_to_still(shape, still, marks, mp.change_area(shape, still))
+    a_of = lambda img, at: float(cv2.cvtColor(img.astype(np.float32) / 255, cv2.COLOR_BGR2Lab)[..., 1][at].mean())
+    rim = lips & (np.abs(np.arange(960)[:, None] - cy) > 30)          # lip pixels clear of the dark opening
+    assert a_of(shape, rim) - a_of(still, rim) > 10 and abs(a_of(pulled, rim) - a_of(still, rim)) < 3 and shift[1] < -8
+    assert np.array_equal(pulled[:200], shape[:200])
+    same, none = mp.pull_lips_to_still(still, still, marks, mp.change_area(still, still))
+    assert none is None and np.array_equal(same, still)
+
+
+def test_the_key_frame_is_closed_frontal_and_has_a_face():
+    track = fx.track([(400, 200)] * 10, 95, 832, 480, box_h=128.6, missing=(7,))
+    track["frames"][3]["marks"] = fx.marks(400, 200, 95, opening=0.10).tolist()
+    turned = fx.marks(400, 200, 95)
+    turned[52:72, 0] += 12
+    track["frames"][5]["marks"] = turned.tolist()
+    assert mp.key_frames(track, count=7) == [0, 1, 2, 4, 6, 8, 9]
+    assert mp.key_frames(track, first=4, end=8) == [4, 6, 5]
+
+
+def test_the_cache_key_covers_the_crop_the_painter_the_prompt_and_the_loras():
+    a = mp.shapes_key("ab" * 32, "p1", "cd" * 32)
+    assert len(a) == 16 and a == mp.shapes_key("ab" * 32, "p1", "cd" * 32)
+    assert len({a, mp.shapes_key("ab" * 32, "p2", "cd" * 32), mp.shapes_key("ab" * 32, "p1", "ef" * 32),
+                mp.shapes_key("ef" * 32, "p1", "cd" * 32), mp.shapes_key("ab" * 32, "p1", "cd" * 32, ["lora-1"])}) == 5

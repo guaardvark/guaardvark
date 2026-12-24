@@ -23,6 +23,12 @@ phonemes, cue_track  the words of a line turned into one mouth shape per frame: 
                   for the written words, the events that place the ten shapes, and
                   the timing rules that settle them on the take's frames.
 
+shape_prompt, paint_mask, shape_check, shape_table  the ten painted shapes as data: the words
+                  and the mask each is painted with, the lip checks a painted one must pass
+                  before it is used, and the neighbor a cue shows when it did not.
+change_area, pull_lips_to_still, key_frames  the area a painted shape may claim over footage,
+                  its lips at the still's own color, and the frames a set can be painted from.
+
 It imports nothing from Long Take, so any page that has a clip and a track can
 use it.
 """
@@ -31,10 +37,11 @@ from __future__ import annotations
 
 import bisect
 import functools
+import hashlib
 import json
 import os
 import subprocess
-from typing import Dict, Optional, Sequence
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -451,6 +458,324 @@ def shape_of(phoneme: str):
     if phoneme in DIPHTHONGS:
         return DIPHTHONGS[phoneme]
     return VOWEL_SHAPES.get(phoneme) or CONSONANT_SHAPES.get(phoneme, "TEETH")
+
+
+# --- The painted shapes -----------------------------------------------------------------------
+
+PAINTED = SHAPES[1:]
+# Part of a painted set's cache key: raise it when the words, the masks or the checks change.
+SHAPE_SET_VERSION = 1
+# The side a shape is painted at: the size the painter trial ran at.
+PAINT_PX = 960
+
+# The masks a shape is painted through, in widths of the key frame's mouth (the x-extent of both
+# lip outlines): half-axes across and down, the Gaussian feather, and how far below the mouth's
+# center the ellipse sits. On the trial's face (a mouth 207 px wide at 960) "wide" was a 370 by
+# 330 px ellipse with an 18 px feather over mouth and chin, and "tight" a 250 by 190 px ellipse
+# with a 12 px feather on the mouth.
+PAINT_MASKS = {
+    "wide": {"axes": (0.89, 0.80), "feather": 0.087, "drop": 0.10},
+    "tight": {"axes": (0.60, 0.46), "feather": 0.058, "drop": 0.0},
+}
+# Through the wide mask these were painted below and beside the mouth's place and turned toward
+# profile; through the tight one they stayed on the face.
+TIGHT_SHAPES = ("OO", "SH", "OH")
+
+SHAPE_WORDS: Dict[str, str] = {
+    "BREATH": "the lips are relaxed and slightly parted with a thin dark gap between them, as if breathing in quietly.",
+    # Painted only when the key frame's mouth is not closed: a closed mouth in the footage is the closure.
+    "MBP": "the lips are closed and pressed lightly together, as when humming the sound M.",
+    "FV": "the lower lip rests lightly against the edge of the upper front teeth, as when saying the sound F.",
+    "TEETH": "the lips are slightly parted and the upper and lower teeth are almost touching, both rows just visible, as when saying the sound S.",
+    "EE": "the mouth is gently spread in the vowel EE, lips stretched a little sideways, a narrow opening, the edge of the upper teeth just showing.",
+    "EH": "the mouth is open a medium amount for the vowel EH as in bed, jaw dropped a little, lips relaxed, upper teeth just visible.",
+    "AH": "the mouth is open wide for the sung vowel AH, jaw dropped, both lips clearly visible around a tall oval opening, upper teeth visible, tongue resting low.",
+    "OH": "the lips are softly rounded into a small oval for the vowel OH, jaw dropped a little, the opening dark.",
+    "OO": "the lips are pushed forward and rounded into a small circle for the vowel OO as in moon, with a small dark opening.",
+    "SH": "the lips are pushed slightly forward and parted, teeth close together and just visible, as when saying the sound SH.",
+}
+SCENE_FALLBACK = "Close-up photograph of a person's face"
+
+# What a cue shows when its own shape could not be used, nearest first. Provisional: chosen by
+# eye from the trial's pictures, not measured. A shape with no usable neighbor shows REST.
+SHAPE_NEIGHBORS: Dict[str, Tuple[str, ...]] = {
+    "AH": ("EH",), "EH": ("AH", "EE"), "EE": ("EH", "TEETH"), "OH": ("OO", "EH"), "OO": ("OH", "SH"),
+    "SH": ("OO", "TEETH"), "TEETH": ("EE", "BREATH"), "FV": ("TEETH", "BREATH"), "BREATH": (), "MBP": (),
+}
+
+# When a painted shape may be used. Every number is provisional: set against one painter trial
+# on one face, where five shapes were natural on the first seed and three kinds of failure were
+# seen (a mouth painted below and beside its place and turned toward profile, a mouth in place
+# that was not rounded, and an open mouth that was a dark box with no upper lip).
+OUTSIDE_PAINT_MAX = 2          # levels a painted picture may differ from the key crop outside its mask
+_OUTSIDE_MASK_LEVEL = 0.01     # the mask counts as outside under this
+MOUTH_SHIFT_MAX = 0.04         # lip center against the key's, over the face's width
+MOUTH_TURN_MAX_DEG = 6.0       # the line between the mouth's corners against the key's
+LIP_WIDTH_RANGE = (0.6, 1.5)   # corner-to-corner width over the key's: an outline that is there
+# Openings are gains over the key's, over the face's width; widths are over the key's mouth
+# width; dark_max and teeth_min are shares of the inside of the mouth.
+SHAPE_GEOMETRY: Dict[str, Dict[str, float]] = {
+    "AH": {"opening_min": 0.05, "dark_max": 0.9},
+    "EH": {"opening_min": 0.02},
+    "OH": {"opening_min": 0.02, "width_max": 0.92},
+    "OO": {"width_max": 0.85},
+    "SH": {"width_max": 0.95},
+    "EE": {"width_min": 1.03},
+    "TEETH": {"teeth_min": 0.05},
+    "MBP": {"opening_max": 0.02},
+}
+
+# The area a shape may claim, in pixels of a 960 px picture (the trial's values).
+_CHANGE_LEVELS = 10
+_CHANGE_GROW_PX = 41
+_CHANGE_BLUR_SIGMA = 14.0
+# The lip pull, as the trial ran it: skin is read in a band this far around the lips at 960, a
+# pixel counts as lip from 2 a* above the skin and fully at 8, and lightness moves 0.7 as far as
+# color.
+_LIP_BAND_PX = (15, 61)
+_LIP_A_ABOVE_SKIN = 2.0
+_LIP_A_SPAN = 6.0
+_LIP_MIN_WEIGHT = 50.0
+_LIP_L_SHARE = 0.7
+
+
+def _mouth_marks(marks):
+    return np.asarray(marks, np.float32)[_MOUTH_MARKS[0]:_MOUTH_MARKS[1]]
+
+
+def _scaled_odd(reference_px: float, side: int) -> int:
+    """A kernel size given at 960, at a picture ``side`` px across: odd, at least 3."""
+    return max(3, int(round(reference_px * side / PAINT_PX)) | 1)
+
+
+def paint_mask(marks, shape: str, px: int = PAINT_PX):
+    """The mask ``shape`` is painted through: float32 at ``px``, 1 where the painter may paint.
+
+    ``marks`` are the key crop's 106 points in its pixels at ``px``. The ellipse is sized from
+    the mouth's width, so the same face gives the same mask at any ``px``.
+    """
+    import cv2
+    spec = PAINT_MASKS["tight" if shape in TIGHT_SHAPES else "wide"]
+    mouth = _mouth_marks(marks)
+    width = float(np.ptp(mouth[:, 0]))
+    cx, cy = (float(v) for v in mouth.mean(0))
+    mask = np.zeros((px, px), np.float32)
+    center = (int(round(cx)), int(round(cy + spec["drop"] * width)))
+    axes = tuple(max(1, int(round(v * width))) for v in spec["axes"])
+    cv2.ellipse(mask, center, axes, 0, 0, 360, 1.0, -1)
+    return cv2.GaussianBlur(mask, (0, 0), max(0.5, spec["feather"] * width))
+
+
+def shape_prompt(shape: str, scene: str = "") -> str:
+    """The painter's prompt for a shape: the picture first, then the mouth."""
+    scene = str(scene or "").strip().rstrip(".,;: ") or SCENE_FALLBACK
+    place = "The person faces the same way, the mouth centered under the nose. " if shape in TIGHT_SHAPES else ""
+    return f"{scene}, natural bare skin, natural unpainted lips. {place}The person is singing softly: {SHAPE_WORDS[shape]}"
+
+
+def shape_table(passed: Iterable[str], *, closed_source: bool = False) -> Optional[Dict[str, str]]:
+    """Every cue shape mapped to the painted shape to show for it, or to REST (the footage).
+
+    ``passed`` are the painted shapes that may be used. A shape that is not among them shows its
+    nearest neighbor that is. With ``closed_source`` the key frame's mouth is closed, so MBP is
+    the footage whatever was painted. None when neither EH nor AH passed: without an open vowel
+    there is no set worth showing.
+    """
+    usable = set(passed) & set(PAINTED)
+    if not usable & {"EH", "AH"}:
+        return None
+    table = {"REST": "REST"}
+    for shape in PAINTED:
+        if shape == "MBP" and closed_source:
+            table[shape] = "REST"
+        elif shape in usable:
+            table[shape] = shape
+        else:
+            table[shape] = next((other for other in SHAPE_NEIGHBORS[shape] if other in usable), "REST")
+    return table
+
+
+def outside_change(shape_image, key_image, mask) -> int:
+    """The largest level difference between a painted picture and the key crop where the mask
+    left the painter nothing to paint."""
+    outside = np.asarray(mask) < _OUTSIDE_MASK_LEVEL
+    if not outside.any():
+        return 0
+    difference = np.abs(np.asarray(shape_image).astype(np.int16) - np.asarray(key_image).astype(np.int16))
+    return int(difference[outside].max())
+
+
+def _corner_angle(mouth) -> float:
+    across = mouth[61 - _MOUTH_MARKS[0]] - mouth[52 - _MOUTH_MARKS[0]]
+    return float(np.degrees(np.arctan2(across[1], across[0])))
+
+
+def _lip_gap(mouth) -> float:
+    return float(np.linalg.norm(mouth[60 - _MOUTH_MARKS[0]] - mouth[62 - _MOUTH_MARKS[0]]))
+
+
+def _corner_width(mouth) -> float:
+    return float(np.linalg.norm(mouth[61 - _MOUTH_MARKS[0]] - mouth[52 - _MOUTH_MARKS[0]]))
+
+
+def shape_check(shape: str, marks_shape, marks_key, inner: Optional[Mapping[str, Any]] = None,
+                outside: int = 0) -> Dict[str, Any]:
+    """Whether a painted shape may be used: ``{"ok", "why", "shift", "turn_deg", "opening", "width"}``.
+
+    ``marks_shape`` are the painted crop's marks and ``marks_key`` the key crop's, in the same
+    pixels. Only the lip marks of the painted crop are read, against the key's face width: the
+    painter leaves everything outside its mask as it was, and a re-read may place the rest of the
+    face a little differently. ``inner`` is what video_consistency_metrics.inner_mouth returned
+    for the painted crop, ``outside`` what outside_change did. ``shift`` is the lip center's
+    move over the face's width, ``turn_deg`` the turn of the line between the corners,
+    ``opening`` the gain in lip gap over the face's width and ``width`` the corner-to-corner
+    width over the key's. ``why`` names the first failure. A limit whose reading is missing is
+    not judged.
+    """
+    out = {"ok": False, "why": None, "shift": None, "turn_deg": None, "opening": None, "width": None}
+
+    def failed(why: str) -> Dict[str, Any]:
+        out["why"] = why
+        return out
+
+    if outside > OUTSIDE_PAINT_MAX:
+        return failed("the picture changed outside the mask")
+    if marks_shape is None:
+        return failed("the face was not found")
+    key = np.asarray(marks_key, np.float32)
+    key_mouth, mouth = _mouth_marks(key), _mouth_marks(marks_shape)
+    face, key_width = _face_width(key), _corner_width(key_mouth)
+    if face <= 0 or key_width <= 0 or len(mouth) != _MOUTH_MARKS[1] - _MOUTH_MARKS[0]:
+        return failed("the face was not found")
+    turn = (_corner_angle(mouth) - _corner_angle(key_mouth) + 180.0) % 360.0 - 180.0
+    # Judged as rounded, so a reading on a limit does not fall either way with float noise.
+    shift = round(float(np.linalg.norm(mouth.mean(0) - key_mouth.mean(0))) / face, 4)
+    turn = round(abs(turn), 2)
+    opening = round((_lip_gap(mouth) - _lip_gap(key_mouth)) / face, 4)
+    width = round(_corner_width(mouth) / key_width, 4)
+    out.update(shift=shift, turn_deg=turn, opening=opening, width=width)
+
+    limits = SHAPE_GEOMETRY.get(shape, {})
+    inner = inner or {}
+    dark, teeth = inner.get("dark_frac"), inner.get("teeth_frac")
+    if shift > MOUTH_SHIFT_MAX:
+        return failed("the mouth moved")
+    if turn > MOUTH_TURN_MAX_DEG:
+        return failed("the mouth turned")
+    if not LIP_WIDTH_RANGE[0] <= width <= LIP_WIDTH_RANGE[1]:
+        return failed("the lips are missing")
+    if "opening_min" in limits and opening < limits["opening_min"]:
+        return failed("the mouth did not open")
+    if "opening_max" in limits and opening > limits["opening_max"]:
+        return failed("the lips did not close")
+    if "width_max" in limits and width > limits["width_max"]:
+        return failed("the mouth is not rounded")
+    if "width_min" in limits and width < limits["width_min"]:
+        return failed("the mouth is not spread")
+    if "dark_max" in limits and dark is not None and dark > limits["dark_max"]:
+        return failed("the mouth is a dark hole")
+    if "teeth_min" in limits and teeth is not None and teeth < limits["teeth_min"]:
+        return failed("no teeth show")
+    out["ok"] = True
+    return out
+
+
+def tallest(openings: Mapping[str, float]) -> List[str]:
+    """The shapes a set's own order rules out: AH, when it opens less than EH or OH did."""
+    ah = openings.get("AH")
+    if ah is None:
+        return []
+    return ["AH"] if any(openings.get(other) is not None and ah < openings[other] for other in ("EH", "OH")) else []
+
+
+def change_area(shape_image, key_image):
+    """Where a painted shape differs from the key crop, as a float32 mask: the area its paint
+    may claim when it is laid over footage. All zero for a picture that did not change."""
+    import cv2
+    side = int(np.asarray(key_image).shape[0])
+    changed = (cv2.absdiff(np.asarray(shape_image), np.asarray(key_image)).max(axis=2) > _CHANGE_LEVELS).astype(np.uint8)
+    grow = _scaled_odd(_CHANGE_GROW_PX, side)
+    grown = cv2.dilate(changed, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (grow, grow)))
+    return cv2.GaussianBlur(grown.astype(np.float32), (0, 0), _CHANGE_BLUR_SIGMA * side / PAINT_PX)
+
+
+def _lab(image):
+    import cv2
+    return cv2.cvtColor(np.asarray(image).astype(np.float32) / 255, cv2.COLOR_BGR2Lab)
+
+
+def pull_lips_to_still(shape_image, key_image, key_marks, area):
+    """A painted shape with its lips brought to the color of the still's own lips, and the
+    L*a*b* shift applied (None when the picture has too little lip to read and is returned as
+    it came).
+
+    The painter makes lips pinker than the footage's. This is done once per shape, at paint
+    time, against the key crop the shape was painted from: the still's lip color is the mean
+    inside its outer lip outline, skin is the median a* in a band around the lips, and a pixel
+    moves by how lip-colored it is inside ``area`` (change_area's mask). Pixels that are not
+    lip-colored are returned untouched.
+    """
+    import cv2
+    shape_image, key_image = np.asarray(shape_image), np.asarray(key_image)
+    side = int(key_image.shape[0])
+    still = _lab(key_image)
+    lips = _filled(np.asarray(key_marks, np.float32)[list(OUTER)], key_image.shape[:2])
+    near, far = (np.ones((_scaled_odd(px, side),) * 2, np.uint8) for px in _LIP_BAND_PX)
+    band = cv2.dilate(lips, far).astype(bool) & ~cv2.dilate(lips, near).astype(bool)
+    if not lips.any() or not band.any():
+        return shape_image, None
+    skin_a = float(np.median(still[..., 1][band]))
+    target = still[lips.astype(bool)].mean(0)
+    painted = _lab(shape_image)
+    likeness = (np.clip((painted[..., 1] - skin_a - _LIP_A_ABOVE_SKIN) / _LIP_A_SPAN, 0, 1)
+                * np.clip(2 * np.asarray(area, np.float32), 0, 1))
+    weight = float(likeness.sum())
+    if weight <= _LIP_MIN_WEIGHT:
+        return shape_image, None
+    shift = target - (painted * likeness[..., None]).sum((0, 1)) / weight
+    moved = painted + likeness[..., None] * shift * np.float32([_LIP_L_SHARE, 1, 1])
+    pulled = np.clip(cv2.cvtColor(moved.astype(np.float32), cv2.COLOR_Lab2BGR) * 255, 0, 255).astype(np.uint8)
+    # The trip through L*a*b* can move a pixel a level; one that is not lip-colored keeps its own.
+    pulled = np.where(likeness[..., None] > 0, pulled, shape_image)
+    return pulled, [round(float(v), 2) for v in shift]
+
+
+def key_frames(track: dict, first: int = 0, end: Optional[int] = None, count: int = 12) -> List[int]:
+    """Frames of ``[first, end)`` a set of shapes can be painted from, best first, at most ``count``.
+
+    Only frames with a face. Closed mouths come first (an opening at or under the range's
+    median), then the most frontal: how far the mouth's center sits from the middle of the face
+    outline, over half the outline's width, plus the tilt of the line between the mouth's
+    corners over 90 degrees. Ties go to the earlier frame.
+    """
+    rows = track.get("frames") or []
+    end = len(rows) if end is None else min(int(end), len(rows))
+    read = []
+    for index in range(max(0, int(first)), end):
+        row = rows[index]
+        if not row or not row.get("marks"):
+            continue
+        marks = np.asarray(row["marks"], np.float32)
+        gap = opening(marks)
+        if gap is None:
+            continue
+        mouth, outline = _mouth_marks(marks), marks[:33, 0]
+        off = abs(float(mouth[:, 0].mean()) - float(outline.max() + outline.min()) / 2) / (_face_width(marks) / 2)
+        tilt = abs((_corner_angle(mouth) + 90.0) % 180.0 - 90.0) / 90.0
+        read.append((index, gap, round(off + tilt, 3)))
+    if not read:
+        return []
+    median = float(np.median([gap for _, gap, _ in read]))
+    read.sort(key=lambda row: (row[1] > median, row[2], row[0]))
+    return [index for index, _, _ in read[:max(0, int(count))]]
+
+
+def shapes_key(crop_sha256: str, painter: str, prompt_sha256: str, lora_ids: Sequence[str] = ()) -> str:
+    """The name a painted set is kept under: 16 hex characters over the key crop, the painter,
+    the prompt, the LoRAs in the order they are applied, and the shape set's version."""
+    told = json.dumps([SHAPE_SET_VERSION, str(crop_sha256), str(painter), str(prompt_sha256),
+                       [str(lora) for lora in lora_ids]])
+    return hashlib.sha256(told.encode("utf-8")).hexdigest()[:16]
 
 
 def loudness_db(samples) -> np.ndarray:
