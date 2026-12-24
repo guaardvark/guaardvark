@@ -1241,8 +1241,12 @@ def stabilize_detail(src: str, dst: str, sigma: float) -> Dict[str, Any]:
 
 # The lines a mouth pass is judged by. Set on one 81-frame clip of one face at
 # 25 fps, where the pass and fail groups did not overlap for every line but
-# skin_dE_max, which has a measured floor of 0.5 and no pass group. Re-measure
-# on native frames and a second face before any line gates a default.
+# skin_dE_max, which has no pass group. What an untouched take reads against
+# its own second x264 generation (crf 16), measured 2026-12-24 on 241 native
+# frames at 16 fps with a 160 px face box: seam step 0.55 mean and 0.82 p95,
+# skin dE 0.11, detail 1.02, boil 1.01, pump 1.01, identity 0.990 over closed
+# frames and 0.976 at worst. Re-measure on a second face before any line gates
+# a default.
 MOUTH_THRESHOLDS = {"seam_step_mean": 2.0, "seam_step_p95": 4.5, "id_closed_min": 0.90, "id_frame_min": 0.70,
                     "detail_ratio": [0.8, 1.25], "boil_ratio": [0.75, 1.5], "pump_ratio_max": 1.4,
                     "lip_chroma_gain_max": 3.0, "skin_dE_max": 2.0, "provisional": True}
