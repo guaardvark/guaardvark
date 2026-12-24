@@ -1,0 +1,112 @@
+"""The mouth report on synthetic takes. Where a test hands in a track, it stands in for the face
+worker's output; no test here claims the face reader itself works (Task 11 proves that)."""
+import json
+import shutil
+
+import cv2
+import numpy as np
+import pytest
+
+from backend.services import lip_sync_score, long_take_seams as lts, mouth_pass as mp
+from backend.tests import mouth_fixtures as fx
+
+pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg writes the test clips")
+
+REASON = "The lip-sync check reads faces with the face pack, which is not installed. Install it from Manage Video Models."
+THRESHOLDS = {"seam_step_mean": 2.0, "seam_step_p95": 4.5, "id_closed_min": 0.90, "id_frame_min": 0.70,
+              "detail_ratio": [0.8, 1.25], "boil_ratio": [0.75, 1.5], "pump_ratio_max": 1.4,
+              "lip_chroma_gain_max": 3.0, "skin_dE_max": 2.0, "provisional": True}
+
+
+def _tint(frame, dL=4.0, da=6.0):
+    lab = cv2.cvtColor(frame.astype(np.float32) / 255.0, cv2.COLOR_BGR2Lab)
+    lab[..., 0] += dL
+    lab[..., 1] += da
+    return np.clip(cv2.cvtColor(lab, cv2.COLOR_Lab2BGR) * 255, 0, 255).astype(np.uint8)
+
+
+@pytest.fixture(scope="module")
+def crops(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("crops")
+    frames = fx.walk(24, 480, 480)
+    return {"source": fx.write(frames, folder / "source.mp4"), "copy": fx.write(frames, folder / "copy.mp4"),
+            "tinted": fx.write([_tint(f) for f in frames], folder / "tinted.mp4"),
+            "short": fx.write(frames[:20], folder / "short.mp4")}
+
+
+@pytest.fixture()
+def no_faces(monkeypatch):
+    monkeypatch.setattr(lip_sync_score, "track_faces", lambda *a, **k: None)
+    monkeypatch.setattr(lip_sync_score, "unavailable_reason", lambda: REASON)
+
+
+def test_without_a_face_reader_the_report_still_measures_the_patch(crops, no_faces, tmp_path):
+    hard = (mp.paste_mask() > 0.5).astype(np.float32)
+    report = lts.mouth_report(crops["tinted"], crops["source"], str(tmp_path), crops=True, film_px=160, mask=hard)
+    assert report["schema"] == "mouth_pass_report/1" and report["thresholds"] == THRESHOLDS
+    assert report["frames_total"] == 24 and report["film_box_px"] == 160 and report["pass_px"] == 480
+    assert report["clip"]["seam_step"]["mean"] > 2.0 and "seam" in report["clip"]["verdict"]
+    assert report["clip"]["skin_dE"]["mean"] > 2.0 and report["clip"]["detail_ratio"] is not None
+    missing = {m["what"]: m["reason"] for m in report["not_measured"]}
+    assert {"opening", "lip_color", "inner_mouth", "identity"} <= set(missing) and missing["opening"] == REASON
+    assert all(f["opening"] is None and f["id_cos"] is None for f in report["frames"])
+    assert (tmp_path / "strip_01.png").is_file() and report["sheets"] == ["strip_01.png"]
+    assert json.loads((tmp_path / "mouth_report.json").read_text())["clip"] == report["clip"]
+
+
+def test_a_clean_copy_fails_no_line(crops, no_faces, tmp_path):
+    report = lts.mouth_report(crops["copy"], crops["source"], str(tmp_path), crops=True, film_px=160)
+    assert report["clip"]["verdict"] == [] and report["clip"]["seam_step"]["mean"] < 1.0
+    assert 0.9 < report["clip"]["detail_ratio"] < 1.1 and 0.75 < report["clip"]["boil_ratio"] < 1.5
+    assert all(f["flags"] == [] for f in report["frames"])
+
+
+def test_no_voice_and_no_cues_still_reports_and_draws(crops, no_faces, tmp_path):
+    report = lts.mouth_report(crops["copy"], crops["source"], str(tmp_path), crops=True, film_px=160)
+    assert all(f["cue"] is None and f["word"] is None and f["voice_rms"] is None for f in report["frames"])
+    assert report["words"] == {"source": None, "timing": None, "phonemes": None, "low_score_words": []}
+    assert report["sheets"]
+
+
+def test_result_and_source_of_different_length_are_refused(crops, no_faces, tmp_path):
+    with pytest.raises(lts.SeamError):
+        lts.mouth_report(crops["short"], crops["source"], str(tmp_path), crops=True, film_px=160)
+    with pytest.raises(lts.SeamError):
+        lts.mouth_report(crops["copy"], crops["source"], str(tmp_path), crops=True)
+
+
+def _take(tmp_path, width, height, fps, n, missing=()):
+    frames = fx.walk(n, width, height)
+    centers = [(width / 2 + 0.5 * i, height / 2) for i in range(n)]
+    track = fx.track(centers, 95, width, height, fps=fps, missing=missing, box_h=128.6)
+    refaced = {"schema": "face_reface/1",
+               "frames": [None if r is None else {"marks": r["marks"], "id_cos": 0.99 if i % 5 == 0 else None}
+                          for i, r in enumerate(track["frames"])]}
+    source = fx.write(frames, tmp_path / "take.mp4", fps=fps)
+    result = fx.write(frames, tmp_path / "after.mp4", fps=fps)
+    return result, source, track, refaced
+
+
+def test_frames_without_a_face_are_marked_not_dropped(tmp_path):
+    result, source, track, refaced = _take(tmp_path, 832, 480, 16, 30, missing=range(5, 10))
+    report = lts.mouth_report(result, source, str(tmp_path / "out"), track=track, refaced=refaced, read_faces=False, joins=[15])
+    assert len(report["frames"]) == 30
+    for i in range(5, 10):
+        assert report["frames"][i]["opening"] is None and "noface" in report["frames"][i]["flags"]
+        assert report["frames"][i]["seam_step"] is not None
+    assert report["frames"][12]["opening"] is not None and report["clip"]["id_closed"] == pytest.approx(0.99)
+    assert report["clip"]["per_join"][0]["join"] == 15 and len(report["clip"]["pace"]) == 2
+
+
+def test_a_take_with_no_face_in_most_frames_is_not_judged(tmp_path):
+    result, source, track, refaced = _take(tmp_path, 832, 480, 16, 30, missing=range(4, 28))
+    report = lts.mouth_report(result, source, str(tmp_path / "out"), track=track, refaced=refaced, read_faces=False)
+    reasons = {m["what"]: m["reason"] for m in report["not_measured"]}
+    assert "no face in most frames" in reasons["opening"] and report["clip"]["id_closed"] is None
+
+
+def test_another_rate_and_size(tmp_path):
+    result, source, track, refaced = _take(tmp_path, 480, 832, 24, 30)
+    report = lts.mouth_report(result, source, str(tmp_path / "out"), track=track, refaced=refaced, read_faces=False)
+    assert report["fps"] == 24.0 and report["frames"][24]["t"] == 1.0
+    assert report["film_box_px"] == 160 and report["pass_px"] == 480 and report["frames_total"] == 30

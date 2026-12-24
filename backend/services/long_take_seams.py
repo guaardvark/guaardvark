@@ -22,6 +22,10 @@ stabilize_detail  hold each frame's fine detail to a course smoothed over
                   time, the counterpart of long_shot.stabilise_tone.
 seam_step         the step a patch pasted back into a frame leaves at its
                   feathered edge, against the untouched frame.
+mouth_report      a mouth pass against the footage it was made from, frame by
+                  frame: seam, color, identity, skin detail, flicker, joins
+                  and pace in one JSON, with its strips and with what could
+                  not be measured and why.
 
 The flag levels below were set on synthetic clips (backend/tests/
 test_long_take_seams.py) and first compared with rendered takes by
@@ -1223,6 +1227,539 @@ def stabilize_detail(src: str, dst: str, sigma: float) -> Dict[str, Any]:
     gains = np.asarray(gains)
     return {"path": dst, "frames": len(energy),
             "gain_min": round(float(gains.min()), 3), "gain_max": round(float(gains.max()), 3)}
+
+
+# ── the mouth report ─────────────────────────────────────────────────────
+
+# The lines a mouth pass is judged by. Set on one 81-frame clip of one face at
+# 25 fps, where the pass and fail groups did not overlap for every line but
+# skin_dE_max, which has a measured floor of 0.5 and no pass group. Re-measure
+# on native frames and a second face before any line gates a default.
+MOUTH_THRESHOLDS = {"seam_step_mean": 2.0, "seam_step_p95": 4.5, "id_closed_min": 0.90, "id_frame_min": 0.70,
+                    "detail_ratio": [0.8, 1.25], "boil_ratio": [0.75, 1.5], "pump_ratio_max": 1.4,
+                    "lip_chroma_gain_max": 3.0, "skin_dE_max": 2.0, "provisional": True}
+# Identity is compared where the result's mouth is closed (an opening under
+# this), since an open mouth changes the embedding by itself; on every
+# IDENTITY_EVERY-th frame, and on the frames another meter flagged.
+ID_CLOSED_OPENING = 0.02
+IDENTITY_EVERY = 5
+# Frames on each side of a clip join whose seam, boil and pump are set against the take's.
+JOIN_REACH = 8
+# Teeth: brighter than the skin by this much L*, a share that moves this far
+# between neighbors while the opening moves under TEETH_STEADY_OPENING, or an
+# inside flatter than FLAT_INNER_STD on a mouth open past FLAT_INNER_OPENING.
+# Flags only; no judged pair of clips supports a line.
+TEETH_GLOW_L = 10.0
+TEETH_JUMP = 0.1
+TEETH_STEADY_OPENING = 0.01
+FLAT_INNER_STD = 5.0
+FLAT_INNER_OPENING = 0.08
+# The change outside the crop box is read on every this-many-th frame.
+OUTSIDE_EVERY = 5
+VOICE_RATE = 16000
+_LANDMARK_METERS = ("opening", "lip_color", "inner_mouth", "identity")
+# What needs the crop box, which in whole frames comes from the face track.
+_BOX_METERS = ("seam_step", "edge_dE", "skin_color", "detail_ratio", "boil_ratio", "pump", "outside_change_mean", "sheets")
+_FRAME_KEYS = ("cue", "phoneme", "word", "opening", "width", "voice_rms", "helper_state", "sync_conf", "seam_step",
+               "edge_dE", "skin_dE", "skin_dL", "lip_dE", "lip_chroma_gain", "id_cos", "detail_ratio", "boil_ratio",
+               "pump", "teeth_frac", "dark_frac")
+
+
+def _frame_size(video: str) -> tuple:
+    frames = _frames(video)
+    try:
+        first = next(frames, None)
+    finally:
+        frames.close()
+    if first is None:
+        raise SeamError(f"{Path(video).name} has no frames.")
+    return int(first.shape[1]), int(first.shape[0])
+
+
+def _voice_samples(path: str, rate: int = VOICE_RATE):
+    """A sound file as mono 16-bit samples at ``rate``, or None when ffmpeg cannot read it."""
+    import numpy as np
+    try:
+        done = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", path, "-f", "s16le", "-ac", "1", "-ar", str(rate), "-"],
+                              capture_output=True, check=False, timeout=600)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if done.returncode != 0 or len(done.stdout) < 2:
+        return None
+    return np.frombuffer(done.stdout[:len(done.stdout) // 2 * 2], np.int16)
+
+
+def _rounded(value: Any, places: int = 4) -> Any:
+    """A report's numbers as plain JSON: floats rounded, no NumPy types, nothing that is not a number."""
+    import numbers
+    if isinstance(value, dict):
+        return {key: _rounded(v, places) for key, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_rounded(v, places) for v in value]
+    if isinstance(value, bool) or value is None or isinstance(value, str):
+        return value
+    if isinstance(value, numbers.Integral):
+        return int(value)
+    if isinstance(value, numbers.Real):
+        return round(float(value), places) if math.isfinite(value) else None
+    return value
+
+
+def _over(result: Optional[float], source: Optional[float]) -> Optional[float]:
+    if result is None or source is None or source < 1e-9:
+        return None
+    return result / source
+
+
+def _mean(values: Sequence[Optional[float]]) -> Optional[float]:
+    got = [v for v in values if v is not None]
+    return sum(got) / len(got) if got else None
+
+
+def _shrunk(image, side: int):
+    """A square picture brought down to ``side`` pixels."""
+    import cv2
+    return image if image.shape[0] == side else cv2.resize(image, (side, side), interpolation=cv2.INTER_AREA)
+
+
+def _to_film(zone, film_px: int):
+    import cv2
+    import numpy as np
+    if zone.shape[0] == film_px:
+        return np.asarray(zone, bool)
+    return cv2.resize(np.asarray(zone, np.float32), (film_px, film_px), interpolation=cv2.INTER_AREA) > 0.5
+
+
+def _report_kit(mask, film_px: int, pass_px: int) -> Dict[str, Any]:
+    """What every frame of a report is measured with: the paste mask at both sizes, its edge, and the chin zone."""
+    import numpy as np
+    from backend.services import mouth_pass
+    from backend.services.video_consistency_metrics import INNER_MIN_PX
+    mask_film = _shrunk(mask, film_px)
+    chin = mouth_pass.zones(mask)
+    return {"mask": mask, "mask3": mask[..., None], "mask_film": mask_film, "geometry": edge_geometry(mask_film),
+            "chin": chin, "chin_film": _to_film(chin["ring"], film_px), "film_px": film_px, "pass_px": pass_px,
+            "inner_min_px": max(1, int(round(INNER_MIN_PX * (pass_px / mouth_pass.PASS_PX) ** 2))),
+            "identity": np.float32([0, 0, pass_px, pass_px])}
+
+
+def _report_crops(result_frame, source_frame, box, kit: Dict[str, Any], crops: bool, film: bool = True) -> tuple:
+    """(C, S) at the pass's size and, with ``film``, (C, S) at the film's:
+    the composite the film shows and the untouched footage, both in the crop."""
+    import numpy as np
+    from backend.services import mouth_pass
+    side = kit["film_px"]
+    if crops:
+        m = kit["mask3"]
+        composite = np.clip(result_frame.astype(np.float32) * m + source_frame.astype(np.float32) * (1 - m) + 0.5,
+                            0, 255).astype(np.uint8)
+        return (composite, source_frame) + ((_shrunk(composite, side), _shrunk(source_frame, side)) if film else ())
+    x, y = int(box[0]), int(box[1])
+    pair = tuple(mouth_pass.cut_crop(f, box, kit["pass_px"]) for f in (result_frame, source_frame))
+    return pair + (tuple(f[y:y + side, x:x + side] for f in (result_frame, source_frame)) if film else ())
+
+
+def _report_frame(cut: tuple, patch_film, marks_source, marks_result, kit: Dict[str, Any]) -> Dict[str, Any]:
+    """One frame's readings that need no neighbor. ``cut`` is _report_crops'
+    four pictures; the marks are in the crop's pixels, None for a frame with
+    no face (the chin zone stands in for the skin ring) or, the result's, for
+    a result nobody re-read (then nothing is read from the lips)."""
+    from backend.services import mouth_pass
+    from backend.services import video_consistency_metrics as vcm
+    c_pass, s_pass, c_film, s_film = cut
+    lab_c, lab_s = vcm.lab_image(c_pass), vcm.lab_image(s_pass)
+    lab_cf, lab_sf = vcm.lab_image(c_film), vcm.lab_image(s_film)
+    if marks_source is None:
+        zone, ring_film = kit["chin"], kit["chin_film"]
+    else:
+        zone = mouth_pass.zones(kit["mask"], marks_source, marks_result)
+        ring_film = _to_film(zone["ring"], kit["film_px"])
+    step = seam_step(lab_cf, lab_sf, kit["geometry"])
+    skin = vcm.skin_shift(lab_c, lab_s, zone["ring"]) or {}
+    readable = int(ring_film.sum()) >= ZONE_MIN_PX
+    out: Dict[str, Any] = {
+        "seam_step": step["value"], "sector": step["sector"],
+        "edge_dE": None if patch_film is None else edge_mismatch(vcm.lab_image(patch_film), lab_sf, kit["mask_film"]),
+        "skin_dE": skin.get("dE"), "skin_dL": skin.get("dL"),
+        "detail": detail_ratio(lab_cf[..., 0], lab_sf[..., 0], ring_film),
+        "ring_L": float(lab_cf[..., 0][ring_film].mean()) if readable else None,
+        "ring_L_source": float(lab_sf[..., 0][ring_film].mean()) if readable else None,
+        "planes": (high_pass(lab_cf[..., 0]), high_pass(lab_sf[..., 0]), ring_film),
+        "opening_source": None if marks_source is None else mouth_pass.opening(marks_source),
+    }
+    if marks_source is not None and marks_result is not None:
+        lips = vcm.lip_shift(lab_c, lab_s, zone["lips_result"], zone["lips_source"], zone["ring"]) or {}
+        inner = vcm.inner_mouth(lab_c, zone["inner"], vcm.zone_mean(lab_c, zone["ring"]), kit["inner_min_px"]) or {}
+        out.update(opening=mouth_pass.opening(marks_result), width=mouth_pass.mouth_width(marks_result),
+                   lip_dE=lips.get("dE"), lip_chroma_gain=lips.get("chroma_gain"), lip_chroma_source=lips.get("chroma_source"),
+                   teeth_frac=inner.get("teeth_frac"), dark_frac=inner.get("dark_frac"),
+                   inner_L_std=inner.get("inner_L_std"), teeth_glow=inner.get("teeth_L_minus_skin"))
+    return out
+
+
+def _report_flags(rows: Sequence[Dict[str, Any]], side: Sequence[Dict[str, Any]], i: int) -> List[str]:
+    """The flags of frame ``i``, from its finished row, its neighbors' and the readings kept beside the rows."""
+    lines = MOUTH_THRESHOLDS
+    row, kept = rows[i], side[i]
+
+    def above(value, line):
+        return value is not None and value > line
+
+    def below(value, line):
+        return value is not None and value < line
+
+    def teeth_jump(j):
+        if not 0 <= j < len(rows):
+            return False
+        pair = (row["teeth_frac"], rows[j]["teeth_frac"], row["opening"], rows[j]["opening"])
+        return (None not in pair and abs(pair[0] - pair[1]) > TEETH_JUMP
+                and abs(pair[2] - pair[3]) < TEETH_STEADY_OPENING)
+
+    boil_low, boil_high = lines["boil_ratio"]
+    hits = (
+        ("col", above(row["skin_dE"], lines["skin_dE_max"]) or above(row["lip_chroma_gain"], lines["lip_chroma_gain_max"])),
+        ("id", below(row["id_cos"], lines["id_frame_min"])),
+        ("seam", above(row["seam_step"], lines["seam_step_p95"])),
+        ("soft", below(row["detail_ratio"], lines["detail_ratio"][0])),
+        ("boil", below(row["boil_ratio"], boil_low) or above(row["boil_ratio"], boil_high)),
+        ("pump", above(kept.get("pump_ratio"), lines["pump_ratio_max"])),
+        ("teeth", above(kept.get("teeth_glow"), TEETH_GLOW_L) or teeth_jump(i - 1) or teeth_jump(i + 1)
+         or (below(kept.get("inner_L_std"), FLAT_INNER_STD) and above(row["opening"], FLAT_INNER_OPENING))),
+        ("noface", bool(kept.get("noface"))),
+    )
+    return [name for name, hit in hits if hit]
+
+
+def _report_clip(rows: Sequence[Dict[str, Any]], side: Sequence[Dict[str, Any]], joins: Sequence[int]) -> Dict[str, Any]:
+    """The take's block of a report: each meter over all frames, the joins, and the lines that fail."""
+    import numpy as np
+    lines = MOUTH_THRESHOLDS
+
+    def column(key, source=rows):
+        return [r.get(key) for r in source]
+
+    def p95(values):
+        got = [v for v in values if v is not None]
+        return float(np.percentile(got, 95)) if got else None
+
+    def median(values):
+        got = [v for v in values if v is not None]
+        return float(np.median(got)) if got else None
+
+    steps = column("seam_step")
+    measured = [i for i, v in enumerate(steps) if v is not None]
+    worst = max(measured, key=lambda i: steps[i]) if measured else None
+    sampled = [r for r in rows if r["id_cos"] is not None]
+    closed = [r["id_cos"] for r in sampled if r["opening"] is not None and r["opening"] < ID_CLOSED_OPENING]
+    boil_c, boil_s = column("boil", side), column("boil_source", side)
+    pump_c, pump_s = column("pump", side), column("pump_source", side)
+    clip: Dict[str, Any] = {
+        "seam_step": {"mean": _mean(steps), "p95": p95(steps), "worst_frame": worst,
+                      "worst_sector": None if worst is None else SECTOR_NAMES[side[worst]["sector"]]},
+        "skin_dE": {"mean": _mean(column("skin_dE")), "p95": p95(column("skin_dE"))},
+        "lip_chroma_gain": _mean(column("lip_chroma_gain")),
+        "id_closed": _mean(closed), "id_closed_frames": len(closed),
+        "id_min": min((r["id_cos"] for r in sampled), default=None),
+        "detail_ratio": _mean(column("detail", side)),
+        "boil_ratio": ratio_of_means(boil_c, boil_s), "pump_ratio": ratio_of_means(pump_c, pump_s),
+        "teeth_open_frames": sum(1 for r in rows if r["teeth_frac"]),
+    }
+
+    typical = {"seam_step": median(steps), "boil_ratio": median(column("boil_ratio")),
+               "pump_ratio": median(column("pump_ratio", side))}
+    clip["per_join"] = []
+    for join in joins:
+        a, b = max(0, int(join) - JOIN_REACH), max(0, min(len(rows), int(join) + JOIN_REACH))
+        near = {"seam_step": _mean(steps[a:b]), "boil_ratio": ratio_of_means(boil_c[a:b], boil_s[a:b]),
+                "pump_ratio": ratio_of_means(pump_c[a:b], pump_s[a:b])}
+        clip["per_join"].append({"join": int(join), **near, "worse_than_median": [
+            name for name, value in near.items() if value is not None and typical[name] is not None and value > typical[name]]})
+
+    def fails(value, line, under=False):
+        return value is not None and (value < line if under else value > line)
+
+    clip["verdict"] = [name for name, hit in (
+        ("seam", fails(clip["seam_step"]["mean"], lines["seam_step_mean"]) or fails(clip["seam_step"]["p95"], lines["seam_step_p95"])),
+        ("lip_color", fails(clip["lip_chroma_gain"], lines["lip_chroma_gain_max"])),
+        ("id_closed", fails(clip["id_closed"], lines["id_closed_min"], under=True)),
+        ("id_frame", fails(clip["id_min"], lines["id_frame_min"], under=True)),
+        ("detail_low", fails(clip["detail_ratio"], lines["detail_ratio"][0], under=True)),
+        ("detail_high", fails(clip["detail_ratio"], lines["detail_ratio"][1])),
+        ("boil", fails(clip["boil_ratio"], lines["boil_ratio"][0], under=True) or fails(clip["boil_ratio"], lines["boil_ratio"][1])),
+        ("pump", fails(clip["pump_ratio"], lines["pump_ratio_max"])),
+        # Skin color has a floor and no pass group, so it is named and does not count as a hard line.
+        ("skin_color", fails(clip["skin_dE"]["mean"], lines["skin_dE_max"])),
+    ) if hit]
+    return clip
+
+
+def _cue_reader(cues: Optional[Dict[str, Any]], fps: float):
+    """frame -> (shape, phoneme, word) from a cue track, whose times are on the song's clock."""
+    import bisect
+    cues = cues or {}
+    codes = cues.get("frames") or []
+    spans = sorted((c for c in cues.get("cues") or [] if len(c) >= 5), key=lambda c: c[0])
+    starts = [float(c[0]) for c in spans]
+    t0 = float(cues.get("t0") or 0.0)
+
+    def read(i: int) -> tuple:
+        code = codes[i] if i < len(codes) else None
+        t = t0 + (i + 0.5) / fps
+        k = bisect.bisect_right(starts, t) - 1
+        if k >= 0 and t < float(spans[k][1]):
+            return code or spans[k][2], spans[k][3] or None, spans[k][4] or None
+        return code or None, None, None
+
+    return read
+
+
+def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False, film_px: Optional[int] = None,
+                 joins: Sequence[int] = (), mask=None, patch: Optional[str] = None, voice: Optional[str] = None,
+                 voice_seek_s: float = 0.0, cues: Optional[Dict[str, Any]] = None, take_id: Optional[str] = None,
+                 label: str = "measure", mode: str = "sing", outside_change_max: Optional[int] = None,
+                 track: Optional[Dict[str, Any]] = None, refaced: Optional[Dict[str, Any]] = None,
+                 read_faces: bool = True) -> Dict[str, Any]:
+    """Measure a mouth pass against the footage it was made from, frame by
+    frame, and write ``<out_dir>/mouth_report.json`` (``mouth_pass_report/1``)
+    with its strip sheets ``strip_NN.png``. Returns the report.
+
+    Whole frames (the default): ``result`` and ``source`` are the take after
+    and before the pass. The face is followed in the source (``track``, a
+    ``face_track/1``, or read here into ``<out_dir>/track.json`` when
+    ``read_faces``), both videos are cut with one crop plan, and the result's
+    crop is what the film shows. ``patch`` names a video of the patch before
+    blending, for ``edge_dE``.
+
+    Crops (``crops=True``): both videos are the pass's own square crops,
+    ``film_px`` is the side the crop has in the film, and what the film shows
+    is the result pasted over the source through ``mask`` (the pass-size paste
+    weight; mouth_pass.paste_mask when not given). The result's face is read
+    on the patch as given, before the paste.
+
+    ``voice`` is a sound file in which the take's first frame sounds at
+    ``voice_seek_s``; ``cues`` a cue track; ``joins`` the frames clips join
+    at; ``outside_change_max`` what the pass counted outside its box before
+    its encode. ``refaced`` (a ``face_reface/1``) or ``read_faces=False``
+    keeps this from starting the face reader.
+
+    Whatever a machine or a take cannot give is listed under ``not_measured``
+    with the reason, and the rest is still measured. Every line in
+    ``thresholds`` is provisional. Per frame only numbers are kept; the
+    videos are read a second time to draw the sheets.
+    """
+    import copy
+    import itertools
+    import numpy as np
+    from backend.services import lip_sync_score, mouth_pass
+
+    if crops and not film_px:
+        raise SeamError("Crops need film_px, the size the crop has in the film.")
+    width, height = _frame_size(result)
+    if (width, height) != _frame_size(source):
+        raise SeamError("The result and the source differ in size.")
+    if crops and width != height:
+        raise SeamError(f"A crop is square; these are {width}x{height}.")
+    fps = _fps(source)
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    joins = [int(j) for j in joins]
+    not_measured: List[Dict[str, str]] = []
+
+    def skip(names: Sequence[str], reason: str) -> None:
+        listed = {m["what"] for m in not_measured}
+        not_measured.extend({"what": name, "reason": reason} for name in names if name not in listed)
+
+    # The face in the source, and the box every frame is cut at.
+    pass_px = width if crops else mouth_pass.PASS_PX
+    track_path = str(out / "track.json")
+    handed = refaced is not None
+    no_track = "The face reader did not run."
+    if track is None and read_faces:
+        track = lip_sync_score.track_faces(source, track_path, pad=pass_px // 2 if crops else 0)
+        no_track = lip_sync_score.unavailable_reason() or no_track
+    elif track is not None and read_faces and not handed:
+        Path(track_path).write_text(json.dumps(track))
+    plan = mouth_pass.crop_plan(track, pass_px=pass_px) if track is not None and not crops else None
+    if track is not None and not crops and plan is None:
+        track, no_track = None, "The face reader found no face in any frame."
+    faces = (track or {}).get("frames") or []
+    film = int(film_px) if crops else (plan or {}).get("side")
+    landmarks = track is not None
+    if track is None:
+        skip(_LANDMARK_METERS + (() if crops else _BOX_METERS), no_track)
+    else:
+        seen = sum(1 for row in faces if row and row.get("marks"))
+        if seen < lip_sync_score.MIN_FACE_SHARE * max(1, len(faces)):
+            landmarks = False
+            skip(_LANDMARK_METERS, f"The face reader found no face in most frames ({seen} of {len(faces)}).")
+    if landmarks and refaced is None:
+        if read_faces:
+            refaced = lip_sync_score.reface(source, result, track_path, str(out / "reface.json"),
+                                            pad=int(track.get("pad") or 0), marks=True, identity_every=IDENTITY_EVERY)
+        if refaced is None:
+            skip(_LANDMARK_METERS, "The result's face could not be re-read." if read_faces
+                 else "The result's face was not re-read.")
+    reread = ((refaced or {}).get("frames") or []) if landmarks else []
+
+    wave = None
+    if voice:
+        wave = _voice_samples(voice)
+        if wave is None:
+            skip(("voice_rms",), "The voice could not be read.")
+    cue_at = _cue_reader(cues, fps)
+
+    kit = None
+    if film:
+        paste = mouth_pass.paste_mask(pass_px) if mask is None else np.asarray(mask, np.float32)
+        if paste.shape != (pass_px, pass_px):
+            raise SeamError("The mask is not the size of the crop.")
+        kit = _report_kit(paste, film, pass_px)
+        if not crops and not patch:
+            skip(("edge_dE",), "The patch before blending was not given.")
+
+    def box_of(i: int):
+        return kit["identity"] if crops else plan["boxes"][min(i, len(plan["boxes"]) - 1)]
+
+    # One pass over both videos: every reading that needs no neighbor, and boil, which needs both.
+    rows: List[Dict[str, Any]] = []
+    side: List[Dict[str, Any]] = []
+    marks_by_frame: List[Any] = []
+    planes: List[tuple] = []
+    outside: List[float] = []
+    patches = _frames(patch) if kit and patch and not crops else None
+    pairs = itertools.zip_longest(_frames(result), _frames(source))
+    for i, (result_frame, source_frame) in enumerate(pairs):
+        if result_frame is None or source_frame is None:
+            rest = 1 + sum(1 for _ in pairs)
+            n, m = (i, i + rest) if result_frame is None else (i + rest, i)
+            raise SeamError(f"The result and the source differ in length: {n} and {m} frames.")
+        cue, phoneme, word = cue_at(i)
+        row: Dict[str, Any] = {"frame": i, "t": i / fps, **dict.fromkeys(_FRAME_KEYS), "flags": []}
+        row.update(cue=cue, phoneme=phoneme, word=word)
+        if wave is not None:
+            a, b = (int(round((voice_seek_s + (i + k) / fps) * VOICE_RATE)) for k in (0, 1))
+            if 0 <= a < b <= len(wave):
+                row["voice_rms"] = float(np.sqrt(np.mean(wave[a:b].astype(np.float64) ** 2))) / 32768.0
+        kept: Dict[str, Any] = {}
+        rows.append(row)
+        side.append(kept)
+        marks_by_frame.append(None)
+        if kit is None:
+            continue
+        box = box_of(i)
+        marks_source = marks_result = None
+        face = faces[i] if i < len(faces) else None
+        if face and face.get("marks"):
+            marks_source = mouth_pass.to_crop(face["marks"], box, pass_px)
+            marks_by_frame[i] = marks_source
+            again = reread[i] if i < len(reread) else None
+            if again:
+                row["id_cos"] = again.get("id_cos")
+                if again.get("marks"):
+                    marks_result = mouth_pass.to_crop(again["marks"], box, pass_px)
+        elif track is not None:
+            kept["noface"] = True
+        patch_frame = result_frame if crops else next(patches, None) if patches is not None else None
+        patch_film = None if patch_frame is None else _shrunk(patch_frame, film)
+        got = _report_frame(_report_crops(result_frame, source_frame, box, kit, crops), patch_film,
+                            marks_source, marks_result, kit)
+        planes.append(got.pop("planes"))
+        if len(planes) == 3:
+            (c0, s0, _), (c1, s1, ring), (c2, s2, _) = planes
+            side[i - 1].update(boil=boil(c0, c1, c2, ring), boil_source=boil(s0, s1, s2, ring))
+            planes.pop(0)
+        for key in _FRAME_KEYS:
+            if got.get(key) is not None:
+                row[key] = got.pop(key)
+        kept.update(got)
+        if not crops and i % OUTSIDE_EVERY == 0:
+            x, y = int(box[0]), int(box[1])
+            keep = np.ones(result_frame.shape[:2], bool)
+            keep[y:y + film, x:x + film] = False
+            if keep.any():
+                outside.append(float(np.abs(result_frame[keep].astype(np.int16) - source_frame[keep]).mean()))
+    total = len(rows)
+
+    # What is read over time: detail as a running median, boil and pump as running means over the source's.
+    pumps = {"pump": pump([k.get("ring_L") for k in side]), "pump_source": pump([k.get("ring_L_source") for k in side])}
+    details = rolling([k.get("detail") for k in side])
+    run = {name: rolling(values, how="mean") for name, values in (
+        ("boil", [k.get("boil") for k in side]), ("boil_source", [k.get("boil_source") for k in side]), *pumps.items())}
+    for i, (row, kept) in enumerate(zip(rows, side)):
+        kept.update(pump=pumps["pump"][i], pump_source=pumps["pump_source"][i],
+                    pump_ratio=_over(run["pump"][i], run["pump_source"][i]))
+        row.update(detail_ratio=details[i], boil_ratio=_over(run["boil"][i], run["boil_source"][i]), pump=pumps["pump"][i])
+    for i, row in enumerate(rows):
+        row["flags"] = _report_flags(rows, side, i)
+
+    # Identity on the frames another meter flagged, when this run reads faces itself.
+    compared = any(row["id_cos"] is not None for row in rows)
+    if compared and read_faces and not handed:
+        more = [i for i, row in enumerate(rows)
+                if row["id_cos"] is None and marks_by_frame[i] is not None and set(row["flags"]) - {"noface"}]
+        extra = lip_sync_score.reface(source, result, track_path, str(out / "reface_flagged.json"),
+                                      pad=int(track.get("pad") or 0), marks=False, identity_every=max(1, total),
+                                      identity_frames=more) if more else None
+        found = (extra or {}).get("frames") or []
+        for i in more:
+            if i < len(found) and found[i] and found[i].get("id_cos") is not None:
+                rows[i]["id_cos"] = found[i]["id_cos"]
+                rows[i]["flags"] = _report_flags(rows, side, i)
+    if landmarks and refaced is not None and not compared:
+        skip(("identity",), lip_sync_score.identity_unavailable_reason() or "No frame's identity was compared.")
+
+    clip = _report_clip(rows, side, joins)
+    clip["outside_change_max"] = outside_change_max
+    if outside_change_max is None:
+        skip(("outside_change_max",), "Taken by the pass before its encode.")
+    clip["outside_change_mean"] = _mean(outside)
+    if crops:
+        skip(("pace",), "Pace is read from the full frames.")
+        skip(("outside_change_mean",), "The change outside the crop is read from the full frames.")
+        clip["pace"] = None
+    else:
+        boxes = [row.get("box") if row else None for row in faces] if track is not None else None
+        clip["pace"] = pace(scan(result, boxes=boxes), joins)["clips"]
+    # Filled by the steps that add the sync reading, the retries and the choice between rounds.
+    clip.update(shape_checks=None, syncnet=None, lip_sync_r=None, rounds=None, kept=None)
+
+    sheets: List[str] = []
+    if kit is not None:
+        ys, xs = np.nonzero(kit["mask"] > 0.5)
+        spot = mouth_box(marks_by_frame, (float(xs.mean()), float(ys.mean()), float(np.ptp(xs)) + 1.0))
+        cell = STRIP_LAYOUTS["B"]["cell"]
+
+        def cells():
+            for i, (result_frame, source_frame) in enumerate(zip(_frames(result), _frames(source))):
+                pair = _report_crops(result_frame, source_frame, box_of(i), kit, crops, film=False)
+                yield tuple(mouth_cell(crop, spot["centers"][i], spot["width"], cell) for crop in pair)
+
+        sheets = [Path(p).name for p in mouth_strips(cells(), _rounded(rows), str(out / "strip"), fps=fps, voice=wave,
+                                                     voice_rate=VOICE_RATE, voice_seek_s=voice_seek_s, cues=cues)]
+
+    openings = [k["opening_source"] for k in side if k.get("opening_source") is not None] if landmarks else []
+    closed_level = float(np.percentile(openings, 10)) if openings else None
+    open_level = float(np.percentile(openings, 90)) if openings else None
+    if open_level is not None and not (open_level >= ID_CLOSED_OPENING and open_level >= 3 * closed_level):
+        open_level = None
+    if mask is None:
+        shape = {"kind": "ellipse", "center": [v * pass_px for v in mouth_pass.ELLIPSE_MASK["center"]],
+                 "axes": [v * pass_px for v in mouth_pass.ELLIPSE_MASK["axes"]],
+                 "feather_sigma": mouth_pass.ELLIPSE_MASK["feather_sigma"] * pass_px}
+    else:
+        shape = {"kind": "given"}
+    report = _rounded({
+        "schema": "mouth_pass_report/1", "take_id": take_id, "pass": label, "mode": mode, "fps": fps,
+        "frames_total": total, "film_box_px": film, "pass_px": pass_px, "joins": joins, "mask": shape, "engine": None,
+        "words": (cues or {}).get("words") or {"source": None, "timing": None, "phonemes": None, "low_score_words": []},
+        "source": {"lip_skin_chroma": _mean([k.get("lip_chroma_source") for k in side]),
+                   "boil_ring": _mean([k.get("boil_source") for k in side]),
+                   "pump_ring": _mean(pumps["pump_source"]), "closed_level": closed_level, "open_level": open_level},
+        "thresholds": copy.deepcopy(MOUTH_THRESHOLDS), "frames": rows, "clip": clip, "helper": None,
+        "sheets": sheets, "not_measured": not_measured,
+    })
+    (out / "mouth_report.json").write_text(json.dumps(report, indent=1))
+    return report
 
 
 # ── command line ─────────────────────────────────────────────────────────
