@@ -227,3 +227,72 @@ def test_grain_is_only_ever_added_and_only_where_the_footage_has_more():
     assert np.array_equal(one[0], two[0])
     painted = np.full((480, 480, 3), 120.0, np.float32)
     assert mp.add_grain(painted, still, np.zeros((480, 480), np.float32)) is painted               # no paste, no skin to read
+
+
+def test_paint_stays_on_the_frames_own_face():
+    marks = fx.crop_face()
+    face, gave_way = mp.face_limit(marks, 480)
+    assert face.shape == (480, 480) and face.dtype == np.float32 and not gave_way
+    assert face[318, 240] > 0.99 and face[318, 240 + 60] > 0.99            # the mouth and the cheek beside it
+    assert face[318, 240 + 140] < 0.05 and face[318, 240 - 140] < 0.05     # past the outline at the mouth's height
+    assert face[228 + 180 + 20, 240] > 0.5                                 # under the chin, where an opened jaw goes
+    # A head turned so that one side of the outline runs close by the mouth: the paint ends there.
+    turned = marks.copy()
+    right = turned[:33, 0] > 240
+    turned[:33, 0] = np.where(right, 240 + (turned[:33, 0] - 240) * 0.55, turned[:33, 0])
+    narrow, gave_way = mp.face_limit(turned, 480)
+    assert not gave_way and narrow[318, 240 + 100] < 0.05 < 0.9 < face[318, 240 + 100] and narrow[318, 240] > 0.99
+    crop = fx.walk(1, 480, 480)[0]
+    shapes = _set(crop)
+    shapes["areas"] = {name: np.ones((480, 480), np.float32) for name in shapes["images"]}      # an area that claims everything
+    alpha = mp.composite_frame(crop, turned, {"AH": 1.0}, shapes)[1]
+    assert alpha[318, 240] > 0.99 and alpha[318, 240 + 100] < 0.05 and alpha[60, 240] == 0
+    # An outline that crosses the lips is a face in profile or a bad reading: the lips keep full weight, and it is said.
+    crossing = marks.copy()
+    crossing[:33, 0] = np.where(right, 240 + (crossing[:33, 0] - 240) * 0.2, crossing[:33, 0])
+    kept, gave_way = mp.face_limit(crossing, 480)
+    lips = np.zeros((480, 480), np.uint8)
+    cv2.fillPoly(lips, [np.round(crossing[list(mp.OUTER)]).astype(np.int32)], 1)
+    assert gave_way and kept[lips > 0].min() > 0.95
+
+
+def _lab(img):
+    return cv2.cvtColor(np.asarray(img).astype(np.float32) / 255, cv2.COLOR_BGR2Lab)
+
+
+def test_a_shapes_skin_is_brought_to_the_stills_tone_and_its_mouth_is_not():
+    still = cv2.GaussianBlur(fx.walk(1, 480, 480)[0], (0, 0), 3)
+    marks = fx.crop_face()
+    drifted = _lab(still)
+    inside = cv2.GaussianBlur(cv2.ellipse(np.zeros((480, 480), np.float32), (240, 330), (95, 80), 0, 0, 360, 1.0, -1), (0, 0), 9)
+    drifted[..., 0] += 3 * inside                                          # the painter's skin: lighter and pinker
+    drifted[..., 1] += 3 * inside
+    shape = np.clip(cv2.cvtColor(drifted, cv2.COLOR_Lab2BGR) * 255 + 0.5, 0, 255).astype(np.uint8)
+    cv2.ellipse(shape, (240, 318), (36, 30), 0, 0, 360, (14, 14, 22), -1)
+    fixed, skin = mp.skin_to_still(shape, still, marks)
+    cheek = np.zeros((480, 480), bool)
+    cheek[365:395, 215:265] = True                                         # skin inside the paint, clear of the lips
+    off = lambda img: float(np.linalg.norm((_lab(img) - _lab(still))[cheek].mean(0)))
+    assert off(shape) > 3.5 and off(fixed) < 0.7 and skin[cheek].min() > 0.9
+    lips = np.zeros((480, 480), np.uint8)
+    cv2.fillPoly(lips, [np.round(marks[list(mp.OUTER)]).astype(np.int32)], 1)
+    assert skin[lips > 0].max() < 0.05 and np.array_equal(fixed[318, 240], shape[318, 240]) and fixed[318, 240].mean() < 40
+    same, _ = mp.skin_to_still(still, still, marks)
+    assert np.abs(same.astype(int) - still).max() <= 1
+
+
+def test_skin_under_the_paste_takes_the_frames_own_shading():
+    still = cv2.GaussianBlur(fx.walk(1, 480, 480)[0], (0, 0), 3)
+    shapes = _set(still)
+    wide = cv2.ellipse(np.zeros((480, 480), np.float32), (240, 330), (95, 80), 0, 0, 360, 1.0, -1)
+    shapes["areas"] = {name: cv2.GaussianBlur(wide, (0, 0), 12) for name in shapes["images"]}
+    # The frame has a crease on the chin the still does not: a dark line 8 px wide.
+    crop = still.copy()
+    crop[372:380, 205:275] = (crop[372:380, 205:275] * 0.8).astype(np.uint8)
+    crease = np.zeros((480, 480), bool)
+    crease[374:378, 215:265] = True
+    without = mp.composite_frame(crop, fx.crop_face(), {"AH": 1.0}, shapes)[2]
+    shapes["skins"] = {name: mp.skin_to_still(image, still, fx.crop_face())[1] for name, image in shapes["images"].items()}
+    shown = mp.composite_frame(crop, fx.crop_face(), {"AH": 1.0}, shapes)[2]
+    miss = lambda img: float(np.abs(_lab(img)[..., 0] - _lab(crop)[..., 0])[crease].mean())
+    assert miss(shown) < 0.5 * miss(without) and shown[318, 240].mean() < 60          # and the mouth is still the paint's

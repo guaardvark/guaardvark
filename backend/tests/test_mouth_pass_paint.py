@@ -49,6 +49,7 @@ def test_only_shapes_that_passed_are_loaded_at_the_size_the_pass_works_at(footag
     shapes = footage["shapes"]
     assert set(shapes["images"]) == {"AH", "EH"} == set(shapes["areas"]) and shapes["table"]["OO"] == "REST"
     assert shapes["key"].shape == (480, 480, 3) and shapes["images"]["AH"].shape == (480, 480, 3)
+    assert set(shapes["skins"]) == {"AH", "EH"} and shapes["skins"]["AH"].shape == (480, 480)
     assert shapes["areas"]["AH"].dtype == np.float32 and 0.99 < shapes["areas"]["AH"].max() <= 1.0
 
 

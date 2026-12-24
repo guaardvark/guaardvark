@@ -29,6 +29,8 @@ shape_prompt, paint_mask, shape_check, shape_table  the ten painted shapes as da
 change_area, paint_reach, pull_lips_to_still, key_frames  the area a painted shape may claim
                   over footage, where its own paint is, its lips at the still's own color, and
                   the frames a set can be painted from.
+skin_to_still, face_limit  a shape's skin at the still's tone, and the part of a frame's crop
+                  that is its own lower face.
 shape_weights, composite_frame, add_grain  one frame of the pass: how much of each painted shape
                   its cue shows, those shapes fitted onto the frame's crop in the frame's own light,
                   and the grain that gives them the footage's fine detail.
@@ -862,6 +864,39 @@ def pull_lips_to_still(shape_image, key_image, key_marks, reach):
     return pulled, [round(float(v), 2) for v in shift]
 
 
+def skin_to_still(shape_image, key_image, key_marks):
+    """A painted shape with the slow color of its skin brought to the still's, and where that
+    skin is (float32, 0 to 1).
+
+    The painter repaints the skin inside its mask a little off the still's tone, and the frame's
+    light (frame_light) is the frame against the still, so that drift stayed in every frame
+    the shape was laid on. Here the L*a*b* difference to the key crop, blurred at LIGHT_SIGMA,
+    is added back where it is small (SKIN_DRIFT_DE: tone, not the shape itself) and away from
+    the key's lips, which the lip pull has already set. ``key_marks`` are the key crop's 106
+    points in the picture's pixels.
+    """
+    import cv2
+    shape_image, key_image = np.asarray(shape_image), np.asarray(key_image)
+    side = int(key_image.shape[0])
+    sigma = LIGHT_SIGMA * side
+    painted = _lab(shape_image)
+    apart = _lab(key_image) - painted
+    low, high = SKIN_DRIFT_DE
+    drift = np.linalg.norm(cv2.GaussianBlur(apart, (0, 0), sigma), axis=2)
+    skin = np.clip((high - drift) / (high - low), 0, 1).astype(np.float32)
+    reach = 2 * int(round(2 * sigma)) + 1
+    lips = cv2.dilate(_filled(np.asarray(key_marks, np.float32)[list(OUTER)], skin.shape),
+                      cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (reach, reach)))
+    skin = cv2.GaussianBlur(skin * (1 - lips), (0, 0), sigma / 2)
+    if float(skin.max()) <= 0:
+        return shape_image, skin
+    # The difference over skin alone: an opened mouth beside it is not averaged in.
+    slow = cv2.GaussianBlur(apart * skin[..., None], (0, 0), sigma) / np.maximum(cv2.GaussianBlur(skin, (0, 0), sigma), 1e-3)[..., None]
+    moved = painted + slow * skin[..., None]
+    out = np.clip(cv2.cvtColor(moved.astype(np.float32), cv2.COLOR_Lab2BGR) * 255 + 0.5, 0, 255).astype(np.uint8)
+    return np.where(skin[..., None] > 0, out, shape_image), skin
+
+
 def key_frames(track: dict, first: int = 0, end: Optional[int] = None, count: int = 12) -> List[int]:
     """Frames of ``[first, end)`` a set of shapes can be painted from, best first, at most ``count``.
 
@@ -1311,8 +1346,21 @@ FIT_MARKS = tuple(range(52, 72)) + tuple(range(72, 87))
 # constants below it is the value of the one trial take the product's report read at skin dE
 # 1.48, against 3.99 for a ring mean and spread match; provisional, like them.
 LIGHT_SIGMA = 9 / 480
+# A second, finer light for skin alone (a shape's ``skins`` mask: its paint where only the tone
+# differs from the still, clear of the lips): what the frame's skin still shows and the lit
+# paint does not, a crease or the shade beside the nose, is taken from the frame. Without it
+# the still's shading sat a little off the frame's and the paste's edge showed as a step in
+# lightness. Provisional, on one take of three clips: with the skin's tone already brought to
+# the still's (skin_to_still: skin dE 2.07 to 1.71, seam step 2.11 to 2.03), sigma 6 read a
+# seam step of 1.83 and sigma 4 read 1.54, skin dE 1.48 both; the mouth is not touched.
+FINE_LIGHT_SIGMA = 4 / 480
 # The shape a cue shows in place of its own when the voice drops or a tongue consonant narrows
 # the vowel.
+# The slow L*a*b* distance between a painted shape and its still that counts as the painter's
+# drift in skin tone: all of it is taken back under the first, none over the second, where the
+# shape itself (an opening, a dropped chin) is what differs. Provisional: on one take of three
+# clips the report read the skin under the paste 2.07 dE from the footage's without this.
+SKIN_DRIFT_DE = (6.0, 12.0)
 SMALLER = {"AH": "EH", "EH": "BREATH", "OH": "OO", "EE": "TEETH", "OO": "BREATH", "SH": "TEETH",
            "TEETH": "BREATH", "FV": "BREATH"}
 SCALED = ("AH", "EH", "OH", "EE")  # the cues the voice's loudness scales
@@ -1463,6 +1511,55 @@ def frame_light(crop, still_warped, sigma_px: float):
     return cv2.GaussianBlur(_lab(crop) - _lab(still_warped), (0, 0), float(sigma_px))
 
 
+# The face a frame's paint must stay on. The still is fitted by mouth and nose, so on a head that
+# has turned from the key crop's pose its cheek and jaw would be laid past the frame's own. The
+# outline (marks 0 to 32, ear to ear under the chin) and the nose (72 to 86) bound the paint,
+# let down by FACE_JAW_DROP of the face's width because an opened jaw's chin sits lower than
+# the footage's closed one, and feathered inward with FACE_EDGE_SIGMA (over the crop's side).
+# A bound across the base of the nose was tried and dropped: its edge ran through the skin
+# over the upper lip, where shapes differ most, and the seam step rose from 2.03 to 3.49.
+# On that take the report's seam step read 2.24 mean without the bound and 2.11 with it, the
+# join where the head turns 3.40 and 2.80; no frame's outline came near its lips.
+# Provisional: set on one take of three clips whose head turns at the end of the first.
+OUTLINE = tuple(range(0, 33))
+NOSE = tuple(range(72, 87))
+FACE_EDGE_SIGMA = 8 / 480
+FACE_JAW_DROP = 0.2
+
+
+def face_limit(marks, side: int) -> Tuple[np.ndarray, bool]:
+    """Where on a frame's crop paint may be laid, as a float32 mask, and whether the face's edge
+    had to give way to the mouth.
+
+    ``marks`` are the frame's 106 points in the crop's pixels, ``side`` the crop's. The mask is 1
+    well inside the frame's own lower face and falls to EDGE_ALPHA at its outline. The lips keep
+    their weight (0.95 or more) whatever the outline says; where the outline comes that near
+    them the second answer is True: the face is close to profile, or the marks are wrong. The
+    frame is painted all the same, since a mouth half laid is worse than paint at the face's edge.
+    """
+    import cv2
+    marks = np.asarray(marks, np.float32)
+    sigma = FACE_EDGE_SIGMA * side
+    inset = 2 * int(round(_EDGE_SIGMAS * sigma)) + 1
+    nose = marks[list(NOSE)]
+    # Down the face: square to the line between the mouth's corners, on the side away from the nose.
+    across = marks[61] - marks[52]
+    down = np.float32([-across[1], across[0]]) / max(float(np.linalg.norm(across)), 1e-6)
+    if float((_mouth_marks(marks).mean(0) - nose.mean(0)) @ down) < 0:
+        down = -down
+    bound = np.concatenate([marks[list(OUTLINE)], nose])
+    # Only the jaw under the mouth is let down: moved whole, the outline would also be wider beside the mouth.
+    jaw = bound[bound @ down > float(_mouth_marks(marks).mean(0) @ down)]
+    face = _filled(cv2.convexHull(bound)[:, 0], (side, side))
+    if len(jaw) >= 2:
+        face |= _filled(cv2.convexHull(np.concatenate([jaw, jaw + down * FACE_JAW_DROP * _face_width(marks)]))[:, 0], (side, side))
+    disc = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (inset, inset))
+    inside = cv2.erode(face, disc)
+    lips = _filled(marks[list(OUTER)], (side, side))
+    gave_way = bool((lips & ~inside.astype(bool)).any())
+    return cv2.GaussianBlur((inside | cv2.dilate(lips, disc)).astype(np.float32), (0, 0), sigma), gave_way
+
+
 # Grain. A shape is painted from one still at PAINT_PX and is smoother than footage: on one take
 # of three clips at 16 fps with a 160 px face box the report's detail meter read the painted
 # skin at 0.75 of the footage's, under its line of 0.8. With the grain below the same take read
@@ -1576,7 +1673,8 @@ def composite_frame(crop, marks, weights: Mapping[str, float], shapes: Mapping[s
 
     ``marks`` are the frame's 106 marks in the crop's pixels, ``weights`` one row of
     shape_weights(), ``shapes`` a set at the crop's size: ``key`` (the still), ``key_marks``,
-    ``images`` and ``areas`` by shape name. ``film_px`` is the side the crop has in the film
+    ``images`` and ``areas`` by shape name, and ``skins`` where load_shapes gave them. Each
+    area is held to the frame's own face (face_limit). ``film_px`` is the side the crop has in the film
     (None: its own) and ``frame`` the frame's number; both are for the grain (add_grain).
     ``painted`` is the mix of the weighted shapes as float32 BGR, grain included, meaningful
     where ``alpha`` (float32, 0 to 1) is above zero; ``shown`` is the uint8 crop with it blended
@@ -1597,12 +1695,21 @@ def composite_frame(crop, marks, weights: Mapping[str, float], shapes: Mapping[s
         return cv2.warpAffine(np.asarray(image), matrix, size, flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REFLECT)
 
     light = frame_light(crop, picture(shapes["key"]), LIGHT_SIGMA * size[1])
+    face, _ = face_limit(marks, size[1])
+    skins = shapes.get("skins") or {}
+    crop_lab = _lab(crop)
     mixed = np.zeros(crop.shape, np.float32)
     cover = np.zeros(crop.shape[:2], np.float32)
     for name, weight in held.items():
-        lit = cv2.cvtColor(_lab(picture(images[name])) + light, cv2.COLOR_Lab2BGR) * 255
+        lit = _lab(picture(images[name])) + light
+        if name in skins:
+            skin = np.clip(cv2.warpAffine(skins[name], matrix, size, flags=cv2.INTER_LINEAR), 0, 1)
+            fine = FINE_LIGHT_SIGMA * size[1]
+            left = cv2.GaussianBlur((crop_lab - lit) * skin[..., None], (0, 0), fine)
+            lit += left / np.maximum(cv2.GaussianBlur(skin, (0, 0), fine), 1e-3)[..., None] * skin[..., None]
+        lit = cv2.cvtColor(lit, cv2.COLOR_Lab2BGR) * 255
         # Past the picture's edge an area claims nothing, so the reflected border is never shown.
-        area = np.clip(cv2.warpAffine(np.asarray(areas[name], np.float32), matrix, size, flags=cv2.INTER_LINEAR), 0, 1)
+        area = np.clip(cv2.warpAffine(np.asarray(areas[name], np.float32), matrix, size, flags=cv2.INTER_LINEAR), 0, 1) * face
         mixed += weight * area[..., None] * lit
         cover += weight * area
     painted = np.clip(mixed / np.maximum(cover, 1e-6)[..., None], 0, 255)
@@ -1633,10 +1740,11 @@ def _sized(image, px: int):
 def load_shapes(folder: str, pass_px: int = PASS_PX) -> Dict[str, Any]:
     """A kept set of painted shapes (``mouth_shapes/1``) as the composite reads it.
 
-    ``{"table", "key", "key_marks", "images", "areas", "passed", "painter"}``: ``images`` and
-    ``areas`` hold only the painted shapes that passed their checks, by name, and ``passed``
+    ``{"table", "key", "key_marks", "images", "areas", "skins", "passed", "painter"}``: ``images``,
+    ``areas`` and ``skins`` hold only the painted shapes that passed their checks, by name, and ``passed``
     lists those names. The key crop, the shapes and their areas are kept at the size they were
-    painted at and are reduced here to ``pass_px``; ``key_marks`` are in those pixels. Raises
+    painted at and are reduced here to ``pass_px``, and each shape's skin is brought to the
+    key crop's tone (skin_to_still); ``key_marks`` are in those pixels. Raises
     ValueError when the record or one of its pictures cannot be read.
     """
     import cv2
@@ -1662,10 +1770,14 @@ def load_shapes(folder: str, pass_px: int = PASS_PX) -> Dict[str, Any]:
         area = cv2.imread(os.path.join(folder, str(row.get("area") or "")), cv2.IMREAD_GRAYSCALE)
         if picture is None or area is None:
             raise ValueError(_SHAPES_UNREAD)
-        images[name] = _sized(picture, pass_px)
+        images[name] = picture
         areas[name] = np.clip(_sized(area.astype(np.float32) / 255.0, pass_px), 0, 1)
     # The record's marks are in the pixels of a crop PASS_PX across, whatever size it was painted at.
-    return {"table": record.get("table"), "key": _sized(key, pass_px), "key_marks": key_marks * (pass_px / float(PASS_PX)),
+    key, key_marks = _sized(key, pass_px), key_marks * (pass_px / float(PASS_PX))
+    skins = {}
+    for name, picture in images.items():
+        images[name], skins[name] = skin_to_still(_sized(picture, pass_px), key, key_marks)
+    return {"table": record.get("table"), "key": key, "key_marks": key_marks, "skins": skins,
             "images": images, "areas": areas, "passed": sorted(images), "painter": record.get("painter")}
 
 
