@@ -14,13 +14,23 @@ zones             the parts of a crop the meters read: skin inside the paste,
 opening, mouth_width  how far the lips are apart and how wide they are, over
                   the face's width.
 
+phonemes, cue_track  the words of a line turned into one mouth shape per frame: phonemes
+                  for the written words, the events that place the ten shapes, and
+                  the timing rules that settle them on the take's frames.
+
 It imports nothing from Long Take, so any page that has a clip and a track can
 use it.
 """
 
 from __future__ import annotations
 
-from typing import Dict, Optional
+import bisect
+import json
+import os
+import subprocess
+from typing import Dict, Optional, Sequence
+
+import numpy as np
 
 # The side of the square the pass works at, whatever size the crop was cut at.
 PASS_PX = 480
@@ -189,3 +199,626 @@ def mouth_width(marks) -> Optional[float]:
     marks = np.asarray(marks, np.float32)
     width = _face_width(marks)
     return float(np.linalg.norm(marks[52] - marks[61])) / width if width > 0 else None
+
+
+
+# --- Phonemes for written words ---------------------------------------------------------------
+
+STRESS_MARKS = "ˈˌ"
+LETTER_VOWELS = {"a": "æ", "e": "ɛ", "i": "ɪ", "o": "ɔ", "u": "u"}
+LETTER_CONSONANTS = {"c": "k", "q": "k", "x": "s", "r": "ɹ", "g": "ɡ", "j": "ʤ"}
+PHONEME_TIMEOUT_S = 120
+
+_NO_ENVIRONMENT = "The Audio Foundry environment is not installed, so mouth shapes are read from spelling."
+_NO_PACKAGE = ("The Audio Foundry environment has no phoneme package (misaki), "
+               "so mouth shapes are read from spelling.")
+_NO_PACK = ("The English language pack (en_core_web_sm) is not installed in the Audio Foundry "
+            "environment, so mouth shapes are read from spelling.")
+_CHILD_FAILED = "The phoneme script did not finish, so mouth shapes are read from spelling."
+
+
+def _fold(word: str) -> str:
+    return "".join(ch for ch in str(word).lower() if ch.isalnum())
+
+
+def letter_phonemes(word: str) -> list:
+    """Phoneme symbols guessed from a word's spelling, one per sounded letter.
+
+    This mis-shapes words whose spelling misleads ("Christmas" gets a t, "me" gets EH). It exists
+    so an install without the Audio Foundry venv still gets closures and rough vowels: m, b, p,
+    f, v and w keep their lip shapes, and the other consonants fall to the tongue and teeth
+    classes of the shape table.
+    """
+    letters = [ch for ch in str(word).lower() if "a" <= ch <= "z"]
+    if len(letters) > 2 and letters[-1] == "e" and letters[-2] not in "aeiouy":
+        letters.pop()
+    out = []
+    for index, letter in enumerate(letters):
+        if index and letter == letters[index - 1]:
+            continue
+        if letter == "y":
+            out.append("ɪ" if index else "j")
+        elif letter in LETTER_VOWELS:
+            out.append(LETTER_VOWELS[letter])
+        else:
+            out.append(LETTER_CONSONANTS.get(letter, letter))
+    return out
+
+
+def _from_letters(lines: Sequence[str], reason: Optional[str]) -> dict:
+    return {"source": "letters", "reason": reason,
+            "lines": [{"line": line, "words": [[_fold(w), letter_phonemes(w)] for w in line.split() if _fold(w)]}
+                      for line in lines]}
+
+
+def _last_json(text: str) -> Optional[dict]:
+    """The last JSON object printed, whatever a library printed before it."""
+    for row in reversed((text or "").splitlines()):
+        try:
+            value = json.loads(row)
+        except ValueError:
+            continue
+        if isinstance(value, dict):
+            return value
+    return None
+
+
+def phonemes(lines: Sequence[str]) -> dict:
+    """The phonemes of each written line's words: {"source": "misaki" | "letters", "reason",
+    "lines": [{"line", "words": [[folded word, [symbols]], ...]}]}.
+
+    misaki reads them when the Audio Foundry venv has it and its English pack; the script is not
+    started without the pack, because misaki would download it. In every other case, and when
+    the script fails, the words are read from their spelling and ``reason`` says why.
+    """
+    from backend.services import audio_foundry_models
+
+    lines = [str(line) for line in lines]
+    python = audio_foundry_models.plugin_venv_python()
+    if python is None:
+        return _from_letters(lines, _NO_ENVIRONMENT)
+    if not audio_foundry_models.venv_has_package("misaki"):
+        return _from_letters(lines, _NO_PACKAGE)
+    if not audio_foundry_models.venv_has_package("en_core_web_sm"):
+        return _from_letters(lines, _NO_PACK)
+    script = audio_foundry_models.PLUGIN_DIR / "scripts" / "phonemes.py"
+    try:
+        child = subprocess.run(
+            [str(python), "-I", str(script)], input=json.dumps({"lines": lines}),
+            capture_output=True, text=True, encoding="utf-8", timeout=PHONEME_TIMEOUT_S,
+            env={**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "PYTHONIOENCODING": "utf-8"})
+    except (OSError, subprocess.SubprocessError):
+        return _from_letters(lines, _CHILD_FAILED)
+    answer = _last_json(child.stdout)
+    if not answer or answer.get("error") or child.returncode != 0:
+        error = (answer or {}).get("error")
+        return _from_letters(lines, f"{str(error).rstrip('.')}, so mouth shapes are read from spelling."
+                             if error else _CHILD_FAILED)
+    rows = answer.get("lines")
+    if not isinstance(rows, list) or len(rows) != len(lines):
+        return _from_letters(lines, _CHILD_FAILED)
+    out = []
+    for line, row in zip(lines, rows):
+        words = []
+        for text, symbols in (row or {}).get("tokens") or []:
+            if not any(ch.isalpha() for ch in str(text)):
+                continue
+            if symbols is None:
+                words.append([_fold(text), letter_phonemes(text)])
+            else:
+                words.append([_fold(text), [s for s in str(symbols) if s not in STRESS_MARKS and not s.isspace()]])
+        out.append({"line": line, "words": words})
+    return {"source": "misaki", "reason": None, "lines": out}
+
+
+# --- Mouth shapes and the raw events that place them ------------------------------------------
+
+# REST is the footage as shot; the other ten are painted. The symbols are the ones misaki writes.
+SHAPES = ("REST", "BREATH", "MBP", "FV", "TEETH", "EE", "EH", "AH", "OH", "OO", "SH")
+VOWELS = ("AH", "EH", "EE", "OH", "OO")
+
+VOWEL_SHAPES = {
+    "ɑ": "AH", "æ": "AH",                                   # AH: father, cat (tall open jaw)
+    "ʌ": "EH", "ə": "EH", "ᵊ": "EH", "ɛ": "EH", "ɜ": "EH",  # EH: cup, about, bed, bird (medium open, relaxed)
+    "ɪ": "EE", "i": "EE",                                   # EE: sit, see (lips spread, small opening)
+    "ɔ": "OH",                                              # OH: law (rounded oval)
+    "ʊ": "OO", "u": "OO",                                   # OO: book, moon (small pucker)
+}
+# A diphthong is two shapes, the first held and the second closing the vowel.
+DIPHTHONGS = {
+    "A": ("EH", "EE"),  # day
+    "I": ("AH", "EE"),  # my
+    "W": ("AH", "OO"),  # now
+    "O": ("OH", "OO"),  # go
+    "Y": ("OH", "EE"),  # boy
+}
+CONSONANT_SHAPES = {
+    "m": "MBP", "b": "MBP", "p": "MBP",                         # MBP: lips pressed together
+    "f": "FV", "v": "FV",                                       # FV: lower lip under the upper teeth
+    "w": "OO",                                                  # w is the OO pucker
+    "ʃ": "SH", "ʒ": "SH", "ʧ": "SH", "ʤ": "SH", "ɹ": "SH",      # SH: she, vision, church, judge, red (lips pushed forward)
+    # TEETH: s and z, and the tongue and throat sounds (t d k g n ng l th h y, the flap) that have
+    # no lip shape of their own.
+    **{symbol: "TEETH" for symbol in "tdszkɡgnŋlθðhjTɾ"},
+}
+# The spelled letters that can carry each consonant. A vowel takes the next vowel letter.
+PHONEME_LETTERS = {"m": "m", "b": "b", "p": "p", "f": "fp", "v": "vf", "w": "wo", "ʃ": "sct", "ʒ": "sgz",
+                   "ʧ": "ct", "ʤ": "jgd", "ɹ": "r", "t": "t", "d": "dt", "s": "sc", "z": "zs", "k": "kcq",
+                   "ɡ": "g", "g": "g", "n": "n", "ŋ": "n", "l": "l", "θ": "t", "ð": "t", "h": "h", "j": "yu",
+                   "T": "td", "ɾ": "td"}
+VOWEL_LETTERS = "aeiouy"
+
+LOUD_RATE = 16000
+LOUD_FRAME = 640
+LOUD_HOP = 160  # 10 ms
+
+# Provisional: these are the values the first cue tracks were made with on one sung take; none
+# has been judged on picture across voices yet.
+GLIDE_SHARE = 0.25   # a diphthong's glide is the last quarter of the vowel,
+GLIDE_MAX_S = 0.18   # and no longer than this, so a held note stays on its first shape
+BREATH_S = 0.3       # the parted-lips breath before a phrase
+REST_GAP_S = 0.06    # a silence longer than this between sounds closes the mouth
+BREATH_GAP_S = 0.45  # a silence longer than this ends in a breath
+QUIET_HOPS = 8       # 80 ms under the gate means the voice has stopped
+
+
+def shape_of(phoneme: str):
+    """The mouth shape of a phoneme symbol, or a diphthong's (first, glide) pair. A symbol the
+    tables do not know reads as TEETH, the least committed open shape."""
+    if phoneme in DIPHTHONGS:
+        return DIPHTHONGS[phoneme]
+    return VOWEL_SHAPES.get(phoneme) or CONSONANT_SHAPES.get(phoneme, "TEETH")
+
+
+def loudness_db(samples) -> np.ndarray:
+    """Loudness of mono samples at LOUD_RATE, in dB, one value per LOUD_HOP."""
+    import librosa
+    rms = librosa.feature.rms(y=np.asarray(samples, dtype=np.float32), frame_length=LOUD_FRAME, hop_length=LOUD_HOP)[0]
+    return 20 * np.log10(rms + 1e-6)
+
+
+def voice_gate(db) -> float:
+    """The loudness above which the voice counts as sounding: 35 percent of the way from the
+    quiet floor of the curve to its loud top."""
+    db = np.asarray(db, dtype=float)
+    if not db.size:
+        return 0.0
+    heard = db[db > -80]
+    floor = np.percentile(heard if heard.size else db, 10)
+    return float(floor + 0.35 * (np.percentile(db, 95) - floor))
+
+
+def _voice_end(db, gate: float, after: float, limit: float) -> float:
+    """Where the voice stops between ``after`` and ``limit``: the start of the first QUIET_HOPS
+    hops in a row under the gate. ``limit`` when it never stops, or the end of the curve."""
+    hop = LOUD_HOP / LOUD_RATE
+    quiet = 0
+    for k in range(int(after * LOUD_RATE / LOUD_HOP), min(int(limit * LOUD_RATE / LOUD_HOP), len(db))):
+        quiet = quiet + 1 if db[k] < gate else 0
+        if quiet >= QUIET_HOPS:
+            return (k - QUIET_HOPS + 1) * hop
+    return min(limit, max(after, len(db) * hop))
+
+
+def _place(letters: list, symbols: list) -> list:
+    """[symbol, start or None, score] per phoneme, read off a word's timed letters in order: a
+    consonant takes its own next letter, a vowel the next vowel letter, and a sound the spelling
+    does not show takes none."""
+    placed, cursor = [], 0
+    for symbol in symbols:
+        if symbol in VOWEL_SHAPES or symbol in DIPHTHONGS:
+            carriers = VOWEL_LETTERS
+        else:
+            carriers = PHONEME_LETTERS.get(symbol, "")
+        at = next((i for i in range(cursor, len(letters)) if letters[i][0] in carriers), None)
+        if at is None:
+            placed.append([symbol, None, 0.0])
+            continue
+        placed.append([symbol, float(letters[at][1]), float(letters[at][3])])
+        cursor = at + 1
+    return placed
+
+
+def _line_phonemes(row: Optional[dict]):
+    """A lookup that hands out a line's phoneme lists by folded word, in the order they were
+    written, and falls back to spelling for a word the line does not have."""
+    entries = list((row or {}).get("words") or [])
+    cursor = 0
+
+    def take(word: str) -> list:
+        nonlocal cursor
+        folded = _fold(word)
+        for index in range(cursor, len(entries)):
+            if entries[index][0] == folded:
+                cursor = index + 1
+                return list(entries[index][1] or [])
+        return letter_phonemes(word)
+    return take
+
+
+def raw_events(lines: list, phones: list, db, gate: float, *, t0: float, t1: float) -> dict:
+    """Timed words and their phonemes as mouth-shape events, before any timing rule.
+
+    ``lines`` are aligned lines as music_video_lyrics.align_letters returns them, ``phones`` the
+    ``lines`` of phonemes() for the same lines in the same order, ``db`` a loudness_db curve on
+    the same clock and ``gate`` its voice_gate. Returns ``{"events": [[start_s, end_s, shape,
+    phoneme, word, score], ...], "words": [{"word", "start", "voice_end", "score", "line",
+    "first", "events": [first index, last index]}]}``.
+
+    A phoneme starts at its letter (midway between its neighbors when the spelling has no letter
+    for it) and runs to the next phoneme; the word's last runs until the voice stops, the next
+    word starts or the line's span ends, whichever is first. A diphthong is two events. Events
+    that reach into (t0, t1) are kept whole, and each silence before one is filled with REST, and
+    with a BREATH before a phrase. Nothing follows the last event. Only words with an event in
+    the window are listed. A line with no ``letters`` carries loosely timed ``[word, start_s,
+    end_s]`` rows: its phonemes share each word's time evenly with score 1.0.
+    """
+    db = np.asarray(db, dtype=float)
+    starts = sorted(float(word[1]) for line in lines or [] for word in line.get("words") or [])
+    events, words = [], []  # an event carries the index of its word as a seventh value until the end
+    for line_index, line in enumerate(lines or []):
+        take = _line_phonemes(phones[line_index] if line_index < len(phones or []) else None)
+        letters = list(line.get("letters") or [])
+        span_end = float((line.get("span") or [0.0, t1])[1])
+        cursor = 0
+        for word_index, row in enumerate(line.get("words") or []):
+            word, start = str(row[0]), float(row[1])
+            symbols = take(word)
+            if letters:
+                own = letters[cursor:cursor + len(word)]
+                cursor += len(word)
+                placed = _place(own, symbols)
+                later = next((s for s in starts if s > start + 1e-6), span_end)
+                end = _voice_end(db, gate, max([start] + [float(l[1]) for l in own[-1:]]), min(later, span_end))
+                times = [p[1] for p in placed]
+                for i, at in enumerate(times):
+                    if at is None:
+                        before = times[i - 1] if i else start
+                        after = next((t for t in times[i + 1:] if t is not None), end)
+                        times[i] = round((before + after) / 2, 2)
+                score = float(row[3]) if len(row) > 3 else 1.0
+            else:
+                end = float(row[2])
+                share = (end - start) / max(1, len(symbols))
+                placed = [[symbol, None, 1.0] for symbol in symbols]
+                times = [start + i * share for i in range(len(symbols))]
+                score = 1.0
+            words.append({"word": word, "start": start, "voice_end": round(end, 2), "score": score,
+                          "line": line_index, "first": word_index == 0, "events": None})
+            for i, (symbol, _, letter_score) in enumerate(placed):
+                a, b = times[i], times[i + 1] if i + 1 < len(placed) else end
+                shape = shape_of(symbol)
+                if isinstance(shape, tuple):
+                    glide = max(b - GLIDE_SHARE * (b - a), b - GLIDE_MAX_S)
+                    events.append([a, glide, shape[0], symbol, word, letter_score, len(words) - 1])
+                    events.append([glide, b, shape[1], symbol + "-glide", word, letter_score, len(words) - 1])
+                else:
+                    events.append([a, b, shape, symbol, word, letter_score, len(words) - 1])
+
+    events = sorted((e for e in events if e[1] > e[0] and e[1] > t0 and e[0] < t1), key=lambda e: (e[0], e[1]))
+    filled, last = [], float(t0)
+    for event in events:
+        gap = event[0] - last
+        if gap > BREATH_GAP_S:
+            filled.append([last, event[0] - BREATH_S, "REST", "", "", 1.0, None])
+            filled.append([event[0] - BREATH_S, event[0], "BREATH", "", "", 1.0, None])
+        elif gap > REST_GAP_S:
+            filled.append([last, event[0], "REST", "", "", 1.0, None])
+        filled.append(event)
+        last = max(last, event[1])
+    for index, event in enumerate(filled):
+        if event[6] is not None:
+            owner = words[event[6]]
+            owner["events"] = [owner["events"][0] if owner["events"] else index, index]
+    return {"events": [[round(a, 2), round(b, 2), shape, symbol, word, score]
+                       for a, b, shape, symbol, word, score, _ in filled],
+            "words": [word for word in words if word["events"]]}
+
+
+# --- Timing rules and the per-frame cue track -------------------------------------------------
+
+# Published lip-sync timing puts a mouth shape about 120 ms ahead of its sound and 150 ms for
+# rounded lips (JALI, SIGGRAPH 2016); 80 ms is the lead the first trial used. None of these has
+# been judged on picture yet.
+LEAD_S = 0.08
+LEAD_ROUND_S = 0.15
+ROUND_SHAPES = ("OO", "OH", "SH")
+# Provisional, like the constants above: the values the first cue tracks were made with.
+CAP_S = {"MBP": 0.16, "FV": 0.16, "TEETH": 0.20, "SH": 0.20}  # the longest a consonant shape is held
+TONGUE = frozenset("tdnlkɡgŋhjTɾθð")  # made by the tongue or throat: the lips keep a vowel's shape
+TONGUE_REACH_S = 0.3
+MIN_FRAMES = 2
+JOIN_GAP_S = 0.03
+ONSET_HOPS = 6       # 60 ms at or above the gate means the voice has started
+OPEN_RANGE = (0.6, 1.0)
+OPEN_SPAN_DB = 30.0
+LOW_SCORE = 0.5      # under this the aligner did not find the letter or the word
+DIP_PERCENTILE = 25
+DIP_REACH_FRAMES = 2
+CUE_RULES_VERSION = 1
+
+_CLOSURES = ("MBP", "FV")
+
+
+def _hop(t: float) -> int:
+    """The loudness hop a time falls in. Multiply before dividing: ``t * (LOUD_RATE / LOUD_HOP)``
+    lands one hop early for some times (0.29 s, 0.57 s), and the reference tracks used this order."""
+    return int(t * LOUD_RATE / LOUD_HOP)
+
+
+def _start_lines_with_the_voice(ev: list, db, gate: float, t0: float) -> None:
+    """Rule 1: a line's first sound the aligner did not find starts where the voice starts."""
+    # Only this rule reads the gate rounded to a tenth of a decibel: the reference cue tracks were
+    # made that way, and an unrounded gate moves some line starts by a hop.
+    gate = round(gate, 1)
+    for i, breath in enumerate(ev):
+        if breath["s"] != "BREATH" or i + 1 >= len(ev) or ev[i + 1]["sc"] >= LOW_SCORE:
+            continue
+        before = ev[i - 1]["a"] if i else t0
+        first, last = _hop(before), min(_hop(ev[i + 1]["b"]), len(db))
+        onset = next((k for k in range(max(0, first), last) if db[k:k + ONSET_HOPS].min() >= gate), None)
+        if onset is None:
+            continue
+        at = onset * LOUD_HOP / LOUD_RATE
+        ev[i + 1]["a"] = breath["b"] = at
+        breath["a"] = max(at - BREATH_S, before)
+        if i:
+            ev[i - 1]["b"] = breath["a"]
+
+
+def _spread_unplaced_words(ev: list, words: list, db, *, t0: float, t1: float, fps: float) -> list:
+    """Rule 2: words inside a line that the aligner did not find give up their letter times.
+
+    Neighboring such words are taken together: their events share, evenly, the time from the end
+    of the word before them to the start of the word after, and a silence that raw_events put in
+    that stretch goes. A lip closure among them stays only where the voice dips; elsewhere it
+    takes the shape of the vowel beside it. Returns the events that remain.
+    """
+    owned = []
+    for word in words:
+        span = word.get("events") or []
+        owned.append(ev[span[0]:span[1] + 1] if len(span) == 2 else [])
+    window = db[max(0, _hop(t0)):max(0, _hop(t1))]
+    dip = float(np.percentile(window, DIP_PERCENTILE)) if len(window) else None
+    reach = DIP_REACH_FRAMES / fps
+    position = {id(e): i for i, e in enumerate(ev)}
+    dropped = set()
+
+    def unplaced(k: int) -> bool:
+        return bool(owned[k]) and not words[k].get("first") and float(words[k].get("score", 1.0)) < LOW_SCORE
+
+    k = 0
+    while k < len(words):
+        if not unplaced(k):
+            k += 1
+            continue
+        end = k
+        while end + 1 < len(words) and unplaced(end + 1) and words[end + 1].get("line") == words[k].get("line"):
+            end += 1
+        run = [e for j in range(k, end + 1) for e in owned[j]]
+        before = owned[k - 1] if k and words[k - 1].get("line") == words[k].get("line") else []
+        after = owned[end + 1] if end + 1 < len(words) and words[end + 1].get("line") == words[k].get("line") else []
+        start = before[-1]["b"] if before else run[0]["a"]
+        stop = after[0]["a"] if after else run[-1]["b"]
+        k = end + 1
+        if stop <= start:
+            continue
+        low = position[id(before[-1])] + 1 if before else position[id(run[0])]
+        high = position[id(after[0])] - 1 if after else position[id(run[-1])]
+        mine = {id(e) for e in run}
+        dropped.update(id(e) for e in ev[low:high + 1] if id(e) not in mine)
+        share = (stop - start) / len(run)
+        for i, e in enumerate(run):
+            e["a"], e["b"] = start + i * share, start + (i + 1) * share
+        for i, e in enumerate(run):
+            if e["s"] not in _CLOSURES:
+                continue
+            middle = (e["a"] + e["b"]) / 2
+            near = db[max(0, _hop(middle - reach)):max(0, _hop(middle + reach) + 1)]
+            if dip is not None and len(near) and float(near.min()) < dip:
+                continue
+            beside = [run[j] for j in (i - 1, i + 1) if 0 <= j < len(run) and run[j]["s"] in VOWELS]
+            if beside:
+                e["s"] = beside[0]["s"]
+    return [e for e in ev if id(e) not in dropped]
+
+
+def apply_rules(events: list, words: list, db, gate: float, *, t0: float, t1: float, fps: float,
+                inline_low_score: bool = True) -> dict:
+    """The timing rules over raw_events' output: ``{"cues": [[start_s, end_s, shape, phoneme, word,
+    score], ...], "frames": [shape per frame], "open": [0.6 to 1.0 per frame], "narrow": [bool per
+    frame]}`` for ``round((t1 - t0) * fps)`` frames, each read at its middle.
+
+    In order: (1) a line's first sound with a letter score under LOW_SCORE starts where the voice
+    starts; (2) with ``inline_low_score``, a word inside a line with a word score under LOW_SCORE
+    is spread between its neighbors and keeps a lip closure only where the voice dips; (3) a
+    tongue or throat consonant shows the lips of the vowel before it in its word, else of a vowel
+    starting soon after, a little narrower; (4) a consonant shape is held no longer than its cap;
+    (5) neighbors with one shape are one cue; (6) a cue starts ahead of its sound, rounded lips
+    further ahead, and ends where the next begins; (7) a lip closure covers at least MIN_FRAMES
+    frames and is never dropped, and any other shorter run inside the track takes the shape
+    before it; (8) a vowel opens with the loudness of the voice.
+
+    ``narrow`` marks the frames of rule 3's consonants only, not the vowel they were joined to.
+    ``db`` and ``gate`` are loudness_db and voice_gate of the vocal on the events' clock.
+    """
+    db = np.asarray(db, dtype=float)
+    ev = [{"a": float(a), "b": float(b), "s": s, "p": p, "w": w, "sc": float(sc), "narrow": False}
+          for a, b, s, p, w, sc in events]
+    owners = list(words or [])
+    if len(db):
+        _start_lines_with_the_voice(ev, db, gate, t0)
+    if inline_low_score and owners:
+        ev = _spread_unplaced_words(ev, owners, db, t0=t0, t1=t1, fps=fps)
+
+    for i, e in enumerate(ev):
+        if e["p"] not in TONGUE:
+            continue
+        before = ev[i - 1] if i and ev[i - 1]["w"] == e["w"] and ev[i - 1]["s"] in VOWELS else None
+        after = next((x for x in ev[i + 1:i + 3] if x["s"] in VOWELS and x["a"] - e["b"] < TONGUE_REACH_S), None)
+        source = before or after
+        if source:
+            e["s"], e["narrow"] = source["s"], True
+
+    for i, e in enumerate(ev):
+        cap = CAP_S.get(e["s"])
+        if not cap or e["narrow"] or e["b"] - e["a"] <= cap:
+            continue
+        if i + 1 >= len(ev) or ev[i + 1]["s"] in ("REST", "BREATH"):
+            e["b"] = e["a"] + cap
+            if i + 1 < len(ev):
+                ev[i + 1]["a"] = e["b"]
+        elif i and ev[i - 1]["s"] in VOWELS:
+            ev[i - 1]["b"] = e["a"] = e["b"] - cap
+
+    cues = []
+    for e in ev:
+        if e["b"] - e["a"] <= 0:
+            continue
+        part = (e["a"], e["b"], e["narrow"])
+        if cues and cues[-1]["s"] == e["s"] and abs(cues[-1]["b"] - e["a"]) < JOIN_GAP_S:
+            last = cues[-1]
+            last["b"], last["p"], last["sc"] = e["b"], last["p"] + e["p"][:1], min(last["sc"], e["sc"])
+            last["parts"].append(part)
+        else:
+            cues.append({"a": e["a"], "b": e["b"], "s": e["s"], "p": e["p"], "w": e["w"], "sc": e["sc"],
+                         "parts": [part]})
+    for cue in cues:
+        lead = 0.0 if cue["s"] == "REST" else LEAD_ROUND_S if cue["s"] in ROUND_SHAPES else LEAD_S
+        start = max(t0, cue["a"] - lead)
+        cue["shift"], cue["a"] = cue["a"] - start, start
+    for cue, following in zip(cues, cues[1:]):
+        cue["b"] = following["a"]
+
+    n = int(round((t1 - t0) * fps))
+    middles = [t0 + (f + 0.5) / fps for f in range(n)]
+    frames = []
+    for t in middles:
+        cue = next((c for c in cues if c["a"] <= t < c["b"]), None)
+        frames.append(cue["s"] if cue else "REST")
+    for cue in cues:
+        if cue["s"] not in _CLOSURES:
+            continue
+        # Count the closure's frames the way the sampler above reads them (start <= middle < end).
+        # Counting from the times instead disagrees with it when a middle sits on a cue edge, which
+        # left closures on one frame at 25, 30 and 50 fps. A closure still held at the track's end
+        # is cut by the track, not short, and is left alone.
+        if cue["b"] > t0 + (n + 0.5) / fps:
+            continue
+        first, end = bisect.bisect_left(middles, cue["a"]), bisect.bisect_left(middles, cue["b"])
+        if 0 < end and end - first < MIN_FRAMES:
+            for f in range(max(0, end - MIN_FRAMES), end):
+                frames[f] = cue["s"]
+    i = 0
+    while i < n:
+        j = i
+        while j < n and frames[j] == frames[i]:
+            j += 1
+        if j - i < MIN_FRAMES and frames[i] not in _CLOSURES and 0 < i and j < n:
+            frames[i:j] = [frames[i - 1]] * (j - i)
+        i = j
+
+    narrow = [False] * n
+    for cue in cues:
+        for k, (a, b, is_narrow) in enumerate(cue["parts"]):
+            if not is_narrow:
+                continue
+            start = cue["a"] if k == 0 else max(cue["a"], a - cue["shift"])
+            stop = cue["b"] if k == len(cue["parts"]) - 1 else min(cue["b"], b - cue["shift"])
+            for f, t in enumerate(middles):
+                if start <= t < stop and frames[f] == cue["s"]:
+                    narrow[f] = True
+
+    window = db[max(0, _hop(t0)):max(0, _hop(t1))]
+    opening = [1.0] * n
+    if len(window):
+        top = float(np.percentile(window, 95))
+        for f, t in enumerate(middles):
+            if frames[f] in VOWELS:
+                level = db[min(_hop(t + LEAD_S), len(db) - 1)]
+                opening[f] = round(float(np.clip(1.0 - (top - level) / OPEN_SPAN_DB, *OPEN_RANGE)), 2)
+    return {"cues": [[round(c["a"], 2), round(c["b"], 2), c["s"], c["p"], c["w"], c["sc"]]
+                     for c in cues if c["b"] > t0 and c["a"] < t1],
+            "frames": frames, "open": opening, "narrow": narrow}
+
+
+def cue_track(samples, lines: list, phones: dict, *, t0: float, t1: float, fps: float, timing: str = "aligner",
+              inline_low_score: bool = True) -> dict:
+    """The ``mouth_cues/1`` track for the frames between ``t0`` and ``t1`` of a vocal: one mouth
+    shape, one vowel opening and one narrow flag per frame, the cues they were read from, and
+    where the words and their timing came from.
+
+    ``samples`` is the vocal as mono samples at LOUD_RATE from its start, ``lines`` the aligned
+    lines (each may carry ``source``: "lyrics" or "heard"; a line without one counts as lyrics),
+    ``phones`` what phonemes() returned for those lines.
+    """
+    db = loudness_db(samples)
+    gate = voice_gate(db)
+    raw = raw_events(lines, (phones or {}).get("lines") or [], db, gate, t0=t0, t1=t1)
+    ruled = apply_rules(raw["events"], raw["words"], db, gate, t0=t0, t1=t1, fps=fps, inline_low_score=inline_low_score)
+    sources = {line.get("source") or "lyrics" for line in lines or []}
+    return {"schema": "mouth_cues/1", "rules": CUE_RULES_VERSION, "fps": fps, "t0": t0, "t1": t1,
+            "frames_total": len(ruled["frames"]), "lead_s": LEAD_S, "lead_round_s": LEAD_ROUND_S,
+            "words": {"source": sources.pop() if len(sources) == 1 else "mixed" if sources else "lyrics",
+                      "timing": timing, "phonemes": (phones or {}).get("source"),
+                      "low_score_words": [{"word": w["word"], "t": w["start"], "score": w["score"]}
+                                          for w in raw["words"] if w["score"] < LOW_SCORE]},
+            "cues": ruled["cues"], "frames": ruled["frames"], "open": ruled["open"], "narrow": ruled["narrow"]}
+
+
+def _main(argv) -> int:
+    """``cues``: write the cue track of a vocal from its aligned lines and their phonemes."""
+    import argparse
+    import sys
+
+    parser = argparse.ArgumentParser(prog="python -m backend.services.mouth_pass")
+    commands = parser.add_subparsers(dest="command", required=True)
+    cues = commands.add_parser("cues", help="write the per-frame mouth-shape cue track of a vocal")
+    cues.add_argument("--vocals", required=True, help="the vocal stem")
+    cues.add_argument("--letters", required=True, help="JSON: the aligned lines, or an object with them under lines")
+    cues.add_argument("--phonemes", required=True, help="JSON: the phonemes of those lines, as phonemes() returns them")
+    cues.add_argument("--t0", type=float, required=True, help="where the first frame starts in the vocal, in seconds")
+    cues.add_argument("--frames", type=int, required=True)
+    cues.add_argument("--fps", type=float, required=True)
+    cues.add_argument("--line-start-rule-only", action="store_true",
+                      help="leave a weakly placed word inside a line on its letter times")
+    cues.add_argument("--out", required=True)
+    args = parser.parse_args(argv)
+    if args.frames < 1 or args.fps <= 0:
+        print("The frame count and the frame rate must be above zero.", file=sys.stderr)
+        return 2
+    try:
+        with open(args.letters, encoding="utf-8") as handle:
+            lines = json.load(handle)
+        with open(args.phonemes, encoding="utf-8") as handle:
+            phones = json.load(handle)
+    except (OSError, ValueError) as error:
+        print(f"The letters or phonemes file could not be read: {error}", file=sys.stderr)
+        return 2
+    if isinstance(lines, dict):
+        lines = lines.get("lines")
+    if not isinstance(lines, list) or not isinstance(phones, dict) or not isinstance(phones.get("lines"), list):
+        print("The letters file must hold a list of aligned lines and the phonemes file an object with lines.",
+              file=sys.stderr)
+        return 2
+    from backend.services.music_video_performance import read_mono
+    try:
+        samples = read_mono(args.vocals, LOUD_RATE)
+    except (OSError, subprocess.SubprocessError):
+        print(f"The vocal could not be read: {args.vocals}", file=sys.stderr)
+        return 2
+    track = cue_track(samples, lines, phones, t0=args.t0, t1=args.t0 + args.frames / args.fps, fps=args.fps,
+                      timing="aligner" if any(line.get("letters") for line in lines) else "loose",
+                      inline_low_score=not args.line_start_rule_only)
+    out = os.path.abspath(args.out)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, "w", encoding="utf-8") as handle:
+        json.dump(track, handle, indent=1, ensure_ascii=False)
+    print(json.dumps({"cues": out, "frames_total": track["frames_total"],
+                      "low_score_words": len(track["words"]["low_score_words"])}))
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+    raise SystemExit(_main(sys.argv[1:]))
