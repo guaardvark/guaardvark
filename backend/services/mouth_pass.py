@@ -6,9 +6,14 @@ This module holds the geometry both the pass and the meters that judge it read,
 all on the CPU, from a face track (``face_track/1``, written by
 lip_sync_worker.py's track job):
 
-crop_plan         one square box per frame around the smoothed face center.
+crop_plan         one square box per frame, on one of two anchors. "face" follows
+                  the smoothed center of the face's marks. "mouth" follows the
+                  smoothed center of the mouth, keeps each frame's own mouth
+                  near the mask's spot in the box, and gives the place the
+                  mask goes on every frame.
 cut_crop, to_crop a frame, and points on it, brought into the crop's pixels.
-paste_mask        the feathered mask the crop is pasted back through.
+paste_mask        the feathered mask the crop is pasted back through, at the
+                  ellipse's own spot or centered where a frame's mouth is.
 zones             the parts of a crop the meters read: skin inside the paste,
                   untouched face outside it, the lips and the inside of the mouth.
 opening, mouth_width  how far the lips are apart and how wide they are, over
@@ -25,6 +30,7 @@ use it.
 from __future__ import annotations
 
 import bisect
+import functools
 import json
 import os
 import subprocess
@@ -48,11 +54,21 @@ OUTER = (52, 64, 63, 71, 67, 68, 61, 58, 59, 53, 56, 55)
 INNER = (65, 66, 62, 70, 69, 57, 60, 54)
 # Brows, eyes and nose: the marks a repainted mouth must leave where they were.
 STABLE = tuple(range(33, 52)) + tuple(range(72, 106))
+# Both lip outlines, as a range of mark numbers: their mean is the mouth's center.
+_MOUTH_MARKS = (52, 72)
 
-# The trial's mask, the only one measured, as fractions of the crop's side: a
+# The trial's mask, the only shape measured, as fractions of the crop's side: a
 # feather of sigma 22 at 480 passed the seam meter and sigma 6 failed it. The
-# landmark-shaped mask of the composite arrives with the paint stage.
+# shape is fixed; where it sits is each frame's own mouth (a mouth-anchored
+# plan's "mask_centers"), and "center" is the spot a box is laid out to put the
+# mouth on, used as it is only when no center is given.
 ELLIPSE_MASK = {"center": (240 / 480, 318 / 480), "axes": (100 / 480, 70 / 480), "feather_sigma": 22 / 480}
+# How far, as a share of the crop's side, a frame's mouth may sit from the
+# mask's spot before the box is moved after it. Measured on one 241-frame walk
+# with a 160 px box: the smoothed center lagged the mouth by a median 15 px and
+# up to 65 px at 480, and with the mask 24 px off its spot its weight on the
+# crop's border stays under 0.002.
+MASK_SLACK = 24 / 480
 
 # Zone sizes in pixels of a 480 px crop, from the measuring prototypes.
 _REFERENCE_PX = 480
@@ -65,15 +81,27 @@ _CHIN_ROW = 0.7625          # with no marks, skin is read below this row (122 of
 _REST_BROW_PERCENTILE = 55  # the untouched zone starts below the eyes
 
 
-def crop_plan(track: dict, *, pass_px: int = PASS_PX) -> Optional[dict]:
+def crop_plan(track: dict, *, pass_px: int = PASS_PX, anchor: str = "face") -> Optional[dict]:
     """One square box per frame that follows the face, or None when no frame has one.
 
     The side is the same on every frame, so the crop does not zoom. Frames
     where no face was found take a center between their neighbors that have one.
+
+    ``anchor="face"`` centers each box on the smoothed center of all the marks.
+    ``anchor="mouth"`` puts the smoothed center of the mouth on the mask's spot
+    in the box, then moves a box whose own mouth is more than ``MASK_SLACK`` of
+    the side from that spot the least that brings it back, so smoothing cannot
+    leave the box behind a head that moves. Its plan also carries
+    ``mask_centers`` (per frame, the mouth's center in that frame's box, in
+    pass pixels: where the paste mask goes) and ``edge_frames`` (frames where
+    the frame's border held the box back so far that the mask placed on the
+    mouth reaches the crop's border or lies off the crop).
     """
     import numpy as np
     from scipy.ndimage import gaussian_filter1d
 
+    if anchor not in ("face", "mouth"):
+        raise ValueError(f"crop_plan anchor must be 'face' or 'mouth', not {anchor!r}")
     rows = track.get("frames") or []
     width, height = int(track.get("width") or 0), int(track.get("height") or 0)
     seen = [i for i, row in enumerate(rows) if row and row.get("marks")]
@@ -84,13 +112,33 @@ def crop_plan(track: dict, *, pass_px: int = PASS_PX) -> Optional[dict]:
     side = int(CROP_FACE_RATIO * face_height / CROP_GRID + 0.5) * CROP_GRID
     side = int(min(max(side, CROP_GRID), largest))
 
-    found = np.array([np.mean(np.asarray(rows[i]["marks"], np.float64), axis=0) for i in seen])
+    marks = slice(_MOUTH_MARKS[0], _MOUTH_MARKS[1]) if anchor == "mouth" else slice(None)
+    found = np.array([np.mean(np.asarray(rows[i]["marks"], np.float64)[marks], axis=0) for i in seen])
     every = np.arange(len(rows))
-    centers = np.stack([np.interp(every, seen, found[:, axis]) for axis in (0, 1)], axis=1)
-    centers = gaussian_filter1d(centers, CENTER_SIGMA_FRAMES, axis=0, mode="nearest")
-    boxes = [[int(round(float(np.clip(cx - side / 2, 0, width - side)))),
-              int(round(float(np.clip(cy - side / 2, 0, height - side)))), side, side] for cx, cy in centers]
-    return {"side": side, "pass_px": int(pass_px), "frames": len(rows), "face_frames": len(seen), "boxes": boxes}
+    own = np.stack([np.interp(every, seen, found[:, axis]) for axis in (0, 1)], axis=1)
+    centers = gaussian_filter1d(own, CENTER_SIGMA_FRAMES, axis=0, mode="nearest")
+    plan = {"side": side, "pass_px": int(pass_px), "frames": len(rows), "face_frames": len(seen)}
+    if anchor == "face":
+        plan["boxes"] = [[int(round(float(np.clip(cx - side / 2, 0, width - side)))),
+                          int(round(float(np.clip(cy - side / 2, 0, height - side)))), side, side]
+                         for cx, cy in centers]
+        return plan
+
+    spot = np.asarray(ELLIPSE_MASK["center"], np.float64) * side
+    corners = centers - spot
+    off = own - corners - spot
+    slack = MASK_SLACK * side
+    corners = corners + off - np.clip(off, -slack, slack)
+    corners = np.round(np.clip(corners, 0, [width - side, height - side]))
+    mask_centers = (own - corners) * (pass_px / float(side))
+    left, top, right, bottom = _mask_room(int(pass_px))
+    placed = np.round(mask_centers)
+    inside = (placed[:, 0] >= left) & (placed[:, 0] <= right) & (placed[:, 1] >= top) & (placed[:, 1] <= bottom)
+    edge_frames = [int(i) for i in np.flatnonzero(~inside)]
+    plan.update(anchor="mouth", boxes=[[int(x), int(y), side, side] for x, y in corners],
+                mask_centers=[[round(float(x), 3), round(float(y), 3)] for x, y in mask_centers],
+                edge_frames=edge_frames)
+    return plan
 
 
 def cut_crop(frame, box, pass_px: int = PASS_PX):
@@ -106,15 +154,50 @@ def to_crop(points, box, pass_px: int = PASS_PX):
     return (np.asarray(points, np.float32) - np.float32([box[0], box[1]])) * (pass_px / float(box[2]))
 
 
-def paste_mask(pass_px: int = PASS_PX):
-    """The mask a crop is pasted back through: float32, 1 where the crop replaces the footage."""
+def paste_mask(pass_px: int = PASS_PX, center: Optional[Sequence[float]] = None):
+    """The mask a crop is pasted back through: float32, 1 where the crop replaces the footage.
+
+    ``center`` (pass pixels, taken to the nearest pixel) is where the ellipse
+    sits; None is the ellipse's own spot.
+    """
     import cv2
     import numpy as np
     mask = np.zeros((pass_px, pass_px), np.float32)
-    center = tuple(int(round(v * pass_px)) for v in ELLIPSE_MASK["center"])
+    if center is None:
+        center = tuple(v * pass_px for v in ELLIPSE_MASK["center"])
+    center = tuple(int(round(float(v))) for v in center)
     axes = tuple(max(1, int(round(v * pass_px))) for v in ELLIPSE_MASK["axes"])
     cv2.ellipse(mask, center, axes, 0, 0, 360, 1.0, -1)
     return cv2.GaussianBlur(mask, (0, 0), ELLIPSE_MASK["feather_sigma"] * pass_px)
+
+
+@functools.lru_cache(maxsize=8)
+def _mask_room(pass_px: int):
+    """Where the mask's center may sit with its weight on the crop's border at or under
+    ``_REST_MASK_LEVEL``: (left, top, right, bottom) in pass pixels, inclusive.
+
+    The weight on a border only grows as the center nears it, so each side is
+    found by halving. A mask too large for the crop gives a range that holds
+    no center.
+    """
+    middle = pass_px // 2
+
+    def clear(x, y):
+        mask = paste_mask(pass_px, (x, y))
+        return max(mask[0].max(), mask[-1].max(), mask[:, 0].max(), mask[:, -1].max()) <= _REST_MASK_LEVEL
+
+    if not clear(middle, middle):
+        return (1, 1, 0, 0)
+
+    def last_clear(place, toward):
+        near, far = middle, toward      # near is clear, far is not
+        while abs(far - near) > 1:
+            half = (near + far) // 2
+            near, far = (half, far) if clear(*place(half)) else (near, half)
+        return near
+
+    return (last_clear(lambda v: (v, middle), -1), last_clear(lambda v: (middle, v), -1),
+            last_clear(lambda v: (v, middle), pass_px), last_clear(lambda v: (middle, v), pass_px))
 
 
 def _filled(points, shape):
