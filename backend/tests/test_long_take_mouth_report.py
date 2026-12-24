@@ -110,3 +110,17 @@ def test_another_rate_and_size(tmp_path):
     report = lts.mouth_report(result, source, str(tmp_path / "out"), track=track, refaced=refaced, read_faces=False)
     assert report["fps"] == 24.0 and report["frames"][24]["t"] == 1.0
     assert report["film_box_px"] == 160 and report["pass_px"] == 480 and report["frames_total"] == 30
+
+
+def test_the_mouth_command_writes_the_report_and_sheets(crops, no_faces, tmp_path, capsys):
+    code = lts.main(["mouth", "--result", crops["copy"], "--source", crops["source"], "--crops", "--film-px", "160",
+                     "--out", str(tmp_path / "m")])
+    printed = json.loads(capsys.readouterr().out)
+    assert code == 0 and printed["report"].endswith("mouth_report.json") and printed["clip"]["verdict"] == []
+    assert (tmp_path / "m" / "mouth_report.json").is_file() and (tmp_path / "m" / "strip_01.png").is_file()
+
+
+def test_the_mouth_command_says_why_it_refused(crops, no_faces, tmp_path, capsys):
+    code = lts.main(["mouth", "--result", crops["short"], "--source", crops["source"], "--crops", "--film-px", "160",
+                     "--out", str(tmp_path / "m")])
+    assert code == 2 and "frames" in capsys.readouterr().err

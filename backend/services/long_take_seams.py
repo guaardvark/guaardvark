@@ -22,16 +22,21 @@ stabilize_detail  hold each frame's fine detail to a course smoothed over
                   time, the counterpart of long_shot.stabilise_tone.
 seam_step         the step a patch pasted back into a frame leaves at its
                   feathered edge, against the untouched frame.
+detail_ratio, boil, pump, flow_residual
+                  the patch's skin detail, texture boil, brightness pumping
+                  and unexplained motion, each read against the source.
 mouth_report      a mouth pass against the footage it was made from, frame by
                   frame: seam, color, identity, skin detail, flicker, joins
                   and pace in one JSON, with its strips and with what could
-                  not be measured and why.
+                  not be measured and why. The ``mouth`` command below
+                  runs it on a pair of videos without the app.
 
 The flag levels below were set on synthetic clips (backend/tests/
 test_long_take_seams.py) and first compared with rendered takes by
 scripts/long_take_join_lab.py (docs/long-take/DIAGNOSIS.md).
 
     python -m backend.services.long_take_seams take.mp4 --seams 80,160,240 --sheet joins.png
+    python -m backend.services.long_take_seams mouth --result after.mp4 --source take.mp4 --joins 81,161 --out report_folder
 """
 
 from __future__ import annotations
@@ -39,6 +44,7 @@ from __future__ import annotations
 import json
 import math
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Sequence
 
@@ -1764,8 +1770,49 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
 
 # ── command line ─────────────────────────────────────────────────────────
 
+def _mouth_main(argv: Sequence[str]) -> int:
+    """The ``mouth`` command: mouth_report on a pair of videos, with the clip
+    block, what was not measured and the files written printed as JSON."""
+    import argparse
+    ap = argparse.ArgumentParser(prog="long_take_seams mouth",
+                                 description="Measure a mouth pass against the footage it was made from.")
+    ap.add_argument("--result", required=True, help="the video after the pass")
+    ap.add_argument("--source", required=True, help="the same frames before the pass")
+    ap.add_argument("--out", required=True, help="folder for mouth_report.json and the strip sheets")
+    ap.add_argument("--crops", action="store_true", help="both videos are the pass's own square crops, not whole frames")
+    ap.add_argument("--film-px", type=int, default=None, help="with --crops, the side the crop has in the film")
+    ap.add_argument("--joins", default="", help="frames clips join at, comma separated")
+    ap.add_argument("--patch", default="", help="a video of the patch before blending")
+    ap.add_argument("--voice", default="", help="a sound file with the take's voice")
+    ap.add_argument("--voice-seek", type=float, default=0.0, help="seconds into --voice at which the first frame sounds")
+    ap.add_argument("--cues", default="", help="a cue track (json)")
+    ap.add_argument("--label", default="measure", help="the name this pass carries in the report")
+    args = ap.parse_args(argv)
+    try:
+        cues = None
+        if args.cues:
+            try:
+                cues = json.loads(Path(args.cues).read_text())
+            except (OSError, ValueError) as exc:
+                raise SeamError(f"could not read the cue track {Path(args.cues).name}: {exc}")
+        report = mouth_report(args.result, args.source, args.out, crops=args.crops, film_px=args.film_px,
+                              joins=[int(x) for x in args.joins.split(",") if x.strip()], patch=args.patch or None,
+                              voice=args.voice or None, voice_seek_s=args.voice_seek, cues=cues, label=args.label)
+    except SeamError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    out = Path(args.out).resolve()
+    print(json.dumps({"clip": report["clip"], "not_measured": report["not_measured"],
+                      "report": str(out / "mouth_report.json"),
+                      "sheets": [str(out / name) for name in report["sheets"]]}, indent=2))
+    return 0
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     import argparse
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["mouth"]:
+        return _mouth_main(argv[1:])
     ap = argparse.ArgumentParser(description="Measure the joins of a long take, or the frames that stand out in any mp4.")
     ap.add_argument("video")
     ap.add_argument("--seams", default="", help="frames the pinned keyframes land on, comma separated")
