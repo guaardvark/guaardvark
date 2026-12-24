@@ -26,8 +26,9 @@ phonemes, cue_track  the words of a line turned into one mouth shape per frame: 
 shape_prompt, paint_mask, shape_check, shape_table  the ten painted shapes as data: the words
                   and the mask each is painted with, the lip checks a painted one must pass
                   before it is used, and the neighbor a cue shows when it did not.
-change_area, pull_lips_to_still, key_frames  the area a painted shape may claim over footage,
-                  its lips at the still's own color, and the frames a set can be painted from.
+change_area, paint_reach, pull_lips_to_still, key_frames  the area a painted shape may claim
+                  over footage, where its own paint is, its lips at the still's own color, and
+                  the frames a set can be painted from.
 shape_weights, composite_frame, add_grain  one frame of the pass: how much of each painted shape
                   its cue shows, those shapes fitted onto the frame's crop in the frame's own light,
                   and the grain that gives them the footage's fine detail.
@@ -473,7 +474,7 @@ def shape_of(phoneme: str):
 PAINTED = SHAPES[1:]
 # Part of a painted set's cache key, beside the words, masks and limits themselves (see
 # shapes_key): raise it when the code that paints or checks a shape changes what a set holds.
-SHAPE_SET_VERSION = 1
+SHAPE_SET_VERSION = 2
 # The side a shape is painted at: the size the painter trial ran at.
 PAINT_PX = 960
 
@@ -541,10 +542,33 @@ SHAPE_GEOMETRY: Dict[str, Dict[str, float]] = {
     "MBP": {"closed_max": 0.02},
 }
 
-# The area a shape may claim, in pixels of a 960 px picture (the trial's values).
+# The area a shape may claim, in pixels of a 960 px picture. The feather is the blur's sigma: 40
+# is 20 at the pass's size, where the paste's own ellipse passed the seam meter with 22 and
+# failed it with 6. A feather that wide does not always fit: on one take of three clips (a
+# 160 px face box) the paint through the wide mask ends 186 px above the key crop's lower
+# border and the mouth of a later frame sat up to 82 px lower than the key's, so a fixed 40
+# put 21 of 241 frames over their crop's border. The feather is therefore cut to the room there
+# is (_area_room): 38 for the wide mask on that take, 40 for the tight one, no frame at the
+# border (0.008 at most, against EDGE_ALPHA). Against a sigma of 14 the take's report read a
+# seam step of 2.08 mean and 3.73 at the 95th percentile (2.16 and 3.88), skin dE at the 95th
+# percentile 2.50 (3.84) and lip chroma gain 2.93 (3.08). Its seam line is 2.0: what is left is
+# worst where the head has turned from the key crop's pose. Provisional: one take, one face.
 _CHANGE_LEVELS = 10
-_CHANGE_GROW_PX = 41
-_CHANGE_BLUR_SIGMA = 14.0
+_CHANGE_GROW_PX = 20           # the paint's own pixels are grown by up to this before the blur
+_CHANGE_BLUR_SIGMA = 40.0
+_CHANGE_MIN_SIGMA = 14.0       # the feather is never cut under this, whatever the room
+# Sigmas from the half-weight line of a blurred edge out to EDGE_ALPHA, the weight a frame may
+# carry on its crop's border, and in to the same distance from full weight.
+_EDGE_SIGMAS = 2.054
+# How much larger than in the key crop a later frame's face may be fitted. The crop's side is
+# the same on every frame, so a face that nears the camera grows in it: 1.08 at most on the
+# take above, whose camera pulled back 0.5 percent a frame.
+_FIT_ROOM = 1.1
+# Where a shape's paint is, for the lip pull, in pixels of a 960 px picture: what differs from
+# the key crop, grown and blurred as the trial did it. The pull reads the paint's lip color
+# inside it, so it does not follow the area's feather.
+_REACH_GROW_PX = 41
+_REACH_BLUR_SIGMA = 14.0
 # The lip pull, as the trial ran it: skin is read in a band this far around the lips at 960, a
 # pixel counts as lip from 2 a* above the skin and fully at 8, and lightness moves 0.7 as far as
 # color.
@@ -706,15 +730,86 @@ def tallest(openings: Mapping[str, float]) -> List[str]:
     return ["AH"] if any(openings.get(other) is not None and ah < openings[other] for other in ("EH", "OH")) else []
 
 
-def change_area(shape_image, key_image):
-    """Where a painted shape differs from the key crop, as a float32 mask: the area its paint
-    may claim when it is laid over footage. All zero for a picture that did not change."""
+def _area_room(mask, center) -> float:
+    """How far, in pixels of the picture, an area may reach past ``mask`` (boolean, with
+    ``center`` the mouth in it) before it would touch the border of some frame's crop.
+
+    A frame's mouth sits within MASK_SLACK of the mask's spot (crop_plan), not where the key
+    crop's does, and its face may be _FIT_ROOM times the key's size; the answer is the least
+    room left on any side in the worst of those cases, never under zero.
+    """
+    side = int(mask.shape[0])
+    ys, xs = np.nonzero(mask)
+    spot = np.asarray(ELLIPSE_MASK["center"], np.float64) * side
+    slack = MASK_SLACK * side
+    cx, cy = float(center[0]), float(center[1])
+    rooms = (spot[0] - slack - _FIT_ROOM * (cx - float(xs.min())),
+             side - 1 - spot[0] - slack - _FIT_ROOM * (float(xs.max()) - cx),
+             spot[1] - slack - _FIT_ROOM * (cy - float(ys.min())),
+             side - 1 - spot[1] - slack - _FIT_ROOM * (float(ys.max()) - cy))
+    return max(0.0, min(rooms) / _FIT_ROOM)
+
+
+def change_area(shape_image, key_image, key_marks=None):
+    """Where a painted shape's paint may be laid over footage, as a float32 mask. All zero for a
+    picture that did not change.
+
+    The area is what differs from the key crop, grown a little and feathered with a blur of
+    _CHANGE_BLUR_SIGMA. With ``key_marks`` (the key crop's 106 points in its pixels) the key's
+    own lips are inside it at full weight too: a rounded shape is narrower than the closed
+    mouth it replaces, whose corners would show beside it. Where the picture has no room for
+    all of that on the frames it will be laid on (_area_room), the growth goes first and then
+    the feather, down to _CHANGE_MIN_SIGMA; past that, frames whose area reaches their crop's
+    border are left as shot (painted_frames). Without marks the mouth is taken to be at the
+    middle of what changed, and all of that is kept at full weight where there is room.
+    """
+    return _change_area(shape_image, key_image, key_marks)[0]
+
+
+def _change_area(shape_image, key_image, key_marks=None):
+    import cv2
+    key_image = np.asarray(key_image)
+    side = int(key_image.shape[0])
+    scale = side / PAINT_PX
+    changed = cv2.absdiff(np.asarray(shape_image), key_image).max(axis=2) > _CHANGE_LEVELS
+    most = _CHANGE_BLUR_SIGMA * scale
+    if not changed.any():
+        return np.zeros(changed.shape, np.float32), most
+    lips = None
+    if key_marks is not None:
+        marks = np.asarray(key_marks, np.float32)
+        center = _mouth_marks(marks).mean(0)
+        lips = _filled(marks[list(OUTER)], changed.shape).astype(bool)
+    else:
+        ys, xs = np.nonzero(changed)
+        center = ((float(xs.min()) + float(xs.max())) / 2, (float(ys.min()) + float(ys.max())) / 2)
+
+    def grown(mask, by: float):
+        size = 2 * int(round(by)) + 1
+        if size < 3:
+            return mask
+        return cv2.dilate(mask.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size))).astype(bool)
+
+    room = _area_room(changed, center)
+    sigma = float(np.clip(room / _EDGE_SIGMAS, _CHANGE_MIN_SIGMA * scale, most))
+    reach = _EDGE_SIGMAS * sigma
+    if lips is not None and lips.any():
+        core = grown(changed, float(np.clip(room - reach, 0, _CHANGE_GROW_PX * scale)))
+        core |= grown(lips, float(np.clip(_area_room(lips, center) - reach, 0, reach)))
+    else:
+        core = grown(changed, float(np.clip(room - reach, 0, reach)))
+    return cv2.GaussianBlur(core.astype(np.float32), (0, 0), sigma), sigma
+
+
+def paint_reach(shape_image, key_image):
+    """Where a painted shape's own paint is, as a float32 mask: what pull_lips_to_still reads
+    the paint's lips inside. All zero for a picture that did not change."""
     import cv2
     side = int(np.asarray(key_image).shape[0])
     changed = (cv2.absdiff(np.asarray(shape_image), np.asarray(key_image)).max(axis=2) > _CHANGE_LEVELS).astype(np.uint8)
-    grow = _scaled_odd(_CHANGE_GROW_PX, side)
+    grow = _scaled_odd(_REACH_GROW_PX, side)
     grown = cv2.dilate(changed, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (grow, grow)))
-    return cv2.GaussianBlur(grown.astype(np.float32), (0, 0), _CHANGE_BLUR_SIGMA * side / PAINT_PX)
+    return cv2.GaussianBlur(grown.astype(np.float32), (0, 0), _REACH_BLUR_SIGMA * side / PAINT_PX)
 
 
 def _lab(image):
@@ -722,7 +817,7 @@ def _lab(image):
     return cv2.cvtColor(np.asarray(image).astype(np.float32) / 255, cv2.COLOR_BGR2Lab)
 
 
-def pull_lips_to_still(shape_image, key_image, key_marks, area):
+def pull_lips_to_still(shape_image, key_image, key_marks, reach):
     """A painted shape with its lips brought to the color of the still's own lips, and the
     L*a*b* shift applied (None when the picture has too little lip to read and is returned as
     it came).
@@ -730,7 +825,7 @@ def pull_lips_to_still(shape_image, key_image, key_marks, area):
     The painter makes lips pinker than the footage's. This is done once per shape, at paint
     time, against the key crop the shape was painted from: the still's lip color is the mean
     inside its outer lip outline, skin is the median a* in a band around the lips, and a pixel
-    moves by how lip-colored it is inside ``area`` (change_area's mask). Pixels that are not
+    moves by how lip-colored it is inside ``reach`` (paint_reach's mask). Pixels that are not
     lip-colored are returned untouched.
     """
     import cv2
@@ -746,7 +841,7 @@ def pull_lips_to_still(shape_image, key_image, key_marks, area):
     target = still[lips.astype(bool)].mean(0)
     painted = _lab(shape_image)
     likeness = (np.clip((painted[..., 1] - skin_a - _LIP_A_ABOVE_SKIN) / _LIP_A_SPAN, 0, 1)
-                * np.clip(2 * np.asarray(area, np.float32), 0, 1))
+                * np.clip(2 * np.asarray(reach, np.float32), 0, 1))
     weight = float(likeness.sum())
     if weight <= _LIP_MIN_WEIGHT:
         return shape_image, None
@@ -791,10 +886,12 @@ def key_frames(track: dict, first: int = 0, end: Optional[int] = None, count: in
 def shapes_key(crop_sha256: str, painter: str, prompt_sha256: str, lora_ids: Sequence[str] = ()) -> str:
     """The name a painted set is kept under: 16 hex characters over the key crop, the painter,
     the prompt, the LoRAs in the order they are applied, the shape set's version, and what a set
-    is painted and judged by: every shape's words, the masks and the limits. A set kept under
-    other words or limits is therefore not read back; it is painted again."""
+    is painted, judged and laid by: every shape's words, the masks, the limits and the numbers
+    its areas are cut with. A set kept under other words, limits or areas is therefore not read
+    back; it is painted again."""
     recipe = [SHAPE_WORDS, PAINT_MASKS, TIGHT_SHAPES, SHAPE_GEOMETRY, OUTSIDE_PAINT_MAX, MOUTH_SHIFT_MAX,
-              MOUTH_TURN_MAX_DEG, LIP_WIDTH_RANGE]
+              MOUTH_TURN_MAX_DEG, LIP_WIDTH_RANGE,
+              [_CHANGE_LEVELS, _CHANGE_GROW_PX, _CHANGE_BLUR_SIGMA, _CHANGE_MIN_SIGMA, _EDGE_SIGMAS, _FIT_ROOM, MASK_SLACK]]
     told = json.dumps([SHAPE_SET_VERSION, str(crop_sha256), str(painter), str(prompt_sha256),
                        [str(lora) for lora in lora_ids], recipe], sort_keys=True)
     return hashlib.sha256(told.encode("utf-8")).hexdigest()[:16]
@@ -1405,7 +1502,8 @@ def add_grain(painted, crop, alpha, film_px: Optional[int] = None, frame: int = 
     Detail is read where the report reads it: _fine over L* at the size the crop has in the film
     (``film_px``; None is the crop's own size), on skin inside the paste (``alpha`` above the
     meters' ring level) where the blend and the footage show the same thing, so an opened mouth
-    is not taken for texture; and as _grain_power reads it, so a crease is not either. The grain
+    is not taken for texture; and as _grain_power reads it, so a crease is not either, though
+    never past what the meter's plain variance is short of. The grain
     is white noise blurred to the size of the footage's own (the nearest of GRAIN_SIGMAS by how
     its texture is spread over the meter's two bands), with nothing slow left in it, made at the
     film's size, stronger where the paste is partial, and scaled so that the blend reads what
@@ -1430,8 +1528,10 @@ def add_grain(painted, crop, alpha, film_px: Optional[int] = None, frame: int = 
     skin = (at_film(weight[..., 0]) > _RING_MASK_LEVEL) & (coarse <= GRAIN_SAME_L)
     if int(skin.sum()) < long_take_seams.ZONE_MIN_PX:
         return painted
-    want, have = _grain_power(_fine(footage)[skin]), _grain_power(_fine(blend)[skin])
-    if want <= have:
+    theirs, mine = _fine(footage)[skin], _fine(blend)[skin]
+    want, have = _grain_power(theirs), _grain_power(mine)
+    short = float(theirs.var()) - float(mine.var())
+    if want <= have or short <= 0:
         return painted
     spread = _grain_power(long_take_seams.high_pass(footage)[skin])
     bands = _grain_bands()
@@ -1447,10 +1547,14 @@ def add_grain(painted, crop, alpha, film_px: Optional[int] = None, frame: int = 
     # to read the same across the feather as in the middle.
     grain = grain * np.sqrt((2 - weight[..., 0]) / np.maximum(weight[..., 0], _GRAIN_ALPHA_FLOOR))
     # What one unit of it adds to the blend's L* at the film's size; the two add as variances.
-    power = _grain_power(_fine(at_film(grain * weight[..., 0]))[skin])
-    if power <= 0:
+    added = _fine(at_film(grain * weight[..., 0]))[skin]
+    power, plain = _grain_power(added), float(added.var())
+    if power <= 0 or plain <= 0:
         return painted
     amount = float(np.sqrt((want - have) / power))
+    # Never more than brings the meter's own reading, edges and all, level with the footage's.
+    tied = float(np.mean((mine - mine.mean()) * (added - added.mean())))
+    amount = min(amount, (-tied + float(np.sqrt(tied * tied + plain * short))) / plain)
     lab = _lab(painted)
     lab[..., 0] += amount * grain
     return np.clip(cv2.cvtColor(lab, cv2.COLOR_Lab2BGR) * 255, 0, 255)

@@ -3454,8 +3454,9 @@ def mouth_shapes(project_id: str, video: str, track: Dict[str, Any], plan: Dict[
                "width": check["width"], "shift": check["shift"], "lip_shift": None}
         picture = got["picture"]
         if row["ok"]:
-            area = mouth_pass.change_area(picture, key)
-            picture, row["lip_shift"] = mouth_pass.pull_lips_to_still(picture, key, paint_marks, area)
+            area = mouth_pass.change_area(picture, key, paint_marks)
+            picture, row["lip_shift"] = mouth_pass.pull_lips_to_still(picture, key, paint_marks,
+                                                                      mouth_pass.paint_reach(picture, key))
             row["file"], row["area"] = f"{shape}.png", f"{shape}_area.png"
             cv2.imwrite(str(folder / row["area"]), np.round(np.clip(area, 0, 1) * 255).astype(np.uint8))
             cv2.imwrite(str(folder / row["file"]), picture)

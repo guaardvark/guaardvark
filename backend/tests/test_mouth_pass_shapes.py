@@ -1,5 +1,6 @@
 import cv2
 import numpy as np
+import pytest
 
 from backend.services import mouth_pass as mp
 from backend.tests import mouth_fixtures as fx
@@ -112,7 +113,7 @@ def _still_and_shape():
 
 def test_the_area_a_shape_may_claim_is_where_it_differs_from_the_still():
     still, shape, marks, lips, (cx, cy) = _still_and_shape()
-    area = mp.change_area(shape, still)
+    area = mp.change_area(shape, still, marks)
     assert area.shape == (960, 960) and area[cy, cx] > 0.99 and area[cy - 300, cx] < 0.01 and area[100, 100] == 0
     assert mp.change_area(still, still).max() == 0
     assert mp.outside_change(shape, still, mp.paint_mask(marks, "AH")) == 0
@@ -121,14 +122,83 @@ def test_the_area_a_shape_may_claim_is_where_it_differs_from_the_still():
     assert mp.outside_change(spoiled, still, mp.paint_mask(marks, "AH")) >= 30
 
 
+def _painted_through(marks, axes, drop=0.0):
+    """A still and a shape that differs from it over an ellipse about the mouth, as a paint through a mask does."""
+    still = np.full((960, 960, 3), 150, np.uint8)
+    cx, cy = (int(round(v)) for v in marks[52:72].mean(0))
+    shape = still.copy()
+    cv2.ellipse(shape, (cx, cy + int(drop)), axes, 0, 0, 360, (170, 170, 170), -1)
+    cv2.ellipse(shape, (cx, cy), (60, 25), 0, 0, 360, (12, 12, 20), -1)
+    return still, shape, (cx, cy)
+
+
+def _feather(area, cy, cx):
+    """The sigma of an area's edge, from where its weight crosses 0.16 and 0.84 on the row through the mouth."""
+    row = area[cy, :cx]
+    return (int(np.argmax(row > 0.8413)) - int(np.argmax(row > 0.1587))) / 2.0
+
+
+def _worst_border(area, center):
+    """The most weight an area puts on a crop's border when a frame's mouth sits as far from the
+    key's as the crop plan allows, on a face a tenth larger."""
+    spot, slack, worst = np.float32(mp.ELLIPSE_MASK["center"]) * 960, mp.MASK_SLACK * 960, 0.0
+    for dx in (-slack, slack):
+        for dy in (-slack, slack):
+            to = spot + (dx, dy)
+            matrix = np.float32([[1.1, 0, to[0] - 1.1 * center[0]], [0, 1.1, to[1] - 1.1 * center[1]]])
+            moved = cv2.warpAffine(area, matrix, (960, 960), flags=cv2.INTER_LINEAR)
+            worst = max(worst, moved[0].max(), moved[-1].max(), moved[:, 0].max(), moved[:, -1].max())
+    return float(worst)
+
+
+def test_the_area_is_feathered_as_wide_as_the_crop_has_room_for():
+    # The geometry of one real take at 960: a mouth 202 px wide at (487, 602), above the mask's spot.
+    marks = fx.marks(487, 434, 561)
+    lips = np.zeros((960, 960), np.uint8)
+    cv2.fillPoly(lips, [np.round(marks[list(mp.OUTER)]).astype(np.int32)], 1)
+    # Through a tight mask there is room for the whole feather, and the key's own lips are replaced whole.
+    still, shape, (cx, cy) = _painted_through(marks, (106, 83))
+    tight = mp.change_area(shape, still, marks)
+    changed = (shape != still).any(axis=2)
+    assert _feather(tight, cy, cx) == pytest.approx(40, abs=4) and tight[cy, cx] > 0.99
+    assert tight[lips > 0].min() > 0.9 and tight[changed].min() > 0.5 and _worst_border(tight, (cx, cy)) <= mp.EDGE_ALPHA
+    # Through the wide mask the paint ends 186 px above the crop's lower border: the feather gives way, a little,
+    # and what the paint changed keeps close to half weight at its rim.
+    still, shape, (cx, cy) = _painted_through(marks, (160, 145), drop=27)
+    wide = mp.change_area(shape, still, marks)
+    assert 30 < _feather(wide, cy, cx) <= 41 and wide[cy, cx] > 0.99 and wide[lips > 0].min() > 0.9
+    assert wide[(shape != still).any(axis=2)].min() > 0.4 and _worst_border(wide, (cx, cy)) <= mp.EDGE_ALPHA
+    # The same paint under a fixed feather of 40 would run off the crop on such frames.
+    fixed = cv2.GaussianBlur(changed_grown(shape, still), (0, 0), 40.0)
+    assert _worst_border(fixed, (cx, cy)) > mp.EDGE_ALPHA
+    # With no room at all the feather stops at its floor, and the frames it runs off are left by the pass.
+    still, shape, (cx, cy) = _painted_through(marks, (160, 330))
+    assert _feather(mp.change_area(shape, still, marks), cy, cx) == pytest.approx(14, abs=1.5)
+    # At the pass's size everything is half as large.
+    half = mp.change_area(cv2.resize(shape, (480, 480), interpolation=cv2.INTER_AREA), cv2.resize(still, (480, 480)), marks / 2)
+    assert half.shape == (480, 480) and _feather(half, cy // 2, cx // 2) == pytest.approx(7, abs=1.5)
+
+
+def changed_grown(shape, still):
+    changed = (shape != still).any(axis=2).astype(np.uint8)
+    return cv2.dilate(changed, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (41, 41))).astype(np.float32)
+
+
+def test_the_lip_pull_reads_the_paint_and_not_the_areas_feather():
+    still, shape, marks, lips, (cx, cy) = _still_and_shape()
+    reach, area = mp.paint_reach(shape, still), mp.change_area(shape, still, marks)
+    assert reach.shape == (960, 960) and reach[cy, cx] > 0.99 and mp.paint_reach(still, still).max() == 0
+    assert (area > 0.5).sum() > 1.5 * (reach > 0.5).sum()            # the area is the wider of the two
+
+
 def test_painted_lips_are_pulled_to_the_stills_own_lip_color_and_skin_is_not():
     still, shape, marks, lips, (cx, cy) = _still_and_shape()
-    pulled, shift = mp.pull_lips_to_still(shape, still, marks, mp.change_area(shape, still))
+    pulled, shift = mp.pull_lips_to_still(shape, still, marks, mp.paint_reach(shape, still))
     a_of = lambda img, at: float(cv2.cvtColor(img.astype(np.float32) / 255, cv2.COLOR_BGR2Lab)[..., 1][at].mean())
     rim = lips & (np.abs(np.arange(960)[:, None] - cy) > 30)          # lip pixels clear of the dark opening
     assert a_of(shape, rim) - a_of(still, rim) > 10 and abs(a_of(pulled, rim) - a_of(still, rim)) < 3 and shift[1] < -8
     assert np.array_equal(pulled[:200], shape[:200])
-    same, none = mp.pull_lips_to_still(still, still, marks, mp.change_area(still, still))
+    same, none = mp.pull_lips_to_still(still, still, marks, mp.paint_reach(still, still))
     assert none is None and np.array_equal(same, still)
 
 
@@ -154,4 +224,6 @@ def test_a_set_kept_under_other_words_or_limits_is_not_read_back(monkeypatch):
     monkeypatch.setitem(mp.SHAPE_WORDS, "EH", mp.SHAPE_WORDS["EH"] + " The tongue rests low.")
     reworded = mp.shapes_key("ab" * 32, "p1", "cd" * 32)
     monkeypatch.setitem(mp.SHAPE_GEOMETRY, "EH", {**mp.SHAPE_GEOMETRY["EH"], "opening_max": 0.09})
-    assert len({kept, reworded, mp.shapes_key("ab" * 32, "p1", "cd" * 32)}) == 3
+    relimited = mp.shapes_key("ab" * 32, "p1", "cd" * 32)
+    monkeypatch.setattr(mp, "_CHANGE_BLUR_SIGMA", 22.0)        # the feather its areas were cut with
+    assert len({kept, reworded, relimited, mp.shapes_key("ab" * 32, "p1", "cd" * 32)}) == 4
