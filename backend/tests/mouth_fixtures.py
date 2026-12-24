@@ -37,6 +37,31 @@ def track(centers, face_w, width, height, fps=16.0, missing=(), box_h=None):
     return {"schema": "face_track/1", "width": width, "height": height, "fps": fps, "pad": 0, "frames": rows}
 
 
+# How wide the face of the test takes is in its 480 px crop.
+CROP_FACE_W = 300
+
+
+def crop_face(opening=0.0, width=1.0):
+    """The marks of a face as a 480 px crop shows it, the mouth on the mask's spot, with both lip
+    outlines ``width`` times as wide about the mouth's center."""
+    m = marks(240, 318 - 0.30 * CROP_FACE_W, CROP_FACE_W, opening)
+    m[52:72, 0] = 240 + (m[52:72, 0] - 240) * width
+    return m
+
+
+def strip_track(faces):
+    """A face_track/1 of a 480 px square strip whose frame ``i`` holds the marks ``faces[i]``, or None."""
+    rows = []
+    for m in faces:
+        if m is None:
+            rows.append(None)
+            continue
+        m = np.asarray(m, np.float32)
+        rows.append({"box": [float(m[:, 0].min()), float(m[:, 1].min()), float(m[:, 0].max()), float(m[:, 1].max())],
+                     "kps": m[[38, 88, 86, 52, 61]].tolist(), "marks": m.tolist(), "det": 0.9, "faces": 1})
+    return {"schema": "face_track/1", "width": 480, "height": 480, "fps": 16.0, "pad": 0, "frames": rows}
+
+
 def world(width, height, seed=5):
     rng = np.random.default_rng(seed)
     coarse = rng.integers(60, 200, (height // 8 + 8, width // 8 + 16, 3), dtype=np.uint8)

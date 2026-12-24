@@ -3167,6 +3167,247 @@ def paint_mouth_shape(key_png: str, mask_png: str, shape: str, out: str, seed: i
     return _paint(canvas, mask, prompt, out, seed, canvas.size, str(Path(out).with_suffix("")), loras=loras)
 
 
+# ── the mouth pass: a take's shapes ──────────────────────────────────────
+
+# Seeds tried for one shape. In the painter trial AH passed on its second seed
+# and OH failed on two.
+SHAPE_TRIES = 4
+SHAPES_SCHEMA = "mouth_shapes/1"
+_SHAPE_SHEET_PX = 240
+_NOT_TALLEST = "the mouth opens less than a smaller vowel"
+
+
+def _mouth_lora_ids(settings: Dict[str, Any]) -> List[str]:
+    """The take's LoRAs the mouth painter loads, in order, each with the
+    strength it was picked at: what a painted set depends on besides its crop
+    and words."""
+    if not settings.get("image_loras"):
+        return []
+    from backend.services import image_lora_choices
+    family = image_lora_choices.model_lora_family(NEST_MODEL)
+    try:
+        rows = image_lora_choices.for_family(image_lora_choices.clean(settings["image_loras"]), family)
+    except ValueError as e:
+        raise LongShotError(str(e)) from None
+    return [f"{row['id']}@{row['strength']}" if row.get("strength") is not None else str(row["id"]) for row in rows]
+
+
+def _kept_shapes(folder: Path) -> Optional[Dict[str, Any]]:
+    """The record of a painted set whose pictures are all there, or None."""
+    try:
+        record = json.loads((folder / "shapes.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if record.get("schema") != SHAPES_SCHEMA or not isinstance(record.get("shapes"), dict):
+        return None
+    needed = ["key.png", "shapes.png"]
+    for row in record["shapes"].values():
+        if row.get("ok") and row.get("from") == "paint":
+            needed += [row.get("file") or "", row.get("area") or ""]
+    return record if all(name and (folder / name).is_file() for name in needed) else None
+
+
+def _shape_sheet(cells: List[tuple], dst: Path) -> None:
+    """One row of pictures, each over the lines of text that go with it."""
+    import cv2
+    import numpy as np
+    px, line = _SHAPE_SHEET_PX, 16
+    rows = max(len(lines) for _, lines in cells)
+    sheet = np.zeros((px + line * rows + 6, px * len(cells), 3), np.uint8)
+    for n, (picture, lines) in enumerate(cells):
+        if picture is not None:
+            sheet[:px, n * px:(n + 1) * px] = cv2.resize(picture, (px, px), interpolation=cv2.INTER_AREA)
+        for row, text in enumerate(lines):
+            cv2.putText(sheet, str(text), (n * px + 4, px + line * (row + 1)), cv2.FONT_HERSHEY_SIMPLEX, 0.4,
+                        (255, 255, 255), 1, cv2.LINE_AA)
+    cv2.imwrite(str(dst), sheet)
+
+
+def mouth_shapes(project_id: str, video: str, track: Dict[str, Any], plan: Dict[str, Any], first: int, end: int, *,
+                 clip: int = 0, settings: Optional[Dict[str, Any]] = None, seed: Optional[int] = None) -> Dict[str, Any]:
+    """The take's painted mouth shapes (``mouth_shapes/1``), painted or read back.
+
+    ``track`` is the face track of ``video`` and ``plan`` its mouth-anchored
+    crop plan. The shapes are painted on one crop: the sharpest of the closed,
+    frontal frames of ``[first, end)`` whose mask clears the crop's border.
+    Each shape is painted through its mask, read back and checked
+    (mouth_pass.shape_check); one that fails is painted again on the next seed,
+    up to SHAPE_TRIES seeds, and the first picture that passes is kept, its
+    lips pulled to the crop's own lip color. A shape that never passes is left
+    out and ``table`` sends its cues to the nearest shape that did. A key crop
+    whose mouth is closed is the closure itself, so MBP is not painted.
+
+    The set is kept in the take's ``mouth`` folder as ``shapes_<key>``: the key
+    covers the key crop, the painter, the words and the LoRAs, so a set is
+    painted once. ``settings`` None is the take's own (``clip`` picks the
+    keyframe whose words describe the picture); ``seed`` None is the take's.
+    The painting takes the GPU, under one lease. Returns the record with
+    ``folder`` added; ``key_marks`` are the key frame's marks from ``track``,
+    in pass pixels.
+    """
+    import cv2
+    import numpy as np
+    from backend.services import gpu_resource_policy, lip_sync_score, long_take_seams, mouth_pass
+    from backend.services import video_consistency_metrics as vcm
+    from backend.services.comfyui_image_generator import _registry_vram
+    from backend.services.job_types import JobKind
+
+    problem = mouth_painter_problem()
+    if problem:
+        raise LongShotError(problem)
+    p = load(project_id)
+    if settings is None:
+        settings = p.get("settings") or {}
+    if seed is None:
+        seed = settings.get("seed")
+    seed = 42 if seed is None else int(seed)
+    paint_px, pass_px = mouth_pass.PAINT_PX, mouth_pass.PASS_PX
+
+    # The key frame: the sharpest of the closed, frontal ones.
+    held_back = {int(i) for i in plan.get("edge_frames") or []}
+    wanted = [i for i in mouth_pass.key_frames(track, first, end) if i not in held_back and i < len(plan["boxes"])]
+    best = None
+    if wanted:
+        whole = np.ones((paint_px, paint_px), bool)
+        for index, frame in enumerate(long_take_seams._frames(video)):
+            if index > max(wanted):
+                break
+            if index not in wanted:
+                continue
+            crop = mouth_pass.cut_crop(frame, plan["boxes"][index], paint_px)
+            sharp = long_take_seams.detail(vcm.lab_image(crop)[..., 0], whole) or 0.0
+            if best is None or sharp > best[0]:
+                best = (sharp, index, crop)
+    if best is None:
+        raise LongShotError("No frame of this stretch shows the face closed and facing the camera.")
+    _, key_frame, key = best
+    box = plan["boxes"][key_frame]
+    track_marks = track["frames"][key_frame]["marks"]
+    paint_marks = mouth_pass.to_crop(track_marks, box, paint_px)
+    key_marks = mouth_pass.to_crop(track_marks, box, pass_px)
+    closed = (mouth_pass.opening(key_marks) or 0.0) < long_take_seams.ID_CLOSED_OPENING
+
+    encoded, key_bytes = cv2.imencode(".png", key)
+    if not encoded:
+        raise LongShotError("The key crop could not be written.")
+    key_bytes = key_bytes.tobytes()
+    scene = mouth_scene(p, clip)
+    words = hashlib.sha256(mouth_pass.shape_prompt("AH", scene).encode("utf-8")).hexdigest()
+    name = mouth_pass.shapes_key(hashlib.sha256(key_bytes).hexdigest(), MOUTH_PAINTER, words, _mouth_lora_ids(settings))
+    folder = project_dir(project_id) / MOUTH_DIR / f"shapes_{name}"
+    kept_record = _kept_shapes(folder)
+    if kept_record is not None:
+        return {**kept_record, "folder": str(folder)}
+
+    folder.mkdir(parents=True, exist_ok=True)
+    key_png = folder / "key.png"
+    key_png.write_bytes(key_bytes)
+    masks = {}
+    for kind, like in (("wide", "AH"), ("tight", mouth_pass.TIGHT_SHAPES[0])):
+        masks[kind] = mouth_pass.paint_mask(paint_marks, like, paint_px)
+        cv2.imwrite(str(folder / f"mask_{kind}.png"), np.round(masks[kind] * 255).astype(np.uint8))
+    kind_of = {shape: "tight" if shape in mouth_pass.TIGHT_SHAPES else "wide" for shape in mouth_pass.PAINTED}
+    key_small = cv2.resize(key, (pass_px, pass_px), interpolation=cv2.INTER_AREA)
+
+    painted = [shape for shape in mouth_pass.PAINTED if not (closed and shape == "MBP")]
+    tries: Dict[str, List[Dict[str, Any]]] = {shape: [] for shape in painted}
+    last: Dict[str, Dict[str, Any]] = {}     # each shape's latest picture and what its check read
+    passed: Dict[str, Dict[str, Any]] = {}   # the first of them that may be used
+
+    def read_round(n: int, pictures: List[Any]) -> List[Any]:
+        """The marks of the key crop and each of this round's pictures, read as one strip."""
+        strip = folder / f"strip_{n}.mp4"
+        writer = long_take_seams._Writer(str(strip), pass_px, pass_px, 16, lossless=True)
+        for picture in [key_small, *pictures]:
+            writer.write(picture)
+        try:
+            writer.close("the strip of painted shapes")
+            got = lip_sync_score.track_faces(str(strip), str(folder / f"strip_{n}.json"), pad=pass_px // 2)
+        except long_take_seams.SeamError as e:
+            raise LongShotError(str(e)) from None
+        rows = (got or {}).get("frames") or []
+        if len(rows) != len(pictures) + 1:
+            raise LongShotError(lip_sync_score.unavailable_reason() or "The painted shapes could not be read.")
+        return [np.asarray(row["marks"], np.float32) if row and row.get("marks") else None for row in rows]
+
+    with gpu_resource_policy.gpu_session_when_free(
+            JobKind.VIDEO_RENDER, f"long_shot_{project_id}_mouth", wait_s=1800, evict_ollama=True, free_comfyui=True,
+            vram_estimate_mb=_registry_vram(NEST_MODEL), cross_process=True,
+            slot_id=f"video_render:long_shot_{project_id}_mouth", lease_seconds=3600):
+        for n in range(SHAPE_TRIES):
+            todo = [shape for shape in painted if shape not in passed]
+            if not todo:
+                break
+            this_seed = seed + n
+            pictures = []
+            for shape in todo:
+                out = folder / f"{shape}_s{this_seed}.png"
+                paint_mouth_shape(str(key_png), str(folder / f"mask_{kind_of[shape]}.png"), shape, str(out), this_seed,
+                                  scene=scene, settings=settings)
+                picture = cv2.imread(str(out))
+                if picture is None:
+                    raise LongShotError("The painter returned no picture.")
+                if picture.shape[:2] != (paint_px, paint_px):
+                    picture = cv2.resize(picture, (paint_px, paint_px), interpolation=cv2.INTER_AREA)
+                pictures.append(picture)
+            small = [cv2.resize(picture, (pass_px, pass_px), interpolation=cv2.INTER_AREA) for picture in pictures]
+            read = read_round(n, small)
+            # The painter leaves the rest of the face alone, so the key's reading stands for the
+            # face and only the lips of each picture's reading are used.
+            face = read[0] if read[0] is not None else np.asarray(key_marks, np.float32)
+            ellipse = mouth_pass.paste_mask(pass_px, face[52:72].mean(0))
+            for shape, picture, reduced, marks in zip(todo, pictures, small, read[1:]):
+                inner = None
+                if marks is not None:
+                    lips = face.copy()
+                    lips[52:72] = marks[52:72]
+                    zone = mouth_pass.zones(ellipse, face, lips)
+                    lab = vcm.lab_image(reduced)
+                    inner = vcm.inner_mouth(lab, zone["inner"], vcm.zone_mean(lab, zone["ring"]))
+                outside = mouth_pass.outside_change(picture, key, masks[kind_of[shape]])
+                check = mouth_pass.shape_check(shape, marks, face, inner, outside)
+                tries[shape].append({"seed": this_seed, "why": check["why"]})
+                last[shape] = {"seed": this_seed, "picture": picture, "check": check}
+                if check["ok"]:
+                    passed[shape] = last[shape]
+            for shape in mouth_pass.tallest({shape: got["check"]["opening"] for shape, got in passed.items()}):
+                passed.pop(shape)
+                last[shape]["check"] = {**last[shape]["check"], "ok": False, "why": _NOT_TALLEST}
+                tries[shape][-1]["why"] = _NOT_TALLEST
+
+    shapes: Dict[str, Dict[str, Any]] = {}
+    cells = [(key, ["key", f"frame {key_frame}"])]
+    for shape in mouth_pass.PAINTED:
+        if shape not in tries:
+            shapes[shape] = {"file": None, "area": None, "ok": True, "why": None, "seed": None, "mask": None,
+                             "tries": [], "from": "footage", "opening": None, "width": None, "shift": None,
+                             "lip_shift": None}
+            continue
+        got, check = last[shape], last[shape]["check"]
+        row = {"file": None, "area": None, "ok": shape in passed, "why": check["why"], "seed": got["seed"],
+               "mask": kind_of[shape], "tries": tries[shape], "from": "paint", "opening": check["opening"],
+               "width": check["width"], "shift": check["shift"], "lip_shift": None}
+        picture = got["picture"]
+        if row["ok"]:
+            area = mouth_pass.change_area(picture, key)
+            picture, row["lip_shift"] = mouth_pass.pull_lips_to_still(picture, key, paint_marks, area)
+            row["file"], row["area"] = f"{shape}.png", f"{shape}_area.png"
+            cv2.imwrite(str(folder / row["area"]), np.round(np.clip(area, 0, 1) * 255).astype(np.uint8))
+            cv2.imwrite(str(folder / row["file"]), picture)
+        shapes[shape] = row
+        cells.append((picture, [shape, f"{row['mask']} mask, seed {row['seed']}", "ok" if row["ok"] else row["why"]]))
+    _shape_sheet(cells, folder / "shapes.png")
+
+    record = {"schema": SHAPES_SCHEMA, "key": name, "painter": MOUTH_PAINTER, "scene": scene, "frame": int(key_frame),
+              "paint_px": paint_px, "key_marks": np.asarray(key_marks, np.float32).round(3).tolist(), "shapes": shapes,
+              "passed": len(passed), "of": len(painted),
+              "table": mouth_pass.shape_table(passed, closed_source=closed)}
+    tmp = folder / "shapes.json.tmp"
+    tmp.write_text(json.dumps(record, indent=2), encoding="utf-8")
+    os.replace(tmp, folder / "shapes.json")
+    return {**record, "folder": str(folder)}
+
+
 # ── edited keyframes ─────────────────────────────────────────────────────
 #
 # The chat model writes what changes between neighbouring keyframes; code
