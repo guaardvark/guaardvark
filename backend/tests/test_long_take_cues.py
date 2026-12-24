@@ -161,3 +161,9 @@ def test_the_mouth_command_reports_a_take_without_a_cue_track(walk_take, seams_r
     assert "vocal is not split" in why["cues"] and seams_replaced == {"transcribe": 0, "align": 0}
     assert long_take_seams.main(["mouth", "--take", "ls_000000000000"]) == 2
     assert long_take_seams.main(["mouth", "--result", str(tmp_path / "final.mp4")]) == 2
+
+
+def test_cues_can_be_asked_for_a_video_of_another_length(walk_take, seams_replaced):
+    _with_vocals(walk_take)
+    cues = long_shot.song_cues(walk_take["id"], frames=33, fps=16.0)
+    assert cues["frames_total"] == 33 == len(cues["frames"]) and cues["fps"] == 16.0

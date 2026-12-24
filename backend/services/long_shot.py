@@ -46,7 +46,7 @@ import uuid
 from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 from backend.services import long_take_history as history, long_take_timeline as timeline
 
@@ -5039,7 +5039,8 @@ MOUTH_DIR = "mouth"
 CUE_SPAN_MARGIN_S = 1.0
 
 
-def song_cues(project_id: str, *, refresh: bool = False, split: bool = False) -> Dict[str, Any]:
+def song_cues(project_id: str, *, refresh: bool = False, split: bool = False,
+              frames: Optional[int] = None, fps: Optional[float] = None) -> Dict[str, Any]:
     """The mouth-shape cue track (``mouth_cues/1``) of the take's own frames,
     from the song under it: one shape per frame, with the words they came from.
     ``{"cues": None, "reason": <sentence>}`` when it cannot be made.
@@ -5058,6 +5059,10 @@ def song_cues(project_id: str, *, refresh: bool = False, split: bool = False) ->
 
     The vocal must be split already; ``split`` splits it here first, which
     takes the GPU.
+
+    ``frames`` and ``fps``, when given, are the video the cues are for, in
+    place of the finished video's or the layout's: a finish asks for the video
+    it is making, which may hold fewer clips than the take.
     """
     from backend.services import mouth_pass, music_video_lyrics
     from backend.services.music_video_performance import read_mono
@@ -5073,10 +5078,15 @@ def song_cues(project_id: str, *, refresh: bool = False, split: bool = False) ->
         p = load(project_id)
     song = p["song"]
     vocals = song["vocals"]
+    asked_frames, asked_fps = frames, fps
     fps, frames = float(p["layout"]["fps"]), int(p["layout"]["total_frames"])
-    if p.get("final_path") and Path(p["final_path"]).is_file():
+    if (asked_frames is None or asked_fps is None) and p.get("final_path") and Path(p["final_path"]).is_file():
         made = _probe(p["final_path"])
         fps, frames = made["fps"], made["frames"]
+    if asked_frames is not None:
+        frames = int(asked_frames)
+    if asked_fps is not None:
+        fps = float(asked_fps)
     t0 = float(song.get("offset_s") or 0.0)
     t1 = t0 + frames / fps
     lyrics = song.get("lyrics") or ""
@@ -5125,6 +5135,146 @@ def song_cues(project_id: str, *, refresh: bool = False, split: bool = False) ->
         tmp.write_text(json.dumps(held), encoding="utf-8")
         tmp.replace(folder / f"{name}_{key}.json")
     return cues
+
+
+# ── the mouth pass: which clips ──────────────────────────────────────────
+
+# The shortest face, as the height of its box in the video's own pixels, whose
+# mouth is painted. Provisional: the one face measured is 129 px tall with a
+# mouth 34 px wide, and half that leaves 17 px for ten shapes to differ in.
+MOUTH_MIN_FACE_PX = 64
+# The fewest sung frames under a clip that are worth a pass: two lip closures'
+# worth. Provisional, not measured.
+MOUTH_MIN_SUNG_FRAMES = 4
+_MOUTH_SETTINGS = ("auto", "on", "off")
+
+
+def mouth_setting(p: Mapping[str, Any]) -> str:
+    """Whether the take's finish paints mouths: "auto" (the facts and the
+    decision choose, clip by clip), "on" or "off".
+
+    This is an internal value, not a switch for a person: it is not among the
+    default settings and update_plan does not store it, so neither the page
+    nor the API can write it. Only the command line and tests set it, on a
+    take in memory. A person's own instruction is to arrive through the chat
+    control, which is not built yet."""
+    value = (p.get("settings") or {}).get("mouth_pass", "auto")
+    return value if value in _MOUTH_SETTINGS else "auto"
+
+
+def mouth_facts(line: Sequence[Mapping[str, Any]], seams: Sequence[int], total: int,
+                track: Optional[Mapping[str, Any]], cues: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """What is known of each clip of a joined video before anyone is asked
+    whether its mouth should sing, one row per clip.
+
+    ``line`` is the take's song_timeline, ``seams`` the frame each later clip
+    starts on and ``total`` the video's frame count; ``track`` is its face
+    track and ``cues`` its cue track, either of which may be missing.
+
+    A row: ``clip`` (from 1), ``frames`` [first, end), ``sings`` (the singer
+    model made it), ``own`` (a video that was brought in), ``face_share`` (the
+    share of its frames with a face), ``face_px`` (the median height of the
+    face's box, None with no face), ``sung_frames`` (its frames whose cue is a
+    sung shape, None without a cue track) and ``timing`` (how the words were
+    timed, None without a cue track)."""
+    faces = list((track or {}).get("frames") or [])
+    shapes = None if not cues or cues.get("frames") is None else list(cues["frames"])
+    timing = ((cues or {}).get("words") or {}).get("timing") if shapes is not None else None
+    bounds = [0, *(int(x) for x in seams), int(total)]
+    rows = []
+    for n, entry in enumerate(line):
+        if n + 1 >= len(bounds):
+            break
+        first, end = bounds[n], bounds[n + 1]
+        seen = [f for f in faces[first:end] if f]
+        heights = sorted(float(f["box"][3]) - float(f["box"][1]) for f in seen)
+        face_px = None
+        if heights:
+            mid = len(heights) // 2
+            face_px = heights[mid] if len(heights) % 2 else (heights[mid - 1] + heights[mid]) / 2.0
+        rows.append({
+            "clip": n + 1, "frames": [first, end],
+            "sings": bool(entry.get("sing")), "own": bool(entry.get("own")),
+            "face_share": round(len(seen) / max(1, end - first), 3),
+            "face_px": face_px,
+            "sung_frames": (None if shapes is None
+                            else sum(1 for shape in shapes[first:end] if shape not in ("REST", "BREATH"))),
+            "timing": timing,
+        })
+    return rows
+
+
+def mouth_rule(facts: Mapping[str, Any]) -> Tuple[str, str]:
+    """Whether a clip's mouth is painted, going by its facts alone:
+    ("sing" or "leave", the reason as a sentence). The first reason to leave
+    that applies is the one given."""
+    from backend.services.lip_sync_score import MIN_FACE_SHARE
+
+    if facts.get("sings"):
+        return "leave", "This clip already sings through the singer model."
+    if facts.get("own"):
+        return "leave", "This clip is a video that was brought in."
+    face_px = facts.get("face_px")
+    if face_px is None or float(facts.get("face_share") or 0.0) < MIN_FACE_SHARE:
+        return "leave", "No face was found in most of this clip."
+    if face_px < MOUTH_MIN_FACE_PX:
+        return "leave", f"The face is too small for mouth shapes to read ({int(round(face_px))} px tall)."
+    if (facts.get("sung_frames") or 0) < MOUTH_MIN_SUNG_FRAMES:
+        return "leave", "No words are sung under this clip."
+    if facts.get("timing") == "loose":
+        # Loose times sit about 0.3 s off at line starts, which puts shapes visibly off the voice.
+        return "leave", ("The words could not be timed closely: the letter aligner file (wav2vec2-large-english) "
+                         "is not installed. Install it from Manage Video Models.")
+    return "sing", "A face is in view and words are sung under this clip."
+
+
+def _mouth_clip_text(plan: Mapping[str, Any], seg: Optional[Mapping[str, Any]]) -> str:
+    """What a clip says of itself, as the decision reads it; empty when
+    neither the clip nor the take's camera and look say anything."""
+    if not seg or not any(str(x or "").strip() for x in (seg.get("motion"), plan.get("camera"), plan.get("look"))):
+        return ""
+    return _segment_prompt(dict(plan), {**seg, "motion": seg.get("motion") or ""})[:600]
+
+
+def decide_mouth(p: Dict[str, Any], facts: Sequence[Dict[str, Any]], *, run: str = "interactive") -> List[Dict[str, Any]]:
+    """Each clip's facts with the answer added: ``choice`` ("sing" or
+    "leave"), ``by`` and ``reason``, and ``asked`` where the question was put.
+
+    ``by`` is "facts" where the rule leaves the clip, whatever the setting;
+    "person" where the take's mouth setting is on or off; "model" where the
+    declared decision mouth_pass_clip answered from a model; and "rule" where
+    the rule's own answer stood (the decision is off or could not be asked, or
+    the clip has no description to read)."""
+    from backend.services import nl_control_plane
+
+    setting = mouth_setting(p)
+    plan = p.get("plan") or {}
+    segs = plan.get("segments") or []
+    rows = []
+    for fact in facts:
+        row = dict(fact)
+        choice, reason = mouth_rule(fact)
+        if setting == "off":
+            row.update(choice="leave", by="person", reason="The mouth pass is turned off for this take.")
+        elif choice == "leave":
+            row.update(choice="leave", by="facts", reason=reason)
+        elif setting == "on":
+            row.update(choice="sing", by="person", reason=reason)
+        else:
+            n = int(fact["clip"]) - 1
+            text = _mouth_clip_text(plan, segs[n] if 0 <= n < len(segs) else None)
+            row.update(choice="sing", by="rule", reason=reason)
+            if text:
+                got = nl_control_plane.decide("mouth_pass_clip", {"clip_text": text}, fallback="sing", run=run)
+                row["asked"] = {"source": got.source, "reason": got.reason, "model": got.model}
+                if got.answer in ("sing", "leave"):
+                    row["choice"] = got.answer
+                if got.source == "llm":
+                    row["by"] = "model"
+                if row["choice"] == "leave":
+                    row["reason"] = "Going by the clip's description, the person in view is not the one singing."
+        rows.append(row)
+    return rows
 
 
 def _ffmpeg(args: List[str], what: str) -> None:
