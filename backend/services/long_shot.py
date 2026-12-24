@@ -4735,6 +4735,101 @@ def remove_song(project_id: str) -> Dict[str, Any]:
         return save(p)
 
 
+# A take's cue track and what it was made from are kept in this folder of the take.
+MOUTH_DIR = "mouth"
+# A sung span this close to the take's first or last frame is still read, so
+# a word that starts just before the take or ends just after it shapes the mouth.
+CUE_SPAN_MARGIN_S = 1.0
+
+
+def song_cues(project_id: str, *, refresh: bool = False, split: bool = False) -> Dict[str, Any]:
+    """The mouth-shape cue track (``mouth_cues/1``) of the take's own frames,
+    from the song under it: one shape per frame, with the words they came from.
+    ``{"cues": None, "reason": <sentence>}`` when it cannot be made.
+
+    The take's lyrics are placed on the sung spans under its frames (the words
+    heard there, when it has no lyrics or they do not match), timed letter by
+    letter, and read as phonemes. Without the letter aligner the heard words
+    keep their looser times and the track says ``timing: "loose"``.
+
+    The track is kept in the take's ``mouth`` folder as ``cues_<key>.json``,
+    beside the lines (``letters_<key>.json``) and phonemes
+    (``phonemes_<key>.json``) it was made from. The key covers the vocal, the
+    lyrics, the song's offset, the frame count and rate and the timing rules,
+    not which models were installed: ``refresh`` makes it again after the
+    aligner or the phoneme package arrives. Nothing is written to the take.
+
+    The vocal must be split already; ``split`` splits it here first, which
+    takes the GPU.
+    """
+    from backend.services import mouth_pass, music_video_lyrics
+    from backend.services.music_video_performance import read_mono
+
+    p = load(project_id)
+    if not is_song(p):
+        raise LongShotError("This take has no song.")
+    if not (p["song"].get("vocals") and Path(p["song"]["vocals"]).is_file()):
+        if not split:
+            raise LongShotError("The song's vocal is not split yet; it is split when a singing clip renders "
+                                "or the take is finished with a mouth pass.")
+        _ensure_song_vocals(project_id, lambda: load(project_id))
+        p = load(project_id)
+    song = p["song"]
+    vocals = song["vocals"]
+    fps, frames = float(p["layout"]["fps"]), int(p["layout"]["total_frames"])
+    if p.get("final_path") and Path(p["final_path"]).is_file():
+        made = _probe(p["final_path"])
+        fps, frames = made["fps"], made["frames"]
+    t0 = float(song.get("offset_s") or 0.0)
+    t1 = t0 + frames / fps
+    lyrics = song.get("lyrics") or ""
+
+    mark = json.dumps([_file_sha256(vocals), lyrics, t0, frames, fps, mouth_pass.CUE_RULES_VERSION])
+    key = hashlib.sha256(mark.encode("utf-8")).hexdigest()[:16]
+    folder = project_dir(project_id) / MOUTH_DIR
+    kept = folder / f"cues_{key}.json"
+    if not refresh and kept.is_file():
+        try:
+            return json.loads(kept.read_text(encoding="utf-8"))
+        except ValueError:
+            pass  # a half-written file is made again
+
+    spans = [[float(a), float(b)] for a, b in song.get("sung") or []
+             if float(b) > t0 - CUE_SPAN_MARGIN_S and float(a) < t1 + CUE_SPAN_MARGIN_S]
+    nothing = {"cues": None, "reason": "Nothing is sung under this take."}
+    if not spans:
+        return nothing
+    heard = music_video_lyrics.transcribe(vocals, spans)
+    if heard is None:
+        return {"cues": None, "reason": "No speech model is installed, so the words cannot be placed on the song."}
+    rows = music_video_lyrics.lines_in_spans(lyrics, heard["words"], spans)
+    if not rows:
+        return nothing
+    aligned = music_video_lyrics.letter_times(vocals, [[*row["span"], row["text"]] for row in rows])
+    if aligned is not None and len(aligned.get("lines") or []) == len(rows):
+        timing = "aligner"
+        lines = [{**line, "source": row["source"]} for line, row in zip(aligned["lines"], rows)]
+    else:
+        # The heard words on their own times, each in the span lines_in_spans read it in.
+        timing = "loose"
+        lines = []
+        for row in rows:
+            a, b = row["span"]
+            said = [[str(w[2]), float(w[0]), float(w[1])] for w in heard["words"]
+                    if a <= (float(w[0]) + float(w[1])) / 2.0 < b and any(ch.isalnum() for ch in str(w[2]))]
+            lines.append({"span": row["span"], "text": " ".join(w[0] for w in said), "source": "heard", "words": said})
+    phones = mouth_pass.phonemes([line["text"] for line in lines])
+    cues = mouth_pass.cue_track(read_mono(vocals, mouth_pass.LOUD_RATE), lines, phones,
+                                t0=t0, t1=t1, fps=fps, timing=timing)
+
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, held in (("letters", {"lines": lines}), ("phonemes", phones), ("cues", cues)):
+        tmp = folder / f"{name}_{key}.json.tmp"
+        tmp.write_text(json.dumps(held), encoding="utf-8")
+        tmp.replace(folder / f"{name}_{key}.json")
+    return cues
+
+
 def _ffmpeg(args: List[str], what: str) -> None:
     proc = subprocess.run(["ffmpeg", "-y", "-v", "error", *args], capture_output=True, text=True, timeout=900)
     if proc.returncode != 0:

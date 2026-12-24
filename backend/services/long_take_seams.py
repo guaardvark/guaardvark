@@ -1524,7 +1524,7 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
                  voice_seek_s: float = 0.0, cues: Optional[Dict[str, Any]] = None, take_id: Optional[str] = None,
                  label: str = "measure", mode: str = "sing", outside_change_max: Optional[int] = None,
                  track: Optional[Dict[str, Any]] = None, refaced: Optional[Dict[str, Any]] = None,
-                 read_faces: bool = True) -> Dict[str, Any]:
+                 read_faces: bool = True, no_cues: Optional[str] = None) -> Dict[str, Any]:
     """Measure a mouth pass against the footage it was made from, frame by
     frame, and write ``<out_dir>/mouth_report.json`` (``mouth_pass_report/1``)
     with its strip sheets ``strip_NN.png``. Returns the report.
@@ -1543,9 +1543,9 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
     on the patch as given, before the paste.
 
     ``voice`` is a sound file in which the take's first frame sounds at
-    ``voice_seek_s``; ``cues`` a cue track; ``joins`` the frames clips join
-    at; ``outside_change_max`` what the pass counted outside its box before
-    its encode. ``refaced`` (a ``face_reface/1``) or ``read_faces=False``
+    ``voice_seek_s``; ``cues`` a cue track, or ``no_cues`` the reason the take
+    has none; ``joins`` the frames clips join at; ``outside_change_max`` what
+    the pass counted outside its box before its encode. ``refaced`` (a ``face_reface/1``) or ``read_faces=False``
     keeps this from starting the face reader.
 
     Whatever a machine or a take cannot give is listed under ``not_measured``
@@ -1613,6 +1613,8 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
         if wave is None:
             skip(("voice_rms",), "The voice could not be read.")
     cue_at = _cue_reader(cues, fps)
+    if cues is None and no_cues:
+        skip(("cues",), no_cues)
 
     kit = None
     if film:
@@ -1771,14 +1773,19 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
 # ── command line ─────────────────────────────────────────────────────────
 
 def _mouth_main(argv: Sequence[str]) -> int:
-    """The ``mouth`` command: mouth_report on a pair of videos, with the clip
-    block, what was not measured and the files written printed as JSON."""
+    """The ``mouth`` command: mouth_report on a pair of videos or on a take,
+    with the clip block, what was not measured and the files written printed
+    as JSON."""
     import argparse
     ap = argparse.ArgumentParser(prog="long_take_seams mouth",
                                  description="Measure a mouth pass against the footage it was made from.")
-    ap.add_argument("--result", required=True, help="the video after the pass")
-    ap.add_argument("--source", required=True, help="the same frames before the pass")
-    ap.add_argument("--out", required=True, help="folder for mouth_report.json and the strip sheets")
+    ap.add_argument("--result", default="", help="the video after the pass")
+    ap.add_argument("--source", default="", help="the same frames before the pass")
+    ap.add_argument("--out", default="", help="folder for mouth_report.json and the strip sheets")
+    ap.add_argument("--take", default="", help="a take's id: its finished video is both videos unless they are given, "
+                                               "and its joins, vocal and cue track are used; --out defaults to its mouth folder")
+    ap.add_argument("--split", action="store_true",
+                    help="with --take, split the song's vocal first when it is not split yet (takes the GPU)")
     ap.add_argument("--crops", action="store_true", help="both videos are the pass's own square crops, not whole frames")
     ap.add_argument("--film-px", type=int, default=None, help="with --crops, the side the crop has in the film")
     ap.add_argument("--joins", default="", help="frames clips join at, comma separated")
@@ -1788,16 +1795,43 @@ def _mouth_main(argv: Sequence[str]) -> int:
     ap.add_argument("--cues", default="", help="a cue track (json)")
     ap.add_argument("--label", default="measure", help="the name this pass carries in the report")
     args = ap.parse_args(argv)
+    joins = [int(x) for x in args.joins.split(",") if x.strip()]
+    cues = no_cues = None
     try:
-        cues = None
+        if args.take:
+            # Imported here: this module loads nothing else from the repository until a command needs it.
+            from backend.services import long_shot
+            try:
+                p = long_shot.load(args.take)
+                final = p.get("final_path")
+                if not (final and Path(final).is_file()) and not (args.result and args.source):
+                    raise SeamError("This take has no finished video yet; finish it, or give --result and --source.")
+                args.result, args.source = args.result or final, args.source or final
+                args.out = args.out or str(long_shot.project_dir(args.take) / long_shot.MOUTH_DIR)
+                if not args.joins:
+                    joins = [int(j) for j in (p.get("render") or {}).get("seam_frames") or []]
+                if not args.cues:
+                    try:
+                        got = long_shot.song_cues(args.take, split=args.split)
+                        cues, no_cues = (None, got.get("reason")) if got.get("cues") is None else (got, None)
+                    except long_shot.LongShotError as exc:
+                        no_cues = str(exc)
+                song = long_shot.load(args.take).get("song") or {}
+                if not args.voice and song.get("vocals") and Path(song["vocals"]).is_file():
+                    args.voice, args.voice_seek = song["vocals"], float(song.get("offset_s") or 0.0)
+            except long_shot.LongShotError as exc:
+                raise SeamError(str(exc))
+        elif not (args.result and args.source and args.out):
+            raise SeamError("Give --result, --source and --out, or --take.")
         if args.cues:
             try:
                 cues = json.loads(Path(args.cues).read_text())
             except (OSError, ValueError) as exc:
                 raise SeamError(f"could not read the cue track {Path(args.cues).name}: {exc}")
         report = mouth_report(args.result, args.source, args.out, crops=args.crops, film_px=args.film_px,
-                              joins=[int(x) for x in args.joins.split(",") if x.strip()], patch=args.patch or None,
-                              voice=args.voice or None, voice_seek_s=args.voice_seek, cues=cues, label=args.label)
+                              joins=joins, patch=args.patch or None, voice=args.voice or None,
+                              voice_seek_s=args.voice_seek, cues=cues, no_cues=no_cues, label=args.label,
+                              take_id=args.take or None)
     except SeamError as exc:
         print(str(exc), file=sys.stderr)
         return 2
