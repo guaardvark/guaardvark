@@ -11,16 +11,25 @@ InsightFace lives in ComfyUI's environment, so the measuring runs there
 (lip_sync_worker.py) on the CPU, as likeness_score does. No score is given
 when that environment or the antelopev2 pack is missing, or while
 Commercial-safe models refuses the pack's license; the render is unaffected.
+
+The shape checks (shape_checks) read a mouth against its cue track instead:
+whether the lips shut on m, b and p, the teeth rest on the lip on f and v, the
+mouth opens on open vowels and narrows on rounded ones, and holds still in
+pauses. They do not use loudness, but they are not independent of the cue
+track: they show that the picture carried out its cues, not that the cues
+match the voice. Every line they judge by is provisional.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import math
 import os
+import random
 import subprocess
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -288,6 +297,166 @@ def reface(source: str, result: str, track_path: str, out_path: str, *, pad: int
            "track": os.path.abspath(track_path), "out": os.path.abspath(out_path), "pad": int(pad),
            "marks": bool(marks), "identity_every": every, "identity_frames": extra}
     return _worker_file(job, 60 + TRACK_SECONDS_PER_FRAME * frames + IDENTITY_SECONDS_PER_FRAME * compared)
+
+
+# Shape checks: a mouth read against its cue track (one shape code per frame).
+# The closed line and the open line, as shares of the way from the take's
+# closed level to its open level. Provisional: no judged pair of takes
+# supports either number.
+SHAPE_CLOSED_SHARE = 0.25
+SHAPE_OPEN_SHARE = 0.5
+# A take whose mouth opens less than this, over the face's width, never opened:
+# landmark jitter is about one film pixel, 0.01 of a 95 px face.
+SHAPE_MIN_SWING = 0.01
+# A rest this long is a pause. Provisional.
+SHAPE_PAUSE_S = 0.3
+OPEN_CUES = ("AH", "EH", "OH")
+ROUND_CUES = ("OO", "OH")
+CLOSURE_CUES = ("MBP",)
+
+_SHAPE_RATES = ("closure_hit", "fv_hit", "open_vowel_hit", "rounding_hit")
+
+
+def cue_runs(codes: Sequence[Optional[str]]) -> List[Tuple[Optional[str], int, int]]:
+    """``(shape, first, end)`` for each run of equal codes, ``end`` exclusive."""
+    runs: List[Tuple[Optional[str], int, int]] = []
+    first = 0
+    for i in range(1, len(codes) + 1):
+        if i == len(codes) or codes[i] != codes[first]:
+            runs.append((codes[first], first, i))
+            first = i
+    return runs
+
+
+def _share(hits: Sequence[bool]) -> Optional[float]:
+    return (sum(1 for h in hits if h) / len(hits)) if len(hits) else None
+
+
+def _shape_rates(codes: Sequence[Optional[str]], opening: Sequence[Optional[float]],
+                 width: Sequence[Optional[float]], teeth: Sequence[Optional[float]],
+                 closed_line: float, open_line: float, median_width: Optional[float]) -> Dict[str, Any]:
+    """The four rates of one cue sequence against one mouth, with the frames
+    behind each miss. A frame or run whose mouth was not read is not counted."""
+    out: Dict[str, Any] = {"closure_runs": 0, "closures_missed": [], "shut": [], "fv": [], "flat": []}
+    closed = [opening[i] <= closed_line for i, c in enumerate(codes) if c in CLOSURE_CUES and opening[i] is not None]
+    open_runs: List[bool] = []
+    for shape, first, end in cue_runs(codes):
+        read = [opening[i] for i in range(first, end) if opening[i] is not None]
+        if shape in CLOSURE_CUES:
+            out["closure_runs"] += 1
+            if read and min(read) > closed_line:
+                out["closures_missed"].append(first)
+                out["shut"].extend(range(first, end))
+        elif shape in OPEN_CUES and read:
+            open_runs.append(max(read) >= open_line)
+            if not open_runs[-1]:
+                out["flat"].extend(range(first, end))
+    fv: List[bool] = []
+    for i, c in enumerate(codes):
+        if c == "FV" and teeth[i] is not None:
+            fv.append(teeth[i] > 0 and opening[i] is not None and opening[i] < open_line)
+            if not fv[-1]:
+                out["fv"].append(i)
+    rounded = [width[i] < median_width for i, c in enumerate(codes)
+               if c in ROUND_CUES and median_width is not None and width[i] is not None
+               and opening[i] is not None and opening[i] > closed_line]
+    out.update(closure_hit=_share(closed), fv_hit=_share(fv), fv_read=len(fv),
+               open_vowel_hit=_share(open_runs), rounding_hit=_share(rounded))
+    return out
+
+
+def shape_checks(rows: Sequence[Mapping[str, Any]], fps: float, *,
+                 closed_level: Optional[float] = None) -> Optional[Dict[str, Any]]:
+    """How far a mouth carried out its cue track. ``rows`` are a mouth report's
+    frames in order, each with ``cue``, ``opening``, ``width`` and
+    ``teeth_frac`` (any of them None where it was not read). None when no row
+    has both a cue and an opening.
+
+    ``closed_level`` is the opening of the take's shut mouth; when not given
+    it is read from the rest frames. The closed and open lines sit between it
+    and the opening the take reaches on its vowels. Each rate is None when it
+    has nothing to count:
+
+    - ``closure_hit``: share of read MBP frames at or under the closed line.
+    - ``fv_hit``: share of the FV frames whose inner mouth was read
+      (``fv_read`` of them) that show teeth with the mouth under the open line.
+    - ``open_vowel_hit``: share of AH, EH and OH runs that reach the open line.
+    - ``rounding_hit``: share of open OO and OH frames narrower than the
+      take's median mouth.
+    - ``silence_mad``: how much the opening wanders inside a pause.
+
+    ``shifted`` (the cues a second late) and ``shuffled`` (their runs in
+    another order) are the same rates for cues the mouth was not given, and
+    ``margins`` is each rate less the larger of the two: a mouth that never
+    opens shuts on every closure, and its margin of 0 says so. ``flags`` lists
+    the frames behind each miss, by position in ``rows``."""
+    import numpy as np
+    from backend.services.mouth_pass import VOWELS
+
+    codes = [r.get("cue") for r in rows]
+    opening = [None if r.get("opening") is None else float(r["opening"]) for r in rows]
+    if not any(c is not None and o is not None for c, o in zip(codes, opening)):
+        return None
+    width = [None if r.get("width") is None else float(r["width"]) for r in rows]
+    teeth = [None if r.get("teeth_frac") is None else float(r["teeth_frac"]) for r in rows]
+    n = len(rows)
+
+    read = [o for o in opening if o is not None]
+    if closed_level is None:
+        rest = [o for c, o in zip(codes, opening) if c == "REST" and o is not None]
+        closed_level = float(np.percentile(rest or read, 10))
+    closed_level = float(closed_level)
+    on_vowels = [o for c, o in zip(codes, opening) if c in VOWELS and o is not None]
+    open_ref = float(np.percentile(on_vowels, 90)) if on_vowels else closed_level
+    swing = max(open_ref - closed_level, SHAPE_MIN_SWING)
+    closed_line = closed_level + SHAPE_CLOSED_SHARE * swing
+    open_line = closed_level + SHAPE_OPEN_SHARE * swing
+    widths_read = [w for w in width if w is not None]
+    median_width = float(np.median(widths_read)) if widths_read else None
+
+    def rates(sequence: Sequence[Optional[str]]) -> Dict[str, Any]:
+        return _shape_rates(sequence, opening, width, teeth, closed_line, open_line, median_width)
+
+    got = rates(codes)
+    step = int(round(fps)) % n
+    shifted = rates(codes[n - step:] + codes[:n - step])
+    runs = cue_runs(codes)
+    random.Random(0).shuffle(runs)
+    shuffled = rates([shape for shape, first, end in runs for _ in range(end - first)])
+
+    def null(rate: str) -> Optional[float]:
+        seen = [c[rate] for c in (shifted, shuffled) if c[rate] is not None]
+        return max(seen) if seen else None
+
+    def margin(rate: str) -> Optional[float]:
+        return None if got[rate] is None or null(rate) is None else got[rate] - null(rate)
+
+    pause = math.ceil(round(SHAPE_PAUSE_S * float(fps), 6))
+    wander = []
+    for shape, first, end in cue_runs(codes):
+        still = [opening[i] for i in range(first, end) if opening[i] is not None]
+        if shape == "REST" and end - first >= pause and still:
+            wander.append(float(np.median(np.abs(np.array(still) - np.median(still)))))
+
+    return {
+        **{rate: got[rate] for rate in _SHAPE_RATES},
+        "fv_read": got["fv_read"],
+        "silence_mad": float(np.median(wander)) if wander else None,
+        "shifted": {rate: shifted[rate] for rate in _SHAPE_RATES},
+        "shuffled": {rate: shuffled[rate] for rate in _SHAPE_RATES},
+        "closure_hit_null": null("closure_hit"),
+        "margins": {"closure": margin("closure_hit"), "fv": margin("fv_hit"),
+                    "open_vowel": margin("open_vowel_hit"), "rounding": margin("rounding_hit")},
+        "closure_runs": got["closure_runs"],
+        "closures_missed": got["closures_missed"],
+        "closed_line": closed_line,
+        "open_line": open_line,
+        "counts": {"MBP": sum(1 for c in codes if c in CLOSURE_CUES), "FV": codes.count("FV"),
+                   "open_runs": sum(1 for shape, _, _ in cue_runs(codes) if shape in OPEN_CUES),
+                   "round": sum(1 for c in codes if c in ROUND_CUES)},
+        "provisional": True,
+        "flags": {"shut": got["shut"], "fv": got["fv"], "flat": got["flat"]},
+    }
 
 
 def singing_verdict(clip_path: str, vocals: str, seek_s: float, *, preroll_s: float,
