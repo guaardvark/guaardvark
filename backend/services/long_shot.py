@@ -3122,6 +3122,51 @@ def _built_from(plan: Dict[str, Any], i: int) -> Optional[int]:
     return None
 
 
+# ── the mouth pass: the painter ──────────────────────────────────────────
+
+# The name the mouth report and the shape cache carry for the painter. It is
+# ``_paint`` as it stands: MOSS-Image, a latent noise mask, full denoise, the
+# result composited back through the mask. Measured on ten shapes of one key
+# crop at 960 px: every pixel outside the mask stayed identical and the mouths
+# read as natural, at about 34 s a shape on a 16 GB card. A whole-face edit of
+# the same crop by MOSS-Image Edit opened and redirected the eyes, smoothed the
+# skin, painted lipstick and exaggerated every shape, so it is not used.
+MOUTH_PAINTER = "moss-image-masked"
+
+
+def mouth_painter_problem() -> Optional[str]:
+    """Why the mouth shapes cannot be painted on this install, or None."""
+    from backend.services.comfyui_image_generator import ComfyUIImageGenerator
+    if ComfyUIImageGenerator()._registry_installed(NEST_MODEL):
+        return None
+    return "The mouth pass paints its shapes with MOSS-Image, which is not installed. Install it under Models."
+
+
+def mouth_scene(p: Dict[str, Any], clip: int) -> str:
+    """The words for the picture the mouth painter is told before the mouth:
+    what is known about the keyframe that opens clip ``clip`` (0-based), then
+    the plan's look; "" when the take has neither. A clip's motion note is left
+    out: it says what moves, not what is in the picture."""
+    plan = p.get("plan") or {}
+    keys = plan.get("keyframes") or []
+    seen = _known_picture_text(keys[clip]) if 0 <= clip < len(keys) else ""
+    parts = [text.strip().rstrip(".,;: ") for text in (seen, plan.get("look") or "")]
+    return ", ".join(text for text in parts if text)
+
+
+def paint_mouth_shape(key_png: str, mask_png: str, shape: str, out: str, seed: int, *, scene: str,
+                      settings: Dict[str, Any]) -> str:
+    """Paint mouth shape ``shape`` on the key crop ``key_png`` inside the white
+    of ``mask_png``, to ``out``. The take's MOSS-Image LoRAs ride along, their
+    trigger words in front of the prompt."""
+    from PIL import Image
+    from backend.services import mouth_pass
+    loras, prompt = _painter_loras(settings, mouth_pass.shape_prompt(shape, scene))
+    with Image.open(key_png) as key, Image.open(mask_png) as mask:
+        canvas, mask = key.convert("RGB"), mask.convert("L")
+    return _paint(canvas, mask, prompt, out, seed, canvas.size, str(Path(out).with_suffix("")), loras=loras)
+
+
 # ── edited keyframes ─────────────────────────────────────────────────────
 #
 # The chat model writes what changes between neighbouring keyframes; code
