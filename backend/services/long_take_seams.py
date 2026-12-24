@@ -14,6 +14,8 @@ measure           per join: the step in detail (two bands), in apparent motion
                   motion alternates between full and part steps (cadence).
                   Runs on any mp4.
 contact_sheet     the frames on each side of every join, side by side.
+mouth_strips      every frame's mouth, a result over its source, above the
+                  voice, the words, the cue and the frame's numbers.
 prepare_pin       a keyframe still brought closer to what the video model
                   renders before it is pinned (size, softening, grain).
 stabilize_detail  hold each frame's fine detail to a course smoothed over
@@ -648,6 +650,247 @@ def comparison_sheet(videos: Dict[str, str], seam: int, dst: str, *, span: int =
     if not cv2.imwrite(dst, np.vstack([r[:, :width] for r in rows])):
         raise SeamError(f"could not write {Path(dst).name}")
     return dst
+
+
+# ── mouth strips ─────────────────────────────────────────────────────────
+
+# Every frame's mouth, the result over the source, above the voice, the words,
+# the cue and the frame's numbers, so timing can be read frame by frame.
+# Layout B (16 cells of 96 x 72 a row, 1580 px wide) is the size at which an
+# image reader made out teeth, lip color against the source row, the numbers,
+# the word bars and the flags; A is the close-up for a flagged second.
+STRIP_LAYOUTS = {"B": {"cell": (96, 72), "per_row": 16, "rows": 5}, "A": {"cell": (128, 96), "per_row": 12, "rows": 4}}
+STRIP_LEFT = 44
+STRIP_WAVE_H = 44
+STRIP_WORDS_H = 20
+STRIP_CUE_H = 14
+STRIP_NUM_H = 16
+STRIP_GAP = 6
+# The mouth's box: this many mouth widths wide, 4:3, a little low because the
+# jaw drops and the nose does not matter, on a center smoothed over frames.
+MOUTH_BOX_RATIO = 1.7
+MOUTH_BOX_DROP = 0.08
+MOUTH_BOX_SIGMA_FRAMES = 3.0
+_MOUTH_MARKS = slice(52, 72)
+# The reading behind a flag, as the number line prints it.
+_FLAG_VALUES = {"seam": ("seam_step", "seam{:.1f}"), "id": ("id_cos", "id{:.2f}"), "col": ("skin_dE", "dE{:.1f}")}
+_STRIP_RED = (0, 0, 255)
+
+
+def mouth_box(marks_by_frame: Sequence[Any], fallback: Optional[Sequence[float]] = None) -> Optional[Dict[str, Any]]:
+    """One box size for the take and its center on every frame, from each
+    frame's 106 marks (None where no face was read; those frames take a center
+    between their neighbors). With no marks at all, ``fallback`` (cx, cy,
+    width) as given on every frame, or None."""
+    import numpy as np
+    from scipy.ndimage import gaussian_filter1d
+    seen = [i for i, m in enumerate(marks_by_frame) if m is not None]
+    if not seen:
+        if fallback is None:
+            return None
+        cx, cy, width = (float(v) for v in fallback)
+        return {"width": width, "height": width * 3 / 4, "centers": [[cx, cy] for _ in marks_by_frame]}
+    mouths = [np.asarray(marks_by_frame[i], np.float64)[_MOUTH_MARKS] for i in seen]
+    width = MOUTH_BOX_RATIO * float(np.median([np.ptp(m[:, 0]) for m in mouths]))
+    found = np.array([m.mean(axis=0) for m in mouths])
+    every = np.arange(len(marks_by_frame))
+    centers = np.stack([np.interp(every, seen, found[:, axis]) for axis in (0, 1)], axis=1)
+    centers = gaussian_filter1d(centers, MOUTH_BOX_SIGMA_FRAMES, axis=0, mode="nearest")
+    centers[:, 1] += MOUTH_BOX_DROP * width
+    return {"width": width, "height": width * 3 / 4, "centers": centers.tolist()}
+
+
+def mouth_cell(crop, center: Sequence[float], box_width: float, cell: Sequence[int]):
+    """The box ``box_width`` wide around ``center``, in the cell's proportions, at the cell's size."""
+    import cv2
+    import numpy as np
+    cw, ch = int(cell[0]), int(cell[1])
+    scale = cw / float(box_width)
+    m = np.float32([[scale, 0, cw / 2 - center[0] * scale], [0, scale, ch / 2 - center[1] * scale]])
+    return cv2.warpAffine(crop, m, (cw, ch), flags=cv2.INTER_AREA if scale < 1 else cv2.INTER_CUBIC,
+                          borderMode=cv2.BORDER_REPLICATE)
+
+
+def _flag_notes(row: Dict[str, Any]) -> List[tuple]:
+    """(flag, its reading as text or None) for each of a row's flags."""
+    notes = []
+    for flag in row.get("flags") or []:
+        key, form = _FLAG_VALUES.get(flag, (None, None))
+        value = row.get(key) if key else None
+        notes.append((flag, form.format(value) if value is not None else None))
+    return notes
+
+
+def frame_label(i: int, fps: float, row: Dict[str, Any]) -> str:
+    """A frame's number line: frame, time, opening x 100, the reading behind each flag."""
+    parts = [f"{i} {i / fps:.2f}s"]
+    if row.get("opening") is not None:
+        parts.append(f"o{row['opening'] * 100:.0f}")
+    return " ".join(parts + [text for _, text in _flag_notes(row) if text])
+
+
+def _strip_text(img, text: str, x: int, baseline: int, scale: float, color: tuple, right: int,
+                backed: bool = False) -> None:
+    """Text that stops at column ``right`` instead of running into the next
+    cell; ``backed`` puts a dark edge under it, for text over a picture."""
+    import cv2
+    import numpy as np
+    top, bottom = max(0, baseline - 12), min(img.shape[0], baseline + 5)
+    if right <= x or bottom <= top:
+        return
+    patch = np.ascontiguousarray(img[top:bottom, x:right])
+    if backed:
+        cv2.putText(patch, text, (0, baseline - top), cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), 3, cv2.LINE_AA)
+    cv2.putText(patch, text, (0, baseline - top), cv2.FONT_HERSHEY_SIMPLEX, scale, color, 1, cv2.LINE_AA)
+    img[top:bottom, x:right] = patch
+
+
+def _sheet_counts(frames: int, per_row: int, rows: int) -> List[int]:
+    """Frames on each sheet. A remainder shorter than one row rides on the
+    last full sheet as an extra row instead of getting a sheet to itself."""
+    per_sheet = per_row * rows
+    counts = [per_sheet] * (frames // per_sheet)
+    rest = frames % per_sheet
+    if rest and counts and rest < per_row:
+        counts[-1] += rest
+    elif rest:
+        counts.append(rest)
+    return counts
+
+
+def _strip_words(cues: Optional[Dict[str, Any]]) -> List[tuple]:
+    """(start, end, word, [where each of its sounds starts]) on the take's
+    clock, from the cue list: consecutive cues of one word make one bar."""
+    words: List[list] = []
+    t0 = float((cues or {}).get("t0") or 0.0)
+    last = None
+    for cue in (cues or {}).get("cues") or []:
+        if len(cue) < 5:
+            continue
+        start, end, word = float(cue[0]) - t0, float(cue[1]) - t0, (cue[4] or "").strip()
+        if word and word == last and abs(words[-1][1] - start) < 1e-6:
+            words[-1][1] = end
+            words[-1][3].append(start)
+        elif word:
+            words.append([start, end, word, [start]])
+        last = word or None
+    return [tuple(w) for w in words]
+
+
+def _draw_voice(img, top: int, x0: int, columns: int, start_s: float, per_column_s: float, wave, rate: int, peak: float) -> None:
+    """The loudness envelope (RMS a pixel column, filled about the middle) over the raw wave's reach, faint."""
+    import numpy as np
+    mid, reach = top + STRIP_WAVE_H // 2, STRIP_WAVE_H / 2 - 2
+    edges = ((start_s + np.arange(columns + 1) * per_column_s) * rate).astype(np.int64)
+    for px in range(columns):
+        a, b = int(edges[px]), int(max(edges[px + 1], edges[px] + 1))
+        if a < 0 or a >= len(wave):
+            continue
+        part = wave[a:b]
+        low, high = float(part.min()) / peak, float(part.max()) / peak
+        loud = min(1.0, float(np.sqrt(np.mean(part * part))) / peak)
+        x = x0 + px
+        img[int(round(mid - min(high, 1.0) * reach)):int(round(mid - max(low, -1.0) * reach)) + 1, x] = (45, 95, 60)
+        img[int(round(mid - loud * reach)):int(round(mid + loud * reach)) + 1, x] = (90, 220, 120)
+
+
+def mouth_strips(cells, rows: Sequence[Dict[str, Any]], dst_prefix: str, *, fps: float, layout: str = "B",
+                 first_frame: int = 0, voice=None, voice_rate: int = 16000, voice_seek_s: float = 0.0,
+                 cues: Optional[Dict[str, Any]] = None) -> List[str]:
+    """Sheets of every frame's mouth, written as ``<dst_prefix>_01.png``, ``_02.png``, ...
+
+    ``cells`` yields (result cell, source cell) in frame order and ``rows``
+    holds the report row of each, the first of both being the take's frame
+    ``first_frame``. Each row of a sheet is a band of six tracks: the result's
+    mouth, the source's under it, the voice, the words, the cue's shape code
+    and the frame's numbers. A flagged frame is framed in red with its flags
+    written on it. ``voice`` is mono samples at ``voice_rate`` in which the
+    take's first frame sounds at ``voice_seek_s``; ``cues`` is a cue track,
+    its times on the song's clock, the take starting at its ``t0``. A track
+    with nothing to show stays empty. One sheet is held in memory at a time.
+    """
+    import cv2
+    import numpy as np
+    if layout not in STRIP_LAYOUTS:
+        raise SeamError(f"There is no strip layout {layout}; the layouts are {', '.join(sorted(STRIP_LAYOUTS))}.")
+    if not fps or fps <= 0:
+        raise SeamError("The strips need the take's frame rate.")
+    (cw, ch), per_row = STRIP_LAYOUTS[layout]["cell"], STRIP_LAYOUTS[layout]["per_row"]
+    wave_top = 2 * ch
+    words_top = wave_top + STRIP_WAVE_H
+    cue_top = words_top + STRIP_WORDS_H
+    num_top = cue_top + STRIP_CUE_H
+    band = num_top + STRIP_NUM_H + STRIP_GAP
+    font = cv2.FONT_HERSHEY_SIMPLEX
+
+    wave, peak = None, 1.0
+    if voice is not None and len(voice):
+        wave = np.asarray(voice)
+        wave = wave.astype(np.float32) / (32768.0 if np.issubdtype(wave.dtype, np.integer) else 1.0)
+        peak = max(1e-4, float(np.percentile(np.abs(wave), 99.9)))
+    words = _strip_words(cues)
+    codes = (cues or {}).get("frames") or []
+
+    Path(dst_prefix).parent.mkdir(parents=True, exist_ok=True)
+    cells, paths, done = iter(cells), [], 0
+    for count in _sheet_counts(len(rows), per_row, STRIP_LAYOUTS[layout]["rows"]):
+        bands = -(-count // per_row)
+        sheet = np.full((bands * band, STRIP_LEFT + per_row * cw, 3), 24, np.uint8)
+        for b in range(bands):
+            y, k0 = b * band, done + b * per_row
+            here = min(per_row, done + count - k0)
+            for name, middle in (("result", ch // 2), ("source", ch + ch // 2), ("voice", wave_top + STRIP_WAVE_H // 2),
+                                 ("words", words_top + STRIP_WORDS_H // 2), ("cue", cue_top + STRIP_CUE_H // 2)):
+                cv2.putText(sheet, name, (2, y + middle + 4), font, 0.33, (170, 170, 170), 1, cv2.LINE_AA)
+            start_s = (first_frame + k0) / fps
+            if wave is not None:
+                _draw_voice(sheet, y + wave_top, STRIP_LEFT, here * cw, start_s + voice_seek_s, 1.0 / (fps * cw),
+                            wave, voice_rate, peak)
+            right = STRIP_LEFT + here * cw
+            for start, end, word, sounds in words:
+                xa = STRIP_LEFT + int(round((start - start_s) * fps * cw))
+                xb = STRIP_LEFT + int(round((end - start_s) * fps * cw))
+                if xb <= STRIP_LEFT or xa >= right:
+                    continue
+                early, xa, xb = xa < STRIP_LEFT, max(xa, STRIP_LEFT), min(xb, right)
+                sheet[y + words_top + 2:y + words_top + STRIP_WORDS_H - 2, xa:max(xb - 1, xa + 1)] = (120, 80, 30)
+                for sound in sounds[1:]:
+                    xs = STRIP_LEFT + int(round((sound - start_s) * fps * cw))
+                    if xa < xs < xb - 1:
+                        sheet[y + words_top + 2:y + words_top + STRIP_WORDS_H - 2, xs] = (190, 140, 80)
+                _strip_text(sheet, ("" if not early else "..") + word, xa + 3, y + words_top + 14, 0.4,
+                            (255, 255, 255), xb - 1)
+            for c in range(here):
+                k, x = k0 + c, STRIP_LEFT + c * cw
+                i, row = first_frame + k, rows[k] or {}
+                pair = next(cells, None)
+                for slot, cell in enumerate(pair or ()):
+                    if cell is None or slot > 1:
+                        continue
+                    if cell.shape[:2] != (ch, cw):
+                        cell = cv2.resize(cell, (cw, ch), interpolation=cv2.INTER_AREA)
+                    sheet[y + slot * ch:y + (slot + 1) * ch, x:x + cw] = cell
+                sheet[y:y + band - STRIP_GAP, x] = (70, 70, 70)
+                notes = _flag_notes(row)
+                ink = _STRIP_RED if notes else (200, 200, 200)
+                if notes:
+                    sheet[y:y + ch, x:x + cw][[0, 1, -2, -1], :] = _STRIP_RED
+                    sheet[y:y + ch, x:x + cw][:, [0, 1, -2, -1]] = _STRIP_RED
+                    for line, (flag, text) in enumerate(notes[:(ch - 6) // 11]):
+                        _strip_text(sheet, text or flag, x + 5, y + 13 + 11 * line, 0.33, _STRIP_RED, x + cw - 2, backed=True)
+                if i < len(codes) and codes[i]:
+                    _strip_text(sheet, str(codes[i]), x + 3, y + cue_top + 10, 0.3, ink, x + cw)
+                # The readings behind several flags do not fit under one cell; they are on the cell itself.
+                label = frame_label(i, fps, row)
+                if cv2.getTextSize(label, font, 0.3, 1)[0][0] > cw - 4:
+                    label = frame_label(i, fps, {"opening": row.get("opening")})
+                _strip_text(sheet, label, x + 3, y + num_top + 11, 0.3, ink, x + cw)
+        done += count
+        path = f"{dst_prefix}_{len(paths) + 1:02d}.png"
+        if not cv2.imwrite(path, sheet):
+            raise SeamError(f"could not write {Path(path).name}")
+        paths.append(path)
+    return paths
 
 
 # ── a pasted patch against its source ────────────────────────────────────
