@@ -50,11 +50,12 @@ def create_long_shot_tasks(celery_app: Celery):
                 long_shot.run_clips(project_id, only=only, redo=redo)
 
     @celery_app.task(bind=True, name="long_shot.finish")
-    def finish_task(self, project_id: str):
-        # A stitch of stored clips on the CPU; it claims no stage, so it runs beside a render.
+    def finish_task(self, project_id: str, gpu: bool = True, asked: bool = False):
+        # A stitch of stored clips; it claims no stage, so it runs beside a render. On a take with a
+        # song it may paint mouths, which takes the GPU under its own lease; gpu=False leaves that out.
         with current_app.app_context():
             try:
-                long_shot.finish_clips(project_id)
+                long_shot.finish_clips(project_id, gpu=gpu, asked=asked)
             except long_shot.LongShotError as e:
                 logger.info("long shot %s: nothing stitched: %s", project_id, e)
 

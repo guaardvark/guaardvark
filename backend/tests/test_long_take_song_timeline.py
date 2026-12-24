@@ -22,6 +22,9 @@ def takes(tmp_path, monkeypatch):
     monkeypatch.setattr(long_shot, "root_dir", lambda: root)
     from backend.services import video_model_registry
     monkeypatch.setattr(video_model_registry, "is_plan_installed", lambda model: True)
+    # A finish of a take with a song would read its face; no face model is started here.
+    from backend.services import lip_sync_score
+    monkeypatch.setattr(lip_sync_score, "unavailable_reason", lambda: "Faces are not read in this test.")
     return root
 
 
@@ -521,6 +524,7 @@ def test_finish_joins_singing_and_ordinary_clips_and_lays_the_song(takes, tmp_pa
     assert asked["drop_leading"] == [0, 1, 0] and asked["size"] == (p["settings"]["width"], p["settings"]["height"])
     assert p["final_path"].endswith("_song.mp4") and audio_seconds(p["final_path"]) > 0
     assert p["final_stale"] is False
+    assert p["finish"]["mouth"]["ran"] is False
     # A new offset is a new song under the take: the stitch is out of date, and made again.
     p = long_shot.set_song(take["id"], offset_s=2.0)
     assert p["final_stale"] is True

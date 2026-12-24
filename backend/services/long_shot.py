@@ -5873,12 +5873,202 @@ def _ready_run(p: Dict[str, Any]) -> List[str]:
     return paths
 
 
-def finish_clips(project_id: str) -> Dict[str, Any]:
+# What the record says of a finish that ran beside the take's own clip run.
+_MOUTH_WAITS = "Clips are still being made; the mouth pass runs when the take is joined after them."
+# The one line of the mouth report a painted take may fail and still be kept: skin color has a
+# floor and no pass group (long_take_seams._report_clip), so it is named and judges nothing.
+_MOUTH_SOFT_LINES = ("skin_color",)
+
+
+def _mouth_stage(project_id: str, p: Dict[str, Any], video: str, seams: Sequence[int],
+                 line: Sequence[Mapping[str, Any]], *, gpu: bool = True, run: str = "interactive",
+                 seed: Optional[int] = None) -> Tuple[str, Optional[Dict[str, Any]]]:
+    """Paint the mouths of the joined ``video`` of a take with a song, on the
+    clips that should sing, and answer the video to carry on with and the
+    record of what was done; ``(video, None)`` for a take without a song.
+
+    ``seams`` are the frames each later clip of ``video`` starts on and
+    ``line`` the take's song_timeline for those clips. ``gpu`` false leaves
+    the stage out (a finish beside the take's own clip run); ``run`` is how
+    the decision is asked; ``seed`` None paints the shapes on the take's seed.
+
+    In order: the face is read (CPU), each clip's facts are gathered and a
+    take with no face it can paint stops there, the words are timed (the vocal
+    split takes the GPU, once), the clips are decided, the shapes are painted
+    once (GPU, under their own lease), the frames are painted and pasted
+    (CPU), and the result is measured against the video given (CPU). The
+    painted video is kept only when nothing outside its box changed, a hard
+    line of the report could be read and none failed. In every other case the
+    video given is returned and ``reason`` says why in a sentence.
+
+    The record: ``setting``, ``clips`` (decide_mouth's rows), ``ran`` (a
+    painted video was made and measured), ``kept``, ``reason``, ``verdict``,
+    ``outside_change_max``, ``shape_checks``, ``painter``, ``shapes``
+    (``passed``, ``of``, ``sheet``, ``left_out``, ``seeds``), ``report``,
+    ``sheets`` and ``seconds``; paths are relative to the take's folder.
+
+    Nothing raised in here fails a finish, except a stop: the error is logged
+    and becomes the reason.
+    """
+    if not is_song(p):
+        return video, None
+    from backend.services import lip_sync_score, long_take_seams, mouth_pass
+
+    started = time.time()
+    home = project_dir(project_id)
+    folder = home / MOUTH_DIR
+    record: Dict[str, Any] = {
+        "setting": mouth_setting(p), "clips": [], "ran": False, "kept": False, "reason": None, "verdict": None,
+        "outside_change_max": None, "shape_checks": None, "painter": None, "shapes": None, "report": None,
+        "sheets": [], "seconds": None}
+
+    def rel(path) -> str:
+        return os.path.relpath(str(path), str(home))
+
+    def paint() -> Optional[str]:
+        """The painted video when it is kept; None, with the reason recorded, when it is not."""
+        if record["setting"] == "off":
+            record["reason"] = "The mouth pass is turned off for this take."
+            return None
+        if not gpu:
+            record["reason"] = _MOUTH_WAITS
+            return None
+        if not any(not e.get("sing") and not e.get("own") for e in line):
+            record["reason"] = "Every clip of this take already sings or was brought in."
+            return None
+
+        _set_phase(project_id, "mouth_faces")
+        record["reason"] = lip_sync_score.unavailable_reason()
+        if record["reason"]:
+            return None
+        folder.mkdir(parents=True, exist_ok=True)
+        track = lip_sync_score.track_faces(video, str(folder / "track.json"))
+        if track is None:
+            record["reason"] = "The face reader did not run."
+            return None
+        plan = mouth_pass.crop_plan(track, anchor="mouth")
+        if plan is None:
+            record["reason"] = "No face was found in this take."
+            return None
+        made = _probe(video)
+        frames, fps = int(made["frames"]), float(made["fps"])
+        facts = mouth_facts(line, seams, frames, track, None)
+        # A clip the rule would paint if words were sung under it: one whose face can carry shapes.
+        # Without one, the vocal is not split and the words are not timed.
+        if not any(mouth_rule({**fact, "sung_frames": MOUTH_MIN_SUNG_FRAMES, "timing": None})[0] == "sing"
+                   for fact in facts):
+            record["clips"] = decide_mouth(p, facts, run=run)
+            record["reason"] = "No clip of this take shows a face the mouth pass can paint."
+            return None
+
+        _set_phase(project_id, "mouth_words")
+        try:
+            cues = song_cues(project_id, split=True, frames=frames, fps=fps)
+        except LongShotStopped:
+            raise
+        except LongShotError as e:
+            record["reason"] = str(e)
+            return None
+        if cues.get("cues") is None:
+            record["reason"] = cues.get("reason") or "The words could not be placed on the song."
+            return None
+
+        record["clips"] = decide_mouth(p, mouth_facts(line, seams, frames, track, cues), run=run)
+        chosen = [row for row in record["clips"] if row["choice"] == "sing"]
+        if not chosen:
+            record["reason"] = "No clip of this take was chosen for the mouth pass."
+            return None
+
+        _set_phase(project_id, "mouth_shapes")
+        first, end = chosen[0]["frames"]
+        try:
+            shapes = mouth_shapes(project_id, video, track, plan, first, end, clip=int(chosen[0]["clip"]) - 1,
+                                  settings=p["settings"], seed=seed)
+        except LongShotStopped:
+            raise
+        except LongShotError as e:
+            record["reason"] = str(e)
+            return None
+        rows = shapes["shapes"]
+        left_out = {shape: row.get("why") for shape, row in rows.items() if not row.get("ok")}
+        record["painter"] = MOUTH_PAINTER
+        record["shapes"] = {
+            "passed": shapes["passed"], "of": shapes["of"], "sheet": rel(Path(shapes["folder"]) / "shapes.png"),
+            "left_out": left_out,
+            "seeds": {shape: row["seed"] for shape, row in rows.items() if row.get("ok") and row.get("from") == "paint"}}
+        if shapes.get("table") is None:
+            record["reason"] = (f"The painted mouth shapes did not hold the face "
+                                f"({shapes['passed']} of {shapes['of']} passed).")
+            return None
+
+        _set_phase(project_id, "mouth_paint")
+        painted = str(Path(video).with_name(Path(video).stem + "_mouth.mp4"))
+        patch, alpha = str(folder / "patch.mp4"), str(folder / "alpha.mp4")
+        summary = mouth_pass.paint_take(video, painted, track, cues, mouth_pass.load_shapes(shapes["folder"]),
+                                        plan=plan, spans=[row["frames"] for row in chosen],
+                                        patch_out=patch, alpha_out=alpha)
+        outside = int(summary["outside_change_max"])
+        record["outside_change_max"] = outside
+
+        _set_phase(project_id, "mouth_check")
+        song = load(project_id).get("song") or {}
+        voice = song.get("vocals") if song.get("vocals") and Path(song["vocals"]).is_file() else None
+        report = long_take_seams.mouth_report(
+            painted, video, str(folder), track=track, plan=plan, alpha=alpha, cues=cues, joins=list(seams),
+            patch=patch, voice=voice, voice_seek_s=float(song.get("offset_s") or 0.0), take_id=project_id,
+            label="paint", outside_change_max=outside,
+            engine={"paint": MOUTH_PAINTER, "finish": None, "shapes": shapes["key"], "left_out": left_out,
+                    "table": shapes["table"]})
+        clip = report["clip"]
+        failed = [name for name in clip["verdict"] if name not in _MOUTH_SOFT_LINES]
+        if outside != 0:
+            why = "changed pixels outside its box"
+        elif not clip["judged"]:
+            why = "could not be judged"
+        elif failed:
+            why = f"did not pass its checks ({', '.join(failed)})"
+        else:
+            why = None
+        checks = clip.get("shape_checks")
+        record.update(
+            ran=True, kept=why is None, verdict=list(clip["verdict"]), report=rel(folder / "mouth_report.json"),
+            sheets=[rel(folder / name) for name in report["sheets"]],
+            shape_checks=None if not checks else {
+                name: checks.get(name) for name in ("closure_hit", "closure_hit_null", "open_vowel_hit")},
+            reason=None if why is None else f"The painted mouth {why}; the take keeps the video from before it.")
+        # The report is written before the choice is made; the choice is added to its file.
+        clip.update(rounds=1, kept=record["kept"])
+        (folder / "mouth_report.json").write_text(json.dumps(report, indent=1))
+        return painted if record["kept"] else None
+
+    try:
+        kept = paint()
+    except LongShotStopped:
+        raise
+    except Exception as e:  # noqa: BLE001 — an optional pass never costs a finished join
+        logger.exception("long shot %s: the mouth pass failed; the take keeps the video from before it", project_id)
+        record.update(ran=False, kept=False, reason=f"The mouth pass failed: {str(e)[:300]}")
+        kept = None
+    record["seconds"] = round(time.time() - started, 1)
+    return (kept or video), record
+
+
+def finish_clips(project_id: str, *, gpu: bool = True, asked: bool = False) -> Dict[str, Any]:
     """Stitch a clip-by-clip take from its stored clips: the ready ones in
-    order, up to the first that is not. Runs on the CPU and claims no stage,
-    so it can be asked for while later clips are still being made, and again
-    whenever more are ready. Asking twice with the same clips keeps the video
-    already made."""
+    order, up to the first that is not. It claims no stage, so it can be asked
+    for while later clips are still being made, and again whenever more are
+    ready. Asking twice with the same clips keeps the video already made.
+
+    The join and its measuring run on the CPU. Two steps after them may take
+    the GPU, each under its own lease: on a take with a song, the mouth pass
+    (_mouth_stage), whose record is kept as ``finish["mouth"]`` and whose
+    painted video, when it holds its lines, is the one that goes on; and the
+    smoothing a take asks for with ``post_rife``. ``gpu`` false leaves the
+    mouth pass out, for a finish that runs beside the take's own clip run; the
+    stitch at the end of that run makes it. ``asked`` says a person pressed
+    Finish, so the decision about each clip's mouth is asked as an interactive
+    one, not an unattended one. A take without a song gets no mouth pass and
+    no record."""
     p = load(project_id)
     if not is_clips(p) or not p.get("plan"):
         raise LongShotError("this take is not made clip by clip")
@@ -5900,7 +6090,10 @@ def finish_clips(project_id: str) -> Dict[str, Any]:
     same = (last.get("paths") == paths and p.get("final_path") and Path(p["final_path"]).is_file()
             and last.get("song", mark) == mark and bool(last.get("post_rife", False)) == post_rife
             # A stitch from before the setting was recorded is kept only where no mouth could be painted.
-            and (last.get("mouth_pass") == setting if "mouth_pass" in last else not _mouth_could_apply(p)))
+            and (last.get("mouth_pass") == setting if "mouth_pass" in last else not _mouth_could_apply(p))
+            # A stitch made beside a clip run left the mouth pass for the one that can make it.
+            and not (gpu and (last.get("mouth") or {}).get("reason") == _MOUTH_WAITS))
+    mouth = last.get("mouth") if same else None
     line = song_timeline(p)[:len(paths)] if _timed(p) else []
     singing = any(e["sing"] for e in line)
     uneven = any(e["sing"] or e["own"] for e in line)
@@ -5931,6 +6124,8 @@ def finish_clips(project_id: str) -> Dict[str, Any]:
                 evened = stabilise_tone(raw, str(Path(raw).with_name(Path(raw).stem + "_tone.mp4")), sigma)
             final, report = _finish_joins(project_id, p["settings"], raw, evened, joined["seams"], joins,
                                           still_floor=True, joins_only=True)
+            final, mouth = _mouth_stage(project_id, p, final, joined["seams"], line, gpu=gpu,
+                                        run="interactive" if asked else "unattended")
             if post_rife:
                 _set_phase(project_id, "smoothing")
                 final = _interpolate_stitched(final, int(_take_fps(p)), multiplier=2, owner=project_id)
@@ -5955,7 +6150,8 @@ def finish_clips(project_id: str) -> Dict[str, Any]:
                        "seconds": round(time.time() - started, 1) if not same else last.get("seconds"),
                        "at": _now(), **({"post_rife": True} if post_rife else {}),
                        **({"song": mark} if mark or "song" in last else {}),
-                       **({"mouth_pass": setting} if mark else {})}
+                       **({"mouth_pass": setting} if mark else {}),
+                       **({"mouth": mouth} if mouth else {})}
         _settle_clips(p)
         if p.get("status") != "running" and len(paths) == total and not p["final_stale"]:
             p.update(status="done", error=None)

@@ -17,6 +17,9 @@ def takes(tmp_path, monkeypatch):
     monkeypatch.setattr(long_shot, "root_dir", lambda: root)
     from backend.services import video_model_registry
     monkeypatch.setattr(video_model_registry, "is_plan_installed", lambda model: True)
+    # A finish of a take with a song would read its face; no face model is started here.
+    from backend.services import lip_sync_score
+    monkeypatch.setattr(lip_sync_score, "unavailable_reason", lambda: "Faces are not read in this test.")
     return root
 
 
