@@ -1437,7 +1437,8 @@ def _report_flags(rows: Sequence[Dict[str, Any]], side: Sequence[Dict[str, Any]]
 
 
 def _report_clip(rows: Sequence[Dict[str, Any]], side: Sequence[Dict[str, Any]], joins: Sequence[int]) -> Dict[str, Any]:
-    """The take's block of a report: each meter over all frames, the joins, and the lines that fail."""
+    """The take's block of a report: each meter over all frames, the joins, the
+    lines that fail, and whether any hard line could be read (``judged``)."""
     import numpy as np
     lines = MOUTH_THRESHOLDS
 
@@ -1496,6 +1497,10 @@ def _report_clip(rows: Sequence[Dict[str, Any]], side: Sequence[Dict[str, Any]],
         # Skin color has a floor and no pass group, so it is named and does not count as a hard line.
         ("skin_color", fails(clip["skin_dE"]["mean"], lines["skin_dE_max"])),
     ) if hit]
+    # An empty verdict is a pass only where a hard line was read; skin color is not one.
+    clip["judged"] = any(value is not None for value in (
+        clip["seam_step"]["mean"], clip["seam_step"]["p95"], clip["lip_chroma_gain"], clip["id_closed"], clip["id_min"],
+        clip["detail_ratio"], clip["boil_ratio"], clip["pump_ratio"]))
     return clip
 
 
@@ -1549,7 +1554,9 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
     keeps this from starting the face reader.
 
     Whatever a machine or a take cannot give is listed under ``not_measured``
-    with the reason, and the rest is still measured. Every line in
+    with the reason, and the rest is still measured. ``clip.judged`` is false
+    when no hard line could be read, so an empty ``clip.verdict`` is not taken
+    for a pass. Every line in
     ``thresholds`` is provisional. Per frame only numbers are kept; the
     videos are read a second time to draw the sheets.
     """
@@ -1708,6 +1715,9 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
         extra = lip_sync_score.reface(source, result, track_path, str(out / "reface_flagged.json"),
                                       pad=int(track.get("pad") or 0), marks=False, identity_every=max(1, total),
                                       identity_frames=more) if more else None
+        if more and extra is None:
+            skip(("identity_flagged",), f"The identity of the {len(more)} frames another meter flagged could not be read "
+                                        "(the face reader failed or ran out of time), so those frames have none.")
         found = (extra or {}).get("frames") or []
         for i in more:
             if i < len(found) and found[i] and found[i].get("id_cos") is not None:

@@ -124,3 +124,34 @@ def test_the_mouth_command_says_why_it_refused(crops, no_faces, tmp_path, capsys
     code = lts.main(["mouth", "--result", crops["short"], "--source", crops["source"], "--crops", "--film-px", "160",
                      "--out", str(tmp_path / "m")])
     assert code == 2 and "frames" in capsys.readouterr().err
+
+
+def test_a_clip_no_hard_line_could_be_read_on_is_not_judged(crops, no_faces, tmp_path):
+    """Whole frames with no face reader: there is no box to measure at, so an empty verdict is not a pass."""
+    result, source, _track, _refaced = _take(tmp_path, 832, 480, 16, 12)
+    report = lts.mouth_report(result, source, str(tmp_path / "out"))
+    assert report["clip"]["verdict"] == [] and report["clip"]["judged"] is False
+    assert report["clip"]["seam_step"]["mean"] is None and report["clip"]["pace"]
+    clean = lts.mouth_report(crops["copy"], crops["source"], str(tmp_path / "crops"), crops=True, film_px=160)
+    assert clean["clip"]["verdict"] == [] and clean["clip"]["judged"] is True
+
+
+def test_a_failed_identity_read_of_the_flagged_frames_is_reported(tmp_path, monkeypatch):
+    """The face worker is replaced: its first reading of the result succeeds and its second, the
+    identity of the frames another meter flagged, fails as a timeout or a crash would."""
+    _result, source, track, refaced = _take(tmp_path, 832, 480, 16, 15)
+    tinted = fx.write([_tint(f) for f in fx.walk(15, 832, 480)], tmp_path / "tinted.mp4", fps=16)
+    asked = []
+
+    def reface(source, result, track_path, out_path, *, identity_frames=(), **options):
+        asked.append(list(identity_frames))
+        return None if identity_frames else refaced
+
+    monkeypatch.setattr(lip_sync_score, "track_faces", lambda *a, **k: track)
+    monkeypatch.setattr(lip_sync_score, "reface", reface)
+    report = lts.mouth_report(tinted, source, str(tmp_path / "out"))
+    flagged = [f["frame"] for f in report["frames"] if f["flags"] and f["frame"] % 5]
+    assert flagged and asked == [[], flagged]
+    reasons = {m["what"]: m["reason"] for m in report["not_measured"]}
+    assert "could not be read" in reasons["identity_flagged"] and str(len(flagged)) in reasons["identity_flagged"]
+    assert all(report["frames"][i]["id_cos"] is None for i in flagged) and report["clip"]["judged"] is True
