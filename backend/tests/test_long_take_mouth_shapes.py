@@ -72,6 +72,8 @@ def test_nine_shapes_are_painted_once_under_one_lease_and_the_closure_is_the_foo
     assert folder.parent == long_shot.project_dir(lab["id"]) / "mouth" and folder.name == f"shapes_{first['key']}"
     assert all((folder / f"{s}.png").is_file() and (folder / f"{s}_area.png").is_file() for s in mp.PAINTED if s != "MBP")
     assert (folder / "shapes.png").is_file() and first["shapes"]["OO"]["mask"] == "tight" and first["shapes"]["AH"]["mask"] == "wide"
+    assert first["shapes"]["TEETH"]["mask"] == "tight" and first["shapes"]["EE"]["mask"] == "medium"
+    assert all((folder / f"mask_{kind}.png").is_file() for kind in ("wide", "medium", "tight"))
     assert Image.open(folder / "key.png").size == (mp.PAINT_PX, mp.PAINT_PX)
     assert len(lab["seen"]["painted"]) == 9 and lab["seen"]["leases"] == 1
     again = _shapes(lab)

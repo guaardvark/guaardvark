@@ -482,14 +482,22 @@ PAINT_PX = 960
 # lip outlines): half-axes across and down, the Gaussian feather, and how far below the mouth's
 # center the ellipse sits. On the trial's face (a mouth 207 px wide at 960) "wide" was a 370 by
 # 330 px ellipse with an 18 px feather over mouth and chin, and "tight" a 250 by 190 px ellipse
-# with a 12 px feather on the mouth.
+# with a 12 px feather on the mouth. "medium" lies between them and has not been painted
+# through yet: provisional.
 PAINT_MASKS = {
     "wide": {"axes": (0.89, 0.80), "feather": 0.087, "drop": 0.10},
+    "medium": {"axes": (0.74, 0.60), "feather": 0.07, "drop": 0.075},
     "tight": {"axes": (0.60, 0.46), "feather": 0.058, "drop": 0.0},
 }
-# Through the wide mask these were painted below and beside the mouth's place and turned toward
-# profile; through the tight one they stayed on the face.
-TIGHT_SHAPES = ("OO", "SH", "OH")
+# The mask each shape is painted through. Through the wide mask OO, SH and OH were painted
+# below and beside the mouth's place and turned toward profile; through the tight one they
+# stayed on the face and came out small. TEETH and EE never passed through the wide mask on
+# one face, six seeds each: the mouth moved, or opened 0.119 and 0.142 of the face's width
+# against a limit of 0.085. TEETH is therefore painted tight; EE, which must come out wider
+# than the closed mouth, through the medium mask. Provisional: neither has been painted so yet.
+SHAPE_MASKS: Dict[str, str] = {"BREATH": "wide", "MBP": "wide", "FV": "wide", "EH": "wide", "AH": "wide",
+                               "EE": "medium", "TEETH": "tight", "OH": "tight", "OO": "tight", "SH": "tight"}
+TIGHT_SHAPES = tuple(shape for shape in PAINTED if SHAPE_MASKS[shape] == "tight")
 
 SHAPE_WORDS: Dict[str, str] = {
     "BREATH": "the lips are relaxed and slightly parted with a thin dark gap between them, as if breathing in quietly.",
@@ -595,7 +603,7 @@ def paint_mask(marks, shape: str, px: int = PAINT_PX):
     the mouth's width, so the same face gives the same mask at any ``px``.
     """
     import cv2
-    spec = PAINT_MASKS["tight" if shape in TIGHT_SHAPES else "wide"]
+    spec = PAINT_MASKS[SHAPE_MASKS[shape]]
     mouth = _mouth_marks(marks)
     width = float(np.ptp(mouth[:, 0]))
     cx, cy = (float(v) for v in mouth.mean(0))
@@ -609,7 +617,8 @@ def paint_mask(marks, shape: str, px: int = PAINT_PX):
 def shape_prompt(shape: str, scene: str = "") -> str:
     """The painter's prompt for a shape: the picture first, then the mouth."""
     scene = str(scene or "").strip().rstrip(".,;: ") or SCENE_FALLBACK
-    place = "The person faces the same way, the mouth centered under the nose. " if shape in TIGHT_SHAPES else ""
+    # Said for every shape the wide mask let slide off the mouth's place.
+    place = "The person faces the same way, the mouth centered under the nose. " if SHAPE_MASKS[shape] != "wide" else ""
     return f"{scene}, natural bare skin, natural unpainted lips. {place}The person is singing softly: {SHAPE_WORDS[shape]}"
 
 
@@ -889,7 +898,7 @@ def shapes_key(crop_sha256: str, painter: str, prompt_sha256: str, lora_ids: Seq
     is painted, judged and laid by: every shape's words, the masks, the limits and the numbers
     its areas are cut with. A set kept under other words, limits or areas is therefore not read
     back; it is painted again."""
-    recipe = [SHAPE_WORDS, PAINT_MASKS, TIGHT_SHAPES, SHAPE_GEOMETRY, OUTSIDE_PAINT_MAX, MOUTH_SHIFT_MAX,
+    recipe = [SHAPE_WORDS, PAINT_MASKS, SHAPE_MASKS, SHAPE_GEOMETRY, OUTSIDE_PAINT_MAX, MOUTH_SHIFT_MAX,
               MOUTH_TURN_MAX_DEG, LIP_WIDTH_RANGE,
               [_CHANGE_LEVELS, _CHANGE_GROW_PX, _CHANGE_BLUR_SIGMA, _CHANGE_MIN_SIGMA, _EDGE_SIGMAS, _FIT_ROOM, MASK_SLACK]]
     told = json.dumps([SHAPE_SET_VERSION, str(crop_sha256), str(painter), str(prompt_sha256),

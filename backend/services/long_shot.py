@@ -3368,10 +3368,11 @@ def mouth_shapes(project_id: str, video: str, track: Dict[str, Any], plan: Dict[
     key_png = folder / "key.png"
     key_png.write_bytes(key_bytes)
     masks = {}
-    for kind, like in (("wide", "AH"), ("tight", mouth_pass.TIGHT_SHAPES[0])):
-        masks[kind] = mouth_pass.paint_mask(paint_marks, like, paint_px)
-        cv2.imwrite(str(folder / f"mask_{kind}.png"), np.round(masks[kind] * 255).astype(np.uint8))
-    kind_of = {shape: "tight" if shape in mouth_pass.TIGHT_SHAPES else "wide" for shape in mouth_pass.PAINTED}
+    kind_of = {shape: mouth_pass.SHAPE_MASKS[shape] for shape in mouth_pass.PAINTED}
+    for shape, kind in kind_of.items():
+        if kind not in masks:
+            masks[kind] = mouth_pass.paint_mask(paint_marks, shape, paint_px)
+            cv2.imwrite(str(folder / f"mask_{kind}.png"), np.round(masks[kind] * 255).astype(np.uint8))
     key_small = cv2.resize(key, (pass_px, pass_px), interpolation=cv2.INTER_AREA)
 
     painted = [shape for shape in mouth_pass.PAINTED if not (closed and shape == "MBP")]

@@ -40,6 +40,28 @@ def test_rounded_shapes_are_painted_through_a_tighter_mask_sized_from_the_mouth(
     assert abs(half.sum() * 4 - wide.sum()) < 0.02 * wide.sum()
 
 
+def test_every_painted_shape_names_one_of_the_three_masks():
+    assert set(mp.SHAPE_MASKS) == set(mp.PAINTED) and set(mp.SHAPE_MASKS.values()) == set(mp.PAINT_MASKS) == {"wide", "medium", "tight"}
+    assert {s for s, kind in mp.SHAPE_MASKS.items() if kind == "tight"} == {"TEETH", "OH", "OO", "SH"} == set(mp.TIGHT_SHAPES)
+    assert mp.SHAPE_MASKS["EE"] == "medium" and all(mp.SHAPE_MASKS[s] == "wide" for s in ("BREATH", "MBP", "FV", "EH", "AH"))
+    for (a, b), (c, d) in zip((mp.PAINT_MASKS[k]["axes"] for k in ("wide", "medium")), (mp.PAINT_MASKS[k]["axes"] for k in ("medium", "tight"))):
+        assert a > c and b > d
+    marks = fx.marks(480, 456, 600)
+    cx, cy = (int(v) for v in marks[52:72].mean(0))
+    width = float(np.ptp(marks[52:72, 0]))
+    wide, medium, tight = (mp.paint_mask(marks, shape) for shape in ("AH", "EE", "TEETH"))
+    assert np.array_equal(tight, mp.paint_mask(marks, "OO")) and wide.sum() > medium.sum() > tight.sum()
+    # EE must come out wider than the closed mouth: its mask leaves room beside both corners, the tight one little.
+    beside = int(cx + 0.62 * width)
+    assert medium[cy, beside] > 0.9 > 0.5 > tight[cy, beside] and medium[cy, cx] > 0.99
+    assert medium[cy + int(0.9 * width), cx] < 0.05 < wide[cy + int(0.9 * width), cx]
+    # The limits a shape is judged by did not move with its mask.
+    assert mp.SHAPE_GEOMETRY["TEETH"]["opening_max"] == 0.085 == mp.SHAPE_GEOMETRY["EE"]["opening_max"] and mp.SHAPE_GEOMETRY["EE"]["width_min"] == 1.03
+    for shape in mp.PAINTED:
+        said = "centered under the nose" in mp.shape_prompt(shape)
+        assert said == (mp.SHAPE_MASKS[shape] != "wide"), shape
+
+
 def test_a_missing_shape_shows_its_neighbor_and_a_closed_source_is_its_own_closure():
     assert mp.shape_table(mp.PAINTED) == {**{s: s for s in mp.PAINTED}, "REST": "REST"}
     table = mp.shape_table(["EH", "OO"], closed_source=True)
@@ -226,4 +248,6 @@ def test_a_set_kept_under_other_words_or_limits_is_not_read_back(monkeypatch):
     monkeypatch.setitem(mp.SHAPE_GEOMETRY, "EH", {**mp.SHAPE_GEOMETRY["EH"], "opening_max": 0.09})
     relimited = mp.shapes_key("ab" * 32, "p1", "cd" * 32)
     monkeypatch.setattr(mp, "_CHANGE_BLUR_SIGMA", 22.0)        # the feather its areas were cut with
-    assert len({kept, reworded, relimited, mp.shapes_key("ab" * 32, "p1", "cd" * 32)}) == 4
+    refeathered = mp.shapes_key("ab" * 32, "p1", "cd" * 32)
+    monkeypatch.setitem(mp.SHAPE_MASKS, "FV", "medium")        # the mask a shape is painted through
+    assert len({kept, reworded, relimited, refeathered, mp.shapes_key("ab" * 32, "p1", "cd" * 32)}) == 5
