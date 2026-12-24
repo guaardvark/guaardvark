@@ -1,0 +1,86 @@
+import cv2
+import numpy as np
+import pytest
+
+from backend.services import mouth_pass as mp
+from backend.tests import mouth_fixtures as fx
+
+TABLE = mp.shape_table([s for s in mp.PAINTED if s != "MBP"], closed_source=True)
+
+
+def _set(crop):
+    """A shape set whose still is the crop itself: AH and EH are the crop with a dark mouth drawn in."""
+    marks = fx.crop_face()
+    images, areas = {}, {}
+    for name, tall in (("AH", 30), ("EH", 16)):
+        shape = crop.copy()
+        cv2.ellipse(shape, (240, 318), (36, tall), 0, 0, 360, (14, 14, 22), -1)
+        images[name], areas[name] = shape, mp.change_area(shape, crop)
+    return {"key": crop, "key_marks": marks, "images": images, "areas": areas}
+
+
+def test_a_held_vowel_gives_way_to_the_next_smaller_shape_as_the_voice_drops():
+    w = mp.shape_weights(["AH"] * 5, [1.0, 1.0, 0.8, 0.6, 0.6], [False] * 5, TABLE)
+    assert w[0] == {"AH": pytest.approx(1.0)}
+    assert w[2] == {"AH": pytest.approx(0.5), "EH": pytest.approx(0.5)}
+    assert w[3] == {"AH": pytest.approx(0.125), "EH": pytest.approx(0.875)} and w[4] == {"EH": pytest.approx(1.0)}
+
+
+def test_a_tongue_consonant_shows_half_its_vowel_and_shapes_fade_into_the_footage():
+    w = mp.shape_weights(["REST", "REST", "EH", "EH", "EH", "REST", "REST"], [1.0] * 7, [False, False, False, True, False, False, False], TABLE)
+    assert w[0] == {} and w[1] == {"EH": pytest.approx(0.25)} and w[5] == {"EH": pytest.approx(0.25)} and w[6] == {}
+    assert w[3]["EH"] == pytest.approx(0.75) and w[3]["BREATH"] == pytest.approx(0.25)
+
+
+def test_a_closure_is_never_blended_with_its_neighbors():
+    codes = ["AH", "AH", "MBP", "MBP", "AH", "FV", "FV", "EH"]
+    w = mp.shape_weights(codes, [1.0] * 8, [False] * 8, TABLE)
+    assert w[2] == {} and w[3] == {}                       # the footage's closed mouth is the closure
+    assert w[5] == {"FV": pytest.approx(1.0)} == w[6]
+    assert w[1]["AH"] == pytest.approx(0.75) and "FV" in w[4] and "FV" in w[7]
+    without_fv = mp.shape_table(["AH", "EH"], closed_source=True)
+    assert mp.shape_weights(codes, [1.0] * 8, [False] * 8, without_fv)[5] == {}      # FV fell back to the footage
+
+
+def test_the_still_is_fitted_by_mouth_and_nose_whatever_the_brows_do():
+    frame = fx.crop_face()
+    frame[:, 0] += 12
+    frame[:, 1] += 7
+    raised = frame.copy()
+    raised[33:52, 1] -= 20                                 # brows lifted: not part of the fit
+    for marks in (frame, raised):
+        M = mp.fit_still(fx.crop_face(), marks)
+        assert np.allclose(M, [[1, 0, 12], [0, 1, 7]], atol=0.05)
+    assert set(mp.FIT_MARKS) == set(range(52, 87))
+
+
+def test_the_frames_own_light_is_carried_onto_the_painted_shape():
+    still = fx.walk(1, 480, 480)[0]
+    shapes = _set(still)
+    darker = cv2.convertScaleAbs(still, alpha=0.8, beta=0)                 # the same face in dimmer light
+    lab = lambda img: cv2.cvtColor(img.astype(np.float32) / 255, cv2.COLOR_BGR2Lab)
+    light = mp.frame_light(darker, still, 9.0)
+    assert light.shape == (480, 480, 3) and float(light[..., 0].mean()) < -5
+    assert np.abs(lab(still) + light - lab(darker))[..., 0].mean() < 2.0
+    painted, alpha, shown = mp.composite_frame(darker, fx.crop_face(), {"AH": 1.0}, shapes)
+    drawn = (shapes["images"]["AH"] != still).any(axis=2)
+    rim = (alpha > 0.5) & (alpha < 0.95) & ~drawn                           # skin the shape's area reaches around the mouth
+    assert rim.sum() > 200 and np.abs(shown[rim].astype(int) - darker[rim]).mean() < 6
+    assert np.abs(shapes["images"]["AH"][rim].astype(int) - darker[rim]).mean() > 12
+    assert painted[318, 240].mean() < 60                                    # and the mouth is still dark
+
+
+def test_a_frame_changes_only_inside_its_shapes_own_area():
+    crop = fx.walk(1, 480, 480)[0]
+    shapes = _set(crop)
+    painted, alpha, shown = mp.composite_frame(crop, fx.crop_face(), {}, shapes)
+    assert painted is None and alpha is None and shown is crop
+    painted, alpha, shown = mp.composite_frame(crop, fx.crop_face(), {"AH": 1.0}, shapes)
+    assert shown.dtype == np.uint8 and alpha.shape == (480, 480) and alpha[318, 240] > 0.99 and alpha[60, 60] == 0
+    assert np.array_equal(shown[alpha == 0], crop[alpha == 0]) and shown[318, 240].mean() < 60
+    part = mp.composite_frame(crop, fx.crop_face(), {"AH": 0.5}, shapes)
+    assert part[1][318, 240] == pytest.approx(0.5, abs=0.02) and crop[318, 240].mean() > part[2][318, 240].mean() > shown[318, 240].mean()
+    two = mp.composite_frame(crop, fx.crop_face(), {"AH": 0.5, "EH": 0.5}, shapes)[1]
+    assert two[318, 240] > 0.99 and two[340, 240] < alpha[340, 240] + 1e-6
+    assert mp.composite_frame(crop, None, {"AH": 1.0}, shapes)[0] is None
+    assert mp.composite_frame(crop, fx.crop_face(), {"OO": 1.0}, shapes)[0] is None      # a shape the set does not hold

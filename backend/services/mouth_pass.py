@@ -28,6 +28,8 @@ shape_prompt, paint_mask, shape_check, shape_table  the ten painted shapes as da
                   before it is used, and the neighbor a cue shows when it did not.
 change_area, pull_lips_to_still, key_frames  the area a painted shape may claim over footage,
                   its lips at the still's own color, and the frames a set can be painted from.
+shape_weights, composite_frame  one frame of the pass: how much of each painted shape its cue
+                  shows, and those shapes fitted onto the frame's crop in the frame's own light.
 
 It imports nothing from Long Take, so any page that has a clip and a track can
 use it.
@@ -1172,6 +1174,119 @@ def cue_track(samples, lines: list, phones: dict, *, t0: float, t1: float, fps: 
                       "low_score_words": [{"word": w["word"], "t": w["start"], "score": w["score"]}
                                           for w in raw["words"] if w["score"] < LOW_SCORE]},
             "cues": ruled["cues"], "frames": ruled["frames"], "open": ruled["open"], "narrow": ruled["narrow"]}
+
+
+# --- The composite ----------------------------------------------------------------------------
+
+# The still's closed mouth and nose are fitted onto the frame's, which holds while the footage's
+# mouth is at rest. Brows and eyes move with expression and gave a worse fit in the painter trial.
+FIT_MARKS = tuple(range(52, 72)) + tuple(range(72, 87))
+# The blur that separates a frame's light from its detail, over the crop's side. With the
+# constants below it is the value of the one trial take the product's report read at skin dE
+# 1.48, against 3.99 for a ring mean and spread match; provisional, like them.
+LIGHT_SIGMA = 9 / 480
+# What a shape dissolves toward as the voice drops or a tongue consonant narrows the vowel.
+SMALLER = {"AH": "EH", "EH": "BREATH", "OH": "OO", "EE": "TEETH", "OO": "BREATH", "SH": "TEETH",
+           "TEETH": "BREATH", "FV": "BREATH"}
+SCALED = ("AH", "EH", "OH", "EE")  # the cues the voice's loudness scales
+NARROW_FULL = 0.5                  # the most of its own shape a narrow frame shows
+FADE_KERNEL = (0.25, 0.5, 0.25)    # shapes cross-fade over one frame each way
+MIN_WEIGHT = 0.02                  # less of a shape than this is not shown
+CLOSURES = _CLOSURES
+
+
+def shape_weights(codes: Sequence[str], open_: Sequence[float], narrow: Sequence[bool],
+                  table: Mapping[str, str]) -> List[Dict[str, float]]:
+    """Per frame, the weight of each painted shape; an empty dict is the footage.
+
+    ``codes``, ``open_`` and ``narrow`` are a cue track's ``frames``, ``open`` and ``narrow``,
+    ``table`` what shape_table() returned. A cue shows its table shape in full, less as a scaled
+    vowel's opening falls across OPEN_RANGE and at most NARROW_FULL on a narrow frame; what is
+    left goes to the next smaller shape, or to the footage when that one is not painted. Shapes
+    then cross-fade over neighboring frames, except on a lip closure, which keeps exactly what
+    its own cue gave it: a closure blended with the vowel beside it is no longer closed.
+    """
+    n = len(codes)
+    low, high = OPEN_RANGE
+    own: List[Dict[str, float]] = [{} for _ in range(n)]
+    for i, code in enumerate(codes):
+        shape = table.get(code, "REST")
+        if shape == "REST":
+            continue
+        full = float(np.clip((float(open_[i]) - low) / (high - low), 0.0, 1.0)) if code in SCALED else 1.0
+        if narrow[i]:
+            full = min(full, NARROW_FULL)
+        own[i][shape] = full
+        smaller = table.get(SMALLER.get(code, ""), "REST")
+        if full < 1 and smaller != "REST":
+            own[i][smaller] = own[i].get(smaller, 0.0) + 1 - full
+    names = sorted({name for row in own for name in row})
+    if not names:
+        return own
+    before = np.array([[row.get(name, 0.0) for name in names] for row in own], np.float64)
+    edged = np.pad(before, ((1, 1), (0, 0)), mode="edge")
+    faded = sum(k * edged[j:j + n] for j, k in enumerate(FADE_KERNEL))
+    weights = []
+    for i, code in enumerate(codes):
+        row = before[i] if code in CLOSURES else faded[i]
+        weights.append({name: float(w) for name, w in zip(names, row) if w >= MIN_WEIGHT})
+    return weights
+
+
+def fit_still(key_marks, frame_marks) -> Optional[np.ndarray]:
+    """The 2x3 matrix (turn, scale, shift) that lays the still's mouth and nose marks on a
+    frame's, or None when no fit was found."""
+    import cv2
+    fit = list(FIT_MARKS)
+    matrix, _ = cv2.estimateAffinePartial2D(np.asarray(key_marks, np.float32)[fit], np.asarray(frame_marks, np.float32)[fit])
+    return matrix
+
+
+def frame_light(crop, still_warped, sigma_px: float):
+    """The light and color a frame has and the still lacks: their L*a*b* difference, blurred
+    until only what changes slowly across the face is left. Both show the same closed mouth, so
+    adding this to a shape painted from the still puts the shape in the frame's light."""
+    import cv2
+    return cv2.GaussianBlur(_lab(crop) - _lab(still_warped), (0, 0), float(sigma_px))
+
+
+def composite_frame(crop, marks, weights: Mapping[str, float],
+                    shapes: Mapping[str, Any]) -> Tuple[Optional[np.ndarray], Optional[np.ndarray], np.ndarray]:
+    """One frame's crop with its painted shapes laid in: ``(painted, alpha, shown)``.
+
+    ``marks`` are the frame's 106 marks in the crop's pixels, ``weights`` one row of
+    shape_weights(), ``shapes`` a set at the crop's size: ``key`` (the still), ``key_marks``,
+    ``images`` and ``areas`` by shape name. ``painted`` is the mix of the weighted shapes as
+    float32 BGR, meaningful where ``alpha`` (float32, 0 to 1) is above zero; ``shown`` is the
+    uint8 crop with it blended in. With nothing to show, no marks or no fit the answer is
+    ``(None, None, crop)``. A weight on a shape the set does not hold counts as footage.
+    """
+    import cv2
+    images, areas = shapes.get("images") or {}, shapes.get("areas") or {}
+    held = {name: float(w) for name, w in (weights or {}).items()
+            if w >= MIN_WEIGHT and name in images and name in areas}
+    matrix = fit_still(shapes["key_marks"], marks) if held and marks is not None else None
+    if matrix is None:
+        return None, None, crop
+    crop = np.asarray(crop)
+    size = (crop.shape[1], crop.shape[0])
+
+    def picture(image):
+        return cv2.warpAffine(np.asarray(image), matrix, size, flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REFLECT)
+
+    light = frame_light(crop, picture(shapes["key"]), LIGHT_SIGMA * size[1])
+    mixed = np.zeros(crop.shape, np.float32)
+    cover = np.zeros(crop.shape[:2], np.float32)
+    for name, weight in held.items():
+        lit = cv2.cvtColor(_lab(picture(images[name])) + light, cv2.COLOR_Lab2BGR) * 255
+        # Past the picture's edge an area claims nothing, so the reflected border is never shown.
+        area = np.clip(cv2.warpAffine(np.asarray(areas[name], np.float32), matrix, size, flags=cv2.INTER_LINEAR), 0, 1)
+        mixed += weight * area[..., None] * lit
+        cover += weight * area
+    painted = np.clip(mixed / np.maximum(cover, 1e-6)[..., None], 0, 255)
+    alpha = np.clip(cover, 0, 1)
+    shown = painted * alpha[..., None] + crop.astype(np.float32) * (1 - alpha[..., None])
+    return painted, alpha, np.clip(shown + 0.5, 0, 255).astype(np.uint8)
 
 
 def _main(argv) -> int:
