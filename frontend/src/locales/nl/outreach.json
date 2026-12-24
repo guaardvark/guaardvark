@@ -1,4 +1,41 @@
 {
+  "inbox": {
+    "title": "Kansen",
+    "conversation": "Gesprek",
+    "help": "Zoek gesprekken om te beoordelen voordat je schrijft. De zoekopdracht gebruikt je profiel en opgeslagen doelen.",
+    "platform": "Platform",
+    "topic": "Onderwerp (optioneel)",
+    "find": "Gesprekken zoeken",
+    "task": "Zoekopdracht #{{id}} volgen bij Taken",
+    "filter": "Filter op onderwerp, auteur of community",
+    "all": "Alle",
+    "saved": "Opgeslagen",
+    "muted": "Gedempt ({{count}})",
+    "unmute": "Dempen opheffen",
+    "empty": "Nog geen gesprekken. Start hierboven een zoekopdracht om hier resultaten te zien.",
+    "noMatches": "Geen gesprekken gevonden met deze filters.",
+    "held": "Geblokkeerd",
+    "select": "Kies een gesprek, lees het oorspronkelijke bericht en bepaal of je wilt reageren.",
+    "score": "Kans {{score}}/100",
+    "found": "Gevonden {{age}}",
+    "open": "Oorspronkelijk gesprek openen",
+    "why": "Hoe de score is bepaald",
+    "fit": "Relevantie {{n}}/70",
+    "unchecked": "Relevantie niet gecontroleerd",
+    "age": "Actualiteit {{n}}/15",
+    "unknown": "Datum onbekend",
+    "question": "Vraag {{n}}/15",
+    "feature": "Passend onderwerp · {{feature}}",
+    "replyTip": "Ga in op de reactie van de kijker en verwijs naar het relevante deel van de video.",
+    "answerTip": "Beantwoord eerst de vraag. Leg bij een aanbeveling uit hoe je bij het product betrokken bent.",
+    "discussTip": "Geef een concreet voorbeeld of stel een nuttige vervolgvraag. Sla opgeloste discussies over.",
+    "auto": "Een geplande taak kan een concept maken. Sla het gesprek op voor handmatige beoordeling.",
+    "draft": "Reactie opstellen",
+    "save": "Opslaan",
+    "unsave": "Uit opgeslagen verwijderen",
+    "dismiss": "Negeren",
+    "mute": "Community dempen in inbox"
+  },
   "limits": {
     "reddit": "Reddit-reactie",
     "redditShare": "Reddit-titel",
@@ -106,6 +143,8 @@
     "empty": "Nog niets om te promoten. Concepten, zelf-shares en fragmenten blijven leeg totdat je een naam en een pitch toevoegt."
   },
   "queue": {
+    "changed": "Dit concept is elders gewijzigd. Bij opnieuw laden gaan niet-opgeslagen wijzigingen verloren.",
+    "loadMore": "Meer concepten laden",
     "title": "Wachtrij ({{count}})",
     "newTooltip": "Start een nieuw concept vanaf nul",
     "new": "Nieuw",
@@ -127,7 +166,7 @@
     "emptyDraft": "(leeg concept)",
     "rejectAll": "Alles weigeren ({{count}})",
     "rejectAllTooltip": "Weiger elk concept hier, wachtend of goedgekeurd, zodat geen van deze wordt geplaatst",
-    "approvedEditNote": "Goedgekeurd en in de plaatsingswachtrij. Het kan hier nog worden herschreven tot de plaatsing begint; 'Bewaar wijzigingen' behoudt zijn plek in de wachtrij.",
+    "approvedEditNote": "De goedgekeurde versie kan worden geplaatst totdat je opslaat. Daarna is opnieuw goedkeuring nodig.",
     "postTo": "plaatsen naar {{account}}",
     "newDraft": "Beantwoorden of delen concept",
     "newPost": "Plaatsen naar een account"
@@ -168,6 +207,7 @@
     "insert": "Citatie invoegen"
   },
   "preflight": {
+    "ungraded": "Niet beoordeeld",
     "title": "Pre-flight",
     "draftPresent": "Concept aanwezig",
     "lengthOk": "Lengte OK",
@@ -175,10 +215,13 @@
     "noCap": "(geen platformlimiet)",
     "linksOk": "Links correct gevormd",
     "none": "(geen)",
-    "gradeOk": "Zelfbeoordeling ≥ 0.7",
+    "gradeOk": "Score ≥ 0,7",
     "noDraftSelected": "(geen concept geselecteerd)"
   },
   "action": {
+    "saveForReview": "Opslaan ter beoordeling",
+    "regrade": "Opgeslagen concept opnieuw beoordelen",
+    "reload": "Concept opnieuw laden",
     "title": "Actie",
     "approve": "Goedkeuren voor publicatie",
     "fixWarnings": "Corrigeer pre-flight waarschuwingen (lengte / beoordeling / leeg concept) voordat je goedkeurt.",
