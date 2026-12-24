@@ -178,3 +178,38 @@ def test_the_crops_form_reads_the_face_on_the_pasted_picture(crops, tmp_path, mo
     for shown, patch, source in zip(seen, lts._frames(crops["tinted"]), lts._frames(crops["source"])):
         assert np.array_equal(shown[~inside], source[~inside]) and np.array_equal(shown[inside], patch[inside])
         assert not np.array_equal(patch[~inside], source[~inside])
+
+
+CUE_CODES = ["REST"] * 6 + ["MBP"] * 2 + ["AH"] * 6 + ["REST"] * 6
+
+
+def _sung(tmp_path, openings):
+    """A take whose result reads the given opening on each frame; the re-read marks stand in for the face worker."""
+    n = len(CUE_CODES)
+    video = fx.write(fx.walk(n, 832, 480), tmp_path / "take.mp4")
+    track = fx.track([(416, 240)] * n, 95, 832, 480, box_h=128.6)
+    refaced = {"schema": "face_reface/1",
+               "frames": [{"marks": fx.marks(416, 240, 95, opening=o).tolist(), "id_cos": 0.99 if i % 5 == 0 else None}
+                          for i, o in enumerate(openings)]}
+    cues = {"schema": "mouth_cues/1", "fps": 16.0, "t0": 0.0, "t1": n / 16, "frames_total": n, "frames": CUE_CODES,
+            "open": [1.0] * n, "narrow": [False] * n, "cues": [],
+            "words": {"source": "lyrics", "timing": "aligner", "phonemes": "letters", "low_score_words": []}}
+    return video, track, refaced, cues
+
+
+def test_the_report_carries_the_shape_checks_and_flags_a_closure_left_open(tmp_path):
+    openings = [0.0] * 6 + [0.08] * 2 + [0.10] * 6 + [0.0] * 6
+    video, track, refaced, cues = _sung(tmp_path, openings)
+    report = lts.mouth_report(video, video, str(tmp_path / "out"), track=track, refaced=refaced, read_faces=False, cues=cues)
+    checks = report["clip"]["shape_checks"]
+    assert checks["closure_hit"] == 0.0 and checks["open_vowel_hit"] == 1.0 and "flags" not in checks
+    assert "shut" in report["frames"][6]["flags"] and "shut" in report["frames"][7]["flags"]
+    assert "shut" not in report["frames"][8]["flags"] and "seam" not in report["clip"]["verdict"]
+    assert "shut" not in report["clip"]["verdict"]
+
+
+def test_without_cues_the_shape_checks_are_listed_as_not_measured(tmp_path):
+    video, track, refaced, _ = _sung(tmp_path, [0.0] * len(CUE_CODES))
+    report = lts.mouth_report(video, video, str(tmp_path / "out"), track=track, refaced=refaced, read_faces=False)
+    assert report["clip"]["shape_checks"] is None
+    assert {"what": "shape_checks", "reason": "No cue track was given."} in report["not_measured"]

@@ -671,6 +671,9 @@ def comparison_sheet(videos: Dict[str, str], seam: int, dst: str, *, span: int =
 # Layout B (16 cells of 96 x 72 a row, 1580 px wide) is the size at which an
 # image reader made out teeth, lip color against the source row, the numbers,
 # the word bars and the flags; A is the close-up for a flagged second.
+# Three of the flags come from the cue track: shut (the lips stayed apart
+# through an m, b or p), fv (no teeth on the lip on an f or v) and flat (the
+# mouth did not open on an open vowel).
 STRIP_LAYOUTS = {"B": {"cell": (96, 72), "per_row": 16, "rows": 5}, "A": {"cell": (128, 96), "per_row": 12, "rows": 4}}
 STRIP_LEFT = 44
 STRIP_WAVE_H = 44
@@ -1767,6 +1770,26 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
     # Filled by the steps that add the sync reading, the retries and the choice between rounds.
     clip.update(shape_checks=None, syncnet=None, lip_sync_r=None, rounds=None, kept=None)
 
+    # The mouth against its cue track. Its flags go on the rows after the clip
+    # block is made and no rate enters the verdict: no line is measured for them yet.
+    openings = [k["opening_source"] for k in side if k.get("opening_source") is not None] if landmarks else []
+    closed_level = float(np.percentile(openings, 10)) if openings else None
+    open_level = float(np.percentile(openings, 90)) if openings else None
+    if open_level is not None and not (open_level >= ID_CLOSED_OPENING and open_level >= 3 * closed_level):
+        open_level = None
+    checks = None
+    if any(row["cue"] for row in rows):
+        checks = lip_sync_score.shape_checks(rows, fps, closed_level=closed_level)
+        if checks is None:
+            skip(("shape_checks",), "The result's mouth was not read.")
+    else:
+        skip(("shape_checks",), no_cues or "No cue track was given.")
+    if checks is not None:
+        for flag, frames in checks.pop("flags").items():
+            for i in frames:
+                rows[i]["flags"].append(flag)
+        clip["shape_checks"] = checks
+
     sheets: List[str] = []
     if kit is not None:
         ys, xs = np.nonzero(kit["mask"] > 0.5)
@@ -1781,11 +1804,6 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
         sheets = [Path(p).name for p in mouth_strips(cells(), _rounded(rows), str(out / "strip"), fps=fps, voice=wave,
                                                      voice_rate=VOICE_RATE, voice_seek_s=voice_seek_s, cues=cues)]
 
-    openings = [k["opening_source"] for k in side if k.get("opening_source") is not None] if landmarks else []
-    closed_level = float(np.percentile(openings, 10)) if openings else None
-    open_level = float(np.percentile(openings, 90)) if openings else None
-    if open_level is not None and not (open_level >= ID_CLOSED_OPENING and open_level >= 3 * closed_level):
-        open_level = None
     if mask is None:
         shape = {"kind": "ellipse", "center": [v * pass_px for v in mouth_pass.ELLIPSE_MASK["center"]],
                  "axes": [v * pass_px for v in mouth_pass.ELLIPSE_MASK["axes"]],
