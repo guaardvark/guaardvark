@@ -235,6 +235,21 @@ def test_whole_frames_are_measured_with_the_mask_on_each_frames_own_mouth(tmp_pa
     assert report["film_box_px"] == 160 and report["clip"]["seam_step"]["mean"] < 1.0
 
 
+def _weights(path, frames):
+    """A lossless gray video of paste weights (0 to 1, at the pass's size), one per frame."""
+    writer = lts._Writer(str(path), 480, 480, 16, lossless=True)
+    for weight in frames:
+        writer.write(np.repeat((np.asarray(weight, np.float32) * 255).astype(np.uint8)[..., None], 3, axis=2))
+    writer.close("the test mask")
+    return str(path)
+
+
+def _blob(radius=60, sigma=12.0, center=(240, 318)):
+    blob = np.zeros((480, 480), np.float32)
+    cv2.circle(blob, center, radius, 1.0, -1)
+    return cv2.GaussianBlur(blob, (0, 0), sigma)
+
+
 def test_a_pass_is_measured_through_the_mask_it_pasted_with(tmp_path):
     n = 12
     video = fx.write(fx.walk(n, 832, 480), tmp_path / "take.mp4")
@@ -252,3 +267,51 @@ def test_a_pass_is_measured_through_the_mask_it_pasted_with(tmp_path):
     assert report["mask"] == {"kind": "alpha"} and report["frames"][0]["seam_step"] is not None
     with pytest.raises(lts.SeamError):
         lts.mouth_report(video, video, str(tmp_path / "o2"), track=track, read_faces=False, alpha=video)
+
+
+def test_pasted_weights_of_another_length_or_given_with_crops_are_refused(tmp_path):
+    n = 12
+    video = fx.write(fx.walk(n, 832, 480), tmp_path / "take.mp4")
+    track = fx.track([(416, 240)] * n, 95, 832, 480, box_h=128.6)
+    for count, said in ((9, "end at frame 9"), (15, "run past the take's 12 frames")):
+        weights = _weights(tmp_path / f"alpha{count}.mp4", [_blob()] * count)
+        with pytest.raises(lts.SeamError, match=said):
+            lts.mouth_report(video, video, str(tmp_path / f"o{count}"), track=track, read_faces=False, alpha=weights)
+    with pytest.raises(lts.SeamError, match="with crops, give the mask"):
+        lts.mouth_report(video, video, str(tmp_path / "oc"), crops=True, film_px=160, read_faces=False,
+                         alpha=_weights(tmp_path / "alpha.mp4", [_blob()] * n))
+
+
+def test_a_frame_pasted_too_faintly_to_have_an_edge_in_the_film_is_read_as_left_as_shot(tmp_path):
+    n = 12
+    video = fx.write(fx.walk(n, 832, 480), tmp_path / "take.mp4")
+    track = fx.track([(416, 240)] * n, 95, 832, 480, box_h=128.6)
+    dome = _blob(20, 7.0)
+    dome *= 0.503 / dome.max()                                        # a fade's first frame: a few pixels past half weight
+    spot = np.zeros((480, 480), np.float32)
+    spot[318:320, 240:242] = 1.0
+    for faint in (dome, spot):
+        written = (faint * 255).astype(np.uint8).astype(np.float32) / 255.0
+        assert (written > 0.5).any() and not (lts._shrunk(written, 160) > 0.5).any()
+    frames = [_blob()] * n
+    frames[0], frames[1], frames[6], frames[7] = dome, spot, dome, spot
+    report = lts.mouth_report(video, video, str(tmp_path / "out"), track=track, read_faces=False,
+                              alpha=_weights(tmp_path / "alpha.mp4", frames))
+    assert report["mask"] == {"kind": "alpha"} and len(report["frames"]) == n
+    assert all(row["seam_step"] is not None for row in report["frames"])
+
+
+def test_a_mouth_too_far_off_its_crop_for_the_mask_is_read_at_the_ellipses_spot_and_listed(tmp_path):
+    n = 12
+    video = fx.write(fx.walk(n, 832, 480), tmp_path / "take.mp4")
+    track = fx.track([(416, 240)] * n, 95, 832, 480, box_h=128.6)
+    plan = mp.crop_plan(track, anchor="mouth")
+    plan["mask_centers"] = [list(c) for c in plan["mask_centers"]]
+    for i in (4, 5, 6):
+        plan["mask_centers"][i] = [240.0, 700.0]                      # below the crop: no half-weight line on it
+    report = lts.mouth_report(video, video, str(tmp_path / "out"), track=track, read_faces=False, plan=plan)
+    assert report["mask"]["follows"] == "mouth" and all(row["seam_step"] is not None for row in report["frames"])
+    listed = [m for m in report["not_measured"] if m["what"] == "mask_on_mouth"]
+    assert len(listed) == 1 and listed[0]["reason"].startswith("3 frames")
+    clean = lts.mouth_report(video, video, str(tmp_path / "o2"), track=track, read_faces=False)
+    assert not [m for m in clean["not_measured"] if m["what"] == "mask_on_mouth"]

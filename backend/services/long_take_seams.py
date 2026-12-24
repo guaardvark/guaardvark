@@ -1568,10 +1568,12 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
     given, else mouth_pass.crop_plan anchored on the mouth. Each frame is read
     through the first of these it has: ``mask``; that frame of ``alpha``, a
     gray video at the pass's size holding the weight the pass pasted each
-    pixel with (a frame with no half-weight edge was left as shot, and is read
-    through the last mask that had one, or the ellipse on its mouth before
-    any); the ellipse centered on the plan's ``mask_centers`` for that frame;
-    the ellipse at its own spot. ``patch`` names a video of the patch before
+    pixel with (a frame with no half-weight edge at the film's size was left
+    as shot, and is read through the last mask that had one, or the ellipse on
+    its mouth before any); the ellipse centered on the plan's ``mask_centers``
+    for that frame; the ellipse at its own spot. Frames whose mouth is too far
+    off the crop for the ellipse to sit on it are read at its own spot and
+    counted under ``not_measured`` as ``mask_on_mouth``. ``patch`` names a video of the patch before
     blending, for ``edge_dE``.
 
     Crops (``crops=True``): both videos are the pass's own square crops,
@@ -1687,12 +1689,20 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
             # A mouth so far off its crop that the ellipse has no edge on it is read at the ellipse's own spot.
             if center is None:
                 raise
+            off_crop.add(center)
             return ellipse_kit(None)
+
+    off_crop: set = set()
+    strayed: List[int] = []
 
     def mouth_kit(i: int) -> Dict[str, Any]:
         if not centers:
             return ellipse_kit(None)
-        return ellipse_kit(tuple(int(round(float(v))) for v in centers[min(i, len(centers) - 1)]))
+        center = tuple(int(round(float(v))) for v in centers[min(i, len(centers) - 1)])
+        kit = ellipse_kit(center)
+        if center in off_crop:
+            strayed.append(i)
+        return kit
 
     # The result's face is read on what the film shows: the result itself, or the crops pasted.
     shown = result
@@ -1731,7 +1741,8 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
             if weight is None:
                 raise SeamError(f"The pasted weights end at frame {i}, before the take does.")
             weight = weight[..., 0].astype(np.float32) / 255.0
-            inside = weight > 0.5
+            # Judged at the film's size, where the edge is taken: a few pixels past half weight are gone there.
+            inside = _shrunk(weight, film) > 0.5
             if inside.any() and not inside.all():
                 pasted = _report_kit(weight, film, pass_px)
             kit = pasted or mouth_kit(i)
@@ -1785,6 +1796,9 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
     total = len(rows)
     if weights is not None and next(weights, None) is not None:
         raise SeamError(f"The pasted weights run past the take's {total} frames.")
+    if strayed:
+        skip(("mask_on_mouth",), f"{len(strayed)} frames have the mouth too far off the crop for the mask to sit on it "
+                                 f"(the first is frame {strayed[0]}); they were read through the mask at its own spot.")
 
     # What is read over time: detail as a running median, boil and pump as running means over the source's.
     pumps = {"pump": pump([k.get("ring_L") for k in side]), "pump_source": pump([k.get("ring_L_source") for k in side])}
