@@ -6858,7 +6858,12 @@ class UnifiedChatEngine:
             if _unreadable_call(error_str) and not is_aborted(session_id):
                 asked = sum(m.get("content") == _UNREADABLE_CALL_NUDGE for m in messages)
                 if asked < _UNREADABLE_CALL_RETRIES:
-                    logger.warning(f"{model_name} wrote a tool call Ollama could not parse; asking for it again: {error_str}")
+                    _last = messages[-1] if messages else {}
+                    logger.warning(
+                        f"{model_name} wrote a tool call Ollama could not parse; asking for it again: {error_str} "
+                        f"[step {iteration}, {len(messages)} messages, after a {_last.get('role')} message "
+                        f"starting {str(_last.get('content') or '')[:60]!r}, reply so far {''.join(map(str, accumulated))[:160]!r}]"
+                    )
                     if accumulated and emit_tokens:
                         emit_fn("chat:token", {"content": "", "reset": True, "session_id": session_id})
                     return self._call_llm_streaming(
