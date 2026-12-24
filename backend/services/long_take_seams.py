@@ -29,7 +29,10 @@ mouth_report      a mouth pass against the footage it was made from, frame by
                   frame: seam, color, identity, skin detail, flicker, joins
                   and pace in one JSON, with its strips and with what could
                   not be measured and why. The ``mouth`` command below
-                  runs it on a pair of videos without the app.
+                  runs it on a pair of videos without the app; with
+                  ``--take <id> --paint`` it runs the whole paint stage of a
+                  finish on a take's finished video and leaves the take's
+                  own record as it was.
 
 The flag levels below were set on synthetic clips (backend/tests/
 test_long_take_seams.py) and first compared with rendered takes by
@@ -37,6 +40,7 @@ scripts/long_take_join_lab.py (docs/long-take/DIAGNOSIS.md).
 
     python -m backend.services.long_take_seams take.mp4 --seams 80,160,240 --sheet joins.png
     python -m backend.services.long_take_seams mouth --result after.mp4 --source take.mp4 --joins 81,161 --out report_folder
+    python -m backend.services.long_take_seams mouth --take <id> --paint --seed 42
 """
 
 from __future__ import annotations
@@ -1905,10 +1909,82 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
 
 # ── command line ─────────────────────────────────────────────────────────
 
+def _paint_main(take: str, seed: Optional[int], setting: str) -> int:
+    """``mouth --take <id> --paint``: the paint stage of a finish
+    (long_shot._mouth_stage) on the take's finished video, with the take's
+    joins and song timeline, asked as a person asks.
+
+    ``seed`` is the first seed the shapes are tried on. A shape kept by an
+    earlier run is reused whatever the seed (shapes are kept by crop and
+    prompt), so a new seed is a new try of the shapes that failed. ``setting``
+    stands in for the take's mouth setting for this run only.
+
+    Printed as JSON: ``mouth`` (the stage's record), ``clip`` (the report's
+    clip block) and the absolute paths ``video`` (the painted video, kept by
+    its verdict or not), ``report``, ``sheets`` and ``shapes_sheet``; each is
+    None or empty when the stage stopped before making it, and ``mouth.reason``
+    says why. Returns 2 with one sentence when the take cannot be painted from
+    here.
+
+    It writes inside the take's mouth folder, replacing the report and sheets
+    an earlier pass left there, and the painted video beside the finished one.
+    The take's record is not written, so the app shows the take as it was; the
+    one exception is a vocal that was not split yet, which is split and kept
+    as a finish keeps it."""
+    if not take:
+        print("--paint runs on a take: give --take <id>.", file=sys.stderr)
+        return 2
+    from backend.services import long_shot
+    had_phase = take in long_shot._phases
+    try:
+        # Loaded for this run and never saved: the setting given changes this copy only.
+        p = long_shot.load(take)
+        finish = p.get("finish") or {}
+        video = p.get("final_path")
+        if not (long_shot.is_clips(p) and p.get("plan") and finish.get("paths") and video and Path(video).is_file()):
+            raise SeamError("This take has no finished video made clip by clip; finish it first.")
+        if not long_shot.is_song(p):
+            raise SeamError("This take has no song, so there are no words to paint a mouth for.")
+        if finish.get("post_rife"):
+            raise SeamError("This take's finished video was smoothed after the join, so its frames no longer fall "
+                            "on the take's joins; the mouth pass cannot be run on it from here.")
+        if (finish.get("mouth") or {}).get("kept"):
+            # The finished video is already painted. A finish names the painted video <joined>_mouth and
+            # the one with the song under it <painted>_song; the joined video is what a pass starts from.
+            name = Path(video).name
+            joined = Path(video).with_name(name[:-len("_mouth_song.mp4")] + ".mp4")
+            if not (name.endswith("_mouth_song.mp4") and joined.is_file()):
+                raise SeamError("This take's finished video already carries a mouth pass and the video from "
+                                "before it is gone, so there is nothing unpainted to run the pass on.")
+            video = str(joined)
+        if setting:
+            p["settings"]["mouth_pass"] = setting
+        seams = [int(j) for j in (p.get("render") or {}).get("seam_frames") or []]
+        line = long_shot.song_timeline(p)[:len(finish["paths"])]
+        _, record = long_shot._mouth_stage(take, p, video, seams, line, run="interactive", seed=seed)
+    except (SeamError, long_shot.LongShotError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    finally:
+        # The stage names its step for a running finish to show; none is running here.
+        if not had_phase:
+            long_shot._phases.pop(take, None)
+    home = long_shot.project_dir(take).resolve()
+    painted = Path(video).with_name(Path(video).stem + "_mouth.mp4").resolve()
+    report = home / record["report"] if record.get("report") else None
+    sheet = (record.get("shapes") or {}).get("sheet")
+    print(json.dumps({"mouth": record, "clip": json.loads(report.read_text())["clip"] if report else None,
+                      "video": str(painted) if record.get("ran") and painted.is_file() else None,
+                      "report": str(report) if report else None,
+                      "sheets": [str(home / name) for name in record.get("sheets") or []],
+                      "shapes_sheet": str(home / sheet) if sheet else None}, indent=2))
+    return 0
+
+
 def _mouth_main(argv: Sequence[str]) -> int:
     """The ``mouth`` command: mouth_report on a pair of videos or on a take,
     with the clip block, what was not measured and the files written printed
-    as JSON."""
+    as JSON; with ``--paint``, the paint stage on a take (_paint_main)."""
     import argparse
     ap = argparse.ArgumentParser(prog="long_take_seams mouth",
                                  description="Measure a mouth pass against the footage it was made from.")
@@ -1927,7 +2003,16 @@ def _mouth_main(argv: Sequence[str]) -> int:
     ap.add_argument("--voice-seek", type=float, default=0.0, help="seconds into --voice at which the first frame sounds")
     ap.add_argument("--cues", default="", help="a cue track (json)")
     ap.add_argument("--label", default="measure", help="the name this pass carries in the report")
+    ap.add_argument("--paint", action="store_true",
+                    help="with --take, run the mouth pass on the take's finished video and measure it (paints "
+                         "shapes on the GPU; the take's own record is not changed)")
+    ap.add_argument("--seed", type=int, default=None,
+                    help="with --paint, the first seed the shapes are tried on; the take's seed when not given")
+    ap.add_argument("--setting", choices=("auto", "on", "off"), default="",
+                    help="with --paint, the mouth setting for this run in place of the take's")
     args = ap.parse_args(argv)
+    if args.paint:
+        return _paint_main(args.take, args.seed, args.setting)
     joins = [int(x) for x in args.joins.split(",") if x.strip()]
     cues = no_cues = None
     try:

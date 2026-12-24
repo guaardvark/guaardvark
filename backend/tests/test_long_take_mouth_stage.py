@@ -395,3 +395,51 @@ def test_the_chat_tool_says_what_the_mouth_pass_did(sung, monkeypatch):
     from backend.tools import long_take_tools
     text = long_take_tools.describe(long_take_tools.LongTakeStepTool(), long_shot.load(sung["id"]))
     assert "Mouth pass: not kept:" in text and "Clip 1: sing" in text and "mouth_report.json" in text
+
+
+def test_the_paint_command_runs_the_stage_on_a_finished_take_and_leaves_the_take_alone(sung, monkeypatch, capsys):
+    p = long_shot.load(sung["id"])
+    p["settings"]["mouth_pass"] = "off"
+    long_shot.save(p)
+    before = long_shot.finish_clips(sung["id"])
+    saved = (long_shot.project_dir(sung["id"]) / "project.json").read_text()
+    _loosen(monkeypatch)
+    code = lts.main(["mouth", "--take", sung["id"], "--paint", "--setting", "on", "--seed", "7"])
+    printed = json.loads(capsys.readouterr().out)
+    assert code == 0 and printed["mouth"]["kept"] is True and set(printed["mouth"]["shapes"]["seeds"].values()) == {7}
+    assert [c["by"] for c in printed["mouth"]["clips"]] == ["person", "person"]
+    assert Path(printed["video"]).is_file() and Path(printed["video"]) != Path(before["final_path"])
+    assert Path(printed["report"]).name == "mouth_report.json" and Path(printed["shapes_sheet"]).is_file()
+    assert printed["clip"]["kept"] is True and all(Path(sheet).is_file() for sheet in printed["sheets"])
+    assert (long_shot.project_dir(sung["id"]) / "project.json").read_text() == saved
+    assert sung["id"] not in long_shot._phases
+
+
+def test_the_paint_command_needs_a_take(capsys):
+    assert lts.main(["mouth", "--paint", "--result", "a.mp4", "--source", "a.mp4", "--out", "x"]) == 2
+    assert "--take" in capsys.readouterr().err
+
+
+def test_the_paint_command_says_why_a_take_cannot_be_painted_from_here(sung, capsys):
+    assert lts.main(["mouth", "--take", sung["id"], "--paint"]) == 2
+    assert "no finished video" in capsys.readouterr().err
+    p = long_shot.load(sung["id"])
+    p["settings"].update(mouth_pass="off", post_rife=False)
+    p["song"] = None
+    long_shot.save(p)
+    long_shot.finish_clips(sung["id"])
+    assert lts.main(["mouth", "--take", sung["id"], "--paint"]) == 2
+    assert "no song" in capsys.readouterr().err and sung["seen"]["painted"] == 0
+
+
+def test_the_paint_command_starts_from_the_joined_video_of_a_take_already_painted(sung, monkeypatch, capsys):
+    _loosen(monkeypatch)
+    done = long_shot.finish_clips(sung["id"], asked=True)
+    assert done["finish"]["mouth"]["kept"] is True
+    saved = (long_shot.project_dir(sung["id"]) / "project.json").read_text()
+    assert lts.main(["mouth", "--take", sung["id"], "--paint"]) == 0
+    printed = json.loads(capsys.readouterr().out)
+    # Painted from the join again, not on top of the paint; every shape came from the ones kept.
+    assert printed["mouth"]["kept"] is True and sung["seen"]["painted"] == 9
+    assert Path(printed["video"]).name == Path(done["final_path"]).name.replace("_song.mp4", ".mp4")
+    assert (long_shot.project_dir(sung["id"]) / "project.json").read_text() == saved
