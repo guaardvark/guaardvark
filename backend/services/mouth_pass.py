@@ -1215,25 +1215,84 @@ SCALED = ("AH", "EH", "OH", "EE")  # the cues the voice's loudness scales
 LEVEL_FRAMES = 5                   # the vowel's opening is averaged over this many frames of its cue
 OWN_SHAPE_FROM = 0.5               # a cue starts on its own shape at this level or above
 SWITCH_LEVELS = (0.4, 0.6)         # it gives way under the first and comes back over the second
-FADE_KERNEL = (0.25, 0.5, 0.25)    # shapes cross-fade over one frame each way
+# How one shape gives way to the next: each frame's shape spread over its neighbors with these
+# weights at FADE_FPS, so a change takes four frames, a quarter of a second. Provisional: with
+# (0.25, 0.5, 0.25), two frames, the lips of one sung take at 16 fps were seen to snap into
+# place; this kernel has not been judged on picture yet.
+FADE_KERNEL = (0.1, 0.2, 0.4, 0.2, 0.1)
+FADE_FPS = 16.0
+# How far each shape opens the mouth, in steps. A change of more than one step passes through
+# the next smaller shape of the more open side. Provisional: the order the trial's pictures
+# were sorted in by eye, not a measurement.
+OPENING_STEP = {"REST": 0, "MBP": 0, "BREATH": 1, "TEETH": 2, "EH": 2, "OH": 2, "OO": 2, "SH": 2, "FV": 2, "EE": 2,
+                "AH": 3}
+BETWEEN_S = 0.125                  # the longest the in-between shape is shown: two frames at 16 fps (provisional)
 MIN_WEIGHT = 0.02                  # less of a shape than this is not shown
 CLOSURES = _CLOSURES
 
 
+def fade_kernel(fps: float = FADE_FPS) -> np.ndarray:
+    """FADE_KERNEL at another frame rate: the same curve over the same time, read at that rate's
+    frames. Never fewer than three taps."""
+    reach = len(FADE_KERNEL) // 2
+    per_frame = FADE_FPS / float(fps) if fps and fps > 0 else 1.0
+    taps = max(1, int(round(reach / per_frame)))
+    curve = np.interp(np.arange(-taps, taps + 1) * per_frame, np.arange(-reach - 1, reach + 2), (0.0, *FADE_KERNEL, 0.0))
+    return curve / curve.sum()
+
+
+def _ease_jumps(own: List[Dict[str, float]], codes: Sequence[str], table: Mapping[str, str], fps: float) -> None:
+    """Put the next smaller shape between two shapes more than one step apart on OPENING_STEP.
+
+    ``own`` holds one whole shape per frame, or nothing for the footage, and is changed in
+    place. The in-between takes the frames of the more open shape that touch the jump: at most
+    BETWEEN_S of them, and never more than its share of a short run (half when one end jumps, a
+    third when both do), so the shape itself is still shown. A lip closure's frames are never
+    taken, and a shape with no painted smaller one jumps as before.
+    """
+    most = max(1, int(round(BETWEEN_S * fps))) if fps and fps > 0 else 1
+    shown = [next(iter(row), None) for row in own]
+    runs = []
+    start = 0
+    for i in range(1, len(shown) + 1):
+        if i == len(shown) or shown[i] != shown[start]:
+            runs.append((start, i, shown[start]))
+            start = i
+
+    def step(name: Optional[str]) -> int:
+        return OPENING_STEP.get(name, 0) if name else 0
+
+    for k, (first, end, name) in enumerate(runs):
+        if name is None:
+            continue
+        between = table.get(SMALLER.get(name, ""), "REST")
+        sides = [side for side, other in (("in", runs[k - 1][2] if k else name),
+                                          ("out", runs[k + 1][2] if k + 1 < len(runs) else name))
+                 if step(name) - step(other) > 1 and between not in ("REST", name, other)]
+        give = min(most, (end - first) // (len(sides) + 1))
+        for side in sides:
+            for i in (range(first, first + give) if side == "in" else range(end - 1, end - 1 - give, -1)):
+                if codes[i] in CLOSURES:
+                    break
+                own[i] = {between: 1.0}
+
+
 def shape_weights(codes: Sequence[str], open_: Sequence[float], narrow: Sequence[bool],
-                  table: Mapping[str, str]) -> List[Dict[str, float]]:
+                  table: Mapping[str, str], fps: float = FADE_FPS) -> List[Dict[str, float]]:
     """Per frame, the weight of each painted shape; an empty dict is the footage.
 
     ``codes``, ``open_`` and ``narrow`` are a cue track's ``frames``, ``open`` and ``narrow``,
-    ``table`` what shape_table() returned. Before the cross-fade every frame shows one shape
-    whole: its cue's table shape, or the next smaller one. A scaled vowel's opening across
-    OPEN_RANGE, averaged over LEVEL_FRAMES frames of its own cue (a run of one code), decides
-    which: the cue starts on its own shape from OWN_SHAPE_FROM up, gives way to the smaller one
-    when the level falls under SWITCH_LEVELS[0] and returns when it rises over SWITCH_LEVELS[1],
-    so a level that wobbles around the middle does not flip the mouth. A narrow frame shows the
-    smaller shape. Where the smaller shape is not painted the cue keeps its own. Shapes then
-    cross-fade over neighboring frames, except on a lip closure, which keeps exactly what its
-    own cue gave it: a closure blended with the vowel beside it is no longer closed.
+    ``table`` what shape_table() returned and ``fps`` the track's frame rate. Before the
+    cross-fade every frame shows one shape whole: its cue's table shape, or the next smaller
+    one. A scaled vowel's opening across OPEN_RANGE, averaged over LEVEL_FRAMES frames of its
+    own cue (a run of one code), decides which: the cue starts on its own shape from
+    OWN_SHAPE_FROM up, gives way to the smaller one when the level falls under SWITCH_LEVELS[0]
+    and returns when it rises over SWITCH_LEVELS[1], so a level that wobbles around the middle
+    does not flip the mouth. A narrow frame shows the smaller shape. Where the smaller shape is
+    not painted the cue keeps its own. A change of more than one step of OPENING_STEP then
+    passes through the next smaller shape (_ease_jumps), and shapes cross-fade over neighboring
+    frames with fade_kernel(fps), except on a lip closure, which keeps exactly what its own cue
+    gave it: a closure blended with the vowel beside it is no longer closed.
     """
     n = len(codes)
     low, high = OPEN_RANGE
@@ -1264,12 +1323,15 @@ def shape_weights(codes: Sequence[str], open_: Sequence[float], narrow: Sequence
                     on_own = True
                 own[i][shape if on_own and not narrow[i] else smaller] = 1.0
         start = stop
+    _ease_jumps(own, codes, table, fps)
     names = sorted({name for row in own for name in row})
     if not names:
         return own
     before = np.array([[row.get(name, 0.0) for name in names] for row in own], np.float64)
-    edged = np.pad(before, ((1, 1), (0, 0)), mode="edge")
-    faded = sum(k * edged[j:j + n] for j, k in enumerate(FADE_KERNEL))
+    kernel = fade_kernel(fps)
+    pad = len(kernel) // 2
+    edged = np.pad(before, ((pad, pad), (0, 0)), mode="edge")
+    faded = sum(k * edged[j:j + n] for j, k in enumerate(kernel))
     weights = []
     for i, code in enumerate(codes):
         row = before[i] if code in CLOSURES else faded[i]
@@ -1436,7 +1498,8 @@ def painted_frames(video: str, track: Dict[str, Any], cues: Dict[str, Any], shap
     codes = list(cues.get("frames") or [])
     table = shapes.get("table") or {}
     n = min(len(codes), len(cues.get("open") or []), len(cues.get("narrow") or []))
-    weights = shape_weights(codes[:n], cues["open"][:n], cues["narrow"][:n], table) if n and table else []
+    weights = (shape_weights(codes[:n], cues["open"][:n], cues["narrow"][:n], table, float(cues.get("fps") or FADE_FPS))
+               if n and table else [])
     rows, boxes = track.get("frames") or [], plan.get("boxes") or []
     pass_px = int(plan.get("pass_px") or PASS_PX)
     held = set(shapes.get("images") or {}) & set(shapes.get("areas") or {})

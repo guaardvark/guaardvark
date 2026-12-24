@@ -30,9 +30,10 @@ def _mixed_runs(weights, above=0.3):
 
 def test_a_held_vowel_gives_way_whole_to_the_next_smaller_shape_as_the_voice_drops():
     w = mp.shape_weights(["AH"] * 5, [1.0, 1.0, 0.8, 0.6, 0.6], [False] * 5, TABLE)
-    assert w[0] == {"AH": pytest.approx(1.0)} == w[1] and w[4] == {"EH": pytest.approx(1.0)}
-    assert w[2] == {"AH": pytest.approx(0.75), "EH": pytest.approx(0.25)}        # only the cross-fade mixes them
-    assert w[3] == {"AH": pytest.approx(0.25), "EH": pytest.approx(0.75)}
+    assert w[0] == {"AH": pytest.approx(1.0)}
+    # Only the cross-fade mixes them: four frames from one shape to the other.
+    for row, ah in zip(w[1:], (0.9, 0.7, 0.3, 0.1)):
+        assert row == {"AH": pytest.approx(ah), "EH": pytest.approx(1 - ah)}
 
 
 def test_a_held_vowel_whose_opening_wobbles_around_the_middle_shows_one_shape():
@@ -40,10 +41,10 @@ def test_a_held_vowel_whose_opening_wobbles_around_the_middle_shows_one_shape():
     for opens in ([0.76, 0.84] * 27, [0.84, 0.76] * 27, [0.8 + 0.035 * np.sin(i / 3.0) for i in range(53)],
                   list(0.8 + np.random.default_rng(3).uniform(-0.05, 0.05, 53))):
         w = mp.shape_weights(["REST"] * 2 + ["AH"] * 53 + ["REST"] * 2, [1.0] * 2 + list(opens[:53]) + [1.0] * 2, [False] * 57, TABLE)
-        inner = w[3:54]
+        inner = w[6:51]                                    # past the way in from the footage and the way back out
         assert len({tuple(row) for row in inner}) == 1 and set(inner[0]) <= {"AH", "EH"}
         assert all(len(row) == 1 and list(row.values())[0] == pytest.approx(1.0) for row in inner)
-        assert max(_mixed_runs(w)) == 0
+        assert max(_mixed_runs(w)) <= 4
 
 
 def test_a_shape_changes_only_when_the_level_crosses_the_far_threshold():
@@ -55,35 +56,77 @@ def test_a_shape_changes_only_when_the_level_crosses_the_far_threshold():
     deep = [level(1.0)] * 10 + [level(0.2)] * 10 + [level(0.55)] * 10 + [level(0.9)] * 10
     w = mp.shape_weights(["AH"] * 40, deep, [False] * 40, TABLE)
     assert w[5] == {"AH": pytest.approx(1.0)} and w[15] == {"EH": pytest.approx(1.0)} == w[25] and w[35] == {"AH": pytest.approx(1.0)}
-    assert max(_mixed_runs(w)) <= 2
+    assert max(_mixed_runs(w)) <= 4
     # Loudness that jumps about on every frame still never holds two shapes together.
     noisy = list(np.random.default_rng(11).uniform(0.6, 1.0, 200))
-    assert max(_mixed_runs(mp.shape_weights(["AH"] * 200, noisy, [False] * 200, TABLE))) <= 2
+    assert max(_mixed_runs(mp.shape_weights(["AH"] * 200, noisy, [False] * 200, TABLE))) <= 4
     # A vowel does not borrow its level from the cue beside it.
-    w = mp.shape_weights(["EH"] * 6 + ["AH"] * 6, [0.6] * 6 + [1.0] * 6, [False] * 12, TABLE)
-    assert w[4] == {"BREATH": pytest.approx(1.0)} and w[7] == {"AH": pytest.approx(1.0)}
+    w = mp.shape_weights(["EH"] * 8 + ["AH"] * 8, [0.6] * 8 + [1.0] * 8, [False] * 16, TABLE)
+    assert w[3] == {"BREATH": pytest.approx(1.0)} and w[13] == {"AH": pytest.approx(1.0)}
+
+
+def test_a_wide_jump_passes_through_the_next_smaller_shape():
+    codes = ["REST"] * 6 + ["AH"] * 12 + ["REST"] * 6
+    w = mp.shape_weights(codes, [1.0] * 24, [False] * 24, TABLE)
+    whole = [i for i, row in enumerate(w) if row == {"AH": pytest.approx(1.0)}]
+    assert whole and w[0] == {} == w[23]
+    # On the way open and on the way shut the mouth is mostly EH for a frame before or after it is AH.
+    assert max(row.get("EH", 0.0) for row in w[:whole[0]]) > 0.5 and max(row.get("EH", 0.0) for row in w[whole[-1] + 1:]) > 0.5
+    opening = [sum(mp.OPENING_STEP[name] * weight for name, weight in row.items()) for row in w]
+    assert all(b - a <= 1.0 + 1e-9 for a, b in zip(opening, opening[1:whole[0] + 1]))     # no frame opens by more than a step
+    # A medium vowel passes through the parted lips, and one step is taken directly.
+    w = mp.shape_weights(["REST"] * 6 + ["EH"] * 12, [1.0] * 18, [False] * 18, TABLE)
+    assert max(row.get("BREATH", 0.0) for row in w) > 0.5 and w[-1] == {"EH": pytest.approx(1.0)}
+    w = mp.shape_weights(["EH"] * 6 + ["AH"] * 6, [1.0] * 12, [False] * 12, TABLE)
+    assert all(set(row) <= {"EH", "AH"} for row in w)
+    # A vowel too short to spare a frame keeps every frame it has, and without the smaller shape painted the jump stays.
+    w = mp.shape_weights(["REST"] * 4 + ["AH"] * 2 + ["REST"] * 4, [1.0] * 10, [False] * 10, TABLE)
+    assert all(set(row) <= {"AH"} for row in w) and w[4]["AH"] == pytest.approx(0.6)
+    bare = mp.shape_table(["AH"], closed_source=True)
+    assert all(set(row) <= {"AH"} for row in mp.shape_weights(codes, [1.0] * 24, [False] * 24, bare))
+
+
+def test_a_change_of_shape_takes_a_quarter_second_at_any_frame_rate():
+    assert np.allclose(mp.fade_kernel(16), mp.FADE_KERNEL) and np.allclose(mp.fade_kernel(), mp.FADE_KERNEL)
+    for fps, taps in ((8, 3), (16, 5), (24, 7), (25, 7), (30, 9), (32, 9), (50, 13)):
+        kernel = mp.fade_kernel(fps)
+        assert len(kernel) == taps and kernel.sum() == pytest.approx(1.0) and np.allclose(kernel, kernel[::-1])
+    for fps in (16, 24, 32):
+        n = 4 * fps
+        w = mp.shape_weights(["EH"] * n + ["AH"] * n, [1.0] * (2 * n), [False] * (2 * n), TABLE, fps)
+        mixed = sum(1 for row in w if len(row) == 2)
+        assert mixed / fps == pytest.approx(0.25, abs=1.5 / fps)
+    assert mp.fade_kernel(0).sum() == pytest.approx(1.0)
 
 
 def test_a_tongue_consonant_shows_the_smaller_shape_and_shapes_fade_into_the_footage():
-    codes = ["REST", "REST", "EH", "EH", "EH", "EH", "EH", "REST", "REST"]
-    narrow = [False, False, False, True, True, False, False, False, False]
-    w = mp.shape_weights(codes, [1.0] * 9, narrow, TABLE)
-    assert w[0] == {} and w[1] == {"EH": pytest.approx(0.25)} and w[7] == {"EH": pytest.approx(0.25)} and w[8] == {}
-    assert w[3] == {"EH": pytest.approx(0.25), "BREATH": pytest.approx(0.75)} == w[4] and w[6]["EH"] == pytest.approx(0.75)
+    codes = ["REST"] * 4 + ["EH"] * 12 + ["REST"] * 4
+    narrow = [False] * 8 + [True] * 4 + [False] * 8
+    w = mp.shape_weights(codes, [1.0] * 20, narrow, TABLE)
+    assert w[0] == {} == w[1] == w[18] == w[19]
+    assert 0 < sum(w[2].values()) < sum(w[3].values()) < sum(w[4].values()) < 1         # in from the footage
+    assert w[9] == {"BREATH": pytest.approx(0.9), "EH": pytest.approx(0.1)} == w[10]    # the narrowed frames
+    assert w[7]["EH"] > 0.5 and w[12]["EH"] > 0.5
     # Without a painted smaller shape the cue keeps its own.
     bare = mp.shape_table(["AH", "EH"], closed_source=True)
-    assert mp.shape_weights(codes, [1.0] * 9, narrow, bare)[3] == {"EH": pytest.approx(1.0)}
+    assert mp.shape_weights(codes, [1.0] * 20, narrow, bare)[9] == {"EH": pytest.approx(1.0)}
     assert mp.shape_weights(["EH"] * 5, [0.6] * 5, [False] * 5, bare)[2] == {"EH": pytest.approx(1.0)}
 
 
 def test_a_closure_is_never_blended_with_its_neighbors():
-    codes = ["AH", "AH", "MBP", "MBP", "AH", "FV", "FV", "EH"]
-    w = mp.shape_weights(codes, [1.0] * 8, [False] * 8, TABLE)
-    assert w[2] == {} and w[3] == {}                       # the footage's closed mouth is the closure
-    assert w[5] == {"FV": pytest.approx(1.0)} == w[6]
-    assert w[1]["AH"] == pytest.approx(0.75) and "FV" in w[4] and "FV" in w[7]
+    codes = ["AH", "AH", "AH", "MBP", "MBP", "AH", "AH", "AH", "FV", "FV", "EH", "EH", "EH"]
+    w = mp.shape_weights(codes, [1.0] * 13, [False] * 13, TABLE)
+    assert w[3] == {} and w[4] == {}                       # the footage's closed mouth is the closure
+    assert w[8] == {"FV": pytest.approx(1.0)} == w[9]
+    assert "FV" in w[7] and "FV" in w[10] and "FV" in w[6] and "FV" in w[11]
+    # The vowel beside the footage's closure leaves through its smaller shape and is not whole on the last frame.
+    assert sum(w[2].values()) < 0.75 and "EH" in w[2] and sum(w[5].values()) < 0.75
     without_fv = mp.shape_table(["AH", "EH"], closed_source=True)
-    assert mp.shape_weights(codes, [1.0] * 8, [False] * 8, without_fv)[5] == {}      # FV fell back to the footage
+    assert mp.shape_weights(codes, [1.0] * 13, [False] * 13, without_fv)[8] == {}      # FV fell back to the footage
+    # A painted closure keeps its own frames too, whatever jump stands beside it.
+    painted = mp.shape_table([s for s in mp.PAINTED], closed_source=False)
+    w = mp.shape_weights(["REST"] * 3 + ["FV"] * 2 + ["AH"] * 4 + ["MBP"] * 2 + ["AH"] * 4, [1.0] * 15, [False] * 15, painted)
+    assert w[3] == {"FV": pytest.approx(1.0)} == w[4] and w[9] == {"MBP": pytest.approx(1.0)} == w[10]
 
 
 def test_the_still_is_fitted_by_mouth_and_nose_whatever_the_brows_do():

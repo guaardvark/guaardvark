@@ -174,11 +174,12 @@ def test_a_stitch_made_beside_a_render_is_not_kept_in_place_of_the_mouth_pass(su
 
 
 def _faces_gone_under_the_shapes(sung, monkeypatch, clips=(0, 1)):
-    """Open shapes on two frames of every twelve, and no face on those frames or the ones beside
-    them (where the shape fades in and out) in the clips named; the frames those are."""
+    """Open shapes on two frames of every twelve, straight after a lip closure, and no face on
+    those frames or the two after them (where the shape fades out) in the clips named; the
+    frames those are."""
     codes = ((["REST"] * 6 + ["MBP"] * 2 + ["AH"] * 2 + ["REST"] * 2) * 4)[:33]
     spans = [(0, 17), (17, 33)]
-    gone = sorted({j for i, code in enumerate(codes) if code == "AH" for j in (i - 1, i, i + 1)
+    gone = sorted({j for i, code in enumerate(codes) if code == "AH" for j in range(i, i + 3)
                    if 0 <= j < 33 and any(spans[c][0] <= j < spans[c][1] for c in clips)})
 
     def song_cues(pid, *, refresh=False, split=False, frames=None, fps=None):

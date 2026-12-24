@@ -11,7 +11,8 @@ from backend.services import long_take_seams as lts, mouth_pass as mp
 from backend.tests import mouth_fixtures as fx
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg writes the test clips")
-CODES = ["REST"] * 3 + ["AH"] * 3 + ["MBP"] * 2 + ["REST"] * 4
+# The vowel fades in from the first frame; the closure and what follows it are the footage.
+CODES = ["REST"] * 2 + ["AH"] * 6 + ["MBP"] * 2 + ["REST"] * 2
 
 
 @pytest.fixture()
@@ -54,15 +55,15 @@ def test_only_shapes_that_passed_are_loaded_at_the_size_the_pass_works_at(footag
 def test_nothing_outside_the_box_changes_and_rest_and_closure_frames_are_the_footage(footage):
     out = _run(footage)
     assert len(out) == 12 and max(row[3] for row in out) == 0
-    for i in (0, 1, 6, 7, 8, 9, 10, 11):                   # at rest, and the closures, which the footage is
+    for i in (8, 9, 10, 11):                               # the closures, which the footage is, and at rest
         assert np.array_equal(out[i][0], footage["source"][i]) and out[i][1] is None and out[i][2] is None
-    for i in (2, 3, 4, 5):                                 # frame 2 fades in, a quarter of AH
+    for i in range(8):                                     # frame 0 fades in, a tenth of a shape
         x, y, side, _ = footage["plan"]["boxes"][i]
         changed = np.any(out[i][0] != footage["source"][i], axis=2)
         assert changed.any() and not changed[:y].any() and not changed[y + side:].any()
         assert not changed[:, :x].any() and not changed[:, x + side:].any()
         assert out[i][1].shape == (480, 480, 3) and out[i][2].shape == (480, 480)
-    assert out[2][2].max() < 0.3 < out[4][2].max()
+    assert out[0][2].max() < 0.3 < out[4][2].max()
 
 
 def test_only_the_chosen_clips_are_painted(footage):
@@ -83,12 +84,12 @@ def test_frames_without_a_face_or_at_the_edge_are_left_as_shot(footage, monkeypa
 def test_the_take_is_written_once_at_its_own_rate_with_its_patches_and_its_mask(footage, tmp_path):
     got = mp.paint_take(footage["video"], str(tmp_path / "painted.mp4"), footage["track"], footage["cues"], footage["shapes"],
                         patch_out=str(tmp_path / "patch.mp4"), alpha_out=str(tmp_path / "alpha.mp4"))
-    assert got["frames"] == 12 and got["outside_change_max"] == 0 and got["painted"] == 4 and got["left"] == {"noface": [], "edge": []}
+    assert got["frames"] == 12 and got["outside_change_max"] == 0 and got["painted"] == 8 and got["left"] == {"noface": [], "edge": []}
     assert got["plan"]["anchor"] == "mouth" and lts._fps(got["video"]) == 16.0
     assert len(list(lts._frames(got["video"]))) == 12 and lts._frame_size(got["patch"]) == (480, 480)
     alphas = list(lts._frames(got["alpha"]))
-    assert len(alphas) == 12 and alphas[0].max() == 0 and alphas[4].max() > 250
-    assert got["painted_frames"] == [i for i, weight in enumerate(alphas) if weight.max() > 0] and len(got["painted_frames"]) == 4
+    assert len(alphas) == 12 and alphas[10].max() == 0 and alphas[4].max() > 250
+    assert got["painted_frames"] == [i for i, weight in enumerate(alphas) if weight.max() > 0] and len(got["painted_frames"]) == 8
     with pytest.raises(ValueError, match="no face"):
         mp.paint_take(footage["video"], str(tmp_path / "x.mp4"), fx.track([(416, 240)] * 12, 95, 832, 480, missing=range(12)),
                       footage["cues"], footage["shapes"])
