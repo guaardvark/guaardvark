@@ -6149,9 +6149,14 @@ def _mouth_try_again(mouth: Optional[Mapping[str, Any]]) -> bool:
     """Whether a finish should make the mouth pass again though the take is as
     it was: the earlier pass did not run for a cause outside the take
     (``waits_on``), and no check that costs nothing says the cause is still
-    there. A missing install that is still missing keeps the stitch as it is."""
+    there, or it ran under an older pass than this install's
+    (mouth_pass.PASS_VERSION). A missing install that is still missing keeps
+    the stitch as it is."""
     from backend.services import lip_sync_score, music_video_lyrics
 
+    from backend.services import mouth_pass
+    if (mouth or {}).get("ran") and mouth.get("made_by") != mouth_pass.PASS_VERSION:
+        return True  # painted, or dropped, by an older pass than this install's
     cause = (mouth or {}).get("waits_on")
     if cause not in _MOUTH_WAITS:
         return False
@@ -6244,6 +6249,9 @@ def _finish_clips(project_id: str, *, gpu: bool, asked: bool) -> Dict[str, Any]:
                                           still_floor=True, joins_only=True)
             final, mouth = _mouth_stage(project_id, p, final, joined["seams"], line, gpu=gpu,
                                         run="interactive" if asked else "unattended")
+            if mouth and mouth.get("ran"):
+                from backend.services import mouth_pass
+                mouth["made_by"] = mouth_pass.PASS_VERSION
             if post_rife:
                 _set_phase(project_id, "smoothing")
                 final = _interpolate_stitched(final, int(_take_fps(p)), multiplier=2, owner=project_id)

@@ -273,6 +273,15 @@ def test_a_painter_that_failed_is_tried_again_by_the_next_finish(sung, monkeypat
     assert after["ran"] is True and after["reason"] != first["reason"] and sung["seen"]["painted"] == 9
 
 
+def test_a_stitch_an_older_pass_made_is_made_again(sung, monkeypatch):
+    first = long_shot.finish_clips(sung["id"])
+    assert first["finish"]["mouth"]["ran"] is True and first["finish"]["mouth"]["made_by"] == mp.PASS_VERSION
+    assert long_shot.finish_clips(sung["id"])["raw_path"] == first["raw_path"]
+    monkeypatch.setattr(mp, "PASS_VERSION", mp.PASS_VERSION + 1)
+    after = long_shot.finish_clips(sung["id"])
+    assert after["raw_path"] != first["raw_path"] and after["finish"]["mouth"]["made_by"] == mp.PASS_VERSION
+
+
 def test_without_the_painter_nothing_is_split_and_the_install_is_named_until_it_arrives(sung, monkeypatch):
     sentence = "The mouth pass paints its shapes with MOSS-Image, which is not installed. Install it under Models."
     monkeypatch.setattr(long_shot, "mouth_painter_problem", lambda: sentence)

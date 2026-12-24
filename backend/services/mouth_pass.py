@@ -477,6 +477,9 @@ PAINTED = SHAPES[1:]
 # Part of a painted set's cache key, beside the words, masks and limits themselves (see
 # shapes_key): raise it when the code that paints or checks a shape changes what a set holds.
 SHAPE_SET_VERSION = 2
+# The pass as a whole: raise it when the composite, the paste or the verdict changes what a take
+# gets, so a stitch whose mouths an older pass painted (or gave up on) is made again by a finish.
+PASS_VERSION = 2
 # The side a shape is painted at: the size the painter trial ran at.
 PAINT_PX = 960
 
