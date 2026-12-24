@@ -497,7 +497,7 @@ PAINT_MASKS = {
 # one face, six seeds each: the mouth moved, or opened 0.119 and 0.142 of the face's width
 # against a limit of 0.085. TEETH is therefore painted tight; EE, which must come out wider
 # than the closed mouth, through the medium mask. Provisional: neither has been painted so yet.
-SHAPE_MASKS: Dict[str, str] = {"BREATH": "wide", "MBP": "wide", "FV": "wide", "EH": "wide", "AH": "wide",
+SHAPE_MASKS: Dict[str, str] = {"BREATH": "wide", "MBP": "wide", "FV": "tight", "EH": "wide", "AH": "wide",
                                "EE": "medium", "TEETH": "tight", "OH": "tight", "OO": "tight", "SH": "tight"}
 TIGHT_SHAPES = tuple(shape for shape in PAINTED if SHAPE_MASKS[shape] == "tight")
 
@@ -505,7 +505,7 @@ SHAPE_WORDS: Dict[str, str] = {
     "BREATH": "the lips are relaxed and slightly parted with a thin dark gap between them, as if breathing in quietly.",
     # Painted only when the key frame's mouth is not closed: a closed mouth in the footage is the closure.
     "MBP": "the lips are closed and pressed lightly together, as when humming the sound M.",
-    "FV": "the lower lip rests lightly against the edge of the upper front teeth, as when saying the sound F.",
+    "FV": "the mouth is nearly closed, the lower lip drawn in a little to touch the edge of the upper front teeth, as when saying the sound F.",
     "TEETH": "the lips are slightly parted and the upper and lower teeth are almost touching, both rows just visible, as when saying the sound S.",
     "EE": "the mouth is gently spread in the vowel EE, lips stretched a little sideways, a narrow opening, the edge of the upper teeth just showing.",
     "EH": "the mouth is open a medium amount for the vowel EH as in bed, jaw dropped a little, lips relaxed, upper teeth just visible.",

@@ -42,8 +42,8 @@ def test_rounded_shapes_are_painted_through_a_tighter_mask_sized_from_the_mouth(
 
 def test_every_painted_shape_names_one_of_the_three_masks():
     assert set(mp.SHAPE_MASKS) == set(mp.PAINTED) and set(mp.SHAPE_MASKS.values()) == set(mp.PAINT_MASKS) == {"wide", "medium", "tight"}
-    assert {s for s, kind in mp.SHAPE_MASKS.items() if kind == "tight"} == {"TEETH", "OH", "OO", "SH"} == set(mp.TIGHT_SHAPES)
-    assert mp.SHAPE_MASKS["EE"] == "medium" and all(mp.SHAPE_MASKS[s] == "wide" for s in ("BREATH", "MBP", "FV", "EH", "AH"))
+    assert {s for s, kind in mp.SHAPE_MASKS.items() if kind == "tight"} == {"FV", "TEETH", "OH", "OO", "SH"} == set(mp.TIGHT_SHAPES)
+    assert mp.SHAPE_MASKS["EE"] == "medium" and all(mp.SHAPE_MASKS[s] == "wide" for s in ("BREATH", "MBP", "EH", "AH")) and mp.SHAPE_MASKS["FV"] == "tight"
     for (a, b), (c, d) in zip((mp.PAINT_MASKS[k]["axes"] for k in ("wide", "medium")), (mp.PAINT_MASKS[k]["axes"] for k in ("medium", "tight"))):
         assert a > c and b > d
     marks = fx.marks(480, 456, 600)
