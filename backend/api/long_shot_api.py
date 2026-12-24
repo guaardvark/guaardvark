@@ -333,6 +333,8 @@ def create():
             start_image=start, end_image=end, settings=body.get("settings") if isinstance(body.get("settings"), dict) else None,
             title=body.get("title") if isinstance(body.get("title"), str) else None,
             pictures=pictures or None, song=song,
+            # A library song brings the lyrics stored with it, as it does when put under a take.
+            lyrics=_record_lyrics(body.get("song")) if song else None, lyrics_from="record",
         )
     except (long_shot.LongShotError, ValueError) as e:
         return _error(e)

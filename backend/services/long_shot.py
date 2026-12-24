@@ -1180,13 +1180,15 @@ def _lead_in_pace(value) -> float:
 def create(brief: str = "", duration_s: Optional[float] = None, *, style: Optional[str] = None,
            start_image: Optional[str] = None, end_image: Optional[str] = None,
            settings: Optional[Dict[str, Any]] = None, title: Optional[str] = None,
-           pictures: Optional[List[str]] = None, song: Optional[str] = None) -> Dict[str, Any]:
+           pictures: Optional[List[str]] = None, song: Optional[str] = None,
+           lyrics: Optional[str] = None, lyrics_from: str = "pasted") -> Dict[str, Any]:
     """A new take. From a ``brief`` it waits to be planned; from ``pictures``
     alone (clip by clip only) it is ready for its clips, one per picture.
     With a ``song`` (an audio file) the pictures sing it: one clip for each
     stretch of the song (see song_cuts), or one per picture when there are
     more pictures than stretches. Picture i opens clip i; clips past the last
-    picture open on it again and carry on from the clip before."""
+    picture open on it again and carry on from the clip before. ``lyrics``
+    are the song's written words, kept with it as set_song keeps them."""
     brief = (brief or "").strip()
     pictures = [str(x) for x in (pictures or []) if x]
     s = default_settings()
@@ -1217,6 +1219,7 @@ def create(brief: str = "", duration_s: Optional[float] = None, *, style: Option
         if not is_plan_installed(singer_model(s)):
             raise LongShotError(lip_sync_problem({"aspect_ratio": "16:9"}, model=singer_model(s))
                                 or f"{singer_model(s)} is not installed")
+        lyrics = _checked_lyrics(lyrics, lyrics_from)
         song_s = _audio_seconds(song)
         s["segment_model"] = SONG_MODEL
         # A singer take is 16:9 at the size asked for, draft when none is; a clip
@@ -1305,7 +1308,8 @@ def create(brief: str = "", duration_s: Optional[float] = None, *, style: Option
         kept = d / "song" / f"song{Path(song).suffix.lower()}"
         shutil.copyfile(song, kept)
         project["song"] = {"path": str(kept), "name": Path(song).name, "duration_s": round(song_s, 3),
-                           "cuts": cuts, "vocals": None, "offset_s": 0.0}
+                           "cuts": cuts, "vocals": None, "offset_s": 0.0,
+                           "lyrics": lyrics or None, "lyrics_from": lyrics_from if lyrics else None}
         pictures = pictures + [pictures[-1]] * (layout["segments"] - len(pictures))
     if pictures:
         keyframes = []
@@ -4634,6 +4638,21 @@ def _ensure_song_vocals(pid: str, held) -> None:
         save(p)
 
 
+def _checked_lyrics(lyrics: Optional[str], lyrics_from: str) -> Optional[str]:
+    """Lyrics as a take keeps them (trimmed; None stays None), or a refusal."""
+    if lyrics is None:
+        return None
+    from backend.services.music_video_lyrics import MAX_LYRICS_CHARS, lyric_words
+    if lyrics_from not in ("pasted", "record"):
+        raise LongShotError("lyrics_from is 'pasted' or 'record'")
+    lyrics = str(lyrics).strip()
+    if len(lyrics) > MAX_LYRICS_CHARS:
+        raise LongShotError(f"Lyrics run to {MAX_LYRICS_CHARS:,} characters at most.")
+    if lyrics and not lyric_words(lyrics):
+        raise LongShotError("Those lyrics hold no words to sing.")
+    return lyrics
+
+
 def set_song(project_id: str, song: Optional[str] = None, offset_s: Optional[float] = None,
              *, sing: Optional[str] = None, lyrics: Optional[str] = None,
              lyrics_from: str = "pasted") -> Dict[str, Any]:
@@ -4659,15 +4678,7 @@ def set_song(project_id: str, song: Optional[str] = None, offset_s: Optional[flo
             raise LongShotError("sing is 'all' or 'none'")
         if sing == "all":
             _check_can_sing(p)
-        if lyrics is not None:
-            from backend.services.music_video_lyrics import MAX_LYRICS_CHARS, lyric_words
-            if lyrics_from not in ("pasted", "record"):
-                raise LongShotError("lyrics_from is 'pasted' or 'record'")
-            lyrics = str(lyrics).strip()
-            if len(lyrics) > MAX_LYRICS_CHARS:
-                raise LongShotError(f"Lyrics run to {MAX_LYRICS_CHARS:,} characters at most.")
-            if lyrics and not lyric_words(lyrics):
-                raise LongShotError("Those lyrics hold no words to sing.")
+        lyrics = _checked_lyrics(lyrics, lyrics_from)
         history.remember_render(p, p["updated_at"])
         history.record(p)
         if p.get("finish") and "song" not in p["finish"]:

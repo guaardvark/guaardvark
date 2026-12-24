@@ -611,6 +611,27 @@ def test_the_api_takes_several_pictures_with_a_song(client, takes, tmp_path):
     assert body["song"]["offset_s"] == 0.0 and "span_s" not in body["plan"]["segments"][0]
 
 
+def test_a_take_made_with_a_library_song_carries_its_lyrics(client, takes, tmp_path, monkeypatch):
+    """The library is replaced: document 7 is a song whose record holds lyrics, document 8 one without."""
+    from types import SimpleNamespace
+    from backend import models
+    from backend.api import long_shot_api
+    song = wav(tmp_path, 50)
+    records = {7: SimpleNamespace(file_metadata={"lyrics": SUNG}), 8: SimpleNamespace(file_metadata={"caption": "x"})}
+    monkeypatch.setattr(models, "db", SimpleNamespace(session=SimpleNamespace(get=lambda model, doc_id: records.get(doc_id))))
+    monkeypatch.setattr(long_shot_api, "_resolve_audio", lambda ref: (song, None) if ref else (None, None))
+    resp = client.post("/api/long-shot", json={"pictures": pics(tmp_path, 2), "song": 7})
+    assert resp.status_code == 201, resp.get_json()
+    body = resp.get_json()
+    assert body["song"]["lyrics"] == SUNG.strip() and body["song"]["lyrics_from"] == "record"
+    kept = long_shot.load(body["id"])["song"]
+    assert kept["lyrics"] == SUNG.strip() and kept["lyrics_from"] == "record"
+    for ref in (8, song):
+        resp = client.post("/api/long-shot", json={"pictures": pics(tmp_path, 2), "song": ref})
+        assert resp.status_code == 201, resp.get_json()
+        assert resp.get_json()["song"]["lyrics"] is None and resp.get_json()["song"]["lyrics_from"] is None
+
+
 def test_limits_say_how_long_a_song_stretch_is(client, takes, monkeypatch):
     monkeypatch.setattr(long_shot, "keyframe_choices", lambda: {"models": [], "cast": []})
     body = client.get("/api/long-shot").get_json()
