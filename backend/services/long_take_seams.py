@@ -1271,6 +1271,9 @@ FLAT_INNER_STD = 5.0
 FLAT_INNER_OPENING = 0.08
 # The change outside the crop box is read on every this-many-th frame.
 OUTSIDE_EVERY = 5
+# Masks kept ready while a report follows the mouth: one per whole-pixel
+# center, about a megabyte each at 480. A head at rest needs a handful.
+_MOUTH_KITS = 64
 VOICE_RATE = 16000
 _LANDMARK_METERS = ("opening", "lip_color", "inner_mouth", "identity")
 # What needs the crop box, which in whole frames comes from the face track.
@@ -1551,7 +1554,8 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
                  voice_seek_s: float = 0.0, cues: Optional[Dict[str, Any]] = None, take_id: Optional[str] = None,
                  label: str = "measure", mode: str = "sing", outside_change_max: Optional[int] = None,
                  track: Optional[Dict[str, Any]] = None, refaced: Optional[Dict[str, Any]] = None,
-                 read_faces: bool = True, no_cues: Optional[str] = None) -> Dict[str, Any]:
+                 read_faces: bool = True, no_cues: Optional[str] = None, plan: Optional[Dict[str, Any]] = None,
+                 alpha: Optional[str] = None, engine: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Measure a mouth pass against the footage it was made from, frame by
     frame, and write ``<out_dir>/mouth_report.json`` (``mouth_pass_report/1``)
     with its strip sheets ``strip_NN.png``. Returns the report.
@@ -1560,7 +1564,14 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
     and before the pass. The face is followed in the source (``track``, a
     ``face_track/1``, or read here into ``<out_dir>/track.json`` when
     ``read_faces``), both videos are cut with one crop plan, and the result's
-    crop is what the film shows. ``patch`` names a video of the patch before
+    crop is what the film shows. The plan is ``plan``, the pass's own, when
+    given, else mouth_pass.crop_plan anchored on the mouth. Each frame is read
+    through the first of these it has: ``mask``; that frame of ``alpha``, a
+    gray video at the pass's size holding the weight the pass pasted each
+    pixel with (a frame with no half-weight edge was left as shot, and is read
+    through the last mask that had one, or the ellipse on its mouth before
+    any); the ellipse centered on the plan's ``mask_centers`` for that frame;
+    the ellipse at its own spot. ``patch`` names a video of the patch before
     blending, for ``edge_dE``.
 
     Crops (``crops=True``): both videos are the pass's own square crops,
@@ -1576,7 +1587,8 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
     ``voice_seek_s``; ``cues`` a cue track, or ``no_cues`` the reason the take
     has none; ``joins`` the frames clips join at; ``outside_change_max`` what
     the pass counted outside its box before its encode. ``refaced`` (a ``face_reface/1``) or ``read_faces=False``
-    keeps this from starting the face reader.
+    keeps this from starting the face reader. ``engine`` is what made the
+    pass, written to the report as given.
 
     Whatever a machine or a take cannot give is listed under ``not_measured``
     with the reason, and the rest is still measured. ``clip.judged`` is false
@@ -1586,12 +1598,15 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
     videos are read a second time to draw the sheets.
     """
     import copy
+    import functools
     import itertools
     import numpy as np
     from backend.services import lip_sync_score, mouth_pass
 
     if crops and not film_px:
         raise SeamError("Crops need film_px, the size the crop has in the film.")
+    if crops and alpha:
+        raise SeamError("The pasted weights belong to whole frames; with crops, give the mask.")
     width, height = _frame_size(result)
     if (width, height) != _frame_size(source):
         raise SeamError("The result and the source differ in size.")
@@ -1617,14 +1632,17 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
         no_track = lip_sync_score.unavailable_reason() or no_track
     elif track is not None and read_faces and not handed:
         Path(track_path).write_text(json.dumps(track))
-    plan = mouth_pass.crop_plan(track, pass_px=pass_px) if track is not None and not crops else None
-    if track is not None and not crops and plan is None:
-        track, no_track = None, "The face reader found no face in any frame."
+    if crops:
+        plan = None
+    elif plan is None and track is not None:
+        plan = mouth_pass.crop_plan(track, pass_px=pass_px, anchor="mouth")
+        if plan is None:
+            track, no_track = None, "The face reader found no face in any frame."
     faces = (track or {}).get("frames") or []
     film = int(film_px) if crops else (plan or {}).get("side")
     landmarks = track is not None
     if track is None:
-        skip(_LANDMARK_METERS + (() if crops else _BOX_METERS), no_track)
+        skip(_LANDMARK_METERS + (() if crops or plan is not None else _BOX_METERS), no_track)
     else:
         seen = sum(1 for row in faces if row and row.get("marks"))
         if seen < lip_sync_score.MIN_FACE_SHARE * max(1, len(faces)):
@@ -1639,21 +1657,49 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
     if cues is None and no_cues:
         skip(("cues",), no_cues)
 
-    kit = None
+    # The mask each frame is read through. ``fixed`` is the kit of a report
+    # that has one mask for every frame; the others build a kit per mask.
+    centers = (plan or {}).get("mask_centers") if mask is None else None
+    fixed = None
     if film:
-        paste = mouth_pass.paste_mask(pass_px) if mask is None else np.asarray(mask, np.float32)
-        if paste.shape != (pass_px, pass_px):
-            raise SeamError("The mask is not the size of the crop.")
-        kit = _report_kit(paste, film, pass_px)
+        if mask is not None:
+            paste = np.asarray(mask, np.float32)
+            if paste.shape != (pass_px, pass_px):
+                raise SeamError("The mask is not the size of the crop.")
+            fixed = _report_kit(paste, film, pass_px)
+            alpha = None
+        elif alpha:
+            if _frame_size(alpha) != (pass_px, pass_px):
+                raise SeamError(f"The pasted weights are not the size of the crop ({pass_px} px square).")
+        elif not centers:
+            fixed = _report_kit(mouth_pass.paste_mask(pass_px), film, pass_px)
         if not crops and not patch:
             skip(("edge_dE",), "The patch before blending was not given.")
+    else:
+        alpha = None
+    plain = fixed or {"film_px": film, "pass_px": pass_px}
+
+    @functools.lru_cache(maxsize=_MOUTH_KITS)
+    def ellipse_kit(center: Optional[tuple]) -> Dict[str, Any]:
+        try:
+            return _report_kit(mouth_pass.paste_mask(pass_px, center=center), film, pass_px)
+        except SeamError:
+            # A mouth so far off its crop that the ellipse has no edge on it is read at the ellipse's own spot.
+            if center is None:
+                raise
+            return ellipse_kit(None)
+
+    def mouth_kit(i: int) -> Dict[str, Any]:
+        if not centers:
+            return ellipse_kit(None)
+        return ellipse_kit(tuple(int(round(float(v))) for v in centers[min(i, len(centers) - 1)]))
 
     # The result's face is read on what the film shows: the result itself, or the crops pasted.
     shown = result
     if landmarks and refaced is None:
         if read_faces:
             if crops:
-                shown = _write_composite(result, source, kit, str(out / "composite.mp4"), fps)
+                shown = _write_composite(result, source, fixed, str(out / "composite.mp4"), fps)
             refaced = lip_sync_score.reface(source, shown, track_path, str(out / "reface.json"),
                                             pad=int(track.get("pad") or 0), marks=True, identity_every=IDENTITY_EVERY)
         if refaced is None:
@@ -1662,7 +1708,7 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
     reread = ((refaced or {}).get("frames") or []) if landmarks else []
 
     def box_of(i: int):
-        return kit["identity"] if crops else plan["boxes"][min(i, len(plan["boxes"]) - 1)]
+        return fixed["identity"] if crops else plan["boxes"][min(i, len(plan["boxes"]) - 1)]
 
     # One pass over both videos: every reading that needs no neighbor, and boil, which needs both.
     rows: List[Dict[str, Any]] = []
@@ -1670,13 +1716,27 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
     marks_by_frame: List[Any] = []
     planes: List[tuple] = []
     outside: List[float] = []
-    patches = _frames(patch) if kit and patch and not crops else None
+    patches = _frames(patch) if film and patch and not crops else None
+    weights = _frames(alpha) if alpha else None
+    pasted = None
     pairs = itertools.zip_longest(_frames(result), _frames(source))
     for i, (result_frame, source_frame) in enumerate(pairs):
         if result_frame is None or source_frame is None:
             rest = 1 + sum(1 for _ in pairs)
             n, m = (i, i + rest) if result_frame is None else (i + rest, i)
             raise SeamError(f"The result and the source differ in length: {n} and {m} frames.")
+        kit = fixed
+        if weights is not None:
+            weight = next(weights, None)
+            if weight is None:
+                raise SeamError(f"The pasted weights end at frame {i}, before the take does.")
+            weight = weight[..., 0].astype(np.float32) / 255.0
+            inside = weight > 0.5
+            if inside.any() and not inside.all():
+                pasted = _report_kit(weight, film, pass_px)
+            kit = pasted or mouth_kit(i)
+        elif film and fixed is None:
+            kit = mouth_kit(i)
         cue, phoneme, word = cue_at(i)
         row: Dict[str, Any] = {"frame": i, "t": i / fps, **dict.fromkeys(_FRAME_KEYS), "flags": []}
         row.update(cue=cue, phoneme=phoneme, word=word)
@@ -1723,6 +1783,8 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
             if keep.any():
                 outside.append(float(np.abs(result_frame[keep].astype(np.int16) - source_frame[keep]).mean()))
     total = len(rows)
+    if weights is not None and next(weights, None) is not None:
+        raise SeamError(f"The pasted weights run past the take's {total} frames.")
 
     # What is read over time: detail as a running median, boil and pump as running means over the source's.
     pumps = {"pump": pump([k.get("ring_L") for k in side]), "pump_source": pump([k.get("ring_L_source") for k in side])}
@@ -1791,28 +1853,31 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
         clip["shape_checks"] = checks
 
     sheets: List[str] = []
-    if kit is not None:
-        ys, xs = np.nonzero(kit["mask"] > 0.5)
+    if film:
+        # With no marks on any frame the strips show the mask's own spot: the given mask's, or the ellipse's.
+        ys, xs = np.nonzero((fixed["mask"] if fixed else mouth_pass.paste_mask(pass_px)) > 0.5)
         spot = mouth_box(marks_by_frame, (float(xs.mean()), float(ys.mean()), float(np.ptp(xs)) + 1.0))
         cell = STRIP_LAYOUTS["B"]["cell"]
 
         def cells():
             for i, (result_frame, source_frame) in enumerate(zip(_frames(result), _frames(source))):
-                pair = _report_crops(result_frame, source_frame, box_of(i), kit, crops, film=False)
+                pair = _report_crops(result_frame, source_frame, box_of(i), plain, crops, film=False)
                 yield tuple(mouth_cell(crop, spot["centers"][i], spot["width"], cell) for crop in pair)
 
         sheets = [Path(p).name for p in mouth_strips(cells(), _rounded(rows), str(out / "strip"), fps=fps, voice=wave,
                                                      voice_rate=VOICE_RATE, voice_seek_s=voice_seek_s, cues=cues)]
 
-    if mask is None:
-        shape = {"kind": "ellipse", "center": [v * pass_px for v in mouth_pass.ELLIPSE_MASK["center"]],
-                 "axes": [v * pass_px for v in mouth_pass.ELLIPSE_MASK["axes"]],
-                 "feather_sigma": mouth_pass.ELLIPSE_MASK["feather_sigma"] * pass_px}
-    else:
+    if mask is not None:
         shape = {"kind": "given"}
+    elif alpha:
+        shape = {"kind": "alpha"}
+    else:
+        place = {"follows": "mouth"} if centers else {"center": [v * pass_px for v in mouth_pass.ELLIPSE_MASK["center"]]}
+        shape = {"kind": "ellipse", **place, "axes": [v * pass_px for v in mouth_pass.ELLIPSE_MASK["axes"]],
+                 "feather_sigma": mouth_pass.ELLIPSE_MASK["feather_sigma"] * pass_px}
     report = _rounded({
         "schema": "mouth_pass_report/1", "take_id": take_id, "pass": label, "mode": mode, "fps": fps,
-        "frames_total": total, "film_box_px": film, "pass_px": pass_px, "joins": joins, "mask": shape, "engine": None,
+        "frames_total": total, "film_box_px": film, "pass_px": pass_px, "joins": joins, "mask": shape, "engine": engine,
         "words": (cues or {}).get("words") or {"source": None, "timing": None, "phonemes": None, "low_score_words": []},
         "source": {"lip_skin_chroma": _mean([k.get("lip_chroma_source") for k in side]),
                    "boil_ring": _mean([k.get("boil_source") for k in side]),

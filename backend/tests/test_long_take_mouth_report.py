@@ -213,3 +213,42 @@ def test_without_cues_the_shape_checks_are_listed_as_not_measured(tmp_path):
     report = lts.mouth_report(video, video, str(tmp_path / "out"), track=track, refaced=refaced, read_faces=False)
     assert report["clip"]["shape_checks"] is None
     assert {"what": "shape_checks", "reason": "No cue track was given."} in report["not_measured"]
+
+
+def test_whole_frames_are_measured_with_the_mask_on_each_frames_own_mouth(tmp_path, monkeypatch):
+    n = 20
+    video = fx.write(fx.walk(n, 832, 480), tmp_path / "take.mp4")
+    track = fx.track([(400, 200)] * 10 + [(400, 220)] * 10, 95, 832, 480, box_h=128.6)
+    plan = mp.crop_plan(track, anchor="mouth")
+    asked, real = [], mp.paste_mask
+
+    def spy(pass_px=mp.PASS_PX, center=None):
+        asked.append(None if center is None else tuple(round(float(v)) for v in center))
+        return real(pass_px, center)
+
+    monkeypatch.setattr(mp, "paste_mask", spy)
+    report = lts.mouth_report(video, video, str(tmp_path / "out"), track=track, read_faces=False, plan=plan,
+                              engine={"paint": "test", "finish": None})
+    wanted = {tuple(round(float(v)) for v in c) for c in plan["mask_centers"]}
+    assert wanted <= set(asked) and len(wanted) > 1
+    assert report["mask"]["follows"] == "mouth" and report["engine"] == {"paint": "test", "finish": None}
+    assert report["film_box_px"] == 160 and report["clip"]["seam_step"]["mean"] < 1.0
+
+
+def test_a_pass_is_measured_through_the_mask_it_pasted_with(tmp_path):
+    n = 12
+    video = fx.write(fx.walk(n, 832, 480), tmp_path / "take.mp4")
+    track = fx.track([(416, 240)] * n, 95, 832, 480, box_h=128.6)
+    blob = np.zeros((480, 480), np.float32)
+    cv2.circle(blob, (240, 318), 60, 1.0, -1)
+    blob = cv2.GaussianBlur(blob, (0, 0), 12)
+    gray = [np.repeat((blob * 255).astype(np.uint8)[..., None], 3, axis=2)] * n
+    gray[0] = np.zeros((480, 480, 3), np.uint8)                       # the first frame was left as shot
+    writer = lts._Writer(str(tmp_path / "alpha.mp4"), 480, 480, 16, lossless=True)
+    for g in gray:
+        writer.write(g)
+    writer.close("the test mask")
+    report = lts.mouth_report(video, video, str(tmp_path / "out"), track=track, read_faces=False, alpha=str(tmp_path / "alpha.mp4"))
+    assert report["mask"] == {"kind": "alpha"} and report["frames"][0]["seam_step"] is not None
+    with pytest.raises(lts.SeamError):
+        lts.mouth_report(video, video, str(tmp_path / "o2"), track=track, read_faces=False, alpha=video)
