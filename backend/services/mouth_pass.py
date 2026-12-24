@@ -322,3 +322,300 @@ def raw_events(lines: list, phones: list, db, gate: float, *, t0: float, t1: flo
     return {"events": [[round(a, 2), round(b, 2), shape, symbol, word, score]
                        for a, b, shape, symbol, word, score, _ in filled],
             "words": [word for word in words if word["events"]]}
+
+
+# --- Timing rules and the per-frame cue track -------------------------------------------------
+
+# Published lip-sync timing puts a mouth shape about 120 ms ahead of its sound and 150 ms for
+# rounded lips (JALI, SIGGRAPH 2016); 80 ms is the lead the first trial used. None of these has
+# been judged on picture yet.
+LEAD_S = 0.08
+LEAD_ROUND_S = 0.15
+ROUND_SHAPES = ("OO", "OH", "SH")
+# Provisional, like the constants above: the values the first cue tracks were made with.
+CAP_S = {"MBP": 0.16, "FV": 0.16, "TEETH": 0.20, "SH": 0.20}  # the longest a consonant shape is held
+TONGUE = frozenset("tdnlkɡgŋhjTɾθð")  # made by the tongue or throat: the lips keep a vowel's shape
+TONGUE_REACH_S = 0.3
+MIN_FRAMES = 2
+JOIN_GAP_S = 0.03
+ONSET_HOPS = 6       # 60 ms at or above the gate means the voice has started
+OPEN_RANGE = (0.6, 1.0)
+OPEN_SPAN_DB = 30.0
+LOW_SCORE = 0.5      # under this the aligner did not find the letter or the word
+DIP_PERCENTILE = 25
+DIP_REACH_FRAMES = 2
+CUE_RULES_VERSION = 1
+
+_CLOSURES = ("MBP", "FV")
+_HOPS_PER_S = LOUD_RATE / LOUD_HOP
+
+
+def _start_lines_with_the_voice(ev: list, db, gate: float, t0: float) -> None:
+    """Rule 1: a line's first sound the aligner did not find starts where the voice starts."""
+    gate = round(gate, 1)
+    for i, breath in enumerate(ev):
+        if breath["s"] != "BREATH" or i + 1 >= len(ev) or ev[i + 1]["sc"] >= LOW_SCORE:
+            continue
+        before = ev[i - 1]["a"] if i else t0
+        first, last = int(before * _HOPS_PER_S), min(int(ev[i + 1]["b"] * _HOPS_PER_S), len(db))
+        onset = next((k for k in range(max(0, first), last) if db[k:k + ONSET_HOPS].min() >= gate), None)
+        if onset is None:
+            continue
+        at = onset / _HOPS_PER_S
+        ev[i + 1]["a"] = breath["b"] = at
+        breath["a"] = max(at - BREATH_S, before)
+        if i:
+            ev[i - 1]["b"] = breath["a"]
+
+
+def _spread_unplaced_words(ev: list, words: list, db, *, t0: float, t1: float, fps: float) -> list:
+    """Rule 2: words inside a line that the aligner did not find give up their letter times.
+
+    Neighboring such words are taken together: their events share, evenly, the time from the end
+    of the word before them to the start of the word after, and a silence that raw_events put in
+    that stretch goes. A lip closure among them stays only where the voice dips; elsewhere it
+    takes the shape of the vowel beside it. Returns the events that remain.
+    """
+    owned = []
+    for word in words:
+        span = word.get("events") or []
+        owned.append(ev[span[0]:span[1] + 1] if len(span) == 2 else [])
+    window = db[max(0, int(t0 * _HOPS_PER_S)):max(0, int(t1 * _HOPS_PER_S))]
+    dip = float(np.percentile(window, DIP_PERCENTILE)) if len(window) else None
+    reach = DIP_REACH_FRAMES / fps
+    position = {id(e): i for i, e in enumerate(ev)}
+    dropped = set()
+
+    def unplaced(k: int) -> bool:
+        return bool(owned[k]) and not words[k].get("first") and float(words[k].get("score", 1.0)) < LOW_SCORE
+
+    k = 0
+    while k < len(words):
+        if not unplaced(k):
+            k += 1
+            continue
+        end = k
+        while end + 1 < len(words) and unplaced(end + 1) and words[end + 1].get("line") == words[k].get("line"):
+            end += 1
+        run = [e for j in range(k, end + 1) for e in owned[j]]
+        before = owned[k - 1] if k and words[k - 1].get("line") == words[k].get("line") else []
+        after = owned[end + 1] if end + 1 < len(words) and words[end + 1].get("line") == words[k].get("line") else []
+        start = before[-1]["b"] if before else run[0]["a"]
+        stop = after[0]["a"] if after else run[-1]["b"]
+        k = end + 1
+        if stop <= start:
+            continue
+        low = position[id(before[-1])] + 1 if before else position[id(run[0])]
+        high = position[id(after[0])] - 1 if after else position[id(run[-1])]
+        mine = {id(e) for e in run}
+        dropped.update(id(e) for e in ev[low:high + 1] if id(e) not in mine)
+        share = (stop - start) / len(run)
+        for i, e in enumerate(run):
+            e["a"], e["b"] = start + i * share, start + (i + 1) * share
+        for i, e in enumerate(run):
+            if e["s"] not in _CLOSURES:
+                continue
+            middle = (e["a"] + e["b"]) / 2
+            near = db[max(0, int((middle - reach) * _HOPS_PER_S)):max(0, int((middle + reach) * _HOPS_PER_S) + 1)]
+            if dip is not None and len(near) and float(near.min()) < dip:
+                continue
+            beside = [run[j] for j in (i - 1, i + 1) if 0 <= j < len(run) and run[j]["s"] in VOWELS]
+            if beside:
+                e["s"] = beside[0]["s"]
+    return [e for e in ev if id(e) not in dropped]
+
+
+def apply_rules(events: list, words: list, db, gate: float, *, t0: float, t1: float, fps: float,
+                inline_low_score: bool = True) -> dict:
+    """The timing rules over raw_events' output: ``{"cues": [[start_s, end_s, shape, phoneme, word,
+    score], ...], "frames": [shape per frame], "open": [0.6 to 1.0 per frame], "narrow": [bool per
+    frame]}`` for ``round((t1 - t0) * fps)`` frames, each read at its middle.
+
+    In order: (1) a line's first sound with a letter score under LOW_SCORE starts where the voice
+    starts; (2) with ``inline_low_score``, a word inside a line with a word score under LOW_SCORE
+    is spread between its neighbors and keeps a lip closure only where the voice dips; (3) a
+    tongue or throat consonant shows the lips of the vowel before it in its word, else of a vowel
+    starting soon after, a little narrower; (4) a consonant shape is held no longer than its cap;
+    (5) neighbors with one shape are one cue; (6) a cue starts ahead of its sound, rounded lips
+    further ahead, and ends where the next begins; (7) a lip closure covers at least MIN_FRAMES
+    frames and is never dropped, and any other shorter run inside the track takes the shape
+    before it; (8) a vowel opens with the loudness of the voice.
+
+    ``narrow`` marks the frames of rule 3's consonants only, not the vowel they were joined to.
+    ``db`` and ``gate`` are loudness_db and voice_gate of the vocal on the events' clock.
+    """
+    db = np.asarray(db, dtype=float)
+    ev = [{"a": float(a), "b": float(b), "s": s, "p": p, "w": w, "sc": float(sc), "narrow": False}
+          for a, b, s, p, w, sc in events]
+    owners = list(words or [])
+    if len(db):
+        _start_lines_with_the_voice(ev, db, gate, t0)
+    if inline_low_score and owners:
+        ev = _spread_unplaced_words(ev, owners, db, t0=t0, t1=t1, fps=fps)
+
+    for i, e in enumerate(ev):
+        if e["p"] not in TONGUE:
+            continue
+        before = ev[i - 1] if i and ev[i - 1]["w"] == e["w"] and ev[i - 1]["s"] in VOWELS else None
+        after = next((x for x in ev[i + 1:i + 3] if x["s"] in VOWELS and x["a"] - e["b"] < TONGUE_REACH_S), None)
+        source = before or after
+        if source:
+            e["s"], e["narrow"] = source["s"], True
+
+    for i, e in enumerate(ev):
+        cap = CAP_S.get(e["s"])
+        if not cap or e["narrow"] or e["b"] - e["a"] <= cap:
+            continue
+        if i + 1 >= len(ev) or ev[i + 1]["s"] in ("REST", "BREATH"):
+            e["b"] = e["a"] + cap
+            if i + 1 < len(ev):
+                ev[i + 1]["a"] = e["b"]
+        elif i and ev[i - 1]["s"] in VOWELS:
+            ev[i - 1]["b"] = e["a"] = e["b"] - cap
+
+    cues = []
+    for e in ev:
+        if e["b"] - e["a"] <= 0:
+            continue
+        part = (e["a"], e["b"], e["narrow"])
+        if cues and cues[-1]["s"] == e["s"] and abs(cues[-1]["b"] - e["a"]) < JOIN_GAP_S:
+            last = cues[-1]
+            last["b"], last["p"], last["sc"] = e["b"], last["p"] + e["p"][:1], min(last["sc"], e["sc"])
+            last["parts"].append(part)
+        else:
+            cues.append({"a": e["a"], "b": e["b"], "s": e["s"], "p": e["p"], "w": e["w"], "sc": e["sc"],
+                         "parts": [part]})
+    for cue in cues:
+        lead = 0.0 if cue["s"] == "REST" else LEAD_ROUND_S if cue["s"] in ROUND_SHAPES else LEAD_S
+        start = max(t0, cue["a"] - lead)
+        cue["shift"], cue["a"] = cue["a"] - start, start
+    for cue, following in zip(cues, cues[1:]):
+        cue["b"] = following["a"]
+
+    n = int(round((t1 - t0) * fps))
+    middles = [t0 + (f + 0.5) / fps for f in range(n)]
+    frames = []
+    for t in middles:
+        cue = next((c for c in cues if c["a"] <= t < c["b"]), None)
+        frames.append(cue["s"] if cue else "REST")
+    for cue in cues:
+        if cue["s"] not in _CLOSURES:
+            continue
+        first = int(np.ceil((cue["a"] - t0) * fps - 0.5))
+        end = int(np.ceil((cue["b"] - t0) * fps - 0.5))
+        if 0 < end <= n and end - first < MIN_FRAMES:
+            for f in range(max(0, end - MIN_FRAMES), end):
+                frames[f] = cue["s"]
+    i = 0
+    while i < n:
+        j = i
+        while j < n and frames[j] == frames[i]:
+            j += 1
+        if j - i < MIN_FRAMES and frames[i] not in _CLOSURES and 0 < i and j < n:
+            frames[i:j] = [frames[i - 1]] * (j - i)
+        i = j
+
+    narrow = [False] * n
+    for cue in cues:
+        for k, (a, b, is_narrow) in enumerate(cue["parts"]):
+            if not is_narrow:
+                continue
+            start = cue["a"] if k == 0 else max(cue["a"], a - cue["shift"])
+            stop = cue["b"] if k == len(cue["parts"]) - 1 else min(cue["b"], b - cue["shift"])
+            for f, t in enumerate(middles):
+                if start <= t < stop and frames[f] == cue["s"]:
+                    narrow[f] = True
+
+    window = db[max(0, int(t0 * _HOPS_PER_S)):max(0, int(t1 * _HOPS_PER_S))]
+    opening = [1.0] * n
+    if len(window):
+        top = float(np.percentile(window, 95))
+        for f, t in enumerate(middles):
+            if frames[f] in VOWELS:
+                level = db[min(int((t + LEAD_S) * _HOPS_PER_S), len(db) - 1)]
+                opening[f] = round(float(np.clip(1.0 - (top - level) / OPEN_SPAN_DB, *OPEN_RANGE)), 2)
+    return {"cues": [[round(c["a"], 2), round(c["b"], 2), c["s"], c["p"], c["w"], c["sc"]]
+                     for c in cues if c["b"] > t0 and c["a"] < t1],
+            "frames": frames, "open": opening, "narrow": narrow}
+
+
+def cue_track(samples, lines: list, phones: dict, *, t0: float, t1: float, fps: float, timing: str = "aligner",
+              inline_low_score: bool = True) -> dict:
+    """The ``mouth_cues/1`` track for the frames between ``t0`` and ``t1`` of a vocal: one mouth
+    shape, one vowel opening and one narrow flag per frame, the cues they were read from, and
+    where the words and their timing came from.
+
+    ``samples`` is the vocal as mono samples at LOUD_RATE from its start, ``lines`` the aligned
+    lines (each may carry ``source``: "lyrics" or "heard"; a line without one counts as lyrics),
+    ``phones`` what phonemes() returned for those lines.
+    """
+    db = loudness_db(samples)
+    gate = voice_gate(db)
+    raw = raw_events(lines, (phones or {}).get("lines") or [], db, gate, t0=t0, t1=t1)
+    ruled = apply_rules(raw["events"], raw["words"], db, gate, t0=t0, t1=t1, fps=fps, inline_low_score=inline_low_score)
+    sources = {line.get("source") or "lyrics" for line in lines or []}
+    return {"schema": "mouth_cues/1", "rules": CUE_RULES_VERSION, "fps": fps, "t0": t0, "t1": t1,
+            "frames_total": len(ruled["frames"]), "lead_s": LEAD_S, "lead_round_s": LEAD_ROUND_S,
+            "words": {"source": sources.pop() if len(sources) == 1 else "mixed" if sources else "lyrics",
+                      "timing": timing, "phonemes": (phones or {}).get("source"),
+                      "low_score_words": [{"word": w["word"], "t": w["start"], "score": w["score"]}
+                                          for w in raw["words"] if w["score"] < LOW_SCORE]},
+            "cues": ruled["cues"], "frames": ruled["frames"], "open": ruled["open"], "narrow": ruled["narrow"]}
+
+
+def _main(argv) -> int:
+    """``cues``: write the cue track of a vocal from its aligned lines and their phonemes."""
+    import argparse
+    import sys
+
+    parser = argparse.ArgumentParser(prog="python -m backend.services.mouth_pass")
+    commands = parser.add_subparsers(dest="command", required=True)
+    cues = commands.add_parser("cues", help="write the per-frame mouth-shape cue track of a vocal")
+    cues.add_argument("--vocals", required=True, help="the vocal stem")
+    cues.add_argument("--letters", required=True, help="JSON: the aligned lines, or an object with them under lines")
+    cues.add_argument("--phonemes", required=True, help="JSON: the phonemes of those lines, as phonemes() returns them")
+    cues.add_argument("--t0", type=float, required=True, help="where the first frame starts in the vocal, in seconds")
+    cues.add_argument("--frames", type=int, required=True)
+    cues.add_argument("--fps", type=float, required=True)
+    cues.add_argument("--line-start-rule-only", action="store_true",
+                      help="leave a weakly placed word inside a line on its letter times")
+    cues.add_argument("--out", required=True)
+    args = parser.parse_args(argv)
+    if args.frames < 1 or args.fps <= 0:
+        print("The frame count and the frame rate must be above zero.", file=sys.stderr)
+        return 2
+    try:
+        with open(args.letters, encoding="utf-8") as handle:
+            lines = json.load(handle)
+        with open(args.phonemes, encoding="utf-8") as handle:
+            phones = json.load(handle)
+    except (OSError, ValueError) as error:
+        print(f"The letters or phonemes file could not be read: {error}", file=sys.stderr)
+        return 2
+    if isinstance(lines, dict):
+        lines = lines.get("lines")
+    if not isinstance(lines, list) or not isinstance(phones, dict) or not isinstance(phones.get("lines"), list):
+        print("The letters file must hold a list of aligned lines and the phonemes file an object with lines.",
+              file=sys.stderr)
+        return 2
+    from backend.services.music_video_performance import read_mono
+    try:
+        samples = read_mono(args.vocals, LOUD_RATE)
+    except (OSError, subprocess.SubprocessError):
+        print(f"The vocal could not be read: {args.vocals}", file=sys.stderr)
+        return 2
+    track = cue_track(samples, lines, phones, t0=args.t0, t1=args.t0 + args.frames / args.fps, fps=args.fps,
+                      timing="aligner" if any(line.get("letters") for line in lines) else "loose",
+                      inline_low_score=not args.line_start_rule_only)
+    out = os.path.abspath(args.out)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, "w", encoding="utf-8") as handle:
+        json.dump(track, handle, indent=1, ensure_ascii=False)
+    print(json.dumps({"cues": out, "frames_total": track["frames_total"],
+                      "low_score_words": len(track["words"]["low_score_words"])}))
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+    raise SystemExit(_main(sys.argv[1:]))

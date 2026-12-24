@@ -62,3 +62,96 @@ def test_loose_timing_shares_a_word_among_its_sounds():
     db = _db([(1.0, 2.0)])
     events = [e for e in mp.raw_events([line], [{"line": "me", "words": [["me", ["m", "i"]]]}], db, mp.voice_gate(db), t0=0.0, t1=3.0)["events"] if e[4] == "me"]
     assert [(e[0], e[1], e[2]) for e in events] == [(1.0, 1.5, "MBP"), (1.5, 2.0, "EE")]
+
+
+def _frames(events, words=(), sung=((0.0, 8.0),), fps=16.0, t1=4.0, **kw):
+    db = _db(sung)
+    return mp.apply_rules([list(e) for e in events], list(words), db, mp.voice_gate(db), t0=0.0, t1=t1, fps=fps, **kw)
+
+
+def _runs(frames):
+    out = []
+    for s in frames:
+        if out and out[-1][0] == s:
+            out[-1][1] += 1
+        else:
+            out.append([s, 1])
+    return [(s, n) for s, n in out]
+
+
+def test_a_closure_is_two_frames_at_any_rate():
+    events = [[0.0, 1.0, "EH", "ɛ", "a", 1.0], [1.0, 1.03, "MBP", "m", "a", 1.0], [1.03, 2.0, "EE", "i", "a", 1.0],
+              [2.0, 4.0, "REST", "", "", 1.0]]
+    assert ("MBP", 2) in _runs(_frames(events, fps=16.0)["frames"])
+    assert ("MBP", 2) in _runs(_frames(events, fps=25.0)["frames"])
+
+
+def test_a_one_frame_vowel_is_absorbed_and_a_closure_is_not():
+    events = [[0.0, 1.0, "EE", "i", "a", 1.0], [1.0, 1.05, "EH", "ɛ", "a", 1.0], [1.05, 2.0, "AH", "ɑ", "a", 1.0],
+              [2.0, 4.0, "REST", "", "", 1.0]]
+    got = _frames(events)["frames"]
+    assert "EH" not in got and got[15] == "EE" and got[16] == "AH"
+
+
+def test_shapes_lead_their_sound_and_rounded_lips_lead_more():
+    got = _frames([[0.0, 2.0, "REST", "", "", 1.0], [2.0, 3.0, "OH", "ɔ", "a", 1.0], [3.0, 4.0, "EE", "i", "a", 1.0]])
+    assert got["cues"][1][:3] == [1.85, 2.92, "OH"] and got["cues"][2][:3] == [2.92, 4.0, "EE"]
+    assert got["frames"][29] == "REST" and got["frames"][30] == "OH" and got["frames"][47] == "EE"
+
+
+def test_a_long_closure_gives_its_time_back_to_the_vowel():
+    got = _frames([[0.0, 1.0, "EH", "ɛ", "a", 1.0], [1.0, 1.5, "MBP", "m", "a", 1.0], [1.5, 2.5, "EE", "i", "b", 1.0],
+                   [2.5, 4.0, "REST", "", "", 1.0]])
+    closure = [c for c in got["cues"] if c[2] == "MBP"][0]
+    assert closure[0] == pytest.approx(1.5 - 0.16 - 0.08) and closure[1] == pytest.approx(1.5 - 0.08)
+
+
+def test_a_tongue_consonant_takes_the_vowels_lips_narrower():
+    got = _frames([[0.0, 1.0, "EH", "ɛ", "tell", 1.0], [1.0, 1.5, "TEETH", "l", "tell", 1.0], [1.5, 4.0, "REST", "", "", 1.0]])
+    assert "TEETH" not in got["frames"] and got["frames"][20] == "EH" and got["narrow"][20] and not got["narrow"][4]
+
+
+def test_a_held_vowel_breathes_with_the_voice_and_consonants_do_not():
+    db = _db([(0.0, 1.0)])
+    db[100:200] = -44.0   # the note fades by 24 dB in its second half
+    got = mp.apply_rules([[0.0, 2.0, "EE", "i", "a", 1.0], [2.0, 2.16, "MBP", "m", "a", 1.0], [2.16, 4.0, "REST", "", "", 1.0]],
+                         [], db, mp.voice_gate(db), t0=0.0, t1=4.0, fps=16.0)
+    assert got["open"][4] == 1.0 and got["open"][20] == 0.6 and all(0.6 <= v <= 1.0 for v in got["open"])
+    assert got["open"][got["frames"].index("MBP")] == 1.0 and len(got["frames"]) == 64
+
+
+def test_a_weak_word_inside_a_line_keeps_its_closure_only_where_the_voice_dips():
+    events = [[0.0, 1.0, "EE", "i", "me", 1.0], [1.0, 1.4, "EH", "ʌ", "of", 0.1], [1.4, 1.56, "FV", "v", "of", 0.1],
+              [1.56, 2.5, "EE", "ɪ", "this", 1.0], [2.5, 4.0, "REST", "", "", 1.0]]
+    words = [{"word": "me", "start": 0.0, "voice_end": 1.0, "score": 1.0, "line": 0, "first": True, "events": [0, 0]},
+             {"word": "of", "start": 1.0, "voice_end": 1.56, "score": 0.12, "line": 0, "first": False, "events": [1, 2]},
+             {"word": "this", "start": 1.56, "voice_end": 2.5, "score": 1.0, "line": 0, "first": False, "events": [3, 3]}]
+    assert "FV" in _frames(events, words, inline_low_score=False)["frames"]
+    assert "FV" not in _frames(events, words)["frames"]
+    assert "FV" in _frames(events, words, sung=((0.0, 1.38), (1.58, 8.0)))["frames"]
+
+
+def test_cue_track_names_its_sources():
+    db_s = np.zeros(8 * 16000, np.float32)
+    db_s[16000:32000] = 0.1
+    db_s[48000:80000] = 0.1
+    got = mp.cue_track(db_s, [dict(ME_DAY, source="lyrics")], {"source": "letters", "lines": PHONES}, t0=0.0, t1=8.0, fps=16.0)
+    assert got["schema"] == "mouth_cues/1" and got["frames_total"] == 128 == len(got["frames"]) == len(got["open"]) == len(got["narrow"])
+    assert got["words"] == {"source": "lyrics", "timing": "aligner", "phonemes": "letters", "low_score_words": []}
+    assert all(len(c) == 6 for c in got["cues"]) and {"MBP", "EE", "EH", "BREATH", "REST"} <= set(got["frames"])
+
+
+def test_the_port_gives_the_prototypes_frames_on_a_synthetic_line():
+    """The expected track was produced by the research prototype this module was ported from, on
+    made-up letter times for a made-up line; the port must reproduce it frame for frame."""
+    import json
+    from pathlib import Path
+    folder = Path(__file__).parent / "fixtures" / "mouth_cues"
+    lines, phones = json.loads((folder / "letters.json").read_text(encoding="utf-8")), json.loads((folder / "phonemes.json").read_text(encoding="utf-8"))
+    db = np.asarray(json.loads((folder / "loudness_db.json").read_text(encoding="utf-8")))
+    want = json.loads((folder / "expected_16fps.json").read_text(encoding="utf-8"))
+    raw = mp.raw_events(lines, phones, db, mp.voice_gate(db), t0=want["t0"], t1=want["t1"])
+    got = mp.apply_rules(raw["events"], raw["words"], db, mp.voice_gate(db), t0=want["t0"], t1=want["t1"], fps=16.0,
+                         inline_low_score=False)
+    assert got["frames"] == want["frames"]
+    assert max(abs(a - b) for a, b in zip(got["open"], want["open"])) <= 0.01
