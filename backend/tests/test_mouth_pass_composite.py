@@ -19,17 +19,61 @@ def _set(crop):
     return {"key": crop, "key_marks": marks, "images": images, "areas": areas}
 
 
-def test_a_held_vowel_gives_way_to_the_next_smaller_shape_as_the_voice_drops():
+def _mixed_runs(weights, above=0.3):
+    """The lengths of the runs of frames that show two shapes at more than ``above`` each."""
+    runs, run = [], 0
+    for row in weights:
+        run = run + 1 if sum(1 for w in row.values() if w > above) >= 2 else 0
+        runs.append(run)
+    return runs
+
+
+def test_a_held_vowel_gives_way_whole_to_the_next_smaller_shape_as_the_voice_drops():
     w = mp.shape_weights(["AH"] * 5, [1.0, 1.0, 0.8, 0.6, 0.6], [False] * 5, TABLE)
-    assert w[0] == {"AH": pytest.approx(1.0)}
-    assert w[2] == {"AH": pytest.approx(0.5), "EH": pytest.approx(0.5)}
-    assert w[3] == {"AH": pytest.approx(0.125), "EH": pytest.approx(0.875)} and w[4] == {"EH": pytest.approx(1.0)}
+    assert w[0] == {"AH": pytest.approx(1.0)} == w[1] and w[4] == {"EH": pytest.approx(1.0)}
+    assert w[2] == {"AH": pytest.approx(0.75), "EH": pytest.approx(0.25)}        # only the cross-fade mixes them
+    assert w[3] == {"AH": pytest.approx(0.25), "EH": pytest.approx(0.75)}
 
 
-def test_a_tongue_consonant_shows_half_its_vowel_and_shapes_fade_into_the_footage():
-    w = mp.shape_weights(["REST", "REST", "EH", "EH", "EH", "REST", "REST"], [1.0] * 7, [False, False, False, True, False, False, False], TABLE)
-    assert w[0] == {} and w[1] == {"EH": pytest.approx(0.25)} and w[5] == {"EH": pytest.approx(0.25)} and w[6] == {}
-    assert w[3]["EH"] == pytest.approx(0.75) and w[3]["BREATH"] == pytest.approx(0.25)
+def test_a_held_vowel_whose_opening_wobbles_around_the_middle_shows_one_shape():
+    # A vowel held 53 frames at about half its range: a 40/60 mix on every frame before.
+    for opens in ([0.76, 0.84] * 27, [0.84, 0.76] * 27, [0.8 + 0.035 * np.sin(i / 3.0) for i in range(53)],
+                  list(0.8 + np.random.default_rng(3).uniform(-0.05, 0.05, 53))):
+        w = mp.shape_weights(["REST"] * 2 + ["AH"] * 53 + ["REST"] * 2, [1.0] * 2 + list(opens[:53]) + [1.0] * 2, [False] * 57, TABLE)
+        inner = w[3:54]
+        assert len({tuple(row) for row in inner}) == 1 and set(inner[0]) <= {"AH", "EH"}
+        assert all(len(row) == 1 and list(row.values())[0] == pytest.approx(1.0) for row in inner)
+        assert max(_mixed_runs(w)) == 0
+
+
+def test_a_shape_changes_only_when_the_level_crosses_the_far_threshold():
+    level = lambda full: 0.6 + 0.4 * full
+    # Down to 0.45 of the range and back: under the middle, not under the lower threshold.
+    shallow = [level(1.0)] * 10 + [level(0.45)] * 10 + [level(1.0)] * 10
+    assert all(row == {"AH": pytest.approx(1.0)} for row in mp.shape_weights(["AH"] * 30, shallow, [False] * 30, TABLE))
+    # Down to 0.2, then up to 0.55 (not over the upper threshold), then to 0.9.
+    deep = [level(1.0)] * 10 + [level(0.2)] * 10 + [level(0.55)] * 10 + [level(0.9)] * 10
+    w = mp.shape_weights(["AH"] * 40, deep, [False] * 40, TABLE)
+    assert w[5] == {"AH": pytest.approx(1.0)} and w[15] == {"EH": pytest.approx(1.0)} == w[25] and w[35] == {"AH": pytest.approx(1.0)}
+    assert max(_mixed_runs(w)) <= 2
+    # Loudness that jumps about on every frame still never holds two shapes together.
+    noisy = list(np.random.default_rng(11).uniform(0.6, 1.0, 200))
+    assert max(_mixed_runs(mp.shape_weights(["AH"] * 200, noisy, [False] * 200, TABLE))) <= 2
+    # A vowel does not borrow its level from the cue beside it.
+    w = mp.shape_weights(["EH"] * 6 + ["AH"] * 6, [0.6] * 6 + [1.0] * 6, [False] * 12, TABLE)
+    assert w[4] == {"BREATH": pytest.approx(1.0)} and w[7] == {"AH": pytest.approx(1.0)}
+
+
+def test_a_tongue_consonant_shows_the_smaller_shape_and_shapes_fade_into_the_footage():
+    codes = ["REST", "REST", "EH", "EH", "EH", "EH", "EH", "REST", "REST"]
+    narrow = [False, False, False, True, True, False, False, False, False]
+    w = mp.shape_weights(codes, [1.0] * 9, narrow, TABLE)
+    assert w[0] == {} and w[1] == {"EH": pytest.approx(0.25)} and w[7] == {"EH": pytest.approx(0.25)} and w[8] == {}
+    assert w[3] == {"EH": pytest.approx(0.25), "BREATH": pytest.approx(0.75)} == w[4] and w[6]["EH"] == pytest.approx(0.75)
+    # Without a painted smaller shape the cue keeps its own.
+    bare = mp.shape_table(["AH", "EH"], closed_source=True)
+    assert mp.shape_weights(codes, [1.0] * 9, narrow, bare)[3] == {"EH": pytest.approx(1.0)}
+    assert mp.shape_weights(["EH"] * 5, [0.6] * 5, [False] * 5, bare)[2] == {"EH": pytest.approx(1.0)}
 
 
 def test_a_closure_is_never_blended_with_its_neighbors():

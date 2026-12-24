@@ -1204,11 +1204,17 @@ FIT_MARKS = tuple(range(52, 72)) + tuple(range(72, 87))
 # constants below it is the value of the one trial take the product's report read at skin dE
 # 1.48, against 3.99 for a ring mean and spread match; provisional, like them.
 LIGHT_SIGMA = 9 / 480
-# What a shape dissolves toward as the voice drops or a tongue consonant narrows the vowel.
+# The shape a cue shows in place of its own when the voice drops or a tongue consonant narrows
+# the vowel.
 SMALLER = {"AH": "EH", "EH": "BREATH", "OH": "OO", "EE": "TEETH", "OO": "BREATH", "SH": "TEETH",
            "TEETH": "BREATH", "FV": "BREATH"}
 SCALED = ("AH", "EH", "OH", "EE")  # the cues the voice's loudness scales
-NARROW_FULL = 0.5                  # the most of its own shape a narrow frame shows
+# A frame shows one painted shape whole, its own or the next smaller. Two shapes mixed for the
+# length of a held vowel are two mouths at once: on one take a vowel held 53 frames at 40 percent
+# of its shape and 60 of the smaller one showed doubled teeth with a lip line across them.
+LEVEL_FRAMES = 5                   # the vowel's opening is averaged over this many frames of its cue
+OWN_SHAPE_FROM = 0.5               # a cue starts on its own shape at this level or above
+SWITCH_LEVELS = (0.4, 0.6)         # it gives way under the first and comes back over the second
 FADE_KERNEL = (0.25, 0.5, 0.25)    # shapes cross-fade over one frame each way
 MIN_WEIGHT = 0.02                  # less of a shape than this is not shown
 CLOSURES = _CLOSURES
@@ -1219,26 +1225,45 @@ def shape_weights(codes: Sequence[str], open_: Sequence[float], narrow: Sequence
     """Per frame, the weight of each painted shape; an empty dict is the footage.
 
     ``codes``, ``open_`` and ``narrow`` are a cue track's ``frames``, ``open`` and ``narrow``,
-    ``table`` what shape_table() returned. A cue shows its table shape in full, less as a scaled
-    vowel's opening falls across OPEN_RANGE and at most NARROW_FULL on a narrow frame; what is
-    left goes to the next smaller shape, or to the footage when that one is not painted. Shapes
-    then cross-fade over neighboring frames, except on a lip closure, which keeps exactly what
-    its own cue gave it: a closure blended with the vowel beside it is no longer closed.
+    ``table`` what shape_table() returned. Before the cross-fade every frame shows one shape
+    whole: its cue's table shape, or the next smaller one. A scaled vowel's opening across
+    OPEN_RANGE, averaged over LEVEL_FRAMES frames of its own cue (a run of one code), decides
+    which: the cue starts on its own shape from OWN_SHAPE_FROM up, gives way to the smaller one
+    when the level falls under SWITCH_LEVELS[0] and returns when it rises over SWITCH_LEVELS[1],
+    so a level that wobbles around the middle does not flip the mouth. A narrow frame shows the
+    smaller shape. Where the smaller shape is not painted the cue keeps its own. Shapes then
+    cross-fade over neighboring frames, except on a lip closure, which keeps exactly what its
+    own cue gave it: a closure blended with the vowel beside it is no longer closed.
     """
     n = len(codes)
     low, high = OPEN_RANGE
+    full = [float(np.clip((float(open_[i]) - low) / (high - low), 0.0, 1.0)) if code in SCALED else 1.0
+            for i, code in enumerate(codes)]
+    reach = LEVEL_FRAMES // 2
     own: List[Dict[str, float]] = [{} for _ in range(n)]
-    for i, code in enumerate(codes):
+    start = 0
+    while start < n:
+        code = codes[start]
+        stop = start + 1
+        while stop < n and codes[stop] == code:
+            stop += 1
         shape = table.get(code, "REST")
-        if shape == "REST":
-            continue
-        full = float(np.clip((float(open_[i]) - low) / (high - low), 0.0, 1.0)) if code in SCALED else 1.0
-        if narrow[i]:
-            full = min(full, NARROW_FULL)
-        own[i][shape] = full
-        smaller = table.get(SMALLER.get(code, ""), "REST")
-        if full < 1 and smaller != "REST":
-            own[i][smaller] = own[i].get(smaller, 0.0) + 1 - full
+        if shape != "REST":
+            smaller = table.get(SMALLER.get(code, ""), "REST")
+            if smaller == "REST":
+                smaller = shape
+            on_own = None
+            for i in range(start, stop):
+                # Rounded, so a level on a threshold does not fall either way with float noise.
+                level = round(float(np.mean(full[max(start, i - reach):min(stop, i + reach + 1)])), 6)
+                if on_own is None:
+                    on_own = level >= OWN_SHAPE_FROM
+                elif on_own and level < SWITCH_LEVELS[0]:
+                    on_own = False
+                elif not on_own and level > SWITCH_LEVELS[1]:
+                    on_own = True
+                own[i][shape if on_own and not narrow[i] else smaller] = 1.0
+        start = stop
     names = sorted({name for row in own for name in row})
     if not names:
         return own
