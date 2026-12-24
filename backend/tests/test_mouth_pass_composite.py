@@ -2,6 +2,7 @@ import cv2
 import numpy as np
 import pytest
 
+from backend.services import long_take_seams as lts
 from backend.services import mouth_pass as mp
 from backend.tests import mouth_fixtures as fx
 
@@ -171,3 +172,58 @@ def test_a_frame_changes_only_inside_its_shapes_own_area():
     assert two[318, 240] > 0.99 and two[340, 240] < alpha[340, 240] + 1e-6
     assert mp.composite_frame(crop, None, {"AH": 1.0}, shapes)[0] is None
     assert mp.composite_frame(crop, fx.crop_face(), {"OO": 1.0}, shapes)[0] is None      # a shape the set does not hold
+
+
+def _grainy(seed=4, strength=6.0):
+    """A smooth still, the shape set painted from it, and a frame of the same picture with grain."""
+    still = cv2.GaussianBlur(fx.walk(1, 480, 480)[0], (0, 0), 4)
+    noise = np.random.default_rng(seed).normal(0, strength, (480, 480, 1))
+    shapes = _set(still)
+    # The area of a real shape is the whole of its paint mask, skin included, not only the mouth.
+    wide = cv2.ellipse(np.zeros((480, 480), np.float32), (240, 330), (95, 80), 0, 0, 360, 1.0, -1)
+    shapes["areas"] = {name: cv2.GaussianBlur(wide, (0, 0), 12) for name in shapes["images"]}
+    return still, shapes, np.clip(still.astype(np.float32) + noise, 0, 255).astype(np.uint8)
+
+
+def _detail_ratio(shown, crop, alpha, shapes, film=None):
+    """The report's detail meter on the skin the paste covers, clear of the drawn mouth."""
+    drawn = cv2.dilate((shapes["images"]["AH"] != shapes["key"]).any(axis=2).astype(np.uint8), np.ones((13, 13), np.uint8))
+    zone = (alpha > 0.6) & ~drawn.astype(bool)
+    if film:
+        shown, crop = (cv2.resize(img, (film, film), interpolation=cv2.INTER_AREA) for img in (shown, crop))
+        zone = cv2.resize(zone.astype(np.float32), (film, film), interpolation=cv2.INTER_AREA) > 0.5
+    L = lambda img: cv2.cvtColor(img.astype(np.float32) / 255, cv2.COLOR_BGR2Lab)[..., 0]
+    assert zone.sum() > 60 * (9 if film is None else 1)
+    return lts.detail_ratio(L(shown), L(crop), zone)
+
+
+def test_a_smooth_painted_shape_takes_the_grain_of_the_footage():
+    still, shapes, crop = _grainy()
+    for film in (None, 160):
+        painted, alpha, shown = mp.composite_frame(crop, fx.crop_face(), {"AH": 1.0}, shapes, film_px=film, frame=7)
+        # Without grain the smooth paint reads far under the footage; with it, the same.
+        bare = np.clip(np.where(alpha[..., None] > 0, shapes["images"]["AH"] * alpha[..., None] + crop * (1 - alpha[..., None]), crop), 0, 255)
+        assert _detail_ratio(bare.astype(np.uint8), crop, alpha, shapes, film) < 0.5
+        assert 0.9 <= _detail_ratio(shown, crop, alpha, shapes, film) <= 1.15
+        assert np.array_equal(shown[alpha == 0], crop[alpha == 0]) and shown[318, 240].mean() < 80     # the mouth is still dark
+        # The same frame again is the same picture; another frame has other grain of the same strength.
+        again = mp.composite_frame(crop, fx.crop_face(), {"AH": 1.0}, shapes, film_px=film, frame=7)[2]
+        other = mp.composite_frame(crop, fx.crop_face(), {"AH": 1.0}, shapes, film_px=film, frame=8)[2]
+        assert np.array_equal(shown, again) and not np.array_equal(shown, other)
+        assert 0.9 <= _detail_ratio(other, crop, alpha, shapes, film) <= 1.15
+
+
+def test_grain_is_only_ever_added_and_only_where_the_footage_has_more():
+    still, shapes, crop = _grainy()
+    # Footage as smooth as the still: nothing is added, whatever the frame's number.
+    one = mp.composite_frame(still, fx.crop_face(), {"AH": 1.0}, shapes, frame=1)
+    two = mp.composite_frame(still, fx.crop_face(), {"AH": 1.0}, shapes, frame=2)
+    assert np.array_equal(one[0], two[0]) and np.array_equal(one[2], two[2])
+    # A painted shape grainier than the footage is left as it is.
+    rough = {**shapes, "key": crop, "images": {"AH": cv2.ellipse(crop.copy(), (240, 318), (36, 30), 0, 0, 360, (14, 14, 22), -1)}}
+    rough["areas"] = {"AH": mp.change_area(rough["images"]["AH"], crop)}
+    one = mp.composite_frame(still, fx.crop_face(), {"AH": 1.0}, rough, frame=1)
+    two = mp.composite_frame(still, fx.crop_face(), {"AH": 1.0}, rough, frame=2)
+    assert np.array_equal(one[0], two[0])
+    painted = np.full((480, 480, 3), 120.0, np.float32)
+    assert mp.add_grain(painted, still, np.zeros((480, 480), np.float32)) is painted               # no paste, no skin to read

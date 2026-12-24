@@ -28,8 +28,9 @@ shape_prompt, paint_mask, shape_check, shape_table  the ten painted shapes as da
                   before it is used, and the neighbor a cue shows when it did not.
 change_area, pull_lips_to_still, key_frames  the area a painted shape may claim over footage,
                   its lips at the still's own color, and the frames a set can be painted from.
-shape_weights, composite_frame  one frame of the pass: how much of each painted shape its cue
-                  shows, and those shapes fitted onto the frame's crop in the frame's own light.
+shape_weights, composite_frame, add_grain  one frame of the pass: how much of each painted shape
+                  its cue shows, those shapes fitted onto the frame's crop in the frame's own light,
+                  and the grain that gives them the footage's fine detail.
 load_shapes, paste, painted_frames, paint_take  the pass over a video: a kept set of painted
                   shapes read back, each frame of the chosen stretches composited and pasted
                   into its box, and the result written with one encode beside the mask it was
@@ -1356,16 +1357,118 @@ def frame_light(crop, still_warped, sigma_px: float):
     return cv2.GaussianBlur(_lab(crop) - _lab(still_warped), (0, 0), float(sigma_px))
 
 
-def composite_frame(crop, marks, weights: Mapping[str, float],
-                    shapes: Mapping[str, Any]) -> Tuple[Optional[np.ndarray], Optional[np.ndarray], np.ndarray]:
+# Grain. A shape is painted from one still at PAINT_PX and is smoother than footage: on one take
+# of three clips at 16 fps with a 160 px face box the report's detail meter read the painted
+# skin at 0.75 of the footage's, under its line of 0.8. With the grain below the same take read
+# 0.89, boil 1.12 of the footage's (0.97 without), pump 0.96 (0.94) and the seam step 2.19
+# (2.13). Matching the plain variance the meter takes, edges and all, read 1.03 and showed as
+# speckle around the mouth (boil 1.29), so the bulk is matched instead (_grain_power).
+# Provisional: one take, one face.
+GRAIN_SEED = 20                     # with the frame's number, the seed of that frame's grain
+GRAIN_SAME_L = 6.0                  # skin is read where paint and footage are within this much L*, blurred
+GRAIN_FLOOR_SIGMA = 3.0             # what a blur this wide (pixels of the film) keeps of the noise is taken out
+_GRAIN_ALPHA_FLOOR = 0.05           # under this weight the paint is not seen and takes no more grain
+GRAIN_SIGMAS = (0.0, 0.4, 0.6, 0.8, 1.0, 1.3, 1.7)   # grain sizes tried, as a blur in pixels of the film
+
+
+def _fine(plane):
+    """What the report's detail meter (long_take_seams.detail) takes the variance of."""
+    import cv2
+    return cv2.Laplacian(np.asarray(plane, np.float32), cv2.CV_32F, ksize=1)
+
+
+def _grain_power(values) -> float:
+    """The variance of the bulk of ``values``, from their median distance to the median: a few
+    strong edges in the zone (a crease, the rim of a nostril) are picture, not grain."""
+    values = np.asarray(values, np.float32)
+    return float((1.4826 * np.median(np.abs(values - np.median(values)))) ** 2)
+
+
+@functools.lru_cache(maxsize=1)
+def _grain_bands() -> Tuple[float, ...]:
+    """For each of GRAIN_SIGMAS, how much of blurred white noise's texture is in the detail
+    meter's band: the variance of _fine over the variance of long_take_seams.high_pass."""
+    import cv2
+    from backend.services import long_take_seams
+    white = np.random.default_rng(GRAIN_SEED).standard_normal((256, 256)).astype(np.float32)
+    bands = []
+    for sigma in GRAIN_SIGMAS:
+        noise = cv2.GaussianBlur(white, (0, 0), sigma) if sigma else white
+        bands.append(_grain_power(_fine(noise)) / _grain_power(long_take_seams.high_pass(noise)))
+    return tuple(bands)
+
+
+def add_grain(painted, crop, alpha, film_px: Optional[int] = None, frame: int = 0) -> np.ndarray:
+    """``painted`` with grain added to its lightness, so the blend shows the fine detail the
+    footage has; returned as it came when it already does.
+
+    Detail is read where the report reads it: _fine over L* at the size the crop has in the film
+    (``film_px``; None is the crop's own size), on skin inside the paste (``alpha`` above the
+    meters' ring level) where the blend and the footage show the same thing, so an opened mouth
+    is not taken for texture; and as _grain_power reads it, so a crease is not either. The grain
+    is white noise blurred to the size of the footage's own (the nearest of GRAIN_SIGMAS by how
+    its texture is spread over the meter's two bands), with nothing slow left in it, made at the
+    film's size, stronger where the paste is partial, and scaled so that the blend reads what
+    the footage reads. It is never taken away, and it is new on every frame: grain
+    that holds still is a texture on the face. ``frame`` seeds it, so a rerun gives the same
+    picture.
+    """
+    import cv2
+    from backend.services import long_take_seams
+
+    painted, crop = np.asarray(painted, np.float32), np.asarray(crop)
+    side = int(crop.shape[0])
+    film = max(1, min(int(film_px or side), side))
+    weight = np.asarray(alpha, np.float32)[..., None]
+
+    def at_film(image):
+        return image if film == side else cv2.resize(image, (film, film), interpolation=cv2.INTER_AREA)
+
+    footage = _lab(at_film(crop))[..., 0]
+    blend = _lab(at_film(painted * weight + crop.astype(np.float32) * (1 - weight)))[..., 0]
+    coarse = cv2.GaussianBlur(np.abs(blend - footage), (0, 0), long_take_seams.HIGH_PASS_SIGMA)
+    skin = (at_film(weight[..., 0]) > _RING_MASK_LEVEL) & (coarse <= GRAIN_SAME_L)
+    if int(skin.sum()) < long_take_seams.ZONE_MIN_PX:
+        return painted
+    want, have = _grain_power(_fine(footage)[skin]), _grain_power(_fine(blend)[skin])
+    if want <= have:
+        return painted
+    spread = _grain_power(long_take_seams.high_pass(footage)[skin])
+    bands = _grain_bands()
+    sigma = GRAIN_SIGMAS[int(np.argmin([abs(np.log(max(want, 1e-9) / max(spread, 1e-9)) - np.log(band)) for band in bands]))]
+    noise = np.random.default_rng([GRAIN_SEED, int(frame)]).standard_normal((film, film)).astype(np.float32)
+    if sigma:
+        noise = cv2.GaussianBlur(noise, (0, 0), sigma)
+    # Grain has no slow part: left in, it moves the skin's mean lightness from frame to frame.
+    noise -= cv2.GaussianBlur(noise, (0, 0), GRAIN_FLOOR_SIGMA)
+    grain = noise if film == side else cv2.resize(noise, (side, side), interpolation=cv2.INTER_CUBIC)
+    # Where the paste is partial the footage's own grain shows through at 1 - alpha, and the two
+    # add as variances: the paint needs sqrt((2 - alpha) / alpha) times the grain for the blend
+    # to read the same across the feather as in the middle.
+    grain = grain * np.sqrt((2 - weight[..., 0]) / np.maximum(weight[..., 0], _GRAIN_ALPHA_FLOOR))
+    # What one unit of it adds to the blend's L* at the film's size; the two add as variances.
+    power = _grain_power(_fine(at_film(grain * weight[..., 0]))[skin])
+    if power <= 0:
+        return painted
+    amount = float(np.sqrt((want - have) / power))
+    lab = _lab(painted)
+    lab[..., 0] += amount * grain
+    return np.clip(cv2.cvtColor(lab, cv2.COLOR_Lab2BGR) * 255, 0, 255)
+
+
+def composite_frame(crop, marks, weights: Mapping[str, float], shapes: Mapping[str, Any], *,
+                    film_px: Optional[int] = None, frame: int = 0,
+                    ) -> Tuple[Optional[np.ndarray], Optional[np.ndarray], np.ndarray]:
     """One frame's crop with its painted shapes laid in: ``(painted, alpha, shown)``.
 
     ``marks`` are the frame's 106 marks in the crop's pixels, ``weights`` one row of
     shape_weights(), ``shapes`` a set at the crop's size: ``key`` (the still), ``key_marks``,
-    ``images`` and ``areas`` by shape name. ``painted`` is the mix of the weighted shapes as
-    float32 BGR, meaningful where ``alpha`` (float32, 0 to 1) is above zero; ``shown`` is the
-    uint8 crop with it blended in. With nothing to show, no marks or no fit the answer is
-    ``(None, None, crop)``. A weight on a shape the set does not hold counts as footage.
+    ``images`` and ``areas`` by shape name. ``film_px`` is the side the crop has in the film
+    (None: its own) and ``frame`` the frame's number; both are for the grain (add_grain).
+    ``painted`` is the mix of the weighted shapes as float32 BGR, grain included, meaningful
+    where ``alpha`` (float32, 0 to 1) is above zero; ``shown`` is the uint8 crop with it blended
+    in. With nothing to show, no marks or no fit the answer is ``(None, None, crop)``. A weight
+    on a shape the set does not hold counts as footage.
     """
     import cv2
     images, areas = shapes.get("images") or {}, shapes.get("areas") or {}
@@ -1391,6 +1494,7 @@ def composite_frame(crop, marks, weights: Mapping[str, float],
         cover += weight * area
     painted = np.clip(mixed / np.maximum(cover, 1e-6)[..., None], 0, 255)
     alpha = np.clip(cover, 0, 1)
+    painted = add_grain(painted, crop, alpha, film_px, frame)
     shown = painted * alpha[..., None] + crop.astype(np.float32) * (1 - alpha[..., None])
     return painted, alpha, np.clip(shown + 0.5, 0, 255).astype(np.uint8)
 
@@ -1515,7 +1619,8 @@ def painted_frames(video: str, track: Dict[str, Any], cues: Dict[str, Any], shap
             continue
         box = boxes[i]
         crop = cut_crop(frame, box, pass_px)
-        mixed, alpha, _ = composite_frame(crop, to_crop(row["marks"], box, pass_px), weights[i], shapes)
+        mixed, alpha, _ = composite_frame(crop, to_crop(row["marks"], box, pass_px), weights[i], shapes,
+                                          film_px=int(box[2]), frame=i)
         if alpha is None:
             yield frame, None, None, 0, "noface"
             continue
