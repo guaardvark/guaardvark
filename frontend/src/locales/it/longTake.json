@@ -147,7 +147,12 @@
       "tone": "Uniformazione della luminosità",
       "retime": "Uniformazione dello zoom",
       "measure": "Misurazione dei salti",
-      "vocals": "Separazione della voce dalla canzone"
+      "vocals": "Separazione della voce dalla canzone",
+      "mouth_faces": "Ricerca del volto",
+      "mouth_words": "Sincronizzazione delle parole con la canzone",
+      "mouth_shapes": "Pittura delle forme della bocca",
+      "mouth_paint": "Inserimento della bocca nella ripresa",
+      "mouth_check": "Confronto della bocca con il girato"
     }
   },
   "player": {

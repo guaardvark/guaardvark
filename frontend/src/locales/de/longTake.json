@@ -147,7 +147,12 @@
       "tone": "Helligkeit ausgleichen",
       "retime": "Zoom ausgleichen",
       "measure": "Sprünge messen",
-      "vocals": "Gesang wird vom Song getrennt"
+      "vocals": "Gesang wird vom Song getrennt",
+      "mouth_faces": "Gesicht wird gesucht",
+      "mouth_words": "Wörter werden auf den Song abgestimmt",
+      "mouth_shapes": "Mundformen werden gemalt",
+      "mouth_paint": "Mund wird in den Take eingesetzt",
+      "mouth_check": "Mund wird mit dem Filmmaterial verglichen"
     }
   },
   "player": {

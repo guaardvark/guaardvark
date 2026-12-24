@@ -147,7 +147,12 @@
       "tone": "Suavizando o brilho",
       "retime": "Suavizando o zoom",
       "measure": "Medindo saltos",
-      "vocals": "Separando a voz da música"
+      "vocals": "Separando a voz da música",
+      "mouth_faces": "Localizando o rosto",
+      "mouth_words": "Sincronizando as palavras com a música",
+      "mouth_shapes": "Pintando as formas da boca",
+      "mouth_paint": "Colocando a boca na tomada",
+      "mouth_check": "Comparando a boca com a filmagem"
     }
   },
   "player": {

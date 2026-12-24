@@ -435,9 +435,15 @@ const LongTakePage = () => {
   const [wideConfirm, setWideConfirm] = useState(null);
   // The pair of pictures a new one is about to be painted between: { index, direction }.
   const [betweenFor, setBetweenFor] = useState(null);
-  // A stitch still marked running after ten minutes is taken to have been lost, and Finish can be pressed again.
+  // A finish is taken to have been lost, and Finish can be pressed again, when its beat is ten minutes old;
+  // a backend that sends no beat is judged by when the finish started.
   const finishing = take?.finish?.status === "running"
-    && Date.now() / 1000 - Number(take.finish.started_at || 0) < 600;
+    && (typeof take.finish.beat_age_s === "number"
+      ? take.finish.beat_age_s < 600
+      : Date.now() / 1000 - Number(take.finish.started_at || 0) < 600);
+  const finishPhase = finishing && take.finish.phase
+    ? t(`longTake.progress.phase.${take.finish.phase}`, { defaultValue: "" })
+    : "";
   const navigate = useNavigate();
   // The hand-over button shows only where the Video Editor answers.
   const [editorThere, setEditorThere] = useState(false);
@@ -1575,7 +1581,9 @@ const LongTakePage = () => {
               startIcon={finishing ? <CircularProgress size={16} color="inherit" /> : null}
               onClick={() => addPicture(() => finishLongTake(take.id))}
             >
-              {finishing ? t("longTake.clips.finishing") : t("longTake.clips.finish")}
+              {finishing
+                ? `${t("longTake.clips.finishing")}${finishPhase ? ` · ${finishPhase}` : ""}`
+                : t("longTake.clips.finish")}
             </Button>
           </span>
         </Tooltip>

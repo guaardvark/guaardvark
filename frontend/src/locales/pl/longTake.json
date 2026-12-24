@@ -148,7 +148,12 @@
       "tone": "Wyrównywanie jasności",
       "retime": "Wyrównywanie zoomu",
       "measure": "Mierzenie skoków",
-      "vocals": "Oddzielanie wokalu od utworu"
+      "vocals": "Oddzielanie wokalu od utworu",
+      "mouth_faces": "Wyszukiwanie twarzy",
+      "mouth_words": "Dopasowywanie słów do utworu",
+      "mouth_shapes": "Malowanie kształtów ust",
+      "mouth_paint": "Umieszczanie ust w ujęciu",
+      "mouth_check": "Porównywanie ust z materiałem"
     }
   },
   "player": {

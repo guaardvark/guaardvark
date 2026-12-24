@@ -161,7 +161,12 @@
       "retime": "Evening out the zoom",
       "measure": "Measuring jumps",
       "vocals": "Splitting the vocal from the song",
-      "smoothing": "Smoothing joined video to 32 fps"
+      "smoothing": "Smoothing joined video to 32 fps",
+      "mouth_faces": "Finding the face",
+      "mouth_words": "Timing the words to the song",
+      "mouth_shapes": "Painting the mouth shapes",
+      "mouth_paint": "Placing the mouth on the take",
+      "mouth_check": "Checking the mouth against the footage"
     }
   },
   "player": {

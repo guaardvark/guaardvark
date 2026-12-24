@@ -146,7 +146,12 @@
       "tone": "明るさを均一化中",
       "retime": "ズームを均一化中",
       "measure": "ジャンプを測定中",
-      "vocals": "曲からボーカルを分離しています"
+      "vocals": "曲からボーカルを分離しています",
+      "mouth_faces": "顔を検出中",
+      "mouth_words": "歌詞を曲のタイミングに合わせています",
+      "mouth_shapes": "口の形を描画中",
+      "mouth_paint": "口をテイクに配置中",
+      "mouth_check": "口を映像と照合中"
     }
   },
   "player": {

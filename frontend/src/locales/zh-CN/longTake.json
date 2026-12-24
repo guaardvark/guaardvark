@@ -146,7 +146,12 @@
       "tone": "平衡亮度",
       "retime": "平衡缩放",
       "measure": "测量跳变",
-      "vocals": "正在从歌曲中分离人声"
+      "vocals": "正在从歌曲中分离人声",
+      "mouth_faces": "正在查找人脸",
+      "mouth_words": "正在将歌词与歌曲对齐",
+      "mouth_shapes": "正在绘制口型",
+      "mouth_paint": "正在将口型放入镜头",
+      "mouth_check": "正在对照画面检查口型"
     }
   },
   "player": {

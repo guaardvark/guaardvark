@@ -146,7 +146,12 @@
       "tone": "밝기 균일화",
       "retime": "줌 균일화",
       "measure": "점프 측정 중",
-      "vocals": "곡에서 보컬을 분리하는 중"
+      "vocals": "곡에서 보컬을 분리하는 중",
+      "mouth_faces": "얼굴을 찾는 중",
+      "mouth_words": "가사를 곡의 타이밍에 맞추는 중",
+      "mouth_shapes": "입 모양을 그리는 중",
+      "mouth_paint": "입을 테이크에 배치하는 중",
+      "mouth_check": "입을 영상과 대조하는 중"
     }
   },
   "player": {

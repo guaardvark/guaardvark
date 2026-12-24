@@ -147,7 +147,12 @@
       "tone": "Equilibrando el brillo",
       "retime": "Equilibrando el zoom",
       "measure": "Midiendo saltos",
-      "vocals": "Separando la voz de la canción"
+      "vocals": "Separando la voz de la canción",
+      "mouth_faces": "Buscando la cara",
+      "mouth_words": "Sincronizando las palabras con la canción",
+      "mouth_shapes": "Pintando las formas de la boca",
+      "mouth_paint": "Colocando la boca en la toma",
+      "mouth_check": "Comparando la boca con el metraje"
     }
   },
   "player": {

@@ -147,7 +147,12 @@
       "tone": "Équilibrage de la luminosité",
       "retime": "Équilibrage du zoom",
       "measure": "Mesure des sauts",
-      "vocals": "Séparation de la voix de la chanson"
+      "vocals": "Séparation de la voix de la chanson",
+      "mouth_faces": "Recherche du visage",
+      "mouth_words": "Calage des mots sur la chanson",
+      "mouth_shapes": "Peinture des formes de la bouche",
+      "mouth_paint": "Mise en place de la bouche sur la prise",
+      "mouth_check": "Comparaison de la bouche avec les images"
     }
   },
   "player": {

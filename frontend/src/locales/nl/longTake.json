@@ -147,7 +147,12 @@
       "tone": "Helderheid egaliseren",
       "retime": "Zoom egaliseren",
       "measure": "Sprongen meten",
-      "vocals": "Zang wordt van het nummer gescheiden"
+      "vocals": "Zang wordt van het nummer gescheiden",
+      "mouth_faces": "Gezicht zoeken",
+      "mouth_words": "Woorden op het nummer timen",
+      "mouth_shapes": "Mondvormen schilderen",
+      "mouth_paint": "Mond in de take plaatsen",
+      "mouth_check": "Mond vergelijken met de beelden"
     }
   },
   "player": {
