@@ -545,6 +545,130 @@ def edge_mismatch(lab_p, lab_s, mask) -> Optional[float]:
     return float(ciede2000(np.asarray(lab_p)[band], np.asarray(lab_s)[band]).mean())
 
 
+# Sharpness and flicker of the patch, each read on the result and on the
+# footage so the two can be divided: 1.0 is "as the footage". All take L*
+# planes (float32) and a boolean zone of the same size.
+#
+# Detail is read on the ring of skin around the mouth, at the size the patch
+# was made at, and nowhere else: over the mouth itself an opened mouth reads
+# 4.13 times "sharper", and at 480 px the x264 copy of an untouched crop reads
+# 2.64. A single frame runs 0.40 to 2.06, so it is judged as a clip mean or a
+# 9-frame median. On an 81-frame trial the passes read 0.83 to 1.01, a planted
+# blur 0.34 and planted grain 3.18. Boil read 0.96 to 1.01 against 1.98
+# planted; pump 1.17 to 1.24 against 3.09 planted and 1.71 for a painted patch.
+ZONE_MIN_PX = 9
+ROLLING_WIDTH = 9
+HIGH_PASS_SIGMA = 1.5
+
+
+def detail(L, zone) -> Optional[float]:
+    """Fine detail in the zone: the variance of the Laplacian of L*. None
+    when the zone is under ZONE_MIN_PX pixels."""
+    import cv2
+    import numpy as np
+    zone = np.asarray(zone, bool)
+    if int(zone.sum()) < ZONE_MIN_PX:
+        return None
+    return float(cv2.Laplacian(np.asarray(L, np.float32), cv2.CV_32F, ksize=1)[zone].var())
+
+
+def detail_ratio(L_c, L_s, zone) -> Optional[float]:
+    """Detail of the result over detail of the footage; under 1 is softer.
+    None when the zone is too small or the footage has no detail there."""
+    result, source = detail(L_c, zone), detail(L_s, zone)
+    if result is None or not source:
+        return None
+    return result / source
+
+
+def high_pass(L):
+    """The fine texture of an L* plane, with shading and slow color removed."""
+    import cv2
+    import numpy as np
+    L = np.asarray(L, np.float32)
+    return L - cv2.GaussianBlur(L, (0, 0), HIGH_PASS_SIGMA)
+
+
+def boil(h_before, h, h_after, zone) -> Optional[float]:
+    """Texture that changes from frame to frame: how far the middle frame's
+    high_pass sits from the mean of its neighbors, averaged over the zone.
+    Steady texture, moving or not, reads low; texture redrawn each frame reads
+    high. None when the zone is under ZONE_MIN_PX pixels."""
+    import numpy as np
+    zone = np.asarray(zone, bool)
+    if int(zone.sum()) < ZONE_MIN_PX:
+        return None
+    return float((np.abs(np.asarray(h_before) - 2 * np.asarray(h) + np.asarray(h_after)) / 2)[zone].mean())
+
+
+def pump(means: Sequence[Optional[float]]) -> List[Optional[float]]:
+    """Brightness that jumps from frame to frame: per frame, how far the
+    zone's mean L* sits from the mean of its neighbors. None at both ends and
+    wherever the frame or a neighbor has no reading."""
+    out: List[Optional[float]] = [None] * len(means)
+    for t in range(1, len(means) - 1):
+        before, here, after = means[t - 1], means[t], means[t + 1]
+        if before is None or here is None or after is None:
+            continue
+        out[t] = abs(before - 2 * here + after) / 2
+    return out
+
+
+def flow_residual(L_before, L, zone) -> Optional[float]:
+    """What motion does not explain between two frames: the frame before is
+    carried along the optical flow onto this one and the mean absolute
+    difference left in the zone is returned, in L* units. None when the zone
+    is under ZONE_MIN_PX pixels."""
+    import cv2
+    import numpy as np
+    zone = np.asarray(zone, bool)
+    if int(zone.sum()) < ZONE_MIN_PX:
+        return None
+    L_before, L = np.asarray(L_before, np.float32), np.asarray(L, np.float32)
+
+    def gray(plane):
+        return np.clip(plane * 2.55, 0, 255).astype(np.uint8)
+
+    # The same Farneback settings scan() uses, so the two readings compare.
+    flow = cv2.calcOpticalFlowFarneback(gray(L), gray(L_before), None, 0.5, 3, 15, 3, 5, 1.2, 0)
+    xs, ys = np.meshgrid(np.arange(L.shape[1], dtype=np.float32), np.arange(L.shape[0], dtype=np.float32))
+    carried = cv2.remap(L_before, xs + flow[..., 0], ys + flow[..., 1], cv2.INTER_LINEAR)
+    return float(np.abs(L - carried)[zone].mean())
+
+
+def ratio_of_means(result: Sequence[Optional[float]], source: Sequence[Optional[float]]) -> Optional[float]:
+    """Mean of the result's readings over the mean of the footage's, each
+    over the frames that have one. None when either has none or the footage
+    reads nothing."""
+    got = [v for v in result if v is not None]
+    ref = [v for v in source if v is not None]
+    if not got or not ref:
+        return None
+    base = sum(ref) / len(ref)
+    if base < 1e-9:
+        return None
+    return float(sum(got) / len(got) / base)
+
+
+def rolling(values: Sequence[Optional[float]], width: int = ROLLING_WIDTH, how: str = "median") -> List[Optional[float]]:
+    """Each reading replaced by the median (or ``how="mean"``) of the centered
+    window of ``width`` frames around it, over the frames that have a reading.
+    A frame with no reading stays None."""
+    import numpy as np
+    if how not in ("median", "mean"):
+        raise ValueError("how must be 'median' or 'mean'")
+    reduce = np.median if how == "median" else np.mean
+    half = max(int(width), 1) // 2
+    out: List[Optional[float]] = []
+    for t, value in enumerate(values):
+        if value is None:
+            out.append(None)
+            continue
+        near = [v for v in values[max(0, t - half):t + half + 1] if v is not None]
+        out.append(float(reduce(near)))
+    return out
+
+
 # ── a keyframe prepared for pinning ──────────────────────────────────────
 
 def _cover(img, width: int, height: int):
