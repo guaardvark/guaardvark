@@ -1437,9 +1437,9 @@ def paint_take(video: str, out: str, track: Dict[str, Any], cues: Dict[str, Any]
     measures the pass through. A cue track shorter or longer than the video paints the frames
     both have.
 
-    Returns ``{"video", "patch", "alpha", "frames", "painted", "left": {"noface": [frames],
-    "edge": [frames]}, "outside_change_max", "plan"}``; ``painted`` counts the frames that were
-    pasted into.
+    Returns ``{"video", "patch", "alpha", "frames", "painted", "painted_frames": [frames],
+    "left": {"noface": [frames], "edge": [frames]}, "outside_change_max", "plan"}``; ``painted``
+    counts the frames that were pasted into and ``painted_frames`` names them.
     """
     from backend.services import long_take_seams
 
@@ -1454,7 +1454,7 @@ def paint_take(video: str, out: str, track: Dict[str, Any], cues: Dict[str, Any]
     black = np.zeros((pass_px, pass_px, 3), np.uint8)
     writers = {"the painted take": long_take_seams._Writer(out, width, height, fps)}
     summary = {"video": out, "patch": patch_out or None, "alpha": alpha_out or None, "frames": 0, "painted": 0,
-               "left": {"noface": [], "edge": []}, "outside_change_max": 0, "plan": plan}
+               "painted_frames": [], "left": {"noface": [], "edge": []}, "outside_change_max": 0, "plan": plan}
     try:
         if patch_out:
             writers["the painted crops"] = long_take_seams._Writer(patch_out, pass_px, pass_px, fps)
@@ -1477,7 +1477,9 @@ def paint_take(video: str, out: str, track: Dict[str, Any], cues: Dict[str, Any]
                 gray = black if alpha is None else np.repeat(np.round(alpha * 255).astype(np.uint8)[..., None], 3, axis=2)
                 writers["the pasted weights"].write(gray)
             summary["frames"] = i + 1
-            summary["painted"] += alpha is not None
+            if alpha is not None:
+                summary["painted"] += 1
+                summary["painted_frames"].append(i)
             summary["outside_change_max"] = max(summary["outside_change_max"], int(outside))
             if why:
                 summary["left"].setdefault(why, []).append(i)

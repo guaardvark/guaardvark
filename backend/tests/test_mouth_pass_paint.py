@@ -88,6 +88,7 @@ def test_the_take_is_written_once_at_its_own_rate_with_its_patches_and_its_mask(
     assert len(list(lts._frames(got["video"]))) == 12 and lts._frame_size(got["patch"]) == (480, 480)
     alphas = list(lts._frames(got["alpha"]))
     assert len(alphas) == 12 and alphas[0].max() == 0 and alphas[4].max() > 250
+    assert got["painted_frames"] == [i for i, weight in enumerate(alphas) if weight.max() > 0] and len(got["painted_frames"]) == 4
     with pytest.raises(ValueError, match="no face"):
         mp.paint_take(footage["video"], str(tmp_path / "x.mp4"), fx.track([(416, 240)] * 12, 95, 832, 480, missing=range(12)),
                       footage["cues"], footage["shapes"])

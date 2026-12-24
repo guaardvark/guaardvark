@@ -13,6 +13,7 @@ import pytest
 from PIL import Image
 
 from backend.services import gpu_resource_policy, lip_sync_score, long_shot, long_take_seams as lts, mouth_pass as mp
+from backend.services import music_video_lyrics
 from backend.tests import mouth_fixtures as fx
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg writes the test clips")
@@ -104,6 +105,10 @@ def test_a_pass_that_holds_its_lines_becomes_the_take_with_its_report_beside_it(
     assert report["pass"] == "paint" and report["clip"]["kept"] is True and report["clip"]["rounds"] == 1
     assert report["clip"]["shape_checks"]["closure_hit"] == 1.0 and report["engine"]["paint"] == long_shot.MOUTH_PAINTER
     assert "_mouth" in Path(p["final_path"]).name and long_shot._probe(p["final_path"])["frames"] == 33
+    lit = [i for i, weight in enumerate(lts._frames(str(folder / "mouth" / "alpha.mp4"))) if weight.max() > 0]
+    assert mouth["painted"] == len(lit) > 0 and mouth["left"] == {"noface": 0, "edge": 0} and mouth["waits_on"] is None
+    assert sum(c["painted"] for c in mouth["clips"]) == mouth["painted"] and all(c["painted"] for c in mouth["clips"])
+    assert report["engine"]["painted"] == mouth["painted"] and report["engine"]["left"] == mouth["left"]
     assert sung["seen"]["phases"].index("mouth_faces") < sung["seen"]["phases"].index("mouth_check")
     again = long_shot.finish_clips(sung["id"], asked=True)
     assert again["final_path"] == p["final_path"] and again["finish"]["mouth"]["kept"] and sung["seen"]["painted"] == 9
@@ -147,6 +152,7 @@ def test_a_painter_that_fails_never_costs_the_join(sung, monkeypatch):
     p = long_shot.finish_clips(sung["id"])
     assert p["finish"]["status"] == "done" and Path(p["final_path"]).is_file()
     assert p["finish"]["mouth"]["kept"] is False and "ComfyUI not reachable" in p["finish"]["mouth"]["reason"]
+    assert p["finish"]["mouth"]["waits_on"] == "failure"
 
 
 def test_off_and_a_finish_beside_a_render_skip_the_stage(sung):
@@ -160,7 +166,161 @@ def test_off_and_a_finish_beside_a_render_skip_the_stage(sung):
 
 def test_a_stitch_made_beside_a_render_is_not_kept_in_place_of_the_mouth_pass(sung):
     waiting = long_shot.finish_clips(sung["id"], gpu=False)
-    assert sung["seen"]["phases"].count("mouth_faces") == 0
+    assert sung["seen"]["phases"].count("mouth_faces") == 0 and waiting["finish"]["mouth"]["waits_on"] == "render"
+    assert long_shot.finish_clips(sung["id"], gpu=False)["raw_path"] == waiting["raw_path"]      # still beside the render
     after = long_shot.finish_clips(sung["id"])
     assert sung["seen"]["phases"].count("mouth_faces") == 1 and after["finish"]["mouth"]["ran"] is True
     assert after["raw_path"] != waiting["raw_path"]
+
+
+def _faces_gone_under_the_shapes(sung, monkeypatch, clips=(0, 1)):
+    """Open shapes on two frames of every twelve, and no face on those frames or the ones beside
+    them (where the shape fades in and out) in the clips named; the frames those are."""
+    codes = ((["REST"] * 6 + ["MBP"] * 2 + ["AH"] * 2 + ["REST"] * 2) * 4)[:33]
+    spans = [(0, 17), (17, 33)]
+    gone = sorted({j for i, code in enumerate(codes) if code == "AH" for j in (i - 1, i, i + 1)
+                   if 0 <= j < 33 and any(spans[c][0] <= j < spans[c][1] for c in clips)})
+
+    def song_cues(pid, *, refresh=False, split=False, frames=None, fps=None):
+        return {"schema": "mouth_cues/1", "fps": fps, "t0": 2.0, "t1": 2.0 + frames / fps, "frames_total": frames,
+                "frames": codes[:frames], "open": [1.0] * frames, "narrow": [False] * frames, "cues": [],
+                "words": {"source": "lyrics", "timing": "aligner", "phonemes": "letters", "low_score_words": []}}
+
+    def track_faces(video, out_path, *, pad=0):
+        if pad:
+            got = fx.strip_track([fx.crop_face()] + [fx.crop_face(*GOOD.get(s, (0.0, 1.0))) for s in sung["seen"]["round"]])
+            sung["seen"]["round"].clear()
+        else:
+            got = fx.track([(208, 110)] * long_shot._probe(video)["frames"], 60, 416, 240, box_h=81, missing=gone)
+        Path(out_path).write_text(json.dumps(got))
+        return got
+
+    def reface(source, result, track_path, out_path, **kw):
+        rows = json.loads(Path(track_path).read_text())["frames"]
+        return {"schema": "face_reface/1", "frames": [None if r is None else {"marks": r["marks"], "id_cos": 0.99} for r in rows]}
+
+    monkeypatch.setattr(long_shot, "song_cues", song_cues)
+    monkeypatch.setattr(lip_sync_score, "track_faces", track_faces)
+    monkeypatch.setattr(lip_sync_score, "reface", reface)
+    return gone
+
+
+def test_a_pass_that_painted_no_frame_did_not_run_and_keeps_the_earlier_video(sung, monkeypatch):
+    gone = _faces_gone_under_the_shapes(sung, monkeypatch)
+    _loosen(monkeypatch)                    # no line of the report could turn it down: only the count can
+    p = long_shot.finish_clips(sung["id"], asked=True)
+    mouth = p["finish"]["mouth"]
+    assert mouth["ran"] is False and mouth["kept"] is False and mouth["painted"] == 0 and mouth["report"] is None
+    left = mouth["left"]["noface"]          # the frames a shape was due on, all of them among the frames with no face
+    assert 0 < left <= len(gone) and mouth["left"]["edge"] == 0 and "painted no frame" in mouth["reason"] and f"{left} showed no face" in mouth["reason"]
+    assert [(c["choice"], c["painted"]) for c in mouth["clips"]] == [("sing", 0), ("sing", 0)]
+    assert "_mouth" not in Path(p["final_path"]).name and p["finish"]["status"] == "done"
+    # Settled by the take's own frames: asking again keeps the stitch and reads no face.
+    again = long_shot.finish_clips(sung["id"], asked=True)
+    assert again["raw_path"] == p["raw_path"] and mouth["waits_on"] is None and sung["seen"]["phases"].count("mouth_faces") == 1
+
+
+def test_a_chosen_clip_whose_frames_were_all_left_says_so_on_its_row(sung, monkeypatch):
+    gone = _faces_gone_under_the_shapes(sung, monkeypatch, clips=(1,))
+    _loosen(monkeypatch)
+    mouth = long_shot.finish_clips(sung["id"], asked=True)["finish"]["mouth"]
+    first, second = mouth["clips"]
+    assert mouth["ran"] and first["choice"] == second["choice"] == "sing"
+    assert first["painted"] > 0 and first["left"] == {"noface": 0, "edge": 0}
+    assert second["painted"] == 0 and 0 < second["left"]["noface"] <= len(gone)
+    assert mouth["painted"] == first["painted"] and mouth["left"] == second["left"]
+
+
+def test_a_face_too_small_to_paint_spends_no_vocal_split(sung, monkeypatch):
+    def small(video, out_path, *, pad=0):
+        got = fx.track([(208, 110)] * long_shot._probe(video)["frames"], 30, 416, 240, box_h=40)
+        Path(out_path).write_text(json.dumps(got))
+        return got
+
+    monkeypatch.setattr(lip_sync_score, "track_faces", small)
+    mouth = long_shot.finish_clips(sung["id"])["finish"]["mouth"]
+    assert mouth["reason"] == "No clip of this take shows a face the mouth pass can paint." and sung["seen"]["split"] == 0
+    assert [(c["choice"], c["by"]) for c in mouth["clips"]] == [("leave", "facts")] * 2 and mouth["waits_on"] is None
+
+
+def test_a_face_reader_installed_later_is_used_by_the_next_finish(sung, monkeypatch):
+    sentence = "The lip-sync check reads faces with the face pack, which is not installed. Install it from Manage Video Models."
+    monkeypatch.setattr(lip_sync_score, "unavailable_reason", lambda: sentence)
+    first = long_shot.finish_clips(sung["id"])
+    assert first["finish"]["mouth"]["waits_on"] == "faces"
+    # Still missing: the stitch is kept and nothing is made again.
+    still = long_shot.finish_clips(sung["id"])
+    assert still["raw_path"] == first["raw_path"] and still["finish"]["mouth"]["reason"] == sentence
+    assert sung["seen"]["phases"].count("mouth_faces") == 1
+    monkeypatch.setattr(lip_sync_score, "unavailable_reason", lambda: None)
+    after = long_shot.finish_clips(sung["id"])
+    assert after["finish"]["mouth"]["ran"] is True and after["finish"]["mouth"]["waits_on"] is None
+    assert after["raw_path"] != first["raw_path"] and sung["seen"]["phases"].count("mouth_faces") == 2
+
+
+def test_a_painter_that_failed_is_tried_again_by_the_next_finish(sung, monkeypatch):
+    real = long_shot.paint_mouth_shape
+
+    def broken(*a, **k):
+        raise RuntimeError("ComfyUI not reachable")
+
+    monkeypatch.setattr(long_shot, "paint_mouth_shape", broken)
+    first = long_shot.finish_clips(sung["id"])["finish"]["mouth"]
+    assert first["ran"] is False and first["waits_on"] == "failure"
+    monkeypatch.setattr(long_shot, "paint_mouth_shape", real)
+    after = long_shot.finish_clips(sung["id"])["finish"]["mouth"]
+    assert after["ran"] is True and after["reason"] != first["reason"] and sung["seen"]["painted"] == 9
+
+
+def test_without_the_painter_nothing_is_split_and_the_install_is_named_until_it_arrives(sung, monkeypatch):
+    sentence = "The mouth pass paints its shapes with MOSS-Image, which is not installed. Install it under Models."
+    monkeypatch.setattr(long_shot, "mouth_painter_problem", lambda: sentence)
+    first = long_shot.finish_clips(sung["id"])
+    mouth = first["finish"]["mouth"]
+    assert mouth["ran"] is False and mouth["reason"] == sentence and mouth["waits_on"] == "painter"
+    assert sung["seen"]["split"] == 0 and "mouth_words" not in sung["seen"]["phases"] and first["finish"]["status"] == "done"
+    assert long_shot.finish_clips(sung["id"])["raw_path"] == first["raw_path"]
+    monkeypatch.setattr(long_shot, "mouth_painter_problem", lambda: None)
+    assert long_shot.finish_clips(sung["id"])["finish"]["mouth"]["ran"] is True and sung["seen"]["split"] == 1
+
+
+def test_words_timed_loosely_are_read_afresh_once_the_aligner_is_installed(sung, monkeypatch):
+    timed = long_shot.song_cues
+    asked = []
+
+    def song_cues(pid, *, refresh=False, **kw):
+        asked.append(refresh)
+        cues = timed(pid, refresh=refresh, **kw)       # the kept track says loose until it is made afresh
+        return cues if refresh else {**cues, "words": {**cues["words"], "timing": "loose"}}
+
+    monkeypatch.setattr(long_shot, "song_cues", song_cues)
+    monkeypatch.setattr(music_video_lyrics, "aligner_unavailable_reason", lambda: "The aligner is not installed.")
+    first = long_shot.finish_clips(sung["id"])
+    mouth = first["finish"]["mouth"]
+    assert mouth["ran"] is False and mouth["waits_on"] == "aligner" and "wav2vec2-large-english" in mouth["clips"][0]["reason"]
+    assert long_shot.finish_clips(sung["id"])["raw_path"] == first["raw_path"] and asked == [False]
+    monkeypatch.setattr(music_video_lyrics, "aligner_unavailable_reason", lambda: None)
+    after = long_shot.finish_clips(sung["id"])["finish"]["mouth"]
+    assert asked == [False, True] and after["ran"] is True and after["waits_on"] is None
+
+
+def test_words_that_cannot_be_placed_wait_on_a_speech_model_only_when_none_is_installed(sung, monkeypatch):
+    missing = "No speech model is installed, so the words cannot be placed on the song."
+    monkeypatch.setattr(long_shot, "song_cues", lambda pid, **kw: {"cues": None, "reason": missing})
+    monkeypatch.setattr(music_video_lyrics, "installed_model", lambda: None)
+    first = long_shot.finish_clips(sung["id"])
+    assert first["finish"]["mouth"]["reason"] == missing and first["finish"]["mouth"]["waits_on"] == "speech"
+    assert long_shot.finish_clips(sung["id"])["raw_path"] == first["raw_path"]
+    monkeypatch.setattr(music_video_lyrics, "installed_model", lambda: "small")
+    monkeypatch.setattr(long_shot, "song_cues", lambda pid, **kw: {"cues": None, "reason": "Nothing is sung under this take."})
+    silent = long_shot.finish_clips(sung["id"])
+    assert silent["raw_path"] != first["raw_path"] and silent["finish"]["mouth"]["waits_on"] is None
+    assert long_shot.finish_clips(sung["id"])["raw_path"] == silent["raw_path"]
+
+    def refuses(pid, **kw):
+        raise long_shot.LongShotError("The vocal could not be split.")
+
+    monkeypatch.setattr(long_shot, "song_cues", refuses)
+    stage = long_shot._mouth_stage(sung["id"], long_shot.load(sung["id"]), silent["raw_path"], silent["render"]["seam_frames"],
+                                   long_shot.song_timeline(long_shot.load(sung["id"]))[:2])
+    assert stage[0] == silent["raw_path"] and stage[1]["reason"] == "The vocal could not be split." and stage[1]["waits_on"] == "failure"
