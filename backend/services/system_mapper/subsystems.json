@@ -407,6 +407,7 @@
     "backend/services/interrupt_requests.py",
     "backend/services/comfyui_version.py",
     "backend/services/lip_sync_worker.py",
+    "backend/services/mouth_pass.py",
     "frontend/src/api/videoGifService.js",
     "frontend/src/pages/VideoToGifPage.jsx",
     "frontend/src/components/share/*",
