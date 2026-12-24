@@ -186,3 +186,66 @@ def with_lyrics(sung: Optional[dict], lyrics: Optional[str]) -> Optional[dict]:
     if aligned:
         out.update(words=aligned["words"], heard=heard, lyrics_match=aligned["match"])
     return out
+
+
+# Below this likeness between a span's heard words and a run of written lines,
+# the heard words stand for that span. Unmeasured on real pairs: the same half
+# MIN_LYRICS_MATCH uses; on the one song checked, a line heard with one wrong
+# word in five scored 0.8.
+LINE_MATCH_MIN = 0.5
+# One sung phrase is matched against at most this many consecutive written lines.
+MAX_LINES_PER_SPAN = 3
+
+
+def lines_in_spans(lyrics: Optional[str], heard: list, spans: list, *, pad_s: float = PHRASE_PAD_S) -> list:
+    """The written line sung in each span of a vocal, for spans that have heard words.
+
+    One row per such span: ``{"span": [start_s, end_s] (padded by ``pad_s``),
+    "text", "source": "lyrics" | "heard", "match"}``. A span's heard words are
+    those whose middle lies in the padded span. With lyrics, the run of 1 to
+    MAX_LINES_PER_SPAN consecutive written lines most like those words gives
+    the text when it reaches LINE_MATCH_MIN; among equally good runs the first
+    one at or after where the previous span's run ended wins, then the
+    earliest. Otherwise the heard words are the text. Unlike align_lyrics this
+    judges each span alone, so it works when only part of a song was heard,
+    and a line may be used by several spans (a chorus written once)."""
+    import difflib
+
+    from backend.services.music_video_performance import lyric_lines
+
+    timed = []
+    for item in heard or []:
+        try:
+            timed.append(((float(item[0]) + float(item[1])) / 2.0, str(item[2])))
+        except (TypeError, ValueError, IndexError):
+            continue
+    lines = [(line, [f for f in (_fold(w) for w in line.split()) if f]) for line in lyric_lines(lyrics)]
+    lines = [(line, folded) for line, folded in lines if folded]
+
+    rows = []
+    reached = 0
+    for span in spans or []:
+        try:
+            start, end = max(0.0, float(span[0]) - pad_s), float(span[1]) + pad_s
+        except (TypeError, ValueError, IndexError):
+            continue
+        words = [text for middle, text in timed if start <= middle < end]
+        if not words:
+            continue
+        a = [f for f in (_fold(w) for w in words) if f]
+        best = None  # (score, first line, line count)
+        if a:
+            for first in range(len(lines)):
+                for count in range(1, min(MAX_LINES_PER_SPAN, len(lines) - first) + 1):
+                    b = [f for _line, folded in lines[first:first + count] for f in folded]
+                    score = difflib.SequenceMatcher(a=a, b=b, autojunk=False).ratio()
+                    if best is None or score > best[0] or (score == best[0] and best[1] < reached <= first):
+                        best = (score, first, count)
+        row = {"span": [round(start, 3), round(end, 3)], "text": " ".join(words), "source": "heard",
+               "match": round(best[0], 3) if best else 0.0}
+        if best and best[0] >= LINE_MATCH_MIN:
+            _score, first, count = best
+            row.update(text=" ".join(line for line, _folded in lines[first:first + count]), source="lyrics")
+            reached = first + count
+        rows.append(row)
+    return rows
