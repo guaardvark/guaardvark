@@ -3,7 +3,7 @@ an image model on the GPU); nothing here shows that a mouth is painted (the proo
 import pytest
 from PIL import Image
 
-from backend.services import comfyui_image_generator as cig, long_shot
+from backend.services import comfyui_image_generator as cig, long_shot, mouth_pass
 
 
 @pytest.fixture()
@@ -30,19 +30,12 @@ def test_a_shape_is_painted_through_the_mask_with_the_picture_described_first(pa
     assert call["prompt"].startswith("A hiker in a gray hood at dusk") and "small circle" in call["prompt"] and not call["loras"]
 
 
-def test_the_picture_is_described_from_the_takes_own_words_or_not_at_all(tmp_path, monkeypatch):
-    root = tmp_path / "takes"
-    root.mkdir()
-    monkeypatch.setattr(long_shot, "root_dir", lambda: root)
-    picture = tmp_path / "p.png"
-    Image.new("RGB", (64, 64), (40, 90, 160)).save(picture)
-    p = long_shot.create(title="Walk", pictures=[str(picture)] * 2)
-    assert long_shot.mouth_scene(p, 0) == ""
-    key = p["plan"]["keyframes"][1]
-    key["seen"] = {"path": key["path"], "text": "A hiker in a gray hood at dusk in falling snow"}
-    p["plan"]["look"] = "soft cold light, film grain"
-    assert long_shot.mouth_scene(p, 1) == "A hiker in a gray hood at dusk in falling snow, soft cold light, film grain"
-    assert long_shot.mouth_scene(p, 0) == "soft cold light, film grain"
+def test_a_shape_is_painted_with_the_neutral_face_description_unless_one_is_given(painted, tmp_path):
+    key, mask = tmp_path / "key.png", tmp_path / "mask.png"
+    Image.new("RGB", (960, 960), (120, 90, 80)).save(key)
+    Image.new("L", (960, 960), 255).save(mask)
+    long_shot.paint_mouth_shape(str(key), str(mask), "AH", str(tmp_path / "AH.png"), 7, settings=long_shot.default_settings())
+    assert painted[0]["prompt"].startswith(mouth_pass.SCENE_FALLBACK)
 
 
 def test_a_painter_that_is_not_installed_says_what_to_install(monkeypatch):

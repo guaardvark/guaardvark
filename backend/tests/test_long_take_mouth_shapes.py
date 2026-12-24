@@ -26,10 +26,11 @@ def lab(tmp_path, monkeypatch):
     take = long_shot.create(title="Walk", pictures=[str(picture), str(picture)])
     video = fx.write(fx.walk(12, 832, 480), tmp_path / "take.mp4")
     track = fx.track([(416, 240)] * 12, 95, 832, 480, box_h=128.6)
-    seen = {"painted": [], "round": [], "leases": 0, "bad": {}}
+    seen = {"painted": [], "round": [], "leases": 0, "bad": {}, "scenes": set()}
 
-    def paint(key_png, mask_png, shape, out, seed, *, scene, settings):
+    def paint(key_png, mask_png, shape, out, seed, *, scene="", settings):
         seen["painted"].append((shape, seed))
+        seen["scenes"].add(scene)
         seen["round"].append(shape)
         shutil.copyfile(key_png, out)
         return out
@@ -75,6 +76,17 @@ def test_nine_shapes_are_painted_once_under_one_lease_and_the_closure_is_the_foo
     assert len(lab["seen"]["painted"]) == 9 and lab["seen"]["leases"] == 1
     again = _shapes(lab)
     assert again["key"] == first["key"] and len(lab["seen"]["painted"]) == 9 and lab["seen"]["leases"] == 1
+
+
+def test_the_painter_is_never_told_what_the_takes_keyframe_shows(lab):
+    """The crop is a face close up; the wide picture's words made the painter paint clothing into it."""
+    p = long_shot.load(lab["id"])
+    for key in p["plan"]["keyframes"]:
+        key["seen"] = {"path": key["path"], "text": "A hiker in a gray hood at dusk in falling snow"}
+    p["plan"]["look"] = "soft cold light, film grain"
+    long_shot.save(p)
+    _shapes(lab)
+    assert lab["seen"]["scenes"] == {""}
 
 
 def test_a_shape_that_fails_is_painted_on_the_next_seed_and_the_first_pass_is_kept(lab):

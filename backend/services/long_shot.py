@@ -3210,23 +3210,17 @@ def mouth_painter_problem() -> Optional[str]:
     return "The mouth pass paints its shapes with MOSS-Image, which is not installed. Install it under Models."
 
 
-def mouth_scene(p: Dict[str, Any], clip: int) -> str:
-    """The words for the picture the mouth painter is told before the mouth:
-    what is known about the keyframe that opens clip ``clip`` (0-based), then
-    the plan's look; "" when the take has neither. A clip's motion note is left
-    out: it says what moves, not what is in the picture."""
-    plan = p.get("plan") or {}
-    keys = plan.get("keyframes") or []
-    seen = _known_picture_text(keys[clip]) if 0 <= clip < len(keys) else ""
-    parts = [text.strip().rstrip(".,;: ") for text in (seen, plan.get("look") or "")]
-    return ", ".join(text for text in parts if text)
-
-
-def paint_mouth_shape(key_png: str, mask_png: str, shape: str, out: str, seed: int, *, scene: str,
+def paint_mouth_shape(key_png: str, mask_png: str, shape: str, out: str, seed: int, *, scene: str = "",
                       settings: Dict[str, Any]) -> str:
     """Paint mouth shape ``shape`` on the key crop ``key_png`` inside the white
     of ``mask_png``, to ``out``. The take's MOSS-Image LoRAs ride along, their
-    trigger words in front of the prompt."""
+    trigger words in front of the prompt.
+
+    ``scene`` describes the crop itself, a face close up; "" is the neutral
+    description. Never pass what a take's keyframe shows: with the wide
+    picture's words (a hooded cloak, a snowy forest) the painter put a collar
+    and cloth into the face crop on two shapes, where the same seeds painted
+    clean mouths without them."""
     from PIL import Image
     from backend.services import mouth_pass
     loras, prompt = _painter_loras(settings, mouth_pass.shape_prompt(shape, scene))
@@ -3292,7 +3286,7 @@ def _shape_sheet(cells: List[tuple], dst: Path) -> None:
 
 
 def mouth_shapes(project_id: str, video: str, track: Dict[str, Any], plan: Dict[str, Any], first: int, end: int, *,
-                 clip: int = 0, settings: Optional[Dict[str, Any]] = None, seed: Optional[int] = None) -> Dict[str, Any]:
+                 settings: Optional[Dict[str, Any]] = None, seed: Optional[int] = None) -> Dict[str, Any]:
     """The take's painted mouth shapes (``mouth_shapes/1``), painted or read back.
 
     ``track`` is the face track of ``video`` and ``plan`` its mouth-anchored
@@ -3307,8 +3301,9 @@ def mouth_shapes(project_id: str, video: str, track: Dict[str, Any], plan: Dict[
 
     The set is kept in the take's ``mouth`` folder as ``shapes_<key>``: the key
     covers the key crop, the painter, the words and the LoRAs, so a set is
-    painted once. ``settings`` None is the take's own (``clip`` picks the
-    keyframe whose words describe the picture); ``seed`` None is the take's.
+    painted once. ``settings`` None is the take's own; ``seed`` None is the
+    take's. The painter is told nothing about the take's pictures: the crop
+    is a face close up, whatever the keyframe around it shows.
     The painting takes the GPU, under one lease. Returns the record with
     ``folder`` added; ``key_marks`` are the key frame's marks from ``track``,
     in pass pixels.
@@ -3359,8 +3354,7 @@ def mouth_shapes(project_id: str, video: str, track: Dict[str, Any], plan: Dict[
     if not encoded:
         raise LongShotError("The key crop could not be written.")
     key_bytes = key_bytes.tobytes()
-    scene = mouth_scene(p, clip)
-    words = hashlib.sha256(mouth_pass.shape_prompt("AH", scene).encode("utf-8")).hexdigest()
+    words = hashlib.sha256(mouth_pass.shape_prompt("AH").encode("utf-8")).hexdigest()
     name = mouth_pass.shapes_key(hashlib.sha256(key_bytes).hexdigest(), MOUTH_PAINTER, words, _mouth_lora_ids(settings))
     folder = project_dir(project_id) / MOUTH_DIR / f"shapes_{name}"
     kept_record = _kept_shapes(folder)
@@ -3411,7 +3405,7 @@ def mouth_shapes(project_id: str, video: str, track: Dict[str, Any], plan: Dict[
             for shape in todo:
                 out = folder / f"{shape}_s{this_seed}.png"
                 paint_mouth_shape(str(key_png), str(folder / f"mask_{kind_of[shape]}.png"), shape, str(out), this_seed,
-                                  scene=scene, settings=settings)
+                                  settings=settings)
                 picture = cv2.imread(str(out))
                 if picture is None:
                     raise LongShotError("The painter returned no picture.")
@@ -3466,7 +3460,7 @@ def mouth_shapes(project_id: str, video: str, track: Dict[str, Any], plan: Dict[
         cells.append((picture, [shape, f"{row['mask']} mask, seed {row['seed']}", "ok" if row["ok"] else row["why"]]))
     _shape_sheet(cells, folder / "shapes.png")
 
-    record = {"schema": SHAPES_SCHEMA, "key": name, "painter": MOUTH_PAINTER, "scene": scene, "frame": int(key_frame),
+    record = {"schema": SHAPES_SCHEMA, "key": name, "painter": MOUTH_PAINTER, "frame": int(key_frame),
               "paint_px": paint_px, "key_marks": np.asarray(key_marks, np.float32).round(3).tolist(), "shapes": shapes,
               "passed": len(passed), "of": len(painted),
               "table": mouth_pass.shape_table(passed, closed_source=closed)}
@@ -6069,8 +6063,7 @@ def _mouth_stage(project_id: str, p: Dict[str, Any], video: str, seams: Sequence
         _set_phase(project_id, "mouth_shapes")
         first, end = chosen[0]["frames"]
         try:
-            shapes = mouth_shapes(project_id, video, track, plan, first, end, clip=int(chosen[0]["clip"]) - 1,
-                                  settings=p["settings"], seed=seed)
+            shapes = mouth_shapes(project_id, video, track, plan, first, end, settings=p["settings"], seed=seed)
         except LongShotStopped:
             raise
         except LongShotError as e:

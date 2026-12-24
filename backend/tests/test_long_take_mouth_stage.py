@@ -66,7 +66,7 @@ def sung(tmp_path, monkeypatch):
                 "frames": codes[:frames], "open": [1.0] * frames, "narrow": [False] * frames, "cues": [],
                 "words": {"source": "lyrics", "timing": "aligner", "phonemes": "letters", "low_score_words": []}}
 
-    def paint(key_png, mask_png, shape, out, seed, *, scene, settings):
+    def paint(key_png, mask_png, shape, out, seed, *, scene="", settings):
         seen["painted"] += 1
         seen["round"].append(shape)
         picture = cv2.imread(key_png)
