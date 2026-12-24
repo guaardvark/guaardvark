@@ -4868,9 +4868,16 @@ def _check_can_sing(p: Dict[str, Any]) -> None:
 
 
 def _song_mark(p: Dict[str, Any]) -> Optional[List[Any]]:
-    """The song a stitch lays under the take, and from where; None without one."""
+    """The song a stitch lays under the take, from where, and the words
+    finish reads; None without one. A song without lyrics keeps the two-part
+    mark stitches recorded before lyrics were part of it."""
     song = p.get("song") or {}
-    return [song["path"], float(song.get("offset_s") or 0.0)] if song.get("path") else None
+    if not song.get("path"):
+        return None
+    mark: List[Any] = [song["path"], float(song.get("offset_s") or 0.0)]
+    if song.get("lyrics"):
+        mark.append(hashlib.sha256(str(song["lyrics"]).encode("utf-8")).hexdigest()[:16])
+    return mark
 
 
 def song_prompt(plan: Dict[str, Any], seg: Dict[str, Any], *, fast: bool = False) -> str:
@@ -5160,6 +5167,16 @@ def mouth_setting(p: Mapping[str, Any]) -> str:
     control, which is not built yet."""
     value = (p.get("settings") or {}).get("mouth_pass", "auto")
     return value if value in _MOUTH_SETTINGS else "auto"
+
+
+def _mouth_could_apply(p: Dict[str, Any]) -> bool:
+    """Whether a finish of this take could paint a mouth at all: it has a
+    song, the mouth setting is not off, and one of the clips a finish would
+    join neither sings by itself nor is a brought-in video."""
+    if not is_song(p) or mouth_setting(p) == "off":
+        return False
+    segs = (p.get("plan") or {}).get("segments") or []
+    return any(not seg.get("sing") and not _row_own(seg) for seg in segs[:len(_ready_run(p))])
 
 
 def mouth_facts(line: Sequence[Mapping[str, Any]], seams: Sequence[int], total: int,
@@ -5587,10 +5604,13 @@ def _settle_clips(p: Dict[str, Any]) -> None:
     _note_shares(p)
     if p.get("final_path"):
         # The stitched video is current while it holds exactly the clips that are ready from the start,
-        # with the song it was laid with (a stitch made before songs were recorded counts as current).
+        # with the song and the mouth setting it was made with (a stitch made before either was
+        # recorded counts as current).
         finish = p.get("finish") or {}
+        setting = mouth_setting(p)
         p["final_stale"] = ((finish.get("paths") or []) != _ready_run(p)
                             or finish.get("song", _song_mark(p)) != _song_mark(p)
+                            or finish.get("mouth_pass", setting) != setting
                             or bool(finish.get("post_rife", False)) != bool((p.get("settings") or {}).get("post_rife")))
 
 
@@ -5876,8 +5896,11 @@ def finish_clips(project_id: str) -> Dict[str, Any]:
     last = p.get("finish") or {}
     mark = _song_mark(p)
     post_rife = bool(p["settings"].get("post_rife"))
+    setting = mouth_setting(p)
     same = (last.get("paths") == paths and p.get("final_path") and Path(p["final_path"]).is_file()
-            and last.get("song", mark) == mark and bool(last.get("post_rife", False)) == post_rife)
+            and last.get("song", mark) == mark and bool(last.get("post_rife", False)) == post_rife
+            # A stitch from before the setting was recorded is kept only where no mouth could be painted.
+            and (last.get("mouth_pass") == setting if "mouth_pass" in last else not _mouth_could_apply(p)))
     line = song_timeline(p)[:len(paths)] if _timed(p) else []
     singing = any(e["sing"] for e in line)
     uneven = any(e["sing"] or e["own"] for e in line)
@@ -5931,7 +5954,8 @@ def finish_clips(project_id: str) -> Dict[str, Any]:
         p["finish"] = {"status": "done", "clips": len(paths), "of": total, "paths": paths,
                        "seconds": round(time.time() - started, 1) if not same else last.get("seconds"),
                        "at": _now(), **({"post_rife": True} if post_rife else {}),
-                       **({"song": mark} if mark or "song" in last else {})}
+                       **({"song": mark} if mark or "song" in last else {}),
+                       **({"mouth_pass": setting} if mark else {})}
         _settle_clips(p)
         if p.get("status") != "running" and len(paths) == total and not p["final_stale"]:
             p.update(status="done", error=None)

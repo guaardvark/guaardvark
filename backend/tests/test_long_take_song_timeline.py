@@ -548,6 +548,52 @@ def test_finish_without_a_song_joins_as_before(takes, tmp_path, monkeypatch):
     assert not p["final_path"].endswith("_song.mp4")
 
 
+@pytest.fixture()
+def finished(takes, tmp_path, monkeypatch):
+    """Two ordinary clips with a song under them, joined once. Faces are not read in these tests."""
+    from backend.services import lip_sync_score
+    monkeypatch.setattr(lip_sync_score, "unavailable_reason", lambda: "Faces are not read in this test.")
+    take = ordinary_take(tmp_path, 2)
+    long_shot.set_song(take["id"], wav(tmp_path, 20), 1.0)
+    p = long_shot.load(take["id"])
+    for i in range(2):
+        path = clip(long_shot.project_dir(p["id"]) / "segments", f"real{i}")
+        p["plan"]["segments"][i].update(path=path, made_from=long_shot.clip_inputs(p, i), status="done")
+    long_shot.save(p)
+    return long_shot.finish_clips(take["id"])
+
+
+@needs_ffmpeg
+def test_lyrics_are_part_of_what_a_stitch_was_laid_with(finished):
+    assert len(long_shot._song_mark(finished)) == 2 and finished["final_stale"] is False
+    p = long_shot.set_song(finished["id"], lyrics="count every stone we find")
+    assert len(long_shot._song_mark(p)) == 3 and p["final_stale"] is True
+    assert long_shot.set_song(finished["id"], lyrics="")["final_stale"] is False
+
+
+@needs_ffmpeg
+def test_a_finish_made_before_the_mouth_pass_is_still_current(finished):
+    p = long_shot.load(finished["id"])
+    assert p["finish"]["mouth_pass"] == "auto"
+    del p["finish"]["mouth_pass"]
+    long_shot._settle_clips(p)
+    assert p["final_stale"] is False and long_shot._mouth_could_apply(p) is True
+    long_shot.save(p)
+    again = long_shot.finish_clips(finished["id"])
+    assert again["final_path"] != finished["final_path"] and again["finish"]["mouth_pass"] == "auto"
+
+
+@needs_ffmpeg
+def test_turning_the_mouth_pass_off_makes_the_finished_video_out_of_date(finished):
+    p = long_shot.load(finished["id"])
+    p["settings"]["mouth_pass"] = "off"                    # as the command line sets it; no page or API field does
+    long_shot._settle_clips(p)
+    long_shot.save(p)
+    assert p["final_stale"] is True and long_shot._mouth_could_apply(p) is False
+    again = long_shot.finish_clips(finished["id"])
+    assert again["final_path"] != finished["final_path"] and again["final_stale"] is False
+
+
 # ── the page's view ────────────────────────────────────────────────────────
 
 @pytest.fixture()
