@@ -1412,6 +1412,74 @@ def _beating(project: Dict[str, Any]):
         _phases.pop(pid, None)
 
 
+# A finish claims no stage, so it has no run.json: while it works it writes its
+# own beat beside the take, which is how the page tells a finish that takes
+# minutes (a mouth pass, smoothing) from one whose worker died.
+
+def _finish_beat_path(project_id: str) -> Path:
+    return project_dir(project_id) / "finish_beat.json"
+
+
+def finish_beat(project: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The last beat ({"at", "phase"}) of the finish that is running, or None:
+    no finish is running, or no worker has picked this one up yet (a beat from
+    before it was asked for is an earlier finish's)."""
+    done = project.get("finish") or {}
+    if done.get("status") != "running":
+        return None
+    try:
+        beat = json.loads(_finish_beat_path(project["id"]).read_text())
+        at = float(beat.get("at") or 0)
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+    return beat if at >= float(done.get("started_at") or 0) else None
+
+
+@contextmanager
+def _finish_beating(project_id: str):
+    """Write a finish's beat until the block ends. Inside a stage of the same
+    process (the stitch that ends a clip run) the phase is that stage's, and
+    is left as it is found; a finish by itself starts and clears its own."""
+    path, done = _finish_beat_path(project_id), threading.Event()
+    inside_stage = project_id in _phases
+    if not inside_stage:
+        _phases[project_id] = "stitching"
+
+    def write():
+        while True:
+            try:
+                tmp = path.with_suffix(".json.tmp")
+                tmp.write_text(json.dumps({"at": time.time(), "phase": _phases.get(project_id)}))
+                os.replace(tmp, path)
+            except OSError as e:
+                logger.debug("long shot %s: finish beat not written: %s", project_id, e)
+            if done.wait(HEARTBEAT_S):
+                return
+
+    thread = threading.Thread(target=write, name=f"long-shot-finish-beat-{project_id}", daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        done.set()
+        thread.join(timeout=2)
+        if not inside_stage:
+            _phases.pop(project_id, None)
+
+
+def finish_view(p: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The last finish as a page sees it: {status, clips, of, seconds, at,
+    error?, mouth?} without the clip paths and the song mark it was made from,
+    and, while it runs and a worker has it, ``phase`` and ``beat_age_s`` (the
+    seconds since its last beat). None for a take never finished."""
+    view = {k: v for k, v in (p.get("finish") or {}).items() if k not in ("paths", "song")}
+    beat = finish_beat(p)
+    if beat:
+        view["phase"] = beat.get("phase")
+        view["beat_age_s"] = round(max(0.0, time.time() - float(beat["at"])), 1)
+    return view or None
+
+
 def _owns(project: Dict[str, Any]) -> bool:
     """Whether the run this process holds is still the one on disk."""
     try:
@@ -6112,7 +6180,15 @@ def finish_clips(project_id: str, *, gpu: bool = True, asked: bool = False) -> D
     stitch at the end of that run makes it. ``asked`` says a person pressed
     Finish, so the decision about each clip's mouth is asked as an interactive
     one, not an unattended one. A take without a song gets no mouth pass and
-    no record."""
+    no record.
+
+    While it works it writes its beat and phase (_finish_beating), which
+    finish_view shows."""
+    with _finish_beating(project_id):
+        return _finish_clips(project_id, gpu=gpu, asked=asked)
+
+
+def _finish_clips(project_id: str, *, gpu: bool, asked: bool) -> Dict[str, Any]:
     p = load(project_id)
     if not is_clips(p) or not p.get("plan"):
         raise LongShotError("this take is not made clip by clip")
@@ -6242,17 +6318,26 @@ def editor_project(project_id: str, *, store=None, register=None) -> Dict[str, A
 
 
 def start_finish(project_id: str) -> Dict[str, Any]:
-    """Queue the stitch (finish_clips) on the main worker and mark it running."""
-    from backend.celery_app import celery
+    """Queue the stitch (finish_clips) and mark it running.
+
+    A finish that may take the GPU for minutes (a mouth pass, or the smoothing
+    ``post_rife`` asks for) goes to the render worker, where it waits its turn
+    behind a running render. While the take's own clips are being made it
+    would wait behind them there, so that finish stays on the main worker as a
+    stitch without the mouth pass; the stitch that ends the clip run makes it."""
+    from backend.celery_app import RENDER_WORKER, celery
     with _locked(project_id):
         p = load(project_id)
         if not is_clips(p) or not p.get("plan"):
             raise LongShotError("this take is not made clip by clip")
         if not _ready_run(p):
             raise LongShotError("Make the first clip before finishing.")
+        gpu = p.get("status") != "running"
+        heavy = gpu and (bool(p["settings"].get("post_rife")) or _mouth_could_apply(p))
         p["finish"] = {**(p.get("finish") or {}), "status": "running", "error": None, "started_at": time.time()}
         save(p)
-    celery.send_task("long_shot.finish", args=[project_id])
+    celery.send_task("long_shot.finish", args=[project_id], kwargs={"gpu": gpu, "asked": True},
+                     **({"queue": RENDER_WORKER.queue} if heavy else {}))
     return load(project_id)
 
 

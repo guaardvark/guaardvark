@@ -324,3 +324,74 @@ def test_words_that_cannot_be_placed_wait_on_a_speech_model_only_when_none_is_in
     stage = long_shot._mouth_stage(sung["id"], long_shot.load(sung["id"]), silent["raw_path"], silent["render"]["seam_frames"],
                                    long_shot.song_timeline(long_shot.load(sung["id"]))[:2])
     assert stage[0] == silent["raw_path"] and stage[1]["reason"] == "The vocal could not be split." and stage[1]["waits_on"] == "failure"
+
+
+def test_a_finish_that_may_paint_goes_to_the_render_worker_and_one_beside_a_render_does_not(sung, monkeypatch):
+    from backend import celery_app
+    sent = []
+    monkeypatch.setattr(celery_app.celery, "send_task", lambda name, **kw: sent.append((name, kw)))
+    long_shot.start_finish(sung["id"])
+    assert sent[0] == ("long_shot.finish", {"args": [sung["id"]], "kwargs": {"gpu": True, "asked": True},
+                                            "queue": celery_app.RENDER_WORKER.queue})
+    p = long_shot.load(sung["id"])
+    p["settings"]["mouth_pass"] = "off"
+    long_shot.save(p)
+    long_shot.start_finish(sung["id"])
+    assert "queue" not in sent[1][1] and sent[1][1]["kwargs"] == {"gpu": True, "asked": True}
+    p = long_shot.load(sung["id"])
+    p["settings"]["mouth_pass"] = "auto"
+    p["status"] = "running"
+    long_shot.save(p)
+    long_shot.start_finish(sung["id"])
+    assert "queue" not in sent[2][1] and sent[2][1]["kwargs"] == {"gpu": False, "asked": True}
+
+
+def test_a_running_finish_beats_and_the_view_shows_its_phase_and_the_mouth_record(sung, monkeypatch):
+    import time
+    seen = []
+    real = long_shot._mouth_stage
+
+    def watched(pid, p, video, seams, line, **kw):
+        with long_shot._locked(pid):
+            now = long_shot.load(pid)
+            now["finish"] = {**(now.get("finish") or {}), "status": "running"}
+            long_shot.save(now)
+        long_shot._set_phase(pid, "mouth_faces")
+        time.sleep(0.3)
+        seen.append(long_shot.finish_view(long_shot.load(pid)))
+        return real(pid, p, video, seams, line, **kw)
+
+    monkeypatch.setattr(long_shot, "HEARTBEAT_S", 0.05)
+    monkeypatch.setattr(long_shot, "_mouth_stage", watched)
+    _loosen(monkeypatch)
+    done = long_shot.finish_view(long_shot.finish_clips(sung["id"], asked=True))
+    assert seen[0]["phase"] == "mouth_faces" and seen[0]["beat_age_s"] < 5
+    assert done["mouth"]["kept"] is True and "phase" not in done and "paths" not in done and "song" not in done
+
+
+def test_a_beat_left_by_an_earlier_finish_is_not_shown_for_one_still_waiting_for_a_worker(sung, monkeypatch):
+    _loosen(monkeypatch)
+    long_shot.finish_clips(sung["id"], asked=True)
+    monkeypatch.setattr("backend.celery_app.celery.send_task", lambda name, **kw: None)
+    waiting = long_shot.finish_view(long_shot.start_finish(sung["id"]))
+    assert waiting["status"] == "running" and "phase" not in waiting and "beat_age_s" not in waiting
+
+
+def test_a_finish_inside_a_clip_run_leaves_the_runs_phase_alone(sung, monkeypatch):
+    _loosen(monkeypatch)
+    long_shot._set_phase(sung["id"], "stitching")
+    try:
+        long_shot.finish_clips(sung["id"])
+        assert sung["id"] in long_shot._phases
+    finally:
+        long_shot._phases.pop(sung["id"], None)
+    long_shot.finish_clips(sung["id"])
+    assert sung["id"] not in long_shot._phases
+
+
+def test_the_chat_tool_says_what_the_mouth_pass_did(sung, monkeypatch):
+    _loosen(monkeypatch, seam_step_mean=0.0)
+    long_shot.finish_clips(sung["id"], asked=True)
+    from backend.tools import long_take_tools
+    text = long_take_tools.describe(long_take_tools.LongTakeStepTool(), long_shot.load(sung["id"]))
+    assert "Mouth pass: not kept:" in text and "Clip 1: sing" in text and "mouth_report.json" in text

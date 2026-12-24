@@ -51,8 +51,9 @@ def create_long_shot_tasks(celery_app: Celery):
 
     @celery_app.task(bind=True, name="long_shot.finish")
     def finish_task(self, project_id: str, gpu: bool = True, asked: bool = False):
-        # A stitch of stored clips; it claims no stage, so it runs beside a render. On a take with a
-        # song it may paint mouths, which takes the GPU under its own lease; gpu=False leaves that out.
+        # A stitch of stored clips; it claims no stage. long_shot.start_finish chooses the worker: the
+        # render worker when it may paint mouths or smooth (GPU, each under its own lease), the main
+        # worker with gpu=False beside the take's own clip run. asked: a person pressed Finish.
         with current_app.app_context():
             try:
                 long_shot.finish_clips(project_id, gpu=gpu, asked=asked)

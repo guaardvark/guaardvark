@@ -12,7 +12,7 @@ before the GPU is spent; review=false runs the keyframes and the render as well.
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from backend.services.agent_tools import BaseTool, ToolParameter, ToolResult
 from backend.utils.backend_http import is_mcp_caller, is_mcp_transport, run_tool_in_backend, ui_url
@@ -52,6 +52,25 @@ def _estimate_line(estimate: Optional[Dict[str, Any]]) -> str:
 
 CLIP_WORDS = {"ready": "ready", "not_made": "not made", "out_of_date": "needs remaking", "making": "being made",
               "failed": "failed", "waiting_picture": "waiting for its picture"}
+
+
+def _describe_mouth(tool: BaseTool, pid: str, mouth: Dict[str, Any]) -> List[str]:
+    """What the mouth pass of the last finish did: whether its painted video
+    was kept, each clip's answer, and where its report and first sheet are."""
+    reason = mouth.get("reason") or "no reason was recorded"
+    if mouth.get("kept"):
+        lines = ["Mouth pass: kept."]
+    else:
+        lines = [f"Mouth pass: {'not kept' if mouth.get('ran') else 'not run'}: {reason}"]
+    for row in mouth.get("clips") or []:
+        why = f" ({row['reason']})" if row.get("reason") else ""
+        lines.append(f"  Clip {row.get('clip')}: {row.get('choice')}{why}")
+    files = f"/api/long-shot/{pid}/file/"
+    if mouth.get("report"):
+        lines.append(f"  Mouth report: {_link(tool, files + mouth['report'])}")
+    if mouth.get("sheets"):
+        lines.append(f"  Mouth frames: {_link(tool, files + mouth['sheets'][0])}")
+    return lines
 
 
 def _describe_clips(tool: BaseTool, p: Dict[str, Any]) -> str:
@@ -94,6 +113,8 @@ def _describe_clips(tool: BaseTool, p: Dict[str, Any]) -> str:
         part = f" (the first {done.get('clips')} of {done.get('of')} clips)" if done.get("clips") != done.get("of") else ""
         stale = " (stitched before the take last changed)" if p.get("final_stale") else ""
         lines.append(f"Video{part}{stale}: {_link(tool, f'/api/long-shot/{pid}/file/{rel.as_posix()}')}")
+    if (p.get("finish") or {}).get("mouth"):
+        lines.extend(_describe_mouth(tool, pid, p["finish"]["mouth"]))
     lines.append("A take grows by adding pictures on its page; each adds one clip.")
     lines.append(f"Open it: {_link(tool, f'/long-take?take={pid}')}")
     return "\n".join(lines)

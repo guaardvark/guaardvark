@@ -46,6 +46,14 @@ POST  /api/long-shot/<id>/replan          ask the choreographer again
 POST  /api/long-shot/<id>/keyframes       {only?: [i]} make keyframes (GPU)
 POST  /api/long-shot/<id>/segments        {only?: [i], join?: true} render segments (GPU), then join
 POST  /api/long-shot/<id>/join            {blend_frames?} join the rendered segments (CPU)
+POST  /api/long-shot/<id>/finish          stitch the clips of a clip-by-clip take that are ready, in order up to the first
+                                          that is not; 202 with the take. Its finish is {status, clips, of, seconds, at,
+                                          error?} and, while it runs, phase and beat_age_s (seconds since the worker's
+                                          last beat; absent until a worker has it). On a take with a song, finish.mouth
+                                          is what the mouth pass did: ran, kept, reason, clips[] ({clip, choice
+                                          "sing" | "leave", by, reason}), report and sheets[] (paths for /file/).
+                                          There is no setting for it. A finish asked for while the take's clips
+                                          are being made is a stitch without the mouth pass
 GET   /api/long-shot/<id>/file/<path>     a keyframe, segment or the joined video
 
 Every stage is started on its own, so the plan and the keyframes can be read
@@ -246,8 +254,8 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
         waiting = counts["to_make"] + counts["out_of_date"] + counts["failed"]
         view["to_make_estimate_s"] = one["seconds"] * waiting if one else None
         view["estimate"] = None
-        # The last stitch: {status, clips, of, seconds, at, error?}; its video is final_url.
-        view["finish"] = {k: v for k, v in (p.get("finish") or {}).items() if k not in ("paths", "song")} or None
+        # The last stitch (long_shot.finish_view); its video is final_url.
+        view["finish"] = long_shot.finish_view(p)
         view["disk_bytes"] = long_shot.disk_use(p)
     settings = p.get("settings") or {}
     # How this take's keyframes are made now: "edit" or "draw" (keyframe_chain "auto" resolved for its move).
