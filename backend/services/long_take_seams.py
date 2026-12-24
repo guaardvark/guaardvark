@@ -69,14 +69,17 @@ MEASURES = ("detail_fine", "detail_mid", "speed", "camera", "residual", "ghost")
 # 416 columns on each side in that measurement).
 PACE_SIDE_SHARE = 0.24
 # A take is paced by its zoom when any clip zooms at least this many percent
-# per frame, else by its background speed.
+# per frame, else by its background speed. In a take paced by its zoom this is
+# also the rate under which a clip is taken as still (see PACE_SPEED_MIN).
 PACE_ZOOM_MIN_PCT = 0.05
 # A clip's pace over the pace of the clip before it, outside this, is flagged.
 PACE_RATIO_RANGE = (0.8, 1.25)
 # A clip with an eighth under this share of its own mean pace is uneven.
 PACE_EIGHTH_MIN = 0.6
-# Background speed, px per frame at FLOW_WIDTH, under which a clip is taken as
-# still and its pace is not judged (the level _seam_row uses for speed_change).
+# Background speed, px per frame at FLOW_WIDTH, under which a clip of a take
+# paced by its speed is taken as still (the level _seam_row uses for
+# speed_change). A still clip is never uneven, and a join between two still
+# clips has no ratio: there it would be one flow noise over another.
 PACE_SPEED_MIN = 0.05
 # Motion that alternates: neighboring transitions' speeds, with the trend
 # removed, correlate below the first, and ripple by at least the second share
@@ -233,7 +236,8 @@ def scan(video: str, width: int = FLOW_WIDTH, boxes: Optional[Sequence[Any]] = N
     fine, mid, speed, camera, residual, zoom, bg_speed = [], [], [], [], [], [], []
     before = None
     grid = grid_xy = None
-    fits: Dict[Any, tuple] = {}
+    fit_box: Any = ()
+    fit = None
     for index, frame in enumerate(_frames(video)):
         full = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         f, m = _bands(full)
@@ -257,9 +261,11 @@ def scan(video: str, width: int = FLOW_WIDTH, boxes: Optional[Sequence[Any]] = N
             if box is not None:
                 k = gray.shape[1] / frame.shape[1]
                 box = tuple(int(round(float(v) * k)) for v in box)
-            if box not in fits:
-                fits[box] = _pace_fit(_background(gray.shape, box), grid)
-            z, b = _zoom_and_speed(flow, fits[box])
+            if box != fit_box:
+                # Only the last box's fit is kept: a tracked box seldom returns
+                # to an earlier place, and each fit is three arrays of the field.
+                fit_box, fit = box, _pace_fit(_background(gray.shape, box), grid)
+            z, b = _zoom_and_speed(flow, fit)
             zoom.append(z)
             bg_speed.append(b)
         before = gray
@@ -300,8 +306,11 @@ def pace(s: Dict[str, List[Any]], seams: Sequence[int]) -> Dict[str, Any]:
     of it runs under PACE_EIGHTH_MIN of its own pace, and has a "cadence"
     when its motion alternates between full and part steps; a join is flagged
     "pace" when the later clip's pace over the earlier one's is outside
-    PACE_RATIO_RANGE. A clip that barely moves is not judged, and a join
-    after one, or outside the video, has no ratio."""
+    PACE_RATIO_RANGE. A clip under the still level (PACE_ZOOM_MIN_PCT or
+    PACE_SPEED_MIN, by "eighths_of") is never uneven. A join between two
+    still clips, or outside the video, has no ratio and no flag; a join out
+    of a clip with no motion at all into a moving one has no ratio and is
+    flagged."""
     import numpy as np
     zoom, bg_speed = np.asarray(s["zoom"], np.float64), np.asarray(s["bg_speed"], np.float64)
     total = len(bg_speed)
@@ -328,16 +337,17 @@ def pace(s: Dict[str, List[Any]], seams: Sequence[int]) -> Dict[str, Any]:
         ) if hit]
     joins = []
     for f in seams:
-        ratio = None
+        ratio, flagged = None, False
         if int(f) in inside:
             k = inside.index(int(f))
-            if paces[k] >= floor:
-                ratio = round(paces[k + 1] / paces[k], 3)
-        joins.append({"join": int(f), "pace_ratio": ratio,
-                      "flags": ["pace"] if ratio is not None
-                      and not PACE_RATIO_RANGE[0] <= ratio <= PACE_RATIO_RANGE[1] else []})
+            earlier, later = paces[k], paces[k + 1]
+            if max(earlier, later) >= floor:
+                value = later / earlier if earlier > 0 else math.inf
+                flagged = not PACE_RATIO_RANGE[0] <= value <= PACE_RATIO_RANGE[1]
+                ratio = round(value, 3) if math.isfinite(value) else None
+        joins.append({"join": int(f), "pace_ratio": ratio, "flags": ["pace"] if flagged else []})
     return {"clips": clips, "eighths_of": of, "joins": joins,
-            "levels": {"zoom_min_pct": PACE_ZOOM_MIN_PCT, "ratio_range": list(PACE_RATIO_RANGE),
+            "levels": {"zoom_min_pct": PACE_ZOOM_MIN_PCT, "speed_min": PACE_SPEED_MIN, "ratio_range": list(PACE_RATIO_RANGE),
                        "eighth_min": PACE_EIGHTH_MIN, "cadence_autocorr": CADENCE_AUTOCORR_MIN,
                        "cadence_ripple": CADENCE_RIPPLE_MIN, "provisional": True}}
 
