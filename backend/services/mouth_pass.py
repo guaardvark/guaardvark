@@ -30,9 +30,14 @@ change_area, pull_lips_to_still, key_frames  the area a painted shape may claim 
                   its lips at the still's own color, and the frames a set can be painted from.
 shape_weights, composite_frame  one frame of the pass: how much of each painted shape its cue
                   shows, and those shapes fitted onto the frame's crop in the frame's own light.
+load_shapes, paste, painted_frames, paint_take  the pass over a video: a kept set of painted
+                  shapes read back, each frame of the chosen stretches composited and pasted
+                  into its box, and the result written with one encode beside the mask it was
+                  pasted through.
 
-It imports nothing from Long Take, so any page that has a clip and a track can
-use it.
+It holds nothing of a take or a project, so any page that has a clip and a track
+can use it. It reads and writes video through long_take_seams, imported inside
+the functions that do.
 """
 
 from __future__ import annotations
@@ -43,7 +48,7 @@ import hashlib
 import json
 import os
 import subprocess
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -1287,6 +1292,205 @@ def composite_frame(crop, marks, weights: Mapping[str, float],
     alpha = np.clip(cover, 0, 1)
     shown = painted * alpha[..., None] + crop.astype(np.float32) * (1 - alpha[..., None])
     return painted, alpha, np.clip(shown + 0.5, 0, 255).astype(np.uint8)
+
+
+# --- The pass over a video --------------------------------------------------------------------
+
+SHAPES_SCHEMA = "mouth_shapes/1"
+# The blend weight a frame may carry on its crop's border. Above it the painted area runs off the
+# crop, which happens when the face sits at the frame's edge, and the frame is left as shot.
+# The same level the paste mask counts as untouched under.
+EDGE_ALPHA = 0.02
+# Under this weight a pixel of the mix is the footage: the mix divides by the weight, and has
+# no color of its own where nothing was laid.
+_PAINT_FLOOR = 1e-3
+_SHAPES_UNREAD = "The painted mouth shapes could not be read."
+
+
+def _sized(image, px: int):
+    import cv2
+    return image if image.shape[0] == px and image.shape[1] == px else cv2.resize(image, (px, px), interpolation=cv2.INTER_AREA)
+
+
+def load_shapes(folder: str, pass_px: int = PASS_PX) -> Dict[str, Any]:
+    """A kept set of painted shapes (``mouth_shapes/1``) as the composite reads it.
+
+    ``{"table", "key", "key_marks", "images", "areas", "passed", "painter"}``: ``images`` and
+    ``areas`` hold only the painted shapes that passed their checks, by name, and ``passed``
+    lists those names. The key crop, the shapes and their areas are kept at the size they were
+    painted at and are reduced here to ``pass_px``; ``key_marks`` are in those pixels. Raises
+    ValueError when the record or one of its pictures cannot be read.
+    """
+    import cv2
+    try:
+        with open(os.path.join(folder, "shapes.json"), encoding="utf-8") as handle:
+            record = json.load(handle)
+    except (OSError, ValueError):
+        raise ValueError(_SHAPES_UNREAD) from None
+    if not isinstance(record, dict) or record.get("schema") != SHAPES_SCHEMA or not isinstance(record.get("shapes"), dict):
+        raise ValueError(_SHAPES_UNREAD)
+    key = cv2.imread(os.path.join(folder, "key.png"), cv2.IMREAD_COLOR)
+    try:
+        key_marks = np.asarray(record.get("key_marks"), np.float32).reshape(106, 2)
+    except (TypeError, ValueError):
+        key_marks = None
+    if key is None or key_marks is None:
+        raise ValueError(_SHAPES_UNREAD)
+    images, areas = {}, {}
+    for name, row in record["shapes"].items():
+        if not isinstance(row, dict) or not row.get("ok") or row.get("from") != "paint":
+            continue
+        picture = cv2.imread(os.path.join(folder, str(row.get("file") or "")), cv2.IMREAD_COLOR)
+        area = cv2.imread(os.path.join(folder, str(row.get("area") or "")), cv2.IMREAD_GRAYSCALE)
+        if picture is None or area is None:
+            raise ValueError(_SHAPES_UNREAD)
+        images[name] = _sized(picture, pass_px)
+        areas[name] = np.clip(_sized(area.astype(np.float32) / 255.0, pass_px), 0, 1)
+    # The record's marks are in the pixels of a crop PASS_PX across, whatever size it was painted at.
+    return {"table": record.get("table"), "key": _sized(key, pass_px), "key_marks": key_marks * (pass_px / float(PASS_PX)),
+            "images": images, "areas": areas, "passed": sorted(images), "painter": record.get("painter")}
+
+
+def paste(frame, painted, box, alpha) -> Tuple[np.ndarray, int]:
+    """A copy of ``frame`` with a painted crop blended into its box, and the largest level
+    change outside the box.
+
+    ``painted`` (the crop's picture, at the pass's size) and ``alpha`` (its weight, 0 to 1) are
+    both reduced to the box's size before the blend. Nothing outside the box is written, so the
+    count is 0; it is taken from the pixels so a paste that breaks that shows in the report.
+    """
+    import cv2
+    x, y, side = int(box[0]), int(box[1]), int(box[2])
+    region = frame[y:y + side, x:x + side]
+    size = (region.shape[1], region.shape[0])
+    small = cv2.resize(np.asarray(painted, np.float32), size, interpolation=cv2.INTER_AREA)
+    weight = np.clip(cv2.resize(np.asarray(alpha, np.float32), size, interpolation=cv2.INTER_AREA), 0, 1)[..., None]
+    out = frame.copy()
+    out[y:y + side, x:x + side] = np.clip(small * weight + region.astype(np.float32) * (1 - weight) + 0.5, 0, 255).astype(np.uint8)
+    gone = cv2.absdiff(out, frame)
+    gone[y:y + side, x:x + side] = 0
+    return out, int(gone.max())
+
+
+def painted_frames(video: str, track: Dict[str, Any], cues: Dict[str, Any], shapes: Dict[str, Any], plan: Dict[str, Any],
+                   spans: Optional[Sequence[Sequence[int]]] = None,
+                   ) -> Iterator[Tuple[np.ndarray, Optional[np.ndarray], Optional[np.ndarray], int, Optional[str]]]:
+    """The frames of ``video`` with their mouths painted, in one reading of it.
+
+    Per frame ``(frame, painted, alpha, outside change, why)``. ``track`` is the video's face
+    track, ``cues`` its cue track (``frames``, ``open``, ``narrow``), ``shapes`` what
+    load_shapes() returned and ``plan`` a crop plan of the track. ``spans`` are the ``[first,
+    end)`` frame ranges to paint; None is every frame. The cross-fade between shapes is worked
+    out over the whole cue track before the spans are applied, so a stretch painted alone moves
+    as it would in the whole.
+
+    For a painted frame, ``painted`` is the crop's picture before blending (float32 BGR at the
+    pass's size, the footage where no shape reaches) and ``alpha`` the weight it was pasted
+    with. A frame is handed back as it was read, with None for both, when it is outside the
+    spans, past the end of the cues or the track, or shows the footage (at rest, a closure the
+    footage already has, a shape the set does not hold). Of the frames a shape was due on, one
+    with no face, or no fit of the still on its face, is left with ``why`` "noface", and one
+    whose alpha is above EDGE_ALPHA on the crop's border with "edge".
+    """
+    from backend.services import long_take_seams
+
+    codes = list(cues.get("frames") or [])
+    table = shapes.get("table") or {}
+    n = min(len(codes), len(cues.get("open") or []), len(cues.get("narrow") or []))
+    weights = shape_weights(codes[:n], cues["open"][:n], cues["narrow"][:n], table) if n and table else []
+    rows, boxes = track.get("frames") or [], plan.get("boxes") or []
+    pass_px = int(plan.get("pass_px") or PASS_PX)
+    held = set(shapes.get("images") or {}) & set(shapes.get("areas") or {})
+    wanted = None if spans is None else [(int(a), int(b)) for a, b in spans]
+    for i, frame in enumerate(long_take_seams._frames(video)):
+        due = i < len(weights) and any(name in held for name in weights[i])
+        if not due or (wanted is not None and not any(a <= i < b for a, b in wanted)):
+            yield frame, None, None, 0, None
+            continue
+        row = rows[i] if i < len(rows) else None
+        if not row or not row.get("marks") or i >= len(boxes):
+            yield frame, None, None, 0, "noface"
+            continue
+        box = boxes[i]
+        crop = cut_crop(frame, box, pass_px)
+        mixed, alpha, _ = composite_frame(crop, to_crop(row["marks"], box, pass_px), weights[i], shapes)
+        if alpha is None:
+            yield frame, None, None, 0, "noface"
+            continue
+        if max(alpha[0].max(), alpha[-1].max(), alpha[:, 0].max(), alpha[:, -1].max()) > EDGE_ALPHA:
+            yield frame, None, None, 0, "edge"
+            continue
+        painted = np.where(alpha[..., None] > _PAINT_FLOOR, mixed, crop.astype(np.float32))
+        out, outside = paste(frame, painted, box, alpha)
+        yield out, painted, alpha, outside, None
+
+
+def paint_take(video: str, out: str, track: Dict[str, Any], cues: Dict[str, Any], shapes: Dict[str, Any], *,
+               plan: Optional[Dict[str, Any]] = None, spans: Optional[Sequence[Sequence[int]]] = None,
+               patch_out: Optional[str] = None, alpha_out: Optional[str] = None) -> Dict[str, Any]:
+    """Write ``video`` with its mouths painted to ``out``: one encode, at the video's own rate.
+
+    ``plan`` defaults to the track's mouth-anchored crop plan; a track with no face raises
+    ValueError. ``patch_out`` names a video of each frame's crop before blending (the crop as
+    shot on frames that were left), and ``alpha_out`` a lossless gray video, at the pass's size,
+    of the weight each frame was pasted with (black on frames that were left): the mask a report
+    measures the pass through. A cue track shorter or longer than the video paints the frames
+    both have.
+
+    Returns ``{"video", "patch", "alpha", "frames", "painted", "left": {"noface": [frames],
+    "edge": [frames]}, "outside_change_max", "plan"}``; ``painted`` counts the frames that were
+    pasted into.
+    """
+    from backend.services import long_take_seams
+
+    if plan is None:
+        plan = crop_plan(track, anchor="mouth")
+    if plan is None:
+        raise ValueError("The track holds no face.")
+    pass_px = int(plan.get("pass_px") or PASS_PX)
+    width, height = long_take_seams._frame_size(video)
+    fps = long_take_seams._fps(video)
+    boxes = plan.get("boxes") or []
+    black = np.zeros((pass_px, pass_px, 3), np.uint8)
+    writers = {"the painted take": long_take_seams._Writer(out, width, height, fps)}
+    summary = {"video": out, "patch": patch_out or None, "alpha": alpha_out or None, "frames": 0, "painted": 0,
+               "left": {"noface": [], "edge": []}, "outside_change_max": 0, "plan": plan}
+    try:
+        if patch_out:
+            writers["the painted crops"] = long_take_seams._Writer(patch_out, pass_px, pass_px, fps)
+        if alpha_out:
+            writers["the pasted weights"] = long_take_seams._Writer(alpha_out, pass_px, pass_px, fps, lossless=True)
+        source = long_take_seams._frames(video) if patch_out else None
+        frames = painted_frames(video, track, cues, shapes, plan, spans)
+        for i, (frame, painted, alpha, outside, why) in enumerate(frames):
+            shot = next(source, None) if source is not None else None
+            writers["the painted take"].write(frame)
+            if patch_out:
+                if painted is not None:
+                    crop = np.clip(painted + 0.5, 0, 255).astype(np.uint8)
+                elif shot is not None and i < len(boxes):
+                    crop = cut_crop(shot, boxes[i], pass_px)
+                else:
+                    crop = black
+                writers["the painted crops"].write(crop)
+            if alpha_out:
+                gray = black if alpha is None else np.repeat(np.round(alpha * 255).astype(np.uint8)[..., None], 3, axis=2)
+                writers["the pasted weights"].write(gray)
+            summary["frames"] = i + 1
+            summary["painted"] += alpha is not None
+            summary["outside_change_max"] = max(summary["outside_change_max"], int(outside))
+            if why:
+                summary["left"].setdefault(why, []).append(i)
+    finally:
+        failed = None
+        for what, writer in writers.items():
+            try:
+                writer.close(what)
+            except long_take_seams.SeamError as error:
+                failed = failed or error
+    if failed is not None:
+        raise failed
+    return summary
 
 
 def _main(argv) -> int:
