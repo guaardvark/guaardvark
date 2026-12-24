@@ -20,7 +20,7 @@ import logging
 import os
 import subprocess
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +79,15 @@ _RANK = {IN_SYNC: 3, CORRECTABLE: 2, OFFSET: 1, LOW: 0, UNREADABLE: 0}
 
 _WORKER = Path(__file__).with_name("lip_sync_worker.py")
 _PACK = "pulid-antelopev2"
+
+# Time allowed per frame of a face track or re-read. Measured 2026-12-23 on a
+# loaded 6-core CPU: detection 0.094 s and landmarks 0.008 s a frame; the
+# allowance is five times the detection cost.
+TRACK_SECONDS_PER_FRAME = 0.5
+# Time allowed per frame whose identity is compared: two ArcFace embeddings
+# (the source's face and the result's) at 0.70 s each in the same measurement,
+# times five.
+IDENTITY_SECONDS_PER_FRAME = 7.0
 
 
 def _model_root() -> Optional[str]:
@@ -159,14 +168,20 @@ def _read_series(clip_path: str, voice_path: str, voice_seek_s: float) -> Option
     root = _model_root()
     if root is None:
         return None
-    from backend.services.comfyui_update_service import comfyui_python
     pad = int(round(MAX_SHIFT_S * FPS))
     job = {"root": root, "clip": os.path.abspath(clip_path), "voice": os.path.abspath(voice_path),
            "voice_seek_s": float(voice_seek_s or 0.0), "fps": FPS, "pad_frames": pad}
+    return _run_worker(job, TIMEOUT_S)
+
+
+def _run_worker(job: Dict[str, Any], timeout_s: float) -> Optional[Dict[str, Any]]:
+    """What the worker printed for one job, or None when it did not finish,
+    failed or printed something unreadable."""
+    from backend.services.comfyui_update_service import comfyui_python
     try:
         done = subprocess.run(
             [str(comfyui_python()), "-I", str(_WORKER)], input=json.dumps(job),
-            capture_output=True, text=True, timeout=TIMEOUT_S, check=False,
+            capture_output=True, text=True, timeout=timeout_s, check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as e:
         logger.warning("lip sync: measuring did not finish: %s", e)
@@ -180,6 +195,98 @@ def _read_series(clip_path: str, voice_path: str, voice_seek_s: float) -> Option
         logger.warning("lip sync: unreadable measuring output: %s", done.stdout[-300:])
         return None
     return series
+
+
+def _frame_count(video: str) -> int:
+    try:
+        import cv2
+        capture = cv2.VideoCapture(video)
+        try:
+            return max(1, int(capture.get(cv2.CAP_PROP_FRAME_COUNT) or 0))
+        finally:
+            capture.release()
+    except Exception:  # an unreadable clip fails in the worker, with its reason logged there
+        return 1
+
+
+def _worker_file(job: Dict[str, Any], timeout_s: float) -> Optional[Dict[str, Any]]:
+    """Run a job that writes ``job["out"]`` and return that file's content.
+    None, with no file left at that path, when the job failed."""
+    out = job["out"]
+    content = None
+    if _run_worker(job, timeout_s) is not None:
+        try:
+            with open(out) as f:
+                content = json.load(f)
+        except (OSError, ValueError) as e:
+            logger.warning("lip sync: unreadable worker file %s: %s", out, e)
+    if content is None:
+        for leftover in (out, out + ".part"):
+            try:
+                os.remove(leftover)
+            except OSError:
+                pass
+    return content
+
+
+def track_faces(video: str, out_path: str, *, pad: int = 0) -> Optional[Dict[str, Any]]:
+    """Follow one face through ``video`` at the clip's own size and rate and
+    write the track to ``out_path`` (``face_track/1``: per frame the box, five
+    points and 106 landmarks in the clip's pixels, or null). ``pad`` pixels of
+    repeated border are added before detection, for a face at the frame's
+    edge. Returns the track, or None when faces cannot be read here
+    (unavailable_reason) or the reading failed; then no file is left."""
+    root = _model_root()
+    if root is None:
+        return None
+    video = os.path.abspath(video)
+    job = {"job": "track", "root": root, "video": video, "out": os.path.abspath(out_path), "pad": int(pad)}
+    return _worker_file(job, 60 + TRACK_SECONDS_PER_FRAME * _frame_count(video))
+
+
+def identity_unavailable_reason() -> Optional[str]:
+    """Why identity cannot be compared on this machine, in a sentence for the
+    person, or None when it can."""
+    from backend.services.video_model_registry import (
+        VIDEO_MODEL_REGISTRY, commercial_block_reason, resolve_entry_dir,
+    )
+    from backend.utils.model_file_integrity import file_complete
+    entry = VIDEO_MODEL_REGISTRY.get(_PACK)
+    if not entry or commercial_block_reason(_PACK):
+        return unavailable_reason()
+    weights = resolve_entry_dir(entry) / "glintr100.onnx"
+    if not (weights.is_file() and file_complete(weights)):
+        return (f"Identity is read with {entry.get('name') or _PACK}'s recognition file, which is not installed. "
+                "Install it from Manage Video Models.")
+    return unavailable_reason()
+
+
+def reface(source: str, result: str, track_path: str, out_path: str, *, pad: int = 0, marks: bool = True,
+           identity_every: int = 5, identity_frames: Sequence[int] = ()) -> Optional[Dict[str, Any]]:
+    """Read ``result``, a changed copy of ``source``, where ``track_path``
+    (from track_faces on ``source``) found the face, and write ``out_path``
+    (``face_reface/1``): per frame the result's 106 landmarks when ``marks``,
+    and on every ``identity_every``-th frame and on ``identity_frames`` the
+    cosine between the two clips' face embeddings. ``identity_every`` 0
+    compares no identity; so does a machine without the recognition file
+    (identity_unavailable_reason), where every ``id_cos`` is null. Returns the
+    file's content, or None when faces cannot be read here or the reading
+    failed; then no file is left."""
+    root = _model_root()
+    if root is None:
+        return None
+    every = max(0, int(identity_every or 0))
+    extra = sorted({int(i) for i in identity_frames}) if every else []
+    if every and identity_unavailable_reason():
+        logger.info("lip sync: identity not compared: %s", identity_unavailable_reason())
+        every, extra = 0, []
+    source = os.path.abspath(source)
+    frames = _frame_count(source)
+    compared = (-(-frames // every) + len(extra)) if every else 0
+    job = {"job": "reface", "root": root, "source": source, "result": os.path.abspath(result),
+           "track": os.path.abspath(track_path), "out": os.path.abspath(out_path), "pad": int(pad),
+           "marks": bool(marks), "identity_every": every, "identity_frames": extra}
+    return _worker_file(job, 60 + TRACK_SECONDS_PER_FRAME * frames + IDENTITY_SECONDS_PER_FRAME * compared)
 
 
 def singing_verdict(clip_path: str, vocals: str, seek_s: float, *, preroll_s: float,
