@@ -16,7 +16,7 @@ Flask==3.1.3
 Flask-Executor==1.0.0
 Flask-Migrate==4.1.0
 Flask-SQLAlchemy==3.1.1
-Flask-SocketIO==5.7.2
+Flask-SocketIO==5.7.3
 flask-cors==6.0.5
 alembic==1.20.0
 anthropic>=1.13.0
@@ -29,7 +29,7 @@ celery==5.7.0
 kombu==5.7.0
 redis==8.1.0
 # Cron expressions for scheduled tasks (backend/api/task_scheduler_api.py).
-croniter==7.0.0
+croniter==8.0.1
 
 # Data Processing & Analysis
 numpy<2.0,>=1.26.4  # Pin to <2.0 for PyTorch compatibility
@@ -54,7 +54,7 @@ regex>=2026.9.29
 
 # Web Scraping & File Processing
 beautifulsoup4==4.15.0
-lxml==6.1.3
+lxml==6.2.1
 pypdf==6.21.4
 requests==2.34.2
 # Transitive dependencies (Flask, requests, llama-index-core, mcp and others)
@@ -80,16 +80,16 @@ google-auth==2.62.0
 # Interconnector machine keys and request signatures (backend/utils/node_auth.py,
 # Ed25519). google-auth installs it too; it is named here because the fleet's
 # signing depends on it. The floor is the version these signatures were built on.
-cryptography>=50.0.2
+cryptography>=51.0.1
 websocket-client==1.8.0
 # HTTP client for web search (backend/utils/bing_search.py): requests with a
 # browser's TLS and header profile.
-primp==2.0.1
+primp==2.0.2
 
 # Database & Utilities
 psycopg2-binary==2.9.9
 python-slugify==8.0.4
-loguru==0.7.2
+loguru==0.8.0
 
 # LLM/AI Dependencies
 ollama>=0.6.3
@@ -104,7 +104,7 @@ llama-index-retrievers-bm25>=0.8.0  # Hybrid search: BM25 keyword retrieval
 # rank 1 once installed. Without sentence-transformers the cross-encoder rerank
 # is skipped. Verified at 0.8.1 / 6.0.0 against llama-index-core 0.14.24.
 llama-index-vector-stores-postgres>=0.10.0
-sentence-transformers>=6.0.1
+sentence-transformers>=6.3.0
 # Layout-aware parsing for .pdf/.docx/.pptx (backend/utils/docling_loader.py).
 # Without it those formats have no reader at all and fall through to a legacy
 # path that raises. Pulls rapidocr, which requires opencv-python>=4.5 with no
@@ -175,13 +175,13 @@ soundfile>=0.14.0  # WAV/FLAC IO for voice_api + audio_foundry backends
 # Testing Dependencies
 pytest==9.2.0
 pytest-timeout==2.4.0
-pytest-playwright==0.8.0  # 0.7.0 caps pytest<9.0.0; 0.8.0 supports pytest 9.x
+pytest-playwright==0.10.0  # 0.7.0 caps pytest<9.0.0; 0.8.0 supports pytest 9.x
 playwright==1.65.2
 
 # Desktop Automation Dependencies
 pyautogui>=0.9.54      # GUI automation (mouse, keyboard)
 pynput>=1.8.2          # Keyboard/mouse monitoring
-watchdog>=6.0.0        # File system monitoring
+watchdog>=7.1.1        # File system monitoring
 pyperclip>=1.8.2       # Cross-platform clipboard
 plyer>=2.1.0           # Native notifications
 
