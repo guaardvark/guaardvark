@@ -155,3 +155,26 @@ def test_a_failed_identity_read_of_the_flagged_frames_is_reported(tmp_path, monk
     reasons = {m["what"]: m["reason"] for m in report["not_measured"]}
     assert "could not be read" in reasons["identity_flagged"] and str(len(flagged)) in reasons["identity_flagged"]
     assert all(report["frames"][i]["id_cos"] is None for i in flagged) and report["clip"]["judged"] is True
+
+
+def test_the_crops_form_reads_the_face_on_the_pasted_picture(crops, tmp_path, monkeypatch):
+    """The face worker is replaced, to see which video it is handed: the patch pasted over the
+    source through the mask, not the patch as it came."""
+    track = fx.track([(240, 240)] * 24, 200, 480, 480)
+    hard = (mp.paste_mask() > 0.5).astype(np.float32)
+    handed = []
+
+    def reface(source, result, track_path, out_path, **options):
+        handed.append((result, list(lts._frames(result))))
+        return None
+
+    monkeypatch.setattr(lip_sync_score, "track_faces", lambda *a, **k: track)
+    monkeypatch.setattr(lip_sync_score, "reface", reface)
+    out = tmp_path / "out"
+    lts.mouth_report(crops["tinted"], crops["source"], str(out), crops=True, film_px=160, mask=hard)
+    (path, seen), = handed
+    assert path == str(out / "composite.mp4") and len(seen) == 24
+    inside = hard > 0.5
+    for shown, patch, source in zip(seen, lts._frames(crops["tinted"]), lts._frames(crops["source"])):
+        assert np.array_equal(shown[~inside], source[~inside]) and np.array_equal(shown[inside], patch[inside])
+        assert not np.array_equal(patch[~inside], source[~inside])

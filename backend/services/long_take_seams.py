@@ -134,13 +134,15 @@ def _fps(video: str) -> float:
 
 
 class _Writer:
-    """An mp4 written frame by frame, encoded as the take's other passes are."""
+    """An mp4 written frame by frame, encoded as the take's other passes are,
+    or with ``lossless`` pixel for pixel, for a video only a meter reads."""
 
-    def __init__(self, dst: str, width: int, height: int, fps: float):
+    def __init__(self, dst: str, width: int, height: int, fps: float, lossless: bool = False):
+        codec = (["-c:v", "libx264rgb", "-preset", "ultrafast", "-crf", "0"] if lossless
+                 else ["-c:v", "libx264", "-preset", "slow", "-crf", "16", "-pix_fmt", "yuv420p"])
         self.proc = subprocess.Popen(
             ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{width}x{height}",
-             "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-pix_fmt", "yuv420p",
-             "-movflags", "+faststart", dst],
+             "-r", str(fps), "-i", "-", *codec, "-movflags", "+faststart", dst],
             stdin=subprocess.PIPE)
 
     def write(self, frame) -> None:
@@ -1365,6 +1367,19 @@ def _report_crops(result_frame, source_frame, box, kit: Dict[str, Any], crops: b
     return pair + (tuple(f[y:y + side, x:x + side] for f in (result_frame, source_frame)) if film else ())
 
 
+def _write_composite(result: str, source: str, kit: Dict[str, Any], dst: str, fps: float) -> str:
+    """The crops form's composite, the patch pasted over the source through the
+    mask, as a lossless video: what the face reader is given, so it reads the
+    same picture as every other meter."""
+    writer = _Writer(dst, kit["pass_px"], kit["pass_px"], fps, lossless=True)
+    try:
+        for result_frame, source_frame in zip(_frames(result), _frames(source)):
+            writer.write(_report_crops(result_frame, source_frame, kit["identity"], kit, True, film=False)[0])
+    finally:
+        writer.close("the pasted crops")
+    return dst
+
+
 def _report_frame(cut: tuple, patch_film, marks_source, marks_result, kit: Dict[str, Any]) -> Dict[str, Any]:
     """One frame's readings that need no neighbor. ``cut`` is _report_crops'
     four pictures; the marks are in the crop's pixels, None for a frame with
@@ -1545,7 +1560,10 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
     ``film_px`` is the side the crop has in the film, and what the film shows
     is the result pasted over the source through ``mask`` (the pass-size paste
     weight; mouth_pass.paste_mask when not given). The result's face is read
-    on the patch as given, before the paste.
+    on that pasted picture too, written to ``<out_dir>/composite.mp4``, not
+    on the patch as given: outside the mask a patch is not what the film
+    shows, and its identity read lower there (0.839 on the patch against
+    0.936 on the paste, one lightly finished clip).
 
     ``voice`` is a sound file in which the take's first frame sounds at
     ``voice_seek_s``; ``cues`` a cue track, or ``no_cues`` the reason the take
@@ -1605,15 +1623,6 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
         if seen < lip_sync_score.MIN_FACE_SHARE * max(1, len(faces)):
             landmarks = False
             skip(_LANDMARK_METERS, f"The face reader found no face in most frames ({seen} of {len(faces)}).")
-    if landmarks and refaced is None:
-        if read_faces:
-            refaced = lip_sync_score.reface(source, result, track_path, str(out / "reface.json"),
-                                            pad=int(track.get("pad") or 0), marks=True, identity_every=IDENTITY_EVERY)
-        if refaced is None:
-            skip(_LANDMARK_METERS, "The result's face could not be re-read." if read_faces
-                 else "The result's face was not re-read.")
-    reread = ((refaced or {}).get("frames") or []) if landmarks else []
-
     wave = None
     if voice:
         wave = _voice_samples(voice)
@@ -1631,6 +1640,19 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
         kit = _report_kit(paste, film, pass_px)
         if not crops and not patch:
             skip(("edge_dE",), "The patch before blending was not given.")
+
+    # The result's face is read on what the film shows: the result itself, or the crops pasted.
+    shown = result
+    if landmarks and refaced is None:
+        if read_faces:
+            if crops:
+                shown = _write_composite(result, source, kit, str(out / "composite.mp4"), fps)
+            refaced = lip_sync_score.reface(source, shown, track_path, str(out / "reface.json"),
+                                            pad=int(track.get("pad") or 0), marks=True, identity_every=IDENTITY_EVERY)
+        if refaced is None:
+            skip(_LANDMARK_METERS, "The result's face could not be re-read." if read_faces
+                 else "The result's face was not re-read.")
+    reread = ((refaced or {}).get("frames") or []) if landmarks else []
 
     def box_of(i: int):
         return kit["identity"] if crops else plan["boxes"][min(i, len(plan["boxes"]) - 1)]
@@ -1712,7 +1734,7 @@ def mouth_report(result: str, source: str, out_dir: str, *, crops: bool = False,
     if compared and read_faces and not handed:
         more = [i for i, row in enumerate(rows)
                 if row["id_cos"] is None and marks_by_frame[i] is not None and set(row["flags"]) - {"noface"}]
-        extra = lip_sync_score.reface(source, result, track_path, str(out / "reface_flagged.json"),
+        extra = lip_sync_score.reface(source, shown, track_path, str(out / "reface_flagged.json"),
                                       pad=int(track.get("pad") or 0), marks=False, identity_every=max(1, total),
                                       identity_frames=more) if more else None
         if more and extra is None:
