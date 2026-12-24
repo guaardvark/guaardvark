@@ -80,10 +80,11 @@ _RANK = {IN_SYNC: 3, CORRECTABLE: 2, OFFSET: 1, LOW: 0, UNREADABLE: 0}
 _WORKER = Path(__file__).with_name("lip_sync_worker.py")
 _PACK = "pulid-antelopev2"
 
-# Time allowed per frame of a face track or re-read. Measured 2026-12-23 on a
-# loaded 6-core CPU: detection 0.094 s and landmarks 0.008 s a frame; the
-# allowance is five times the detection cost.
-TRACK_SECONDS_PER_FRAME = 0.5
+# Time allowed per frame of a face track or re-read; it only stops a hung
+# worker. Measured 2026-12-23 on a 6-core CPU: detection 0.094 s and landmarks
+# 0.008 s a frame with the machine lightly loaded, and over 0.75 s a frame
+# (a 241-frame track not done in 180 s) at a load average of 60.
+TRACK_SECONDS_PER_FRAME = 3.0
 # Time allowed per frame whose identity is compared: two ArcFace embeddings
 # (the source's face and the result's) at 0.70 s each in the same measurement,
 # times five.
