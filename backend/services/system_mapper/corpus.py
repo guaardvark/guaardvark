@@ -11,7 +11,8 @@ rest across maps). It owns the rules for:
     ("frontend/src/pages/ChatPage.jsx") and Kotlin;
   * which files a script or manifest starts (``entry_points``): a plugin's
     start.sh running ``uvicorn service.app:app`` or ``python3 -m
-    plugins.x.service.app``, a .py path in a script or plugin.json;
+    plugins.x.service.app``, a .py path in a script or plugin.json, a worker
+    script a Python module runs by path;
   * where an import lands. Python imports resolve against the repository
     root and, for a file inside one, the folder that is its own import root:
     each plugins/<name>/ (whose code imports ``service.x`` and ``core.x``)
@@ -302,8 +303,11 @@ class Corpus:
                               "flask", "playwright", "json.tool", "unittest", "ensurepip", "torch.utils"})
 
     def entry_points(self) -> dict[str, list[str]]:
-        """{file: [scripts and manifests that start it]}; an Android manifest
-        starts the activities, services and receivers it names."""
+        """{file: [scripts, manifests and Python modules that start it]}; an
+        Android manifest starts the activities, services and receivers it
+        names, and a Python module starts a script it names by path: a
+        sibling through ``Path(__file__).with_name("x.py")``, or
+        ``<dir> / "scripts" / "x.py"``."""
         import re as _re
 
         if self._entries is not None:
@@ -345,6 +349,34 @@ class Corpus:
                         targets.add(cand)
                         break
             for t in targets:
+                if t != src:
+                    out.setdefault(t, []).append(src)
+        # A script run as a subprocess has no importer; the module that starts
+        # it names it by path. Tests are skipped as sources, as they are for
+        # dormancy: a script only a test starts is still unused.
+        scripts: dict[str, list[str]] = {}
+        for rel in py:
+            if "/scripts/" in rel:
+                scripts.setdefault(PurePosixPath(rel).name, []).append(rel)
+        for src in self.python_files():
+            if self.is_test(src):
+                continue
+            try:
+                text = (self.root / src).read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                continue
+            if len(text) > 400_000:
+                continue
+            targets = set()
+            for m in _re.finditer(r"""with_name\(\s*["']([\w-]+\.py)["']\s*\)""", text):
+                cand = posixpath.normpath(posixpath.join(str(PurePosixPath(src).parent), m.group(1)))
+                if cand in py:
+                    targets.add(cand)
+            for m in _re.finditer(r"""["']scripts["']\s*/\s*["']([\w-]+\.py)["']""", text):
+                hits = scripts.get(m.group(1), ())
+                if len(hits) == 1:
+                    targets.add(hits[0])
+            for t in sorted(targets):
                 if t != src:
                     out.setdefault(t, []).append(src)
         for src in self.all_files:

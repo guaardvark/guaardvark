@@ -128,6 +128,22 @@ def test_modules_a_script_starts_are_not_dormant(tmp_path):
     assert meta["started_by"] == ["plugins/upscaling/scripts/start.sh"]
 
 
+def test_a_python_script_started_by_path_is_not_dormant(tmp_path):
+    _write(tmp_path, "backend/services/__init__.py")
+    _write(tmp_path, "backend/services/score.py",
+           "from pathlib import Path\nimport subprocess\n_WORKER = Path(__file__).with_name('worker.py')\n")
+    _write(tmp_path, "backend/services/worker.py", "print('measured')\n")
+    _write(tmp_path, "backend/services/runner.py", "SCRIPT = PLUGIN_DIR / \"scripts\" / \"phonemes.py\"\n")
+    _write(tmp_path, "plugins/audio/scripts/phonemes.py", "print('sounds')\n")
+    _write(tmp_path, "backend/services/lonely.py", "X = 1\n")
+    result = dependency_graph.analyze(tmp_path)
+    dormant = {f.paths[0] for f in result["findings"] if f.kind == FindingKind.DORMANT_MODULE}
+    assert "backend/services/worker.py" not in dormant
+    assert "plugins/audio/scripts/phonemes.py" not in dormant
+    assert "backend/services/lonely.py" in dormant
+    assert result["node_meta"]["backend.services.worker"]["started_by"] == ["backend/services/score.py"]
+
+
 # ---- Tests are not importers -----------------------------------------------------
 
 def test_a_module_only_tests_import_is_dormant(tmp_path):
