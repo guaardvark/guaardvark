@@ -14,6 +14,8 @@ prepare_pin       a keyframe still brought closer to what the video model
                   renders before it is pinned (size, softening, grain).
 stabilize_detail  hold each frame's fine detail to a course smoothed over
                   time, the counterpart of long_shot.stabilise_tone.
+seam_step         the step a patch pasted back into a frame leaves at its
+                  feathered edge, against the untouched frame.
 
 The flag levels below were set on synthetic clips (backend/tests/
 test_long_take_seams.py) and first compared with rendered takes by
@@ -459,6 +461,88 @@ def comparison_sheet(videos: Dict[str, str], seam: int, dst: str, *, span: int =
     if not cv2.imwrite(dst, np.vstack([r[:, :width] for r in rows])):
         raise SeamError(f"could not write {Path(dst).name}")
     return dst
+
+
+# ── a pasted patch against its source ────────────────────────────────────
+
+# A patch pasted back through a feathered mask leaves a step at its edge when
+# its color or brightness differs from the footage under it. The step is read
+# as the signed change across the edge, averaged along the edge in sectors:
+# texture differences have random sign and cancel, a step has one sign along
+# an arc. Two other readings were tried and dropped: a 95th percentile over
+# the whole feather band did not separate feathered from hard edges (2.08
+# against 3.21), and reading 9 px deep caught the lips themselves. On an
+# 81-frame trial the wide-feather cases read 1.36 to 1.87 mean, and every hard
+# or narrow edge and every heavy pass 2.34 to 8.25.
+SEAM_EDGE_PX = 3
+SEAM_SECTORS = 8
+# Sectors run about the middle of the patch from its left side clockwise as
+# seen on screen (image y runs down).
+SECTOR_NAMES = ("left, upper half", "upper, left half", "upper, right half", "right, upper half",
+                "right, lower half", "lower, right half", "lower, left half", "left, lower half")
+
+
+def edge_geometry(mask) -> Dict[str, Any]:
+    """Where the edge of a paste mask runs, for seam_step.
+
+    ``mask`` is the paste weight (0 to 1) at the size the patch is measured
+    at. Every pixel within SEAM_EDGE_PX of the half-weight line gets a cell:
+    its sector about the middle of the patch and its whole-pixel distance from
+    the line. ``nx``, ``ny`` is the unit normal pointing into the patch.
+    """
+    import cv2
+    import numpy as np
+    mask = np.asarray(mask, np.float32)
+    inside = (mask > 0.5).astype(np.uint8)
+    if mask.ndim != 2 or not inside.any() or inside.all():
+        raise SeamError("the paste mask has no edge to measure")
+    dist = cv2.distanceTransform(inside, cv2.DIST_L2, 5) - cv2.distanceTransform(1 - inside, cv2.DIST_L2, 5)
+    gy, gx = np.gradient(cv2.GaussianBlur(dist, (0, 0), 1.0))
+    norm = np.hypot(gx, gy) + 1e-9
+    ys, xs = np.nonzero(inside)
+    yy, xx = np.mgrid[0:mask.shape[0], 0:mask.shape[1]]
+    angle = np.arctan2(yy - ys.mean(), xx - xs.mean())
+    sector = np.floor((angle + np.pi) / (2 * np.pi) * SEAM_SECTORS).astype(int) % SEAM_SECTORS
+    depth = np.floor(dist + SEAM_EDGE_PX).astype(int)
+    valid = (depth >= 0) & (depth < 2 * SEAM_EDGE_PX)
+    cell = sector * 2 * SEAM_EDGE_PX + depth
+    counts = np.bincount(cell[valid], minlength=SEAM_SECTORS * 2 * SEAM_EDGE_PX).astype(float)
+    return {"cell": cell, "valid": valid, "counts": counts, "nx": gx / norm, "ny": gy / norm,
+            "size": (int(mask.shape[1]), int(mask.shape[0]))}
+
+
+def seam_step(lab_c, lab_s, geometry: Dict[str, Any]) -> Dict[str, Any]:
+    """The largest step the paste leaves across its edge, and where.
+
+    ``lab_c`` is the composited frame and ``lab_s`` the untouched one, both
+    L*a*b* at the size of the mask given to edge_geometry. ``value`` is in
+    CIE76 units per pixel; ``px_from_edge`` is negative outside the patch.
+    """
+    import numpy as np
+    change = np.asarray(lab_c, np.float32) - np.asarray(lab_s, np.float32)
+    cell, valid, counts = geometry["cell"], geometry["valid"], geometry["counts"]
+    if change.shape[:2] != cell.shape:
+        raise SeamError("the frames are not the size of the paste mask")
+    squared = np.zeros(len(counts))
+    for channel in range(3):
+        dy, dx = np.gradient(change[..., channel])
+        across = dx * geometry["nx"] + dy * geometry["ny"]
+        squared += (np.bincount(cell[valid], weights=across[valid], minlength=len(counts)) / np.maximum(counts, 1)) ** 2
+    worst = int(np.argmax(squared))
+    return {"value": float(np.sqrt(squared[worst])), "sector": worst // (2 * SEAM_EDGE_PX),
+            "px_from_edge": worst % (2 * SEAM_EDGE_PX) - SEAM_EDGE_PX}
+
+
+def edge_mismatch(lab_p, lab_s, mask) -> Optional[float]:
+    """Mean CIEDE2000 between the patch before blending and the footage, over
+    the feather band of the mask; None when the mask has no feather band."""
+    import numpy as np
+    from backend.services.video_consistency_metrics import ciede2000
+    mask = np.asarray(mask, np.float32)
+    band = (mask > 0.1) & (mask < 0.9)
+    if not band.any():
+        return None
+    return float(ciede2000(np.asarray(lab_p)[band], np.asarray(lab_s)[band]).mean())
 
 
 # ── a keyframe prepared for pinning ──────────────────────────────────────
