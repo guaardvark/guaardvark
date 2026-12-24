@@ -86,6 +86,41 @@ def test_a_closure_is_two_frames_at_any_rate():
     assert ("MBP", 2) in _runs(_frames(events, fps=25.0)["frames"])
 
 
+def test_a_closure_is_two_frames_when_a_frame_middle_sits_on_its_edge():
+    """At 25 fps frame 23 is read at 0.94 s, where this closure's cue starts once it leads its sound;
+    the frame goes to the vowel before it, so the closure has one frame of its own and is widened."""
+    events = [[0.0, 1.02, "EH", "ɛ", "a", 1.0], [1.02, 1.06, "MBP", "m", "a", 1.0], [1.06, 2.06, "EE", "i", "a", 1.0],
+              [2.06, 5.0, "REST", "", "", 1.0]]
+    got = _frames(events, fps=25.0, t1=5.0)["frames"]
+    assert got[20:28] == ["EH", "EH", "EH", "MBP", "MBP", "EE", "EE", "EE"]
+
+
+@pytest.mark.parametrize("fps", [16.0, 24.0, 25.0, 30.0, 50.0])
+def test_no_short_closure_lands_on_one_frame(fps):
+    for hundredths in range(100, 200):
+        start = hundredths / 100
+        end = round(start + 0.04, 2)
+        events = [[0.0, start, "EH", "ɛ", "a", 1.0], [start, end, "MBP", "m", "a", 1.0], [end, end + 1.0, "EE", "i", "a", 1.0],
+                  [end + 1.0, 4.0, "REST", "", "", 1.0]]
+        closures = [n for s, n in _runs(_frames(events, fps=fps)["frames"]) if s == "MBP"]
+        assert len(closures) == 1 and closures[0] >= mp.MIN_FRAMES, (fps, start, closures)
+
+
+def test_a_closure_still_held_at_the_end_of_the_track_is_not_widened():
+    got = _frames([[0.0, 4.03, "EH", "ɛ", "a", 1.0], [4.03, 4.5, "MBP", "m", "a", 1.0]])["frames"]
+    assert got[-2:] == ["EH", "MBP"]
+
+
+def test_a_long_closure_before_a_silence_keeps_its_start():
+    got = _frames([[0.0, 1.0, "EH", "ɛ", "a", 1.0], [1.0, 1.8, "MBP", "m", "a", 1.0], [1.8, 4.0, "REST", "", "", 1.0]])
+    closure = [c for c in got["cues"] if c[2] == "MBP"][0]
+    assert closure[:2] == [0.92, 1.16]
+
+
+def test_loudness_hops_are_counted_as_the_reference_tracks_counted_them():
+    assert [mp._hop(t) for t in (0.29, 0.57, 0.58, 1.13)] == [29, 57, 58, 113]
+
+
 def test_a_one_frame_vowel_is_absorbed_and_a_closure_is_not():
     events = [[0.0, 1.0, "EE", "i", "a", 1.0], [1.0, 1.05, "EH", "ɛ", "a", 1.0], [1.05, 2.0, "AH", "ɑ", "a", 1.0],
               [2.0, 4.0, "REST", "", "", 1.0]]

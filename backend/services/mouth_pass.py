@@ -4,6 +4,7 @@ Imports nothing from Long Take, so any caller with a clip and its words can use 
 """
 from __future__ import annotations
 
+import bisect
 import json
 import os
 import subprocess
@@ -347,21 +348,28 @@ DIP_REACH_FRAMES = 2
 CUE_RULES_VERSION = 1
 
 _CLOSURES = ("MBP", "FV")
-_HOPS_PER_S = LOUD_RATE / LOUD_HOP
+
+
+def _hop(t: float) -> int:
+    """The loudness hop a time falls in. Multiply before dividing: ``t * (LOUD_RATE / LOUD_HOP)``
+    lands one hop early for some times (0.29 s, 0.57 s), and the reference tracks used this order."""
+    return int(t * LOUD_RATE / LOUD_HOP)
 
 
 def _start_lines_with_the_voice(ev: list, db, gate: float, t0: float) -> None:
     """Rule 1: a line's first sound the aligner did not find starts where the voice starts."""
+    # Only this rule reads the gate rounded to a tenth of a decibel: the reference cue tracks were
+    # made that way, and an unrounded gate moves some line starts by a hop.
     gate = round(gate, 1)
     for i, breath in enumerate(ev):
         if breath["s"] != "BREATH" or i + 1 >= len(ev) or ev[i + 1]["sc"] >= LOW_SCORE:
             continue
         before = ev[i - 1]["a"] if i else t0
-        first, last = int(before * _HOPS_PER_S), min(int(ev[i + 1]["b"] * _HOPS_PER_S), len(db))
+        first, last = _hop(before), min(_hop(ev[i + 1]["b"]), len(db))
         onset = next((k for k in range(max(0, first), last) if db[k:k + ONSET_HOPS].min() >= gate), None)
         if onset is None:
             continue
-        at = onset / _HOPS_PER_S
+        at = onset * LOUD_HOP / LOUD_RATE
         ev[i + 1]["a"] = breath["b"] = at
         breath["a"] = max(at - BREATH_S, before)
         if i:
@@ -380,7 +388,7 @@ def _spread_unplaced_words(ev: list, words: list, db, *, t0: float, t1: float, f
     for word in words:
         span = word.get("events") or []
         owned.append(ev[span[0]:span[1] + 1] if len(span) == 2 else [])
-    window = db[max(0, int(t0 * _HOPS_PER_S)):max(0, int(t1 * _HOPS_PER_S))]
+    window = db[max(0, _hop(t0)):max(0, _hop(t1))]
     dip = float(np.percentile(window, DIP_PERCENTILE)) if len(window) else None
     reach = DIP_REACH_FRAMES / fps
     position = {id(e): i for i, e in enumerate(ev)}
@@ -416,7 +424,7 @@ def _spread_unplaced_words(ev: list, words: list, db, *, t0: float, t1: float, f
             if e["s"] not in _CLOSURES:
                 continue
             middle = (e["a"] + e["b"]) / 2
-            near = db[max(0, int((middle - reach) * _HOPS_PER_S)):max(0, int((middle + reach) * _HOPS_PER_S) + 1)]
+            near = db[max(0, _hop(middle - reach)):max(0, _hop(middle + reach) + 1)]
             if dip is not None and len(near) and float(near.min()) < dip:
                 continue
             beside = [run[j] for j in (i - 1, i + 1) if 0 <= j < len(run) and run[j]["s"] in VOWELS]
@@ -501,9 +509,14 @@ def apply_rules(events: list, words: list, db, gate: float, *, t0: float, t1: fl
     for cue in cues:
         if cue["s"] not in _CLOSURES:
             continue
-        first = int(np.ceil((cue["a"] - t0) * fps - 0.5))
-        end = int(np.ceil((cue["b"] - t0) * fps - 0.5))
-        if 0 < end <= n and end - first < MIN_FRAMES:
+        # Count the closure's frames the way the sampler above reads them (start <= middle < end).
+        # Counting from the times instead disagrees with it when a middle sits on a cue edge, which
+        # left closures on one frame at 25, 30 and 50 fps. A closure still held at the track's end
+        # is cut by the track, not short, and is left alone.
+        if cue["b"] > t0 + (n + 0.5) / fps:
+            continue
+        first, end = bisect.bisect_left(middles, cue["a"]), bisect.bisect_left(middles, cue["b"])
+        if 0 < end and end - first < MIN_FRAMES:
             for f in range(max(0, end - MIN_FRAMES), end):
                 frames[f] = cue["s"]
     i = 0
@@ -526,13 +539,13 @@ def apply_rules(events: list, words: list, db, gate: float, *, t0: float, t1: fl
                 if start <= t < stop and frames[f] == cue["s"]:
                     narrow[f] = True
 
-    window = db[max(0, int(t0 * _HOPS_PER_S)):max(0, int(t1 * _HOPS_PER_S))]
+    window = db[max(0, _hop(t0)):max(0, _hop(t1))]
     opening = [1.0] * n
     if len(window):
         top = float(np.percentile(window, 95))
         for f, t in enumerate(middles):
             if frames[f] in VOWELS:
-                level = db[min(int((t + LEAD_S) * _HOPS_PER_S), len(db) - 1)]
+                level = db[min(_hop(t + LEAD_S), len(db) - 1)]
                 opening[f] = round(float(np.clip(1.0 - (top - level) / OPEN_SPAN_DB, *OPEN_RANGE)), 2)
     return {"cues": [[round(c["a"], 2), round(c["b"], 2), c["s"], c["p"], c["w"], c["sc"]]
                      for c in cues if c["b"] > t0 and c["a"] < t1],
