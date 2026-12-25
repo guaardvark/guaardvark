@@ -1,4 +1,22 @@
 // Small helpers for a long take made clip by clip: one stored clip per picture.
+import { kindForFile } from "../videoeditor/useExternalDrop";
+
+// Files dropped from the computer, by what the take can do with them; `other` is everything else.
+export const sortDropped = (files) => {
+  const sorted = { image: [], audio: [], video: [], other: [] };
+  for (const file of files || []) sorted[kindForFile(file?.name, "other")].push(file);
+  return sorted;
+};
+
+// The place in the row a file dropped at this point lands at. Cards and timeline clips carry their
+// place in data-drop-at: the left half of one is before it, the right half after it. null away from them.
+export const dropPlace = (event) => {
+  const card = event?.target?.closest?.("[data-drop-at]");
+  const at = card ? Number(card.getAttribute("data-drop-at")) : NaN;
+  if (!Number.isInteger(at)) return null;
+  const rect = card.getBoundingClientRect();
+  return event.clientX < rect.left + rect.width / 2 ? at : at + 1;
+};
 
 const STATE_LABELS = {
   ready: "ready",

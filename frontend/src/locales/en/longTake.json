@@ -653,5 +653,22 @@
     "edgeHelp": "Drag to make this clip sing a longer or shorter stretch, {{min}} to {{max}} seconds. The clips after it move with it.",
     "length": "{{length}} seconds",
     "wave": "The song {{name}} under the take"
+  },
+  "drop": {
+    "hintNew": "Drop pictures to start a take, and a song for them to sing",
+    "hintBrief": "Drop a picture: the first is where the take opens, the second where it ends",
+    "hintEnd": "Drop pictures, a song or a video. Pictures go at the end of the row",
+    "hintSmoothEnd": "Drop pictures. They go at the end of the row",
+    "hintAt": "Drop to put it before picture {{number}}",
+    "uploading": "Bringing in your files…",
+    "notMedia": "Left out, not a picture, video or sound file: {{names}}.",
+    "oneSong": "A take has one song, so {{name}} was used.",
+    "oneVideo": "Videos come in one at a time: {{name}} is first. Drop the others after it.",
+    "videoNeedsTake": "A video goes into a take that already has pictures. Make the take, then drop the video on its row.",
+    "clipsOnly": "A song or a video goes into a take made from pictures. This one is described, so they were left out.",
+    "briefPictures": "A described take has two pictures, where it opens and where it ends. The others were left out; clear one to change it.",
+    "busy": "The take is busy. Drop again when it is done.",
+    "busySongVideo": "Clips are being made, so the song or video was left out. Drop it again when they are done.",
+    "busyEnd": "Clips are being made, so the pictures went to the end of the row. Drag them into place when it is done."
   }
 }

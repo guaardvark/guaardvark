@@ -44,6 +44,25 @@ const pickFromLibrary = async () => {
 describe("TakeSong", () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it("asks which clips sing when a song file is dropped on a take without one", async () => {
+    const taken = vi.fn();
+    show(without(), { dropped: { song: { id: 9, filename: "dropped.mp3" } }, onDroppedTaken: taken });
+    const question = await screen.findByRole("dialog");
+    expect(within(question).getByText(/dropped\.mp3/)).toBeInTheDocument();
+    expect(taken).toHaveBeenCalled();
+    fireEvent.click(within(question).getByRole("button", { name: "All clips sing" }));
+    await waitFor(() => expect(setLongTakeSong).toHaveBeenCalledWith("ls_1", { song: "9", offsetS: 0, sing: "all" }));
+  });
+
+  it("opens the place question at the drop place for a dropped video", async () => {
+    const addVideo = vi.fn();
+    show(withSong(), { onAddVideo: addVideo, dropped: { video: { id: 4, filename: "intro.mp4" }, at: 2 } });
+    const question = await screen.findByRole("dialog");
+    expect(within(question).getByText(/intro\.mp4/)).toBeInTheDocument();
+    fireEvent.click(within(question).getByRole("button", { name: "Bring in" }));
+    expect(addVideo).toHaveBeenCalledWith({ at: 2, video: "4", thenLastFrame: true });
+  });
+
   it("offers to add a song to a take that has none, asks which clips sing, and attaches the one picked", async () => {
     show(without());
     fireEvent.click(screen.getByRole("button", { name: "Add a song" }));

@@ -191,7 +191,7 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect }) => {
             return (
               <Tooltip key={seg.id || i} title={dragged ? t("longTake.timeline.length", { length: `${Math.round(edge.length * 100) / 100}` }) : label}
                 open={dragged ? true : undefined} placement="top">
-                <Box role="listitem" aria-label={label} data-testid="timeline-clip" data-kind={kind}
+                <Box role="listitem" aria-label={label} data-testid="timeline-clip" data-kind={kind} data-drop-at={i}
                   draggable={!locked && !edge}
                   onDragStart={(e) => { setMoving(i); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(i)); }}
                   onDragEnd={() => { setMoving(null); setSlot(null); }}

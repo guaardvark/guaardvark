@@ -2,6 +2,7 @@
 // name and length, the point in the song the take starts at, and Replace and
 // Remove; "Add a song" when there is none. Every call answers with the take
 // and goes through `run` (the page's apply), which shows it or the error.
+// A song or video file dropped on the page arrives as `dropped`.
 // SongStrip, under the row, draws the song as one bar with the part each clip
 // covers marked on it, the singing clips in the accent color.
 import React, { useEffect, useState } from "react";
@@ -25,7 +26,7 @@ const offsetText = (seconds) => {
   return tenths ? `${songTime(whole)}.${tenths}` : songTime(whole);
 };
 
-export const TakeSong = ({ take, locked, running, run, onAddVideo, onDraft }) => {
+export const TakeSong = ({ take, locked, running, run, onAddVideo, onDraft, dropped, onDroppedTaken }) => {
   const { t } = useUiTranslation();
   const song = take?.song || null;
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -56,6 +57,14 @@ export const TakeSong = ({ take, locked, running, run, onAddVideo, onDraft }) =>
     }
     run(() => setLongTakeSong(take.id, { song: String(doc.id), offsetS: 0 }));
   };
+
+  // A song or a video dropped on the page ({song, video, at}) goes on from the question a picked one is asked.
+  useEffect(() => {
+    if (!dropped) return;
+    if (dropped.song) pick([dropped.song]);
+    if (dropped.video && onAddVideo) setVideo({ doc: dropped.video, at: dropped.at || 0, last: true });
+    onDroppedTaken?.();
+  }, [dropped]);
 
   const saveOffset = () => {
     const seconds = parseSongTime(offsetDraft);

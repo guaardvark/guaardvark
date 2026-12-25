@@ -14,6 +14,7 @@
 // ?take=<id> opens a take.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import axios from "axios";
 import {
   Alert,
   Box,
@@ -61,12 +62,14 @@ import TakeTitleBar from "../components/longtake/TakeTitleBar";
 import ClipRow from "../components/longtake/ClipRow";
 import TakeSong from "../components/longtake/TakeSong";
 import TakeTimeline from "../components/longtake/TakeTimeline";
-import { lengthText, makeCount, needsConfirm, sizeText, songClipCount, songTime } from "../components/longtake/clips";
+import { dropPlace, lengthText, makeCount, needsConfirm, sizeText, songClipCount, songTime, sortDropped } from "../components/longtake/clips";
+import { uploadDroppedMedia } from "../components/videoeditor/useExternalDrop";
 import ScheduleRequestButton from "../components/jobs/ScheduleRequestButton";
 import { orderAfterMove } from "../components/longtake/keyframeOrder";
 import VideoLoraPanel, { loraChoicePayload, offeredFor, useVideoModelRows } from "../components/videogen/VideoLoraPanel";
 import ImageLoraPanel, { imageLoraPayload, useImageLoraRows, useKeyframeLoraFamilies } from "../components/images/ImageLoraPanel";
 import useContextMenu from "../hooks/useContextMenu";
+import useFileDropZone from "../hooks/useFileDropZone";
 import {
   changeLongTakeHistory,
   createLongTake,
@@ -1060,6 +1063,115 @@ const LongTakePage = () => {
   const addVideo = ({ at, video, thenLastFrame }) => editRow(
     { insert: { at, video, then_last_frame: thenLastFrame } },
     () => apply(() => insertLongTakeKeyframe(take.id, { at, video, thenLastFrame })));
+
+  // Picture, song and video files dropped on the page from the computer. They are stored in Files like
+  // a picked upload, then go where a picked one goes: pictures into the row at the card they were
+  // dropped on (the end of the row anywhere else), a song under the take, a video in as a clip.
+  const [dropNote, setDropNote] = useState(null);
+  const [dropHover, setDropHover] = useState(null);
+  const [droppedMedia, setDroppedMedia] = useState(null);
+  // A row can grow at its end while its clips are being made; every other edit waits.
+  const growsOnly = Boolean(take) && isClips && running;
+  const dropFiles = async (files, event) => {
+    const place = dropPlace(event);
+    setDropHover(null);
+    const { image, audio, video, other } = sortDropped(files);
+    const notes = [];
+    if (other.length) notes.push(t("longTake.drop.notMedia", { names: other.map((f) => f.name).join(", ") }));
+    let pictures = image;
+    let songs = audio.slice(0, 1);
+    let videos = video.slice(0, 1);
+    if (take ? !isClips : fromBrief) {
+      if (songs.length || videos.length) notes.push(t("longTake.drop.clipsOnly"));
+      songs = [];
+      videos = [];
+    } else {
+      if (audio.length > 1) notes.push(t("longTake.drop.oneSong", { name: audio[0].name }));
+      if (!take && videos.length) {
+        notes.push(t("longTake.drop.videoNeedsTake"));
+        videos = [];
+      } else if (video.length > 1) notes.push(t("longTake.drop.oneVideo", { name: video[0].name }));
+    }
+    const end = keyframes.length;
+    let at = place == null ? end : Math.min(place, end);
+    if (take && locked) {
+      if (!growsOnly) notes.push(t("longTake.drop.busy"));
+      else if (songs.length || videos.length) notes.push(t("longTake.drop.busySongVideo"));
+      songs = [];
+      videos = [];
+      if (!growsOnly) pictures = [];
+      else if (pictures.length && at < end) {
+        at = end;
+        notes.push(t("longTake.drop.busyEnd"));
+      }
+    }
+    // A described take that is not made yet: its opening picture, then its closing one.
+    const slots = [!startPicture && setStartPicture, !endPicture && setEndPicture].filter(Boolean);
+    if (!take && fromBrief && pictures.length > slots.length) {
+      notes.push(t("longTake.drop.briefPictures"));
+      pictures = pictures.slice(0, slots.length);
+    }
+
+    const wanted = [...pictures, ...songs, ...videos];
+    let docs = [];
+    if (wanted.length) {
+      setError(null);
+      setDropNote({ text: t("longTake.drop.uploading"), severity: "info" });
+      try {
+        // Inputs to a render, not documents to search: no index pass, as on the Video page.
+        docs = await uploadDroppedMedia(wanted, { http: axios, autoIndex: false });
+      } catch (e) {
+        setDropNote(null);
+        setError(apiError(e));
+        return;
+      }
+    }
+    setDropNote(notes.length ? { text: notes.join(" "), severity: "warning" } : null);
+    const pics = docs.filter((d) => d.kind === "image");
+    const song = docs.find((d) => d.kind === "audio");
+    const clip = docs.find((d) => d.kind === "video");
+
+    if (!take) {
+      if (fromBrief) pics.forEach((doc, n) => slots[n](doc));
+      else {
+        if (pics.length) setNewPictures((rows) => [...rows, ...pics.filter((d) => !rows.some((row) => row.id === d.id))]);
+        if (song) setNewSong(song);
+      }
+      return;
+    }
+    if (song || clip) setDroppedMedia({ song, video: clip, at: place == null ? 0 : Math.min(place, end) });
+    if (!pics.length) return;
+    // One after the other from the place they were dropped at, in the order they came.
+    const insertAll = async () => {
+      let latest = null;
+      for (const [n, d] of pics.entries()) latest = await insertLongTakeKeyframe(take.id, { at: at + n, image: String(d.id) });
+      return latest;
+    };
+    if (!isClips) await apply(insertAll);
+    else if (at >= end) await addPicture(insertAll);
+    // Between two pictures: the clip before now lands on the new picture, so a ready one is asked about.
+    else await editRow({ insert: { at, image: String(pics[0].id) } }, () => apply(insertAll));
+  };
+  const fileDrop = useFileDropZone({ onFiles: dropFiles });
+  // A dialog opened from a card is the cards' child to React, so a drag over it bubbles here; it is not the page's.
+  const onPage = (handler, also) => (e) => {
+    if (e.target?.closest?.(".MuiModal-root")) return;
+    handler(e);
+    also?.(e);
+  };
+  const dropProps = {
+    onDragEnter: onPage(fileDrop.dropProps.onDragEnter),
+    onDragLeave: onPage(fileDrop.dropProps.onDragLeave),
+    onDragOver: onPage(fileDrop.dropProps.onDragOver, (e) => setDropHover(dropPlace(e))),
+    onDrop: onPage(fileDrop.dropProps.onDrop),
+  };
+  let dropHint;
+  if (!take) dropHint = t(fromBrief ? "longTake.drop.hintBrief" : "longTake.drop.hintNew");
+  else if (locked && !growsOnly) dropHint = t("longTake.drop.busy");
+  else if (!growsOnly && dropHover != null && dropHover < keyframes.length) dropHint = t("longTake.drop.hintAt", { number: dropHover + 1 });
+  // While clips are being made only pictures are taken, so a song or a video is not offered.
+  else dropHint = t(isClips && !growsOnly ? "longTake.drop.hintEnd" : "longTake.drop.hintSmoothEnd");
+
   // The right-click menu of a picture in a clip-by-clip take.
   const clipMenuActions = (k, position) => {
     const seg = segments[position] || {};
@@ -2389,7 +2501,8 @@ const LongTakePage = () => {
     <Box sx={{ height: "100%", display: "flex", flexDirection: "column", overflow: "auto" }}>
       <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 0.5, pr: 1 }}>
         <Box sx={{ flex: "1 1 auto", minWidth: 0 }}>
-          <TakeSong take={take} locked={locked} running={running} run={(call) => apply(call, { flush: true })} onAddVideo={addVideo} onDraft={fork} />
+          <TakeSong take={take} locked={locked} running={running} run={(call) => apply(call, { flush: true })} onAddVideo={addVideo} onDraft={fork}
+            dropped={droppedMedia} onDroppedTaken={() => setDroppedMedia(null)} />
         </Box>
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.25, pt: 0.75, flexShrink: 0 }}>
           {["undo", "redo"].map((action) => (
@@ -2469,16 +2582,30 @@ const LongTakePage = () => {
         </DialogContent>
         <DialogActions><Button onClick={() => setTool(null)}>{t("longTake.tools.close")}</Button></DialogActions>
       </Dialog>}
-      <CardWorkspace
-        boardKey="long-take"
-        version={3}
-        cards={[
-          { id: "take", title: t("longTake.cards.take"), layout: { x: 0, y: 0, w: 78, h: 42, minW: 45, minH: 24 }, body: takeCard },
-          { id: "player", title: t("longTake.cards.player"), layout: { x: 78, y: 0, w: 97, h: 42, minW: 45, minH: 24 }, body: playerCard },
-          { id: "filmstrip", title: t(isClips || (!take && !fromBrief) ? "longTake.cards.pictures" : "longTake.cards.filmstrip"),
-            layout: { x: 0, y: 42, w: 175, h: 46, minW: 60, minH: 28 }, body: stripCard },
-        ]}
-      />
+      <Box {...dropProps} sx={{ position: "relative" }}>
+        {dropNote && (
+          <Alert severity={dropNote.severity} onClose={() => setDropNote(null)} sx={{ mb: 1 }}>{dropNote.text}</Alert>
+        )}
+        <CardWorkspace
+          boardKey="long-take"
+          version={3}
+          cards={[
+            { id: "take", title: t("longTake.cards.take"), layout: { x: 0, y: 0, w: 78, h: 42, minW: 45, minH: 24 }, body: takeCard },
+            { id: "player", title: t("longTake.cards.player"), layout: { x: 78, y: 0, w: 97, h: 42, minW: 45, minH: 24 }, body: playerCard },
+            { id: "filmstrip", title: t(isClips || (!take && !fromBrief) ? "longTake.cards.pictures" : "longTake.cards.filmstrip"),
+              layout: { x: 0, y: 42, w: 175, h: 46, minW: 60, minH: 28 }, body: stripCard },
+          ]}
+        />
+        {fileDrop.isDragActive && (
+          <Box data-testid="take-drop-overlay"
+            sx={{ position: "absolute", inset: 0, zIndex: 1200, pointerEvents: "none", display: "flex", justifyContent: "center", alignItems: "flex-start",
+              border: "2px dashed", borderColor: "primary.main", borderRadius: 2 }}>
+            <Typography variant="subtitle2" sx={{ mt: 1, px: 1.5, py: 0.5, borderRadius: 1, bgcolor: "primary.main", color: "primary.contrastText" }}>
+              {dropHint}
+            </Typography>
+          </Box>
+        )}
+      </Box>
 
       <EntityContextMenu
         anchorPosition={menu.anchorPosition}

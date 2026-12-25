@@ -24,7 +24,8 @@ describe("useFileDropZone", () => {
     const file = pdf();
     expect(fireEvent.dragOver(screen.getByTestId("list"), fileDrag())).toBe(false);
     expect(fireEvent.drop(screen.getByTestId("list"), fileDrag([file]))).toBe(false);
-    expect(onFiles).toHaveBeenCalledWith([file]);
+    // The drop event comes along, for a zone that needs to know where in it the files landed.
+    expect(onFiles).toHaveBeenCalledWith([file], expect.objectContaining({ type: "drop" }));
   });
 
   it("does not let the drop reach an outer handler", () => {

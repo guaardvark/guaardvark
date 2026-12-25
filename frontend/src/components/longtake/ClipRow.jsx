@@ -214,7 +214,7 @@ const ClipRow = ({
         const warn = !last && (!segSings || seg.travels) && seg.shares_little;
         return (
           <React.Fragment key={k.id || k.index}>
-            <Box data-testid="clip-card" sx={{ width: CARD_WIDTH, flexShrink: 0 }}>
+            <Box data-testid="clip-card" data-drop-at={position} sx={{ width: CARD_WIDTH, flexShrink: 0 }}>
               <ButtonBase
                 aria-label={t("longTake.clips.openPicture", { number: position + 1 })}
                 onClick={() => setDetail(position)}

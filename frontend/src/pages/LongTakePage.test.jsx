@@ -1,9 +1,12 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import LongTakePage from "./LongTakePage";
-import { getLongTake, listLongTakes, patchLongTakePlan, previewLongTakePlan } from "../api/longTakeService";
+import { getLongTake, insertLongTakeKeyframe, listLongTakes, patchLongTakePlan, previewLongTakePlan, previewLongTakeRow } from "../api/longTakeService";
+import { uploadDroppedMedia } from "../components/videoeditor/useExternalDrop";
+
+vi.mock("../components/videoeditor/useExternalDrop", async (original) => ({ ...(await original()), uploadDroppedMedia: vi.fn() }));
 
 vi.mock("../components/board", async (original) => ({
   ...(await original()),
@@ -58,5 +61,47 @@ describe("Take settings of a clip-by-clip take", () => {
   it("says when the editor that keeps the character is not installed", async () => {
     const dialog = await settingsOf(false);
     expect(dialog.getByText(/needs MOSS-Image Edit/)).toBeInTheDocument();
+  });
+});
+
+describe("Files dropped on the page", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const fileDrag = (names) => {
+    const files = names.map((name) => new File(["x"], name));
+    return { dataTransfer: { types: ["Files"], files } };
+  };
+  const open = async () => {
+    listLongTakes.mockResolvedValue({ takes: [take], limits: { segment_s: 5, min_s: 5, max_s: 60, lengths: [] },
+      edit: { moves: ["follow", "static", "other"], installed: true, editors: [] } });
+    getLongTake.mockResolvedValue(take);
+    insertLongTakeKeyframe.mockResolvedValue(take);
+    previewLongTakeRow.mockResolvedValue({ clips_to_remake: [], pictures_to_remake: [] });
+    uploadDroppedMedia.mockImplementation(async (files) => files.map((file, n) => ({ id: 30 + n, filename: file.name, kind: "image" })));
+    render(<MemoryRouter initialEntries={["/long-take?take=ls_000000000001"]}><LongTakePage /></MemoryRouter>);
+    return screen.findAllByTestId("clip-card");
+  };
+
+  it("adds dropped pictures at the end of the row, in order, and says what it left out", async () => {
+    const cards = await open();
+    fireEvent.drop(cards[0].parentElement, fileDrag(["one.png", "two.jpg", "notes.pdf"]));
+    await waitFor(() => expect(insertLongTakeKeyframe).toHaveBeenCalledTimes(2));
+    expect(uploadDroppedMedia.mock.calls[0][0].map((f) => f.name)).toEqual(["one.png", "two.jpg"]);
+    // Render inputs stay out of the index.
+    expect(uploadDroppedMedia.mock.calls[0][1]).toMatchObject({ autoIndex: false });
+    expect(insertLongTakeKeyframe).toHaveBeenNthCalledWith(1, take.id, { at: 2, image: "30" });
+    expect(insertLongTakeKeyframe).toHaveBeenNthCalledWith(2, take.id, { at: 3, image: "31" });
+    expect(await screen.findByText(/notes\.pdf/)).toBeInTheDocument();
+  });
+
+  it("puts a picture dropped on a card before that card, after the row's dry run", async () => {
+    const cards = await open();
+    cards[1].getBoundingClientRect = () => ({ left: 100, width: 80 });
+    // jsdom's drop event carries no pointer position of its own.
+    const drop = createEvent.drop(cards[1], fileDrag(["between.png"]));
+    Object.defineProperty(drop, "clientX", { value: 110 });
+    fireEvent(cards[1], drop);
+    await waitFor(() => expect(insertLongTakeKeyframe).toHaveBeenCalledWith(take.id, { at: 1, image: "30" }));
+    expect(previewLongTakeRow).toHaveBeenCalledWith(take.id, { insert: { at: 1, image: "30" } });
   });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { clipLabelKey, lengthText, makeCount, needsConfirm, parseSongTime, sizeText, songClipCount } from "./clips";
+import { clipLabelKey, dropPlace, lengthText, makeCount, needsConfirm, parseSongTime, sizeText, songClipCount, sortDropped } from "./clips";
 
 describe("clip-by-clip take helpers", () => {
   it("counts the clips Make clips would make", () => {
@@ -56,5 +56,24 @@ describe("clip-by-clip take helpers", () => {
     expect(songClipCount(1, 5, 21)).toBe(1);
     expect(songClipCount(2, null, 21)).toBeNull();
     expect(songClipCount(2, 60, undefined)).toBeNull();
+  });
+
+  it("sorts dropped files into pictures, songs, videos and the rest", () => {
+    const files = ["a.PNG", "b.jpg", "song.mp3", "take.wav", "intro.mp4", "notes.pdf", "noext"].map((name) => ({ name }));
+    const sorted = sortDropped(files);
+    expect(sorted.image.map((f) => f.name)).toEqual(["a.PNG", "b.jpg"]);
+    expect(sorted.audio.map((f) => f.name)).toEqual(["song.mp3", "take.wav"]);
+    expect(sorted.video.map((f) => f.name)).toEqual(["intro.mp4"]);
+    expect(sorted.other.map((f) => f.name)).toEqual(["notes.pdf", "noext"]);
+  });
+
+  it("places a drop before the card under its left half and after it under its right half", () => {
+    const card = document.createElement("div");
+    card.setAttribute("data-drop-at", "2");
+    card.getBoundingClientRect = () => ({ left: 100, width: 80 });
+    const picture = card.appendChild(document.createElement("img"));
+    expect(dropPlace({ target: picture, clientX: 120 })).toBe(2);
+    expect(dropPlace({ target: picture, clientX: 150 })).toBe(3);
+    expect(dropPlace({ target: document.createElement("div"), clientX: 120 })).toBeNull();
   });
 });
