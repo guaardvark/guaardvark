@@ -77,7 +77,6 @@ export default function ConfirmPopover({ anchorEl, message, confirmLabel, onConf
           <Button
             size="small"
             variant="contained"
-            color="error"
             autoFocus
             onClick={confirm}
             disabled={busy}

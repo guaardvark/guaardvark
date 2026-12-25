@@ -80,7 +80,7 @@ export default function RenderReview({ take, locked, history }) {
         {(!v.current || take.final_stale) && <Button disabled={locked} onClick={() => history("restore", v.id)} sx={{ textTransform: "none" }}>
           {t("longTake.clips.restoreJoined")}
         </Button>}
-        {!v.current && <Button color="error" disabled={locked} sx={{ textTransform: "none" }} onClick={() => {
+        {!v.current && <Button disabled={locked} sx={{ textTransform: "none" }} onClick={() => {
           if (remove !== v.id) setRemove(v.id);
           else history("delete", v.id);
         }}>{t(remove === v.id ? "longTake.tools.confirm" : "longTake.tools.delete")}</Button>}
@@ -130,7 +130,7 @@ export default function RenderReview({ take, locked, history }) {
       <Button component="a" href={longTakeFileUrl(v.url)} download>{t("longTake.actions.download")}</Button>
       {take.final_url && !v.current && <Button variant={compare === v.url ? "contained" : "text"} onClick={() => setCompare(v.url)}>{t("longTake.tools.compare")}</Button>}
       {(!v.current || take.final_stale) && <Button disabled={locked} onClick={() => history("restore", v.id)}>{t("longTake.tools.restore")}</Button>}
-      {!v.current && <Button color="error" disabled={locked} onClick={() => {
+      {!v.current && <Button disabled={locked} onClick={() => {
         if (remove !== v.id) setRemove(v.id);
         else history("delete", v.id);
       }}>{t(remove === v.id ? "longTake.tools.confirm" : "longTake.tools.delete")}</Button>}

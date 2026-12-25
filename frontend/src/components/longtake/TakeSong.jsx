@@ -205,7 +205,7 @@ export const TakeSong = ({ take, locked, running, run, onAddVideo, onDraft }) =>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmRemove(false)}>{t("common.cancel")}</Button>
-          <Button variant="contained" color="error" disabled={disabled}
+          <Button variant="contained" disabled={disabled}
             onClick={() => { setConfirmRemove(false); run(() => removeLongTakeSong(take.id)); }}>
             {t("longTake.song.removeGo")}
           </Button>
