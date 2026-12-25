@@ -253,7 +253,7 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
         counts = long_shot.clip_counts(p) if plan else {"total": 0, "ready": 0, "to_make": 0, "out_of_date": 0, "failed": 0}
         view["clips"] = counts
         # The estimate for one clip, and for the clips still to make (null when the model records no timing).
-        one = long_shot.render_estimate(p.get("settings") or {}, int(layout.get("frames_per_segment") or 0)) \
+        one = long_shot.clip_estimate(p.get("settings") or {}, int(layout.get("frames_per_segment") or 0)) \
             if layout.get("frames_per_segment") else None
         view["clip_estimate"] = one
         waiting = counts["to_make"] + counts["out_of_date"] + counts["failed"]

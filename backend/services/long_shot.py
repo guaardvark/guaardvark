@@ -389,6 +389,64 @@ def duration_choices(settings: Optional[Dict[str, Any]] = None) -> List[Dict[str
     return rows
 
 
+# How long this machine's own clips took, once each had the GPU: the recorded
+# timings are one 16 GB card's, and another 16 GB card took 788 s for a clip
+# they put at 478 s (1280x736, Lightning, 2026-12-25).
+CLIP_TIMES_FILE = "clip_times.json"
+CLIP_TIMES_KEPT = 5
+
+
+def _clip_time_key(settings: Dict[str, Any], frames: int, model: Optional[str] = None) -> str:
+    model = model or settings.get("segment_model") or SEGMENT_MODEL
+    speed = _speed_profile(model, settings.get("speed_profile")) or "standard"
+    return f"{model}|{speed}|{int(frames)}|{int(settings['width'])}x{int(settings['height'])}"
+
+
+def _clip_times() -> Dict[str, List[float]]:
+    try:
+        times = json.loads((root_dir() / CLIP_TIMES_FILE).read_text())
+        return {str(k): [float(x) for x in v] for k, v in times.items() if v}
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {}
+
+
+def _note_clip_time(settings: Dict[str, Any], frames: int, model: str, seconds: float) -> None:
+    """Keep how long a clip took here. An estimate only: failing to write it fails nothing."""
+    try:
+        times, key = _clip_times(), _clip_time_key(settings, frames, model)
+        times[key] = [*times.get(key, []), round(seconds, 1)][-CLIP_TIMES_KEPT:]
+        tmp = root_dir() / f"{CLIP_TIMES_FILE}.tmp"
+        tmp.write_text(json.dumps(times, indent=1))
+        os.replace(tmp, root_dir() / CLIP_TIMES_FILE)
+    except Exception as e:  # noqa: BLE001
+        logger.debug("long shot: clip time not kept: %s", e)
+
+
+def clip_estimate(settings: Dict[str, Any], frames: int) -> Optional[Dict[str, Any]]:
+    """render_estimate for one clip, from this machine's own clips once it has
+    made any: at this size, else the recorded figure times how much slower or
+    faster this machine was at the nearest size it has made. ``here`` is true
+    when the figure comes from this machine."""
+    from statistics import median
+    said = render_estimate(settings, frames)
+    if not said or not settings.get("width") or not settings.get("height"):
+        return said
+    times, key = _clip_times(), _clip_time_key(settings, frames)
+    if key in times:
+        return {**said, "seconds": int(round(median(times[key]))), "measured": True, "here": True}
+    group, pixels = key.rsplit("|", 1)[0], int(settings["width"]) * int(settings["height"])
+    near = []
+    for other, took in times.items():
+        head, size = other.rsplit("|", 1)
+        width, height = (int(x) for x in size.split("x"))
+        there = render_estimate({**settings, "width": width, "height": height}, frames) if head == group else None
+        if there and there["seconds"]:
+            near.append((abs(width * height - pixels), median(took) / there["seconds"]))
+    if not near:
+        return said
+    return {**said, "seconds": int(round(said["seconds"] * min(near)[1])), "measured": False, "here": True}
+
+
 def segment_layout(duration_s: float, model: str = SEGMENT_MODEL) -> Dict[str, Any]:
     """How many segments a shot of ``duration_s`` takes on ``model``.
 
@@ -7243,12 +7301,21 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
                         should_stop=lambda: not _owns({"id": pid, "stage_started_at": run}))
                     lip_sync_rec = seg_copy.get("lip_sync")
                 else:
+                    on_card: List[float] = []  # when it got the GPU: the wait for it is not the clip's time
+
+                    def phase(name: str) -> None:
+                        if name == "sampling":
+                            on_card.append(time.time())
+                        _set_phase(pid, name)
+
                     path = _render_clip(
                         model=inputs["model"], prompt=inputs["prompt"], frames=frames, pinned=pinned,
                         settings={**p["settings"], "fps": p["layout"]["fps"]}, seed=inputs["seed"],
                         out_dir=project_dir(pid) / "segments", owner=pid, label=f"clip_{seg_id}",
-                        interpolation=CLIP_INTERPOLATION, on_phase=lambda phase: _set_phase(pid, phase),
+                        interpolation=CLIP_INTERPOLATION, on_phase=phase,
                         should_stop=lambda: not _owns({"id": pid, "stage_started_at": run}))
+                    if on_card:
+                        _note_clip_time(p["settings"], frames, inputs["model"], time.time() - on_card[-1])
             except LongShotStopped:
                 raise
             except Exception as e:  # noqa: BLE001 — one clip failing leaves the others to be made

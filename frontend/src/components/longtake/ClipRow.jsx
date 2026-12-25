@@ -76,7 +76,7 @@ const Frame = ({ keyframe, aspect, alt, lines = 4 }) => {
       <img src={longTakeFileUrl(keyframe.url)} alt={alt} draggable={false}
         style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
     ) : (
-      <Typography variant="caption" sx={{ p: 1, opacity: 0.8, lineHeight: 1.3, ...clamp(lines) }}>
+      <Typography variant="caption" sx={{ p: 1, pt: 3.25, opacity: 0.8, lineHeight: 1.3, ...clamp(lines) }}>
         {keyframe?.source === "carry" ? t("longTake.clips.carryWaiting") : keyframe?.frame}
       </Typography>
     )}

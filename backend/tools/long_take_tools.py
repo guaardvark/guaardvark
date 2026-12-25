@@ -39,6 +39,11 @@ def _span(seconds: float) -> str:
     return f"{minutes} min" if minutes < 90 else f"{minutes // 60} h {minutes % 60} min"
 
 
+def _where(estimate: Dict[str, Any]) -> str:
+    """What the figure was timed on: this machine's own clips, or the card the recorded timings come from."""
+    return "on this machine" if estimate.get("here") else f"on a {estimate['card_vram_gb']} GB card"
+
+
 def _estimate_line(estimate: Optional[Dict[str, Any]]) -> str:
     if not estimate:
         return ""
@@ -105,8 +110,8 @@ def _describe_clips(tool: BaseTool, p: Dict[str, Any]) -> str:
             lines.append(f"{len(to_draw)} picture(s) are described but not drawn yet; they are drawn before their clips.")
         waiting = counts["total"] - counts["ready"]
         if p.get("status") != "running" and waiting:
-            one = long_shot.render_estimate(p["settings"], int(layout.get("frames_per_segment") or 0))
-            each = f" About {_span(one['seconds'])} for each clip on a {one['card_vram_gb']} GB card." if one else ""
+            one = long_shot.clip_estimate(p["settings"], int(layout.get("frames_per_segment") or 0))
+            each = f" About {_span(one['seconds'])} for each clip {_where(one)}." if one else ""
             lines.append(f"Next: long_take_step(take_id=\"{pid}\", action=\"render\") makes the {waiting} clips "
                          f"still needed and keeps the ones that are ready.{each}")
     if p.get("final_path"):
@@ -321,8 +326,8 @@ class LongTakeTool(BaseTool):
             return ToolResult(success=False, error=str(e))
         pid, layout = p["id"], p["layout"]
         if long_shot.is_clips(p):
-            one = long_shot.render_estimate(p["settings"], int(layout["frames_per_segment"]))
-            each = f"About {_span(one['seconds'])} for each clip on a {one['card_vram_gb']} GB card." if one else ""
+            one = long_shot.clip_estimate(p["settings"], int(layout["frames_per_segment"]))
+            each = f"About {_span(one['seconds'])} for each clip {_where(one)}." if one else ""
             after = (f"When the plan is written, read it with long_take_step(take_id=\"{pid}\", action=\"status\") "
                      "and show it to the user; action=\"render\" then draws the pictures and makes the clips."
                      if review else

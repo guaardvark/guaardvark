@@ -1668,3 +1668,20 @@ def test_a_carried_picture_gives_back_what_the_clip_lost(takes, tmp_path):
     assert off(got) < 1.5 < off(worn)
     assert sharp(worn) < sharp(got) <= sharp(scene) * 1.05
     assert p["plan"]["keyframes"][1]["carried_from"] == str(clip)
+
+
+@needs_ffmpeg
+def test_the_clip_estimate_learns_from_the_clips_made_here(takes, tmp_path, monkeypatch):
+    big = {"segment_model": long_shot.SEGMENT_MODEL, "speed_profile": "standard", "width": 1280, "height": 736}
+    small = {**big, "width": 832, "height": 480}
+    said, said_small = long_shot.render_estimate(big, 81)["seconds"], long_shot.render_estimate(small, 81)["seconds"]
+    assert long_shot.clip_estimate(big, 81) == long_shot.render_estimate(big, 81)
+    # One slow try does not move it: the middle one counts.
+    for took in (2 * said, 2 * said, 9 * said):
+        long_shot._note_clip_time(big, 81, long_shot.SEGMENT_MODEL, took)
+    got = long_shot.clip_estimate(big, 81)
+    assert got["seconds"] == 2 * said and got["here"] and got["measured"]
+    # A size not made here yet is scaled by how this machine did at the nearest one.
+    assert abs(long_shot.clip_estimate(small, 81)["seconds"] - 2 * said_small) <= 1
+    (long_shot.root_dir() / long_shot.CLIP_TIMES_FILE).write_text("not json")
+    assert long_shot.clip_estimate(big, 81)["seconds"] == said
