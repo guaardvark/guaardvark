@@ -63,6 +63,31 @@ def test_a_push_in_from_a_supplied_picture_is_planned_again(editor, monkeypatch)
     assert plan["move"] == "push_in"
 
 
+def test_the_clip_after_the_last_picture_has_a_note(editor, monkeypatch):
+    draft = {"title": "t", "move": "follow", "camera": "c", "look": "l", "ending": "she keeps walking on",
+             "keyframes": [{"frame": "invented"}, {"frame": "b"}], "segments": [{"motion": "she walks"}]}
+    # The review leaves the ending out, and rewrites the picture the take opens on.
+    reviewed = {**draft, "ending": "", "keyframes": [{"frame": "small in the distance"}, {"frame": "b"}]}
+    asked = []
+
+    def answer(model, system, user):
+        asked.append((system, user))
+        return json.dumps(reviewed if system == long_shot.CONTINUITY_SYSTEM else draft)
+
+    monkeypatch.setattr(long_shot, "_chat_json", answer)
+    monkeypatch.setattr("backend.services.music_video_director._director_candidates", lambda m: ["m"])
+    layout = {"keyframes": 2, "segments": 1, "segment_s": 5.0, "total_s": 5.0}
+    plan = long_shot.choreograph("a walk", layout, start_caption="a woman mid-stride", character=True, ending=True)
+    assert plan["ending"] == "she keeps walking on" and 'Add "ending"' in asked[0][1]
+    assert plan["keyframes"][0]["frame"] == "a woman mid-stride"
+    assert asked[1][1].startswith("Keyframe 0 is an existing picture.")
+    # A model that writes no ending at all: the last stretch's action carries on.
+    del draft["ending"]
+    plan = long_shot.choreograph("a walk", layout, ending=True)
+    assert plan["ending"] == "she walks" and plan["keyframes"][0]["frame"] == "small in the distance"
+    assert "ending" not in long_shot.choreograph("a walk", layout)
+
+
 def test_an_edited_picture_is_told_who_to_keep():
     plan = {"move": "other", "look": "", "subject": "the ranger", "who": "the woman in a green cloak with a brass clasp"}
     text = long_shot.keyframe_instruction(plan, {"frame": "f", "change": "Behind her is a lake.", "change_kind": "place"})

@@ -490,6 +490,11 @@ Rules:
   one or two sentences (for example "The camera keeps gliding forward through the fog; the
   branches sway slightly and one face slowly opens its eyes."). Use the same camera wording in
   every segment so the speed carries across the joins.
+- When a character walks, runs or climbs, the motion of every segment they do it in says so in full, however
+  the place changes: that they keep stepping without stopping, what their legs and arms do, and the pace
+  ("She keeps walking toward the camera with long steady steps, one foot after the other, her arms swinging,
+  while the camera moves backward in front of her at her pace"). The video model lets a character it is not
+  told about stand still or glide.
 - When the person asks for the camera to turn quickly (suddenly, in a flash) to look at something else,
   give that segment "turn": true; the keyframe at its end shows the new view, and its motion says the
   turn in plain words ("the camera turns quickly to the right to the fireplace"), never "whip pan".
@@ -504,7 +509,8 @@ Answer with JSON only:
 
 def _choreographer_user(brief: str, layout: Dict[str, Any], style: Optional[str],
                         start_caption: Optional[str], end_caption: Optional[str] = None,
-                        kept: Optional[Dict[int, str]] = None, from_opening: bool = False) -> str:
+                        kept: Optional[Dict[int, str]] = None, from_opening: bool = False,
+                        ending: bool = False) -> str:
     times = layout.get("keyframe_times") or [round(i * layout["segment_s"], 2) for i in range(layout["keyframes"])]
     lines = [
         f"Brief: {brief.strip()}",
@@ -526,6 +532,10 @@ def _choreographer_user(brief: str, layout: Dict[str, Any], style: Optional[str]
     for i, text in sorted((kept or {}).items()):
         lines.append(f"Keyframe {i} is an existing picture that stays in the shot"
                      + (f" (keyframe {i} describes it): {text.strip()}" if text.strip() else "."))
+    if ending:
+        lines.append('The video runs on after the last keyframe, with no keyframe after it. Add "ending" to the JSON, '
+                     'beside "segments": the motion of that stretch, written like the others. It carries on the same '
+                     "action and the same camera move at the same pace, and brings in nothing new.")
     return "\n".join(lines)
 
 
@@ -584,14 +594,20 @@ showed, seen closer or from a little further along the move. Fix the plan:
 3. Things may also enter by moving into frame (a bird flying in) when the motion of the segment says so.
 4. Rewrite every "frame" as a picture description for an image generator. Never write "the camera".
 5. Keep the same number of keyframes and segments, the same move, camera and look.
+6. When you are told that keyframe 0 is an existing picture, copy its "frame" as it is, whatever it leaves out.
+   What it does not show comes into view on the way: from behind something nearer, or from the side.
 
 Answer with the corrected plan as JSON only, in the same shape you were given."""
 
 
-def _continuity_pass(chat_model: str, data: Dict[str, Any], layout: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+def _continuity_pass(chat_model: str, data: Dict[str, Any], layout: Dict[str, Any],
+                     opens_on_picture: bool = False) -> Optional[Dict[str, Any]]:
     """One review of a valid plan for things that appear from nowhere. Returns
     the corrected plan, or None when the review is unusable (the draft stands)."""
-    raw = _chat_json(chat_model, CONTINUITY_SYSTEM, json.dumps(data, indent=1))
+    user = json.dumps(data, indent=1)
+    if opens_on_picture:
+        user = "Keyframe 0 is an existing picture.\n\n" + user
+    raw = _chat_json(chat_model, CONTINUITY_SYSTEM, user)
     try:
         fixed = json.loads(raw)
     except ValueError:
@@ -720,17 +736,19 @@ def keyframe_sources(move: str, count: int, chain: str = "draw") -> List[str]:
 def choreograph(brief: str, layout: Dict[str, Any], *, style: Optional[str] = None,
                 start_caption: Optional[str] = None, end_caption: Optional[str] = None,
                 model: Optional[str] = None, chain: str = "draw",
-                kept: Optional[Dict[int, str]] = None, character: bool = False) -> Dict[str, Any]:
+                kept: Optional[Dict[int, str]] = None, character: bool = False,
+                ending: bool = False) -> Dict[str, Any]:
     """Ask a local chat model for the shot plan; one corrective retry, then an
     honest error. ``kept`` maps a keyframe slot between the first and the last
     to the description of a picture that stays there. ``character``: the take
-    has someone to keep the same (keeps_character)."""
+    has someone to keep the same (keeps_character). ``ending``: the plan's
+    ``ending`` is the note of a clip that runs on from the last keyframe."""
     from backend.services.music_video_director import _director_candidates
     chat_model = _director_candidates(model)[0]
     # A push-in is built back from its destination, which nobody supplied here:
     # it would be drawn from words, with someone else in it.
     from_opening = bool(start_caption) and not end_caption and resolve_chain(chain, "other", character) == "edit"
-    user = _choreographer_user(brief, layout, style, start_caption, end_caption, kept, from_opening)
+    user = _choreographer_user(brief, layout, style, start_caption, end_caption, kept, from_opening, ending)
     raw = _chat_json(chat_model, CHOREOGRAPHER_SYSTEM, user)
     try:
         data = json.loads(raw)
@@ -752,6 +770,10 @@ def choreograph(brief: str, layout: Dict[str, Any], *, style: Optional[str] = No
         problems = _validate_plan(data, layout)
         if problems:
             raise LongShotError(f"the choreographer ({chat_model}) returned an unusable plan: {'; '.join(problems)}")
+    # The review may drop the ending; the draft's stands then. With none at all
+    # the last stretch's note is carried on, never an empty one: the video
+    # model has only the note to go by after the last picture.
+    runs_on = str(data.get("ending") or "").strip()
     # Turns are the person's choice: the continuity review may rewrite the
     # pictures, but the stretches the draft turned in keep their turn.
     turns = [isinstance(seg, dict) and seg.get("turn") is True for seg in data["segments"]]
@@ -759,15 +781,19 @@ def choreograph(brief: str, layout: Dict[str, Any], *, style: Optional[str] = No
     # it, which is right for a travelling camera and wrong for a turn: it drew
     # the view turned to into the opening, and the change of view then came a
     # stretch before the turn (2026-12-16). A plan with a turn is not reviewed.
-    reviewed = None if any(turns) else _continuity_pass(chat_model, data, layout)
+    reviewed = None if any(turns) else _continuity_pass(chat_model, data, layout, bool(start_caption))
     if reviewed is None:
         logger.info("long shot continuity review %s; keeping the draft plan",
                     "skipped for a plan with a quick turn" if any(turns) else "unusable")
     else:
         data = reviewed
+        runs_on = str(data.get("ending") or "").strip() or runs_on
         for seg, turned in zip(data["segments"], turns):
             if turned and isinstance(seg, dict):
                 seg["turn"] = True
+    if start_caption:
+        # What the picture shows, not what the plan would like it to show.
+        data["keyframes"][0]["frame"] = start_caption
     times = layout.get("keyframe_times") or [round(i * layout["segment_s"], 2) for i in range(layout["keyframes"])]
     turned_to = place_turn(chat_model, data) if any(turns) else None
     move = str(data.get("move") or "other").strip().lower()
@@ -810,6 +836,7 @@ def choreograph(brief: str, layout: Dict[str, Any], *, style: Optional[str] = No
              **({"turn": dict(TURN_DEFAULT)} if s.get("turn") is True else {})}
             for i, s in enumerate(data["segments"])
         ],
+        **({"ending": runs_on or str(data["segments"][-1]["motion"]).strip()} if ending else {}),
     }
 
 
@@ -2136,7 +2163,9 @@ def _run_plan(p: Dict[str, Any]) -> Dict[str, Any]:
             m = max(int(p["layout"]["keyframes"]), 2)
             plan_layout = {**p["layout"], "keyframes": m, "segments": m - 1}
         plan = choreograph(p["brief"], plan_layout, style=p.get("style"), chain=_chain(p), start_caption=caption,
-                           end_caption=end_caption, kept=between, character=keeps_character(p))
+                           end_caption=end_caption, kept=between, character=keeps_character(p),
+                           ending=clips and int(p["layout"]["keyframes"]) > 1)
+        runs_on = plan.pop("ending", "")
         # A take planned before ``who`` existed goes on without it: its clips were made from their text as it is.
         if "who" in old:
             plan.update(who=old["who"], who_of=old.get("who_of"))
@@ -2148,7 +2177,7 @@ def _run_plan(p: Dict[str, Any]) -> Dict[str, Any]:
             if n < len(plan["keyframes"]):
                 plan["keyframes"], plan["segments"] = plan["keyframes"][:n], plan["segments"][:n]
             else:
-                plan["segments"].append(_clip_row(len(plan["segments"])))
+                plan["segments"].append(_clip_row(len(plan["segments"]), runs_on))
             for row in plan["keyframes"] + plan["segments"]:
                 row.setdefault("id", _row_id())
             for seg in plan["segments"]:
@@ -3647,7 +3676,9 @@ subject stays exactly the same character from start to end.
 How the editor behaves (measured, follow it):
 - It makes ONE change well: the place around the subject, OR the subject's pose, OR what it holds, OR its
   expression. Ask for two and one of them is ignored.
-- It cannot move the camera, and it keeps the subject where it is in the frame.
+- It cannot move the camera, and it keeps the subject where it is in the frame and as large as it is. Never write
+  that the subject or the camera is closer, farther, larger or smaller, even when the keyframe says so: write only
+  the place, the pose, the object or the expression.
 - A change of place must be said completely, or the editor returns the same place: say what is gone and
   what is there now ("The hallway is gone; behind the duck are wooden kitchen cabinets, a stove and a
   window with snow outside.").

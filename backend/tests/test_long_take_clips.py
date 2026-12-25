@@ -85,7 +85,7 @@ def _planner(monkeypatch):
         n = layout["keyframes"]
         assert layout["segments"] == n - 1
         return {"chat_model": "m", "continuity_reviewed": False, "title": "t", "move": "other", "camera": "c",
-                "look": "l",
+                "look": "l", **({"ending": "planned ending"} if kwargs.get("ending") else {}),
                 "keyframes": [dict(index=i, t=i * 5.0, frame=f"planned k{i}", source="render", path=None,
                                    status="pending", error=None) for i in range(n)],
                 "segments": [dict(index=i, motion=f"planned m{i}", path=None, status="pending", error=None,
@@ -100,7 +100,8 @@ def test_planned_take_has_a_clip_for_every_picture(takes, monkeypatch):
     assert p["status"] == "planned", p.get("error")
     plan = p["plan"]
     assert len(plan["keyframes"]) == 3 and len(plan["segments"]) == 3
-    assert [s["motion"] for s in plan["segments"]] == ["planned m0", "planned m1", ""]
+    assert [s["motion"] for s in plan["segments"]] == ["planned m0", "planned m1", "planned ending"]
+    assert "ending" not in plan
     assert all(r.get("id") for r in plan["keyframes"] + plan["segments"])
 
 
@@ -300,10 +301,10 @@ def test_plan_again_keeps_pictures_and_written_notes(takes, tmp_path, monkeypatc
     plan = p["plan"]
     assert [k["path"] for k in plan["keyframes"]] == [k["path"] for k in before["keyframes"]]
     assert [k["source"] for k in plan["keyframes"]] == ["file"] * 3
-    assert [s["motion"] for s in plan["segments"]] == ["she waves", "planned m1", ""]
+    assert [s["motion"] for s in plan["segments"]] == ["she waves", "planned m1", "planned ending"]
     assert [s["id"] for s in plan["segments"]] == [s["id"] for s in before["segments"]]
     # A clip whose note was not rewritten is still the clip it was.
-    assert states(p) == ["ready", "out_of_date", "ready"]
+    assert states(p) == ["ready", "out_of_date", "out_of_date"]
 
 
 @pytest.fixture()
