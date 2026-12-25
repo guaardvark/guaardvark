@@ -86,6 +86,23 @@ def test_new_places_are_made_from_the_opening_picture():
     assert long_shot._built_from(plan(("file", None), place, place, who=""), 2) == 1
 
 
+def test_the_character_is_read_the_same_way_each_time(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from PIL import Image
+    from backend.utils import vision_analyzer
+    asked = []
+
+    class Analyzer:
+        def analyze(self, image, prompt, **options):
+            asked.append(options)
+            return SimpleNamespace(success=True, description="Keep the woman in a red coat.")
+
+    monkeypatch.setattr(vision_analyzer, "VisionAnalyzer", Analyzer)
+    Image.new("RGB", (8, 8)).save(tmp_path / "k.png")
+    assert long_shot.describe_character(str(tmp_path / "k.png")) == "the woman in a red coat"
+    assert asked[0]["temperature"] == 0.0
+
+
 def test_faces_are_judged_only_where_they_can_be():
     face = lambda score, width=100, turn=0.1: {"score": score, "turn": turn, "box": [0, 0, width, 120]}
     assert long_shot.judge_faces([face(0.9)])["held"] is True

@@ -2021,6 +2021,8 @@ WHO_PROMPT = """Who is this picture about? Describe the one main character (a pe
 both when it is about two, so that someone who never saw the picture could pick them out anywhere.
 Give what stays the same wherever they go: what they are and about how old, the hair's color and how it is worn,
 marks of the face, and each piece of clothing with its color, its material and how it fastens.
+Name a streak or a second color in the hair. A shine or a tint from the light is not the hair's color: hair that is
+nearly black is black.
 Name only what is plainly visible. Leave out the pose, what they are doing, their expression, the place, the light and
 the camera. Answer with one phrase of at most 45 words that starts with "the" and could follow the word "Keep".
 Answer NONE when the picture is not about a character."""
@@ -2028,18 +2030,24 @@ Answer NONE when the picture is not about a character."""
 
 def describe_character(path: str) -> Optional[str]:
     """Who the picture at ``path`` is about, as one phrase; "" when it is about
-    nobody, None when no vision model could look."""
+    nobody, None when no vision model could look.
+
+    Read at temperature 0: the picture editor paints what the words say. At 0.3
+    one reading in seven of a black-haired woman with a teal streak said "dark
+    blue-black hair" and no streak, and every picture made from it had blue hair
+    without the streak (gemma4:12b, 2026-12-25)."""
     try:
         from PIL import Image
         from backend.utils.vision_analyzer import VisionAnalyzer
         with Image.open(path) as im:
-            res = VisionAnalyzer().analyze(im.convert("RGB"), WHO_PROMPT, think=False)
+            res = VisionAnalyzer().analyze(im.convert("RGB"), WHO_PROMPT, think=False, temperature=0.0)
     except Exception as e:  # noqa: BLE001 — the take is made without the words
         logger.info("long shot: the character was not described: %s", e)
         return None
     text = " ".join((getattr(res, "description", "") or "").split()).strip(" .\"'*")
     if not getattr(res, "success", False) or not text:
         return None
+    text = re.sub(r"^keep\s+(?=the\b)", "", text, flags=re.I)
     if re.match(r"none\b", text, re.I):
         return ""
     return (text[0].lower() + text[1:] if text.startswith("The ") else text)[:400]
