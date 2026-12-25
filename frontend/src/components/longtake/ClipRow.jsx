@@ -20,6 +20,7 @@ import {
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import CloseIcon from "@mui/icons-material/Close";
 import EastIcon from "@mui/icons-material/East";
 import ErrorIcon from "@mui/icons-material/Error";
 import FaceIcon from "@mui/icons-material/Face";
@@ -453,7 +454,7 @@ const ClipRow = ({
             ))}
           </DialogContent>
           <DialogActions>
-            <Button color="error" disabled={locked || keyframes.length <= 1} onClick={act((k, _at, e) => onDelete(k.index, e.currentTarget))}
+            <Button color="inherit" startIcon={<CloseIcon fontSize="small" />} disabled={locked || keyframes.length <= 1} onClick={act((k, _at, e) => onDelete(k.index, e.currentTarget))}
               sx={{ mr: "auto", textTransform: "none" }}>
               {t("longTake.clips.deletePicture")}
             </Button>

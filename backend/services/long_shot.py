@@ -5977,8 +5977,9 @@ CLIP_ONLY_REFUSAL = "This take is made clip by clip; that setting belongs to the
 
 def clip_inputs(p: Dict[str, Any], i: int) -> Dict[str, Any]:
     """Everything clip ``i`` is rendered from: its opening picture, the picture
-    it lands on (None for the last clip, which runs free), its text, the video
-    size, model, speed, LoRAs and seed."""
+    it lands on (None for the last clip, which runs free unless it was made
+    again to keep the face: see _hold_the_end), its text, the video size,
+    model, speed, LoRAs and seed."""
     from backend.services import video_adapter_choices
     plan, s = p["plan"], p["settings"]
     seg, keys = plan["segments"][i], plan["keyframes"]
@@ -6006,6 +6007,8 @@ def clip_inputs(p: Dict[str, Any], i: int) -> Dict[str, Any]:
         "adapters": video_adapter_choices.effective(s, model),
         "seed": int(seg["seed"] if seg.get("seed") is not None else s.get("seed") or 0),
     }
+    if seg.get("lands_back") and i + 1 == len(keys) and not sings:
+        inputs["end"] = inputs["start"]
     if sings:
         # A singing clip is made from its stretch of the song and, when it
         # carries on, from the clip before it, so a new clip before it sends it back.
@@ -6958,6 +6961,8 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
                     inputs = clip_inputs(p, i)
                     if seg["id"] in redo_seed:
                         inputs["seed"] = redo_seed[seg["id"]]
+                    if seg["id"] in face_tried and _hold_the_end(p, i):
+                        inputs["end"] = inputs["start"]
                     key = (seg["id"], json.dumps(inputs, sort_keys=True))
                     if key in tried:
                         continue
@@ -7051,6 +7056,7 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
                     seg["likeness"] = face
                 else:
                     seg.pop("likeness", None)
+                _note_landing(p, seg)
                 asked_again = seg_id in redo_seed
                 if asked_again:
                     seg["seed"] = redo_seed.pop(seg_id)
@@ -7117,6 +7123,28 @@ def _face_worth_retry(p: Dict[str, Any], i: int) -> bool:
     """Whether another seed can bring the face back in clip ``i``: not when a
     picture it opens on or lands on already shows someone else."""
     return not any(held_face(k) is False for k in p["plan"]["keyframes"][i:i + 2])
+
+
+def _hold_the_end(p: Dict[str, Any], i: int) -> bool:
+    """Whether clip ``i``, made again for its face, lands on its own opening
+    picture. Only the last clip: the others land on the next one already.
+
+    Measured 2026-12-25 on the last clip of a take from one photograph, whose
+    face rose from looking down to looking ahead (the line is LIKENESS_HOLDS,
+    0.70): running free it kept 0.60 and, on another seed, 0.61; landing on
+    its own picture 0.74 and 0.76 on the same two seeds."""
+    keys = p["plan"]["keyframes"]
+    return i + 1 == len(keys) and not _timed(p)
+
+
+def _note_landing(p: Dict[str, Any], seg: Dict[str, Any]) -> None:
+    """Keep on a clip's row whether its file lands on its own opening
+    picture, so clip_inputs asks for the clip that is there."""
+    made = seg.get("made_from") or {}
+    if seg is p["plan"]["segments"][-1] and made.get("end") and made["end"] == made.get("start"):
+        seg["lands_back"] = True
+    else:
+        seg.pop("lands_back", None)
 
 
 def _draw_clip_picture(p: Dict[str, Any], i: int, held, failed: Dict[str, str]) -> None:
@@ -7186,6 +7214,7 @@ def pick_clip(project_id: str, index: int, version_id: str) -> Dict[str, Any]:
         # The clip is the one made with that seed; the row asks for it so it reads as ready.
         if (chosen.get("made_from") or {}).get("seed") is not None:
             seg["seed"] = chosen["made_from"]["seed"]
+        _note_landing(p, seg)
         _settle_clips(p)
         return save(p)
 

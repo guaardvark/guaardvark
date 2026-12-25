@@ -19,8 +19,8 @@ A take has a character when it opens on a picture you supplied or when you choos
 
 - **Pick the character once.** A Cast member's LoRA is used on the model it was trained for: it draws the pictures made from words, loads on the picture editor when it was trained for MOSS-Image, and, when it was trained for Z-Image, repaints a face that an edit changed. A character LoRA chosen under Picture LoRAs repaints the face too, when it is the only Z-Image LoRA on the take.
 - **Who is in this take** (Take settings) is written from the first picture and starts the prompt of every clip that does not sing. Correct it there; the clips are then made again.
-- **Keep the face the same** compares faces with the first picture, and with the photos of a Cast member. A picture that lost the face is repainted with the character's LoRA or edited once more; a clip that lost it is rendered once more on another seed, unless one of its own pictures already shows someone else. The better try is kept, the other stays as an earlier version, and a face mark shows where it still differs. A small or turned-away face is not judged.
-- Changes of **place** keep a face; changes of **pose** draw it again. Let the clip's note carry the action.
+- **Keep the face the same** compares faces with the first picture, and with the photos of a Cast member. A picture that lost the face is repainted with the character's LoRA or edited once more; a clip that lost it is rendered once more on another seed, unless one of its own pictures already shows someone else. The last clip has no next picture to land on, so its second try ends on the picture it opened with. The better try is kept, the other stays as an earlier version, and a face mark shows where it still differs. A small or turned-away face is not judged.
+- Changes of **place** keep a face; changes of **pose** draw it again, and the editor often replaces the background and the light as well. Let the clip's note carry the action, and say the time of day in every change of place.
 
 ## Follow a character
 

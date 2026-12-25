@@ -1080,9 +1080,9 @@ const LongTakePage = () => {
       },
       {
         label: t("longTake.clips.deletePicture"),
+        icon: <CloseIcon fontSize="small" />,
         dividerBefore: true,
         disabled: locked || keyframes.length <= 1,
-        color: "error.main",
         onClick: () => deleteClipPicture(k.index),
       },
     ];

@@ -1425,6 +1425,29 @@ def test_a_clip_is_not_made_again_for_a_picture_of_someone_else(take3, renders, 
     assert len(p["plan"]["segments"][2]["versions"]) == 1  # its only picture is hers
 
 
+def test_the_last_clip_made_again_for_its_face_lands_on_its_own_picture(take3, renders, faces, monkeypatch):
+    made = []
+    real = long_shot._render_clip
+
+    def render(**kwargs):
+        path = real(**kwargs)
+        made.append((path, [pin["path"] for pin in kwargs["pinned"]]))
+        faces[path] = 0.4 if len(made) == 3 else 0.9
+        return path
+
+    monkeypatch.setattr(long_shot, "_render_clip", render)
+    p = long_shot.run_clips(take3["id"])
+    own = p["plan"]["keyframes"][2]["path"]
+    assert [pins for _path, pins in made[2:]] == [[own], [own, own]]
+    last = p["plan"]["segments"][2]
+    assert last["path"] == made[3][0] and long_shot.clip_state(p, 2) == "ready"
+    # The version that ran free is ready again when it is picked, and so is the other one after it.
+    p = long_shot.pick_clip(take3["id"], 2, last["versions"][0]["id"])
+    assert long_shot.clip_state(p, 2) == "ready" and long_shot.clip_inputs(p, 2)["end"] is None
+    p = long_shot.pick_clip(take3["id"], 2, p["plan"]["segments"][2]["versions"][0]["id"])
+    assert long_shot.clip_state(p, 2) == "ready" and long_shot.clip_inputs(p, 2)["end"] == own
+
+
 def test_a_failed_second_try_leaves_the_first_clip(take3, renders, faces, monkeypatch):
     made = []
     real = long_shot._render_clip

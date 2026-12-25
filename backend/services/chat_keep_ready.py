@@ -20,6 +20,7 @@ How the pieces fit:
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import threading
@@ -41,6 +42,8 @@ KEEP_READY_ENV = "GUAARDVARK_CHAT_KEEP_READY"
 # the card at a 4k context, about 600 MB over the file; 1024 leaves room for
 # the longer contexts chat requests ask for.
 LOAD_HEADROOM_MB = 1024
+# Longest a load is waited for; a marker older than this is a load that died.
+LOAD_TIMEOUT_S = 300
 # A model Ollama will drop within this long counts as not pinned.
 PIN_HORIZON = timedelta(days=1)
 # Speech-to-text model voice chat starts with (voice_api's default).
@@ -260,6 +263,46 @@ def _pinned(entry: dict) -> bool:
     return when - datetime.now(timezone.utc) > PIN_HORIZON
 
 
+def _marker_path() -> Path:
+    """Next to the GPU lock, which every process of this install reads."""
+    from backend.services.gpu_resource_coordinator import get_gpu_coordinator
+    return get_gpu_coordinator().LOCK_FILE.with_name("chat_model_loading.json")
+
+
+def _load_unless_claimed(model: str) -> None:
+    """Load ``model`` with the load announced to the other processes.
+
+    The marker is written before the card is asked for again, and a claim is
+    taken before the marker is read (wait_for_load), so one side always sees
+    the other: a render worker cannot measure the card while a load it does
+    not know about is landing on it."""
+    marker = _marker_path()
+    try:
+        marker.write_text(json.dumps({"pid": os.getpid(), "model": model}))
+    except OSError as e:
+        logger.warning("Keep ready: the load could not be announced: %s", e)
+    try:
+        busy = _gpu_busy_reason()
+        if busy:
+            _set_status("stepped aside", busy, model)
+            return
+        _load(model)
+    finally:
+        marker.unlink(missing_ok=True)
+
+
+def _loading_elsewhere() -> bool:
+    """Whether another live process of this install is loading the chat model."""
+    from backend.utils.proc_alive import pid_alive
+    marker = _marker_path()
+    try:
+        age = time.time() - marker.stat().st_mtime
+        pid = int(json.loads(marker.read_text())["pid"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    return pid != os.getpid() and age < LOAD_TIMEOUT_S and pid_alive(pid)
+
+
 def _load(model: str) -> None:
     started = time.monotonic()
     body = {"model": model, "prompt": "", "keep_alive": -1}
@@ -270,7 +313,7 @@ def _load(model: str) -> None:
     try:
         # An empty prompt loads the model and returns; keep_alive -1 keeps it.
         with load_in_flight(model, num_ctx):
-            response = requests.post(f"{_ollama_url()}/api/generate", json=body, timeout=300)
+            response = requests.post(f"{_ollama_url()}/api/generate", json=body, timeout=LOAD_TIMEOUT_S)
         response.raise_for_status()
         _set_status("ready", model=model)
         logger.info("Keep ready: %s loaded at num_ctx %s in %.1f s", model, num_ctx, time.monotonic() - started)
@@ -284,10 +327,15 @@ def wait_for_load(timeout_s: float = 60.0) -> None:
     A job that has just claimed the GPU calls this before measuring free memory:
     a chat model halfway onto the card is not yet counted, so the job would fit
     on paper, skip the eviction, and run out of memory when the load lands.
+    The load runs in the backend and renders run in a worker, so one announced
+    by another process counts too.
     """
+    until = time.monotonic() + timeout_s
     thread = _load_thread
     if thread is not None and thread.is_alive():
         thread.join(timeout_s)
+    while _loading_elsewhere() and time.monotonic() < until:
+        time.sleep(0.25)
 
 
 def _warm_speech() -> None:
@@ -345,5 +393,5 @@ def _pass() -> None:
         )
         return
     _set_status("loading", model=model)
-    _load_thread = threading.Thread(target=_load, args=(model,), name="keep-ready-load", daemon=True)
+    _load_thread = threading.Thread(target=_load_unless_claimed, args=(model,), name="keep-ready-load", daemon=True)
     _load_thread.start()
