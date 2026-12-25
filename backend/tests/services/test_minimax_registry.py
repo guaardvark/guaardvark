@@ -197,7 +197,7 @@ def test_register_video_model_verifies_and_can_be_replaced(monkeypatch):
     entry = {
         "name": "Example T2V", "description": "test", "hf_repo": "x/y", "local_subdir": "diffusion_models",
         "files": [{"src": "a.safetensors", "dst": "a.safetensors"}], "size_gb": 1.0, "vram_mb": 8000,
-        "type": "wan", "modes": ["t2v", "warp"],
+        "type": "wan", "modes": ["t2v", "warp"], "license": vmr._APACHE,
     }
     problems = vmr.register_video_model("example-t2v", entry)
     try:
