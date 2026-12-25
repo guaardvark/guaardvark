@@ -202,7 +202,7 @@ function OpenBatch({
     return pool.reduce((a, b) => (b.timestamp > a.timestamp ? b : a));
   }, [batchStatus, getProcessesByType, activeProcesses]);
 
-  const name = batchStatus.display_name || batchStatus.batch_id.slice(0, 8);
+  const name = batchStatus.display_name || batchStatus.metadata?.display_name || batchStatus.batch_id;
   const running = ["running", "pending", "queued"].includes(batchStatus.status);
   const finished = ["completed", "error", "cancelled"].includes(batchStatus.status);
   const failed = batchStatus.status === "error" || batchStatus.status === "cancelled";
@@ -362,7 +362,7 @@ function OpenBatch({
                     />
                   )}
                   {res.success && <ReviewStatePill review={res.review} />}
-                  {res.frame_paths?.length > 0 && <Chip label={`${res.frame_paths.length}f`} size="small" variant="outlined" />}
+                  {res.frame_paths?.length > 1 && <Chip label={`${res.frame_paths.length}f`} size="small" variant="outlined" />}
                   <VlmReviewPill review={res.metadata?.quality?.vlm_review} />
                   <KeyframeMatchPill quality={res.metadata?.quality} />
                   <ColourMatchPill quality={res.metadata?.quality} />

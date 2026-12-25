@@ -401,7 +401,8 @@ def _lip_sync_batch(tmp_path, steps=4, **made):
     status = SimpleNamespace(results=[result], output_dir=str(tmp_path), retry_data={
         "mode": "image", "image_paths": ["still.png"], "item_ids": ["item1"], "prompt": "she speaks",
         "params": {"model": TALKING_MODEL, "speed_profile": "lightx2v-4", "num_inference_steps": 20, "seed": None,
-                   "guides": [[{"kind": "audio", "path": "voice.wav"}]], "metadata": {"lip_sync": True},
+                   "guides": [[{"kind": "audio", "path": "voice.wav"}]],
+                   "metadata": {"lip_sync": True, "lip_sync_check": True},
                    "ui_config": {"lipSync": True, "lipSyncProfile": "", "advancedParams": {"seed": "", "adapters": []}}}})
     gen = object.__new__(BatchVideoGenerator)
     started = []
@@ -417,7 +418,8 @@ def test_a_quick_lip_sync_clip_renders_in_full_on_its_own_seed(tmp_path):
     [sent] = started
     assert (sent["seed"], sent["speed_profile"], sent["num_inference_steps"]) == (77, "standard", 25)
     assert sent["image_paths"] == ["still.png"] and sent["guides"] == [[{"kind": "audio", "path": "voice.wav"}]]
-    assert sent["metadata"] == {"lip_sync": True, "steps_explicit": True,
+    # The check would render other seeds.
+    assert sent["metadata"] == {"lip_sync": True, "lip_sync_check": False, "steps_explicit": True,
                                 "rerender_of": {"batch_id": "b", "item_id": "item1"}}
     panel = sent["ui_config"]
     assert (panel["lipSyncProfile"], panel["lipSyncSteps"], panel["advancedParams"]["seed"]) == ("standard", "25", "77")

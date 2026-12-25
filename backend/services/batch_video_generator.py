@@ -993,6 +993,7 @@ class BatchVideoGenerator:
         with the page's own fields, so Adjust & Retry shows what ran. A clip
         that is already a full render is drawn larger as it is; a quick one
         renders in full first."""
+        from backend.services.film_talking_shots import LIP_SYNC_CHECK_KEY
         from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
 
         params = (status.retry_data or {}).get("params") or {}
@@ -1001,11 +1002,14 @@ class BatchVideoGenerator:
             raise ValueError("this clip has no such better render")
         seed = int(result.metadata["seed"])
         metadata = {k: v for k, v in (params.get("metadata") or {}).items() if k != LIP_SYNC_TAKE}
+        # The take asked for is this one: the lip check would try other seeds.
+        metadata[LIP_SYNC_CHECK_KEY] = False
         changes: Dict = {"seed": seed}
         panel = params.get("ui_config")
         panel = dict(panel) if isinstance(panel, dict) else None
         if panel is not None:
             panel["advancedParams"] = {**(panel.get("advancedParams") or {}), "seed": str(seed)}
+            panel["lipSyncCheck"] = False
         if "full" in can:
             spec = VIDEO_MODEL_REGISTRY[params["model"]]["full_render"]
             changes.update(speed_profile=spec["speed_profile"], num_inference_steps=int(spec["steps"]))

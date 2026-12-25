@@ -2126,7 +2126,6 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       res.video_path && {
         label: t("videoGenerator.menu.deleteVideo"),
         onClick: () => confirmDeleteVideo(batchId, res),
-        color: "error.main",
       },
     ];
   };
@@ -2150,7 +2149,6 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       {
         label: t("videoGenerator.menu.deleteBatch"),
         onClick: () => confirmDeleteBatch(b),
-        color: "error.main",
         dividerBefore: !running,
       },
     ];
