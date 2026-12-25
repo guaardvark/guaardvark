@@ -71,10 +71,11 @@ def emit_progress_event(
             if not existing_process:
                 # Use process_id as custom ID if provided (for training jobs, etc.)
                 progress_system.create_process(
-                    process_type_enum, 
-                    message, 
+                    process_type_enum,
+                    message,
                     additional_data,
-                    process_id=process_id  # Use the provided process_id
+                    process_id=process_id,  # Use the provided process_id
+                    message=message,  # the caller's own line, not "Starting <type>..."
                 )
             else:
                 progress_system.update_process(process_id, progress, message, additional_data)
@@ -92,7 +93,8 @@ def emit_progress_event(
                     process_type_enum,
                     message,
                     additional_data,
-                    process_id=process_id
+                    process_id=process_id,
+                    message=message,
                 )
             progress_system.update_process(process_id, progress, message, additional_data)
             

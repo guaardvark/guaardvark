@@ -31,6 +31,20 @@ def _status(progress, process_id):
     return progress.get_job_status(process_id)["status"]
 
 
+def test_a_gpu_claim_of_a_long_take_opens_a_line_that_says_so(progress):
+    with gpu_resource_policy._footer_for_session(JobKind.VIDEO_RENDER, "long_shot_ls_0b5ca81b70b1_clip_3", None) as job:
+        state = progress.get_job_status(job.process_id)
+        assert state["message"] == "Long take"
+        assert state["process_type"] == "video_render"
+
+
+def test_a_claim_no_table_names_still_opens_on_its_own_words(progress):
+    with gpu_resource_policy._footer_for_session(JobKind.VIDEO_RENDER, "something_new_7", None) as job:
+        state = progress.get_job_status(job.process_id)
+        assert state["message"] == "GPU job"
+        assert "unknown" not in state["message"]
+
+
 def test_cancel_reaches_the_work_and_the_line_stays_until_it_ends(progress):
     seen = {}
     with pytest.raises(gpu_resource_policy.RenderStopped):

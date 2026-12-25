@@ -897,6 +897,7 @@ _FOOTER_TYPES = {
     "character_pictures": "image_generation", "storyboard": "image_generation",
     "video_batch": "video_render", "video_render": "video_render",
     "film_crew": "video_render", "music_video": "video_render",
+    "long_take": "video_render",
     "upscale": "upscale", "lora_train": "training", "training": "training",
 }
 

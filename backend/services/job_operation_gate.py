@@ -112,6 +112,7 @@ _HOLDER_ID_LABELS = (
     ("mv_", "a music video"),            # music_video_tasks / music_video_api
     ("video:music3:", "a song"),         # comfyui_music_generator
     ("editor_", "a video render"),       # video_render_tasks
+    ("long_shot_", "a long take"),       # long_shot
     ("router:", "a video render"),       # video_generation_router
     ("upscale:", "an upscale"),          # upscale_supervisor
 )

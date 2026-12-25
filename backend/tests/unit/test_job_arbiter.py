@@ -526,6 +526,15 @@ def test_every_gpu_holder_prefix_has_a_job_type(prefix):
     assert job_type in data.JOB_TYPES and job_type != "gpu_job"
 
 
+def test_a_long_take_is_named_in_the_queue_and_the_footer():
+    from backend.services.gpu_resource_policy import _FOOTER_TYPES
+    for label in ("k2", "clip_3", "mouth", "vocals", "rife"):
+        assert data.job_type_for_session(JobKind.VIDEO_RENDER, f"long_shot_ls_0b5ca81b70b1_{label}") == "long_take"
+    assert data.job_type_for_session(JobKind.VIDEO_RENDER, "x", "video_render:long_shot_ls_0b5ca81b70b1_clip_3") == "long_take"
+    assert data.JOB_TYPES["long_take"]["label"] == "Long take"
+    assert _FOOTER_TYPES["long_take"] == "video_render"
+
+
 def test_music_video_storyboards_are_not_clips():
     assert data.job_type_for_session(JobKind.VIDEO_RENDER, "mv_storyboards_3") == "storyboard"
     assert data.job_type_for_session(JobKind.VIDEO_RENDER, "mv_storyboard_3_1") == "storyboard"

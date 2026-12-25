@@ -315,7 +315,8 @@ class UnifiedProgressSystem:
         process_type: ProcessType,
         description: str = "",
         additional_data: Optional[Dict[str, Any]] = None,
-        process_id: Optional[str] = None
+        process_id: Optional[str] = None,
+        message: Optional[str] = None,
     ) -> str:
         """Create a new progress process and return its ID
 
@@ -324,6 +325,8 @@ class UnifiedProgressSystem:
             description: Process description
             additional_data: Additional metadata
             process_id: Optional custom process ID (if not provided, generates one)
+            message: The first line shown for it, as written; without one the
+                line is "Starting <type>..." with the description
         """
         if not process_id:
             uid_str = str(uuid.uuid4().hex)
@@ -335,7 +338,7 @@ class UnifiedProgressSystem:
         event = ProgressEvent(
             process_id=safe_process_id,
             progress=0,
-            message=f"Starting {process_type.value}..." + (f" ({description})" if description else ""),
+            message=message or f"Starting {process_type.value}..." + (f" ({description})" if description else ""),
             status=ProcessStatus.START,
             process_type=process_type,
             additional_data=additional_data or {}
