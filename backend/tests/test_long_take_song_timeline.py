@@ -20,6 +20,9 @@ def takes(tmp_path, monkeypatch):
     root = tmp_path / "takes"
     root.mkdir()
     monkeypatch.setattr(long_shot, "root_dir", lambda: root)
+    # No model looks at the pictures and no face is read here (test_long_take_clips.py covers both).
+    monkeypatch.setattr(long_shot, "describe_character", lambda path: None)
+    monkeypatch.setattr(long_shot, "face_check_problem", lambda settings=None: "off in this test")
     from backend.services import video_model_registry
     monkeypatch.setattr(video_model_registry, "is_plan_installed", lambda model: True)
     # A finish of a take with a song would read its face; no face model is started here.

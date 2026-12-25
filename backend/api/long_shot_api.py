@@ -207,7 +207,10 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
             {**k, "url": _url(pid, k.get("path")), "can_nest": long_shot._nest_neighbour(p["plan"], i) is not None,
              # What an edited keyframe sends the editor, whole, so it can be read before it renders.
              "edit_instruction": long_shot.keyframe_instruction(plan, k)
-             if k.get("source") == "edit" and k.get("change") else None}
+             if k.get("source") == "edit" and k.get("change") else None,
+             # Whether the file there now shows the opening picture's character: true, false, or null when
+             # it was not read or no face in it could be judged (long_shot.held_face).
+             "face_held": long_shot.held_face(k)}
             for i, k in enumerate(plan["keyframes"])
         ]
         line = long_shot.song_timeline(p) if clips and long_shot._timed(p) else None
@@ -227,6 +230,7 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
                  # travels: a singing clip that ends by going to the next picture, so no cut follows it.
                  **({"travels": True} if line and line[i]["travel"] else {}),
                  "state": long_shot.clip_state(p, i),
+                 "face_held": long_shot.held_face(s),
                  # True when this clip's two pictures show different places (long_shot.SHARE_MIN_INLIERS).
                  "shares_little": long_shot.shares_little(s),
                  "versions": [{"id": v["id"], "url": _url(pid, v.get("path")), "seed": v.get("seed"),
@@ -260,6 +264,8 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
     settings = p.get("settings") or {}
     # How this take's keyframes are made now: "edit" or "draw" (keyframe_chain "auto" resolved for its move).
     view["keyframe_chain_effective"] = long_shot.effective_chain(p) if plan else None
+    # Why faces are not compared with the opening picture's (null when they are).
+    view["face_check_problem"] = long_shot.face_check_problem(settings)
     view["lightning_installed"] = _lightning_installed(settings.get("segment_model"))
     # Set when nested keyframes are painted by another model than the one chosen.
     nests = any(k.get("source") == "nest" for k in (p.get("plan") or {}).get("keyframes") or [])

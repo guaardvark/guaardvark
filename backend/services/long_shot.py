@@ -101,9 +101,12 @@ TRACK_RING_PX = 6
 # keyframes gave a different duck every 5 s; edited ones gave the same duck in
 # all three rooms.
 KEYFRAME_CHAINS = ("auto", "draw", "edit")
-# "auto" edits the keyframes of a follow, where the character must stay the
-# same from place to place, when MOSS-Image Edit is installed, and draws the
-# keyframes of static and other moves as before the edits existed.
+# "auto" edits, when the editor is installed, where a character must stay the
+# same: in a follow, in a take that opens on a supplied picture and in one with
+# a cast. Drawn from words beside a supplied opening picture, the next picture
+# was another woman, and the clip morphed the first into her (2026-12-24: face
+# cosine 0.95 on the first frame, 0.47-0.60 from the middle on). The keyframes
+# of any other static or other move are drawn.
 # Keyframes made from the keyframe before them: nested (zoom, pan, crane) or edited.
 BUILT_SOURCES = ("nest", "edit", "hold")
 EDIT_KINDS = ("place", "pose", "object", "expression", "other")
@@ -115,6 +118,21 @@ EDIT_KINDS = ("place", "pose", "object", "expression", "other")
 # so those edits are not checked.
 EDIT_PLACE_MIN_DIFFERENCE = 25.0
 EDIT_TRIES = 3
+
+# Whether a picture or a clip still shows the character of the opening picture:
+# the cosine of its face to that picture's (likeness_score.score_over). Measured
+# 2026-12-24 on one woman at 1344x768: edits that changed the place 0.88-0.94,
+# two other women in the same costume 0.64-0.65, edits that changed her pose
+# 0.22-0.38. A face narrower than LIKENESS_MIN_FACE_PX or turned further than
+# LIKENESS_MAX_TURN reads low whoever it is and is not judged.
+LIKENESS_HOLDS = 0.70
+# The same against photos of a cast member, taken on other days and at other
+# angles: the "strong" line of likeness_score.LIKENESS_BANDS.
+LIKENESS_PHOTOS = 0.55
+LIKENESS_MIN_FACE_PX = 70
+LIKENESS_MAX_TURN = 0.45
+# Frames of a clip read for likeness.
+LIKENESS_CLIP_FRAMES = 6
 
 # Scale between neighbouring nested keyframes: 1.63 per 5 s took the measured
 # push from a forest to a close-up of the tree's faces in six steps
@@ -482,7 +500,7 @@ Answer with JSON only:
 
 def _choreographer_user(brief: str, layout: Dict[str, Any], style: Optional[str],
                         start_caption: Optional[str], end_caption: Optional[str] = None,
-                        kept: Optional[Dict[int, str]] = None) -> str:
+                        kept: Optional[Dict[int, str]] = None, from_opening: bool = False) -> str:
     times = layout.get("keyframe_times") or [round(i * layout["segment_s"], 2) for i in range(layout["keyframes"])]
     lines = [
         f"Brief: {brief.strip()}",
@@ -494,6 +512,11 @@ def _choreographer_user(brief: str, layout: Dict[str, Any], style: Optional[str]
         lines.append(f"Look the person asked for: {style.strip()}")
     if start_caption:
         lines.append(f"The shot must open on this existing picture (keyframe 0 describes it): {start_caption.strip()}")
+    if from_opening:
+        lines.append("The later keyframes are made out of that picture, so whoever is in it stays the same: the same "
+                     "person in the same clothes, at the same size and distance, seen from the same side, while the "
+                     "place around them changes. Do not use push_in. Every frame says the time of day, the weather "
+                     "and the light.")
     if end_caption:
         lines.append(f"The shot must end on this existing picture (the last keyframe describes it): {end_caption.strip()}")
     for i, text in sorted((kept or {}).items()):
@@ -617,15 +640,24 @@ def image_lora_families(settings: Dict[str, Any]) -> List[str]:
     return [f for f in dict.fromkeys(families) if f]
 
 
-def resolve_chain(setting: Optional[str], move: str) -> str:
+def resolve_chain(setting: Optional[str], move: str, character: bool = False) -> str:
     """How a move's keyframes are made from the take's keyframe_chain setting:
-    "edit" or "draw". A move with a builder ignores it."""
+    "edit" or "draw". A move with a builder ignores it. ``character``: the take
+    has someone to keep the same (keeps_character)."""
     if KEYFRAME_BUILDERS.get(move):
         return "draw"
     setting = setting or "auto"
     if setting == "auto":
-        return "edit" if move == "follow" and _edit_installed() else "draw"
+        return "edit" if (move == "follow" or character) and _edit_installed() else "draw"
     return setting
+
+
+def keeps_character(p: Dict[str, Any]) -> bool:
+    """Whether the take has a character given to it: an opening picture someone
+    supplied, or a cast."""
+    keys = (p.get("plan") or {}).get("keyframes") or []
+    return bool(p.get("start_image") or (p.get("settings") or {}).get("subject_ids")
+                or (keys and keys[0].get("source") == "file"))
 
 
 TURN_PLACE_SYSTEM = """A continuous shot has keyframes described in order. Somewhere in it the camera
@@ -684,19 +716,26 @@ def keyframe_sources(move: str, count: int, chain: str = "draw") -> List[str]:
 def choreograph(brief: str, layout: Dict[str, Any], *, style: Optional[str] = None,
                 start_caption: Optional[str] = None, end_caption: Optional[str] = None,
                 model: Optional[str] = None, chain: str = "draw",
-                kept: Optional[Dict[int, str]] = None) -> Dict[str, Any]:
+                kept: Optional[Dict[int, str]] = None, character: bool = False) -> Dict[str, Any]:
     """Ask a local chat model for the shot plan; one corrective retry, then an
     honest error. ``kept`` maps a keyframe slot between the first and the last
-    to the description of a picture that stays there."""
+    to the description of a picture that stays there. ``character``: the take
+    has someone to keep the same (keeps_character)."""
     from backend.services.music_video_director import _director_candidates
     chat_model = _director_candidates(model)[0]
-    user = _choreographer_user(brief, layout, style, start_caption, end_caption, kept)
+    # A push-in is built back from its destination, which nobody supplied here:
+    # it would be drawn from words, with someone else in it.
+    from_opening = bool(start_caption) and not end_caption and resolve_chain(chain, "other", character) == "edit"
+    user = _choreographer_user(brief, layout, style, start_caption, end_caption, kept, from_opening)
     raw = _chat_json(chat_model, CHOREOGRAPHER_SYSTEM, user)
     try:
         data = json.loads(raw)
     except ValueError:
         data = None
     problems = _validate_plan(data, layout)
+    if from_opening and isinstance(data, dict) and str(data.get("move") or "").strip().lower() == "push_in":
+        problems.append('move cannot be push_in when the shot opens on an existing picture: use follow, static or '
+                        'another move, and say so in "camera" and in every "motion"')
     if problems:
         logger.info("long shot choreographer retry (%s): %s", chat_model, "; ".join(problems))
         fix = (user + "\n\nYour previous answer had these problems: " + "; ".join(problems)
@@ -735,7 +774,9 @@ def choreograph(brief: str, layout: Dict[str, Any], *, style: Optional[str] = No
         # keyframe out of the one before, so the view after the turn would be
         # more of the place the camera turned away from.
         move = "other"
-    sources = keyframe_sources(move, layout["keyframes"], resolve_chain(chain, move))
+    if from_opening and move == "push_in":
+        move = "other"
+    sources = keyframe_sources(move, layout["keyframes"], resolve_chain(chain, move, character))
     if turned_to:
         # Before the turn the shot holds on its opening picture.
         sources[1:turned_to] = ["hold"] * (turned_to - 1)
@@ -834,6 +875,9 @@ def default_settings() -> Dict[str, Any]:
         # Off by default: travelling uses an audio-less ordinary pass, which mutes singing and can morph
         # across differing scenes/costumes (measured 2026-12-22). Switch on explicitly when pictures match closely.
         "sing_travel": False,
+        # Compare the face in each picture and clip with the opening picture's, make again
+        # what lost it, and mark what still differs (_hold_face, _hold_clip_face).
+        "hold_face": True,
         # Measure lip sync and retry/trim off-voice singing clips (shared lip_sync_score loop).
         "lip_sync_check": False,
         "lip_sync_max_tries": 3,
@@ -1334,7 +1378,7 @@ def create(brief: str = "", duration_s: Optional[float] = None, *, style: Option
         project["plan"] = {
             "title": project["title"], "move": "other", "camera": "", "look": (style or "").strip(),
             "keyframes": keyframes, "segments": segments,
-            "notes": [], "motion": "", "motion_whole": False,
+            "notes": [], "motion": "", "motion_whole": False, "who": None,
         }
         project["status"] = "keyframes_ready"
         _settle_clips(project)
@@ -1969,6 +2013,48 @@ def _caption(path: str) -> Optional[str]:
         return None
 
 
+WHO_PROMPT = """Who is this picture about? Describe the one main character (a person, an animal or a figure), or
+both when it is about two, so that someone who never saw the picture could pick them out anywhere.
+Give what stays the same wherever they go: what they are and about how old, the hair's color and how it is worn,
+marks of the face, and each piece of clothing with its color, its material and how it fastens.
+Name only what is plainly visible. Leave out the pose, what they are doing, their expression, the place, the light and
+the camera. Answer with one phrase of at most 45 words that starts with "the" and could follow the word "Keep".
+Answer NONE when the picture is not about a character."""
+
+
+def describe_character(path: str) -> Optional[str]:
+    """Who the picture at ``path`` is about, as one phrase; "" when it is about
+    nobody, None when no vision model could look."""
+    try:
+        from PIL import Image
+        from backend.utils.vision_analyzer import VisionAnalyzer
+        with Image.open(path) as im:
+            res = VisionAnalyzer().analyze(im.convert("RGB"), WHO_PROMPT, think=False)
+    except Exception as e:  # noqa: BLE001 — the take is made without the words
+        logger.info("long shot: the character was not described: %s", e)
+        return None
+    text = " ".join((getattr(res, "description", "") or "").split()).strip(" .\"'*")
+    if not getattr(res, "success", False) or not text:
+        return None
+    if re.match(r"none\b", text, re.I):
+        return ""
+    return (text[0].lower() + text[1:] if text.startswith("The ") else text)[:400]
+
+
+def _who_pending(p: Dict[str, Any]) -> bool:
+    """Whether the take still has to be told who is in it: a new take whose
+    opening picture is there to look at."""
+    plan = p.get("plan") or {}
+    first = (plan.get("keyframes") or [{}])[0]
+    return ("who" in plan and plan["who"] is None and first.get("status") == "done"
+            and bool(first.get("path")) and Path(first["path"]).is_file())
+
+
+def _read_who(p: Dict[str, Any]) -> str:
+    text = describe_character(p["plan"]["keyframes"][0]["path"])
+    return (p["plan"].get("subject") or "") if text is None else text
+
+
 def _frame_fits_picture(k: Dict[str, Any]) -> bool:
     """Whether keyframe ``k``'s text was written for the picture it holds now:
     typed by the person, or read from it, while this picture was there
@@ -2027,7 +2113,12 @@ def _run_plan(p: Dict[str, Any]) -> Dict[str, Any]:
             m = max(int(p["layout"]["keyframes"]), 2)
             plan_layout = {**p["layout"], "keyframes": m, "segments": m - 1}
         plan = choreograph(p["brief"], plan_layout, style=p.get("style"), chain=_chain(p), start_caption=caption,
-                           end_caption=end_caption, kept=between)
+                           end_caption=end_caption, kept=between, character=keeps_character(p))
+        # A take planned before ``who`` existed goes on without it: its clips were made from their text as it is.
+        if "who" in old:
+            plan["who"] = old["who"]
+        elif not old.get("keyframes"):
+            plan["who"] = describe_character(p["start_image"]) if caption else None
         if clips:
             n = int(p["layout"]["keyframes"])
             if n < len(plan["keyframes"]):
@@ -2217,6 +2308,10 @@ def _update_plan_body(project_id: str, patch: Dict[str, Any], *, notes_by_hand: 
         if asked["lip_sync_check"] not in (True, False):
             raise LongShotError("lip_sync_check is true or false")
         p["settings"]["lip_sync_check"] = asked["lip_sync_check"]
+    if "hold_face" in asked:
+        if asked["hold_face"] not in (True, False):
+            raise LongShotError("hold_face is true or false")
+        p["settings"]["hold_face"] = asked["hold_face"]
     if "post_rife" in asked:
         if asked["post_rife"] not in (True, False):
             raise LongShotError("post_rife is true or false")
@@ -2263,7 +2358,12 @@ def _update_plan_body(project_id: str, patch: Dict[str, Any], *, notes_by_hand: 
                 if misfit:
                     raise LongShotError(f"{misfit} Take it off this take first.")
             p["settings"].update(keyframe_model=model, subject_ids=ids)
+            made = keyframe_sources(plan.get("move") or "other", len(plan["keyframes"]),
+                                    resolve_chain(_chain(p), plan.get("move") or "other", keeps_character(p)))
             for i, k in enumerate(plan["keyframes"]):
+                if k["source"] == "render" and made[i] == "edit":
+                    # With a character chosen, its pictures are made from the first (keyframe_chain "auto").
+                    k["source"] = "edit"
                 if k["source"] != "file":
                     if k["status"] == "done":
                         k["status"] = "stale"
@@ -2294,7 +2394,7 @@ def _update_plan_body(project_id: str, patch: Dict[str, Any], *, notes_by_hand: 
             for seg in plan["segments"]:
                 seg.pop("direction", None)
                 seg.pop("ease", None)
-        sources = keyframe_sources(plan["move"], len(plan["keyframes"]), resolve_chain(_chain(p), plan["move"]))
+        sources = keyframe_sources(plan["move"], len(plan["keyframes"]), resolve_chain(_chain(p), plan["move"], keeps_character(p)))
         for i, k in enumerate(plan["keyframes"]):
             if k["source"] == "file":
                 continue
@@ -2306,6 +2406,13 @@ def _update_plan_body(project_id: str, patch: Dict[str, Any], *, notes_by_hand: 
                 stale_kf.add(i)
         if plan["move"] != old_move:
             stale_seg.update(range(len(plan["segments"])))
+    if "who" in patch:
+        # Every ordinary clip says who is in it, so its clips follow the words.
+        who = patch["who"]
+        if not isinstance(who, str) or len(who.strip()) > 400:
+            raise LongShotError("Describe who is in the take in up to 400 characters")
+        plan["who"] = " ".join(who.split())
+        stale_seg.update(range(len(plan["segments"])))
     if "follow_subject" in patch:
         subject = patch["follow_subject"]
         if plan["move"] != "follow" or not isinstance(subject, str) or not 1 <= len(subject.strip()) <= 200:
@@ -2313,6 +2420,7 @@ def _update_plan_body(project_id: str, patch: Dict[str, Any], *, notes_by_hand: 
         subject = " ".join(subject.split())
         if subject != plan.get("subject"):
             plan["subject"] = subject
+            plan["subject_by_hand"] = True
             for i, key in enumerate(plan["keyframes"]):
                 if key["source"] == "edit":
                     stale_kf.add(i)
@@ -2415,6 +2523,9 @@ def _update_plan_body(project_id: str, patch: Dict[str, Any], *, notes_by_hand: 
             k.update(status="pending", error=None)
         k.pop("edit_check", None)
         stale_kf.add(i)
+        if i == 0 and plan.get("who") and not any(seg.get("path") for seg in plan["segments"]):
+            # Another opening picture, and no clip made yet: it is looked at again.
+            plan["who"] = None
         if i + 1 < len(plan["keyframes"]) and ("frame" in row or row.get("path")):
             _forget_transition(plan["keyframes"][i + 1])
     for row in patch.get("segments") or []:
@@ -2775,6 +2886,9 @@ def _edit_clip_row(p: Dict[str, Any], row: List[Optional[int]], frame: str, pict
     old_kf, old_seg = plan["keyframes"], plan["segments"]
     layout = clip_layout(len(row), p["settings"].get("segment_model") or SEGMENT_MODEL)
     own = None
+    # A picture described in words is made the way the take makes its pictures.
+    described = keyframe_sources(plan.get("move") or "other", 2, effective_chain(p))[1]
+    described = described if described == "edit" else "render"
     if video:
         # ``write`` False: the row as it would be; the video is read where it is and nothing is copied.
         own = bring_in_video(p, video) if write else {
@@ -2787,6 +2901,8 @@ def _edit_clip_row(p: Dict[str, Any], row: List[Optional[int]], frame: str, pict
             # A picture built from its neighbour stands on its own once the row
             # changes: it keeps its file instead of waiting to be built again.
             if k.get("source") in BUILT_SOURCES and k.get("path") and Path(k["path"]).is_file():
+                if (k["source"], k.get("change_kind")) == ("edit", "place"):
+                    k["made_as"] = "place"  # still an edit of the opening picture to the ones added after it
                 _forget_transition(k)
                 k.update(source="render", status="done")
         elif own and not any(_row_own(x) and x["own"] is own for x in segments):
@@ -2799,7 +2915,7 @@ def _edit_clip_row(p: Dict[str, Any], row: List[Optional[int]], frame: str, pict
                  "status": "done", "error": None}
             seg = _clip_row(pos)
         else:
-            k = {"id": _row_id(), "index": pos, "t": 0.0, "frame": frame, "source": "render", "path": None,
+            k = {"id": _row_id(), "index": pos, "t": 0.0, "frame": frame, "source": described, "path": None,
                  "status": "pending", "error": None}
             if picture:
                 src = Path(picture)
@@ -2810,6 +2926,10 @@ def _edit_clip_row(p: Dict[str, Any], row: List[Optional[int]], frame: str, pict
                 if frame:
                     k["frame_of"] = k["path"]
             seg = _clip_row(pos)
+        if pos == 0 and k.get("source") in ("edit", "hold"):
+            # There is no picture before the first to make it from.
+            _forget_transition(k)
+            k["source"] = "render"
         k.setdefault("id", _row_id())
         seg.setdefault("id", _row_id())
         k["index"], k["t"] = pos, round(pos * layout["segment_s"], 2)
@@ -3161,7 +3281,7 @@ def effective_chain(project: Dict[str, Any]) -> str:
     sources = {k["source"] for k in plan.get("keyframes", [])[1:]} & {"render", "edit"}
     if len(sources) == 1:
         return "edit" if "edit" in sources else "draw"
-    return resolve_chain(_chain(project), plan.get("move") or "other")
+    return resolve_chain(_chain(project), plan.get("move") or "other", keeps_character(project))
 
 
 def plan_notes(plan: Dict[str, Any]) -> List[str]:
@@ -3180,10 +3300,27 @@ def plan_notes(plan: Dict[str, Any]) -> List[str]:
     return notes
 
 
+def _edited_from(plan: Dict[str, Any], i: int) -> int:
+    """The keyframe an edited one starts from: the one before it, which carries
+    a pose or an object on. In a take with a character, a run of new places is
+    made from the picture the run began on instead, the opening or a supplied
+    one: an edit of an edit wears the character away (face cosine to the opening
+    picture 0.90 after one edit, 0.80 after two, 2026-12-24)."""
+    keys = plan["keyframes"]
+    j = i
+    if plan.get("who") and keys[i].get("change_kind") == "place":
+        while j > 1 and ((keys[j - 1].get("source"), keys[j - 1].get("change_kind")) == ("edit", "place")
+                         or (keys[j - 1].get("source"), keys[j - 1].get("made_as")) == ("render", "place")):
+            j -= 1
+    return j - 1
+
+
 def _built_from(plan: Dict[str, Any], i: int) -> Optional[int]:
     """The keyframe keyframe ``i`` is made from (nested, edited or held), or None."""
     source = plan["keyframes"][i].get("source")
-    if source in ("edit", "hold"):
+    if source == "edit" and i > 0:
+        return _edited_from(plan, i)
+    if source == "hold":
         return i - 1 if i > 0 else None
     if source == "nest":
         return _nest_neighbour(plan, i)
@@ -3494,14 +3631,21 @@ How the editor behaves (measured, follow it):
   what is there now ("The hallway is gone; behind the duck are wooden kitchen cabinets, a stove and a
   window with snow outside.").
 
+- It lights a new place as it likes, so every edit has a "light": the time of day, the weather and the light in a
+  few words, without colors ("a snowy night under a full moon"). It is the same as in the keyframe before it,
+  unless the shot changes it.
+- A change of pose or expression draws a person's face again, and it can come out as someone else. When the
+  main character is a person whose face is seen, write the change of place and leave their action to the video.
+
 For each keyframe after the first, compare it with the keyframe before it and write the one change that
-turns the earlier picture into the later one. If nothing needs to change, write a small change of pose.
+turns the earlier picture into the later one. If nothing needs to change, write a small change in the
+surroundings.
 
 Answer with JSON only:
 {"subject": "the main character or thing that must stay the same, as a short phrase such as 'the white
 cartoon duck with a red scarf'; empty when the shot has none",
  "edits": [{"keyframe": 1, "kind": "place" or "pose" or "object" or "expression" or "other",
-            "change": "one or two sentences: the change, for the editor"}]}"""
+            "light": "...", "change": "one or two sentences: the change, for the editor"}]}"""
 
 
 FOLLOW_EDITS = """
@@ -3564,12 +3708,17 @@ def fill_edit_changes(plan: Dict[str, Any], model: Optional[str] = None) -> Dict
             k["change"] = " ".join(str(row["change"]).split())
             kind = str(row.get("kind") or "other").strip().lower()
             k["change_kind"] = kind if kind in EDIT_KINDS else "other"
+            light = " ".join(str(row.get("light") or "").split()).rstrip(".")
+            if light and kind == "place":
+                k["change"] = f"{k['change'].rstrip('.')}. It is {light}."
         else:
             k["change"] = f"Change the picture so that it shows: {k['frame']}"
             k["change_kind"] = "other"
     return plan
 
 
+_DRAWN = re.compile(r"\b(cartoon\w*|anime|animat\w*|clay\w*|paint\w*|illustrat\w*|drawn|drawing\w*|sketch\w*|comic\w*|3d|"
+                    r"pixel\w*|water ?colou?r\w*|puppet\w*|stop[- ]motion|cel[- ]shaded|manga|storybook)\b", re.I)
 _PHOTOGRAPHIC = re.compile(r"\b(photo\w*|realistic|photoreal\w*|live[- ]action|film still|footage|documentary)\b", re.I)
 
 
@@ -3579,23 +3728,35 @@ def edit_instruction(subject: str, change: str, kind: str, look: str) -> str:
     subject = " ".join((subject or "").split()).rstrip(".")
     if subject:
         pose = "" if kind == "pose" else "the same pose and "
-        keep = (f"Keep {subject} exactly as it is: the same character, the same size, {pose}the same place in "
-                "the frame, the same camera height. ")
+        keep = (f"Keep {subject} exactly as it is: the same character in every detail of face, hair and clothing, "
+                f"the same size, {pose}the same place in the frame, the same camera distance and height. ")
     else:
         keep = "Keep everything the change does not name exactly as it is, at the same camera height. "
     look = " ".join((look or "").split()).rstrip(".")
-    style = f" Everything stays in the same style as the picture{': ' + look if look else ''}, lit by the same light"
-    style += "." if _PHOTOGRAPHIC.search(look) else "; not a photograph."
+    if not look:
+        return (keep + " ".join((change or "").split()).rstrip()
+                + " The light, the colors, the exposure and the style stay exactly as they are in the picture.")
+    style = f" Everything stays in the same style as the picture: {look}, lit by the same light"
+    style += "; not a photograph." if _DRAWN.search(look) and not _PHOTOGRAPHIC.search(look) else "."
     return keep + " ".join((change or "").split()).rstrip() + style
 
 
 def keyframe_instruction(plan: Dict[str, Any], key: Dict[str, Any]) -> str:
     """The same instruction for Studio review and for the actual image editor."""
-    subject = plan.get("subject") or ""
+    follow = plan.get("move") == "follow"
+    # The person's own words for a follow's character come first (follow_subject), then
+    # the opening picture's description, which says more than the planner's short phrase.
+    subject = (plan.get("subject") if plan.get("subject_by_hand") else plan.get("who") or plan.get("subject")) or ""
     change = key.get("change") or key["frame"]
     kind = key.get("change_kind") or "other"
     look = plan.get("look") or ""
-    if plan.get("move") != "follow":
+    who = plan.get("who") or ""
+    if who and not (follow and kind == "pose"):
+        # The picture shows its own light and colors: naming them from the look again
+        # ("deep greens, cool whites") oversaturated the edit and changed the face
+        # (2026-12-24). Only a drawn style is said, or the editor turns it photographic.
+        return edit_instruction(subject, change, kind, look if _DRAWN.search(look) else "")
+    if not follow:
         return edit_instruction(subject, change, kind, look)
     # A pose change may move the character vertically or across the picture.
     # Requiring the previous screen position would contradict a step or jump.
@@ -3635,6 +3796,23 @@ def _fit_to(path: str, size: tuple) -> None:
     im.resize((tw, th), Image.LANCZOS).save(path)
 
 
+def _cast_editor_loras(settings: Dict[str, Any], editor: str) -> tuple:
+    """The cast's LoRAs that load on the picture editor, and the words that call
+    them; ``([], "")`` when a member has none for it (its face is then held by
+    _hold_face on the model its LoRA fits)."""
+    ids = list(settings.get("subject_ids") or [])
+    if not ids or editor != "moss-image-edit":
+        return [], ""
+    from backend.services.cast_lock import resolve_lora_strength, subjects_to_lock
+    from backend.services.cast_lora_selection import CastLoraRefusal, select_cast_loras
+    try:
+        paths, lock = subjects_to_lock(select_cast_loras(_cast_subjects(ids), NEST_MODEL).subjects, include_bible=False,
+                                       include_marks=False)
+    except CastLoraRefusal:
+        return [], ""
+    return [{"path": x, "strength": resolve_lora_strength(NEST_MODEL)} for x in paths], f"It is {lock}." if lock else ""
+
+
 def _edit_still(p: Dict[str, Any], src_path: str, k: Dict[str, Any], plan: Dict[str, Any], out: str,
                 seed: int) -> tuple:
     """Keyframe ``k`` as an edit of ``src_path`` by the take's picture editor,
@@ -3651,6 +3829,8 @@ def _edit_still(p: Dict[str, Any], src_path: str, k: Dict[str, Any], plan: Dict[
     kind = k.get("change_kind") or "other"
     loras, instruction = _painter_loras(p["settings"], keyframe_instruction(plan, k),
                                         PICTURE_EDITORS[editor]["lora_family"])
+    cast_loras, words = _cast_editor_loras(p["settings"], editor)
+    loras, instruction = cast_loras + loras, " ".join(x for x in (instruction, words) if x)
     size = Image.open(src_path).size
     tries = EDIT_TRIES if kind == "place" else 1
     best = None
@@ -3702,6 +3882,209 @@ def run_keyframes(project_id: str, only: Optional[List[int]] = None) -> Dict[str
         return _run_keyframes(p, only)
 
 
+# ── the character's face ─────────────────────────────────────────────────
+
+# The model a character's LoRA repaints a face on: the one that loads LoRAs in
+# an img2img pass (offline_image_generator.generate_image_from_image).
+FACE_MODEL = "zimage-turbo"
+FACE_CANVAS = 1024
+# The square repainted around a face, in face widths, and how much of the
+# picture there the repaint may change. Measured 2026-12-24 on a cast member's
+# 78 px face that read 0.38 against her photos: 0.4 gave 0.60 and left her
+# expression and the light alone; 0.55 (0.61) and 0.7 (0.64) opened her eyes
+# and made them glow.
+FACE_CROP = 3.0
+FACE_REPAINT = 0.4
+
+
+def face_check_problem(settings: Optional[Dict[str, Any]] = None) -> Optional[str]:
+    """Why faces are not compared with the opening picture's, or None when they are."""
+    if not (settings or {}).get("hold_face", True):
+        return "Off for this take."
+    from backend.services import likeness_score
+    return likeness_score.unavailable_reason()
+
+
+def _cast_subjects(ids: List[int]) -> List[Any]:
+    from backend.services.character_still_pipeline import _subjects_from_ids
+    return _subjects_from_ids(ids)
+
+
+def _face_references(p: Dict[str, Any]) -> List[tuple]:
+    """What the character is compared with, each with the score that counts as
+    the same face there: the opening picture, and the photos of a cast of one."""
+    first = p["plan"]["keyframes"][0]
+    out = [(LIKENESS_HOLDS, [first["path"]])] if first.get("status") == "done" and first.get("path") else []
+    ids = list(p["settings"].get("subject_ids") or [])
+    if len(ids) == 1:
+        from backend.services.cast_face_from_photos import reference_photos
+        photos = [x for subject in _cast_subjects(ids) for x in reference_photos(subject)][:4]
+        if photos:
+            out.append((LIKENESS_PHOTOS, photos))
+    return out
+
+
+def judge_faces(frames: List[Dict[str, Any]], line: float = LIKENESS_HOLDS) -> Dict[str, Any]:
+    """What the face readings of one picture or clip say: ``score``, ``held``
+    (at ``line`` or above; None when no face was large and frontal enough to
+    tell), ``share`` of the line it reaches, and the ``box`` judged. A clip is
+    judged by its second lowest reading: one blink or blurred frame is not a
+    change of face."""
+    near = [f for f in frames if f.get("score") is not None
+            and f["box"][2] - f["box"][0] >= LIKENESS_MIN_FACE_PX and f["turn"] <= LIKENESS_MAX_TURN]
+    if not near:
+        return {"score": None, "held": None, "share": 0.0}
+    row = sorted(near, key=lambda f: f["score"])[1 if len(near) > 2 else 0]
+    return {"score": round(row["score"], 2), "held": row["score"] >= line, "share": row["score"] / line,
+            "box": row["box"]}
+
+
+def _likeness(p: Dict[str, Any], paths: List[str], count: int = 1) -> List[Optional[Dict[str, Any]]]:
+    """judge_faces for each of ``paths`` against the take's character, by what
+    it is most like; None for each when faces cannot be compared here or the
+    character shows no face."""
+    from backend.services import likeness_score
+    out: List[Optional[Dict[str, Any]]] = [None] * len(paths)
+    if not paths or face_check_problem(p["settings"]):
+        return out
+    for line, references in _face_references(p):
+        read = likeness_score.score_over(references, [{"path": x, "count": count} for x in paths])
+        for n, item in enumerate((read or {}).get("items") or []):
+            if item.get("frames"):
+                found = judge_faces(item["frames"], line)
+                if out[n] is None or found["share"] > out[n]["share"]:
+                    out[n] = found
+    return out
+
+
+def _likeness_mark(path: str, found: Dict[str, Any], **more) -> Dict[str, Any]:
+    """What a picture or clip row keeps of its reading; it is about ``path`` only."""
+    return {"path": path, "score": found["score"], "held": found["held"], **more}
+
+
+def held_face(row: Dict[str, Any]) -> Optional[bool]:
+    """Whether the file the row holds now shows the character's face; None when unread or not to be told."""
+    mark = row.get("likeness") or {}
+    return mark.get("held") if mark.get("path") and mark["path"] == row.get("path") else None
+
+
+def _face_lora(p: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The LoRA that knows the character's face on FACE_MODEL: ``{"path",
+    "strength", "prompt"}`` from a cast of one, else the take's image LoRA made
+    for that model. None when the take has neither."""
+    from backend.services import image_lora_choices as choices
+    who = (p["plan"].get("who") or "").strip()
+    ids = list(p["settings"].get("subject_ids") or [])
+    if len(ids) == 1:
+        from backend.services.cast_lock import resolve_lora_strength, subjects_to_lock
+        from backend.services.cast_lora_selection import CastLoraRefusal, select_cast_loras
+        try:
+            chosen = select_cast_loras(_cast_subjects(ids), FACE_MODEL).subjects
+            paths, lock = subjects_to_lock(chosen, include_bible=False)
+        except CastLoraRefusal as e:
+            logger.info("long shot %s: the cast has no LoRA for the face repaint: %s", p["id"], e)
+            paths, lock = [], ""
+        if paths:
+            return {"path": paths[0], "strength": resolve_lora_strength(FACE_MODEL),
+                    "prompt": ", ".join(x for x in (lock, who) if x)}
+    elif not ids:
+        family = choices.model_lora_family(FACE_MODEL)
+        picks, err = choices.resolved(p["settings"].get("image_loras") or [], family)
+        if len(picks) == 1 and not err:
+            return {**picks[0], "prompt": choices.with_trigger_words(f"a photo of {who or 'the character'}",
+                                                                     p["settings"]["image_loras"], family)}
+    return None
+
+
+def _repaint_face(p: Dict[str, Any], path: str, box: List[float], lora: Dict[str, Any], out: str, seed: int) -> str:
+    """``path`` with the face in ``box`` painted again by the character's LoRA,
+    blended back into the picture around it."""
+    from PIL import Image, ImageDraw, ImageFilter
+    from backend.services.offline_image_generator import get_image_generator
+    picture = Image.open(path).convert("RGB")
+    x0, y0, x1, y1 = box
+    w, h, cx, cy = x1 - x0, y1 - y0, (x0 + x1) / 2, (y0 + y1) / 2
+    side = int(min(FACE_CROP * max(w, h * 0.75), picture.width, picture.height))
+    left = int(min(max(cx - side / 2, 0), picture.width - side))
+    top = int(min(max(cy - side / 2, 0), picture.height - side))
+    crop = picture.crop((left, top, left + side, top + side)).resize((FACE_CANVAS, FACE_CANVAS), Image.LANCZOS)
+    session = {**p, "settings": {**p["settings"], "keyframe_model": FACE_MODEL,
+                                 "keyframe_width": FACE_CANVAS, "keyframe_height": FACE_CANVAS}}
+    with _still_session(session, "face"):
+        made = get_image_generator().generate_image_from_image(
+            lora["prompt"], crop, strength=FACE_REPAINT, width=FACE_CANVAS, height=FACE_CANVAS, seed=seed,
+            model=FACE_MODEL, loras=[lora["path"]], lora_scale=float(lora["strength"]))
+    if not made.success or not made.image_path:
+        raise LongShotError(made.error or "the face was not painted")
+    with Image.open(made.image_path) as im:
+        face = im.convert("RGB").resize((side, side), Image.LANCZOS)
+    Path(made.image_path).unlink(missing_ok=True)
+    whole = picture.copy()
+    whole.paste(face, (left, top))
+    mask = Image.new("L", picture.size, 0)
+    ImageDraw.Draw(mask).ellipse((cx - w * 0.95, cy - h * 0.95, cx + w * 0.95, cy + h * 0.8), fill=255)
+    Image.composite(whole, picture, mask.filter(ImageFilter.GaussianBlur(w * 0.15))).save(out)
+    return out
+
+
+def _hold_face(p: Dict[str, Any], i: int, path: str, seed: int) -> str:
+    """Keep the character's face in the edited picture ``i`` at ``path``. An
+    edit that changed it is painted again by the character's LoRA; when that
+    does not bring it back, or the take has no such LoRA, the picture is edited
+    once more on another seed, from the opening picture when the one before it
+    had already lost the face. The most like one is kept at ``path``, and
+    ``likeness`` on the picture says how like it is."""
+    plan = p["plan"]
+    k = plan["keyframes"][i]
+    k.pop("likeness", None)
+    found = _likeness(p, [path])[0]
+    if found is None:
+        return path
+    best = (path, found, False)
+    lora = _face_lora(p) if found["held"] is False else None
+    base = Path(path).with_suffix("")
+    made: List[str] = []
+
+    def better(candidate: str, painted: bool) -> bool:
+        nonlocal best
+        made.append(candidate)
+        now = _likeness(p, [candidate])[0] or {}
+        if now.get("score") is not None and now["share"] > best[1]["share"]:
+            best = (candidate, now, painted)
+        return bool(best[1]["held"])
+
+    def repainted(source: str, box: Optional[List[float]], name: str) -> bool:
+        if not lora or not box:
+            return False
+        try:
+            return better(_repaint_face(p, source, box, lora, f"{base}_{name}.png", seed), True)
+        except Exception as e:  # noqa: BLE001 — without the repaint (its model not installed, say) the edit is tried again
+            logger.warning("long shot %s: the face of picture %d was not repainted: %s", p["id"], i, e)
+            return False
+
+    if found["held"] is False:
+        _set_phase(p["id"], f"the face in picture {i + 1}")
+        try:
+            if not repainted(path, found["box"], "face"):
+                before = plan["keyframes"][_built_from(plan, i)]
+                lost = held_face(before) is False
+                source = plan["keyframes"][0]["path"] if lost else before["path"]
+                again, _ = _edit_still(p, source, k, plan, f"{base}_again.png", seed + 104729)
+                if not better(again, False) and lora:
+                    repainted(again, (_likeness(p, [again])[0] or {}).get("box"), "again_face")
+        except LongShotStopped:
+            raise
+        except Exception as e:  # noqa: BLE001 — the edit stands, marked as not holding the face
+            logger.warning("long shot %s: picture %d was not edited again: %s", p["id"], i, e)
+    kept, found, painted = best
+    if kept != path:
+        shutil.copyfile(kept, path)
+    for extra in made:
+        Path(extra).unlink(missing_ok=True)
+    k["likeness"] = _likeness_mark(path, found, lora=painted)
+    return path
+
+
 def _make_keyframe(p: Dict[str, Any], i: int, out: str, seed: int) -> str:
     """Make keyframe ``i``'s picture at ``out`` the way its source says: drawn
     from its text, or built from the keyframe it is nested in, edited from or
@@ -3717,7 +4100,7 @@ def _make_keyframe(p: Dict[str, Any], i: int, out: str, seed: int) -> str:
     if k["source"] == "edit":
         path, check = _edit_still(p, src["path"], k, plan, out, seed)
         k["edit_check"] = check
-        return path
+        return _hold_face(p, i, path, seed)
     if k["source"] == "hold":
         return shutil.copyfile(src["path"], out)
     direction = plan["segments"][min(i, j)].get("direction", plan["move"])
@@ -3753,6 +4136,9 @@ def _run_keyframes(p: Dict[str, Any], only: Optional[List[int]]) -> Dict[str, An
                 continue
             if want is None and k["status"] == "done" and k.get("path") and Path(k["path"]).exists():
                 continue
+            if i and _who_pending(p):
+                _set_phase(project_id, "looking at the opening picture")
+                plan["who"] = _read_who(p)
             k.update(status="running", error=None)
             _checkpoint(p)
             _set_phase(project_id, f"keyframe {i}")
@@ -4499,8 +4885,12 @@ def _settle_motion(plan: Dict[str, Any]) -> None:
 
 
 def _prompt(plan: Dict[str, Any], motion: str) -> str:
+    """What the video model is given: who is in it (``who``, on takes made since
+    it exists), the motion, the camera and the look."""
     camera = (plan.get("camera") or "").strip()
-    parts = [motion, f"Camera: {camera}" if camera else "", "One continuous shot, no cuts.", plan.get("look") or ""]
+    who = (plan.get("who") or "").strip().rstrip(".")
+    parts = [f"{who[0].upper()}{who[1:]}." if who else "", motion, f"Camera: {camera}" if camera else "",
+             "One continuous shot, no cuts.", plan.get("look") or ""]
     return " ".join(x.strip() for x in parts if x and x.strip())
 
 
@@ -4951,7 +5341,8 @@ def song_prompt(plan: Dict[str, Any], seg: Dict[str, Any], *, fast: bool = False
     """What S2V is given for one clip of a song take: the clip's own note and
     the take's look, around the singing, via the shared lip-sync prompt builder."""
     from backend.services.film_talking_shots import lip_sync_prompt
-    scene = _segment_prompt(plan, seg).strip().rstrip(".")
+    # The singer model takes the face from its picture on every pass, so the words stay on the singing.
+    scene = _segment_prompt({**plan, "who": ""}, seg).strip().rstrip(".")
     return lip_sync_prompt(scene, mode="sing", fast=fast)
 
 
@@ -5317,7 +5708,7 @@ def _mouth_clip_text(plan: Mapping[str, Any], seg: Optional[Mapping[str, Any]]) 
     neither the clip nor the take's camera and look say anything."""
     if not seg or not any(str(x or "").strip() for x in (seg.get("motion"), plan.get("camera"), plan.get("look"))):
         return ""
-    return _segment_prompt(dict(plan), {**seg, "motion": seg.get("motion") or ""})[:600]
+    return _segment_prompt({**plan, "who": ""}, {**seg, "motion": seg.get("motion") or ""})[:600]
 
 
 def decide_mouth(p: Dict[str, Any], facts: Sequence[Dict[str, Any]], *, run: str = "interactive") -> List[Dict[str, Any]]:
@@ -6477,6 +6868,8 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
     redo_seed: Dict[str, int] = {}  # row id -> the seed of the variation asked for
     tried: set = set()             # (row id, what it was made from): once each per run
     failed: Dict[str, str] = {}    # row id -> why
+    face_tried: set = set()        # row ids rendered again because the face changed
+    faces_read = False             # whether the pictures as they stand were compared with the first
     p = claim
     try:
         if not is_clips(claim):
@@ -6507,6 +6900,15 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
             _ensure_song_vocals(pid, held)
 
         while True:
+            if _who_pending(p):
+                _set_phase(pid, "looking at the opening picture")
+                who = _read_who(p)
+                with _locked(pid):
+                    p = held()
+                    p["plan"]["who"] = who
+                    _settle_clips(p)
+                    save(p)
+
             # A picture still to be drawn, in build order.
             with _locked(pid):
                 p = held()
@@ -6526,7 +6928,19 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
                     break
             if pick is not None:
                 _draw_clip_picture(p, pick, held, failed)
+                faces_read = False
                 continue
+
+            if not faces_read:
+                faces_read = True
+                marks = _read_pictures(p)
+                if marks:
+                    with _locked(pid):
+                        p = held()
+                        for k in p["plan"]["keyframes"]:
+                            if (marks.get(k.get("id")) or {}).get("path") == k.get("path") and k.get("path"):
+                                k["likeness"] = marks[k["id"]]
+                        save(p)
 
             with _locked(pid):
                 p = held()
@@ -6597,12 +7011,31 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
                             _settle_clips(p)
                         save(p)
                 redo_seed.pop(seg_id, None)
+                if seg_id in face_tried:
+                    # Only the second try, for the face, failed; the clip made first stands.
+                    failed.pop(seg_id, None)
                 continue
+            face = None
+            if "voice" not in inputs:
+                _set_phase(pid, f"the face in clip {pick + 1}")
+                face = _clip_face(p, pick, path)
             with _locked(pid):
                 p = held()
                 seg = _row_by_id(p["plan"]["segments"], seg_id)
                 if seg is None:
                     continue  # its picture was removed meanwhile; the file stays on disk
+                second = seg_id in face_tried
+                first_face = seg.get("likeness") or {}
+                if second and face and (first_face.get("score") or 0) >= (face["score"] or 0):
+                    # The first one kept the face better: it stays, the second is an earlier version.
+                    redo_seed.pop(seg_id, None)
+                    seg.setdefault("versions", []).insert(0, {
+                        "id": _row_id(), "path": path, "made_from": inputs, "seed": inputs["seed"], "made_at": _now(),
+                        "render_s": round(time.time() - started, 1), "lip_sync": None})
+                    seg.update(status="done", error=None)
+                    _settle_clips(p)
+                    save(p)
+                    continue
                 if seg.get("path") and seg["path"] != path and Path(seg["path"]).is_file():
                     seg.setdefault("versions", []).insert(0, {
                         "id": _row_id(), "path": seg["path"], "made_from": seg.get("made_from"),
@@ -6614,8 +7047,16 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
                     seg["lip_sync"] = lip_sync_rec
                 else:
                     seg.pop("lip_sync", None)
-                if seg_id in redo_seed:
+                if face:
+                    seg["likeness"] = face
+                else:
+                    seg.pop("likeness", None)
+                asked_again = seg_id in redo_seed
+                if asked_again:
                     seg["seed"] = redo_seed.pop(seg_id)
+                if face and face["held"] is False and not asked_again and not second and _face_worth_retry(p, pick):
+                    face_tried.add(seg_id)
+                    redo_seed[seg_id] = int.from_bytes(os.urandom(4), "big") & 0x7FFFFFFF
                 failed.pop(seg_id, None)
                 _settle_clips(p)
                 save(p)
@@ -6653,6 +7094,29 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
         except LongShotStopped:
             p = load(pid)
     return p
+
+
+def _read_pictures(p: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+    """The likeness of every picture after the first whose file has not been
+    read yet, by row id. Supplied and drawn pictures are read too: a clip
+    morphs into whoever stands in the picture it lands on."""
+    rows = [k for k in p["plan"]["keyframes"][1:] if k.get("status") == "done" and k.get("path")
+            and k["path"] != p["plan"]["keyframes"][0].get("path")
+            and (k.get("likeness") or {}).get("path") != k["path"]]
+    found = _likeness(p, [k["path"] for k in rows])
+    return {k["id"]: _likeness_mark(k["path"], f) for k, f in zip(rows, found) if f}
+
+
+def _clip_face(p: Dict[str, Any], i: int, path: str) -> Optional[Dict[str, Any]]:
+    """The likeness of clip ``i``'s file, for its row, or None when it was not read."""
+    found = _likeness(p, [path], LIKENESS_CLIP_FRAMES)[0]
+    return _likeness_mark(path, found) if found else None
+
+
+def _face_worth_retry(p: Dict[str, Any], i: int) -> bool:
+    """Whether another seed can bring the face back in clip ``i``: not when a
+    picture it opens on or lands on already shows someone else."""
+    return not any(held_face(k) is False for k in p["plan"]["keyframes"][i:i + 2])
 
 
 def _draw_clip_picture(p: Dict[str, Any], i: int, held, failed: Dict[str, str]) -> None:

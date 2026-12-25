@@ -1434,6 +1434,28 @@ const LongTakePage = () => {
               }
             }}
           />
+          {/* A take made before the field existed has no `who`, and its clips say nothing about it. */}
+          {plan && "who" in plan && plan.who !== null && (
+            <TextField
+              key={`${take.id}-${plan.who}`}
+              variant="filled"
+              size="small"
+              fullWidth
+              multiline
+              maxRows={4}
+              label={t("longTake.settings.who")}
+              helperText={t("longTake.settings.whoHelp")}
+              defaultValue={plan.who}
+              disabled={locked}
+              inputProps={{ maxLength: 400 }}
+              onBlur={(e) => {
+                const field = e.target;
+                if (field.value.trim() !== plan.who.trim()) {
+                  patchWide({ who: field.value.trim() }).then((done) => { if (!done) field.value = plan.who; });
+                }
+              }}
+            />
+          )}
           {!(take && isClips) && speedSwitch}
           <Typography variant="subtitle2">{t("longTake.settings.video")}</Typography>
           {loraPanel}
@@ -1499,6 +1521,21 @@ const LongTakePage = () => {
           <Typography variant="subtitle2">{t("longTake.settings.pictures")}</Typography>
           <Typography variant="caption" sx={{ opacity: 0.7, mt: "0 !important" }}>{t("longTake.settings.picturesHelp")}</Typography>
           {keyframeChoice}
+          {take && isClips && (
+            <Box>
+              <FormControlLabel
+                control={<Switch size="small" checked={take.settings?.hold_face !== false} disabled={locked}
+                  onChange={(e) => patchWide({ settings: { hold_face: e.target.checked } })} />}
+                label={t("longTake.settings.holdFace")}
+              />
+              <Typography variant="caption" sx={{ display: "block", opacity: 0.7 }}>
+                {t("longTake.settings.holdFaceHelp")}
+              </Typography>
+              {take.settings?.hold_face !== false && take.face_check_problem && (
+                <Typography variant="caption" color="warning.main" sx={{ display: "block" }}>{take.face_check_problem}</Typography>
+              )}
+            </Box>
+          )}
           {editors.filter((e) => e.installed || e.id === pictureEditor).length > 1 && (
             <FormControl variant="filled" size="small" fullWidth disabled={locked}>
               <InputLabel>{t("longTake.settings.editor")}</InputLabel>

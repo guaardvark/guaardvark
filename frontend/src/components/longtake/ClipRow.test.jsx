@@ -196,6 +196,20 @@ describe("ClipRow", () => {
     expect(h.onBetween).toHaveBeenCalledWith(1);
   });
 
+  it("marks a picture and a clip whose face is no longer the first picture's, and says so when opened", () => {
+    const t = take(["ready", "ready", "ready", "out_of_date"]);
+    t.plan.keyframes[1].face_held = false;
+    t.plan.segments[2].face_held = false;
+    t.plan.segments[3].face_held = false; // it is to be made again anyway
+    show({ take: t });
+    expect(screen.getAllByTestId("face-changed").map((el) => el.getAttribute("aria-label"))).toEqual([
+      "The face in this picture differs from the first picture. Make it again, or change what it asks for.",
+      "The face changes during this clip. Make it again for another try.",
+    ]);
+    openPicture(3);
+    expect(within(screen.getByRole("dialog")).getByText(/face changes during this clip/)).toBeInTheDocument();
+  });
+
   it("shows a painted picture after the one it follows, to use or discard", () => {
     const t = take(["ready", "ready"]);
     t.plan.proposals = [{ id: "p1", url: "/between.png", after_index: 0, direction: "right" }];

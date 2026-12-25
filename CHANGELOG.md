@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Long takes keep your character.** Start a long take from one picture, or choose a Cast member, and every new picture is now made out of the first one instead of drawn from words alone, so the same person walks through the whole take. Each clip is told who is in it, in words written from your first picture that you can edit under Take settings. The face in every picture and clip is compared with the first picture (this needs the InsightFace pack from Manage Video Models): one that changed is made again, using your character's Z-Image LoRA when there is one, and is marked if it still differs. To draw each picture on its own as before, choose Draw each. Takes you already made keep their clips.
 - **Long takes that sing.** Put a song under a clip-by-clip take and choose which clips sing. A timeline shows the clips over the song's waveform: drag a clip to move it, drag a singing clip's edge to change how much of the song it sings. Add a video brings in footage you already have as a clip that is never rendered.
 
 ## 3.11.0 — Long takes you can direct, LoRAs on every render, search everywhere, and the Android app

@@ -14,6 +14,9 @@ def takes(tmp_path, monkeypatch):
     root = tmp_path / "takes"
     root.mkdir()
     monkeypatch.setattr(long_shot, "root_dir", lambda: root)
+    # No model looks at the pictures and no face is read unless a test says so.
+    monkeypatch.setattr(long_shot, "describe_character", lambda path: None)
+    monkeypatch.setattr(long_shot, "face_check_problem", lambda settings=None: "off in this test")
     return root
 
 
@@ -1329,3 +1332,138 @@ def test_an_opening_trigger_goes_ahead_of_the_plain_trigger_words(monkeypatch):
     put = trigger_words(monkeypatch, ["claystyle", "Next Scene:"])
     assert put("She waves.") == "Next Scene: claystyle, She waves."
     assert put("She waves, claystyle.") == "Next Scene: She waves, claystyle."
+
+
+# ── the same character from clip to clip ─────────────────────────────────
+
+@pytest.fixture()
+def faces(monkeypatch):
+    """Face readings by file: ``faces[path]`` is the score of every frame, 0.9 where none is set."""
+    from backend.services import likeness_score
+    scores = {}
+
+    def score_over(references, items):
+        rows = [{"frames": [{"frame": 0, "score": scores.get(i["path"], 0.9), "turn": 0.05, "box": [0, 0, 100, 130]}]}
+                for i in items]
+        return {"references": 1, "items": rows}
+
+    monkeypatch.setattr(long_shot, "face_check_problem", lambda settings=None: None)
+    monkeypatch.setattr(likeness_score, "score_over", score_over)
+    return scores
+
+
+def test_every_clip_is_told_who_the_first_picture_shows(take3, renders, monkeypatch):
+    monkeypatch.setattr(long_shot, "describe_character", lambda path: "the woman in a green cloak")
+    p = long_shot.run_clips(take3["id"])
+    assert p["plan"]["who"] == "the woman in a green cloak"
+    assert all(c["prompt"].startswith("The woman in a green cloak. ") for c in renders)
+    calls = len(renders)
+    long_shot.run_clips(take3["id"])
+    assert len(renders) == calls  # the words were there before the first clip, so none is out of date
+
+
+def test_a_take_made_before_the_words_existed_keeps_its_clips(take3, renders, monkeypatch):
+    p = long_shot.load(take3["id"])
+    p["plan"].pop("who")
+    long_shot.save(p)
+    monkeypatch.setattr(long_shot, "describe_character", lambda path: pytest.fail("an older take is not described"))
+    long_shot.run_clips(take3["id"])
+    assert "who" not in long_shot.load(take3["id"])["plan"]
+
+
+def test_a_clip_that_loses_the_face_is_made_once_more(take3, renders, faces, monkeypatch):
+    made = []
+    real = long_shot._render_clip
+
+    def render(**kwargs):
+        path = real(**kwargs)
+        made.append(path)
+        faces[path] = 0.4 if len(made) == 1 else 0.9
+        return path
+
+    monkeypatch.setattr(long_shot, "_render_clip", render)
+    p = long_shot.run_clips(take3["id"])
+    first = p["plan"]["segments"][0]
+    assert len(made) == 4  # three clips, the first of them twice
+    assert first["path"] == made[1] and [v["path"] for v in first["versions"]] == [made[0]]
+    assert long_shot.held_face(first) is True and long_shot.clip_state(p, 0) == "ready"
+
+
+def test_the_clip_that_kept_the_face_better_stays(take3, renders, faces, monkeypatch):
+    made = []
+    real = long_shot._render_clip
+
+    def render(**kwargs):
+        path = real(**kwargs)
+        made.append(path)
+        faces[path] = {1: 0.5, 2: 0.3}.get(len(made), 0.9)
+        return path
+
+    monkeypatch.setattr(long_shot, "_render_clip", render)
+    p = long_shot.run_clips(take3["id"])
+    first = p["plan"]["segments"][0]
+    assert len(made) == 4 and first["path"] == made[0] and first["versions"][0]["path"] == made[1]
+    assert long_shot.held_face(first) is False and long_shot.clip_state(p, 0) == "ready"
+    renders.clear()
+    long_shot.run_clips(take3["id"])
+    assert not renders
+
+
+def test_a_clip_is_not_made_again_for_a_picture_of_someone_else(take3, renders, faces, monkeypatch):
+    faces[take3["plan"]["keyframes"][1]["path"]] = 0.5
+    real = long_shot._render_clip
+
+    def render(**kwargs):
+        path = real(**kwargs)
+        faces[path] = 0.5
+        return path
+
+    monkeypatch.setattr(long_shot, "_render_clip", render)
+    p = long_shot.run_clips(take3["id"])
+    assert [long_shot.held_face(k) for k in p["plan"]["keyframes"]] == [None, False, True]
+    assert len(p["plan"]["segments"][0]["versions"]) == 0 and len(p["plan"]["segments"][1]["versions"]) == 0
+    assert len(p["plan"]["segments"][2]["versions"]) == 1  # its only picture is hers
+
+
+def test_a_failed_second_try_leaves_the_first_clip(take3, renders, faces, monkeypatch):
+    made = []
+    real = long_shot._render_clip
+
+    def render(**kwargs):
+        if len(made) == 1:
+            made.append(None)
+            raise RuntimeError("the card was taken")
+        path = real(**kwargs)
+        made.append(path)
+        faces[path] = 0.4 if len(made) == 1 else 0.9
+        return path
+
+    monkeypatch.setattr(long_shot, "_render_clip", render)
+    p = long_shot.run_clips(take3["id"])
+    assert p["plan"]["segments"][0]["path"] == made[0] and long_shot.clip_state(p, 0) == "ready"
+    assert not p.get("error")
+
+
+def test_a_described_picture_is_made_from_the_one_before(takes, tmp_path, monkeypatch):
+    monkeypatch.setattr(long_shot, "_edit_installed", lambda: True)
+    p = pictures_take(tmp_path, 2)
+    out = long_shot.edit_keyframes(p["id"], insert={"at": 2, "frame": "She stands at a frozen lake."})
+    assert out["plan"]["keyframes"][2]["source"] == "edit"
+    out = long_shot.edit_keyframes(p["id"], insert={"at": 0, "frame": "An empty forest."})
+    assert out["plan"]["keyframes"][0]["source"] == "render"
+
+
+def test_a_place_added_later_is_still_made_from_the_opening_picture(takes, tmp_path, monkeypatch):
+    monkeypatch.setattr(long_shot, "_edit_installed", lambda: True)
+    p = pictures_take(tmp_path, 1)
+    out = long_shot.edit_keyframes(p["id"], insert={"at": 1, "frame": "A frozen lake."})
+    out["plan"]["who"] = "the ranger"
+    out["plan"]["keyframes"][1].update(path=png(tmp_path, "lake"), status="done", change="A lake.", change_kind="place")
+    long_shot.save(out)
+    out = long_shot.edit_keyframes(p["id"], insert={"at": 2, "frame": "A stone gate."})
+    keys = out["plan"]["keyframes"]
+    assert keys[1]["source"] == "render" and keys[2]["source"] == "edit"
+    keys[2]["change_kind"] = "place"
+    assert long_shot._built_from(out["plan"], 2) == 0
+    keys[2]["change_kind"] = "pose"
+    assert long_shot._built_from(out["plan"], 2) == 1

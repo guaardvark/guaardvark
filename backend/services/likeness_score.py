@@ -49,6 +49,9 @@ CARRIES_LIKENESS = LIKENESS_BANDS[-1][0]
 # below this overlap nothing was rendered where the face was asked for.
 MIN_OVERLAP = 0.1
 TIMEOUT_S = 120
+# Allowed per picture or frame when many are read in one go: 31 took 31 s with
+# the model's load on a desktop CPU (2026-12-24), times five.
+SECONDS_PER_FRAME = 5.0
 
 _WORKER = Path(__file__).with_name("likeness_worker.py")
 
@@ -81,6 +84,19 @@ def _model_root() -> Optional[str]:
     return str(folder.parent.parent)
 
 
+def unavailable_reason() -> Optional[str]:
+    """Why faces cannot be compared on this machine, in a sentence for the
+    person, or None when they can."""
+    if _model_root() is not None:
+        return None
+    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY, commercial_block_reason
+    blocked = commercial_block_reason("pulid-antelopev2")
+    if blocked:
+        return blocked
+    name = (VIDEO_MODEL_REGISTRY.get("pulid-antelopev2") or {}).get("name") or "PuLID face model"
+    return f"Faces are compared with {name}, which is not installed. Install it from Manage Video Models."
+
+
 def _overlap(a: List[float], b: List[float]) -> float:
     x0, y0 = max(a[0], b[0]), max(a[1], b[1])
     x1, y1 = min(a[2], b[2]), min(a[3], b[3])
@@ -110,7 +126,17 @@ def score_photos_against_others(photos: List[str]) -> Optional[List[Optional[flo
     return scores
 
 
-def _run_worker(job: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+def score_over(references: List[str], items: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Whether the person in ``references`` is the one in each of ``items``
+    (``{"path", "count"}``: a picture, or a clip and how many of its frames to
+    read): the worker's answer, or None when faces cannot be compared here."""
+    reads = len(references) + sum(int(i.get("count") or 1) for i in items)
+    job = {"references": [os.path.abspath(r) for r in references],
+           "items": [{"path": os.path.abspath(i["path"]), "count": int(i.get("count") or 1)} for i in items]}
+    return _run_worker(job, max(TIMEOUT_S, 60 + SECONDS_PER_FRAME * reads))
+
+
+def _run_worker(job: Dict[str, Any], timeout: float = TIMEOUT_S) -> Optional[Dict[str, Any]]:
     root = _model_root()
     if root is None:
         logger.info("likeness: antelopev2 is not installed; no score")
@@ -120,7 +146,7 @@ def _run_worker(job: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     try:
         done = subprocess.run(
             [str(comfyui_python()), "-I", str(_WORKER)], input=json.dumps(job),
-            capture_output=True, text=True, timeout=TIMEOUT_S, check=False,
+            capture_output=True, text=True, timeout=timeout, check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as e:
         logger.warning("likeness: scoring did not finish: %s", e)

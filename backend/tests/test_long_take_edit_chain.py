@@ -33,6 +33,101 @@ def test_auto_edits_a_follow_only(editor):
     assert long_shot.resolve_chain("edit", "push_in") == "draw"
 
 
+def test_auto_edits_a_take_that_has_a_character(editor):
+    assert long_shot.resolve_chain("auto", "other", character=True) == "edit"
+    assert long_shot.resolve_chain("draw", "other", character=True) == "draw"
+    assert long_shot.resolve_chain("auto", "push_in", character=True) == "draw"
+    keys = {"keyframes": [{"source": "file"}, {"source": "render"}]}
+    assert long_shot.keeps_character({"plan": keys, "settings": {}})
+    assert long_shot.keeps_character({"start_image": "/a.png", "settings": {}})
+    assert long_shot.keeps_character({"settings": {"subject_ids": [3]}})
+    assert not long_shot.keeps_character({"plan": {"keyframes": [{"source": "render"}]}, "settings": {}})
+
+
+def test_a_push_in_from_a_supplied_picture_is_planned_again(editor, monkeypatch):
+    asked = []
+
+    def answer(model, system, user):
+        asked.append(user)
+        return json.dumps({"title": "t", "move": "push_in", "camera": "c", "look": "l",
+                           "keyframes": [{"frame": "a"}, {"frame": "b"}], "segments": [{"motion": "m"}]})
+
+    monkeypatch.setattr(long_shot, "_chat_json", answer)
+    monkeypatch.setattr("backend.services.music_video_director._director_candidates", lambda m: ["m"])
+    layout = {"keyframes": 2, "segments": 1, "segment_s": 5.0, "total_s": 5.0}
+    plan = long_shot.choreograph("closer", layout, start_caption="a woman", chain="auto", character=True)
+    assert "move cannot be push_in" in asked[1]
+    assert plan["move"] == "other" and [k["source"] for k in plan["keyframes"]] == ["render", "edit"]
+    # With a closing picture supplied too, the push-in has its destination.
+    plan = long_shot.choreograph("closer", layout, start_caption="a", end_caption="b", chain="auto", character=True)
+    assert plan["move"] == "push_in"
+
+
+def test_an_edited_picture_is_told_who_to_keep():
+    plan = {"move": "other", "look": "", "subject": "the ranger", "who": "the woman in a green cloak with a brass clasp"}
+    text = long_shot.keyframe_instruction(plan, {"frame": "f", "change": "Behind her is a lake.", "change_kind": "place"})
+    assert text.startswith("Keep the woman in a green cloak with a brass clasp exactly as it is")
+    assert text.endswith("the exposure and the style stay exactly as they are in the picture.")
+    # A look that names no drawn style is not told that it is not a photograph.
+    assert "not a photograph" not in long_shot.edit_instruction("the dog", "It sits.", "pose", "cinematic, moonlit")
+
+
+def test_new_places_are_made_from_the_opening_picture():
+    def plan(*rows, who="the ranger"):
+        return {"who": who, "move": "other", "keyframes": [{"source": x, "change_kind": kind} for x, kind in rows]}
+
+    place, pose = ("edit", "place"), ("edit", "pose")
+    row = plan(("file", None), place, place, pose, place)
+    # A pose is carried on by the picture after it.
+    assert [long_shot._built_from(row, i) for i in range(5)] == [None, 0, 0, 2, 3]
+    # A supplied picture starts a new reference.
+    assert long_shot._built_from(plan(("file", None), place, ("file", None), place, place), 4) == 2
+    # A take with nobody in it goes on from picture to picture.
+    assert long_shot._built_from(plan(("file", None), place, place, who=""), 2) == 1
+
+
+def test_faces_are_judged_only_where_they_can_be():
+    face = lambda score, width=100, turn=0.1: {"score": score, "turn": turn, "box": [0, 0, width, 120]}
+    assert long_shot.judge_faces([face(0.9)])["held"] is True
+    assert long_shot.judge_faces([face(0.5)])["held"] is False
+    assert long_shot.judge_faces([face(0.2, width=30), face(0.2, turn=0.8), {"frame": 3, "score": None}])["held"] is None
+    # One low reading in a clip is a blink; two are another face.
+    assert long_shot.judge_faces([face(0.3), face(0.9), face(0.9)])["held"] is True
+    assert long_shot.judge_faces([face(0.3), face(0.4), face(0.9)])["held"] is False
+
+
+def test_a_changed_face_is_painted_again_with_the_characters_lora(tmp_path, monkeypatch):
+    picture = tmp_path / "k1.png"
+    picture.write_bytes(b"edit")
+    readings = {str(picture): 0.2}
+
+    def likeness(p, paths, count=1):
+        return [long_shot.judge_faces([{"score": readings[x], "turn": 0, "box": [0, 0, 100, 120]}]) for x in paths]
+
+    def repaint(p, path, box, lora, out, seed):
+        assert lora["path"] == "/ranger.safetensors"
+        (tmp_path / out.rsplit("/", 1)[1]).write_bytes(b"her")
+        readings[out] = 0.8
+        return out
+
+    monkeypatch.setattr(long_shot, "_likeness", likeness)
+    monkeypatch.setattr(long_shot, "_face_lora", lambda p: {"path": "/ranger.safetensors", "strength": 1.0, "prompt": "x"})
+    monkeypatch.setattr(long_shot, "_repaint_face", repaint)
+    monkeypatch.setattr(long_shot, "_edit_still", lambda *a, **k: pytest.fail("the repaint already brought the face back"))
+    p = {"id": "ls_x", "settings": {}, "plan": {"move": "other", "keyframes": [
+        {"source": "file", "path": "/k0.png"}, {"source": "edit"}]}}
+    assert long_shot._hold_face(p, 1, str(picture), 1) == str(picture)
+    assert picture.read_bytes() == b"her" and [f.name for f in tmp_path.iterdir()] == ["k1.png"]
+    assert p["plan"]["keyframes"][1]["likeness"] == {"path": str(picture), "score": 0.8, "held": True, "lora": True}
+
+
+def test_likeness_worker_reads_frames_from_end_to_end():
+    from backend.services.likeness_worker import face_turn, spread
+    assert spread(81, 6) == [0, 16, 32, 48, 64, 80]
+    assert spread(1, 6) == [0] and spread(3, 6) == [0, 1, 2]
+    assert face_turn([(0, 0), (10, 0), (5, 5)]) == 0 and face_turn([(0, 0), (10, 0), (10, 5)]) == 0.5
+
+
 def test_auto_draws_a_follow_without_the_editor(editor):
     editor["installed"] = False
     assert long_shot.resolve_chain("auto", "follow") == "draw"
@@ -47,8 +142,8 @@ def test_keyframe_sources_for_an_edited_chain():
 def test_edit_instruction_keeps_the_subject_and_the_style():
     text = long_shot.edit_instruction("the white duck with a red scarf", "The hallway is gone; behind it is a kitchen.",
                                       "place", "3D animated clay style")
-    assert text.startswith("Keep the white duck with a red scarf exactly as it is: the same character, the same size, "
-                           "the same pose and the same place in the frame")
+    assert text.startswith("Keep the white duck with a red scarf exactly as it is: the same character in every "
+                           "detail of face, hair and clothing, the same size, the same pose and the same place in the frame")
     assert "The hallway is gone; behind it is a kitchen." in text
     assert text.endswith("Everything stays in the same style as the picture: 3D animated clay style, lit by the same "
                          "light; not a photograph.")

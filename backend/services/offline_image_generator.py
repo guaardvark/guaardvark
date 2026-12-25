@@ -4513,7 +4513,8 @@ Negative Prompt: {negative_prompt}""",
         negative_prompt: str = "", width: int = 512, height: int = 512,
         num_inference_steps: int = 20, guidance_scale: float = 7.5,
         seed: int = None, model: str = "auto",
-        keep_pipeline_loaded: bool = False
+        keep_pipeline_loaded: bool = False,
+        loras: Optional[List[str]] = None, lora_scale: float = 1.0,
     ) -> ImageGenerationResult:
         """Generate an image using img2img — takes an existing PIL Image and
         produces a variation guided by the prompt and strength parameter.
@@ -4522,6 +4523,7 @@ Negative Prompt: {negative_prompt}""",
             prompt: Text prompt for the output image.
             init_image: PIL.Image input frame.
             strength: How much to change (0.0=identical, 1.0=ignore input).
+            loras: Z-Image LoRA files, loaded at ``lora_scale`` each.
             Other args mirror generate_image().
 
         Returns:
@@ -4562,6 +4564,10 @@ Negative Prompt: {negative_prompt}""",
                         f"Model {model} does not support img2img editing yet — "
                         "use kontext or sd-xl for edits"
                     )
+                    return result
+
+                if loras and family != 'zimage':
+                    result.error = f"Model {model} loads no LoRAs in an img2img edit; Z-Image does."
                     return result
 
                 if family == 'zimage':
@@ -4614,6 +4620,10 @@ Negative Prompt: {negative_prompt}""",
                     self._img2img_pipeline = self._build_img2img_pipeline(family)
                     self._img2img_family = family
                     logger.info("img2img pipeline ready (%s)", family)
+                if family == 'zimage':
+                    # The edit shares the loaded pipeline's transformer, so a LoRA
+                    # put on it (or left by the render before) is the edit's too.
+                    self._apply_loras(family, list(loras or []), lora_scale)
 
                 # Resize init_image to target dimensions
                 if init_image.size != (width, height):

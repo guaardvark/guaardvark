@@ -22,6 +22,7 @@ import AddIcon from "@mui/icons-material/Add";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import EastIcon from "@mui/icons-material/East";
 import ErrorIcon from "@mui/icons-material/Error";
+import FaceIcon from "@mui/icons-material/Face";
 import MovieIcon from "@mui/icons-material/Movie";
 import MusicNoteIcon from "@mui/icons-material/MusicNote";
 import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
@@ -35,6 +36,12 @@ import { lipSyncChip } from "../../utils/lipSync";
 const STATE_COLOR = { ready: "success", out_of_date: "warning", making: "info", failed: "error" };
 const CARD_WIDTH = 168;
 const NOTE_MIN_H = 54;
+
+// What to say when a picture, or the clip it opens, no longer shows the first picture's character; null when it does.
+const faceChangedKey = (keyframe, segment) => {
+  if (keyframe?.face_held === false) return "longTake.clips.faceChangedPicture";
+  return segment?.face_held === false && segment.state === "ready" ? "longTake.clips.faceChangedClip" : null;
+};
 
 const plainButtons = { "& .MuiButton-root": { minWidth: 0, px: 0.75, textTransform: "none" } };
 
@@ -215,6 +222,15 @@ const ClipRow = ({
                   {position + 1}
                 </Box>
                 <StateMark state={seg.state} />
+                {faceChangedKey(k, seg) && (
+                  <Tooltip title={t(faceChangedKey(k, seg))}>
+                    <Box data-testid="face-changed" role="img" aria-label={t(faceChangedKey(k, seg))}
+                      sx={{ position: "absolute", left: 4, bottom: 4, width: 22, height: 22, borderRadius: "50%", bgcolor: "rgba(0,0,0,0.6)",
+                        display: "flex", alignItems: "center", justifyContent: "center" }}>
+                      <FaceIcon sx={{ fontSize: 16, color: "warning.light" }} />
+                    </Box>
+                  </Tooltip>
+                )}
                 {seg.own && (
                   <Tooltip title={t("longTake.video.mark", { name: seg.own.name || "" })}>
                     <Box data-testid="clip-own" role="img" aria-label={t("longTake.video.mark", { name: seg.own.name || "" })}
@@ -344,6 +360,9 @@ const ClipRow = ({
                 </Box>
               ) : null;
             })()}
+            {faceChangedKey(shown, shownSeg) && (
+              <Typography variant="caption" color="warning.main" sx={{ display: "block", mt: 0.5 }}>{t(faceChangedKey(shown, shownSeg))}</Typography>
+            )}
             {!shown.url && <Typography variant="caption" sx={{ display: "block", mt: 0.5, opacity: 0.7 }}>{t("longTake.clips.notDrawn")}</Typography>}
             {shown.status === "failed" && shown.error && <Typography variant="caption" color="error" sx={{ display: "block", mt: 0.5 }}>{shown.error}</Typography>}
             {shownSeg.state === "failed" && shownSeg.error && (

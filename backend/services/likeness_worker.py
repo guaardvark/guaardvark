@@ -13,6 +13,18 @@ Or, to choose one of a person's photos (Cast sheet, face from photos):
 stdin:  {"root": ..., "photos": [<photo>, ...]}
 stdout: {"photo_scores": [<cosine of each photo to the mean of the others> or null, ...]}
 
+Or, whether one person stays the same over pictures and clips (Long Take):
+stdin:  {"root": ..., "references": [<picture>, ...],
+         "items": [{"path": <picture or clip>, "count": <frames to read of a clip>}, ...]}
+stdout: {"references": <references a face was found in>,
+         "items": [{"frames": [{"frame", "score", "box", "turn"} or {"frame", "score": null}, ...]}
+                   or {"error"}, ...]}
+``score`` is the cosine to the nearest reference, of the face most like it when
+several people are in the frame: references of a take are pictures at different
+angles, and their mean is like none of them. ``turn`` is how far the nose sits
+from the middle of the eyes over the eye distance: about 0 facing the camera,
+past 0.5 near a profile.
+
 Each person's photos are reduced to one mean ArcFace embedding of the largest
 face in each, as ApplyPulidFlux does; faces are detected at 640, then 320 and
 256 px, the sizes the node tries.
@@ -27,6 +39,10 @@ def _faces(app, path):
     img = cv2.imread(path)
     if img is None:
         raise ValueError(f"cannot read {path}")
+    return _faces_in(app, img)
+
+
+def _faces_in(app, img):
     for size in (640, 320, 256):
         app.det_model.input_size = (size, size)
         found = app.get(img)
@@ -55,6 +71,67 @@ def leave_one_out(embeddings):
     return scores
 
 
+def spread(total, count):
+    """``count`` frame numbers spread evenly over ``total``, first and last included."""
+    if total <= 1 or count <= 1:
+        return [0]
+    count = min(int(count), int(total))
+    return sorted({round(i * (total - 1) / (count - 1)) for i in range(count)})
+
+
+def face_turn(kps):
+    """How far the nose sits from the middle of the eyes, over the eye distance."""
+    (lx, ly), (rx, ry), (nx, _) = [(float(p[0]), float(p[1])) for p in kps[:3]]
+    eyes = ((rx - lx) ** 2 + (ry - ly) ** 2) ** 0.5
+    return abs(nx - (lx + rx) / 2) / eyes if eyes > 0 else 1.0
+
+
+def _pictures(path, count):
+    """``(frame number, image)`` of a picture, or of ``count`` frames spread over a clip."""
+    import cv2
+    still = cv2.imread(path)
+    if still is not None:
+        yield 0, still
+        return
+    capture = cv2.VideoCapture(path)
+    try:
+        total = int(capture.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+        if total < 1:
+            raise ValueError(f"cannot read {path}")
+        for i in spread(total, count):
+            capture.set(cv2.CAP_PROP_POS_FRAMES, i)
+            ok, frame = capture.read()
+            if ok:
+                yield i, frame
+    finally:
+        capture.release()
+
+
+def _over_items(app, job):
+    import numpy as np
+    known = []
+    for path in job["references"]:
+        found = _faces(app, path)
+        if found:
+            known.append(_largest(found).normed_embedding)
+    items = []
+    for item in job["items"] if known else []:
+        rows = []
+        try:
+            for i, image in _pictures(item["path"], item.get("count") or 1):
+                best = None
+                for face in _faces_in(app, image):
+                    score = max(float(np.dot(face.normed_embedding, k)) for k in known)
+                    if best is None or score > best["score"]:
+                        best = {"frame": i, "score": round(score, 3), "turn": round(face_turn(face.kps), 3),
+                                "box": [round(float(v)) for v in face.bbox[:4]]}
+                rows.append(best or {"frame": i, "score": None})
+            items.append({"frames": rows})
+        except Exception as e:  # noqa: BLE001 - one unreadable file leaves the others to be read
+            items.append({"error": str(e)[:300]})
+    return {"references": len(known), "items": items}
+
+
 def main():
     import numpy as np
     from insightface.app import FaceAnalysis
@@ -63,6 +140,10 @@ def main():
     app = FaceAnalysis(name="antelopev2", root=job["root"], providers=["CPUExecutionProvider"],
                        allowed_modules=["detection", "recognition"])
     app.prepare(ctx_id=-1, det_size=(640, 640))
+
+    if "items" in job:
+        json.dump(_over_items(app, job), sys.stdout)
+        return
 
     if "photos" in job:
         embeddings = []
