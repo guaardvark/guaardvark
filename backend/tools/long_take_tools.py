@@ -98,7 +98,9 @@ def _describe_clips(tool: BaseTool, p: Dict[str, Any]) -> str:
         lines.append("Clips, one per picture (each lands on the next picture; the last runs on from its own):")
         for i, seg in enumerate(plan["segments"]):
             lines.append(f"  {i + 1} [{CLIP_WORDS[long_shot.clip_state(p, i)]}] {seg.get('motion') or ''}".rstrip())
-        to_draw = [k for k in plan["keyframes"] if k.get("status") != "done" or not k.get("path")]
+        # A picture carried on from the clip before it is taken from that clip, not drawn.
+        to_draw = [k for k in plan["keyframes"]
+                   if k.get("source") != "carry" and (k.get("status") != "done" or not k.get("path"))]
         if to_draw:
             lines.append(f"{len(to_draw)} picture(s) are described but not drawn yet; they are drawn before their clips.")
         waiting = counts["total"] - counts["ready"]

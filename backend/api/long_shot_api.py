@@ -40,7 +40,8 @@ POST  /api/long-shot/<id>/fork            {mode: range, start, end} or {mode: co
 POST  /api/long-shot/<id>/stop            stop the running stage and release the take
 DELETE /api/long-shot/<id>                delete the take and its folder
 POST  /api/long-shot/<id>/keyframes/reorder   {order: [i]} current indices in their new order
-POST  /api/long-shot/<id>/keyframes/insert    {at, frame?, image?} a new keyframe in slot at
+POST  /api/long-shot/<id>/keyframes/insert    {at, frame?, image?, carry?} a new keyframe in slot at; carry: it is the last
+                                          frame of the clip before it (a take made clip by clip)
 DELETE /api/long-shot/<id>/keyframes/<i>  remove a keyframe and its picture file
 POST  /api/long-shot/<id>/replan          ask the choreographer again
 POST  /api/long-shot/<id>/keyframes       {only?: [i]} make keyframes (GPU)
@@ -622,6 +623,9 @@ def insert_keyframe(pid):
         if err:
             return jsonify({"error": err}), 400
         row["path"] = path
+    if body.get("carry"):
+        # The new clip goes on from the last frame of the clip before it.
+        row["carry"] = True
     if body.get("video"):
         # A finished video brought in as the new row's clip; then_last_frame adds its last frame as the next picture.
         path, err = _resolve_video(body["video"])

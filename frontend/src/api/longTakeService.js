@@ -64,9 +64,11 @@ export const reorderLongTakeKeyframes = async (id, order) =>
 // image: a library document id for the new picture; without one, `frame` describes a picture to draw.
 // video: a library document id of a finished video brought in as the new row's clip (never rendered);
 // thenLastFrame adds its last frame as the next picture, so the clip after it carries straight on.
-export const insertLongTakeKeyframe = async (id, { at, frame, image, video, thenLastFrame }) =>
+export const insertLongTakeKeyframe = async (id, { at, frame, image, video, thenLastFrame, carry }) =>
   (await axios.post(`${BASE}/${id}/keyframes/insert`, {
     at, frame, ...(image ? { image } : {}), ...(video ? { video, then_last_frame: Boolean(thenLastFrame) } : {}),
+    // carry: the new clip goes on from the last frame of the clip before it.
+    ...(carry ? { carry: true } : {}),
   })).data;
 
 // A take made clip by clip, straight from its pictures (library document ids, in order): nothing is planned.

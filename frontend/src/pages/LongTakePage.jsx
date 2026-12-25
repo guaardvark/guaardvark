@@ -1030,6 +1030,10 @@ const LongTakePage = () => {
       submitLabel: t("longTake.clips.fromPreviousGo"),
     });
   };
+  // The clip goes straight on from the last frame of the clip before it, in place of its own picture.
+  const carryOn = (index) => {
+    patchWide({ keyframes: [{ index, source: "carry" }] });
+  };
   // The picture redrawn in the take's style by the image editor; it comes back to use or discard.
   const restylePicture = (index) => {
     if (editInfo.installed === false) {
@@ -1065,7 +1069,8 @@ const LongTakePage = () => {
       { label: t("longTake.menu.changePicture"), disabled: locked, onClick: () => setPickerFor(k.index) },
       k.url && { label: t("longTake.clips.restyle"), disabled: locked, onClick: () => restylePicture(k.index) },
       !k.url && position > 0 && { label: t("longTake.clips.fromPrevious"), disabled: locked, onClick: () => fromPrevious(k.index) },
-      !k.url && k.frame && { label: t("longTake.clips.drawPicture"), disabled: locked, onClick: drawPictures },
+      position > 0 && k.source !== "carry" && { label: t("longTake.clips.carryOn"), disabled: locked, onClick: () => carryOn(k.index) },
+      !k.url && k.frame && k.source !== "carry" && { label: t("longTake.clips.drawPicture"), disabled: locked, onClick: drawPictures },
       seg.url && { label: t("longTake.clips.redoClip"), disabled: locked, onClick: () => apply(() => makeLongTakeClips(take.id, { redo: position })) },
       {
         label: t("longTake.menu.moveEarlier"),
@@ -1089,6 +1094,7 @@ const LongTakePage = () => {
   };
   const onAddPicture = (source) => {
     if (source === "library") setPickerFor("add");
+    else if (source === "carry") addPicture(() => insertLongTakeKeyframe(take.id, { at: keyframes.length, carry: true }));
     else if (source === "continue") fromPrevious(keyframes.length, keyframes.length);
     else {
       setTextDialog({
@@ -2349,6 +2355,7 @@ const LongTakePage = () => {
       onMove={moveClipPicture}
       onMenu={(e, index) => menu.open(e, index)}
       onFromPrevious={(index) => fromPrevious(index)}
+      onCarryOn={carryOn}
       onDraw={drawPictures}
       onRestyle={restylePicture}
       onSing={(index, sing) => patchWide({ segments: [{ index, sing }] }, t("longTake.clips.singConfirm", { number: index + 1 }))}

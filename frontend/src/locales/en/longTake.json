@@ -210,7 +210,8 @@
     "render": "Generated",
     "nest": "Generated around its neighbor",
     "edit": "Edited from the one before",
-    "hold": "Holds the picture before"
+    "hold": "Holds the picture before",
+    "carry": "Last frame of the clip before"
   },
   "menu": {
     "changePicture": "Change picture…",
@@ -532,6 +533,10 @@
     "endShort": "End",
     "addHelp": "Click or right-click to add a picture: from the library, from a description, or continued from the last picture.",
     "addContinue": "Continue from the last picture",
+    "addCarry": "Keep going: start where the last clip ends",
+    "carryOn": "Start where the clip before ends",
+    "carryOnTip": "The clip before runs on freely and this one goes straight on from its last frame. Best for one action in one place, such as a walk.",
+    "carryWaiting": "Starts where the clip before it ends.",
     "notDrawn": "Not drawn yet. It is drawn when you make the clips, or now from here.",
     "fromPrevious": "Make from the picture before",
     "fromPreviousTitle": "Picture {{number}}: what changes from picture {{previous}}",

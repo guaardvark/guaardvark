@@ -68,16 +68,21 @@ const StateMark = ({ state }) => {
   );
 };
 
-const Frame = ({ keyframe, aspect, alt, lines = 4 }) => (
+const Frame = ({ keyframe, aspect, alt, lines = 4 }) => {
+  const { t } = useUiTranslation();
+  return (
   <Box sx={{ position: "relative", width: "100%", aspectRatio: String(aspect), borderRadius: 1.5, overflow: "hidden", bgcolor: "action.hover" }}>
     {keyframe?.url ? (
       <img src={longTakeFileUrl(keyframe.url)} alt={alt} draggable={false}
         style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
     ) : (
-      <Typography variant="caption" sx={{ p: 1, opacity: 0.8, lineHeight: 1.3, ...clamp(lines) }}>{keyframe?.frame}</Typography>
+      <Typography variant="caption" sx={{ p: 1, opacity: 0.8, lineHeight: 1.3, ...clamp(lines) }}>
+        {keyframe?.source === "carry" ? t("longTake.clips.carryWaiting") : keyframe?.frame}
+      </Typography>
     )}
   </Box>
-);
+  );
+};
 
 // One note opened to read or edit. Enter or Save keeps the text (an emptied
 // note is saved empty), Shift+Enter starts a new line, Escape or Cancel
@@ -138,7 +143,7 @@ const NoteDialog = ({ title, help, remakeHint, from, to, aspect, saved, draft, p
 
 const ClipRow = ({
   take, locked, selected, noteTools, suggestions,
-  onSelect, onNote, onAddPicture, onReplacePicture, onDelete, onMove, onRedo, onPick, onDeleteVersion, onBetween,
+  onSelect, onNote, onAddPicture, onReplacePicture, onDelete, onMove, onRedo, onPick, onDeleteVersion, onBetween, onCarryOn,
   onSettleBetween, onMenu, onFromPrevious, onDraw, onRestyle, onSing,
 }) => {
   const { t } = useUiTranslation();
@@ -326,6 +331,9 @@ const ClipRow = ({
             {t("longTake.clips.addContinue")}
           </MenuItem>
         )}
+        {keyframes.length > 0 && (
+          <MenuItem onClick={() => { setAddAnchor(null); onAddPicture("carry"); }}>{t("longTake.clips.addCarry")}</MenuItem>
+        )}
       </Menu>
 
       {shown && (
@@ -364,7 +372,7 @@ const ClipRow = ({
             {faceChangedKey(shown, shownSeg) && (
               <Typography variant="caption" color="warning.main" sx={{ display: "block", mt: 0.5 }}>{t(faceChangedKey(shown, shownSeg))}</Typography>
             )}
-            {!shown.url && <Typography variant="caption" sx={{ display: "block", mt: 0.5, opacity: 0.7 }}>{t("longTake.clips.notDrawn")}</Typography>}
+            {!shown.url && shown.source !== "carry" && <Typography variant="caption" sx={{ display: "block", mt: 0.5, opacity: 0.7 }}>{t("longTake.clips.notDrawn")}</Typography>}
             {shown.status === "failed" && shown.error && <Typography variant="caption" color="error" sx={{ display: "block", mt: 0.5 }}>{shown.error}</Typography>}
             {shownSeg.state === "failed" && shownSeg.error && (
               <Typography variant="caption" color="error" sx={{ display: "block", mt: 0.5 }}>{shownSeg.error}</Typography>
@@ -387,7 +395,16 @@ const ClipRow = ({
                   {t("longTake.clips.fromPrevious")}
                 </Button>
               )}
-              {!shown.url && shown.frame && onDraw && (
+              {detail > 0 && shown.source !== "carry" && onCarryOn && (
+                <Tooltip title={t("longTake.clips.carryOnTip")}>
+                  <span>
+                    <Button size="small" variant="outlined" disabled={locked} onClick={act((k) => onCarryOn(k.index))}>
+                      {t("longTake.clips.carryOn")}
+                    </Button>
+                  </span>
+                </Tooltip>
+              )}
+              {!shown.url && shown.frame && shown.source !== "carry" && onDraw && (
                 <Button size="small" variant="outlined" disabled={locked} onClick={act((k) => onDraw(k.index))}>
                   {t("longTake.clips.drawPicture")}
                 </Button>

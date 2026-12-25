@@ -1579,3 +1579,92 @@ def test_a_place_added_later_is_still_made_from_the_opening_picture(takes, tmp_p
     assert long_shot._built_from(out["plan"], 2) == 0
     keys[2]["change_kind"] = "pose"
     assert long_shot._built_from(out["plan"], 2) == 1
+
+
+# ── a clip that goes straight on from the one before ─────────────────────
+
+def _clips_from(monkeypatch, tmp_path, frames=9):
+    """Clips rendered as flat video files; answers what each was asked for."""
+    asked = []
+
+    def render(**kw):
+        asked.append(kw)
+        out = Path(kw["out_dir"]) / f"{kw['label']}_{len(asked)}.mp4"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i",
+                        f"color=c=0x{40 + 20 * len(asked):02x}5a80:size=64x64:rate=16", "-frames:v", str(frames),
+                        "-pix_fmt", "yuv420p", str(out)], check=True)
+        return str(out)
+
+    monkeypatch.setattr(long_shot, "_render_clip", render)
+    monkeypatch.setattr(long_shot, "_smooth_joined", lambda pid, p, video, gpu: (video, None))
+    return asked
+
+
+@needs_ffmpeg
+def test_clips_that_carry_on_are_made_in_turn_from_the_last_frame(takes, tmp_path, monkeypatch):
+    take = long_shot.create(title="Walk", pictures=[png(tmp_path, "a")])
+    long_shot.update_plan(take["id"], {"segments": [{"index": 0, "motion": "she walks"}]})
+    for _ in range(2):
+        take = long_shot.edit_keyframes(take["id"], insert={"carry": True})
+    assert [s["motion"] for s in take["plan"]["segments"]] == ["she walks"] * 3
+    assert states(take) == ["not_made", "waiting_clip", "waiting_clip"]
+    asked = _clips_from(monkeypatch, tmp_path)
+    p = long_shot.run_clips(take["id"])
+    assert p["status"] == "done", p.get("error")
+    keys = p["plan"]["keyframes"]
+    # Each clip opens on its own picture and lands on none; the pictures after the first came from the clips.
+    assert [[pin["path"] for pin in a["pinned"]] for a in asked] == [[k["path"]] for k in keys]
+    assert [k.get("carried_from") for k in keys[1:]] == [s["path"] for s in p["plan"]["segments"][:2]]
+    assert states(p) == ["ready"] * 3
+    # A new first clip sends the ones after it back, and only those are made again.
+    p = long_shot.run_clips(take["id"], redo=0)
+    assert states(p) == ["ready", "out_of_date", "waiting_clip"]
+    p = long_shot.run_clips(take["id"])
+    assert len(asked) == 6 and states(p) == ["ready"] * 3 and p["status"] == "done"
+    # A picture put in the place of a carried one: the clip before it lands on it again.
+    p = long_shot.update_plan(take["id"], {"keyframes": [{"index": 1, "path": png(tmp_path, "b", (200, 20, 20))}]})
+    assert states(p) == ["out_of_date", "out_of_date", "waiting_clip"]
+    assert long_shot.clip_inputs(p, 0)["end"] == p["plan"]["keyframes"][1]["path"]
+
+
+def test_only_a_picture_with_a_clip_before_it_can_carry_on(takes, tmp_path):
+    take = pictures_take(tmp_path, 3)
+    with pytest.raises(long_shot.LongShotError, match="no clip before"):
+        long_shot.update_plan(take["id"], {"keyframes": [{"index": 0, "source": "carry"}]})
+    p = long_shot.update_plan(take["id"], {"keyframes": [{"index": 1, "source": "carry"}]})
+    assert states(p) == ["not_made", "waiting_clip", "not_made"] and p["plan"]["keyframes"][1]["path"] is None
+    # Deleting the first picture leaves nothing before it: it is an ordinary picture again.
+    p = long_shot.edit_keyframes(take["id"], delete=0)
+    assert p["plan"]["keyframes"][0]["source"] == "render"
+
+
+@needs_ffmpeg
+def test_a_carried_picture_gives_back_what_the_clip_lost(takes, tmp_path):
+    import cv2
+    import numpy as np
+    rng = np.random.default_rng(3)
+    scene = cv2.GaussianBlur(rng.integers(0, 255, (128, 128, 3), np.uint8), (0, 0), 1.2)
+    opening = tmp_path / "scene.png"
+    cv2.imwrite(str(opening), scene)
+    take = long_shot.create(title="Walk", pictures=[str(opening)])
+    p = long_shot.edit_keyframes(take["id"], insert={"carry": True})
+    # The clip shows the scene darker and softer than it was given, as a rendered one does.
+    worn = np.clip(cv2.GaussianBlur(scene, (0, 0), 0.65).astype(np.int16) - 5, 0, 255).astype(np.uint8)
+    cv2.imwrite(str(tmp_path / "worn.png"), worn)
+    clip = tmp_path / "clip.mp4"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-framerate", "16", "-i", str(tmp_path / "worn.png"),
+                    "-frames:v", "9", "-pix_fmt", "yuv444p", "-crf", "4", str(clip)], check=True)
+    seg = p["plan"]["segments"][0]
+    seg.update(path=str(clip), made_from={"start": p["plan"]["keyframes"][0]["path"]})
+    got = cv2.imread(long_shot._carry_picture(p, 1, str(tmp_path / "out.png")))
+
+    def off(picture):
+        return abs(float(picture.mean()) - float(scene.mean()))
+
+    def sharp(picture):
+        return cv2.Laplacian(cv2.cvtColor(picture, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var()
+
+    assert off(got) < 1.5 < off(worn)
+    assert sharp(worn) < sharp(got) <= sharp(scene) * 1.05
+    assert p["plan"]["keyframes"][1]["carried_from"] == str(clip)

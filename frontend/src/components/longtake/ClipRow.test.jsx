@@ -162,6 +162,9 @@ describe("ClipRow", () => {
     fireEvent.contextMenu(screen.getByRole("button", { name: "Add picture" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Continue from the last picture" }));
     expect(h.onAddPicture).toHaveBeenCalledWith("continue");
+    fireEvent.click(screen.getByRole("button", { name: "Add picture" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Keep going: start where the last clip ends" }));
+    expect(h.onAddPicture).toHaveBeenCalledWith("carry");
   });
 
   it("shows a picture still to be drawn by its description, and offers to make it from the one before", () => {
