@@ -1502,7 +1502,8 @@ def _purge_from_profile_tables(document_id, project_id=None) -> None:
     scope = _store_scope(project_id)
     for name in names:
         try:
-            if resolve_existing_vector_table(scope, name):
+            # A profile that was never built has no table; there is nothing to delete.
+            if locate_vector_table(scope, name).table:
                 purge_document_vectors(document_id, project_id, profile=name)
         except Exception as e:  # noqa: BLE001 - the base purge already ran
             logger.warning("Could not purge document %s from profile %s: %s", document_id, name, e)
