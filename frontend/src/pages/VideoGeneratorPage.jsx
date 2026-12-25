@@ -68,7 +68,7 @@ import {
   applicableAdapters as applicableAdapterModels,
   applicableEncoders as applicableEncoderModels,
 } from "../utils/videoAdapters";
-import { capStepsForHighRes, stepsFromProfile, stepsTileNote } from "../utils/videoSteps";
+import { lipSyncSpeed, capStepsForHighRes, stepsFromProfile, stepsTileNote } from "../utils/videoSteps";
 import { promptControlsState } from "../utils/videoPromptControls";
 import { joinPreviews,  promptsToPreview } from "../utils/videoPreviewPrompts";
 import { applyClipRename, applyClipRenameToPlayer, clipFileName } from "../utils/videoRename";
@@ -153,6 +153,9 @@ const VIDEO_GEN_BOARD_VERSION = 3;
 // The settings the page remembers between visits (utils/savedSettings), with
 // the value each has on a first visit and after Reset settings.
 const SAVED_SETTINGS_PAGE = "videoGenerator";
+// film_talking_shots.clip_canvas for the only shape the talking model renders.
+const LIP_SYNC_SIZE = "832×480";
+
 const SETTING_DEFAULTS = {
   inputMode: "text",
   model: DEFAULT_T2V_MODEL,
@@ -331,6 +334,9 @@ const VideoGeneratorPage = ({ embedded = false }) => {
   // model list, where that model's install state is read.
   const [lipSync, setLipSync] = useState(false);
   const [lipSyncCheck, setLipSyncCheck] = useState(false);
+  // The talking model's own speed, and a step count typed for its standard one.
+  const [lipSyncProfile, setLipSyncProfile] = useState("");
+  const [lipSyncSteps, setLipSyncSteps] = useState("");
   const [modelRows, setModelRows] = useState([]);
   const [voiceClips, setVoiceClips] = useState([]);
   const [isUploadingAudioGuide, setIsUploadingAudioGuide] = useState(false);
@@ -1360,6 +1366,11 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     lipSync && inputMode === "image" && !lastFrameOnly &&
     Boolean(modelRows.find((m) => m.id === TALKING_MODEL_ID)?.is_ready) &&
     !lipSyncBlock(t, modelRows);
+  const lipSyncRun = useMemo(
+    () => lipSyncSpeed({ rows: modelRows, modelId: TALKING_MODEL_ID, speed: lipSyncProfile, steps: lipSyncSteps }),
+    [modelRows, lipSyncProfile, lipSyncSteps],
+  );
+  const shownSteps = lipSyncActive ? { fixed: true, steps: lipSyncRun.steps, label: lipSyncRun.label } : profileSteps;
   // The board follows the reference model's ref_limits, also while the model
   // list is still switching over to it.
   const refLimits = (modelCaps?.modes || []).includes("ref2v")
@@ -1640,7 +1651,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
         promptStyle, cinematicKeyframe, fidelityMode, negativePrompt,
         storyboardMode, storyboardShots, lowVramMode, highConsistencyMode, advancedParams,
         selectedImages, endFrame, refBoard,
-        lipSync: lipSyncActive, lipSyncCheck, audioGuide: lipSyncActive ? audioGuide : null,
+        lipSync: lipSyncActive, lipSyncCheck, lipSyncProfile, lipSyncSteps, audioGuide: lipSyncActive ? audioGuide : null,
       };
 
       const guidePayload =
@@ -1666,12 +1677,14 @@ const VideoGeneratorPage = ({ embedded = false }) => {
             }
           : lipSyncActive
           ? {
-              // The talking model sets the size, length, steps and speed itself.
+              // The talking model sets the size and length itself.
               image_paths: imagePaths,
               guides: imagePaths.map(() => [{ kind: "audio", path: audioGuide.path, frame_idx: 0 }]),
               prompt: promptWithLook,
               lip_sync: true,
               lip_sync_check: lipSyncCheck,
+              speed_profile: lipSyncRun.speed || undefined,
+              ...(lipSyncRun.typed ? { num_inference_steps: lipSyncRun.steps, steps_explicit: true } : {}),
               seed: computedParams.seed,
               adapters: computedParams.adapters,
               text_encoder: computedParams.text_encoder,
@@ -1833,6 +1846,8 @@ const VideoGeneratorPage = ({ embedded = false }) => {
         }
         setLipSync(Boolean(cfg.lipSync));
         setLipSyncCheck(Boolean(cfg.lipSyncCheck));
+        setLipSyncProfile(cfg.lipSyncProfile || "");
+        setLipSyncSteps(cfg.lipSyncSteps || "");
         if (cfg.lipSync && cfg.audioGuide?.path) setAudioGuide(cfg.audioGuide);
         if (cfg.refBoard && typeof cfg.refBoard === "object") {
           setRefBoard({ images: [], videos: [], audios: [], ...cfg.refBoard });
@@ -2236,22 +2251,26 @@ const VideoGeneratorPage = ({ embedded = false }) => {
         <PageStatus>
         <StatusChip
           label={t("videoGenerator.tiles.model")}
-          value={MODEL_OPTIONS[model]?.label || model}
+          value={lipSyncActive
+            ? modelRows.find((m) => m.id === TALKING_MODEL_ID)?.name
+            : MODEL_OPTIONS[model]?.label || model}
           sub={modelMeta[model]?.is_ready === false ? t("videoGenerator.tiles.notInstalled") : accelLabel || t("videoGenerator.tiles.readinessUnknown")}
           tone={modelMeta[model]?.is_ready === false ? "error" : modelMeta[model]?.is_ready ? "ok" : "off"}
           onClick={() => setVideoModelsModalOpen(true)}
         />
         <StatusChip
           label={t("videoGenerator.tiles.frame")}
-          value={`${computedParams.width}×${computedParams.height}`}
-          sub={t("videoGenerator.tiles.frameSub", { frames: computedParams.duration_frames, fps: computedParams.fps })}
+          value={lipSyncActive ? LIP_SYNC_SIZE : `${computedParams.width}×${computedParams.height}`}
+          sub={lipSyncActive
+            ? t("filmCrew.render.lipSync")
+            : t("videoGenerator.tiles.frameSub", { frames: computedParams.duration_frames, fps: computedParams.fps })}
         />
         <StatusChip
           label={t("videoGenerator.tiles.steps")}
-          value={String(computedParams.num_inference_steps)}
+          value={String(lipSyncActive ? lipSyncRun.steps : computedParams.num_inference_steps)}
           sub={stepsTileNote({
-            lowVramClamp: lowVramClampApplies,
-            profile: profileSteps,
+            lowVramClamp: lowVramClampApplies && !lipSyncActive,
+            profile: shownSteps,
             presetLabel: qualityChipOptions.find((o) => o.value === qualityPreset)?.label,
           })}
         />
@@ -2424,6 +2443,8 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   lipSync={lipSync}
                   lipSyncActive={lipSyncActive}
                   lipSyncCheck={lipSyncCheck}
+                  lipSyncRun={lipSyncRun}
+                  lipSyncSteps={lipSyncSteps}
                   lowVramClampApplies={lowVramClampApplies}
                   lowVramMode={lowVramMode}
                   model={model}
@@ -2434,7 +2455,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   offeredStyles={offeredStyles}
                   onModelsChanged={refreshModels}
                   postUpscale={postUpscale}
-                  profileSteps={profileSteps}
+                  profileSteps={shownSteps}
                   promptControls={promptControls}
                   promptStyle={promptStyle}
                   qualityChipOptions={qualityChipOptions}
@@ -2455,6 +2476,8 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   setKeyframeModel={setKeyframeModel}
                   setLipSync={setLipSync}
                   setLipSyncCheck={setLipSyncCheck}
+                  setLipSyncProfile={setLipSyncProfile}
+                  setLipSyncSteps={setLipSyncSteps}
                   setLowVramMode={setLowVramMode}
                   setModel={setModel}
                   setMotionPreset={setMotionPreset}

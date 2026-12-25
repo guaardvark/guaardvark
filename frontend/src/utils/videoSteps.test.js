@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { capStepsForHighRes, stepsFromProfile, stepsTileNote } from "./videoSteps";
+import { capStepsForHighRes, lipSyncSpeed, stepsFromProfile, stepsTileNote } from "./videoSteps";
 
 const turbo = { label: "Turbo (8 steps)", steps: 8, min_steps: 8 };
 const standard = { label: "Standard (20 steps)", steps: 20, min_steps: 20 };
@@ -60,5 +60,28 @@ describe("stepsTileNote", () => {
   it("says Low VRAM clamp only when the clamp applies", () => {
     expect(stepsTileNote({ lowVramClamp: true, profile: free, presetLabel: "Fast" })).toBe("Low VRAM clamp");
     expect(stepsTileNote({ lowVramClamp: false, profile: free, presetLabel: "Fast" })).not.toBe("Low VRAM clamp");
+  });
+});
+
+describe("lipSyncSpeed", () => {
+  const rows = (installed) => [
+    { id: "talker", capabilities: { default_steps: 20, speed_profiles: {
+      fast: { label: "Lightning (4 steps, a LoRA)", steps: 4, lora: "fast-lora" }, standard } } },
+    { id: "fast-lora", is_ready: installed },
+  ];
+
+  it("is Lightning until something else is picked, or its LoRA is missing", () => {
+    expect(lipSyncSpeed({ rows: rows(true), modelId: "talker" })).toMatchObject({ speed: "fast", steps: 4, typed: false });
+    expect(lipSyncSpeed({ rows: rows(false), modelId: "talker", speed: "fast" })).toMatchObject({ speed: "standard", steps: 20 });
+  });
+
+  it("takes typed steps for the standard profile only", () => {
+    const at = (speed) => lipSyncSpeed({ rows: rows(true), modelId: "talker", speed, steps: "25" });
+    expect(at("standard")).toMatchObject({ steps: 25, typed: true, label: "Standard (25 steps)" });
+    expect(at("fast")).toMatchObject({ steps: 4, typed: false });
+  });
+
+  it("stands empty until the models are listed", () => {
+    expect(lipSyncSpeed({ modelId: "talker" })).toMatchObject({ options: [], speed: "", steps: null });
   });
 });

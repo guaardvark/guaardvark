@@ -161,6 +161,8 @@ function VideoSettingsCard({
   lipSync,
   lipSyncActive,
   lipSyncCheck,
+  lipSyncRun,
+  lipSyncSteps,
   lowVramClampApplies,
   lowVramMode,
   model,
@@ -192,6 +194,8 @@ function VideoSettingsCard({
   setKeyframeModel,
   setLipSync,
   setLipSyncCheck,
+  setLipSyncProfile,
+  setLipSyncSteps,
   setLowVramMode,
   setModel,
   setMotionPreset,
@@ -380,6 +384,34 @@ function VideoSettingsCard({
                     onToggle={setLipSyncCheck}
                   />
                 </Line>
+                <Line>
+                  <FormControl size="small" className="grow">
+                    <InputLabel>{t("videoGenerator.finish.speedProfile")}</InputLabel>
+                    <Select
+                      value={lipSyncRun.speed}
+                      onChange={(e) => setLipSyncProfile(e.target.value)}
+                      label={t("videoGenerator.finish.speedProfile")}
+                    >
+                      {lipSyncRun.options.map((o) => (
+                        <MenuItem key={o.key} value={o.key} disabled={!o.installed}>
+                          {o.installed ? o.label : `${o.label} · ${t("videoGenerator.tiles.notInstalled")}`}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                  {lipSyncRun.speed === "standard" && (
+                    <TextField
+                      size="small"
+                      label={t("videoGenerator.clip.steps")}
+                      placeholder={String(lipSyncRun.steps ?? "")}
+                      value={lipSyncSteps}
+                      slotProps={{ htmlInput: { inputMode: "numeric" }, inputLabel: { shrink: true } }}
+                      onChange={(e) => setLipSyncSteps(e.target.value.replace(/\D/g, "").slice(0, 2))}
+                      sx={{ width: 90 }}
+                    />
+                  )}
+                </Line>
+                <Hint>{t("videoGenerator.lipSync.speedHint")}</Hint>
               </>
             )}
           </>
@@ -661,7 +693,7 @@ function VideoSettingsCard({
               sx={{ width: 140 }}
             />
           </Tooltip>
-          {activeSpeedProfile && (
+          {activeSpeedProfile && !lipSyncActive && (
             <FormControl size="small" className="grow">
               <InputLabel>{t("videoGenerator.finish.speedProfile")}</InputLabel>
               <Select
@@ -703,7 +735,7 @@ function VideoSettingsCard({
                   type="number"
                   slotProps={{ htmlInput: { step: 0.5, min: 1, max: 20 } }}
                   value={advancedParams.guidance_scale}
-                  disabled={noCfg}
+                  disabled={noCfg || lipSyncActive}
                   onChange={(e) => setAdvancedParams({ ...advancedParams, guidance_scale: Number(e.target.value) })}
                   sx={{ width: 110 }}
                 />
@@ -772,15 +804,18 @@ function VideoSettingsCard({
         </Box>
       </Section>
 
-      <VideoGenEffectiveSettings
-        model={model}
-        computedParams={computedParams}
-        capabilities={modelCaps}
-        cinematicKeyframe={cinematicKeyframe}
-        selectedSubjectIds={selectedSubjectIds}
-        keyframeModel={keyframeModel}
-        faceRestore={advancedParams.face_restore}
-      />
+      {/* A lip-sync clip renders with the settings beside its switch. */}
+      {!lipSyncActive && (
+        <VideoGenEffectiveSettings
+          model={model}
+          computedParams={computedParams}
+          capabilities={modelCaps}
+          cinematicKeyframe={cinematicKeyframe}
+          selectedSubjectIds={selectedSubjectIds}
+          keyframeModel={keyframeModel}
+          faceRestore={advancedParams.face_restore}
+        />
+      )}
       <GpuGateBanner gpuBusy={gpuBusy} blockReason={blockReason} blockDetail={blockDetail} queueMode needsGpu="video" />
       {showStart && (
         <ActionButton

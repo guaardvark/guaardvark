@@ -387,6 +387,7 @@
     "numbers": "Match with the voice {{r}} as rendered, {{best}} at its best, {{offset}} s {{side}}. Mouth open in {{open}}% of frames. Renders: {{tries}}.",
     "pageHint": "Each start image speaks or sings the voice clip you pick below. It renders with {{model}} at 832x480 and runs as long as the voice; the model, size and length chosen on this page are not used.",
     "needVoice": "Pick, speak or upload the voice clip for lip sync.",
+    "speedHint": "Lightning is quick. Standard opens the mouth wider and lets the body move, but takes several times as long: a clip of under 5 seconds took 15 minutes on a 16 GB card, against 2. Whether the lips land on time depends more on the seed; Check lip sync tries others.",
     "check": "Check lip sync",
     "checkHint": "After each singing or talking clip renders, its lips are measured against the voice. With this on, a clip that runs early or late is moved into step when its spare footage allows, and rendered again with another seed (up to 3 renders) when it does not. Off, the score is only shown.",
     "notScored": "Lips not scored",

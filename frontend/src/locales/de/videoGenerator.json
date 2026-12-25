@@ -387,6 +387,7 @@
     "numbers": "Passend zur {{r}} Stimme, {{best}} am besten, {{offset}} s {{side}}. Mund in {{open}} % der Frames offen. Renderings: {{tries}}.",
     "pageHint": "Jedes Startbild spricht oder singt den Sprachclip, den du unten auswählst. Es wird mit {{model}} bei 832x480 gerendert und läuft so lange wie die Sprache; das auf dieser Seite gewählte Modell, die Größe und die Länge werden nicht verwendet.",
     "needVoice": "Wähle, sprich oder lade den Sprachclip für das Lip-Sync hoch.",
+    "speedHint": "Lightning ist schnell. Standard öffnet den Mund weiter und lässt den Körper sich bewegen, dauert aber um ein Vielfaches länger: Ein Clip unter 5 Sekunden brauchte auf einer 16-GB-Karte 15 Minuten statt 2. Ob die Lippen im Takt sind, hängt mehr vom Seed ab; „Lip-Sync prüfen“ probiert andere.",
     "check": "Lip-Sync prüfen",
     "checkHint": "Nachdem jeder singende oder sprechende Clip gerendert wurde, werden die Lippen im Vergleich zur Sprache gemessen. Wenn dies aktiviert ist, wird ein Clip, der zu früh oder zu spät läuft, in den Schritt verschoben, sofern das überschüssige Material dies zulässt, und bei Nichtzulässigkeit erneut mit einem anderen Seed gerendert (bis zu 3 Renderings). Wenn es deaktiviert ist, wird nur der Score angezeigt.",
     "notScored": "Lippen nicht bewertet",

@@ -387,6 +387,7 @@
     "numbers": "Match met de stem {{r}} zoals gerenderd, {{best}} op zijn best, {{offset}} s {{side}}. Mond open in {{open}}% van de frames. Renders: {{tries}}.",
     "pageHint": "Elke startafbeelding spreekt of zingt het stemfragment dat je hieronder kiest. Het wordt gerenderd met {{model}} op 832x480 en draait zolang de stem duurt; het model, de grootte en de lengte die op deze pagina zijn gekozen, worden niet gebruikt.",
     "needVoice": "Selecteer, spreek of upload het stemfragment voor lip sync.",
+    "speedHint": "Lightning is snel. Standaard opent de mond verder en laat het lichaam bewegen, maar duurt vele malen langer: een clip van minder dan 5 seconden duurde 15 minuten op een kaart van 16 GB, tegen 2. Of de lippen op tijd zijn hangt meer van de seed af; de lipsynccontrole probeert andere.",
     "check": "Lip sync controleren",
     "checkHint": "Nadat elk zingend of pratende fragment is gerenderd, worden de lippen gemeten tegen de stem. Met deze optie aan wordt een fragment dat te vroeg of te laat loopt verplaatst naar de juiste stap wanneer de extra beelden dit toelaten, en opnieuw gerenderd met een andere seed (tot 3 renders) wanneer dit niet kan. Uit, de score wordt alleen getoond.",
     "notScored": "Lippen niet gescoord",

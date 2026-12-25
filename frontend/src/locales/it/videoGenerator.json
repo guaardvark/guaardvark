@@ -387,6 +387,7 @@
     "numbers": "Corrispondenza con la Voce {{r}} come renderizzata, {{best}} al suo meglio, {{offset}} s {{side}}. Bocca aperta in {{open}}% dei fotogrammi. Render: {{tries}}.",
     "pageHint": "Ogni immagine iniziale parla o canta la clip vocale che selezioni qui sotto. Viene renderizzata con {{model}} a 832x480 e scorre per tutta la durata della Voce; il modello, la dimensione e la lunghezza scelti in questa pagina non vengono utilizzati.",
     "needVoice": "Seleziona, parla o carica la clip vocale per il lip sync.",
+    "speedHint": "Lightning è veloce. Standard apre di più la bocca e lascia muovere il corpo, ma richiede molto più tempo: una clip di meno di 5 secondi ha richiesto 15 minuti su una scheda da 16 GB, contro 2. Che le labbra vadano a tempo dipende più dal seed; il controllo del lip sync ne prova altri.",
     "check": "Controlla lip sync",
     "checkHint": "Dopo ogni rendering di clip cantate o parlate, le labbra vengono misurate rispetto alla Voce. Con questa opzione attiva, una clip che inizia o finisce in anticipo/ritardo viene spostata nello step quando il materiale extra lo permette, e renderizzata di nuovo con un altro seed (fino a 3 render) quando non lo permette. Disattivata, viene mostrato solo il punteggio.",
     "notScored": "Labbra non punteggiate",

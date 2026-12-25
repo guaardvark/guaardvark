@@ -338,3 +338,53 @@ def test_attach_quality_metrics_fail_open(tmp_path):
     # the one thing a finished item must not be: it is flagged, not passed.
     assert br.metadata["quality"]["flagged"] is True
     assert [f["code"] for f in br.metadata["quality"]["flags"]] == ["unreadable"]
+
+
+def _lip_sync_render(tmp_path, monkeypatch, sent):
+    """The render request a lip-sync clip makes from what the page sent."""
+    import shutil
+    import subprocess
+    from types import SimpleNamespace
+
+    from backend.api import batch_video_generation_api as api
+    from backend.services import comfyui_video_generator, film_talking_shots
+    from backend.services.batch_video_generator import BatchVideoGenerator, BatchVideoItem, BatchVideoRequest
+
+    if not shutil.which("ffmpeg"):
+        pytest.skip("needs ffmpeg")
+    voice = tmp_path / "voice.wav"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "sine=d=1", str(voice)], check=True)
+    params = api._render_params(api._lip_sync_fields({"prompt": "she sings", **sent}), film_talking_shots.TALKING_MODEL)
+    asked = []
+
+    def render(request):
+        asked.append(request)
+        return SimpleNamespace(success=False, video_path=None, error="stopped here", error_kind=None)
+
+    monkeypatch.setattr(comfyui_video_generator, "get_video_generator", lambda: SimpleNamespace(generate_video=render))
+    monkeypatch.setattr("backend.services.video_model_registry.speed_profile_for",
+                        lambda model, name: {"id": name, "lora_installed": True})
+    item = BatchVideoItem(id="item0001", prompt="she sings", image_path=str(tmp_path / "still.png"),
+                          guides=[{"kind": "audio", "path": str(voice), "frame_idx": 0}])
+    request = BatchVideoRequest(batch_id="b", items=[item], output_dir=str(tmp_path), seed=7,
+                                num_inference_steps=params["num_inference_steps"],
+                                speed_profile=params["speed_profile"], metadata=params["metadata"])
+    with pytest.raises(RuntimeError, match="stopped here"):
+        object.__new__(BatchVideoGenerator)._render_lip_sync_item(item, request, {}, tmp_path, None)
+    return asked[0]
+
+
+@pytest.mark.parametrize("sent, speed, steps", [
+    ({}, "lightx2v-4", None),
+    ({"speed_profile": "lightx2v-4"}, "lightx2v-4", None),
+    ({"speed_profile": "standard"}, "standard", None),
+    ({"speed_profile": "standard", "num_inference_steps": 25, "steps_explicit": True}, "standard", 25),
+    ({"num_inference_steps": 25, "steps_explicit": True}, "standard", 25),
+    # A count a preset chose is for the model on the page, not the talking one.
+    ({"num_inference_steps": 25}, "lightx2v-4", None),
+])
+def test_a_lip_sync_clip_renders_at_the_speed_and_steps_picked(tmp_path, monkeypatch, sent, speed, steps):
+    req = _lip_sync_render(tmp_path, monkeypatch, sent)
+    assert req.speed_profile == speed
+    assert bool(req.metadata.get("steps_explicit")) is (steps is not None)
+    assert req.num_inference_steps == (steps or 20)

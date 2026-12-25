@@ -1197,6 +1197,8 @@ class BatchVideoGenerator:
             {talking.LIP_SYNC_CHECK_KEY: bool(batch_meta.get(talking.LIP_SYNC_CHECK_KEY)),
              video_adapter_choices.ENCODER_KEY: batch_request.text_encoder},
             metadata={k: meta[k] for k in ("item_id", "batch_id", "comfy_owner", "batch_controlled") if k in meta},
+            speed_profile=batch_request.speed_profile,
+            steps=batch_request.num_inference_steps if batch_meta.get("steps_explicit") else None,
         )
         item_dir = Path(batch_dir) / item.id
         out = item_dir / "videos" / f"lip_sync_{item.id[:8]}.mp4"

@@ -272,9 +272,11 @@ class TalkingShotGenerator:
     """Renders one talking shot (the Editor's TalkingGenerator protocol)."""
 
     def __init__(self, settings: Optional[dict] = None, model: str = TALKING_MODEL,
-                 metadata: Optional[dict] = None):
+                 metadata: Optional[dict] = None, speed_profile: Optional[str] = None, steps: Optional[int] = None):
         """``metadata`` goes on every render request (a batch's ids, so its
-        progress and cancel reach the render)."""
+        progress and cancel reach the render). ``speed_profile`` and ``steps``
+        are what a person picked; without them the clip renders on Lightning
+        when its LoRA is installed. Steps alone mean the standard profile."""
         from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
         self.model = model
         self.settings = dict(settings or {})
@@ -282,6 +284,10 @@ class TalkingShotGenerator:
         self.fps = int(self.entry.get("native_fps") or 16)
         self.canvas = clip_canvas(self.settings)
         self.metadata = dict(metadata or {})
+        self.steps = int(steps) if steps else None
+        self.speed_profile = speed_profile or ("standard" if self.steps else None)
+        if self.steps:
+            self.metadata["steps_explicit"] = True
         # Output path -> the lip-sync record of the clip written there.
         self.lip_sync_records: dict = {}
 
@@ -296,8 +302,11 @@ class TalkingShotGenerator:
         return (frames - (frames - 1) % 4) / float(self.fps) - PREROLL_S - TAIL_S
 
     def _speed_profile(self) -> Optional[str]:
-        """Lightning when its LoRA is installed, as a new music video's singer
-        cuts render; the model's standard steps otherwise."""
+        """What the person picked; else Lightning when its LoRA is installed, as
+        a new music video's singer cuts render, and the model's standard steps
+        otherwise."""
+        if self.speed_profile:
+            return self.speed_profile
         from backend.services.video_model_registry import speed_profile_for
         prof = speed_profile_for(self.model, FAST_PROFILE)
         return FAST_PROFILE if prof and prof.get("lora_installed") else None
@@ -366,7 +375,7 @@ class TalkingShotGenerator:
                 fps=self.fps,
                 width=self.canvas[0],
                 height=self.canvas[1],
-                num_inference_steps=int(self.entry.get("default_steps") or 20),
+                num_inference_steps=self.steps or int(self.entry.get("default_steps") or 20),
                 speed_profile=profile,
                 seed=try_seed,
                 enhance_prompt=False,

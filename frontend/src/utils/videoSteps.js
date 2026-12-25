@@ -27,6 +27,40 @@ export function stepsFromProfile({ profileSpec, stepsTyped = false } = {}) {
   return { fixed: true, steps, label: shown };
 }
 
+/**
+ * What a lip-sync clip renders with. The talking model draws it, so its own
+ * speed profiles apply, not those of the model picked on the page. Without a
+ * choice it is Lightning when that LoRA is installed, as the server decides.
+ *
+ * @param {object} args
+ * @param {Array<object>} [args.rows]  rows of GET /batch-video/models
+ * @param {string} args.modelId        the talking model
+ * @param {string} [args.speed]        the profile picked, "" for none
+ * @param {string|number} [args.steps] a step count typed for the standard profile
+ * @returns {{options: Array<{key: string, label: string, installed: boolean}>, speed: string, steps: number|null, typed: boolean, label: string}}
+ */
+export function lipSyncSpeed({ rows = [], modelId, speed = "", steps = "" }) {
+  const caps = rows.find((m) => m.id === modelId)?.capabilities || {};
+  const options = Object.entries(caps.speed_profiles || {}).map(([key, spec]) => ({
+    key,
+    label: spec.label || key,
+    installed: !spec.lora || Boolean(rows.find((m) => m.id === spec.lora)?.is_ready),
+  }));
+  const picked = options.find((o) => o.key === speed && o.installed)
+    || options.find((o) => o.key !== "standard" && o.installed)
+    || options.find((o) => o.key === "standard");
+  const typedSteps = picked?.key === "standard" ? parseInt(steps, 10) : NaN;
+  const typed = Number.isFinite(typedSteps) && typedSteps > 0;
+  const count = typed ? typedSteps : caps.speed_profiles?.[picked?.key]?.steps || caps.default_steps || null;
+  return {
+    options,
+    speed: picked?.key || "",
+    steps: count,
+    typed,
+    label: typed ? picked.label.replace(/\d+/, String(count)) : picked?.label || "",
+  };
+}
+
 /** Most steps a quality preset may ask for at about 1280x720 and above. */
 export const HIGH_RES_MAX_STEPS = 30;
 

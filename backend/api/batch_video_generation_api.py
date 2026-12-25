@@ -521,9 +521,12 @@ def _lip_sync_model(image_paths, guides):
 
 
 def _lip_sync_fields(data) -> dict:
-    """The request fields a lip-sync clip reads. Its size, length, steps and
-    speed are the talking model's own, so the page's clip settings are left out."""
-    kept = {k: data[k] for k in ("prompt", "seed", "adapters", "text_encoder", "ui_config") if k in data}
+    """The request fields a lip-sync clip reads. Its size and length are the
+    talking model's own, so the page's clip settings are left out. A speed
+    profile is one of the talking model's; steps count only when typed."""
+    kept = {k: data[k] for k in ("prompt", "seed", "adapters", "text_encoder", "ui_config", "speed_profile") if k in data}
+    if str(data.get("steps_explicit", "false")).lower() == "true" and _int_field(data, "num_inference_steps", 0) > 0:
+        kept.update(num_inference_steps=data["num_inference_steps"], steps_explicit=True)
     meta = data.get("metadata") if isinstance(data.get("metadata"), dict) else {}
     kept["metadata"] = {
         **({"display_name": meta["display_name"]} if meta.get("display_name") else {}),
