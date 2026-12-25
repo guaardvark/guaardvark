@@ -126,13 +126,19 @@ def score_photos_against_others(photos: List[str]) -> Optional[List[Optional[flo
     return scores
 
 
-def score_over(references: List[str], items: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+def score_over(references: List[str], items: List[Dict[str, Any]], *, min_reference_px: float = 0,
+               max_reference_turn: Optional[float] = None) -> Optional[Dict[str, Any]]:
     """Whether the person in ``references`` is the one in each of ``items``
     (``{"path", "count"}``: a picture, or a clip and how many of its frames to
-    read): the worker's answer, or None when faces cannot be compared here."""
+    read): the worker's answer, or None when faces cannot be compared here. A
+    reference whose face is narrower than ``min_reference_px`` or turned further
+    than ``max_reference_turn`` is left out; with none left ``items`` is empty."""
     reads = len(references) + sum(int(i.get("count") or 1) for i in items)
     job = {"references": [os.path.abspath(r) for r in references],
-           "items": [{"path": os.path.abspath(i["path"]), "count": int(i.get("count") or 1)} for i in items]}
+           "items": [{"path": os.path.abspath(i["path"]), "count": int(i.get("count") or 1)} for i in items],
+           "min_reference_px": min_reference_px}
+    if max_reference_turn is not None:
+        job["max_reference_turn"] = max_reference_turn
     return _run_worker(job, max(TIMEOUT_S, 60 + SECONDS_PER_FRAME * reads))
 
 

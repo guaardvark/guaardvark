@@ -15,8 +15,9 @@ stdout: {"photo_scores": [<cosine of each photo to the mean of the others> or nu
 
 Or, whether one person stays the same over pictures and clips (Long Take):
 stdin:  {"root": ..., "references": [<picture>, ...],
+         "min_reference_px"?: <face width>, "max_reference_turn"?: <turn>,
          "items": [{"path": <picture or clip>, "count": <frames to read of a clip>}, ...]}
-stdout: {"references": <references a face was found in>,
+stdout: {"references": <references with a face to compare with: found, and within the two limits when given>,
          "items": [{"frames": [{"frame", "score", "box", "turn"} or {"frame", "score": null}, ...]}
                    or {"error"}, ...]}
 ``score`` is the cosine to the nearest reference, of the face most like it when
@@ -112,8 +113,11 @@ def _over_items(app, job):
     known = []
     for path in job["references"]:
         found = _faces(app, path)
-        if found:
-            known.append(_largest(found).normed_embedding)
+        face = _largest(found) if found else None
+        if face is None or face.bbox[2] - face.bbox[0] < job.get("min_reference_px", 0) \
+                or face_turn(face.kps) > job.get("max_reference_turn", float("inf")):
+            continue
+        known.append(face.normed_embedding)
     items = []
     for item in job["items"] if known else []:
         rows = []

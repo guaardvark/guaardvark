@@ -288,7 +288,10 @@ def _load_unless_claimed(model: str) -> None:
             return
         _load(model)
     finally:
-        marker.unlink(missing_ok=True)
+        try:
+            marker.unlink(missing_ok=True)
+        except OSError as e:  # Windows refuses while another process reads it
+            logger.warning("Keep ready: the announced load was not cleared: %s", e)
 
 
 def _loading_elsewhere() -> bool:

@@ -264,8 +264,8 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
     settings = p.get("settings") or {}
     # How this take's keyframes are made now: "edit" or "draw" (keyframe_chain "auto" resolved for its move).
     view["keyframe_chain_effective"] = long_shot.effective_chain(p) if plan else None
-    # Why faces are not compared with the opening picture's (null when they are).
-    view["face_check_problem"] = long_shot.face_check_problem(settings)
+    # Why faces are not compared with the opening picture's, or were not when last tried (null when they are).
+    view["face_check_problem"] = long_shot.face_check_problem(settings) or p.get("face_unread")
     view["lightning_installed"] = _lightning_installed(settings.get("segment_model"))
     # Set when nested keyframes are painted by another model than the one chosen.
     nests = any(k.get("source") == "nest" for k in (p.get("plan") or {}).get("keyframes") or [])

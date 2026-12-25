@@ -1521,6 +1521,26 @@ const LongTakePage = () => {
           <Typography variant="subtitle2">{t("longTake.settings.pictures")}</Typography>
           <Typography variant="caption" sx={{ opacity: 0.7, mt: "0 !important" }}>{t("longTake.settings.picturesHelp")}</Typography>
           {keyframeChoice}
+          {take && isClips && chainable && (
+            <Box>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+                <Typography variant="caption" sx={{ fontWeight: "bold" }}>{t("longTake.settings.pictures")}</Typography>
+                <ToggleButtonGroup size="small" exclusive value={chain} disabled={locked}
+                  onChange={(_, value) => { if (value && value !== chain) patchWide({ settings: { keyframe_chain: value } }); }}>
+                  <ToggleButton value="draw" sx={{ py: 0.25, textTransform: "none" }}>{t("longTake.chain.draw")}</ToggleButton>
+                  <ToggleButton value="edit" sx={{ py: 0.25, textTransform: "none" }}>{t("longTake.chain.edit")}</ToggleButton>
+                </ToggleButtonGroup>
+              </Box>
+              <Typography variant="caption" sx={{ display: "block", mt: 0.5, opacity: 0.7 }}>
+                {t(chain === "edit" ? "longTake.chain.editHelp" : "longTake.chain.drawHelp")}
+              </Typography>
+              {!editInfo.installed && (
+                <Typography variant="caption" color="warning.main" sx={{ display: "block", mt: 0.5 }}>
+                  {t("longTake.chain.missing")}
+                </Typography>
+              )}
+            </Box>
+          )}
           {take && isClips && (
             <Box>
               <FormControlLabel

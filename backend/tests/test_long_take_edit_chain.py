@@ -91,6 +91,8 @@ def test_faces_are_judged_only_where_they_can_be():
     assert long_shot.judge_faces([face(0.9)])["held"] is True
     assert long_shot.judge_faces([face(0.5)])["held"] is False
     assert long_shot.judge_faces([face(0.2, width=30), face(0.2, turn=0.8), {"frame": 3, "score": None}])["held"] is None
+    # A clip whose face shows only as it opens is not known to keep it.
+    assert long_shot.judge_faces([face(0.95), face(0.2, turn=0.8), {"frame": 80, "score": None}])["held"] is None
     # One low reading in a clip is a blink; two are another face.
     assert long_shot.judge_faces([face(0.3), face(0.9), face(0.9)])["held"] is True
     assert long_shot.judge_faces([face(0.3), face(0.4), face(0.9)])["held"] is False
@@ -118,7 +120,46 @@ def test_a_changed_face_is_painted_again_with_the_characters_lora(tmp_path, monk
         {"source": "file", "path": "/k0.png"}, {"source": "edit"}]}}
     assert long_shot._hold_face(p, 1, str(picture), 1) == str(picture)
     assert picture.read_bytes() == b"her" and [f.name for f in tmp_path.iterdir()] == ["k1.png"]
-    assert p["plan"]["keyframes"][1]["likeness"] == {"path": str(picture), "score": 0.8, "held": True, "lora": True}
+    assert p["plan"]["keyframes"][1]["likeness"] == {"path": str(picture), "score": 0.8, "held": True, "share": 1.143,
+                                                          "lora": True}
+
+
+def test_a_second_edit_that_ignored_the_new_place_is_not_kept(tmp_path, monkeypatch):
+    """The unchanged picture holds the face best of all, and it is not the picture that was asked for."""
+    picture = tmp_path / "k1.png"
+    picture.write_bytes(b"a pier")
+
+    def again(p, source, k, plan, out, seed):
+        (tmp_path / out.rsplit("/", 1)[1]).write_bytes(b"the opening picture")
+        return out, {"kind": "place", "ignored": True}
+
+    monkeypatch.setattr(long_shot, "_likeness", lambda p, paths, count=1: [
+        long_shot.judge_faces([{"score": 0.6 if x == str(picture) else 0.99, "turn": 0, "box": [0, 0, 100, 120]}])
+        for x in paths])
+    monkeypatch.setattr(long_shot, "_face_lora", lambda p: None)
+    monkeypatch.setattr(long_shot, "_edit_still", again)
+    key = {"source": "edit", "change_kind": "place", "edit_check": {"kind": "place", "ignored": False}}
+    p = {"id": "ls_x", "settings": {}, "plan": {"move": "other", "keyframes": [{"source": "file", "path": "/k0.png"}, key]}}
+    long_shot._hold_face(p, 1, str(picture), 1)
+    assert picture.read_bytes() == b"a pier" and [f.name for f in tmp_path.iterdir()] == ["k1.png"]
+    assert key["likeness"]["held"] is False and key["edit_check"]["ignored"] is False
+
+
+def test_a_reference_face_too_small_or_turned_is_left_out(monkeypatch):
+    np = pytest.importorskip("numpy")
+    from types import SimpleNamespace
+    from backend.services import likeness_worker
+
+    def face(width, nose):
+        return SimpleNamespace(bbox=np.array([0, 0, width, 100]), kps=[(0, 0), (10, 0), (nose, 5)],
+                               normed_embedding=np.array([1.0, 0.0]))
+
+    seen = {"far": [face(24, 5)], "profile": [face(200, 15)], "front": [face(200, 5)]}
+    monkeypatch.setattr(likeness_worker, "_faces", lambda app, path: seen[path])
+    job = {"references": ["far", "profile"], "items": [{"path": "x"}], "min_reference_px": 50, "max_reference_turn": 0.45}
+    assert likeness_worker._over_items(None, job) == {"references": 0, "items": []}
+    monkeypatch.setattr(likeness_worker, "_pictures", lambda path, count: [])
+    assert likeness_worker._over_items(None, {**job, "references": ["far", "front"]})["references"] == 1
 
 
 def test_likeness_worker_reads_frames_from_end_to_end():

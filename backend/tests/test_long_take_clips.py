@@ -1342,7 +1342,7 @@ def faces(monkeypatch):
     from backend.services import likeness_score
     scores = {}
 
-    def score_over(references, items):
+    def score_over(references, items, **limits):
         rows = [{"frames": [{"frame": 0, "score": scores.get(i["path"], 0.9), "turn": 0.05, "box": [0, 0, 100, 130]}]}
                 for i in items]
         return {"references": 1, "items": rows}
@@ -1360,6 +1360,29 @@ def test_every_clip_is_told_who_the_first_picture_shows(take3, renders, monkeypa
     calls = len(renders)
     long_shot.run_clips(take3["id"])
     assert len(renders) == calls  # the words were there before the first clip, so none is out of date
+
+
+def test_another_opening_picture_is_looked_at_again(take3, renders, tmp_path, monkeypatch):
+    said = {}
+    monkeypatch.setattr(long_shot, "describe_character",
+                        lambda path: said.setdefault(Path(path).read_bytes(), f"the person number {len(said) + 1}"))
+    pid = take3["id"]
+    long_shot.run_clips(pid)
+    new = tmp_path / "someone_else.png"
+    Image.new("RGB", (64, 64), (9, 200, 90)).save(new)
+    renders.clear()
+    long_shot.update_plan(pid, {"keyframes": [{"index": 0, "path": str(new)}]})
+    p = long_shot.run_clips(pid)
+    assert p["plan"]["who"] == "the person number 2"
+    # Every clip said the first one's words, so every clip is made again.
+    assert len(renders) == 3 and all(c["prompt"].startswith("The person number 2. ") for c in renders)
+
+    # Words typed by hand are the person's: another picture leaves them.
+    long_shot.update_plan(pid, {"who": "the tall man in a red coat"})
+    Image.new("RGB", (64, 64), (200, 9, 90)).save(new)
+    long_shot.update_plan(pid, {"keyframes": [{"index": 0, "path": str(new)}]})
+    p = long_shot.run_clips(pid)
+    assert p["plan"]["who"] == "the tall man in a red coat" and len(said) == 2
 
 
 def test_a_take_made_before_the_words_existed_keeps_its_clips(take3, renders, monkeypatch):
@@ -1407,6 +1430,61 @@ def test_the_clip_that_kept_the_face_better_stays(take3, renders, faces, monkeyp
     renders.clear()
     long_shot.run_clips(take3["id"])
     assert not renders
+
+
+def test_a_second_try_that_holds_by_the_cast_photos_is_kept(take3, renders, faces, tmp_path, monkeypatch):
+    """The two references have two lines, so the tries are compared by how far each is over its line."""
+    from backend.services import likeness_score
+    made, real = [], long_shot._render_clip
+
+    def render(**kwargs):
+        made.append(real(**kwargs))
+        return made[-1]
+
+    def score_over(references, items, **limits):
+        photos = references == ["photo"]
+
+        def score(path):
+            if made and path == made[0]:
+                return 0.1 if photos else 0.66
+            if len(made) > 1 and path == made[1]:
+                return 0.60 if photos else 0.50
+            return 0.9
+        return {"references": 1, "items": [{"frames": [
+            {"frame": 0, "score": score(i["path"]), "turn": 0, "box": [0, 0, 100, 130]}]} for i in items]}
+
+    monkeypatch.setattr(long_shot, "_render_clip", render)
+    monkeypatch.setattr(likeness_score, "score_over", score_over)
+    monkeypatch.setattr(long_shot, "_face_references", lambda p: [(0.70, ["opening"]), (0.55, ["photo"])])
+    first = long_shot.run_clips(take3["id"])["plan"]["segments"][0]
+    assert first["path"] == made[1] and long_shot.held_face(first) is True
+
+
+def test_the_opening_picture_is_not_also_a_cast_photo(tmp_path, monkeypatch):
+    opening, same, other = tmp_path / "opening.png", tmp_path / "ref1.png", tmp_path / "ref2.png"
+    opening.write_bytes(b"her"), same.write_bytes(b"her"), other.write_bytes(b"her on another day")
+    monkeypatch.setattr(long_shot, "_cast_subjects", lambda ids: ["her"])
+    monkeypatch.setattr("backend.services.cast_face_from_photos.reference_photos", lambda s: [str(same), str(other)])
+    p = {"settings": {"subject_ids": [1]}, "plan": {"keyframes": [{"status": "done", "path": str(opening)}]}}
+    assert long_shot._face_references(p) == [(long_shot.LIKENESS_HOLDS, [str(opening)]),
+                                             (long_shot.LIKENESS_PHOTOS, [str(other)])]
+
+
+@pytest.mark.parametrize("answer, says", [({"references": 0, "items": []}, "first picture shows no face"),
+                                          (None, "face reader did not run")])
+def test_a_take_says_when_its_faces_were_not_compared(take3, renders, faces, monkeypatch, answer, says):
+    from backend.services import likeness_score
+    monkeypatch.setattr(likeness_score, "score_over", lambda references, items, **limits: answer)
+    p = long_shot.run_clips(take3["id"])
+    assert says in p["face_unread"] and not any(s.get("likeness") for s in p["plan"]["segments"])
+
+
+def test_another_opening_picture_is_looked_at_again_when_the_first_showed_nobody(take3, renders, tmp_path, monkeypatch):
+    monkeypatch.setattr(long_shot, "describe_character", lambda path: "")
+    assert long_shot.run_clips(take3["id"])["plan"]["who"] == ""
+    monkeypatch.setattr(long_shot, "describe_character", lambda path: "the tall man")
+    long_shot.update_plan(take3["id"], {"keyframes": [{"index": 0, "path": png(tmp_path, "someone")}]})
+    assert long_shot.run_clips(take3["id"])["plan"]["who"] == "the tall man"
 
 
 def test_a_clip_is_not_made_again_for_a_picture_of_someone_else(take3, renders, faces, monkeypatch):
@@ -1474,6 +1552,15 @@ def test_a_described_picture_is_made_from_the_one_before(takes, tmp_path, monkey
     assert out["plan"]["keyframes"][2]["source"] == "edit"
     out = long_shot.edit_keyframes(p["id"], insert={"at": 0, "frame": "An empty forest."})
     assert out["plan"]["keyframes"][0]["source"] == "render"
+
+
+def test_a_clip_by_clip_take_can_be_set_to_draw_each_picture(takes, tmp_path, monkeypatch):
+    monkeypatch.setattr(long_shot, "_edit_installed", lambda: True)
+    p = pictures_take(tmp_path, 1)
+    long_shot.edit_keyframes(p["id"], insert={"at": 1, "frame": "A frozen lake."})
+    sources = lambda p: [k["source"] for k in p["plan"]["keyframes"]]
+    assert sources(long_shot.update_plan(p["id"], {"settings": {"keyframe_chain": "draw"}})) == ["file", "render"]
+    assert sources(long_shot.update_plan(p["id"], {"settings": {"keyframe_chain": "edit"}})) == ["file", "edit"]
 
 
 def test_a_place_added_later_is_still_made_from_the_opening_picture(takes, tmp_path, monkeypatch):

@@ -131,6 +131,10 @@ LIKENESS_HOLDS = 0.70
 LIKENESS_PHOTOS = 0.55
 LIKENESS_MIN_FACE_PX = 70
 LIKENESS_MAX_TURN = 0.45
+# The narrowest face in the opening picture (or a cast photo) others are
+# compared with. The same two pictures of one woman against an opening face of
+# 38 px read 0.85 and 0.79, of 24 px 0.63 and 0.55 (2026-12-25).
+LIKENESS_MIN_REFERENCE_PX = 38
 # Frames of a clip read for likeness.
 LIKENESS_CLIP_FRAMES = 6
 
@@ -2042,17 +2046,28 @@ def describe_character(path: str) -> Optional[str]:
 
 
 def _who_pending(p: Dict[str, Any]) -> bool:
-    """Whether the take still has to be told who is in it: a new take whose
-    opening picture is there to look at."""
+    """Whether the opening picture still has to be looked at for who is in
+    it: a new take, or one whose words were read from another picture
+    (``who_of``). Words typed by hand carry no such mark and stay."""
     plan = p.get("plan") or {}
     first = (plan.get("keyframes") or [{}])[0]
-    return ("who" in plan and plan["who"] is None and first.get("status") == "done"
-            and bool(first.get("path")) and Path(first["path"]).is_file())
+    if "who" not in plan or first.get("status") != "done" or not first.get("path") \
+            or not Path(first["path"]).is_file():
+        return False
+    return plan["who"] is None or bool(plan.get("who_of")) and plan["who_of"] != _picture_mark(first["path"])
 
 
-def _read_who(p: Dict[str, Any]) -> str:
-    text = describe_character(p["plan"]["keyframes"][0]["path"])
-    return (p["plan"].get("subject") or "") if text is None else text
+def _picture_mark(path: str) -> str:
+    """A picture by its content, which a copy of the take keeps."""
+    import hashlib
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()[:16]
+
+
+def _read_who(p: Dict[str, Any]) -> Dict[str, str]:
+    """``who`` and ``who_of`` for the plan, from its opening picture."""
+    path = p["plan"]["keyframes"][0]["path"]
+    mark, text = _picture_mark(path), describe_character(path)
+    return {"who": (p["plan"].get("subject") or "") if text is None else text, "who_of": mark}
 
 
 def _frame_fits_picture(k: Dict[str, Any]) -> bool:
@@ -2116,9 +2131,10 @@ def _run_plan(p: Dict[str, Any]) -> Dict[str, Any]:
                            end_caption=end_caption, kept=between, character=keeps_character(p))
         # A take planned before ``who`` existed goes on without it: its clips were made from their text as it is.
         if "who" in old:
-            plan["who"] = old["who"]
+            plan.update(who=old["who"], who_of=old.get("who_of"))
         elif not old.get("keyframes"):
             plan["who"] = describe_character(p["start_image"]) if caption else None
+            plan["who_of"] = _picture_mark(p["start_image"]) if plan["who"] is not None else None
         if clips:
             n = int(p["layout"]["keyframes"])
             if n < len(plan["keyframes"]):
@@ -2411,7 +2427,7 @@ def _update_plan_body(project_id: str, patch: Dict[str, Any], *, notes_by_hand: 
         who = patch["who"]
         if not isinstance(who, str) or len(who.strip()) > 400:
             raise LongShotError("Describe who is in the take in up to 400 characters")
-        plan["who"] = " ".join(who.split())
+        plan.update(who=" ".join(who.split()), who_of=None)
         stale_seg.update(range(len(plan["segments"])))
     if "follow_subject" in patch:
         subject = patch["follow_subject"]
@@ -2523,9 +2539,6 @@ def _update_plan_body(project_id: str, patch: Dict[str, Any], *, notes_by_hand: 
             k.update(status="pending", error=None)
         k.pop("edit_check", None)
         stale_kf.add(i)
-        if i == 0 and plan.get("who") and not any(seg.get("path") for seg in plan["segments"]):
-            # Another opening picture, and no clip made yet: it is looked at again.
-            plan["who"] = None
         if i + 1 < len(plan["keyframes"]) and ("frame" in row or row.get("path")):
             _forget_transition(plan["keyframes"][i + 1])
     for row in patch.get("segments") or []:
@@ -3910,6 +3923,15 @@ def _cast_subjects(ids: List[int]) -> List[Any]:
     return _subjects_from_ids(ids)
 
 
+def _same_file(a: str, b: str) -> bool:
+    """Whether two paths hold the same bytes."""
+    import filecmp
+    try:
+        return filecmp.cmp(a, b, shallow=False)
+    except OSError:
+        return False
+
+
 def _face_references(p: Dict[str, Any]) -> List[tuple]:
     """What the character is compared with, each with the score that counts as
     the same face there: the opening picture, and the photos of a cast of one."""
@@ -3918,7 +3940,10 @@ def _face_references(p: Dict[str, Any]) -> List[tuple]:
     ids = list(p["settings"].get("subject_ids") or [])
     if len(ids) == 1:
         from backend.services.cast_face_from_photos import reference_photos
-        photos = [x for subject in _cast_subjects(ids) for x in reference_photos(subject)][:4]
+        # The opening picture is often one of the photos; as a photo it would
+        # be held to the lower line.
+        photos = [x for subject in _cast_subjects(ids) for x in reference_photos(subject)
+                  if not (out and _same_file(first["path"], x))][:4]
         if photos:
             out.append((LIKENESS_PHOTOS, photos))
     return out
@@ -3929,10 +3954,11 @@ def judge_faces(frames: List[Dict[str, Any]], line: float = LIKENESS_HOLDS) -> D
     (at ``line`` or above; None when no face was large and frontal enough to
     tell), ``share`` of the line it reaches, and the ``box`` judged. A clip is
     judged by its second lowest reading: one blink or blurred frame is not a
-    change of face."""
+    change of face, and one face alone, often its opening frame, says nothing
+    about the rest of it."""
     near = [f for f in frames if f.get("score") is not None
             and f["box"][2] - f["box"][0] >= LIKENESS_MIN_FACE_PX and f["turn"] <= LIKENESS_MAX_TURN]
-    if not near:
+    if len(near) < min(2, len(frames)) or not near:
         return {"score": None, "held": None, "share": 0.0}
     row = sorted(near, key=lambda f: f["score"])[1 if len(near) > 2 else 0]
     return {"score": round(row["score"], 2), "held": row["score"] >= line, "share": row["score"] / line,
@@ -3942,24 +3968,33 @@ def judge_faces(frames: List[Dict[str, Any]], line: float = LIKENESS_HOLDS) -> D
 def _likeness(p: Dict[str, Any], paths: List[str], count: int = 1) -> List[Optional[Dict[str, Any]]]:
     """judge_faces for each of ``paths`` against the take's character, by what
     it is most like; None for each when faces cannot be compared here or the
-    character shows no face."""
+    character shows no face. ``face_unread`` on ``p`` says why nothing could be
+    compared although the check is on and installed."""
     from backend.services import likeness_score
     out: List[Optional[Dict[str, Any]]] = [None] * len(paths)
     if not paths or face_check_problem(p["settings"]):
         return out
+    compared = failed = False
     for line, references in _face_references(p):
-        read = likeness_score.score_over(references, [{"path": x, "count": count} for x in paths])
+        read = likeness_score.score_over(references, [{"path": x, "count": count} for x in paths],
+                                         min_reference_px=LIKENESS_MIN_REFERENCE_PX,
+                                         max_reference_turn=LIKENESS_MAX_TURN)
+        failed = failed or read is None
+        compared = compared or bool((read or {}).get("references"))
         for n, item in enumerate((read or {}).get("items") or []):
             if item.get("frames"):
                 found = judge_faces(item["frames"], line)
                 if out[n] is None or found["share"] > out[n]["share"]:
                     out[n] = found
+    p["face_unread"] = None if compared else (
+        "The faces were not compared: the face reader did not run. The log says why." if failed else
+        "The faces were not compared: the first picture shows no face large and frontal enough to compare with.")
     return out
 
 
 def _likeness_mark(path: str, found: Dict[str, Any], **more) -> Dict[str, Any]:
     """What a picture or clip row keeps of its reading; it is about ``path`` only."""
-    return {"path": path, "score": found["score"], "held": found["held"], **more}
+    return {"path": path, "score": found["score"], "held": found["held"], "share": round(found["share"], 3), **more}
 
 
 def held_face(row: Dict[str, Any]) -> Optional[bool]:
@@ -4041,6 +4076,7 @@ def _hold_face(p: Dict[str, Any], i: int, path: str, seed: int) -> str:
     if found is None:
         return path
     best = (path, found, False)
+    check = k.get("edit_check")
     lora = _face_lora(p) if found["held"] is False else None
     base = Path(path).with_suffix("")
     made: List[str] = []
@@ -4069,9 +4105,15 @@ def _hold_face(p: Dict[str, Any], i: int, path: str, seed: int) -> str:
                 before = plan["keyframes"][_built_from(plan, i)]
                 lost = held_face(before) is False
                 source = plan["keyframes"][0]["path"] if lost else before["path"]
-                again, _ = _edit_still(p, source, k, plan, f"{base}_again.png", seed + 104729)
-                if not better(again, False) and lora:
-                    repainted(again, (_likeness(p, [again])[0] or {}).get("box"), "again_face")
+                again, second = _edit_still(p, source, k, plan, f"{base}_again.png", seed + 104729)
+                if second.get("ignored") and not (check or {}).get("ignored"):
+                    # Nearly the picture it came from: the face is there and the new place is not.
+                    made.append(again)
+                else:
+                    if not better(again, False) and lora:
+                        repainted(again, (_likeness(p, [again])[0] or {}).get("box"), "again_face")
+                    if best[0].startswith(f"{base}_again"):
+                        k["edit_check"] = second
         except LongShotStopped:
             raise
         except Exception as e:  # noqa: BLE001 — the edit stands, marked as not holding the face
@@ -4138,7 +4180,7 @@ def _run_keyframes(p: Dict[str, Any], only: Optional[List[int]]) -> Dict[str, An
                 continue
             if i and _who_pending(p):
                 _set_phase(project_id, "looking at the opening picture")
-                plan["who"] = _read_who(p)
+                plan.update(_read_who(p))
             k.update(status="running", error=None)
             _checkpoint(p)
             _set_phase(project_id, f"keyframe {i}")
@@ -6908,7 +6950,7 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
                 who = _read_who(p)
                 with _locked(pid):
                     p = held()
-                    p["plan"]["who"] = who
+                    p["plan"].update(who)
                     _settle_clips(p)
                     save(p)
 
@@ -6937,9 +6979,11 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
             if not faces_read:
                 faces_read = True
                 marks = _read_pictures(p)
-                if marks:
+                unread = p.get("face_unread")
+                if marks or unread:
                     with _locked(pid):
                         p = held()
+                        p["face_unread"] = unread
                         for k in p["plan"]["keyframes"]:
                             if (marks.get(k.get("id")) or {}).get("path") == k.get("path") and k.get("path"):
                                 k["likeness"] = marks[k["id"]]
@@ -7024,14 +7068,16 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
             if "voice" not in inputs:
                 _set_phase(pid, f"the face in clip {pick + 1}")
                 face = _clip_face(p, pick, path)
+            unread = p.get("face_unread")
             with _locked(pid):
                 p = held()
+                p["face_unread"] = unread
                 seg = _row_by_id(p["plan"]["segments"], seg_id)
                 if seg is None:
                     continue  # its picture was removed meanwhile; the file stays on disk
                 second = seg_id in face_tried
                 first_face = seg.get("likeness") or {}
-                if second and face and (first_face.get("score") or 0) >= (face["score"] or 0):
+                if second and face and (first_face.get("share") or 0) >= face["share"]:
                     # The first one kept the face better: it stays, the second is an earlier version.
                     redo_seed.pop(seg_id, None)
                     seg.setdefault("versions", []).insert(0, {
