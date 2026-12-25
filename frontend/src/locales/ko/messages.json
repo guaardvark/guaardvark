@@ -296,6 +296,7 @@
     "approveFailed": "승인 실패: {{reason}}",
     "rerenderFailedStatus": "재렌더링 실패: HTTP {{status}}",
     "rerendering": "{{newBatchId}}로 재렌더링 중입니다. 보류된 클립은 {{batchId}}에 유지됩니다.",
+    "renderingFull": "{{newBatchId}}(으)로 전체 렌더링 중입니다. 빠른 클립은 {{batchId}}에 유지됩니다.",
     "rerenderFailed": "재렌더링 실패: {{reason}}",
     "pausing": "진행 중인 클립이 끝나면 배치가 일시 중지됩니다.",
     "pauseFailed": "일시 중지 실패: {{reason}}.",

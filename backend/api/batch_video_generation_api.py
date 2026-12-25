@@ -1354,8 +1354,12 @@ def approve_held_clip(batch_id: str, item_id: str):
 
 @batch_video_bp.route("/review/<batch_id>/<item_id>/rerender", methods=["POST"])
 def rerender_held_clip(batch_id: str, item_id: str):
-    """Render one clip again as a new batch with the same settings and a fresh seed."""
+    """Render one clip again as a new batch with the same settings and a fresh seed.
+
+    Body ``{"full": true}``: a quick lip-sync clip on its own seed, at the
+    talking model's full settings (``rerender_item``)."""
     try:
+        full = bool((request.get_json(silent=True) or {}).get("full"))
         generator = get_batch_video_generator()
         orig = generator.get_batch_status(batch_id)
         if not orig:
@@ -1365,7 +1369,7 @@ def rerender_held_clip(batch_id: str, item_id: str):
         refused = _saved_batch_preflight(saved) if saved else None
         if refused:
             return refused
-        new_status = generator.rerender_item(batch_id, item_id)
+        new_status = generator.rerender_item(batch_id, item_id, full=full)
         if new_status is None:
             return error_response("Clip not found", 404)
         return success_response({

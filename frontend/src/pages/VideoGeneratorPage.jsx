@@ -2107,6 +2107,10 @@ const VideoGeneratorPage = ({ embedded = false }) => {
           setSuccess(t("videoGenerator.messages.seedSet", { seed: res.metadata.seed }));
         },
       },
+      res.success && res.metadata?.can_render_full && {
+        label: t("videoGenerator.lipSync.full"),
+        onClick: () => handleRerenderClip(batchId, res.item_id, { full: true }),
+      },
       held && { label: t("videoGenerator.menu.approveClip"), onClick: () => handleApproveClip(batchId, res.item_id), dividerBefore: true },
       held && { label: t("videoGenerator.menu.rerenderClip"), onClick: () => handleRerenderClip(batchId, res.item_id) },
       !res.video_path && res.frame_paths?.length > 0 && {

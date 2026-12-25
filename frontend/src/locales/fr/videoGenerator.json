@@ -388,6 +388,8 @@
     "pageHint": "Chaque image de départ parle ou chante le clip de Voix que vous choisissez ci-dessous. Il est rendu avec {{model}} à 832x480 et s'exécute aussi longtemps que la Voix ; le modèle, la taille et la durée choisis sur cette page ne sont pas utilisés.",
     "needVoice": "Choisissez, enregistrez ou téléchargez le clip de Voix pour la synchronisation labiale.",
     "speedHint": "Lightning est rapide. Standard ouvre davantage la bouche et laisse le corps bouger, mais prend plusieurs fois plus de temps : un clip de moins de 5 secondes a pris 15 minutes sur une carte de 16 Go, contre 2. Le calage des lèvres dépend surtout de la graine ; Vérifier la synchronisation labiale en essaie d'autres.",
+    "full": "Rendu complet",
+    "fullHint": "La même image, la même voix et la même graine en 25 étapes. Une réplique de 3 à 4 secondes a pris 20 à 26 minutes sur une carte de 16 Go.",
     "check": "Vérifier la synchronisation labiale",
     "checkHint": "Après le rendu de chaque clip chanté ou parlé, les lèvres sont mesurées par rapport à la Voix. Avec cette option activée, un clip qui commence trop tôt ou trop tard est déplacé dans l'étape lorsque ses images libres le permettent, et rendu à nouveau avec une autre graine (jusqu'à 3 rendus) lorsqu'il ne le permet pas. Désactivé, le score est seulement affiché.",
     "notScored": "Lèvres non notées",

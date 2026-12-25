@@ -18,7 +18,7 @@ import {
 import BatchLibraryGrid from "../BatchLibraryGrid";
 import ResultsList, { aboveListBodySx, aboveListSectionSx } from "../../results/ResultsList";
 import QualityFlagsPill from "../QualityFlagsPill";
-import LipSyncPill from "../LipSyncPill";
+import LipSyncPill, { FullRenderButton } from "../LipSyncPill";
 import VlmReviewPill from "../VlmReviewPill";
 import ColourMatchPill from "../ColourMatchPill";
 import KeyframeMatchPill from "../KeyframeMatchPill";
@@ -369,6 +369,7 @@ function OpenBatch({
                   <QualityFlagsPill quality={res.metadata?.quality} />
                   <LipSyncPill record={res.metadata?.lip_sync} />
                   <Box sx={{ flex: 1 }} />
+                  <FullRenderButton result={res} onRender={() => handleRerenderClip(batchStatus.batch_id, res.item_id, { full: true })} />
                   {videoUrl && (
                     <ToolIcon title={t("videoGenerator.menu.play")} onClick={() => openResultPlayer(res, idx, videoUrl)}>
                       <PlayIcon fontSize="small" />

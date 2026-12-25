@@ -395,6 +395,8 @@
     "pageHint": "Każde obrazowe rozpoczęcie wypowiada lub śpiewa klip Głosu, który wybierzesz poniżej. Jest renderowane z {{model}} w rozdzielczości 832x480 i trwa tyle, co Głos; model, rozmiar i długość wybrane na tej stronie nie są używane.",
     "needVoice": "Wybierz, wypowiedz lub prześlij klip Głosu do synchronizacji ust.",
     "speedHint": "Lightning jest szybki. Standard szerzej otwiera usta i pozwala ciału się poruszać, ale trwa kilka razy dłużej: klip poniżej 5 sekund zajął 15 minut na karcie 16 GB wobec 2. To, czy usta trafiają w czas, zależy bardziej od ziarna; sprawdzanie lip sync próbuje innych.",
+    "full": "Pełne renderowanie",
+    "fullHint": "Ten sam obraz, głos i ziarno przy 25 krokach. Kwestia trwająca 3–4 sekundy zajęła od 20 do 26 minut na karcie 16 GB.",
     "check": "Sprawdź synchronizację ust",
     "checkHint": "Po każdym wyrenderowanym klipie śpiewanym lub mówionym, ruch ust jest mierzony względem Głosu. Gdy ta opcja jest włączona, klip, który jest zbyt wczesny lub zbyt późny, jest przesuwany w rytm, gdy pozwala na to wolny materiał, i renderowany ponownie z innym ziarnem (do 3 renderowań), gdy nie pozwala. Gdy jest wyłączona, wyświetlany jest tylko wynik.",
     "notScored": "Usta nie ocenione",

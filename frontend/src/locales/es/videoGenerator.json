@@ -388,6 +388,8 @@
     "pageHint": "Cada imagen inicial habla o canta el clip de Voz que elijas abajo. Se renderiza con {{model}} a 832x480 y se ejecuta tanto como la voz; el modelo, tamaño y duración elegidos en esta página no se utilizan.",
     "needVoice": "Elige, habla o sube el clip de Voz para el lip sync.",
     "speedHint": "Lightning es rápido. Estándar abre más la boca y deja que el cuerpo se mueva, pero tarda varias veces más: un clip de menos de 5 segundos tardó 15 minutos en una tarjeta de 16 GB, frente a 2. Que los labios vayan a tiempo depende más de la semilla; Comprobar lip sync prueba otras.",
+    "full": "Renderizar completo",
+    "fullHint": "La misma imagen, voz y semilla con 25 pasos. Una frase de 3 a 4 segundos tardó de 20 a 26 minutos en una tarjeta de 16 GB.",
     "check": "Comprobar lip sync",
     "checkHint": "Después de que se renderice cada clip de canto o habla, sus labios se miden contra la Voz. Con esto activado, un clip que se ejecuta temprano o tarde se mueve al paso cuando su metraje sobrante lo permite, y se renderiza de nuevo con otra semilla (hasta 3 renderizados) cuando no lo hace. Desactivado, solo se muestra la puntuación.",
     "notScored": "Labios no puntuados",

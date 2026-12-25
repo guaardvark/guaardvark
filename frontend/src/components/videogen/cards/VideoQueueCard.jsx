@@ -18,7 +18,7 @@ import {
   LinearProgress,
 } from "@mui/material";
 import QualityFlagsPill from "../QualityFlagsPill";
-import LipSyncPill from "../LipSyncPill";
+import LipSyncPill, { FullRenderButton } from "../LipSyncPill";
 import VlmReviewPill from "../VlmReviewPill";
 import ColourMatchPill from "../ColourMatchPill";
 import KeyframeMatchPill from "../KeyframeMatchPill";
@@ -473,6 +473,7 @@ function VideoQueueCard({
                         {t("videoGenerator.menu.play")}
                       </Button>
                     )}
+                    <FullRenderButton result={res} onRender={() => handleRerenderClip(batchStatus.batch_id, res.item_id, { full: true })} />
                     {videoUrl && (
                       <Tooltip title={t("videoGenerator.menu.openInNewTab")}>
                         <IconButton size="small" onClick={() => window.open(videoUrl, "_blank")}>

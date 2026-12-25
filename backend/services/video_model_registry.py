@@ -1562,6 +1562,12 @@ VIDEO_MODEL_REGISTRY = {
                               "card_vram_gb": 16},
         "attention": "pytorch",
         "attention_verified": {"pytorch": ["*"]},
+        # What "Render in full" gives a quick clip. Measured 2026-12-25 on spoken
+        # lines of 3 to 4 s (832x480, 49 and 61 frames, 16 GB RTX 50-series), one
+        # still, voice and seed at 4 and at 25 steps: the mouth keeps the same
+        # timing offset; on the one clip whose head was tracked it turns the same
+        # way (r 0.89) with about half the movement at 4 steps; and 25 steps take 20 to 26 minutes against 2 to 3.
+        "full_render": {"speed_profile": "standard", "steps": 25},
         # Lightning: ComfyUI's own video_wan2_2_14B_s2v template runs this model
         # with the T2V high-noise lightx2v LoRA at 4 steps, CFG 1 (its note:
         # "many keys didn't match", output still usable). Measured 2026-12-04 on

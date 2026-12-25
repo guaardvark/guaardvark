@@ -296,6 +296,7 @@
     "approveFailed": "Approbation échouée : {{reason}}",
     "rerenderFailedStatus": "Re-rendu échoué : HTTP {{status}}",
     "rerendering": "Re-rendu en cours pour {{newBatchId}}. Le clip conservé reste dans {{batchId}}.",
+    "renderingFull": "Rendu complet en cours sous {{newBatchId}}. Le clip rapide reste dans {{batchId}}.",
     "rerenderFailed": "Re-rendu échoué : {{reason}}",
     "pausing": "Le lot se met en pause après le clip en cours.",
     "pauseFailed": "Échec de la mise en pause : {{reason}}.",

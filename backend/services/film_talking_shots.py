@@ -311,6 +311,13 @@ class TalkingShotGenerator:
         prof = speed_profile_for(self.model, FAST_PROFILE)
         return FAST_PROFILE if prof and prof.get("lora_installed") else None
 
+    def render_steps(self) -> int:
+        """The steps a clip renders with, from what was picked or its speed profile."""
+        from backend.services.video_model_registry import speed_profile_for
+        profile = self._speed_profile()
+        spec = (speed_profile_for(self.model, profile) if profile else None) or {}
+        return int(self.steps or spec.get("steps") or self.entry.get("default_steps") or 20)
+
     def talking_clip(self, *, image_path: str, prompt: str, voice_path: str, duration_seconds: float,
                      output_path: str, character_name: Optional[str] = None, line: Optional[str] = None,
                      adapters: Optional[list] = None, like_clip: Optional[str] = None,

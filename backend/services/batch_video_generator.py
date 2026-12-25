@@ -905,14 +905,17 @@ class BatchVideoGenerator:
         return result
 
     def rerender_item(self, batch_id: str, item_id: str, *, seed: Optional[int] = None,
-                      mark_review: bool = True) -> Optional[BatchVideoStatus]:
+                      mark_review: bool = True, full: bool = False) -> Optional[BatchVideoStatus]:
         """Render one clip again as a new batch, with the batch's saved settings.
 
         A held clip's re-render (the default) takes a fresh seed and marks the
         original "rerendered". The Media page's Regenerate passes
         ``mark_review=False``, and ``seed`` when the same take is wanted.
+        ``full`` renders a quick lip-sync clip again on its own seed with the
+        talking model's ``full_render`` settings.
 
-        Raises ValueError when the batch kept no settings to render from.
+        Raises ValueError when the batch kept no settings to render from, or
+        when ``full`` is asked of a clip that has no fuller render.
         Returns None when the batch or clip is unknown.
         """
         status, result = self._find_result(batch_id, item_id)
@@ -924,7 +927,11 @@ class BatchVideoGenerator:
             raise ValueError("this batch did not keep the settings to re-render one clip")
         index = ids.index(item_id)
         params = dict(rd.get("params") or {})
-        params["seed"] = seed  # None: a new seed, since the same one renders the same clip
+        if full:
+            params.update(self._full_render_params(params, result))
+            mark_review = False
+        else:
+            params["seed"] = seed  # None: a new seed, since the same one renders the same clip
         params["metadata"] = {**dict(params.get("metadata") or {}),
                               "rerender_of": {"batch_id": batch_id, "item_id": item_id}}
         for key in ("guides", "last_frame_paths"):
@@ -949,6 +956,27 @@ class BatchVideoGenerator:
                              "rerendered_at": datetime.now().isoformat()}
             self._save_metadata(status)
         return new_status
+
+    @staticmethod
+    def _full_render_params(params: Dict, result: "BatchVideoResult") -> Dict:
+        """The changes that turn a quick lip-sync clip's saved settings into its
+        full render: the same seed, the talking model's ``full_render`` speed and
+        steps, and the page's own fields, so Adjust & Retry shows what ran."""
+        from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+
+        made = result.metadata or {}
+        spec = (VIDEO_MODEL_REGISTRY.get(params.get("model")) or {}).get("full_render")
+        metadata = dict(params.get("metadata") or {})
+        if not spec or not metadata.get(LIP_SYNC_OPTION) or made.get("seed") is None:
+            raise ValueError("this clip has no fuller render")
+        changes = {"seed": int(made["seed"]), "speed_profile": spec["speed_profile"],
+                   "num_inference_steps": int(spec["steps"]), "metadata": {**metadata, "steps_explicit": True}}
+        panel = params.get("ui_config")
+        if isinstance(panel, dict):
+            changes["ui_config"] = {
+                **panel, "lipSyncProfile": spec["speed_profile"], "lipSyncSteps": str(spec["steps"]),
+                "advancedParams": {**(panel.get("advancedParams") or {}), "seed": str(made["seed"])}}
+        return changes
 
     @staticmethod
     def _expected_output(gen_request: VideoGenerationRequest) -> Dict:
@@ -1220,6 +1248,9 @@ class BatchVideoGenerator:
         result_meta = {k: v for k, v in meta.items() if k in ("source", "image_path", "item_id", "batch_id",
                                                               "caption", "caption_empty")}
         result_meta["seed"] = (record or {}).get("seed", seed)
+        full = generator.entry.get("full_render") or {}
+        result_meta["steps"] = generator.render_steps()
+        result_meta["can_render_full"] = result_meta["steps"] < int(full.get("steps") or 0)
         result_meta[LIP_SYNC_OPTION] = record or {
             "state": lip_sync_score.NOT_SCORED, "checked": bool(batch_meta.get(talking.LIP_SYNC_CHECK_KEY)),
             "reason": "the lip-sync score could not be made for this clip"}

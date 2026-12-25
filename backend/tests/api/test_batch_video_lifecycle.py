@@ -388,3 +388,55 @@ def test_a_lip_sync_clip_renders_at_the_speed_and_steps_picked(tmp_path, monkeyp
     assert req.speed_profile == speed
     assert bool(req.metadata.get("steps_explicit")) is (steps is not None)
     assert req.num_inference_steps == (steps or 20)
+
+
+def _quick_lip_sync_batch(**made):
+    from types import SimpleNamespace
+
+    from backend.services.batch_video_generator import BatchVideoGenerator, BatchVideoResult
+    from backend.services.film_talking_shots import TALKING_MODEL
+
+    result = BatchVideoResult(item_id="item1", success=True, video_path="item1/videos/a.mp4",
+                              metadata={"seed": 77, "steps": 4, **made})
+    status = SimpleNamespace(results=[result], retry_data={
+        "mode": "image", "image_paths": ["still.png"], "item_ids": ["item1"], "prompt": "she speaks",
+        "params": {"model": TALKING_MODEL, "speed_profile": "lightx2v-4", "num_inference_steps": 20, "seed": None,
+                   "guides": [[{"kind": "audio", "path": "voice.wav"}]], "metadata": {"lip_sync": True},
+                   "ui_config": {"lipSync": True, "lipSyncProfile": "", "advancedParams": {"seed": "", "adapters": []}}}})
+    gen = object.__new__(BatchVideoGenerator)
+    started = []
+    gen._find_result = lambda batch_id, item_id: (status, result)
+    gen.start_batch_from_images = lambda **kw: started.append(kw) or SimpleNamespace(batch_id="new", status="queued")
+    return gen, status, started
+
+
+def test_a_quick_lip_sync_clip_renders_in_full_on_its_own_seed():
+    gen, status, started = _quick_lip_sync_batch()
+    assert gen.rerender_item("b", "item1", full=True).batch_id == "new"
+    [sent] = started
+    assert (sent["seed"], sent["speed_profile"], sent["num_inference_steps"]) == (77, "standard", 25)
+    assert sent["image_paths"] == ["still.png"] and sent["guides"] == [[{"kind": "audio", "path": "voice.wav"}]]
+    assert sent["metadata"] == {"lip_sync": True, "steps_explicit": True,
+                                "rerender_of": {"batch_id": "b", "item_id": "item1"}}
+    panel = sent["ui_config"]
+    assert (panel["lipSyncProfile"], panel["lipSyncSteps"], panel["advancedParams"]["seed"]) == ("standard", "25", "77")
+    # The quick clip keeps its settings and is not marked as replaced.
+    assert status.retry_data["params"]["speed_profile"] == "lightx2v-4"
+    assert not status.results[0].review
+
+
+def test_a_clip_without_a_fuller_render_is_refused():
+    gen, status, started = _quick_lip_sync_batch()
+    status.retry_data["params"]["metadata"] = {}
+    with pytest.raises(ValueError, match="no fuller render"):
+        gen.rerender_item("b", "item1", full=True)
+    assert not started
+
+
+@pytest.mark.parametrize("picked, steps", [
+    ({}, 4), ({"speed_profile": "standard"}, 20), ({"speed_profile": "standard", "steps": 25}, 25), ({"steps": 30}, 30)])
+def test_a_talking_clip_knows_the_steps_it_renders_with(monkeypatch, picked, steps):
+    from backend.services import film_talking_shots, video_model_registry
+
+    monkeypatch.setattr(video_model_registry, "is_model_installed", lambda model: True)
+    assert film_talking_shots.TalkingShotGenerator({}, **picked).render_steps() == steps

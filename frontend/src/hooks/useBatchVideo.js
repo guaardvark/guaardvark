@@ -340,11 +340,16 @@ export function useBatchVideo({ setError, setSuccess, computedParams } = {}) {
     }
   }, [setError, setSuccess]);
 
-  // ...or render it again as a new one-clip batch (same settings, new seed).
-  const handleRerenderClip = useCallback(async (batchId, itemId) => {
+  // ...or render it again as a new one-clip batch: same settings and a new seed,
+  // or with `full` the same seed at the talking model's full settings.
+  const handleRerenderClip = useCallback(async (batchId, itemId, { full = false } = {}) => {
     try {
       setError?.("");
-      const res = await fetch(`${API_BASE}/batch-video/review/${batchId}/${itemId}/rerender`, { method: "POST" });
+      const res = await fetch(`${API_BASE}/batch-video/review/${batchId}/${itemId}/rerender`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ full }),
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success || !data.data?.batch_id) {
         setError?.(data.error || translate("messages.batchVideo.rerenderFailedStatus", { status: res.status }));
@@ -356,7 +361,7 @@ export function useBatchVideo({ setError, setSuccess, computedParams } = {}) {
       startPollingStatus(newBatchId);
       await fetchBatches();
       await fetchQueue();
-      setSuccess?.(translate("messages.batchVideo.rerendering", { newBatchId, batchId }));
+      setSuccess?.(translate(full ? "messages.batchVideo.renderingFull" : "messages.batchVideo.rerendering", { newBatchId, batchId }));
     } catch (e) {
       setError?.(translate("messages.batchVideo.rerenderFailed", { reason: e.message }));
     }
