@@ -220,6 +220,15 @@ def resolve_canvas(model_id: str, width: int, height: int, frames: int = 0,
     return align_dimensions(model_id, width, height, family, strict=strict)
 
 
+def redraw_canvas(model_id: str, guides: Optional[list]) -> Optional[tuple]:
+    """The size a finished take is drawn again at (the entry's ``redraw``), when
+    ``guides`` carry one; None for every other render, which keeps its budget."""
+    spec = (VIDEO_MODEL_REGISTRY.get(model_id or "") or {}).get("redraw")
+    if not spec or not any((g or {}).get("kind") == "take" for g in guides or []):
+        return None
+    return int(spec["width"]), int(spec["height"])
+
+
 # ── Length ───────────────────────────────────────────────────────────────────
 
 def _rule(frame_rule: Optional[str]) -> Optional[tuple]:

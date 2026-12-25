@@ -1568,6 +1568,16 @@ VIDEO_MODEL_REGISTRY = {
         # timing offset; on the one clip whose head was tracked it turns the same
         # way (r 0.89) with about half the movement at 4 steps; and 25 steps take 20 to 26 minutes against 2 to 3.
         "full_render": {"speed_profile": "standard", "steps": 25},
+        # A finished 832x480 take drawn again at 1280x720: its frames go back in
+        # as the start of a short render on the same still and voice. Measured
+        # 2026-12-25 on two spoken takes (16 GB RTX 50-series, CFG 6): 61 frames
+        # in 22.5 min and 49 in 16.7, the mouth following the take at r 0.95 and
+        # 0.97, detail (Laplacian variance) 30 -> 40 and 27 -> 35 against the
+        # take stretched to the same size. At denoise 0.45 there was no more
+        # detail and the lips and eyes left the take. The skin turns pinker, so
+        # the take's broad color is put back afterwards. A longer take is drawn
+        # in runs of max_frames that share ``overlap`` frames.
+        "redraw": {"width": 1280, "height": 720, "denoise": 0.3, "steps": 6, "max_frames": 61, "overlap": 9},
         # Lightning: ComfyUI's own video_wan2_2_14B_s2v template runs this model
         # with the T2V high-noise lightx2v LoRA at 4 steps, CFG 1 (its note:
         # "many keys didn't match", output still usable). Measured 2026-12-04 on
@@ -4341,6 +4351,8 @@ def model_capabilities(model_id: str) -> dict:
         "default_steps": entry.get("default_steps"),
         "speed_profiles": {pid: spec for pid, spec in (entry.get("speed_profiles") or {}).items()
                            if not spec.get("unlisted")},
+        "full_render": entry.get("full_render"),
+        "redraw": entry.get("redraw"),
         "style_embeddings": list(entry.get("style_embeddings") or []),
         "ref_limits": entry.get("ref_limits"),
         "tier_defaults": dict(entry.get("tier_defaults") or {}),

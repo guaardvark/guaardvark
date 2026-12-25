@@ -297,6 +297,7 @@
     "rerenderFailedStatus": "재렌더링 실패: HTTP {{status}}",
     "rerendering": "{{newBatchId}}로 재렌더링 중입니다. 보류된 클립은 {{batchId}}에 유지됩니다.",
     "renderingFull": "{{newBatchId}}(으)로 전체 렌더링 중입니다. 빠른 클립은 {{batchId}}에 유지됩니다.",
+    "renderingCinema": "{{newBatchId}}(으)로 더 큰 버전을 만드는 중입니다. 기존 클립은 {{batchId}}에 유지됩니다.",
     "rerenderFailed": "재렌더링 실패: {{reason}}",
     "pausing": "진행 중인 클립이 끝나면 배치가 일시 중지됩니다.",
     "pauseFailed": "일시 중지 실패: {{reason}}.",

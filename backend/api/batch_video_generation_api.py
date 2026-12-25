@@ -24,7 +24,9 @@ from backend.utils.clock import iso_any, iso_local
 from backend.utils.response_utils import success_response, error_response
 from backend.utils.path_guard import PathEscapesRoot, contained
 from backend.utils.prompt_enhancer import video_enhance_level
-from backend.services.batch_video_generator import VideoRenameError, _derive_display_name, get_batch_video_generator
+from backend.services.batch_video_generator import (
+    BatchVideoGenerator, VideoRenameError, _derive_display_name, get_batch_video_generator,
+)
 from backend.services.job_types import RenderErrorKind, batch_failure, describe_failure, failure_kind
 from backend.services.video_consistency_metrics import NEEDS_REVIEW
 # Single source of truth for video-model file layout (download dst == install
@@ -532,6 +534,7 @@ def _lip_sync_fields(data) -> dict:
         **({"display_name": meta["display_name"]} if meta.get("display_name") else {}),
         "lip_sync": True,
         "lip_sync_check": str(data.get("lip_sync_check", "false")).lower() == "true",
+        "lip_sync_cinema": str(data.get("lip_sync_cinema", "false")).lower() == "true",
     }
     return kept
 
@@ -1067,6 +1070,7 @@ def get_batch_status(batch_id: str):
                 "failure": None if r.success else describe_failure(r.error_kind, r.error),
                 "metadata": r.metadata,
                 "review": _review_out(getattr(r, "review", None)),
+                "better_renders": BatchVideoGenerator.better_renders((status.retry_data or {}).get("params") or {}, r),
             }
             for r in status.results
         ]
@@ -1356,10 +1360,10 @@ def approve_held_clip(batch_id: str, item_id: str):
 def rerender_held_clip(batch_id: str, item_id: str):
     """Render one clip again as a new batch with the same settings and a fresh seed.
 
-    Body ``{"full": true}``: a quick lip-sync clip on its own seed, at the
-    talking model's full settings (``rerender_item``)."""
+    Body ``{"better": "full" | "cinema"}``: a lip-sync clip on its own seed, as
+    one of its ``better_renders`` in the batch's status."""
     try:
-        full = bool((request.get_json(silent=True) or {}).get("full"))
+        better = (request.get_json(silent=True) or {}).get("better") or None
         generator = get_batch_video_generator()
         orig = generator.get_batch_status(batch_id)
         if not orig:
@@ -1369,7 +1373,7 @@ def rerender_held_clip(batch_id: str, item_id: str):
         refused = _saved_batch_preflight(saved) if saved else None
         if refused:
             return refused
-        new_status = generator.rerender_item(batch_id, item_id, full=full)
+        new_status = generator.rerender_item(batch_id, item_id, better=better)
         if new_status is None:
             return error_response("Clip not found", 404)
         return success_response({

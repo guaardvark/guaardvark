@@ -1254,6 +1254,7 @@ class ComfyUIVideoWorkflowMixin:
         extra_loras: Optional[list] = None,
         text_encoder: Optional[str] = None,
         motion_filename: Optional[str] = None,
+        redraw: Optional[dict] = None,
     ) -> dict:
         """Wan 2.2 S2V: a still sings the voice track. The graph the music-video
         singing cuts were rendered and approved with: UnetLoaderGGUF ->
@@ -1273,7 +1274,12 @@ class ComfyUIVideoWorkflowMixin:
         ``motion_filename`` (a video in ComfyUI's input) carries the render on
         from that footage: its last 73 frames go to the first pass as
         ``ref_motion``, the conditioning an Extend pass gets from the frames
-        before it, while the face and look still come from the still."""
+        before it, while the face and look still come from the still.
+
+        ``redraw`` (``filename`` in ComfyUI's input, ``every``, ``skip``,
+        ``denoise``) draws a finished take again: every ``every``-th of its
+        frames after ``skip``, scaled to the canvas and encoded, is what the
+        sampler starts from, at ``denoise`` instead of from pure noise."""
         if seed is None:
             seed = int(time.time() * 1000) % (2**31)
         from backend.services.video_model_registry import s2v_comfyui_map
@@ -1312,6 +1318,21 @@ class ComfyUIVideoWorkflowMixin:
                 "video": motion_filename, "force_rate": 0, "custom_width": 0, "custom_height": 0,
                 "frame_load_cap": 0, "skip_first_frames": 0, "select_every_nth": 1}}
             workflow["11"]["inputs"]["ref_motion"] = [nid, 0]
+        if redraw:
+            nid = _next_node_id(workflow)
+            load, fit, encode = str(nid), str(nid + 1), str(nid + 2)
+            workflow[load] = {"class_type": "VHS_LoadVideo", "inputs": {
+                "video": redraw["filename"], "force_rate": 0, "custom_width": 0, "custom_height": 0,
+                "frame_load_cap": num_frames, "skip_first_frames": redraw["skip"],
+                "select_every_nth": redraw["every"]}}
+            workflow[fit] = {"class_type": "ImageScale", "inputs": {
+                "image": [load, 0], "upscale_method": "lanczos", "width": width, "height": height, "crop": "center"}}
+            workflow[encode] = {"class_type": "VAEEncodeTiled", "inputs": {
+                "pixels": [fit, 0], "vae": ["4", 0], "tile_size": 512, "overlap": 64,
+                "temporal_size": 64, "temporal_overlap": 8}}
+            workflow["12"]["inputs"].update(latent_image=[encode, 0], denoise=float(redraw["denoise"]))
+            workflow["13"] = self._build_vae_decode_node(
+                "12", "4", width, height, model_key=model_key, num_frames=num_frames)
         chain = ([{"filename": lora_file, "strength": lora_strength}] if lora_file else []) + list(extra_loras or [])
         if chain:
             model_ref, _ = self._chain_model_only_loras(workflow, ["1", 0], chain, _next_node_id(workflow))

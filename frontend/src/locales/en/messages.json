@@ -297,6 +297,7 @@
     "rerenderFailedStatus": "Re-render failed: HTTP {{status}}",
     "rerendering": "Re-rendering as {{newBatchId}}. The held clip stays in {{batchId}}.",
     "renderingFull": "Rendering in full as {{newBatchId}}. The quick clip stays in {{batchId}}.",
+    "renderingCinema": "Making a larger version as {{newBatchId}}. The clip you have stays in {{batchId}}.",
     "rerenderFailed": "Re-render failed: {{reason}}",
     "pausing": "The batch pauses after the clip in progress.",
     "pauseFailed": "Pause failed: {{reason}}.",

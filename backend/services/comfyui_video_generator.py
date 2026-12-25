@@ -1091,12 +1091,16 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
             return None, f"{name} needs exactly one voice track (an audio guide with a file on this machine)."
         # A "motion" guide is footage the render carries on from (its last frames).
         motion = [g for g in (request.guides or []) if (g or {}).get("kind") == "motion"]
-        if any((g or {}).get("kind") not in ("audio", "motion") for g in request.guides or []):
+        # A "take" guide is a finished take of the same still and voice, drawn again.
+        take = [g for g in (request.guides or []) if (g or {}).get("kind") == "take"]
+        if any((g or {}).get("kind") not in ("audio", "motion", "take") for g in request.guides or []):
             return None, f"{name} takes only a voice track and footage to carry on from as guides."
+        if len(take) > 1 or (take and not Path(str(take[0].get("path") or "")).is_file()):
+            return None, f"{name} draws one take again, from a video file on this machine."
         if len(motion) > 1 or (motion and not Path(str(motion[0].get("path") or "")).is_file()):
             return None, f"{name} carries on from one video file on this machine."
-        if motion and not self.comfy_node_available("VHS_LoadVideo"):
-            return None, RenderFailure(RenderErrorKind.NODE_MISSING, f"Carrying {name} on from a clip needs the "
+        if (motion or take) and not self.comfy_node_available("VHS_LoadVideo"):
+            return None, RenderFailure(RenderErrorKind.NODE_MISSING, f"Working from a clip with {name} needs the "
                                        "ComfyUI node VHS_LoadVideo (ComfyUI-VideoHelperSuite), which the running "
                                        "ComfyUI does not have.")
         profile, profile_err = self._resolve_wan_profile(request, model_key)
@@ -1124,6 +1128,13 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
             motion_name = self._upload_input_file(str(motion[0]["path"]), "video")
             if not motion_name:
                 return None, self._upload_failure("footage to carry on from")
+        redraw = None
+        if take:
+            take_name = self._upload_input_file(str(take[0]["path"]), "video")
+            if not take_name:
+                return None, self._upload_failure("take to draw again")
+            redraw = {"filename": take_name, "every": int(take[0].get("every") or 1),
+                      "skip": int(take[0].get("skip") or 0), "denoise": float(take[0]["denoise"])}
         pass_frames, chunks = self._s2v_passes(model_key, int(request.duration_frames or 0))
         workflow = self._create_wan22_s2v_workflow(
             prompt=request.prompt,
@@ -1149,6 +1160,7 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
             extra_loras=extra_loras,
             text_encoder=te_file,
             motion_filename=motion_name,
+            redraw=redraw,
         )
         return workflow, None
 
@@ -2435,7 +2447,8 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
             # builder sees them (backend/services/video_render_limits.py); old
             # batch retry_data can replay any size verbatim.
             family = self._model_family(model)
-            request.width, request.height = render_limits.resolve_canvas(
+            request.width, request.height = render_limits.redraw_canvas(
+                model, request.guides) or render_limits.resolve_canvas(
                 model, request.width, request.height, request.duration_frames, family
             )
             long_take = None

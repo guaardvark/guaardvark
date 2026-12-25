@@ -45,6 +45,7 @@ import { comfyUiLink } from "../../../utils/comfyUiLink";
 import VideoGenEffectiveSettings from "../VideoGenEffectiveSettings";
 import SpeakLineDialog from "../SpeakLineDialog";
 import LipSyncSwitch from "../../filmcrew/LipSyncSwitch";
+import { LIP_SYNC_CINEMA_SIZE } from "../../../utils/videoSteps";
 import { VideoAdapterChips, VideoTextEncoderSelect } from "../VideoLoraPanel";
 import { Trans } from "../../../i18n";
 import { stripGlyph, composeCardSx } from "../videoGenPage";
@@ -386,11 +387,11 @@ function VideoSettingsCard({
                 </Line>
                 <Line>
                   <FormControl size="small" className="grow">
-                    <InputLabel>{t("videoGenerator.finish.speedProfile")}</InputLabel>
+                    <InputLabel>{t("videoGenerator.lipSync.quality")}</InputLabel>
                     <Select
                       value={lipSyncRun.speed}
                       onChange={(e) => setLipSyncProfile(e.target.value)}
-                      label={t("videoGenerator.finish.speedProfile")}
+                      label={t("videoGenerator.lipSync.quality")}
                     >
                       {lipSyncRun.options.map((o) => (
                         <MenuItem key={o.key} value={o.key} disabled={!o.installed}>
@@ -399,7 +400,7 @@ function VideoSettingsCard({
                       ))}
                     </Select>
                   </FormControl>
-                  {lipSyncRun.speed === "standard" && (
+                  {["full", "cinema"].includes(lipSyncRun.quality) && (
                     <TextField
                       size="small"
                       label={t("videoGenerator.clip.steps")}
@@ -411,7 +412,11 @@ function VideoSettingsCard({
                     />
                   )}
                 </Line>
-                <Hint>{t("videoGenerator.lipSync.speedHint")}</Hint>
+                {lipSyncRun.quality === "quick" && <Hint>{t("videoGenerator.lipSync.quickHint")}</Hint>}
+                {lipSyncRun.quality === "full" && <Hint>{t("videoGenerator.lipSync.fullQualityHint")}</Hint>}
+                {lipSyncRun.quality === "cinema" && (
+                  <Hint>{t("videoGenerator.lipSync.cinemaHint", { size: LIP_SYNC_CINEMA_SIZE })}</Hint>
+                )}
               </>
             )}
           </>

@@ -297,6 +297,7 @@
     "rerenderFailedStatus": "重新渲染失败：HTTP {{status}}",
     "rerendering": "正在作为 {{newBatchId}} 重新渲染。保留的片段仍保留在 {{batchId}} 中。",
     "renderingFull": "正在作为 {{newBatchId}} 完整渲染。快速片段仍保留在 {{batchId}} 中。",
+    "renderingCinema": "正在作为 {{newBatchId}} 制作更大的版本。现有片段仍保留在 {{batchId}} 中。",
     "rerenderFailed": "重新渲染失败：{{reason}}",
     "pausing": "批次将在当前片段完成后暂停。",
     "pauseFailed": "暂停失败：{{reason}}。",

@@ -297,6 +297,7 @@
     "rerenderFailedStatus": "Neues Rendering fehlgeschlagen: HTTP {{status}}",
     "rerendering": "Wird als {{newBatchId}} neu gerendert. Der gehaltene Clip bleibt in {{batchId}}.",
     "renderingFull": "Wird als {{newBatchId}} vollständig gerendert. Der schnelle Clip bleibt in {{batchId}}.",
+    "renderingCinema": "Größere Version wird als {{newBatchId}} erstellt. Dein Clip bleibt in {{batchId}}.",
     "rerenderFailed": "Re-Rendering fehlgeschlagen: {{reason}}",
     "pausing": "Der Stapel pausiert nach dem laufenden Clip.",
     "pauseFailed": "Pausieren fehlgeschlagen: {{reason}}.",

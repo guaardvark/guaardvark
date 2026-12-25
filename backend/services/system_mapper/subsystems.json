@@ -499,7 +499,7 @@
   },
   {
    "name": "film crew",
-   "description": "The five-role Film Crew: screenwriter, casting, cinematographer storyboards, keyframe renders and the editor, with human gates. Talking shots with lip sync (film_talking_shots, which the Video page lip sync also uses) and the lip sync score, trim and seed retry (lip_sync_score).",
+   "description": "The five-role Film Crew: screenwriter, casting, cinematographer storyboards, keyframe renders and the editor, with human gates. Talking shots with lip sync, and a finished take drawn again at a larger size (film_talking_shots, which the Video page lip sync also uses) and the lip sync score, trim and seed retry (lip_sync_score).",
    "globs": [
     "backend/services/production_*.py",
     "backend/services/film_curator_service.py",

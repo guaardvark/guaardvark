@@ -390,15 +390,15 @@ def test_a_lip_sync_clip_renders_at_the_speed_and_steps_picked(tmp_path, monkeyp
     assert req.num_inference_steps == (steps or 20)
 
 
-def _quick_lip_sync_batch(**made):
+def _lip_sync_batch(tmp_path, steps=4, **made):
     from types import SimpleNamespace
 
     from backend.services.batch_video_generator import BatchVideoGenerator, BatchVideoResult
     from backend.services.film_talking_shots import TALKING_MODEL
 
     result = BatchVideoResult(item_id="item1", success=True, video_path="item1/videos/a.mp4",
-                              metadata={"seed": 77, "steps": 4, **made})
-    status = SimpleNamespace(results=[result], retry_data={
+                              metadata={"seed": 77, "steps": steps, **made})
+    status = SimpleNamespace(results=[result], output_dir=str(tmp_path), retry_data={
         "mode": "image", "image_paths": ["still.png"], "item_ids": ["item1"], "prompt": "she speaks",
         "params": {"model": TALKING_MODEL, "speed_profile": "lightx2v-4", "num_inference_steps": 20, "seed": None,
                    "guides": [[{"kind": "audio", "path": "voice.wav"}]], "metadata": {"lip_sync": True},
@@ -410,9 +410,10 @@ def _quick_lip_sync_batch(**made):
     return gen, status, started
 
 
-def test_a_quick_lip_sync_clip_renders_in_full_on_its_own_seed():
-    gen, status, started = _quick_lip_sync_batch()
-    assert gen.rerender_item("b", "item1", full=True).batch_id == "new"
+def test_a_quick_lip_sync_clip_renders_in_full_on_its_own_seed(tmp_path):
+    gen, status, started = _lip_sync_batch(tmp_path)
+    assert gen.better_renders(status.retry_data["params"], status.results[0]) == ["full", "cinema"]
+    assert gen.rerender_item("b", "item1", better="full").batch_id == "new"
     [sent] = started
     assert (sent["seed"], sent["speed_profile"], sent["num_inference_steps"]) == (77, "standard", 25)
     assert sent["image_paths"] == ["still.png"] and sent["guides"] == [[{"kind": "audio", "path": "voice.wav"}]]
@@ -425,11 +426,41 @@ def test_a_quick_lip_sync_clip_renders_in_full_on_its_own_seed():
     assert not status.results[0].review
 
 
-def test_a_clip_without_a_fuller_render_is_refused():
-    gen, status, started = _quick_lip_sync_batch()
-    status.retry_data["params"]["metadata"] = {}
-    with pytest.raises(ValueError, match="no fuller render"):
-        gen.rerender_item("b", "item1", full=True)
+def test_a_quick_clip_made_into_cinema_renders_in_full_first(tmp_path):
+    gen, _, started = _lip_sync_batch(tmp_path)
+    gen.rerender_item("b", "item1", better="cinema")
+    [sent] = started
+    assert (sent["speed_profile"], sent["num_inference_steps"], sent["seed"]) == ("standard", 25, 77)
+    assert sent["metadata"]["lip_sync_cinema"] is True and "lip_sync_take" not in sent["metadata"]
+    assert sent["ui_config"]["lipSyncProfile"] == "cinema"
+
+
+def test_a_full_clip_made_into_cinema_is_drawn_larger_as_it_is(tmp_path):
+    gen, status, started = _lip_sync_batch(tmp_path, steps=25)
+    assert gen.better_renders(status.retry_data["params"], status.results[0]) == ["cinema"]
+    gen.rerender_item("b", "item1", better="cinema")
+    [sent] = started
+    assert sent["metadata"]["lip_sync_take"] == str(tmp_path / "item1/videos/a.mp4")
+    assert sent["metadata"]["lip_sync_cinema"] is True and sent["seed"] == 77
+
+
+def test_a_clip_from_before_steps_were_filed_is_read_from_its_settings(tmp_path):
+    gen, status, _ = _lip_sync_batch(tmp_path, steps=None)
+    params = status.retry_data["params"]
+    assert gen.better_renders(params, status.results[0]) == ["full", "cinema"]
+    params.update(speed_profile="standard", num_inference_steps=25, metadata={"lip_sync": True, "steps_explicit": True})
+    assert gen.better_renders(params, status.results[0]) == ["cinema"]
+
+
+@pytest.mark.parametrize("change", ["not lip sync", "already cinema"])
+def test_a_clip_without_a_better_render_is_refused(tmp_path, change):
+    gen, status, started = _lip_sync_batch(tmp_path)
+    if change == "not lip sync":
+        status.retry_data["params"]["metadata"] = {}
+    else:
+        status.results[0].metadata["cinema"] = {"width": 1280, "height": 720}
+    with pytest.raises(ValueError, match="no such better render"):
+        gen.rerender_item("b", "item1", better="cinema")
     assert not started
 
 
@@ -440,3 +471,85 @@ def test_a_talking_clip_knows_the_steps_it_renders_with(monkeypatch, picked, ste
 
     monkeypatch.setattr(video_model_registry, "is_model_installed", lambda model: True)
     assert film_talking_shots.TalkingShotGenerator({}, **picked).render_steps() == steps
+
+
+@pytest.mark.parametrize("frames, runs", [
+    (49, [(0, 49)]), (61, [(0, 61)]), (81, [(0, 61), (20, 61)]), (113, [(0, 61), (52, 61)]),
+    (157, [(0, 61), (52, 61), (96, 61)])])
+def test_a_long_take_is_drawn_again_in_runs_that_overlap(frames, runs):
+    from backend.services.film_talking_shots import redraw_runs
+
+    assert redraw_runs(frames, 61, 9) == runs
+
+
+def _clip(path, frames, size, rate=48):
+    import subprocess
+
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i",
+                    f"testsrc2=s={size}:r={rate}", "-frames:v", str(frames), "-c:v", "ffv1", str(path)], check=True)
+    return str(path)
+
+
+def _frame_count(path):
+    import cv2
+
+    reader = cv2.VideoCapture(str(path))
+    return (int(reader.get(cv2.CAP_PROP_FRAME_COUNT)), int(reader.get(cv2.CAP_PROP_FRAME_WIDTH)),
+            int(reader.get(cv2.CAP_PROP_FRAME_HEIGHT)))
+
+
+@pytest.mark.parametrize("shown, runs", [(157, 1), (145, 1), (240, 2)])
+def test_a_finished_clip_is_drawn_larger_at_its_own_length(tmp_path, monkeypatch, shown, runs):
+    import shutil
+    import subprocess
+    from types import SimpleNamespace
+
+    from backend.services import comfyui_video_generator, film_talking_shots, lip_sync_score
+
+    if not shutil.which("ffmpeg"):
+        pytest.skip("needs ffmpeg")
+    from PIL import Image
+    Image.new("RGB", (1344, 768), "teal").save(tmp_path / "still.png")
+    voice = tmp_path / "voice.wav"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "sine=d=2", str(voice)], check=True)
+    asked = []
+
+    def render(request):
+        asked.append(request)
+        out = _clip(tmp_path / f"run{len(asked)}.mkv", (request.duration_frames - 1) * 3 + 1, "1280x720")
+        return SimpleNamespace(success=True, video_path=out, error=None, error_kind=None)
+
+    monkeypatch.setattr(comfyui_video_generator, "get_video_generator", lambda: SimpleNamespace(generate_video=render))
+    monkeypatch.setattr(comfyui_video_generator, "resolve_generated_video_path", lambda result, folder: result.video_path)
+    monkeypatch.setattr(lip_sync_score, "measure", lambda *a, **k: None)
+    generator = film_talking_shots.TalkingShotGenerator({})
+    out = generator.redraw_clip(_clip(tmp_path / "take.mkv", shown, "832x480"), image_path=str(tmp_path / "still.png"),
+                                prompt="she speaks", voice_path=str(voice), output_path=str(tmp_path / "out.mp4"),
+                                seed=5, work_dir=str(tmp_path / "work"))
+    assert _frame_count(out) == (shown, 1280, 720)
+    assert len(asked) == runs
+    for request in asked:
+        take = next(g for g in request.guides if g["kind"] == "take")
+        voice_guide = next(g for g in request.guides if g["kind"] == "audio")
+        assert (request.width, request.height, request.num_inference_steps, request.seed) == (1280, 720, 6, 5)
+        assert take["every"] == 3 and take["denoise"] == 0.3
+        # The voice starts where the run's first frame sits in the take.
+        assert voice_guide["seek_s"] == pytest.approx(take["skip"] / 48)
+
+
+def test_a_take_guide_starts_the_sampler_and_opens_the_larger_size():
+    from backend.services import video_render_limits as limits
+    from backend.services.comfyui_video_generator import ComfyUIVideoGenerator
+    from backend.services.film_talking_shots import TALKING_MODEL
+
+    assert limits.redraw_canvas(TALKING_MODEL, [{"kind": "take"}]) == (1280, 720)
+    assert limits.redraw_canvas(TALKING_MODEL, [{"kind": "audio"}]) is None
+    assert limits.redraw_canvas("wan22-5b", [{"kind": "take"}]) is None
+    graph = object.__new__(ComfyUIVideoGenerator)._create_wan22_s2v_workflow(
+        "p", "n", "still.png", "voice.wav", num_frames=61, num_inference_steps=6, width=1280, height=720, seed=5,
+        redraw={"filename": "take.mkv", "every": 3, "skip": 156, "denoise": 0.3})
+    sampler = next(n for n in graph.values() if n["class_type"] == "KSampler")["inputs"]
+    encode = graph[sampler["latent_image"][0]]
+    load = graph[graph[encode["inputs"]["pixels"][0]]["inputs"]["image"][0]]
+    assert sampler["denoise"] == 0.3 and encode["class_type"] == "VAEEncodeTiled"
+    assert load["inputs"]["skip_first_frames"] == 156 and load["inputs"]["frame_load_cap"] == 61

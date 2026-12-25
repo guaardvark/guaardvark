@@ -147,6 +147,10 @@ BATCH_RENDER_OPTIONS = ("upscale", "teacache_threshold", "feta_weight", "steps_e
 # rendered by the talking model (film_talking_shots). Also the key of the
 # lip-sync record on each result's metadata.
 LIP_SYNC_OPTION = "lip_sync"
+# The clip is drawn again at the talking model's ``redraw`` size once it is
+# rendered; with a finished clip under LIP_SYNC_TAKE, only that is done.
+LIP_SYNC_CINEMA = "lip_sync_cinema"
+LIP_SYNC_TAKE = "lip_sync_take"
 
 
 def _finished_results(raw_results, item_ids, batch_dir) -> List["BatchVideoResult"]:
@@ -905,17 +909,17 @@ class BatchVideoGenerator:
         return result
 
     def rerender_item(self, batch_id: str, item_id: str, *, seed: Optional[int] = None,
-                      mark_review: bool = True, full: bool = False) -> Optional[BatchVideoStatus]:
+                      mark_review: bool = True, better: Optional[str] = None) -> Optional[BatchVideoStatus]:
         """Render one clip again as a new batch, with the batch's saved settings.
 
         A held clip's re-render (the default) takes a fresh seed and marks the
         original "rerendered". The Media page's Regenerate passes
         ``mark_review=False``, and ``seed`` when the same take is wanted.
-        ``full`` renders a quick lip-sync clip again on its own seed with the
-        talking model's ``full_render`` settings.
+        ``better`` is one of the clip's ``better_renders``: a lip-sync clip made
+        again on its own seed, in full or at the larger size.
 
         Raises ValueError when the batch kept no settings to render from, or
-        when ``full`` is asked of a clip that has no fuller render.
+        when the clip has no such better render.
         Returns None when the batch or clip is unknown.
         """
         status, result = self._find_result(batch_id, item_id)
@@ -927,11 +931,13 @@ class BatchVideoGenerator:
             raise ValueError("this batch did not keep the settings to re-render one clip")
         index = ids.index(item_id)
         params = dict(rd.get("params") or {})
-        if full:
-            params.update(self._full_render_params(params, result))
+        if better:
+            params.update(self._better_render_params(status, result, better))
             mark_review = False
         else:
             params["seed"] = seed  # None: a new seed, since the same one renders the same clip
+            # A finished take only fits the seed it was made with.
+            params["metadata"] = {k: v for k, v in (params.get("metadata") or {}).items() if k != LIP_SYNC_TAKE}
         params["metadata"] = {**dict(params.get("metadata") or {}),
                               "rerender_of": {"batch_id": batch_id, "item_id": item_id}}
         for key in ("guides", "last_frame_paths"):
@@ -958,24 +964,63 @@ class BatchVideoGenerator:
         return new_status
 
     @staticmethod
-    def _full_render_params(params: Dict, result: "BatchVideoResult") -> Dict:
-        """The changes that turn a quick lip-sync clip's saved settings into its
-        full render: the same seed, the talking model's ``full_render`` speed and
-        steps, and the page's own fields, so Adjust & Retry shows what ran."""
+    def better_renders(params: Dict, result: "BatchVideoResult") -> List[str]:
+        """What a finished lip-sync clip can still be made into, on the same
+        picture, voice and seed: "full" (a quick clip at the talking model's
+        ``full_render`` settings) and "cinema" (that take drawn again at its
+        ``redraw`` size). Empty for every other clip."""
+        from backend.services.film_talking_shots import TalkingShotGenerator
         from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
 
-        made = result.metadata or {}
-        spec = (VIDEO_MODEL_REGISTRY.get(params.get("model")) or {}).get("full_render")
-        metadata = dict(params.get("metadata") or {})
-        if not spec or not metadata.get(LIP_SYNC_OPTION) or made.get("seed") is None:
-            raise ValueError("this clip has no fuller render")
-        changes = {"seed": int(made["seed"]), "speed_profile": spec["speed_profile"],
-                   "num_inference_steps": int(spec["steps"]), "metadata": {**metadata, "steps_explicit": True}}
+        made, asked = result.metadata or {}, params.get("metadata") or {}
+        entry = VIDEO_MODEL_REGISTRY.get(params.get("model")) or {}
+        if not (result.success and result.video_path and asked.get(LIP_SYNC_OPTION)) or made.get("seed") is None:
+            return []
+        if (made.get("cinema") or {}).get("width"):
+            return []
+        steps = made.get("steps") or TalkingShotGenerator(
+            speed_profile=params.get("speed_profile"),
+            steps=params.get("num_inference_steps") if asked.get("steps_explicit") else None).render_steps()
+        out = []
+        if entry.get("full_render") and steps < int(entry.get("min_steps") or 0):
+            out.append("full")
+        if entry.get("redraw"):
+            out.append("cinema")
+        return out
+
+    def _better_render_params(self, status: "BatchVideoStatus", result: "BatchVideoResult", better: str) -> Dict:
+        """The changes to a clip's saved settings that make it into ``better``,
+        with the page's own fields, so Adjust & Retry shows what ran. A clip
+        that is already a full render is drawn larger as it is; a quick one
+        renders in full first."""
+        from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+
+        params = (status.retry_data or {}).get("params") or {}
+        can = self.better_renders(params, result)
+        if better not in can:
+            raise ValueError("this clip has no such better render")
+        seed = int(result.metadata["seed"])
+        metadata = {k: v for k, v in (params.get("metadata") or {}).items() if k != LIP_SYNC_TAKE}
+        changes: Dict = {"seed": seed}
         panel = params.get("ui_config")
-        if isinstance(panel, dict):
-            changes["ui_config"] = {
-                **panel, "lipSyncProfile": spec["speed_profile"], "lipSyncSteps": str(spec["steps"]),
-                "advancedParams": {**(panel.get("advancedParams") or {}), "seed": str(made["seed"])}}
+        panel = dict(panel) if isinstance(panel, dict) else None
+        if panel is not None:
+            panel["advancedParams"] = {**(panel.get("advancedParams") or {}), "seed": str(seed)}
+        if "full" in can:
+            spec = VIDEO_MODEL_REGISTRY[params["model"]]["full_render"]
+            changes.update(speed_profile=spec["speed_profile"], num_inference_steps=int(spec["steps"]))
+            metadata["steps_explicit"] = True
+            if panel is not None:
+                panel.update(lipSyncProfile=spec["speed_profile"], lipSyncSteps=str(spec["steps"]))
+        if better == "cinema":
+            metadata[LIP_SYNC_CINEMA] = True
+            if "full" not in can:
+                metadata[LIP_SYNC_TAKE] = str(Path(status.output_dir) / result.video_path)
+            if panel is not None:
+                panel["lipSyncProfile"] = "cinema"
+        changes["metadata"] = metadata
+        if panel is not None:
+            changes["ui_config"] = panel
         return changes
 
     @staticmethod
@@ -1234,12 +1279,18 @@ class BatchVideoGenerator:
         seed = batch_request.seed
         if seed is None:
             seed = int.from_bytes(os.urandom(4), "big") & 0x7FFFFFFF
+        shared = dict(image_path=item.image_path, prompt=item.prompt or "", voice_path=voice, output_path=str(out),
+                      adapters=list(batch_request.adapters or []), seed=seed, work_dir=str(work),
+                      cancelled=(cancel_event.is_set if cancel_event is not None else None))
+        take = batch_meta.get(LIP_SYNC_TAKE)
+        cinema = bool(batch_meta.get(LIP_SYNC_CINEMA))
         try:
-            generator.talking_clip(
-                image_path=item.image_path, prompt=item.prompt or "", voice_path=voice, duration_seconds=0.0,
-                output_path=str(out), adapters=list(batch_request.adapters or []), seed=seed, with_voice=True,
-                work_dir=str(work), cancelled=(cancel_event.is_set if cancel_event is not None else None),
-            )
+            if take:
+                if not Path(take).is_file():
+                    raise RuntimeError("The clip to draw larger was deleted. Render the line again in Cinema quality.")
+                generator.redraw_clip(take, **shared)
+            else:
+                generator.talking_clip(duration_seconds=0.0, with_voice=True, redraw=cinema, **shared)
         finally:
             # The renders the clip was cut from, and the ones a check passed over.
             shutil.rmtree(work, ignore_errors=True)
@@ -1248,9 +1299,12 @@ class BatchVideoGenerator:
         result_meta = {k: v for k, v in meta.items() if k in ("source", "image_path", "item_id", "batch_id",
                                                               "caption", "caption_empty")}
         result_meta["seed"] = (record or {}).get("seed", seed)
-        full = generator.entry.get("full_render") or {}
         result_meta["steps"] = generator.render_steps()
-        result_meta["can_render_full"] = result_meta["steps"] < int(full.get("steps") or 0)
+        if cinema:
+            size = generator.entry.get("redraw") or {}
+            problem = generator.redraw_problems.get(str(out))
+            result_meta["cinema"] = ({"problem": problem} if problem
+                                     else {"width": size.get("width"), "height": size.get("height")})
         result_meta[LIP_SYNC_OPTION] = record or {
             "state": lip_sync_score.NOT_SCORED, "checked": bool(batch_meta.get(talking.LIP_SYNC_CHECK_KEY)),
             "reason": "the lip-sync score could not be made for this clip"}

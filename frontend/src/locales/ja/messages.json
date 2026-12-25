@@ -297,6 +297,7 @@
     "rerenderFailedStatus": "再レンダリング失敗: HTTP {{status}}",
     "rerendering": "{{newBatchId}}として再レンダリング中。保留中のクリップは{{batchId}}に残ります。",
     "renderingFull": "{{newBatchId}} としてフルレンダリング中。クイック版のクリップは {{batchId}} に残ります。",
+    "renderingCinema": "{{newBatchId}} として大きいサイズを作成中。今のクリップは {{batchId}} に残ります。",
     "rerenderFailed": "再レンダリング失敗: {{reason}}",
     "pausing": "処理中のクリップが終わると、バッチは一時停止します。",
     "pauseFailed": "一時停止に失敗しました：{{reason}}。",

@@ -1,22 +1,28 @@
 import React from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { FullRenderButton } from "./LipSyncPill";
+import { BetterRenderButtons, CinemaNote } from "./LipSyncPill";
 
-describe("FullRenderButton", () => {
-  it("offers the full render on a quick lip-sync clip", () => {
+describe("BetterRenderButtons", () => {
+  it("offers the full render and the larger one on a quick clip", () => {
     const onRender = vi.fn();
-    render(<FullRenderButton result={{ success: true, metadata: { can_render_full: true } }} onRender={onRender} />);
+    render(<BetterRenderButtons result={{ better_renders: ["full", "cinema"] }} onRender={onRender} />);
     fireEvent.click(screen.getByRole("button", { name: /full/i }));
-    expect(onRender).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: /1280×720/ }));
+    expect(onRender.mock.calls).toEqual([["full"], ["cinema"]]);
   });
 
-  it.each([
-    [{ success: true, metadata: { can_render_full: false } }],
-    [{ success: true, metadata: {} }],
-    [{ success: false, metadata: { can_render_full: true } }],
-  ])("shows nothing when there is no fuller render: %j", (result) => {
-    const { container } = render(<FullRenderButton result={result} onRender={() => {}} />);
+  it.each([[{ better_renders: [] }], [{}], [null]])("shows nothing when there is no better render: %j", (result) => {
+    const { container } = render(<BetterRenderButtons result={result} onRender={() => {}} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("CinemaNote", () => {
+  it("says a clip kept the smaller size, and nothing for one drawn larger", () => {
+    const { rerender, container } = render(<CinemaNote cinema={{ problem: "Out of GPU memory" }} />);
+    expect(screen.getByText(/832×480/)).toBeInTheDocument();
+    rerender(<CinemaNote cinema={{ width: 1280, height: 720 }} />);
     expect(container).toBeEmptyDOMElement();
   });
 });

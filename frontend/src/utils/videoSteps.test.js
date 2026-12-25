@@ -64,21 +64,31 @@ describe("stepsTileNote", () => {
 });
 
 describe("lipSyncSpeed", () => {
-  const rows = (installed) => [
-    { id: "talker", capabilities: { default_steps: 20, speed_profiles: {
-      fast: { label: "Lightning (4 steps, a LoRA)", steps: 4, lora: "fast-lora" }, standard } } },
+  const rows = (installed, more = {}) => [
+    { id: "talker", capabilities: { default_steps: 20, full_render: { steps: 25 }, redraw: { width: 1280, height: 720 },
+      speed_profiles: { fast: { label: "Lightning (4 steps, a LoRA)", steps: 4, lora: "fast-lora" }, standard }, ...more } },
     { id: "fast-lora", is_ready: installed },
   ];
 
-  it("is Lightning until something else is picked, or its LoRA is missing", () => {
-    expect(lipSyncSpeed({ rows: rows(true), modelId: "talker" })).toMatchObject({ speed: "fast", steps: 4, typed: false });
-    expect(lipSyncSpeed({ rows: rows(false), modelId: "talker", speed: "fast" })).toMatchObject({ speed: "standard", steps: 20 });
+  it("is Quick until something else is picked, or its LoRA is missing", () => {
+    expect(lipSyncSpeed({ rows: rows(true), modelId: "talker" }))
+      .toMatchObject({ quality: "quick", profile: "fast", steps: 4, explicit: false, cinema: false, size: "832×480" });
+    expect(lipSyncSpeed({ rows: rows(false), modelId: "talker", speed: "fast" }))
+      .toMatchObject({ quality: "full", profile: "standard", steps: 25, explicit: true });
   });
 
-  it("takes typed steps for the standard profile only", () => {
-    const at = (speed) => lipSyncSpeed({ rows: rows(true), modelId: "talker", speed, steps: "25" });
-    expect(at("standard")).toMatchObject({ steps: 25, typed: true, label: "Standard (25 steps)" });
-    expect(at("fast")).toMatchObject({ steps: 4, typed: false });
+  it("renders Full and Cinema at the full steps, or the ones typed", () => {
+    const at = (speed, steps = "") => lipSyncSpeed({ rows: rows(true), modelId: "talker", speed, steps });
+    expect(at("standard")).toMatchObject({ steps: 25, explicit: true, cinema: false, size: "832×480" });
+    expect(at("cinema")).toMatchObject({ profile: "standard", steps: 25, explicit: true, cinema: true, size: "1280×720" });
+    expect(at("cinema", "30")).toMatchObject({ steps: 30, explicit: true });
+    expect(at("fast", "30")).toMatchObject({ steps: 4, explicit: false });
+  });
+
+  it("offers Cinema only on a model that can draw a take larger", () => {
+    const shown = lipSyncSpeed({ rows: rows(true, { redraw: null }), modelId: "talker", speed: "cinema" });
+    expect(shown.options.map((o) => o.quality)).toEqual(["quick", "full"]);
+    expect(shown.cinema).toBe(false);
   });
 
   it("stands empty until the models are listed", () => {

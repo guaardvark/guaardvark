@@ -27,37 +27,52 @@ export function stepsFromProfile({ profileSpec, stepsTyped = false } = {}) {
   return { fixed: true, steps, label: shown };
 }
 
+/** The sizes a lip-sync clip comes out at: film_talking_shots.clip_canvas, and the talking model's `redraw`. */
+export const LIP_SYNC_SIZE = "832×480";
+export const LIP_SYNC_CINEMA_SIZE = "1280×720";
+
 /**
- * What a lip-sync clip renders with. The talking model draws it, so its own
- * speed profiles apply, not those of the model picked on the page. Without a
- * choice it is Lightning when that LoRA is installed, as the server decides.
+ * What a lip-sync clip renders with. The talking model draws it, so the page's
+ * own model, size and steps do not apply. Quality is one of:
+ *   quick   its fast speed profile, when that LoRA is installed
+ *   full    the standard profile at its `full_render` steps, or the ones typed
+ *   cinema  a full render that is then drawn again at the `redraw` size
+ * Without a choice it is quick when that can run, as the server decides.
  *
  * @param {object} args
  * @param {Array<object>} [args.rows]  rows of GET /batch-video/models
  * @param {string} args.modelId        the talking model
- * @param {string} [args.speed]        the profile picked, "" for none
- * @param {string|number} [args.steps] a step count typed for the standard profile
- * @returns {{options: Array<{key: string, label: string, installed: boolean}>, speed: string, steps: number|null, typed: boolean, label: string}}
+ * @param {string} [args.speed]        the quality picked: "cinema" or a speed profile id, "" for none
+ * @param {string|number} [args.steps] a step count typed for full or cinema
+ * @returns {{options: Array<{key: string, quality: string, label: string, installed: boolean}>, speed: string,
+ *   quality: string, profile: string, cinema: boolean, size: string, steps: number|null, explicit: boolean, label: string}}
  */
 export function lipSyncSpeed({ rows = [], modelId, speed = "", steps = "" }) {
   const caps = rows.find((m) => m.id === modelId)?.capabilities || {};
-  const options = Object.entries(caps.speed_profiles || {}).map(([key, spec]) => ({
-    key,
-    label: spec.label || key,
-    installed: !spec.lora || Boolean(rows.find((m) => m.id === spec.lora)?.is_ready),
-  }));
-  const picked = options.find((o) => o.key === speed && o.installed)
-    || options.find((o) => o.key !== "standard" && o.installed)
-    || options.find((o) => o.key === "standard");
-  const typedSteps = picked?.key === "standard" ? parseInt(steps, 10) : NaN;
-  const typed = Number.isFinite(typedSteps) && typedSteps > 0;
-  const count = typed ? typedSteps : caps.speed_profiles?.[picked?.key]?.steps || caps.default_steps || null;
+  const profiles = caps.speed_profiles || {};
+  const ready = (spec) => !spec.lora || Boolean(rows.find((m) => m.id === spec.lora)?.is_ready);
+  const fast = Object.keys(profiles).find((key) => key !== "standard");
+  const options = [
+    fast && { key: fast, quality: "quick", label: translate("videoGenerator.lipSync.quick"), installed: ready(profiles[fast]) },
+    profiles.standard && { key: "standard", quality: "full", label: translate("videoGenerator.lipSync.fullQuality"), installed: true },
+    profiles.standard && caps.redraw && {
+      key: "cinema", quality: "cinema", label: translate("videoGenerator.lipSync.cinema"), installed: true,
+    },
+  ].filter(Boolean);
+  const picked = options.find((o) => o.key === speed && o.installed) || options.find((o) => o.installed);
+  const slow = Boolean(picked) && picked.quality !== "quick";
+  const typed = slow ? parseInt(steps, 10) : NaN;
+  const wanted = typed > 0 ? typed : slow ? caps.full_render?.steps : null;
   return {
     options,
     speed: picked?.key || "",
-    steps: count,
-    typed,
-    label: typed ? picked.label.replace(/\d+/, String(count)) : picked?.label || "",
+    quality: picked?.quality || "",
+    profile: slow ? "standard" : picked?.key || "",
+    cinema: picked?.quality === "cinema",
+    size: picked?.quality === "cinema" ? LIP_SYNC_CINEMA_SIZE : LIP_SYNC_SIZE,
+    steps: wanted || profiles[slow ? "standard" : picked?.key]?.steps || caps.default_steps || null,
+    explicit: Boolean(wanted),
+    label: picked?.label || "",
   };
 }
 

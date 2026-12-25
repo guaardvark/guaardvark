@@ -297,6 +297,7 @@
     "rerenderFailedStatus": "Ponowne renderowanie nieudane: HTTP {{status}}",
     "rerendering": "Ponowne renderowanie jako {{newBatchId}}. Zatrzymany klip pozostaje w {{batchId}}.",
     "renderingFull": "Pełne renderowanie jako {{newBatchId}}. Szybki klip pozostaje w {{batchId}}.",
+    "renderingCinema": "Tworzenie większej wersji jako {{newBatchId}}. Twój klip pozostaje w {{batchId}}.",
     "rerenderFailed": "Ponowne renderowanie nieudane: {{reason}}",
     "pausing": "Seria zostanie wstrzymana po bieżącym klipie.",
     "pauseFailed": "Wstrzymanie nie powiodło się: {{reason}}.",

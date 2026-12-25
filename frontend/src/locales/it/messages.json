@@ -297,6 +297,7 @@
     "rerenderFailedStatus": "Re-render fallito: HTTP {{status}}",
     "rerendering": "Riren-derizzazione come {{newBatchId}}. La clip trattenuta rimane in {{batchId}}.",
     "renderingFull": "Rendering completo in corso come {{newBatchId}}. La clip veloce rimane in {{batchId}}.",
+    "renderingCinema": "Creazione di una versione più grande come {{newBatchId}}. La tua clip rimane in {{batchId}}.",
     "rerenderFailed": "Re-render fallito: {{reason}}",
     "pausing": "Il batch va in pausa dopo la clip in corso.",
     "pauseFailed": "Pausa non riuscita: {{reason}}.",

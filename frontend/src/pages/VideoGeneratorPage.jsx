@@ -68,7 +68,7 @@ import {
   applicableAdapters as applicableAdapterModels,
   applicableEncoders as applicableEncoderModels,
 } from "../utils/videoAdapters";
-import { lipSyncSpeed, capStepsForHighRes, stepsFromProfile, stepsTileNote } from "../utils/videoSteps";
+import { LIP_SYNC_CINEMA_SIZE, lipSyncSpeed, capStepsForHighRes, stepsFromProfile, stepsTileNote } from "../utils/videoSteps";
 import { promptControlsState } from "../utils/videoPromptControls";
 import { joinPreviews,  promptsToPreview } from "../utils/videoPreviewPrompts";
 import { applyClipRename, applyClipRenameToPlayer, clipFileName } from "../utils/videoRename";
@@ -153,8 +153,6 @@ const VIDEO_GEN_BOARD_VERSION = 3;
 // The settings the page remembers between visits (utils/savedSettings), with
 // the value each has on a first visit and after Reset settings.
 const SAVED_SETTINGS_PAGE = "videoGenerator";
-// film_talking_shots.clip_canvas for the only shape the talking model renders.
-const LIP_SYNC_SIZE = "832×480";
 
 const SETTING_DEFAULTS = {
   inputMode: "text",
@@ -334,7 +332,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
   // model list, where that model's install state is read.
   const [lipSync, setLipSync] = useState(false);
   const [lipSyncCheck, setLipSyncCheck] = useState(false);
-  // The talking model's own speed, and a step count typed for its standard one.
+  // Lip-sync quality (utils/videoSteps lipSyncSpeed), and a step count typed for Full or Cinema.
   const [lipSyncProfile, setLipSyncProfile] = useState("");
   const [lipSyncSteps, setLipSyncSteps] = useState("");
   const [modelRows, setModelRows] = useState([]);
@@ -1368,7 +1366,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     !lipSyncBlock(t, modelRows);
   const lipSyncRun = useMemo(
     () => lipSyncSpeed({ rows: modelRows, modelId: TALKING_MODEL_ID, speed: lipSyncProfile, steps: lipSyncSteps }),
-    [modelRows, lipSyncProfile, lipSyncSteps],
+    [modelRows, lipSyncProfile, lipSyncSteps, t], // t: the labels follow the language
   );
   const shownSteps = lipSyncActive ? { fixed: true, steps: lipSyncRun.steps, label: lipSyncRun.label } : profileSteps;
   // The board follows the reference model's ref_limits, also while the model
@@ -1683,8 +1681,9 @@ const VideoGeneratorPage = ({ embedded = false }) => {
               prompt: promptWithLook,
               lip_sync: true,
               lip_sync_check: lipSyncCheck,
-              speed_profile: lipSyncRun.speed || undefined,
-              ...(lipSyncRun.typed ? { num_inference_steps: lipSyncRun.steps, steps_explicit: true } : {}),
+              lip_sync_cinema: lipSyncRun.cinema,
+              speed_profile: lipSyncRun.profile || undefined,
+              ...(lipSyncRun.explicit ? { num_inference_steps: lipSyncRun.steps, steps_explicit: true } : {}),
               seed: computedParams.seed,
               adapters: computedParams.adapters,
               text_encoder: computedParams.text_encoder,
@@ -2107,10 +2106,12 @@ const VideoGeneratorPage = ({ embedded = false }) => {
           setSuccess(t("videoGenerator.messages.seedSet", { seed: res.metadata.seed }));
         },
       },
-      res.success && res.metadata?.can_render_full && {
-        label: t("videoGenerator.lipSync.full"),
-        onClick: () => handleRerenderClip(batchId, res.item_id, { full: true }),
-      },
+      ...(res.better_renders || []).map((better) => ({
+        label: better === "cinema"
+          ? t("videoGenerator.lipSync.toCinema", { size: LIP_SYNC_CINEMA_SIZE })
+          : t("videoGenerator.lipSync.full"),
+        onClick: () => handleRerenderClip(batchId, res.item_id, { better }),
+      })),
       held && { label: t("videoGenerator.menu.approveClip"), onClick: () => handleApproveClip(batchId, res.item_id), dividerBefore: true },
       held && { label: t("videoGenerator.menu.rerenderClip"), onClick: () => handleRerenderClip(batchId, res.item_id) },
       !res.video_path && res.frame_paths?.length > 0 && {
@@ -2264,7 +2265,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
         />
         <StatusChip
           label={t("videoGenerator.tiles.frame")}
-          value={lipSyncActive ? LIP_SYNC_SIZE : `${computedParams.width}×${computedParams.height}`}
+          value={lipSyncActive ? lipSyncRun.size : `${computedParams.width}×${computedParams.height}`}
           sub={lipSyncActive
             ? t("filmCrew.render.lipSync")
             : t("videoGenerator.tiles.frameSub", { frames: computedParams.duration_frames, fps: computedParams.fps })}

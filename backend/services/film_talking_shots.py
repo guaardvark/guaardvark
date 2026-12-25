@@ -268,6 +268,102 @@ def _video_size(path: str) -> Optional[tuple]:
         return None
 
 
+class RedrawCancelled(RuntimeError):
+    """The person stopped the clip while its take was being drawn again."""
+
+
+def redraw_runs(frames: int, longest: int, overlap: int) -> list:
+    """(first frame, frames) of each run a take of ``frames`` is drawn again
+    in: one when it fits in ``longest``, else runs of that length, each sharing
+    at least ``overlap`` frames with the one before and the last ending with
+    the take."""
+    if frames <= longest:
+        return [(0, frames)]
+    starts = list(range(0, frames - longest, longest - overlap)) + [frames - longest]
+    return [(start, longest) for start in starts]
+
+
+def _framed_still(image_path: str, out: Path, take: tuple, canvas: tuple) -> str:
+    """The still as the take framed it (centre-cropped to the take's shape), cut
+    again to ``canvas``'s shape as the take's frames are, at ``canvas`` size.
+    Cropped in one step it would sit at another scale than the take."""
+    from PIL import Image, ImageOps
+    with Image.open(image_path) as opened:
+        img = ImageOps.exif_transpose(opened).convert("RGB")
+    w, h = float(img.width), float(img.height)
+    for shape_w, shape_h in (take, canvas):
+        w, h = min(w, h * shape_w / shape_h), min(h, w * shape_h / shape_w)
+    left, top = (img.width - w) / 2, (img.height - h) / 2
+    img.resize(tuple(canvas), Image.LANCZOS, box=(left, top, left + w, top + h)).save(out)
+    return str(out)
+
+
+def _join_runs(take_path: str, runs: list, clips: list, every: int, out: Path) -> None:
+    """The redrawn runs as one clip in the take's broad colors. Runs blend over
+    the frames they share. The color difference to the take is blurred wide
+    before it is added, so what the redraw drew in finely stays."""
+    import cv2
+    import numpy as np
+
+    def frames_of(path):
+        reader = cv2.VideoCapture(str(path))
+        try:
+            while True:
+                ok, frame = reader.read()
+                if not ok:
+                    return
+                yield frame
+        finally:
+            reader.release()
+
+    def lab(frame):
+        return cv2.cvtColor(frame.astype(np.float32) / 255.0, cv2.COLOR_BGR2LAB)
+
+    first = next(frames_of(clips[0]))
+    height, width = first.shape[:2]
+    probe = cv2.VideoCapture(str(clips[0]))
+    fps = probe.get(cv2.CAP_PROP_FPS)
+    probe.release()
+    take = frames_of(take_path)
+    writer = subprocess.Popen(
+        ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{width}x{height}",
+         "-r", str(fps), "-i", "-", "-an", "-c:v", "ffv1", str(out)], stdin=subprocess.PIPE)
+
+    def emit(frame):
+        original = next(take, None)
+        if original is not None:
+            h, w = original.shape[:2]
+            cut_w, cut_h = min(w, round(h * width / height)), min(h, round(w * height / width))
+            y, x = (h - cut_h) // 2, (w - cut_w) // 2
+            small = (width // 4, height // 4)
+            drawn = lab(frame)
+            want = lab(cv2.resize(original[y:y + cut_h, x:x + cut_w], small, interpolation=cv2.INTER_AREA))
+            gap = cv2.GaussianBlur(want - cv2.resize(drawn, small, interpolation=cv2.INTER_AREA), (0, 0), 12)
+            drawn += cv2.resize(gap, (width, height), interpolation=cv2.INTER_CUBIC)
+            frame = np.clip(cv2.cvtColor(drawn, cv2.COLOR_LAB2BGR), 0, 1) * 255.0 + 0.5
+        writer.stdin.write(frame.astype(np.uint8).tobytes())
+
+    held = {}
+    try:
+        for i, ((start, _), clip) in enumerate(zip(runs, clips)):
+            until = runs[i + 1][0] * every if i + 1 < len(runs) else None
+            shared = len(held)
+            for j, frame in enumerate(frames_of(clip)):
+                at = start * every + j
+                if at in held:
+                    share = (j + 1) / (shared + 1)
+                    frame = held.pop(at) * (1 - share) + frame * share
+                if until is not None and at >= until:
+                    held[at] = frame.astype(np.float32)
+                else:
+                    emit(frame)
+    finally:
+        writer.stdin.close()
+        failed = writer.wait()
+    if failed:
+        raise RuntimeError("the redrawn frames could not be written")
+
+
 class TalkingShotGenerator:
     """Renders one talking shot (the Editor's TalkingGenerator protocol)."""
 
@@ -288,6 +384,8 @@ class TalkingShotGenerator:
         self.speed_profile = speed_profile or ("standard" if self.steps else None)
         if self.steps:
             self.metadata["steps_explicit"] = True
+        # By output path: why a clip asked for at the redraw size kept the take's.
+        self.redraw_problems = {}
         # Output path -> the lip-sync record of the clip written there.
         self.lip_sync_records: dict = {}
 
@@ -322,7 +420,7 @@ class TalkingShotGenerator:
                      output_path: str, character_name: Optional[str] = None, line: Optional[str] = None,
                      adapters: Optional[list] = None, like_clip: Optional[str] = None,
                      seed: Optional[int] = None, with_voice: bool = False, work_dir: Optional[str] = None,
-                     cancelled: Optional[Callable[[], bool]] = None) -> str:
+                     cancelled: Optional[Callable[[], bool]] = None, redraw: bool = False) -> str:
         """Render the shot speaking ``voice_path`` and write it to ``output_path``.
 
         ``adapters`` is the shot's own LoRA list (None: the production's).
@@ -332,7 +430,9 @@ class TalkingShotGenerator:
         the voice on the clip; without it the clip is silent, for a mix that
         lays the line itself. ``work_dir`` takes the renders and the padded
         voice (default: beside the clip). ``cancelled`` is asked before each
-        further render of a checked shot."""
+        further render of a checked shot. ``redraw`` draws the finished take
+        again at the model's ``redraw`` size; when that fails the clip keeps the
+        take and ``redraw_problems`` says why."""
         from backend.services import video_adapter_choices
         from backend.services.comfyui_video_generator import (
             VideoGenerationRequest, get_video_generator, resolve_generated_video_path,
@@ -352,7 +452,6 @@ class TalkingShotGenerator:
         work = Path(work_dir) if work_dir else out.parent
         work.mkdir(parents=True, exist_ok=True)
         guide = str(work / f"{out.stem}_voice.wav")
-        delay_ms = int(PREROLL_S * 1000)
         profile = self._speed_profile()
         choice = video_adapter_choices.effective(self.settings, self.model, adapters)
         best = None
@@ -370,8 +469,7 @@ class TalkingShotGenerator:
             if frames > int(self.entry.get("max_frames") or 81):
                 voice_frames = -(-frames // S2V_PASS_AUDIO_FRAMES) * S2V_PASS_AUDIO_FRAMES
             voice_s = voice_frames / float(self.fps) + 0.1
-            _ffmpeg(["-i", voice_path, "-af", f"adelay={delay_ms}:all=1,apad", "-t", f"{voice_s:.3f}",
-                     "-ac", "1", "-acodec", "pcm_s16le", guide])
+            self._voice_guide(voice_path, voice_s, guide)
             # A late mouth may be trimmed into place only while the clip still covers the line.
             late_margin_s = max(0.0, frames / float(self.fps) - PREROLL_S - (line_s + TAIL_S) - 1.0 / self.fps)
             req = VideoGenerationRequest(
@@ -422,6 +520,20 @@ class TalkingShotGenerator:
             if not check or lip_sync_score.passes(record):
                 break
         rendered, record = best
+        if redraw:
+            try:
+                drawn = self._redraw(str(rendered), image_path=image_path, voice_path=voice_path,
+                                     prompt=talking_prompt(prompt, line or "", character_name),
+                                     seed=(record or {}).get("seed", seed), choice=choice, work=work,
+                                     cancelled=cancelled)
+            except RedrawCancelled:
+                raise
+            except Exception as e:  # noqa: BLE001 - the finished take is kept
+                logger.warning("talking shot %s: kept at the take's size: %s", out.name, e)
+                self.redraw_problems[str(out)] = str(e)
+            else:
+                rendered = drawn
+                record = self._scored(drawn, guide, late_margin_s=late_margin_s, like=record) or record
         correction_s = 0.0
         if record is not None:
             record["tries"] = attempt + 1
@@ -432,11 +544,127 @@ class TalkingShotGenerator:
             self.lip_sync_records[str(out)] = record
         size, want = _video_size(str(rendered)), (_video_size(like_clip) if like_clip else None)
         scale = ["-vf", f"scale={want[0]}:{want[1]}"] if want and size and want != size else []
+        return self._finish(str(rendered), out, voice_path if with_voice else None,
+                            start_s=max(0.0, PREROLL_S + correction_s), extra=scale)
+
+    @staticmethod
+    def _voice_guide(voice_path: str, seconds: float, out: str) -> None:
+        """The voice as the model hears it: after the pre-roll, padded to ``seconds``."""
+        _ffmpeg(["-i", voice_path, "-af", f"adelay={int(PREROLL_S * 1000)}:all=1,apad", "-t", f"{seconds:.3f}",
+                 "-ac", "1", "-acodec", "pcm_s16le", out])
+
+    @staticmethod
+    def _finish(rendered: str, out: Path, voice_path: Optional[str], *, start_s: float, extra: list = ()) -> str:
+        """``rendered`` from ``start_s`` on, written to ``out``. The voice starts
+        on the first frame kept and ends with the picture; None leaves it silent."""
         trimmed = out.with_name(f"{out.stem}_trimmed.mp4")
-        # The voice starts on the trimmed clip's first frame and ends with the picture.
         sound = (["-i", voice_path, "-map", "0:v:0", "-map", "1:a:0", "-af", "apad", "-shortest",
-                  "-c:a", "aac", "-b:a", "192k"] if with_voice else ["-an"])
-        _ffmpeg(["-ss", f"{max(0.0, PREROLL_S + correction_s):.3f}", "-i", str(rendered), *sound[:2], *scale,
+                  "-c:a", "aac", "-b:a", "192k"] if voice_path else ["-an"])
+        _ffmpeg(["-ss", f"{start_s:.3f}", "-i", rendered, *sound[:2], *extra,
                  *sound[2:], "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "17", str(trimmed)])
         shutil.move(str(trimmed), str(out))
         return str(out)
+
+    @staticmethod
+    def _scored(clip: str, guide: str, *, late_margin_s: float = 0.0, like: Optional[dict] = None) -> Optional[dict]:
+        """The lip-sync record of a redrawn clip, with ``like``'s seed and check
+        flag; None when it cannot be scored, which never fails the clip."""
+        from backend.services import lip_sync_score
+        try:
+            record = lip_sync_score.judge(lip_sync_score.measure(clip, guide, 0.0),
+                                          early_margin_s=PREROLL_S, late_margin_s=late_margin_s)
+        except Exception as e:  # noqa: BLE001
+            logger.warning("talking shot: lip-sync score unavailable for %s: %s", clip, e)
+            return None
+        return {**record, **{k: like[k] for k in ("checked", "seed") if k in (like or {})}} if record else None
+
+    def _redraw(self, take: str, *, image_path: str, voice_path: str, prompt: str, seed: Optional[int],
+                choice: dict, work: Path, cancelled: Optional[Callable[[], bool]] = None) -> str:
+        """A finished take (pre-roll still on) drawn again at the model's
+        ``redraw`` size, from its own frames, the still and the voice."""
+        import cv2
+
+        from backend.services.comfyui_video_generator import (
+            VideoGenerationRequest, get_video_generator, resolve_generated_video_path,
+        )
+        from backend.services.job_types import RenderErrorKind, render_failed
+
+        spec = self.entry.get("redraw")
+        if not spec:
+            raise RuntimeError(f"{self.entry.get('name') or self.model} has no larger size to draw a take at.")
+        reader = cv2.VideoCapture(take)
+        shown, rate = int(reader.get(cv2.CAP_PROP_FRAME_COUNT)), float(reader.get(cv2.CAP_PROP_FPS) or 0)
+        shape = (int(reader.get(cv2.CAP_PROP_FRAME_WIDTH)), int(reader.get(cv2.CAP_PROP_FRAME_HEIGHT)))
+        reader.release()
+        every = max(1, round(rate / self.fps))
+        if not shown or abs(rate - every * self.fps) > 0.1:
+            raise RuntimeError(f"The take runs at {rate:g} frames a second, not a multiple of {self.fps}.")
+        frames = (shown - 1) // every + 1
+        frames -= (frames - 1) % 4
+        canvas = (int(spec["width"]), int(spec["height"]))
+        still = _framed_still(image_path, work / "redraw_still.png", shape, canvas)
+        runs = redraw_runs(frames, int(spec["max_frames"]), int(spec["overlap"]))
+        guide = str(work / "redraw_voice.wav")
+        self._voice_guide(voice_path, frames / float(self.fps) + 0.1, guide)
+        clips = []
+        for start, length in runs:
+            if cancelled is not None and cancelled():
+                raise RedrawCancelled(render_failed("Talking shot", RenderErrorKind.CANCELLED, None))
+            result = get_video_generator().generate_video(VideoGenerationRequest(
+                model=self.model, prompt=prompt, negative_prompt=TALKING_NEGATIVE, duration_frames=length,
+                fps=self.fps, width=canvas[0], height=canvas[1], num_inference_steps=int(spec["steps"]),
+                speed_profile="standard", seed=seed, enhance_prompt=False, output_dir=work,
+                guides=[{"kind": "audio", "path": guide, "frame_idx": 0, "seek_s": start / float(self.fps),
+                         "duration_s": length / float(self.fps) + 0.1},
+                        {"kind": "take", "path": take, "every": every, "skip": start * every,
+                         "denoise": float(spec["denoise"])}],
+                metadata={"source": "film_crew", **self.metadata, "image_path": still, "steps_explicit": True},
+                **{**choice, "interpolation_multiplier": every},
+            ))
+            if not result.success or not result.video_path:
+                why = render_failed("Drawing the take larger", result.error_kind or RenderErrorKind.OUTPUT_MISSING,
+                                    result.error)
+                if result.error_kind in (RenderErrorKind.CANCELLED, RenderErrorKind.INTERRUPTED):
+                    raise RedrawCancelled(why)
+                raise RuntimeError(why)
+            clips.append(str(resolve_generated_video_path(result, work)))
+        joined = work / "redrawn.mkv"
+        _join_runs(take, runs, clips, every, joined)
+        return str(joined)
+
+    def redraw_clip(self, clip_path: str, *, image_path: str, prompt: str, voice_path: str, output_path: str,
+                    adapters: Optional[list] = None, seed: Optional[int] = None, work_dir: Optional[str] = None,
+                    cancelled: Optional[Callable[[], bool]] = None) -> str:
+        """A finished clip of ``talking_clip`` drawn again at the model's
+        ``redraw`` size and written to ``output_path`` with its voice. The
+        pre-roll that was trimmed off is stood in for by its first frame held,
+        so the voice sits where the model heard it."""
+        import cv2
+
+        from backend.services import video_adapter_choices
+
+        reader = cv2.VideoCapture(str(clip_path))
+        shown, rate = int(reader.get(cv2.CAP_PROP_FRAME_COUNT)), float(reader.get(cv2.CAP_PROP_FPS) or 0)
+        reader.release()
+        if not shown or not rate:
+            raise RuntimeError(f"The clip to draw larger could not be read: {Path(clip_path).name}")
+        out = Path(output_path)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        work = Path(work_dir) if work_dir else out.parent
+        work.mkdir(parents=True, exist_ok=True)
+        every = max(1, round(rate / self.fps))
+        lead = round(PREROLL_S * rate)
+        # Whole 4n+1 runs of the model's own frames; what is added at the end is cut off again.
+        frames = 1 + 4 * math.ceil((lead + shown - 1) / every / 4)
+        tail = (frames - 1) * every + 1 - lead - shown
+        take = str(work / "redraw_take.mkv")
+        _ffmpeg(["-i", str(clip_path), "-an", "-vf",
+                 f"tpad=start={lead}:start_mode=clone:stop={tail}:stop_mode=clone", "-c:v", "ffv1", take])
+        drawn = self._redraw(take, image_path=image_path, voice_path=voice_path, prompt=talking_prompt(prompt),
+                             seed=seed, choice=video_adapter_choices.effective(self.settings, self.model, adapters),
+                             work=work, cancelled=cancelled)
+        record = self._scored(drawn, str(work / "redraw_voice.wav"), like={"checked": False, "seed": seed})
+        if record is not None:
+            record.pop("correction_s", None)
+            self.lip_sync_records[str(out)] = {**record, "tries": 1}
+        return self._finish(drawn, out, voice_path, start_s=lead / rate, extra=["-frames:v", str(shown)])
