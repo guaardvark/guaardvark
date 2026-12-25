@@ -2281,6 +2281,11 @@ const LongTakePage = () => {
                   : t("longTake.clips.finishedPart", { clips: take.finish.clips, of: take.finish.of })}
               </Typography>
             )}
+            {!clipUrl && isClips && take?.finish?.status === "done" && take.finish.unsmoothed && (
+              <Alert severity="warning" sx={{ py: 0 }}>
+                {t("longTake.clips.unsmoothed", { reason: take.finish.unsmoothed })}
+              </Alert>
+            )}
             {!clipUrl && take?.final_stale && (
               <>
                 <Chip size="small" color="warning" label={t("longTake.player.staleChip")} />

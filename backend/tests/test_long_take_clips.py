@@ -546,7 +546,8 @@ def test_finish_stops_at_the_first_gap(takes, tmp_path):
 
 
 @needs_ffmpeg
-def test_finish_twice_makes_one_video(takes, tmp_path):
+def test_finish_twice_makes_one_video(takes, tmp_path, monkeypatch):
+    monkeypatch.setattr(long_shot, "_smooth_joined", lambda pid, p, video, gpu: (video, None))
     take = real_take(tmp_path, 3, [0, 1, 2])
     first = long_shot.finish_clips(take["id"])
     again = long_shot.finish_clips(take["id"])

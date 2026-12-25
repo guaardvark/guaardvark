@@ -1983,7 +1983,7 @@ def _paint_main(take: str, seed: Optional[int], setting: str) -> int:
             raise SeamError("This take has no finished video made clip by clip; finish it first.")
         if not long_shot.is_song(p):
             raise SeamError("This take has no song, so there are no words to paint a mouth for.")
-        if finish.get("post_rife"):
+        if finish.get("post_rife") and not finish.get("unsmoothed"):
             raise SeamError("This take's finished video was smoothed after the join, so its frames no longer fall "
                             "on the take's joins; the mouth pass cannot be run on it from here.")
         if (finish.get("mouth") or {}).get("kept"):

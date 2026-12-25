@@ -35,7 +35,8 @@ def sung(tmp_path, monkeypatch):
         pictures.append(str(tmp_path / f"p{i}.png"))
     song = tmp_path / "song.wav"
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=220:duration=20", str(song)], check=True)
-    take = long_shot.create(title="Walk", pictures=pictures)
+    # Smoothing after the join is another stage; it is off here so a finish is only joined and painted.
+    take = long_shot.create(title="Walk", pictures=pictures, settings={"post_rife": False})
     long_shot.set_song(take["id"], str(song), 2.0, lyrics="count every stone we find")
     p = long_shot.load(take["id"])
     folder = long_shot.project_dir(p["id"]) / "segments"

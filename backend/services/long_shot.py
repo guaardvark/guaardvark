@@ -915,9 +915,11 @@ def default_settings() -> Dict[str, Any]:
         # Playback pace of a singing clip's motion lead-in (0.25..1.0). Values below 1.0
         # smoothly slow the lead-in motion guide before S2V while keeping vocal audio at 1x.
         "lead_in_pace": 1.0,
-        # Interpolate the stitched clip-by-clip video to 2x fps (32 fps) via RIFE after joining.
-        # Kept off by default so Finish stays CPU-only and fast; individual clips stay at native 16 fps.
-        "post_rife": False,
+        # Smooth the joined clip-by-clip video to twice its frame rate (32 fps) with RIFE. On by
+        # default: a walk joined at the clips' own 16 fps was seen as stop motion (2026-12-25).
+        # The clips themselves stay at 16 fps, and a video that cannot be smoothed is still joined
+        # (_smooth_joined).
+        "post_rife": True,
         "handoff_frames": 9,
         # Context-window overrides for single_pass; the model's declared
         # long_take window otherwise.
@@ -1544,7 +1546,7 @@ def _finish_beating(project_id: str):
 
 def finish_view(p: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """The last finish as a page sees it: {status, clips, of, seconds, at,
-    error?, mouth?} without the clip paths and the song mark it was made from,
+    error?, mouth?, unsmoothed?} without the clip paths and the song mark it was made from,
     and, while it runs and a worker has it, ``phase`` and ``beat_age_s`` (the
     seconds since its last beat). None for a take never finished."""
     view = {k: v for k, v in (p.get("finish") or {}).items() if k not in ("paths", "song")}
@@ -6653,9 +6655,10 @@ def finish_clips(project_id: str, *, gpu: bool = True, asked: bool = False) -> D
     the GPU, each under its own lease: on a take with a song, the mouth pass
     (_mouth_stage), whose record is kept as ``finish["mouth"]`` and whose
     painted video, when it holds its lines, is the one that goes on; and the
-    smoothing a take asks for with ``post_rife``. ``gpu`` false leaves the
-    mouth pass out, for a finish that runs beside the take's own clip run; the
-    stitch at the end of that run makes it. ``asked`` says a person pressed
+    smoothing (``post_rife``, on unless a person turned it off), whose reason
+    for not running is kept as ``finish["unsmoothed"]``. ``gpu`` false leaves
+    both out, for a finish that runs beside the take's own clip run; the
+    stitch at the end of that run makes them. ``asked`` says a person pressed
     Finish, so the decision about each clip's mouth is asked as an interactive
     one, not an unattended one. A take without a song gets no mouth pass and
     no record.
@@ -6689,9 +6692,12 @@ def _finish_clips(project_id: str, *, gpu: bool, asked: bool) -> Dict[str, Any]:
             and last.get("song", mark) == mark and bool(last.get("post_rife", False)) == post_rife
             # A stitch from before the setting was recorded is kept only where no mouth could be painted.
             and (last.get("mouth_pass") == setting if "mouth_pass" in last else not _mouth_could_apply(p))
+            # A video joined without its smoothing gets it from the finish that can.
+            and not (gpu and last.get("unsmoothed") and not _cannot_smooth())
             # A mouth pass that waited on a clip run, an install or a service is made by the finish that can.
             and not (gpu and _mouth_try_again(last.get("mouth"))))
     mouth = last.get("mouth") if same else None
+    unsmoothed = last.get("unsmoothed") if same else None
     line = song_timeline(p)[:len(paths)] if _timed(p) else []
     singing = any(e["sing"] for e in line)
     uneven = any(e["sing"] or e["own"] for e in line)
@@ -6728,9 +6734,8 @@ def _finish_clips(project_id: str, *, gpu: bool, asked: bool) -> Dict[str, Any]:
                 from backend.services import mouth_pass
                 mouth["made_by"] = mouth_pass.PASS_VERSION
             if post_rife:
-                _set_phase(project_id, "smoothing")
-                final = _interpolate_stitched(final, int(_take_fps(p)), multiplier=2, owner=project_id)
-                interpolated = True
+                final, unsmoothed = _smooth_joined(project_id, p, final, gpu=gpu)
+                interpolated = interpolated or not unsmoothed
             if is_song(p):
                 final = _lay_song(p, final)
     except Exception as e:  # noqa: BLE001
@@ -6750,6 +6755,7 @@ def _finish_clips(project_id: str, *, gpu: bool, asked: bool) -> Dict[str, Any]:
         p["finish"] = {"status": "done", "clips": len(paths), "of": total, "paths": paths,
                        "seconds": round(time.time() - started, 1) if not same else last.get("seconds"),
                        "at": _now(), **({"post_rife": True} if post_rife else {}),
+                       **({"unsmoothed": unsmoothed} if unsmoothed else {}),
                        **({"song": mark} if mark or "song" in last else {}),
                        **({"mouth_pass": setting} if mark else {}),
                        **({"mouth": mouth} if mouth else {})}
@@ -6828,6 +6834,30 @@ def start_finish(project_id: str) -> Dict[str, Any]:
 # 1.2 GB in and 2.3 GB out. Neighbouring pieces share one frame, and RIFE only
 # looks at pairs of frames, so the pieces join into exactly the whole result.
 RIFE_PIECE_FRAMES = 240
+
+
+def _cannot_smooth() -> Optional[str]:
+    """Why this install cannot smooth a video at all, or None. Asked before the
+    RIFE node runs: without its weights here the node fetches them itself."""
+    from backend.services.video_model_registry import interpolation_refusal
+    return interpolation_refusal(2)
+
+
+def _smooth_joined(project_id: str, p: Dict[str, Any], video: str, *, gpu: bool) -> Tuple[str, Optional[str]]:
+    """(the video to go on with, why it was not smoothed or None). Smoothing is
+    on unless a person turned it off, so what stops it never costs them the
+    joined video: they get it as joined, with the reason."""
+    if not gpu:
+        return video, "Clips are still being made; the video is smoothed when they are done."
+    refused = _cannot_smooth()
+    if refused:
+        return video, str(refused)
+    _set_phase(project_id, "smoothing")
+    try:
+        return _interpolate_stitched(video, int(_take_fps(p)), multiplier=2, owner=project_id), None
+    except Exception as e:  # noqa: BLE001 — the reason goes on the take
+        logger.warning("long shot %s: joined video not smoothed: %s", project_id, e)
+        return video, str(e)[:300]
 
 
 def _interpolate_stitched(video: str, base_fps: int, *, multiplier: int = 2, owner: str) -> str:

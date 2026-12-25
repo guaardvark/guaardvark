@@ -423,8 +423,22 @@ def test_post_rife_toggles_final_stale_and_calls_interpolator(takes, tmp_path, m
                         "-frames:v", "9", "-pix_fmt", "yuv420p", str(clip_path)], check=True)
         p["plan"]["segments"][i].update(path=str(clip_path), made_from=long_shot.clip_inputs(p, i), status="done")
     long_shot.save(p)
+    # A new take asks for smoothing. A machine that cannot do it still gets the joined video, and is told why.
+    monkeypatch.setattr(long_shot, "_cannot_smooth", lambda: "Install RIFE")
     p = long_shot.finish_clips(p["id"])
-    assert p["render"]["interpolated"] is False
+    assert p["render"]["interpolated"] is False and p["finish"]["status"] == "done"
+    assert long_shot.finish_view(p)["unsmoothed"] == "Install RIFE" and Path(p["final_path"]).is_file()
+    joined = p["raw_path"]
+    assert long_shot.finish_clips(p["id"])["raw_path"] == joined      # nothing changed, nothing is made again
+    # Once it can, the next join smooths it; beside a clip run it still waits.
+    monkeypatch.setattr(long_shot, "_cannot_smooth", lambda: None)
+    assert long_shot.finish_clips(p["id"], gpu=False)["raw_path"] == joined
+    monkeypatch.setattr(long_shot, "_interpolate_stitched", lambda *a, **k: 1 / 0)
+    p = long_shot.finish_clips(p["id"])
+    assert p["raw_path"] != joined and "division" in p["finish"]["unsmoothed"]
+    p = long_shot.update_plan(p["id"], {"settings": {"post_rife": False}})
+    p = long_shot.finish_clips(p["id"])
+    assert "unsmoothed" not in p["finish"]
     # Toggling post_rife marks the stitch stale without sending any ready clip back.
     p = long_shot.update_plan(p["id"], {"settings": {"post_rife": True}})
     assert p["final_stale"] is True
