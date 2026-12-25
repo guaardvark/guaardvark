@@ -1463,7 +1463,11 @@ const LongTakePage = () => {
             <Box>
               <FormControlLabel
                 control={<Switch size="small" checked={Boolean(take.settings?.post_rife)} disabled={locked}
-                  onChange={(e) => apply(() => patchLongTakePlan(take.id, { settings: { post_rife: e.target.checked } }))} />}
+                  onChange={(e) => {
+                    // Read before apply waits: the switch shows the saved value again by then.
+                    const smooth = e.target.checked;
+                    apply(() => patchLongTakePlan(take.id, { settings: { post_rife: smooth } }));
+                  }} />}
                 label={t("longTake.settings.postRife")}
               />
               <Typography variant="caption" sx={{ display: "block", opacity: 0.7 }}>

@@ -49,6 +49,12 @@ describe("Take settings of a clip-by-clip take", () => {
     await waitFor(() => expect(patchLongTakePlan).toHaveBeenCalledWith(take.id, { settings: { keyframe_chain: "edit" } }));
   });
 
+  it("turns smoothing on when its switch is turned on", async () => {
+    const dialog = await settingsOf(true);
+    fireEvent.click(dialog.getByLabelText("Smooth joined video to 32 fps (RIFE)"));
+    await waitFor(() => expect(patchLongTakePlan).toHaveBeenCalledWith(take.id, { settings: { post_rife: true } }));
+  });
+
   it("says when the editor that keeps the character is not installed", async () => {
     const dialog = await settingsOf(false);
     expect(dialog.getByText(/needs MOSS-Image Edit/)).toBeInTheDocument();
