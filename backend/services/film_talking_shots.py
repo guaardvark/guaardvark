@@ -299,9 +299,16 @@ def _framed_still(image_path: str, out: Path, take: tuple, canvas: tuple) -> str
     return str(out)
 
 
+# Output frames (48 a second) a run takes to hand over to the next. Two draws of
+# one take differ in fine detail, and their mix is softer than either: blended
+# over all 25 shared frames, sharpness fell by a third for half a second.
+JOIN_BLEND_FRAMES = 3
+
+
 def _join_runs(take_path: str, runs: list, clips: list, every: int, out: Path) -> None:
-    """The redrawn runs as one clip in the take's broad colors. Runs blend over
-    the frames they share. The color difference to the take is blurred wide
+    """The redrawn runs as one clip in the take's broad colors. A run takes over
+    from the one before within ``JOIN_BLEND_FRAMES``, where the frames they
+    share differ least. The color difference to the take is blurred wide
     before it is added, so what the redraw drew in finely stays."""
     import cv2
     import numpy as np
@@ -344,18 +351,23 @@ def _join_runs(take_path: str, runs: list, clips: list, every: int, out: Path) -
             frame = np.clip(cv2.cvtColor(drawn, cv2.COLOR_LAB2BGR), 0, 1) * 255.0 + 0.5
         writer.stdin.write(frame.astype(np.uint8).tobytes())
 
-    held = {}
+    held = []
     try:
         for i, ((start, _), clip) in enumerate(zip(runs, clips)):
-            until = runs[i + 1][0] * every if i + 1 < len(runs) else None
-            shared = len(held)
-            for j, frame in enumerate(frames_of(clip)):
-                at = start * every + j
-                if at in held:
-                    share = (j + 1) / (shared + 1)
-                    frame = held.pop(at) * (1 - share) + frame * share
-                if until is not None and at >= until:
-                    held[at] = frame.astype(np.float32)
+            until = (runs[i + 1][0] - start) * every if i + 1 < len(runs) else None
+            drawn = frames_of(clip)
+            shared = [next(drawn) for _ in held]
+            if shared:
+                apart = [float(cv2.absdiff(a, b).mean()) for a, b in zip(held, shared)]
+                span = min(JOIN_BLEND_FRAMES, len(shared))
+                at = min(range(len(shared) - span + 1), key=lambda k: sum(apart[k:k + span]))
+                for k, (old, new) in enumerate(zip(held, shared)):
+                    share = min(1.0, max(0.0, (k - at + 1) / (span + 1)))
+                    emit(cv2.addWeighted(old, 1 - share, new, share, 0))
+            held = []
+            for k, frame in enumerate(drawn, start=len(shared)):
+                if until is not None and k >= until:
+                    held.append(frame)
                 else:
                     emit(frame)
     finally:
