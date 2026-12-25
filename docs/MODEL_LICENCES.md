@@ -4,7 +4,7 @@
 
 Guaardvark's own code is MIT-licensed. The models it installs are not part of
 that: each one comes under its publisher's license, and some of those rule out
-paid work. This page lists the 189 models and model files Guaardvark can
+paid work. This page lists the 190 models and model files Guaardvark can
 install, the license each one is under (33 licenses in all) and whether
 that license allows commercial use.
 
@@ -20,7 +20,7 @@ A model you add yourself from Hugging Face is not listed here. Guaardvark reads
 the license tag on its model card, and treats a missing or custom tag as "Not
 confirmed".
 
-Of the 189 rows, 117 allow commercial use, 52 allow it with conditions, 18 do not, and 2 are not confirmed.
+Of the 190 rows, 118 allow commercial use, 52 allow it with conditions, 18 do not, and 2 are not confirmed.
 
 ## Video
 
@@ -227,6 +227,7 @@ Of the 189 rows, 117 allow commercial use, 52 allow it with conditions, 18 do no
 | Model | License | Commercial use | What that means |
 |---|---|---|---|
 | Wan 2.2 S2V 14B singer (GGUF Q5\_K\_M) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
+| Wan 2.2 S2V 14B singer, smaller build (GGUF Q4\_K\_S) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
 | wav2vec2 large English audio encoder (fp16) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
 | Mel-Band RoFormer vocal separator (fp16) | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
 | RIFE 4.9 frame interpolation | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
