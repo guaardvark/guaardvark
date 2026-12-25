@@ -1775,6 +1775,38 @@ def test_a_carried_picture_gives_back_what_the_clip_lost(takes, tmp_path):
 
 
 @needs_ffmpeg
+def test_colors_do_not_grow_from_handoff_to_handoff(takes, tmp_path):
+    import cv2
+    import numpy as np
+    noise = np.random.default_rng(5).normal(0, 60, (128, 128, 3)).astype(np.float32)
+    scene = np.clip(128 + cv2.GaussianBlur(noise, (0, 0), 6) * 6, 40, 215).astype(np.uint8)
+    opening = tmp_path / "scene.png"
+    cv2.imwrite(str(opening), scene)
+    take = long_shot.create(title="Walk", pictures=[str(opening)])
+    p = long_shot.edit_keyframes(take["id"], insert={"carry": True})
+
+    def lab(img):
+        return cv2.cvtColor(img.astype(np.float32) / 255, cv2.COLOR_BGR2LAB)
+
+    def carried(times):
+        # The clip's reds, greens, blues and yellows are ``times`` as far apart as the picture's.
+        x = lab(scene)
+        mean = x.reshape(-1, 3).mean(axis=0)
+        x = ((x - mean) * np.array([1, times, times], np.float32) + mean).astype(np.float32)
+        cv2.imwrite(str(tmp_path / "wide.png"), np.clip(cv2.cvtColor(x, cv2.COLOR_LAB2BGR) * 255, 0, 255).astype(np.uint8))
+        clip = tmp_path / f"wide{times}.mp4"
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-framerate", "16", "-i", str(tmp_path / "wide.png"),
+                        "-frames:v", "9", "-pix_fmt", "yuv444p", "-crf", "4", str(clip)], check=True)
+        p["plan"]["segments"][0].update(path=str(clip), made_from={"start": p["plan"]["keyframes"][0]["path"]})
+        out = lab(cv2.imread(long_shot._carry_picture(p, 1, str(tmp_path / "out.png"))))
+        return (out.reshape(-1, 3).std(axis=0) / lab(scene).reshape(-1, 3).std(axis=0))[1:]
+
+    assert np.allclose(carried(1.08), 1.0, atol=0.03)  # what a handoff adds is taken off
+    assert (carried(1.4) > 1.15).all()  # a scene that grew more colorful stays so
+    assert np.allclose(carried(0.8), 0.8, atol=0.04)  # and one that grew grayer is not colored again
+
+
+@needs_ffmpeg
 def test_the_clip_estimate_learns_from_the_clips_made_here(takes, tmp_path, monkeypatch):
     big = {"segment_model": long_shot.SEGMENT_MODEL, "speed_profile": "standard", "width": 1280, "height": 736}
     small = {**big, "width": 832, "height": 480}

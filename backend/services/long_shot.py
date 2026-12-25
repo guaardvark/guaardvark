@@ -4273,6 +4273,14 @@ def _hold_face(p: Dict[str, Any], i: int, path: str, seed: int) -> str:
 # to the sharpness of the picture the run began on and no further: a fixed amount every time
 # left a white outline round her by the fifth clip.
 CARRY_MAX_SHIFT = (3.0, 1.5, 1.5)
+# A handoff also pushes reds and greens apart: on the next clip's first frame
+# the spread of a is up to 11 % wider, 9 % as a rule, and that of b up to 8 %,
+# and both grow a little more inside the clip (17 handoffs of walks, 2026-12-25). Over 30 s that made a 2.5 times and
+# turned a blue lock of hair green and hands pink. So the spread is drawn back
+# to that of the picture the run began on, by no more than this a handoff: about
+# what the next clip adds, so neither the join nor a scene that is really
+# getting more colorful shows it.
+CARRY_MIN_SPREAD = 0.88
 CARRY_BLUR_PX = 0.65
 CARRY_SHARPEN_MAX = 1.5
 CARRY_SHARPEN_LIMIT = 14.0
@@ -4320,6 +4328,12 @@ def _carry_picture(p: Dict[str, Any], i: int, out: str) -> str:
         picture = cv2.cvtColor(lab(last) + np.clip(lost, -limit, limit).astype(np.float32), cv2.COLOR_LAB2BGR) * 255
         picture = np.clip(picture, 0, 255)
     if opening is not None:
+        colors = lab(picture)
+        mean, spread = colors.reshape(-1, 3).mean(axis=0), colors.reshape(-1, 3).std(axis=0)
+        back = np.clip(lab(opening).reshape(-1, 3).std(axis=0) / np.maximum(spread, 1e-3), CARRY_MIN_SPREAD, 1.0)
+        back[0] = 1.0  # light keeps its contrast from clip to clip
+        colors = ((colors - mean) * back + mean).astype(np.float32)
+        picture = np.clip(cv2.cvtColor(colors, cv2.COLOR_LAB2BGR) * 255, 0, 255)
         target = sharpness(opening)
         detail = picture - cv2.GaussianBlur(picture, (0, 0), CARRY_BLUR_PX)
 
