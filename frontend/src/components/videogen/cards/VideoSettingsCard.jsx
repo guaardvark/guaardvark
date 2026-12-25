@@ -413,7 +413,7 @@ function VideoSettingsCard({
                   )}
                 </Line>
                 {lipSyncRun.quality === "quick" && <Hint>{t("videoGenerator.lipSync.quickHint")}</Hint>}
-                {lipSyncRun.quality === "full" && <Hint>{t("videoGenerator.lipSync.fullQualityHint")}</Hint>}
+                {lipSyncRun.quality === "full" && <Hint>{t("videoGenerator.lipSync.fullQualityHint", { steps: lipSyncRun.steps })}</Hint>}
                 {lipSyncRun.quality === "cinema" && (
                   <Hint>{t("videoGenerator.lipSync.cinemaHint", { size: LIP_SYNC_CINEMA_SIZE })}</Hint>
                 )}

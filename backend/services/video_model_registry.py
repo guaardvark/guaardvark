@@ -1566,7 +1566,8 @@ VIDEO_MODEL_REGISTRY = {
         # lines of 3 to 4 s (832x480, 49 and 61 frames, 16 GB RTX 50-series), one
         # still, voice and seed at 4 and at 25 steps: the mouth keeps the same
         # timing offset; on the one clip whose head was tracked it turns the same
-        # way (r 0.89) with about half the movement at 4 steps; and 25 steps take 20 to 26 minutes against 2 to 3.
+        # way (r 0.89) with about half the movement at 4 steps; and 25 steps take 20 to 28 minutes on
+        # lines of 2 to 3 s, against 2 to 3.
         "full_render": {"speed_profile": "standard", "steps": 25},
         # A finished 832x480 take drawn again at 1280x720: its frames go back in
         # as the start of a short render on the same still and voice. Measured

@@ -151,6 +151,9 @@ LIP_SYNC_OPTION = "lip_sync"
 # rendered; with a finished clip under LIP_SYNC_TAKE, only that is done.
 LIP_SYNC_CINEMA = "lip_sync_cinema"
 LIP_SYNC_TAKE = "lip_sync_take"
+# Render the seed given and no other; the value holds the model frames that seed
+# was rendered at ({"frames": n or None}).
+LIP_SYNC_ONE_TAKE = "lip_sync_one_take"
 
 
 def _finished_results(raw_results, item_ids, batch_dir) -> List["BatchVideoResult"]:
@@ -936,8 +939,9 @@ class BatchVideoGenerator:
             mark_review = False
         else:
             params["seed"] = seed  # None: a new seed, since the same one renders the same clip
-            # A finished take only fits the seed it was made with.
-            params["metadata"] = {k: v for k, v in (params.get("metadata") or {}).items() if k != LIP_SYNC_TAKE}
+            # These belong to the seed the clip was made with.
+            params["metadata"] = {k: v for k, v in (params.get("metadata") or {}).items()
+                                  if k not in (LIP_SYNC_TAKE, LIP_SYNC_ONE_TAKE)}
         params["metadata"] = {**dict(params.get("metadata") or {}),
                               "rerender_of": {"batch_id": batch_id, "item_id": item_id}}
         for key in ("guides", "last_frame_paths"):
@@ -993,7 +997,6 @@ class BatchVideoGenerator:
         with the page's own fields, so Adjust & Retry shows what ran. A clip
         that is already a full render is drawn larger as it is; a quick one
         renders in full first."""
-        from backend.services.film_talking_shots import LIP_SYNC_CHECK_KEY
         from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
 
         params = (status.retry_data or {}).get("params") or {}
@@ -1001,15 +1004,14 @@ class BatchVideoGenerator:
         if better not in can:
             raise ValueError("this clip has no such better render")
         seed = int(result.metadata["seed"])
-        metadata = {k: v for k, v in (params.get("metadata") or {}).items() if k != LIP_SYNC_TAKE}
-        # The take asked for is this one: the lip check would try other seeds.
-        metadata[LIP_SYNC_CHECK_KEY] = False
+        metadata = {k: v for k, v in (params.get("metadata") or {}).items()
+                    if k not in (LIP_SYNC_TAKE, LIP_SYNC_CINEMA)}
+        metadata[LIP_SYNC_ONE_TAKE] = {"frames": result.metadata.get("take_frames")}
         changes: Dict = {"seed": seed}
         panel = params.get("ui_config")
         panel = dict(panel) if isinstance(panel, dict) else None
         if panel is not None:
             panel["advancedParams"] = {**(panel.get("advancedParams") or {}), "seed": str(seed)}
-            panel["lipSyncCheck"] = False
         if "full" in can:
             spec = VIDEO_MODEL_REGISTRY[params["model"]]["full_render"]
             changes.update(speed_profile=spec["speed_profile"], num_inference_steps=int(spec["steps"]))
@@ -1294,7 +1296,10 @@ class BatchVideoGenerator:
                     raise RuntimeError("The clip to draw larger was deleted. Render the line again in Cinema quality.")
                 generator.redraw_clip(take, **shared)
             else:
-                generator.talking_clip(duration_seconds=0.0, with_voice=True, redraw=cinema, **shared)
+                one_take = batch_meta.get(LIP_SYNC_ONE_TAKE)
+                generator.talking_clip(duration_seconds=0.0, with_voice=True, redraw=cinema,
+                                       one_take=one_take is not None,
+                                       take_frames=(one_take or {}).get("frames"), **shared)
         finally:
             # The renders the clip was cut from, and the ones a check passed over.
             shutil.rmtree(work, ignore_errors=True)
@@ -1304,6 +1309,7 @@ class BatchVideoGenerator:
                                                               "caption", "caption_empty")}
         result_meta["seed"] = (record or {}).get("seed", seed)
         result_meta["steps"] = generator.render_steps()
+        result_meta["take_frames"] = generator.rendered_frames.get(str(out))
         if cinema:
             size = generator.entry.get("redraw") or {}
             problem = generator.redraw_problems.get(str(out))

@@ -274,13 +274,14 @@ class RedrawCancelled(RuntimeError):
 
 def redraw_runs(frames: int, longest: int, overlap: int) -> list:
     """(first frame, frames) of each run a take of ``frames`` is drawn again
-    in: one when it fits in ``longest``, else runs of that length, each sharing
-    at least ``overlap`` frames with the one before and the last ending with
-    the take."""
+    in: one when it fits in ``longest``, else the fewest runs that do, all of
+    the same 4n+1 length, each sharing at least ``overlap`` frames with the one
+    before and the last ending with the take."""
     if frames <= longest:
         return [(0, frames)]
-    starts = list(range(0, frames - longest, longest - overlap)) + [frames - longest]
-    return [(start, longest) for start in starts]
+    count = math.ceil((frames - overlap) / (longest - overlap))
+    length = 1 + 4 * math.ceil((math.ceil((frames + (count - 1) * overlap) / count) - 1) / 4)
+    return [(round(i * (frames - length) / (count - 1)), length) for i in range(count)]
 
 
 def _framed_still(image_path: str, out: Path, take: tuple, canvas: tuple) -> str:
@@ -386,6 +387,8 @@ class TalkingShotGenerator:
             self.metadata["steps_explicit"] = True
         # By output path: why a clip asked for at the redraw size kept the take's.
         self.redraw_problems = {}
+        # By output path: the model frames the kept render was made of.
+        self.rendered_frames = {}
         # Output path -> the lip-sync record of the clip written there.
         self.lip_sync_records: dict = {}
 
@@ -420,7 +423,8 @@ class TalkingShotGenerator:
                      output_path: str, character_name: Optional[str] = None, line: Optional[str] = None,
                      adapters: Optional[list] = None, like_clip: Optional[str] = None,
                      seed: Optional[int] = None, with_voice: bool = False, work_dir: Optional[str] = None,
-                     cancelled: Optional[Callable[[], bool]] = None, redraw: bool = False) -> str:
+                     cancelled: Optional[Callable[[], bool]] = None, redraw: bool = False,
+                     one_take: bool = False, take_frames: Optional[int] = None) -> str:
         """Render the shot speaking ``voice_path`` and write it to ``output_path``.
 
         ``adapters`` is the shot's own LoRA list (None: the production's).
@@ -432,7 +436,10 @@ class TalkingShotGenerator:
         voice (default: beside the clip). ``cancelled`` is asked before each
         further render of a checked shot. ``redraw`` draws the finished take
         again at the model's ``redraw`` size; when that fails the clip keeps the
-        take and ``redraw_problems`` says why."""
+        take and ``redraw_problems`` says why. ``one_take`` keeps to ``seed``:
+        a checked shot is still moved into step, but no other seed is tried.
+        ``take_frames`` is the length that seed was rendered at before, since
+        another length is another take."""
         from backend.services import video_adapter_choices
         from backend.services.comfyui_video_generator import (
             VideoGenerationRequest, get_video_generator, resolve_generated_video_path,
@@ -455,7 +462,7 @@ class TalkingShotGenerator:
         profile = self._speed_profile()
         choice = video_adapter_choices.effective(self.settings, self.model, adapters)
         best = None
-        tries = lip_sync_score.MAX_TRIES if check else 1
+        tries = lip_sync_score.MAX_TRIES if check and not one_take else 1
         for attempt in range(tries):
             # The first try is the usual render. A later one names its seed and
             # renders spare footage, so a late mouth can be trimmed into place.
@@ -464,6 +471,8 @@ class TalkingShotGenerator:
             try_seed = (int.from_bytes(os.urandom(4), "big") & 0x7FFFFFFF) if attempt else seed
             frames = talking_frames(line_s, duration_seconds, fps=self.fps, max_frames=self._max_frames(),
                                     spare_s=lip_sync_score.CHECK_POSTROLL_S if attempt else 0.0)
+            if take_frames and not attempt:
+                frames = max(frames, min(int(take_frames), self._max_frames()))
             # A continuous take reads the voice one whole pass at a time.
             voice_frames = frames
             if frames > int(self.entry.get("max_frames") or 81):
@@ -517,6 +526,7 @@ class TalkingShotGenerator:
                             lip_sync_score.describe(record))
             if best is None or lip_sync_score.better(record, best[1]):
                 best = (rendered, record)
+                self.rendered_frames[str(out)] = frames
             if not check or lip_sync_score.passes(record):
                 break
         rendered, record = best
@@ -624,7 +634,7 @@ class TalkingShotGenerator:
             if not result.success or not result.video_path:
                 why = render_failed("Drawing the take larger", result.error_kind or RenderErrorKind.OUTPUT_MISSING,
                                     result.error)
-                if result.error_kind in (RenderErrorKind.CANCELLED, RenderErrorKind.INTERRUPTED):
+                if result.error_kind == RenderErrorKind.CANCELLED:
                     raise RedrawCancelled(why)
                 raise RuntimeError(why)
             clips.append(str(resolve_generated_video_path(result, work)))
