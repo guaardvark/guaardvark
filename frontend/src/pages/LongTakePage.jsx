@@ -1069,7 +1069,7 @@ const LongTakePage = () => {
       { label: t("longTake.menu.changePicture"), disabled: locked, onClick: () => setPickerFor(k.index) },
       k.url && { label: t("longTake.clips.restyle"), disabled: locked, onClick: () => restylePicture(k.index) },
       !k.url && position > 0 && { label: t("longTake.clips.fromPrevious"), disabled: locked, onClick: () => fromPrevious(k.index) },
-      position > 0 && k.source !== "carry" && { label: t("longTake.clips.carryOn"), disabled: locked, onClick: () => carryOn(k.index) },
+      position > 0 && k.source !== "carry" && !seg.own && { label: t("longTake.clips.carryOn"), disabled: locked, onClick: () => carryOn(k.index) },
       !k.url && k.frame && k.source !== "carry" && { label: t("longTake.clips.drawPicture"), disabled: locked, onClick: drawPictures },
       seg.url && { label: t("longTake.clips.redoClip"), disabled: locked, onClick: () => apply(() => makeLongTakeClips(take.id, { redo: position })) },
       {

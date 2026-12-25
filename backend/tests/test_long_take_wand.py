@@ -319,6 +319,22 @@ def test_writing_every_note_waits_for_keyframes_to_be_drawn_again(take, client):
     assert r.get_json()["error"] == "Keyframe 3 is waiting to be drawn again. Make the keyframe pictures first."
 
 
+def test_the_wand_writes_for_a_take_that_goes_on_from_its_own_clips(monkeypatch, tmp_path):
+    monkeypatch.setattr(shot, "root_dir", lambda: tmp_path)
+    monkeypatch.setattr(shot, "describe_character", lambda path: None)
+    monkeypatch.setattr(wand, "_gpu_held", lambda: True)
+    p = shot.create(title="Walk", pictures=slices(tmp_path, count=2))
+    # A described picture turned into the last frame of the clip before it: its old text says nothing any more.
+    shot.update_plan(p["id"], {"keyframes": [{"index": 1, "frame": "a cafe", "source": "carry"}]})
+    shot.edit_keyframes(p["id"], insert={"carry": True})
+    wrote = writer_at(monkeypatch, [notes("a", "b", "c")])
+    out = shot.write_notes(p["id"])
+    assert [s["motion"] for s in out["plan"]["segments"]] == ["a", "b", "c"]
+    user = wrote[0]["messages"][1]["content"]
+    assert "Keyframe 2: the last frame of stretch 1, which is not rendered yet." in user and "cafe" not in user
+    assert "it opens on keyframe 1 and runs on freely; keyframe 2 is its last frame" in user
+
+
 def test_notes_as_objects_are_read_and_anything_else_is_refused():
     answer = json.dumps({"notes": [{"stretch": 1, "note": "the camera pans"}, {"text": "it keeps going"}]})
     assert wand._notes_from(answer, 2) == ["the camera pans", "it keeps going"]

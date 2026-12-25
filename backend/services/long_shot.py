@@ -2788,6 +2788,9 @@ def _check_can_carry(p: Dict[str, Any], at: int) -> None:
         raise LongShotError("Only a take made clip by clip can carry on from the clip before.")
     if at < 1:
         raise LongShotError("There is no clip before the first picture to carry on from.")
+    segs = p["plan"]["segments"]
+    if at < len(segs) and _row_own(segs[at]):
+        raise LongShotError("This clip is a video you brought in; it opens on its own first frame.")
 
 
 def edit_keyframes(project_id: str, *, order: Optional[List[int]] = None, insert: Optional[Dict[str, Any]] = None,
@@ -4267,7 +4270,7 @@ def _hold_face(p: Dict[str, Any], i: int, path: str, seed: int) -> str:
 # Lab, blurred by 0.5-0.65 px), and handed on from clip to clip that adds up:
 # over six clips a gravel road went soft and green (2026-12-24). So the last
 # frame is moved by what its own clip lost, up to CARRY_MAX_SHIFT, and sharpened
-# to the opening picture's sharpness and no further: a fixed amount every time
+# to the sharpness of the picture the run began on and no further: a fixed amount every time
 # left a white outline round her by the fifth clip.
 CARRY_MAX_SHIFT = (3.0, 1.5, 1.5)
 CARRY_BLUR_PX = 0.65
@@ -4304,7 +4307,9 @@ def _carry_picture(p: Dict[str, Any], i: int, out: str) -> str:
             return cv2.imread(str(copy))
 
         opened_on = as_rendered((before.get("made_from") or {}).get("start"))
-        opening = as_rendered(p["plan"]["keyframes"][0].get("path"))
+        # The picture this run of carried ones began on: another place in the take may be far sharper or softer.
+        began = next((j for j in range(i - 1, 0, -1) if not _carries([p["plan"]["keyframes"][j]])), 0)
+        opening = as_rendered(p["plan"]["keyframes"][began].get("path"))
     cap = cv2.VideoCapture(video)
     ok, first = cap.read()
     cap.release()
@@ -6235,11 +6240,26 @@ def _carries(rows: Sequence[Mapping[str, Any]]) -> bool:
     return bool(rows) and rows[0].get("source") == "carry"
 
 
+def _runs_free(plan: Dict[str, Any], i: int) -> bool:
+    """Whether clip ``i`` lands on no next picture: the last clip, or one the next carries on from."""
+    return i + 1 >= len(plan["keyframes"]) or _carries(plan["keyframes"][i + 1:i + 2])
+
+
 def _carry_current(p: Dict[str, Any], i: int) -> bool:
     """Whether carried picture ``i`` is there and was taken from the clip that is now before it."""
     k, before = p["plan"]["keyframes"][i], p["plan"]["segments"][i - 1]
     return bool(k.get("status") == "done" and k.get("path") and Path(k["path"]).is_file()
                 and k.get("carried_from") == before.get("path") and clip_state(p, i - 1) == "ready")
+
+
+def _waits_on_carried(p: Dict[str, Any], i: int) -> Optional[int]:
+    """The carried picture that picture ``i``, still to be drawn, is made from
+    when that one is not taken from its clip yet; else None."""
+    keys = p["plan"]["keyframes"]
+    k, j = keys[i], _built_from(p["plan"], i)
+    if j is None or not _carries([keys[j]]) or _carry_current(p, j):
+        return None
+    return None if k.get("status") == "done" and k.get("path") and Path(k["path"]).exists() else j
 
 
 def clip_inputs(p: Dict[str, Any], i: int) -> Dict[str, Any]:
@@ -6275,10 +6295,10 @@ def clip_inputs(p: Dict[str, Any], i: int) -> Dict[str, Any]:
         "adapters": video_adapter_choices.effective(s, model),
         "seed": int(seg["seed"] if seg.get("seed") is not None else s.get("seed") or 0),
     }
-    if seg.get("lands_back") and i + 1 == len(keys) and not sings:
-        inputs["end"] = inputs["start"]
     if _carries(keys[i + 1:i + 2]):
         inputs["end"] = None
+    if seg.get("lands_back") and _runs_free(plan, i) and not sings:
+        inputs["end"] = inputs["start"]
     if sings:
         # A singing clip is made from its stretch of the song and, when it
         # carries on, from the clip before it, so a new clip before it sends it back.
@@ -7039,7 +7059,7 @@ def _smooth_joined(project_id: str, p: Dict[str, Any], video: str, *, gpu: bool)
     on unless a person turned it off, so what stops it never costs them the
     joined video: they get it as joined, with the reason."""
     if not gpu:
-        return video, "Clips are still being made; the video is smoothed when they are done."
+        return video, "Clips are still being made; the video is smoothed when it is joined after them."
     refused = _cannot_smooth()
     if refused:
         return video, str(refused)
@@ -7199,6 +7219,11 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
                 wanted_ids = {segs[int(redo)]["id"]}
             elif only is not None:
                 wanted_ids = {segs[int(i)]["id"] for i in only if 0 <= int(i) < len(segs)}
+            for i in [i for i, seg in enumerate(segs) if seg["id"] in (wanted_ids or ())]:
+                # A clip that carries on is made from the clip before it, so that one is made first when it is not ready.
+                while i > 0 and clip_state(p, i) == "waiting_clip":
+                    i -= 1
+                    wanted_ids.add(segs[i]["id"])
             save(p)
 
         if is_song(claim) and any(e["sing"] for e in song_timeline(claim)):
@@ -7226,6 +7251,8 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
                             continue  # taken already, or its clip is made first
                     elif k.get("status") == "done" and k.get("path") and Path(k["path"]).exists():
                         continue
+                    elif _waits_on_carried(p, i):
+                        continue  # drawn once that clip is made
                     key = (k["id"], k.get("source"), plan["segments"][i - 1].get("path") if _carries([k]) else k.get("frame"))
                     if key in tried:
                         continue
@@ -7265,6 +7292,8 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
                         continue
                     if clip_state(p, i) in ("waiting_picture", "waiting_clip", "making"):
                         continue
+                    if _carries(plan["keyframes"][i:i + 1]) and not _carry_current(p, i):
+                        continue  # the frame it opens on could not be taken
                     inputs = clip_inputs(p, i)
                     if seg["id"] in redo_seed:
                         inputs["seed"] = redo_seed[seg["id"]]
@@ -7392,6 +7421,12 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
                         for seg in plan["segments"] if seg.get("id") in failed]
             problems += [f"Picture {k['index'] + 1} could not be made: {failed[k['id']]}"
                          for k in plan["keyframes"] if k.get("id") in failed and k.get("status") == "failed"]
+            if wanted_ids is not None and not problems:
+                for i in range(1, len(plan["keyframes"])):
+                    j = _waits_on_carried(p, i)
+                    if j and (not wanted_ids or {seg["id"] for seg in plan["segments"][i - 1:i + 1]} & wanted_ids):
+                        problems.append(f"Picture {i + 1} is made from picture {j + 1}, which is the last frame of clip "
+                                        f"{j}. Make the clips, and it is drawn when that one is ready.")
             _settle_clips(p)
             whole = not problems and len(_ready_run(p)) == len(plan["segments"])
             save(p)
@@ -7459,10 +7494,22 @@ def _note_landing(p: Dict[str, Any], seg: Dict[str, Any]) -> None:
     """Keep on a clip's row whether its file lands on its own opening
     picture, so clip_inputs asks for the clip that is there."""
     made = seg.get("made_from") or {}
-    if seg is p["plan"]["segments"][-1] and made.get("end") and made["end"] == made.get("start"):
+    at = next(i for i, row in enumerate(p["plan"]["segments"]) if row is seg)
+    if _runs_free(p["plan"], at) and made.get("end") and made["end"] == made.get("start"):
         seg["lands_back"] = True
     else:
         seg.pop("lands_back", None)
+
+
+def _taken_before(path: str, keyframe_id: str) -> str:
+    """The file that already holds this carried picture, so going back to an
+    earlier version of a clip finds the one made after it still good; else ``path``."""
+    taken = Path(path)
+    for other in sorted(taken.parent.glob(f"k_{keyframe_id}_*.png")):
+        if other != taken and other.stat().st_size == taken.stat().st_size and other.read_bytes() == taken.read_bytes():
+            taken.unlink()
+            return str(other)
+    return path
 
 
 def _draw_clip_picture(p: Dict[str, Any], i: int, held, failed: Dict[str, str]) -> None:
@@ -7482,6 +7529,8 @@ def _draw_clip_picture(p: Dict[str, Any], i: int, held, failed: Dict[str, str]) 
             fill_track_backgrounds(plan)
         out = str(project_dir(pid) / "keyframes" / f"k_{k['id']}_{time.time_ns()}.png")
         path = _make_keyframe(p, i, out, int(p["settings"]["seed"]) + 1000 + i)
+        if _carries([k]):
+            path = _taken_before(path, k["id"])
         k.update(path=path, status="done", error=None, render_s=round(time.time() - started, 1))
     except LongShotStopped:
         raise

@@ -124,6 +124,6 @@ def change(pid, action, version=None):
         if shot.is_clips(project):
             shot._settle_clips(project)
             keys = (project.get("plan") or {}).get("keyframes") or []
-            if not done and keys and all(k.get("status") == "done" and k.get("path") for k in keys):
+            if not done and keys and all(shot._carries([k]) or (k.get("status") == "done" and k.get("path")) for k in keys):
                 project["status"] = "keyframes_ready"
         return shot.save(project)

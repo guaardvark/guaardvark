@@ -666,13 +666,15 @@ def test_copy_as_smooth_says_when_the_take_is_too_long(takes, tmp_path):
 
 def test_copy_as_clip_by_clip_from_an_older_take(takes, tmp_path):
     from backend.services import long_take_timeline
-    old = long_shot.create("a walk", 20, settings={"engine": "single_pass"})
+    old = long_shot.create("a walk", 20, settings={"engine": "single_pass", "post_rife": False})
     keys = [dict(index=i, t=i * 5.0, frame=f"k{i}", source="render", status="done", error=None,
                  path=png(long_shot.project_dir(old["id"]) / "keyframes", f"k{i}")) for i in range(5)]
     old.update(status="done", plan=dict(move="other", look="clay", camera="a track", keyframes=keys, segments=[
         dict(index=i, motion=f"note {i}", status="done", path=None, frames=44) for i in range(4)]))
     long_shot.save(old)
     copy = long_take_timeline.fork(old["id"], {"mode": "clips"})
+    # The switch for smoothing is on clip-by-clip takes only: what the smooth one held was never chosen.
+    assert copy["settings"]["post_rife"] is True
     assert copy["settings"]["engine"] == "clips" and copy["duration_s"] == 25.0
     assert [s["motion"] for s in copy["plan"]["segments"]] == ["note 0", "note 1", "note 2", "note 3", ""]
     assert all("frames" not in s for s in copy["plan"]["segments"])
@@ -1628,6 +1630,97 @@ def test_clips_that_carry_on_are_made_in_turn_from_the_last_frame(takes, tmp_pat
     assert long_shot.clip_inputs(p, 0)["end"] == p["plan"]["keyframes"][1]["path"]
 
 
+def _drawn(monkeypatch):
+    """Pictures made from the one before, as flat ones; answers which picture each was made from."""
+    made_from = []
+
+    def edit(p, src, k, plan, out, seed):
+        made_from.append(src)
+        return png(Path(out).parent, Path(out).stem, (200, 30, 30)), None
+
+    monkeypatch.setattr(long_shot, "_edit_still", edit)
+    monkeypatch.setattr(long_shot, "_hold_face", lambda p, i, path, seed: path)
+    return made_from
+
+
+@needs_ffmpeg
+def test_a_picture_made_from_a_carried_one_waits_for_its_clip(takes, tmp_path, monkeypatch):
+    take = long_shot.create(title="Walk", pictures=[png(tmp_path, "a")])
+    long_shot.edit_keyframes(take["id"], insert={"carry": True})
+    long_shot.edit_keyframes(take["id"], insert={"frame": "she sits"})
+    long_shot.update_plan(take["id"], {"keyframes": [{"index": 2, "source": "edit", "change": "she sits", "change_kind": "pose"}]})
+    asked, made_from = _clips_from(monkeypatch, tmp_path), _drawn(monkeypatch)
+    # Drawing the pictures alone cannot make it, and says what it waits for.
+    p = long_shot.run_clips(take["id"], only=[])
+    assert not asked and "Picture 3 is made from picture 2, which is the last frame of clip 1" in p["error"]
+    p = long_shot.run_clips(take["id"])
+    assert p["status"] == "done" and states(p) == ["ready"] * 3, p["error"]
+    assert made_from == [p["plan"]["keyframes"][1]["path"]]
+
+
+@needs_ffmpeg
+def test_another_version_of_a_carried_clip_makes_the_clip_before_first(takes, tmp_path, monkeypatch):
+    take = long_shot.create(title="Walk", pictures=[png(tmp_path, "a")])
+    long_shot.edit_keyframes(take["id"], insert={"carry": True})
+    asked = _clips_from(monkeypatch, tmp_path)
+    before = long_shot.run_clips(take["id"])["plan"]["segments"][1]["path"]
+    long_shot.update_plan(take["id"], {"segments": [{"index": 0, "motion": "she runs"}]})
+    p = long_shot.run_clips(take["id"], redo=1)
+    assert len(asked) == 4 and states(p) == ["ready"] * 2 and p["status"] == "done"
+    assert p["plan"]["segments"][1]["versions"][0]["path"] == before
+
+
+@needs_ffmpeg
+def test_going_back_to_an_earlier_clip_keeps_the_one_made_after_it(takes, tmp_path, monkeypatch):
+    take = long_shot.create(title="Walk", pictures=[png(tmp_path, "a")])
+    long_shot.edit_keyframes(take["id"], insert={"carry": True})
+    asked = _clips_from(monkeypatch, tmp_path)
+    long_shot.run_clips(take["id"])
+    p = long_shot.run_clips(take["id"], redo=0)
+    assert len(asked) == 3 and states(p) == ["ready", "out_of_date"]
+    long_shot.pick_clip(take["id"], 0, p["plan"]["segments"][0]["versions"][0]["id"])
+    p = long_shot.run_clips(take["id"])
+    assert len(asked) == 3 and states(p) == ["ready", "ready"] and p["status"] == "done"
+
+
+@needs_ffmpeg
+def test_a_clip_is_not_made_from_a_frame_that_could_not_be_taken(takes, tmp_path, monkeypatch):
+    take = long_shot.create(title="Walk", pictures=[png(tmp_path, "a")])
+    long_shot.edit_keyframes(take["id"], insert={"carry": True})
+    asked = _clips_from(monkeypatch, tmp_path)
+    long_shot.run_clips(take["id"])
+    monkeypatch.setattr(long_shot, "_carry_picture", lambda *a: 1 / 0)
+    long_shot.update_plan(take["id"], {"segments": [{"index": 0, "motion": "she runs"}]})
+    p = long_shot.run_clips(take["id"])
+    assert len(asked) == 3 and p["error"] == "Picture 2 could not be made: division by zero"
+
+
+def test_going_on_from_a_last_clip_held_to_its_face_keeps_it(takes, tmp_path):
+    take = pictures_take(tmp_path, 1)
+    p = long_shot.load(take["id"])
+    p["plan"]["segments"][0]["lands_back"] = True
+    long_shot.save(p)
+    made(take, 0)
+    p = long_shot.edit_keyframes(take["id"], insert={"carry": True})
+    assert states(p) == ["ready", "waiting_clip"]
+    # A picture to land on is another clip.
+    p = long_shot.edit_keyframes(take["id"], insert={"at": 1, "path": png(tmp_path, "b")})
+    assert states(p)[0] == "out_of_date"
+
+
+def test_a_carried_picture_through_undo_and_beside_a_brought_in_video(takes, tmp_path):
+    from backend.services import long_take_history
+    take = pictures_take(tmp_path, 3)
+    long_shot.update_plan(take["id"], {"keyframes": [{"index": 1, "source": "carry"}]})
+    long_take_history.change(take["id"], "undo")
+    assert long_take_history.change(take["id"], "redo")["status"] == "keyframes_ready"
+    p = long_shot.load(take["id"])
+    p["plan"]["segments"][2]["own"] = {"path": "x.mp4", "frames": 9}
+    long_shot.save(p)
+    with pytest.raises(long_shot.LongShotError, match="brought in"):
+        long_shot.update_plan(take["id"], {"keyframes": [{"index": 2, "source": "carry"}]})
+
+
 def test_only_a_picture_with_a_clip_before_it_can_carry_on(takes, tmp_path):
     take = pictures_take(tmp_path, 3)
     with pytest.raises(long_shot.LongShotError, match="no clip before"):
@@ -1668,6 +1761,17 @@ def test_a_carried_picture_gives_back_what_the_clip_lost(takes, tmp_path):
     assert off(got) < 1.5 < off(worn)
     assert sharp(worn) < sharp(got) <= sharp(scene) * 1.05
     assert p["plan"]["keyframes"][1]["carried_from"] == str(clip)
+    # A softer place later in the take is held to its own sharpness, not to the opening picture's.
+    soft = tmp_path / "soft.png"
+    fog = cv2.GaussianBlur(rng.normal(128, 400, (128, 128, 3)).astype(np.float32), (0, 0), 3)
+    cv2.imwrite(str(soft), np.clip(fog, 0, 255).astype(np.uint8))
+    long_shot.edit_keyframes(take["id"], insert={"at": 1, "path": str(soft)})
+    p = long_shot.load(take["id"])
+    clip = tmp_path / "soft.mp4"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-framerate", "16", "-i", str(soft),
+                    "-frames:v", "9", "-pix_fmt", "yuv444p", "-crf", "4", str(clip)], check=True)
+    p["plan"]["segments"][1].update(path=str(clip), made_from={"start": p["plan"]["keyframes"][1]["path"]})
+    assert sharp(cv2.imread(long_shot._carry_picture(p, 2, str(tmp_path / "out2.png")))) <= sharp(cv2.imread(str(soft))) * 1.6
 
 
 @needs_ffmpeg

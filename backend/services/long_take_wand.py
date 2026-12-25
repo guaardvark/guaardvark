@@ -460,6 +460,9 @@ def _stretch_lines(plan: Dict[str, Any], drafts: Dict[int, str],
         else:
             seconds = round(float(keyframes[i + 1].get("t") or 0) - float(keyframes[i].get("t") or 0), 2)
             head = f"Stretch {i + 1} (keyframe {i + 1} to keyframe {i + 2}, {seconds:g} s):"
+            if keyframes[i + 1].get("source") == "carry":
+                head = (f"Stretch {i + 1} ({seconds:g} s: it opens on keyframe {i + 1} and runs on freely; "
+                        f"keyframe {i + 2} is its last frame):")
         note = drafts.get(i) if i in drafts else (seg.get("motion") or "").strip()
         if note and (i in drafts or seg.get("by_hand")):
             lines.append(f"{head} the person's note: {note}")
@@ -503,6 +506,8 @@ def write_notes(plan: Dict[str, Any], *, brief: str = "", motion_whole: bool = F
         raise WandError("the take has no stretches to write")
     if need_pictures:
         for i, k in enumerate(keyframes):
+            if k.get("source") == "carry":
+                continue  # the last frame of the stretch before it: there is none until that is rendered
             if not k.get("path"):
                 raise WandError(f"Keyframe {i + 1} has no picture yet. Make the keyframe pictures first.")
             if not has_current_picture(k):
@@ -538,11 +543,14 @@ def write_notes(plan: Dict[str, Any], *, brief: str = "", motion_whole: bool = F
                             "by one", eye.default_model, e)
 
     undrawn = {"text": "", "read": False, "fresh": False, "undrawn": True}
-    described = [describe_keyframe(k, may_read=may_read) if ok else {**undrawn, "text": (k.get("frame") or "").strip()}
+    described = [describe_keyframe(k, may_read=may_read) if ok else
+                 {**undrawn, "text": "" if k.get("source") == "carry" else (k.get("frame") or "").strip()}
                  for k, ok in zip(keyframes, current)]
     pictures = []
     for i, d in enumerate(described):
-        if d.get("undrawn"):
+        if d.get("undrawn") and keyframes[i].get("source") == "carry":
+            pictures.append(f"Keyframe {i + 1}: the last frame of stretch {i}, which is not rendered yet.")
+        elif d.get("undrawn"):
             pictures.append(f"Keyframe {i + 1}: its picture is not drawn yet"
                             + (f"; it will be drawn from this text: {d['text']}" if d["text"] else "."))
         elif d["read"]:

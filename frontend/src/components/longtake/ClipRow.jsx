@@ -395,7 +395,7 @@ const ClipRow = ({
                   {t("longTake.clips.fromPrevious")}
                 </Button>
               )}
-              {detail > 0 && shown.source !== "carry" && onCarryOn && (
+              {detail > 0 && shown.source !== "carry" && !shownSeg.own && onCarryOn && (
                 <Tooltip title={t("longTake.clips.carryOnTip")}>
                   <span>
                     <Button size="small" variant="outlined" disabled={locked} onClick={act((k) => onCarryOn(k.index))}>

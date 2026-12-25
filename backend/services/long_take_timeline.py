@@ -73,6 +73,9 @@ def _copy_as(source, settings, mode):
     name = source.get("title") or source.get("brief", "")[:48] or "Untitled take"
     notes = [(seg.get("motion") or "").strip() for seg in segs]
     if mode == "clips":
+        if not shot.is_clips(source):
+            # A smooth take never showed the switch, so what it holds is not a choice; the copy gets the default.
+            settings = {k: v for k, v in settings.items() if k != "post_rife"}
         copy = shot.create(title=f"{name} · clip by clip", pictures=[k["path"] for k in keys],
                            style=plan.get("look"), settings={**settings, "engine": "clips"})
         copy["brief"] = source.get("brief") or ""

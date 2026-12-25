@@ -102,7 +102,8 @@ def _describe_clips(tool: BaseTool, p: Dict[str, Any]) -> str:
             lines.append(f"Look: {plan['look']}")
         lines.append("Clips, one per picture (each lands on the next picture; the last runs on from its own):")
         for i, seg in enumerate(plan["segments"]):
-            lines.append(f"  {i + 1} [{CLIP_WORDS[long_shot.clip_state(p, i)]}] {seg.get('motion') or ''}".rstrip())
+            carried = " (goes straight on from the clip before)" if plan["keyframes"][i].get("source") == "carry" else ""
+            lines.append(f"  {i + 1} [{CLIP_WORDS[long_shot.clip_state(p, i)]}]{carried} {seg.get('motion') or ''}".rstrip())
         # A picture carried on from the clip before it is taken from that clip, not drawn.
         to_draw = [k for k in plan["keyframes"]
                    if k.get("source") != "carry" and (k.get("status") != "done" or not k.get("path"))]
@@ -120,6 +121,8 @@ def _describe_clips(tool: BaseTool, p: Dict[str, Any]) -> str:
         part = f" (the first {done.get('clips')} of {done.get('of')} clips)" if done.get("clips") != done.get("of") else ""
         stale = " (stitched before the take last changed)" if p.get("final_stale") else ""
         lines.append(f"Video{part}{stale}: {_link(tool, f'/api/long-shot/{pid}/file/{rel.as_posix()}')}")
+        if done.get("unsmoothed"):
+            lines.append(f"It was joined without smoothing, so movement may look choppy. {done['unsmoothed']}")
     if (p.get("finish") or {}).get("mouth"):
         lines.extend(_describe_mouth(tool, pid, p["finish"]["mouth"]))
     lines.append("A take grows by adding pictures on its page; each adds one clip.")
