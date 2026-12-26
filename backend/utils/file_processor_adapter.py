@@ -129,12 +129,15 @@ def processed_content_to_llamaindex_docs(
         # A stand-in, not content: indexing_service.is_placeholder_document drops it.
         metadata["no_text_extracted"] = True
     
-    document = LlamaDocument(
-        text=text_content,
-        metadata=metadata,
-        doc_id=doc_id
-    )
-    documents.append(document)
+    parts = [(n, part) for n, part in enumerate(processed.parts or [], 1) if part]
+    for number, part in parts:
+        part_metadata = {**metadata, "word_count": len(part.split())}
+        if processed.metadata.format and processed.metadata.format.value == "pptx":
+            part_metadata["page_label"] = str(number)
+        documents.append(LlamaDocument(text=part, metadata=part_metadata, doc_id=f"{doc_id}_part_{number}"))
+
+    if not parts:
+        documents.append(LlamaDocument(text=text_content, metadata=metadata, doc_id=doc_id))
     
     logger.info(f"Converted ProcessedContent to LlamaIndex document: {filename} ({len(text_content)} chars)")
     

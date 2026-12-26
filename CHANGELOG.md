@@ -11,6 +11,8 @@
 - **Keep ready and renders.** With Keep ready on, the chat model no longer loads onto the card just as a render in the worker claims it, which could end the render with out of memory.
 - **Drop files onto a long take.** Drag pictures, a song or a video from your computer onto the Long Take page. Pictures land at the card you drop them on, or at the end of the row; a song goes under the take; a video comes in as a clip where you dropped it.
 - **Long takes that sing.** Put a song under a clip-by-clip take and choose which clips sing. A timeline shows the clips over the song's waveform: drag a clip to move it, drag a singing clip's edge to change how much of the song it sings. Add a video brings in footage you already have as a clip that is never rendered.
+- **More kinds of files in your knowledge base.** EPUB books are read chapter by chapter, with their title and author, along with Jupyter notebooks; before, both ended with nothing indexed. PowerPoint slides, mailboxes (.mbox) and HWP documents keep working, and the chat can now open all of them too. A file that cannot be read says why, such as a password, copy protection or an old PowerPoint format.
+- **Safer PDF reading.** The PDF reader (pypdf) is updated to 7.4.2, which stops a specially made PDF from using up the machine's memory.
 
 ## 3.11.0 — Long takes you can direct, LoRAs on every render, search everywhere, and the Android app
 

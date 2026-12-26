@@ -15,7 +15,7 @@ from typing import List, NamedTuple, Optional, Dict, Any, Tuple
 logger = logging.getLogger(__name__)
 
 from backend.utils.experiment_context import get_experiment_config, get_active_rag_params
-from backend.utils.file_kinds import looks_binary
+from backend.utils.file_kinds import PARSED_DOCUMENT_EXTENSIONS, looks_binary
 from backend.services.code_retrieval import STORED_ON_DEMAND, reads_on_demand
 import backend.utils.llama_index_local_config
 from backend.utils.path_guard import PathEscapesRoot, contained, contained_path
@@ -117,6 +117,9 @@ def _lazy_load_llamaindex():
         from llama_index.core.node_parser import (HierarchicalNodeParser,
                                                   get_leaf_nodes)
         from llama_index.core.readers import SimpleDirectoryReader
+        # Only used to read plain text here: documents are read by Docling and
+        # EnhancedFileProcessor, so its optional format readers are left out.
+        SimpleDirectoryReader.supported_suffix_fn = dict
         from llama_index.core.storage.docstore import SimpleDocumentStore
         from llama_index.core.storage.index_store import SimpleIndexStore
         
@@ -127,23 +130,15 @@ def _lazy_load_llamaindex():
         raise
 
 SimpleVectorStore = None  # Fallback store (JSON, in-memory) used when GUAARDVARK_VECTOR_STORE=simple. The default backend is pgvector — see _make_vector_store and docs/ARCHITECTURE.md.
-PDFReaderClass = None
 
 def _lazy_load_optional_components():
-    global SimpleVectorStore, PDFReaderClass
+    global SimpleVectorStore
     
     try:
         from llama_index.core.vector_stores import SimpleVectorStore
     except Exception:
         logger.warning("SimpleVectorStore import failed; vector store must be provided explicitly")
     
-    try:
-        from llama_index.readers.file import PDFReader
-        PDFReaderClass = PDFReader
-        logger.debug("Successfully imported PDFReader from llama_index.readers.file")
-    except ImportError:
-        logger.warning("Could not import PDFReader. PDF parsing will use SimpleDirectoryReader if available.")
-
 try:
     from backend.models import Document as DBDocument
     from backend.models import db
@@ -4051,15 +4046,6 @@ def _ocr_scanned_pdf(file_path: str, filename: str, doc_cls):
 _CODE_LOADER_EXTENSIONS = frozenset({'.py', '.js', '.jsx', '.ts', '.tsx', '.html', '.htm', '.css', '.php', '.java', '.c', '.cpp', '.h', '.hpp', '.go', '.rs', '.rb', '.sql', '.json', '.xml', '.yml', '.yaml'})
 
 
-def _has_default_reader(file_extension: str) -> bool:
-    """Whether SimpleDirectoryReader has a format reader for the extension,
-    rather than decoding the bytes as text."""
-    try:
-        return file_extension in SimpleDirectoryReader.supported_suffix_fn()
-    except Exception:
-        return False
-
-
 # Why add_file_to_index found nothing to index, by document id, for callers
 # that record the failure on the document.
 _NO_CONTENT_REASONS: Dict[str, str] = {}
@@ -4461,47 +4447,15 @@ def get_documents_from_file(file_path: str, client: Optional[str] = None, upload
         elif file_extension == ".pdf" and _docling_supports(file_extension):
             # Docling first: recovers reading order, section headers and per-item page
             # provenance. Returns None (not an exception) when it cannot help, so the
-            # PDFReader path below still runs rather than dropping the file.
+            # file is reported below as one no reader could open.
             _dl = _docling_load(str(path_obj), filename, LlamaDocument)
             if _dl:
                 documents.extend(_dl)
-            elif PDFReaderClass:
-                try:
-                    logger.debug(f"Docling unavailable for {filename}; using PDFReader")
-                    pdf_reader = PDFReaderClass()
-                    loaded_docs = pdf_reader.load_data(file=path_obj)
-                    for doc in loaded_docs:
-                        doc.metadata = doc.metadata or {}
-                        doc.metadata["source_filename"] = filename
-                        doc.metadata["file_path"] = str(path_obj)
-                        doc.metadata["parsed_by"] = "PDFReader"
-                    documents.extend(loaded_docs)
-                except Exception as e:
-                    logger.error(f"Failed to parse PDF {filename}: {e}", exc_info=True)
-                    return []
 
         elif file_extension in (".docx", ".pptx") and _docling_supports(file_extension):
             _dl = _docling_load(str(path_obj), filename, LlamaDocument)
             if _dl:
                 documents.extend(_dl)
-
-        elif file_extension == ".pdf" and PDFReaderClass:
-            try:
-                logger.debug(f"Using PydfReader for: {filename}")
-                pdf_reader = PDFReaderClass()
-                loaded_docs = pdf_reader.load_data(file=path_obj)
-                for doc in loaded_docs:
-                    doc.metadata = doc.metadata or {}
-                    doc.metadata["source_filename"] = filename
-                    doc.metadata["file_path"] = str(path_obj)
-                documents.extend(loaded_docs)
-                logger.info(f"Parsed {len(documents)} docs from PDF: {filename}")
-            except Exception as e:
-                logger.error(
-                    f"Failed to parse PDF {filename} with PydfReader: {e}",
-                    exc_info=True,
-                )
-                return []
 
         if not documents and SimpleDirectoryReader:
             logger.info(
@@ -4517,16 +4471,15 @@ def get_documents_from_file(file_path: str, client: Optional[str] = None, upload
                     }
 
                 if (file_extension not in [".csv", ".xml"] and
-                    (file_extension != ".pdf" or not PDFReaderClass or not documents) and
                     file_extension not in image_extensions and
                     file_extension not in {'.xlsx', '.xls', '.xlsm', '.xlsb'} and
                     file_extension not in _CODE_LOADER_EXTENSIONS):
-                    # With no reader for the type, SimpleDirectoryReader decodes
-                    # the bytes as text and drops what does not decode, so a
-                    # binary file would index as noise.
-                    if not _has_default_reader(file_extension) and looks_binary(path_obj):
+                    # SimpleDirectoryReader decodes the bytes as text and drops
+                    # what does not decode, so a binary file, or a document its
+                    # own reader could not open, would index as noise.
+                    if file_extension in PARSED_DOCUMENT_EXTENSIONS or looks_binary(path_obj):
                         logger.warning(
-                            f"{filename} is binary and no reader handles "
+                            f"{filename} is binary and no reader could open it as "
                             f"'{file_extension or 'no extension'}'; nothing to index"
                         )
                     else:
