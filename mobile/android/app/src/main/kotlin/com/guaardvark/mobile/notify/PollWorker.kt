@@ -23,6 +23,7 @@ import com.guaardvark.mobile.net.GxClient
 import com.guaardvark.mobile.net.GxError
 import com.guaardvark.mobile.net.GxJson
 import com.guaardvark.mobile.net.HomeNetwork
+import com.guaardvark.mobile.net.voiceApprovals
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -130,5 +131,8 @@ suspend fun observe(client: GxClient, now: Long = System.currentTimeMillis()): O
         count { client.on(client.approvals, "/api/settings/inbound_guard/scans") { scans() }.data?.scans.orEmpty().count { it.actionable } },
     )
     val agent = try { client.on(client.ops, "/api/agent-control/status") { agentStatus() }.status?.lastResult } catch (_: GxError) { null }
-    return Observation(now, true, true, jobs, counts.takeIf { it.isNotEmpty() }?.sum(), agent)
+    val voice = try {
+        client.voiceApprovals()?.let { v -> v.data.pending.mapNotNull { a -> a.id?.let { it to (v.timeLeftMs(a) ?: 0L) } }.toMap() }
+    } catch (_: GxError) { null }
+    return Observation(now, true, true, jobs, counts.takeIf { it.isNotEmpty() }?.sum(), agent, voice)
 }

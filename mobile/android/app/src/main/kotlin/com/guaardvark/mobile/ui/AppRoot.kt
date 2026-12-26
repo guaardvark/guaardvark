@@ -537,7 +537,10 @@ private fun AppNavHost(
                     onShowMessage(awayAddedText)
                     nav.navigate(Routes.machine(id)) { popUpTo(Routes.HOME) }
                 },
-                onTypeInstead = { nav.popBackStack() },
+                // The scan is also opened from Approvals, where there is no address form to go back to.
+                onTypeInstead = {
+                    if (!nav.popBackStack(Routes.ADD, inclusive = false)) nav.navigate(Routes.ADD) { popUpTo(Routes.PAIR) { inclusive = true } }
+                },
             )
         }
         composable(Routes.MACHINE, arguments = listOf(navArgument("id") { type = NavType.StringType })) {
@@ -757,7 +760,10 @@ private fun AppNavHost(
         composable(Routes.AGENT_MEMORY) { com.guaardvark.mobile.ui.agents.AgentMemoryScreen(onAddKey = { nav.navigate(Routes.machine(it)) }) }
         composable(Routes.STATUS) { StatusScreen(onAddKey = { nav.navigate(Routes.machine(it)) }) }
         composable(Routes.APPROVALS) {
-            ApprovalsScreen(onOpenWeb = { nav.navigate(Routes.web("approvals")) }, onAddKey = { nav.navigate(Routes.machine(it)) })
+            ApprovalsScreen(
+                onOpenWeb = { nav.navigate(Routes.web("approvals")) }, onAddKey = { nav.navigate(Routes.machine(it)) },
+                onPair = { nav.navigate(Routes.PAIR) },
+            )
         }
     }
 }
