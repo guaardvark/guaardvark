@@ -81,7 +81,7 @@ google-auth==2.62.0
 # Ed25519). google-auth installs it too; it is named here because the fleet's
 # signing depends on it. The floor is the version these signatures were built on.
 cryptography>=51.0.1
-websocket-client==1.8.0
+websocket-client==1.9.2
 # HTTP client for web search (backend/utils/bing_search.py): requests with a
 # browser's TLS and header profile.
 primp==2.0.2
@@ -92,7 +92,7 @@ python-slugify==8.0.4
 loguru==0.8.0
 
 # LLM/AI Dependencies
-ollama>=0.6.3
+ollama>=0.6.5
 llama-index-core>=0.14.26,<0.15.0
 llama-index-llms-ollama>=0.12.0
 llama-index-embeddings-ollama>=0.11.0
@@ -157,7 +157,7 @@ gguf>=0.19.0
 # scipy/tqdm/PyYAML stay here — they're shared transitive deps of the always-on
 # stack (transformers/huggingface_hub require tqdm+pyyaml), not CV-exclusive.
 scipy>=1.10.0  # used by image/audio paths; also a GFPGAN dep
-tqdm>=4.65.0   # transitive dep of transformers/huggingface_hub (always-on)
+tqdm>=4.70.2   # transitive dep of transformers/huggingface_hub (always-on)
 PyYAML>=6.0.4    # transitive dep of transformers/huggingface_hub (always-on)
 
 # Video Processing Dependencies
