@@ -228,6 +228,10 @@ class GuaardvarkClient:
         """GET /batch-image/status/<batch_id>"""
         return await self._get(f"/batch-image/status/{batch_id}", params={"include_results": "true"})
 
+    async def cancel_batch(self, batch_id: str) -> dict:
+        """POST /batch-image/cancel/<batch_id>"""
+        return await self._post(f"/batch-image/cancel/{batch_id}", json={})
+
     async def get_batch_image(self, batch_id: str, image_name: str) -> bytes:
         """GET /batch-image/image/<batch_id>/<image_name>"""
         return await self._get_raw(f"/batch-image/image/{batch_id}/{image_name}")
