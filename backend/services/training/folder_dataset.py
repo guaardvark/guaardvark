@@ -201,11 +201,11 @@ def read_text(path: str) -> str:
 
         return "\n".join(p.text for p in Document(path).paragraphs)
     if suffix == ".pdf":
-        # The plain-text reader the indexer uses for PDFs (indexing_service's
-        # PDFReaderClass), not Docling: text only, and fast enough for a check.
-        from llama_index.readers.file import PDFReader
+        # The indexer's plain-text PDF reader, not Docling: text only, and fast
+        # enough for a check.
+        from backend.utils.enhanced_file_processor import PDFProcessor
 
-        return "\n".join(doc.text for doc in PDFReader().load_data(file=Path(path)))
+        return PDFProcessor().process(path).text_content
     with open(path, encoding="utf-8", errors="replace") as f:
         text = f.read()
     if suffix == ".html":

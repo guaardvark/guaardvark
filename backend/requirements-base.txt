@@ -36,7 +36,12 @@ regex>=2026.9.29
 # Web Scraping & File Processing
 beautifulsoup4==4.15.0
 lxml==6.2.1
-pypdf==6.21.4
+pypdf==7.4.2
+# Slides, EPUB and HWP files (backend/utils/enhanced_file_processor.py). Docling
+# brings all three; named here because backend code imports them directly.
+python-pptx>=1.0.2
+defusedxml>=0.7.1
+olefile>=0.47
 requests==2.34.2
 # Transitive dependencies (Flask, requests, llama-index-core, mcp and others)
 # named only to hold a security floor: unnamed, an existing venv keeps whatever release
@@ -73,7 +78,6 @@ loguru==0.8.0
 llama-index-core>=0.14.26,<0.15.0
 llama-index-llms-ollama>=0.12.0
 llama-index-embeddings-ollama>=0.11.0
-llama-index-readers-file>=0.5.0  # Updated for llama-index-core 0.14.x
 # Retrieval storage and reranking. Both were silent missing deps: without the
 # pgvector store the index falls back to SimpleVectorStore and reports success
 # throughout — measured 0/7 needles retrieved on scripts/rag_validation, 6/7 at

@@ -28,6 +28,12 @@ export const CHAT_DOCUMENT_TYPES = {
   ".xls": "Excel",
   ".pdf": "PDF Document",
   ".docx": "Word Document",
+  ".pptx": "PowerPoint",
+  ".pptm": "PowerPoint",
+  ".epub": "EPUB Book",
+  ".ipynb": "Jupyter Notebook",
+  ".mbox": "Mailbox",
+  ".hwp": "HWP Document",
   ".txt": "Text File",
   ".md": "Markdown",
   ".rst": "ReStructuredText",
@@ -42,7 +48,7 @@ export const CHAT_DOCUMENT_TYPES = {
 
 /** The file picker's accept list for the chat paperclip. */
 export const CHAT_ATTACH_ACCEPT =
-  ".pdf,.txt,.csv,.docx,.md,.json,.py,.js,.jsx,.ts,.tsx,.html,.css,.xml,.yaml,.yml,image/*";
+  ".pdf,.txt,.csv,.docx,.pptx,.pptm,.epub,.ipynb,.mbox,.hwp,.md,.json,.py,.js,.jsx,.ts,.tsx,.html,.css,.xml,.yaml,.yml,image/*";
 
 export const CHAT_DOCUMENT_MAX_BYTES = 100 * 1024 * 1024;
 

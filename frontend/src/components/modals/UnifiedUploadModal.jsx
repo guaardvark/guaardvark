@@ -33,6 +33,7 @@ import { translate, useUiTranslation } from "../../i18n";
 // Allowed file types (should match backend ALLOWED_EXTENSIONS)
 const ALLOWED_FILE_TYPES = [
   '.txt', '.pdf', '.md', '.docx', '.csv', '.json', '.py', '.js', '.jsx', 
+  '.pptx', '.pptm', '.epub', '.ipynb', '.mbox', '.hwp',
   '.html', '.css', '.xml', '.htm', '.java', '.c', '.cpp', '.h', '.cs', 
   '.go', '.php', '.rb', '.swift', '.kt', '.rs', '.scala', '.zip',
   '.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.tiff', '.svg'

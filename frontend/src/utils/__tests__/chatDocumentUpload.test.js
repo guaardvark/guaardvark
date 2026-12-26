@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 const { uploadFile } = vi.hoisted(() => ({ uploadFile: vi.fn() }));
 vi.mock("../../api", () => ({ uploadFile }));
 
-import { indexOutcome, uploadChatDocument } from "../chatDocumentUpload";
+import { CHAT_ATTACH_ACCEPT, chatDocumentRefusal, indexOutcome, uploadChatDocument } from "../chatDocumentUpload";
 
 // What GET /api/docs/<id> answers on each poll.
 const docStatus = (...rows) => {
@@ -35,6 +35,18 @@ describe("indexOutcome", () => {
     expect(indexOutcome({ index_status: "PENDING", error_message: "Waiting for the vector store: embeddings offline" }))
       .toEqual({ outcome: "deferred", reason: "Waiting for the vector store: embeddings offline" });
     expect(indexOutcome({ index_status: "ERROR", error_message: "boom" })).toEqual({ outcome: "failed", reason: "boom" });
+  });
+});
+
+describe("which files the chat takes", () => {
+  it.each(["deck.pptx", "deck.pptm", "book.epub", "work.ipynb", "mail.mbox", "note.hwp"])(
+    "takes %s from the paperclip and from a drop", (name) => {
+      expect(chatDocumentRefusal({ name, size: 10, type: "" })).toBeNull();
+      expect(CHAT_ATTACH_ACCEPT.split(",")).toContain("." + name.split(".").pop());
+    });
+
+  it("still refuses a type nothing reads", () => {
+    expect(chatDocumentRefusal({ name: "setup.exe", size: 10, type: "" })).toContain("Unsupported File Type");
   });
 });
 

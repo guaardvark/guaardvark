@@ -116,6 +116,9 @@ def _document_extensions() -> set:
         exts |= set(md_exts)
     except Exception:
         exts |= {".md", ".markdown", ".mdx"}
+    from backend.utils.enhanced_file_processor import PartedProcessor
+    exts |= {suffix for reader in PartedProcessor.__subclasses__() for suffix in reader.suffixes}
+    exts.discard(".ppt")  # recognized only to say it must be saved as .pptx
     return {e.lower() for e in exts}
 
 
