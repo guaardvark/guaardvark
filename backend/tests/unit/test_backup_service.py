@@ -265,6 +265,8 @@ def test_code_release_carries_everything_the_interconnector_syncs(app):
                            "backend/tests/models/test_production_models.py") if (root / p).is_file()]
     assert [p for p in wanted if p not in names] == []
     assert not [n for n in names if n.endswith((".safetensors", ".gguf", ".ckpt"))]
+    # What one install added to a plugin for itself is not part of a release.
+    assert not [n for n in names if n.startswith("plugins/") and n.split("/")[2:3] == ["local"]]
     assert "backend/profiles/__init__.py" in names or not (root / "backend/profiles/__init__.py").exists()
 
 

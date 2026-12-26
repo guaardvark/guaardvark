@@ -55,3 +55,14 @@ def test_capture_and_package_files_are_ignored(tmp_path):
     dest = tmp_path / "out"
     shutil.copytree(src, dest, ignore=shutil.ignore_patterns(*bs.GLOBAL_IGNORE_PATTERNS))
     assert os.listdir(dest) == ["keep.py"]
+
+
+@pytest.mark.parametrize("rel, stays_out", [
+    ("plugins/discord/local", True),
+    ("plugins/remote_access/data", True),
+    ("plugins/discord/commands", False),
+    ("plugins/discord/core/local", False),
+    ("plugins/local", False),
+])
+def test_a_plugins_local_folder_stays_out_of_a_release(rel, stays_out):
+    assert bs._stays_out_of_release(rel) is stays_out

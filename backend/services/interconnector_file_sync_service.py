@@ -66,6 +66,8 @@ EXTENSIONS_SCAFFOLD = (
     "extensions/__init__.py",
     "extensions/_template/",
 )
+# plugins/<id>/local/ holds what one install added to a plugin for itself.
+PLUGIN_LOCAL_FOLDER = "local"
 # Comma-separated extension ids this install may send anyway, e.g. a vertical
 # its operator deploys to a box of their own. Unset, none are sent.
 SYNC_EXTENSIONS_ENV = "GUAARDVARK_SYNC_EXTENSIONS"
@@ -74,9 +76,10 @@ SYNC_EXTENSIONS_ENV = "GUAARDVARK_SYNC_EXTENSIONS"
 def private_path_reason(project_root, file_path) -> Optional[str]:
     """Why ``file_path`` must never leave this install by a sync, or None.
 
-    Two rules, both independent of the sync paths a caller asks for: a path whose
-    real location is outside the install (a symlinked folder or file), and
-    anything under extensions/ beyond the tracked scaffold.
+    Three rules, all independent of the sync paths a caller asks for: a path whose
+    real location is outside the install (a symlinked folder or file), anything in
+    a plugin's own local/ folder, and anything under extensions/ beyond the
+    tracked scaffold.
     """
     root = os.path.abspath(os.fspath(project_root))
     root_real = os.path.realpath(root)
@@ -85,6 +88,9 @@ def private_path_reason(project_root, file_path) -> Optional[str]:
     if real != root_real and not real.startswith(root_real.rstrip(os.sep) + os.sep):
         return "its real location is outside the install"
     rel = os.path.relpath(lexical, root).replace(os.sep, "/")
+    parts = rel.split("/")
+    if parts[0] == "plugins" and parts[2:3] == [PLUGIN_LOCAL_FOLDER]:
+        return "a plugin's local folder"
     if rel == "extensions" or not rel.startswith("extensions/"):
         return None
     if any(rel == s.rstrip("/") or (s.endswith("/") and rel.startswith(s)) for s in EXTENSIONS_SCAFFOLD):
@@ -1454,6 +1460,10 @@ class InterconnectorFileSyncService:
 
         Returns only keys present with a non-empty value. Never includes
         machine-local keys (DB URL, SECRET_KEY, Redis, ports).
+
+        A Discord bot in public mode keeps its token here. The mode is a local
+        setting, so a machine that received the token alone would answer
+        strangers from its own files.
         """
         env_path = self._env_file_path()
         if not env_path.is_file():
@@ -1461,6 +1471,7 @@ class InterconnectorFileSyncService:
             return {}
 
         found: Dict[str, str] = {}
+        public_bot = False
         try:
             for raw in env_path.read_text(encoding="utf-8", errors="ignore").splitlines():
                 line = raw.strip()
@@ -1469,11 +1480,16 @@ class InterconnectorFileSyncService:
                 key, _, value = line.partition("=")
                 key = key.strip()
                 value = value.strip().strip('"').strip("'")
+                if key == "DISCORD_PUBLIC_MODE":
+                    public_bot = value.lower() not in ("", "0", "false", "no", "off")
                 if key in PORTABLE_ENV_KEYS and value:
                     found[key] = value
         except Exception as e:
             logger.error(f"[FILE_SYNC] Failed reading portable credentials from .env: {e}")
             return {}
+
+        if public_bot and found.pop("DISCORD_BOT_TOKEN", None):
+            logger.info("[FILE_SYNC] DISCORD_BOT_TOKEN stays here: this install runs a public bot")
 
         if found:
             logger.info(

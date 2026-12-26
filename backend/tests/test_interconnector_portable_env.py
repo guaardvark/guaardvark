@@ -46,6 +46,17 @@ def test_read_portable_env_skips_empty(svc, tmp_path):
     assert svc.read_portable_env_credentials() == {}
 
 
+@pytest.mark.parametrize("mode, travels", [("1", False), ("true", False), ("0", True), ("", True), (None, True)])
+def test_a_public_bot_keeps_its_token_here(svc, tmp_path, mode, travels):
+    lines = ["DISCORD_BOT_TOKEN=bot-token", "HF_TOKEN=hf_test_token"]
+    if mode is not None:
+        lines.append(f"DISCORD_PUBLIC_MODE={mode}")
+    (tmp_path / ".env").write_text("\n".join(lines) + "\n")
+    creds = svc.read_portable_env_credentials()
+    assert creds["HF_TOKEN"] == "hf_test_token"
+    assert ("DISCORD_BOT_TOKEN" in creds) is travels
+
+
 def test_merge_adds_and_updates(svc, tmp_path):
     (tmp_path / ".env").write_text(
         "FLASK_PORT=5000\n"

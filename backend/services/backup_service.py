@@ -87,6 +87,13 @@ CODE_RELEASE_SKIP_PATHS = (
     "plugins/lora_trainer/ai-toolkit",
 )
 
+
+def _stays_out_of_release(rel: str) -> bool:
+    """CODE_RELEASE_SKIP_PATHS, plus plugins/<id>/local, which one install adds to a plugin for itself."""
+    parts = rel.split("/")
+    return rel in CODE_RELEASE_SKIP_PATHS or (len(parts) == 3 and parts[0] == "plugins" and parts[2] == "local")
+
+
 # Source trees where a folder called "models" (or another name the ignore list
 # reserves for downloads and build output) is code: the weights rule dropped
 # frontend/src/components/models, which three pages import, and backend/tests/models.
@@ -1840,7 +1847,7 @@ def create_code_release(name: str | None = None) -> str:
                                                 ignored.add(name)
                                     rel_parent = Path(dirname).resolve().relative_to(project_root.resolve())
                                     ignored |= {name for name in names
-                                                if (rel_parent / name).as_posix() in CODE_RELEASE_SKIP_PATHS}
+                                                if _stays_out_of_release((rel_parent / name).as_posix())}
                                     return ignored | _external_symlinks(dirname, names, project_root)
 
                                 ignored = set(shutil.ignore_patterns(
