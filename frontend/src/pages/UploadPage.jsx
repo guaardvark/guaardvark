@@ -31,7 +31,7 @@ import { translate, useUiTranslation } from "../i18n";
 // own (the loaders decide what gets indexed), so neither the picker nor the
 // drop zone refuses a file here; the server's answer is shown as it comes.
 const ACCEPTED_EXTENSIONS =
-  ".txt,.md,.pdf,.docx,.html,.htm,.json,.csv,.xml,.py,.js,.jsx,.java,.c,.cpp,.h,.cs,.go,.php,.rb,.swift,.kt,.rs,.scala,.zip";
+  ".txt,.md,.pdf,.docx,.pptx,.pptm,.epub,.ipynb,.mbox,.hwp,.html,.htm,.json,.csv,.xml,.py,.js,.jsx,.java,.c,.cpp,.h,.cs,.go,.php,.rb,.swift,.kt,.rs,.scala,.zip";
 
 // Recent Uploads refreshes itself while a row is still being indexed, so a
 // new upload turns INDEXED without a reload. The cap counts every tick,

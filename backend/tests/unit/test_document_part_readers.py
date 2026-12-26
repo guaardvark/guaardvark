@@ -34,6 +34,13 @@ def load(monkeypatch):
     return lambda path: ix.get_documents_from_file(str(path))
 
 
+def reason_for(load, path) -> str:
+    """What the document's row says after indexing a file with nothing to index."""
+    docs = load(path)
+    assert docs and all(ix.is_placeholder_document(d) for d in docs)
+    return ix._placeholder_reason(docs, path.name)
+
+
 def write_deck(path):
     pptx = pytest.importorskip("pptx")
     from pptx.chart.data import CategoryChartData
@@ -85,7 +92,7 @@ def test_a_deck_loads_one_document_per_slide(tmp_path, load, name):
 def test_a_book_loads_its_chapters_in_reading_order(tmp_path, load):
     write_book(tmp_path / "book.epub")
     docs = load(tmp_path / "book.epub")
-    assert [d.text for d in docs] == ["Tide\nThe north pier floods.", "Second chapter."]
+    assert [d.text for d in docs] == ["Tide\n\nThe north pier floods.", "Second chapter."]
     assert (docs[0].metadata["title"], docs[0].metadata["author"]) == ("Harbor Notes", "R. Vance")
 
 
@@ -95,7 +102,7 @@ def test_a_copy_protected_book_says_so_and_indexes_nothing(tmp_path, load):
     write_book(tmp_path / "locked.epub", [("META-INF/encryption.xml", locked)])
     with pytest.raises(FileProcessingError, match="copy-protected"):
         create_file_processor().process_file(str(tmp_path / "locked.epub"), raise_errors=True)
-    assert load(tmp_path / "locked.epub") == []
+    assert "(the book is copy-protected (DRM); its text cannot be read)" in reason_for(load, tmp_path / "locked.epub")
 
 
 def test_a_mailbox_loads_one_document_per_message(tmp_path, load):
@@ -119,7 +126,7 @@ def test_a_mailbox_loads_one_document_per_message(tmp_path, load):
     {"worksheets": [{"cells": [{"source": "# Load\ntext"}, {"input": ["x = 1"]}]}]},
 ])
 def test_a_notebook_loads_its_cells_without_outputs(tmp_path, load, notebook):
-    (tmp_path / "work.ipynb").write_text(json.dumps(notebook))
+    (tmp_path / "work.ipynb").write_text(json.dumps(notebook), encoding="utf-8-sig")
     assert [d.text for d in load(tmp_path / "work.ipynb")] == ["# Load\ntext", "x = 1"]
 
 
@@ -151,10 +158,18 @@ def test_an_unreadable_file_gives_its_reason(tmp_path, name, data, reason):
     assert reason in str(error.value)
 
 
-@pytest.mark.parametrize("name", ["broken.pdf", "broken.epub", "broken.pptx"])
-def test_a_document_no_reader_opens_is_not_indexed_as_raw_bytes(tmp_path, load, name):
+@pytest.mark.parametrize("name", ["broken.pdf", "broken.epub", "broken.pptx", "broken.ipynb"])
+def test_a_document_no_reader_opens_gives_its_reason_not_its_bytes(tmp_path, load, name):
     (tmp_path / name).write_bytes(b"%PDF-1.4\nobj << /Length 9 >> not a real document\n")
-    assert load(tmp_path / name) == []
+    assert "damaged or" in reason_for(load, tmp_path / name)
+
+
+def test_catch_up_and_folder_import_take_every_format_a_reader_opens(monkeypatch):
+    from backend.tasks.index_resume_tasks import _document_extensions
+
+    monkeypatch.delenv("GUAARDVARK_INDEX_RESUME_EXTENSIONS", raising=False)
+    assert {".pptx", ".pptm", ".epub", ".mbox", ".ipynb", ".hwp"} <= _document_extensions()
+    assert ".ppt" not in _document_extensions()
 
 
 def test_every_new_format_describes_itself():

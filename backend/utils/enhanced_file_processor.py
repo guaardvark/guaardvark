@@ -68,6 +68,8 @@ def failure_reason(file_path: str, error: BaseException) -> str:
         kind = "other"
     if kind == "empty":
         return "the file is empty (0 bytes)"
+    if isinstance(error, FileProcessingError):
+        return text
 
     if suffix == ".pdf":
         if name == "FileNotDecryptedError" or "not been decrypted" in text:
@@ -839,7 +841,7 @@ class PPTXProcessor(PartedProcessor):
 
 
 class EPUBProcessor(PartedProcessor):
-    """EPUB books: each chapter's text, in reading order"""
+    """EPUB books: the text of each file in the book, usually a chapter, in reading order"""
 
     format = FileFormat.EPUB
     suffixes = (".epub",)
@@ -860,7 +862,7 @@ class EPUBProcessor(PartedProcessor):
 
             def read(name: str) -> bytes:
                 if book.getinfo(name).file_size > self.MAX_CHAPTER_BYTES:
-                    raise ValueError(f"{name} is too large to read")
+                    raise FileProcessingError(f"{name} in the book is too large to read")
                 return book.read(name)
 
             locked = set()
@@ -879,7 +881,7 @@ class EPUBProcessor(PartedProcessor):
             order = [manifest.get(ref.get("idref")) for ref in package.iterfind(".//{*}spine/{*}itemref")]
             chapters = [name for name in order if name in names]
             if locked.intersection(chapters):
-                raise ValueError("the book is copy-protected (DRM); its text cannot be read")
+                raise FileProcessingError("the book is copy-protected (DRM); its text cannot be read")
 
             texts = []
             for name in chapters:
@@ -892,18 +894,21 @@ class EPUBProcessor(PartedProcessor):
                         text.replace_with(re.sub(r"\s+", " ", text))
                 for tag in soup.find_all("br"):
                     tag.replace_with("\n")
+                for tag in soup.find_all(["td", "th"]):
+                    tag.append(" ")
+                # A blank line between blocks: chunking splits on paragraphs.
                 for tag in soup.find_all(self.BLOCKS):
-                    tag.append("\n")
-                lines = (" ".join(line.split()) for line in soup.get_text().splitlines())
-                texts.append("\n".join(line for line in lines if line))
+                    tag.append("\n\n")
+                lines = "\n".join(" ".join(line.split()) for line in soup.get_text().splitlines())
+                texts.append(re.sub(r"\n{3,}", "\n\n", lines))
 
             def field(name: str) -> Optional[str]:
                 return (package.findtext(f".//{{http://purl.org/dc/elements/1.1/}}{name}") or "").strip() or None
 
             return texts, {"title": field("title"), "author": field("creator")}
 
-    # Tags that end a line; text inside others (em, span, a) stays in its sentence.
-    BLOCKS = ["p", "div", "li", "tr", "td", "th", "blockquote", "pre", "h1", "h2", "h3", "h4", "h5", "h6",
+    # Tags that end a paragraph; text inside others (em, span, a) stays in its sentence.
+    BLOCKS = ["p", "div", "li", "tr", "blockquote", "pre", "h1", "h2", "h3", "h4", "h5", "h6",
               "dt", "dd", "figcaption", "section"]
 
 
@@ -930,7 +935,7 @@ class MailboxProcessor(PartedProcessor):
         finally:
             box.close()
         if not messages:
-            raise ValueError("no mail message could be read from the file")
+            raise FileProcessingError("no mail message could be read from the file")
         return messages, {}
 
     @staticmethod
@@ -955,7 +960,7 @@ class NotebookProcessor(PartedProcessor):
     def read_parts(self, file_path: str) -> Tuple[List[str], Dict[str, Any]]:
         import json
 
-        with open(file_path, encoding="utf-8") as f:
+        with open(file_path, encoding="utf-8-sig") as f:
             notebook = json.load(f)
         # Notebooks before format 4 keep their cells in worksheets, and call the source "input".
         cells = notebook.get("cells") or [
@@ -979,7 +984,7 @@ class HWPProcessor(PartedProcessor):
         with olefile.OleFileIO(file_path) as document:
             flags = int.from_bytes(document.openstream("FileHeader").read()[36:40], "little")
             if flags & 2:
-                raise ValueError("the document is password-protected; its text cannot be read without the password")
+                raise FileProcessingError("the document is password-protected; its text cannot be read without the password")
             numbers = sorted(
                 int(entry[1][len("Section"):]) for entry in document.listdir()
                 if entry[0] == "BodyText" and entry[1].startswith("Section"))
@@ -992,7 +997,7 @@ class HWPProcessor(PartedProcessor):
         inflater = zlib.decompressobj(-15)
         section = inflater.decompress(data, self.MAX_SECTION_BYTES)
         if inflater.unconsumed_tail:
-            raise ValueError("a section of the document is too large to read")
+            raise FileProcessingError("a section of the document is too large to read")
         return section
 
     def _section_text(self, data: bytes) -> str:

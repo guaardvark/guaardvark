@@ -154,8 +154,8 @@ Per-format dispatch in `get_documents_from_file()`: **Docling** for `.pdf`/`.doc
 (reading order, section headers, page numbers and bounding boxes), heading-aware sectioning for
 markdown, and `EnhancedFileProcessor` for the rest: spreadsheets, images, EPUB books, mailboxes
 (`.mbox`), Jupyter notebooks and HWP files, plus the three Docling formats whenever Docling returns
-`None`. Slides, chapters, messages and cells each become a document of their own. A document no
-reader can open is not indexed; its raw bytes are never read as text.
+`None`. Slides, book files, messages and cells each become a document of their own. A document no
+reader can open is not indexed as raw text; the document's row says why it could not be read.
 
 Docling's PDF pipeline needs a layout model and a table-structure model. They are read only from
 this machine: Install in Settings > Knowledge puts them in the Hugging Face cache, and

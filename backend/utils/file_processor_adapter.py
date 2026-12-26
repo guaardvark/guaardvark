@@ -7,7 +7,15 @@ import hashlib
 from typing import List, Optional, Dict, Any
 from pathlib import Path
 
+from backend.utils.enhanced_file_processor import FileProcessingError
+
 logger = logging.getLogger(__name__)
+
+# Formats nothing after this adapter can read, so its reason is the final one.
+# Text formats such as XML and CSV still have a plain-text reader to fall to.
+_ONLY_READER = frozenset({
+    ".pdf", ".docx", ".doc", ".pptx", ".pptm", ".ppt", ".epub", ".mbox", ".ipynb", ".hwp",
+})
 
 # Lazy imports to avoid circular dependencies
 LlamaDocument = None
@@ -187,7 +195,15 @@ def process_file_to_llamaindex(
             return []
         
         # Process the file
-        processed = processor.process_file(file_path)
+        try:
+            processed = processor.process_file(file_path, raise_errors=path_obj.suffix.lower() in _ONLY_READER)
+        except FileProcessingError as e:
+            # The reason goes on the document (indexing_service._placeholder_reason).
+            return [LlamaDocument(
+                text=f"File: {filename} (no text content extracted)",
+                metadata={"source_filename": filename, "file_path": str(path_obj),
+                          "no_text_extracted": True, "extraction_error": str(e)},
+            )]
         
         if processed is None:
             logger.warning(f"EnhancedFileProcessor returned None for {filename}")
