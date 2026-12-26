@@ -43,7 +43,8 @@ voice:
 
 image:
   max_queue_depth: 5
-  default_steps: 9
+  # DISCORD_IMAGE_STEPS in .env. 9 suits Z-Image Turbo; MOSS-Image needs 25 (at 9 it garbles lettering).
+  default_steps: ${DISCORD_IMAGE_STEPS:-9}
   default_size: 1024
   # Catalog key such as "sana-sprint" (DISCORD_IMAGE_MODEL in .env); empty lets
   # the backend's auto-router pick. Cast characters always use their LoRA's model.
