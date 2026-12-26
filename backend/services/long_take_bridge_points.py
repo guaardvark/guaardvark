@@ -51,13 +51,15 @@ HEADINGS: Dict[str, Dict[str, Any]] = {
                  "the face not visible"),
     },
     "left": {
-        "says": ("The character is seen from the side and keeps going to the left, without stopping, while the "
-                 "camera slides to the left alongside them and keeps them in the middle of the frame."),
+        "says": ("The character is seen from the side and keeps going to the left, without stopping and without "
+                 "turning to face the camera, while the camera slides to the left alongside them and keeps "
+                 "them in the middle of the frame."),
         "view": "seen from the side, in profile, facing and walking toward the left of the frame",
     },
     "right": {
-        "says": ("The character is seen from the side and keeps going to the right, without stopping, while the "
-                 "camera slides to the right alongside them and keeps them in the middle of the frame."),
+        "says": ("The character is seen from the side and keeps going to the right, without stopping and without "
+                 "turning to face the camera, while the camera slides to the right alongside them and keeps "
+                 "them in the middle of the frame."),
         "view": "seen from the side, in profile, facing and walking toward the right of the frame",
     },
 }
@@ -163,12 +165,13 @@ def wording(rows: Sequence[Mapping[str, Any]], seg: Mapping[str, Any]) -> str:
 
 
 def hides_face(seg: Mapping[str, Any]) -> bool:
-    """Whether the clip shows its character from behind from start to end: it
-    heads away and does not open with a turn. Measured 2026-12-25: a clip made
-    from a picture of a man's back, told who he is from the front (white shirt,
-    bow tie), walked away for two seconds, then turned him around with an
-    invented face."""
-    return seg.get("heading") == "away" and not BRIDGES.get(seg.get("bridge_point") or "", {}).get("turns")
+    """Whether the clip shows its character from behind or from the side from
+    start to end: it heads away, left or right and does not open with a turn.
+    Measured 2026-12-25: a clip made from a picture of a man's back, told who
+    he is from the front (white shirt, bow tie), walked away for two seconds,
+    then turned him around with an invented face; a clip from a picture of him
+    from the side did the same."""
+    return seg.get("heading") in ("away", "left", "right") and not BRIDGES.get(seg.get("bridge_point") or "", {}).get("turns")
 
 
 def turns_from_camera(seg: Mapping[str, Any]) -> bool:
