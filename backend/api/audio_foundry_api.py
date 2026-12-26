@@ -425,7 +425,9 @@ def plan_music():
 @audio_foundry_bp.route("/polish-song", methods=["POST"])
 def polish_song_route():
     """ACE-Step 1.5: tempo, key, meter, language and length for a song, with the
-    style and words left as typed (backend/services/song_polisher.py). No audio."""
+    words left as typed, and ``caption``: the sound a style means when it names
+    something or asks for something, "" when the style already describes a sound
+    (backend/services/song_polisher.py). No audio."""
     from backend.services.song_polisher import polish_song
     data = flask_request.get_json(silent=True) or {}
     style = (data.get("style") or "").strip()

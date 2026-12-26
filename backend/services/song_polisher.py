@@ -47,7 +47,9 @@ logger = logging.getLogger(__name__)
 BARS_PER_LINE = 1.75
 ENDING_SECONDS = 12
 MIN_SECONDS, MAX_SECONDS = 30, 240
-_TIMEOUT_S = 60
+# The answer took 34-41 s on a 12B chat model sharing the card with ACE-Step
+# (2026-12-26); at 60 s two of eight requests were cut off.
+_TIMEOUT_S = 150
 # The caption shares ACE-Step's 256-token text window with the tempo, key and meter,
 # which come last and drop off silently past roughly 900 characters.
 MAX_CAPTION_CHARS = 500

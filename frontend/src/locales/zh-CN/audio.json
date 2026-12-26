@@ -76,6 +76,7 @@
     "noCaption": "规划器未返回标题。",
     "arrangeFailed": "编排失败。Audio Foundry 必须在加载了 ACE-Step 1.5 的情况下运行。",
     "arrangeFirst": "请先编排歌曲，然后再进行创作。",
+    "polishFirst": "请先点击“润色与预览”，以便查看音乐模型接收到的内容。",
     "badTempo": "节奏必须是 30 到 300 bpm 之间的整数。",
     "badSeed": "种子必须是 0 到 4294967295 之间的整数。",
     "polishSongFailed": "润色失败。若要按原样发送，请在“高级设置”中关闭“使用 AI 润色”。",

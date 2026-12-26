@@ -76,6 +76,7 @@
     "noCaption": "The planner did not return a caption.",
     "arrangeFailed": "Arrange failed. Audio Foundry has to be running with ACE-Step 1.5 loaded.",
     "arrangeFirst": "Arrange the song first, then compose.",
+    "polishFirst": "Press Polish & Preview first, so you see what the music model is given.",
     "badTempo": "Tempo must be a whole number between 30 and 300 bpm.",
     "badSeed": "Seed must be a whole number from 0 to 4294967295.",
     "polishSongFailed": "Polish failed. Turn Polish with AI off under Advanced Settings to send it as typed.",

@@ -76,6 +76,7 @@
     "noCaption": "Il planner non ha restituito una didascalia.",
     "arrangeFailed": "Arrangiamento fallito. Audio Foundry deve essere in esecuzione con ACE-Step 1.5 caricato.",
     "arrangeFirst": "Arrangia la canzone prima, poi componila.",
+    "polishFirst": "Premi prima \"Rifinisci e Anteprima\" per vedere cosa viene fornito al modello musicale.",
     "badTempo": "Il tempo deve essere un numero intero tra 30 e 300 bpm.",
     "badSeed": "Il Seed deve essere un numero intero da 0 a 4294967295.",
     "polishSongFailed": "Rifinitura fallita. Disattiva \"Rifinitura con AI\" nelle Impostazioni Avanzate per inviarla come digitata.",

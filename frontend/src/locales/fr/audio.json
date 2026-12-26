@@ -76,6 +76,7 @@
     "noCaption": "Le planificateur n'a pas renvoyé de légende.",
     "arrangeFailed": "Échec de l'arrangement. Audio Foundry doit être en cours d'exécution avec ACE-Step 1.5 chargé.",
     "arrangeFirst": "Arrangez la chanson d'abord, puis composez.",
+    "polishFirst": "Appuyez sur Polir & Aperçu d'abord, pour voir ce qui est donné au modèle de musique.",
     "badTempo": "Le tempo doit être un nombre entier entre 30 et 300 bpm.",
     "badSeed": "La graine doit être un nombre entier compris entre 0 et 4294967295.",
     "polishSongFailed": "Échec du polissage. Désactivez le polissage par IA dans les Paramètres avancés pour l'envoyer tel quel.",

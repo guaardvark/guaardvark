@@ -1291,8 +1291,9 @@ const AudioFoundryPage = () => {
   const directStyle = (ace15Polish && polished?.caption?.trim()) || musicExtra.trim();
 
   // ACE-Step 1.5 polish: tempo, key, meter, language, length and the timing
-  // sketch, with the style and words left as typed. A value you set is sent
-  // along and comes back unchanged.
+  // sketch, and for a style that names something or asks for something, the
+  // sound it means (`caption`). The words stay as typed. A value you set is
+  // sent along and comes back unchanged.
   const polishSong = async () => {
     const style = musicExtra.trim();
     if (!style) {
@@ -1328,6 +1329,8 @@ const AudioFoundryPage = () => {
       setPolished({
         lyrics: data.lyrics || "",
         caption: data.caption || "",
+        // The caption box stays while it is emptied and typed into again.
+        captionOffered: !!data.caption,
         tagChanges: data.tag_changes || [],
         notes: data.notes || [],
         fallback: !!data.fallback,
@@ -1615,6 +1618,12 @@ const AudioFoundryPage = () => {
       setError(t("audio.page.arrangeFirst"));
       return null;
     }
+    // Polish reads the style and sets the tempo before anything is sent,
+    // a scheduled song included.
+    if (ace15Polish && !polished) {
+      setError(t("audio.page.polishFirst"));
+      return null;
+    }
 
     let stylePrompt = intent;
     if (isAce15 && !direct) {
@@ -1695,7 +1704,7 @@ const AudioFoundryPage = () => {
     setError(null);
     return {
       type: "music",
-      name: t("audio.music.scheduledName", { style: (songTitle.trim() || String(payload.style_prompt || "")).slice(0, 80) }),
+      name: t("audio.music.scheduledName", { style: (payload.title || String(payload.style_prompt || "")).slice(0, 80) }),
       request: payload,
     };
   };
@@ -2787,7 +2796,7 @@ const AudioFoundryPage = () => {
                             </Button>
                           </Box>
                           <Typography variant="body2" data-testid="polish-summary">{polishSummary()}</Typography>
-                          {polished.caption ? (
+                          {polished.captionOffered ? (
                             <TextField
                               label={t("audio.music.polishedCaptionLabel")}
                               value={polished.caption}

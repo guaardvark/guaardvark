@@ -76,6 +76,7 @@
     "noCaption": "De planner heeft geen bijschrift geretourneerd.",
     "arrangeFailed": "Arrangeren mislukt. Audio Foundry moet draaien met ACE-Step 1.5 geladen.",
     "arrangeFirst": "Arranjeer het nummer eerst, en componeer daarna.",
+    "polishFirst": "Druk eerst op Polijsten & Preview, zodat je ziet wat het muziekmodel krijgt.",
     "badTempo": "Tempo moet een geheel getal zijn tussen 30 en 300 bpm.",
     "badSeed": "Seed moet een geheel getal zijn tussen 0 en 4294967295.",
     "polishSongFailed": "Polijsten mislukt. Zet 'Polijsten met AI' uit onder Instellingen om het zoals getypt te verzenden.",

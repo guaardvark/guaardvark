@@ -76,6 +76,7 @@
     "noCaption": "O planejador não retornou uma legenda.",
     "arrangeFailed": "Falha no arranjo. O Audio Foundry deve estar em execução com o ACE-Step 1.5 carregado.",
     "arrangeFirst": "Arranje a música primeiro, depois componha.",
+    "polishFirst": "Pressione Polir e Visualizar primeiro, para ver o que o modelo de música receberá.",
     "badTempo": "O tempo deve ser um número inteiro entre 30 e 300 bpm.",
     "badSeed": "A semente deve ser um número inteiro de 0 a 4294967295.",
     "polishSongFailed": "Falha no polimento. Desative o Polir com IA em Configurações Avançadas para enviá-la como digitada.",
