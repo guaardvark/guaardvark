@@ -203,4 +203,35 @@ describe("TakeTimeline", () => {
     expect(screen.queryByTestId("timeline-edge")).toBeNull();
     expect(screen.getAllByTestId("timeline-clip")[0]).toHaveAttribute("draggable", "false");
   });
+  it("moves the player when the ruler is pressed or dragged, and shows where it is", () => {
+    const player = { timeOf: vi.fn(() => 2.5), seek: vi.fn() };
+    render(<TakeTimeline take={take()} onMove={() => {}} onSpan={() => {}} player={player} />);
+    const ruler = screen.getByTestId("timeline-ruler");
+    const row = ruler.parentElement;
+    row.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 60, right: 1000, bottom: 60 });
+    const head = screen.getByTestId("timeline-playhead");
+    expect(head.dataset.at).toBe("2.5");
+    fireEvent.pointerDown(ruler, { button: 0, clientX: 500 });
+    expect(player.seek).toHaveBeenLastCalledWith(13.5);
+    fireEvent.pointerMove(window, { clientX: 250 });
+    expect(player.seek).toHaveBeenLastCalledWith(6.75);
+    fireEvent.pointerUp(window, { clientX: 250 });
+    fireEvent.pointerMove(window, { clientX: 900 });
+    expect(player.seek).toHaveBeenCalledTimes(2);
+  });
+
+  it("makes the clips taller when the strip under them is dragged, and keeps the height", () => {
+    window.localStorage.removeItem("guaardvark.longTake.timelineHeight");
+    const { unmount } = render(<TakeTimeline take={take()} onMove={() => {}} onSpan={() => {}} />);
+    const track = screen.getByRole("list");
+    expect(track.dataset.height).toBe("46");
+    fireEvent.pointerDown(screen.getByTestId("timeline-height"), { button: 0, clientY: 100 });
+    fireEvent.pointerMove(window, { clientY: 160 });
+    expect(track.dataset.height).toBe("106");
+    fireEvent.pointerUp(window, { clientY: 160 });
+    unmount();
+    render(<TakeTimeline take={take()} onMove={() => {}} onSpan={() => {}} />);
+    expect(screen.getByRole("list").dataset.height).toBe("106");
+    window.localStorage.removeItem("guaardvark.longTake.timelineHeight");
+  });
 });

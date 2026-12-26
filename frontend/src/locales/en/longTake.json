@@ -477,6 +477,7 @@
     "toMake": "About {{time}} for the clips still to make.",
     "progress": "Making clips: {{ready}} of {{total}} ready · {{elapsed}}",
     "selectedClip": "Playing clip {{number}}",
+    "notMadeYet": "Clip {{number}} is not made yet. This is the picture it opens on.",
     "showWhole": "Play the whole take",
     "playerEmpty": "Make the clips, then press Join video to play the take here.",
     "playerStale": "The take changed since it was joined. Press Join video to join it again.",
@@ -666,6 +667,8 @@
     "length": "{{length}} seconds",
     "wave": "The song {{name}} under the take",
     "zoomHelp": "Hold Ctrl and turn the mouse wheel to zoom in on the clips",
+    "scrubHelp": "Click or drag here to move through the take; the player shows that moment. Hold Ctrl and turn the mouse wheel to zoom in.",
+    "heightHelp": "Drag up or down to make the clips shorter or taller",
     "zoomReset": "{{zoom}}x · Show the whole take"
   },
   "directions": {

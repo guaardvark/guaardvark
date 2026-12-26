@@ -10,6 +10,10 @@
 // onto a clip gives it a heading, a bridge point dragged onto the join between
 // two clips says how the take crosses it. Each shows on the row once placed,
 // in the warning color when the clip as made did not do it; a click takes it off.
+// The ruler and the waveform are where the take is scrubbed: a press or a drag
+// there moves the playhead and the page's player with it, and the playhead
+// follows the player while it plays. The strip under the clips is dragged to
+// make them taller or shorter; the height is kept in this browser.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Box, Button, Tooltip, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
@@ -24,6 +28,9 @@ import { BridgeSymbol, HeadingSymbol, bridgeVerdict, headingVerdict } from "./di
 // Narrowest a second is drawn, so a short clip can still be grabbed; a long take scrolls.
 const MIN_PX_PER_S = 8;
 const TRACK_H = 46;
+const TRACK_H_MAX = 240;
+const RULER_H = 18;
+const HEIGHT_KEY = "guaardvark.longTake.timelineHeight";
 const WAVE_H = 34;
 const GRID_S = 0.25;
 const ZOOM_MAX = 24;
@@ -47,6 +54,16 @@ const tickLabel = (seconds) => {
   const whole = Math.floor(seconds);
   const part = Math.round((seconds - whole) * 100) / 100;
   return `${songTime(whole)}${part ? String(part).slice(1) : ""}`;
+};
+
+// The height the clips were last dragged to in this browser.
+const keptHeight = () => {
+  try {
+    const kept = Number(window.localStorage.getItem(HEIGHT_KEY));
+    return kept >= TRACK_H && kept <= TRACK_H_MAX ? kept : TRACK_H;
+  } catch {
+    return TRACK_H;
+  }
 };
 
 // The lengths a clip's edge can be dragged to: { low, high, step } in seconds, or null when it has none.
@@ -146,7 +163,9 @@ const Wave = ({ peaks, offset, total, color, drawn }) => {
   return <canvas ref={ref} data-testid="timeline-wave" style={{ display: "block", height: WAVE_H }} />;
 };
 
-const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu, onHeading, onBridge }) => {
+// `player` joins the row to the page's player: timeOf() is the take time it shows (null when it shows
+// nothing of the take), seek(seconds) moves it there. It is read every frame, so it must not change between renders.
+const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu, onHeading, onBridge, player }) => {
   const { t } = useUiTranslation();
   const theme = useTheme();
   const keyframes = take?.plan?.keyframes || [];
@@ -169,6 +188,11 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu, onHeadin
   // where it would land: a clip for a heading, the clip a join begins for a bridge point.
   const [placing, setPlacing] = useState(null);
   const [landing, setLanding] = useState(null);
+  const [trackH, setTrackH] = useState(keptHeight);
+  const head = useRef(null);
+  // The take time under the pointer while the ruler is dragged, so the playhead does not wait for the player.
+  const scrub = useRef(null);
+  const totalRef = useRef(0);
   const peaks = usePeaks(song?.url ? longTakeFileUrl(song.url) : null);
 
   const lengths = useMemo(
@@ -183,6 +207,7 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu, onHeadin
   const base = Math.max(span, total * MIN_PX_PER_S);
   const most = base > 0 ? Math.max(1, Math.min(ZOOM_MAX, MAX_TRACK_PX / base)) : ZOOM_MAX;
   mostRef.current = most;
+  totalRef.current = total;
 
   const zoomTo = (next) => {
     zoomRef.current = next;
@@ -228,6 +253,30 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu, onHeadin
     const box = inner.current.getBoundingClientRect();
     outer.scrollLeft += box.left + held.fraction * box.width - held.clientX;
   }, [zoom, outer]);
+
+  useEffect(() => {
+    if (!player) return undefined;
+    let frame = 0;
+    let gone = false;
+    const draw = () => {
+      const line = head.current;
+      if (line) {
+        const seconds = scrub.current ?? player.timeOf();
+        if (seconds == null || !(totalRef.current > 0)) line.style.display = "none";
+        else {
+          line.style.display = "block";
+          line.style.left = `${Math.min(1, Math.max(0, seconds / totalRef.current)) * 100}%`;
+          line.dataset.at = String(Math.round(seconds * 100) / 100);
+        }
+      }
+      if (!gone && typeof requestAnimationFrame === "function") frame = requestAnimationFrame(draw);
+    };
+    draw();
+    return () => {
+      gone = true;
+      if (frame && typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame);
+    };
+  }, [player]);
 
   if (!segments.length || !(total > 0)) return null;
 
@@ -288,6 +337,47 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu, onHeadin
     window.addEventListener("pointerup", up);
   };
 
+  const startScrub = (e) => {
+    if (!player || e.button !== 0 || !inner.current) return;
+    e.preventDefault();
+    const go = (x) => {
+      const box = inner.current ? inner.current.getBoundingClientRect() : null;
+      if (!box || !(box.width > 0)) return;
+      scrub.current = Math.min(total, Math.max(0, ((x - box.left) / box.width) * total));
+      player.seek(scrub.current);
+    };
+    go(e.clientX);
+    const move = (ev) => go(ev.clientX);
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      scrub.current = null;
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  };
+
+  const startHeight = (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const from = e.clientY;
+    const was = trackH;
+    const heightAt = (y) => Math.min(TRACK_H_MAX, Math.max(TRACK_H, Math.round(was + y - from)));
+    let last = was;
+    const move = (ev) => { last = heightAt(ev.clientY); setTrackH(last); };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      try { window.localStorage.setItem(HEIGHT_KEY, String(last)); } catch { /* the height still holds for this visit */ }
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  };
+
   return (
     <Box ref={setOuter} data-testid="take-timeline" data-zoom={Math.round(zoom * 100) / 100} sx={{ px: 1.5, pb: 1, overflowX: "auto" }}>
       {zoom > 1 && (
@@ -322,16 +412,19 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu, onHeadin
         </Box>
       )}
       <Box ref={inner} sx={{ position: "relative", width: `${zoom * 100}%`, minWidth: `${Math.ceil(total * MIN_PX_PER_S * zoom)}px` }}>
-        <Box sx={{ position: "relative", height: 14 }} title={t("longTake.timeline.zoomHelp")}>
+        <Box data-testid="timeline-ruler" onPointerDown={startScrub}
+          sx={{ position: "relative", height: RULER_H, cursor: player ? "pointer" : "default", userSelect: "none", touchAction: player ? "none" : "auto" }}
+          title={t(player ? "longTake.timeline.scrubHelp" : "longTake.timeline.zoomHelp")}>
           {ticks.map((s) => (
             <Typography key={s} component="span"
-              sx={{ position: "absolute", left: at(s), fontSize: 10, lineHeight: "14px", opacity: 0.6, pl: "2px", borderLeft: 1, borderColor: "divider" }}>
+              sx={{ position: "absolute", left: at(s), fontSize: 10, lineHeight: `${RULER_H}px`, opacity: 0.6, pl: "2px", borderLeft: 1, borderColor: "divider" }}>
               {tickLabel(s)}
             </Typography>
           ))}
         </Box>
         <Box role="list" aria-label={t("longTake.timeline.label")}
-          sx={{ position: "relative", height: TRACK_H, borderRadius: 1, bgcolor: "action.hover" }}
+          data-height={trackH}
+          sx={{ position: "relative", height: trackH, borderRadius: 1, bgcolor: "action.hover" }}
           onDragOver={(e) => { if (moving != null || placing) e.preventDefault(); }}
           onDrop={(e) => { e.preventDefault(); drop(); }}>
           {segments.map((seg, i) => {
@@ -418,7 +511,7 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu, onHeadin
             onClick={() => { if (onBridge && !locked) onBridge(i, null); }}
             onDragOver={(e) => { if (placing?.kind !== "bridge") return; e.preventDefault(); setLanding(i); }}
             onDrop={(e) => { e.preventDefault(); e.stopPropagation(); place(); }}
-            sx={{ position: "absolute", top: 14 + (TRACK_H - 22) / 2, left: at(times[i].start), transform: "translateX(-50%)", zIndex: 1,
+            sx={{ position: "absolute", top: RULER_H + (trackH - 22) / 2, left: at(times[i].start), transform: "translateX(-50%)", zIndex: 1,
               width: 22, height: 22, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center",
               bgcolor: "background.paper", border: 2, cursor: onBridge && !locked ? "pointer" : "default",
               borderColor: seg.bridge_kept === false ? "warning.main" : "primary.main",
@@ -426,11 +519,25 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu, onHeadin
             <BridgeSymbol bridge={seg.bridge_point} size={14} />
           </Box>
         ) : null))}
+        <Box role="separator" aria-orientation="horizontal" data-testid="timeline-height" onPointerDown={startHeight}
+          aria-label={t("longTake.timeline.heightHelp")} title={t("longTake.timeline.heightHelp")}
+          sx={{ height: 8, cursor: "ns-resize", touchAction: "none", "&:hover > span": { opacity: 0.9 } }}>
+          <Box component="span" sx={{ position: "sticky", left: Math.max(0, span / 2 - 20), display: "block", width: 40, height: 3,
+            top: 0, transform: "translateY(3px)", borderRadius: 1, bgcolor: "text.secondary", opacity: 0.4 }} />
+        </Box>
         {song && (
-          <Box sx={{ mt: 0.5, borderRadius: 1, bgcolor: "action.hover", overflow: "hidden", height: WAVE_H }}
+          <Box onPointerDown={startScrub} data-testid="timeline-wave-row"
+            sx={{ touchAction: player ? "none" : "auto", borderRadius: 1, bgcolor: "action.hover", overflow: "hidden", height: WAVE_H, cursor: player ? "pointer" : "default" }}
             role="img" aria-label={t("longTake.timeline.wave", { name: song.name || "" })}>
             <Wave peaks={peaks} offset={Number(song.offset_s) || 0} total={total} color={theme.palette.primary.main} drawn={`${zoom}:${span}`} />
           </Box>
+        )}
+        {player && (
+          <Box ref={head} data-testid="timeline-playhead" aria-hidden
+            sx={{ display: "none", position: "absolute", top: 0, bottom: 0, width: 0, zIndex: 3, pointerEvents: "none",
+              borderLeft: "2px solid", borderColor: "error.main", transform: "translateX(-1px)",
+              "&::before": { content: '""', position: "absolute", top: 0, left: -6, width: 10, height: 8,
+                bgcolor: "error.main", clipPath: "polygon(0 0, 100% 0, 50% 100%)" } }} />
         )}
       </Box>
     </Box>
