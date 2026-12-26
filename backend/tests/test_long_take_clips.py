@@ -2085,6 +2085,8 @@ def test_a_bridge_point_directs_the_clip_on_each_side_of_its_join(take3, renders
 def test_directions_that_cannot_count_are_refused(take3):
     with pytest.raises(long_shot.LongShotError, match="heads one of"):
         long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "heading": "sideways"}]})
+    with pytest.raises(long_shot.LongShotError, match="A bridge point is one of: continue, character_turn, come_to_rest"):
+        long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "bridge_point": "camera_turn"}]})  # its trial did not hold
     with pytest.raises(long_shot.LongShotError, match="between two clips"):
         long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "bridge_point": "continue"}]})
     p = long_shot.load(take3["id"])
@@ -2171,7 +2173,7 @@ def test_the_view_serves_directions_and_a_planned_change_of_pace(client, takes, 
     assert (row["bridge_point"], row["bridge_kept"]) == ("come_to_rest", True)
     assert row["join"]["pace"] == {"of": "speed", "ratio": 200.0, "flagged": False, "planned": True}
     assert body["directions"] == {"headings": ["toward", "away", "left", "right"],
-                                  "bridges": ["continue", "character_turn", "camera_turn", "come_to_rest", "start_moving"]}
+                                  "bridges": ["continue", "character_turn", "come_to_rest", "start_moving"]}
     assert body["plan"]["segments"][0]["heading_kept"] is None
 
 
@@ -2198,3 +2200,21 @@ def test_a_clip_seen_from_behind_is_not_told_what_the_character_looks_like_from_
     # A clip that opens from the front and turns away still says who turns.
     p = long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "bridge_point": "character_turn"}]})
     assert "bow tie" in long_shot.clip_inputs(p, 1)["prompt"]
+
+
+def test_coming_to_rest_and_setting_off_pin_the_join_picture_a_second_time(take3, renders):
+    long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "bridge_point": "come_to_rest"}]})
+    long_shot.run_clips(take3["id"], only=[0, 1])
+    rest, plain = renders[0]["pinned"], renders[1]["pinned"]
+    assert [(Path(x["path"]).name == Path(rest[-1]["path"]).name, x["frame"]) for x in rest] == [(False, 0), (True, 68), (True, 80)]
+    assert [x["frame"] for x in plain] == [0, 80]
+    long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "bridge_point": "start_moving"}]})
+    p = long_shot.load(take3["id"])
+    assert states(p)[:2] == ["out_of_date", "out_of_date"]
+    long_shot.run_clips(take3["id"], only=[0, 1])
+    assert [x["frame"] for x in renders[2]["pinned"]] == [0, 80]
+    sets_off = renders[3]["pinned"]
+    assert [x["frame"] for x in sets_off] == [0, 12, 80] and sets_off[0]["path"] == sets_off[1]["path"]
+    # The last clip runs free: there is no picture to rest on, so it is told in words only.
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "bridge_point": None}]})
+    assert "rests" not in long_shot.clip_inputs(p, 2) and "opens_still" not in long_shot.clip_inputs(p, 0)

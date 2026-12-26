@@ -275,7 +275,7 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
         # What an ordinary clip's length can be set to, in seconds: {min_s, max_s, step_s}.
         view["clip_length"] = long_shot.clip_length_view(p) if plan else None
         # The headings a clip can take and the bridge points a join can, in the order they are offered.
-        view["directions"] = {"headings": list(long_shot.bridge_points.HEADINGS), "bridges": list(long_shot.bridge_points.BRIDGES)}
+        view["directions"] = {"headings": list(long_shot.bridge_points.HEADINGS), "bridges": long_shot.bridge_points.offered_bridges()}
         view["estimate"] = None
         # The last stitch (long_shot.finish_view); its video is final_url.
         view["finish"] = long_shot.finish_view(p)

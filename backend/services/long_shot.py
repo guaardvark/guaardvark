@@ -6405,6 +6405,15 @@ def clip_inputs(p: Dict[str, Any], i: int) -> Dict[str, Any]:
         inputs["frames"] = line[i]["frames"]
     if _carries(keys[i + 1:i + 2]):
         inputs["end"] = None
+    if not sings:
+        # A bridge point that sets off from rest or comes to rest also pins the picture at its join a
+        # second time, so the clip holds still there (bridge_points.HOLD_FRAMES). Only on a clip
+        # directed so, and the rest only where the clip lands on a picture.
+        if i and bridge_points.BRIDGES.get(seg.get("bridge_point") or "", {}).get("holds") == "after":
+            inputs["opens_still"] = bridge_points.HOLD_FRAMES
+        after = plan["segments"][i + 1] if i + 1 < len(plan["segments"]) else {}
+        if inputs["end"] and bridge_points.BRIDGES.get(after.get("bridge_point") or "", {}).get("holds") == "before":
+            inputs["rests"] = bridge_points.HOLD_FRAMES
     if seg.get("lands_back") and _runs_free(plan, i) and not sings:
         inputs["end"] = inputs["start"]
     if sings:
@@ -7640,7 +7649,13 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
                 frames = (int(inputs.get("frames") or clip_layout(1, inputs["model"])["frames_per_segment"])
                           if "voice" not in inputs else 0)
             pinned = [{"path": inputs["start"], "frame": 0}]
+            if inputs.get("opens_still"):
+                # Sets off from rest: the opening picture is held for these frames, then the clip moves.
+                pinned.append({"path": inputs["start"], "frame": int(inputs["opens_still"])})
             if inputs["end"]:
+                if inputs.get("rests"):
+                    # Comes to rest: the clip arrives on its landing picture this many frames early and holds it.
+                    pinned.append({"path": inputs["end"], "frame": frames - 1 - int(inputs["rests"])})
                 pinned.append({"path": inputs["end"], "frame": frames - 1})
             _set_phase(pid, f"clip {pick + 1}")
             started = time.time()

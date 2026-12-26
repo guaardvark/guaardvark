@@ -81,23 +81,40 @@ BRIDGES: Dict[str, Dict[str, Any]] = {
         "pace": "changes",
         "turns": True,
     },
+    # Not offered. Measured 2026-12-25 between a picture of a man from the front and one of
+    # him from behind on the same street: this wording gave the same clip as character_turn
+    # (he turned; the street stayed where it was). A camera that swings around someone needs
+    # the picture it lands on to show the street behind the camera, which no picture here did.
     "camera_turn": {
         "after": ("At the very start the camera swings quickly around the character to its new side "
                   "in one fast movement, and then steadies."),
         "pace": "changes",
         "turns": True,
+        "offered": False,
     },
     "come_to_rest": {
         "before": ("Over the last moments the character slows down and comes to a stop, "
                    "and the camera settles and holds still."),
         "pace": "changes",
+        "holds": "before",
     },
     "start_moving": {
         "after": ("It opens with the character standing still and the camera holding; "
                   "then the character sets off and the camera starts moving with them."),
         "pace": "changes",
+        "holds": "after",
     },
 }
+
+# A bridge point that "holds" also pins the picture at its join a second time
+# in the clip on that side ("before": the clip that ends there, "after": the
+# clip that begins there), this many frames from that end, so the clip is still
+# over them. Wording alone did not do it (2026-12-25, a clip landing on a
+# picture of another spot: told to come to a stop, it closed at 2.8 pixels a
+# frame against a still level of 0.05). The second pin follows the quick turn
+# of a single-pass take, which holds between two pins of one picture; pins
+# fall on every fourth frame.
+HOLD_FRAMES = 12
 
 # A clip shows the character from the front when at least this share of the
 # frames read hold a frontal face, and from behind or the side when none does.
@@ -117,9 +134,14 @@ def check_bridge(value: Any) -> Optional[str]:
     """A bridge point as stored, None for none; ValueError when it is not one."""
     if value in (None, "", False):
         return None
-    if value not in BRIDGES:
-        raise ValueError(f"A bridge point is one of: {', '.join(BRIDGES)}.")
+    if value not in offered_bridges():
+        raise ValueError(f"A bridge point is one of: {', '.join(offered_bridges())}.")
     return str(value)
+
+
+def offered_bridges() -> List[str]:
+    """The bridge points a person can place: those whose trial held up."""
+    return [name for name, row in BRIDGES.items() if row.get("offered", True)]
 
 
 def wording(rows: Sequence[Mapping[str, Any]], seg: Mapping[str, Any]) -> str:
