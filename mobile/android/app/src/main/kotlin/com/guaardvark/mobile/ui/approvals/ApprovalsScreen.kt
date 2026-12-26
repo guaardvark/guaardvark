@@ -25,7 +25,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -57,6 +61,7 @@ import com.guaardvark.mobile.ui.gallery.MediaStrip
 import com.guaardvark.mobile.ui.gallery.KitItem
 import com.guaardvark.mobile.ui.gallery.LocalMachineMedia
 import com.guaardvark.mobile.ui.gallery.rememberMachineMedia
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.JsonObject
@@ -82,10 +87,36 @@ data class ApprovalActions(
 )
 
 @Composable
-fun ApprovalsScreen(onOpenWeb: () -> Unit, onAddKey: (String) -> Unit, vm: ApprovalsViewModel = hiltViewModel()) {
+fun ApprovalsScreen(
+    onOpenWeb: () -> Unit,
+    onAddKey: (String) -> Unit,
+    vm: ApprovalsViewModel = hiltViewModel(),
+    voiceVm: VoiceTeamViewModel = hiltViewModel(),
+) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val voice by voiceVm.state.collectAsStateWithLifecycle()
     val refreshing by vm.pulls.refreshing.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.refresh() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        // An approval lapses in minutes, so the voice team's list is read again every few seconds while it is looked at.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            voiceVm.refresh(checkKey = true)
+            while (true) {
+                delay(if (voiceVm.state.value.approvals != null) VOICE_REFRESH_MS else NO_VOICE_REFRESH_MS)
+                voiceVm.refresh()
+            }
+        }
+    }
+    val prompt = rememberApprovalPrompt()
+    val context = LocalContext.current
+    val voiceActions = VoiceTeamActions(
+        approve = { a -> voiceVm.approve(a) { r -> prompt.ask(r, { voiceVm.confirmed(r) }, voiceVm::notConfirmed) } },
+        decline = voiceVm::decline,
+        enroll = { voiceVm.enroll(it) },
+        setUpBiometrics = { openBiometricSetup(context) },
+        clearNote = voiceVm::clearNote,
+    )
     val strongAuth = rememberStrongAuth()
     var authMessage by remember { mutableStateOf<String?>(null) }
     val authTitle = stringResource(R.string.strong_auth_title)
@@ -128,7 +159,7 @@ fun ApprovalsScreen(onOpenWeb: () -> Unit, onAddKey: (String) -> Unit, vm: Appro
     )
     val media = rememberMachineMedia(state.machine?.id, remember(state.machine) { vm.clientNow() })
     CompositionLocalProvider(LocalMachineMedia provides media) {
-        ApprovalsContent(state, actions.copy(refresh = { vm.pull() }), refreshing)
+        ApprovalsContent(state, actions.copy(refresh = { vm.pull() }), refreshing, voice, voiceActions)
     }
     authMessage?.let { msg ->
         AlertDialog(onDismissRequest = { authMessage = null }, text = { Text(msg) },
@@ -136,9 +167,23 @@ fun ApprovalsScreen(onOpenWeb: () -> Unit, onAddKey: (String) -> Unit, vm: Appro
     }
 }
 
+private const val VOICE_REFRESH_MS = 4_000L
+
+/** On a machine without McBeak: often enough to notice it being installed. */
+private const val NO_VOICE_REFRESH_MS = 60_000L
+
+/** The voice team's tab: first in the row, and there only when the machine runs McBeak. */
+private const val VOICE_TAB = 5
+
 /** The page, stateless, so it can be tested with any state. */
 @Composable
-fun ApprovalsContent(state: ApprovalsState, actions: ApprovalActions, refreshing: Boolean = false) {
+fun ApprovalsContent(
+    state: ApprovalsState,
+    actions: ApprovalActions,
+    refreshing: Boolean = false,
+    voice: VoiceTeamState = VoiceTeamState(),
+    voiceActions: VoiceTeamActions = VoiceTeamActions(),
+) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     // Opens on the first list with something to read (posts waiting, or a refusal), so "nothing is waiting" is never
     // the first thing seen while another tab holds posts. A list still loading ahead of it is waited for.
@@ -149,21 +194,34 @@ fun ApprovalsContent(state: ApprovalsState, actions: ApprovalActions, refreshing
     LaunchedEffect(first, ready) {
         if (!settled && ready) { tab = first; settled = true }
     }
+    val hasVoice = voice.approvals != null
+    // These lapse within minutes, so they come before the other lists until the person picks a tab; after that a line above the page says so.
+    var picked by rememberSaveable { mutableStateOf(false) }
+    val voiceWaits = voice.pending.isNotEmpty()
+    LaunchedEffect(voiceWaits) { if (voiceWaits && !picked) { tab = VOICE_TAB; settled = true } }
+    LaunchedEffect(hasVoice) { if (!hasVoice && tab == VOICE_TAB && voice.machine != null) { tab = 0; settled = false } }
     Column(Modifier.fillMaxSize()) {
         Text(tr("approvals.subtitle"), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
         val strip = rememberScrollState()
-        PrimaryScrollableTabRow(selectedTabIndex = tab, modifier = Modifier.edgeFade(strip), scrollState = strip, edgePadding = 0.dp) {
-            Tab(tab == 0, { tab = 0; settled = true }, text = {
+        val position = if (tab == VOICE_TAB) 0 else if (hasVoice) tab + 1 else tab
+        PrimaryScrollableTabRow(selectedTabIndex = position, modifier = Modifier.edgeFade(strip), scrollState = strip, edgePadding = 0.dp) {
+            if (hasVoice || tab == VOICE_TAB) Tab(tab == VOICE_TAB, { tab = VOICE_TAB; settled = true; picked = true }, modifier = Modifier.testTag("voiceTab"), text = {
+                Text(voice.pending.size.takeIf { it > 0 }?.let { stringResource(R.string.voice_tab_count, it) } ?: stringResource(R.string.voice_tab))
+            })
+            Tab(tab == 0, { tab = 0; settled = true; picked = true }, text = {
                 Text(state.publishes.rows.size.takeIf { it > 0 }?.let { tr("approvals.tabs.publishesCount", "count" to it) } ?: tr("approvals.tabs.publishes"))
             })
-            Tab(tab == 1, { tab = 1; settled = true }, text = {
+            Tab(tab == 1, { tab = 1; settled = true; picked = true }, text = {
                 Text(state.outreach.rows.size.takeIf { it > 0 }?.let { tr("approvals.tabs.outreachCount", "count" to it) } ?: tr("approvals.tabs.outreach"))
             })
-            Tab(tab == 2, { tab = 2; settled = true }, text = {
+            Tab(tab == 2, { tab = 2; settled = true; picked = true }, text = {
                 Text(state.held.rows.size.takeIf { it > 0 }?.let { tr("approvals.tabs.codeCount", "count" to it) } ?: tr("approvals.tabs.code"))
             })
-            Tab(tab == 3, { tab = 3; settled = true }, text = { Text(tr("approvals.tabs.chatTools")) })
-            Tab(tab == 4, { tab = 4; settled = true }, text = { Text(tr("approvals.tabs.history")) })
+            Tab(tab == 3, { tab = 3; settled = true; picked = true }, text = { Text(tr("approvals.tabs.chatTools")) })
+            Tab(tab == 4, { tab = 4; settled = true; picked = true }, text = { Text(tr("approvals.tabs.history")) })
+        }
+        if (voiceWaits && tab != VOICE_TAB) {
+            TextButton(onClick = { tab = VOICE_TAB }, Modifier.fillMaxWidth().testTag("voiceWaits")) { Text(stringResource(R.string.notify_voice_team)) }
         }
         state.message?.let { m ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
@@ -175,6 +233,7 @@ fun ApprovalsContent(state: ApprovalsState, actions: ApprovalActions, refreshing
         RefreshBox(refreshing, actions.refresh, Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when (tab) {
+                VOICE_TAB -> VoiceTeamSection(voice, voiceActions)
                 0 -> SectionView(state.publishes, tr("approvals.publishes.emptyPending"), actions) { p -> PublishCard(p, state, actions) }
                 1 -> SectionView(state.outreach, tr("approvals.outreach.empty"), actions) { d -> DraftCard(d, state.busy == "draft${d.id}", actions) }
                 2 -> {
