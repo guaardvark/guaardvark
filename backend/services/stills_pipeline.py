@@ -449,7 +449,7 @@ def _generate_one(
             from backend.services.gpu_resource_policy import (
                 GpuWaitStopped, gpu_session, gpu_session_when_free,
             )
-            from backend.services.job_operation_gate import GpuBusyError, SystemRamCapacityError
+            from backend.services.job_operation_gate import GpuBusyError, GpuCapacityError, SystemRamCapacityError
             from backend.services.job_types import JobKind
 
             # Resolution-aware estimates + compositor reserve (2026-08-04 client box
@@ -495,11 +495,19 @@ def _generate_one(
                 )
             except GpuBusyError as busy:
                 logger.warning("stills admission refused (%s): %s", source, busy)
+                # A need this machine can never meet is not a busy GPU.
+                if isinstance(busy, SystemRamCapacityError):
+                    refusal = str(busy)
+                elif isinstance(busy, GpuCapacityError):
+                    refusal = (
+                        "This image model needs more graphics memory than this card can give it. "
+                        "Pick a lighter image model."
+                    )
+                else:
+                    refusal = "GPU is busy with another render right now — try again in a moment."
                 return StillResult(
                     success=False,
-                    # A RAM need this machine can never hold is not a busy GPU.
-                    error=(str(busy) if isinstance(busy, SystemRamCapacityError)
-                           else "GPU is busy with another render right now — try again in a moment."),
+                    error=refusal,
                     prompt_used=prompt,
                     enhance_mode=enhance_mode,
                     width=width,

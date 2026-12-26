@@ -97,7 +97,7 @@ One 16 GB card runs the whole studio ("the 16 GB ceiling is the design target" �
 
 - Every image model: Z-Image Turbo, FLUX.1, FLUX 3 Klein, Krea 2, Qwen-Image 2.1,
   MOSS-Image and SDXL, and the Qwen-Image-Edit, FLUX Kontext and MOSS-Image
-  editors, each needing 8–14 GB, and MiniMax H3 Stills, which renders from the
+  editors, each needing 6–14 GB, and MiniMax H3 Stills, which renders from the
   H3 video model's files and needs a 16 GB card (`video_model_registry.py`,
   `media_model_registry.py`).
 - Every video model except the two larger MiniMax H3 builds (Int8 unpruned for
@@ -118,8 +118,9 @@ Everything Guaardvark does runs on that one card: Video Generation, Image Genera
 ## Tier D — headroom (20–24 GB+)
 
 - **≥ 20 GB:** Ollama serves 2 parallel requests and keeps 2 models loaded
-  (below this, 1 and 1); the heavier Krea2 model becomes the preferred
-  automatic image model; Wan's text encoders stay on the GPU.
+  (16 GB cards serve 1 and keep 2, smaller ones 1 and 1); the heavier Krea2
+  model becomes the preferred automatic image model; Wan's text encoders stay
+  on the GPU.
 - **> 24 GB:** agent tasks get a 30-step budget (vs 20 at 16 GB); LoRA
   training runs at its top configuration (batch 4, 4096 sequence length, no
   CPU offload — the 24 GB-class ladder in
