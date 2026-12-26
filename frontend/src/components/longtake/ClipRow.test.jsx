@@ -163,7 +163,7 @@ describe("ClipRow", () => {
     expect(screen.getByTestId("clip-join")).toHaveTextContent("The join with clip 1 jumps: 3.2 times");
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     openPicture(3);
-    expect(screen.getByTestId("clip-join")).toHaveTextContent("The join with clip 2 is even. This clip opens at 1.6 times the speed clip 2 ends at.");
+    expect(screen.getByTestId("clip-join")).toHaveTextContent("The join with clip 2 shows no jump. This clip opens at 1.6 times the speed clip 2 ends at.");
   });
 
   it("lets an earlier version be brought back or deleted", () => {
