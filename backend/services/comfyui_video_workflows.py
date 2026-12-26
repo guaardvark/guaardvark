@@ -28,6 +28,31 @@ def s2v_take_frames(pass_frames: int, chunks: int) -> int:
     return latents * 4 - 2
 
 
+def graph_sampling(workflow: dict) -> dict:
+    """What a finished graph samples with: ``{"steps": [...], "cfg": float|None}``.
+
+    ``steps`` lists each different pass once, in graph order. The two experts of
+    one KSamplerAdvanced split share a schedule and count as one pass; a second
+    stage at its own length is its own entry. ``cfg`` is None where the graph
+    guides without one (BasicGuider)."""
+    steps: list = []
+    cfg = None
+    for node in (workflow or {}).values():
+        kind = str((node or {}).get("class_type") or "")
+        inputs = (node or {}).get("inputs") or {}
+        count = None
+        if kind == "ManualSigmas":
+            count = len([v for v in str(inputs.get("sigmas") or "").split(",") if v.strip()]) - 1
+        elif "Sampler" in kind or kind == "BasicScheduler":
+            count = inputs.get("steps")
+        if isinstance(count, (int, float)) and count > 0 and int(count) not in steps:
+            steps.append(int(count))
+        value = inputs.get("cfg") if "Sampler" in kind or kind == "CFGGuider" else None
+        if cfg is None and isinstance(value, (int, float)):
+            cfg = float(value)
+    return {"steps": steps, "cfg": cfg}
+
+
 def _next_node_id(workflow: dict) -> int:
     """The id after the graph's highest numeric node id (1 for an empty graph).
     Non-numeric ids ("4v", "13b") never collide with it."""

@@ -389,7 +389,7 @@ def recipe_for_clip(batch_id: str, item_id: str) -> Optional[Dict[str, Any]]:
     _row(rows, "frames", params.get("duration_frames"))
     _row(rows, "fps", params.get("fps"))
     _row(rows, "duration_s", frames.get("duration_s"))
-    steps, guidance = _video_sampling(params)
+    steps, guidance = _video_sampling(params, meta)
     _row(rows, "steps", steps)
     _row(rows, "guidance", guidance)
     _row(rows, "speed_profile", params.get("speed_profile"))
@@ -408,26 +408,22 @@ def recipe_for_clip(batch_id: str, item_id: str) -> Optional[Dict[str, Any]]:
     return recipe
 
 
-def _video_sampling(params: Dict[str, Any]) -> tuple:
-    """(steps, guidance) a clip was sampled with. A speed profile brings its own,
-    so the page's numbers in the saved request are not what ran unless the person
-    typed the step count: the same reading the render makes."""
-    model, profile_id = params.get("model"), params.get("speed_profile")
-    steps, guidance = params.get("num_inference_steps"), params.get("guidance_scale")
-    if not profile_id or profile_id == "standard":
-        return steps, guidance
+def _video_sampling(params: Dict[str, Any], meta: Optional[Dict[str, Any]] = None) -> tuple:
+    """(steps, guidance) a clip was sampled with: read from its graph when the
+    clip recorded it, worked out from the batch's settings for an older clip."""
+    meta = meta or {}
+    ran = meta.get("sampling") or {}
+    if ran.get("steps"):
+        steps = ran["steps"]
+        return steps[0] if len(steps) == 1 else " + ".join(map(str, steps)), ran.get("cfg")
     try:
-        from backend.services.video_model_registry import speed_profile_for
-        from backend.services.video_render_limits import resolve_steps
-        profile = speed_profile_for(model, profile_id)
-        if profile is None:
-            return steps, guidance
-        typed = str((params.get("metadata") or {}).get("steps_explicit", "")).lower() in ("1", "true")
-        ran = resolve_steps(model, steps, explicit=typed, profile=profile)
-        return ran, profile["cfg"] if profile.get("cfg") is not None else guidance
+        from backend.services.video_render_limits import asked_sampling
+        steps, guidance = asked_sampling(params)
     except Exception:  # noqa: BLE001 — the saved request still says what was asked for
-        logger.warning("Could not read the speed profile %s of %s", profile_id, model, exc_info=True)
-        return steps, guidance
+        logger.warning("Could not work out the sampling of %s", params.get("model"), exc_info=True)
+        steps, guidance = params.get("num_inference_steps"), params.get("guidance_scale")
+    # A lip-sync clip records its step count itself.
+    return meta.get("steps") or steps, guidance
 
 
 def _video_model_name(model_id: Optional[str]) -> Optional[str]:
