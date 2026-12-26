@@ -7467,6 +7467,7 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
             raise LongShotStopped("stopped")
         return p
 
+    length_only = False            # whether the clip being made differs from the one it replaces in length alone
     redo_seed: Dict[str, int] = {}  # row id -> the seed of the variation asked for
     tried: set = set()             # (row id, what it was made from): once each per run
     failed: Dict[str, str] = {}    # row id -> why
@@ -7587,6 +7588,7 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
                     tried.add(key)
                     pick = i
                     was = seg.get("status")
+                    length_only = _only_length_differs(seg, inputs)
                     seg.update(status="running", error=None)
                     save(p)
                     break
@@ -7695,7 +7697,15 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
                 asked_again = seg_id in redo_seed
                 if asked_again:
                     seg["seed"] = redo_seed.pop(seg_id)
-                if face and face["held"] is False and not asked_again and not second and _face_worth_retry(p, pick):
+                # The second try for the face, when it is the one kept, is said on the row.
+                if second:
+                    seg["face_second"] = True
+                else:
+                    seg.pop("face_second", None)
+                # A clip made again only for its length keeps the seed it had: the person is timing a clip
+                # they chose, so it is not swapped for another try. A face that changed is still marked.
+                if (face and face["held"] is False and not asked_again and not second and not length_only
+                        and _face_worth_retry(p, pick)):
                     face_tried.add(seg_id)
                     redo_seed[seg_id] = int.from_bytes(os.urandom(4), "big") & 0x7FFFFFFF
                 failed.pop(seg_id, None)
@@ -7757,6 +7767,14 @@ def _run_clips(claim: Dict[str, Any], only: Optional[List[int]], redo: Optional[
         except LongShotStopped:
             p = load(pid)
     return p
+
+
+def _only_length_differs(seg: Dict[str, Any], inputs: Dict[str, Any]) -> bool:
+    """Whether the clip the row holds was made from what ``inputs`` asks for, but at another length."""
+    made = seg.get("made_from") or {}
+    if not seg.get("path") or not Path(seg["path"]).is_file() or made.get("frames") == inputs.get("frames"):
+        return False
+    return {k: v for k, v in made.items() if k != "frames"} == {k: v for k, v in inputs.items() if k != "frames"}
 
 
 def _pictures_for(plan: Dict[str, Any], seg_ids: set) -> set:

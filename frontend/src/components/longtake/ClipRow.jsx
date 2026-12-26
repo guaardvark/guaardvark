@@ -481,6 +481,9 @@ const ClipRow = ({
                   : t("longTake.song.unverified")}
               </Typography>
             )}
+            {shownSeg.state === "ready" && shownSeg.face_second && (
+              <Typography variant="body2" data-testid="clip-face-second" sx={{ mt: 1 }}>{t("longTake.clips.faceSecond")}</Typography>
+            )}
             {detail > 0 && shownSeg.state === "ready" && shownSeg.join && (
               <Typography variant="body2" data-testid="clip-join" sx={{ mt: 1 }}>
                 {shownSeg.join.flagged && Number.isFinite(shownSeg.join.ratio)

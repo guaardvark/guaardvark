@@ -97,3 +97,27 @@ def test_adapt_video_render_tolerates_a_bad_progress_value():
     job = adapt_video_render({"process_id": "r", "status": "processing", "progress": "n/a"})
     assert job.progress is None
     assert job.label == "Render"
+
+
+def test_a_copied_batch_folder_is_not_a_second_batch(tmp_path):
+    """A folder copied while its batch ran keeps "running" for good; the folder written last is the batch."""
+    import json
+    import os
+    import threading
+
+    def folder(path, status, written):
+        path.mkdir(parents=True)
+        (path / "batch_metadata.json").write_text(json.dumps({
+            "batch_id": "InfographicBatch_1", "status": status, "total_images": 3,
+            "completed_images": 3 if status == "completed" else 1, "start_time": "2026-12-25T15:44:59"}))
+        os.utime(path / "batch_metadata.json", (written, written))
+
+    folder(tmp_path / "test" / "InfographicBatch_1", "running", 1000)
+    folder(tmp_path / "InfographicBatch_1", "completed", 2000)
+    generator = big.BatchImageGenerator.__new__(big.BatchImageGenerator)
+    generator.base_output_dir, generator.active_batches, generator.batch_lock = tmp_path, {}, threading.Lock()
+    rows = generator.list_batches_for_jobs()
+    assert [(row["batch_id"], row["status"], row["completed_images"]) for row in rows] == [("InfographicBatch_1", "completed", 3)]
+    # Whichever folder holds the later record wins, wherever it sits.
+    os.utime(tmp_path / "test" / "InfographicBatch_1" / "batch_metadata.json", (3000, 3000))
+    assert [row["status"] for row in generator.list_batches_for_jobs()] == ["running"]

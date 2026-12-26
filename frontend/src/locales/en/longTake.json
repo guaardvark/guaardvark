@@ -550,6 +550,7 @@
     "lengthSet": "Set length",
     "useLengthConfirm": "That version of clip {{number}} is {{seconds}} seconds long. Using it moves the clips after it in time, and a clip after it that sings is made again for its new place in the song.",
     "versionLength": "{{seconds}} s",
+    "faceSecond": "This is the second try: the first changed the face and is kept as an earlier version.",
     "joinEven": "The join with clip {{before}} shows no jump.",
     "joinJumps": "The join with clip {{before}} jumps: {{ratio}} times the change of the frames around it.",
     "joinPace": "This clip opens at {{ratio}} times the speed clip {{before}} ends at.",

@@ -2030,3 +2030,23 @@ def test_the_clips_route_makes_one_clip_either_way(client, take3, monkeypatch):
     assert client.post(f"/api/long-shot/{take3['id']}/clips", json={"one": 1}).status_code == 202
     assert sent == [(take3["id"], [1], None), (take3["id"], None, 1)]
     assert client.post(f"/api/long-shot/{take3['id']}/clips", json={"one": 9}).status_code == 400
+
+
+def test_a_length_change_keeps_the_seed_even_when_the_face_changed(takes, tmp_path, renders, monkeypatch):
+    take = pictures_take(tmp_path, 2)
+    shares = iter([0.3, 0.5] + [0.3] * 10)
+    monkeypatch.setattr(long_shot, "_clip_face", lambda p, i, path: {"path": path, "held": False, "share": next(shares)})
+    p = long_shot.run_clips(take["id"], only=[0])
+    seg = p["plan"]["segments"][0]
+    # First made: the face changed, so it was tried once more, and the second try is the clip.
+    assert len(renders) == 2 and seg["face_second"] and seg["seed"] == renders[1]["seed"] != renders[0]["seed"]
+    long_shot.update_plan(take["id"], {"segments": [{"index": 0, "span_s": 3}]})
+    p = long_shot.run_clips(take["id"], only=[0])
+    seg = p["plan"]["segments"][0]
+    # Made again for its length alone: one render, from the seed the clip had, and no other try takes its place.
+    assert len(renders) == 3 and renders[2]["seed"] == renders[1]["seed"] == seg["seed"] and renders[2]["frames"] == 49
+    assert "face_second" not in seg and long_shot.held_face(seg) is False  # the changed face is still marked
+    # Back to the first length: the clip made at it is taken up again, nothing renders.
+    long_shot.update_plan(take["id"], {"segments": [{"index": 0, "span_s": 5}]})
+    p = long_shot.run_clips(take["id"], only=[0])
+    assert len(renders) == 3 and long_shot.clip_state(p, 0) == "ready"

@@ -234,6 +234,7 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
                  **({"travels": True} if line and line[i]["travel"] else {}),
                  "state": long_shot.clip_state(p, i),
                  "face_held": long_shot.held_face(s),
+                 # face_second (on the row): the clip there is the second try, made because the first changed the face.
                  # True when this clip's two pictures show different places (long_shot.SHARE_MIN_INLIERS).
                  "shares_little": long_shot.shares_little(s),
                  # moves: how the clip there now moves, speed and zoom as [opening, closing, whole] (clip_motion).
