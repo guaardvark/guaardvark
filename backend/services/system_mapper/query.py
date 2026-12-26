@@ -765,10 +765,10 @@ def q_impact(v: View, arg: str) -> str:
         out.add("Tests to run: no test imports it, directly or within two hops")
         return out.text()
     out.add(f"Tests to run — import it directly or are named for it ({len(direct)}):")
-    for t in direct[:25]:
+    for t in direct[:60]:
         out.add(f"  {t}")
-    if len(direct) > 25:
-        out.add(f"  … {len(direct) - 25} more")
+    if len(direct) > 60:
+        out.add(f"  … {len(direct) - 60} more")
     if near:
         out.add(f"Also reach it within two imports ({len(near)}): " + ", ".join(near[:12]) + (" …" if len(near) > 12 else ""))
     return out.text()
