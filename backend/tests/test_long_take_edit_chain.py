@@ -162,7 +162,7 @@ def test_a_changed_face_is_painted_again_with_the_characters_lora(tmp_path, monk
         {"source": "file", "path": "/k0.png"}, {"source": "edit"}]}}
     assert long_shot._hold_face(p, 1, str(picture), 1) == str(picture)
     assert picture.read_bytes() == b"her" and [f.name for f in tmp_path.iterdir()] == ["k1.png"]
-    assert p["plan"]["keyframes"][1]["likeness"] == {"path": str(picture), "score": 0.8, "held": True, "share": 1.143,
+    assert p["plan"]["keyframes"][1]["likeness"] == {"path": str(picture), "score": 0.8, "held": True, "share": 1.143, "seen": 1, "frames": 1,
                                                           "lora": True}
 
 
