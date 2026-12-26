@@ -41,9 +41,9 @@ def _fresh_gpu_gate(monkeypatch):
     # with an idle 16GB card; the probe itself is covered by test_gpu_resource_policy.
     monkeypatch.setattr(
         grp, "fit_verdict",
-        lambda estimate_mb, *, reserve_mb=0, margin_mb=1024: grp.Fit(
+        lambda estimate_mb, *, reserve_mb=0, margin_mb=None: grp.Fit(
             ok=True, capacity=False, free_mb=16000, total_mb=16000,
-            need_mb=int(estimate_mb) + int(margin_mb), headroom=True,
+            need_mb=int(estimate_mb) + int(margin_mb or 1024), headroom=True,
         ),
     )
     monkeypatch.setattr(grp, "_load_admit_or_busy", lambda *a, **k: None)
@@ -804,7 +804,7 @@ def test_run_editor_honours_a_silent_i2v_model(app, production, monkeypatch):
     captured = {}
 
     class _I2V:
-        def __init__(self, model="wan22-5b", fps=None, canvas=None):
+        def __init__(self, model="wan22-5b", fps=None, canvas=None, settings=None):
             captured["model"] = model
             captured["fps"] = fps
 
@@ -885,7 +885,7 @@ def test_run_curator_all_pass_keeps_the_storyboard_gate(app, production):
 
 def test_storyboard_sessions_book_the_shot_keyframe_model(app, production, monkeypatch, tmp_path):
     """The storyboard session books the keyframe model's registry price, read for
-    the card it runs on; a Z-Image shot keeps the 11 GB booking."""
+    the card it runs on: on an 8 GB card a Z-Image shot is priced for group offload."""
     import contextlib
     from types import SimpleNamespace
     import backend.services.gpu_resource_policy as grp
@@ -924,4 +924,4 @@ def test_storyboard_sessions_book_the_shot_keyframe_model(app, production, monke
         monkeypatch.setattr(pst, "_shot_loras_and_prompt", lambda shot: ([], "Wide shot"))
         regen_storyboard_shot(shot.id)
 
-    assert booked == [5700, 5700, 11000]
+    assert booked == [5700, 5700, 6400]

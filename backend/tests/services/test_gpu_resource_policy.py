@@ -162,6 +162,9 @@ def _patch_vram(monkeypatch, *, free_mb: int, total_mb: int = 16376):
             }
 
     monkeypatch.setattr(coord, "get_gpu_coordinator", lambda: _Fake())
+    # Who holds the card is read with nvidia-smi, and waiting for that process
+    # sleeps too, through the same time.sleep these tests replace.
+    monkeypatch.setattr(grp, "vram_holders_text", lambda *a, **k: "unavailable")
 
 
 def test_ensure_fits_admits_ltx_14000_on_16gb(monkeypatch):

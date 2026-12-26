@@ -105,7 +105,7 @@ def test_reclaim_for_a_partly_offloaded_model_keeps_that_model():
                            model_type=ModelType.OLLAMA_LLM, hard_fit=False)
 
     assert reclaim.call_count == 1
-    assert reclaim.call_args.kwargs == {"keep": ["gemma4:12b"]}
+    assert reclaim.call_args.kwargs == {"keep": ["gemma4:12b"], "keep_slots": ["ollama:gemma4:12b"]}
 
 
 def test_a_non_ollama_booking_does_not_ask_ollama():

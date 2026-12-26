@@ -134,7 +134,7 @@ def test_the_record_carries_a_hash_not_the_text(network, modes, monkeypatch, sha
 # ---- asking the model: the gate, the prompt, the reply -------------------------------------
 
 from backend.services import decision_evidence  # noqa: E402
-from backend.services.decision_data import MEASURED_ACCURACY  # noqa: E402
+from backend.services.decision_data import MEASURED_ACCURACY, RULE_ACCURACY  # noqa: E402
 from backend.services.decision_prompt import wording_sha  # noqa: E402
 from backend.services.nl_control_plane import JsonChatResult  # noqa: E402
 from backend.tests.fixtures.decision_sets import load_set  # noqa: E402
@@ -279,7 +279,7 @@ def test_shadow_asks_below_the_floor_but_not_on_a_busy_gpu(network, modes, model
     (lambda m, mp: m.resident.update(digest=OTHER_BUILD), "below_floor"),          # digest mismatch
     (lambda m, mp: mp.setitem(MEASURED_ACCURACY, "needs_live_data", []), "below_floor"),   # no row: on acts as shadow
     (lambda m, mp: mp.setitem(MEASURED_ACCURACY, "needs_live_data",
-                              [_row("needs_live_data", correct=46, n=47)]), "below_floor"),  # under the bound
+                              [_row("needs_live_data", correct=38, n=47)]), "below_floor"),  # under the floor and the rule margin
     (lambda m, mp: mp.setitem(MEASURED_ACCURACY, "needs_live_data",
                               [{**_row("needs_live_data"), "wording_sha": "000000000000"}]), "below_floor"),
     (lambda m, mp: mp.setitem(MEASURED_ACCURACY, "needs_live_data",
@@ -292,6 +292,15 @@ def test_the_gate_refuses_without_asking(network, modes, model, qualified, monke
     assert (result.answer, result.source, result.reason) == ("today", "fallback", reason)
     assert model.asked == []
     assert network == dict.fromkeys(NETWORK, 0)
+
+
+@pytest.mark.parametrize("decision_id, qualifies", [("needs_live_data", True), ("image_intent", False)])
+def test_only_a_prompt_only_decision_qualifies_by_beating_the_rule(monkeypatch, decision_id, qualifies):
+    """46 of 47 proves about 0.90: under the 0.95 floor, well above a rule that scores 0.66."""
+    version = _row(decision_id)["set_version"]
+    monkeypatch.setitem(RULE_ACCURACY, decision_id, [{"set_version": version, "correct": 66, "n": 100}])
+    monkeypatch.setitem(MEASURED_ACCURACY, decision_id, [_row(decision_id, correct=46, n=47)])
+    assert decision_evidence.qualifies(decision_id, BUILD) is qualifies
 
 
 def test_the_exclusive_gpu_lock_counts_as_busy(network, modes, model, qualified, monkeypatch):

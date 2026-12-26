@@ -24,6 +24,9 @@ def test_pick_edit_backend_auto_prefers_qwen(monkeypatch):
         def _kontext_installed(self):
             return True
 
+        def moss_edit_installed(self):
+            return False
+
     monkeypatch.setattr(
         "backend.services.comfyui_image_generator.ComfyUIImageGenerator",
         lambda: FakeGen(),
@@ -41,6 +44,9 @@ def test_pick_edit_backend_auto_falls_to_kontext(monkeypatch):
 
         def _kontext_installed(self):
             return True
+
+        def moss_edit_installed(self):
+            return False
 
     monkeypatch.setattr(
         "backend.services.comfyui_image_generator.ComfyUIImageGenerator",
