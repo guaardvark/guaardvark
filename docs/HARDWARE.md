@@ -66,8 +66,11 @@ What works, and how the system adapts:
 - **Image generation** is realistic with SD (~4 GB working estimate) and
   SDXL-class models: ~8 GB loaded whole on 10 GB cards and up, ~5.7 GB below
   that, where SDXL runs with model offload (measured on an 8 GB GTX 1080).
-  The heavier paths (FLUX, Z-Image) budget 11–12 GB — tight-to-refused on a
-  12 GB card, refused on 8 GB.
+  Z-Image is booked at ~6.4 GB for a 1024×1024 picture on cards up to 18 GB,
+  where its weights pass through the card in groups: it fits a 12 GB card, and
+  on 8 GB it starts only when almost nothing else is using the card. It also
+  needs ~21 GB of system RAM. FLUX.1 is booked at 12 GB, which a 12 GB card
+  cannot give it beside the desktop.
 - **Upscaling** runs fine (~1.5 GB, tiled to avoid OOM).
 - **Music generation** (ACE-Step, ~10 GB, runs exclusively) fits on 12 GB —
   the orchestrator evicts everything else first — but not on 8 GB. FX
