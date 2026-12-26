@@ -15,10 +15,11 @@ interface McBeakApi {
     @GET("api/mcbeak/approvals")
     suspend fun approvals(): Response<Envelope<VoiceApprovalsDto>>
 
-    /** 403 for a signature that does not match, 404 for an approval that is gone or has lapsed, 409 when McBeak is not running. */
+    /** 403 for a signature that does not match or a key that is not on the list, 404 for an approval that is gone or has lapsed, 409 when McBeak is not running. */
     @POST("api/mcbeak/approvals/answer")
     suspend fun answer(@Body body: VoiceAnswerBody): Response<Envelope<VoiceStateDto>>
 
+    /** 403 for a wrong or lapsed code, and for a key McBeak cannot use. */
     @POST("api/mcbeak/approvals/enroll")
     suspend fun enroll(@Body body: VoiceEnrollBody): Response<Envelope<VoiceStateDto>>
 }
@@ -63,6 +64,15 @@ data class VoiceApprovals(val data: VoiceApprovalsDto, val clockAheadMs: Long?) 
     fun timeLeftMs(a: VoiceApprovalDto, phoneNow: Long = System.currentTimeMillis()): Long? =
         a.expires?.let { (it * 1000).toLong() - phoneNow - (clockAheadMs ?: 0) }
 }
+
+/**
+ * True when McBeak itself said no with a 403. Its routes answer through the backend's
+ * response_utils.error_response, whose 403 carries the code FORBIDDEN. A machine that asks for an API
+ * key (auth_guard) or a Remote Access that refuses the phone sends a code of its own, such as
+ * local_only or phone_not_paired. When reading the approvals McBeak refuses for one reason only: the
+ * phone is not paired, since it answers this machine and paired phones.
+ */
+val GxError.isMcBeakRefusal: Boolean get() = this is GxError.Server && status == 403 && code == "FORBIDDEN"
 
 /** What the voice team is waiting for, or null on a machine without McBeak. */
 suspend fun GxClient.voiceApprovals(): VoiceApprovals? {

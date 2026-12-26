@@ -649,4 +649,6 @@
     <string name="voice_code_add">Add this phone</string>
     <string name="voice_prompt_title">Approve this on %1$s?</string>
     <string name="voice_prompt_start">It starts with: %1$s… The rest is on the screen behind this.</string>
+    <string name="voice_needs_pairing">Approving from a phone needs this phone paired with %1$s. On %1$s, open Remote Access and press Show QR code, then scan it with this phone.</string>
+    <string name="voice_no_key_left">The only key on the list on %1$s is this phone\'s old one, which no longer works, so nothing is left to approve the new one. On %1$s, delete the file %2$s, then add this phone again.</string>
 </resources>

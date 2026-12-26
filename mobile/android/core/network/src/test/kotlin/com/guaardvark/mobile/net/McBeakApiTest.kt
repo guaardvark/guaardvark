@@ -6,6 +6,7 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -41,6 +42,29 @@ class McBeakApiTest {
     @Test fun aMachineWithoutMcBeakHasNoVoiceTeam() = runTest {
         answer(404, """{"error":"Not Found","message":"Resource not found"}""")
         assertNull(c.voiceApprovals())
+    }
+
+    private suspend fun readRefusal(status: Int, body: String): GxError {
+        answer(status, body)
+        return try { c.voiceApprovals(); error("not refused") } catch (e: GxError) { e }
+    }
+
+    /** guaardvark/api/mcbeak_api.py:_approvals through backend/utils/response_utils.py:error_response */
+    @Test fun aPhoneThatIsNotPairedIsKnownByMcBeaksOwnRefusal() = runTest {
+        val said = "Approvals are answered on this machine or on a paired phone."
+        val e = readRefusal(403, """{"success":false,"status_code":403,"message":"$said","error":{"code":"FORBIDDEN","message":"$said"}}""")
+        assertTrue(e.isMcBeakRefusal)
+        assertEquals(said, e.message)
+    }
+
+    @Test fun aMachineThatWantsAKeyIsNotTakenForOneThatWantsPairing() = runTest {
+        for (f in listOf(Fixture.LOCAL_ONLY, Fixture.API_KEY_REQUIRED, Fixture.API_KEY_REJECTED, Fixture.OUTSIDE_NETWORK, Fixture.RUNS_CODE, Fixture.CROSS_SITE)) {
+            assertFalse(f.name, readRefusal(f.status, f.body).isMcBeakRefusal)
+        }
+        // auth_guard codes the app has no name for, and Remote Access's own (plugins/remote_access/gvremote/proxy.py:_refuse).
+        for ((status, code) in listOf(403 to "network_control_key_required", 401 to "phone_not_paired", 403 to "at_machine_only", 403 to "not_local_network")) {
+            assertFalse(code, readRefusal(status, """{"error":"No.","code":"$code"}""").isMcBeakRefusal)
+        }
     }
 
     @Test fun answersAndEnrollmentCarryTheProtocolsFields() = runTest {

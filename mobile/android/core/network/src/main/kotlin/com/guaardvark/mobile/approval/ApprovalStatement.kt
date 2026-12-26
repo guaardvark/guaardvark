@@ -38,6 +38,12 @@ fun approverId(publicKeyInfo: ByteArray): String =
     MessageDigest.getInstance("SHA-256").digest(publicKeyInfo).take(8).joinToString("") { "%02x".format(it) }
 
 /**
+ * True when every key the machine lists is one of this phone's own that has ended: nothing can approve
+ * the phone's new key, so the list has to be cleared at the machine.
+ */
+fun onlyEndedKeysListed(listed: Collection<String>, ended: Set<String>): Boolean = listed.isNotEmpty() && listed.all { it in ended }
+
+/**
  * [text] with every character that would not show, or that would reorder the characters around it,
  * written out as ‹U+202E›, so a command cannot look like another one. Line feeds and tabs stay.
  */

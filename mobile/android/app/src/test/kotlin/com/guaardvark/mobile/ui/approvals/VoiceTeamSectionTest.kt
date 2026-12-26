@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performTextInput
 import com.guaardvark.mobile.WithWebStrings
 import com.guaardvark.mobile.data.Biometrics
 import com.guaardvark.mobile.data.SavedMachine
+import com.guaardvark.mobile.net.GxError
 import com.guaardvark.mobile.net.MachineAddress
 import com.guaardvark.mobile.net.VoiceApprovalDto
 import com.guaardvark.mobile.net.VoiceApprovals
@@ -116,6 +117,41 @@ class VoiceTeamSectionTest {
     @Test fun mcBeakNotRunningIsSaid() {
         show(state(running = false))
         rule.onNodeWithText("McBeak is not running on Studio box, so nothing can be approved right now.").assertIsDisplayed()
+    }
+
+    @Test fun anUnpairedPhoneIsToldToPairAndNotAskedForACode() {
+        var pairing = false
+        show(state().copy(approvals = null, needsPairing = true), VoiceTeamActions(pair = { pairing = true }))
+        rule.onNodeWithText("Approving from a phone needs this phone paired with Studio box.", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Use this phone to approve").assertDoesNotExist()
+        rule.onNodeWithTag("voicePhone").assertDoesNotExist()
+        rule.onNodeWithText("Scan the QR code on your machine").performClick()
+        assertEquals(true, pairing)
+    }
+
+    @Test fun theTabIsThereForAnUnpairedPhone() {
+        val page = ApprovalsState(publishes = Section(loading = false), outreach = Section(loading = false), held = Section(loading = false), chatTools = Section(loading = false))
+        rule.setContent { WithWebStrings { ApprovalsContent(page, ApprovalActions(), voice = state().copy(approvals = null, needsPairing = true)) } }
+        rule.onNodeWithTag("voiceTab").performClick()
+        rule.onNodeWithTag("voiceNeedsPairing").assertIsDisplayed()
+    }
+
+    @Test fun aNewKeyWithNothingLeftToApproveItIsToldWhatToDoAtTheMachine() {
+        show(state(role = PhoneRole.NO_KEY_LEFT).copy(note = VoiceNote.ADDED_WAITING))
+        rule.onNodeWithText("On Studio box, delete the file ~/.config/mcbeak/approvers.json, then add this phone again.", substring = true).assertExists()
+        rule.onNodeWithText("One more step", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Use this phone to approve").assertExists()
+    }
+
+    @Test fun aNewKeyThatAnotherKeyCanApproveIsNotToldToDeleteAnything() {
+        show(state(role = PhoneRole.NOT_LISTED).copy(note = VoiceNote.ADDED_WAITING))
+        rule.onNodeWithText("One more step", substring = true).assertExists()
+        rule.onNodeWithText("approvers.json", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun aRefusedCodeKeepsTheMachinesOwnWords() {
+        show(state(role = PhoneRole.NONE).copy(note = VoiceNote.CODE_REFUSED, noteError = GxError.Server(403, "The code has run out; ask for a new one.", "FORBIDDEN")))
+        rule.onNodeWithTag("voiceNote").assertTextEquals("That code did not work. Get a new one on Studio box and try again.\nThe code has run out; ask for a new one.")
     }
 
     @Test fun thePageOpensOnTheVoiceTeamOnlyWhenItWaitsAndTheMachineHasOne() {

@@ -631,4 +631,6 @@
     <string name="voice_code_add">添加此手机</string>
     <string name="voice_prompt_title">要在 %1$s 上批准此操作吗？</string>
     <string name="voice_prompt_start">开头为：%1$s… 其余内容在后面的屏幕上。</string>
+    <string name="voice_needs_pairing">要用手机批准，需要先将此手机与 %1$s 配对。请在 %1$s 上打开 Remote Access 并显示 QR 码，然后用此手机扫描。</string>
+    <string name="voice_no_key_left">%1$s 的列表中只剩此手机已失效的旧密钥，因此没有任何设备可以批准新密钥。请在 %1$s 上删除文件 %2$s，然后重新添加此手机。</string>
 </resources>

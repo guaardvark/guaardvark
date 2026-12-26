@@ -685,4 +685,6 @@
     <string name="voice_code_add">Добавить этот телефон</string>
     <string name="voice_prompt_title">Одобрить это на %1$s?</string>
     <string name="voice_prompt_start">Начало: %1$s… Остальное на экране позади.</string>
+    <string name="voice_needs_pairing">Чтобы одобрять с телефона, этот телефон должен быть привязан к %1$s. На %1$s откройте Remote Access, покажите QR-код и отсканируйте его этим телефоном.</string>
+    <string name="voice_no_key_left">Единственный ключ в списке на %1$s — старый ключ этого телефона, который больше не работает, поэтому одобрить новый нечем. На %1$s удалите файл %2$s, а затем добавьте этот телефон снова.</string>
 </resources>

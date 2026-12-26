@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.guaardvark.mobile.approval.approvalStatement
 import com.guaardvark.mobile.approval.approverId
+import com.guaardvark.mobile.approval.onlyEndedKeysListed
 import com.guaardvark.mobile.data.ApproverKeyInvalid
 import com.guaardvark.mobile.data.ApproverKeys
 import com.guaardvark.mobile.data.Biometrics
@@ -17,6 +18,7 @@ import com.guaardvark.mobile.net.VoiceAnswerBody
 import com.guaardvark.mobile.net.VoiceApprovalDto
 import com.guaardvark.mobile.net.VoiceApprovals
 import com.guaardvark.mobile.net.VoiceEnrollBody
+import com.guaardvark.mobile.net.isMcBeakRefusal
 import com.guaardvark.mobile.net.voiceApprovals
 import com.guaardvark.mobile.pair.deviceName
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -44,9 +46,11 @@ enum class PhoneRole {
     APPROVER,
     /** Its key ended when a fingerprint or face was added. */
     KEY_ENDED,
+    /** Its new key waits to be approved, and the only keys the machine lists are this phone's ended ones. */
+    NO_KEY_LEFT,
 }
 
-/** What the last action came to. [ERROR] goes with the machine's own words. */
+/** What the last action came to. A refusal goes with the machine's own words. */
 enum class VoiceNote(val isError: Boolean) {
     APPROVED(false), DECLINED(false), ADDED(false), ADDED_WAITING(false),
     GONE(true), NOT_RUNNING(true), SIGNATURE_REFUSED(true), CODE_REFUSED(true),
@@ -57,6 +61,8 @@ data class VoiceTeamState(
     val machine: SavedMachine? = null,
     /** Null until the machine has answered, and on a machine without McBeak: nothing is shown. */
     val approvals: VoiceApprovals? = null,
+    /** McBeak is there, but answers a phone only when it is paired through Remote Access. */
+    val needsPairing: Boolean = false,
     /** The last read failed; [approvals] is what was read before it. */
     val readError: GxError? = null,
     val role: PhoneRole = PhoneRole.NONE,
@@ -68,6 +74,8 @@ data class VoiceTeamState(
     /** The phone's own words for why its prompt gave up. */
     val noteText: String? = null,
 ) {
+    /** The machine runs McBeak, as far as this phone was told. */
+    val present: Boolean get() = approvals != null || needsPairing
     val pending: List<VoiceApprovalDto> get() = approvals?.data?.pending.orEmpty()
 
     companion object { const val ENROLLING = "enroll" }
@@ -113,16 +121,21 @@ class VoiceTeamViewModel @Inject constructor(
                     spki == null -> PhoneRole.NONE
                     if (checkKey) !keys.works(m.id) else ended -> PhoneRole.KEY_ENDED
                     approverId(spki) in listed -> PhoneRole.APPROVER
+                    // With an empty list the first key is added by the code alone, a key kept here included.
+                    listed.isEmpty() -> PhoneRole.NONE
+                    keys.waitingId(m.id) == approverId(spki) && onlyEndedKeysListed(listed, keys.endedIds(m.id)) -> PhoneRole.NO_KEY_LEFT
                     else -> PhoneRole.NOT_LISTED
                 }
                 role to keys.biometrics()
             }
             _state.update {
                 val startedAgain = it.note == VoiceNote.NOT_RUNNING && read?.data?.running == true
-                it.copy(approvals = read, readError = null, role = role, biometrics = biometrics, note = if (startedAgain) null else it.note)
+                it.copy(approvals = read, needsPairing = false, readError = null, role = role, biometrics = biometrics, note = if (startedAgain) null else it.note)
             }
         } catch (e: GxError) {
-            _state.update { it.copy(readError = e) }
+            _state.update {
+                if (e.isMcBeakRefusal) VoiceTeamState(machine = m, needsPairing = true) else it.copy(readError = e)
+            }
         }
     }
 
@@ -175,10 +188,11 @@ class VoiceTeamViewModel @Inject constructor(
                 c.on(c.mcbeak, "/api/mcbeak/approvals/answer") { answer(send) }
                 note(done)
             } catch (e: GxError) {
-                when ((e as? GxError.Server)?.status) {
-                    403 -> note(VoiceNote.SIGNATURE_REFUSED)
-                    404 -> note(VoiceNote.GONE)
-                    409 -> note(VoiceNote.NOT_RUNNING)
+                val status = (e as? GxError.Server)?.status
+                when {
+                    e.isMcBeakRefusal -> note(VoiceNote.SIGNATURE_REFUSED, e)
+                    status == 404 -> note(VoiceNote.GONE)
+                    status == 409 -> note(VoiceNote.NOT_RUNNING)
                     else -> note(VoiceNote.ERROR, e)
                 }
             } catch (_: GeneralSecurityException) {
@@ -211,15 +225,15 @@ class VoiceTeamViewModel @Inject constructor(
             val r = c.on(c.mcbeak, "/api/mcbeak/approvals/enroll") {
                 enroll(VoiceEnrollBody(code, deviceName(context), Base64.encodeToString(spki, Base64.NO_WRAP)))
             }
-            note(if (r.data?.state == "added") VoiceNote.ADDED else VoiceNote.ADDED_WAITING)
+            val added = r.data?.state == "added"
+            withContext(Dispatchers.IO) { keys.setWaiting(m.id, if (added) null else approverId(spki)) }
+            note(if (added) VoiceNote.ADDED else VoiceNote.ADDED_WAITING)
         } catch (e: GxError) {
-            when ((e as? GxError.Server)?.status) {
-                400, 401, 403, 404, 410 -> {
-                    // The machine said no, so it does not hold the key just made for it.
-                    if (made) withContext(Dispatchers.IO) { runCatching { keys.delete(m.id) } }
-                    note(VoiceNote.CODE_REFUSED)
-                }
-                409 -> note(VoiceNote.NOT_RUNNING)
+            // The machine said no, so it does not hold the key just made for it.
+            if (made && (e is GxError.Server || e is GxError.Refused)) withContext(Dispatchers.IO) { runCatching { keys.discard(m.id) } }
+            when {
+                e.isMcBeakRefusal -> note(VoiceNote.CODE_REFUSED, e)
+                (e as? GxError.Server)?.status == 409 -> note(VoiceNote.NOT_RUNNING)
                 else -> note(VoiceNote.ERROR, e)
             }
         } catch (_: GeneralSecurityException) {

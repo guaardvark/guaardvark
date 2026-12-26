@@ -59,16 +59,22 @@ data class VoiceTeamActions(
     val enroll: (String) -> Unit = {},
     val setUpBiometrics: () -> Unit = {},
     val clearNote: () -> Unit = {},
+    val pair: () -> Unit = {},
 )
+
+/** Where McBeak keeps the keys that may approve, at the machine. */
+private const val KEY_LIST_FILE = "~/.config/mcbeak/approvers.json"
 
 /** What McBeak's voice team wants to do, each action whole, and this phone's part in approving it. Stateless. */
 @Composable
 fun VoiceTeamSection(state: VoiceTeamState, actions: VoiceTeamActions, now: () -> Long = System::currentTimeMillis) {
     val machine = state.machine?.name.orEmpty()
+    if (state.needsPairing) return PairingCard(machine, actions.pair)
     Column(Modifier.testTag("voiceTeam"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val stopped = state.approvals?.data?.running == false
-        // The line below says it for as long as it is so.
-        state.note?.takeUnless { it == VoiceNote.NOT_RUNNING && stopped }?.let { NoteRow(state, it, machine, actions.clearNote) }
+        // What the page itself says below for as long as it is so is not said twice.
+        val saidBelow = (state.note == VoiceNote.NOT_RUNNING && stopped) || (state.note == VoiceNote.ADDED_WAITING && state.role == PhoneRole.NO_KEY_LEFT)
+        state.note?.takeUnless { saidBelow }?.let { NoteRow(state, it, machine, actions.clearNote) }
         state.readError?.let { Text(errorText(it), color = MaterialTheme.colorScheme.error) }
         if (stopped) {
             Text(stringResource(R.string.voice_not_running, machine), Modifier.testTag("voiceNotRunning"))
@@ -77,6 +83,15 @@ fun VoiceTeamSection(state: VoiceTeamState, actions: VoiceTeamActions, now: () -
         }
         state.pending.forEach { a -> key(a.id) { ApprovalCard(a, state, actions, now) } }
         PhoneCard(state, machine, actions)
+    }
+}
+
+/** What a phone that was added by its machine's address sees: McBeak answers paired phones only. */
+@Composable
+private fun PairingCard(machine: String, onPair: () -> Unit) = Card(Modifier.fillMaxWidth().testTag("voiceNeedsPairing")) {
+    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.voice_needs_pairing, machine), style = MaterialTheme.typography.bodyMedium)
+        Button(onClick = onPair) { Text(stringResource(R.string.pair_scan)) }
     }
 }
 
@@ -89,8 +104,8 @@ private fun NoteRow(state: VoiceTeamState, note: VoiceNote, machine: String, onD
         VoiceNote.ADDED_WAITING -> stringResource(R.string.voice_added_waiting)
         VoiceNote.GONE -> stringResource(R.string.voice_gone)
         VoiceNote.NOT_RUNNING -> stringResource(R.string.voice_not_running, machine)
-        VoiceNote.SIGNATURE_REFUSED -> stringResource(R.string.voice_signature_refused, machine)
-        VoiceNote.CODE_REFUSED -> stringResource(R.string.voice_code_refused, machine)
+        VoiceNote.SIGNATURE_REFUSED -> stringResource(R.string.voice_signature_refused, machine) + machineSaid(state)
+        VoiceNote.CODE_REFUSED -> stringResource(R.string.voice_code_refused, machine) + machineSaid(state)
         VoiceNote.KEY_ENDED -> stringResource(R.string.voice_key_ended, machine)
         VoiceNote.KEY_FAILED -> stringResource(R.string.voice_key_failed)
         VoiceNote.NOT_CONFIRMED -> stringResource(R.string.strong_auth_failed)
@@ -103,6 +118,10 @@ private fun NoteRow(state: VoiceTeamState, note: VoiceNote, machine: String, onD
         TextButton(onClick = onDismiss) { Text(tr("common.dismiss")) }
     }
 }
+
+/** The machine's own words, on a line of their own: they tell a wrong code from a key it cannot use. */
+@Composable
+private fun machineSaid(state: VoiceTeamState): String = state.noteError?.let { "\n" + errorText(it) }.orEmpty()
 
 @Composable
 private fun ApprovalCard(a: VoiceApprovalDto, state: VoiceTeamState, actions: VoiceTeamActions, now: () -> Long) {
@@ -188,6 +207,7 @@ private fun PhoneCard(state: VoiceTeamState, machine: String, actions: VoiceTeam
                     PhoneRole.NONE -> stringResource(R.string.voice_phone_none, machine)
                     PhoneRole.NOT_LISTED -> stringResource(R.string.voice_phone_not_listed, machine)
                     PhoneRole.KEY_ENDED -> stringResource(R.string.voice_key_ended, machine)
+                    PhoneRole.NO_KEY_LEFT -> stringResource(R.string.voice_no_key_left, machine, KEY_LIST_FILE)
                 },
                 style = MaterialTheme.typography.bodyMedium,
             )

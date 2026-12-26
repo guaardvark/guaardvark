@@ -666,4 +666,6 @@
     <string name="voice_code_add">Añadir este teléfono</string>
     <string name="voice_prompt_title">¿Aprobar esto en %1$s?</string>
     <string name="voice_prompt_start">Empieza por: %1$s… El resto está en la pantalla de detrás.</string>
+    <string name="voice_needs_pairing">Para aprobar desde un teléfono, este teléfono tiene que estar vinculado con %1$s. En %1$s, abre Remote Access, muestra el código QR y escanéalo con este teléfono.</string>
+    <string name="voice_no_key_left">La única clave de la lista en %1$s es la antigua de este teléfono, que ya no funciona, así que no queda nada que pueda aprobar la nueva. En %1$s, elimina el archivo %2$s y vuelve a añadir este teléfono.</string>
 </resources>

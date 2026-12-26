@@ -649,4 +649,6 @@
     <string name="voice_code_add">Deze telefoon toevoegen</string>
     <string name="voice_prompt_title">Dit goedkeuren op %1$s?</string>
     <string name="voice_prompt_start">Begint met: %1$s… De rest staat op het scherm hierachter.</string>
+    <string name="voice_needs_pairing">Om vanaf een telefoon goed te keuren, moet deze telefoon aan %1$s gekoppeld zijn. Open op %1$s de pagina Remote Access, toon de QR-code en scan die met deze telefoon.</string>
+    <string name="voice_no_key_left">De enige sleutel op de lijst op %1$s is de oude van deze telefoon, die niet meer werkt. Er is dus niets meer dat de nieuwe kan goedkeuren. Verwijder op %1$s het bestand %2$s en voeg deze telefoon daarna opnieuw toe.</string>
 </resources>

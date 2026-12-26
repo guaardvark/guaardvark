@@ -90,6 +90,7 @@ data class ApprovalActions(
 fun ApprovalsScreen(
     onOpenWeb: () -> Unit,
     onAddKey: (String) -> Unit,
+    onPair: () -> Unit,
     vm: ApprovalsViewModel = hiltViewModel(),
     voiceVm: VoiceTeamViewModel = hiltViewModel(),
 ) {
@@ -103,7 +104,7 @@ fun ApprovalsScreen(
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             voiceVm.refresh(checkKey = true)
             while (true) {
-                delay(if (voiceVm.state.value.approvals != null) VOICE_REFRESH_MS else NO_VOICE_REFRESH_MS)
+                delay(if (voiceVm.state.value.present) VOICE_REFRESH_MS else NO_VOICE_REFRESH_MS)
                 voiceVm.refresh()
             }
         }
@@ -116,6 +117,7 @@ fun ApprovalsScreen(
         enroll = { voiceVm.enroll(it) },
         setUpBiometrics = { openBiometricSetup(context) },
         clearNote = voiceVm::clearNote,
+        pair = onPair,
     )
     val strongAuth = rememberStrongAuth()
     var authMessage by remember { mutableStateOf<String?>(null) }
@@ -194,7 +196,7 @@ fun ApprovalsContent(
     LaunchedEffect(first, ready) {
         if (!settled && ready) { tab = first; settled = true }
     }
-    val hasVoice = voice.approvals != null
+    val hasVoice = voice.present
     // These lapse within minutes, so they come before the other lists until the person picks a tab; after that a line above the page says so.
     var picked by rememberSaveable { mutableStateOf(false) }
     val voiceWaits = voice.pending.isNotEmpty()

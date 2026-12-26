@@ -685,4 +685,6 @@
     <string name="voice_code_add">Dodaj ten telefon</string>
     <string name="voice_prompt_title">Zatwierdzić to na %1$s?</string>
     <string name="voice_prompt_start">Początek: %1$s… Reszta jest na ekranie z tyłu.</string>
+    <string name="voice_needs_pairing">Aby zatwierdzać z telefonu, ten telefon musi być sparowany z %1$s. Na %1$s otwórz Remote Access, wyświetl kod QR i zeskanuj go tym telefonem.</string>
+    <string name="voice_no_key_left">Jedyny klucz na liście na %1$s to stary klucz tego telefonu, który już nie działa, więc nic nie może zatwierdzić nowego. Na %1$s usuń plik %2$s, a potem dodaj ten telefon ponownie.</string>
 </resources>

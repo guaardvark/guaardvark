@@ -649,4 +649,6 @@
     <string name="voice_code_add">Dieses Telefon hinzufügen</string>
     <string name="voice_prompt_title">Das auf %1$s freigeben?</string>
     <string name="voice_prompt_start">Es beginnt mit: %1$s… Der Rest steht auf dem Bildschirm dahinter.</string>
+    <string name="voice_needs_pairing">Um am Telefon freizugeben, muss dieses Telefon mit %1$s gekoppelt sein. Öffne auf %1$s die Seite Remote Access, zeige dort den QR-Code an und scanne ihn mit diesem Telefon.</string>
+    <string name="voice_no_key_left">Auf der Liste auf %1$s steht nur noch der alte Schlüssel dieses Telefons, der nicht mehr funktioniert. Deshalb kann nichts mehr den neuen freigeben. Lösche auf %1$s die Datei %2$s und füge dieses Telefon dann erneut hinzu.</string>
 </resources>

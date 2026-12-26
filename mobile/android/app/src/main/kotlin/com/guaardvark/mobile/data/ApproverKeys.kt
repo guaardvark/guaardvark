@@ -8,6 +8,8 @@ import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
+import androidx.core.content.edit
+import com.guaardvark.mobile.approval.approverId
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.security.KeyPairGenerator
 import java.security.KeyStore
@@ -34,6 +36,9 @@ class ApproverKeyInvalid : Exception()
 class ApproverKeys @Inject constructor(@ApplicationContext private val context: Context) {
     private val store: KeyStore by lazy { KeyStore.getInstance(PROVIDER).apply { load(null) } }
 
+    /** Approver ids only, no secrets: this phone's ended keys per machine, and its key that waits to be approved. */
+    private val notes by lazy { context.getSharedPreferences("gx_voice_approver", Context.MODE_PRIVATE) }
+
     private fun alias(machineId: String) = "voice_approver_$machineId"
 
     fun biometrics(): Biometrics = when (BiometricManager.from(context).canAuthenticate(BIOMETRIC_STRONG)) {
@@ -49,6 +54,9 @@ class ApproverKeys @Inject constructor(@ApplicationContext private val context: 
 
     /** Makes a new key for the machine, in place of any older one, and returns its SubjectPublicKeyInfo. */
     fun create(machineId: String): ByteArray {
+        publicKey(machineId)?.let { old ->
+            notes.edit { putStringSet("$machineId.ended", endedIds(machineId) + approverId(old)) }
+        }
         val strongBox = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
             context.packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)
         if (strongBox) {
@@ -89,7 +97,22 @@ class ApproverKeys @Inject constructor(@ApplicationContext private val context: 
     /** False once a newly added fingerprint or face has ended the key. */
     fun works(machineId: String): Boolean = try { signature(machineId); true } catch (_: ApproverKeyInvalid) { false }
 
-    fun delete(machineId: String) = store.deleteEntry(alias(machineId))
+    /** The ids of this phone's earlier keys for the machine, which the machine may still list. */
+    fun endedIds(machineId: String): Set<String> = notes.getStringSet("$machineId.ended", null).orEmpty().toSet()
+
+    /** The id of this phone's key when the machine said it waits for a key already listed. */
+    fun waitingId(machineId: String): String? = notes.getString("$machineId.waiting", null)
+
+    fun setWaiting(machineId: String, id: String?) = notes.edit { putString("$machineId.waiting", id) }
+
+    /** Drops a key the machine never took. */
+    fun discard(machineId: String) = store.deleteEntry(alias(machineId))
+
+    /** Drops everything kept for a machine that is removed from the app. */
+    fun forget(machineId: String) {
+        discard(machineId)
+        notes.edit { remove("$machineId.ended"); remove("$machineId.waiting") }
+    }
 
     private companion object { const val PROVIDER = "AndroidKeyStore" }
 }

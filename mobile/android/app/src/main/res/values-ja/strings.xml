@@ -631,4 +631,6 @@
     <string name="voice_code_add">このスマートフォンを追加</string>
     <string name="voice_prompt_title">%1$sでこれを承認しますか？</string>
     <string name="voice_prompt_start">先頭部分: %1$s… 残りは後ろの画面にあります。</string>
+    <string name="voice_needs_pairing">スマートフォンで承認するには、このスマートフォンを%1$sとペアリングする必要があります。%1$sでRemote Accessを開いてQRコードを表示し、このスマートフォンで読み取ってください。</string>
+    <string name="voice_no_key_left">%1$sのリストにあるのは、使えなくなったこのスマートフォンの古いキーだけです。そのため、新しいキーを承認できるものがありません。%1$sでファイル %2$s を削除してから、このスマートフォンをもう一度追加してください。</string>
 </resources>

@@ -244,7 +244,7 @@ class MachineDetailViewModel @Inject constructor(
         _removing.value = true
         (machine.value ?: store.get(id))?.let { paired.unpair(it) }
         machineData.forget(id)
-        withContext(Dispatchers.IO) { runCatching { approverKeys.delete(id) } }
+        withContext(Dispatchers.IO) { runCatching { approverKeys.forget(id) } }
         store.remove(id)
         onRemoved()
     }

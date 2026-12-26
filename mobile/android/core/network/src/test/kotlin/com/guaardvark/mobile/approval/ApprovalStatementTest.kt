@@ -45,6 +45,14 @@ class ApprovalStatementTest {
         assertEquals(16, approverId(spki).length)
     }
 
+    @Test fun nothingIsLeftToApproveOnlyWhenEveryListedKeyIsAnEndedOne() {
+        assertEquals(true, onlyEndedKeysListed(listOf("old1"), setOf("old1")))
+        assertEquals(true, onlyEndedKeysListed(listOf("old1", "old2"), setOf("old1", "old2")))
+        assertEquals("a security key can approve", false, onlyEndedKeysListed(listOf("old1", "yubi"), setOf("old1")))
+        assertEquals("an empty list takes the next key", false, onlyEndedKeysListed(emptyList(), setOf("old1")))
+        assertEquals(false, onlyEndedKeysListed(listOf("other"), emptySet()))
+    }
+
     @Test fun hiddenAndReorderingCharactersAreWrittenOut() {
         assertEquals("rm ‹U+202E›gpj.x\n\tok", visibleText("rm \u202Egpj.x\n\tok"))
         assertEquals("a‹U+200B›b‹U+000D›c‹U+00A0›d‹U+3164›", visibleText("a\u200Bb\rc\u00A0d\u3164"))

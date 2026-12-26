@@ -666,4 +666,6 @@
     <string name="voice_code_add">Adicionar este celular</string>
     <string name="voice_prompt_title">Aprovar isto em %1$s?</string>
     <string name="voice_prompt_start">Começa com: %1$s… O restante está na tela atrás desta.</string>
+    <string name="voice_needs_pairing">Para aprovar por um celular, este celular precisa estar pareado com %1$s. Em %1$s, abra o Remote Access, mostre o código QR e leia-o com este celular.</string>
+    <string name="voice_no_key_left">A única chave na lista em %1$s é a antiga deste celular, que não funciona mais, então não resta nada que possa aprovar a nova. Em %1$s, exclua o arquivo %2$s e adicione este celular de novo.</string>
 </resources>
