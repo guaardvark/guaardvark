@@ -92,7 +92,7 @@ python-slugify==8.0.4
 loguru==0.8.0
 
 # LLM/AI Dependencies
-ollama>=0.6.3
+ollama>=0.6.5
 llama-index-core>=0.14.26,<0.15.0
 llama-index-llms-ollama>=0.12.0
 llama-index-embeddings-ollama>=0.11.0
