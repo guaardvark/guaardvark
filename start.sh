@@ -1739,6 +1739,10 @@ ensure_backend_python_environment() {
             _gv_own_constraint=1
         fi
 
+        # Retired: it caps pypdf below the release with its security fixes, and
+        # pip reports a conflict for as long as it stays installed.
+        "$VENV_DIR/bin/pip" uninstall -y llama-index-readers-file >>"$SETUP_LOG" 2>&1 || true
+
         # requirements-base first (matches system-manager + leaves room for smart torch).
         # Fail fast: if the core files can't install there is nothing to boot —
         # stop HERE with the real error instead of cascading numpy tracebacks

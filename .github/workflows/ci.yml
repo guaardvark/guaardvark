@@ -536,6 +536,7 @@ jobs:
             backend/tests/unit/test_web_search_public_only.py \
             backend/tests/unit/test_web_search_sitemap.py \
             backend/tests/unit/test_process_file_failure_reasons.py \
+            backend/tests/unit/test_document_part_readers.py \
             backend/tests/unit/test_process_file_upload_paths.py \
             backend/tests/unit/test_web_search_sources.py \
             backend/tests/unit/test_web_fetch_limits.py \
