@@ -389,8 +389,9 @@ def recipe_for_clip(batch_id: str, item_id: str) -> Optional[Dict[str, Any]]:
     _row(rows, "frames", params.get("duration_frames"))
     _row(rows, "fps", params.get("fps"))
     _row(rows, "duration_s", frames.get("duration_s"))
-    _row(rows, "steps", params.get("num_inference_steps"))
-    _row(rows, "guidance", params.get("guidance_scale"))
+    steps, guidance = _video_sampling(params)
+    _row(rows, "steps", steps)
+    _row(rows, "guidance", guidance)
     _row(rows, "speed_profile", params.get("speed_profile"))
     _row(rows, "prompt_style", params.get("prompt_style"))
     _row(rows, "negative_prompt", params.get("negative_prompt"))
@@ -405,6 +406,28 @@ def recipe_for_clip(batch_id: str, item_id: str) -> Optional[Dict[str, Any]]:
     if rd:
         recipe["adjust"] = {"path": ADJUST_PAGES["video"], "query": {"retry": batch_id, "clip": item_id}}
     return recipe
+
+
+def _video_sampling(params: Dict[str, Any]) -> tuple:
+    """(steps, guidance) a clip was sampled with. A speed profile brings its own,
+    so the page's numbers in the saved request are not what ran unless the person
+    typed the step count: the same reading the render makes."""
+    model, profile_id = params.get("model"), params.get("speed_profile")
+    steps, guidance = params.get("num_inference_steps"), params.get("guidance_scale")
+    if not profile_id or profile_id == "standard":
+        return steps, guidance
+    try:
+        from backend.services.video_model_registry import speed_profile_for
+        from backend.services.video_render_limits import resolve_steps
+        profile = speed_profile_for(model, profile_id)
+        if profile is None:
+            return steps, guidance
+        typed = str((params.get("metadata") or {}).get("steps_explicit", "")).lower() in ("1", "true")
+        ran = resolve_steps(model, steps, explicit=typed, profile=profile)
+        return ran, profile["cfg"] if profile.get("cfg") is not None else guidance
+    except Exception:  # noqa: BLE001 — the saved request still says what was asked for
+        logger.warning("Could not read the speed profile %s of %s", profile_id, model, exc_info=True)
+        return steps, guidance
 
 
 def _video_model_name(model_id: Optional[str]) -> Optional[str]:

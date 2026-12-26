@@ -230,3 +230,16 @@ def test_a_render_outside_a_batch_keeps_its_whole_prompt_in_its_recipe(root):
     assert recipe["regenerate"] == {"available": False, "same_seed": False, "reason": "no_settings"}
     # The listing row stays short; the recipe is where all of it is read.
     assert len(media_row(doc)["prompt"]) == 201
+
+
+@pytest.mark.parametrize("speed, typed, asked, steps, guidance", [
+    ("lightx2v-4", False, 25, 4, 1.0),
+    ("lightx2v-4", True, 6, 6, 1.0),
+    ("standard", False, 25, 25, 3.5),
+    (None, False, 30, 30, 3.5),
+])
+def test_a_clip_recipe_gives_the_steps_the_speed_profile_ran(speed, typed, asked, steps, guidance):
+    from backend.services.media_recipe import _video_sampling
+    params = {"model": "wan22-14b-i2v", "speed_profile": speed, "num_inference_steps": asked,
+              "guidance_scale": 3.5, "metadata": {"steps_explicit": typed}}
+    assert _video_sampling(params) == (steps, guidance)
