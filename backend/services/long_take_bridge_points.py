@@ -45,7 +45,8 @@ HEADINGS: Dict[str, Dict[str, Any]] = {
     },
     "away": {
         "says": ("The character is seen from behind and keeps going straight away from the camera, without "
-                 "stopping, while the camera follows behind them at their pace."),
+                 "stopping and without ever turning around, the face never seen, while the camera follows "
+                 "behind them at their pace."),
         "view": ("seen from behind, walking away from the camera: the back of the head and the back toward us, "
                  "the face not visible"),
     },
@@ -139,6 +140,22 @@ def wording(rows: Sequence[Mapping[str, Any]], seg: Mapping[str, Any]) -> str:
         if ends:
             said.append(ends)
     return " ".join(said)
+
+
+def hides_face(seg: Mapping[str, Any]) -> bool:
+    """Whether the clip shows its character from behind from start to end: it
+    heads away and does not open with a turn. Measured 2026-12-25: a clip made
+    from a picture of a man's back, told who he is from the front (white shirt,
+    bow tie), walked away for two seconds, then turned him around with an
+    invented face."""
+    return seg.get("heading") == "away" and not BRIDGES.get(seg.get("bridge_point") or "", {}).get("turns")
+
+
+def turns_from_camera(seg: Mapping[str, Any]) -> bool:
+    """Whether the clip is directed to show less of its character's face: it
+    heads away or to a side, or opens with a turn."""
+    return seg.get("heading") in ("away", "left", "right") or bool(
+        BRIDGES.get(seg.get("bridge_point") or "", {}).get("turns"))
 
 
 def picture_view(rows: Sequence[Mapping[str, Any]], k: int) -> Optional[str]:

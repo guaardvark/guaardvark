@@ -5204,7 +5204,13 @@ def take_prompt(plan: Dict[str, Any]) -> str:
 def _segment_prompt(plan: Dict[str, Any], seg: Dict[str, Any]) -> str:
     # A clip's heading and the bridge points at its two ends are read with its note.
     directions = bridge_points.wording(plan.get("segments") or [], seg)
-    return _prompt(plan, f"{(seg['motion'] or '').strip()} {directions}".strip() if directions else seg["motion"])
+    if not directions:
+        return _prompt(plan, seg["motion"])
+    if bridge_points.hides_face(seg):
+        # Who is in it describes the character from the front (the face, the shirt front); told
+        # that, the video model turns a character seen from behind around to show it.
+        plan = {**plan, "who": ""}
+    return _prompt(plan, f"{(seg['motion'] or '').strip()} {directions}".strip())
 
 
 # ── a singer for a whole song ────────────────────────────────────────────
@@ -7880,6 +7886,11 @@ def _clip_face(p: Dict[str, Any], i: int, path: str) -> Optional[Dict[str, Any]]
 def _face_worth_retry(p: Dict[str, Any], i: int) -> bool:
     """Whether another seed can bring the face back in clip ``i``: not when a
     picture it opens on or lands on already shows someone else."""
+    seg = p["plan"]["segments"][i]
+    if bridge_points.turns_from_camera(seg):
+        # A clip told to turn, or to show its character from behind or the side, shows less
+        # of the face on purpose; another seed would be asked to do the same.
+        return False
     return not any(held_face(k) is False for k in p["plan"]["keyframes"][i:i + 2])
 
 

@@ -2173,3 +2173,28 @@ def test_the_view_serves_directions_and_a_planned_change_of_pace(client, takes, 
     assert body["directions"] == {"headings": ["toward", "away", "left", "right"],
                                   "bridges": ["continue", "character_turn", "camera_turn", "come_to_rest", "start_moving"]}
     assert body["plan"]["segments"][0]["heading_kept"] is None
+
+
+def test_a_clip_told_to_turn_away_is_not_made_again_for_its_face(take3):
+    p = long_shot.load(take3["id"])
+    assert long_shot._face_worth_retry(p, 1) is True
+    p["plan"]["segments"][1]["bridge_point"] = "character_turn"
+    assert long_shot._face_worth_retry(p, 1) is False
+    p["plan"]["segments"][1].pop("bridge_point")
+    p["plan"]["segments"][1]["heading"] = "away"
+    assert long_shot._face_worth_retry(p, 1) is False
+    p["plan"]["segments"][1]["heading"] = "toward"
+    assert long_shot._face_worth_retry(p, 1) is True
+
+
+def test_a_clip_seen_from_behind_is_not_told_what_the_character_looks_like_from_the_front(take3):
+    p = long_shot.load(take3["id"])
+    p["plan"]["who"] = "a man in a white shirt and a bow tie"
+    long_shot.save(p)
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "heading": "away"}, {"index": 2, "heading": "toward"}]})
+    away, toward = long_shot.clip_inputs(p, 1)["prompt"], long_shot.clip_inputs(p, 2)["prompt"]
+    assert "bow tie" not in away and "without ever turning around" in away
+    assert "bow tie" in toward and "bow tie" in long_shot.clip_inputs(p, 0)["prompt"]
+    # A clip that opens from the front and turns away still says who turns.
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "bridge_point": "character_turn"}]})
+    assert "bow tie" in long_shot.clip_inputs(p, 1)["prompt"]
