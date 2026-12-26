@@ -4,8 +4,10 @@
 // it start later or sooner): a clip that sings takes more or less of the song,
 // any other is made again at that length. A video brought in plays as it is.
 // Every change goes to the page, which asks before it remakes clips.
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Box, Tooltip, Typography } from "@mui/material";
+// Ctrl and the wheel (or a trackpad pinch) stretch the row around the pointer
+// for finer work; the row scrolls sideways when it is wider than the page.
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Box, Button, Tooltip, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import MovieIcon from "@mui/icons-material/Movie";
 import MusicNoteIcon from "@mui/icons-material/MusicNote";
@@ -19,6 +21,28 @@ const MIN_PX_PER_S = 8;
 const TRACK_H = 46;
 const WAVE_H = 34;
 const GRID_S = 0.25;
+const ZOOM_MAX = 24;
+// Widest the row is drawn: a canvas (the waveform) stops drawing past about 32,000 device pixels.
+const MAX_TRACK_PX = 16000;
+const TICK_GAP_PX = 56;
+const TICK_STEPS = [0.25, 0.5, 1, 2, 5, 10, 30, 60, 120];
+
+// The zoom after a wheel turn of `pixels` (up is in), between the whole take and `most`.
+// A pinch arrives as many small turns, so each counts for more than a notch of a wheel does.
+export const zoomAfterWheel = (zoom, pixels, most = ZOOM_MAX) => {
+  const rate = Math.abs(pixels) < 50 ? 0.01 : 0.0025;
+  return Math.min(Math.max(1, most), Math.max(1, zoom * Math.exp(-pixels * rate)));
+};
+
+// Seconds between marks on the ruler, so they stay readable at any zoom.
+export const tickStep = (pxPerS) => TICK_STEPS.find((step) => step * pxPerS >= TICK_GAP_PX) || 300;
+
+// A mark on the ruler: m:ss, with the part of a second when the marks are closer than one.
+const tickLabel = (seconds) => {
+  const whole = Math.floor(seconds);
+  const part = Math.round((seconds - whole) * 100) / 100;
+  return `${songTime(whole)}${part ? String(part).slice(1) : ""}`;
+};
 
 // The lengths a clip's edge can be dragged to: { low, high, step } in seconds, or null when it has none.
 // A clip that sings takes the song's limits; any other the model's (take.clip_length).
@@ -32,7 +56,8 @@ export const edgeLimits = (take, seg, singing) => {
   if (!own || !(own.max_s > own.min_s)) return null;
   return { low: own.min_s, high: own.max_s, step: own.step_s > 0 ? own.step_s : GRID_S };
 };
-const PEAKS = 1600;
+// Enough buckets that the waveform still has shape when the row is zoomed in.
+const PEAKS = 6000;
 
 // Where each clip starts and how long it shows, in take time. The take view
 // gives both when its clips differ in length; an even take is one clip length each.
@@ -88,13 +113,13 @@ const usePeaks = (url) => {
   return peaks;
 };
 
-const Wave = ({ peaks, offset, total, color }) => {
+const Wave = ({ peaks, offset, total, color, drawn }) => {
   const ref = useRef(null);
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas || !peaks || !(total > 0)) return;
     const width = Math.max(1, Math.floor(canvas.parentElement.getBoundingClientRect().width));
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, 32000 / width);
     canvas.width = width * dpr;
     canvas.height = WAVE_H * dpr;
     canvas.style.width = `${width}px`;
@@ -112,7 +137,7 @@ const Wave = ({ peaks, offset, total, color }) => {
       const h = Math.max(1, v * (WAVE_H - 2));
       ctx.fillRect(x, (WAVE_H - h) / 2, 1, h);
     }
-  }, [peaks, offset, total, color]);
+  }, [peaks, offset, total, color, drawn]);
   return <canvas ref={ref} data-testid="timeline-wave" style={{ display: "block", height: WAVE_H }} />;
 };
 
@@ -123,6 +148,13 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu }) => {
   const segments = take?.plan?.segments || [];
   const song = take?.song || null;
   const inner = useRef(null);
+  // The scrolling box, kept in state so the wheel listener is attached once it exists.
+  const [outer, setOuter] = useState(null);
+  const [span, setSpan] = useState(0);
+  const [zoom, setZoom] = useState(1);
+  const zoomRef = useRef(1);
+  const mostRef = useRef(ZOOM_MAX);
+  const anchor = useRef(null);
   // The clip being dragged to another place, and the gap it is over.
   const [moving, setMoving] = useState(null);
   const [slot, setSlot] = useState(null);
@@ -138,12 +170,63 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu }) => {
   const whole = times.length ? times[times.length - 1].start + times[times.length - 1].length : 0;
   // While an edge is dragged the scale stays the one the drag began at, so the edge follows the pointer.
   const total = edge ? edge.total : whole;
+  // The row at zoom 1: the page's width, or wider when the take is long.
+  const base = Math.max(span, total * MIN_PX_PER_S);
+  const most = base > 0 ? Math.max(1, Math.min(ZOOM_MAX, MAX_TRACK_PX / base)) : ZOOM_MAX;
+  mostRef.current = most;
+
+  const zoomTo = (next) => {
+    zoomRef.current = next;
+    setZoom(next);
+  };
+  useEffect(() => { zoomTo(1); }, [take?.id]);
+  useEffect(() => { if (zoomRef.current > most) zoomTo(most); }, [most]);
+
+  useEffect(() => {
+    if (!outer) return undefined;
+    const measure = () => setSpan(outer.clientWidth || 0);
+    measure();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(outer);
+    return () => observer.disconnect();
+  }, [outer]);
+
+  // Native and not passive: React's onWheel is passive, so it could not stop the browser zooming the page.
+  useEffect(() => {
+    if (!outer) return undefined;
+    const onWheel = (event) => {
+      if (!event.ctrlKey || !event.deltaY) return;
+      event.preventDefault();
+      const row = inner.current;
+      if (!row) return;
+      const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1);
+      const next = zoomAfterWheel(zoomRef.current, pixels, mostRef.current);
+      if (next === zoomRef.current) return;
+      const box = row.getBoundingClientRect();
+      anchor.current = { fraction: box.width > 0 ? (event.clientX - box.left) / box.width : 0, clientX: event.clientX };
+      zoomTo(next);
+    };
+    outer.addEventListener("wheel", onWheel, { passive: false });
+    return () => outer.removeEventListener("wheel", onWheel);
+  }, [outer]);
+
+  // Once the row has its new width, scroll so the moment under the pointer is back under it.
+  useLayoutEffect(() => {
+    const held = anchor.current;
+    anchor.current = null;
+    if (!held || !outer || !inner.current) return;
+    const box = inner.current.getBoundingClientRect();
+    outer.scrollLeft += box.left + held.fraction * box.width - held.clientX;
+  }, [zoom, outer]);
+
   if (!segments.length || !(total > 0)) return null;
 
   const at = (seconds) => `${(seconds / total) * 100}%`;
   const sings = (seg) => Boolean(song) && (typeof seg?.sing === "boolean" ? seg.sing : Array.isArray(seg?.voice));
-  const tick = total > 240 ? 30 : total > 60 ? 10 : 5;
-  const ticks = Array.from({ length: Math.floor(total / tick) + 1 }, (_, n) => n * tick);
+  const tick = span > 0 ? tickStep((base * zoom) / total) : total > 240 ? 30 : total > 60 ? 10 : 5;
+  // A mark at the very end would hang past the row and make it scroll.
+  const ticks = Array.from({ length: Math.floor(total / tick) + 1 }, (_, n) => n * tick).filter((s) => s < total);
 
   const drop = () => {
     const order = moving != null && slot != null ? orderAfterDrop(keyframes.length, moving, slot) : null;
@@ -177,13 +260,22 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu }) => {
   };
 
   return (
-    <Box data-testid="take-timeline" sx={{ px: 1.5, pb: 1, overflowX: "auto" }}>
-      <Box ref={inner} sx={{ position: "relative", minWidth: `${Math.ceil(total * MIN_PX_PER_S)}px` }}>
-        <Box sx={{ position: "relative", height: 14 }} aria-hidden>
+    <Box ref={setOuter} data-testid="take-timeline" data-zoom={Math.round(zoom * 100) / 100} sx={{ px: 1.5, pb: 1, overflowX: "auto" }}>
+      {zoom > 1 && (
+        <Box sx={{ position: "sticky", left: 0, height: 0, zIndex: 2 }}>
+          <Button size="small" data-testid="timeline-zoom-reset" onClick={() => { zoomTo(1); if (outer) outer.scrollLeft = 0; }}
+            sx={{ position: "absolute", right: 0, top: -3, minWidth: 0, py: 0, px: 0.75, fontSize: 11, lineHeight: "18px",
+              textTransform: "none", bgcolor: "background.paper", "&:hover": { bgcolor: "background.paper" } }}>
+            {t("longTake.timeline.zoomReset", { zoom: Math.round(zoom * 10) / 10 })}
+          </Button>
+        </Box>
+      )}
+      <Box ref={inner} sx={{ position: "relative", width: `${zoom * 100}%`, minWidth: `${Math.ceil(total * MIN_PX_PER_S * zoom)}px` }}>
+        <Box sx={{ position: "relative", height: 14 }} title={t("longTake.timeline.zoomHelp")}>
           {ticks.map((s) => (
             <Typography key={s} component="span"
               sx={{ position: "absolute", left: at(s), fontSize: 10, lineHeight: "14px", opacity: 0.6, pl: "2px", borderLeft: 1, borderColor: "divider" }}>
-              {songTime(s)}
+              {tickLabel(s)}
             </Typography>
           ))}
         </Box>
@@ -248,7 +340,7 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu }) => {
         {song && (
           <Box sx={{ mt: 0.5, borderRadius: 1, bgcolor: "action.hover", overflow: "hidden", height: WAVE_H }}
             role="img" aria-label={t("longTake.timeline.wave", { name: song.name || "" })}>
-            <Wave peaks={peaks} offset={Number(song.offset_s) || 0} total={total} color={theme.palette.primary.main} />
+            <Wave peaks={peaks} offset={Number(song.offset_s) || 0} total={total} color={theme.palette.primary.main} drawn={`${zoom}:${span}`} />
           </Box>
         )}
       </Box>

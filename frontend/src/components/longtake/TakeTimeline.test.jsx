@@ -4,7 +4,7 @@ import { describe, it, expect, vi } from "vitest";
 
 vi.mock("../../api/longTakeService", () => ({ longTakeFileUrl: (url) => url }));
 
-import TakeTimeline, { clipTimes } from "./TakeTimeline";
+import TakeTimeline, { clipTimes, tickStep, zoomAfterWheel } from "./TakeTimeline";
 
 const take = (extra = {}) => ({
   id: "ls_1",
@@ -97,6 +97,39 @@ describe("TakeTimeline", () => {
     fireEvent.dragOver(clips[2], { dataTransfer: data, clientX: 10 });
     fireEvent.drop(screen.getByRole("list"), { dataTransfer: data });
     expect(onMove).toHaveBeenCalledWith([1, 2, 0]);
+  });
+
+  it("zooms in on Ctrl and the wheel, and leaves a plain wheel turn to the page", () => {
+    show();
+    const timeline = screen.getByTestId("take-timeline");
+    fireEvent.wheel(timeline, { deltaY: -100 });
+    expect(timeline).toHaveAttribute("data-zoom", "1");
+    expect(screen.queryByTestId("timeline-zoom-reset")).toBeNull();
+    fireEvent.wheel(timeline, { deltaY: -100, ctrlKey: true });
+    fireEvent.wheel(timeline, { deltaY: -100, ctrlKey: true });
+    expect(Number(timeline.getAttribute("data-zoom"))).toBeCloseTo(Math.exp(0.5), 1);
+    // Out again never goes past the whole take.
+    for (let n = 0; n < 6; n += 1) fireEvent.wheel(timeline, { deltaY: 100, ctrlKey: true });
+    expect(timeline).toHaveAttribute("data-zoom", "1");
+  });
+
+  it("goes back to the whole take from the zoom button", () => {
+    show();
+    const timeline = screen.getByTestId("take-timeline");
+    fireEvent.wheel(timeline, { deltaY: -300, ctrlKey: true });
+    fireEvent.click(screen.getByTestId("timeline-zoom-reset"));
+    expect(timeline).toHaveAttribute("data-zoom", "1");
+  });
+
+  it("keeps the zoom within its limits and the ruler readable", () => {
+    expect(zoomAfterWheel(1, 100)).toBe(1);
+    expect(zoomAfterWheel(23, -400, 24)).toBe(24);
+    expect(zoomAfterWheel(2, -100, 1.5)).toBe(1.5);
+    // A pinch sends small turns; each counts for more.
+    expect(zoomAfterWheel(1, -10)).toBeGreaterThan(zoomAfterWheel(1, -60) / 1.1);
+    expect(tickStep(8)).toBe(10);
+    expect(tickStep(100)).toBe(1);
+    expect(tickStep(400)).toBe(0.25);
   });
 
   it("offers no dragging while the take is locked", () => {

@@ -664,7 +664,9 @@
     "edgeHelp": "Drag to make this clip sing a longer or shorter stretch, {{min}} to {{max}} seconds. The clips after it move with it.",
     "edgeHelpPlain": "Drag to make this clip shorter or longer, {{min}} to {{max}} seconds. It is made again at that length from the seed it has, and the clips after it move with it.",
     "length": "{{length}} seconds",
-    "wave": "The song {{name}} under the take"
+    "wave": "The song {{name}} under the take",
+    "zoomHelp": "Hold Ctrl and turn the mouse wheel to zoom in on the clips",
+    "zoomReset": "{{zoom}}x · Show the whole take"
   },
   "drop": {
     "hintNew": "Drop pictures to start a take, and a song for them to sing",
