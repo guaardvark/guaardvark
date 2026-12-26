@@ -20,7 +20,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Dict, List, Optional
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from flask import Flask, current_app, has_app_context
@@ -485,12 +485,13 @@ def _create_plugin_ignore_function(project_root=None):
 def _parse_database_url(db_url: str) -> dict:
     """Parse a PostgreSQL DATABASE_URL into connection components."""
     parsed = urlparse(db_url)
+    options = parse_qs(parsed.query)  # ?host= names a socket folder
     return {
-        "host": parsed.hostname or "localhost",
-        "port": str(parsed.port or 5432),
-        "user": parsed.username or "guaardvark",
-        "password": parsed.password or "",
-        "dbname": parsed.path.lstrip("/") or "guaardvark",
+        "host": options.get("host", [""])[0] or unquote(parsed.hostname or "") or "localhost",
+        "port": options.get("port", [""])[0] or str(parsed.port or 5432),
+        "user": unquote(parsed.username or "") or "guaardvark",
+        "password": unquote(parsed.password or ""),
+        "dbname": unquote(parsed.path.lstrip("/")) or "guaardvark",
     }
 
 

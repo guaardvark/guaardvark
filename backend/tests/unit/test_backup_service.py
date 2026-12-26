@@ -377,3 +377,13 @@ def test_data_backup_does_not_sweep_the_real_install(tmp_path, app):
         assert size_mb < 5, f"test backup is {size_mb:.0f}MB — real data is being packed"
         with zipfile.ZipFile(path, "r") as zf:
             assert not any(n.startswith("data/agent/") for n in zf.namelist())
+
+
+@pytest.mark.parametrize("url, expected", [
+    ("postgresql://us%40er:p%2Fw@db.local:5544/shop", ("db.local", "5544", "us@er", "p/w", "shop")),
+    ("postgresql://me@db.local/shop", ("db.local", "5432", "me", "", "shop")),
+    ("postgresql://me@/shop?host=/run/postgresql&port=5433", ("/run/postgresql", "5433", "me", "", "shop")),
+])
+def test_a_dump_connects_to_the_address_the_app_uses(url, expected):
+    params = backup_service._parse_database_url(url)
+    assert tuple(params[k] for k in ("host", "port", "user", "password", "dbname")) == expected
