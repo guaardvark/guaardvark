@@ -27,6 +27,9 @@ sys.path.insert(0, str(_REPO_ROOT))
 # The CLI package under test is this checkout's, not whichever copy is
 # installed in the environment (a second checkout or a worktree shares one).
 sys.path.insert(0, str(_REPO_ROOT / "cli"))
+# backend/tests/conftest.py puts backend/ ahead of the repo root, where
+# backend/plugins would answer for the top-level plugins package.
+import plugins  # noqa: E402,F401
 os.environ.setdefault("PYTEST_SKIP_MIGRATION_CHECK", "1")
 os.environ.setdefault("PYTEST_SKIP_LLAMA_CHECK", "1")
 os.environ.setdefault("GUAARDVARK_MODE", "test")

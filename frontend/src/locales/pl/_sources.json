@@ -2199,8 +2199,8 @@
       "out": "6057b6355062"
     },
     "music.polishHelpAce15": {
-      "en": "044f93b5318d",
-      "out": "585f5f491586"
+      "en": "ecf1be743226",
+      "out": "19e8252d4ae7"
     },
     "music.polishHelpTags": {
       "en": "bbf3f68e2d5b",
@@ -2221,6 +2221,14 @@
     "music.polishedKeepsWords": {
       "en": "95725d24b8f7",
       "out": "903c6a516555"
+    },
+    "music.polishedCaptionLabel": {
+      "en": "3491f81eba67",
+      "out": "dd71258b42fa"
+    },
+    "music.polishedCaptionHelp": {
+      "en": "c8bf551a3ea1",
+      "out": "7491d7e3f242"
     },
     "music.polishedTags": {
       "en": "4dd20534edab",
@@ -2243,8 +2251,8 @@
       "out": "38a8e6c48d1d"
     },
     "music.directHint": {
-      "en": "a2b835eec23f",
-      "out": "6bad6b14d7d3"
+      "en": "66eb63b0ac70",
+      "out": "54847c410b66"
     },
     "music.directFields": {
       "en": "9dbd4e8c6760",
@@ -3495,6 +3503,39 @@
     "cover.start": {
       "en": "8b656a5dd9d5",
       "out": "26cd8e7ba4be"
+    },
+    "tracks.title": {
+      "en": "3dd1a4d18fea"
+    },
+    "tracks.loading": {
+      "en": "7d825e158230"
+    },
+    "tracks.loadFailed": {
+      "en": "ce2ba473193e"
+    },
+    "tracks.loadFailedReason": {
+      "en": "507ec330ece4"
+    },
+    "tracks.retry": {
+      "en": "042c862e4467"
+    },
+    "tracks.adjust": {
+      "en": "ab166bd5e8c5"
+    },
+    "tracks.adjustHelp": {
+      "en": "cc6e21b16d74"
+    },
+    "tracks.ageAndLength": {
+      "en": "b063fbd8fb15"
+    },
+    "tracks.empty.voice": {
+      "en": "3030fb94388a"
+    },
+    "tracks.empty.music": {
+      "en": "0706a97d425f"
+    },
+    "tracks.empty.fx": {
+      "en": "a7d3665f19eb"
     }
   },
   "autoresearch": {
