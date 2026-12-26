@@ -2083,8 +2083,8 @@ def test_a_bridge_point_directs_the_clip_on_each_side_of_its_join(take3, renders
 
 
 def test_directions_that_cannot_count_are_refused(take3):
-    with pytest.raises(long_shot.LongShotError, match="heads one of"):
-        long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "heading": "sideways"}]})
+    with pytest.raises(long_shot.LongShotError, match="heads one of: toward, away"):
+        long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "heading": "left"}]})  # its trial did not hold
     with pytest.raises(long_shot.LongShotError, match="A bridge point is one of: continue, character_turn, come_to_rest"):
         long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "bridge_point": "camera_turn"}]})  # its trial did not hold
     with pytest.raises(long_shot.LongShotError, match="between two clips"):
@@ -2093,7 +2093,7 @@ def test_directions_that_cannot_count_are_refused(take3):
     p["plan"]["segments"][0]["own"] = {"path": "x.mp4", "name": "x.mp4", "frames": 40}
     long_shot.save(p)
     with pytest.raises(long_shot.LongShotError, match="plays as it is"):
-        long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "heading": "left"}]})
+        long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "heading": "away"}]})
     with pytest.raises(long_shot.LongShotError, match="plays as it is"):
         long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "bridge_point": "come_to_rest"}]})
     # A bridge point that only directs the clip after the video is taken.
@@ -2185,7 +2185,7 @@ def test_the_view_serves_directions_and_a_planned_change_of_pace(client, takes, 
     again = client.get(f"/api/long-shot/{take['id']}").get_json()["plan"]["segments"]
     assert (again[0]["state"], again[1]["bridge_kept"]) == ("out_of_date", None)
     assert row["join"]["pace"] == {"of": "speed", "ratio": 200.0, "flagged": False, "planned": True}
-    assert body["directions"] == {"headings": ["toward", "away", "left", "right"],
+    assert body["directions"] == {"headings": ["toward", "away"],
                                   "bridges": ["continue", "character_turn", "come_to_rest", "start_moving"]}
     assert body["plan"]["segments"][0]["heading_kept"] is None
 

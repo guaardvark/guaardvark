@@ -37,6 +37,12 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 # For each heading: what the video model is told ("says") and how the picture
 # editor is told to show the character in a picture the take draws ("view").
+# The two side views are not offered. Measured 2026-12-25 on the same take, twice: the
+# editor drew the man in profile (once three-quarter from behind, once facing the wrong
+# side), and the clip made from that picture turned him to face the camera within two
+# seconds, with a face that was not his, also when it was not told what he looks like from
+# the front and was told not to turn. A side view needs a way to hold a face the opening
+# picture shows only in profile.
 HEADINGS: Dict[str, Dict[str, Any]] = {
     "toward": {
         "says": ("The character keeps coming straight toward the camera, facing it, without stopping, "
@@ -55,12 +61,14 @@ HEADINGS: Dict[str, Dict[str, Any]] = {
                  "turning to face the camera, while the camera slides to the left alongside them and keeps "
                  "them in the middle of the frame."),
         "view": "seen from the side, in profile, facing and walking toward the left of the frame",
+        "offered": False,
     },
     "right": {
         "says": ("The character is seen from the side and keeps going to the right, without stopping and without "
                  "turning to face the camera, while the camera slides to the right alongside them and keeps "
                  "them in the middle of the frame."),
         "view": "seen from the side, in profile, facing and walking toward the right of the frame",
+        "offered": False,
     },
 }
 
@@ -125,9 +133,14 @@ def check_heading(value: Any) -> Optional[str]:
     """A heading as stored, None for none; ValueError when it is not one."""
     if value in (None, "", False):
         return None
-    if value not in HEADINGS:
-        raise ValueError(f"A clip heads one of: {', '.join(HEADINGS)}.")
+    if value not in offered_headings():
+        raise ValueError(f"A clip heads one of: {', '.join(offered_headings())}.")
     return str(value)
+
+
+def offered_headings() -> List[str]:
+    """The headings a person can place: those whose trial held up."""
+    return [name for name, row in HEADINGS.items() if row.get("offered", True)]
 
 
 def check_bridge(value: Any) -> Optional[str]:
