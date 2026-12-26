@@ -132,6 +132,72 @@ describe("TakeTimeline", () => {
     expect(tickStep(400)).toBe(0.25);
   });
 
+  const directedTake = (rows = {}) => {
+    const base = plainTake();
+    return {
+      ...base,
+      directions: { headings: ["toward", "away", "left", "right"], bridges: ["continue", "character_turn", "camera_turn", "come_to_rest", "start_moving"] },
+      plan: { ...base.plan, segments: base.plan.segments.map((seg, i) => ({ ...seg, ...(rows[i] || {}) })) },
+    };
+  };
+  const directed = (rows, props = {}) => {
+    const handlers = { onHeading: vi.fn(), onBridge: vi.fn() };
+    render(<TakeTimeline take={directedTake(rows)} locked={false} onMove={vi.fn()} onSpan={vi.fn()} {...handlers} {...props} />);
+    return handlers;
+  };
+  const data = () => ({ setData: vi.fn(), effectAllowed: "" });
+
+  it("gives a clip the heading dropped on it", () => {
+    const { onHeading, onBridge } = directed();
+    const clips = screen.getAllByTestId("timeline-clip");
+    fireEvent.dragStart(screen.getByTestId("direction-heading-toward"), { dataTransfer: data() });
+    fireEvent.dragOver(clips[1], { dataTransfer: data(), clientX: 10 });
+    fireEvent.drop(screen.getByRole("list"), { dataTransfer: data() });
+    expect(onHeading).toHaveBeenCalledWith(1, "toward");
+    expect(onBridge).not.toHaveBeenCalled();
+  });
+
+  it("puts a bridge point on the join nearest the pointer, never before the first clip", () => {
+    const { onBridge } = directed();
+    const clips = screen.getAllByTestId("timeline-clip");
+    // jsdom boxes have no size, so the pointer counts as right of the middle: the join after the clip.
+    fireEvent.dragStart(screen.getByTestId("direction-bridge-come_to_rest"), { dataTransfer: data() });
+    fireEvent.dragOver(clips[0], { dataTransfer: data(), clientX: 10 });
+    fireEvent.drop(screen.getByRole("list"), { dataTransfer: data() });
+    expect(onBridge).toHaveBeenLastCalledWith(1, "come_to_rest");
+    // Past the last clip there is no join; it lands on the one where that clip begins.
+    fireEvent.dragStart(screen.getByTestId("direction-bridge-continue"), { dataTransfer: data() });
+    fireEvent.dragOver(clips[2], { dataTransfer: data(), clientX: 10 });
+    fireEvent.drop(screen.getByRole("list"), { dataTransfer: data() });
+    expect(onBridge).toHaveBeenLastCalledWith(2, "continue");
+  });
+
+  it("shows what is placed, says when the clip did not do it, and takes it off on a click", () => {
+    const { onHeading, onBridge } = directed({
+      1: { state: "ready", heading: "toward", heading_kept: false, heading_read: "still", bridge_point: "come_to_rest", bridge_kept: true },
+      2: { heading: "left" },
+    });
+    const headings = screen.getAllByTestId("timeline-heading");
+    expect(headings).toHaveLength(2);
+    expect(headings[0]).toHaveAttribute("data-kept", "false");
+    expect(headings[0]).toHaveAttribute("title", expect.stringContaining("holding still"));
+    expect(headings[1]).not.toHaveAttribute("data-kept");
+    const bridge = screen.getByTestId("timeline-bridge");
+    expect(bridge).toHaveAttribute("data-kept", "true");
+    expect(bridge).toHaveAccessibleName(/From clip 1 into clip 2: Comes to rest/);
+    fireEvent.click(bridge);
+    expect(onBridge).toHaveBeenCalledWith(1, null);
+    fireEvent.click(headings[1]);
+    expect(onHeading).toHaveBeenCalledWith(2, null);
+  });
+
+  it("offers no directions on a locked take or one whose view lists none", () => {
+    directed({}, { locked: true });
+    expect(screen.queryByTestId("timeline-directions")).toBeNull();
+    render(<TakeTimeline take={plainTake()} locked={false} onMove={vi.fn()} onSpan={vi.fn()} onHeading={vi.fn()} onBridge={vi.fn()} />);
+    expect(screen.queryByTestId("timeline-directions")).toBeNull();
+  });
+
   it("offers no dragging while the take is locked", () => {
     show({ locked: true });
     expect(screen.queryByTestId("timeline-edge")).toBeNull();

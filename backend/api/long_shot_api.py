@@ -240,8 +240,11 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
                  # moves: how the clip there now moves, speed and zoom as [opening, closing, whole] (clip_motion).
                  # join: the measured join with the clip before, as both are now: {ratio, flagged, pace: {ratio,
                  # flagged}} (long_shot.join_mark). Both null until read, which follows each clip made.
+                 # heading, bridge_point (on the row): the directions the person placed (long_take_bridge_points).
+                 # heading_read, heading_kept, bridge_kept: what the clip as made did against them; a change of
+                 # pace a bridge point asks for comes as join.pace.planned and is not flagged.
                  "moves": long_shot.motion_mark(s),
-                 "join": long_shot.join_mark(p, i),
+                 **long_shot.direction_view(p, i),
                  "versions": [{"id": v["id"], "url": _url(pid, v.get("path")), "seed": v.get("seed"),
                                "made_at": v.get("made_at"), "render_s": v.get("render_s"),
                                "face_held": long_shot.held_face(v),
@@ -271,6 +274,8 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
         view["to_make_estimate_s"] = long_shot.to_make_estimate_s(p, one, waiting)
         # What an ordinary clip's length can be set to, in seconds: {min_s, max_s, step_s}.
         view["clip_length"] = long_shot.clip_length_view(p) if plan else None
+        # The headings a clip can take and the bridge points a join can, in the order they are offered.
+        view["directions"] = {"headings": list(long_shot.bridge_points.HEADINGS), "bridges": list(long_shot.bridge_points.BRIDGES)}
         view["estimate"] = None
         # The last stitch (long_shot.finish_view); its video is final_url.
         view["finish"] = long_shot.finish_view(p)

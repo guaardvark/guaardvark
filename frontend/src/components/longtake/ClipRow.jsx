@@ -30,6 +30,7 @@ import MusicNoteIcon from "@mui/icons-material/MusicNote";
 import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
 import UpdateIcon from "@mui/icons-material/Update";
 import { useUiTranslation } from "../../i18n";
+import { DirectionFields } from "./directions";
 import { longTakeFileUrl } from "../../api/longTakeService";
 import { orderAfterMove } from "./keyframeOrder";
 import { canMakeClip, clipLabelKey, songTime } from "./clips";
@@ -172,7 +173,7 @@ const LengthField = ({ length, limits, disabled, onSet }) => {
 const ClipRow = ({
   take, locked, selected, noteTools, suggestions,
   onSelect, onNote, onAddPicture, onReplacePicture, onDelete, onMove, onRedo, onMakeOne, onPick, onDeleteVersion, onBetween, onCarryOn,
-  onSettleBetween, onMenu, onFromPrevious, onDraw, onRestyle, onSing, onLength,
+  onSettleBetween, onMenu, onFromPrevious, onDraw, onRestyle, onSing, onLength, onHeading, onBridge,
 }) => {
   const { t } = useUiTranslation();
   const [addAnchor, setAddAnchor] = useState(null);
@@ -498,6 +499,11 @@ const ClipRow = ({
                 length={Number(shownSeg.length_s) > 0 ? Number(shownSeg.length_s) : Number(take?.layout?.segment_s) || 5}
                 limits={edgeLimits(take, shownSeg, sings(shownSeg))} disabled={locked}
                 onSet={(seconds) => { const at = detail; closeDetail(); onLength(at, seconds); }} />
+            )}
+            {(onHeading || onBridge) && (
+              <DirectionFields take={take} seg={shownSeg} position={detail} disabled={locked}
+                onHeading={onHeading && ((name) => { const at = detail; closeDetail(); onHeading(at, name); })}
+                onBridge={onBridge && ((name) => { const at = detail; closeDetail(); onBridge(at, name); })} />
             )}
             {(shownSeg.url || canMakeClip(shownSeg)) && (
               <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.5, mt: 1, ...plainButtons }}>

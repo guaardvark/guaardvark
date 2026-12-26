@@ -6,6 +6,10 @@
 // Every change goes to the page, which asks before it remakes clips.
 // Ctrl and the wheel (or a trackpad pinch) stretch the row around the pointer
 // for finer work; the row scrolls sideways when it is wider than the page.
+// Above the row sit the take's directions (directions.jsx): a figure dragged
+// onto a clip gives it a heading, a bridge point dragged onto the join between
+// two clips says how the take crosses it. Each shows on the row once placed,
+// in the warning color when the clip as made did not do it; a click takes it off.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Box, Button, Tooltip, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
@@ -15,6 +19,7 @@ import { useUiTranslation } from "../../i18n";
 import { longTakeFileUrl } from "../../api/longTakeService";
 import { orderAfterDrop } from "./keyframeOrder";
 import { songTime } from "./clips";
+import { BridgeSymbol, HeadingSymbol, bridgeVerdict, headingVerdict } from "./directions";
 
 // Narrowest a second is drawn, so a short clip can still be grabbed; a long take scrolls.
 const MIN_PX_PER_S = 8;
@@ -141,7 +146,7 @@ const Wave = ({ peaks, offset, total, color, drawn }) => {
   return <canvas ref={ref} data-testid="timeline-wave" style={{ display: "block", height: WAVE_H }} />;
 };
 
-const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu }) => {
+const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu, onHeading, onBridge }) => {
   const { t } = useUiTranslation();
   const theme = useTheme();
   const keyframes = take?.plan?.keyframes || [];
@@ -160,6 +165,10 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu }) => {
   const [slot, setSlot] = useState(null);
   // The edge being dragged: { index, length } with the length it would have.
   const [edge, setEdge] = useState(null);
+  // The direction being dragged from the row above: { kind: "heading" | "bridge", name }, and
+  // where it would land: a clip for a heading, the clip a join begins for a bridge point.
+  const [placing, setPlacing] = useState(null);
+  const [landing, setLanding] = useState(null);
   const peaks = usePeaks(song?.url ? longTakeFileUrl(song.url) : null);
 
   const lengths = useMemo(
@@ -228,7 +237,27 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu }) => {
   // A mark at the very end would hang past the row and make it scroll.
   const ticks = Array.from({ length: Math.floor(total / tick) + 1 }, (_, n) => n * tick).filter((s) => s < total);
 
+  const offered = !locked && (onHeading || onBridge) ? take?.directions : null;
+  const place = () => {
+    const held = placing;
+    const at = landing;
+    setPlacing(null);
+    setLanding(null);
+    if (!held || at == null) return;
+    if (held.kind === "heading") onHeading(at, held.name);
+    else onBridge(at, held.name);
+  };
+  // A heading lands on the clip under the pointer; a bridge point on the nearer of its two joins.
+  const landingAt = (e, i) => {
+    if (segments[i].own && placing.kind === "heading") return null;
+    if (placing.kind === "heading") return i;
+    const box = e.currentTarget.getBoundingClientRect();
+    const join = e.clientX < box.left + box.width / 2 ? i : i + 1;
+    return join > 0 && join < segments.length ? join : i > 0 ? i : null;
+  };
+
   const drop = () => {
+    if (placing) return place();
     const order = moving != null && slot != null ? orderAfterDrop(keyframes.length, moving, slot) : null;
     setMoving(null);
     setSlot(null);
@@ -270,6 +299,28 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu }) => {
           </Button>
         </Box>
       )}
+      {offered && (
+        <Box data-testid="timeline-directions" role="toolbar" aria-label={t("longTake.directions.palette")}
+          sx={{ position: "sticky", left: 0, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.5, mb: 0.5 }}>
+          <Typography component="span" title={t("longTake.directions.paletteHelp")} sx={{ fontSize: 11, opacity: 0.7, mr: 0.5 }}>
+            {t("longTake.directions.palette")}
+          </Typography>
+          {[["heading", onHeading ? offered.headings : []], ["bridge", onBridge ? offered.bridges : []]].map(([kind, names]) => (names || []).map((name) => (
+            <Tooltip key={`${kind}:${name}`} placement="top"
+              title={`${t(`longTake.directions.${kind}.${name}`)}. ${t(`longTake.directions.${kind}Drag`)}`}>
+              <Box role="button" aria-label={t(`longTake.directions.${kind}.${name}`)} data-testid={`direction-${kind}-${name}`}
+                draggable
+                onDragStart={(e) => { setPlacing({ kind, name }); e.dataTransfer.effectAllowed = "copy"; e.dataTransfer.setData("text/plain", name); }}
+                onDragEnd={() => { setPlacing(null); setLanding(null); }}
+                sx={{ display: "inline-flex", alignItems: "center", justifyContent: "center", height: 24, minWidth: 30, px: 0.5,
+                  borderRadius: kind === "bridge" ? "12px" : 0.75, border: 1, borderColor: "divider", bgcolor: "background.paper",
+                  cursor: "grab", "&:hover": { borderColor: "primary.main" } }}>
+                {kind === "heading" ? <HeadingSymbol heading={name} size={16} /> : <BridgeSymbol bridge={name} size={16} />}
+              </Box>
+            </Tooltip>
+          )))}
+        </Box>
+      )}
       <Box ref={inner} sx={{ position: "relative", width: `${zoom * 100}%`, minWidth: `${Math.ceil(total * MIN_PX_PER_S * zoom)}px` }}>
         <Box sx={{ position: "relative", height: 14 }} title={t("longTake.timeline.zoomHelp")}>
           {ticks.map((s) => (
@@ -281,7 +332,7 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu }) => {
         </Box>
         <Box role="list" aria-label={t("longTake.timeline.label")}
           sx={{ position: "relative", height: TRACK_H, borderRadius: 1, bgcolor: "action.hover" }}
-          onDragOver={(e) => { if (moving != null) e.preventDefault(); }}
+          onDragOver={(e) => { if (moving != null || placing) e.preventDefault(); }}
           onDrop={(e) => { e.preventDefault(); drop(); }}>
           {segments.map((seg, i) => {
             const k = keyframes[i] || {};
@@ -301,6 +352,12 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu }) => {
                   onDragStart={(e) => { setMoving(i); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(i)); }}
                   onDragEnd={() => { setMoving(null); setSlot(null); }}
                   onDragOver={(e) => {
+                    if (placing) {
+                      const to = landingAt(e, i);
+                      if (to != null) e.preventDefault();
+                      setLanding(to);
+                      return;
+                    }
                     if (moving == null) return;
                     e.preventDefault();
                     const box = e.currentTarget.getBoundingClientRect();
@@ -311,16 +368,31 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu }) => {
                   sx={{ position: "absolute", top: 2, bottom: 2, left: at(start), width: `calc(${at(length)} - 2px)`,
                     borderRadius: 0.75, overflow: "hidden", cursor: locked ? "pointer" : "grab", opacity: moving === i ? 0.4 : 1,
                     border: 1, borderColor: singing ? "primary.main" : seg.own ? "secondary.main" : "divider",
+                    outline: placing?.kind === "heading" && landing === i ? `2px solid ${theme.palette.primary.main}` : "none",
                     backgroundColor: "background.paper",
                     backgroundImage: k.url ? `url("${longTakeFileUrl(k.url)}")` : "none",
                     backgroundSize: "auto 100%", backgroundRepeat: "repeat-x",
-                    boxShadow: slot === i && moving != null ? `-3px 0 0 ${theme.palette.primary.main}`
+                    boxShadow: placing?.kind === "bridge" && landing === i ? `-4px 0 0 ${theme.palette.primary.main}`
+                      : placing?.kind === "bridge" && landing === i + 1 ? `4px 0 0 ${theme.palette.primary.main}`
+                      : slot === i && moving != null ? `-3px 0 0 ${theme.palette.primary.main}`
                       : slot === i + 1 && moving != null ? `3px 0 0 ${theme.palette.primary.main}` : "none" }}>
                   <Box sx={{ position: "absolute", left: 2, top: 2, display: "flex", alignItems: "center", gap: "2px", px: 0.5,
                     borderRadius: 0.75, bgcolor: "rgba(0,0,0,0.65)", color: "#fff", fontSize: 10, fontWeight: "bold", lineHeight: "16px" }}>
                     {i + 1}
                     {singing && <MusicNoteIcon sx={{ fontSize: 12, color: "primary.light" }} />}
                     {seg.own && <MovieIcon sx={{ fontSize: 12 }} />}
+                    {seg.heading && (
+                      <Box component="span" role={onHeading && !locked ? "button" : undefined} data-testid="timeline-heading"
+                        data-kept={seg.state === "ready" && seg.heading_kept != null ? String(seg.heading_kept) : undefined}
+                        aria-label={t("longTake.directions.headingOn", { number: i + 1, name: t(`longTake.directions.heading.${seg.heading}`) })}
+                        title={[t("longTake.directions.headingOn", { number: i + 1, name: t(`longTake.directions.heading.${seg.heading}`) }),
+                          headingVerdict(t, seg), onHeading && !locked ? t("longTake.directions.takeOff") : ""].filter(Boolean).join(" ")}
+                        onClick={(e) => { if (!onHeading || locked) return; e.stopPropagation(); onHeading(i, null); }}
+                        sx={{ display: "inline-flex", cursor: onHeading && !locked ? "pointer" : "inherit",
+                          color: seg.state === "ready" && seg.heading_kept === false ? "warning.light" : "inherit" }}>
+                        <HeadingSymbol heading={seg.heading} size={13} />
+                      </Box>
+                    )}
                   </Box>
                   {limits && !locked && (
                     <Box role="separator" aria-orientation="vertical" data-testid="timeline-edge"
@@ -337,6 +409,21 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu }) => {
             );
           })}
         </Box>
+        {segments.map((seg, i) => (i > 0 && seg.bridge_point ? (
+          <Box key={`bridge:${seg.id || i}`} role={onBridge && !locked ? "button" : "img"} data-testid="timeline-bridge" data-at={i}
+            data-kept={seg.state === "ready" && seg.bridge_kept != null ? String(seg.bridge_kept) : undefined}
+            aria-label={t("longTake.directions.bridgeOn", { before: i, number: i + 1, name: t(`longTake.directions.bridge.${seg.bridge_point}`) })}
+            title={[t("longTake.directions.bridgeOn", { before: i, number: i + 1, name: t(`longTake.directions.bridge.${seg.bridge_point}`) }),
+              bridgeVerdict(t, seg), onBridge && !locked ? t("longTake.directions.takeOff") : ""].filter(Boolean).join(" ")}
+            onClick={() => { if (onBridge && !locked) onBridge(i, null); }}
+            sx={{ position: "absolute", top: 14 + TRACK_H - 11, left: at(times[i].start), transform: "translateX(-50%)", zIndex: 1,
+              width: 22, height: 22, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center",
+              bgcolor: "background.paper", border: 2, cursor: onBridge && !locked ? "pointer" : "default",
+              borderColor: seg.state === "ready" && seg.bridge_kept === false ? "warning.main" : "primary.main",
+              color: seg.state === "ready" && seg.bridge_kept === false ? "warning.main" : "text.primary" }}>
+            <BridgeSymbol bridge={seg.bridge_point} size={14} />
+          </Box>
+        ) : null))}
         {song && (
           <Box sx={{ mt: 0.5, borderRadius: 1, bgcolor: "action.hover", overflow: "hidden", height: WAVE_H }}
             role="img" aria-label={t("longTake.timeline.wave", { name: song.name || "" })}>

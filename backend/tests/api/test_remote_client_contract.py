@@ -265,7 +265,7 @@ TAKE_VIEW = TAKE | {"final_url", "start_image_url", "end_image_url", "raw_url", 
                     "editor_image_loras", "face_check_problem"}
 # A take made clip by clip (the default) also reports its clips, the estimate for one and for those still to
 # make, the lengths an ordinary clip can be set to, its last stitch and the disk it uses.
-CLIP_TAKE_VIEW = TAKE_VIEW | {"clips", "clip_estimate", "to_make_estimate_s", "clip_length", "finish", "disk_bytes"}
+CLIP_TAKE_VIEW = TAKE_VIEW | {"clips", "clip_estimate", "to_make_estimate_s", "clip_length", "directions", "finish", "disk_bytes"}
 # A row of the take list; "method" is "clips" or "smooth", and a clip-by-clip row also counts its clips.
 TAKE_ROW = {"id", "title", "brief", "duration_s", "status", "stage", "created_at", "updated_at", "final_path",
             "final_url", "method"}

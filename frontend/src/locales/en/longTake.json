@@ -668,6 +668,44 @@
     "zoomHelp": "Hold Ctrl and turn the mouse wheel to zoom in on the clips",
     "zoomReset": "{{zoom}}x · Show the whole take"
   },
+  "directions": {
+    "palette": "Directions",
+    "paletteHelp": "Drag a figure onto a clip to say which way its character goes. Drag a bridge point onto the join between two clips to say how the take crosses it.",
+    "headingDrag": "Drag onto a clip.",
+    "bridgeDrag": "Drag onto the join between two clips.",
+    "heading": {
+      "toward": "Comes toward the camera",
+      "away": "Followed from behind",
+      "left": "Goes left, seen from the side",
+      "right": "Goes right, seen from the side"
+    },
+    "bridge": {
+      "continue": "Carries straight on",
+      "character_turn": "The character turns around",
+      "camera_turn": "The camera turns quickly",
+      "come_to_rest": "Comes to rest",
+      "start_moving": "Sets off from rest"
+    },
+    "reads": {
+      "toward": "backing away, as in front of someone coming toward it",
+      "away": "moving forward, as behind someone going away",
+      "left": "sliding left",
+      "right": "sliding right",
+      "still": "holding still"
+    },
+    "none": "None",
+    "headingLabel": "Heading",
+    "bridgeLabel": "Bridge point from clip {{before}}",
+    "headingOn": "Clip {{number}}: {{name}}.",
+    "bridgeOn": "From clip {{before}} into clip {{number}}: {{name}}.",
+    "takeOff": "Click to take it off.",
+    "headingKept": "The clip as made went that way.",
+    "headingMissed": "The clip as made did not: its camera reads as {{read}}.",
+    "bridgeKept": "The clips as made did this.",
+    "bridgeMissed": "The clips as made did not do this.",
+    "headingConfirm": "Heading of clip {{number}}: {{name}}. The video model is told this with the clip's note.",
+    "bridgeConfirm": "Bridge point from clip {{before}} into clip {{number}}: {{name}}. The video model is told this with the notes of the clips it directs."
+  },
   "drop": {
     "hintNew": "Drop pictures to start a take, and a song for them to sing",
     "hintBrief": "Drop a picture: the first is where the take opens, the second where it ends",

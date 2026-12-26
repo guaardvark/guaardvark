@@ -2464,6 +2464,13 @@ const LongTakePage = () => {
   const setClipLength = (index, seconds) => patchWide({ segments: [{ index, span_s: seconds }] },
     t("longTake.clips.spanConfirm", { number: index + 1, seconds }));
 
+  // A heading on a clip or a bridge point where it begins; null takes it off. The clips whose wording changes are made again.
+  const directionName = (kind, name) => (name ? t(`longTake.directions.${kind}.${name}`) : t("longTake.directions.none"));
+  const setClipHeading = (index, name) => patchWide({ segments: [{ index, heading: name }] },
+    t("longTake.directions.headingConfirm", { number: index + 1, name: directionName("heading", name) }));
+  const setClipBridge = (index, name) => patchWide({ segments: [{ index, bridge_point: name }] },
+    t("longTake.directions.bridgeConfirm", { before: index, number: index + 1, name: directionName("bridge", name) }));
+
   const clipRow = isClips && keyframes.length > 0 && (
     <ClipRow
       take={take}
@@ -2486,6 +2493,8 @@ const LongTakePage = () => {
       onRedo={(index) => apply(() => makeLongTakeClips(take.id, { redo: index }))}
       onMakeOne={makeOneClip}
       onLength={setClipLength}
+      onHeading={setClipHeading}
+      onBridge={setClipBridge}
       onPick={(index, version) => {
         const run = () => apply(() => pickLongTakeClip(take.id, index, version));
         // A version made at another length moves the clips after it in time; said before it happens.
@@ -2541,6 +2550,8 @@ const LongTakePage = () => {
         locked={locked}
         onMove={moveClipPicture}
         onSpan={setClipLength}
+        onHeading={setClipHeading}
+        onBridge={setClipBridge}
         onSelect={setSelectedClip}
         onMenu={(e, index) => menu.open(e, index)}
       />

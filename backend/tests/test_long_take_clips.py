@@ -2050,3 +2050,107 @@ def test_a_length_change_keeps_the_seed_even_when_the_face_changed(takes, tmp_pa
     long_shot.update_plan(take["id"], {"segments": [{"index": 0, "span_s": 5}]})
     p = long_shot.run_clips(take["id"], only=[0])
     assert len(renders) == 3 and long_shot.clip_state(p, 0) == "ready"
+
+
+# ── headings and bridge points ───────────────────────────────────────────────
+
+def test_a_heading_is_read_by_the_clip_and_sends_it_back(take3, renders):
+    long_shot.run_clips(take3["id"])
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "heading": "toward"}]})
+    assert states(p) == ["ready", "out_of_date", "ready"]
+    said = long_shot.clip_inputs(p, 1)["prompt"]
+    assert "straight toward the camera" in said and "moves backward in front of them" in said
+    assert "toward the camera" not in long_shot.clip_inputs(p, 0)["prompt"]
+    p = long_shot.run_clips(take3["id"])
+    assert len(renders) == 4 and "straight toward the camera" in renders[3]["prompt"]
+    # Cleared, the clip made before the heading is the clip again and nothing renders.
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "heading": None}]})
+    assert "heading" not in p["plan"]["segments"][1]
+    long_shot.run_clips(take3["id"])
+    assert len(renders) == 4 and states(long_shot.load(take3["id"])) == ["ready"] * 3
+
+
+def test_a_bridge_point_directs_the_clip_on_each_side_of_its_join(take3, renders):
+    long_shot.run_clips(take3["id"])
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "bridge_point": "come_to_rest"}]})
+    # Coming to rest is told to the clip that ends at the join, and only to it.
+    assert "comes to a stop" in long_shot.clip_inputs(p, 0)["prompt"]
+    assert "comes to a stop" not in long_shot.clip_inputs(p, 1)["prompt"]
+    assert states(p) == ["out_of_date", "ready", "ready"]
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "bridge_point": "character_turn"}]})
+    assert "turns around on the spot" in long_shot.clip_inputs(p, 1)["prompt"]
+    assert states(p) == ["ready", "out_of_date", "ready"]
+
+
+def test_directions_that_cannot_count_are_refused(take3):
+    with pytest.raises(long_shot.LongShotError, match="heads one of"):
+        long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "heading": "sideways"}]})
+    with pytest.raises(long_shot.LongShotError, match="between two clips"):
+        long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "bridge_point": "continue"}]})
+    p = long_shot.load(take3["id"])
+    p["plan"]["segments"][0]["own"] = {"path": "x.mp4", "name": "x.mp4", "frames": 40}
+    long_shot.save(p)
+    with pytest.raises(long_shot.LongShotError, match="plays as it is"):
+        long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "heading": "left"}]})
+    with pytest.raises(long_shot.LongShotError, match="plays as it is"):
+        long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "bridge_point": "come_to_rest"}]})
+    # A bridge point that only directs the clip after the video is taken.
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "bridge_point": "start_moving"}]})
+    assert p["plan"]["segments"][1]["bridge_point"] == "start_moving"
+
+
+def test_carrying_on_keeps_a_picture_the_person_brought(take3):
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "bridge_point": "continue"}]})
+    assert p["plan"]["keyframes"][1]["source"] == "file" and p["plan"]["keyframes"][1]["path"]
+    assert "carries straight on" in long_shot.clip_inputs(p, 1)["prompt"]
+
+
+def test_a_heading_is_checked_against_how_the_clip_moved():
+    from backend.services import long_take_bridge_points as bp
+    backing_away = {"heading": bp.heading_of([(0.1, 0.0, -0.45, 0.0)] * 20)}
+    assert bp.heading_read(backing_away["heading"]) == "toward"
+    assert bp.heading_kept({"heading": "toward"}, backing_away) is True
+    assert bp.heading_kept({"heading": "away"}, backing_away) is False
+    assert bp.heading_kept({"heading": "toward"}, {"speed": [0, 0, 0]}) is None  # a reading from before headings were read
+    assert bp.heading_kept({}, backing_away) is None
+    assert bp.heading_read(bp.heading_of([(1.2, 0.0, 0.2, 0.0)] * 5)) == "left"
+    assert bp.heading_read(bp.heading_of([(-1.2, 0.0, 0.2, 0.0)] * 5)) == "right"
+    assert bp.heading_read(bp.heading_of([(0.01, 0.0, 0.02, 0.0)] * 5)) == "still"
+
+
+def test_a_bridge_point_is_checked_against_the_clips_as_made():
+    from backend.services import long_take_bridge_points as bp
+    floors = (0.05, 0.05)
+    moving, resting = {"speed": [2.0, 2.0, 2.0], "zoom": [0.3, 0.3, 0.3]}, {"speed": [2.0, 0.01, 1.0], "zoom": [0.3, 0.0, 0.2]}
+    sets_off = {"speed": [0.01, 2.0, 1.0], "zoom": [0.0, 0.3, 0.2]}
+    assert bp.bridge_kept("come_to_rest", None, resting, moving, floors) is True
+    assert bp.bridge_kept("come_to_rest", None, moving, moving, floors) is False
+    assert bp.bridge_kept("start_moving", None, moving, sets_off, floors) is True
+    assert bp.bridge_kept("start_moving", None, moving, moving, floors) is False
+    assert bp.bridge_kept("continue", {"flagged": False, "pace": {"flagged": True}}, moving, moving, floors) is False
+    assert bp.bridge_kept("continue", {"flagged": False, "pace": {"flagged": False}}, moving, moving, floors) is True
+    assert bp.bridge_kept("character_turn", {"flagged": False}, moving, moving, floors) is None  # a turn is not measured
+    assert bp.bridge_kept("come_to_rest", None, None, moving, floors) is None
+
+
+def test_the_view_serves_directions_and_a_planned_change_of_pace(client, takes, tmp_path, renders):
+    take = pictures_take(tmp_path, 3)
+    long_shot.run_clips(take["id"])
+    long_shot.update_plan(take["id"], {"segments": [{"index": 1, "heading": "toward", "bridge_point": "come_to_rest"}]})
+    long_shot.run_clips(take["id"])
+    p = long_shot.load(take["id"])
+    segs = p["plan"]["segments"]
+    segs[0]["moves"] = {"path": segs[0]["path"], "speed": [2.0, 0.01, 1.0], "zoom": [0.3, 0.0, 0.2]}
+    segs[1]["moves"] = {"path": segs[1]["path"], "speed": [2.0, 2.0, 2.0], "zoom": [0.3, 0.3, 0.3],
+                        "heading": {"across": 0.1, "zoom": 0.6}}
+    segs[1]["join"] = {"paths": [segs[0]["path"], segs[1]["path"]], "ratio": 1.0, "flagged": False,
+                       "pace": {"of": "speed", "ratio": 200.0, "flagged": True}}
+    long_shot.save(p)
+    body = client.get(f"/api/long-shot/{take['id']}").get_json()
+    row = body["plan"]["segments"][1]
+    assert (row["heading"], row["heading_read"], row["heading_kept"]) == ("toward", "away", False)
+    assert (row["bridge_point"], row["bridge_kept"]) == ("come_to_rest", True)
+    assert row["join"]["pace"] == {"of": "speed", "ratio": 200.0, "flagged": False, "planned": True}
+    assert body["directions"] == {"headings": ["toward", "away", "left", "right"],
+                                  "bridges": ["continue", "character_turn", "camera_turn", "come_to_rest", "start_moving"]}
+    assert body["plan"]["segments"][0]["heading_kept"] is None
