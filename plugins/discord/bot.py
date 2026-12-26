@@ -60,6 +60,11 @@ def _load_guard():
     return module
 
 
+def extra_cogs(config: dict) -> list:
+    """Modules named by DISCORD_EXTRA_COGS, for features an install adds itself."""
+    return [m for m in re.split(r"[,\s]+", str(config.get("bot", {}).get("extra_cogs") or "")) if m]
+
+
 def load_config(path: str = None) -> dict:
     """Load config.yaml, resolving ${ENV_VAR} and ${ENV_VAR:-default} patterns."""
     if path is None:
@@ -139,6 +144,15 @@ class GuaardvarkBot(commands.Bot):
                 logger.info("Loaded cog: commands.voice")
             except Exception as e:
                 logger.warning("Failed to load voice cog: %s (voice disabled)", e)
+
+        # After the public-mode filter: whoever runs the bot named these, so
+        # their commands stay, and what they answer is up to them.
+        for module in extra_cogs(self.config):
+            try:
+                await self.load_extension(module)
+                logger.info("Loaded extra cog: %s", module)
+            except Exception as e:
+                logger.error("Failed to load extra cog %s: %s", module, e)
 
         # Health first — Discord command sync can block for minutes on rate limits,
         # and start.sh / plugin manager need /health before that finishes.
