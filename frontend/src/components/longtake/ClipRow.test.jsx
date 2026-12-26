@@ -153,6 +153,25 @@ describe("ClipRow", () => {
     expect(onLength).toHaveBeenCalledWith(1, 3);
   });
 
+  it("offers a clip's heading and bridge point in its dialog and says what the clip as made did", () => {
+    const onHeading = vi.fn();
+    const onBridge = vi.fn();
+    const directions = { headings: ["toward", "away", "left", "right"], bridges: ["continue", "come_to_rest"] };
+    const base = take(undefined, { layout: { segment_s: 5 }, directions });
+    base.plan.segments[1] = { ...base.plan.segments[1], state: "ready", heading: "toward", heading_kept: false, heading_read: "away" };
+    render(<ClipRow take={base} locked={false} selected={null} {...handlers()} onHeading={onHeading} onBridge={onBridge} />);
+    openPicture(2);
+    expect(screen.getByTestId("clip-directions-verdict")).toHaveTextContent("did not: no frame read shows");
+    fireEvent.change(screen.getByTestId("clip-heading").querySelector("input"), { target: { value: "away" } });
+    expect(onHeading).toHaveBeenCalledWith(1, "away");
+    openPicture(2);
+    fireEvent.change(screen.getByTestId("clip-bridge").querySelector("input"), { target: { value: "come_to_rest" } });
+    expect(onBridge).toHaveBeenCalledWith(1, "come_to_rest");
+    // The first clip begins at no join.
+    openPicture(1);
+    expect(screen.queryByTestId("clip-bridge")).toBeNull();
+  });
+
   it("says how a ready clip joins the one before it, and marks a join that stands out", () => {
     const t = take(["ready", "ready", "ready"]);
     t.plan.segments[1].join = { ratio: 3.2, flagged: true, pace: { ratio: 1, flagged: false } };

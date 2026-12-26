@@ -58,7 +58,7 @@ export const DirectionFields = ({ take, seg, position, disabled, onHeading, onBr
   if (!offered || !seg || seg.own) return null;
   const field = (label, value, names, kind, onSet, testid) => (
     <TextField select size="small" label={label} value={value || ""} disabled={disabled} sx={{ flex: 1, minWidth: 180 }}
-      inputProps={{ "data-testid": testid }} onChange={(e) => onSet(e.target.value || null)}>
+      data-testid={testid} onChange={(e) => onSet(e.target.value || null)}>
       <MenuItem value="">{t("longTake.directions.none")}</MenuItem>
       {names.map((name) => (
         <MenuItem key={name} value={name}>

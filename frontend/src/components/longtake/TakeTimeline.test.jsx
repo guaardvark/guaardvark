@@ -174,13 +174,13 @@ describe("TakeTimeline", () => {
 
   it("shows what is placed, says when the clip did not do it, and takes it off on a click", () => {
     const { onHeading, onBridge } = directed({
-      1: { state: "ready", heading: "toward", heading_kept: false, heading_read: "still", bridge_point: "come_to_rest", bridge_kept: true },
+      1: { state: "ready", heading: "toward", heading_kept: false, heading_read: "away", bridge_point: "come_to_rest", bridge_kept: true },
       2: { heading: "left" },
     });
     const headings = screen.getAllByTestId("timeline-heading");
     expect(headings).toHaveLength(2);
     expect(headings[0]).toHaveAttribute("data-kept", "false");
-    expect(headings[0]).toHaveAttribute("title", expect.stringContaining("holding still"));
+    expect(headings[0]).toHaveAttribute("title", expect.stringContaining("no frame read shows"));
     expect(headings[1]).not.toHaveAttribute("data-kept");
     const bridge = screen.getByTestId("timeline-bridge");
     expect(bridge).toHaveAttribute("data-kept", "true");

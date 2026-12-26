@@ -2105,17 +2105,36 @@ def test_carrying_on_keeps_a_picture_the_person_brought(take3):
     assert "carries straight on" in long_shot.clip_inputs(p, 1)["prompt"]
 
 
-def test_a_heading_is_checked_against_how_the_clip_moved():
+def test_a_heading_is_checked_against_the_faces_the_clip_shows():
     from backend.services import long_take_bridge_points as bp
-    backing_away = {"heading": bp.heading_of([(0.1, 0.0, -0.45, 0.0)] * 20)}
-    assert bp.heading_read(backing_away["heading"]) == "toward"
-    assert bp.heading_kept({"heading": "toward"}, backing_away) is True
-    assert bp.heading_kept({"heading": "away"}, backing_away) is False
-    assert bp.heading_kept({"heading": "toward"}, {"speed": [0, 0, 0]}) is None  # a reading from before headings were read
-    assert bp.heading_kept({}, backing_away) is None
-    assert bp.heading_read(bp.heading_of([(1.2, 0.0, 0.2, 0.0)] * 5)) == "left"
-    assert bp.heading_read(bp.heading_of([(-1.2, 0.0, 0.2, 0.0)] * 5)) == "right"
-    assert bp.heading_read(bp.heading_of([(0.01, 0.0, 0.02, 0.0)] * 5)) == "still"
+    front, behind, mixed = {"seen": 5, "frames": 6}, {"seen": 0, "frames": 6}, {"seen": 2, "frames": 6}
+    assert (bp.heading_read(front), bp.heading_read(behind), bp.heading_read(mixed)) == ("toward", "away", None)
+    assert bp.heading_kept({"heading": "toward"}, front) is True and bp.heading_kept({"heading": "toward"}, behind) is False
+    assert bp.heading_kept({"heading": "away"}, behind) is True and bp.heading_kept({"heading": "away"}, front) is False
+    # A side view is only ever found wrong: no frontal face cannot tell a profile from a back.
+    assert bp.heading_kept({"heading": "left"}, front) is False and bp.heading_kept({"heading": "left"}, behind) is None
+    assert bp.heading_kept({"heading": "toward"}, mixed) is None
+    assert bp.heading_kept({"heading": "toward"}, {"score": 0.8, "held": True}) is None  # read before frames were counted
+    assert bp.heading_kept({}, front) is None and bp.heading_kept({"heading": "toward"}, None) is None
+
+
+def test_a_heading_decides_the_view_of_a_picture_the_take_draws(take3):
+    from backend.services import long_take_bridge_points as bp
+    p = long_shot.load(take3["id"])
+    p["plan"]["keyframes"][2].update(source="edit", change="He is further down the street.", status="done")
+    long_shot.save(p)
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 2, "heading": "away"}]})
+    keys, segs = p["plan"]["keyframes"], p["plan"]["segments"]
+    assert keys[2]["status"] == "stale" and keys[1]["status"] == "done"  # the person's own picture stays
+    told = long_shot.keyframe_instruction(p["plan"], keys[2])
+    assert "He is further down the street." in told and "seen from behind" in told
+    assert "seen from behind" not in long_shot.keyframe_instruction(p["plan"], keys[1])
+    # A turn at the join: the clip opens in the view of the clip before and turns, so its picture shows that view.
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "heading": "toward"},
+                                                          {"index": 2, "bridge_point": "character_turn"}]})
+    segs = p["plan"]["segments"]
+    assert [bp.picture_view(segs, k) for k in range(3)] == [None, "toward", "toward"]
+    assert "seen from the front" in long_shot.keyframe_instruction(p["plan"], p["plan"]["keyframes"][2])
 
 
 def test_a_bridge_point_is_checked_against_the_clips_as_made():
@@ -2141,8 +2160,8 @@ def test_the_view_serves_directions_and_a_planned_change_of_pace(client, takes, 
     p = long_shot.load(take["id"])
     segs = p["plan"]["segments"]
     segs[0]["moves"] = {"path": segs[0]["path"], "speed": [2.0, 0.01, 1.0], "zoom": [0.3, 0.0, 0.2]}
-    segs[1]["moves"] = {"path": segs[1]["path"], "speed": [2.0, 2.0, 2.0], "zoom": [0.3, 0.3, 0.3],
-                        "heading": {"across": 0.1, "zoom": 0.6}}
+    segs[1]["moves"] = {"path": segs[1]["path"], "speed": [2.0, 2.0, 2.0], "zoom": [0.3, 0.3, 0.3]}
+    segs[1]["likeness"] = {"path": segs[1]["path"], "score": None, "held": None, "share": 0.0, "seen": 0, "frames": 6}
     segs[1]["join"] = {"paths": [segs[0]["path"], segs[1]["path"]], "ratio": 1.0, "flagged": False,
                        "pace": {"of": "speed", "ratio": 200.0, "flagged": True}}
     long_shot.save(p)

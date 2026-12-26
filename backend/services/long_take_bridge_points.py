@@ -8,10 +8,24 @@ to rest, the motion sets off).
 
 Each one is wording the video model reads with the clip's note, so setting or
 clearing one changes what the clip is made from and the clip reads as out of
-date until it is made again. A heading is also checked after the render: the
-clip's measured camera motion (long_shot.clip_motion) either agrees with it or
-does not, and the row says which. A bridge point that plans a change of pace
-tells the join reading to expect it.
+date until it is made again. A bridge point that plans a change of pace tells
+the join reading to expect it.
+
+A heading also decides the view of the picture its clip opens on, for a
+picture the take draws: the picture editor is told to show the character from
+the front, from behind or from the side (picture_view). Measured 2026-12-25 on
+a three-picture take at 832x480 on the four-step speed LoRA: from an opening
+picture that shows a man from the front, the wording for "away", "left" and
+"right" gave clips all but identical to "toward". The video model keeps the
+view its opening picture shows, so a heading counts through the picture. The
+same editor drew that man from behind, on the same street, from one sentence.
+A turn is the clip between a picture in one view and the next picture in
+another.
+
+A heading is checked after the render against the clip's face reading
+(long_shot.judge_faces: how many of the frames read show a frontal face).
+The camera's own motion was tried first and dropped: with a walker filling
+the middle of the frame, all four headings read as the same sideways drift.
 
 The wording follows what the take planner's prompt was measured to need: a
 character the video model is not told keeps moving stands still or glides, and
@@ -21,31 +35,29 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
-# What the video model is told for each heading, and what the camera reading
-# shows when the clip did it: which reading leads ("zoom" or "across") and its sign.
-# A camera backing away in front of a walker shrinks the place toward the middle
-# (zoom below zero); one following behind grows it. A camera sliding left sends
-# the place to the right across the frame (across above zero).
+# For each heading: what the video model is told ("says") and how the picture
+# editor is told to show the character in a picture the take draws ("view").
 HEADINGS: Dict[str, Dict[str, Any]] = {
     "toward": {
         "says": ("The character keeps coming straight toward the camera, facing it, without stopping, "
                  "while the camera moves backward in front of them at their pace."),
-        "reads": ("zoom", -1),
+        "view": "seen from the front, coming toward the camera, the face toward us",
     },
     "away": {
         "says": ("The character is seen from behind and keeps going straight away from the camera, without "
                  "stopping, while the camera follows behind them at their pace."),
-        "reads": ("zoom", 1),
+        "view": ("seen from behind, walking away from the camera: the back of the head and the back toward us, "
+                 "the face not visible"),
     },
     "left": {
         "says": ("The character is seen from the side and keeps going to the left, without stopping, while the "
                  "camera slides to the left alongside them and keeps them in the middle of the frame."),
-        "reads": ("across", 1),
+        "view": "seen from the side, in profile, facing and walking toward the left of the frame",
     },
     "right": {
         "says": ("The character is seen from the side and keeps going to the right, without stopping, while the "
                  "camera slides to the right alongside them and keeps them in the middle of the frame."),
-        "reads": ("across", -1),
+        "view": "seen from the side, in profile, facing and walking toward the right of the frame",
     },
 }
 
@@ -54,6 +66,8 @@ HEADINGS: Dict[str, Dict[str, Any]] = {
 # the join reading expects: "even" (the same pace on both sides) or "changes"
 # (a planned change, so a change of pace across the join is not a fault).
 # "carries": the picture at the join may be the last frame of the clip before.
+# "turns": the clip that begins there opens in the view of the clip before and
+# turns to its own, so the picture at the join shows the earlier view.
 BRIDGES: Dict[str, Dict[str, Any]] = {
     "continue": {
         "after": "This carries straight on from the moment before at the same pace, with no pause and no fresh start.",
@@ -64,11 +78,13 @@ BRIDGES: Dict[str, Dict[str, Any]] = {
         "after": ("At the very start the character turns around on the spot in one smooth movement, "
                   "and then keeps going the new way."),
         "pace": "changes",
+        "turns": True,
     },
     "camera_turn": {
         "after": ("At the very start the camera swings quickly around the character to its new side "
                   "in one fast movement, and then steadies."),
         "pace": "changes",
+        "turns": True,
     },
     "come_to_rest": {
         "before": ("Over the last moments the character slows down and comes to a stop, "
@@ -82,9 +98,9 @@ BRIDGES: Dict[str, Dict[str, Any]] = {
     },
 }
 
-# A camera reading under this many pixels a frame (at long_take_seams.FLOW_WIDTH
-# across) is a camera that holds still: the level long_take_seams.pace counts as still.
-STILL_PX = 0.05
+# A clip shows the character from the front when at least this share of the
+# frames read hold a frontal face, and from behind or the side when none does.
+FRONT_SHARE = 0.5
 
 
 def check_heading(value: Any) -> Optional[str]:
@@ -125,36 +141,47 @@ def wording(rows: Sequence[Mapping[str, Any]], seg: Mapping[str, Any]) -> str:
     return " ".join(said)
 
 
-def heading_of(camera: Sequence[Sequence[float]]) -> Optional[Dict[str, float]]:
-    """The camera motion of a clip as a heading reading: mean pixels a frame
-    across and of zoom, from long_take_seams.scan's "camera" series."""
-    rows = [row for row in camera if row is not None and len(row) >= 3]
-    if not rows:
+def picture_view(rows: Sequence[Mapping[str, Any]], k: int) -> Optional[str]:
+    """The heading whose view picture ``k`` shows: that of the clip it opens,
+    or of the clip before when a bridge point that turns sits at its join.
+    None when that clip has no heading."""
+    if not 0 <= k < len(rows):
         return None
-    return {"across": round(sum(float(r[0]) for r in rows) / len(rows), 4),
-            "zoom": round(sum(float(r[2]) for r in rows) / len(rows), 4)}
+    if k and BRIDGES.get(rows[k].get("bridge_point") or "", {}).get("turns"):
+        return rows[k - 1].get("heading") or None
+    return rows[k].get("heading") or None
 
 
-def heading_read(reading: Optional[Mapping[str, Any]]) -> Optional[str]:
-    """The heading a clip's camera reading shows: one of HEADINGS, "still" for a
-    camera that holds, None without a reading. The larger of the two motions leads."""
-    if not reading or "across" not in reading or "zoom" not in reading:
+def view_wording(rows: Sequence[Mapping[str, Any]], k: int) -> str:
+    """What the picture editor is told about the character's view in picture ``k``; empty for none."""
+    view = HEADINGS.get(picture_view(rows, k) or "", {}).get("view")
+    return f"The character is {view}." if view else ""
+
+
+def heading_read(faces: Optional[Mapping[str, Any]]) -> Optional[str]:
+    """What a clip's face reading shows of its heading: "toward" when the
+    character's frontal face is in FRONT_SHARE of the frames read or more,
+    "away" when it is in none (from behind, or from the side: a profile is not
+    a frontal face), None in between or without a reading."""
+    if not faces or not faces.get("frames"):
         return None
-    across, zoom = float(reading["across"]), float(reading["zoom"])
-    if max(abs(across), abs(zoom)) < STILL_PX:
-        return "still"
-    lead, value = ("across", across) if abs(across) > abs(zoom) else ("zoom", zoom)
-    sign = 1 if value > 0 else -1
-    return next(name for name, row in HEADINGS.items() if row["reads"] == (lead, sign))
+    seen, frames = int(faces.get("seen") or 0), int(faces["frames"])
+    if seen >= FRONT_SHARE * frames:
+        return "toward"
+    return "away" if seen == 0 else None
 
 
-def heading_kept(seg: Mapping[str, Any], moves: Optional[Mapping[str, Any]]) -> Optional[bool]:
-    """Whether the clip as made went the way its heading asks; None when it has
-    no heading or no reading of the file it holds."""
-    if not seg.get("heading") or not moves:
+def heading_kept(seg: Mapping[str, Any], faces: Optional[Mapping[str, Any]]) -> Optional[bool]:
+    """Whether the clip as made shows the character the way its heading asks;
+    None when it has no heading or its faces were not read. A side view cannot
+    be told from a back view by the face, so "left" and "right" are only ever
+    found wrong (the face is toward the camera), never confirmed."""
+    read = heading_read(faces)
+    if not seg.get("heading") or read is None:
         return None
-    read = heading_read(moves.get("heading"))
-    return None if read is None else read == seg["heading"]
+    if seg["heading"] in ("left", "right"):
+        return False if read == "toward" else None
+    return read == seg["heading"]
 
 
 def _still(moves: Mapping[str, Any], end: int, floors: Sequence[float]) -> bool:

@@ -416,7 +416,7 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu, onHeadin
             title={[t("longTake.directions.bridgeOn", { before: i, number: i + 1, name: t(`longTake.directions.bridge.${seg.bridge_point}`) }),
               bridgeVerdict(t, seg), onBridge && !locked ? t("longTake.directions.takeOff") : ""].filter(Boolean).join(" ")}
             onClick={() => { if (onBridge && !locked) onBridge(i, null); }}
-            sx={{ position: "absolute", top: 14 + TRACK_H - 11, left: at(times[i].start), transform: "translateX(-50%)", zIndex: 1,
+            sx={{ position: "absolute", top: 14 + (TRACK_H - 22) / 2, left: at(times[i].start), transform: "translateX(-50%)", zIndex: 1,
               width: 22, height: 22, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center",
               bgcolor: "background.paper", border: 2, cursor: onBridge && !locked ? "pointer" : "default",
               borderColor: seg.state === "ready" && seg.bridge_kept === false ? "warning.main" : "primary.main",

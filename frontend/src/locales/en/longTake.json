@@ -670,7 +670,7 @@
   },
   "directions": {
     "palette": "Directions",
-    "paletteHelp": "Drag a figure onto a clip to say which way its character goes. Drag a bridge point onto the join between two clips to say how the take crosses it.",
+    "paletteHelp": "Drag a figure onto a clip to say which way its character goes. A picture the take draws for that clip is drawn again in that view; a picture you brought stays as it is. Drag a bridge point onto the join between two clips to say how the take crosses it.",
     "headingDrag": "Drag onto a clip.",
     "bridgeDrag": "Drag onto the join between two clips.",
     "heading": {
@@ -687,11 +687,8 @@
       "start_moving": "Sets off from rest"
     },
     "reads": {
-      "toward": "backing away, as in front of someone coming toward it",
-      "away": "moving forward, as behind someone going away",
-      "left": "sliding left",
-      "right": "sliding right",
-      "still": "holding still"
+      "toward": "the character's face is toward the camera",
+      "away": "no frame read shows the character's face"
     },
     "none": "None",
     "headingLabel": "Heading",
@@ -699,8 +696,8 @@
     "headingOn": "Clip {{number}}: {{name}}.",
     "bridgeOn": "From clip {{before}} into clip {{number}}: {{name}}.",
     "takeOff": "Click to take it off.",
-    "headingKept": "The clip as made went that way.",
-    "headingMissed": "The clip as made did not: its camera reads as {{read}}.",
+    "headingKept": "The clip as made shows the character that way.",
+    "headingMissed": "The clip as made did not: {{read}}.",
     "bridgeKept": "The clips as made did this.",
     "bridgeMissed": "The clips as made did not do this.",
     "headingConfirm": "Heading of clip {{number}}: {{name}}. The video model is told this with the clip's note.",

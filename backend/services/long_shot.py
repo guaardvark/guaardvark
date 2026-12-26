@@ -2676,7 +2676,7 @@ def _update_plan_body(project_id: str, patch: Dict[str, Any], *, notes_by_hand: 
         if "seed" in row:
             plan["segments"][i]["seed"] = int(row["seed"]) if row["seed"] not in (None, "") else None
         if "heading" in row or "bridge_point" in row:
-            _direct_clip(p, i, row, stale_seg)
+            _direct_clip(p, i, row, stale_seg, stale_kf)
         if ("sing" in row or "span_s" in row) and _row_own(plan["segments"][i]):
             raise LongShotError("This clip is a video you brought in; it plays as it is.")
         if "sing" in row:
@@ -3911,6 +3911,11 @@ def keyframe_instruction(plan: Dict[str, Any], key: Dict[str, Any]) -> str:
     # the opening picture's description, which says more than the planner's short phrase.
     subject = (plan.get("subject") if plan.get("subject_by_hand") else plan.get("who") or plan.get("subject")) or ""
     change = key.get("change") or key["frame"]
+    # The view a clip's heading asks of the picture it opens on (bridge_points.picture_view).
+    at = next((i for i, row in enumerate(plan.get("keyframes") or []) if row is key or row.get("id") == key.get("id")), None)
+    view = bridge_points.view_wording(plan.get("segments") or [], at) if at is not None else ""
+    if view:
+        change = f"{change.rstrip()} {view}"
     kind = key.get("change_kind") or "other"
     look = plan.get("look") or ""
     who = plan.get("who") or ""
@@ -4108,11 +4113,14 @@ def judge_faces(frames: List[Dict[str, Any]], line: float = LIKENESS_HOLDS) -> D
     about the rest of it."""
     near = [f for f in frames if f.get("score") is not None
             and f["box"][2] - f["box"][0] >= LIKENESS_MIN_FACE_PX and f["turn"] <= LIKENESS_MAX_TURN]
+    # seen of frames: how many of the frames read show a face large and frontal enough,
+    # which a clip's heading is checked against (bridge_points.heading_read).
+    counts = {"seen": len(near), "frames": len(frames)}
     if len(near) < min(2, len(frames)) or not near:
-        return {"score": None, "held": None, "share": 0.0}
+        return {"score": None, "held": None, "share": 0.0, **counts}
     row = sorted(near, key=lambda f: f["score"])[1 if len(near) > 2 else 0]
     return {"score": round(row["score"], 2), "held": row["score"] >= line, "share": row["score"] / line,
-            "box": row["box"]}
+            "box": row["box"], **counts}
 
 
 def _likeness(p: Dict[str, Any], paths: List[str], count: int = 1) -> List[Optional[Dict[str, Any]]]:
@@ -4144,7 +4152,8 @@ def _likeness(p: Dict[str, Any], paths: List[str], count: int = 1) -> List[Optio
 
 def _likeness_mark(path: str, found: Dict[str, Any], **more) -> Dict[str, Any]:
     """What a picture or clip row keeps of its reading; it is about ``path`` only."""
-    return {"path": path, "score": found["score"], "held": found["held"], "share": round(found["share"], 3), **more}
+    return {"path": path, "score": found["score"], "held": found["held"], "share": round(found["share"], 3),
+            **{key: found[key] for key in ("seen", "frames") if key in found}, **more}
 
 
 def held_face(row: Dict[str, Any]) -> Optional[bool]:
@@ -6721,9 +6730,7 @@ def clip_motion(path: str) -> Optional[Dict[str, Any]]:
     """How a clip moves, for its row: the background's speed (pixels a frame
     at long_take_seams.FLOW_WIDTH across) and the zoom rate (percent a frame),
     each as [opening, closing, whole clip]. The opening and closing are its
-    first and last CLIP_END_TRANSITIONS transitions; and "heading", the camera's
-    mean motion across and of zoom with its sign, which a clip's heading is
-    checked against (bridge_points.heading_kept). None for a clip too short to read."""
+    first and last CLIP_END_TRANSITIONS transitions. None for a clip too short to read."""
     import numpy as np
     from backend.services import long_take_seams
     s = long_take_seams.scan(path)
@@ -6735,7 +6742,7 @@ def clip_motion(path: str) -> Optional[Dict[str, Any]]:
     def ends(series) -> List[float]:
         return [round(float(series[:n].mean()), 4), round(float(series[-n:].mean()), 4), round(float(series.mean()), 4)]
 
-    return {"path": path, "speed": ends(speed), "zoom": ends(zoom), "heading": bridge_points.heading_of(s["camera"])}
+    return {"path": path, "speed": ends(speed), "zoom": ends(zoom)}
 
 
 def motion_mark(seg: Dict[str, Any]) -> Optional[Dict[str, Any]]:
@@ -6775,18 +6782,19 @@ def join_mark(p: Dict[str, Any], i: int) -> Optional[Dict[str, Any]]:
 
 def direction_view(p: Dict[str, Any], i: int) -> Dict[str, Any]:
     """What the page shows of clip ``i``'s directions against the clip as made:
-    ``heading_read`` (the way its camera reading shows it went), ``heading_kept``
+    ``heading_read`` (what its face reading shows: "toward", "away" or None), ``heading_kept``
     and ``bridge_kept`` (true, false, or None when it has none or cannot be told),
     and ``join``: the measured join, with a change of pace the bridge point asks
     for marked ``planned`` and not flagged."""
     from backend.services import long_take_seams as seams
     segs = p["plan"]["segments"]
     seg, moves, join = segs[i], motion_mark(segs[i]), join_mark(p, i)
+    faces = seg.get("likeness") if (seg.get("likeness") or {}).get("path") == seg.get("path") else None
     bridge = seg.get("bridge_point") if i else None
     if join and (join.get("pace") or {}).get("flagged") and bridge_points.plans_pace_change(bridge):
         join = {**join, "pace": {**join["pace"], "flagged": False, "planned": True}}
-    return {"heading_read": bridge_points.heading_read((moves or {}).get("heading")),
-            "heading_kept": bridge_points.heading_kept(seg, moves),
+    return {"heading_read": bridge_points.heading_read(faces),
+            "heading_kept": bridge_points.heading_kept(seg, faces),
             "bridge_kept": bridge_points.bridge_kept(bridge, join_mark(p, i), motion_mark(segs[i - 1]) if i else None, moves,
                                                      (seams.PACE_SPEED_MIN, seams.PACE_ZOOM_MIN_PCT)),
             "join": join}
@@ -6832,10 +6840,7 @@ def _learn_from_clips(project_id: str, held, only: Optional[str] = None) -> None
         joins: Dict[int, Dict[str, Any]] = {}
         for i in sorted(wanted):
             try:
-                mark = motion_mark(segs[i])
-                if not mark or (segs[i].get("heading") and "heading" not in mark):
-                    # Also a reading from before headings were read, on a clip that has one now.
-                    mark = clip_motion(segs[i]["path"])
+                mark = motion_mark(segs[i]) or clip_motion(segs[i]["path"])
             except Exception:  # noqa: BLE001 — one clip that cannot be read leaves the others' readings
                 logger.exception("long shot %s: clip %d could not be read for its motion", project_id, i)
                 continue
@@ -7947,10 +7952,12 @@ def _draw_clip_picture(p: Dict[str, Any], i: int, held, failed: Dict[str, str]) 
             save(now)
 
 
-def _direct_clip(p: Dict[str, Any], i: int, row: Dict[str, Any], stale_seg: set) -> None:
+def _direct_clip(p: Dict[str, Any], i: int, row: Dict[str, Any], stale_seg: set, stale_kf: set) -> None:
     """Set or clear clip ``i``'s heading and the bridge point where it begins
     (bridge_points). Both are wording the clip is made from, so the clips whose
-    wording changes are made again. A bridge point that carries straight on
+    wording changes are made again. A picture the take edits from the one
+    before it is drawn again when the view it should show changes; a picture
+    the person brought stays as it is. A bridge point that carries straight on
     also takes the picture at the join from the end of the clip before, when
     that picture is one the take made and not one the person brought."""
     plan = p["plan"]
@@ -7971,6 +7978,7 @@ def _direct_clip(p: Dict[str, Any], i: int, row: Dict[str, Any], stale_seg: set)
         told = bridge_points.BRIDGES[bridge]
         if (told.get("after") and _row_own(seg)) or (told.get("before") and _row_own(segs[i - 1])):
             raise LongShotError("That bridge point directs a clip that is a video you brought in; it plays as it is.")
+    views = [bridge_points.picture_view(segs, k) for k in range(len(keys))]
     if heading != seg.get("heading"):
         seg.update(heading=heading) if heading else seg.pop("heading", None)
         stale_seg.add(i)
@@ -7982,10 +7990,16 @@ def _direct_clip(p: Dict[str, Any], i: int, row: Dict[str, Any], stale_seg: set)
             try:
                 _check_can_carry(p, i)
             except LongShotError:
-                return
-            keys[i].update(source="carry", path=None)
-            for key in ("change", "change_kind", "manual_change", "carried_from", "likeness"):
-                keys[i].pop(key, None)
+                pass
+            else:
+                keys[i].update(source="carry", path=None)
+                for key in ("change", "change_kind", "manual_change", "carried_from", "likeness"):
+                    keys[i].pop(key, None)
+    for k, was in enumerate(views):
+        if keys[k].get("source") == "edit" and bridge_points.picture_view(segs, k) != was:
+            if keys[k]["status"] == "done":
+                keys[k]["status"] = "stale"
+            stale_kf.add(k)
 
 
 def _clip_for_change(project_id: str, index: int) -> Tuple[Dict[str, Any], Dict[str, Any]]:
