@@ -1,9 +1,9 @@
 // The clips of a clip-by-clip take laid out in time, with the song's waveform
 // under them for lining things up. A clip is dragged to another place in the
-// row; the right edge of a clip that sings is dragged to make its stretch of
-// the song longer or shorter (the clips after it start later or sooner).
-// Shown for a take with a song or with a video brought in, where clips differ
-// in length. Every change goes to the page, which asks before it remakes clips.
+// row; its right edge is dragged to make it longer or shorter (the clips after
+// it start later or sooner): a clip that sings takes more or less of the song,
+// any other is made again at that length. A video brought in plays as it is.
+// Every change goes to the page, which asks before it remakes clips.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Box, Tooltip, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
@@ -19,6 +19,19 @@ const MIN_PX_PER_S = 8;
 const TRACK_H = 46;
 const WAVE_H = 34;
 const GRID_S = 0.25;
+
+// The lengths a clip's edge can be dragged to: { low, high, step } in seconds, or null when it has none.
+// A clip that sings takes the song's limits; any other the model's (take.clip_length).
+export const edgeLimits = (take, seg, singing) => {
+  if (!seg || seg.own) return null;
+  if (singing) {
+    const [low, high] = Array.isArray(take?.song?.span) ? take.song.span : [1, 24.75];
+    return { low, high, step: GRID_S };
+  }
+  const own = take?.clip_length;
+  if (!own || !(own.max_s > own.min_s)) return null;
+  return { low: own.min_s, high: own.max_s, step: own.step_s > 0 ? own.step_s : GRID_S };
+};
 const PEAKS = 1600;
 
 // Where each clip starts and how long it shows, in take time. The take view
@@ -103,7 +116,7 @@ const Wave = ({ peaks, offset, total, color }) => {
   return <canvas ref={ref} data-testid="timeline-wave" style={{ display: "block", height: WAVE_H }} />;
 };
 
-const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect }) => {
+const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu }) => {
   const { t } = useUiTranslation();
   const theme = useTheme();
   const keyframes = take?.plan?.keyframes || [];
@@ -125,11 +138,9 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect }) => {
   const whole = times.length ? times[times.length - 1].start + times[times.length - 1].length : 0;
   // While an edge is dragged the scale stays the one the drag began at, so the edge follows the pointer.
   const total = edge ? edge.total : whole;
-  const timed = Boolean(song) || segments.some((seg) => seg.own);
-  if (!timed || !segments.length || !(total > 0)) return null;
+  if (!segments.length || !(total > 0)) return null;
 
   const at = (seconds) => `${(seconds / total) * 100}%`;
-  const [low, high] = Array.isArray(song?.span) ? song.span : [1, 24.75];
   const sings = (seg) => Boolean(song) && (typeof seg?.sing === "boolean" ? seg.sing : Array.isArray(seg?.voice));
   const tick = total > 240 ? 30 : total > 60 ? 10 : 5;
   const ticks = Array.from({ length: Math.floor(total / tick) + 1 }, (_, n) => n * tick);
@@ -150,7 +161,8 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect }) => {
     const from = e.clientX;
     const was = times[index].length;
     const perPx = total / width;
-    const lengthAt = (x) => Math.min(high, Math.max(low, Math.round((was + (x - from) * perPx) / GRID_S) * GRID_S));
+    const { low, high, step } = edgeLimits(take, segments[index], sings(segments[index]));
+    const lengthAt = (x) => Math.min(high, Math.max(low, Math.round((was + (x - from) * perPx) / step) * step));
     setEdge({ index, length: was, total });
     const move = (ev) => setEdge({ index, length: lengthAt(ev.clientX), total });
     const up = (ev) => {
@@ -158,7 +170,7 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect }) => {
       window.removeEventListener("pointerup", up);
       const length = lengthAt(ev.clientX);
       setEdge(null);
-      if (Math.abs(length - was) >= GRID_S / 2) onSpan(index, length);
+      if (Math.abs(length - was) >= step / 2) onSpan(index, length);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
@@ -183,6 +195,7 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect }) => {
             const k = keyframes[i] || {};
             const { start, length } = times[i];
             const singing = sings(seg);
+            const limits = edgeLimits(take, seg, singing);
             const kind = seg.own ? "own" : singing ? "sings" : "plain";
             const label = t(`longTake.timeline.${kind}`, {
               number: i + 1, from: songTime(start), to: songTime(start + length), name: seg.own?.name || "",
@@ -202,6 +215,7 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect }) => {
                     setSlot(e.clientX < box.left + box.width / 2 ? i : i + 1);
                   }}
                   onClick={() => onSelect && onSelect(i)}
+                  onContextMenu={(e) => { if (onMenu && k.index != null) onMenu(e, k.index); }}
                   sx={{ position: "absolute", top: 2, bottom: 2, left: at(start), width: `calc(${at(length)} - 2px)`,
                     borderRadius: 0.75, overflow: "hidden", cursor: locked ? "pointer" : "grab", opacity: moving === i ? 0.4 : 1,
                     border: 1, borderColor: singing ? "primary.main" : seg.own ? "secondary.main" : "divider",
@@ -216,10 +230,10 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect }) => {
                     {singing && <MusicNoteIcon sx={{ fontSize: 12, color: "primary.light" }} />}
                     {seg.own && <MovieIcon sx={{ fontSize: 12 }} />}
                   </Box>
-                  {singing && !locked && (
+                  {limits && !locked && (
                     <Box role="separator" aria-orientation="vertical" data-testid="timeline-edge"
                       aria-label={t("longTake.timeline.edge", { number: i + 1 })}
-                      title={t("longTake.timeline.edgeHelp", { min: low, max: high })}
+                      title={t(singing ? "longTake.timeline.edgeHelp" : "longTake.timeline.edgeHelpPlain", { min: limits.low, max: limits.high })}
                       draggable={false}
                       onPointerDown={(e) => startEdge(e, i)}
                       onClick={(e) => e.stopPropagation()}

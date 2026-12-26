@@ -228,14 +228,24 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
                      "length_s": round((line[i]["frames"] - (0 if line[i]["free"] else 1)) / long_shot._take_fps(p), 3)}
                     if line else {}),
                  **({"own": {"name": s["own"].get("name")}} if s.get("own") else {}),
+                 # length_set: the person set this ordinary clip shorter than the model's own clip.
+                 **({"length_set": True} if long_shot._row_length(s) and not (line and line[i]["sing"]) else {}),
                  # travels: a singing clip that ends by going to the next picture, so no cut follows it.
                  **({"travels": True} if line and line[i]["travel"] else {}),
                  "state": long_shot.clip_state(p, i),
                  "face_held": long_shot.held_face(s),
                  # True when this clip's two pictures show different places (long_shot.SHARE_MIN_INLIERS).
                  "shares_little": long_shot.shares_little(s),
+                 # moves: how the clip there now moves, speed and zoom as [opening, closing, whole] (clip_motion).
+                 # join: the measured join with the clip before, as both are now: {ratio, flagged, pace: {ratio,
+                 # flagged}} (long_shot.join_mark). Both null until read, which follows each clip made.
+                 "moves": long_shot.motion_mark(s),
+                 "join": long_shot.join_mark(p, i),
                  "versions": [{"id": v["id"], "url": _url(pid, v.get("path")), "seed": v.get("seed"),
-                               "made_at": v.get("made_at"), "render_s": v.get("render_s")}
+                               "made_at": v.get("made_at"), "render_s": v.get("render_s"),
+                               "face_held": long_shot.held_face(v),
+                               "length_s": long_shot.version_length_s(p, v),
+                               "lip_sync_r": (v.get("lip_sync") or {}).get("r")}
                               for v in s.get("versions") or []]}
                 for i, s in enumerate(plan["segments"])]
         else:
@@ -257,7 +267,9 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
             if layout.get("frames_per_segment") else None
         view["clip_estimate"] = one
         waiting = counts["to_make"] + counts["out_of_date"] + counts["failed"]
-        view["to_make_estimate_s"] = one["seconds"] * waiting if one else None
+        view["to_make_estimate_s"] = long_shot.to_make_estimate_s(p, one, waiting)
+        # What an ordinary clip's length can be set to, in seconds: {min_s, max_s, step_s}.
+        view["clip_length"] = long_shot.clip_length_view(p) if plan else None
         view["estimate"] = None
         # The last stitch (long_shot.finish_view); its video is final_url.
         view["finish"] = long_shot.finish_view(p)
@@ -674,13 +686,16 @@ def segments(pid):
 
 @bp.post("/<pid>/clips")
 def clips(pid):
-    """Make the clips that are not ready; ``only`` names some, ``redo`` remakes one as a new variation."""
+    """Make the clips that are not ready; ``only`` names some, ``redo`` remakes one as a new variation, and
+    ``one`` is a single clip either way: made when it is not ready, made again as a variation when it is."""
     body = request.get_json(silent=True) or {}
     try:
         only = _only(body)
         redo = int(body["redo"]) if body.get("redo") is not None else None
         if not _is_clips(pid):
             raise long_shot.LongShotError("this take is not made clip by clip")
+        if body.get("one") is not None:
+            only, redo = long_shot.one_clip(pid, int(body["one"]))
     except (long_shot.LongShotError, ValueError, TypeError) as e:
         return _error(e, 404 if str(e) == "unknown long shot" else 400)
     return _dispatch(pid, "segments", "long_shot.clips", pid, only, redo)

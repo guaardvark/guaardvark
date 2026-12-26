@@ -124,6 +124,48 @@ describe("ClipRow", () => {
     expect(screen.queryByRole("button", { name: "Make another version" })).toBeNull();
   });
 
+  it("makes one clip by itself when it is not ready", () => {
+    const onMakeOne = vi.fn();
+    show({ onMakeOne });
+    openPicture(4);
+    fireEvent.click(screen.getByRole("button", { name: "Make this clip" }));
+    expect(onMakeOne).toHaveBeenCalledWith(3);
+    openPicture(1);
+    expect(screen.queryByRole("button", { name: "Make this clip" })).toBeNull();  // ready
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    openPicture(3);
+    expect(screen.queryByRole("button", { name: "Make this clip" })).toBeNull();  // being made
+  });
+
+  it("sets a clip's length typed in its dialog, within what the model renders", () => {
+    const onLength = vi.fn();
+    const h = handlers();
+    render(<ClipRow take={take(undefined, { layout: { segment_s: 5 }, clip_length: { min_s: 2.5, max_s: 5, step_s: 0.25 } })}
+      locked={false} selected={null} {...h} onLength={onLength} />);
+    openPicture(2);
+    const field = screen.getByRole("spinbutton", { name: "Length in seconds" });
+    expect(field).toHaveValue(5);
+    expect(screen.getByRole("button", { name: "Set length" })).toBeDisabled();
+    fireEvent.change(field, { target: { value: "1" } });
+    expect(screen.getByRole("button", { name: "Set length" })).toBeDisabled();
+    fireEvent.change(field, { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Set length" }));
+    expect(onLength).toHaveBeenCalledWith(1, 3);
+  });
+
+  it("says how a ready clip joins the one before it, and marks a join that stands out", () => {
+    const t = take(["ready", "ready", "ready"]);
+    t.plan.segments[1].join = { ratio: 3.2, flagged: true, pace: { ratio: 1, flagged: false } };
+    t.plan.segments[2].join = { ratio: 1.1, flagged: false, pace: { ratio: 1.6, flagged: true } };
+    render(<ClipRow take={t} locked={false} selected={null} {...handlers()} />);
+    expect(screen.getAllByTestId("join-stands-out")).toHaveLength(2);
+    openPicture(2);
+    expect(screen.getByTestId("clip-join")).toHaveTextContent("The join with clip 1 jumps: 3.2 times");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    openPicture(3);
+    expect(screen.getByTestId("clip-join")).toHaveTextContent("The join with clip 2 is even. This clip opens at 1.6 times the speed clip 2 ends at.");
+  });
+
   it("lets an earlier version be brought back or deleted", () => {
     const h = show();
     openPicture(1);

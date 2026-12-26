@@ -44,11 +44,48 @@ describe("TakeTimeline", () => {
     expect(screen.getAllByTestId("timeline-edge")).toHaveLength(1);
   });
 
-  it("is not shown for a take with no song and no video brought in", () => {
-    const even = take({ song: null });
-    even.plan.segments = even.plan.segments.map(({ own: _own, ...seg }) => seg);
-    const { container } = render(<TakeTimeline take={even} locked={false} onMove={vi.fn()} onSpan={vi.fn()} />);
-    expect(container).toBeEmptyDOMElement();
+  const plainTake = () => ({
+    id: "ls_2",
+    layout: { segment_s: 5 },
+    clip_length: { min_s: 2.5, max_s: 5, step_s: 0.25 },
+    plan: {
+      keyframes: [{ index: 0, url: "/a.png" }, { index: 1, url: "/b.png" }, { index: 2, url: "/c.png" }],
+      segments: [{ index: 0, id: "s0" }, { index: 1, id: "s1" }, { index: 2, id: "s2" }],
+    },
+  });
+
+  it("shows a take with no song too, every clip with an edge to drag", () => {
+    render(<TakeTimeline take={plainTake()} locked={false} onMove={vi.fn()} onSpan={vi.fn()} />);
+    expect(screen.getAllByTestId("timeline-clip").map((c) => c.getAttribute("data-kind"))).toEqual(["plain", "plain", "plain"]);
+    expect(screen.getAllByTestId("timeline-edge")).toHaveLength(3);
+    expect(screen.getAllByTestId("timeline-edge")[0]).toHaveAttribute("title", expect.stringContaining("2.5 to 5 seconds"));
+  });
+
+  it("gives a clip no edge when the model renders one length only", () => {
+    const fixed = { ...plainTake(), clip_length: { min_s: 5, max_s: 5, step_s: 0.25 } };
+    render(<TakeTimeline take={fixed} locked={false} onMove={vi.fn()} onSpan={vi.fn()} />);
+    expect(screen.queryByTestId("timeline-edge")).toBeNull();
+  });
+
+  it("sets a clip's length from where its edge is let go, within what the model renders", () => {
+    const onSpan = vi.fn();
+    render(<TakeTimeline take={plainTake()} locked={false} onMove={vi.fn()} onSpan={onSpan} />);
+    const inner = screen.getByRole("list").parentElement;
+    inner.getBoundingClientRect = () => ({ width: 1500, left: 0, top: 0, right: 1500, bottom: 60, height: 60 });
+    // 15 s across 1500 px: 100 px a second.
+    fireEvent.pointerDown(screen.getAllByTestId("timeline-edge")[1], { clientX: 1000 });
+    fireEvent.pointerUp(window, { clientX: 880 });
+    expect(onSpan).toHaveBeenLastCalledWith(1, 3.75);
+    fireEvent.pointerDown(screen.getAllByTestId("timeline-edge")[1], { clientX: 1000 });
+    fireEvent.pointerUp(window, { clientX: 100 });
+    expect(onSpan).toHaveBeenLastCalledWith(1, 2.5);
+  });
+
+  it("opens the clip's menu on a right-click", () => {
+    const onMenu = vi.fn();
+    render(<TakeTimeline take={plainTake()} locked={false} onMove={vi.fn()} onSpan={vi.fn()} onMenu={onMenu} />);
+    fireEvent.contextMenu(screen.getAllByTestId("timeline-clip")[2]);
+    expect(onMenu).toHaveBeenCalledWith(expect.anything(), 2);
   });
 
   it("moves a clip dropped on another place in the row", () => {

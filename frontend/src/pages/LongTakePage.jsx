@@ -62,7 +62,7 @@ import TakeTitleBar from "../components/longtake/TakeTitleBar";
 import ClipRow from "../components/longtake/ClipRow";
 import TakeSong from "../components/longtake/TakeSong";
 import TakeTimeline from "../components/longtake/TakeTimeline";
-import { dropPlace, lengthText, makeCount, needsConfirm, sizeText, songClipCount, songTime, sortDropped } from "../components/longtake/clips";
+import { canMakeClip, dropPlace, lengthText, makeCount, needsConfirm, sizeText, songClipCount, songTime, sortDropped } from "../components/longtake/clips";
 import { uploadDroppedMedia } from "../components/videoeditor/useExternalDrop";
 import ScheduleRequestButton from "../components/jobs/ScheduleRequestButton";
 import { orderAfterMove } from "../components/longtake/keyframeOrder";
@@ -1172,6 +1172,9 @@ const LongTakePage = () => {
   // While clips are being made only pictures are taken, so a song or a video is not offered.
   else dropHint = t(isClips && !growsOnly ? "longTake.drop.hintEnd" : "longTake.drop.hintSmoothEnd");
 
+  // One clip made by itself; the pictures it needs, and a clip it carries on from, are made first.
+  const makeOneClip = (position) => apply(() => makeLongTakeClips(take.id, { only: [position] }));
+
   // The right-click menu of a picture in a clip-by-clip take.
   const clipMenuActions = (k, position) => {
     const seg = segments[position] || {};
@@ -1183,7 +1186,8 @@ const LongTakePage = () => {
       !k.url && position > 0 && { label: t("longTake.clips.fromPrevious"), disabled: locked, onClick: () => fromPrevious(k.index) },
       position > 0 && k.source !== "carry" && !seg.own && { label: t("longTake.clips.carryOn"), disabled: locked, onClick: () => carryOn(k.index) },
       !k.url && k.frame && k.source !== "carry" && { label: t("longTake.clips.drawPicture"), disabled: locked, onClick: drawPictures },
-      seg.url && { label: t("longTake.clips.redoClip"), disabled: locked, onClick: () => apply(() => makeLongTakeClips(take.id, { redo: position })) },
+      canMakeClip(seg) && { label: t("longTake.clips.makeOne"), disabled: locked, onClick: () => makeOneClip(position) },
+      seg.url && !seg.own && { label: t("longTake.clips.redoClip"), disabled: locked, onClick: () => apply(() => makeLongTakeClips(take.id, { redo: position })) },
       {
         label: t("longTake.menu.moveEarlier"),
         dividerBefore: true,
@@ -2384,6 +2388,8 @@ const LongTakePage = () => {
               loop
               // A singer take's whole video carries its song; a single clip is silent.
               muted={!(take?.song && !clipUrl)}
+              // A clip being played gets the clip's own menu; the whole take keeps the browser's.
+              onContextMenu={(e) => { if (clipUrl && keyframes[selectedClip]) menu.open(e, keyframes[selectedClip].index); }}
               onLoadedMetadata={(e) => setVideoDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : null)}
               style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
           </Box>
@@ -2454,6 +2460,10 @@ const LongTakePage = () => {
     );
   };
 
+  // A clip's length, dragged on the timeline or typed in its dialog; asked about first when it remakes a clip.
+  const setClipLength = (index, seconds) => patchWide({ segments: [{ index, span_s: seconds }] },
+    t("longTake.clips.spanConfirm", { number: index + 1, seconds }));
+
   const clipRow = isClips && keyframes.length > 0 && (
     <ClipRow
       take={take}
@@ -2474,7 +2484,19 @@ const LongTakePage = () => {
       noteTools={wandTool}
       suggestions={suggestions}
       onRedo={(index) => apply(() => makeLongTakeClips(take.id, { redo: index }))}
-      onPick={(index, version) => apply(() => pickLongTakeClip(take.id, index, version))}
+      onMakeOne={makeOneClip}
+      onLength={setClipLength}
+      onPick={(index, version) => {
+        const run = () => apply(() => pickLongTakeClip(take.id, index, version));
+        // A version made at another length moves the clips after it in time; said before it happens.
+        const full = Number(take?.clip_length?.max_s) || clipSeconds;
+        const was = Number(segments[index]?.length_s) || full;
+        const kept = segments[index]?.versions?.find((v) => v.id === version);
+        const then = Number(kept?.length_s) || full;
+        if (segments[index]?.own || segments[index]?.sing || Math.abs(then - was) < 0.01) return run();
+        return askFirst({ clips_to_remake: [], pictures_to_remake: [] }, run,
+          { always: true, text: t("longTake.clips.useLengthConfirm", { number: index + 1, seconds: trimSeconds(then) }), go: t("longTake.clips.versionUse") });
+      }}
       onDeleteVersion={(index, version) => askFirst({ clips_to_remake: [], pictures_to_remake: [] },
         () => apply(() => deleteLongTakeClipVersion(take.id, index, version)),
         { always: true, text: t("longTake.clips.deleteVersionConfirm", { number: index + 1 }), go: t("longTake.clips.deleteVersionGo") })}
@@ -2518,8 +2540,9 @@ const LongTakePage = () => {
         take={take}
         locked={locked}
         onMove={moveClipPicture}
-        onSpan={(index, seconds) => patchWide({ segments: [{ index, span_s: seconds }] }, t("longTake.clips.spanConfirm", { number: index + 1, seconds }))}
+        onSpan={setClipLength}
         onSelect={setSelectedClip}
+        onMenu={(e, index) => menu.open(e, index)}
       />
     </Box>
   );

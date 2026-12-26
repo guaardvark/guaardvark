@@ -76,3 +76,6 @@ export const sizeText = (bytes) => {
   const mb = (Number(bytes) || 0) / (1024 * 1024);
   return mb >= 1024 ? `${Math.round((mb / 1024) * 10) / 10} GB` : `${Math.round(mb)} MB`;
 };
+
+// Whether a clip can be made now by itself: one that is not ready, is not being made, and is not a video the person brought in.
+export const canMakeClip = (seg) => Boolean(seg) && !seg.own && ["not_made", "out_of_date", "failed", "waiting_picture", "waiting_clip"].includes(seg.state);

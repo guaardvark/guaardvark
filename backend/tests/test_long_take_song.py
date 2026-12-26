@@ -58,7 +58,7 @@ def renders(monkeypatch):
     r = Renders()
     monkeypatch.setattr(long_shot, "_render_song_clip", r)
     monkeypatch.setattr(long_shot, "_ensure_song_vocals", lambda pid, held: None)
-    monkeypatch.setattr(long_shot, "finish_clips", lambda pid: None)
+    monkeypatch.setattr(long_shot, "finish_clips", lambda pid, **kw: None)
     return r
 
 

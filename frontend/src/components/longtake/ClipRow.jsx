@@ -21,6 +21,7 @@ import {
 import AddIcon from "@mui/icons-material/Add";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import CloseIcon from "@mui/icons-material/Close";
+import CompareArrowsIcon from "@mui/icons-material/CompareArrows";
 import EastIcon from "@mui/icons-material/East";
 import ErrorIcon from "@mui/icons-material/Error";
 import FaceIcon from "@mui/icons-material/Face";
@@ -31,7 +32,8 @@ import UpdateIcon from "@mui/icons-material/Update";
 import { useUiTranslation } from "../../i18n";
 import { longTakeFileUrl } from "../../api/longTakeService";
 import { orderAfterMove } from "./keyframeOrder";
-import { clipLabelKey, songTime } from "./clips";
+import { canMakeClip, clipLabelKey, songTime } from "./clips";
+import { edgeLimits } from "./TakeTimeline";
 import { lipSyncChip } from "../../utils/lipSync";
 
 const STATE_COLOR = { ready: "success", out_of_date: "warning", making: "info", failed: "error" };
@@ -141,10 +143,36 @@ const NoteDialog = ({ title, help, remakeHint, from, to, aspect, saved, draft, p
   );
 };
 
+// Whether a clip's measured join with the clip before it stands out: a jump across it, or a change of pace.
+export const joinStandsOut = (seg) => Boolean(seg?.state === "ready" && seg.join && (seg.join.flagged || seg.join.pace?.flagged));
+
+// A clip's length, typed: the same change as dragging its edge on the timeline.
+const LengthField = ({ length, limits, disabled, onSet }) => {
+  const { t } = useUiTranslation();
+  const [text, setText] = useState(String(length));
+  useEffect(() => { setText(String(length)); }, [length]);
+  const value = Number(text);
+  const ok = text.trim() !== "" && Number.isFinite(value) && value >= limits.low && value <= limits.high;
+  return (
+    <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1, mt: 1.5 }}>
+      <TextField size="small" type="number" label={t("longTake.clips.lengthLabel")} value={text} disabled={disabled}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter" && ok && value !== length) onSet(value); }}
+        inputProps={{ min: limits.low, max: limits.high, step: limits.step }}
+        helperText={t("longTake.clips.lengthHelp", { min: limits.low, max: limits.high })}
+        sx={{ flex: 1 }} />
+      <Button size="small" variant="outlined" disabled={disabled || !ok || value === length} onClick={() => onSet(value)}
+        sx={{ mt: 0.25, textTransform: "none", whiteSpace: "nowrap" }}>
+        {t("longTake.clips.lengthSet")}
+      </Button>
+    </Box>
+  );
+};
+
 const ClipRow = ({
   take, locked, selected, noteTools, suggestions,
-  onSelect, onNote, onAddPicture, onReplacePicture, onDelete, onMove, onRedo, onPick, onDeleteVersion, onBetween, onCarryOn,
-  onSettleBetween, onMenu, onFromPrevious, onDraw, onRestyle, onSing,
+  onSelect, onNote, onAddPicture, onReplacePicture, onDelete, onMove, onRedo, onMakeOne, onPick, onDeleteVersion, onBetween, onCarryOn,
+  onSettleBetween, onMenu, onFromPrevious, onDraw, onRestyle, onSing, onLength,
 }) => {
   const { t } = useUiTranslation();
   const [addAnchor, setAddAnchor] = useState(null);
@@ -234,6 +262,15 @@ const ClipRow = ({
                       sx={{ position: "absolute", left: 4, bottom: 4, width: 22, height: 22, borderRadius: "50%", bgcolor: "rgba(0,0,0,0.6)",
                         display: "flex", alignItems: "center", justifyContent: "center" }}>
                       <FaceIcon sx={{ fontSize: 16, color: "warning.light" }} />
+                    </Box>
+                  </Tooltip>
+                )}
+                {position > 0 && joinStandsOut(seg) && (
+                  <Tooltip title={t("longTake.clips.joinMark")}>
+                    <Box data-testid="join-stands-out" role="img" aria-label={t("longTake.clips.joinMark")}
+                      sx={{ position: "absolute", right: 4, bottom: 4, width: 22, height: 22, borderRadius: "50%", bgcolor: "rgba(0,0,0,0.6)",
+                        display: "flex", alignItems: "center", justifyContent: "center" }}>
+                      <CompareArrowsIcon sx={{ fontSize: 16, color: "warning.light" }} />
                     </Box>
                   </Tooltip>
                 )}
@@ -444,10 +481,28 @@ const ClipRow = ({
                   : t("longTake.song.unverified")}
               </Typography>
             )}
-            {shownSeg.url && (
+            {detail > 0 && shownSeg.state === "ready" && shownSeg.join && (
+              <Typography variant="body2" data-testid="clip-join" sx={{ mt: 1 }}>
+                {shownSeg.join.flagged && Number.isFinite(shownSeg.join.ratio)
+                  ? t("longTake.clips.joinJumps", { before: detail, ratio: shownSeg.join.ratio })
+                  : t("longTake.clips.joinEven", { before: detail })}
+                {shownSeg.join.pace?.flagged && Number.isFinite(shownSeg.join.pace.ratio)
+                  ? ` ${t("longTake.clips.joinPace", { before: detail, ratio: shownSeg.join.pace.ratio })}` : ""}
+              </Typography>
+            )}
+            {onLength && edgeLimits(take, shownSeg, sings(shownSeg)) && (
+              <LengthField
+                length={Number(shownSeg.length_s) > 0 ? Number(shownSeg.length_s) : Number(take?.layout?.segment_s) || 5}
+                limits={edgeLimits(take, shownSeg, sings(shownSeg))} disabled={locked}
+                onSet={(seconds) => { const at = detail; closeDetail(); onLength(at, seconds); }} />
+            )}
+            {(shownSeg.url || canMakeClip(shownSeg)) && (
               <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.5, mt: 1, ...plainButtons }}>
-                <Button size="small" variant="outlined" onClick={act((_k, at) => onSelect(at))}>{t("longTake.clips.playClip")}</Button>
-                {!shownSeg.own && (
+                {shownSeg.url && <Button size="small" variant="outlined" onClick={act((_k, at) => onSelect(at))}>{t("longTake.clips.playClip")}</Button>}
+                {canMakeClip(shownSeg) && onMakeOne && (
+                  <Button size="small" variant="contained" disabled={locked} onClick={act((_k, at) => onMakeOne(at))}>{t("longTake.clips.makeOne")}</Button>
+                )}
+                {shownSeg.url && !shownSeg.own && (
                   <Tooltip title={t("longTake.clips.redoHelp")}>
                     <span>
                       <Button size="small" variant="outlined" disabled={locked} onClick={act((_k, at) => onRedo(at))}>{t("longTake.clips.redoClip")}</Button>
@@ -458,7 +513,10 @@ const ClipRow = ({
             )}
             {(shownSeg.versions || []).map((v, n) => (
               <Box key={v.id} sx={{ display: "flex", alignItems: "center", gap: 0.5, mt: 0.5, ...plainButtons }}>
-                <Typography variant="caption" sx={{ flex: 1, opacity: 0.8 }}>{t("longTake.clips.versionNumber", { number: n + 1 })}</Typography>
+                <Typography variant="caption" sx={{ flex: 1, opacity: 0.8 }}>
+                  {t("longTake.clips.versionNumber", { number: n + 1 })}
+                  {Number(v.length_s) > 0 ? ` · ${t("longTake.clips.versionLength", { seconds: v.length_s })}` : ""}
+                </Typography>
                 <Button size="small" disabled={locked} aria-label={t("longTake.clips.useVersion", { number: n + 1 })}
                   onClick={act((_k, at) => onPick(at, v.id))}>
                   {t("longTake.clips.versionUse")}
