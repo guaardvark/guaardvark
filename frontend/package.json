@@ -25,7 +25,7 @@
     "@popperjs/core": "^2.11.8",
     "axios": "^1.22.0",
     "d3-force": "^3.0.1",
-    "dompurify": "^3.5.1",
+    "dompurify": "^3.5.2",
     "i18next": "^27.2.16",
     "lucide-react": "^1.94.0",
     "mammoth": "^1.13.1",
