@@ -47,7 +47,8 @@ export const headingVerdict = (t, seg) => {
 };
 
 export const bridgeVerdict = (t, seg) => {
-  if (seg?.state !== "ready" || !seg.bridge_point || seg.bridge_kept == null) return "";
+  // The take view judges a bridge point only on clips made since it was placed.
+  if (!seg?.bridge_point || seg.bridge_kept == null) return "";
   return t(seg.bridge_kept ? "longTake.directions.bridgeKept" : "longTake.directions.bridgeMissed");
 };
 

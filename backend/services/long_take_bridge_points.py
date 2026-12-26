@@ -66,14 +66,12 @@ HEADINGS: Dict[str, Dict[str, Any]] = {
 # clip that ends there, "after" to the clip that begins there. "pace" is what
 # the join reading expects: "even" (the same pace on both sides) or "changes"
 # (a planned change, so a change of pace across the join is not a fault).
-# "carries": the picture at the join may be the last frame of the clip before.
 # "turns": the clip that begins there opens in the view of the clip before and
 # turns to its own, so the picture at the join shows the earlier view.
 BRIDGES: Dict[str, Dict[str, Any]] = {
     "continue": {
         "after": "This carries straight on from the moment before at the same pace, with no pause and no fresh start.",
         "pace": "even",
-        "carries": True,
     },
     "character_turn": {
         "after": ("At the very start the character turns around on the spot in one smooth movement, "
@@ -223,8 +221,17 @@ def heading_kept(seg: Mapping[str, Any], faces: Optional[Mapping[str, Any]]) -> 
     return read == seg["heading"]
 
 
+# An end of a clip counts as held still when it moves under the still level, or
+# under this share of the clip's faster end: film grain alone reads near the
+# level. Measured 2026-12-25 on one clip set to set off from rest: its opening
+# read 0.051 pixels a frame against 3.29 at its close when held by the second
+# pin, and 0.53 against 3.24 when only told in words.
+HELD_SHARE = 0.1
+
+
 def _still(moves: Mapping[str, Any], end: int, floors: Sequence[float]) -> bool:
-    return float(moves["speed"][end]) < floors[0] and float(moves["zoom"][end]) < floors[1]
+    return all(float(moves[of][end]) < max(floor, HELD_SHARE * max(float(moves[of][0]), float(moves[of][1])))
+               for of, floor in (("speed", floors[0]), ("zoom", floors[1])))
 
 
 def bridge_kept(bridge: Optional[str], join: Optional[Mapping[str, Any]], before: Optional[Mapping[str, Any]],
@@ -237,11 +244,11 @@ def bridge_kept(bridge: Optional[str], join: Optional[Mapping[str, Any]], before
     if bridge == "come_to_rest":
         return _still(before, 1, floors) if before else None
     if bridge == "start_moving":
-        return _still(after, 0, floors) and not _still(after, 1, floors) if after else None
+        return _still(after, 0, floors) and float(after["speed"][1]) >= floors[0] if after else None
     if bridge == "continue":
-        if not join:
-            return None
-        return not join.get("flagged") and not (join.get("pace") or {}).get("flagged")
+        if not join or not join.get("pace"):
+            return None  # the pace across the join was not read
+        return not join.get("flagged") and not join["pace"].get("flagged")
     return None
 
 

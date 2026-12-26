@@ -2123,11 +2123,12 @@ def test_a_heading_is_checked_against_the_faces_the_clip_shows():
 def test_a_heading_decides_the_view_of_a_picture_the_take_draws(take3):
     from backend.services import long_take_bridge_points as bp
     p = long_shot.load(take3["id"])
-    p["plan"]["keyframes"][2].update(source="edit", change="He is further down the street.", status="done")
+    # Drawn from its text, as a row edit leaves every picture the take made.
+    p["plan"]["keyframes"][2].update(source="render", change="He is further down the street.", status="done")
     long_shot.save(p)
     p = long_shot.update_plan(take3["id"], {"segments": [{"index": 2, "heading": "away"}]})
     keys, segs = p["plan"]["keyframes"], p["plan"]["segments"]
-    assert keys[2]["status"] == "stale" and keys[1]["status"] == "done"  # the person's own picture stays
+    assert (keys[2]["source"], keys[2]["status"]) == ("edit", "stale") and keys[1]["status"] == "done"  # the person's own picture stays
     told = long_shot.keyframe_instruction(p["plan"], keys[2])
     assert "He is further down the street." in told and "seen from behind" in told
     assert "seen from behind" not in long_shot.keyframe_instruction(p["plan"], keys[1])
@@ -2148,7 +2149,13 @@ def test_a_bridge_point_is_checked_against_the_clips_as_made():
     assert bp.bridge_kept("come_to_rest", None, moving, moving, floors) is False
     assert bp.bridge_kept("start_moving", None, moving, sets_off, floors) is True
     assert bp.bridge_kept("start_moving", None, moving, moving, floors) is False
+    # Held by its second pin, an opening still reads at the level grain alone gives; told in words only, it does not.
+    held = {"speed": [0.0509, 3.2934, 4.67], "zoom": [0.017, 0.4637, 0.5504]}
+    told = {"speed": [0.5283, 3.2385, 4.2974], "zoom": [0.2511, 0.531, 0.7653]}
+    assert bp.bridge_kept("start_moving", None, moving, held, floors) is True
+    assert bp.bridge_kept("start_moving", None, moving, told, floors) is False
     assert bp.bridge_kept("continue", {"flagged": False, "pace": {"flagged": True}}, moving, moving, floors) is False
+    assert bp.bridge_kept("continue", {"flagged": False}, moving, moving, floors) is None  # the pace was not read
     assert bp.bridge_kept("continue", {"flagged": False, "pace": {"flagged": False}}, moving, moving, floors) is True
     assert bp.bridge_kept("character_turn", {"flagged": False}, moving, moving, floors) is None  # a turn is not measured
     assert bp.bridge_kept("come_to_rest", None, None, moving, floors) is None
@@ -2171,6 +2178,12 @@ def test_the_view_serves_directions_and_a_planned_change_of_pace(client, takes, 
     row = body["plan"]["segments"][1]
     assert (row["heading"], row["heading_read"], row["heading_kept"]) == ("toward", "away", False)
     assert (row["bridge_point"], row["bridge_kept"]) == ("come_to_rest", True)
+    # Placed again after a change, it is not judged on the clip made before it was placed.
+    long_shot.update_plan(take["id"], {"segments": [{"index": 1, "bridge_point": None}]})
+    long_shot.run_clips(take["id"])
+    long_shot.update_plan(take["id"], {"segments": [{"index": 1, "bridge_point": "come_to_rest"}]})
+    again = client.get(f"/api/long-shot/{take['id']}").get_json()["plan"]["segments"]
+    assert (again[0]["state"], again[1]["bridge_kept"]) == ("out_of_date", None)
     assert row["join"]["pace"] == {"of": "speed", "ratio": 200.0, "flagged": False, "planned": True}
     assert body["directions"] == {"headings": ["toward", "away", "left", "right"],
                                   "bridges": ["continue", "character_turn", "come_to_rest", "start_moving"]}

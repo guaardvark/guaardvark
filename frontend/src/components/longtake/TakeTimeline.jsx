@@ -411,16 +411,18 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu, onHeadin
         </Box>
         {segments.map((seg, i) => (i > 0 && seg.bridge_point ? (
           <Box key={`bridge:${seg.id || i}`} role={onBridge && !locked ? "button" : "img"} data-testid="timeline-bridge" data-at={i}
-            data-kept={seg.state === "ready" && seg.bridge_kept != null ? String(seg.bridge_kept) : undefined}
+            data-kept={seg.bridge_kept != null ? String(seg.bridge_kept) : undefined}
             aria-label={t("longTake.directions.bridgeOn", { before: i, number: i + 1, name: t(`longTake.directions.bridge.${seg.bridge_point}`) })}
             title={[t("longTake.directions.bridgeOn", { before: i, number: i + 1, name: t(`longTake.directions.bridge.${seg.bridge_point}`) }),
               bridgeVerdict(t, seg), onBridge && !locked ? t("longTake.directions.takeOff") : ""].filter(Boolean).join(" ")}
             onClick={() => { if (onBridge && !locked) onBridge(i, null); }}
+            onDragOver={(e) => { if (placing?.kind !== "bridge") return; e.preventDefault(); setLanding(i); }}
+            onDrop={(e) => { e.preventDefault(); e.stopPropagation(); place(); }}
             sx={{ position: "absolute", top: 14 + (TRACK_H - 22) / 2, left: at(times[i].start), transform: "translateX(-50%)", zIndex: 1,
               width: 22, height: 22, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center",
               bgcolor: "background.paper", border: 2, cursor: onBridge && !locked ? "pointer" : "default",
-              borderColor: seg.state === "ready" && seg.bridge_kept === false ? "warning.main" : "primary.main",
-              color: seg.state === "ready" && seg.bridge_kept === false ? "warning.main" : "text.primary" }}>
+              borderColor: seg.bridge_kept === false ? "warning.main" : "primary.main",
+              color: seg.bridge_kept === false ? "warning.main" : "text.primary" }}>
             <BridgeSymbol bridge={seg.bridge_point} size={14} />
           </Box>
         ) : null))}

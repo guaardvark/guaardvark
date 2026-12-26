@@ -6806,12 +6806,16 @@ def direction_view(p: Dict[str, Any], i: int) -> Dict[str, Any]:
     seg, moves, join = segs[i], motion_mark(segs[i]), join_mark(p, i)
     faces = seg.get("likeness") if (seg.get("likeness") or {}).get("path") == seg.get("path") else None
     bridge = seg.get("bridge_point") if i else None
+    told = bridge_points.BRIDGES.get(bridge or "", {})
+    # The bridge point is judged only on clips made since it was placed, and never on a video brought in.
+    directed = [n for n, side in ((i - 1, "before"), (i, "after")) if told.get(side) or told.get("pace") == "even"]
+    judged = bool(bridge) and all(clip_state(p, n) == "ready" and not _row_own(segs[n]) for n in directed)
     if join and (join.get("pace") or {}).get("flagged") and bridge_points.plans_pace_change(bridge):
         join = {**join, "pace": {**join["pace"], "flagged": False, "planned": True}}
     return {"heading_read": bridge_points.heading_read(faces),
             "heading_kept": bridge_points.heading_kept(seg, faces),
-            "bridge_kept": bridge_points.bridge_kept(bridge, join_mark(p, i), motion_mark(segs[i - 1]) if i else None, moves,
-                                                     (seams.PACE_SPEED_MIN, seams.PACE_ZOOM_MIN_PCT)),
+            "bridge_kept": bridge_points.bridge_kept(bridge, join_mark(p, i), motion_mark(segs[i - 1]), moves,
+                                                     (seams.PACE_SPEED_MIN, seams.PACE_ZOOM_MIN_PCT)) if judged else None,
             "join": join}
 
 
@@ -7981,11 +7985,9 @@ def _draw_clip_picture(p: Dict[str, Any], i: int, held, failed: Dict[str, str]) 
 def _direct_clip(p: Dict[str, Any], i: int, row: Dict[str, Any], stale_seg: set, stale_kf: set) -> None:
     """Set or clear clip ``i``'s heading and the bridge point where it begins
     (bridge_points). Both are wording the clip is made from, so the clips whose
-    wording changes are made again. A picture the take edits from the one
-    before it is drawn again when the view it should show changes; a picture
-    the person brought stays as it is. A bridge point that carries straight on
-    also takes the picture at the join from the end of the clip before, when
-    that picture is one the take made and not one the person brought."""
+    wording changes are made again. A picture the take made is drawn again, as
+    an edit of the one before it, when the view it should show changes; a
+    picture the person brought stays as it is, and so does the first picture."""
     plan = p["plan"]
     segs, keys = plan["segments"], plan["keyframes"]
     seg = segs[i]
@@ -8011,18 +8013,11 @@ def _direct_clip(p: Dict[str, Any], i: int, row: Dict[str, Any], stale_seg: set,
     if bridge != seg.get("bridge_point"):
         seg.update(bridge_point=bridge) if bridge else seg.pop("bridge_point", None)
         stale_seg.update({i - 1, i} if i else {i})
-        if bridge and bridge_points.BRIDGES[bridge].get("carries") and i < len(keys) \
-                and keys[i].get("source") not in ("file", "carry"):
-            try:
-                _check_can_carry(p, i)
-            except LongShotError:
-                pass
-            else:
-                keys[i].update(source="carry", path=None)
-                for key in ("change", "change_kind", "manual_change", "carried_from", "likeness"):
-                    keys[i].pop(key, None)
     for k, was in enumerate(views):
-        if keys[k].get("source") == "edit" and bridge_points.picture_view(segs, k) != was:
+        # A picture the take made, as an edit or drawn from its text (which is what a row edit
+        # leaves every made picture as), is made again as an edit of the one before it, in the new view.
+        if k and keys[k].get("source") in ("edit", "render") and bridge_points.picture_view(segs, k) != was:
+            keys[k]["source"] = "edit"
             if keys[k]["status"] == "done":
                 keys[k]["status"] = "stale"
             stale_kf.add(k)
