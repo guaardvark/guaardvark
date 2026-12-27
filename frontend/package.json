@@ -16,7 +16,7 @@
     "@emotion/react": "^11.11.0",
     "@emotion/styled": "^11.11.0",
     "@fontsource/inter": "^5.3.2",
-    "@fontsource/lato": "^5.3.0",
+    "@fontsource/lato": "^5.3.1",
     "@fontsource/raleway": "^5.3.1",
     "@monaco-editor/react": "^4.7.0",
     "@mui/icons-material": "^9.5.0",
