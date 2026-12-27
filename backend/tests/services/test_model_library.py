@@ -530,3 +530,12 @@ def test_a_plan_that_changed_since_it_was_shown_deletes_nothing(client, show, tm
     now = client.get(url).get_json()["data"]["fingerprint"]
     assert client.delete(f"{url}?fingerprint={now}").status_code == 200
     assert not mine.exists() and shared.exists()
+
+
+def test_a_small_chat_model_is_listed_at_ollamas_own_size(monkeypatch):
+    from backend.services import ollama_model_catalog as omc
+    monkeypatch.setattr(omc, "read_ollama", lambda: {"online": True, "version": "0.40.0", "tags": [
+        {"name": "all-minilm:latest", "size": 45_960_996, "details": {"family": "bert"}}]})
+    monkeypatch.setattr(omc, "_models_in_use", dict)
+    installed = [r for r in ml._ollama_rows() if r["installed"]]
+    assert [(r["id"], r["kind"], r["_bytes"]) for r in installed] == [("all-minilm:latest", "embedding", 45_960_996)]
