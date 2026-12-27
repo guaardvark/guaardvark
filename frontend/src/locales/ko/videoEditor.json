@@ -225,6 +225,7 @@
       "madeName": "{{title}} 컷",
       "madeNameUntitled": "컷",
       "inLibrary": "라이브러리에 {{name}}으로 추가됨",
+      "makeGif": "GIF 만들기",
       "trim": "클립 자르기",
       "trimStartHere": "여기부터",
       "trimEndHere": "여기까지",

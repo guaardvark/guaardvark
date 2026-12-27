@@ -50076,6 +50076,10 @@
       "en": "8dc80365f69d",
       "out": "3d72df4b131f"
     },
+    "tools.cut.makeGif": {
+      "en": "9cbda9e53966",
+      "out": "cf6aa4ab0e9e"
+    },
     "tools.cut.trim": {
       "en": "bc947fd1781a",
       "out": "2032bb458add"

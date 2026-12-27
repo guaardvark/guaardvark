@@ -225,6 +225,7 @@
       "madeName": "{{title}} 剪辑",
       "madeNameUntitled": "剪辑",
       "inLibrary": "已加入库，名称为 {{name}}",
+      "makeGif": "制作 GIF",
       "trim": "修剪此片段",
       "trimStartHere": "从此处开始",
       "trimEndHere": "到此处结束",

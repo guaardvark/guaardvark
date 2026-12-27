@@ -230,6 +230,7 @@
       "madeName": "{{title}} coupé",
       "madeNameUntitled": "Coupe",
       "inLibrary": "Dans la Bibliothèque sous le nom {{name}}",
+      "makeGif": "Créer un GIF",
       "trim": "Raccourcir ce clip",
       "trimStartHere": "Commencer ici",
       "trimEndHere": "Terminer ici",

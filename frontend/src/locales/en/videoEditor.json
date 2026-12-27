@@ -230,6 +230,7 @@
       "madeName": "{{title}} cut",
       "madeNameUntitled": "Cut",
       "inLibrary": "In the library as {{name}}",
+      "makeGif": "Make a GIF",
       "trim": "Trim this clip",
       "trimStartHere": "Start here",
       "trimEndHere": "End here",

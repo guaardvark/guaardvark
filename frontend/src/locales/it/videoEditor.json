@@ -230,6 +230,7 @@
       "madeName": "{{title}} tagliato",
       "madeNameUntitled": "Tagliato",
       "inLibrary": "Nella Libreria come {{name}}",
+      "makeGif": "Crea una GIF",
       "trim": "Taglia questa clip",
       "trimStartHere": "Inizia qui",
       "trimEndHere": "Finisci qui",
