@@ -479,6 +479,7 @@ def build_listing(in_use: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
         return update_available(installed, digest, catalog["refreshed_at"], tags,
                                 latest if isinstance(latest, str) else None, when)
 
+    on_disk = {str(tag.get("name") or ""): int(tag.get("size") or 0) for tag in tags}
     rows: List[Dict[str, Any]] = []
     catalog_installed = set()
     for entry in catalog["models"]:
@@ -499,6 +500,7 @@ def build_listing(in_use: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
             **fit_for(need, machine),
             "installed": bool(installed),
             "installed_name": installed,
+            "installed_bytes": on_disk.get(installed, 0),
             "update_available": has_update(name, installed, digest),
             "needs_newer_ollama": needs_newer_ollama(entry.get("requires_ollama"), ollama["version"]),
             "in_use": _in_use_role(installed, used, tags) if installed else None,
@@ -524,6 +526,7 @@ def build_listing(in_use: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
             "size_gb": round(int(tag.get("size") or 0) / 1e9, 1),
             "installed": True,
             "installed_name": name,
+            "installed_bytes": on_disk[name],
             "update_available": has_update(name, name, ""),
             "in_use": _in_use_role(name, used, tags),
             "catalog": False,

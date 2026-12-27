@@ -446,7 +446,7 @@ def _ollama_rows() -> List[Dict[str, Any]]:
         row = _row("embedding" if m["group"] == "embedding" else "chat", m.get("installed_name") or m["name"],
                    m["name"], installed=m["installed"], download_gb=m["size_gb"], tracker="ollama",
                    install_body={"model": m["name"]}, source=m, paths=[], description=m.get("good_at") or "")
-        row["_bytes"] = int(m["size_gb"] * 1e9) if m["installed"] else 0
+        row["_bytes"] = m["installed_bytes"]
         row["in_use"] = m.get("in_use")
         rows.append(row)
     return rows
