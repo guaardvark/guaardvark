@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="get_title">Pobierz Guaardvark</string>
+    <string name="get_body">Demo pokazuje przykłady. Aby naprawdę czatować i renderować, zainstaluj Guaardvark na własnym komputerze. Jest darmowy i ma otwarty kod źródłowy.</string>
+    <string name="get_needs">Działa na komputerze z systemem Linux lub Windows 11 i kartą graficzną NVIDIA (co najmniej 8 GB) albo na Macu z układem Apple.</string>
+    <string name="get_send">Wyślij link na mój komputer</string>
+    <string name="get_share_text">Zainstaluj Guaardvark na tym komputerze: %1$s</string>
+    <string name="connected_message">Połączono. To, co tu uruchomisz, działa na Twoim komputerze.</string>
+    <string name="need_computer">Najpierw dodaj swój komputer albo wypróbuj demo.</string>
+    <string name="home_start_chat">Rozpocznij czat</string>
+    <string name="home_make_picture">Utwórz obraz</string>
+    <string name="demo_sample_note">To jest przykład. Na Twoim komputerze Guaardvark tworzy to, co wpiszesz.</string>
+    <string name="tell_me">Powiadom mnie, gdy będzie gotowe</string>
+    <string name="tell_me_on">Otrzymasz powiadomienie, gdy będzie gotowe.</string>
+    <string name="tell_me_later">Twój komputer nie pokazuje jeszcze tego zlecenia. Spróbuj ponownie za chwilę.</string>
+    <string name="tell_me_refused">Powiadomienia tej aplikacji są wyłączone. W Aktywności zobaczysz, kiedy będzie gotowe.</string>
+    <string name="rate_body">Jeśli Guaardvark dobrze Ci służy, ocena w Google Play pomaga innym go znaleźć.</string>
+    <string name="rate_not_now">Nie teraz</string>
+</resources>

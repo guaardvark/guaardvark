@@ -1,6 +1,5 @@
 package com.guaardvark.mobile.ui.home
 
-import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,7 +56,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.net.toUri
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -66,6 +64,7 @@ import com.guaardvark.mobile.R
 import com.guaardvark.mobile.data.Connections
 import com.guaardvark.mobile.data.MachineStore
 import com.guaardvark.mobile.data.SavedMachine
+import com.guaardvark.mobile.data.isDemo
 import com.guaardvark.mobile.i18n.tr
 import com.guaardvark.mobile.jobs.JobKinds
 import com.guaardvark.mobile.net.FileDto
@@ -310,6 +309,8 @@ fun HomeScreen(
     onAddKey: (String) -> Unit,
     onOpenMedia: () -> Unit,
     onOpenJobs: () -> Unit,
+    onStartChat: () -> Unit,
+    onMakePicture: () -> Unit,
     vm: HomeViewModel = hiltViewModel(),
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -331,6 +332,7 @@ fun HomeScreen(
             HomeActions(
                 addMachine = onAddMachine, tryDemo = { vm.tryDemo() }, addKey = onAddKey,
                 openMedia = { vm.openInMedia(it); onOpenMedia() }, openJobs = onOpenJobs, refresh = { vm.refresh(pulled = true) },
+                startChat = onStartChat, makePicture = onMakePicture,
             ),
         )
     }
@@ -343,6 +345,8 @@ data class HomeActions(
     val openMedia: (FileDto) -> Unit = {},
     val openJobs: () -> Unit = {},
     val refresh: () -> Unit = {},
+    val startChat: () -> Unit = {},
+    val makePicture: () -> Unit = {},
 )
 
 /** Home from its state alone; [now] is the time the posts' ages are counted from. */
@@ -366,6 +370,7 @@ fun HomeContent(state: HomeUiState, now: Long, actions: HomeActions) {
                 LazyColumn(Modifier.fillMaxSize().testTag("homeFeed"), state = listState) {
                     state.savedAt?.let { at -> item { SavedCopyBar(at, actions.refresh) } }
                     state.error?.let { e -> item { HomeError(e, state.machine, actions.addKey) } }
+                    if (state.machine?.isDemo == false) item { RateCard() }
                     items(state.items, key = { it.key }) { item ->
                         when (item) {
                             is FeedItem.Made -> MadePost(item, now) { actions.openMedia(item.file) }
@@ -387,7 +392,12 @@ fun HomeContent(state: HomeUiState, now: Long, actions: HomeActions) {
                 }
             }
             !state.loading -> LazyColumn(Modifier.fillMaxSize()) {
-                item { Message(stringResource(R.string.home_empty_title), stringResource(R.string.home_empty_body)) }
+                item {
+                    Message(stringResource(R.string.home_empty_title), stringResource(R.string.home_empty_body)) {
+                        Button(onClick = actions.startChat, modifier = Modifier.testTag("homeStartChat")) { Text(stringResource(R.string.home_start_chat)) }
+                        OutlinedButton(onClick = actions.makePicture, modifier = Modifier.testTag("homeMakePicture")) { Text(stringResource(R.string.home_make_picture)) }
+                    }
+                }
             }
         }
     }
@@ -419,14 +429,11 @@ private fun Welcome(onAddMachine: () -> Unit, onTryDemo: () -> Unit) {
         }
         Spacer(Modifier.height(8.dp))
         Text(stringResource(R.string.welcome_get_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        TextButton(onClick = {
-            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, GUAARDVARK_SITE.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        }) { Text(stringResource(R.string.welcome_get_link)) }
+        Text(stringResource(R.string.get_needs), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        TextButton(onClick = { sendInstallLink(context) }, modifier = Modifier.testTag("sendInstallLink")) { Text(stringResource(R.string.get_send)) }
+        TextButton(onClick = { openGuaardvarkSite(context) }) { Text(stringResource(R.string.welcome_get_link)) }
     }
 }
-
-/** Where a person without a machine gets Guaardvark; opened in the phone's browser, never inside the app. */
-private const val GUAARDVARK_SITE = "https://guaardvark.com"
 
 @Composable
 private fun Message(title: String, body: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, action: @Composable () -> Unit = {}) {
