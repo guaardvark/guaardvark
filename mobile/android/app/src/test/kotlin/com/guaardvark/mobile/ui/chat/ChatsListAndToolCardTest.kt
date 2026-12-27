@@ -1,5 +1,9 @@
 package com.guaardvark.mobile.ui.chat
 
+import org.junit.Assert.assertTrue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
@@ -97,5 +101,16 @@ class ChatsListAndToolCardTest {
         assertEquals(null, lastPlainLine("{\"a\":1}"))
         assertEquals("Rendering clip 2 of 4", lastPlainLine("Starting\nRendering clip 2 of 4\n"))
         assertEquals(listOf("Num frames" to "81"), paramLines(buildJsonObject { put("num_frames", JsonPrimitive(81)); put("nested", buildJsonObject { }) }))
+    }
+
+    @Test fun anEmptyListOffersANewChatOnceTheMachineAnswered() {
+        var created = false
+        var loaded by mutableStateOf(false)
+        rule.setContent { WithWebStrings { ChatsContent(emptyList(), emptySet(), null, false, ChatsActions(create = { created = true }), loaded) } }
+        rule.onNodeWithTag("chatsEmpty").assertDoesNotExist()
+        loaded = true
+        rule.onNodeWithText("No chats yet").assertExists()
+        rule.onNodeWithTag("newChat").performClick()
+        assertTrue(created)
     }
 }

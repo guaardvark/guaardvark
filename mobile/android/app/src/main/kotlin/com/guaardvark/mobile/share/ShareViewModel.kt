@@ -130,11 +130,16 @@ class ShareViewModel @Inject constructor(
         }
     }
 
-    /** Shared text becomes a .txt document ("Shared note 2026-10-31 14.05.txt" or "Shared link …"), in the cache until uploaded. */
+    /** Shared text becomes a .txt document ("Shared note 2026-10-31 14.05.txt" or "Shared link …"), in the cache until uploaded; one whose upload failed is kept a week. */
     private suspend fun writeText(text: String, link: Boolean): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "share-text").apply { mkdirs() }
+        dir.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > KEEP_FAILED_MS }?.forEach { it.deleteRecursively() }
         val stamp = SimpleDateFormat("yyyy-MM-dd HH.mm", Locale.ROOT).format(Date())
         val name = "${if (link) "Shared link" else "Shared note"} $stamp.txt"
         File(File(dir, UUID.randomUUID().toString()).apply { mkdirs() }, name).apply { writeText(text) }
+    }
+
+    private companion object {
+        const val KEEP_FAILED_MS = 7L * 24 * 60 * 60 * 1000
     }
 }

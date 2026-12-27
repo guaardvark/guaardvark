@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chat, sharing, uploads and the web page. -->
+<resources>
+    <string name="chats_empty">Aucune discussion pour le moment</string>
+    <string name="chats_new">Nouvelle discussion</string>
+    <string name="chat_starter_what">Que sais-tu faire ?</string>
+    <string name="chat_starter_picture">Crée une image d’un roadster rouge au crépuscule</string>
+    <string name="chat_starter_week">Aide-moi à planifier ma semaine</string>
+    <string name="chat_add_computer_first">Ajoutez d’abord votre ordinateur. Votre message reste ici en attendant.</string>
+    <string name="chat_add_computer">Ajouter un ordinateur</string>
+    <string name="upload_keep_open">Gardez cet écran ouvert jusqu’à la fin de l’envoi.</string>
+    <string name="share_computer_gone">Rien n’a été envoyé : cet ordinateur n’est plus dans l’application.</string>
+    <string name="web_download_failed">Impossible de télécharger %1$s. Vérifiez l’espace libre du téléphone et l’autorisation de stockage de l’application.</string>
+</resources>

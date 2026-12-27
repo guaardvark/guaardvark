@@ -541,6 +541,7 @@ private fun BinHeader(state: EditorUiState, actions: EditorActions, onLibrary: (
         }
         state.uploading?.let {
             Muted(tr("videoEditor.bin.uploading"))
+            Muted(stringResource(R.string.upload_keep_open))
             LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth())
         }
     }

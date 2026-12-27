@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chat, sharing, uploads and the web page. -->
+<resources>
+    <string name="chats_empty">还没有聊天</string>
+    <string name="chats_new">新聊天</string>
+    <string name="chat_starter_what">你能做什么？</string>
+    <string name="chat_starter_picture">画一张黄昏时分的红色敞篷跑车</string>
+    <string name="chat_starter_week">帮我安排这一周</string>
+    <string name="chat_add_computer_first">请先添加你的电脑。在那之前，消息会保留在这里。</string>
+    <string name="chat_add_computer">添加电脑</string>
+    <string name="upload_keep_open">上传完成前，请保持此屏幕打开。</string>
+    <string name="share_computer_gone">没有发送任何内容：那台电脑已不在应用中。</string>
+    <string name="web_download_failed">无法下载 %1$s。请检查手机的可用空间和应用的存储权限。</string>
+</resources>

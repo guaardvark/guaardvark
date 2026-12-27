@@ -1,10 +1,16 @@
 package com.guaardvark.mobile.share
 
+import android.Manifest
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +48,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.guaardvark.mobile.MainActivity
 import com.guaardvark.mobile.R
@@ -95,13 +102,19 @@ class ShareActivity : AppCompatActivity() {
                         val state by vm.state.collectAsStateWithLifecycle()
                         val scope = rememberCoroutineScope()
                         var sending by remember { mutableStateOf(false) }
+                        fun send() {
+                            scope.launch { vm.send()?.let(::finishWith) ?: run { sending = false } }
+                        }
+                        // The upload reports in a notification; it goes ahead whatever the answer is.
+                        val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { send() }
                         ShareContent(
                             state, sending,
                             onMachine = vm::pickMachine,
                             onDestination = vm::pickDestination,
                             onSend = {
                                 sending = true
-                                scope.launch { vm.send()?.let(::finishWith) ?: run { sending = false } }
+                                if (needsNotificationAnswer(this@ShareActivity, state.destination)) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                else send()
                             },
                             onCancel = { finish() },
                             onAddMachine = {
@@ -122,7 +135,7 @@ class ShareActivity : AppCompatActivity() {
                 val route = "chat/${outcome.session ?: "new"}"
                 startActivity(
                     Intent(this, MainActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                         .putExtra(Notifier.EXTRA_ROUTE, route)
                         .grantingRead(vm.state.value.content.uris, this),
                 )
@@ -133,6 +146,11 @@ class ShareActivity : AppCompatActivity() {
         lifecycleScope.launch { finish() }
     }
 }
+
+/** An upload to Documents reports in a notification, which Android 13 and later show only once allowed. */
+internal fun needsNotificationAnswer(context: Context, destination: ShareDestination): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && destination is ShareDestination.Documents &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
 
 /** The share screen, stateless. */
 @Composable

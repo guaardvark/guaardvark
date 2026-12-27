@@ -1,5 +1,8 @@
 package com.guaardvark.mobile.ui.chat
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -139,5 +142,43 @@ class ChatScreenTest {
         rule.onNodeWithText("Lost the live connection to the machine.").assertIsDisplayed()
         rule.onNodeWithText("Try again").performClick()
         assertEquals(1, reconnects)
+    }
+
+    @Test fun withNoComputerTheTextStaysAndTheScreenSaysWhy() {
+        var sent: String? = null
+        var add = false
+        show(ChatUiState(noMachine = true), ChatActions(send = { sent = it }, addMachine = { add = true }))
+        rule.onNodeWithTag("composer").performTextInput("Plan the garden")
+        rule.onNodeWithTag("needsMachine").assertDoesNotExist()
+        rule.onNodeWithTag("send").performClick()
+        assertEquals(null, sent)
+        rule.onNodeWithText("Plan the garden").assertExists()
+        rule.onNodeWithText("Add your computer first. Your message stays here until then.").assertExists()
+        rule.onNodeWithTag("addComputer").performClick()
+        assertTrue(add)
+    }
+
+    @Test fun aNewChatOffersThreeStartersAndSendsTheOneTapped() {
+        var sent: String? = null
+        show(ChatUiState(sessionId = "s1"), ChatActions(send = { sent = it }))
+        rule.onNodeWithText("What can you do?").assertExists()
+        rule.onNodeWithText("Help me plan my week").assertExists()
+        rule.onNodeWithText("Make a picture of a red roadster at dusk").performClick()
+        assertEquals("Make a picture of a red roadster at dusk", sent)
+    }
+
+    @Test fun aChatWithMessagesHasNoStarters() {
+        show(ChatUiState(sessionId = "s1", items = listOf(ChatItem.User("u1", "Hi"))))
+        rule.onNodeWithTag("chatStarters").assertDoesNotExist()
+    }
+
+    @Test fun anUnsentMessageComesBackBeforeWhatWasTypedSince() {
+        var state by mutableStateOf(ChatUiState(sessionId = "s1"))
+        rule.setContent { WithWebStrings { ChatContent(state, ChatActions(consumeUnsent = { state = state.copy(unsent = null) })) } }
+        rule.onNodeWithTag("composer").performTextInput("and the second part")
+        state = state.copy(unsent = "The first part")
+        rule.waitForIdle()
+        rule.onNodeWithText("The first part\nand the second part").assertExists()
+        assertEquals(null, state.unsent)
     }
 }

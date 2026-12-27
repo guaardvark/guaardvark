@@ -1,5 +1,6 @@
 package com.guaardvark.mobile.share
 
+import org.junit.Assert.assertFalse
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -97,5 +98,20 @@ class ShareTest {
         var add = false
         rule.setContent { WithWebStrings { ShareContent(ShareUiState(content = SharedContent(text = "x"), loaded = true), false, {}, {}, {}, {}, { add = true }) } }
         rule.onNodeWithText("Add a machine first; shared items go to one of your machines.").assertExists()
+    }
+
+    @Test fun textThatFailedToUploadCanBeSharedAgain() {
+        val again = ShareUploadService.sendAgainIntent(ApplicationProvider.getApplicationContext(), "A page\nhttps://example.org/a")
+        assertEquals(ShareActivity::class.java.name, again.component!!.className)
+        assertEquals("A page\nhttps://example.org/a", SharedContent.from(again).fullText)
+    }
+
+    @Test fun onlyAnUploadAsksForNotificationsAndOnlyUntilAllowed() {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        org.robolectric.Shadows.shadowOf(app).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        assertTrue(needsNotificationAnswer(app, ShareDestination.Documents()))
+        assertFalse(needsNotificationAnswer(app, ShareDestination.NewChat))
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        assertFalse(needsNotificationAnswer(app, ShareDestination.Documents()))
     }
 }
