@@ -83,9 +83,12 @@ def scan_comments(text: str) -> Iterator[Finding]:
 NOT_BUILT = r"(?:coming soon|not (?:yet )?implemented|not implemented yet|isn't implemented|under construction)"
 RESULT_WORD = r"(?:progress|percent(?:age)?|score|confidence|accuracy|similarity|relevance|eta)"
 JS_HANDLER = re.compile(r"\bon(?:Click|Change|Submit)=\{")
+# Any run of console calls. One call's arguments stop at the next "console.", and
+# the space after it is matched in one place, so there is one way to read a run.
+CONSOLE_CALLS = r"(?:console\.\w+\((?:(?!console\.)[^;{}])*\)\s*(?:;\s*)?)*"
 JS_EMPTY = re.compile(
-    r"^(?:async\s*)?(?:\([^()]*\)|\w+)\s*=>\s*(?:\{\s*(?:console\.\w+\([^;{}]*\)\s*;?\s*)*\}|console\.\w+\(.*\)|undefined|null|void 0)$"
-    r"|^(?:async\s+)?function\s*\w*\s*\([^()]*\)\s*\{\s*(?:console\.\w+\([^;{}]*\)\s*;?\s*)*\}$", re.S)
+    r"^(?:async\s*)?(?:\([^()]*\)|\w+)\s*=>\s*(?:\{\s*" + CONSOLE_CALLS + r"\}|console\.\w+\(.*\)|undefined|null|void 0)$"
+    r"|^(?:async\s+)?function\s*\w*\s*\([^()]*\)\s*\{\s*" + CONSOLE_CALLS + r"\}$", re.S)
 JS_NOT_BUILT = re.compile(
     r"\b(?:alert|toast(?:\.\w+)?|enqueueSnackbar|show\w*|set(?:Error|Message|Snackbar|Notice|Status)\w*|notify\w*)"
     r"\(\s*[^;]{0,60}?['\"`][^'\"`\n]*" + NOT_BUILT, re.I)
@@ -99,7 +102,7 @@ JS_TIMER = re.compile(r"\bsetInterval\(")
 JS_TICK = re.compile(
     r"\bset\w*(?:Progress|Percent)\w*\(\s*\(?(\w+)\)?\s*=>\s*(?:[^;]*?)\b\1\s*\+\s*(?:\d|Math\.random)", re.I)
 JS_CATCH = re.compile(r"\bcatch\s*(?:\([^)]*\))?\s*\{")
-JS_CATCH_BODY = re.compile(r"\s*(?:console\.\w+\([^;{}]*\)\s*;?\s*)*return\s*\{\s*(?:success|ok)\s*:\s*true\b", re.S)
+JS_CATCH_BODY = re.compile(r"\s*" + CONSOLE_CALLS + r"return\s*\{\s*(?:success|ok)\s*:\s*true\b", re.S)
 JS_MADE_UP = re.compile(r"^\s*(?:export\s+)?(?:const|let|var)\s+(?:mock|fake|dummy)(?!\w*(?:Event|Ref|Node|Element)\b)[A-Z_]\w*\s*(?::[^=]+)?=\s*[\[{]\s*(?:[^\]}\s]|$)", re.M)
 KT_HANDLER = re.compile(r"\bon(?:Click|CheckedChange|ValueChange)\s*=\s*\{\s*(?:\w+\s*->\s*)?\}|\.clickable\s*\{\s*\}")
 KT_NOT_BUILT = re.compile(r"\b(?:Toast\.makeText|showSnackbar)\([^;\n]*\"[^\"\n]*" + NOT_BUILT, re.I)
