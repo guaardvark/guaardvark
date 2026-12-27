@@ -192,6 +192,9 @@ const DirectorsNotesPanel = ({
       </Button>
 
       <Typography variant="caption" sx={{ color: "text.secondary", mt: 0.5 }}>
+        {t("videoEditor.notes.howUsed")}
+      </Typography>
+      <Typography variant="caption" sx={{ color: "text.secondary", mt: 0.5 }}>
         {hint || t("videoEditor.notes.overridesHint")}
       </Typography>
     </Box>

@@ -170,6 +170,7 @@
     "mood": "atmosfera",
     "filter": "Filtro",
     "bestFitFor": "Migliore per",
+    "howUsed": "Energia, movimento e atmosfera posizionano un clip sulle parti più forti o più deboli del brano. Il clip successivo mantiene la palette e cambia il soggetto dove possibile.",
     "reanalyzing": "Rianalisi in corso...",
     "reanalyze": "Rianalizza questa clip",
     "overridesHint": "Le modifiche sono locali fino al prossimo Piano. Clicca di nuovo su Piano per usare la ricetta + le tue modifiche."

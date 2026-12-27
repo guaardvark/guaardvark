@@ -170,6 +170,7 @@
     "mood": "stemming",
     "filter": "Filter",
     "bestFitFor": "Beste match voor",
+    "howUsed": "Energie, beweging en stemming plaatsen een clip op de hardere of zachtere delen van het nummer. De volgende clip behoudt het palet en verandert het onderwerp waar mogelijk.",
     "reanalyzing": "Opnieuw analyseren...",
     "reanalyze": "Analyseer deze clip opnieuw",
     "overridesHint": "Overwrites zijn lokaal tot het volgende Plan. Klik nogmaals op Plan om het recept + jouw aanpassingen te gebruiken."

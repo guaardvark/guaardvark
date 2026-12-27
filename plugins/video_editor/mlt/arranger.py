@@ -45,6 +45,8 @@ def arrange_from_analysis(
     arranged: list[ArrangedClip] = []
     # How often each clip is placed so far: among equally suited clips the least used goes next.
     uses: dict[str, int] = {}
+    previous: Optional[ClipAnalysis] = None
+    loudness = _loudness_by_section(sections)
 
     for i, section in enumerate(sections):
         section_label = _section_label(section)
@@ -63,12 +65,15 @@ def arrange_from_analysis(
             recipe=recipe,
             rng=rng,
             uses=uses,
+            loudness=loudness[i],
+            previous=previous,
         )
         if clip_id is None:
             continue
         uses[clip_id] = uses.get(clip_id, 0) + 1
 
         analysis = analysis_by_id[clip_id]
+        previous = analysis
         source_in, source_out = _pick_kept_range(
             kept_ranges_by_clip[clip_id], section_duration, rng
         )
@@ -115,6 +120,8 @@ def _pick_clip_for_section(
     recipe: Optional[dict[str, Any]],
     rng: random.Random,
     uses: Optional[dict[str, int]] = None,
+    loudness: Optional[float] = None,
+    previous: Optional[ClipAnalysis] = None,
 ) -> Optional[str]:
     """Score-then-pick. A1 score = 'has a kept range long enough' + recipe-bias bonus.
     A3 will add ClipAnalysis-based scoring (best_section_fit, energy match).
@@ -132,21 +139,72 @@ def _pick_clip_for_section(
     # Recipe bias: in A1 we don't yet have rich ClipAnalysis fields, so this is
     # a no-op for now. In A3 we'll prefer clips whose analysis.best_section_fit
     # contains `section_label` and whose subject/energy match recipe.prefer_*.
-    scored = [(_score_clip_for_section(analysis_by_id[cid], section_label, recipe), cid) for cid in pool]
+    scored = [
+        (_score_clip_for_section(analysis_by_id[cid], section_label, recipe, loudness=loudness, previous=previous), cid)
+        for cid in pool
+    ]
     rng.shuffle(scored)  # randomize among ties
     used = uses or {}
     scored.sort(key=lambda t: (-t[0], used.get(t[1], 0)))
     return scored[0][1]
 
 
+# Where each reading sits between a quiet part of a song (0) and a loud one (1).
+_ENERGY_LEVEL = {"calm": 0.15, "medium": 0.45, "high": 0.75, "frenetic": 0.95}
+_MOTION_LEVEL = {"static": 0.1, "slow": 0.35, "medium": 0.6, "fast": 0.9}
+_MOOD_LEVEL = {"nostalgic": 0.2, "mysterious": 0.35, "uplifting": 0.6, "playful": 0.65, "tense": 0.75, "aggressive": 0.95}
+# Loudness assumed for a section that carries a label and no measurement.
+_LABEL_LOUDNESS = {"intro": 0.25, "outro": 0.25, "breakdown": 0.25, "verse": 0.5, "build": 0.65, "drop": 0.9}
+
+
+def _mean_energy(section: Any) -> float:
+    value = section.get("mean_energy") if isinstance(section, dict) else getattr(section, "mean_energy", None)
+    return float(value or 0.0)
+
+
+def _loudness_by_section(sections: list[Any]) -> list[float]:
+    """How loud each part of the song is, 0 to 1.
+
+    The song analysis measures a part either on a 0 to 1 scale (used as it is)
+    or as raw onset strength with no fixed top, which is spread between the
+    quietest and loudest part of this song. A part with no measurement, and a
+    song whose parts are all about as loud, go by what the label usually means.
+    """
+    by_label = [_LABEL_LOUDNESS.get(_section_label(sec), 0.5) for sec in sections]
+    measured = [_mean_energy(sec) for sec in sections]
+    if not sections or min(measured) <= 0.0:
+        return by_label
+    low, high = min(measured), max(measured)
+    if high <= 1.0:
+        return measured
+    if (high - low) / high < 0.15:
+        return by_label
+    return [(m - low) / (high - low) for m in measured]
+
+
 def _score_clip_for_section(
     analysis: ClipAnalysis,
     section_label: str,
     recipe: Optional[dict[str, Any]],
+    loudness: Optional[float] = None,
+    previous: Optional[ClipAnalysis] = None,
 ) -> float:
+    """How well a clip suits a part of the song. The named fit counts most;
+    then energy and motion close to the part's loudness, a mood of matching
+    intensity, the same palette as the clip before it and a different subject
+    from it, so a cut keeps the look and changes the shot."""
     score = 0.0
     if section_label in analysis.best_section_fit or "any" in analysis.best_section_fit:
         score += 1.0
+    if loudness is not None:
+        score += 0.5 * (1.0 - abs(_ENERGY_LEVEL.get(analysis.energy, 0.45) - loudness))
+        score += 0.5 * (1.0 - abs(_MOTION_LEVEL.get(analysis.motion, 0.6) - loudness))
+        score += 0.25 * (1.0 - abs(_MOOD_LEVEL.get(analysis.mood, 0.6) - loudness))
+    if previous is not None and previous.clip_id != analysis.clip_id:
+        if analysis.dominant_palette == previous.dominant_palette:
+            score += 0.25
+        if analysis.subject != previous.subject:
+            score += 0.25
     if recipe:
         if analysis.subject in (recipe.get("prefer_subjects") or []):
             score += 0.5

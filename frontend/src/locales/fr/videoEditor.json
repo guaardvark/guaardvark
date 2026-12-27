@@ -170,6 +170,7 @@
     "mood": "ambiance",
     "filter": "Filtrer",
     "bestFitFor": "Meilleur choix pour",
+    "howUsed": "L'énergie, le mouvement et l'ambiance placent un clip sur les parties plus fortes ou plus calmes de la chanson. Le clip suivant conserve la palette et change le sujet dès que possible.",
     "reanalyzing": "Ré-analyse en cours...",
     "reanalyze": "Ré-analyser ce clip",
     "overridesHint": "Les modifications sont locales jusqu'au prochain Plan. Cliquez à nouveau sur Plan pour utiliser la recette + vos modifications."

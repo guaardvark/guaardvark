@@ -106,3 +106,61 @@ def test_a_better_suited_clip_still_wins_over_an_unused_one():
     kept = {"fits": [(0.0, 60.0)], "other": [(0.0, 60.0)]}
     placed = [c.clip_id for c in arrange_from_analysis(analyses, _song(), kept, seed=3).clips]
     assert placed == ["fits"] * 4
+
+
+def _one_part(label: str, **extra) -> SongAnalysis:
+    return SongAnalysis(tempo_bpm=120.0, duration_seconds=3.0, beat_times=[0.0, 0.5, 1.0],
+                        sections=[{"label": label, "start": 0.0, "end": 3.0, **extra}])
+
+
+def _two_parts() -> SongAnalysis:
+    return SongAnalysis(tempo_bpm=120.0, duration_seconds=6.0, beat_times=[0.0, 0.5, 1.0],
+                        sections=[{"label": "build", "start": 0.0, "end": 3.0, "mean_energy": 0.5},
+                                  {"label": "verse", "start": 3.0, "end": 6.0, "mean_energy": 0.5}])
+
+
+@pytest.mark.parametrize("field,loud,quiet", [
+    ("energy", "frenetic", "calm"),
+    ("motion", "fast", "static"),
+    ("mood", "aggressive", "nostalgic"),
+])
+def test_a_note_on_energy_motion_or_mood_moves_a_clip_to_the_loud_or_quiet_part(field, loud, quiet):
+    analyses = [_analysis("a", **{field: loud}), _analysis("b", **{field: quiet})]
+    kept = {"a": [(0.0, 60.0)], "b": [(0.0, 60.0)]}
+    for seed in range(8):
+        assert arrange_from_analysis(analyses, _one_part("drop"), kept, seed=seed).clips[0].clip_id == "a"
+        assert arrange_from_analysis(analyses, _one_part("intro"), kept, seed=seed).clips[0].clip_id == "b"
+
+
+def test_measured_loudness_of_a_part_counts_over_its_label():
+    analyses = [_analysis("a", energy="frenetic"), _analysis("b", energy="calm")]
+    kept = {"a": [(0.0, 60.0)], "b": [(0.0, 60.0)]}
+    arr = arrange_from_analysis(analyses, _one_part("unlabeled", mean_energy=0.95), kept, seed=3)
+    assert arr.clips[0].clip_id == "a"
+
+
+def test_the_next_clip_keeps_the_palette_and_changes_the_subject():
+    first = _analysis("first", energy="medium", dominant_palette="warm", subject="crowd",
+                      best_section_fit=["build"])
+    kept = {cid: [(0.0, 60.0)] for cid in ("first", "same_look", "other_look", "same_shot", "other_shot")}
+    for seed in range(8):
+        looks = [first, _analysis("same_look", best_section_fit=["verse"], dominant_palette="warm", subject="crowd"),
+                 _analysis("other_look", best_section_fit=["verse"], dominant_palette="cool", subject="crowd")]
+        arr = arrange_from_analysis(looks, _two_parts(), {k: kept[k] for k in ("first", "same_look", "other_look")}, seed=seed)
+        assert [c.clip_id for c in arr.clips][1] == "same_look"
+        shots = [first, _analysis("same_shot", best_section_fit=["verse"], dominant_palette="warm", subject="crowd"),
+                 _analysis("other_shot", best_section_fit=["verse"], dominant_palette="warm", subject="object-detail")]
+        arr = arrange_from_analysis(shots, _two_parts(), {k: kept[k] for k in ("first", "same_shot", "other_shot")}, seed=seed)
+        assert [c.clip_id for c in arr.clips][1] == "other_shot"
+
+
+def test_raw_onset_strength_is_spread_between_the_quietest_and_loudest_part():
+    from mlt.arranger import _loudness_by_section
+    parts = [{"label": "intro", "mean_energy": 1.17}, {"label": "drop", "mean_energy": 1.0},
+             {"label": "outro", "mean_energy": 1.37}]
+    assert _loudness_by_section(parts) == pytest.approx([0.459, 0.0, 1.0], abs=0.01)
+    flat = [{"label": "intro", "mean_energy": 2.0}, {"label": "drop", "mean_energy": 2.1}]
+    assert _loudness_by_section(flat) == [0.25, 0.9]
+    scaled = [{"label": "verse", "mean_energy": 0.4}, {"label": "drop", "mean_energy": 0.8}]
+    assert _loudness_by_section(scaled) == [0.4, 0.8]
+    assert _loudness_by_section([{"label": "drop"}, {"label": "intro"}]) == [0.9, 0.25]
