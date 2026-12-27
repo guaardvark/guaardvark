@@ -199,7 +199,7 @@
       "moveUp": "前に移動",
       "moveDown": "後に移動",
       "removeClip": "このクリップをカットから削除",
-      "noSong": "曲なし。クリップはこの順序でそのまま再生されます。",
+      "noSong": "曲なし。クリップはそれぞれの音で、この順序で再生されます。",
       "removeSong": "曲をカットから削除",
       "style": "スタイル",
       "frame": "サイズ",
@@ -225,6 +225,16 @@
       "madeName": "{{title}} カット",
       "madeNameUntitled": "カット",
       "inLibrary": "ライブラリに「{{name}}」として追加されました",
+      "trim": "クリップをトリミング",
+      "trimStartHere": "ここから開始",
+      "trimEndHere": "ここで終了",
+      "trimWhole": "クリップ全体を使用",
+      "trimHint": "再生またはドラッグで任意の場所へ移動し、「ここから開始」または「ここで終了」を押します。その間の部分がカットされます。",
+      "trimKept": "このクリップの {{from}} から {{to}} までを使用します。",
+      "trimTheEnd": "最後",
+      "trimEndBeforeStart": "終了地点は開始地点より後に設定する必要があります。クリップの後半へ移動してから再度設定してください。",
+      "trimRange": "{{from}} から {{to}}",
+      "trimRangeToEnd": "{{from}} から",
       "notInLibrary": "動画は作成されましたが、ライブラリに追加できませんでした：{{why}}"
     }
   }

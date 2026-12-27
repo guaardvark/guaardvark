@@ -391,6 +391,40 @@ def test_with_a_song_the_cuts_are_the_bin_placement(clips, tmp_path):
 
 
 @needs_ffmpeg
+def test_a_trimmed_clip_plays_only_the_part_picked(clips, tmp_path):
+    files = [str(clips / n) for n in ("a-wide.mp4", "b-close.mp4")]
+    whole = build({"kind": "files", "files": files}, tmp_path)["edit"]["shots"]
+    plan = build({"kind": "files", "files": files, "ranges": [[0.5, 1.5], None]}, tmp_path)
+    assert plan["ok"], plan["problems"]
+    first, second = plan["edit"]["shots"]
+    assert (first["from"], first["dur"]) == (0.5, 1.0) and "from" not in second and second["dur"] == whole[1]["dur"]
+    assert "2 clips play, in the order given" in plan["summary"][0] and "1 clip is trimmed to the part picked." in plan["summary"]
+
+    plan = build({"kind": "files", "files": files, "ranges": [[0.5, None], [0, 999]]}, tmp_path)   # to the end; past the end
+    first, second = plan["edit"]["shots"]
+    assert first["from"] == 0.5 and first["dur"] == round(whole[0]["dur"] - 0.5, 6) and "from" not in second
+
+    song = tone(tmp_path / "song.wav", 12.0)
+    heard = {"bars": [0.5, 2.5, 4.5, 6.5, 8.5, 10.5], "duration": 12.0, "tempo": 120.0}
+    plan = build({"kind": "files", "files": files, "song": str(song), "ranges": [None, [0.5, None]]}, tmp_path,
+                 options={"bars_per_cut": 1, "beats": heard})
+    assert plan["ok"], plan["problems"]
+    assert {s.get("from", 0.0) for s in plan["edit"]["shots"] if s["src"].endswith("b-close.mp4")} == {0.5}
+
+    # The clips' own sound is cut to the same parts: it is as long as the picture.
+    loud = [str(video(tmp_path / "loud" / n, 48, fps=24, sound=True)) for n in ("x.mp4", "y.mp4")]
+    plan = build({"kind": "files", "files": loud, "ranges": [[0.5, 1.5], None]}, tmp_path)
+    assert plan["ok"], plan["problems"]
+    sound = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                            plan["edit"]["audio"]["bed"]["path"]], capture_output=True, text=True, check=True)
+    assert abs(float(sound.stdout) - 3.0) < 0.01 and plan["seconds"] == 3.0
+
+    for bad in ([[0.5, 1.5]], [[2, 1], None], [["a", 1], None], "all"):
+        assert "trims of the clips could not be read" in reasons(build({"kind": "files", "files": files, "ranges": bad}, tmp_path))
+    assert "starts after the clip ends" in reasons(build({"kind": "files", "files": files, "ranges": [[500, None], None]}, tmp_path))
+
+
+@needs_ffmpeg
 def test_the_sentences_use_the_names_the_caller_gives_its_files(clips, tmp_path):
     """A library stores a file under one name and shows another; the plan uses the shown one."""
     song = tone(tmp_path / "stored-7f3a.wav", 12.0)

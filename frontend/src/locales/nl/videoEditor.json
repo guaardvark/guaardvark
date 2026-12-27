@@ -203,7 +203,7 @@
       "moveUp": "Verplaats naar eerder",
       "moveDown": "Verplaats naar later",
       "removeClip": "Verwijder deze clip uit de cut",
-      "noSong": "Geen liedje. De clips worden volledig afgespeeld in deze volgorde.",
+      "noSong": "Geen lied. De clips worden in deze volgorde afgespeeld, met hun eigen geluid.",
       "removeSong": "Verwijder het liedje uit de cut",
       "style": "Stijl",
       "frame": "Grootte",
@@ -230,6 +230,16 @@
       "madeName": "{{title}} gesneden",
       "madeNameUntitled": "Gesneden",
       "inLibrary": "In de Bibliotheek als {{name}}",
+      "trim": "Trim deze clip",
+      "trimStartHere": "Begin hier",
+      "trimEndHere": "Eindig hier",
+      "trimWhole": "Gebruik de hele clip",
+      "trimHint": "Speel af of sleep naar een moment, druk dan op Begin hier of Eindig hier. De snit gebruikt het deel daartussen.",
+      "trimKept": "De snit gebruikt {{from}} tot {{to}} van deze clip.",
+      "trimTheEnd": "het einde",
+      "trimEndBeforeStart": "Het einde moet na het begin komen. Verplaats het eerst verder in de clip.",
+      "trimRange": "{{from}} tot {{to}}",
+      "trimRangeToEnd": "vanaf {{from}}",
       "notInLibrary": "De video is gemaakt, maar kon niet aan de Bibliotheek worden toegevoegd: {{why}}"
     }
   }

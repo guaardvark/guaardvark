@@ -29,6 +29,8 @@ import CloseIcon from "@mui/icons-material/Close";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import MusicNoteIcon from "@mui/icons-material/MusicNote";
+import ContentCutIcon from "@mui/icons-material/ContentCut";
+import ClipTrim, { trimSeconds } from "./ClipTrim";
 import { uploadDroppedMedia } from "./useExternalDrop";
 import { cancelCutJob, CutNotInstalled, cutError, cutFileUrl, cutToLibrary, followCutJob, installCutEngine, isCutServiceDown, libraryFileUrl, openCutInShotcut, submitCutJob } from "../../api/cutService";
 import { useUiTranslation } from "../../i18n";
@@ -39,6 +41,7 @@ const BARS = [1, 2, 4];
 export function cutSource(cut, take) {
   if (cut.source === "take" && take?.id) return { kind: "long_take", id: take.id };
   const source = { kind: "library", ids: cut.clips.map((clip) => clip.id) };
+  if (cut.clips.some((clip) => clip.trim)) source.ranges = cut.clips.map((clip) => clip.trim || null);
   if (cut.song) source.song_id = cut.song.id;
   return source;
 }
@@ -56,6 +59,7 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
   const [needsInstall, setNeedsInstall] = useState(null);
   const [dropping, setDropping] = useState(false);
   const [note, setNote] = useState(null);
+  const [trimming, setTrimming] = useState(null); // the id of the clip whose trim is open
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
   // The list can be edited while a video is being made; what is written afterwards starts from the newest.
@@ -285,9 +289,24 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
               <Typography variant="body2" sx={{ opacity: 0.7 }}>{t("videoEditor.tools.cut.empty")}</Typography>
             )}
             {cut.clips.map((clip, index) => (
-              <Box key={clip.id} sx={{ display: "flex", alignItems: "center", gap: 0.5, py: 0.25 }}>
+              <React.Fragment key={clip.id}>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, py: 0.25 }}>
                 <Typography variant="caption" sx={{ width: 20, opacity: 0.6 }}>{index + 1}</Typography>
                 <Typography variant="body2" noWrap title={clip.filename} sx={{ flex: 1, minWidth: 0 }}>{clip.filename}</Typography>
+                {clip.trim && (
+                  <Typography variant="caption" noWrap sx={{ opacity: 0.7 }}>
+                    {clip.trim[1] !== null
+                      ? t("videoEditor.tools.cut.trimRange", { from: trimSeconds(clip.trim[0]), to: trimSeconds(clip.trim[1]) })
+                      : t("videoEditor.tools.cut.trimRangeToEnd", { from: trimSeconds(clip.trim[0]) })}
+                  </Typography>
+                )}
+                <Tooltip title={t("videoEditor.tools.cut.trim")}>
+                  <IconButton size="small" aria-label={t("videoEditor.tools.cut.trim")} aria-expanded={trimming === clip.id}
+                    color={trimming === clip.id ? "primary" : "default"}
+                    onClick={() => setTrimming(trimming === clip.id ? null : clip.id)}>
+                    <ContentCutIcon fontSize="inherit" />
+                  </IconButton>
+                </Tooltip>
                 <Tooltip title={t("videoEditor.tools.cut.moveUp")}>
                   <span>
                     <IconButton size="small" disabled={index === 0} aria-label={t("videoEditor.tools.cut.moveUp")} onClick={() => move(index, -1)}>
@@ -309,6 +328,11 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
                   </IconButton>
                 </Tooltip>
               </Box>
+              {trimming === clip.id && (
+                <ClipTrim src={libraryFileUrl(clip.id)} trim={clip.trim || null}
+                  onChange={(trim) => change({ clips: cut.clips.map((c) => (c.id === clip.id ? { ...c, trim: trim || undefined } : c)) })} />
+              )}
+              </React.Fragment>
             ))}
             {takeHasClips && (
               <Button size="small" variant="outlined" disabled={takeClipsBusy} onClick={onAddTakeClips} sx={{ textTransform: "none", mt: 0.75 }}>

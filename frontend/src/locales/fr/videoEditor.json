@@ -203,7 +203,7 @@
       "moveUp": "Placer avant",
       "moveDown": "Placer après",
       "removeClip": "Retirer cet extrait de la coupe",
-      "noSong": "Aucune chanson. Les extraits jouent en entier, dans cet ordre.",
+      "noSong": "Aucune chanson. Les clips jouent dans cet ordre, avec leur propre son.",
       "removeSong": "Retirer la chanson de la coupe",
       "style": "Style",
       "frame": "Taille",
@@ -230,6 +230,16 @@
       "madeName": "{{title}} coupé",
       "madeNameUntitled": "Coupe",
       "inLibrary": "Dans la Bibliothèque sous le nom {{name}}",
+      "trim": "Raccourcir ce clip",
+      "trimStartHere": "Commencer ici",
+      "trimEndHere": "Terminer ici",
+      "trimWhole": "Utiliser le clip entier",
+      "trimHint": "Lisez ou faites glisser jusqu'à un moment, puis appuyez sur Commencer ici ou Terminer ici. La coupe utilise la partie entre les deux.",
+      "trimKept": "La coupe utilise de {{from}} à {{to}} de ce clip.",
+      "trimTheEnd": "la fin",
+      "trimEndBeforeStart": "La fin doit être après le début. Déplacez d'abord plus loin dans le clip.",
+      "trimRange": "de {{from}} à {{to}}",
+      "trimRangeToEnd": "depuis {{from}}",
       "notInLibrary": "La vidéo a été créée, mais elle n'a pas pu être ajoutée à la Bibliothèque : {{why}}"
     }
   }

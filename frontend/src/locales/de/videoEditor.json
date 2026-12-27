@@ -203,7 +203,7 @@
       "moveUp": "Weiter vorziehen",
       "moveDown": "Weiter nach hinten",
       "removeClip": "Diesen Clip aus dem Schnitt entfernen",
-      "noSong": "Kein Lied. Die Clips werden vollständig in dieser Reihenfolge abgespielt.",
+      "noSong": "Kein Song. Die Clips werden in dieser Reihenfolge mit ihrem eigenen Ton abgespielt.",
       "removeSong": "Lied aus dem Schnitt entfernen",
       "style": "Stil",
       "frame": "Größe",
@@ -230,6 +230,16 @@
       "madeName": "{{title}} Schnitt",
       "madeNameUntitled": "Schnitt",
       "inLibrary": "In der Bibliothek als {{name}}",
+      "trim": "Clip kürzen",
+      "trimStartHere": "Hier starten",
+      "trimEndHere": "Hier enden",
+      "trimWhole": "Ganzen Clip verwenden",
+      "trimHint": "Spiele den Clip ab oder ziehe ihn zu einem Moment und drücke dann „Hier starten“ oder „Hier enden“. Der Schnitt nutzt den Teil dazwischen.",
+      "trimKept": "Der Schnitt nutzt {{from}} bis {{to}} dieses Clips.",
+      "trimTheEnd": "das Ende",
+      "trimEndBeforeStart": "Das Ende muss nach dem Start kommen. Bewege den Endpunkt zuerst weiter im Clip.",
+      "trimRange": "{{from}} bis {{to}}",
+      "trimRangeToEnd": "ab {{from}}",
       "notInLibrary": "Das Video wurde erstellt, aber es konnte nicht zur Bibliothek hinzugefügt werden: {{why}}"
     }
   }

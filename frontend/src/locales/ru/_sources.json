@@ -50741,8 +50741,8 @@
       "out": "6748651f640e"
     },
     "tools.cut.noSong": {
-      "en": "d2cbc580749e",
-      "out": "4fd662af1222"
+      "en": "4336be75cc70",
+      "out": "9412537816c5"
     },
     "tools.cut.removeSong": {
       "en": "445dc15bc8e5",
@@ -50851,6 +50851,46 @@
     "tools.cut.inLibrary": {
       "en": "8dc80365f69d",
       "out": "7272626046c7"
+    },
+    "tools.cut.trim": {
+      "en": "bc947fd1781a",
+      "out": "d3db24bcca9c"
+    },
+    "tools.cut.trimStartHere": {
+      "en": "54acc2806d4d",
+      "out": "0e933259004c"
+    },
+    "tools.cut.trimEndHere": {
+      "en": "897ecbd0382f",
+      "out": "2d15af1c6cd0"
+    },
+    "tools.cut.trimWhole": {
+      "en": "a6cba461062b",
+      "out": "f4eae54a464a"
+    },
+    "tools.cut.trimHint": {
+      "en": "ed419709d61a",
+      "out": "354cb2c2a784"
+    },
+    "tools.cut.trimKept": {
+      "en": "a3f2b2bdad70",
+      "out": "626fc6776e25"
+    },
+    "tools.cut.trimTheEnd": {
+      "en": "444978030aec",
+      "out": "8386649d76e3"
+    },
+    "tools.cut.trimEndBeforeStart": {
+      "en": "c85c25f44728",
+      "out": "9407780a8bca"
+    },
+    "tools.cut.trimRange": {
+      "en": "6273e83dc80f",
+      "out": "e08f1fb5d21b"
+    },
+    "tools.cut.trimRangeToEnd": {
+      "en": "5bd1a7826f0c",
+      "out": "9914049476f1"
     },
     "tools.cut.notInLibrary": {
       "en": "1eda7678b8b6",
