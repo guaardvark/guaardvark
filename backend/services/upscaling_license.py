@@ -1,7 +1,7 @@
 """Commercial-safe models for the upscaling plugin.
 
 The plugin is its own process and keeps its model table
-(plugins/upscaling/service/model_manager.py), license records included. Its
+(plugins/upscaling/service/model_catalog.py), license records included. Its
 model list returns them, and the backend, the only caller the plugin
 answers, decides here with backend/services/model_license.py like every
 other gate.

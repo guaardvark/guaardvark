@@ -152,6 +152,9 @@ export const useModelDownloadsStore = create(
         else get()._runQueue(kind);
       },
 
+      /** A model of this kind was removed: pages reload their lists as after a download. */
+      markChanged: (kind) => set((s) => ({ versions: { ...s.versions, [kind]: (s.versions[kind] || 0) + 1 } })),
+
       _apply: (kind, next) => {
         const state = get();
         const prev = state.statuses[kind];

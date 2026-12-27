@@ -6,8 +6,8 @@ import { offerNetworkAccess } from '../../api/networkAccess';
 
 // The train base's training adapter: says whether it is on this machine and
 // offers the one download that fetches it. Renders nothing for a base that
-// declares no adapter.
-export default function TrainAdapterInstall({ baseModelId }) {
+// declares no adapter. onInstalled: called when an install ends, done or failed.
+export default function TrainAdapterInstall({ baseModelId, onInstalled }) {
   const { t } = useUiTranslation();
   const [status, setStatus] = useState(null);
   const [startError, setStartError] = useState('');
@@ -24,6 +24,12 @@ export default function TrainAdapterInstall({ baseModelId }) {
   useEffect(() => { load(); }, [load]);
 
   const running = status?.install?.state === 'running';
+  // Told once, when an install this panel was showing ends.
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    if (wasRunning.current && status && !running) onInstalled?.();
+    wasRunning.current = running;
+  }, [running, status, onInstalled]);
   useEffect(() => {
     if (!running) return undefined;
     timer.current = setInterval(load, 1500);

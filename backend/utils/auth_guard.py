@@ -555,6 +555,8 @@ MUTATION_PROTECTED_PREFIXES = (
     '/api/claude/',
     # Persists the product profile into .env.
     '/api/settings/profile',
+    # Removing a model deletes its weights; the list stays readable.
+    '/api/settings/model-library',
     # Starting, stopping, installing and updating plugins, and their config:
     # a plugin's service_url decides where chat and renders are sent, and the
     # Discord token is written to .env. The list and status stay readable.

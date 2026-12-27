@@ -31,7 +31,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "docs" / "MODEL_LICENCES.md"
-UPSCALER_TABLE = ROOT / "plugins" / "upscaling" / "service" / "model_manager.py"
+UPSCALER_TABLE = ROOT / "plugins" / "upscaling" / "service" / "model_catalog.py"
 PLUGIN_MANAGER = "backend.plugins.plugin_manager"
 
 AREAS = (

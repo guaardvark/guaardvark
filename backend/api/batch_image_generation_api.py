@@ -1097,6 +1097,127 @@ def cast_lora_strength_start():
     })
 
 
+def image_models_payload(generator, check: bool = False) -> Dict[str, Any]:
+    """GET /models' data: the picker's models, LoRAs, encoders and editing packs.
+    ``check`` asks Hugging Face about models that are not on disk."""
+    meta = generator.image_generator.get_available_models(probe_remote=check)
+    from backend.services.stills_defaults import prompt_style, prompt_style_for_family
+    from backend.services.system_load_gate import (
+        effective_ram_hard_min_gb, ram_fits_machine, running_under_wsl, total_ram_gb,
+    )
+    image_gen = generator.image_generator
+    total_ram = total_ram_gb()
+    models = []
+    unavailable = []
+    for model_id, info in sorted(meta.items(), key=lambda kv: kv[1].get("order", 99)):
+        family = info.get("family")
+        ram_need = vram_need = None
+        try:
+            ram_need = image_gen.model_ram_need_gb(model_id)
+            vram_need = image_gen.model_vram_need_mb(model_id)
+        except Exception as e:  # noqa: BLE001 — a figure missing must not empty the list
+            logger.debug("RAM/VRAM need for %s unavailable: %s", model_id, e)
+        row = {
+            "id": model_id,
+            "path": info["id"],
+            "is_downloaded": info["downloaded"],
+            "name": info.get("label", model_id),
+            "label": info.get("label", model_id),
+            "description": info.get("description", ""),
+            "recommended": info.get("recommended", False),
+            "size_gb": info.get("size_gb") or _catalog_size_gb(info["id"]),
+            "availability": info.get("availability", "downloadable"),
+            "gated": bool(info.get("gated")),
+            # User catalog rows (Manage Image Models → Add new model).
+            "user": bool(info.get("user")),
+            "family": family,
+            "kind": info.get("kind"),
+            # ComfyUI models: the files (model + companions) Install still has
+            # to fetch, in the editing packs' "<entry>:<file>" shape.
+            "missing_files": list(info.get("missing_files") or []),
+            # Of those, the files on disk but cut short or unreadable.
+            "incomplete_files": dict(info.get("incomplete_files") or {}),
+            # "natural": an LLM text encoder that reads prompts as prose, so
+            # the page's content-type tags and anatomy phrasing are not
+            # applied (offline_image_generator.enhance_prompt_for_quality).
+            # "tags": CLIP-era models that take the tag suffixes.
+            "prompt_style": prompt_style_for_family(family) if family else prompt_style(model_id),
+            "high_res_ok_pixels": _high_res_ok_pixels(generator.image_generator.model_meta.get(model_id)),
+            # System RAM and VRAM a render is admitted at (default canvas),
+            # from the registry; None where the row has no figure.
+            "ram_gb": round(ram_need, 1) if ram_need is not None else None,
+            "vram_mb": vram_need,
+            # False when the RAM need plus the floor is more than this
+            # system has in all: Install warns, and the suggestion skips it.
+            "fits_ram": ram_fits_machine(ram_need, total_ram) is not False,
+            "engine": info.get("engine"),
+            "license_info": info.get("license_info"),
+            "commercial_blocked": bool(info.get("commercial_blocked")),
+            "commercial_block_reason": info.get("commercial_block_reason"),
+            "commercial_ack": info.get("commercial_ack"),
+        }
+        # A model the user cannot actually run must not sit in the picker — that
+        # is how a gated Krea 2 got selected and silently produced SD 1.5 output.
+        # Report it separately so the UI can explain rather than just hide.
+        if info.get("selectable", True):
+            models.append(row)
+        else:
+            row["reason"] = (row["commercial_block_reason"]
+                             or _availability_reason(row["availability"]))
+            unavailable.append(row)
+
+    # The suggestion follows this machine's RAM: where the catalog's
+    # recommended model can never be admitted, the best one that can is
+    # flagged instead (Auto makes the same choice among installed models).
+    suggested = _suggested_model_id(models, lambda r: r["fits_ram"])
+    if suggested is not None:
+        for r in models:
+            r["recommended"] = r["id"] == suggested
+
+    from backend.services.user_image_models import catalog_rows, encoder_rows, family_choices
+    try:
+        from backend.services.image_editing_packs import pack_rows
+        editing = pack_rows()
+    except Exception as e:  # noqa: BLE001 — the picker must list even if a pack probe fails
+        logger.warning("image editing pack rows failed: %s", e)
+        editing = []
+    auto_model = _auto_resolves_to(generator.image_generator)
+    auto_source, auto_models = _auto_routing(
+        generator.image_generator, auto_model,
+        tuple(sorted(mid for mid, info in meta.items() if info.get("downloaded"))),
+    )
+    return {
+        "models": models,
+        "unavailable_models": unavailable,
+        "default_model": "auto",
+        # What Auto renders with today, so the page can say which controls
+        # apply before a model is picked.
+        "auto_model": auto_model,
+        "auto_prompt_style": prompt_style(auto_model or "auto"),
+        # "settings" (every Auto prompt renders with auto_model) or "router"
+        # (picked per prompt; auto_models has more than one entry when
+        # prompts can land on different models here).
+        "auto_source": auto_source,
+        "auto_models": auto_models,
+        # The RAM this system sees (under WSL, what Ubuntu was given) and the
+        # admission floor, for the cards' RAM figures and Install's warning.
+        "machine": {
+            "total_ram_gb": round(total_ram, 1) if total_ram is not None else None,
+            "ram_floor_gb": round(effective_ram_hard_min_gb(total_ram), 1),
+            "wsl": running_under_wsl(),
+        },
+        # User LoRAs never enter the picker; the page shows them as chips and
+        # the modal lists them with Install / Remove.
+        "adapters": catalog_rows(generator.image_generator),
+        # User text encoders: picked per render under Text encoder.
+        "encoders": encoder_rows(generator.image_generator),
+        "families": family_choices(),
+        # Chat photo tools' packs (Qwen-Image-Edit, PuLID, background
+        # removal): installed through the video downloader, listed here.
+        "editing": editing,
+    }
+
+
 @batch_image_bp.route("/models", methods=["GET"])
 def list_models():
     """List all available models and their installation status."""
@@ -1116,122 +1237,7 @@ def list_models():
         check = request.args.get("check", "").lower() in ("1", "true", "yes")
         if check:
             na.require(na.hugging_face_url(), "model-lookup")
-        meta = generator.image_generator.get_available_models(probe_remote=check)
-        from backend.services.stills_defaults import prompt_style, prompt_style_for_family
-        from backend.services.system_load_gate import (
-            effective_ram_hard_min_gb, ram_fits_machine, running_under_wsl, total_ram_gb,
-        )
-        image_gen = generator.image_generator
-        total_ram = total_ram_gb()
-        models = []
-        unavailable = []
-        for model_id, info in sorted(meta.items(), key=lambda kv: kv[1].get("order", 99)):
-            family = info.get("family")
-            ram_need = vram_need = None
-            try:
-                ram_need = image_gen.model_ram_need_gb(model_id)
-                vram_need = image_gen.model_vram_need_mb(model_id)
-            except Exception as e:  # noqa: BLE001 — a figure missing must not empty the list
-                logger.debug("RAM/VRAM need for %s unavailable: %s", model_id, e)
-            row = {
-                "id": model_id,
-                "path": info["id"],
-                "is_downloaded": info["downloaded"],
-                "name": info.get("label", model_id),
-                "label": info.get("label", model_id),
-                "description": info.get("description", ""),
-                "recommended": info.get("recommended", False),
-                "size_gb": info.get("size_gb") or _catalog_size_gb(info["id"]),
-                "availability": info.get("availability", "downloadable"),
-                "gated": bool(info.get("gated")),
-                # User catalog rows (Manage Image Models → Add new model).
-                "user": bool(info.get("user")),
-                "family": family,
-                "kind": info.get("kind"),
-                # ComfyUI models: the files (model + companions) Install still has
-                # to fetch, in the editing packs' "<entry>:<file>" shape.
-                "missing_files": list(info.get("missing_files") or []),
-                # Of those, the files on disk but cut short or unreadable.
-                "incomplete_files": dict(info.get("incomplete_files") or {}),
-                # "natural": an LLM text encoder that reads prompts as prose, so
-                # the page's content-type tags and anatomy phrasing are not
-                # applied (offline_image_generator.enhance_prompt_for_quality).
-                # "tags": CLIP-era models that take the tag suffixes.
-                "prompt_style": prompt_style_for_family(family) if family else prompt_style(model_id),
-                "high_res_ok_pixels": _high_res_ok_pixels(generator.image_generator.model_meta.get(model_id)),
-                # System RAM and VRAM a render is admitted at (default canvas),
-                # from the registry; None where the row has no figure.
-                "ram_gb": round(ram_need, 1) if ram_need is not None else None,
-                "vram_mb": vram_need,
-                # False when the RAM need plus the floor is more than this
-                # system has in all: Install warns, and the suggestion skips it.
-                "fits_ram": ram_fits_machine(ram_need, total_ram) is not False,
-                "engine": info.get("engine"),
-                "license_info": info.get("license_info"),
-                "commercial_blocked": bool(info.get("commercial_blocked")),
-                "commercial_block_reason": info.get("commercial_block_reason"),
-                "commercial_ack": info.get("commercial_ack"),
-            }
-            # A model the user cannot actually run must not sit in the picker — that
-            # is how a gated Krea 2 got selected and silently produced SD 1.5 output.
-            # Report it separately so the UI can explain rather than just hide.
-            if info.get("selectable", True):
-                models.append(row)
-            else:
-                row["reason"] = (row["commercial_block_reason"]
-                                 or _availability_reason(row["availability"]))
-                unavailable.append(row)
-
-        # The suggestion follows this machine's RAM: where the catalog's
-        # recommended model can never be admitted, the best one that can is
-        # flagged instead (Auto makes the same choice among installed models).
-        suggested = _suggested_model_id(models, lambda r: r["fits_ram"])
-        if suggested is not None:
-            for r in models:
-                r["recommended"] = r["id"] == suggested
-
-        from backend.services.user_image_models import catalog_rows, encoder_rows, family_choices
-        try:
-            from backend.services.image_editing_packs import pack_rows
-            editing = pack_rows()
-        except Exception as e:  # noqa: BLE001 — the picker must list even if a pack probe fails
-            logger.warning("image editing pack rows failed: %s", e)
-            editing = []
-        auto_model = _auto_resolves_to(generator.image_generator)
-        auto_source, auto_models = _auto_routing(
-            generator.image_generator, auto_model,
-            tuple(sorted(mid for mid, info in meta.items() if info.get("downloaded"))),
-        )
-        return success_response({
-            "models": models,
-            "unavailable_models": unavailable,
-            "default_model": "auto",
-            # What Auto renders with today, so the page can say which controls
-            # apply before a model is picked.
-            "auto_model": auto_model,
-            "auto_prompt_style": prompt_style(auto_model or "auto"),
-            # "settings" (every Auto prompt renders with auto_model) or "router"
-            # (picked per prompt; auto_models has more than one entry when
-            # prompts can land on different models here).
-            "auto_source": auto_source,
-            "auto_models": auto_models,
-            # The RAM this system sees (under WSL, what Ubuntu was given) and the
-            # admission floor, for the cards' RAM figures and Install's warning.
-            "machine": {
-                "total_ram_gb": round(total_ram, 1) if total_ram is not None else None,
-                "ram_floor_gb": round(effective_ram_hard_min_gb(total_ram), 1),
-                "wsl": running_under_wsl(),
-            },
-            # User LoRAs never enter the picker; the page shows them as chips and
-            # the modal lists them with Install / Remove.
-            "adapters": catalog_rows(generator.image_generator),
-            # User text encoders: picked per render under Text encoder.
-            "encoders": encoder_rows(generator.image_generator),
-            "families": family_choices(),
-            # Chat photo tools' packs (Qwen-Image-Edit, PuLID, background
-            # removal): installed through the video downloader, listed here.
-            "editing": editing,
-        })
+        return success_response(image_models_payload(generator, check))
 
     except na.NetworkAccessBlocked:
         raise
