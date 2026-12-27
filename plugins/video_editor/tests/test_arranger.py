@@ -90,3 +90,19 @@ def test_no_recipe_means_no_filter_constraint():
     kept = {"c0": [(0.0, 60.0)]}
     arr = arrange_from_analysis(analyses, _song(), kept, recipe=None, seed=1)
     assert all(c.filter_preset == "sepia" for c in arr.clips)
+
+
+def test_no_clip_repeats_while_an_equally_suited_one_is_unused():
+    # Three clips for four sections: each is shown once before one comes back.
+    analyses = [_analysis(f"c{i}") for i in range(3)]
+    kept = {f"c{i}": [(0.0, 60.0)] for i in range(3)}
+    for seed in range(25):
+        placed = [c.clip_id for c in arrange_from_analysis(analyses, _song(), kept, seed=seed).clips]
+        assert set(placed[:3]) == {"c0", "c1", "c2"}, (seed, placed)
+
+
+def test_a_better_suited_clip_still_wins_over_an_unused_one():
+    analyses = [_analysis("fits", best_section_fit=["intro", "build", "drop", "outro"]), _analysis("other", best_section_fit=["none"])]
+    kept = {"fits": [(0.0, 60.0)], "other": [(0.0, 60.0)]}
+    placed = [c.clip_id for c in arrange_from_analysis(analyses, _song(), kept, seed=3).clips]
+    assert placed == ["fits"] * 4

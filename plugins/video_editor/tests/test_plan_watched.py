@@ -108,3 +108,12 @@ def test_a_watched_clip_is_cached_and_an_old_neutral_file_is_not_trusted(tmp_pat
     stored.write_text(json.dumps(old))
     jobs_pipeline._vision_analyze_all_clips(req=one_clip, crew=crew, cache_dir=cache, progress_cb=None)
     assert crew.asked == 2
+
+
+def test_kept_ranges_are_cut_down_to_the_part_kept_by_hand():
+    within = jobs_pipeline.within
+    assert within([(0.0, 5.0)], 1.0, 3.0) == [(1.0, 3.0)]
+    assert within([(0.0, 1.5), (2.0, 5.0)], 1.0, None) == [(1.0, 1.5), (2.0, 5.0)]
+    # The scan kept nothing inside the part: the part itself is used.
+    assert within([(0.0, 1.0)], 2.0, 4.0) == [(2.0, 4.0)]
+    assert within([(0.0, 5.0)], 5.0, None) == [(5.0, 5.0)]

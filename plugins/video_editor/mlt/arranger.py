@@ -43,6 +43,8 @@ def arrange_from_analysis(
 
     sections = song.sections or _fallback_single_section(song)
     arranged: list[ArrangedClip] = []
+    # How often each clip is placed so far: among equally suited clips the least used goes next.
+    uses: dict[str, int] = {}
 
     for i, section in enumerate(sections):
         section_label = _section_label(section)
@@ -60,9 +62,11 @@ def arrange_from_analysis(
             section_duration=section_duration,
             recipe=recipe,
             rng=rng,
+            uses=uses,
         )
         if clip_id is None:
             continue
+        uses[clip_id] = uses.get(clip_id, 0) + 1
 
         analysis = analysis_by_id[clip_id]
         source_in, source_out = _pick_kept_range(
@@ -110,9 +114,13 @@ def _pick_clip_for_section(
     section_duration: float,
     recipe: Optional[dict[str, Any]],
     rng: random.Random,
+    uses: Optional[dict[str, int]] = None,
 ) -> Optional[str]:
     """Score-then-pick. A1 score = 'has a kept range long enough' + recipe-bias bonus.
-    A3 will add ClipAnalysis-based scoring (best_section_fit, energy match)."""
+    A3 will add ClipAnalysis-based scoring (best_section_fit, energy match).
+
+    Among clips with the same score the one placed least often so far wins, so
+    no clip repeats while an equally suited one has not been shown."""
     long_enough = [
         cid for cid in eligible_ids
         if any((end - start) >= min(section_duration, 0.5) for start, end in kept_ranges[cid])
@@ -126,7 +134,8 @@ def _pick_clip_for_section(
     # contains `section_label` and whose subject/energy match recipe.prefer_*.
     scored = [(_score_clip_for_section(analysis_by_id[cid], section_label, recipe), cid) for cid in pool]
     rng.shuffle(scored)  # randomize among ties
-    scored.sort(key=lambda t: t[0], reverse=True)
+    used = uses or {}
+    scored.sort(key=lambda t: (-t[0], used.get(t[1], 0)))
     return scored[0][1]
 
 

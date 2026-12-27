@@ -481,25 +481,25 @@ def compose_arrangement(
         )
         _append_chain(mlt, cid, src_path, length_frames=max_source_out, fps=fps, audio=False)
 
-    # Per-arrangement-entry filter chains are attached to a FILTER ANCHOR
-    # `<chain>` clone — but Shotcut treats filters as belonging to a clip
-    # instance. The simplest correct model: emit a sub-element on the chain
-    # for the filter, with `in`/`out` matching the entry's slice within the
-    # source. For v1 we apply filters to the chain (= every reference to it
-    # gets the filter). When a clip's source appears multiple times with
-    # different filter recommendations, the LAST one wins. Caveat acceptable
-    # for A2; A3+ can split into per-entry filter sets via filter-track tracks.
+    # A filter sits on the clip's chain over the part of the source that entry
+    # shows (`in`/`out` in source time), so it is seen wherever in the clip the
+    # entry starts. An entry that repeats the same part with the same filter
+    # adds nothing.
+    filtered: set[tuple[str, str, int, int]] = set()
     for p in placed:
         if p.filter_preset and p.filter_preset != "none":
-            chain = next(
-                c for c in mlt.iter("chain")
-                if c.get("id") == chain_id_by_source[p.source_path]
-            )
+            cid = chain_id_by_source[p.source_path]
+            part = (cid, p.filter_preset, p.source_in_frames, p.source_out_frames)
+            if part in filtered:
+                continue
+            filtered.add(part)
+            chain = next(c for c in mlt.iter("chain") if c.get("id") == cid)
             filter_catalog.apply_filter(
                 chain,
                 p.filter_preset,
                 duration_frames=p.source_out_frames - p.source_in_frames,
                 fps=fps,
+                start_frames=p.source_in_frames,
             )
 
     # Audio chain (the song).

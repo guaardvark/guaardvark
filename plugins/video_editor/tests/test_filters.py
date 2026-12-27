@@ -52,11 +52,12 @@ def test_vertigo_uses_affine_with_keyframes():
     chain = _new_chain()
     filters.apply_filter(chain, "vertigo", duration_frames=60, fps=FrameRate(30))
     f = chain.findall("filter")[0]
-    geom_props = [p for p in f.findall("property") if p.get("name") == "transition.geometry"]
+    # melt 7 moves the picture by transition.rect; transition.geometry is ignored.
+    geom_props = [p for p in f.findall("property") if p.get("name") == "transition.rect"]
     assert geom_props
     geom = geom_props[0].text
     # vertigo keyframes: start at 0, mid-point zoom, return to 0
-    assert geom.startswith("0=0/0:100%x100%")
+    assert geom.startswith("0=0% 0% 100% 100%")
     assert "120%" in geom  # mid-zoom
 
 
@@ -84,3 +85,31 @@ def test_list_presets_returns_categories():
     cat = filters.list_presets()
     assert "Color" in cat and "sepia" in cat["Color"]
     assert "Motion" in cat and "vertigo" in cat["Motion"]
+
+
+def test_presets_use_services_and_properties_melt_7_obeys():
+    # Each of these once named a service or property melt ignores, and rendered the clip unchanged.
+    from lxml import etree
+
+    def service_and_props(preset: str) -> dict[str, str]:
+        chain = etree.Element("chain")
+        filters.apply_filter(chain, preset, 48, FrameRate(24))
+        return {p.get("name"): p.text for p in chain.find("filter").findall("property")}
+
+    assert service_and_props("desaturate")["mlt_service"] == "avfilter.hue"
+    assert service_and_props("pixelate")["mlt_service"] == "frei0r.pixeliz0r"
+    assert float(service_and_props("vignette")["radius"]) <= 0.6
+    for moving in ("slow-zoom-in", "vertigo", "pan-left"):
+        props = service_and_props(moving)
+        assert props["mlt_service"] == "affine"
+        assert "transition.rect" in props and "transition.geometry" not in props
+
+
+def test_a_filter_can_start_inside_the_clip():
+    from lxml import etree
+
+    chain = etree.Element("chain")
+    filters.apply_filter(chain, "sepia", 48, FrameRate(24), start_frames=48)
+    f = chain.find("filter")
+    assert f.get("in") == "00:00:02.000"
+    assert f.get("out") == "00:00:03.958"

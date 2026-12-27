@@ -135,3 +135,22 @@ def test_compose_reuses_chain_for_repeated_source(tmp_path: Path):
     root = etree.parse(str(out)).getroot()
     chains = [c for c in root.iter("chain") if c.get("id") != "chain_audio"]
     assert len(chains) == 1  # deduped
+
+
+def test_filter_covers_the_part_of_the_clip_that_is_placed(tmp_path: Path):
+    # The placed part starts two seconds into the source: the filter has to sit there, not on the clip's first seconds.
+    out = tmp_path / "p.mlt"
+    part = {"clip_id": "c0", "source_path": "/x/a.mp4", "section_label": "intro",
+            "timeline_start": 0.0, "timeline_end": 2.0, "source_in": 2.0, "source_out": 4.0,
+            "filter_preset": "sepia", "transition_to_next": "hard-cut"}
+    again = {**part, "timeline_start": 2.0, "timeline_end": 4.0}
+    compose_arrangement([part, again], audio_path=None, output_path=out, profile=_profile())
+    root = etree.parse(str(out)).getroot()
+    filters = [f for chain in root.iter("chain") for f in chain.findall("filter")]
+    # The same part placed twice with the same filter is filtered once.
+    assert len(filters) == 1
+    fps = _profile().frame_rate
+    rate = fps.num / fps.den
+    assert filters[0].get("in") == "00:00:02.000"
+    seconds = lambda smpte: sum(float(x) * m for x, m in zip(smpte.split(":"), (3600, 60, 1)))
+    assert abs(seconds(filters[0].get("out")) - (4.0 - 1 / rate)) < 1 / rate

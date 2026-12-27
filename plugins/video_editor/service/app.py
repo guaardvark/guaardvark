@@ -168,6 +168,8 @@ class PlanBody(BaseModel):
     # Director's Notes overrides keyed by clip_id; merged into the vision
     # output before arranging. Empty dict = pure AI output, no edits.
     clip_overrides: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    # The part of a clip kept by hand, in seconds: {clip_id: [from, to or null for its end]}.
+    clip_limits: dict[str, tuple[float, Optional[float]]] = Field(default_factory=dict)
 
 
 class RescanClipBody(BaseModel):
@@ -208,6 +210,11 @@ class ComposeArrangementBody(BaseModel):
     height: int = 1080
     render_mp4: bool = True
     register_result: bool = Field(True, alias="register")
+    # "source": the size and frame rate of the first clip, in place of width, height and fps.
+    frame: Optional[str] = Field(None, pattern="^source$")
+    # What the library calls the result (no extension), and the folder under Videos it goes in.
+    name: Optional[str] = Field(None, max_length=120)
+    subfolder: Optional[str] = Field(None, max_length=80)
 
 
 class ShotcutComposeRequest(BaseModel):
@@ -442,6 +449,31 @@ def shotcut_compose(req: ShotcutComposeRequest) -> dict[str, Any]:
 
 # ---------- internals --------------------------------------------------------
 
+def _profile_of(path: str) -> Optional[ProjectProfile]:
+    """The size and frame rate of a video file, with even sides; None when ffprobe cannot read it."""
+    import shutil
+    import subprocess
+
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        return None
+    try:
+        out = subprocess.run(
+            [ffprobe, "-v", "error", "-select_streams", "v:0",
+             "-show_entries", "stream=width,height,r_frame_rate", "-of", "json", path],
+            capture_output=True, text=True, timeout=20, check=True,
+        )
+        stream = json.loads(out.stdout)["streams"][0]
+        num, _, den = str(stream["r_frame_rate"]).partition("/")
+        num, den = int(num), int(den or 1)
+        width, height = int(stream["width"]) // 2 * 2, int(stream["height"]) // 2 * 2
+    except (subprocess.SubprocessError, OSError, ValueError, KeyError, IndexError):
+        return None
+    if min(width, height, num, den) <= 0:
+        return None
+    return ProjectProfile(frame_rate=FrameRate(num, den), width=width, height=height)
+
+
 def _require_paths(*paths: str) -> None:
     missing = [p for p in paths if not Path(p).exists()]
     if missing:
@@ -564,6 +596,7 @@ def submit_plan(body: PlanBody) -> dict[str, Any]:
         style_recipe=recipe_dict,
         seed=body.seed,
         clip_overrides=body.clip_overrides or {},
+        clip_limits=body.clip_limits or {},
     )
 
     analyze_dir = Path(_paths["mlt_projects"]).parent / "auto-editor-scans"
@@ -697,10 +730,13 @@ def shotcut_compose_arrangement(body: ComposeArrangementBody) -> dict[str, Any]:
         width=body.width,
         height=body.height,
     )
+    if body.frame == "source":
+        profile = _profile_of(clips[0]["source_path"]) or profile
 
     mlt_dir = Path(_paths["mlt_projects"])
     mlt_dir.mkdir(parents=True, exist_ok=True)
     mlt_path = mlt_dir / f"arrangement_{uuid.uuid4().hex[:12]}.mlt"
+    named = (body.name or "").strip().replace("/", " ").replace("\\", " ").strip(". ") or None
 
     compose_arrangement(
         arrangement_clips=clips,
@@ -723,6 +759,8 @@ def shotcut_compose_arrangement(body: ComposeArrangementBody) -> dict[str, Any]:
             mlt_path,
             backend_url=_runtime.get("registration", {}).get("backend_url"),
             folder=_runtime.get("registration", {}).get("folder", "Videos"),
+            subfolder=body.subfolder,
+            filename=f"{named}.mlt" if named else None,
             file_metadata={
                 "kind": "mlt_arrangement",
                 "clip_count": len(clips),
@@ -753,6 +791,8 @@ def shotcut_compose_arrangement(body: ComposeArrangementBody) -> dict[str, Any]:
                 render.output_path,
                 backend_url=_runtime.get("registration", {}).get("backend_url"),
                 folder=_runtime.get("registration", {}).get("folder", "Videos"),
+                subfolder=body.subfolder,
+                filename=f"{named}.mp4" if named else None,
                 file_metadata={
                     "kind": "arrangement_render",
                     "clip_count": len(clips),
