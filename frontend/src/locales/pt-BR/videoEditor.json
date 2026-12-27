@@ -182,7 +182,7 @@
     "library": {
       "search": "Pesquisar na Biblioteca por nome",
       "clearSearch": "Limpar a pesquisa",
-      "hint": "Clique em um vídeo para adicioná-lo ao corte, em uma música para colocá-la sob o corte, em uma imagem para adicioná-la à tomada.",
+      "hint": "Clique em um vídeo para adicioná-lo ao corte, em uma música para colocá-la sob o corte, em uma imagem para adicioná-la à tomada. Ou arraste um para o corte, ou para os clipes e linha do tempo da tomada.",
       "more": "Mostrar mais",
       "showing": "{{shown}} de {{total}}",
       "empty": "Nada deste tipo está na Biblioteca ainda.",
@@ -241,7 +241,26 @@
       "trimEndBeforeStart": "O fim deve vir depois do início. Mova para mais adiante no clipe primeiro.",
       "trimRange": "{{from}} até {{to}}",
       "trimRangeToEnd": "de {{from}}",
-      "notInLibrary": "O vídeo foi feito, mas não pôde ser adicionado à Biblioteca: {{why}}"
+      "notInLibrary": "O vídeo foi feito, mas não pôde ser adicionado à Biblioteca: {{why}}",
+      "undo": "Desfazer a última alteração neste corte (Ctrl+Z)",
+      "arrange": "Organizar para mim",
+      "arrangeAgain": "Organizar novamente",
+      "arrangeHelp": "O Diretor de Arte assiste a cada clipe e os organiza de acordo com a música.",
+      "arrangeNeedsSong": "Com clipes e uma música no corte, o Diretor de Arte pode assistir aos clipes e organizá-los de acordo com a música.",
+      "arrangeChanged": "O corte mudou enquanto estava sendo organizado, então essa organização não foi mantida. Organize novamente.",
+      "arrangement": "Organização do Diretor de Arte",
+      "arrangementHelp": "Faça o vídeo renderizar nesta organização. Alterar os clipes, um corte, a música ou a receita volta para a ordem listada.",
+      "dropArrangement": "Descartar a organização e voltar para a ordem listada",
+      "arrangeUnused_one": "Não está nesta organização: {{names}}. Um clipe vai em cada parte da música (partes: {{parts}}), e o Diretor de Arte escolheu outros clipes.",
+      "arrangeUnused_other": "Não estão nesta organização: {{names}}. Um clipe vai em cada parte da música (partes: {{parts}}), e o Diretor de Arte escolheu outros clipes.",
+      "notesHint": "Uma mudança aqui será usada na próxima vez que você pressionar Organizar novamente.",
+      "notesFor": "Notas do Diretor sobre este clipe",
+      "notesChanged": "As Notas mudaram. Organize novamente para usá-las.",
+      "notWatched": "O Diretor de Arte não assistiu a este clipe: {{why}}. O que é mostrado é uma leitura neutra.",
+      "notWatchedShort": "não assistido",
+      "editorStarting": "Iniciando o serviço do editor",
+      "editorNotStarted": "O serviço do editor não iniciou. Verifique-o na página de Plugins.",
+      "dragToTake": "Arraste isto para os clipes ou linha do tempo da tomada para adicionar o vídeo como um clipe."
     }
   }
 }

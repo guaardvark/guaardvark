@@ -16,6 +16,10 @@ import { useUiTranslation } from "../../i18n";
 // Plain hard cuts at the footage's own size: a cut that looks like its clips.
 const PLAIN_STYLE = "straight-cut";
 const NEW_CUT = { source: "clips", clips: [], song: null, style: PLAIN_STYLE, frame: "source", barsPerCut: 2 };
+const UNDO_STEPS = 20;
+
+/** What the person edits on a cut, without the record of the video made from it. */
+export const cutEdits = ({ made: _made, making: _making, ...edits }) => JSON.stringify(edits);
 
 /** Where a take's cut is kept: board keys are lower-case letters, digits and hyphens. */
 export const cutStateKey = (takeId) =>
@@ -41,6 +45,9 @@ export default function useEditorTools({ take, onPickImage }) {
   const loadedKey = useRef(null);
   const cutRef = useRef(cut);
   cutRef.current = cut;
+  // The cuts before each of the last edits, oldest first; a take's history ends when another take opens.
+  const history = useRef([]);
+  const [canUndo, setCanUndo] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -69,6 +76,8 @@ export default function useEditorTools({ take, onPickImage }) {
   useEffect(() => {
     let cancelled = false;
     loadedKey.current = null;
+    history.current = [];
+    setCanUndo(false);
     loadBoardState(stateKey)
       .then((saved) => { if (!cancelled) setCutState(saved?.cut ? { ...NEW_CUT, ...saved.cut } : NEW_CUT); })
       .catch(() => { if (!cancelled) setCutState(NEW_CUT); })
@@ -76,13 +85,34 @@ export default function useEditorTools({ take, onPickImage }) {
     return () => { cancelled = true; };
   }, [stateKey]);
 
-  const setCut = useCallback((next) => {
+  const write = useCallback((next) => {
+    cutRef.current = next;
     setCutState(next);
     // Nothing is written until this take's saved cut has been read.
     if (loadedKey.current === stateKey) {
       saveBoardState(stateKey, { cut: next }).catch((err) => console.warn("cut not saved:", err));
     }
   }, [stateKey]);
+
+  const setCut = useCallback((next) => {
+    const before = cutRef.current;
+    // An edit can be undone; noting the video made from the cut is not an edit.
+    if (loadedKey.current === stateKey && cutEdits(next) !== cutEdits(before)) {
+      history.current = [...history.current.slice(-(UNDO_STEPS - 1)), before];
+      setCanUndo(true);
+    }
+    write(next);
+  }, [stateKey, write]);
+
+  // Back to the cut before the last edit. The video made, and one being made, stay as they are now.
+  const undo = useCallback(() => {
+    const before = history.current[history.current.length - 1];
+    if (!before) return;
+    history.current = history.current.slice(0, -1);
+    setCanUndo(history.current.length > 0);
+    const now = cutRef.current;
+    write({ ...before, made: now.made, making: now.making });
+  }, [write]);
 
   const pick = useCallback(async (item, kind) => {
     const now = cutRef.current;
@@ -139,6 +169,8 @@ export default function useEditorTools({ take, onPickImage }) {
       onAddTakeClips={addTakeClips}
       takeClipsBusy={takeClipsBusy}
       onLibraryChanged={refreshLibrary}
+      onUndo={undo}
+      canUndo={canUndo}
     />
   );
   const captionsCard = (

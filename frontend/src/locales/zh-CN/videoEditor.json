@@ -179,7 +179,7 @@
     "library": {
       "search": "按名称搜索库",
       "clearSearch": "清除搜索",
-      "hint": "点击视频将其添加到剪辑，点击歌曲将其放入剪辑下方，点击图片将其添加到镜头。",
+      "hint": "点击视频将其添加到剪辑，点击歌曲将其放入剪辑下方，点击图片将其添加到镜头。或者将它们拖拽到剪辑、镜头的片段或时间轴上。",
       "more": "显示更多",
       "showing": "{{shown}} / {{total}}",
       "empty": "库中尚无此类内容。",
@@ -236,7 +236,25 @@
       "trimEndBeforeStart": "结尾必须在开始之后。请先将结尾移动到片段的更晚位置。",
       "trimRange": "{{from}} 到 {{to}}",
       "trimRangeToEnd": "从 {{from}} 开始",
-      "notInLibrary": "视频已生成，但无法添加到库：{{why}}"
+      "notInLibrary": "视频已生成，但无法添加到库：{{why}}",
+      "undo": "撤销此剪辑的最后更改 (Ctrl+Z)",
+      "arrange": "为我编排",
+      "arrangeAgain": "重新编排",
+      "arrangeHelp": "艺术总监将观看每个片段并将其编排至歌曲中。",
+      "arrangeNeedsSong": "在剪辑中包含片段和歌曲后，艺术总监可以观看片段并将其编排至歌曲中。",
+      "arrangeChanged": "剪辑在编排过程中发生了变化，因此之前的编排未被保留。请重新编排。",
+      "arrangement": "艺术总监的编排",
+      "arrangementHelp": "让视频渲染遵循此编排。更改片段、裁剪、歌曲或配方将恢复到列表顺序。",
+      "dropArrangement": "放弃编排并返回列表顺序",
+      "arrangeUnused_other": "未包含在当前排列中：{{names}}。每段歌曲（片段：{{parts}}）对应一个剪辑，而艺术总监选择了其他剪辑。",
+      "notesHint": "此处的更改将在下次按下“排列”时生效。",
+      "notesFor": "导演关于此片段的笔记",
+      "notesChanged": "笔记已更改。请重新编排以应用更改。",
+      "notWatched": "艺术总监未观看此片段：{{why}}。当前显示的是中性解读。",
+      "notWatchedShort": "未观看",
+      "editorStarting": "正在启动编辑器服务",
+      "editorNotStarted": "编辑器服务未启动。请在插件页面查看。",
+      "dragToTake": "将此项拖拽到镜头的片段或时间轴上，以将视频作为片段添加。"
     }
   }
 }

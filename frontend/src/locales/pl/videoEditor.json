@@ -185,7 +185,7 @@
     "library": {
       "search": "Szukaj w Bibliotece po nazwie",
       "clearSearch": "Wyczyść wyszukiwanie",
-      "hint": "Kliknij wideo, aby dodać je do cięcia, utwór, aby umieścić go pod cięciem, lub obraz, aby dodać go do ujęcia.",
+      "hint": "Kliknij wideo, aby dodać je do cięcia, utwór, aby dodać pod cięcie, lub obraz, aby dodać do ujęcia. Możesz też przeciągnąć element na cięcie, klipy ujęcia lub oś czasu.",
       "more": "Pokaż więcej",
       "showing": "{{shown}} z {{total}}",
       "empty": "W Bibliotece nie ma jeszcze niczego takiego.",
@@ -246,7 +246,27 @@
       "trimEndBeforeStart": "Koniec musi nastąpić po początku. Najpierw przesuń znacznik końca dalej w klipie.",
       "trimRange": "{{from}} do {{to}}",
       "trimRangeToEnd": "od {{from}}",
-      "notInLibrary": "Wideo zostało utworzone, ale nie można go dodać do Biblioteki: {{why}}"
+      "notInLibrary": "Wideo zostało utworzone, ale nie można go dodać do Biblioteki: {{why}}",
+      "undo": "Cofnij ostatnią zmianę w tym cięciu (Ctrl+Z)",
+      "arrange": "Ułóż dla mnie",
+      "arrangeAgain": "Ułóż ponownie",
+      "arrangeHelp": "Dyrektor Artystyczny ogląda każdy klip i układa je do utworu.",
+      "arrangeNeedsSong": "Mając klipy i utwór w cięciu, Dyrektor Artystyczny może obejrzeć klipy i ułożyć je do utworu.",
+      "arrangeChanged": "Cięcie zmieniło się podczas układania, więc poprzednie ułożenie nie zostało zachowane. Ułóż ponownie.",
+      "arrangement": "Ułożenie Dyrektora Artystycznego",
+      "arrangementHelp": "Renderowanie wideo będzie używać tego ułożenia. Zmiana klipów, przycięcia, utworu lub przepisu spowoduje powrót do kolejności wymienionej na liście.",
+      "dropArrangement": "Odrzuć ułożenie i wróć do kolejności wymienionej na liście",
+      "arrangeUnused_one": "Brak w tym układzie: {{names}}. Jeden klip przypisany do każdej części utworu (części: {{parts}}), a Art Director wybrał inne klipy.",
+      "arrangeUnused_few": "Brak w tym układzie: {{names}}. Jeden klip przypisany do każdej części utworu (części: {{parts}}), a Art Director wybrał inne klipy.",
+      "arrangeUnused_many": "Brak w tym układzie: {{names}}. Jeden klip przypisany do każdej części utworu (części: {{parts}}), a Art Director wybrał inne klipy.",
+      "notesHint": "Zmiana tutaj zostanie zastosowana przy następnym kliknięciu Arrange.",
+      "notesFor": "Notatki reżysera do tego klipu",
+      "notesChanged": "Notatki uległy zmianie. Ułóż ponownie, aby ich użyć.",
+      "notWatched": "Dyrektor Artystyczny nie obejrzał tego klipu: {{why}}. To, co jest pokazane, to neutralne odczytanie.",
+      "notWatchedShort": "nieobejrzany",
+      "editorStarting": "Uruchamianie usługi edytora",
+      "editorNotStarted": "Usługa edytora nie została uruchomiona. Sprawdź ją na stronie Wtyczki.",
+      "dragToTake": "Przeciągnij to na klipy ujęcia lub oś czasu, aby dodać wideo jako klip."
     }
   }
 }

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { cutKey, cutSource } from "./CutCard";
 import { cutStateKey } from "./useEditorTools";
 import { trimFrom, trimTo } from "./ClipTrim";
+import { directedFor, directedKey, planRequest } from "./CutDirector";
+import { cutEdits } from "./useEditorTools";
 
 const cut = { source: "clips", clips: [{ id: 7, filename: "a.mp4" }, { id: 9, filename: "b.mp4" }], song: null, style: "walkthrough", frame: "source", barsPerCut: 2 };
 
@@ -43,5 +45,43 @@ describe("the cut that is asked for", () => {
   it("is kept under a name the page-state store accepts", () => {
     expect(cutStateKey("ls_B2473b0cdd01")).toBe("board/cut-ls-b2473b0cdd01");
     expect(cutStateKey(null)).toBe("board/cut-new");
+  });
+});
+
+describe("the Art Director's arrangement on a cut", () => {
+  const cut = {
+    source: "clips",
+    clips: [{ id: 5, filename: "a.mp4" }, { id: 7, filename: "b.mp4", trim: [1, 3] }],
+    song: { id: 9, filename: "song.wav" },
+    notes: { 7: { energy: "high" } },
+  };
+
+  it("asks for the listed clips by their library names, with trims and notes", () => {
+    expect(planRequest(cut, 4)).toEqual({
+      bin_clips: [{ clip_id: "5", document_id: 5, name: "a.mp4" }, { clip_id: "7", document_id: 7, name: "b.mp4" }],
+      song_document_id: 9,
+      scan_mode: "both-and",
+      style_recipe_name: "Default",
+      seed: 4,
+      clip_overrides: { 7: { energy: "high" } },
+      clip_limits: { 7: [1, 3] },
+    });
+  });
+
+  it("belongs to the cut only while the clips, trims, song, recipe and scan are the same", () => {
+    const directed = { key: directedKey(cut), job: "j1", result: { arrangement: { clips: [] } } };
+    expect(directedFor({ ...cut, directed })).toBe(directed);
+    expect(directedFor({ ...cut, directed, notes: {} })).toBe(directed);
+    expect(directedFor({ ...cut, directed, clips: [...cut.clips].reverse() })).toBeNull();
+    expect(directedFor({ ...cut, directed, clips: [cut.clips[0], { id: 7, filename: "b.mp4" }] })).toBeNull();
+    expect(directedFor({ ...cut, directed, song: { id: 10 } })).toBeNull();
+    expect(directedFor({ ...cut, directed, recipe: "Grunge" })).toBeNull();
+    expect(directedFor({ ...cut, directed, scanMode: "motion" })).toBeNull();
+    expect(directedFor({ ...cut, directed, source: "take" })).toBeNull();
+  });
+
+  it("counts the video made from a cut as no edit, so undo never steps over it", () => {
+    expect(cutEdits({ ...cut, made: { key: "k" }, making: { job: "j" } })).toBe(cutEdits(cut));
+    expect(cutEdits({ ...cut, song: null })).not.toBe(cutEdits(cut));
   });
 });

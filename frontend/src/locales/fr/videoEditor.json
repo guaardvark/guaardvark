@@ -182,7 +182,7 @@
     "library": {
       "search": "Rechercher dans la Bibliothèque par nom",
       "clearSearch": "Effacer la recherche",
-      "hint": "Cliquez sur une vidéo pour l'ajouter à la coupe, sur une chanson pour la mettre sous la coupe, sur une image pour l'ajouter à la prise.",
+      "hint": "Cliquez sur une vidéo pour l'ajouter à la coupe, sur une chanson pour la mettre sous la coupe, sur une image pour l'ajouter à la prise. Ou faites-en glisser une sur la coupe, ou sur les clips et la chronologie de la prise.",
       "more": "En afficher plus",
       "showing": "{{shown}} sur {{total}}",
       "empty": "Rien de ce type n'est encore dans la Bibliothèque.",
@@ -241,7 +241,26 @@
       "trimEndBeforeStart": "La fin doit être après le début. Déplacez d'abord plus loin dans le clip.",
       "trimRange": "de {{from}} à {{to}}",
       "trimRangeToEnd": "depuis {{from}}",
-      "notInLibrary": "La vidéo a été créée, mais elle n'a pas pu être ajoutée à la Bibliothèque : {{why}}"
+      "notInLibrary": "La vidéo a été créée, mais elle n'a pas pu être ajoutée à la Bibliothèque : {{why}}",
+      "undo": "Annuler la dernière modification de cette coupe (Ctrl+Z)",
+      "arrange": "Organiser pour moi",
+      "arrangeAgain": "Réorganiser",
+      "arrangeHelp": "Le Directeur Artistique regarde chaque clip et les organise sur la chanson.",
+      "arrangeNeedsSong": "Avec des clips et une chanson sur la coupe, le Directeur Artistique peut regarder les clips et les organiser sur la chanson.",
+      "arrangeChanged": "La coupe a changé pendant l'organisation, l'arrangement n'a donc pas été conservé. Réorganiser.",
+      "arrangement": "L'arrangement du Directeur Artistique",
+      "arrangementHelp": "Le rendu vidéo suit cet arrangement. Modifier les clips, une coupe, la chanson ou la recette revient à l'ordre de la liste.",
+      "dropArrangement": "Abandonner l'arrangement et revenir à l'ordre de la liste",
+      "arrangeUnused_one": "Absent de cet arrangement : {{names}}. Un clip est placé sur chaque partie de la chanson (parties : {{parts}}), et le directeur artistique a choisi d'autres clips.",
+      "arrangeUnused_other": "Absents de cet arrangement : {{names}}. Un clip est placé sur chaque partie de la chanson (parties : {{parts}}), et le directeur artistique a choisi d'autres clips.",
+      "notesHint": "Une modification ici sera appliquée la prochaine fois que vous appuierez à nouveau sur Arranger.",
+      "notesFor": "Notes du réalisateur sur ce clip",
+      "notesChanged": "Les notes ont changé. Réorganiser pour les utiliser.",
+      "notWatched": "Le Directeur Artistique n'a pas regardé ce clip : {{why}}. Ce qui est affiché est une lecture neutre.",
+      "notWatchedShort": "non regardé",
+      "editorStarting": "Démarrage du service éditeur",
+      "editorNotStarted": "Le service éditeur n'a pas démarré. Consultez la page des Plugins.",
+      "dragToTake": "Faites glisser ceci sur les clips ou la chronologie de la prise pour ajouter la vidéo en tant que clip."
     }
   }
 }

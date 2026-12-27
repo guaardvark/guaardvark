@@ -182,7 +182,7 @@
     "library": {
       "search": "Search the library by name",
       "clearSearch": "Clear the search",
-      "hint": "Click a video to add it to the cut, a song to put it under the cut, a picture to add it to the take.",
+      "hint": "Click a video to add it to the cut, a song to put it under the cut, a picture to add it to the take. Or drag one onto the cut, or onto the take's clips and timeline.",
       "more": "Show more",
       "showing": "{{shown}} of {{total}}",
       "empty": "Nothing of this kind is in the library yet.",
@@ -241,7 +241,26 @@
       "trimEndBeforeStart": "The end has to come after the start. Move later in the clip first.",
       "trimRange": "{{from}} to {{to}}",
       "trimRangeToEnd": "from {{from}}",
-      "notInLibrary": "The video was made, but it could not be added to the library: {{why}}"
+      "notInLibrary": "The video was made, but it could not be added to the library: {{why}}",
+      "undo": "Undo the last change to this cut (Ctrl+Z)",
+      "arrange": "Arrange for me",
+      "arrangeAgain": "Arrange again",
+      "arrangeHelp": "The Art Director watches each clip and arranges them to the song.",
+      "arrangeNeedsSong": "With clips and a song on the cut, the Art Director can watch the clips and arrange them to the song.",
+      "arrangeChanged": "The cut changed while it was being arranged, so that arrangement was not kept. Arrange again.",
+      "arrangement": "The Art Director's arrangement",
+      "arrangementHelp": "Make the video renders this arrangement. Changing the clips, a trim, the song or the recipe goes back to the listed order.",
+      "dropArrangement": "Drop the arrangement and go back to the listed order",
+      "arrangeUnused_one": "Not in this arrangement: {{names}}. One clip goes on each part of the song (parts: {{parts}}), and the Art Director chose other clips.",
+      "arrangeUnused_other": "Not in this arrangement: {{names}}. One clip goes on each part of the song (parts: {{parts}}), and the Art Director chose other clips.",
+      "notesHint": "A change here is used the next time you press Arrange again.",
+      "notesFor": "Director's notes on this clip",
+      "notesChanged": "The notes changed. Arrange again to use them.",
+      "notWatched": "The Art Director did not watch this clip: {{why}}. What is shown is a neutral reading.",
+      "notWatchedShort": "not watched",
+      "editorStarting": "Starting the editor service",
+      "editorNotStarted": "The editor service did not start. Look at it on the Plugins page.",
+      "dragToTake": "Drag this onto the take's clips or timeline to add the video as a clip."
     }
   }
 }

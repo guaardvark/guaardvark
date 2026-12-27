@@ -110,6 +110,13 @@ const DashboardCardWrapper = React.forwardRef(
     // or as the body of another card's tab (bare: no frame or bar).
     const frame = useCardFrame();
     const tabs = frame?.tabs;
+    // Something dragged and held over a tab brings that tab forward, so it can be dropped on the card behind it.
+    const tabSpring = useRef(null);
+    const holdOverTab = (id) => {
+      clearTimeout(tabSpring.current);
+      if (id && id !== frame?.activeTab) tabSpring.current = setTimeout(() => frame?.selectTab(id), 350);
+    };
+    useEffect(() => () => clearTimeout(tabSpring.current), []);
     // Destructure known react-grid-layout props AND custom props
     // to prevent them from being spread onto the Paper component.
     const {
@@ -476,6 +483,9 @@ const DashboardCardWrapper = React.forwardRef(
                         e.stopPropagation();
                         tabMenu.open(e, tab.id);
                       }}
+                      onDragEnter={() => holdOverTab(tab.id)}
+                      onDragLeave={() => holdOverTab(null)}
+                      onDrop={() => holdOverTab(null)}
                       sx={{
                         flexShrink: 0,
                         maxWidth: 160,

@@ -48031,8 +48031,8 @@
       "out": "1d33e9091bc9"
     },
     "tools.library.hint": {
-      "en": "aecd19e20378",
-      "out": "ec90edbe1cb9"
+      "en": "6d0d2fa98a57",
+      "out": "89299498be01"
     },
     "tools.library.more": {
       "en": "25911d48e023",
@@ -48261,6 +48261,82 @@
     "tools.cut.notInLibrary": {
       "en": "1eda7678b8b6",
       "out": "422df2711b1f"
+    },
+    "tools.cut.undo": {
+      "en": "f7c036905603",
+      "out": "b45f3d9d5d3d"
+    },
+    "tools.cut.arrange": {
+      "en": "df03a8a5f2f5",
+      "out": "dafb252fa4bc"
+    },
+    "tools.cut.arrangeAgain": {
+      "en": "a810788a39fa",
+      "out": "c9ad40de9c6d"
+    },
+    "tools.cut.arrangeHelp": {
+      "en": "5a67089b926e",
+      "out": "6554d13d04fa"
+    },
+    "tools.cut.arrangeNeedsSong": {
+      "en": "3f363bf7aa66",
+      "out": "66c9dadad186"
+    },
+    "tools.cut.arrangeChanged": {
+      "en": "5a293ff00fdb",
+      "out": "7ca8c2b96a35"
+    },
+    "tools.cut.arrangement": {
+      "en": "ac78f2afc17f",
+      "out": "5e4ea9a56b5b"
+    },
+    "tools.cut.arrangementHelp": {
+      "en": "3a66c45ce46e",
+      "out": "619754474830"
+    },
+    "tools.cut.dropArrangement": {
+      "en": "89f712ace146",
+      "out": "9fdca436c459"
+    },
+    "tools.cut.arrangeUnused_one": {
+      "en": "6d4c082cbaea",
+      "out": "1296587f64a5"
+    },
+    "tools.cut.arrangeUnused_other": {
+      "en": "6d4c082cbaea",
+      "out": "1296587f64a5"
+    },
+    "tools.cut.notesHint": {
+      "en": "73963a35a24a",
+      "out": "d7c203c10217"
+    },
+    "tools.cut.notesFor": {
+      "en": "2091140417aa",
+      "out": "db06adcfc00b"
+    },
+    "tools.cut.notesChanged": {
+      "en": "7146790fee55",
+      "out": "f452edb8ec22"
+    },
+    "tools.cut.notWatched": {
+      "en": "2ef5b6b15e45",
+      "out": "89cb4f68a49e"
+    },
+    "tools.cut.notWatchedShort": {
+      "en": "fde28da79e08",
+      "out": "26c820c1efe9"
+    },
+    "tools.cut.editorStarting": {
+      "en": "0e7edc05e8ef",
+      "out": "7baaf89de870"
+    },
+    "tools.cut.editorNotStarted": {
+      "en": "8db17f72e88e",
+      "out": "0f162c9607c3"
+    },
+    "tools.cut.dragToTake": {
+      "en": "42e7829d52b0",
+      "out": "9481a0818245"
     }
   },
   "videoGenerator": {

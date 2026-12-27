@@ -182,7 +182,7 @@
     "library": {
       "search": "Suche in der Bibliothek nach Namen",
       "clearSearch": "Suche löschen",
-      "hint": "Klicke auf ein Video, um es zum Schnitt hinzuzufügen, auf ein Lied, um es unter den Schnitt zu legen, oder auf ein Bild, um es zum Take hinzuzufügen.",
+      "hint": "Klicke auf ein Video, um es zum Schnitt hinzuzufügen, auf ein Lied, um es unter den Schnitt zu legen, oder auf ein Bild, um es zum Take hinzuzufügen. Oder ziehe eines auf den Schnitt, auf die Clips des Takes oder auf die Timeline.",
       "more": "Mehr anzeigen",
       "showing": "{{shown}} von {{total}}",
       "empty": "In der Bibliothek befindet sich noch nichts von dieser Art.",
@@ -241,7 +241,26 @@
       "trimEndBeforeStart": "Das Ende muss nach dem Start kommen. Bewege den Endpunkt zuerst weiter im Clip.",
       "trimRange": "{{from}} bis {{to}}",
       "trimRangeToEnd": "ab {{from}}",
-      "notInLibrary": "Das Video wurde erstellt, aber es konnte nicht zur Bibliothek hinzugefügt werden: {{why}}"
+      "notInLibrary": "Das Video wurde erstellt, aber es konnte nicht zur Bibliothek hinzugefügt werden: {{why}}",
+      "undo": "Letzte Änderung an diesem Schnitt rückgängig machen (Strg+Z)",
+      "arrange": "Für mich anordnen",
+      "arrangeAgain": "Erneut anordnen",
+      "arrangeHelp": "Der Art Director schaut sich jeden Clip an und ordnet sie dem Song an.",
+      "arrangeNeedsSong": "Mit Clips und einem Song im Schnitt kann der Art Director die Clips ansehen und sie dem Song anordnen.",
+      "arrangeChanged": "Der Schnitt hat sich während der Anordnung geändert, daher wurde diese Anordnung nicht beibehalten. Erneut anordnen.",
+      "arrangement": "Anordnung des Art Directors",
+      "arrangementHelp": "Die Videorenders nutzen diese Anordnung. Das Ändern von Clips, Trimms, dem Song oder dem Rezept setzt die Reihenfolge auf die gelistete zurück.",
+      "dropArrangement": "Anordnung aufgeben und zur gelisteten Reihenfolge zurückkehren",
+      "arrangeUnused_one": "Nicht in dieser Anordnung: {{names}}. Ein Clip wird für jeden Teil des Songs verwendet (Teile: {{parts}}), und der Art Director hat andere Clips gewählt.",
+      "arrangeUnused_other": "Nicht in dieser Anordnung: {{names}}. Ein Clip wird für jeden Teil des Songs verwendet (Teile: {{parts}}), und der Art Director hat andere Clips gewählt.",
+      "notesHint": "Eine Änderung hier wird beim nächsten Mal verwendet, wenn du erneut auf Arrange drückst.",
+      "notesFor": "Notizen des Directors zu diesem Clip",
+      "notesChanged": "Die Notizen haben sich geändert. Erneut anordnen, um sie zu verwenden.",
+      "notWatched": "Der Art Director hat diesen Clip nicht gesehen: {{why}}. Was gezeigt wird, ist eine neutrale Wiedergabe.",
+      "notWatchedShort": "nicht gesehen",
+      "editorStarting": "Editor-Service wird gestartet",
+      "editorNotStarted": "Der Editor-Service wurde nicht gestartet. Schau ihn dir auf der Plugins-Seite an.",
+      "dragToTake": "Ziehe dies auf die Clips des Takes oder die Timeline, um das Video als Clip hinzuzufügen."
     }
   }
 }
