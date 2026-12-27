@@ -55,6 +55,16 @@ const RadioactiveIcon = ({ size = 40 }) => (
   </svg>
 );
 
+// Undone bow tie for the Black Tie theme
+const BowTieIcon = ({ size = 40 }) => (
+  <svg width={size} height={size} viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M10 6 C16 14 25 19 32 21 C39 19 48 14 54 6" stroke="rgba(241,236,224,0.9)" strokeWidth="3" strokeLinecap="round" />
+    <path d="M30 20 L20 26 L15 47 L22 58 L28 46 L32 24 Z" fill="rgba(241,236,224,0.95)" />
+    <path d="M34 20 L44 27 L49 41 L43 52 L37 41 L32 24 Z" fill="rgba(212,175,55,0.95)" />
+    <circle cx="32" cy="21" r="4" fill="rgba(241,236,224,1)" />
+  </svg>
+);
+
 // Sith emblem for Vader theme — white version for visibility on red gradient
 const SithIcon = ({ size = 40 }) => (
   <img
@@ -160,6 +170,7 @@ const ThemePreview = ({ themeKey, themeData, isSelected, onClick }) => {
           {icon === "cologne" && <CologneBottleIcon size={36} />}
           {icon === "radioactive" && <RadioactiveIcon size={36} />}
           {icon === "sith" && <SithIcon size={40} />}
+          {icon === "bowTie" && <BowTieIcon size={40} />}
           <Typography
             variant="h6"
             sx={{

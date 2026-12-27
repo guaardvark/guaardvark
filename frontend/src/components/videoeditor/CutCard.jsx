@@ -34,7 +34,7 @@ import MusicNoteIcon from "@mui/icons-material/MusicNote";
 import ContentCutIcon from "@mui/icons-material/ContentCut";
 import UndoIcon from "@mui/icons-material/Undo";
 import CutDirector, { directedFor, useCutDirector } from "./CutDirector";
-import { openInShotcut } from "../../api/videoEditorService";
+import { listProjects, openInShotcut, openProject } from "../../api/videoEditorService";
 import ClipTrim, { trimSeconds } from "./ClipTrim";
 import ShareExportButton from "../share/ShareExportButton";
 import { uploadDroppedMedia } from "./useExternalDrop";
@@ -63,6 +63,64 @@ export const cutKey = (cut, take) =>
   JSON.stringify([cutSource(cut, take), cut.style, cut.frame, cut.song ? cut.barsPerCut : null]);
 
 const isTyping = (target) => Boolean(target?.closest?.("input, textarea, select, [contenteditable='true']"));
+
+/** What a project saved by the earlier editor page puts on the cut: its clips, song, recipe, scan and notes. */
+export const cutFromProject = (project) => {
+  const bin = (project?.timeline?.bin || []).filter((item) => item?.documentId != null);
+  const idOf = Object.fromEntries(bin.map((item) => [item.clipId, String(item.documentId)]));
+  const songs = bin.filter((item) => item.kind === "audio");
+  const song = songs.find((item) => item.isMasterSong) || songs[0] || null;
+  const notes = Object.fromEntries(
+    Object.entries(project?.clipOverrides || {}).filter(([clipId]) => idOf[clipId]).map(([clipId, patch]) => [idOf[clipId], patch]),
+  );
+  return {
+    source: "clips",
+    clips: bin.filter((item) => (item.kind || "video") === "video").map((item) => ({ id: item.documentId, filename: item.filename })),
+    song: song ? { id: song.documentId, filename: song.filename } : null,
+    recipe: project?.styleRecipeName || undefined,
+    scanMode: project?.scanMode || undefined,
+    notes,
+  };
+};
+
+/** Projects saved by the earlier editor page, offered only where some hold clips. */
+const SavedProjects = ({ onOpen, disabled }) => {
+  const { t } = useUiTranslation();
+  const [projects, setProjects] = useState([]);
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    let live = true;
+    listProjects()
+      .then((res) => { if (live) setProjects((res.projects || []).filter((project) => project.clipCount > 0)); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, []);
+  if (!projects.length) return null;
+  const open = async (id) => {
+    setError(null);
+    try {
+      onOpen(cutFromProject(await openProject(id)));
+    } catch (e) {
+      setError(e.videoEditorMessage || cutError(e));
+    }
+  };
+  return (
+    <Box>
+      <FormControl size="small" fullWidth disabled={disabled}>
+        <InputLabel id="cut-saved-project-label">{t("videoEditor.tools.cut.savedProject")}</InputLabel>
+        <Select labelId="cut-saved-project-label" label={t("videoEditor.tools.cut.savedProject")} value="" onChange={(e) => open(e.target.value)} data-testid="cut-saved-project">
+          {projects.map((project) => (
+            <MenuItem key={project.id} value={project.id}>
+              {t("videoEditor.tools.cut.savedProjectItem", { name: project.name, count: project.clipCount })}
+            </MenuItem>
+          ))}
+        </Select>
+      </FormControl>
+      <Typography variant="caption" sx={{ opacity: 0.7 }}>{t("videoEditor.tools.cut.savedProjectHelp")}</Typography>
+      {error && <Alert severity="error" sx={{ mt: 0.5 }}>{error}</Alert>}
+    </Box>
+  );
+};
 
 const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeClipsBusy, onLibraryChanged, onUndo, canUndo }) => {
   const { t } = useUiTranslation();
@@ -462,6 +520,7 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
           </Box>
         )}
         {dropping && <LinearProgress />}
+        {!fromTake && <SavedProjects disabled={Boolean(busy)} onOpen={(patch) => change({ ...patch, made: undefined, directed: undefined })} />}
 
         {!fromTake && <CutDirector cut={cut} change={change} director={director} disabled={Boolean(busy)} onQuickRender={quickRender} />}
 

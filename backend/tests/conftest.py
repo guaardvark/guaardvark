@@ -265,6 +265,21 @@ def _rife_installed_for_render_tests(request, monkeypatch):
     monkeypatch.setattr(video_model_registry, "upscale_refusal", lambda wanted: None)
 
 
+# CI has no video model and no ComfyUI, and a long take's render is refused
+# without them. Treat the take's model as ready unless a test is marked
+# `real_render_check`.
+@pytest.fixture(autouse=True)
+def _long_take_model_ready_for_tests(request, monkeypatch):
+    if request.node.get_closest_marker("real_render_check"):
+        return
+    try:
+        from backend.services import long_shot
+    except Exception:
+        return
+    monkeypatch.setattr(long_shot, "render_refusal", lambda project_id: None)
+    monkeypatch.setattr(long_shot, "render_refusal_for", lambda model: None)
+
+
 @pytest.fixture(autouse=True)
 def _loopback_host_check_off(monkeypatch):
     """Run every test with the loopback Host check off unless it switches it on.

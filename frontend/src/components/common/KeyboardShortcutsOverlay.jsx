@@ -74,7 +74,6 @@ const shortcutGroups = () => {
       items: [
         { keys: [translate("layoutCommon.shortcuts.keys.space")], desc: translate("layoutCommon.shortcuts.playPause") },
         { keys: [ctrl, "Z"], desc: translate("layoutCommon.shortcuts.undo") },
-        { keys: [translate("layoutCommon.shortcuts.keys.delete")], desc: translate("layoutCommon.shortcuts.removeOverlay") },
       ],
     },
   ];

@@ -49,3 +49,31 @@ def test_a_task_run_without_an_id_is_not_checked(take):
 
 def test_an_unknown_take_is_held_by_no_task(take):
     assert not shot.claimed_by("ls_000000000000", "any")
+
+
+# ---- a render is refused before the take is claimed when its model cannot run ----
+@pytest.mark.real_render_check
+def test_a_render_is_refused_with_the_reason_and_the_take_stays_free(take, monkeypatch):
+    from backend.services import video_model_registry as vmr
+    asked = []
+
+    def not_ready(model_id, **kw):
+        asked.append(model_id)
+        return False, "Wan 2.2 is not installed. Open Manage Video Models to download it before queuing a batch."
+
+    monkeypatch.setattr(vmr, "prepare_video_model", not_ready)
+    with pytest.raises(shot.LongShotError, match="is not installed"):
+        _start(take["id"], "segments", "long_shot.segments")
+    assert asked == [shot.SEGMENT_MODEL]
+    assert shot.load(take["id"]).get("status") != "running"
+
+
+@pytest.mark.real_render_check
+def test_a_ready_model_lets_the_render_start_and_other_stages_are_not_checked(take, monkeypatch):
+    from backend.services import video_model_registry as vmr
+    asked = []
+    monkeypatch.setattr(vmr, "prepare_video_model", lambda model_id, **kw: (asked.append(model_id) or True, ""))
+    _start(take["id"])
+    assert asked == []
+    assert shot.render_refusal(take["id"]) is None
+    assert asked == [shot.SEGMENT_MODEL]

@@ -46460,6 +46460,10 @@
       "en": "076862719447",
       "out": "48a600feb145"
     },
+    "labels.blackTie": {
+      "en": "ba7742129a26",
+      "out": "ba7742129a26"
+    },
     "labels.light": {
       "en": "a36ef8aba229",
       "out": "97999345b7b1"
@@ -46483,6 +46487,10 @@
     "descriptions.vader": {
       "en": "c4ef01407cb6",
       "out": "42092c30f58e"
+    },
+    "descriptions.blackTie": {
+      "en": "1514ba16692d",
+      "out": "ed5b92b696a4"
     },
     "descriptions.light": {
       "en": "1bbdf3cf91e1",
@@ -50339,6 +50347,22 @@
     "tools.cut.arrangeAgain": {
       "en": "a810788a39fa",
       "out": "06f4a4eb64cf"
+    },
+    "tools.cut.savedProject": {
+      "en": "7391d4fde369",
+      "out": "a24966e51a7a"
+    },
+    "tools.cut.savedProjectItem_one": {
+      "en": "29f1d795357e",
+      "out": "046c519bb9b2"
+    },
+    "tools.cut.savedProjectItem_other": {
+      "en": "a3d12d3487ca",
+      "out": "41b4de216a40"
+    },
+    "tools.cut.savedProjectHelp": {
+      "en": "7529ae0762f5",
+      "out": "b45dfce67c76"
     },
     "tools.cut.quickRender": {
       "en": "4c0daca93980",

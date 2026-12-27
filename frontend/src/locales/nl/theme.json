@@ -1,6 +1,7 @@
 {
   "labels": {
     "default": "Donkergrijs",
+    "blackTie": "Black Tie",
     "light": "Licht"
   },
   "descriptions": {
@@ -9,6 +10,7 @@
     "musk": "Futuristisch donker thema met neon cyaan en rode accenten",
     "hacker": "Wasteland-terminal met stralingsgroen en amber",
     "vader": "Donker imposant thema met zwart en rode accenten geïnspireerd door Darth Vader",
+    "blackTie": "Smokingzwart, ivoor en oudgoud, met rood alleen voor waarschuwingen",
     "light": "Strak licht thema met teal accenten — rustig voor de ogen"
   }
 }

@@ -103,6 +103,17 @@ THEMES = {
         "dim_text":     "#718096",
         "gradient":     [(107, 125, 145), (138, 155, 174), (168, 181, 196)],
     },
+    "blacktie": {
+        "label":        "Black Tie",
+        "description":  "Tuxedo black, ivory and old gold",
+        "brand":        "#d4af37",
+        "brand_bright": "#ecd27a",
+        "accent":       "#d8d2c4",
+        "accent_bright":"#f3efe4",
+        "muted":        "#6b6454",
+        "dim_text":     "#b3ac9c",
+        "gradient":     [(168, 134, 42), (212, 175, 55), (236, 210, 122)],
+    },
     "day": {
         "label":        "Day",
         "description":  "Light terminal, ink on paper",

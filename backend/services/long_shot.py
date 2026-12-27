@@ -1766,10 +1766,32 @@ def claimed_by(project_id: str, task_id: Optional[str]) -> bool:
     return p.get("status") == "running" and p.get("task_id") == task_id
 
 
+def render_refusal(project_id: str) -> Optional[str]:
+    """Why this take's clips cannot render right now, or None: the check the
+    Video page makes before it queues a batch. It starts ComfyUI when that is
+    all that is missing, and names the model to install when its files are."""
+    settings = load(project_id).get("settings") or {}
+    return render_refusal_for(settings.get("segment_model") or SEGMENT_MODEL)
+
+
+def render_refusal_for(model: str) -> Optional[str]:
+    """render_refusal for a named video model (a bridge between two clips has no take)."""
+    from backend.services.video_model_registry import prepare_video_model
+    ready, why = prepare_video_model(model)
+    return None if ready else str(why)
+
+
 def start_stage(project_id: str, stage: str, task: str, *args) -> str:
     """Claim ``stage`` and queue its Celery task; returns the task id. The id
-    is chosen here so the claim records it before a worker can start."""
+    is chosen here so the claim records it before a worker can start.
+
+    A render is refused here, before the take is claimed, when its video model
+    cannot run (render_refusal)."""
     from backend.celery_app import celery
+    if stage == "segments":
+        refused = render_refusal(project_id)
+        if refused:
+            raise LongShotError(refused)
     task_id = uuid.uuid4().hex
     mark_running(project_id, stage, task_id)
     try:

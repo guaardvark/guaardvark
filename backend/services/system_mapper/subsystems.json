@@ -437,7 +437,6 @@
     "backend/api/video_editor_api.py",
     "backend/api/video_overlay_api.py",
     "plugins/video_editor/*",
-    "frontend/src/pages/VideoEditorPage.jsx",
     "frontend/src/pages/VideoTextOverlayPage.jsx",
     "frontend/src/components/videoeditor/*",
     "frontend/src/api/videoEditorService.js",
