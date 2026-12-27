@@ -29,16 +29,17 @@
 [![GPU: NVIDIA | AMD ROCm](https://img.shields.io/badge/GPU-NVIDIA%20%7C%20AMD%20ROCm-76B900)](docs/HARDWARE.md)
 [![Android app on Google Play](https://img.shields.io/badge/Google%20Play-Android%20app-34A853?logo=googleplay&logoColor=white)](https://play.google.com/store/apps/details?id=com.guaardvark.mobile)
 [![Agent Skills: 31](https://img.shields.io/badge/Agent%20Skills-31-blueviolet)](.agents/skills/README.md)
+[![Discord](https://img.shields.io/badge/Discord-join%20us-5865F2?logo=discord&logoColor=white)](https://discord.gg/bBjYXJxRNX)
 [![Reddit: r/Guaardvark](https://img.shields.io/badge/Reddit-r%2FGuaardvark-FF4500?logo=reddit&logoColor=white)](https://www.reddit.com/r/Guaardvark/)
 
-[Quick start](#quick-start) · [Connect your coding agent](#connect-your-coding-agent) · [Will it run on my machine?](#will-it-run-on-my-machine) · [Android app](#android-app) · [Features](#features) · [Videos](#watch-it-work) · [FAQ](#faq) · [Full capability list](CAPABILITIES.md) · [guaardvark.com](https://guaardvark.com)
+[Quick start](#quick-start) · [Connect your coding agent](#connect-your-coding-agent) · [Will it run on my machine?](#will-it-run-on-my-machine) · [Android app](#android-app) · [Features](#features) · [Videos](#watch-it-work) · [FAQ](#faq) · [Get involved](#get-involved) · [Full capability list](CAPABILITIES.md) · [guaardvark.com](https://guaardvark.com)
 
 https://github.com/user-attachments/assets/b54e1dbd-85af-4a1e-9a92-26752de7ac43
 
 </div>
 
 > [!TIP]
-> **New in 3.10:** a VarkVid video comes back as a plan and a contact sheet of its shots to revise in plain words before anything renders; the Long Take page chains keyframes into one camera move of 30 seconds and more; and any clip becomes a GIF from its page, from chat, over MCP or with `guaardvark gif`. [Release notes](https://github.com/guaardvark/guaardvark/releases/latest) · [CHANGELOG](CHANGELOG.md)
+> **New in 3.11:** direct a long take clip by clip, with camera moves and a note between each pair of pictures; use the LoRAs you pick on image, video and storyboard renders; press Ctrl+K to search pages, settings and files; and run it all from the [Android app](#android-app). [Release notes](https://github.com/guaardvark/guaardvark/releases/latest) · [CHANGELOG](CHANGELOG.md)
 
 ## Why Guaardvark
 
@@ -702,8 +703,8 @@ Guaardvark is open source (MIT) and built in public. Whether you want to try the
 
 | Where | What |
 |-------|------|
-| **Discord** | The Discord bot ships as a plugin: put your bot token in `.env` as `DISCORD_BOT_TOKEN` (and your server's id as `DISCORD_GUILD_ID` so slash commands appear at once) for local chat, `/imagine` images and search against your own install (see `plugins/discord/`). |
-| **[GitHub Issues](https://github.com/guaardvark/guaardvark/issues)** | Bugs, features, and labeled starter work |
+| **[Discord](https://discord.gg/bBjYXJxRNX)** | Ask for help, show what you made, or type a picture idea in #imagine and the Guaardvark bot draws it. To run the same bot on your own server, see [`plugins/discord/`](plugins/discord/). |
+| **[GitHub Issues](https://github.com/guaardvark/guaardvark/issues)** | Bugs, features and [starter tasks](https://github.com/guaardvark/guaardvark/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) |
 | **[GitHub Discussions](https://github.com/guaardvark/guaardvark/discussions)** | Questions, ideas and show-and-tell |
 
 ### 2. Run it
@@ -734,7 +735,9 @@ Agent recipes, rule and lesson bundles, skills and agent instruction files are m
 ### 5. Other ways to help (no code required)
 
 - Star the repo and share a short demo (screen agent, Film Crew, or Discord `/imagine`)
-- Report install friction with your GPU model and logs from `logs/` (an issue, or email support@guaardvark.com)
+- [Tell us how it ran on your hardware](https://github.com/guaardvark/guaardvark/issues/new?template=hardware_report.yml): 8 and 12 GB cards, Radeons and Macs are the ones we know least about
+- Read the interface in your language and correct what sounds wrong ([how](docs/LOCALIZATION.md#correcting-a-translation))
+- Report install trouble with the zip from Settings → About → Report a problem (an issue, or email support@guaardvark.com)
 - Suggest workflows you wish worked out of the box
 
 ## Support the Project

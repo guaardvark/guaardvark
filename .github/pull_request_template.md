@@ -1,24 +1,17 @@
-## What does this PR do?
+## What does this change, and why?
 
-<!-- A brief description of the change. Link any related issues with "Closes #123" -->
+<!-- Link the issue it closes: "Closes #123" -->
 
-## Type of change
+## How did you check it?
 
-- [ ] Bug fix
-- [ ] New feature
-- [ ] Refactor (no behavior change)
-- [ ] Documentation
-- [ ] Other (describe below)
-
-## How was this tested?
-
-<!-- Describe how you verified the change works. Include steps, screenshots for UI changes, etc. -->
+<!-- What you ran or clicked, and what you saw. For anything on screen, a before and after screenshot. -->
 
 ## Checklist
 
-- [ ] I've read the [Contributing Guide](CONTRIBUTING.md)
-- [ ] My code follows the existing style of the project
-- [ ] I've tested my changes locally with `./start.sh`
-- [ ] Frontend changes: `npm run lint` passes
-- [ ] Backend changes: `python3 run_tests.py` passes (or relevant subset)
-- [ ] Database changes: migration created and tested
+- [ ] One change per pull request
+- [ ] I ran it: `./start.sh` for anything in the app, or the command itself for the CLI
+- [ ] Frontend: `npm run lint` and `npm test` pass in `frontend/`
+- [ ] Backend: the test files for the code I touched pass ([how to run them](https://github.com/guaardvark/guaardvark/blob/main/CONTRIBUTING.md#running-tests))
+- [ ] Database: a new column also has its line in the schema reconcile block of `backend/app.py`
+
+First pull request here? A bot asks you to sign the [CLA](https://github.com/guaardvark/guaardvark/blob/main/CLA.md) with one comment, once. You keep the copyright to your work. Open a draft early if you want a second pair of eyes.
