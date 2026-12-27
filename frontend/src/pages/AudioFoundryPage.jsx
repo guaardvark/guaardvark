@@ -579,21 +579,23 @@ const AudioFoundryPage = () => {
     return () => socket.disconnect();
   }, []);
   const [startRequested, setStartRequested] = useState(false);
+  // Resolves to why Audio Foundry did not start, or null once it runs, so a
+  // press that needs it (Arrange) can start it and then carry on.
   const startAudioFoundry = useCallback(async () => {
     setStartRequested(true);
+    let problem = null;
     try {
       const res = await startPluginsForRoute(AUDIO_ROUTE);
-      if (res?.success) {
-        showMessage(t("models.audioFoundryModels.pluginStarted"), "success");
-      } else {
-        showMessage(res?.error || t("models.audioFoundryModels.pluginStartFailed"), "error");
-      }
+      if (!res?.success) problem = res?.error || t("models.audioFoundryModels.pluginStartFailed");
     } catch (err) {
-      showMessage(err?.message || t("models.audioFoundryModels.pluginStartFailed"), "error");
+      problem = err?.message || t("models.audioFoundryModels.pluginStartFailed");
     } finally {
       setStartRequested(false);
       refreshCatalog();
     }
+    if (problem) showMessage(problem, "error");
+    else showMessage(t("models.audioFoundryModels.pluginStarted"), "success");
+    return problem;
   }, [refreshCatalog, showMessage, t]);
   // /audio?models=<id> opens Manage models on that row; the Cast page's voice
   // picker links here for a voice that is not installed.
@@ -1374,6 +1376,15 @@ const AudioFoundryPage = () => {
     setArranging(true);
     setError(null);
     try {
+      // The planner lives in Audio Foundry: a press with the plugin stopped
+      // starts it, then arranges. The banner's Start stays for a start that failed.
+      if (!pluginRunning) {
+        const problem = await startAudioFoundry();
+        if (problem) {
+          setError(t("audio.page.arrangeNotStarted", { error: problem }));
+          return;
+        }
+      }
       // As in Polish: a length you have not set is the planner's to choose, so the
       // lyrics it writes fit the render; a length you set is sent and kept (#459).
       const res = await axios.post(`${API_BASE}/audio-foundry/plan-music`, {
@@ -1396,6 +1407,9 @@ const AudioFoundryPage = () => {
       setArrangement(next);
     } catch (err) {
       console.error("Music arrange failed:", err);
+      // ACE-Step 1.5 is not installed: the reason, and Manage models open on its row.
+      const needs = err.response?.data?.needs_install;
+      if (needs) openModels(needs);
       const detail = err.response?.data?.detail;
       setError(
         (typeof detail === "string" && detail) ||

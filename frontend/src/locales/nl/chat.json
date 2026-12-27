@@ -171,6 +171,19 @@
     "late": "De agent was al klaar, dus zag deze niet. Verzend hem opnieuw als je hem toch wilt.",
     "failed": "Opmerking niet bezorgd aan de agent"
   },
+  "recovery": {
+    "modelMissing": "Het chatmodel {{model}} is nog niet geïnstalleerd. Installeer het en je bericht wordt beantwoord zodra het klaar is.",
+    "install": "Installeer {{model}}",
+    "installing": "Installeren van {{model}}. Je bericht wordt beantwoord zodra het klaar is.",
+    "installFailed": "{{model}} kon niet worden geïnstalleerd: {{error}}",
+    "progress": "{{progress}}%",
+    "ollamaDown": "Ollama draait niet. Start het en je bericht wordt beantwoord.",
+    "start": "Start Ollama",
+    "starting": "Ollama opstarten. Je bericht wordt beantwoord zodra het draait.",
+    "startFailed": "Ollama kon niet starten: {{error}}",
+    "sendAgain": "Opnieuw verzenden",
+    "noReason": "er werd geen reden gegeven"
+  },
   "floating": {
     "openShortcut": "Chat Openen (Ctrl+Shift+C)",
     "hideButton": "Chatknop verbergen",

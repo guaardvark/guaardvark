@@ -164,6 +164,19 @@
     "late": "エージェントはすでに処理を終了したため、これを確認できませんでした。必要であれば再送してください。",
     "failed": "エージェントにノートが届きませんでした"
   },
+  "recovery": {
+    "modelMissing": "チャットモデル {{model}} がまだインストールされていません。インストールが完了すると、メッセージへの回答が表示されます。",
+    "install": "{{model}} をインストール",
+    "installing": "{{model}} をインストール中です。完了すると、メッセージへの回答が表示されます。",
+    "installFailed": "{{model}} のインストールに失敗しました: {{error}}",
+    "progress": "{{progress}}%",
+    "ollamaDown": "Ollama が起動していません。起動すると、メッセージへの回答が表示されます。",
+    "start": "Ollama を起動",
+    "starting": "Ollama を起動中です。起動すると、メッセージへの回答が表示されます。",
+    "startFailed": "Ollama を起動できませんでした: {{error}}",
+    "sendAgain": "再送",
+    "noReason": "理由は提供されませんでした"
+  },
   "floating": {
     "openShortcut": "チャットを開く (Ctrl+Shift+C)",
     "hideButton": "チャットボタンを隠す",

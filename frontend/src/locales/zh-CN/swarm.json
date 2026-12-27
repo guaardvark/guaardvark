@@ -71,6 +71,18 @@
   "usage": {
     "tokens": "{{tokens}} token"
   },
+  "plugin": {
+    "stopped": "Swarm 插件已停止。启动 Swarm 或创建计划将启动它。",
+    "turnedOff": "Swarm 插件已关闭。",
+    "starting": "正在启动 Swarm 插件…",
+    "startFailed": "Swarm 插件启动失败：{{error}}",
+    "startFailedUnknown": "未提供原因",
+    "start": "启动",
+    "turnOnAndStart": "开启并启动",
+    "turnedOffTitle": "Swarm 插件已关闭",
+    "turnedOffAsk": "它在“插件”页面中处于关闭状态。是否开启并启动以继续？",
+    "notNow": "稍后再说"
+  },
   "empty": {
     "title": "暂无运行中的 Swarm",
     "description": "启动一组智能体集群，并行处理您的代码库。",

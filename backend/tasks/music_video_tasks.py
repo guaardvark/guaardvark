@@ -38,12 +38,33 @@ from backend.services.music_video_service import (
     held_cuts,
     probe_duration,
     stills_keyframe_model,
+    stored_keyframe_model,
 )
 from backend.services.music_video_performance import keyframe_prompt as perf_keyframe_prompt
 from backend.services import music_video_photos as mv_photos
 from backend.services.plugin_bridge import ensure_plugin_running, PluginUnavailable
 
 log = logging.getLogger(__name__)
+
+
+def _raise_plugin_refusal(resp, doing: str) -> None:
+    """Raise with the Video Editor plugin's own reason when it refused a
+    request. The plugin answers an error with ``{"detail": ...}`` (melt
+    missing, a clip it cannot read); requests' own message for the status
+    line says none of it."""
+    if resp.status_code < 400:
+        return
+    try:
+        detail = resp.json().get("detail")
+    except (ValueError, AttributeError):
+        detail = None
+    if isinstance(detail, list):
+        # FastAPI's validation errors: one {"loc", "msg"} per field.
+        detail = "; ".join(
+            f"{'.'.join(str(part) for part in d.get('loc', []))}: {d.get('msg')}" if isinstance(d, dict) else str(d)
+            for d in detail)
+    reason = str(detail or (resp.text or "").strip()[:500] or f"HTTP {resp.status_code}")
+    raise RuntimeError(f"The Video Editor plugin could not {doing}: {reason}")
 
 
 def _render_kind(exc):
@@ -155,7 +176,7 @@ def _settings(mv: MusicVideo) -> dict:
             except Exception:
                 s.setdefault("keyframe_model", "zimage-turbo")
     else:
-        s.setdefault("keyframe_model", "flux-schnell")
+        s["keyframe_model"] = stored_keyframe_model(s)
     # --- Playback / cost tuning (per-video; surfaced in the create form) -------
     # fill_method: how a short generated clip is stretched to fill its cut slot.
     #   "forward"   — forward motion only, slow-to-fill (DEFAULT; fixes the moonwalk)
@@ -1024,7 +1045,7 @@ def _song_grid(song: str) -> dict:
         json={"audio_path": song, "section_count": None if _music_pacing_enabled() else 4},
         timeout=120,
     )
-    resp.raise_for_status()
+    _raise_plugin_refusal(resp, "read the song")
     return resp.json()
 
 
@@ -1130,7 +1151,7 @@ def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
         json={"audio_path": song, "section_count": None if music_pacing else 4},
         timeout=120,
     )
-    resp.raise_for_status()
+    _raise_plugin_refusal(resp, "read the song")
     structure = resp.json()
 
     # Cap cut length at what a forward clip can fill (clip native length ×
@@ -2094,7 +2115,7 @@ def _assemble(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
     }
     stage_job.step("render", 0.0, f"Rendering the final cut ({len(arrangement_clips)} clips)")
     resp = requests.post(f"{PLUGIN_URL}/shotcut/compose-arrangement", json=body, timeout=1800)
-    resp.raise_for_status()
+    _raise_plugin_refusal(resp, "assemble the final cut")
     result = resp.json()
 
     # compose-arrangement registers BOTH the .mlt project AND the rendered .mp4
@@ -2230,6 +2251,14 @@ def run_storyboard_generator(mv_id: int, force: bool = False):
     from backend.services.job_types import JobKind
     from backend.services.job_operation_gate import GpuBusyError
     import copy
+
+    # The request is refused for this in the API; a task resumed after a
+    # restart, or sent by hand, gets the same answer before ComfyUI is started.
+    from backend.services import music_video_service
+    keyframe_problem = music_video_service.keyframe_install_problem(mv.settings_json)
+    if keyframe_problem:
+        _set_storyboard_generating(mv_id, generating=False, error=keyframe_problem["error"])
+        return
 
     ensure_plugins_for_stage("music-video", "storyboard")
     try:

@@ -71,6 +71,18 @@
   "usage": {
     "tokens": "{{tokens}} tokens"
   },
+  "plugin": {
+    "stopped": "The Swarm plugin is stopped. Launching a swarm or creating a plan starts it.",
+    "turnedOff": "The Swarm plugin is turned off.",
+    "starting": "Starting the Swarm plugin…",
+    "startFailed": "The Swarm plugin did not start: {{error}}",
+    "startFailedUnknown": "it gave no reason",
+    "start": "Start",
+    "turnOnAndStart": "Turn on and start",
+    "turnedOffTitle": "The Swarm plugin is turned off",
+    "turnedOffAsk": "It is switched off on the Plugins page. Turn it on and start it to carry on?",
+    "notNow": "Not now"
+  },
   "empty": {
     "title": "No Swarms Running",
     "description": "Launch a swarm of AI agents to work on your codebase in parallel.",

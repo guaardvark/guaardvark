@@ -56,6 +56,7 @@ import { useUnifiedProgress } from "../contexts/UnifiedProgressContext";
 import extractSpeakableText from "../utils/extractSpeakableText";
 import useVoiceSink from "../hooks/useVoiceSink";
 import { attachedPictures, chatErrorMessage } from "../utils/chatAttachment";
+import ChatTurnRecovery, { chatRecoveryOf } from "../components/chat/ChatTurnRecovery";
 
 import { createPlan } from "../api/orchestratorService";
 import { mergeActivePlanIntoMessages, hydrateOrchestratorFields } from "../utils/orchestratorChat";
@@ -173,6 +174,11 @@ const ChatPage = () => {
   const [messages, setMessages] = useState([]);
   const [error, setError] = useState('');
   const [composerError, setComposerError] = useState("");
+  // A turn refused because Ollama was stopped or the chat model is missing:
+  // shown with its Start or Install button instead of a bare error. The turn
+  // as it was sent is kept so the button can send it again.
+  const [turnRecovery, setTurnRecovery] = useState(null);
+  const lastTurnRef = useRef(null);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [previousChatsOpen, setPreviousChatsOpen] = useState(false);
   const [sessionId, _setSessionId] = useState(() => {
@@ -413,7 +419,13 @@ const ChatPage = () => {
     if (!socket || !sessionId) return;
     const handleChatError = (data) => {
       if (!data || (data.session_id && data.session_id !== sessionId)) return;
-      setComposerError(chatErrorMessage(data));
+      const recovery = lastTurnRef.current?.sessionId === sessionId ? chatRecoveryOf(data) : null;
+      if (recovery) {
+        setComposerError("");
+        setTurnRecovery({ ...recovery, key: Date.now() });
+      } else {
+        setComposerError(chatErrorMessage(data));
+      }
       handleTurnErrorRef.current?.();
     };
     socket.on("chat:error", handleChatError);
@@ -421,6 +433,10 @@ const ChatPage = () => {
       socket.off("chat:error", handleChatError);
     };
   }, [socketRef?.current, sessionId]);
+  // The offer belongs to the conversation it was made in.
+  useEffect(() => {
+    setTurnRecovery(null);
+  }, [sessionId]);
 
   // When projectId changes (user navigates between projects), load the per-project session
   const prevProjectIdRef = useRef(projectId);
@@ -1015,6 +1031,37 @@ const ChatPage = () => {
   }, [isSending, isStreamingMessage]);
   handleTurnErrorRef.current = handleTurnError;
 
+  // Send the last turn again after its Start or Install button did its work.
+  // The message is already in the thread and saved, so nothing is added here
+  // and the server takes its saved row as this turn's (options.resend).
+  const resendLastTurn = useCallback(async () => {
+    const turn = lastTurnRef.current;
+    if (!turn || turn.sessionId !== sessionId || isSending) return;
+    let serviceToUse = unifiedChatService;
+    if (!serviceToUse && socketRef?.current) {
+      serviceToUse = new UnifiedChatService(socketRef.current);
+      serviceToUse.joinSession(sessionId);
+      setUnifiedChatService(serviceToUse);
+    }
+    setTurnRecovery(null);
+    if (!serviceToUse) {
+      setComposerError(t("chat.floating.notConnected"));
+      return;
+    }
+    setComposerError("");
+    streamingServiceRef.current = serviceToUse;
+    setIsSending(true);
+    setIsStreamingMessage(true);
+    try {
+      await serviceToUse.sendMessage(sessionId, turn.text, { ...turn.options, resend: true }, turn.images, turn.isVoice);
+    } catch (err) {
+      setIsStreamingMessage(false);
+      setIsSending(false);
+      streamingServiceRef.current = null;
+      setComposerError(err?.message || t("chat.floating.sendFailed"));
+    }
+  }, [unifiedChatService, socketRef, sessionId, isSending, t]);
+
   // Plan mode. A plan card starts a run (approve, retry, skip); the run then
   // streams like a turn, one step at a time, until its own chat:complete.
   const startPlanRun = useCallback(() => {
@@ -1448,6 +1495,7 @@ const ChatPage = () => {
       if (!inputText.trim() && !file && !voiceOptions?.isImageAnalysis) return;
       if (isSending) return;
       setComposerError("");
+      setTurnRecovery(null);
 
       // An open outreach review reads the message as its answer ("yes",
       // "skip", "change it to ..."); the model does not see it.
@@ -2167,6 +2215,7 @@ const ChatPage = () => {
               });
             }
           }
+          lastTurnRef.current = { sessionId, text: modifiedInputText, options: sendOptions, images: imageBase64, isVoice };
           const _ackResult = await (serviceToUse || unifiedChatService).sendMessage(sessionId, modifiedInputText, sendOptions, imageBase64, isVoice);
           console.debug(`[SOCKET-CHAT] POST-SEND ack (normal) session=${sessionId}`);
           // Shown on the bubble, not stored: the camera frame this turn carried.
@@ -2889,6 +2938,16 @@ const ChatPage = () => {
             total: budgetTelemetry.total || 20,
             remaining: budgetTelemetry.remaining ?? '?',
           })}
+        </Box>
+      )}
+      {turnRecovery && (
+        <Box sx={{ px: 2 }}>
+          <ChatTurnRecovery
+            key={turnRecovery.key}
+            recovery={turnRecovery}
+            onResend={resendLastTurn}
+            onDismiss={() => setTurnRecovery(null)}
+          />
         </Box>
       )}
       <ChatInput

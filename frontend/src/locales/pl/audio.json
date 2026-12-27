@@ -75,6 +75,7 @@
     "needSongDescription": "Opisz utwór lub wybierz gatunek, nastrój lub instrument.",
     "noCaption": "Planista nie zwrócił opisu.",
     "arrangeFailed": "Arrangement nie powiódł się. Audio Foundry musi być uruchomione z załadowanym ACE-Step 1.5.",
+    "arrangeNotStarted": "Arrange wymaga Audio Foundry i nie zostało uruchomione: {{error}}",
     "arrangeFirst": "Najpierw przygotuj aranżację utworu, a następnie skomponuj go.",
     "polishFirst": "Kliknij najpierw „Polisz i podgląd”, aby zobaczyć, co otrzymuje model muzyczny.",
     "badTempo": "Tempo musi być liczbą całkowitą z zakresu od 30 do 300 bpm.",

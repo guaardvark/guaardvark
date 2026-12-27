@@ -115,6 +115,9 @@ class RenderResult:
     # Per input shot: which voice spoke its line and any fallback
     # (clients.build_voice_record), or None for a shot with no voiced line.
     voice_records: list[dict | None] = field(default_factory=list)
+    # Sentences for the person about sound the film went without (a score that
+    # could not be made).
+    sound_notes: list[str] = field(default_factory=list)
 
 
 class Editor:
@@ -153,6 +156,8 @@ class Editor:
         self.reuse = dict(reuse or {})
         # (scene, shot) -> which voice spoke the line; filled by _render_voiceover.
         self._voice_records: dict[tuple, dict] = {}
+        # Sentences about sound the film went without; filled by _render_music.
+        self._sound_notes: list[str] = []
 
     def render(
         self,
@@ -186,6 +191,7 @@ class Editor:
         clip_paths: list[str] = []
         voiceover_paths: list[str | None] = []
         self._voice_records = {}
+        self._sound_notes = []
         # Shots rendered as scene windows, laid out per window (clip, shots).
         windows: list[tuple[str, list[ShotInput]]] = []
 
@@ -276,8 +282,6 @@ class Editor:
                     )
                     self._emit_progress(production_id, shot.shot_number, clip_paths[i])
 
-        # Phase 1.3: Per-scene music. Skipped entirely when AudioFoundry is
-        # unavailable — the production still renders, just video-only.
         # One score runs under the whole film, sized to the clips as rendered:
         # the video model can clamp a shot shorter than planned, and a score
         # cut to the first scene left the rest of the film silent.
@@ -333,6 +337,7 @@ class Editor:
             voiceover_paths=voiceover_paths,
             music_path=music_path,
             voice_records=[self._voice_records.get(self._shot_key(s)) for s in shots],
+            sound_notes=list(self._sound_notes),
         )
 
     def _build_arrangement(
@@ -504,8 +509,9 @@ class Editor:
             return self.audio_foundry.generate_music(
                 mood=mood, duration_seconds=duration_seconds, output_path=music_path,
             )
-        except Exception as e:  # noqa: BLE001 — score is best-effort
+        except Exception as e:  # noqa: BLE001 - the film ships without the score, and says so
             logger.warning("Music generation failed, continuing without score: %s", e)
+            self._sound_notes.append(f"The score could not be made ({str(e)[:200]}); this film has no music.")
             return None
 
     def _emit_progress(self, production_id: int, shot_number: int, clip_path: str):

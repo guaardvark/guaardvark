@@ -1667,7 +1667,8 @@ def ollama_eof_user_message(error_str: str, model_name: str, *, has_media: bool 
     """User-facing message for EOF failures — avoids VRAM blame when parser/model state says otherwise."""
     kind = classify_ollama_eof_kind(model_name, error_str)
     if kind == "service_down":
-        return "Cannot connect to Ollama. Is the Ollama service running?"
+        from backend.utils.ollama_resource_manager import ollama_down_user_message
+        return ollama_down_user_message()
     if has_media:
         return (
             "Chat model is still reloading after the media generation (normal on tight GPU). "
@@ -3263,9 +3264,13 @@ class UnifiedChatEngine:
                 return self._run_chat(session_id, message, options, emit_fn, request_id, steps)
         except Exception as e:
             logger.error(f"UnifiedChatEngine error: {e}", exc_info=True)
-            from backend.utils.ollama_resource_manager import missing_model_user_message
+            from backend.utils.ollama_resource_manager import missing_model_name, missing_model_user_message
             error_text = missing_model_user_message(str(e)) or str(e)
-            emit_fn("chat:error", {"error": error_text, "session_id": session_id})
+            payload = {"error": error_text, "session_id": session_id}
+            missing = missing_model_name(str(e))
+            if missing:
+                payload.update(code="model_missing", model=missing)
+            emit_fn("chat:error", payload)
             return {"success": False, "error": error_text, "request_id": request_id}
         finally:
             end_turn(session_id)
@@ -3383,6 +3388,63 @@ class UnifiedChatEngine:
             logger.warning("edit_image: could not materialize attached image: %s", e)
             return None
 
+    def _chat_model_blocker(self, emit_fn: Callable) -> Optional[Dict[str, Any]]:
+        """Why the chat model cannot answer this turn, as a ``chat:error``
+        payload, or None when it can.
+
+        A stopped Ollama is started here through the plugin bridge (the
+        "chat"/"answering" stage) and waited for, so the message that was sent
+        is answered without a second press. What is left is refused before the
+        turn loads or saves anything, with a ``code`` the chat surfaces turn
+        into a button: ``ollama_down`` (Start; ``external`` when the person
+        runs Ollama themselves and nothing here may start it) and
+        ``model_missing`` (Install ``model``).
+        """
+        from backend.utils.ollama_resource_manager import (
+            installed_name_for,
+            missing_model_user_message,
+            ollama_down_user_message,
+            ollama_tags_if_up,
+        )
+
+        tags = ollama_tags_if_up()
+        if tags is None:
+            external = False
+            try:
+                from backend.plugins.plugin_manager import ollama_is_external
+                external = ollama_is_external()
+            except Exception:  # noqa: BLE001 - the start below reports what it finds
+                pass
+            emit_fn("chat:thinking", {"iteration": 0, "status": "Starting Ollama..."})
+            try:
+                from backend.services.plugin_bridge import start_for_job
+                started, why = start_for_job(
+                    "chat", "answering", is_up=lambda: ollama_tags_if_up() is not None,
+                )
+            except Exception as exc:  # noqa: BLE001 - reported to the person, never raised into the turn
+                logger.warning("Starting Ollama for a chat turn failed: %s", exc)
+                started, why = False, str(exc)
+            if not started:
+                logger.warning("Chat turn refused: Ollama is not running (%s)", why)
+                return {
+                    "error": ollama_down_user_message(why, external=external),
+                    "code": "ollama_down",
+                    "reason": why,
+                    "external": external,
+                }
+            logger.info("Ollama started for a chat turn")
+            tags = ollama_tags_if_up() or []
+
+        model = getattr(self.llm, "model", None)
+        if model and not installed_name_for(model, tags):
+            logger.warning("Chat turn refused: chat model %s is not installed", model)
+            return {
+                "error": missing_model_user_message(f"model '{model}' not found"),
+                "code": "model_missing",
+                "model": model,
+            }
+        return None
+
     def _run_chat(self, session_id: str, message: str, options: Dict[str, Any],
                   emit_fn: Callable, request_id: str, steps: List) -> Dict[str, Any]:
         """Internal chat execution with app context assumed."""
@@ -3417,6 +3479,15 @@ class UnifiedChatEngine:
         except Exception:
             self._think = bool(options.get("think", False))
         self._use_render_time_model(emit_fn)
+
+        # Before anything is loaded or saved for the turn: Ollama answers and
+        # has the chat model, or the turn ends here with what the person can
+        # press to fix it.
+        blocked = self._chat_model_blocker(emit_fn)
+        if blocked:
+            emit_fn("chat:error", {**blocked, "session_id": session_id, "request_id": request_id})
+            return {"success": False, "error": blocked["error"], "code": blocked["code"],
+                    "request_id": request_id, "iterations": 0}
 
         _t = self._stage_done("intercepts", _t)
         # 1. Load conversation history
@@ -4019,6 +4090,7 @@ class UnifiedChatEngine:
             except Exception as e:
                 error_str = str(e)
                 logger.error(f"LLM call failed at iteration {iteration}: {error_str}")
+                error_extra: Dict[str, Any] = {}
 
                 if "model runner" in error_str.lower() or "unexpectedly stopped" in error_str.lower():
                     friendly_error = (
@@ -4038,17 +4110,29 @@ class UnifiedChatEngine:
                         getattr(self.llm, "model", ""),
                         has_media=has_media,
                     )
+                    if classify_ollama_eof_kind(getattr(self.llm, "model", ""), error_str) == "service_down":
+                        error_extra = {"code": "ollama_down", "reason": ""}
                 elif _unreadable_call(error_str):
                     friendly_error = _UNREADABLE_CALL_MESSAGE
                 elif "connection" in error_str.lower() or "refused" in error_str.lower():
-                    friendly_error = "Cannot connect to Ollama. Is the Ollama service running?"
+                    # Ollama went away after the turn's own check and start.
+                    from backend.utils.ollama_resource_manager import ollama_down_user_message
+                    friendly_error = ollama_down_user_message()
+                    error_extra = {"code": "ollama_down", "reason": ""}
                 else:
-                    from backend.utils.ollama_resource_manager import missing_model_user_message
+                    from backend.utils.ollama_resource_manager import (
+                        missing_model_name,
+                        missing_model_user_message,
+                    )
                     friendly_error = (
                         missing_model_user_message(error_str) or f"LLM error: {error_str}"
                     )
+                    missing = missing_model_name(error_str)
+                    if missing:
+                        error_extra = {"code": "model_missing", "model": missing}
 
-                emit_fn("chat:error", {"error": friendly_error, "session_id": session_id})
+                emit_fn("chat:error", {"error": friendly_error, "session_id": session_id,
+                                       "request_id": request_id, **error_extra})
                 return {
                     "success": False, "error": friendly_error,
                     "request_id": request_id, "iterations": iteration

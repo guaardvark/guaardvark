@@ -228,7 +228,16 @@
     "whoSingsWoman": "Eine Frau",
     "whoSingsMan": "Ein Mann",
     "lyrics": "Songtext (optional)",
-    "lyricsPlaceholder": "Füge den Songtext ein. Die im Gesang gehörten Wörter geben ihnen das Timing, sodass jeder Gesangsschnitt seine Wörter kennt."
+    "lyricsPlaceholder": "Füge den Songtext ein. Die im Gesang gehörten Wörter geben ihnen das Timing, sodass jeder Gesangsschnitt seine Wörter kennt.",
+    "keyframeInstallsOnPick": "{{name}} (wird beim Auswählen installiert)",
+    "keyframeInstalling": "{{name}} wird installiert. Es wird ausgewählt, sobald es bereit ist.",
+    "keyframeInstallingThenCreate": "{{name}}, das Keyframe-Modell, das dieses Video verwendet, wird installiert. Das Video wird erstellt, sobald es bereit ist.",
+    "keyframeInstallingThenCarryOn": "{{name}}, das Keyframe-Modell, das dieses Video verwendet, wird installiert. Deine Anfrage wird fortgesetzt, sobald es bereit ist.",
+    "keyframeInstallFailed": "{{name}} konnte nicht installiert werden: {{error}}",
+    "keyframeInstallNotReady": "{{name}} wurde heruntergeladen, ist aber noch nicht bereit zum Rendern. Öffne „Manage Image Models“ oder „Manage Video Models“, um zu sehen, was fehlt.",
+    "meltInstall": "Melt installieren",
+    "meltInstalling": "Melt wird installiert. Wenn auf deinem Desktop eine Passwortabfrage erscheint, bestätige diese.",
+    "meltInstallFailed": "Melt konnte nicht installiert werden."
   },
   "list": {
     "title": "Deine Musikvideos",

@@ -75,6 +75,7 @@
     "needSongDescription": "Descreva a música, ou escolha um gênero, humor ou instrumento.",
     "noCaption": "O planejador não retornou uma legenda.",
     "arrangeFailed": "Falha no arranjo. O Audio Foundry deve estar em execução com o ACE-Step 1.5 carregado.",
+    "arrangeNotStarted": "O Arrange precisa do Audio Foundry e não iniciou: {{error}}",
     "arrangeFirst": "Arranje a música primeiro, depois componha.",
     "polishFirst": "Pressione Polir e Visualizar primeiro, para ver o que o modelo de música receberá.",
     "badTempo": "O tempo deve ser um número inteiro entre 30 e 300 bpm.",

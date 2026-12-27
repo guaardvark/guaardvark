@@ -908,6 +908,53 @@ def _shot_inputs(prod_id: int, shots: list, settings: dict | None = None) -> lis
     return shot_inputs
 
 
+def _film_sound_needs(shot_inputs: list, settings: dict | None, scene_windows: bool) -> list[str]:
+    """What this render asks Audio Foundry for, in the words the person reads.
+
+    Every film gets a score. A spoken line is voiced there too, and lip sync
+    renders from that voice, unless a scene-window model speaks the lines
+    itself."""
+    needs = []
+    if not scene_windows:
+        lines = sum(1 for s in shot_inputs if (s.dialogue_text or "").strip())
+        if lines:
+            needs.append(f"the voice for {lines} spoken line{'s' if lines != 1 else ''}")
+            from backend.services.film_talking_shots import lip_sync_on
+            if lip_sync_on(settings) and any(
+                    (s.dialogue_text or "").strip() and s.speaker_on_camera for s in shot_inputs):
+                needs.append("lip sync")
+    needs.append("the score")
+    return needs
+
+
+def _start_film_sound(client, needs: list[str]):
+    """Start Audio Foundry for a render that needs it.
+
+    None once it answers; otherwise the failure the production stops with,
+    before any clip is rendered. A film without its voices and score is not
+    rendered instead. The start is plugin_bridge.start_for_job's: a plugin the
+    person turned off stays off, and GUAARDVARK_JOB_SERVICE_START=0 or the
+    auto-orchestrator switch turns the start off."""
+    from backend.services.job_types import RenderErrorKind, RenderFailure
+    from backend.services.plugin_bridge import (
+        job_plugin_blocker, service_down_message, start_for_job,
+    )
+    wanted = needs[0] if len(needs) == 1 else f"{', '.join(needs[:-1])} and {needs[-1]}"
+    lead = f"Nothing was rendered. This film needs Audio Foundry for {wanted}."
+    if not client.available():
+        blocker = job_plugin_blocker("audio_foundry")
+        if blocker:
+            reason, remedy = blocker
+            return RenderFailure(RenderErrorKind.SERVICE_DOWN, f"{lead} {reason}. {remedy}, then press Retry stage.")
+    ok, why = start_for_job("film-sound", "rendering", is_up=client.available)
+    if ok:
+        return None
+    return RenderFailure(
+        RenderErrorKind.SERVICE_DOWN,
+        f"{lead} {service_down_message('audio_foundry', context='film-sound', why=why)} Then press Retry stage.",
+    )
+
+
 def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
     with _agent_run(prod_id, agent_name="editor", expected_stage="rendering", next_agent=None) as ctx:
         if ctx is None:
@@ -958,18 +1005,14 @@ def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
             # Built by the function the storyboard gate's render plan uses.
             i2v = film_clip_generator(resolved, settings)
 
-        # Real service clients with graceful degradation: ffmpeg always present
-        # (system binary), audio only when the plugin is up, timeline compose
-        # only when the video_editor plugin is up. A missing plugin downgrades
-        # the output (video-only / no editable .mlt) rather than failing.
+        # The real service clients. ffmpeg is a system binary. The editable
+        # timeline is an extra: without the video_editor plugin the film still
+        # ships, with no .mlt. Sound is not an extra; see _start_film_sound below.
         from backend.services.swarm.clients import (
             AudioFoundryClient, FfmpegRunner, VideoEditorComposeClient,
         )
         if ffmpeg is None:
             ffmpeg = FfmpegRunner()
-        if audio_foundry is None:
-            _af = AudioFoundryClient()
-            audio_foundry = _af if _af.available() else None
 
         # Script order: the clips are cut together in this order, and without
         # it the database returns rows in whatever order they were last updated.
@@ -984,6 +1027,14 @@ def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
 
         # A scene window holds several shots, so it takes the production's LoRAs only.
         shot_inputs = _shot_inputs(prod_id, shots, settings if scene_renderer is None else None)
+
+        if audio_foundry is None:
+            audio_foundry = AudioFoundryClient()
+            sound_problem = _start_film_sound(
+                audio_foundry, _film_sound_needs(shot_inputs, settings, scene_renderer is not None))
+            if sound_problem:
+                ctx.fail(sound_problem)
+                return
 
         # Lip sync and kept clips belong to per-shot renders; a scene-window
         # model speaks its own lines and renders whole windows.
@@ -1120,9 +1171,13 @@ def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
                     ctx.production.settings_json = kept_settings
 
                 db.session.commit()
+                # A score that failed is said where the render reports its end.
+                sound_notes = [n for n in (getattr(res, "sound_notes", None) or []) if isinstance(n, str)]
                 progress.complete_process(
-                    job_id, "Production render complete",
-                    additional_data={"document_id": final_doc.id, "mlt_path": res.mlt_path},
+                    job_id, " ".join(["Production render complete.", *sound_notes]) if sound_notes
+                    else "Production render complete",
+                    additional_data={"document_id": final_doc.id, "mlt_path": res.mlt_path,
+                                     "sound_notes": sound_notes},
                 )
         except GpuBusyError as e:
             progress.error_process(job_id, f"Production render deferred — GPU busy: {e}")

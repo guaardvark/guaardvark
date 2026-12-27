@@ -75,6 +75,7 @@
     "needSongDescription": "Beschreibe das Lied oder wähle ein Genre, eine Stimmung oder ein Instrument.",
     "noCaption": "Der Planer hat keine Bildunterschrift zurückgegeben.",
     "arrangeFailed": "Arrange fehlgeschlagen. Audio Foundry muss mit geladenem ACE-Step 1.5 laufen.",
+    "arrangeNotStarted": "Arrange benötigt Audio Foundry und wurde nicht gestartet: {{error}}",
     "arrangeFirst": "Arrangiere das Lied zuerst, dann komponiere es.",
     "polishFirst": "Klicke zuerst auf „Polieren & Vorschau“, damit du siehst, was dem Musikmodell übergeben wird.",
     "badTempo": "Das Tempo muss eine ganze Zahl zwischen 30 und 300 bpm sein.",

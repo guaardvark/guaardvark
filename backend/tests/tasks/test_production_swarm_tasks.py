@@ -614,6 +614,45 @@ def test_run_editor_resolves_voice_and_lora_from_cast(app, production):
     assert shot.voice_subject_id == subj.id
 
 
+def test_run_editor_starts_audio_foundry_then_renders_with_it(app, production, monkeypatch):
+    """No sound client is handed in, as in the Celery task: the render starts
+    Audio Foundry itself and the Editor gets a client, never None."""
+    from backend.services import plugin_bridge
+    from backend.services.swarm import clients
+    production.current_stage = "rendering"
+    db.session.add(ProductionShot(
+        production_id=production.id, scene_number=1, shot_number=1, description="Wide shot",
+        dialogue_text="We ride at dawn.", storyboard_image_path="/tmp/img.png", approved=True))
+    db.session.commit()
+    up, started = set(), []
+
+    def start(plugin_id, **kw):
+        started.append(plugin_id)
+        up.add(plugin_id)
+        return True, "started"
+
+    monkeypatch.setattr(plugin_bridge, "_try_start_plugin", start)
+    monkeypatch.setattr(plugin_bridge, "job_plugin_blocker", lambda plugin_id: None)
+    monkeypatch.delenv(plugin_bridge.JOB_SERVICE_START_ENV, raising=False)
+    monkeypatch.delenv("GUAARDVARK_PLUGIN_AUTO_ORCHESTRATOR", raising=False)
+    monkeypatch.delenv("GUAARDVARK_MCP_PROCESS", raising=False)
+    monkeypatch.setattr(clients.AudioFoundryClient, "available", lambda self: "audio_foundry" in up)
+
+    with patch("backend.tasks.production_swarm_tasks.Editor") as MockEditor:
+        from backend.services.swarm.agents.editor import RenderResult
+        MockEditor.return_value.render.return_value = RenderResult(
+            final_mp4_path="/tmp/final.mp4", mlt_path=None, clip_paths=["/tmp/shot_1.mp4"],
+            voiceover_paths=[None], music_path=None,
+            sound_notes=["The score could not be made (no music model); this film has no music."],
+        )
+        run_editor(production.id, i2v=MagicMock(), ffmpeg=MagicMock())
+        assert isinstance(MockEditor.call_args.kwargs["audio_foundry"], clients.AudioFoundryClient)
+
+    assert started == ["audio_foundry"]
+    db.session.refresh(production)
+    assert production.current_stage == "complete"
+
+
 def test_run_editor_refuses_empty_shots(app, production):
     production.current_stage = "rendering"
     db.session.commit()
@@ -745,7 +784,8 @@ def test_run_editor_failure_calls_fail_stage(app, production):
         mock_editor_instance = MockEditor.return_value
         mock_editor_instance.render.side_effect = Exception("I2V failed")
 
-        run_editor(production.id, i2v=mock_i2v)
+        # A sound client is handed in: starting Audio Foundry is not under test here.
+        run_editor(production.id, i2v=mock_i2v, audio_foundry=MagicMock())
 
     db.session.refresh(production)
     assert production.status == "failed_rendering"

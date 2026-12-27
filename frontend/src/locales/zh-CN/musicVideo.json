@@ -228,7 +228,16 @@
     "whoSingsWoman": "女性",
     "whoSingsMan": "男性",
     "lyrics": "歌词（可选）",
-    "lyricsPlaceholder": "粘贴歌曲歌词。人声中听到的词将提供时间戳，因此每个演唱镜头都会包含对应的词。"
+    "lyricsPlaceholder": "粘贴歌曲歌词。人声中听到的词将提供时间戳，因此每个演唱镜头都会包含对应的词。",
+    "keyframeInstallsOnPick": "{{name}}（选中时安装）",
+    "keyframeInstalling": "正在安装 {{name}}。准备就绪后将自动选中。",
+    "keyframeInstallingThenCreate": "正在安装 {{name}}，这是本视频使用的关键帧模型。视频将在准备就绪后立即创建。",
+    "keyframeInstallingThenCarryOn": "正在安装 {{name}}，这是本视频使用的关键帧模型。您的请求将在准备就绪后继续执行。",
+    "keyframeInstallFailed": "无法安装 {{name}}：{{error}}",
+    "keyframeInstallNotReady": "{{name}} 已下载但尚未准备好渲染。请打开“管理图像模型”或“管理视频模型”查看缺失的内容。",
+    "meltInstall": "安装 melt",
+    "meltInstalling": "正在安装 melt。如果您的桌面上弹出密码提示，请予以批准。",
+    "meltInstallFailed": "无法安装 melt。"
   },
   "list": {
     "title": "您的音乐视频",

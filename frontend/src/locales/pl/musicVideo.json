@@ -228,7 +228,16 @@
     "whoSingsWoman": "Kobieta",
     "whoSingsMan": "Mężczyzna",
     "lyrics": "Tekst (opcjonalnie)",
-    "lyricsPlaceholder": "Wklej tekst utworu. Słowa słyszalne w wokalu nadają im czas, dzięki czemu każde cięcie śpiewane zna swoje słowa."
+    "lyricsPlaceholder": "Wklej tekst utworu. Słowa słyszalne w wokalu nadają im czas, dzięki czemu każde cięcie śpiewane zna swoje słowa.",
+    "keyframeInstallsOnPick": "{{name}} (instaluje po wybraniu)",
+    "keyframeInstalling": "Instalowanie {{name}}. Zostanie wybrane natychmiast po zakończeniu.",
+    "keyframeInstallingThenCreate": "Instalowanie {{name}}, modelu kluczowego, którego używa to wideo. Wideo zostanie utworzone natychmiast po zakończeniu.",
+    "keyframeInstallingThenCarryOn": "Instalowanie {{name}}, modelu kluczowego, którego używa to wideo. Twoje zapytanie zostanie kontynuowane natychmiast po zakończeniu.",
+    "keyframeInstallFailed": "Nie można zainstalować {{name}}: {{error}}",
+    "keyframeInstallNotReady": "{{name}} zostało pobrane, ale nie jest gotowe do renderowania. Otwórz Zarządzaj modelami obrazu lub Zarządzaj modelami wideo, aby sprawdzić, czego brakuje.",
+    "meltInstall": "Zainstaluj melt",
+    "meltInstalling": "Instalowanie melt. Jeśli na pulpicie pojawi się prośba o hasło, zatwierdź ją.",
+    "meltInstallFailed": "Nie można zainstalować melt."
   },
   "list": {
     "title": "Twoje teledyski",

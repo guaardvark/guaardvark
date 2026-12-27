@@ -71,6 +71,18 @@
   "usage": {
     "tokens": "{{tokens}} トークン"
   },
+  "plugin": {
+    "stopped": "Swarmプラグインは停止中です。Swarmの起動または計画の作成を開始すると、自動的に起動します。",
+    "turnedOff": "Swarmプラグインはオフになっています。",
+    "starting": "Swarmプラグインを起動中…",
+    "startFailed": "Swarmプラグインの起動に失敗しました: {{error}}",
+    "startFailedUnknown": "理由は不明です",
+    "start": "開始",
+    "turnOnAndStart": "オンにして開始",
+    "turnedOffTitle": "Swarmプラグインはオフになっています",
+    "turnedOffAsk": "プラグインページでオフになっています。続行するには、オンにして開始しますか？",
+    "notNow": "今はしない"
+  },
   "empty": {
     "title": "実行中のSwarmなし",
     "description": "AIエージェントのSwarmを起動して、コードベースのワークを並列で実行します。",

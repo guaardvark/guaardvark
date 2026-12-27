@@ -31,10 +31,21 @@ def save_question_on_arrival(app, *, session_id: str, turn_mark: int, message: s
     A turn can stall in retrieval, a model load or a wedged previous turn; the
     message must survive that, a refresh and a restart, and be in the history
     the next turn reads. Returns the row id, or None when nothing was saved.
+
+    ``options["resend"]``: the same message sent again after a turn that could
+    not be answered (Ollama was stopped, the chat model was not installed).
+    Its row is already the last one in the conversation and becomes this
+    turn's; a second copy is not written.
     """
     text = (message or "").strip()
     if not text or (options or {}).get("persist", True) is False:
         return None
+    if (options or {}).get("resend"):
+        row_id = _unanswered_question(app, session_id, text)
+        if row_id is not None:
+            with _ARRIVED_LOCK:
+                _ARRIVED[session_id] = (turn_mark, row_id, text)
+            return row_id
     extra = None
     if has_image:
         extra = {"hasImage": True, "imageUrl": image_url, "messageType": "image_upload"}
@@ -60,6 +71,21 @@ def save_question_on_arrival(app, *, session_id: str, turn_mark: int, message: s
     with _ARRIVED_LOCK:
         _ARRIVED[session_id] = (turn_mark, row_id, text)
     return row_id
+
+
+def _unanswered_question(app, session_id: str, text: str) -> Optional[int]:
+    """Row id of ``text`` when it is the conversation's last message and the
+    person's own, else None."""
+    try:
+        with app.app_context():
+            from backend.models import LLMMessage
+            last = (LLMMessage.query.filter_by(session_id=session_id)
+                    .order_by(LLMMessage.timestamp.desc(), LLMMessage.id.desc()).first())
+            if last is not None and last.role == "user" and (last.content or "").strip() == text:
+                return last.id
+    except Exception:
+        logger.exception("Could not look up the last message of session %s", session_id)
+    return None
 
 
 def arrived_question(session_id: str, text: Optional[str] = None) -> Optional[int]:

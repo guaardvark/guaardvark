@@ -1836,6 +1836,10 @@
       "en": "5d1b6596ba7a",
       "out": "817ac808db1c"
     },
+    "page.arrangeNotStarted": {
+      "en": "37e849345ae8",
+      "out": "cf0c87376cc2"
+    },
     "page.arrangeFirst": {
       "en": "301149e728dd",
       "out": "af192c724609"
@@ -5926,6 +5930,50 @@
     "agentNote.failed": {
       "en": "1ba05fbed0be",
       "out": "8e40e29204e2"
+    },
+    "recovery.modelMissing": {
+      "en": "74b906be62ed",
+      "out": "8ba807d1078b"
+    },
+    "recovery.install": {
+      "en": "2f13ff012139",
+      "out": "0ef9f8fa6906"
+    },
+    "recovery.installing": {
+      "en": "36e80fa7bf91",
+      "out": "69d7024f0a42"
+    },
+    "recovery.installFailed": {
+      "en": "7c9f2b534c6a",
+      "out": "a18f75eb9538"
+    },
+    "recovery.progress": {
+      "en": "c106bead05e9",
+      "out": "c106bead05e9"
+    },
+    "recovery.ollamaDown": {
+      "en": "9895d6cb94ce",
+      "out": "d3cce047c4d3"
+    },
+    "recovery.start": {
+      "en": "118361a7c82a",
+      "out": "e5cd1f9f3921"
+    },
+    "recovery.starting": {
+      "en": "e97bbdcd35c8",
+      "out": "f2918e5b8cf9"
+    },
+    "recovery.startFailed": {
+      "en": "b1b473915ba6",
+      "out": "6e76858c595e"
+    },
+    "recovery.sendAgain": {
+      "en": "9fafcfcc8089",
+      "out": "622d9443e2cd"
+    },
+    "recovery.noReason": {
+      "en": "b3334f96f212",
+      "out": "52fda5e3076d"
     },
     "floating.openShortcut": {
       "en": "8db86a4ab807",
@@ -31389,6 +31437,42 @@
       "en": "fc72deb9896c",
       "out": "17d1925175e5"
     },
+    "create.keyframeInstallsOnPick": {
+      "en": "09cdc1a3e9a9",
+      "out": "b1afb4e65b71"
+    },
+    "create.keyframeInstalling": {
+      "en": "45d8ff485016",
+      "out": "69667bc1575b"
+    },
+    "create.keyframeInstallingThenCreate": {
+      "en": "a7967e5e79a5",
+      "out": "530e6c2a5f4e"
+    },
+    "create.keyframeInstallingThenCarryOn": {
+      "en": "82111cfff1ff",
+      "out": "a656627cf48c"
+    },
+    "create.keyframeInstallFailed": {
+      "en": "9b97698d1361",
+      "out": "1f7520c72476"
+    },
+    "create.keyframeInstallNotReady": {
+      "en": "6b687f905d15",
+      "out": "bc58ebfc57d2"
+    },
+    "create.meltInstall": {
+      "en": "bbe54add6d6a",
+      "out": "106bd21a5425"
+    },
+    "create.meltInstalling": {
+      "en": "2827fd166133",
+      "out": "5ce59bcd944e"
+    },
+    "create.meltInstallFailed": {
+      "en": "9af6b32e723c",
+      "out": "b86bc3614582"
+    },
     "list.title": {
       "en": "febce1913f7f",
       "out": "d4dbeb644064"
@@ -44696,6 +44780,46 @@
       "en": "930ee269678c",
       "out": "98c2a378ff18"
     },
+    "plugin.stopped": {
+      "en": "fc7ec2c5d5db",
+      "out": "02645b2f01db"
+    },
+    "plugin.turnedOff": {
+      "en": "1792224185e1",
+      "out": "db987380567a"
+    },
+    "plugin.starting": {
+      "en": "3276f9871c8b",
+      "out": "249c4ead62ea"
+    },
+    "plugin.startFailed": {
+      "en": "4c7d094aa9a7",
+      "out": "f44f0aaed8a6"
+    },
+    "plugin.startFailedUnknown": {
+      "en": "307fafd49b0d",
+      "out": "21c6067f91a1"
+    },
+    "plugin.start": {
+      "en": "952f375412e8",
+      "out": "a95bf2fed6e3"
+    },
+    "plugin.turnOnAndStart": {
+      "en": "ffc3188669b8",
+      "out": "827e540fe247"
+    },
+    "plugin.turnedOffTitle": {
+      "en": "1bdeee451c91",
+      "out": "cbf7cd321d30"
+    },
+    "plugin.turnedOffAsk": {
+      "en": "dc5c8b692b1b",
+      "out": "2feb430d9c32"
+    },
+    "plugin.notNow": {
+      "en": "e45714907316",
+      "out": "275dcb68ea04"
+    },
     "empty.title": {
       "en": "9bad3d367f61",
       "out": "28ba401d8c80"
@@ -44759,6 +44883,27 @@
     "launchDialog.autoMerge": {
       "en": "4b41d7cd2c7c",
       "out": "94c80462cc15"
+    },
+    "launchDialog.integration": {
+      "en": "a28bb0310b93"
+    },
+    "launchDialog.integrationMerge": {
+      "en": "ea8f0d02371e"
+    },
+    "launchDialog.integrationCherryPick": {
+      "en": "1692fefd6c35"
+    },
+    "launchDialog.integrationMergeHelp": {
+      "en": "afd15d81e514"
+    },
+    "launchDialog.integrationCherryPickHelp": {
+      "en": "ddb0d9a3fbdb"
+    },
+    "launchDialog.removeFailed": {
+      "en": "f367e9ed23f4"
+    },
+    "launchDialog.removeFailedHelp": {
+      "en": "62d1f5e37dad"
     },
     "launchDialog.flightModeInfo": {
       "en": "86cae3c81288",

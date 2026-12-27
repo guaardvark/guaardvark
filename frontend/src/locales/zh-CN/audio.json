@@ -75,6 +75,7 @@
     "needSongDescription": "描述歌曲，或选择流派、情绪或乐器。",
     "noCaption": "规划器未返回标题。",
     "arrangeFailed": "编排失败。Audio Foundry 必须在加载了 ACE-Step 1.5 的情况下运行。",
+    "arrangeNotStarted": "“Arrange” 需要 Audio Foundry，且未启动：{{error}}",
     "arrangeFirst": "请先编排歌曲，然后再进行创作。",
     "polishFirst": "请先点击“润色与预览”，以便查看音乐模型接收到的内容。",
     "badTempo": "节奏必须是 30 到 300 bpm 之间的整数。",

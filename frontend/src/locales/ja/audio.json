@@ -75,6 +75,7 @@
     "needSongDescription": "曲の説明を入力するか、ジャンル、ムード、または楽器を選択してください。",
     "noCaption": "プランナーがキャプションを返しませんでした。",
     "arrangeFailed": "アレンジに失敗しました。Audio FoundryをACE-Step 1.5をロードした状態で実行する必要があります。",
+    "arrangeNotStarted": "ArrangeにはAudio Foundryが必要です。開始できませんでした：{{error}}",
     "arrangeFirst": "先に曲をアレンジしてから、作曲を行ってください。",
     "polishFirst": "「Polish & Preview」を最初に押して、音楽モデルに与えられる内容を確認してください。",
     "badTempo": "テンポは30から300 bpmの間の整数である必要があります。",
