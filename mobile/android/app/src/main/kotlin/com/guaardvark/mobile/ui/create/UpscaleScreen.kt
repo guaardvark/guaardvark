@@ -54,6 +54,7 @@ import com.guaardvark.mobile.ui.common.RefusalNotice
 import com.guaardvark.mobile.ui.common.errorText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -120,12 +121,12 @@ class UpscaleViewModel @Inject constructor(
         common.update { it.copy(submitting = true, failure = null, error = null, notice = null) }
         _state.update { it.copy(progress = 0f, resultUrl = null, queued = false, saved = false) }
         val progress = com.guaardvark.mobile.net.TransferProgress { d, t -> if (t != null && t > 0) _state.update { it.copy(progress = d.toFloat() / t) } }
-        val answer = guarded { c ->
+        val answer = guarded { c -> asGxError {
             // A machine file comes down to the phone and goes back up, as the web page uploads what it upscales.
             val uri = src.uri ?: HandOff.fetch(context, c, downloadPath(src.documentId!!), src.name, null)
             val len = runCatching { describe(context, uri).size }.getOrNull()
             c.upscale(src.name, null, len, _state.value.model, progress) { context.contentResolver.openInputStream(uri) ?: error("cannot read ${src.name}") }
-        }
+        } }
         common.update { it.copy(submitting = false) }
         _state.update { s ->
             if (answer == null) s.copy(progress = null)
@@ -141,9 +142,18 @@ class UpscaleViewModel @Inject constructor(
     fun saveResult() = viewModelScope.launch {
         val s = _state.value
         val url = s.resultUrl ?: return@launch
-        guarded { c -> saveToPhone(context, c, url, s.resultName ?: "upscaled.png", "image", null) } ?: return@launch
+        guarded { c -> asGxError { saveToPhone(context, c, url, s.resultName ?: "upscaled.png", "image", null) } } ?: return@launch
         _state.update { it.copy(saved = true) }
     }
+}
+
+/** A full phone, a refused folder or an unreadable file, as the error the screen already shows. */
+internal suspend fun <T> asGxError(block: suspend () -> T): T = try {
+    block()
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    throw GxError.from(e)
 }
 
 @Composable
@@ -152,9 +162,10 @@ fun UpscaleScreen(nav: CreateNav, vm: UpscaleViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val (camera, _) = rememberPhotoInputs { vm.pick(it) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(vm::pick) }
+    val save = com.guaardvark.mobile.ui.library.rememberSaveWithPermission { _: Unit -> vm.saveResult() }
     UpscaleContent(common, state, nav, UpscaleActions(
         photos = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
-        camera = camera, model = vm::setModel, run = { vm.run() }, save = { vm.saveResult() },
+        camera = camera, model = vm::setModel, run = { vm.run() }, save = { save(Unit) },
         common = CommonActions(startPlugin = { vm.startPlugin(it) }, dismiss = vm::dismiss, refresh = { vm.pull() }),
     ))
 }

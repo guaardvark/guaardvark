@@ -242,6 +242,9 @@ private fun SelectionBar(selected: Set<String>, actions: DocumentsActions) {
 fun Transfers(transfers: List<Transfer>, dismiss: (String) -> Unit) {
     if (transfers.isEmpty()) return
     Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp).testTag("transfers"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (transfers.any { it.upload && !it.finished }) {
+            Text(stringResource(R.string.upload_keep_open), Modifier.testTag("uploadKeepOpen"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         transfers.forEach { t ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

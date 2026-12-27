@@ -58,7 +58,11 @@ fun msgText(m: Msg): String {
 }
 
 /** One transfer in progress (an upload, or a download to save, open or share). */
-data class Transfer(val id: String, val name: String, val done: Long = 0, val total: Long? = null, val failed: GxError? = null, val finished: Boolean = false) {
+data class Transfer(
+    val id: String, val name: String, val done: Long = 0, val total: Long? = null, val failed: GxError? = null, val finished: Boolean = false,
+    /** From this phone to the machine; it stops when the screen closes. */
+    val upload: Boolean = false,
+) {
     val fraction: Float? get() = total?.takeIf { it > 0 }?.let { (done.toDouble() / it).toFloat().coerceIn(0f, 1f) }
 }
 

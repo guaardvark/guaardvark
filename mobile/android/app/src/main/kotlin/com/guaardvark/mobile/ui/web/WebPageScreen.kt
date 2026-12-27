@@ -52,6 +52,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +73,7 @@ import com.guaardvark.mobile.net.GxError
 import com.guaardvark.mobile.net.RefusalCode
 import com.guaardvark.mobile.ui.common.RefusalNotice
 import com.guaardvark.mobile.ui.common.errorText
+import com.guaardvark.mobile.ui.library.rememberSaveWithPermission
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -214,6 +216,8 @@ private fun WebViewInstance(url: String, policy: WebOriginPolicy, onRendererGone
         pendingFiles = null
     }
     val blockedText = stringResource(R.string.web_blocked_address)
+    // Below Android 10 the Downloads folder needs the storage permission first.
+    val saveDownload by rememberUpdatedState(rememberSaveWithPermission { d: WebDownload -> download(context, d) })
     val webView = remember {
         WebView(context).apply {
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -292,7 +296,10 @@ private fun WebViewInstance(url: String, policy: WebOriginPolicy, onRendererGone
             }
         }
         webView.setDownloadListener { dlUrl, userAgent, contentDisposition, mimeType, _ ->
-            download(context, policy, dlUrl, userAgent, contentDisposition, mimeType)
+            when {
+                dlUrl.startsWith("blob:") || dlUrl.startsWith("data:") -> Toast.makeText(context, R.string.web_download_in_page, Toast.LENGTH_LONG).show()
+                policy.decide(dlUrl) == WebOriginPolicy.Decision.MACHINE -> saveDownload(WebDownload(dlUrl, userAgent, contentDisposition, mimeType))
+            }
         }
         onDispose {
             pendingFiles?.onReceiveValue(null)
@@ -334,22 +341,23 @@ private fun openExternal(context: Context, uri: Uri) {
     }
 }
 
+/** A file the page asked to download, as the WebView describes it. */
+internal class WebDownload(val url: String, val userAgent: String?, val disposition: String?, val mime: String?)
+
 /** Files from the machine go through DownloadManager with the WebView's cookie for that origin. */
-private fun download(context: Context, policy: WebOriginPolicy, url: String, userAgent: String?, disposition: String?, mime: String?) {
-    if (url.startsWith("blob:") || url.startsWith("data:")) {
-        Toast.makeText(context, R.string.web_download_in_page, Toast.LENGTH_LONG).show()
-        return
-    }
-    if (policy.decide(url) != WebOriginPolicy.Decision.MACHINE) return
-    val name = URLUtil.guessFileName(url, disposition, mime)
-    val request = DownloadManager.Request(url.toUri())
-        .setMimeType(mime)
-        .addRequestHeader("User-Agent", userAgent ?: "")
-        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-        .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
-        .setTitle(name)
-    CookieManager.getInstance().getCookie(url)?.let { request.addRequestHeader("Cookie", it) }
-    val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-    dm.enqueue(request)
-    Toast.makeText(context, context.getString(R.string.web_download_started, name), Toast.LENGTH_SHORT).show()
+internal fun download(context: Context, d: WebDownload) {
+    val name = URLUtil.guessFileName(d.url, d.disposition, d.mime)
+    // Without the folder, its permission or the system's download app, this throws.
+    val started = runCatching {
+        val request = DownloadManager.Request(d.url.toUri())
+            .setMimeType(d.mime)
+            .addRequestHeader("User-Agent", d.userAgent ?: "")
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
+            .setTitle(name)
+        CookieManager.getInstance().getCookie(d.url)?.let { request.addRequestHeader("Cookie", it) }
+        (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+    }.isSuccess
+    if (started) Toast.makeText(context, context.getString(R.string.web_download_started, name), Toast.LENGTH_SHORT).show()
+    else Toast.makeText(context, context.getString(R.string.web_download_failed, name), Toast.LENGTH_LONG).show()
 }
