@@ -217,7 +217,8 @@
       "download": "下载",
       "shotcut": "在 Shotcut 中打开",
       "shotcutOpened": "Shotcut 正在打开项目。",
-      "notInstalled": "此机器上未安装剪切引擎，因此尚无法在此合并剪辑片段。"
+      "notInstalled": "此机器上未安装剪切引擎，因此尚无法在此合并剪辑片段。",
+      "stopped": "已停止。未生成视频。"
     }
   }
 }

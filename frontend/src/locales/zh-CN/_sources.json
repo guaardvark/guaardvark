@@ -49273,6 +49273,10 @@
     "tools.cut.notInstalled": {
       "en": "b6b113937bfb",
       "out": "baf1f3efa9b4"
+    },
+    "tools.cut.stopped": {
+      "en": "7bd1fc43f6d9",
+      "out": "639fd5df7789"
     }
   },
   "videoGenerator": {

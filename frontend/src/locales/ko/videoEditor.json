@@ -217,7 +217,8 @@
       "download": "다운로드",
       "shotcut": "Shotcut에서 열기",
       "shotcutOpened": "Shotcut에서 프로젝트를 여는 중입니다.",
-      "notInstalled": "이 기기에 컷 엔진이 설치되어 있지 않아 아직 클립을 함께 자를 수 없습니다."
+      "notInstalled": "이 기기에 컷 엔진이 설치되어 있지 않아 아직 클립을 함께 자를 수 없습니다.",
+      "stopped": "중단됨. 비디오가 생성되지 않았습니다."
     }
   }
 }

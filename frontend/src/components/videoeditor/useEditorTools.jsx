@@ -6,7 +6,8 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import LibraryCard, { useLibraryPages } from "./LibraryCard";
 import CutCard from "./CutCard";
 import TextOverlayCard from "./TextOverlayCard";
-import { listCutStyles } from "../../api/cutService";
+import { cutError, listCutStyles } from "../../api/cutService";
+import { listLibraryPage } from "../../api/videoOverlayService";
 import { longTakeLibraryClips } from "../../api/longTakeService";
 import { loadBoardState, saveBoardState } from "../board/boardState";
 import { formatUiError } from "../../utils/uiError";
@@ -29,6 +30,9 @@ export default function useEditorTools({ take, onPickImage }) {
   const library = useLibraryPages();
   // undefined while asked, null when this install has no cut engine.
   const [styles, setStyles] = useState(undefined);
+  const [stylesError, setStylesError] = useState(null);
+  // Captions offers the library's videos whatever the Library card is searching for.
+  const [captionVideos, setCaptionVideos] = useState(null);
   const [cut, setCutState] = useState(NEW_CUT);
   const [note, setNote] = useState(null);
   const [takeClipsBusy, setTakeClipsBusy] = useState(false);
@@ -42,9 +46,25 @@ export default function useEditorTools({ take, onPickImage }) {
     let cancelled = false;
     listCutStyles()
       .then((found) => { if (!cancelled) setStyles(found); })
-      .catch(() => { if (!cancelled) setStyles([]); });
+      .catch((e) => {
+        if (cancelled) return;
+        setStyles([]);
+        setStylesError(cutError(e));
+      });
     return () => { cancelled = true; };
   }, []);
+
+  const loadCaptionVideos = useCallback(() => {
+    listLibraryPage("video", { limit: 500 })
+      .then((page) => setCaptionVideos(page.items))
+      .catch((err) => console.warn("videos for captions not read:", err));
+  }, []);
+  useEffect(() => { loadCaptionVideos(); }, [loadCaptionVideos]);
+  const libraryRefresh = library.refresh;
+  const refreshLibrary = useCallback(() => {
+    libraryRefresh();
+    loadCaptionVideos();
+  }, [libraryRefresh, loadCaptionVideos]);
 
   useEffect(() => {
     let cancelled = false;
@@ -64,8 +84,12 @@ export default function useEditorTools({ take, onPickImage }) {
     }
   }, [stateKey]);
 
-  const pick = useCallback((item, kind) => {
+  const pick = useCallback(async (item, kind) => {
     const now = cutRef.current;
+    if (styles === null && kind !== "image") {
+      setNote(t("videoEditor.tools.cut.notInstalled"));
+      return;
+    }
     if (kind === "video") {
       if (now.clips.some((clip) => clip.id === item.id)) {
         setNote(t("videoEditor.tools.library.alreadyInCut", { name: item.filename }));
@@ -77,10 +101,11 @@ export default function useEditorTools({ take, onPickImage }) {
       setCut({ ...now, song: { id: item.id, filename: item.filename } });
       setNote(t("videoEditor.tools.library.songForCut", { name: item.filename }));
     } else if (onPickImage) {
-      onPickImage(item);
-      setNote(t("videoEditor.tools.library.pictureToTake", { name: item.filename }));
+      setNote(null);
+      // The page answers false when the take refused the picture; it shows why itself.
+      if ((await onPickImage(item)) !== false) setNote(t("videoEditor.tools.library.pictureToTake", { name: item.filename }));
     }
-  }, [setCut, onPickImage, t]);
+  }, [setCut, onPickImage, styles, t]);
 
   const addTakeClips = useCallback(async () => {
     if (!takeId) return;
@@ -93,13 +118,13 @@ export default function useEditorTools({ take, onPickImage }) {
         source: "clips",
         clips: [...now.clips, ...docs.filter((doc) => !now.clips.some((clip) => clip.id === doc.id))],
       });
-      library.refresh();
+      refreshLibrary();
     } catch (e) {
       setNote(formatUiError(e));
     } finally {
       setTakeClipsBusy(false);
     }
-  }, [takeId, setCut, library.refresh]);
+  }, [takeId, setCut, refreshLibrary]);
 
   const libraryCard = (
     <LibraryCard library={library} onPick={pick} note={note} hint={t("videoEditor.tools.library.hint")} />
@@ -109,14 +134,15 @@ export default function useEditorTools({ take, onPickImage }) {
       cut={cut}
       setCut={setCut}
       styles={styles}
+      stylesError={stylesError}
       take={take}
       onAddTakeClips={addTakeClips}
       takeClipsBusy={takeClipsBusy}
-      onLibraryChanged={library.refresh}
+      onLibraryChanged={refreshLibrary}
     />
   );
   const captionsCard = (
-    <TextOverlayCard videos={library.lists.video.items} loading={library.loading} onRendered={library.refresh} />
+    <TextOverlayCard videos={captionVideos || library.lists.video.items} loading={captionVideos === null && library.loading} onRendered={refreshLibrary} />
   );
 
   return { libraryCard, cutCard, captionsCard };

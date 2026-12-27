@@ -1030,8 +1030,10 @@ const LongTakePage = () => {
     setError(null);
     try {
       showTake(await call());
+      return true;
     } catch (e) {
       setError(apiError(e));
+      return false;
     }
   };
   const clipSeconds = Number(take?.layout?.segment_s || limits.segment_s);
@@ -2694,8 +2696,11 @@ const LongTakePage = () => {
   const editorTools = useEditorTools({
     take,
     onPickImage: (doc) => {
-      if (!take) setNewPictures((rows) => (rows.some((row) => row.id === doc.id) ? rows : [...rows, doc]));
-      else addPicture(() => insertLongTakeKeyframe(take.id, { at: keyframes.length, image: String(doc.id) }));
+      if (!take) {
+        setNewPictures((rows) => (rows.some((row) => row.id === doc.id) ? rows : [...rows, doc]));
+        return true;
+      }
+      return addPicture(() => insertLongTakeKeyframe(take.id, { at: keyframes.length, image: String(doc.id) }));
     },
   });
 

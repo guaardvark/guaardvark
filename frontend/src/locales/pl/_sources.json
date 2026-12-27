@@ -50822,6 +50822,10 @@
     "tools.cut.notInstalled": {
       "en": "b6b113937bfb",
       "out": "468a8fe07b4f"
+    },
+    "tools.cut.stopped": {
+      "en": "7bd1fc43f6d9",
+      "out": "4753427c7efa"
     }
   },
   "videoGenerator": {

@@ -50047,6 +50047,10 @@
     "tools.cut.notInstalled": {
       "en": "b6b113937bfb",
       "out": "413c1251bbc9"
+    },
+    "tools.cut.stopped": {
+      "en": "7bd1fc43f6d9",
+      "out": "8a4595961d19"
     }
   },
   "videoGenerator": {

@@ -227,7 +227,8 @@
       "download": "Pobierz",
       "shotcut": "Otwórz w Shotcut",
       "shotcutOpened": "Shotcut otwiera projekt.",
-      "notInstalled": "Silnik cięcia nie jest zainstalowany na tej maszynie, więc klipy nie mogą być jeszcze łączone tutaj."
+      "notInstalled": "Silnik cięcia nie jest zainstalowany na tej maszynie, więc klipy nie mogą być jeszcze łączone tutaj.",
+      "stopped": "Zatrzymano. Nie utworzono filmu."
     }
   }
 }

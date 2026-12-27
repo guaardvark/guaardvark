@@ -222,7 +222,8 @@
       "download": "Downloaden",
       "shotcut": "Openen in Shotcut",
       "shotcutOpened": "Shotcut opent het project.",
-      "notInstalled": "De snedemotor is niet geïnstalleerd op deze machine, dus clips kunnen hier nog niet samen worden gesneden."
+      "notInstalled": "De snedemotor is niet geïnstalleerd op deze machine, dus clips kunnen hier nog niet samen worden gesneden.",
+      "stopped": "Gestopt. Er is geen video gemaakt."
     }
   }
 }

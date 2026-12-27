@@ -43,7 +43,7 @@ export function cutSource(cut, take) {
 export const cutKey = (cut, take) =>
   JSON.stringify([cutSource(cut, take), cut.style, cut.frame, cut.song ? cut.barsPerCut : null]);
 
-const CutCard = ({ cut, setCut, styles, take, onAddTakeClips, takeClipsBusy, onLibraryChanged }) => {
+const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeClipsBusy, onLibraryChanged }) => {
   const { t } = useUiTranslation();
   // { key, arrange, render, stage, error }: the jobs made for the cut with that key.
   const [work, setWork] = useState({});
@@ -107,7 +107,12 @@ const CutCard = ({ cut, setCut, styles, take, onAddTakeClips, takeClipsBusy, onL
   };
 
   const stop = async () => {
-    if (current.render?.id) await cancelCutJob(current.render.id).catch(() => {});
+    if (!current.render?.id) return;
+    try {
+      await cancelCutJob(current.render.id);
+    } catch (e) {
+      if (alive.current) setNote(cutError(e));
+    }
   };
 
   const shotcut = async () => {
@@ -287,6 +292,8 @@ const CutCard = ({ cut, setCut, styles, take, onAddTakeClips, takeClipsBusy, onL
           </Box>
         )}
 
+        {stylesError && <Alert severity="error">{stylesError}</Alert>}
+        {!busy && current.render?.status === "cancelled" && <Alert severity="info">{t("videoEditor.tools.cut.stopped")}</Alert>}
         {failed && <Alert severity="error">{failed}</Alert>}
         {note && <Alert severity="info" onClose={() => setNote(null)}>{note}</Alert>}
 

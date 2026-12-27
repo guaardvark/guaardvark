@@ -222,7 +222,8 @@
       "download": "Descargar",
       "shotcut": "Abrir en Shotcut",
       "shotcutOpened": "Shotcut está abriendo el proyecto.",
-      "notInstalled": "El motor de corte no está instalado en esta máquina, por lo que aún no se pueden cortar clips juntos aquí."
+      "notInstalled": "El motor de corte no está instalado en esta máquina, por lo que aún no se pueden cortar clips juntos aquí.",
+      "stopped": "Detenido. No se creó ningún video."
     }
   }
 }
