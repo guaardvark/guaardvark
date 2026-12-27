@@ -1292,6 +1292,10 @@ def resume_batch(batch_id: str):
     """Put a paused batch back in line; it renders the clips it has not finished."""
     try:
         generator = get_batch_video_generator()
+        saved = dict((getattr(generator.get_batch_status(batch_id), "retry_data", None) or {}).get("params") or {})
+        refused = _saved_batch_preflight(saved) if saved else None
+        if refused:
+            return refused
         if generator.resume_batch(batch_id):
             return success_response({"batch_id": batch_id, "message": "Batch resumed"})
         return error_response("Batch not found or not paused", 404)

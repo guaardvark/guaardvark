@@ -1590,21 +1590,37 @@ const VideoGeneratorPage = ({ embedded = false }) => {
   const upscalerReady = upscaler ? Boolean(upscaler.is_ready) : null;
   const [upscaleWaiting, setUpscaleWaiting] = useState(null);
   const videoDownload = useDownloadStatus("video", null);
+  const videoRefusal = useModelDownloadsStore((s) => s.refusals.video);
+  // The downloader's status is its last download's until it starts this one,
+  // so a failure counts only after it was seen running; a start it refused
+  // (Network Access off, another download) is counted from the press.
+  const installSeen = useRef({ running: false, refusals: 0 });
+  const startInstall = (id) => {
+    installSeen.current = { running: false, refusals: useModelDownloadsStore.getState().refusals.video?.n || 0 };
+    const row = modelRows.find((m) => m.id === id);
+    useModelDownloadsStore.getState().installAll("video", [
+      { body: { model_id: id }, name: row?.name, status: { current_model: id } },
+    ]);
+  };
+  /** Why the install this page is waiting on did not happen; null while it may still. */
+  const installProblem = () => {
+    if ((videoRefusal?.n || 0) > installSeen.current.refusals) return videoRefusal.message || "";
+    if (videoDownload?.is_downloading) {
+      installSeen.current.running = true;
+      return null;
+    }
+    return installSeen.current.running && videoDownload?.status === "failed" ? videoDownload.error || "" : null;
+  };
   const installUpscaler = (then) => {
     setUpscaleWaiting(then);
-    useModelDownloadsStore.getState().installAll("video", [
-      { body: { model_id: UPSCALER_ID }, name: upscaler?.name, status: { current_model: UPSCALER_ID } },
-    ]);
+    startInstall(UPSCALER_ID);
   };
   // "Fix anatomy" works the same way with CodeFormer's files.
   const [restoreWaiting, setRestoreWaiting] = useState(false);
   const toggleFaceRestore = (next) => {
     if (next && faceRestoreModelReady === false) {
       setRestoreWaiting(true);
-      const row = modelRows.find((m) => m.id === FACE_RESTORE_ID);
-      useModelDownloadsStore.getState().installAll("video", [
-        { body: { model_id: FACE_RESTORE_ID }, name: row?.name, status: { current_model: FACE_RESTORE_ID } },
-      ]);
+      startInstall(FACE_RESTORE_ID);
     } else setAdvancedParams((prev) => ({ ...prev, face_restore: next }));
   };
   useEffect(() => {
@@ -1612,11 +1628,14 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     if (faceRestoreModelReady) {
       setRestoreWaiting(false);
       setAdvancedParams((prev) => ({ ...prev, face_restore: true }));
-    } else if (videoDownload?.status === "failed" && !videoDownload.is_downloading) {
-      setRestoreWaiting(false);
-      setError(t("videoGenerator.finish.faceRestoreFailed", { error: videoDownload.error || "" }));
+      return;
     }
-  }, [restoreWaiting, faceRestoreModelReady, videoDownload]);
+    const problem = installProblem();
+    if (problem !== null) {
+      setRestoreWaiting(false);
+      setError(t("videoGenerator.finish.faceRestoreFailed", { error: problem }));
+    }
+  }, [restoreWaiting, faceRestoreModelReady, videoDownload, videoRefusal]);
   const toggleUpscale = (next) => {
     if (next && upscalerReady === false) installUpscaler({ chip: true });
     else setPostUpscale(next);
@@ -1628,12 +1647,15 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       setUpscaleWaiting(null);
       if (upscaleWaiting.chip) setPostUpscale(true);
       else submitRef.current?.(upscaleWaiting.schedule);
-    } else if (videoDownload?.status === "failed" && !videoDownload.is_downloading) {
+      return;
+    }
+    const problem = installProblem();
+    if (problem !== null) {
       setUpscaleWaiting(null);
       setSuccess("");
-      setError(t("videoGenerator.finish.upscalerFailed", { error: videoDownload.error || "" }));
+      setError(t("videoGenerator.finish.upscalerFailed", { error: problem }));
     }
-  }, [upscaleWaiting, upscalerReady, videoDownload]);
+  }, [upscaleWaiting, upscalerReady, videoDownload, videoRefusal]);
 
   const submitBatch = async (schedule) => {
     setError("");

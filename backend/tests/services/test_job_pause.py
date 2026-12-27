@@ -1,0 +1,35 @@
+"""Resuming a paused video batch checks its saved request first."""
+import types
+
+import pytest
+
+from backend.services import batch_video_generator, job_pause
+from backend.services import video_model_registry as vmr
+from backend.services.job_types import JobKind
+
+
+def _paused_batch(monkeypatch, params):
+    status = types.SimpleNamespace(retry_data={"mode": "text", "params": params})
+    generator = types.SimpleNamespace(get_batch_status=lambda batch_id: status)
+    monkeypatch.setattr(batch_video_generator, "get_batch_video_generator", lambda: generator)
+    monkeypatch.setattr(vmr, "preflight_video_model", lambda model_id: (True, ""))
+
+
+@pytest.mark.real_rife_check
+def test_resume_is_refused_when_the_saved_upscale_has_no_model(monkeypatch):
+    _paused_batch(monkeypatch, {"model": "wan22-5b", "interpolation_multiplier": 1, "metadata": {"upscale": True}})
+    monkeypatch.setattr(vmr, "is_model_installed", lambda m: m != vmr.UPSCALER_ENTRY)
+    reason = job_pause.resume_refusal(JobKind.VIDEO_GEN, "VideoBatch_1")
+    assert reason and "Real-ESRGAN" in reason
+
+
+@pytest.mark.real_rife_check
+def test_resume_goes_ahead_when_everything_saved_is_installed(monkeypatch):
+    _paused_batch(monkeypatch, {"model": "wan22-5b", "interpolation_multiplier": 2, "metadata": {"upscale": True}})
+    monkeypatch.setattr(vmr, "is_model_installed", lambda m: True)
+    assert job_pause.resume_refusal(JobKind.VIDEO_GEN, "VideoBatch_1") is None
+
+
+def test_resume_of_a_batch_with_no_saved_request_is_left_to_the_generator(monkeypatch):
+    _paused_batch(monkeypatch, {})
+    assert job_pause.resume_refusal(JobKind.VIDEO_GEN, "VideoBatch_1") is None

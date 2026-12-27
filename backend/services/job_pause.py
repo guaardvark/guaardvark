@@ -10,6 +10,7 @@ pages (job metadata).
 from __future__ import annotations
 
 import logging
+from typing import Optional
 
 from backend.services.job_types import JobKind
 
@@ -23,6 +24,34 @@ def _video_gen(native_id: str, paused: bool) -> bool:
 
     generator = get_batch_video_generator()
     return bool(generator.pause_batch(str(native_id)) if paused else generator.resume_batch(str(native_id)))
+
+
+def _video_gen_resume_refusal(native_id: str) -> Optional[str]:
+    """Why a paused video batch cannot render right now, or None: the check a
+    new batch and a retry get, on the request the batch saved. A batch that
+    kept no request is left to resume_batch."""
+    from backend.services.batch_video_generator import get_batch_video_generator
+    from backend.services.video_model_registry import prepare_video_model
+
+    status = get_batch_video_generator().get_batch_status(str(native_id))
+    params = dict((getattr(status, "retry_data", None) or {}).get("params") or {})
+    model_id = params.get("model")
+    if not model_id:
+        return None
+    ready, why = prepare_video_model(
+        model_id, interpolation=params.get("interpolation_multiplier", 2),
+        upscale=bool((params.get("metadata") or {}).get("upscale")))
+    return None if ready else str(why)
+
+
+def resume_refusal(kind: JobKind, native_id: str) -> Optional[str]:
+    """The reason to give instead of resuming a job, or None. Never raises."""
+    try:
+        if kind == JobKind.VIDEO_GEN:
+            return _video_gen_resume_refusal(native_id)
+    except Exception as e:  # noqa: BLE001 - called from an HTTP handler
+        logger.exception("resume_refusal(%s:%s) raised %s", kind.value, native_id, e)
+    return None
 
 
 def _task(native_id: str, paused: bool) -> bool:

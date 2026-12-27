@@ -845,7 +845,10 @@ def _set_paused(job_id: str, paused: bool):
         kind, native_id = parse_job_id(job_id)
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
-    from backend.services.job_pause import set_paused
+    from backend.services.job_pause import resume_refusal, set_paused
+    refused = None if paused else resume_refusal(kind, native_id)
+    if refused:
+        return jsonify({"id": job_id, "resumed": False, "reason": refused}), 200
     ok = set_paused(kind, native_id, paused)
     word = "paused" if paused else "resumed"
     return jsonify({

@@ -94,6 +94,9 @@ const initialState = () => ({
   // packs, FLUX, MiniMax Music). The kind that started it reports it, so the
   // video kind's own view of the same run stays out of the footer and toasts.
   videoMirrored: false,
+  // The last install each downloader would not start: { n, message }, n counting
+  // them. A page that asked for one and is waiting on it stops waiting on this.
+  refusals: perKind(null),
   // showMessage(message, severity) from the app's snackbar.
   notify: null,
 });
@@ -206,6 +209,8 @@ export const useModelDownloadsStore = create(
         queueBusy.add(kind);
         set((s) => ({ queues: { ...s.queues, [kind]: rest } }));
         let startNext = false;
+        const refused = (message) =>
+          set((s) => ({ refusals: { ...s.refusals, [kind]: { n: (s.refusals[kind]?.n || 0) + 1, message: message || "" } } }));
         try {
           const res = await axios.post(DOWNLOAD_KINDS[kind].startUrl, item.body);
           const body = res?.data || {};
@@ -215,15 +220,19 @@ export const useModelDownloadsStore = create(
           } else if (body.success) {
             get().markStarted(kind, item.status || {}, item.name);
           } else {
-            get().notify?.(body.error || translate("models.shared.failedToStartDownload"), "error");
+            const message = body.error || translate("models.shared.failedToStartDownload");
+            get().notify?.(message, "error");
+            refused(message);
             startNext = true;
           }
         } catch (err) {
-          if (networkAccessBlockOf(err)) {
+          const block = networkAccessBlockOf(err);
+          if (block) {
             // Network Access refused the download: the rest would be refused
             // too. The button puts them all back and starts again.
             const waiting = [item, ...(get().queues[kind] || [])];
             set((s) => ({ queues: { ...s.queues, [kind]: [] } }));
+            refused(block.message);
             offerNetworkAccess(err, () => {
               set((s) => ({ queues: { ...s.queues, [kind]: [...waiting, ...(s.queues[kind] || [])] } }));
               return get()._runQueue(kind);
@@ -232,10 +241,12 @@ export const useModelDownloadsStore = create(
             // Something else holds the downloader; the rest would be refused too.
             set((s) => ({ queues: { ...s.queues, [kind]: [] } }));
             get().notify?.(translate("models.shared.downloadInProgress"), "warning");
+            refused(translate("models.shared.downloadInProgress"));
           } else {
             const reason = err?.response?.data?.error;
             const message = typeof reason === "string" ? reason : reason?.message || err?.message;
             get().notify?.(message || translate("models.shared.errorStartingDownload"), "error");
+            refused(message || translate("models.shared.errorStartingDownload"));
             startNext = true;
           }
         } finally {
