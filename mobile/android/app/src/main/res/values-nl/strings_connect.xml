@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="conn_access_title">Je computer laat nog geen andere apparaten toe</string>
+    <string name="conn_access_body_local">Open Guaardvark op de computer, ga naar Instellingen, Netwerktoegang, en kies Lokaal netwerk. Probeer het daarna opnieuw.</string>
+    <string name="conn_access_body_internet">Open Guaardvark op de computer, ga naar Instellingen, Netwerktoegang, en kies Internet. Probeer het daarna opnieuw. Deze telefoon zit niet in het eigen netwerk van de computer.</string>
+    <string name="conn_try_again">Opnieuw proberen</string>
+    <string name="conn_name_not_found">Er is geen computer met die naam gevonden. Gebruik het adres in cijfers, bijvoorbeeld 192.168.1.20.</string>
+    <string name="conn_mobile_data">Deze telefoon gebruikt mobiele data. Maak verbinding met dezelfde wifi als je computer of zet Tailscale aan.</string>
+    <string name="conn_refused">Guaardvark draait niet op dat adres. Start het op de computer.</string>
+    <string name="conn_no_answer">Geen antwoord. De computer staat misschien uit, slaapt of heeft een nieuw adres. Controleer of deze telefoon op dezelfde wifi zit.</string>
+    <string name="conn_bad_numbers">Dat adres is niet geldig. Er zijn vier getallen van 0 tot 255 nodig, bijvoorbeeld 192.168.1.20.</string>
+    <string name="conn_bad_port">Die poort is niet geldig. Een poort is een getal van 1 tot 65535.</string>
+    <string name="conn_bad_address">Dat adres is niet geldig. Typ het adres van de computer in cijfers, bijvoorbeeld 192.168.1.20.</string>
+    <string name="conn_find_address">Waar vind ik het adres?</string>
+    <string name="conn_find_address_body">Kijk op de computer waarop Guaardvark draait. Windows: Instellingen, Netwerk en internet, je verbinding, IPv4-adres. Mac: Systeeminstellingen, Netwerk, je verbinding, Details. Linux: typ hostname -I in een terminal.</string>
+    <string name="conn_more_options">Meer opties</string>
+    <string name="conn_scan_heading">Of scan een code</string>
+    <string name="conn_allow_network">Toegang tot je netwerk toestaan</string>
+    <string name="conn_key_not_saved">Deze telefoon kon de sleutel niet veilig opslaan. Start de telefoon opnieuw op en probeer het nog eens.</string>
+    <string name="conn_pair_not_saved">Deze telefoon kon zijn sleutel niet veilig opslaan. Start de telefoon opnieuw op, toon dan een nieuwe code op de computer en scan die.</string>
+</resources>

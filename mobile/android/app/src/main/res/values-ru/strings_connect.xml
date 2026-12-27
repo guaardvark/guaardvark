@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="conn_access_title">Ваш компьютер пока не пускает другие устройства</string>
+    <string name="conn_access_body_local">На компьютере откройте Guaardvark, перейдите в Настройки, Сетевой доступ, и выберите Локальная сеть. Затем попробуйте снова.</string>
+    <string name="conn_access_body_internet">На компьютере откройте Guaardvark, перейдите в Настройки, Сетевой доступ, и выберите Интернет. Затем попробуйте снова. Этот телефон не в сети самого компьютера.</string>
+    <string name="conn_try_again">Попробовать снова</string>
+    <string name="conn_name_not_found">Компьютер с таким именем не найден. Используйте его числовой адрес, например 192.168.1.20.</string>
+    <string name="conn_mobile_data">Этот телефон использует мобильные данные. Подключите его к той же сети Wi-Fi, что и компьютер, или включите Tailscale.</string>
+    <string name="conn_refused">По этому адресу Guaardvark не запущен. Запустите его на компьютере.</string>
+    <string name="conn_no_answer">Нет ответа. Возможно, компьютер выключен, спит или получил новый адрес. Проверьте, что этот телефон в той же сети Wi-Fi.</string>
+    <string name="conn_bad_numbers">Неверный адрес. Нужны четыре числа от 0 до 255, например 192.168.1.20.</string>
+    <string name="conn_bad_port">Неверный порт. Порт — это число от 1 до 65535.</string>
+    <string name="conn_bad_address">Неверный адрес. Введите числовой адрес компьютера, например 192.168.1.20.</string>
+    <string name="conn_find_address">Где найти адрес?</string>
+    <string name="conn_find_address_body">Посмотрите на компьютере, где работает Guaardvark. Windows: Параметры, Сеть и Интернет, ваше подключение, IPv4-адрес. Mac: Системные настройки, Сеть, ваше подключение, Подробнее. Linux: введите hostname -I в терминале.</string>
+    <string name="conn_more_options">Другие параметры</string>
+    <string name="conn_scan_heading">Или отсканировать код</string>
+    <string name="conn_allow_network">Разрешить доступ к сети</string>
+    <string name="conn_key_not_saved">Телефон не смог надежно сохранить ключ. Перезагрузите телефон и попробуйте снова.</string>
+    <string name="conn_pair_not_saved">Телефон не смог надежно сохранить свой ключ. Перезагрузите телефон, затем покажите на компьютере новый код и отсканируйте его.</string>
+</resources>

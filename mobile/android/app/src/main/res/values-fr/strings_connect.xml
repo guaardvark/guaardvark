@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="conn_access_title">Votre ordinateur n\'accepte pas encore les autres appareils</string>
+    <string name="conn_access_body_local">Sur l\'ordinateur, ouvrez Guaardvark, allez dans Paramètres, Accès réseau, et choisissez Réseau local. Puis réessayez.</string>
+    <string name="conn_access_body_internet">Sur l\'ordinateur, ouvrez Guaardvark, allez dans Paramètres, Accès réseau, et choisissez Internet. Puis réessayez. Ce téléphone n\'est pas sur le réseau de l\'ordinateur.</string>
+    <string name="conn_try_again">Réessayer</string>
+    <string name="conn_name_not_found">Aucun ordinateur de ce nom n\'a été trouvé. Utilisez son adresse en chiffres, par exemple 192.168.1.20.</string>
+    <string name="conn_mobile_data">Ce téléphone utilise les données mobiles. Connectez-le au même Wi-Fi que votre ordinateur ou activez Tailscale.</string>
+    <string name="conn_refused">Guaardvark n\'est pas en cours d\'exécution à cette adresse. Démarrez-le sur l\'ordinateur.</string>
+    <string name="conn_no_answer">Pas de réponse. L\'ordinateur est peut-être éteint, en veille ou à une nouvelle adresse. Vérifiez que ce téléphone est sur le même Wi-Fi.</string>
+    <string name="conn_bad_numbers">Cette adresse n\'est pas valide. Il faut quatre nombres de 0 à 255, par exemple 192.168.1.20.</string>
+    <string name="conn_bad_port">Ce port n\'est pas valide. Un port est un nombre de 1 à 65535.</string>
+    <string name="conn_bad_address">Cette adresse n\'est pas valide. Saisissez l\'adresse en chiffres de l\'ordinateur, par exemple 192.168.1.20.</string>
+    <string name="conn_find_address">Où trouver l\'adresse ?</string>
+    <string name="conn_find_address_body">Regardez sur l\'ordinateur qui exécute Guaardvark. Windows : Paramètres, Réseau et Internet, votre connexion, Adresse IPv4. Mac : Réglages Système, Réseau, votre connexion, Détails. Linux : tapez hostname -I dans un terminal.</string>
+    <string name="conn_more_options">Plus d\'options</string>
+    <string name="conn_scan_heading">Ou scanner un code</string>
+    <string name="conn_allow_network">Autoriser l\'accès à votre réseau</string>
+    <string name="conn_key_not_saved">Ce téléphone n\'a pas pu enregistrer la clé de façon sécurisée. Redémarrez le téléphone et réessayez.</string>
+    <string name="conn_pair_not_saved">Ce téléphone n\'a pas pu enregistrer sa clé de façon sécurisée. Redémarrez le téléphone, affichez un nouveau code sur l\'ordinateur et scannez-le.</string>
+</resources>

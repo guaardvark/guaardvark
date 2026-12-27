@@ -9,7 +9,7 @@
 
     <string name="machines_title">머신</string>
     <string name="machines_empty_title">아직 머신이 없습니다</string>
-    <string name="machines_empty_body">홈 네트워크에서 Guaardvark를 실행하는 컴퓨터를 추가하세요. 이 버전은 홈 네트워크에서만 연결됩니다.</string>
+    <string name="machines_empty_body">Guaardvark를 실행하는 컴퓨터를 추가하세요. 집 Wi-Fi에서 작동하고, Tailscale을 쓰면 집 밖에서도 작동합니다.</string>
     <string name="machine_add">머신 추가</string>
     <string name="machine_check">확인</string>
     <string name="machine_save">저장</string>
@@ -522,10 +522,10 @@
     <string name="web_paired_title">머신에서 여는 페이지</string>
     <string name="web_paired_body">이 페이지는 %1$s에서 제공하는 웹 UI의 일부입니다. 이 휴대폰은 QR 코드로 페어링되어 Remote Access로 연결되며, Remote Access는 아직 웹 UI를 전달하지 않습니다. %1$s의 브라우저에서 이 페이지를 여세요.</string>
     <!-- Pairing by QR code (the machine's Remote Access page) -->
-    <string name="pair_offer">머신에 Remote Access(원격 액세스)가 있으면 머신의 Remote Access 페이지에 있는 QR 코드를 스캔해 이 휴대폰을 페어링하세요. 그러면 휴대폰이 집에서 작동하고, Tailscale을 쓰면 집 밖에서도 작동합니다.</string>
+    <string name="pair_offer">컴퓨터에서 Guaardvark를 열고 설정에서 원격 접속을 켠 다음 휴대전화 페어링, Show QR code(QR 코드 표시)를 차례로 누르세요. 그러면 휴대폰이 집에서 작동하고, Tailscale을 쓰면 집 밖에서도 작동합니다.</string>
     <string name="pair_scan">머신의 QR 코드 스캔</string>
     <string name="pair_or_type">또는 주소 입력</string>
-    <string name="pair_scan_intro">머신에서 Remote Access를 열고 Show QR code(QR 코드 표시)를 누르세요. 그런 다음 이 휴대폰으로 코드를 비추세요.</string>
+    <string name="pair_scan_intro">컴퓨터에서 Guaardvark를 열고 설정에서 원격 접속을 켠 다음 휴대전화 페어링, Show QR code(QR 코드 표시)를 차례로 누르세요. 그런 다음 이 휴대폰으로 코드를 비추세요.</string>
     <string name="pair_camera_reason">Guaardvark는 이 화면에서만, 머신의 QR 코드를 읽기 위해 카메라를 사용합니다. 영상은 휴대폰에서 읽으며 저장하거나 어디로도 전송하지 않습니다.</string>
     <string name="pair_camera_allow">카메라 허용</string>
     <string name="pair_camera_refused">Guaardvark의 카메라 접근이 꺼져 있습니다. 휴대폰 설정에서 허용하거나 머신의 주소를 직접 입력하세요.</string>

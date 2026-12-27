@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="conn_access_title">Your computer is not letting other devices in yet</string>
+    <string name="conn_access_body_local">On the computer, open Guaardvark, go to Settings, Network Access, and choose Local network. Then try again.</string>
+    <string name="conn_access_body_internet">On the computer, open Guaardvark, go to Settings, Network Access, and choose Internet. Then try again. This phone is not on the computer\'s own network.</string>
+    <string name="conn_try_again">Try again</string>
+    <string name="conn_name_not_found">No computer with that name was found. Use its number address, for example 192.168.1.20.</string>
+    <string name="conn_mobile_data">This phone is on mobile data. Join the same Wi-Fi as your computer, or turn on Tailscale.</string>
+    <string name="conn_refused">Guaardvark is not running at that address. Start it on the computer.</string>
+    <string name="conn_no_answer">No answer. The computer may be off, asleep or at a new address. Check that this phone is on the same Wi-Fi.</string>
+    <string name="conn_bad_numbers">That address is not valid. It needs four numbers from 0 to 255, for example 192.168.1.20.</string>
+    <string name="conn_bad_port">That port is not valid. A port is a number from 1 to 65535.</string>
+    <string name="conn_bad_address">That address is not valid. Type the computer\'s number address, for example 192.168.1.20.</string>
+    <string name="conn_find_address">Where do I find the address?</string>
+    <string name="conn_find_address_body">Look on the computer that runs Guaardvark. Windows: Settings, Network &amp; internet, your connection, IPv4 address. Mac: System Settings, Network, your connection, Details. Linux: type hostname -I in a terminal.</string>
+    <string name="conn_more_options">More options</string>
+    <string name="conn_scan_heading">Or scan a code</string>
+    <string name="conn_allow_network">Allow access to your network</string>
+    <string name="conn_key_not_saved">This phone could not save the key securely. Restart the phone and try again.</string>
+    <string name="conn_pair_not_saved">This phone could not save its key securely. Restart the phone, then show a new code on the computer and scan it.</string>
+</resources>

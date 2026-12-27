@@ -9,7 +9,7 @@
 
     <string name="machines_title">マシン</string>
     <string name="machines_empty_title">マシンがありません</string>
-    <string name="machines_empty_body">ホームネットワーク上でGuaardvarkを実行しているコンピューターを追加してください。このバージョンはホームネットワーク内でのみ接続します。</string>
+    <string name="machines_empty_body">Guaardvarkを実行しているコンピューターを追加してください。自宅のWi-Fiで使え、Tailscaleを使えば外出先でも使えます。</string>
     <string name="machine_add">マシンを追加</string>
     <string name="machine_check">確認</string>
     <string name="machine_save">保存</string>
@@ -522,10 +522,10 @@
     <string name="web_paired_title">マシンで開くページです</string>
     <string name="web_paired_body">このページは %1$s が提供するウェブ UI の一部です。この電話は QR コードでペアリングされ、Remote Access 経由で接続しますが、Remote Access はまだウェブ UI を中継しません。%1$s のブラウザーでこのページを開いてください。</string>
     <!-- Pairing by QR code (the machine's Remote Access page) -->
-    <string name="pair_offer">マシンにRemote Access（リモートアクセス）がある場合は、その「Remote Access」ページのQRコードを読み取って、このスマートフォンをペアリングできます。ペアリング後は自宅で使え、Tailscaleを使えば外出先でも使えます。</string>
+    <string name="pair_offer">コンピューターでGuaardvarkを開き、「設定」で「リモートアクセス」をオンにして、「スマートフォンをペアリング」、「Show QR code」（QRコードを表示）の順に押します。ペアリング後は自宅で使え、Tailscaleを使えば外出先でも使えます。</string>
     <string name="pair_scan">マシンのQRコードを読み取る</string>
     <string name="pair_or_type">またはアドレスを入力</string>
-    <string name="pair_scan_intro">マシンで「Remote Access」を開き、「Show QR code」（QRコードを表示）を押します。次に、このスマートフォンをコードに向けてください。</string>
+    <string name="pair_scan_intro">コンピューターでGuaardvarkを開き、「設定」で「リモートアクセス」をオンにして、「スマートフォンをペアリング」、「Show QR code」（QRコードを表示）の順に押します。次に、このスマートフォンをコードに向けてください。</string>
     <string name="pair_camera_reason">Guaardvarkがカメラを使うのはこの画面だけで、マシンのQRコードを読み取るためです。映像はスマートフォン上で読み取られ、保存されず、どこにも送信されません。</string>
     <string name="pair_camera_allow">カメラを許可</string>
     <string name="pair_camera_refused">Guaardvarkのカメラへのアクセスがオフになっています。スマートフォンの設定で許可するか、代わりにマシンのアドレスを入力してください。</string>

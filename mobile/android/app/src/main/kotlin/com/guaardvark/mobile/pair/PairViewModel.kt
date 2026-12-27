@@ -15,6 +15,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/** The Android Keystore, or the keyset it protects, failed: some phones need a restart before it works again. */
+internal fun Throwable.isKeyStorageFailure(): Boolean =
+    this is java.security.GeneralSecurityException || this is java.security.ProviderException || (this is java.io.IOException && this !is GxError)
+
 /** Scanning a machine's QR code and trading its code for this phone's token. */
 @HiltViewModel
 class PairViewModel @Inject constructor(
@@ -31,6 +35,8 @@ class PairViewModel @Inject constructor(
         /** A machine's second code was read: its Tailscale address is being checked and added. */
         data object AddingAway : State
         data class Failed(val error: GxError) : State
+        /** The computer took the code, but this phone could not store its token. The code is used up. */
+        data object KeyNotSaved : State
         data class Done(val machineId: String, val awayAdded: Boolean = false) : State
     }
 
@@ -113,6 +119,9 @@ class PairViewModel @Inject constructor(
                 State.Done(machine.id)
             } catch (e: GxError) {
                 State.Failed(e)
+            } catch (e: Exception) {
+                if (!e.isKeyStorageFailure()) throw e
+                State.KeyNotSaved
             }
         }
     }

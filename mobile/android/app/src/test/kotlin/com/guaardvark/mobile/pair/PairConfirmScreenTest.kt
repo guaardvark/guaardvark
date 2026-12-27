@@ -93,6 +93,18 @@ class PairConfirmScreenTest {
     }
 
     @Test
+    fun aKeyThePhoneCannotStoreIsSaidNotThrown() {
+        assertTrue(java.security.KeyStoreException("AndroidKeyStore").isKeyStorageFailure())
+        assertTrue(java.security.ProviderException("Keystore operation failed").isKeyStorageFailure())
+        assertFalse(IllegalStateException("a bug").isKeyStorageFailure())
+        assertFalse(com.guaardvark.mobile.net.GxError.NotFound("/x").isKeyStorageFailure())
+        var said = ""
+        rule.setContent { said = failureText(PairViewModel.State.KeyNotSaved) }
+        rule.waitForIdle()
+        assertEquals(context.getString(R.string.conn_pair_not_saved), said)
+    }
+
+    @Test
     fun awayConfirmShowsHostOnlyUntilTechnicalDetailsExpanded() {
         PairInbox.offer(awayLink)
         val vm = PairViewModel(paired, connections)
