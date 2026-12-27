@@ -408,6 +408,8 @@ jobs:
             backend/tests/test_screenshot_links.py \
             backend/tests/test_auth_api.py \
             backend/tests/test_tool_endpoint_protection.py \
+            backend/tests/test_chat_tool_arg_validation.py \
+            backend/tests/test_mcp_client.py \
             backend/tests/test_system_mapper_git_listing.py \
             backend/tests/utils/test_path_safety_sensitive_names.py \
             backend/tests/test_extensions_loader.py \

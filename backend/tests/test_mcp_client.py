@@ -375,6 +375,7 @@ class TestProxyTools:
         assert mcp_service.connect("fx")["success"]
         add = get_tool_registry().get_tool("mcp__fx__add")
         assert set(add.parameters) == {"a"}  # the model is asked for a only
+        assert set(add.input_schema["properties"]) == {"a"} and add.input_schema["required"] == ["a"]
         res = get_tool_registry().execute_tool("mcp__fx__add", a=1)
         assert res.success and "\n5\n" in res.output  # b arrived as the integer 4
         res = get_tool_registry().execute_tool("mcp__fx__add", a=1, b=100)
