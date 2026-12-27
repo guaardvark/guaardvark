@@ -745,6 +745,57 @@ guaardvarkTheme.typography.subtitle2 = {
   letterSpacing: "1px",
 };
 
+// ─── Black Tie: tuxedo black, ivory and old gold, red kept for alerts ───────
+
+const blackTieTheme = createFullTheme({
+  accent: "#d4af37",
+  accentDark: "#a8862a",
+  accentLight: "#ecd27a",
+  secondary: "#d8d2c4",
+  secondaryDark: "#a9a294",
+  secondaryLight: "#f3efe4",
+  bg: "#08080a",
+  bgPaper: "#121215",
+  textPrimary: "#f1ece0",
+  textSecondary: "#b3ac9c",
+  divider: "rgba(212, 175, 55, 0.16)",
+  success: "#6fbf8b",
+  warning: "#f0a63c",
+  error: "#e5484d",
+  info: "#8fb4d9",
+  componentOverrides: {
+    MuiPaper: {
+      styleOverrides: {
+        root: {
+          backgroundImage: "none",
+          border: "1px solid rgba(212, 175, 55, 0.14)",
+        },
+      },
+    },
+    MuiButton: {
+      defaultProps: { disableElevation: true },
+      styleOverrides: {
+        root: {
+          borderRadius: "2px",
+          textTransform: "none",
+          fontWeight: 600,
+          letterSpacing: "0.04em",
+        },
+      },
+    },
+  },
+});
+
+["h1", "h2", "h3", "h4", "h5", "h6"].forEach((variant) => {
+  blackTieTheme.typography[variant] = {
+    ...blackTieTheme.typography[variant],
+    fontFamily: '"Raleway", sans-serif',
+    fontWeight: 500,
+    letterSpacing: "0.12em",
+    textTransform: "uppercase",
+  };
+});
+
 // ─── Exported themes map ─────────────────────────────────────────────────────
 // Shape: { [key]: { label, description, previewGradient, theme } }
 // Used by App.jsx, ThemeSelectorModal, SettingsPage. Descriptions (and the
@@ -796,6 +847,17 @@ const coreThemes = {
     previewGradient: "linear-gradient(135deg, #d32f2f, #000000)",
     icon: "sith",
     theme: vaderTheme,
+  },
+  blackTie: {
+    get label() {
+      return translate("theme.labels.blackTie");
+    },
+    get description() {
+      return translate("theme.descriptions.blackTie");
+    },
+    previewGradient: "linear-gradient(135deg, #1b1b20 0%, #08080a 80%, #d4af37 80.5%, #a8862a 100%)",
+    icon: "bowTie",
+    theme: blackTieTheme,
   },
   light: {
     get label() {

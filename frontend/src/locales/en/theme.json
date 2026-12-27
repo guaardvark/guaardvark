@@ -1,6 +1,7 @@
 {
   "labels": {
     "default": "Dark Gray",
+    "blackTie": "Black Tie",
     "light": "Light"
   },
   "descriptions": {
@@ -9,6 +10,7 @@
     "musk": "Futuristic dark theme with neon cyan and red accents",
     "hacker": "Wasteland terminal with radiation green and amber",
     "vader": "Dark imposing theme with black and red accents inspired by Darth Vader",
+    "blackTie": "Tuxedo black, ivory and old gold, with red kept for alerts",
     "light": "Clean light theme with teal accents — easy on the eyes"
   }
 }

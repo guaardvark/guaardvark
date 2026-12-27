@@ -1,6 +1,7 @@
 {
   "labels": {
     "default": "Ciemnoszary",
+    "blackTie": "Black Tie",
     "light": "Jasny"
   },
   "descriptions": {
@@ -9,6 +10,7 @@
     "musk": "Futurystyczny ciemny motyw z neonowymi akcentami cyjanu i czerwieni",
     "hacker": "Terminal pustkowi w radioaktywnej zieleni i bursztynie",
     "vader": "Mroczny, majestatyczny motyw z czarnymi i czerwonymi akcentami inspirowany Darth Vaderem",
+    "blackTie": "Smokingowa czerń, kość słoniowa i stare złoto, czerwień tylko dla ostrzeżeń",
     "light": "Czysty jasny motyw z akcentami morskimi – przyjemny dla oczu"
   }
 }

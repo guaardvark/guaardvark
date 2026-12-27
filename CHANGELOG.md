@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Black Tie theme.** Tuxedo black, ivory and old gold, with red kept for alerts. Choose it in Settings, or run the terminal with `--theme blacktie`.
 - **Every model in one list.** Settings › Generation › Manage models shows every model Guaardvark can install, from image and video to voices, chat and Cast training: what is on this computer, how much space it takes, and what you could add, with the total and your free disk space on top. Search, filter by kind and sort by size. Install works as before.
 - **Remove any model.** Each installed model has an X in that list, including the ones that ship with the app. Before anything is deleted you see the files and the space you get back. A file another installed model still uses stays, and nothing is removed while a render or a download is running.
 - **Cut clips together on the Long Take page.** Three new cards sit between the take and the player: Library, Cut and Captions. In Cut, list clips in the order you want (a take's own clips with one button, videos from the Library, or files dropped from your computer) and press Make the video. A song is optional: with one, the cuts land on its bars; without one, each clip plays whole with its own sound. You get an MP4 and a Shotcut project to finish by hand. The first cut asks to install its render packages (about 35 MB).

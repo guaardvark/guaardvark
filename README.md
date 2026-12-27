@@ -585,7 +585,7 @@ Tab completion works with or without a leading `/`; `/help imagine` shows one co
 
 Scripting: `--json` returns one envelope on stdout, `{"status": "success", "data": …}` or `{"status": "error", "error": {"code", "message"}}`; without it, a piped command writes its error to stderr. Exit codes: `0` done, `1` error, `2` usage, `3` server unreachable, `4` not found, `5` not authorized, `6` job failed or cancelled, `7` timed out.
 
-Config: `~/.guaardvark/cli.json` (legacy `~/.llx/config.json` is still read). Themes: `default`, `teal`, `musk`, `hacker`, `vader`, `guaardvark`, `day`, `auto`. Short terminals get a compact aardvark banner.
+Config: `~/.guaardvark/cli.json` (legacy `~/.llx/config.json` is still read). Themes: `default`, `teal`, `musk`, `hacker`, `vader`, `guaardvark`, `blacktie`, `day`, `auto`. Short terminals get a compact aardvark banner.
 
 </details>
 

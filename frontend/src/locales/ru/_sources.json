@@ -47104,6 +47104,10 @@
       "en": "076862719447",
       "out": "d2ac04b26ca8"
     },
+    "labels.blackTie": {
+      "en": "ba7742129a26",
+      "out": "ef203ee2f304"
+    },
     "labels.light": {
       "en": "a36ef8aba229",
       "out": "1846be9972ce"
@@ -47127,6 +47131,10 @@
     "descriptions.vader": {
       "en": "c4ef01407cb6",
       "out": "d1787a50f31f"
+    },
+    "descriptions.blackTie": {
+      "en": "1514ba16692d",
+      "out": "43664718b45e"
     },
     "descriptions.light": {
       "en": "1bbdf3cf91e1",

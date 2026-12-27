@@ -523,7 +523,7 @@ Tab 补全在有无前导 `/` 时都可用；`/help imagine` 显示单个命令�
 
 脚本化使用：`--json` 会在 stdout 上返回一个统一的信封结构，`{"status": "success", "data": …}` 或 `{"status": "error", "error": {"code", "message"}}`；不加该参数时，通过管道运行的命令会把错误写到 stderr。退出码：`0` 完成，`1` 错误，`2` 用法错误，`3` 无法连接服务器，`4` 未找到，`5` 未授权，`6` 任务失败或被取消，`7` 超时。
 
-配置：`~/.guaardvark/cli.json`（仍会读取旧版的 `~/.llx/config.json`）。主题：`default`、`teal`、`musk`、`hacker`、`vader`、`guaardvark`、`day`、`auto`。行数较少的终端会显示紧凑版的土豚横幅。
+配置：`~/.guaardvark/cli.json`（仍会读取旧版的 `~/.llx/config.json`）。主题：`default`、`teal`、`musk`、`hacker`、`vader`、`guaardvark`、`blacktie`、`day`、`auto`。行数较少的终端会显示紧凑版的土豚横幅。
 
 </details>
 

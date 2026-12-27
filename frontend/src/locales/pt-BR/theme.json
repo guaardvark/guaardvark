@@ -1,6 +1,7 @@
 {
   "labels": {
     "default": "Cinza Escuro",
+    "blackTie": "Black Tie",
     "light": "Claro"
   },
   "descriptions": {
@@ -9,6 +10,7 @@
     "musk": "Tema escuro futurista com detalhes em ciano neon e vermelho",
     "hacker": "Terminal de terra devastada com verde radiação e âmbar",
     "vader": "Tema escuro e imponente com detalhes em preto e vermelho inspirado por Darth Vader",
+    "blackTie": "Preto smoking, marfim e ouro velho, com o vermelho reservado para alertas",
     "light": "Tema claro e limpo com detalhes em azul-petróleo — confortável para os olhos"
   }
 }
