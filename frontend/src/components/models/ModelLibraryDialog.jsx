@@ -113,8 +113,9 @@ const Row = ({ model, status, onInstall, onRemove, onOpenTraining, onChanged }) 
       data-testid={`model-row-${model.kind}-${model.id}`}
       sx={{ py: 1.25, borderBottom: 1, borderColor: "divider" }}
     >
-      <Box sx={{ display: "flex", alignItems: "flex-start", gap: 2 }}>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
+      {/* On a phone a wide button goes under the name instead of squeezing it. */}
+      <Box sx={{ display: "flex", alignItems: "flex-start", flexWrap: { xs: "wrap", sm: "nowrap" }, columnGap: 2, rowGap: 1 }}>
+        <Box sx={{ flex: { xs: "1 1 140px", sm: 1 }, minWidth: 0 }}>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
             <Typography variant="body1" sx={{ fontWeight: 500, wordBreak: "break-word" }}>
               {model.name}
@@ -153,7 +154,7 @@ const Row = ({ model, status, onInstall, onRemove, onOpenTraining, onChanged }) 
           )}
           <CommercialBlockNote row={model} />
         </Box>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, flexShrink: 0 }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, flexShrink: 0, ml: "auto" }}>
           <CommercialBlockChip row={model} />
           {downloading ? (
             <Progress status={status} />
@@ -216,6 +217,7 @@ const ModelLibraryDialog = ({ open, kind: openKind = "all", onClose, showMessage
   const [removing, setRemoving] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const planFor = useRef(null);
+  const content = useRef(null);
 
   useEffect(() => {
     if (!open) return;
@@ -289,6 +291,11 @@ const ModelLibraryDialog = ({ open, kind: openKind = "all", onClose, showMessage
     }
   };
 
+  // A changed filter starts from the top of its own results.
+  useEffect(() => {
+    if (content.current) content.current.scrollTop = 0;
+  }, [kind, state, sort, search]);
+
   const plan = removing?.plan;
   const keeps = plan
     ? [
@@ -308,7 +315,7 @@ const ModelLibraryDialog = ({ open, kind: openKind = "all", onClose, showMessage
           <ModelLibrarySummary data={data} />
         </Box>
       </DialogTitle>
-      <DialogContent dividers sx={{ height: "70vh", pt: 0 }}>
+      <DialogContent ref={content} dividers sx={{ height: "70vh", pt: 0 }}>
         <Box
           sx={{
             // On a phone the filters would cover half the list.

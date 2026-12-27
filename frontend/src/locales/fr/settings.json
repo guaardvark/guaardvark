@@ -385,17 +385,14 @@
     "identityCheck": "Vérification d'identité du casting",
     "identityCheckHelp": "Un encodeur d'image qui compare la photo de test d'un personnage après l'Entraînement avec ses photos de référence, et l'image centrale de chaque clip cinématique avec sa séquence clé. Optionnel : sans lui, il n'y a pas de score d'identité et les clips sont comparés par couleur.",
     "libraries": "Bibliothèques de modèles",
-    "librariesHelp": "Téléchargez et gérez les modèles derrière chaque studio.",
+    "librariesHelp": "Chaque modèle que Guaardvark peut installer, en une seule liste : ce qui est sur cet ordinateur, l'espace occupé, et ce que vous pouvez ajouter ou supprimer.",
     "imageChecking": "Génération d'images : vérification",
     "imageAvailable": "Génération d'images disponible",
     "imageUnavailable": "Génération d'images non disponible",
-    "image": "Image",
-    "infographic": "Infographie",
-    "video": "Vidéo",
-    "voice": "Voix",
-    "audio": "Audio",
     "trainingTooltip": "Bibliothèques Python optionnelles dont la page Entraînement a besoin pour le réglage fin ; installées uniquement lorsque vous cliquez sur Installer",
-    "training": "Bibliothèques d'entraînement"
+    "training": "Bibliothèques d'entraînement",
+    "openLibrary": "Gérer les modèles",
+    "libraryReading": "Lecture des modèles installés"
   },
   "knowledgePanel": {
     "title": "Connaissances",

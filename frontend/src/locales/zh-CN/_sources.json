@@ -30302,6 +30302,202 @@
     "commercialAck.notSaved": {
       "en": "1a21b76bd7bd",
       "out": "2d15b3ce607a"
+    },
+    "library.title": {
+      "en": "2d1527c658e8",
+      "out": "3c949e02839d"
+    },
+    "library.summary_other": {
+      "en": "9cd6c382dd66",
+      "out": "74166a323f00"
+    },
+    "library.summaryTooltip": {
+      "en": "e272eb8121d7",
+      "out": "961997cdfe01"
+    },
+    "library.free": {
+      "en": "3d9ff022de20",
+      "out": "735b692610a0"
+    },
+    "library.freeOn": {
+      "en": "bf794736802a",
+      "out": "fd83047db488"
+    },
+    "library.search": {
+      "en": "5f018fe05ba7",
+      "out": "df5586278501"
+    },
+    "library.kindLabel": {
+      "en": "15d17d3a8c74",
+      "out": "f3d44124bc5f"
+    },
+    "library.stateLabel": {
+      "en": "8390c453134c",
+      "out": "9c7821ade524"
+    },
+    "library.sortLabel": {
+      "en": "a2a5bdeca939",
+      "out": "3bf3689a6916"
+    },
+    "library.sortName": {
+      "en": "709a23220f2c",
+      "out": "1be7ae4fc257"
+    },
+    "library.sortSize": {
+      "en": "8f48a93dba8e",
+      "out": "f7465fdc0d53"
+    },
+    "library.allKinds": {
+      "en": "57aa62538455",
+      "out": "a6d9f8412731"
+    },
+    "library.kindCount": {
+      "en": "61877b027c1f",
+      "out": "61877b027c1f"
+    },
+    "library.allStates": {
+      "en": "c7274cb43067",
+      "out": "868e7b32b627"
+    },
+    "library.installedOnly": {
+      "en": "7bb4405cdfc9",
+      "out": "eb88ff57c977"
+    },
+    "library.availableOnly": {
+      "en": "1aab9f182430",
+      "out": "6f7dc945aefa"
+    },
+    "library.partial": {
+      "en": "ba01d3bd9c27",
+      "out": "90e3893a297a"
+    },
+    "library.kinds.image": {
+      "en": "50e19fda0d5b",
+      "out": "0a0ce84ddefc"
+    },
+    "library.kinds.editing": {
+      "en": "6a9b3aa1c8be",
+      "out": "10a78e049be1"
+    },
+    "library.kinds.video": {
+      "en": "bc17c1f0179a",
+      "out": "fa4e33b69853"
+    },
+    "library.kinds.lora": {
+      "en": "e0dc3e0fb088",
+      "out": "e0dc3e0fb088"
+    },
+    "library.kinds.audio": {
+      "en": "9bc2d8eaafe3",
+      "out": "1d0ef64e4dc2"
+    },
+    "library.kinds.voice": {
+      "en": "3091c8446f8d",
+      "out": "7a73e125c156"
+    },
+    "library.kinds.speech": {
+      "en": "b20363d50405",
+      "out": "df3dd6abf404"
+    },
+    "library.kinds.upscaling": {
+      "en": "754a68b52585",
+      "out": "7afc681bdf03"
+    },
+    "library.kinds.chat": {
+      "en": "2ced57f12591",
+      "out": "00d4cbafeabc"
+    },
+    "library.kinds.embedding": {
+      "en": "65e872502ba8",
+      "out": "29cc153659d1"
+    },
+    "library.kinds.training": {
+      "en": "b6fe7f5e7917",
+      "out": "796e01d5af5e"
+    },
+    "library.kinds.helper": {
+      "en": "2853f24fda0b",
+      "out": "5ef71b116615"
+    },
+    "library.toDownload": {
+      "en": "5d5c2957d46b",
+      "out": "46c9ca78d90b"
+    },
+    "library.onDisk": {
+      "en": "8e1822c97eaa",
+      "out": "bced8759649d"
+    },
+    "library.sharedWith": {
+      "en": "2a16aaf18cba",
+      "out": "0128fa06e13f"
+    },
+    "library.inUse": {
+      "en": "20716e9262a7",
+      "out": "8350fb477a6b"
+    },
+    "library.noMatch": {
+      "en": "61ba96b7065d",
+      "out": "4536e771463c"
+    },
+    "library.notRead": {
+      "en": "aa36fb98ea5d",
+      "out": "ed2369c7ff9e"
+    },
+    "library.addImage": {
+      "en": "7c87dadd2972",
+      "out": "5e3bd34e93b2"
+    },
+    "library.addVideo": {
+      "en": "130ac005bda6",
+      "out": "52bf2889a67b"
+    },
+    "library.openTraining": {
+      "en": "e6bcd95cb400",
+      "out": "e9a3fd54c37f"
+    },
+    "library.installsWith": {
+      "en": "784baaf02e86",
+      "out": "4b14e8fe50a2"
+    },
+    "library.remove": {
+      "en": "b99a913cfd50",
+      "out": "71ead282c8df"
+    },
+    "library.removeDescription": {
+      "en": "9dcb1a765df6",
+      "out": "a7e78259b23c"
+    },
+    "library.frees": {
+      "en": "60288fdd4503",
+      "out": "0ec9645ed27a"
+    },
+    "library.deletes": {
+      "en": "970f06eea756",
+      "out": "3755f56f2f83"
+    },
+    "library.alsoRemoves": {
+      "en": "2694984b9923",
+      "out": "620ce467f021"
+    },
+    "library.alsoRemovesValue": {
+      "en": "fd3d14862cb1",
+      "out": "18b2014b3093"
+    },
+    "library.keepsShared": {
+      "en": "2d4290d84ce2",
+      "out": "22866dca7829"
+    },
+    "library.keepsRow": {
+      "en": "effcc1df99ee",
+      "out": "1bfd43f83411"
+    },
+    "library.ollamaStore": {
+      "en": "6235fa8c9341",
+      "out": "45043bf0147b"
+    },
+    "library.removed": {
+      "en": "0c838c5767c5",
+      "out": "5b852d66434e"
     }
   },
   "musicVideo": {
@@ -37744,8 +37940,8 @@
       "out": "3c949e02839d"
     },
     "generationPanel.librariesHelp": {
-      "en": "1c287f424170",
-      "out": "fac9a4aa0868"
+      "en": "5d41a4ae31d6",
+      "out": "ed0ef38228ee"
     },
     "generationPanel.imageChecking": {
       "en": "9129a4443dc2",
@@ -37759,26 +37955,6 @@
       "en": "18d8cba8e67e",
       "out": "dfbefa6af706"
     },
-    "generationPanel.image": {
-      "en": "50e19fda0d5b",
-      "out": "0a0ce84ddefc"
-    },
-    "generationPanel.infographic": {
-      "en": "80ee7b6303d8",
-      "out": "3bb421694c54"
-    },
-    "generationPanel.video": {
-      "en": "bc17c1f0179a",
-      "out": "fa4e33b69853"
-    },
-    "generationPanel.voice": {
-      "en": "3091c8446f8d",
-      "out": "7a73e125c156"
-    },
-    "generationPanel.audio": {
-      "en": "acdac205f5e2",
-      "out": "461189f186ab"
-    },
     "generationPanel.trainingTooltip": {
       "en": "6b540e13caf4",
       "out": "66496e6e8e2a"
@@ -37786,6 +37962,14 @@
     "generationPanel.training": {
       "en": "095a4df849bd",
       "out": "b8fca5d05e6f"
+    },
+    "generationPanel.openLibrary": {
+      "en": "2a990186c78b",
+      "out": "1d1e297e8c76"
+    },
+    "generationPanel.libraryReading": {
+      "en": "3255b05a5080",
+      "out": "9ed620d62261"
     },
     "knowledgePanel.title": {
       "en": "dec1fccaba73",

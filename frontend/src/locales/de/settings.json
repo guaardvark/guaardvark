@@ -389,13 +389,10 @@
     "imageChecking": "Bildgenerierung: Prüfung läuft",
     "imageAvailable": "Bildgenerierung verfügbar",
     "imageUnavailable": "Bildgenerierung nicht verfügbar",
-    "image": "Bild",
-    "infographic": "Infografik",
-    "video": "Video",
-    "voice": "Sprache",
-    "audio": "Audio",
     "trainingTooltip": "Optionale Python-Bibliotheken für das Feintuning auf der Trainingsseite. Werden erst nach Klick auf Installieren installiert.",
-    "training": "Trainingsbibliotheken"
+    "training": "Trainingsbibliotheken",
+    "openLibrary": "Modelle verwalten",
+    "libraryReading": "Installierte Modelle werden gelesen"
   },
   "knowledgePanel": {
     "title": "Wissen",

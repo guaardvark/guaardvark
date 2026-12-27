@@ -30856,6 +30856,206 @@
     "commercialAck.notSaved": {
       "en": "1a21b76bd7bd",
       "out": "90281379aa00"
+    },
+    "library.title": {
+      "en": "2d1527c658e8",
+      "out": "2d7d80cec827"
+    },
+    "library.summary_one": {
+      "en": "51e07d20546d",
+      "out": "ccbb689334a4"
+    },
+    "library.summary_other": {
+      "en": "9cd6c382dd66",
+      "out": "e881634d9fb9"
+    },
+    "library.summaryTooltip": {
+      "en": "e272eb8121d7",
+      "out": "adfa049b1ffc"
+    },
+    "library.free": {
+      "en": "3d9ff022de20",
+      "out": "6a886662ef80"
+    },
+    "library.freeOn": {
+      "en": "bf794736802a",
+      "out": "4852eca8855f"
+    },
+    "library.search": {
+      "en": "5f018fe05ba7",
+      "out": "c6e9566e18b6"
+    },
+    "library.kindLabel": {
+      "en": "15d17d3a8c74",
+      "out": "556c153572a7"
+    },
+    "library.stateLabel": {
+      "en": "8390c453134c",
+      "out": "fffd85c40d4e"
+    },
+    "library.sortLabel": {
+      "en": "a2a5bdeca939",
+      "out": "634f98d83f39"
+    },
+    "library.sortName": {
+      "en": "709a23220f2c",
+      "out": "13030dd962f4"
+    },
+    "library.sortSize": {
+      "en": "8f48a93dba8e",
+      "out": "8fc480365cc3"
+    },
+    "library.allKinds": {
+      "en": "57aa62538455",
+      "out": "4fa38af249d0"
+    },
+    "library.kindCount": {
+      "en": "61877b027c1f",
+      "out": "61877b027c1f"
+    },
+    "library.allStates": {
+      "en": "c7274cb43067",
+      "out": "543d4a58fdd0"
+    },
+    "library.installedOnly": {
+      "en": "7bb4405cdfc9",
+      "out": "cea2e7b40d77"
+    },
+    "library.availableOnly": {
+      "en": "1aab9f182430",
+      "out": "25174b629431"
+    },
+    "library.partial": {
+      "en": "ba01d3bd9c27",
+      "out": "9f560b4f9cb9"
+    },
+    "library.kinds.image": {
+      "en": "50e19fda0d5b",
+      "out": "79a0b0906855"
+    },
+    "library.kinds.editing": {
+      "en": "6a9b3aa1c8be",
+      "out": "9aff33ec2772"
+    },
+    "library.kinds.video": {
+      "en": "bc17c1f0179a",
+      "out": "bc17c1f0179a"
+    },
+    "library.kinds.lora": {
+      "en": "e0dc3e0fb088",
+      "out": "e0dc3e0fb088"
+    },
+    "library.kinds.audio": {
+      "en": "9bc2d8eaafe3",
+      "out": "da0244ade5d6"
+    },
+    "library.kinds.voice": {
+      "en": "3091c8446f8d",
+      "out": "5cf4dba9532b"
+    },
+    "library.kinds.speech": {
+      "en": "b20363d50405",
+      "out": "b5b88eb5725e"
+    },
+    "library.kinds.upscaling": {
+      "en": "754a68b52585",
+      "out": "754a68b52585"
+    },
+    "library.kinds.chat": {
+      "en": "2ced57f12591",
+      "out": "2ced57f12591"
+    },
+    "library.kinds.embedding": {
+      "en": "65e872502ba8",
+      "out": "65e872502ba8"
+    },
+    "library.kinds.training": {
+      "en": "b6fe7f5e7917",
+      "out": "fcfd07bc2556"
+    },
+    "library.kinds.helper": {
+      "en": "2853f24fda0b",
+      "out": "8bb5cd7f38e3"
+    },
+    "library.toDownload": {
+      "en": "5d5c2957d46b",
+      "out": "dda485f0b987"
+    },
+    "library.onDisk": {
+      "en": "8e1822c97eaa",
+      "out": "64061da5a500"
+    },
+    "library.sharedWith": {
+      "en": "2a16aaf18cba",
+      "out": "1639711cc3d4"
+    },
+    "library.inUse": {
+      "en": "20716e9262a7",
+      "out": "6bfa862e091a"
+    },
+    "library.noMatch": {
+      "en": "61ba96b7065d",
+      "out": "9c2805b93d89"
+    },
+    "library.notRead": {
+      "en": "aa36fb98ea5d",
+      "out": "ed03a860939c"
+    },
+    "library.addImage": {
+      "en": "7c87dadd2972",
+      "out": "ba74e0f773b8"
+    },
+    "library.addVideo": {
+      "en": "130ac005bda6",
+      "out": "2fc9519716da"
+    },
+    "library.openTraining": {
+      "en": "e6bcd95cb400",
+      "out": "94a264fff79a"
+    },
+    "library.installsWith": {
+      "en": "784baaf02e86",
+      "out": "b22500854d6f"
+    },
+    "library.remove": {
+      "en": "b99a913cfd50",
+      "out": "2c9a1f0d1aae"
+    },
+    "library.removeDescription": {
+      "en": "9dcb1a765df6",
+      "out": "078561d7ef63"
+    },
+    "library.frees": {
+      "en": "60288fdd4503",
+      "out": "abbf081ceea8"
+    },
+    "library.deletes": {
+      "en": "970f06eea756",
+      "out": "6b177bdf78d1"
+    },
+    "library.alsoRemoves": {
+      "en": "2694984b9923",
+      "out": "44f24f120342"
+    },
+    "library.alsoRemovesValue": {
+      "en": "fd3d14862cb1",
+      "out": "9ffd98cfec21"
+    },
+    "library.keepsShared": {
+      "en": "2d4290d84ce2",
+      "out": "55c530b79f60"
+    },
+    "library.keepsRow": {
+      "en": "effcc1df99ee",
+      "out": "c0183205ef5c"
+    },
+    "library.ollamaStore": {
+      "en": "6235fa8c9341",
+      "out": "f0ebdbf37c71"
+    },
+    "library.removed": {
+      "en": "0c838c5767c5",
+      "out": "741ca10c360e"
     }
   },
   "musicVideo": {
@@ -38342,8 +38542,8 @@
       "out": "a600d1bc8237"
     },
     "generationPanel.librariesHelp": {
-      "en": "1c287f424170",
-      "out": "c2bdeff5ab36"
+      "en": "5d41a4ae31d6",
+      "out": "055179a6360c"
     },
     "generationPanel.imageChecking": {
       "en": "9129a4443dc2",
@@ -38357,26 +38557,6 @@
       "en": "18d8cba8e67e",
       "out": "8dd7fbf45a66"
     },
-    "generationPanel.image": {
-      "en": "50e19fda0d5b",
-      "out": "79a0b0906855"
-    },
-    "generationPanel.infographic": {
-      "en": "80ee7b6303d8",
-      "out": "f1ad98cb0083"
-    },
-    "generationPanel.video": {
-      "en": "bc17c1f0179a",
-      "out": "bc17c1f0179a"
-    },
-    "generationPanel.voice": {
-      "en": "3091c8446f8d",
-      "out": "5cf4dba9532b"
-    },
-    "generationPanel.audio": {
-      "en": "acdac205f5e2",
-      "out": "acdac205f5e2"
-    },
     "generationPanel.trainingTooltip": {
       "en": "6b540e13caf4",
       "out": "4f9421cba98f"
@@ -38384,6 +38564,14 @@
     "generationPanel.training": {
       "en": "095a4df849bd",
       "out": "1dac809d1d97"
+    },
+    "generationPanel.openLibrary": {
+      "en": "2a990186c78b",
+      "out": "e45dfd52c8a5"
+    },
+    "generationPanel.libraryReading": {
+      "en": "3255b05a5080",
+      "out": "84eb714229d0"
     },
     "knowledgePanel.title": {
       "en": "dec1fccaba73",
