@@ -122,7 +122,6 @@ const ChipRow = ({ label, note, noteInline = false, children }) => (
 );
 
 function VideoSettingsCard({
-  activeSpeedProfile,
   advancedParams,
   allowedAspectRatios,
   anyModelReady,
@@ -210,6 +209,7 @@ function VideoSettingsCard({
   setVideoModelsModalOpen,
   setVideoSize,
   showStart,
+  speedChoice,
   storyboardMode,
   storyboardShots,
   videoSize,
@@ -226,6 +226,18 @@ function VideoSettingsCard({
     } catch {
       // Still opens for this visit.
     }
+  };
+
+  // Opens Manage Video Models at the first LoRA the speed profile lacks.
+  const installSpeed = (option) => {
+    setHighlightModelId(option.missing[0].id);
+    setVideoModelsModalOpen(true);
+  };
+
+  const pickSpeed = (key) => {
+    const picked = speedChoice.options.find((o) => o.key === key);
+    setAdvancedParams({ ...advancedParams, speed_profile: key });
+    if (picked && !picked.installed) installSpeed(picked);
   };
 
   const meta = modelMeta[model];
@@ -698,23 +710,38 @@ function VideoSettingsCard({
               sx={{ width: 140 }}
             />
           </Tooltip>
-          {activeSpeedProfile && !lipSyncActive && (
+          {speedChoice.active && !lipSyncActive && (
             <FormControl size="small" className="grow">
               <InputLabel>{t("videoGenerator.finish.speedProfile")}</InputLabel>
               <Select
-                value={activeSpeedProfile}
-                onChange={(e) => setAdvancedParams({ ...advancedParams, speed_profile: e.target.value })}
+                value={speedChoice.active}
+                onChange={(e) => pickSpeed(e.target.value)}
                 label={t("videoGenerator.finish.speedProfile")}
               >
-                {Object.entries(modelCaps.speed_profiles).map(([key, spec]) => (
-                  <MenuItem key={key} value={key}>
-                    {spec.label || key}
+                {speedChoice.options.map((o) => (
+                  // A Select reports no change when the shown profile is picked. While that one
+                  // stands in for a profile that is not installed, picking it is a choice too.
+                  <MenuItem key={o.key} value={o.key} onClick={o.key === speedChoice.active ? () => pickSpeed(o.key) : undefined}>
+                    {o.installed ? o.label : `${o.label} · ${t("videoGenerator.tiles.notInstalled")}`}
                   </MenuItem>
                 ))}
               </Select>
             </FormControl>
           )}
         </Line>
+        {speedChoice.blocked && !lipSyncActive && (
+          <Line>
+            <Hint sx={{ color: "warning.main" }}>
+              {t("videoGenerator.finish.speedNotInstalled", {
+                wanted: speedChoice.blocked.label,
+                used: speedChoice.options.find((o) => o.key === speedChoice.active)?.label,
+              })}
+            </Hint>
+            <Button size="small" variant="outlined" onClick={() => installSpeed(speedChoice.blocked)}>
+              {t("models.videoModels.installWithSize", { size: speedChoice.blocked.sizeGb })}
+            </Button>
+          </Line>
+        )}
         {computedParams.seed == null && String(advancedParams.seed ?? "").trim() !== "" && (
           <Hint sx={{ color: "warning.main" }}>{t("videoGenerator.finish.seedTooBig", { max: MAX_SEED })}</Hint>
         )}
