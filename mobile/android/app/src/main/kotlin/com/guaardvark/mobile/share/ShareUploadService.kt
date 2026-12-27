@@ -179,8 +179,7 @@ class ShareUploadService : Service() {
                 .putExtra(EXTRA_MACHINE, machineId)
                 .putExtra(EXTRA_PROJECT, projectId ?: -1)
                 .apply { textFile?.let { putExtra(EXTRA_TEXT_FILE, it.absolutePath) } }
-                .grantingRead(uris, context)
-            ContextCompat.startForegroundService(context, i)
+            startGrantingRead(i, uris, context) { ContextCompat.startForegroundService(context, it) }
         }
     }
 }

@@ -58,6 +58,18 @@ class ShareTest {
         assertNull(i.extras)
     }
 
+    @Test fun aFileSharedWithoutReadAccessStillOpensTheNextScreen() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val uris = listOf(Uri.parse("content://a/1"))
+        val started = mutableListOf<Intent>()
+        startGrantingRead(Intent("open"), uris, ctx) {
+            if (it.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0) throw SecurityException("no access to give")
+            started += it
+        }
+        assertEquals(listOf("open"), started.map { it.action })
+        assertEquals(uris, started.single().grantedUris())
+    }
+
     @Test fun inboxIsTakenOnceAndOnlyForItsMachine() {
         ShareInbox.put(PendingChatShare("m1", "hello", emptyList()))
         assertNull(ShareInbox.take("m2"))

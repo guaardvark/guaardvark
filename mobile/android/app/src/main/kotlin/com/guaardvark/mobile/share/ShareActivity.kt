@@ -133,12 +133,10 @@ class ShareActivity : AppCompatActivity() {
             is ShareOutcome.OpenChat -> {
                 // Read access to the files goes to the chat with this Intent; the content itself waits in ShareInbox.
                 val route = "chat/${outcome.session ?: "new"}"
-                startActivity(
-                    Intent(this, MainActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                        .putExtra(Notifier.EXTRA_ROUTE, route)
-                        .grantingRead(vm.state.value.content.uris, this),
-                )
+                val open = Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra(Notifier.EXTRA_ROUTE, route)
+                startGrantingRead(open, vm.state.value.content.uris, this, ::startActivity)
             }
             is ShareOutcome.Uploading ->
                 Toast.makeText(this, getString(R.string.share_sending_to, outcome.machine.name), Toast.LENGTH_SHORT).show()
