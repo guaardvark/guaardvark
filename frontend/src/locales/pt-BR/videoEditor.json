@@ -177,5 +177,52 @@
   "arrangement": {
     "empty": "Clique em Plano para gerar um arranjo.",
     "summary": "Arranjo · estilo: {{style}} · semente: {{seed}}"
+  },
+  "tools": {
+    "library": {
+      "search": "Pesquisar na Biblioteca por nome",
+      "clearSearch": "Limpar a pesquisa",
+      "hint": "Clique em um vídeo para adicioná-lo ao corte, em uma música para colocá-la sob o corte, em uma imagem para adicioná-la à tomada.",
+      "more": "Mostrar mais",
+      "showing": "{{shown}} de {{total}}",
+      "empty": "Nada deste tipo está na Biblioteca ainda.",
+      "noMatch": "Nenhum nome na Biblioteca corresponde.",
+      "addedToCut": "Adicionado ao corte: {{name}}",
+      "alreadyInCut": "Já está no corte: {{name}}",
+      "songForCut": "Música sob o corte: {{name}}",
+      "pictureToTake": "Adicionado à tomada: {{name}}"
+    },
+    "cut": {
+      "fromClips": "Clipes que eu escolho",
+      "fromTake": "A tomada unida",
+      "takeSource": "O vídeo unido de \"{{title}}\", cortado em suas junções, com seu próprio som.",
+      "takeNotJoined": "Esta tomada ainda não tem vídeo unido. Una-a primeiro ou escolha clipes.",
+      "empty": "Nenhum clipe ainda. Clique em vídeos na Biblioteca ou arraste arquivos de vídeo para cá. Uma música é opcional.",
+      "addTakeClips_one": "Adicionar o clipe desta tomada",
+      "addTakeClips_other": "Adicionar os {{count}} clipes desta tomada",
+      "moveUp": "Mover para antes",
+      "moveDown": "Mover para depois",
+      "removeClip": "Remover este clipe do corte",
+      "noSong": "Sem música. Os clipes serão reproduzidos inteiros, nesta ordem.",
+      "removeSong": "Remover a música do corte",
+      "style": "Estilo",
+      "frame": "Tamanho",
+      "frameSource": "O próprio tamanho da filmagem",
+      "bars": "Cortar a cada",
+      "barsEach_one": "{{count}} barra",
+      "barsEach_other": "{{count}} barras",
+      "check": "Verificar o corte",
+      "render": "Gerar o vídeo",
+      "stop": "Parar",
+      "starting": "Iniciando o serviço de corte",
+      "checking": "Lendo a filmagem",
+      "rendering": "Gerando o vídeo",
+      "checkFailed": "O corte não pôde ser verificado.",
+      "renderFailed": "O vídeo não foi gerado.",
+      "download": "Baixar",
+      "shotcut": "Abrir no Shotcut",
+      "shotcutOpened": "O Shotcut está abrindo o projeto.",
+      "notInstalled": "O motor de corte não está instalado nesta máquina, portanto os clipes ainda não podem ser cortados juntos aqui."
+    }
   }
 }

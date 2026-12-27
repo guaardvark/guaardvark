@@ -818,6 +818,22 @@ def test_a_clip_the_library_refuses_is_reported(takes, tmp_path):
         long_shot.editor_project(take["id"], store=FakeStore(), register=lambda *a: None)
 
 
+def test_a_takes_ready_clips_become_library_files_without_a_project(takes, tmp_path):
+    take = pictures_take(tmp_path, 3, title="Hill")
+    made(take, 0)
+    made(take, 1)
+    before = long_shot.load(take["id"])
+    seen = []
+    docs = long_shot.library_clips(take["id"], register=fake_register(seen))
+    assert docs == [{"id": 101, "filename": "Hill clip 01.mp4"}, {"id": 102, "filename": "Hill clip 02.mp4"}]
+    assert [s[0] for s in seen] == [seg["path"] for seg in before["plan"]["segments"][:2]]
+    assert long_shot.load(take["id"]) == before  # the take is not changed
+
+
+def test_a_take_with_no_clip_made_has_no_library_clips(take3):
+    assert long_shot.library_clips(take3["id"], register=fake_register([])) == []
+
+
 # ── pictures that share little, and a picture painted between ────────────
 
 def textured(folder, name, seed, shift=0, size=(640, 368)):

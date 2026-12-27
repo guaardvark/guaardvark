@@ -7315,6 +7315,24 @@ def _register_clip(path: str, name: str, folder: str) -> Optional[Dict[str, Any]
     return {"id": doc.id, "filename": doc.filename} if doc is not None else None
 
 
+def library_clips(project_id: str, *, register=None) -> List[Dict[str, Any]]:
+    """The take's ready clips as library files, in order up to the first that is
+    not ready: [{"id", "filename"}]. Each clip is registered where it is, once;
+    asking again answers the same files. The take itself is not changed."""
+    p = load(project_id)
+    if not is_clips(p) or not p.get("plan"):
+        raise LongShotError("this take is not made clip by clip")
+    register = register or _register_clip
+    name = (p.get("title") or "Long take").strip()
+    docs = []
+    for n, path in enumerate(_ready_run(p), start=1):
+        doc = register(path, f"{name} clip {n:02d}.mp4", f"Long take {project_id}")
+        if not doc:
+            raise LongShotError(f"Clip {n} could not be added to the library.")
+        docs.append(doc)
+    return docs
+
+
 def editor_project(project_id: str, *, store=None, register=None) -> Dict[str, Any]:
     """Hand a clip-by-clip take to the Video Editor: a new editor project named
     after the take, its bin holding the clips that are ready, in order up to
@@ -7323,23 +7341,20 @@ def editor_project(project_id: str, *, store=None, register=None) -> Dict[str, A
     p = load(project_id)
     if not is_clips(p) or not p.get("plan"):
         raise LongShotError("this take is not made clip by clip")
-    paths = _ready_run(p)
-    if not paths:
+    if not _ready_run(p):
         raise LongShotError("Make the first clip before opening the take in the Video Editor.")
     if store is None:
         from backend.config import STORAGE_DIR
         from backend.services.video_editor_projects import ProjectStore
         store = ProjectStore(os.path.join(STORAGE_DIR, "video-editor-projects"))
-    register = register or _register_clip
     name = (p.get("title") or "Long take").strip()
-    clips = []
-    for n, path in enumerate(paths, start=1):
-        doc = register(path, f"{name} clip {n:02d}.mp4", f"Long take {project_id}")
-        if not doc:
-            raise LongShotError(f"Clip {n} could not be added to the library, so the project was not made.")
-        # The shape the Video Editor keeps for a clip in its bin.
-        clips.append({"clipId": f"doc{doc['id']}", "documentId": doc["id"], "filename": doc["filename"],
-                      "kind": "video", "keptRanges": None, "durationSeconds": None})
+    try:
+        docs = library_clips(project_id, register=register)
+    except LongShotError as e:
+        raise LongShotError(f"{str(e).rstrip('.')}, so the project was not made.") from e
+    # The shape the Video Editor keeps for a clip in its bin.
+    clips = [{"clipId": f"doc{doc['id']}", "documentId": doc["id"], "filename": doc["filename"],
+              "kind": "video", "keptRanges": None, "durationSeconds": None} for doc in docs]
     project = store.create(name, editable={"timeline": {"bin": clips, "textElements": []}})
     return {"project_id": project["id"], "name": name, "clips": len(clips)}
 
