@@ -25802,12 +25802,12 @@
   },
   "longTake": {
     "title": {
-      "en": "e1c4607056f8",
-      "out": "de5cfe72503c"
+      "en": "58704582aa05",
+      "out": "07b0fd93bc7c"
     },
     "subtitle": {
-      "en": "802b9bd1f5fb",
-      "out": "c82c20ca0457"
+      "en": "1ade25082ba6",
+      "out": "c1fe35ce7d58"
     },
     "tools.fork": {
       "en": "f17e400ff5ed",
@@ -26006,8 +26006,12 @@
       "out": "d5490f27a4c2"
     },
     "tools.editor": {
-      "en": "dfc746b83b27",
-      "out": "8ef515267435"
+      "en": "3f75c5194911",
+      "out": "573420dadb36"
+    },
+    "tools.editorDone": {
+      "en": "3c5a31047692",
+      "out": "e535a91d8770"
     },
     "tools.audio": {
       "en": "34050046afe7",
@@ -27250,12 +27254,16 @@
       "out": "b9c046b1bcc9"
     },
     "clips.openInEditor": {
-      "en": "c319d1fb9e9b",
-      "out": "d705e57a4f58"
+      "en": "76fb95abc58c",
+      "out": "d3a23514da5f"
     },
     "clips.openInEditorHelp": {
-      "en": "3fa1256881d6",
-      "out": "7102d85cfc1a"
+      "en": "343bcc3f28be",
+      "out": "742325d8d1e2"
+    },
+    "clips.openInEditorDone": {
+      "en": "1113ea21310d",
+      "out": "d771142d7ac9"
     },
     "clips.openInEditorNeedClip": {
       "en": "f525c16d5eef",
@@ -51119,6 +51127,34 @@
     "tools.cut.arrangeAgain": {
       "en": "a810788a39fa",
       "out": "d41aef51e2f9"
+    },
+    "tools.cut.savedProject": {
+      "en": "7391d4fde369",
+      "out": "11bfac61e4e9"
+    },
+    "tools.cut.savedProjectItem_one": {
+      "en": "29f1d795357e",
+      "out": "a732e8e6b401"
+    },
+    "tools.cut.savedProjectItem_few": {
+      "en": "a3d12d3487ca",
+      "out": "32fed9650f28"
+    },
+    "tools.cut.savedProjectItem_many": {
+      "en": "a3d12d3487ca",
+      "out": "2e57c511af2d"
+    },
+    "tools.cut.savedProjectHelp": {
+      "en": "7529ae0762f5",
+      "out": "eee7eecf299f"
+    },
+    "tools.cut.quickRender": {
+      "en": "4c0daca93980",
+      "out": "321cad9ccebe"
+    },
+    "tools.cut.quickRenderHelp": {
+      "en": "9e11baf62e8f",
+      "out": "e6ee1df32033"
     },
     "tools.cut.arrangeHelp": {
       "en": "5a67089b926e",

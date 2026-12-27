@@ -137,8 +137,9 @@ export default function useEditorTools({ take, onPickImage }) {
     }
   }, [setCut, onPickImage, styles, t]);
 
+  // Answers whether the clips went on: the page's own buttons say so.
   const addTakeClips = useCallback(async () => {
-    if (!takeId) return;
+    if (!takeId) return false;
     setTakeClipsBusy(true);
     try {
       const docs = await longTakeLibraryClips(takeId);
@@ -149,12 +150,23 @@ export default function useEditorTools({ take, onPickImage }) {
         clips: [...now.clips, ...docs.filter((doc) => !now.clips.some((clip) => clip.id === doc.id))],
       });
       refreshLibrary();
+      return true;
     } catch (e) {
       setNote(formatUiError(e));
+      throw e;
     } finally {
       setTakeClipsBusy(false);
     }
   }, [takeId, setCut, refreshLibrary]);
+
+  /** One library video onto the cut's clips: { id, filename }. */
+  const addClip = useCallback((doc) => {
+    const now = cutRef.current;
+    if (!now.clips.some((clip) => clip.id === doc.id)) {
+      setCut({ ...now, source: "clips", clips: [...now.clips, { id: doc.id, filename: doc.filename }] });
+    }
+    refreshLibrary();
+  }, [setCut, refreshLibrary]);
 
   const libraryCard = (
     <LibraryCard library={library} onPick={pick} note={note} hint={t("videoEditor.tools.library.hint")} />
@@ -177,5 +189,5 @@ export default function useEditorTools({ take, onPickImage }) {
     <TextOverlayCard videos={captionVideos || library.lists.video.items} loading={captionVideos === null && library.loading} onRendered={refreshLibrary} />
   );
 
-  return { libraryCard, cutCard, captionsCard };
+  return { libraryCard, cutCard, captionsCard, addTakeClips, takeClipsBusy, addClip };
 }

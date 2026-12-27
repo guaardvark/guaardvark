@@ -131,8 +131,8 @@ Files and Media pages open folders as windows that behave the same way.
 - **Click** anywhere in a card to bring it to the front.
 - On the Dashboard and the other pages made of cards (Video Gen, Image Edit, Music
   Video, Film Crew, Plugins and the rest), cards never cover each other: drop or resize
-  a card onto others and they move clear of it. On Notes, the Code Editor and
-  the Video Editor, cards may overlap and the one you touched last stays on top.
+  a card onto others and they move clear of it. On Notes and the Code Editor,
+  cards may overlap and the one you touched last stays on top.
 
 Layouts are saved by Guaardvark itself, not by the browser, so the same arrangement
 comes back after a reload or from another browser.
@@ -180,7 +180,7 @@ wider.
 | Media | images inside the page | Moves them between folders. Files from your computer are not taken here; put them in Files. |
 | Video Gen | images, with **Input** set to **Image** | Added as the starting images for image-to-video. |
 | Upscaling | images or videos | Added to the upscaling queue. |
-| Video Editor | clips from the Media Library card onto the Bin, or files from your computer | Added to the project's Bin (files from your computer are uploaded to Files first). |
+| Video Editor | a video, song or picture from the Library card, a made cut, or files from your computer, onto the Cut card or onto the take's clips and timeline | On the Cut card a video joins the cut's clips and a song goes under them. On the take it is added where you drop it (files from your computer are uploaded to Files first). |
 | Cast & LoRA | reference images | Added to the subject's reference photos. |
 
 Dropping several files at once uploads all of them. A file dropped anywhere else is
@@ -255,9 +255,8 @@ Press **?** anywhere outside a text box to see the main shortcuts in the app.
 | Code Editor | Ctrl+Shift+E | Explain the selected code in the editor's chat |
 | System Map | / or Ctrl+K | Search |
 | System Map | R / Esc | Reset the view / clear the search and selection |
-| Video Editor | Space | Play or pause the preview |
-| Video Editor | Delete | Remove the selected text overlay |
-| Video Editor | Ctrl+Z | Undo the last timeline change |
+| Video Editor | Space | Play or pause the video you last played or clicked |
+| Video Editor | Ctrl+Z | Undo the last change to the cut (after a click in the Cut card) |
 
 The Files and Media keys use Ctrl on every system, a Mac included.
 
