@@ -408,6 +408,14 @@ class MCPProxyTool(BaseTool):
                 description=mcp_policy.sanitize_text(pdesc, 300),
                 default=spec.get("default"),
             )
+        if self._fixed:
+            # The schema is what the model reads and what its call is checked
+            # against, so a filled-in parameter leaves it too.
+            self.input_schema = {
+                **self.input_schema,
+                "properties": {k: v for k, v in props.items() if k not in self._fixed},
+                "required": [k for k in self.input_schema.get("required") or [] if k not in self._fixed],
+            }
         super().__init__()
 
     def get_json_schema(self) -> Dict[str, Any]:
