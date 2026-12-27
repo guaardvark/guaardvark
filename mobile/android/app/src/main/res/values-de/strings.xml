@@ -9,7 +9,7 @@
 
     <string name="machines_title">Rechner</string>
     <string name="machines_empty_title">Noch kein Rechner</string>
-    <string name="machines_empty_body">Füge den Computer hinzu, auf dem Guaardvark in deinem Heimnetz läuft. Diese Version verbindet sich nur im Heimnetz.</string>
+    <string name="machines_empty_body">Füge den Computer hinzu, auf dem Guaardvark läuft. Es funktioniert in deinem WLAN zu Hause und unterwegs mit Tailscale.</string>
     <string name="machine_add">Rechner hinzufügen</string>
     <string name="machine_check">Prüfen</string>
     <string name="machine_save">Speichern</string>
@@ -538,10 +538,10 @@
     <string name="web_paired_title">Öffnet sich am Rechner</string>
     <string name="web_paired_body">Diese Seite gehört zur Weboberfläche, die %1$s bereitstellt. Dieses Telefon ist per QR-Code gekoppelt und verbindet sich über Remote Access, das die Weboberfläche noch nicht überträgt. Öffne diese Seite in einem Browser auf %1$s.</string>
     <!-- Pairing by QR code (the machine's Remote Access page) -->
-    <string name="pair_offer">Wenn dein Rechner Remote Access (Fernzugriff) hat, kopple dieses Telefon, indem du den QR-Code auf seiner Seite Remote Access scannst. Das Telefon funktioniert dann zu Hause und, mit Tailscale, unterwegs.</string>
+    <string name="pair_offer">Öffne Guaardvark auf deinem Computer, gehe zu Einstellungen, schalte Fernzugriff ein, klicke auf Telefon koppeln und dann auf Show QR code (QR-Code anzeigen). Das Telefon funktioniert dann zu Hause und, mit Tailscale, unterwegs.</string>
     <string name="pair_scan">QR-Code auf deinem Rechner scannen</string>
     <string name="pair_or_type">Oder Adresse eingeben</string>
-    <string name="pair_scan_intro">Öffne auf deinem Rechner Remote Access und klicke auf Show QR code (QR-Code anzeigen). Richte dann dieses Telefon auf den Code.</string>
+    <string name="pair_scan_intro">Öffne Guaardvark auf deinem Computer, gehe zu Einstellungen, schalte Fernzugriff ein, klicke auf Telefon koppeln und dann auf Show QR code (QR-Code anzeigen). Richte dann dieses Telefon auf den Code.</string>
     <string name="pair_camera_reason">Guaardvark nutzt die Kamera nur auf diesem Bildschirm, um den QR-Code auf deinem Rechner zu lesen. Das Bild wird auf dem Telefon gelesen und weder gespeichert noch irgendwohin gesendet.</string>
     <string name="pair_camera_allow">Kamera erlauben</string>
     <string name="pair_camera_refused">Der Kamerazugriff ist für Guaardvark ausgeschaltet. Erlaube ihn in den Einstellungen des Telefons, oder gib stattdessen die Adresse des Rechners ein.</string>

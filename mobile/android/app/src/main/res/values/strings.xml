@@ -9,7 +9,7 @@
 
     <string name="machines_title">Machines</string>
     <string name="machines_empty_title">No machine yet</string>
-    <string name="machines_empty_body">Add the computer that runs Guaardvark on your home network. This version connects on the home network only.</string>
+    <string name="machines_empty_body">Add the computer that runs Guaardvark. It works on your home Wi-Fi, and away from home with Tailscale.</string>
     <string name="machine_add">Add machine</string>
     <string name="machine_check">Check</string>
     <string name="machine_save">Save</string>
@@ -538,10 +538,10 @@
     <string name="web_paired_title">Opens on the machine</string>
     <string name="web_paired_body">This page is part of the web UI that %1$s serves. This phone is paired by QR code and connects through Remote Access, which does not carry the web UI yet. Open this page in a browser on %1$s.</string>
     <!-- Pairing by QR code (the machine's Remote Access page) -->
-    <string name="pair_offer">If your machine has Remote Access, pair this phone by scanning the QR code on its Remote Access page. The phone then works at home and, with Tailscale, away from home.</string>
+    <string name="pair_offer">On your computer, open Guaardvark, go to Settings, turn on Remote Access, press Pair a phone, then Show QR code. The phone then works at home and, with Tailscale, away from home.</string>
     <string name="pair_scan">Scan the QR code on your machine</string>
     <string name="pair_or_type">Or type the address</string>
-    <string name="pair_scan_intro">On your machine, open Remote Access and press Show QR code. Then point this phone at the code.</string>
+    <string name="pair_scan_intro">On your computer, open Guaardvark, go to Settings, turn on Remote Access, press Pair a phone, then Show QR code. Then point this phone at the code.</string>
     <string name="pair_camera_reason">Guaardvark uses the camera only on this screen, to read the QR code on your machine. The picture is read on the phone and is not saved or sent anywhere.</string>
     <string name="pair_camera_allow">Allow camera</string>
     <string name="pair_camera_refused">Camera access is off for Guaardvark. Allow it in the phone\'s settings, or type the machine\'s address instead.</string>

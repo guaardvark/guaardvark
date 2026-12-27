@@ -3,6 +3,8 @@ package com.guaardvark.mobile.ui.common
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +37,7 @@ import com.guaardvark.mobile.i18n.tr
 import com.guaardvark.mobile.net.GxError
 import com.guaardvark.mobile.net.NativeScreen
 import com.guaardvark.mobile.net.RefusalCode
+import com.guaardvark.mobile.net.UnreachableReason
 
 /** Keeps the screen out of screenshots, recents thumbnails and screen casts while shown. */
 @Composable
@@ -55,10 +58,15 @@ tailrec fun Context.findActivity(): Activity? = when (this) {
 /**
  * A refusal as the web UI's ApiKeyRefusalNotice shows it: the backend's own text,
  * the web UI's advice for that code (messages.access.*), and, when a key would
- * help, a way to add it here. Never retries the call another way.
+ * help, a way to add it here. Never retries the call another way. When the computer
+ * keeps other devices out, it is the steps to let them in, with [onRetry] if the screen has one.
  */
 @Composable
-fun RefusalNotice(error: GxError.Refused, onAddKey: (() -> Unit)?, modifier: Modifier = Modifier) {
+fun RefusalNotice(error: GxError.Refused, onAddKey: (() -> Unit)?, modifier: Modifier = Modifier, onRetry: (() -> Unit)? = null) {
+    if (error.code == RefusalCode.NETWORK_ACCESS_DEVICE_REFUSED) {
+        NetworkAccessCard(error, onRetry, modifier)
+        return
+    }
     val machine = error.machine ?: tr("messages.access.defaultMachine")
     val advice = when (error.code) {
         RefusalCode.OUTSIDE_LOCAL_NETWORK -> tr("messages.access.outsideLocalNetwork", "machine" to machine)
@@ -103,6 +111,22 @@ fun RefusalNotice(error: GxError.Refused, onAddKey: (() -> Unit)?, modifier: Mod
     }
 }
 
+/** The computer's Network Access setting keeps this phone out: which setting to change, in the desktop app's own labels. */
+@Composable
+private fun NetworkAccessCard(error: GxError.Refused, onRetry: (() -> Unit)?, modifier: Modifier) {
+    Card(modifier.fillMaxWidth().testTag("networkAccessRefused"), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.conn_access_title), style = MaterialTheme.typography.titleMedium)
+            Text(networkAccessSteps(error), style = MaterialTheme.typography.bodyMedium)
+            if (onRetry != null) FilledTonalButton(onClick = onRetry) { Text(stringResource(R.string.conn_try_again)) }
+        }
+    }
+}
+
+@Composable
+private fun networkAccessSteps(error: GxError.Refused): String =
+    stringResource(if (error.needed == "internet") R.string.conn_access_body_internet else R.string.conn_access_body_local)
+
 /** A native screen whose routes this machine lacks: say so and offer the web UI. */
 @Composable
 fun NeedsUpdateCard(screen: NativeScreen, machineVersion: String?, onOpenWeb: () -> Unit, modifier: Modifier = Modifier) {
@@ -121,13 +145,32 @@ fun NeedsUpdateCard(screen: NativeScreen, machineVersion: String?, onOpenWeb: ()
 /** Any failure as one line: the backend's text when it sent one. */
 @Composable
 fun errorText(e: GxError): String = when (e) {
-    is GxError.Refused -> e.serverMessage
+    is GxError.Refused -> if (e.code == RefusalCode.NETWORK_ACCESS_DEVICE_REFUSED) networkAccessSteps(e) else e.serverMessage
     is GxError.NotFound -> stringResource(R.string.error_not_found, e.path)
     is GxError.Server -> e.serverMessage ?: stringResource(R.string.error_server, e.status)
     is GxError.HomeNetworkOnly -> stringResource(R.string.error_home_network_only)
-    is GxError.Unreachable -> stringResource(R.string.error_unreachable)
+    is GxError.Unreachable -> unreachableText(e.reason, onMobileData(LocalContext.current))
     is GxError.Untrusted -> stringResource(R.string.error_untrusted)
     is GxError.Malformed -> stringResource(R.string.error_malformed)
+}
+
+/** Why nothing answered, and what to do about it. On mobile data that is the reason, unless a computer did refuse (one on this phone's hotspot). */
+@Composable
+internal fun unreachableText(reason: UnreachableReason, onMobileData: Boolean): String = stringResource(
+    when {
+        reason == UnreachableReason.REFUSED -> R.string.conn_refused
+        onMobileData -> R.string.conn_mobile_data
+        reason == UnreachableReason.NAME_NOT_FOUND -> R.string.conn_name_not_found
+        reason == UnreachableReason.NO_ANSWER -> R.string.conn_no_answer
+        else -> R.string.error_unreachable
+    }
+)
+
+/** True when the phone's connection is the mobile network alone, with no VPN (Tailscale) over it. */
+internal fun onMobileData(context: Context): Boolean {
+    val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
+    val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+    return caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) && !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
 }
 
 /**

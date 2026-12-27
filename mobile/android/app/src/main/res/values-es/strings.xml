@@ -9,7 +9,7 @@
 
     <string name="machines_title">Máquinas</string>
     <string name="machines_empty_title">Aún sin máquina</string>
-    <string name="machines_empty_body">Añade el equipo que ejecuta Guaardvark en tu red doméstica. Esta versión solo se conecta dentro de la red doméstica.</string>
+    <string name="machines_empty_body">Añade el equipo que ejecuta Guaardvark. Funciona en la red Wi-Fi de tu casa y, con Tailscale, fuera de casa.</string>
     <string name="machine_add">Añadir máquina</string>
     <string name="machine_check">Comprobar</string>
     <string name="machine_save">Guardar</string>
@@ -554,10 +554,10 @@
     <string name="web_paired_title">Se abre en la máquina</string>
     <string name="web_paired_body">Esta página forma parte de la interfaz web que sirve %1$s. Este teléfono está vinculado con un código QR y se conecta a través de Remote Access, que todavía no transmite la interfaz web. Abre esta página en un navegador en %1$s.</string>
     <!-- Pairing by QR code (the machine's Remote Access page) -->
-    <string name="pair_offer">Si tu máquina tiene Remote Access (acceso remoto), vincula este teléfono escaneando el código QR de su página Remote Access. Así el teléfono funciona en casa y, con Tailscale, fuera de casa.</string>
+    <string name="pair_offer">En tu equipo, abre Guaardvark, ve a Ajustes, activa Acceso remoto, pulsa Emparejar un teléfono y después Show QR code (mostrar código QR). Así el teléfono funciona en casa y, con Tailscale, fuera de casa.</string>
     <string name="pair_scan">Escanear el código QR de tu máquina</string>
     <string name="pair_or_type">O escribe la dirección</string>
-    <string name="pair_scan_intro">En tu máquina, abre Remote Access y pulsa Show QR code (mostrar código QR). Después apunta este teléfono al código.</string>
+    <string name="pair_scan_intro">En tu equipo, abre Guaardvark, ve a Ajustes, activa Acceso remoto, pulsa Emparejar un teléfono y después Show QR code (mostrar código QR). Luego apunta este teléfono al código.</string>
     <string name="pair_camera_reason">Guaardvark usa la cámara solo en esta pantalla, para leer el código QR de tu máquina. La imagen se lee en el teléfono y no se guarda ni se envía a ningún sitio.</string>
     <string name="pair_camera_allow">Permitir cámara</string>
     <string name="pair_camera_refused">El acceso a la cámara está desactivado para Guaardvark. Permítelo en los ajustes del teléfono, o escribe la dirección de la máquina.</string>

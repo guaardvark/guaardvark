@@ -9,7 +9,7 @@
 
     <string name="machines_title">Machines</string>
     <string name="machines_empty_title">Aucune machine</string>
-    <string name="machines_empty_body">Ajoutez l\'ordinateur qui exécute Guaardvark sur votre réseau domestique. Cette version se connecte uniquement sur le réseau domestique.</string>
+    <string name="machines_empty_body">Ajoutez l\'ordinateur qui exécute Guaardvark. Cela fonctionne sur le Wi-Fi de votre domicile et, avec Tailscale, hors de chez vous.</string>
     <string name="machine_add">Ajouter une machine</string>
     <string name="machine_check">Vérifier</string>
     <string name="machine_save">Enregistrer</string>
@@ -554,10 +554,10 @@
     <string name="web_paired_title">S\'ouvre sur la machine</string>
     <string name="web_paired_body">Cette page fait partie de l\'interface web que sert %1$s. Ce téléphone est associé par code QR et se connecte via Remote Access, qui ne transmet pas encore l\'interface web. Ouvrez cette page dans un navigateur sur %1$s.</string>
     <!-- Pairing by QR code (the machine's Remote Access page) -->
-    <string name="pair_offer">Si votre machine dispose de Remote Access (accès à distance), associez ce téléphone en scannant le code QR de sa page Remote Access. Le téléphone fonctionne alors chez vous et, avec Tailscale, hors de chez vous.</string>
+    <string name="pair_offer">Sur votre ordinateur, ouvrez Guaardvark, allez dans Paramètres, activez Accès à distance, appuyez sur Jumeler un téléphone, puis sur Show QR code (afficher le code QR). Le téléphone fonctionne alors chez vous et, avec Tailscale, hors de chez vous.</string>
     <string name="pair_scan">Scanner le code QR sur votre machine</string>
     <string name="pair_or_type">Ou saisir l\'adresse</string>
-    <string name="pair_scan_intro">Sur votre machine, ouvrez Remote Access et appuyez sur Show QR code (afficher le code QR). Pointez ensuite ce téléphone vers le code.</string>
+    <string name="pair_scan_intro">Sur votre ordinateur, ouvrez Guaardvark, allez dans Paramètres, activez Accès à distance, appuyez sur Jumeler un téléphone, puis sur Show QR code (afficher le code QR). Pointez ensuite ce téléphone vers le code.</string>
     <string name="pair_camera_reason">Guaardvark n\'utilise l\'appareil photo que sur cet écran, pour lire le code QR sur votre machine. L\'image est lue sur le téléphone et n\'est ni enregistrée ni envoyée où que ce soit.</string>
     <string name="pair_camera_allow">Autoriser l\'appareil photo</string>
     <string name="pair_camera_refused">L\'accès à l\'appareil photo est désactivé pour Guaardvark. Autorisez-le dans les paramètres du téléphone, ou saisissez l\'adresse de la machine.</string>
