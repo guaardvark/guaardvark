@@ -71,7 +71,6 @@ const ImagesPage = lazyWithReload(() => import("./pages/ImagesPage"));
 const VarkVidPage = lazyWithReload(() => import("./pages/VarkVidPage"));
 const AudioFoundryPage = lazyWithReload(() => import("./pages/AudioFoundryPage"));
 const VideoToGifPage = lazyWithReload(() => import("./pages/VideoToGifPage"));
-const VideoEditorPage = lazyWithReload(() => import("./pages/VideoEditorPage"));
 const BulkImportDocumentsPage = lazyWithReload(() => import("./pages/BulkImportDocumentsPage"));
 const CodeEditorPage = lazyWithReload(() => import("./pages/CodeEditorPage"));
 const ContentLibraryPage = lazyWithReload(() => import("./pages/ContentLibraryPage"));
@@ -575,16 +574,6 @@ const AppContainer = () => {
                         }
                       />
                       <Route path="/long-take" element={<RedirectKeepingQuery to="/video-editor" />} />
-                      <Route
-                        path="/video-editor/classic"
-                        element={
-                          <AppLayout>
-                            <ErrorBoundary>
-                              <VideoEditorPage />
-                            </ErrorBoundary>
-                          </AppLayout>
-                        }
-                      />
                       <Route
                         path="/batch-images"
                         element={
