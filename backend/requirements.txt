@@ -92,7 +92,7 @@ websocket-client==1.9.2
 primp==2.0.2
 
 # Database & Utilities
-psycopg2-binary==2.9.9
+psycopg2-binary==2.9.13
 python-slugify==8.0.4
 loguru==0.8.0
 
