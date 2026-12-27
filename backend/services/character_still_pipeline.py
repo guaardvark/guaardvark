@@ -177,6 +177,92 @@ def _cast_route(paths: list, subjs: list) -> tuple[dict, Optional[str]]:
     return route, None
 
 
+def still_base_need(*, offline_key: Optional[str] = None, comfy_tag: Optional[str] = None) -> Optional[dict]:
+    """Why the base model a cast still renders on cannot render here, or None.
+
+    ``{"message", "model", "install"}``: the sentence a request is refused
+    with, the catalog key of the model, and how a page installs it
+    (``{"kind", "body"}`` as frontend/src/stores/useModelDownloadsStore.js
+    names the downloaders; None when installing would not help, as for a
+    license Commercial-safe models refuses). Give the offline pipeline's key or
+    the ComfyUI graph's tag, whichever the route renders on. Z-Image through
+    ComfyUI is not checked: its files are the operator's own.
+    """
+    from backend.services.offline_image_generator import get_image_generator
+    gen = get_image_generator()
+    if offline_key:
+        message = gen.missing_model_message(offline_key)
+        if not message:
+            return None
+        licence = getattr(gen, "license_refusal", lambda _key: None)(offline_key)
+        install = None if licence else {"kind": "image", "body": {"model_path": offline_key}}
+        return {"message": str(message), "model": offline_key, "install": install}
+    tag = (comfy_tag or "").strip().lower()
+    if not tag or tag == "zimage":
+        return None
+    if tag in ("sdxl", "sdxl-lora"):
+        from backend.services.comfyui_image_generator import sdxl_lora_graph_problem
+        why = sdxl_lora_graph_problem(tag)
+        if not why:
+            return None
+        return {"message": str(why), "model": "sd-xl", "install": {"kind": "image", "body": {"model_path": "sd-xl"}}}
+    licence = getattr(gen, "license_refusal", lambda _key: None)(tag)
+    if licence:
+        return {"message": str(licence), "model": tag, "install": None}
+    missing = gen.missing_files_for(tag)
+    if not missing:
+        return None
+    in_catalog = tag in (getattr(gen, "available_models", None) or {})
+    label = ((getattr(gen, "model_meta", None) or {}).get(tag) or {}).get("label")
+    if not label:
+        from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+        label = (VIDEO_MODEL_REGISTRY.get(tag) or {}).get("name") or tag
+    files = ", ".join(name.split(":", 1)[-1] for name in missing[:4]) + (" and more" if len(missing) > 4 else "")
+    from backend.services.job_types import RenderErrorKind, RenderFailure
+    message = RenderFailure(RenderErrorKind.MODEL_NOT_INSTALLED, (
+        f"{label} is not installed: {len(missing)} of its files are missing ({files}). "
+        f"Install it in {'Manage Image Models' if in_catalog else 'Manage Video Models'}, then try again. "
+        "Generating never downloads a model on its own."
+    ))
+    # A model outside the Images catalog (FLUX.1 Schnell) installs through the video downloader.
+    install = ({"kind": "image", "body": {"model_path": tag}} if in_catalog
+               else {"kind": "video", "body": {"model_id": tag}})
+    return {"message": message, "model": tag, "install": install}
+
+
+def cast_base_need(subject_ids: Sequence[int] | None, lora_paths: Sequence[str] | None = None,
+                   image_model: Optional[str] = None) -> Optional[dict]:
+    """still_base_need for the base a render of these Cast members or LoRA
+    files takes, resolved as render_character_still resolves it. None when
+    nothing resolves or the members hold no LoRA for ``image_model``: those
+    refusals are the render's own. Needs an app context for ``subject_ids``."""
+    subjs = _subjects_from_ids(subject_ids)
+    paths = [p.strip() for p in (lora_paths or []) if (p or "").strip()]
+    if subjs:
+        try:
+            from backend.services.cast_lora_selection import select_cast_loras, selected_lora_paths
+            selection = select_cast_loras(subjs, image_model, pin_paths=list(paths))
+            if not selection.legacy:
+                subjs = selection.subjects
+                paths = list(selected_lora_paths(selection)) or paths
+        except Exception as e:  # noqa: BLE001 - a refusal is the render's to report
+            log.debug("cast base need: selection skipped (%s)", e)
+            return None
+        if not paths:
+            paths = [s.lora_path for s in subjs if getattr(s, "lora_path", None)]
+    if not paths:
+        return None
+    route, err = _cast_route(paths, subjs)
+    if err:
+        return None
+    family = (route.get("family") or "zimage").lower()
+    if family == "zimage" and _zimage_via_comfyui_enabled():
+        return None
+    if family == "zimage" or (route.get("inference_engine") or "offline") == "offline":
+        return still_base_need(offline_key=route.get("offline_model_key") or "zimage-turbo")
+    return still_base_need(comfy_tag=route.get("comfy_model_tag") or ("flux-dev" if family == "flux" else "sdxl"))
+
+
 def _strength_model(route: dict) -> str:
     """The model name the strength is looked up by for ``route``."""
     return (

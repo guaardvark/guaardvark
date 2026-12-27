@@ -195,3 +195,32 @@ def test_two_loras_of_one_file_name_keep_their_own_strengths_in_comfyui(monkeypa
     with pytest.raises(Built):
         gen.generate_image(prompt="p", loras=paths, output_path=str(tmp_path / "o.png"), width=512, height=512)
     assert seen["strengths"] == [0.3, 0.7]
+
+
+def test_a_cast_or_lora_row_is_refused_when_its_base_model_is_not_installed(monkeypatch):
+    asked = []
+
+    def need(subject_ids, lora_paths=None, image_model=None):
+        asked.append((list(subject_ids or []), list(lora_paths or []), image_model))
+        return {"message": "FLUX.1 Dev is not installed: 4 of its files are missing.", "model": "flux-dev"}
+
+    monkeypatch.setattr("backend.services.character_still_pipeline.cast_base_need", need)
+    bg = _batch(None)
+    cast = BatchPrompt(id="p1", prompt="a ranger on a harbor pier", model="auto", subject_ids=[7])
+    lora = BatchPrompt(id="p2", prompt="a ranger on a harbor pier", model="flux-dev",
+                       loras=["/loras/ranger.safetensors"])
+    assert bg._missing_offline_model(cast) == "FLUX.1 Dev is not installed: 4 of its files are missing."
+    assert bg.refusal_before_start([cast, lora]) == "FLUX.1 Dev is not installed: 4 of its files are missing."
+    assert asked[0] == ([7], [], "auto") and asked[-1] == ([], ["/loras/ranger.safetensors"], "flux-dev")
+
+
+def test_a_cast_row_with_its_base_installed_or_unreadable_is_let_through(monkeypatch):
+    bg = _batch(None)
+    cast = BatchPrompt(id="p1", prompt="a ranger under an old oak", model="auto", subject_ids=[7])
+    monkeypatch.setattr("backend.services.character_still_pipeline.cast_base_need", lambda *a, **k: None)
+    assert bg._missing_offline_model(cast) is None
+
+    def unreadable(*a, **k):
+        raise RuntimeError("no app context")
+    monkeypatch.setattr("backend.services.character_still_pipeline.cast_base_need", unreadable)
+    assert bg._missing_offline_model(cast) is None

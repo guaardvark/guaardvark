@@ -34,6 +34,7 @@
     "planFailed": "Planning failed (the LLM may be offline).",
     "generateFailed": "Failed to start sample generation.",
     "regenerateFailed": "Failed to regenerate sample.",
+    "sheetModelInstallFailed": "{{message}} The install did not finish: {{error}}",
     "approvalFailed": "Failed to update approval.",
     "deleteSampleFailed": "Failed to delete sample.",
     "approveAllFailed": "Failed to approve set.",

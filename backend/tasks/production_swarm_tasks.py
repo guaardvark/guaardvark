@@ -908,6 +908,10 @@ def _shot_inputs(prod_id: int, shots: list, settings: dict | None = None) -> lis
     return shot_inputs
 
 
+# Production settings key: sentences about sound the last render went without.
+SOUND_NOTES_KEY = "sound_notes"
+
+
 def _film_sound_needs(shot_inputs: list, settings: dict | None, scene_windows: bool) -> list[str]:
     """What this render asks Audio Foundry for, in the words the person reads.
 
@@ -953,6 +957,28 @@ def _start_film_sound(client, needs: list[str]):
         RenderErrorKind.SERVICE_DOWN,
         f"{lead} {service_down_message('audio_foundry', context='film-sound', why=why)} Then press Retry stage.",
     )
+
+
+def _film_sound_turned_off(client, needs: list[str]) -> str | None:
+    """The note a film carries when it is rendered without sound by the
+    person's own choice, else None.
+
+    Audio Foundry turned off on the Plugins page, or service starts for jobs
+    switched off, is a decision: the film is still made, silent, and its page
+    says so and how to get sound. A start that fails when it should have worked
+    is different, and stops the render (_start_film_sound)."""
+    from backend.services.plugin_bridge import job_plugin_blocker, job_service_start_enabled
+    if client.available():
+        return None
+    wanted = needs[0] if len(needs) == 1 else f"{', '.join(needs[:-1])} and {needs[-1]}"
+    blocker = job_plugin_blocker("audio_foundry")
+    if blocker and "turned off" in blocker[0]:
+        return (f"This film was made without {wanted}: the Audio Foundry plugin is turned off. "
+                "Turn it on from the Plugins page and render again for sound.")
+    if not job_service_start_enabled("film-sound"):
+        return (f"This film was made without {wanted}: Audio Foundry is not running and Guaardvark "
+                "is set not to start services for a job. Start it from the Plugins page and render again for sound.")
+    return None
 
 
 def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
@@ -1028,13 +1054,18 @@ def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
         # A scene window holds several shots, so it takes the production's LoRAs only.
         shot_inputs = _shot_inputs(prod_id, shots, settings if scene_renderer is None else None)
 
+        silent_by_choice = None
         if audio_foundry is None:
             audio_foundry = AudioFoundryClient()
-            sound_problem = _start_film_sound(
-                audio_foundry, _film_sound_needs(shot_inputs, settings, scene_renderer is not None))
-            if sound_problem:
-                ctx.fail(sound_problem)
-                return
+            sound_needs = _film_sound_needs(shot_inputs, settings, scene_renderer is not None)
+            silent_by_choice = _film_sound_turned_off(audio_foundry, sound_needs)
+            if silent_by_choice:
+                audio_foundry = None
+            else:
+                sound_problem = _start_film_sound(audio_foundry, sound_needs)
+                if sound_problem:
+                    ctx.fail(sound_problem)
+                    return
 
         # Lip sync and kept clips belong to per-shot renders; a scene-window
         # model speaks its own lines and renders whole windows.
@@ -1170,9 +1201,22 @@ def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
                     kept_settings[SHOT_RENDERS_KEY] = records
                     ctx.production.settings_json = kept_settings
 
-                db.session.commit()
-                # A score that failed is said where the render reports its end.
+                # A score that failed is kept on the production, so its page
+                # says the film has no music, and said where the render
+                # reports its end. A later render with its score clears it.
                 sound_notes = [n for n in (getattr(res, "sound_notes", None) or []) if isinstance(n, str)]
+                if silent_by_choice:
+                    sound_notes.insert(0, silent_by_choice)
+                if scene_renderer is not None:
+                    db.session.refresh(ctx.production, ["settings_json"])
+                noted_settings = dict(ctx.production.settings_json or {})
+                if sound_notes:
+                    noted_settings[SOUND_NOTES_KEY] = sound_notes
+                else:
+                    noted_settings.pop(SOUND_NOTES_KEY, None)
+                ctx.production.settings_json = noted_settings
+
+                db.session.commit()
                 progress.complete_process(
                     job_id, " ".join(["Production render complete.", *sound_notes]) if sound_notes
                     else "Production render complete",

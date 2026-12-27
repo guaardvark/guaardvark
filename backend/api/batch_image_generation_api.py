@@ -1050,8 +1050,12 @@ def keyframe_lora_families():
     cast's own), ``subject_ids`` (comma-separated Cast ids), ``library=1`` (a
     Film Crew production not yet cast: Z-Image and every trained member's base),
     ``image_model`` with ``subject_ids`` (an Image Gen render of that cast).
-    Answers ``{"families": [{"id", "label"}], "reason": why none, or null}``."""
+    Answers ``{"families": [{"id", "label"}], "reason": why none, or null}``,
+    and for an Image Gen render of a cast ``"install"``: ``{"model",
+    "message"}`` when the base model that cast renders on is not installed
+    here (character_still_pipeline.cast_base_need), else null."""
     from backend.services import image_lora_choices as choices
+    install = None
     try:
         if request.args.get("library"):
             from backend.services.film_render_plan import library_still_families
@@ -1060,6 +1064,7 @@ def keyframe_lora_families():
             ids = [x for x in (request.args.get("subject_ids") or "").split(",") if x.strip().isdigit()]
             if request.args.get("image_model") is not None:
                 families, reason = choices.cast_render_families(ids, request.args.get("image_model"))
+                install = _cast_base_install(ids, request.args.get("image_model"))
             else:
                 families, reason = choices.request_families(request.args.get("keyframe_model"), ids)
     except Exception as e:  # noqa: BLE001
@@ -1068,7 +1073,23 @@ def keyframe_lora_families():
     return success_response({
         "families": [{"id": f, "label": choices.family_label(f)} for f in families],
         "reason": reason,
+        "install": install,
     })
+
+
+def _cast_base_install(subject_ids, image_model):
+    """``{"model", "message"}`` when the base these Cast members render on is
+    not installed and an Install would bring it, else None. A check that
+    cannot run leaves the answer to the request's own preflight."""
+    try:
+        from backend.services.character_still_pipeline import cast_base_need
+        need = cast_base_need([int(i) for i in subject_ids], None, image_model)
+    except Exception as e:  # noqa: BLE001
+        logger.debug("cast base install check skipped: %s", e)
+        return None
+    if not need or not need.get("install"):
+        return None
+    return {"model": need["model"], "message": str(need["message"])}
 
 
 @batch_image_bp.route("/cast-lora-strength", methods=["GET"])

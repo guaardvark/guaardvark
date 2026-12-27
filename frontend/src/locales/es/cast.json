@@ -34,6 +34,7 @@
     "planFailed": "Error en la planificación (el LLM puede estar fuera de línea).",
     "generateFailed": "Error al iniciar la generación de muestras.",
     "regenerateFailed": "Error al regenerar la muestra.",
+    "sheetModelInstallFailed": "{{message}} La instalación no terminó: {{error}}",
     "approvalFailed": "Error al actualizar la aprobación.",
     "deleteSampleFailed": "Error al eliminar la muestra.",
     "approveAllFailed": "Error al aprobar el conjunto.",

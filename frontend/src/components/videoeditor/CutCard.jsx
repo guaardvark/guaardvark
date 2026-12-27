@@ -15,6 +15,7 @@ import {
   Alert,
   Box,
   Button,
+  CircularProgress,
   FormControl,
   IconButton,
   InputLabel,
@@ -34,7 +35,8 @@ import MusicNoteIcon from "@mui/icons-material/MusicNote";
 import ContentCutIcon from "@mui/icons-material/ContentCut";
 import UndoIcon from "@mui/icons-material/Undo";
 import CutDirector, { directedFor, useCutDirector } from "./CutDirector";
-import { listProjects, openInShotcut, openProject } from "../../api/videoEditorService";
+import { getEditorTools, installEditorTool, listProjects, missingToolOf, openInShotcut, openProject } from "../../api/videoEditorService";
+import { offerNetworkAccess } from "../../api/networkAccess";
 import ClipTrim, { trimSeconds } from "./ClipTrim";
 import ShareExportButton from "../share/ShareExportButton";
 import { uploadDroppedMedia } from "./useExternalDrop";
@@ -61,6 +63,8 @@ const directedKeyOf = (cut) => {
 /** The part of the cut that decides the plan; a plan made from another one is stale. */
 export const cutKey = (cut, take) =>
   JSON.stringify([cutSource(cut, take), cut.style, cut.frame, cut.song ? cut.barsPerCut : null]);
+
+const toolName = (tool) => (tool === "melt" ? "melt" : "Shotcut");
 
 const isTyping = (target) => Boolean(target?.closest?.("input, textarea, select, [contenteditable='true']"));
 
@@ -130,6 +134,13 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
   const [busy, setBusy] = useState(null); // "check" | "render" | "starting" | "installing"
   // { downloads, then }: the cut service's packages are missing; `then` is what was asked for.
   const [needsInstall, setNeedsInstall] = useState(null);
+  // melt renders the Art Director's arrangement and Shotcut opens a project.
+  // `tools` is what the machine has ({ melt, shotcut }: true, false, or null
+  // while unknown); `needsTool` ({ tool, message, then }) is a press that was
+  // held for one of them, with what it carries on with after the install.
+  const [tools, setTools] = useState({ melt: null, shotcut: null });
+  const [needsTool, setNeedsTool] = useState(null);
+  const [toolBusy, setToolBusy] = useState(null); // "melt" | "shotcut" while it installs
   const [dropping, setDropping] = useState(false);
   const [note, setNote] = useState(null);
   const [trimming, setTrimming] = useState(null); // the id of the clip whose trim is open
@@ -142,6 +153,50 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
   const following = useRef(null);
   const director = useCutDirector({ cut, setCut, cutNow });
   const directed = director.directed;
+
+  // A press held for a program carries on right after its install, before the
+  // card has drawn again, so the handlers read what is installed from here.
+  const toolsNow = useRef(tools);
+  const markTools = (patch) => {
+    toolsNow.current = { ...toolsNow.current, ...patch };
+    setTools(toolsNow.current);
+  };
+  const readTools = async () => {
+    try {
+      const found = await getEditorTools();
+      if (alive.current) markTools({ melt: Boolean(found.melt?.found), shotcut: Boolean(found.shotcut?.found) });
+    } catch {
+      // Unknown stays unknown: the request itself still says what is missing.
+    }
+  };
+  useEffect(() => { readTools(); }, []);
+  /** Hold a press for a program that is not installed; false when `e` is another refusal. */
+  const heldForTool = (e, then) => {
+    const tool = missingToolOf(e);
+    if (!tool) return false;
+    markTools({ [tool]: false });
+    setNeedsTool({ tool, message: e.videoEditorMessage || cutError(e), then });
+    return true;
+  };
+  const installTool = async (tool, then) => {
+    setToolBusy(tool);
+    setNote(null);
+    try {
+      await installEditorTool(tool);
+      if (!alive.current) return;
+      markTools({ [tool]: true });
+      setNeedsTool(null);
+      setToolBusy(null);
+      then?.();
+    } catch (e) {
+      if (!alive.current) return;
+      setToolBusy(null);
+      // Network Access off: its own prompt offers to turn it on and install again.
+      if (!offerNetworkAccess(e, () => installTool(tool, then))) {
+        setNeedsTool({ tool, message: e.videoEditorMessage || cutError(e), then, failed: true });
+      }
+    }
+  };
 
   // Ctrl+Z steps the cut back while the card is the last thing that was pressed on.
   const root = useRef(null);
@@ -199,8 +254,12 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
 
   // The Art Director's arrangement, rendered by the editor service and filed in the library by it.
   const renderDirected = async () => {
-    setBusy("render");
     setNote(null);
+    if (toolsNow.current.melt === false) {
+      setNeedsTool({ tool: "melt", message: t("videoEditor.tools.cut.needsMelt"), then: () => runNow.current("render") });
+      return;
+    }
+    setBusy("render");
     setWork({ key });
     try {
       const out = await director.render(madeName());
@@ -212,7 +271,9 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
       setCut({ ...cutNow.current, made: { key, doc: out.doc, mlt: out.mlt, project: Boolean(out.mlt) } });
       onLibraryChanged?.();
     } catch (e) {
-      if (alive.current) setWork({ key, error: e.videoEditorMessage || cutError(e) });
+      if (alive.current && !heldForTool(e, () => runNow.current("render"))) {
+        setWork({ key, error: e.videoEditorMessage || cutError(e) });
+      }
     } finally {
       if (alive.current) setBusy(null);
     }
@@ -259,9 +320,16 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
   runNow.current = run;
   const quickRender = () => {
     director.clearError();
+    // Known before the arrangement is made, which is the long part.
+    if (toolsNow.current.melt === false) {
+      setNeedsTool({ tool: "melt", message: t("videoEditor.tools.cut.needsMelt"), then: () => quickNow.current() });
+      return;
+    }
     setQuickFrom({ job: directed?.job || "" });
     director.arrange();
   };
+  const quickNow = useRef(quickRender);
+  quickNow.current = quickRender;
   useEffect(() => {
     if (!quickFrom) return;
     if (director.error) setQuickFrom(null);
@@ -358,14 +426,21 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
   };
 
   const shotcut = async () => {
+    setNote(null);
+    if (toolsNow.current.shotcut === false) {
+      setNeedsTool({ tool: "shotcut", message: t("videoEditor.tools.cut.needsShotcut"), then: () => shotcutNow.current() });
+      return;
+    }
     try {
       if (made?.mlt) await openInShotcut(made.mlt);
       else await openCutInShotcut(made?.job || rendered.id);
       setNote(t("videoEditor.tools.cut.shotcutOpened"));
     } catch (e) {
-      setNote(e.videoEditorMessage || cutError(e));
+      if (alive.current && !heldForTool(e, () => shotcutNow.current())) setNote(e.videoEditorMessage || cutError(e));
     }
   };
+  const shotcutNow = useRef(shotcut);
+  shotcutNow.current = shotcut;
 
   // Files from the desktop go into the library first, then onto the cut.
   const onDrop = async (e) => {
@@ -415,6 +490,12 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
   if (styles === null) {
     return <Alert severity="info" sx={{ m: 1.5 }}>{t("videoEditor.tools.cut.notInstalled")}</Alert>;
   }
+
+  // What is shown about a missing program: the press that was held for one,
+  // else, before any press, that the Art Director's video cannot be rendered.
+  const directorOffered = !fromTake && (Boolean(directed) || (cut.clips.length > 0 && Boolean(cut.song)));
+  const toolAsk = needsTool
+    || (tools.melt === false && directorOffered ? { tool: "melt", message: t("videoEditor.tools.cut.needsMelt") } : null);
 
   const failed = current.error
     || (current.arrange && current.arrange.status !== "done" && (current.arrange.error || t("videoEditor.tools.cut.checkFailed")))
@@ -522,7 +603,7 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
         {dropping && <LinearProgress />}
         {!fromTake && <SavedProjects disabled={Boolean(busy)} onOpen={(patch) => change({ ...patch, made: undefined, directed: undefined })} />}
 
-        {!fromTake && <CutDirector cut={cut} change={change} director={director} disabled={Boolean(busy)} onQuickRender={quickRender} />}
+        {!fromTake && <CutDirector cut={cut} change={change} director={director} disabled={Boolean(busy) || Boolean(toolBusy)} onQuickRender={quickRender} />}
 
         {!directed && <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", rowGap: 1 }}>
           <FormControl size="small" sx={{ minWidth: 170, flex: 1 }}>
@@ -560,7 +641,7 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
               {t("videoEditor.tools.cut.check")}
             </Button>
           )}
-          <Button size="small" variant="contained" disabled={!canCut || Boolean(busy) || director.starting || director.planning} onClick={() => run("render")}>
+          <Button size="small" variant="contained" disabled={!canCut || Boolean(busy) || Boolean(toolBusy) || director.starting || director.planning} onClick={() => run("render")}>
             {t("videoEditor.tools.cut.render")}
           </Button>
           {busy === "render" && current.render?.id && (
@@ -589,6 +670,22 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
             <Button color="inherit" size="small" onClick={install}>{t("videoEditor.tools.cut.install")}</Button>
           )}>
             {t("videoEditor.tools.cut.needsInstall")} {needsInstall.downloads}
+          </Alert>
+        )}
+        {toolAsk && (
+          <Alert
+            severity={toolAsk.failed ? "warning" : "info"}
+            data-testid={`cut-needs-${toolAsk.tool}`}
+            onClose={needsTool && !toolBusy ? () => setNeedsTool(null) : undefined}
+            action={(
+              <Button color="inherit" size="small" disabled={Boolean(toolBusy)} sx={{ textTransform: "none", whiteSpace: "nowrap" }}
+                onClick={() => installTool(toolAsk.tool, toolAsk.then)}>
+                {toolBusy ? <CircularProgress size={16} color="inherit" /> : t(toolAsk.tool === "melt" ? "videoEditor.tools.cut.installMelt" : "videoEditor.tools.cut.installShotcut")}
+              </Button>
+            )}
+          >
+            {toolAsk.message}
+            {toolBusy ? ` ${t("videoEditor.tools.cut.installingTool", { name: toolName(toolBusy) })}` : ""}
           </Alert>
         )}
         {stylesError && <Alert severity="error">{stylesError}</Alert>}

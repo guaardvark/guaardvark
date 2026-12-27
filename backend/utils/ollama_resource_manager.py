@@ -357,6 +357,29 @@ def ollama_tags_if_up(timeout: float = 5.0) -> Optional[list]:
     return None
 
 
+def chat_client_has_model(model_name: str, timeout: float = 5.0) -> Optional[bool]:
+    """What the client a chat turn talks through says about ``model_name``.
+
+    True: Ollama has it. False: Ollama answered that it does not. None: no
+    answer. The turn streams through the ``ollama`` package, which reads
+    OLLAMA_HOST, while /api/tags is read at OLLAMA_BASE_URL; and Ollama answers
+    to names it does not list (``library/NAME``, the registry-qualified form).
+    So this, not the list, is the last word before a turn is refused.
+    """
+    try:
+        import ollama
+    except ImportError:
+        return None
+    try:
+        ollama.Client(timeout=timeout).show(model_name)
+        return True
+    except ollama.ResponseError as e:
+        return False if getattr(e, "status_code", None) == 404 else None
+    except Exception as e:  # noqa: BLE001 - no answer is a state, not an error
+        logger.debug("Could not ask Ollama about %s: %s", model_name, e)
+        return None
+
+
 def ollama_down_user_message(why: str = "", *, external: bool = False) -> str:
     """Plain-language reply when Ollama does not answer and could not be started.
 

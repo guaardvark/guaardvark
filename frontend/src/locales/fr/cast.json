@@ -34,6 +34,7 @@
     "planFailed": "Échec de la planification (le LLM est peut-être hors ligne).",
     "generateFailed": "Échec du démarrage de la génération d'échantillons.",
     "regenerateFailed": "Échec de la régénération de l'échantillon.",
+    "sheetModelInstallFailed": "{{message}} L'installation n'a pas été terminée : {{error}}",
     "approvalFailed": "Échec de la mise à jour de l'approbation.",
     "deleteSampleFailed": "Échec de la suppression de l'échantillon.",
     "approveAllFailed": "Échec de l'approbation de l'ensemble.",

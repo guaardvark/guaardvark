@@ -3401,20 +3401,43 @@ class UnifiedChatEngine:
         ``model_missing`` (Install ``model``).
         """
         from backend.utils.ollama_resource_manager import (
+            chat_client_has_model,
             installed_name_for,
             missing_model_user_message,
             ollama_down_user_message,
             ollama_tags_if_up,
         )
 
+        model = getattr(self.llm, "model", None)
+        # Asked at most once, and only when the list is about to refuse a turn.
+        asked: list = []
+
+        def client_says() -> Optional[bool]:
+            if not asked:
+                asked.append(chat_client_has_model(model) if model else None)
+            return asked[0]
+
         tags = ollama_tags_if_up()
-        if tags is None:
+        if tags is None and client_says() is True:
+            # The list is read at one address and the turn is sent through the
+            # ollama client's own (OLLAMA_HOST); that one answers and has the model.
+            return None
+        if tags is None and client_says() is None:
             external = False
             try:
                 from backend.plugins.plugin_manager import ollama_is_external
                 external = ollama_is_external()
             except Exception:  # noqa: BLE001 - the start below reports what it finds
                 pass
+            if external:
+                # The person's own Ollama: nothing here may start it.
+                logger.warning("Chat turn refused: the person's own Ollama is not running")
+                return {
+                    "error": ollama_down_user_message(external=True),
+                    "code": "ollama_down",
+                    "reason": "",
+                    "external": True,
+                }
             emit_fn("chat:thinking", {"iteration": 0, "status": "Starting Ollama..."})
             try:
                 from backend.services.plugin_bridge import start_for_job
@@ -3427,16 +3450,16 @@ class UnifiedChatEngine:
             if not started:
                 logger.warning("Chat turn refused: Ollama is not running (%s)", why)
                 return {
-                    "error": ollama_down_user_message(why, external=external),
+                    "error": ollama_down_user_message(why, external=False),
                     "code": "ollama_down",
                     "reason": why,
-                    "external": external,
+                    "external": False,
                 }
             logger.info("Ollama started for a chat turn")
             tags = ollama_tags_if_up() or []
+            asked.clear()
 
-        model = getattr(self.llm, "model", None)
-        if model and not installed_name_for(model, tags):
+        if model and not installed_name_for(model, tags or []) and client_says() is not True:
             logger.warning("Chat turn refused: chat model %s is not installed", model)
             return {
                 "error": missing_model_user_message(f"model '{model}' not found"),

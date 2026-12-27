@@ -52,6 +52,7 @@
     "noModelSized": "Er is nog geen beeldmodel geïnstalleerd. Installeer {{model}} (ongeveer {{size}} GB) voor gebruik door Auto.",
     "noModel": "Er is nog geen beeldmodel geïnstalleerd. Installeer {{model}} voor gebruik door Auto.",
     "startOff": "Start is uit: {{model}} is niet geïnstalleerd.",
+    "startOffCast": "Start is uit: {{model}}, waarop dit personage wordt gerenderd, is niet geïnstalleerd.",
     "noModelShort": "Er is nog geen beeldmodel geïnställen."
   },
   "dimensions": {

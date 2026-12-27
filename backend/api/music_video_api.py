@@ -556,61 +556,14 @@ def keyframe_models():
                     # Why "Check lip sync" cannot be switched on here, or null.
                     "lip_sync_check_unavailable": lip_sync_block})
 
-# The one package the Install button on the Music Video page may install.
-_MELT_APT_PACKAGES = frozenset({"melt"})
-
-
 @bp.post("/install-melt")
 def install_melt():
     """Install melt, which assembles the finished video, at a person's press.
-
-    Linux with apt only, through the privileged-apt helper the voice and agent
-    display installs use: silent where sudo needs no password, otherwise a
-    password prompt on the desktop. Anywhere else, and when neither route
-    exists, the answer carries the command to run by hand.
-    """
-    import shutil
-    import sys
+    The install itself is the Video Editor's (video_editor_api.install_editor_tool),
+    which serves the same press on its own page at /api/video-editor/install-melt."""
+    from backend.api.video_editor_api import install_editor_tool
     from backend.services import music_video_service
-    from backend.utils import network_access as na
-    from backend.utils.privileged_apt import manual_apt_command, run_privileged_apt
-
-    if music_video_service.melt_problem() is None:
-        return jsonify({"success": True, "already_installed": True})
-    packages = sorted(_MELT_APT_PACKAGES)
-    if not sys.platform.startswith("linux") or not shutil.which("apt-get"):
-        command = "brew install mlt" if sys.platform == "darwin" else None
-        return jsonify({
-            "success": False, "needs_manual_install": True, "manual_command": command,
-            "error": ("Guaardvark installs melt itself only where apt is the package manager. "
-                      + (f"Run this in a terminal, then try again: {command}" if command
-                         else "Install melt or Shotcut with this system's package manager, then try again.")),
-        }), 409
-    na.require_mode(na.INTERNET, "package-install")
-    apt = run_privileged_apt(packages, allowed=_MELT_APT_PACKAGES, timeout=600, log_label="melt install")
-    if apt["ok"] and music_video_service.melt_problem() is None:
-        return jsonify({"success": True, "method": apt["method"]})
-    command = manual_apt_command(packages)
-    if apt["method"] == "none":
-        return jsonify({
-            "success": False, "needs_manual_install": True, "manual_command": command,
-            "error": ("Installing melt needs an administrator password, and this session has no desktop "
-                      f"to show the prompt on. Run this on the machine itself, then try again: {command}"),
-        }), 409
-    if apt["method"] == "pkexec" and apt["returncode"] == 126:
-        return jsonify({"success": False, "error": (
-            "The password prompt was dismissed or the password was wrong. Press Install melt again "
-            "and approve the prompt on your desktop.")}), 403
-    if apt["returncode"] == "timeout":
-        return jsonify({"success": False, "error": (
-            "Timed out waiting for the install. If a password prompt is open on your desktop, "
-            "approve it and press Install melt again.")}), 504
-    tail = (apt.get("stderr") or "").strip()[-300:]
-    return jsonify({
-        "success": False, "manual_command": command,
-        "error": ("melt could not be installed" + (f": {tail}" if tail else "")
-                  + f". To install it by hand, run: {command}"),
-    }), 500
+    return install_editor_tool("melt", installed=lambda: music_video_service.melt_problem() is None)
 
 
 @bp.post("")

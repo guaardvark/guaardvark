@@ -374,11 +374,29 @@ def _render_params(data, model_id: str) -> dict:
     }
 
 
-def _saved_batch_preflight(params: dict):
+def _keyframe_blocked(params: dict):
+    """The refusal for a text batch whose keyframe still cannot be drawn here
+    (batch_video_generator.keyframe_refusal), else None. error.details carries
+    ``install`` and ``missing_model`` beside the failure record, so the page
+    can install the model and send the request again."""
+    from backend.services.batch_video_generator import keyframe_refusal
+    refused = keyframe_refusal(params)
+    if not refused:
+        return None
+    message = refused["error"]
+    details = {"failure": describe_failure(failure_kind(message, RenderErrorKind.MODEL_NOT_INSTALLED), message)}
+    if refused.get("install"):
+        details["install"] = refused["install"]
+        details["missing_model"] = refused["model"]
+    return error_response(str(message), 400, details=details)
+
+
+def _saved_batch_preflight(params: dict, mode: str | None = None):
     """The checks a new request gets, for a batch rebuilt from its saved
-    settings (retry, re-render): the model is still installed and ComfyUI can
-    load it, and the prompt style is still offered. None when it can run,
-    else the refusal response."""
+    settings (retry, re-render, resume): the model is still installed and
+    ComfyUI can load it, a text batch's keyframe still can be drawn, and the
+    prompt style is still offered. ``mode`` is the saved batch's ("text" or
+    "image"). None when it can run, else the refusal response."""
     model_id = params.get("model")
     if not model_id:
         return _failure_response("This batch did not save which model it used.")
@@ -387,6 +405,10 @@ def _saved_batch_preflight(params: dict):
         upscale=bool((params.get("metadata") or {}).get("upscale")))
     if not ready:
         return _failure_response(preflight_err)
+    if mode == "text":
+        blocked = _keyframe_blocked(params)
+        if blocked:
+            return blocked
     return _withheld_style_error(params)
 
 
@@ -595,6 +617,9 @@ def generate_text_to_video_batch():
             "subject_ids": _subject_ids(data),
             "storyboard_concept": storyboard_concept or None,
         }
+        blocked = _keyframe_blocked(params)
+        if blocked:
+            return blocked
 
         generator = get_batch_video_generator()
         if not generator.service_available:
@@ -1292,8 +1317,9 @@ def resume_batch(batch_id: str):
     """Put a paused batch back in line; it renders the clips it has not finished."""
     try:
         generator = get_batch_video_generator()
-        saved = dict((getattr(generator.get_batch_status(batch_id), "retry_data", None) or {}).get("params") or {})
-        refused = _saved_batch_preflight(saved) if saved else None
+        rd = getattr(generator.get_batch_status(batch_id), "retry_data", None) or {}
+        saved = dict(rd.get("params") or {})
+        refused = _saved_batch_preflight(saved, rd.get("mode")) if saved else None
         if refused:
             return refused
         if generator.resume_batch(batch_id):
@@ -1325,7 +1351,7 @@ def retry_batch(batch_id: str):
             return error_response("This batch has no retry data (too old, or created before retry support)", 400)
 
         params = dict(rd.get("params") or {})
-        refused = _saved_batch_preflight(params)
+        refused = _saved_batch_preflight(params, rd.get("mode"))
         if refused:
             return refused
         mode = rd.get("mode")
@@ -1381,9 +1407,10 @@ def rerender_held_clip(batch_id: str, item_id: str):
         orig = generator.get_batch_status(batch_id)
         if not orig:
             return error_response("Clip not found", 404)
-        saved = dict((getattr(orig, "retry_data", None) or {}).get("params") or {})
+        rd = getattr(orig, "retry_data", None) or {}
+        saved = dict(rd.get("params") or {})
         # A batch that kept no settings gets rerender_item's own 400 below.
-        refused = _saved_batch_preflight(saved) if saved else None
+        refused = _saved_batch_preflight(saved, rd.get("mode")) if saved else None
         if refused:
             return refused
         new_status = generator.rerender_item(batch_id, item_id, better=better)

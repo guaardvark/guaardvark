@@ -5,7 +5,10 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from backend.services import character_still_pipeline as pipeline
 from backend.services.character_still_pipeline import render_character_still
+# The real check, named before the suite's conftest stubs it for other tests.
+from backend.services.character_still_pipeline import still_base_need
 from backend.services.stills_pipeline import StillResult
 
 
@@ -180,3 +183,97 @@ def test_cast_requested_but_empty_paths_fails_loudly(monkeypatch):
     )
     assert still.success is False
     assert "no LoRA" in (still.error or "").lower() or "cast" in (still.error or "").lower()
+
+
+# ── the base a cast still renders on is checked before the request ───────────
+
+class _Catalog:
+    """An Images catalog with FLUX.1 Dev listed and four of its files missing."""
+    available_models = {"zimage-turbo": "Tongyi-MAI/Z-Image-Turbo", "flux-dev": "comfy:flux-dev"}
+    model_meta = {"flux-dev": {"label": "FLUX.1 Dev"}}
+
+    def __init__(self, missing=(), offline_message=None, licence=None):
+        self.missing, self.offline_message, self.licence = list(missing), offline_message, licence
+
+    def missing_model_message(self, key):
+        return self.offline_message
+
+    def license_refusal(self, key):
+        return self.licence
+
+    def missing_files_for(self, key):
+        return list(self.missing)
+
+
+FLUX_MISSING = ["flux-dev:flux1-dev.safetensors", "flux-clip-l:clip_l.safetensors",
+                "flux-t5-fp16:t5xxl_fp16.safetensors", "flux-vae-ae:ae.safetensors"]
+
+
+def _catalog(monkeypatch, **kw):
+    gen = _Catalog(**kw)
+    monkeypatch.setattr("backend.services.offline_image_generator.get_image_generator", lambda *a, **k: gen)
+    return gen
+
+
+def test_a_comfyui_base_with_missing_files_is_named_with_its_install(monkeypatch):
+    _catalog(monkeypatch, missing=FLUX_MISSING)
+    need = still_base_need(comfy_tag="flux-dev")
+    assert need["model"] == "flux-dev"
+    assert need["install"] == {"kind": "image", "body": {"model_path": "flux-dev"}}
+    assert str(need["message"]).startswith("FLUX.1 Dev is not installed: 4 of its files are missing (flux1-dev.safetensors,")
+    assert "Manage Image Models" in need["message"]
+
+
+def test_a_base_outside_the_images_catalog_installs_through_the_video_downloader(monkeypatch):
+    _catalog(monkeypatch, missing=["flux-schnell:flux1-schnell-Q8_0.gguf"])
+    need = still_base_need(comfy_tag="flux-schnell")
+    assert need["install"] == {"kind": "video", "body": {"model_id": "flux-schnell"}}
+    assert "Manage Video Models" in need["message"]
+
+
+def test_an_installed_base_and_the_operator_s_own_zimage_graph_are_let_through(monkeypatch):
+    _catalog(monkeypatch)
+    assert still_base_need(comfy_tag="flux-dev") is None
+    assert still_base_need(comfy_tag="zimage") is None
+    assert still_base_need(offline_key="zimage-turbo") is None
+    assert still_base_need() is None
+
+
+def test_an_offline_base_gives_the_generator_s_own_sentence(monkeypatch):
+    _catalog(monkeypatch, offline_message="'zimage-turbo' is not installed.")
+    assert still_base_need(offline_key="zimage-turbo") == {
+        "message": "'zimage-turbo' is not installed.", "model": "zimage-turbo",
+        "install": {"kind": "image", "body": {"model_path": "zimage-turbo"}}}
+
+
+def test_a_license_refusal_offers_no_install(monkeypatch):
+    _catalog(monkeypatch, missing=FLUX_MISSING, licence="FLUX.1 Dev is non-commercial.")
+    assert still_base_need(comfy_tag="flux-dev") == {
+        "message": "FLUX.1 Dev is non-commercial.", "model": "flux-dev", "install": None}
+
+
+def test_the_sdxl_graph_asks_for_sdxl_base(monkeypatch):
+    _catalog(monkeypatch)
+    monkeypatch.setattr("backend.services.comfyui_image_generator.sdxl_lora_graph_problem",
+                        lambda key: "SDXL Base is not installed.")
+    assert still_base_need(comfy_tag="sdxl") == {
+        "message": "SDXL Base is not installed.", "model": "sd-xl",
+        "install": {"kind": "image", "body": {"model_path": "sd-xl"}}}
+
+
+def test_a_cast_is_checked_on_the_base_its_lora_renders_on(monkeypatch):
+    asked = []
+    monkeypatch.setattr(pipeline, "still_base_need", lambda **kw: asked.append(kw) or {"message": "missing"})
+    monkeypatch.setattr(pipeline, "_subjects_from_ids", lambda ids: [])
+    monkeypatch.delenv("GUAARDVARK_ZIMAGE_USE_COMFYUI", raising=False)
+    flux = {"family": "flux", "inference_engine": "comfy", "offline_model_key": None, "comfy_model_tag": "flux-dev"}
+    monkeypatch.setattr(pipeline, "_cast_route", lambda paths, subjs: (flux, None))
+    assert pipeline.cast_base_need(None, ["/loras/ranger.safetensors"]) == {"message": "missing"}
+    zimage = {"family": "zimage", "inference_engine": "offline", "offline_model_key": "zimage-turbo"}
+    monkeypatch.setattr(pipeline, "_cast_route", lambda paths, subjs: (zimage, None))
+    pipeline.cast_base_need(None, ["/loras/scout.safetensors"])
+    assert asked == [{"comfy_tag": "flux-dev"}, {"offline_key": "zimage-turbo"}]
+    # Nothing to render with, and the operator's own ComfyUI Z-Image, are not this check's.
+    assert pipeline.cast_base_need(None, None) is None
+    monkeypatch.setenv("GUAARDVARK_ZIMAGE_USE_COMFYUI", "1")
+    assert pipeline.cast_base_need(None, ["/loras/scout.safetensors"]) is None

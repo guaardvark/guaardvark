@@ -65,8 +65,11 @@ def test_classify_hf_download_error_needs_token(monkeypatch):
         RuntimeError("401 Client Error: Unauthorized"),
         repo_id="Lightricks/LTX-2.5",
     )
+    # Without a token both steps are needed: a token alone is refused until the
+    # account has accepted the repository's terms.
     assert "HF_TOKEN" in msg
-    assert "Agree" not in msg
+    assert "Agree and access" in msg
+    assert "https://huggingface.co/Lightricks/LTX-2.5" in msg
 
 
 def test_classify_hf_download_error_needs_licence(monkeypatch):

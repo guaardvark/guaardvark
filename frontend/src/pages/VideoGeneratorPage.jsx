@@ -104,7 +104,7 @@ import lazyWithReload from "../utils/lazyWithReload";
 import PageStatus, { PagePrimaryAction, StatusChip } from "../components/layout/PageStatus";
 import { usePageHasHeader } from "../components/layout/pageHeaderSlot";
 import { useSnackbar } from "../components/common/SnackbarProvider";
-import { useModelsChanged, useDownloadStatus, useModelDownloadsStore } from "../stores/useModelDownloadsStore";
+import { useModelsChanged, useDownloadStatus, useModelDownloadsStore, useInstallThen } from "../stores/useModelDownloadsStore";
 import { useUiTranslation, uiLocale, Trans } from "../i18n";
 import ResetSettingsButton from "../components/layout/ResetSettingsButton";
 import { clearSavedSettings, readSavedSettings, savedValue, writeSavedSettings } from "../utils/savedSettings";
@@ -608,11 +608,29 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     }
   }, []);
   useCommercialAckRefresh(refreshModels);
+  // The keyframe still models this page offers, each with whether it is
+  // installed here and how it is installed (the list the Music Video page
+  // reads); null until it answers.
+  const [keyframeRows, setKeyframeRows] = useState(null);
+  const loadKeyframeRows = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE}/music-video/keyframe-models`);
+      const data = await res.json();
+      if (Array.isArray(data?.models)) setKeyframeRows(data.models.filter((row) => row.id in KEYFRAME_MODEL_OPTIONS));
+    } catch {
+      // Unknown stays unknown here; the request's own check still refuses a missing model.
+    }
+  }, []);
+  useEffect(() => {
+    loadKeyframeRows();
+  }, [loadKeyframeRows]);
   // A model download can finish after its dialog closed.
   useModelsChanged("video", () => {
     refreshModels();
     refreshFaceRestoreStatus();
+    loadKeyframeRows();
   });
+  useModelsChanged("image", loadKeyframeRows);
 
   useEffect(() => {
     refreshModels();
@@ -1580,8 +1598,13 @@ const VideoGeneratorPage = ({ embedded = false }) => {
 
   // `schedule` ({ when, at }) saves the batch for the night shift or a time
   // instead of queueing it now; the body is the one that would be sent now.
-  const handleGenerate = () => submitBatch(null);
-  const handleSchedule = (schedule) => submitBatch(schedule);
+  const pressSubmit = (schedule) => {
+    // A press starts over: a model one earlier refusal was installed for may be installed again.
+    installedForRefusal.current = null;
+    submitBatch(schedule);
+  };
+  const handleGenerate = () => pressSubmit(null);
+  const handleSchedule = (schedule) => pressSubmit(schedule);
 
   // The 2x upscale needs its own small model. Asking for it while that model
   // is missing installs it first, then carries on with what was asked: the
@@ -1657,11 +1680,81 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     }
   }, [upscaleWaiting, upscalerReady, videoDownload, videoRefusal]);
 
+  // The keyframe still model works the same way. A new project opens on an
+  // installed one when there is one; picking a model that is not installed
+  // installs it and then selects it; Generate installs the one in use, or
+  // whatever the request was refused for, and then queues the render.
+  const shownKeyframeModel = keyframeModel === "from-lora" ? DEFAULT_KEYFRAME_MODEL : keyframeModel;
+  const keyframeTouched = useRef(false);
+  useEffect(() => {
+    if (!keyframeRows || keyframeTouched.current || selectedSubjectIds.length > 0) return;
+    if (keyframeRows.find((row) => row.id === shownKeyframeModel)?.installed !== false) return;
+    const ready = keyframeRows.find((row) => row.installed);
+    if (ready) setKeyframeModel(ready.id);
+  }, [keyframeRows, shownKeyframeModel, selectedSubjectIds.length]);
+  const stillInstall = useInstallThen({
+    // A keyframe row is read from the keyframe list; anything else (a Cast's
+    // base, the model that animates the still) from the video model list, and
+    // a model in neither is ready when its download ends.
+    isReady: (item) => {
+      if (item.rowId) return keyframeRows?.find((row) => row.id === item.rowId)?.installed === true;
+      const listed = modelRows.find((m) => m.id === (item.body.model_id || item.body.model_path));
+      return listed ? Boolean(listed.is_ready) : undefined;
+    },
+    reload: () => Promise.all([loadKeyframeRows(), refreshModels()]),
+  });
+  const stillInstallFailed = (key, name, message) =>
+    message === null
+      ? t("videoGenerator.pipeline.keyframeInstallNotReady", { name })
+      : t(key, { name, error: message });
+  const pickKeyframeModel = (id) => {
+    const row = keyframeRows?.find((r) => r.id === id);
+    if (row?.installed !== false) {
+      keyframeTouched.current = true;
+      setKeyframeModel(id);
+      return;
+    }
+    setError("");
+    stillInstall.start(
+      { ...row.install, name: row.name, rowId: id },
+      {
+        then: () => {
+          keyframeTouched.current = true;
+          setKeyframeModel(id);
+        },
+        failed: (message) => setError(stillInstallFailed("videoGenerator.pipeline.keyframeInstallFailed", row.name, message)),
+      },
+    );
+  };
+  const installThenSubmit = (item, schedule) => {
+    setSuccess(t("videoGenerator.pipeline.keyframeInstallingThenRender", { name: item.name }));
+    stillInstall.start(item, {
+      then: () => {
+        setSuccess("");
+        submitRef.current?.(schedule);
+      },
+      failed: (message) => {
+        setSuccess("");
+        setError(stillInstallFailed("videoGenerator.pipeline.keyframeInstallFailedNothingQueued", item.name, message));
+      },
+    });
+  };
+  // The model the last refused request was installed for: a second refusal
+  // for the same one is shown instead of installing in a loop.
+  const installedForRefusal = useRef(null);
+
   const submitBatch = async (schedule) => {
     setError("");
 
     setSuccess("");
     setBatchStatus(null);
+
+    // A press while the still's model installs: the render it waits for is already on its way.
+    const installing = stillInstall.pending();
+    if (installing) {
+      setSuccess(t("videoGenerator.pipeline.keyframeInstallingThenRender", { name: installing.name }));
+      return;
+    }
 
     const wantsUpscale = postUpscale || Boolean((OUTPUT_QUALITY_TIERS[qualityTier] || {}).upscale);
     if (wantsUpscale && upscalerReady === false) {
@@ -1708,6 +1801,15 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       setModelNotReady({ id: effectiveModelId, name: niceName, missing: selMeta.missing_files || [] });
       setHighlightModelId(effectiveModelId);
       setVideoModelsModalOpen(true);
+      return;
+    }
+
+    // A keyframe still drawn with a model that is not installed: install it, then queue this.
+    const keyframeRow = inputMode === "text" && !lipSyncActive && cinematicKeyframe && selectedSubjectIds.length === 0
+      ? keyframeRows?.find((row) => row.id === shownKeyframeModel)
+      : null;
+    if (keyframeRow?.installed === false) {
+      installThenSubmit({ ...keyframeRow.install, name: keyframeRow.name, rowId: keyframeRow.id }, schedule);
       return;
     }
 
@@ -1855,6 +1957,15 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
         const refusal = refusalText(errorData) || t("videoGenerator.errors.queueFailedHttp", { status: res.status });
+        // Refused for a model the keyframe still needs (a Cast's base, the model
+        // that animates the still): install it and send this request again.
+        const need = errorData?.error?.details;
+        if (need?.install?.kind && need.missing_model && installedForRefusal.current !== need.missing_model) {
+          installedForRefusal.current = need.missing_model;
+          const listed = modelRows.find((m) => m.id === need.missing_model) || keyframeRows?.find((row) => row.id === need.missing_model);
+          installThenSubmit({ ...need.install, name: listed?.name || need.missing_model }, schedule);
+          return;
+        }
         setError(refusal);
         // A license the person can confirm: the alert offers it and sends this request again.
         const ack = licenseAckFrom(errorData);
@@ -1868,6 +1979,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
         return;
       }
 
+      installedForRefusal.current = null;
       const batchId = data.data.batch_id;
       setActiveBatchId(batchId);
       const gpuMsg = data.data?.gpu?.message;
@@ -2551,6 +2663,8 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   isUploadingAudioGuide={isUploadingAudioGuide}
                   keyframeModel={keyframeModel}
                   keyframeModelOptions={keyframeModelOptions}
+                  keyframeRows={keyframeRows}
+                  keyframeInstalling={stillInstall.waiting?.name || null}
                   lipSync={lipSync}
                   lipSyncActive={lipSyncActive}
                   lipSyncCheck={lipSyncCheck}
@@ -2584,7 +2698,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   setFetaWeight={setFetaWeight}
                   setHighConsistencyMode={setHighConsistencyMode}
                   setHighlightModelId={setHighlightModelId}
-                  setKeyframeModel={setKeyframeModel}
+                  setKeyframeModel={pickKeyframeModel}
                   setLipSync={setLipSync}
                   setLipSyncCheck={setLipSyncCheck}
                   setLipSyncProfile={setLipSyncProfile}

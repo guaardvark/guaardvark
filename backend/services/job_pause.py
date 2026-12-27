@@ -34,14 +34,22 @@ def _video_gen_resume_refusal(native_id: str) -> Optional[str]:
     from backend.services.video_model_registry import prepare_video_model
 
     status = get_batch_video_generator().get_batch_status(str(native_id))
-    params = dict((getattr(status, "retry_data", None) or {}).get("params") or {})
+    saved = getattr(status, "retry_data", None) or {}
+    params = dict(saved.get("params") or {})
     model_id = params.get("model")
     if not model_id:
         return None
     ready, why = prepare_video_model(
         model_id, interpolation=params.get("interpolation_multiplier", 2),
         upscale=bool((params.get("metadata") or {}).get("upscale")))
-    return None if ready else str(why)
+    if not ready:
+        return str(why)
+    if saved.get("mode") == "text":
+        from backend.services.batch_video_generator import keyframe_refusal
+        blocked = keyframe_refusal(params)
+        if blocked:
+            return str(blocked["error"])
+    return None
 
 
 def resume_refusal(kind: JobKind, native_id: str) -> Optional[str]:

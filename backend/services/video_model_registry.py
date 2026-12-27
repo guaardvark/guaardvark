@@ -4918,11 +4918,12 @@ def classify_hf_download_error(exc: BaseException, *, repo_id: str | None = None
     has_token = bool(
         os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN")
     )
+    url = f"https://huggingface.co/{repo_id}" if repo_id else "the model page"
     if not has_token:
         return (
-            "Gated on Hugging Face — set HF_TOKEN in .env and restart the backend."
+            f"Gated on Hugging Face — open {url}, sign in and click 'Agree and access repository', "
+            "then set HF_TOKEN in .env to that account's access token and restart the backend."
         )
-    url = f"https://huggingface.co/{repo_id}" if repo_id else "the model page"
     return (
         f"Gated on Hugging Face — open {url} and click "
         "'Agree and access repository' with the account your HF_TOKEN belongs to."

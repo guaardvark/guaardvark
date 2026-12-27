@@ -209,6 +209,9 @@ def analyze_song_route():
 @video_editor_bp.route("/beat-sync/render", methods=["POST"])
 def beat_sync_render():
     payload = flask_request.get_json(silent=True) or {}
+    refused = melt_refusal() if payload.get("render_mp4") else None
+    if refused:
+        return refused
     payload = _expand_paths(payload)
     body, status_code = _proxy_post("/beat-sync/render", payload, timeout=RENDER_TIMEOUT)
     return jsonify(body), status_code
@@ -228,6 +231,9 @@ def auto_editor_trim():
 @video_editor_bp.route("/shotcut/compose", methods=["POST"])
 def shotcut_compose():
     payload = flask_request.get_json(silent=True) or {}
+    refused = melt_refusal() if payload.get("render_mp4") else None
+    if refused:
+        return refused
     body, status_code = _proxy_post("/shotcut/compose", payload, timeout=QUICK_TIMEOUT)
     return jsonify(body), status_code
 
@@ -236,6 +242,11 @@ def shotcut_compose():
 def shotcut_compose_arrangement():
     """Multi-clip render path. Resolves the song document_id if provided."""
     payload = flask_request.get_json(silent=True) or {}
+    # Asked before the arrangement is composed: without melt the plugin writes
+    # the project and then fails the render.
+    refused = melt_refusal() if payload.get("render_mp4") else None
+    if refused:
+        return refused
     if "song_document_id" in payload and not payload.get("audio_path"):
         resolved = _resolve_document(payload.pop("song_document_id"))
         if resolved:
@@ -373,9 +384,137 @@ def vision_scan_clips():
 
 @video_editor_bp.route("/open-in-shotcut", methods=["POST"])
 def open_in_shotcut():
+    """Open a project in Shotcut on this machine's desktop. A refusal for want
+    of Shotcut carries ``missing: "shotcut"``, which the page turns into an
+    Install button (POST /install-shotcut)."""
     payload = flask_request.get_json(silent=True) or {}
     body, status_code = _proxy_post("/open-in-shotcut", payload, timeout=QUICK_TIMEOUT)
+    detail = body.get("detail")
+    if status_code >= 400 and isinstance(detail, dict) and detail.get("missing"):
+        body["missing"] = detail["missing"]
     return jsonify(body), status_code
+
+
+# ---------- The programs the editor needs: melt renders, Shotcut opens --------
+# What the Install buttons may install, by tool. Package names are allowlisted
+# here because they reach a shell line run as root (privileged_apt).
+_EDITOR_TOOLS = {
+    "melt": {
+        "name": "melt",
+        "packages": frozenset({"melt"}),
+        "button": "Install melt",
+        "brew": "brew install mlt",
+        "other": "Install melt or Shotcut with this system's package manager, then try again.",
+    },
+    "shotcut": {
+        "name": "Shotcut",
+        "packages": frozenset({"shotcut"}),
+        "button": "Install Shotcut",
+        "brew": "brew install --cask shotcut",
+        "other": "Install Shotcut from shotcut.org or this system's package manager, then try again.",
+    },
+}
+
+
+def _melt_found() -> bool:
+    from backend.services import music_video_service
+    return music_video_service.melt_found()
+
+
+def _shotcut_found() -> bool:
+    """Whether Shotcut can be opened here. The editor service looks in every
+    place Shotcut installs to (PATH, snap, Flatpak, the macOS app); while it is
+    stopped, PATH answers, which is where the apt package puts it."""
+    import shutil
+    body, status_code = _proxy_get("/status")
+    if status_code == 200:
+        return bool(((body.get("prereqs") or {}).get("shotcut") or {}).get("found"))
+    return bool(shutil.which("shotcut"))
+
+
+def melt_refusal(what: str = "The video is rendered"):
+    """A 409 when melt is not on this machine, else None. ``missing: "melt"``
+    is what the pages turn into an Install melt button."""
+    if _melt_found():
+        return None
+    return jsonify({
+        "error": (f"{what} with melt, which is not installed on this machine. Install it "
+                  "(Linux: sudo apt-get install -y melt, or install Shotcut; macOS: brew install mlt), "
+                  "then try again."),
+        "missing": "melt",
+    }), 409
+
+
+def install_editor_tool(tool: str, installed=None):
+    """Install melt or Shotcut at a person's press; answers a Flask response.
+
+    Linux with apt only, through the privileged-apt helper the voice and agent
+    display installs use: silent where sudo needs no password, otherwise a
+    password prompt on the desktop. Anywhere else, and when neither route
+    exists, the answer carries the command to run by hand. ``installed`` says
+    whether the tool is on the machine (default: the editor's own check).
+    """
+    import shutil
+    import sys
+    from backend.utils import network_access as na
+    from backend.utils.privileged_apt import manual_apt_command, run_privileged_apt
+
+    spec = _EDITOR_TOOLS[tool]
+    name, button = spec["name"], spec["button"]
+    installed = installed or (_melt_found if tool == "melt" else _shotcut_found)
+    if installed():
+        return jsonify({"success": True, "already_installed": True})
+    packages = sorted(spec["packages"])
+    if not sys.platform.startswith("linux") or not shutil.which("apt-get"):
+        command = spec["brew"] if sys.platform == "darwin" else None
+        return jsonify({
+            "success": False, "needs_manual_install": True, "manual_command": command,
+            "error": (f"Guaardvark installs {name} itself only where apt is the package manager. "
+                      + (f"Run this in a terminal, then try again: {command}" if command else spec["other"])),
+        }), 409
+    na.require_mode(na.INTERNET, "package-install")
+    apt = run_privileged_apt(packages, allowed=spec["packages"], timeout=900 if tool == "shotcut" else 600,
+                             log_label=f"{name} install")
+    if apt["ok"] and installed():
+        return jsonify({"success": True, "method": apt["method"]})
+    command = manual_apt_command(packages)
+    if apt["method"] == "none":
+        return jsonify({
+            "success": False, "needs_manual_install": True, "manual_command": command,
+            "error": (f"Installing {name} needs an administrator password, and this session has no desktop "
+                      f"to show the prompt on. Run this on the machine itself, then try again: {command}"),
+        }), 409
+    if apt["method"] == "pkexec" and apt["returncode"] == 126:
+        return jsonify({"success": False, "error": (
+            f"The password prompt was dismissed or the password was wrong. Press {button} again "
+            "and approve the prompt on your desktop.")}), 403
+    if apt["returncode"] == "timeout":
+        return jsonify({"success": False, "error": (
+            "Timed out waiting for the install. If a password prompt is open on your desktop, "
+            f"approve it and press {button} again.")}), 504
+    tail = (apt.get("stderr") or "").strip()[-300:]
+    return jsonify({
+        "success": False, "manual_command": command,
+        "error": (f"{name} could not be installed" + (f": {tail}" if tail else "")
+                  + f". To install it by hand, run: {command}"),
+    }), 500
+
+
+@video_editor_bp.route("/tools", methods=["GET"])
+def editor_tools():
+    """Whether melt and Shotcut are on this machine now, read from the machine
+    and not from what the editor service found when it started."""
+    return jsonify({"success": True, "melt": {"found": _melt_found()}, "shotcut": {"found": _shotcut_found()}})
+
+
+@video_editor_bp.route("/install-melt", methods=["POST"])
+def install_melt():
+    return install_editor_tool("melt")
+
+
+@video_editor_bp.route("/install-shotcut", methods=["POST"])
+def install_shotcut():
+    return install_editor_tool("shotcut")
 
 
 # ---------- Named projects (file-per-project store) --------------------------

@@ -463,3 +463,22 @@ def test_editor_stops_before_rendering_when_sound_cannot_start(rendering_product
     assert "the voice for 1 spoken line and the score" in prod.error_blob["error"]
     assert "its venv is missing" in prod.error_blob["error"]
     assert services.started == ["audio_foundry"] and rendered == []
+
+
+def test_a_film_is_made_silent_with_a_note_when_the_person_turned_sound_off(services, monkeypatch):
+    from backend.tasks.production_swarm_tasks import _film_sound_turned_off
+    client = _sound_client(services)
+    assert _film_sound_turned_off(client, ["the score"]) is None
+    monkeypatch.setattr(plugin_bridge, "job_plugin_blocker", lambda pid: (
+        "The Audio Foundry plugin is turned off", "Turn it on from the Plugins page"))
+    note = _film_sound_turned_off(client, ["the voice for 2 spoken lines", "the score"])
+    assert note.startswith("This film was made without the voice for 2 spoken lines and the score: "
+                           "the Audio Foundry plugin is turned off.")
+    assert "render again for sound" in note and services.started == []
+
+
+def test_a_film_is_made_silent_with_a_note_when_job_service_starts_are_off(services, monkeypatch):
+    from backend.tasks.production_swarm_tasks import _film_sound_turned_off
+    monkeypatch.setenv(JOB_SERVICE_START_ENV, "0")
+    note = _film_sound_turned_off(_sound_client(services), ["the score"])
+    assert "set not to start services for a job" in note and services.started == []

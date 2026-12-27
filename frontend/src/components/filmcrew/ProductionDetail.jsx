@@ -180,6 +180,15 @@ const ProductionDetail = ({
 
       <VoiceFallbackNotice shots={production.shots} />
 
+      {/* Sound the last render went without (a score that could not be made). */}
+      {production.current_stage === 'complete' && (production.settings_json?.sound_notes || []).length > 0 && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          {production.settings_json.sound_notes.map((note) => (
+            <Typography key={note} variant="body2">{note}</Typography>
+          ))}
+        </Alert>
+      )}
+
       <Paper sx={{ p: 2, mb: 3 }}>
         <Typography variant="h6" gutterBottom>{t('filmCrew.detail.pipeline')}</Typography>
         <StageProgress

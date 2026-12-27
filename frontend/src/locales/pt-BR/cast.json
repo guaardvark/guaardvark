@@ -34,6 +34,7 @@
     "planFailed": "Falha no planejamento (o LLM pode estar offline).",
     "generateFailed": "Falha ao iniciar a geração de amostras.",
     "regenerateFailed": "Falha ao regerar amostra.",
+    "sheetModelInstallFailed": "{{message}} A instalação não terminou: {{error}}",
     "approvalFailed": "Falha ao atualizar aprovação.",
     "deleteSampleFailed": "Falha ao excluir amostra.",
     "approveAllFailed": "Falha ao aprovar conjunto.",

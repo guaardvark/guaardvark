@@ -34,6 +34,7 @@
     "planFailed": "Planning mislukt (het LLM is mogelijk offline).",
     "generateFailed": "Mislukt om voorbeeldgeneratie te starten.",
     "regenerateFailed": "Mislukt om voorbeeld opnieuw te genereren.",
+    "sheetModelInstallFailed": "{{message}} De installatie is niet voltooid: {{error}}",
     "approvalFailed": "Mislukt om goedkeuring bij te werken.",
     "deleteSampleFailed": "Mislukt om voorbeeld te Verwijderen.",
     "approveAllFailed": "Mislukt om set goed te keuren.",

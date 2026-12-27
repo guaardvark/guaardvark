@@ -4,7 +4,7 @@
 // how it ended, tells pages their model list changed, and works through an
 // "install all" list one item at a time. The model dialogs only render it.
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
@@ -320,4 +320,125 @@ export function useOwnInstall(kind, running, load) {
     if (wasRunning.current && !running) markChanged(kind);
     wasRunning.current = running;
   }, [kind, running, markChanged]);
+}
+
+/**
+ * For a page whose control needs a model that is not installed: install it,
+ * then carry on with what was pressed. `start(item, { then, failed })` begins
+ * the install of `item` ({ kind, body, name, key? }, `body` being what the
+ * kind's start route takes). `then()` runs once `isReady(item)` is true;
+ * `failed(message)` runs when the install could not start or did not finish
+ * (message null: the download ended and the model is still not ready).
+ * An `isReady` that answers undefined (no list of the page's holds this model)
+ * leaves the verdict to the download: one that ends without failing is ready.
+ * `isReady` and `reload` (re-read the page's model list after a download) are
+ * given on every render, so they see the page's newest state; `then` and
+ * `failed` are kept from the press, so they should read state through refs.
+ * `waiting` is the item being installed, or null, for drawing; `pending()`
+ * answers the same from inside a handler, where it is already null by the
+ * time `then` or `failed` runs.
+ */
+export function useInstallThen({ isReady, reload } = {}) {
+  const [waiting, setWaiting] = useState(null);
+  const [, reread] = useState(0);
+  const job = useRef(null);
+  const page = useRef({ isReady, reload });
+  page.current = { isReady, reload };
+  const statuses = useModelDownloadsStore((s) => s.statuses);
+  const refusals = useModelDownloadsStore((s) => s.refusals);
+  const versions = useModelDownloadsStore((s) => s.versions);
+
+  const start = (item, { then, failed } = {}) => {
+    const store = useModelDownloadsStore.getState();
+    // The downloader's status is its last download's until this one starts, so
+    // a failure counts only once this one was seen running; a start it refused
+    // (Network Access off, another download) is counted from the press.
+    job.current = {
+      item,
+      then,
+      failed,
+      running: false,
+      refusals: store.refusals[item.kind]?.n || 0,
+      version: store.versions[item.kind] || 0,
+      ended: false,
+      reread: false,
+    };
+    setWaiting(item);
+    store.installAll(item.kind, [
+      {
+        body: item.body,
+        name: item.name,
+        status: { [DOWNLOAD_KINDS[item.kind].modelKey]: item.body.model_id || item.body.model_path || item.body.id },
+      },
+    ]);
+  };
+
+  // Runs on every render while an install is awaited: the page's own state
+  // (its model list) is part of what decides the end.
+  useEffect(() => {
+    const j = job.current;
+    if (!j) return;
+    const end = () => {
+      job.current = null;
+      setWaiting(null);
+    };
+    const ready = page.current.isReady?.(j.item);
+    if (ready === true) {
+      end();
+      j.then?.(j.item);
+      return;
+    }
+    const refusal = refusals[j.item.kind];
+    if ((refusal?.n || 0) > j.refusals) {
+      end();
+      j.failed?.(refusal.message || "", j.item);
+      return;
+    }
+    const status = statuses[j.item.kind];
+    if (status?.is_downloading) {
+      j.running = true;
+      return;
+    }
+    if (j.running && status?.status === "failed") {
+      end();
+      j.failed?.(status.error || "", j.item);
+      return;
+    }
+    // The download ended (or the downloader says the files are there): the
+    // page's list is read again, and a list read after that still without
+    // the model means its files are present but it cannot render.
+    if ((versions[j.item.kind] || 0) > j.version) {
+      if (ready === undefined) {
+        // No list of the page's says whether this model is ready: the
+        // download that ended without failing is the answer.
+        end();
+        j.then?.(j.item);
+        return;
+      }
+      if (!j.ended) {
+        j.ended = true;
+        Promise.resolve()
+          .then(() => page.current.reload?.(j.item))
+          .catch(() => {})
+          .finally(() => {
+            j.reread = true;
+            reread((n) => n + 1);
+          });
+      } else if (j.reread) {
+        end();
+        j.failed?.(null, j.item);
+      }
+    }
+  });
+
+  const cancel = () => {
+    job.current = null;
+    setWaiting(null);
+  };
+
+  // `then` runs before the page has drawn again, when `waiting` still names
+  // the finished install; what it calls asks `pending()` instead.
+  const pending = () => job.current?.item || null;
+
+  return { waiting, pending, start, cancel };
 }

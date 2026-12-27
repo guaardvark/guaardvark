@@ -278,6 +278,19 @@ def _music_video_installs_for_tests(monkeypatch):
     monkeypatch.setattr(music_video_service, "melt_problem", lambda: None)
 
 
+# A Cast sheet, and an Images or Video render with a Cast, are refused up front
+# when the base model the stills render on is not installed, and CI holds none.
+# Tests of the check itself call the real function, which they import by name
+# before this runs.
+@pytest.fixture(autouse=True)
+def _cast_base_installed_for_tests(monkeypatch):
+    try:
+        from backend.services import character_still_pipeline
+    except Exception:
+        return
+    monkeypatch.setattr(character_still_pipeline, "still_base_need", lambda **kwargs: None)
+
+
 # CI has no video model and no ComfyUI, and a long take's render is refused
 # without them. Treat the take's model as ready unless a test is marked
 # `real_render_check`.

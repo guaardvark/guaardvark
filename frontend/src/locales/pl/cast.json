@@ -34,6 +34,7 @@
     "planFailed": "Planowanie nieudane (model LLM może być offline).",
     "generateFailed": "Nie udało się rozpocząć generowania próbek.",
     "regenerateFailed": "Nie udało się ponownie wygenerować próbki.",
+    "sheetModelInstallFailed": "{{message}} Instalacja nie została zakończona: {{error}}",
     "approvalFailed": "Nie udało się zaktualizować zatwierdzenia.",
     "deleteSampleFailed": "Nie udało się usunąć próbki.",
     "approveAllFailed": "Nie udało się zatwierdzić zestawu.",

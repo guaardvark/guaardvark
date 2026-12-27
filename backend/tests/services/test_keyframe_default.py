@@ -127,6 +127,26 @@ def test_an_installed_or_unreadable_keyframe_model_is_let_through(machine, monke
     assert keyframe_install_problem({"keyframe_model": "moss-image"}) is None
 
 
+def test_flux_files_of_the_person_s_own_are_not_refused(machine, monkeypatch):
+    """The FLUX graphs load the files GUAARDVARK_FLUX_* or the video's own
+    flux_* settings name; the install plan only knows the catalog's names."""
+    for name in (*mvs._FLUX_FILE_ENV["flux-schnell"], *mvs._FLUX_FILE_ENV["flux-dev"]):
+        monkeypatch.delenv(name, raising=False)
+    assert keyframe_install_problem({"keyframe_model": "flux-schnell"})
+    assert keyframe_install_problem({"keyframe_model": "flux-schnell", "flux_unet": "mine.gguf"}) is None
+    assert keyframe_install_problem({"keyframe_model": "sdxl", "flux_unet": "mine.gguf"})
+
+    monkeypatch.setenv("GUAARDVARK_FLUX_UNET", "mine.gguf")
+    rows = {r["id"]: r["installed"] for r in mvs.keyframe_model_rows()}
+    assert rows["flux-schnell"] is None and rows["flux-dev-lora"] is False
+    assert keyframe_install_problem({"keyframe_model": "flux-schnell"}) is None
+    assert keyframe_install_problem({"keyframe_model": "flux-dev-lora"})
+    # Unknown is never picked for a new video.
+    assert mvs.default_keyframe_model() == mvs.KEYFRAME_CATALOG_DEFAULT
+    machine["image"].add("zimage-turbo")
+    assert mvs.default_keyframe_model() == "zimage-turbo"
+
+
 def test_photos_and_a_cast_s_own_model_are_not_checked(machine):
     assert keyframe_install_problem({"keyframe_model": "flux-schnell", "source_photos": ["a.jpg"]}) is None
     cast = {"use_lora_consistency": True, "subject_ids": [3]}

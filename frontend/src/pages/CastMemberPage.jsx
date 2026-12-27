@@ -41,6 +41,7 @@ import { CardWorkspace } from '../components/board';
 import PageLayout from '../components/layout/PageLayout';
 import PageStatus from '../components/layout/PageStatus';
 import { translate, useUiTranslation, Trans } from '../i18n';
+import { useModelDownloadsStore, useModelsChanged } from '../stores/useModelDownloadsStore';
 
 const ImageModelsModal = React.lazy(() => import('../components/modals/ImageModelsModal'));
 
@@ -630,7 +631,56 @@ const CastMemberPage = () => {
     }
   };
 
-  const handleGenerate = async () => {
+  // The model that draws the sheet may not be installed. Generate and
+  // Regenerate are then refused with the model to install: Manage Image Models
+  // opens on its row and starts the install, and when that download ends the
+  // press is sent again. `after` is that press; a second refusal is shown with
+  // the reason the download gave (a gated repository, Network Access off).
+  const afterSheetInstall = useRef(null);
+  const sheetModelRefusal = (e, again, afterInstall) => {
+    const data = e?.response?.data;
+    if (data?.error !== 'sheet_model_missing') return false;
+    if (!afterInstall && data.install?.kind === 'image' && data.install_model) {
+      afterSheetInstall.current = again;
+      // The reason stays on the page behind the dialog until the press goes through.
+      setError(data.message);
+      setInstallPackId(data.install_model);
+      return true;
+    }
+    const { statuses } = useModelDownloadsStore.getState();
+    const failed = [statuses.image, statuses.video].find((st) => st?.status === 'failed' && st.error);
+    setError(afterInstall && failed
+      ? t('cast.errors.sheetModelInstallFailed', { message: data.message, error: failed.error })
+      : data.message);
+    return true;
+  };
+  const resumeAfterSheetInstall = () => {
+    const again = afterSheetInstall.current;
+    if (!again) return;
+    afterSheetInstall.current = null;
+    again();
+  };
+  // FLUX files come through the video downloader, the rest through the image one.
+  useModelsChanged('image', resumeAfterSheetInstall);
+  useModelsChanged('video', resumeAfterSheetInstall);
+
+  // "Draw sheet with" a model that is not installed: the pick is kept and its install starts.
+  const SHEET_CATALOG_KEY = { 'zimage-turbo': 'zimage-turbo', 'flux-dev': 'flux-dev', 'sdxl-legacy': 'sd-xl' };
+  const pickSheetModel = async (value) => {
+    editTraining('sheet_model_id', value);
+    const key = SHEET_CATALOG_KEY[value];
+    if (!key) return;
+    try {
+      const res = await fetch('/api/batch-image/models');
+      const rows = (await res.json())?.data?.models || [];
+      const row = rows.find((m) => m.id === key);
+      if (row && row.is_downloaded === false && row.availability !== 'license') setInstallPackId(key);
+    } catch {
+      // Not knowing is not a reason to stop the pick; Generate checks again.
+    }
+  };
+
+  const handleGenerate = async ({ afterInstall = false } = {}) => {
     setBusy(true); setError(null);
     try {
       // Append a new batch onto the curated set (keeps approved keepers, stacks the
@@ -642,6 +692,7 @@ const CastMemberPage = () => {
         ...(subject.face_from_photos?.available ? { face_from_photos: faceFromPhotos } : {}),
       };
       const res = await generateSamples(subjectId, options);
+      if (afterInstall) setInstallPackId(null);
       setGenerateActive(true);
       await loadSamples();
       if (res?.job_id) {
@@ -650,12 +701,35 @@ const CastMemberPage = () => {
       startPolling();
     } catch (e) {
       setGenerateActive(false);
-      setError(e.response?.data?.message || formatUiError(e.response?.data?.error)
-        || t('cast.errors.generateFailed'));
+      if (!sheetModelRefusal(e, () => generateNow.current({ afterInstall: true }), afterInstall)) {
+        setError(e.response?.data?.message || formatUiError(e.response?.data?.error)
+          || t('cast.errors.generateFailed'));
+      }
     } finally {
       setBusy(false);
     }
   };
+  const generateNow = useRef(handleGenerate);
+  generateNow.current = handleGenerate;
+
+  const sendRegen = async (sid, body, afterInstall = false) => {
+    setError(null);
+    try {
+      const res = await regenerateSample(subjectId, sid, body);
+      if (afterInstall) setInstallPackId(null);
+      setGenerateActive(true);
+      await loadSamples();
+      if (res?.job_id) console.debug('[CastMemberPage] regen job', res.job_id);
+      startPolling();
+    } catch (e) {
+      setGenerateActive(false);
+      if (!sheetModelRefusal(e, () => regenNow.current(sid, body, true), afterInstall)) {
+        setError(e.response?.data?.message || formatUiError(e.response?.data?.error) || t('cast.errors.regenerateFailed'));
+      }
+    }
+  };
+  const regenNow = useRef(sendRegen);
+  regenNow.current = sendRegen;
 
   const submitRegen = async () => {
     const sid = regenTarget.id;
@@ -665,17 +739,7 @@ const CastMemberPage = () => {
       ...(subject?.face_from_photos?.available ? { face_from_photos: faceFromPhotos } : {}),
     };
     setRegenTarget(null); setRegenPrompt('');
-    setError(null);
-    try {
-      const res = await regenerateSample(subjectId, sid, body);
-      setGenerateActive(true);
-      await loadSamples();
-      if (res?.job_id) console.debug('[CastMemberPage] regen job', res.job_id);
-      startPolling();
-    } catch (e) {
-      setGenerateActive(false);
-      setError(formatUiError(e.response?.data?.error) || t('cast.errors.regenerateFailed'));
-    }
+    await sendRegen(sid, body);
   };
 
   const toggleApprove = async (sample) => {
@@ -1123,7 +1187,7 @@ const CastMemberPage = () => {
                 size="small"
                 fullWidth
                 value={trainingSettings.sheet_model_id || ''}
-                onChange={(e) => editTraining('sheet_model_id', e.target.value)}
+                onChange={(e) => pickSheetModel(e.target.value)}
                 helperText={t('cast.trainingData.sheetModelHelp')}
                 slotProps={{
                   select: { native: true },
@@ -1282,7 +1346,7 @@ const CastMemberPage = () => {
                 </Button>
               </span>
             </Tooltip>
-            <Button variant="contained" startIcon={<AutoAwesomeIcon />} onClick={handleGenerate}
+            <Button variant="contained" startIcon={<AutoAwesomeIcon />} onClick={() => handleGenerate()}
                     disabled={busy || planning || generateActive || sheetSamples.some(isPending)
                       || !(sheetSamples.length || subject.lora_path || subject.bible || samples.length)}>
               {t(generateButtonKey(subject))}
@@ -1773,7 +1837,14 @@ const CastMemberPage = () => {
           <ImageModelsModal
             open
             installModelId={installPackId}
-            onClose={() => { setInstallPackId(null); loadSubject(); }}
+            onClose={() => {
+              setInstallPackId(null);
+              // Closed with no download under way: the held press is dropped.
+              // A download that is running finishes without the dialog, and the press follows it.
+              const { statuses } = useModelDownloadsStore.getState();
+              if (!statuses.image?.is_downloading && !statuses.video?.is_downloading) afterSheetInstall.current = null;
+              loadSubject();
+            }}
           />
         )}
       </React.Suspense>

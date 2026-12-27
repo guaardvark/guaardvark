@@ -1003,11 +1003,12 @@ class BatchImageGenerator:
         return refusals[0] if all(refusals) else None
 
     def _missing_offline_model(self, prompt: BatchPrompt) -> Optional[str]:
-        """The install hint when this prompt would render offline with a model that
-        is not installed, else None. Cast characters and ComfyUI routes have their
-        own weights and are not refused here, except the SDXL LoRA graph, which
-        loads the SDXL Base the offline engine installs. A model named by the
-        prompt that Commercial-safe models refuses is refused on every route."""
+        """The install hint when this prompt would render with a model that is
+        not installed, else None: the offline model it names, the base a Cast
+        member or LoRA file renders on (offline or ComfyUI), or the SDXL Base
+        the SDXL LoRA graph loads. Other ComfyUI routes report their own files.
+        A model named by the prompt that Commercial-safe models refuses is
+        refused on every route."""
         named = (prompt.model or "").strip().lower()
         licence_gate = getattr(self.image_generator, "license_refusal", None)
         if named and named != "auto" and licence_gate is not None:
@@ -1015,7 +1016,7 @@ class BatchImageGenerator:
             if refusal:
                 return refusal
         if getattr(prompt, "subject_ids", None) or getattr(prompt, "loras", None):
-            return None
+            return self._missing_cast_base(prompt)
         if self._should_use_comfy_stills(prompt):
             return self._missing_sdxl_lora_base(prompt)
         if self._comfy_zimage_route(prompt):
@@ -1028,6 +1029,20 @@ class BatchImageGenerator:
         if model == "auto" and (prompt.metadata or {}).get("render") == "infographic":
             return None
         return gen.missing_model_message(prompt.model or "auto")
+
+    @staticmethod
+    def _missing_cast_base(prompt: BatchPrompt) -> Optional[str]:
+        """Why the base model this prompt's Cast members or LoRA files render on
+        cannot render here, else None (character_still_pipeline.cast_base_need)."""
+        try:
+            from backend.services.character_still_pipeline import cast_base_need
+            need = cast_base_need(
+                getattr(prompt, "subject_ids", None), getattr(prompt, "loras", None),
+                prompt.model)
+        except Exception as e:  # noqa: BLE001 - the render says what is missing
+            logger.debug("cast base check skipped: %s", e)
+            return None
+        return need["message"] if need else None
 
     def _missing_sdxl_lora_base(self, prompt: BatchPrompt) -> Optional[str]:
         """Why a prompt bound for the SDXL LoRA graph cannot render, else None.

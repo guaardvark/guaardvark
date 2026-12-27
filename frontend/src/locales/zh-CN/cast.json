@@ -34,6 +34,7 @@
     "planFailed": "规划失败（LLM 可能处于离线状态）。",
     "generateFailed": "启动示例生成失败。",
     "regenerateFailed": "重新生成示例失败。",
+    "sheetModelInstallFailed": "{{message}} 安装未完成：{{error}}",
     "approvalFailed": "更新通过状态失败。",
     "deleteSampleFailed": "删除示例失败。",
     "approveAllFailed": "批量通过失败。",

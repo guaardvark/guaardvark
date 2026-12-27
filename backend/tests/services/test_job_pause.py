@@ -33,3 +33,13 @@ def test_resume_goes_ahead_when_everything_saved_is_installed(monkeypatch):
 def test_resume_of_a_batch_with_no_saved_request_is_left_to_the_generator(monkeypatch):
     _paused_batch(monkeypatch, {})
     assert job_pause.resume_refusal(JobKind.VIDEO_GEN, "VideoBatch_1") is None
+
+
+def test_resume_is_refused_when_the_saved_keyframe_model_is_not_installed(monkeypatch):
+    _paused_batch(monkeypatch, {"model": "wan22-5b", "interpolation_multiplier": 1,
+                                "cinematic_keyframe": True, "metadata": {"keyframe_model": "flux-schnell"}})
+    monkeypatch.setattr(vmr, "prepare_video_model", lambda model_id, **kw: (True, ""))
+    monkeypatch.setattr(batch_video_generator, "keyframe_refusal", lambda params: {
+        "error": "The keyframe model FLUX.1 Schnell is not installed.", "model": "flux-schnell", "install": None})
+    reason = job_pause.resume_refusal(JobKind.VIDEO_GEN, "VideoBatch_1")
+    assert reason == "The keyframe model FLUX.1 Schnell is not installed."

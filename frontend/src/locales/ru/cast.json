@@ -34,6 +34,7 @@
     "planFailed": "Планирование не удалось (LLM может быть в офлайне).",
     "generateFailed": "Не удалось запустить генерацию примеров.",
     "regenerateFailed": "Не удалось перегенерировать пример.",
+    "sheetModelInstallFailed": "{{message}} Установка не завершена: {{error}}",
     "approvalFailed": "Не удалось обновить статус одобрения.",
     "deleteSampleFailed": "Не удалось удалить пример.",
     "approveAllFailed": "Не удалось одобрить набор.",

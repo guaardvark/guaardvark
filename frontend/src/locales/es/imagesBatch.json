@@ -52,6 +52,7 @@
     "noModelSized": "Aún no hay ningún modelo de imagen instalado. Instala {{model}} (aprox. {{size}} GB) para que Auto lo use.",
     "noModel": "Aún no hay ningún modelo de imagen instalado. Instala {{model}} para que Auto lo use.",
     "startOff": "Inicio desactivado: {{model}} no está instalado.",
+    "startOffCast": "Inicio desactivado: {{model}}, en el que se renderiza este personaje, no está instalado.",
     "noModelShort": "Aún no hay ningún modelo de imagen instalado."
   },
   "dimensions": {

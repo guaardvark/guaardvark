@@ -651,6 +651,9 @@ def test_run_editor_starts_audio_foundry_then_renders_with_it(app, production, m
     assert started == ["audio_foundry"]
     db.session.refresh(production)
     assert production.current_stage == "complete"
+    # The failed score stays on the production, where its page reads it.
+    assert production.settings_json["sound_notes"] == [
+        "The score could not be made (no music model); this film has no music."]
 
 
 def test_run_editor_refuses_empty_shots(app, production):

@@ -34,6 +34,7 @@
     "planFailed": "プランニングに失敗しました（LLMがオフラインの可能性があります）。",
     "generateFailed": "サンプル生成の開始に失敗しました。",
     "regenerateFailed": "サンプルの再生成に失敗しました。",
+    "sheetModelInstallFailed": "{{message}} インストールが完了しませんでした: {{error}}",
     "approvalFailed": "承認の更新に失敗しました。",
     "deleteSampleFailed": "サンプルの削除に失敗しました。",
     "approveAllFailed": "セットの承認に失敗しました。",

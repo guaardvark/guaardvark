@@ -140,6 +140,38 @@ def resolve_melt_path(configured: str) -> Path | None:
     return None
 
 
+def shotcut_candidates() -> list[str]:
+    """Where Shotcut is looked for, in order: VIDEO_EDITOR_SHOTCUT_PATH, PATH,
+    then the usual installs. Flatpak exports a launcher that starts the app in
+    its sandbox; it exists only when Shotcut is installed in that Flatpak."""
+    home = Path.home()
+    candidates = [os.environ.get("VIDEO_EDITOR_SHOTCUT_PATH") or "", shutil.which("shotcut") or ""]
+    sysname = platform.system().lower()
+    if sysname == "darwin":
+        for base in (Path("/"), home):
+            candidates += [str(base / "Applications/Shotcut.app/Contents/MacOS/Shotcut"),
+                           str(base / "Applications/Shotcut.app/Contents/MacOS/shotcut")]
+    elif sysname == "linux":
+        candidates += [
+            "/usr/bin/shotcut",
+            "/snap/bin/shotcut",
+            "/var/lib/flatpak/exports/bin/org.shotcut.Shotcut",
+            str(home / ".local/share/flatpak/exports/bin/org.shotcut.Shotcut"),
+        ]
+    return [c for c in candidates if c]
+
+
+def resolve_shotcut() -> str | None:
+    """The program that opens Shotcut on this machine, or None when it is not installed."""
+    for cand in shotcut_candidates():
+        try:
+            if os.path.isfile(cand) and os.access(cand, os.X_OK):
+                return cand
+        except OSError:
+            continue
+    return None
+
+
 def _resolve_melt_path(configured: str) -> Path | None:
     """Backward-compatible wrapper (delegates to the public resolver)."""
     return resolve_melt_path(configured)

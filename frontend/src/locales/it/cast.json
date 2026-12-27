@@ -34,6 +34,7 @@
     "planFailed": "Pianificazione fallita (l'LLM potrebbe essere offline).",
     "generateFailed": "Fallito l'avvio della generazione dell'esempio.",
     "regenerateFailed": "Fallita la rigenerazione dell'esempio.",
+    "sheetModelInstallFailed": "{{message}} L'installazione non è terminata: {{error}}",
     "approvalFailed": "Fallito l'aggiornamento dell'approvazione.",
     "deleteSampleFailed": "Fallima eliminazione dell'esempio.",
     "approveAllFailed": "Fallito l'approvazione del set.",

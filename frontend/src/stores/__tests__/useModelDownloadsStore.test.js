@@ -4,6 +4,7 @@ import axios from "axios";
 import {
   POLL_MS,
   resetModelDownloads,
+  useInstallThen,
   useModelDownloadsStore,
   useModelsChanged,
 } from "../useModelDownloadsStore";
@@ -238,5 +239,115 @@ describe("useModelsChanged", () => {
     store().markStarted("voice", { current_model: "tiny.en" }, "Whisper tiny");
     await tick();
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("useInstallThen", () => {
+  const VIDEO_START = "/api/batch-video/models/download";
+  const item = { kind: "video", body: { model_id: "flux-schnell" }, name: "FLUX.1 Schnell" };
+  // What the page's own model list says, and what it will say after a re-read.
+  let installed;
+  let afterReload;
+  const hook = () =>
+    renderHook(() =>
+      useInstallThen({
+        isReady: () => installed,
+        reload: async () => {
+          installed = afterReload;
+        },
+      }),
+    );
+
+  beforeEach(() => {
+    installed = false;
+    afterReload = true;
+  });
+
+  it("installs, then carries on once the page's list has the model", async () => {
+    axios.post.mockResolvedValue({ data: { success: true } });
+    answer(VIDEO_STATUS, envelope(running("flux-schnell")), envelope({ is_downloading: false, status: "completed", current_model: "flux-schnell" }));
+    const then = vi.fn();
+    const failed = vi.fn();
+    const { result } = hook();
+    await act(async () => result.current.start(item, { then, failed }));
+    expect(axios.post).toHaveBeenCalledWith(VIDEO_START, { model_id: "flux-schnell" });
+    expect(result.current.waiting).toEqual(item);
+    expect(then).not.toHaveBeenCalled();
+    expect(result.current.pending()).toEqual(item);
+    // What `then` starts must not find the finished install still pending.
+    let pendingInThen = "unset";
+    then.mockImplementation(() => {
+      pendingInThen = result.current.pending();
+    });
+    await tick(3);
+    expect(then).toHaveBeenCalledTimes(1);
+    expect(pendingInThen).toBeNull();
+    expect(failed).not.toHaveBeenCalled();
+    expect(result.current.waiting).toBeNull();
+  });
+
+  it("carries on at once when the downloader says the model is already there", async () => {
+    axios.post.mockResolvedValue({ data: { success: true, already_installed: true } });
+    const then = vi.fn();
+    const { result } = hook();
+    await act(async () => result.current.start(item, { then }));
+    await tick();
+    expect(then).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops with the reason when the install could not start", async () => {
+    axios.post.mockRejectedValue({ response: { status: 409, data: {} } });
+    const then = vi.fn();
+    const failed = vi.fn();
+    const { result } = hook();
+    await act(async () => result.current.start(item, { then, failed }));
+    await tick();
+    expect(then).not.toHaveBeenCalled();
+    expect(failed).toHaveBeenCalledTimes(1);
+    expect(failed.mock.calls[0][0]).toMatch(/download/i);
+    expect(result.current.waiting).toBeNull();
+  });
+
+  it("stops with the download's own error, and not with an older failure", async () => {
+    // The downloader's last run failed for another model before this press.
+    answer(VIDEO_STATUS, envelope({ is_downloading: false, status: "failed", error: "old failure", current_model: "wan22-5b" }));
+    await act(() => store().refresh("video"));
+    axios.post.mockResolvedValue({ data: { success: true } });
+    answer(
+      VIDEO_STATUS,
+      envelope(running("flux-dev")),
+      envelope({ is_downloading: false, status: "failed", error: "Gated on Hugging Face", current_model: "flux-dev" }),
+    );
+    const failed = vi.fn();
+    const { result } = hook();
+    afterReload = false;
+    await act(async () => result.current.start({ ...item, body: { model_id: "flux-dev" } }, { failed }));
+    await tick(3);
+    expect(failed).toHaveBeenCalledTimes(1);
+    expect(failed.mock.calls[0][0]).toBe("Gated on Hugging Face");
+  });
+
+  it("takes the download's word for a model no list of the page's holds", async () => {
+    axios.post.mockResolvedValue({ data: { success: true } });
+    answer(IMAGE_STATUS, envelope(running("sd-xl")), envelope({ is_downloading: false, status: "completed", current_model: "sd-xl" }));
+    const then = vi.fn();
+    const failed = vi.fn();
+    const { result } = renderHook(() => useInstallThen({ isReady: () => undefined }));
+    await act(async () => result.current.start({ kind: "image", body: { model_path: "sd-xl" }, name: "SDXL Base" }, { then, failed }));
+    expect(then).not.toHaveBeenCalled();
+    await tick(3);
+    expect(then).toHaveBeenCalledTimes(1);
+    expect(failed).not.toHaveBeenCalled();
+  });
+
+  it("says the model is still not ready when the download ended without it", async () => {
+    axios.post.mockResolvedValue({ data: { success: true, already_installed: true } });
+    afterReload = false;
+    const failed = vi.fn();
+    const { result } = hook();
+    await act(async () => result.current.start(item, { failed }));
+    await tick(2);
+    expect(failed).toHaveBeenCalledTimes(1);
+    expect(failed.mock.calls[0][0]).toBeNull();
   });
 });

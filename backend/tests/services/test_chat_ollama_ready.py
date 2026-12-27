@@ -1,7 +1,8 @@
 """A chat turn checks Ollama and its chat model before it starts.
 
 Replaced here: Ollama's /api/tags answer (requests.get as ollama_resource_manager
-reads it) and the plugin start (plugin_bridge._try_start_plugin, which calls the
+reads it), its answer about one model through the chat client
+(ollama_resource_manager.chat_client_has_model) and the plugin start (plugin_bridge._try_start_plugin, which calls the
 plugin manager). The stage lookup, the gating, the wait, the engine's check and
 the arrival save against a real (in-memory) database are real.
 """
@@ -29,6 +30,10 @@ class Ollama:
         self.models = ["gemma4:e4b"]
         self.started = []
         self.refuse = None
+        # Names Ollama answers to without listing them, and whether the chat
+        # client's own address answers while /api/tags does not.
+        self.unlisted = []
+        self.client_up = None
 
     def get(self, url, timeout=None, **kw):
         if not self.up:
@@ -36,6 +41,11 @@ class Ollama:
         assert url.endswith("/api/tags")
         body = {"models": [{"name": name} for name in self.models]}
         return SimpleNamespace(ok=True, status_code=200, json=lambda: body)
+
+    def has(self, model, timeout=None):
+        if not (self.up if self.client_up is None else self.client_up):
+            return None
+        return model in self.models or model in self.unlisted
 
     def start(self, plugin_id, **kw):
         self.started.append(plugin_id)
@@ -49,6 +59,7 @@ class Ollama:
 def ollama(monkeypatch):
     svc = Ollama()
     monkeypatch.setattr(orm.requests, "get", svc.get)
+    monkeypatch.setattr(orm, "chat_client_has_model", svc.has)
     monkeypatch.setattr(plugin_bridge, "_try_start_plugin", svc.start)
     import backend.services.gpu_memory_orchestrator as gmo
     monkeypatch.setattr(gmo, "get_orchestrator", lambda: SimpleNamespace(prepare_for_stage=lambda c, s: {}))
@@ -155,9 +166,11 @@ def test_an_ollama_the_person_runs_is_marked_external(ollama, monkeypatch):
     # The card's switch lives in .env, which this machine's own file would answer for.
     import backend.plugins.plugin_manager as pm
     monkeypatch.setattr(pm, "ollama_is_external", lambda: True)
-    blocked, _ = _blocker(_engine())
+    blocked, events = _blocker(_engine())
     assert blocked["code"] == "ollama_down" and blocked["external"] is True
     assert "Start your Ollama" in blocked["error"]
+    # Nothing here starts it, and the person is not told it is being started.
+    assert ollama.started == [] and events == []
 
 
 def test_a_missing_chat_model_is_named(ollama):
@@ -165,6 +178,22 @@ def test_a_missing_chat_model_is_named(ollama):
     blocked, _ = _blocker(_engine("gemma4:e4b"))
     assert blocked["code"] == "model_missing" and blocked["model"] == "gemma4:e4b"
     assert "gemma4:e4b" in blocked["error"]
+    assert ollama.started == []
+
+
+def test_a_name_ollama_answers_to_without_listing_it_passes(ollama):
+    ollama.models = ["gemma4:e4b"]
+    ollama.unlisted = ["library/gemma4:e4b"]
+    assert _blocker(_engine("library/gemma4:e4b"))[0] is None
+    assert _blocker(_engine("library/other:1b"))[0]["code"] == "model_missing"
+
+
+def test_a_chat_client_on_another_address_that_answers_passes(ollama):
+    ollama.up = False
+    ollama.client_up = True
+    blocked, events = _blocker(_engine())
+    assert blocked is None and ollama.started == [] and events == []
+    assert _blocker(_engine("absent:1b"))[0]["code"] == "model_missing"
     assert ollama.started == []
 
 

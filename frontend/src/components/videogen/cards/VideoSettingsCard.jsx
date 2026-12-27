@@ -158,6 +158,10 @@ function VideoSettingsCard({
   isUploadingAudioGuide,
   keyframeModel,
   keyframeModelOptions,
+  // The keyframe models as installed on this machine ({ id, installed }), or null while unknown.
+  keyframeRows,
+  // The name of the model being installed for the keyframe still, or null.
+  keyframeInstalling,
   lipSync,
   lipSyncActive,
   lipSyncCheck,
@@ -222,6 +226,8 @@ function VideoSettingsCard({
   voiceClips,
 }) {
   const { t } = useUiTranslation();
+  const shownKeyframeModel = keyframeModel === "from-lora" ? DEFAULT_KEYFRAME_MODEL : keyframeModel;
+  const keyframeMissing = (id) => keyframeRows?.find((row) => row.id === id)?.installed === false;
   const [moreOpen, setMoreOpen] = useState(readMoreOpen);
   const [speakLineOpen, setSpeakLineOpen] = useState(false);
   const toggleMore = () => {
@@ -454,20 +460,34 @@ function VideoSettingsCard({
               {castIdentityLocked ? (
                 <Hint>{t("videoGenerator.pipeline.keyframeFromCast")}</Hint>
               ) : (
-                <FormControl size="small" fullWidth>
-                  <InputLabel>{t("videoGenerator.pipeline.keyframeModel")}</InputLabel>
-                  <Select
-                    value={keyframeModel === "from-lora" ? DEFAULT_KEYFRAME_MODEL : keyframeModel}
-                    onChange={(e) => setKeyframeModel(e.target.value)}
-                    label={t("videoGenerator.pipeline.keyframeModel")}
-                  >
-                    {keyframeModelOptions.map(([key, cfg]) => (
-                      <MenuItem key={key} value={key}>
-                        {cfg.label}
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
+                <>
+                  <FormControl size="small" fullWidth>
+                    <InputLabel>{t("videoGenerator.pipeline.keyframeModel")}</InputLabel>
+                    <Select
+                      value={shownKeyframeModel}
+                      onChange={(e) => setKeyframeModel(e.target.value)}
+                      label={t("videoGenerator.pipeline.keyframeModel")}
+                    >
+                      {keyframeModelOptions.map(([key, cfg]) => (
+                        <MenuItem key={key} value={key}>
+                          {keyframeMissing(key)
+                            ? t("videoGenerator.pipeline.keyframeNotInstalled", { name: cfg.label })
+                            : cfg.label}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                  {keyframeInstalling && (
+                    <Hint>{t("videoGenerator.pipeline.keyframeInstalling", { name: keyframeInstalling })}</Hint>
+                  )}
+                  {!keyframeInstalling && keyframeMissing(shownKeyframeModel) && (
+                    <Hint>
+                      {t("videoGenerator.pipeline.keyframeInstallsOnGenerate", {
+                        name: keyframeModelOptions.find(([key]) => key === shownKeyframeModel)?.[1]?.label || shownKeyframeModel,
+                      })}
+                    </Hint>
+                  )}
+                </>
               )}
               {keyframeImageLoras && <Box sx={{ mt: 1 }}>{keyframeImageLoras}</Box>}
             </Collapse>

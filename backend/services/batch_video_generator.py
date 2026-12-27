@@ -41,6 +41,9 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
+# The still model a Keyframe → I2V clip is drawn with when the request names none.
+DEFAULT_KEYFRAME_MODEL = "flux-schnell"
+
 
 _I2V_CAPTION_PROMPT = (
     "Describe this image for a video generator in 1-2 sentences: the subject's "
@@ -1360,6 +1363,10 @@ class BatchVideoGenerator:
 
         Character LoRAs bake identity into THIS still (Wan/Cog cannot apply them).
         Prefer subject_ids so identity core + train base match Cast generate.
+
+        Returns the still's path. A still that cannot be drawn raises
+        RuntimeError with the reason; the clip is never rendered as plain
+        text-to-video in its place.
         """
         try:
             from backend.services.gpu_resource_policy import free_comfyui_vram
@@ -1386,7 +1393,7 @@ class BatchVideoGenerator:
             if image_loras:
                 from backend.services import image_lora_choices
                 families, refusal = image_lora_choices.request_families(
-                    keyframe_model or "flux-schnell", sids, lora_list, default_family=None)
+                    keyframe_model or DEFAULT_KEYFRAME_MODEL, sids, lora_list, default_family=None)
                 if refusal:
                     raise RuntimeError(refusal)
                 family = families[0] if families else None
@@ -1420,11 +1427,7 @@ class BatchVideoGenerator:
                         (still_res.metadata or {}).get("lock_prefix"),
                         (still_res.metadata or {}).get("family"),
                     )
-                    if require_cast or extras:
-                        raise RuntimeError(
-                            still_res.error or "Cast keyframe still failed — refusing T2V fallback"
-                        )
-                    still = None
+                    raise RuntimeError(still_res.error or "The Cast keyframe still was not drawn.")
                 else:
                     still = still_res.image_path
                     logger.info(
@@ -1435,9 +1438,12 @@ class BatchVideoGenerator:
                     )
             else:
                 from backend.services.comfyui_image_generator import ComfyUIImageGenerator
-                model = keyframe_model or "flux-schnell"
+                model = keyframe_model or DEFAULT_KEYFRAME_MODEL
                 if str(model).lower() in ("from-lora", "from_lora", "auto"):
-                    model = "flux-schnell"
+                    model = DEFAULT_KEYFRAME_MODEL
+                blocked = keyframe_refusal({"cinematic_keyframe": True, "metadata": {"keyframe_model": model}})
+                if blocked:
+                    raise RuntimeError(blocked["error"])
                 steps = 8 if "flux" in model.lower() else 30
                 still = ComfyUIImageGenerator(lora_strength=lora_strength).generate_image(
                     prompt=prompt,
@@ -1454,16 +1460,20 @@ class BatchVideoGenerator:
                     free_comfyui_vram()
                 except Exception:
                     pass
-            return still if still and Path(still).exists() else None
+            if not still or not Path(still).exists():
+                raise RuntimeError(
+                    "The keyframe still was not drawn (the image render returned no picture), so this "
+                    "clip was not rendered. Turn Keyframe → I2V off to render it from the prompt alone.")
+            return still
         except RuntimeError:
             raise
         except Exception as e:  # noqa: BLE001
             if require_cast:
                 raise
-            logger.warning(
-                f"Cinematic keyframe generation failed ({e}); falling back to text-to-video"
-            )
-            return None
+            logger.warning("Keyframe still failed: %s", e)
+            raise RuntimeError(
+                f"The keyframe still could not be drawn ({e}), so this clip was not rendered. "
+                "Turn Keyframe → I2V off to render it from the prompt alone.") from e
 
     def _run_batch(self, batch_request: BatchVideoRequest, status: BatchVideoStatus) -> None:
         # Serial background queue: retry a busy/resident refusal with backoff
@@ -1829,19 +1839,17 @@ class BatchVideoGenerator:
                                         error_kind=classify_render_exception(e).value,
                                     )
                                     return (br, 0, 1, False)
-                                if kf:
-                                    meta["image_path"] = kf
-                                    meta["cinematic_keyframe"] = True
-                                    item_model = self._to_i2v_model(batch_request.model)
-                                elif _cast_ids or cast_lora_paths:
+                                if not kf:
                                     br = BatchVideoResult(
                                         item_id=item.id,
                                         success=False,
-                                        error="Cast keyframe still missing — refusing plain T2V",
+                                        error="The keyframe still is missing, so this clip was not rendered.",
                                         error_kind=RenderErrorKind.OUTPUT_MISSING.value,
                                     )
                                     return (br, 0, 1, False)
-                                # else: non-cast keyframe failed -> fall through to T2V
+                                meta["image_path"] = kf
+                                meta["cinematic_keyframe"] = True
+                                item_model = self._to_i2v_model(batch_request.model)
 
                         # I2V with no user prompt: caption the source image so the
                         # text conditioning describes what's actually in the frame.
@@ -1962,8 +1970,8 @@ class BatchVideoGenerator:
                 # (keep_warm), evict it ONCE, then let the per-item animate phase below
                 # reuse them with the Wan animator staying warm — turning 2N model loads
                 # (FLUX→evict→Wan, per item) into 2 (one FLUX, one Wan) for an N-clip batch.
-                # Any per-keyframe failure simply falls back to the lazy path in
-                # _process_item, so this is a pure optimization.
+                # A keyframe that fails here is drawn again by the lazy path in
+                # _process_item, which fails that clip with the reason.
                 _warm_cinematic = bool(getattr(batch_request, "cinematic_keyframe", False) or cast_lora_paths)
                 if _warm_cinematic and not cast_keyframe_image:
                     self._set_stage(status, "keyframe")
@@ -3239,6 +3247,75 @@ class BatchVideoGenerator:
 
 
 _batch_video_generator_instance: Optional[BatchVideoGenerator] = None
+
+
+def keyframe_refusal(params: dict) -> Optional[dict]:
+    """Why a text batch that draws a keyframe still for each clip (Keyframe →
+    I2V, or a Cast) cannot run on this machine, or None.
+
+    ``{"error", "model", "install"}``: the refusal, the model that is missing,
+    and how a page installs it (``{"kind", "body"}`` as
+    frontend/src/stores/useModelDownloadsStore.js names the downloaders; None
+    when installing would not help). Checked on the request and again before
+    the still is drawn. ``params`` are a batch's saved settings; without a
+    ``model`` the animator is not checked.
+
+    Not checked: a Cast with an approved still picked as the start frame (no
+    still is drawn), and a still with the person's own image LoRAs and no
+    Cast, which renders on the base those LoRA files name.
+    """
+    from backend.services.job_types import RenderFailure, failure_kind
+    meta = params.get("metadata") or {}
+    subject_ids = [int(s) for s in (params.get("subject_ids") or []) if str(s).strip()]
+    if not (params.get("cinematic_keyframe") or subject_ids):
+        return None
+
+    model = params.get("model") or ""
+    if model:
+        from backend.services.video_model_registry import (
+            VIDEO_MODEL_REGISTRY, i2v_model_for, preflight_video_model)
+        animator = i2v_model_for(model)
+        if animator and animator != model:
+            ready, why = preflight_video_model(animator)
+            if not ready and failure_kind(why) == RenderErrorKind.MODEL_NOT_INSTALLED:
+                name = (VIDEO_MODEL_REGISTRY.get(animator) or {}).get("name") or animator
+                return {
+                    "error": RenderFailure(RenderErrorKind.MODEL_NOT_INSTALLED, (
+                        f"Keyframe → I2V animates each still with {name}, which is not installed. "
+                        "Install it in Manage Video Models, or turn Keyframe → I2V off.")),
+                    "model": animator,
+                    "install": {"kind": "video", "body": {"model_id": animator}},
+                }
+
+    if subject_ids:
+        if meta.get("keyframe_sample_id"):
+            return None
+        from backend.services.character_still_pipeline import cast_base_need
+        need = cast_base_need(subject_ids)
+        if not need:
+            return None
+        return {
+            "error": RenderFailure(RenderErrorKind.MODEL_NOT_INSTALLED, (
+                f"The Cast's keyframe still cannot be drawn: {need['message']}")),
+            "model": need["model"], "install": need["install"],
+        }
+    if meta.get("image_loras"):
+        return None
+
+    key = str(meta.get("keyframe_model") or DEFAULT_KEYFRAME_MODEL).strip().lower()
+    if key in ("from-lora", "from_lora", "auto"):
+        key = DEFAULT_KEYFRAME_MODEL
+    from backend.services.music_video_service import keyframe_model_rows
+    row = next((r for r in keyframe_model_rows() if r["id"] == key), None)
+    if row is None or row["installed"] is not False:
+        return None
+    where = "Manage Video Models" if row["install"]["kind"] == "video" else "Manage Image Models"
+    return {
+        "error": RenderFailure(RenderErrorKind.MODEL_NOT_INSTALLED, (
+            f"The keyframe model {row['name']} is not installed, so the Keyframe → I2V still cannot be drawn. "
+            f"Install it in {where}, pick an installed keyframe model, or turn Keyframe → I2V off.")),
+        "model": row["id"], "install": row["install"],
+    }
 
 
 def get_batch_video_generator() -> BatchVideoGenerator:

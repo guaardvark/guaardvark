@@ -11,7 +11,7 @@ import { ShotLoraPopover } from "../videogen/ShotLoraButton";
 import { imageLorasFor, usableImageLoras } from "../../utils/imageLoras";
 import { triggerWordsOf } from "../../utils/loraTriggerWords";
 import { togglePick, uniquePicks } from "../../utils/loraPicks";
-import { useModelsChanged } from "../../stores/useModelDownloadsStore";
+import { useModelDownloadsStore, useModelsChanged } from "../../stores/useModelDownloadsStore";
 import { useUiTranslation } from "../../i18n";
 
 /**
@@ -45,8 +45,12 @@ export function useImageLoraRows(enabled = true) {
  * @returns {{families: Array<{id: string, label: string}>, reason: string|null}}
  */
 export function useKeyframeLoraFamilies({ keyframeModel = "", imageModel, subjectIds, library = false, enabled = true }) {
-  const [answer, setAnswer] = useState({ families: [], reason: null });
+  // `install` ({ model, message }) is set for an Image Gen render of a cast
+  // whose base model is not installed on this machine.
+  const [answer, setAnswer] = useState({ families: [], reason: null, install: null });
   const ids = (subjectIds || []).join(",");
+  // Asked again after a model download ends: what was missing may be installed now.
+  const downloads = useModelDownloadsStore((s) => (s.versions.image || 0) + (s.versions.video || 0));
   useEffect(() => {
     if (!enabled) return undefined;
     let current = true;
@@ -57,11 +61,13 @@ export function useKeyframeLoraFamilies({ keyframeModel = "", imageModel, subjec
     fetch(`/api/batch-image/keyframe-lora-families?${query}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (current) setAnswer({ families: data?.data?.families || [], reason: data?.data?.reason || null });
+        if (current) {
+          setAnswer({ families: data?.data?.families || [], reason: data?.data?.reason || null, install: data?.data?.install || null });
+        }
       })
-      .catch(() => { if (current) setAnswer({ families: [], reason: null }); });
+      .catch(() => { if (current) setAnswer({ families: [], reason: null, install: null }); });
     return () => { current = false; };
-  }, [keyframeModel, imageModel, ids, library, enabled]);
+  }, [keyframeModel, imageModel, ids, library, enabled, downloads]);
   return answer;
 }
 

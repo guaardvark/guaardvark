@@ -52,6 +52,7 @@
     "noModelSized": "尚未安装图像模型。安装 {{model}}（约 {{size}} GB）供自动模式使用。",
     "noModel": "尚未安装图像模型。安装 {{model}} 以供自动模式使用。",
     "startOff": "开始按钮已关闭：{{model}} 未安装。",
+    "startOffCast": "启动已关闭：{{model}}，该角色渲染所需的模型未安装。",
     "noModelShort": "尚未安装图像模型。"
   },
   "dimensions": {

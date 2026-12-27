@@ -379,6 +379,18 @@ KEYFRAME_MODELS = (
 KEYFRAME_CATALOG_DEFAULT = "flux-schnell"
 
 
+# The variables that point a FLUX keyframe graph at files other than the
+# catalog's (comfyui_image_generator.FLUX_* and FLUX_DEV_*), per video model.
+# A video can name the same files itself (settings flux_unet, flux_t5,
+# flux_clip, flux_vae). Either way the install plan cannot say whether the
+# model is there, so it reads as unknown and is not refused.
+_FLUX_FILE_ENV = {
+    "flux-schnell": ("GUAARDVARK_FLUX_UNET", "GUAARDVARK_FLUX_T5", "GUAARDVARK_FLUX_CLIP", "GUAARDVARK_FLUX_VAE"),
+    "flux-dev": ("GUAARDVARK_FLUX_DEV_UNET", "GUAARDVARK_FLUX_DEV_T5", "GUAARDVARK_FLUX_CLIP", "GUAARDVARK_FLUX_VAE"),
+}
+_FLUX_FILE_SETTINGS = ("flux_unet", "flux_t5", "flux_clip", "flux_vae")
+
+
 def _keyframe_install(entry: dict) -> dict:
     """How the page installs a keyframe model: the model downloader it goes
     through (``kind``, as frontend/src/stores/useModelDownloadsStore.js names
@@ -406,6 +418,10 @@ def keyframe_model_rows() -> list[dict]:
             elif "video_model" in entry:
                 from backend.services.video_model_registry import is_plan_installed
                 installed = is_plan_installed(entry["video_model"])
+                if not installed and any(os.environ.get(name) for name in _FLUX_FILE_ENV[entry["video_model"]]):
+                    # The graph loads the person's own files; the install plan
+                    # only knows the catalog's file names.
+                    installed = None
             elif "sdxl_base" in entry:
                 from backend.services.comfyui_image_generator import sdxl_lora_graph_problem
                 installed = sdxl_lora_graph_problem(entry["id"]) is None
@@ -433,6 +449,8 @@ def keyframe_install_problem(settings: dict | None, rows: list[dict] | None = No
     cast_reachable = bool(settings.get("loras") or settings.get("lora_paths") or settings.get("subject_ids"))
     if settings.get("use_lora_consistency") and cast_reachable and not ("flux" in key and "dev" in key):
         return None
+    if "flux" in key and any(settings.get(name) for name in _FLUX_FILE_SETTINGS):
+        return None
     rows = keyframe_model_rows() if rows is None else rows
     row = next((r for r in rows if r["id"] == key), None)
     if row is None or row["installed"] is not False:
@@ -449,14 +467,14 @@ def keyframe_install_problem(settings: dict | None, rows: list[dict] | None = No
     }
 
 
-def melt_problem() -> str | None:
-    """Why a finished music video could not be assembled on this machine, or None.
+def melt_found() -> bool:
+    """Whether melt, which the Video Editor plugin renders with, is on this machine.
 
-    The Video Editor plugin renders the final cut with melt. Its ``/status``
-    is believed when it reports melt found. It resolves melt once at start, so
-    a "not found" from it, or no answer at all (the plugin starts with the
-    assembly stage), is checked against the machine: the search VarkVid uses
-    and the path in the plugin's config.yaml.
+    The plugin's ``/status`` is believed when it reports melt found. It
+    resolves melt once at start, so a "not found" from it, or no answer at all
+    (the plugin starts with the stage that needs it), is checked against the
+    machine: the search VarkVid uses and the path in the plugin's config.yaml.
+    Shared by the Music Video and Video Editor pages.
     """
     try:
         import requests
@@ -465,20 +483,28 @@ def melt_problem() -> str | None:
         base = meta.config.service_url or f"http://127.0.0.1:{meta.port}"
         status = requests.get(f"{base.rstrip('/')}/status", timeout=2).json()
         if ((status.get("prereqs") or {}).get("melt") or {}).get("found"):
-            return None
+            return True
     except Exception:  # noqa: BLE001 - a stopped plugin says nothing about melt
         pass
     from backend.services.varkvid.render import resolve_melt
     if resolve_melt():
-        return None
+        return True
     try:
         import yaml
         config = Path(__file__).resolve().parents[2] / "plugins" / "video_editor" / "config.yaml"
         configured = ((yaml.safe_load(config.read_text()) or {}).get("melt") or {}).get("path")
         if configured and os.access(configured, os.X_OK):
-            return None
+            return True
     except Exception:  # noqa: BLE001 - no readable config means no configured path
         pass
+    return False
+
+
+def melt_problem() -> str | None:
+    """Why a finished music video could not be assembled on this machine, or
+    None: the Video Editor plugin renders the final cut with melt (melt_found)."""
+    if melt_found():
+        return None
     return ("The finished music video is assembled with melt, which is not installed on this machine. "
             "Install it (Linux: sudo apt-get install -y melt, or install Shotcut; macOS: brew install mlt)")
 

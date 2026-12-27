@@ -52,6 +52,7 @@
     "noModelSized": "Nessun modello immagine è installato ancora. Installa {{model}} (circa {{size}} GB) per l'uso in Auto.",
     "noModel": "Nessun modello immagine è installato ancora. Installa {{model}} per l'uso in Auto.",
     "startOff": "Avvia è disattivato: {{model}} non è installato.",
+    "startOffCast": "Avvio disattivato: {{model}}, su cui viene reso questo personaggio, non è installato.",
     "noModelShort": "Nessun modello immagine è installato ancora."
   },
   "dimensions": {

@@ -912,6 +912,22 @@ def plan_character(subject_id: int):
     }), 201
 
 
+def _sheet_model_refusal(subject, use_lora: bool):
+    """A 409 when the model that would draw this member's sheet is not
+    installed here, else None. ``install`` is how the page installs it (the
+    downloader and the body it takes) and ``install_model`` the row Manage
+    Image Models opens on; both are absent when installing would not help."""
+    from backend.tasks.character_generation_tasks import sheet_model_need
+    need = sheet_model_need(subject, use_lora)
+    if not need:
+        return None
+    body = {"error": "sheet_model_missing", "message": str(need["message"])}
+    if need.get("install"):
+        body["install"] = need["install"]
+        body["install_model"] = need["model"]
+    return jsonify(body), 409
+
+
 @bp.post("/subjects/<int:subject_id>/generate")
 def dispatch_generate_samples(subject_id: int):
     """Dispatch the character.generate_samples Celery task.
@@ -937,10 +953,9 @@ def dispatch_generate_samples(subject_id: int):
 
     # The model that draws the sheet is checked before the job starts, so a base
     # that is not installed is refused once instead of failing every shot (#530).
-    from backend.tasks.character_generation_tasks import sheet_model_problem
-    problem = sheet_model_problem(s, use_lora)
-    if problem:
-        return jsonify({"error": "sheet_model_missing", "message": problem}), 409
+    refused = _sheet_model_refusal(s, use_lora)
+    if refused:
+        return refused
 
     from backend.celery_app import celery
     from backend.utils.unified_progress_system import get_unified_progress, ProcessType
@@ -1224,6 +1239,12 @@ def dispatch_regen_sample(subject_id: int, sample_id: int):
         except (TypeError, ValueError):
             return jsonify({"error": "seed must be an integer"}), 400
     face_from_photos = body.get("face_from_photos", True) is not False
+
+    # The redraw uses the member's LoRA when it has one (character.regen_sample).
+    subject = db.session.get(Subject, subject_id)
+    refused = _sheet_model_refusal(subject, bool(subject.lora_path)) if subject is not None else None
+    if refused:
+        return refused
 
     from backend.celery_app import celery
     from backend.utils.unified_progress_system import get_unified_progress, ProcessType
