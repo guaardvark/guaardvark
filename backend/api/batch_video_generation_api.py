@@ -1640,98 +1640,103 @@ def _detected_total_ram_gb() -> float:
         return 0.0
 
 
+def video_models_payload() -> dict:
+    """GET /models' data: every registry entry offered here, with its install state."""
+    models = []
+    total_vram_mb = _detected_total_vram_mb()
+    total_ram_gb = _detected_total_ram_gb()
+    from backend.services.video_model_registry import lower_ram_variant_suggested, short_on_ram
+    active_t2v, _ = resolve_active_video_model("t2v", comfyui_down_ok=True)
+    active_i2v, _ = resolve_active_video_model("i2v", comfyui_down_ok=True)
+    from backend.services.comfyui_version import comfyui_version, offered
+    from backend.services.video_render_limits import card_below_vram_floor, card_vram_floor_gb
+    comfy_ver = comfyui_version()
+    for model_id, info in VIDEO_MODEL_REGISTRY.items():
+        # A model whose graph needs a newer ComfyUI than this install runs
+        # is neither offered nor installable until ComfyUI is updated.
+        if not offered(model_id, comfy_ver):
+            continue
+        plan = _resolve_download_plan(model_id)
+        ready_plan = _resolve_ready_plan(model_id)
+        requires = info.get("requires", [])
+        caps = model_capabilities(model_id)
+        models.append({
+            "id": model_id,
+            "name": info["name"],
+            "description": info["description"],
+            "type": info["type"],
+            "size_gb": info["size_gb"],
+            # vram_mb is what a render is booked for (typical use);
+            # min_vram_gb is the card size the preflight refuses below.
+            "vram_mb": info["vram_mb"],
+            "min_vram_gb": card_vram_floor_gb(model_id),
+            "below_card_floor": card_below_vram_floor(model_id, total_vram_mb),
+            # UI/SSOT dimension helpers (mirror videoGeneratorPresets MODEL_OPTIONS).
+            "dimension_alignment": info.get("dimension_alignment"),
+            "max_pixel_area": info.get("max_pixel_area"),
+            # is_downloaded = this model's own files present.
+            # is_ready = model + every required companion present (truly usable).
+            "is_downloaded": _check_model_downloaded(model_id),
+            "is_ready": all(_check_model_downloaded(e) for e in ready_plan),
+            # The exact files still missing (model + companions) — empty when
+            # ready. Makes a partial/wrong-quant install diagnosable (issue #36).
+            "missing_files": _missing_check_files(model_id),
+            # Of those, the files that are on disk but cut short or
+            # unreadable, with the reason; Install fetches them again.
+            "incomplete_files": _incomplete_check_files(model_id),
+            "requires": requires,
+            # Total bytes an Install click will fetch (model + missing deps).
+            "install_size_gb": round(
+                sum(VIDEO_MODEL_REGISTRY[e]["size_gb"]
+                    for e in plan if not _check_model_downloaded(e)),
+                2,
+            ),
+            # Capability contract (registry SSOT): empty for companions.
+            # tier_defaults is already resolved for this card's VRAM class
+            # so the page seeds its controls without knowing the tiers.
+            "capabilities": caps,
+            "tier_defaults": tier_defaults_for(model_id, total_vram_mb) if caps else {},
+            "license": license_notice(info),
+            **license_fields(model_id),
+            # LoRA companions name the generation entries they apply to;
+            # adapter False marks one no picker may offer.
+            "applies_to": info.get("applies_to", []),
+            "adapter": info.get("adapter"),
+            # The strength a LoRA renders at when a request names none.
+            "strength": (float(info.get("strength") or DEFAULT_ADAPTER_STRENGTH)
+                         if info.get("type") == "lora" else None),
+            "active": model_id in {active_t2v, active_i2v} and bool(model_id),
+            "user": bool(info.get("user")) or is_user_model_id(model_id),
+            "like": info.get("like"),
+            # User text encoders name the shipped companion they stand in for;
+            # generation rows say whether their graph accepts one.
+            "replaces": info.get("replaces"),
+            "encoder_swap": info.get("type") in TEXT_ENCODER_SWAP_TYPES,
+            "lora_stack": info.get("type") in LORA_STACK_TYPES,
+            # A lower-RAM variant sits beside its entry; it is suggested when
+            # this machine has less RAM than that entry needs (#534).
+            "min_system_ram_gb": info.get("min_system_ram_gb"),
+            "lower_ram_variant_of": info.get("lower_ram_variant_of"),
+            "suggested_for_ram": lower_ram_variant_suggested(model_id, total_ram_gb),
+            # The modal shows the "needs about N GB" chip from this flag
+            # rather than comparing again, so the two cannot drift.
+            "short_on_ram": short_on_ram(info.get("min_system_ram_gb"), total_ram_gb),
+            "measured": info.get("measured"),
+        })
+    return {
+        "models": models, "active_t2v": active_t2v, "active_i2v": active_i2v,
+        # This machine's card, 0 when unread; the page names it in the
+        # warning on a model the card is under.
+        "total_vram_mb": total_vram_mb,
+        "total_ram_gb": total_ram_gb,
+    }
+
+
 @batch_video_bp.route("/models", methods=["GET"])
 def list_video_models():
     """List all video models and their installation status."""
     try:
-        models = []
-        total_vram_mb = _detected_total_vram_mb()
-        total_ram_gb = _detected_total_ram_gb()
-        from backend.services.video_model_registry import lower_ram_variant_suggested, short_on_ram
-        active_t2v, _ = resolve_active_video_model("t2v", comfyui_down_ok=True)
-        active_i2v, _ = resolve_active_video_model("i2v", comfyui_down_ok=True)
-        from backend.services.comfyui_version import comfyui_version, offered
-        from backend.services.video_render_limits import card_below_vram_floor, card_vram_floor_gb
-        comfy_ver = comfyui_version()
-        for model_id, info in VIDEO_MODEL_REGISTRY.items():
-            # A model whose graph needs a newer ComfyUI than this install runs
-            # is neither offered nor installable until ComfyUI is updated.
-            if not offered(model_id, comfy_ver):
-                continue
-            plan = _resolve_download_plan(model_id)
-            ready_plan = _resolve_ready_plan(model_id)
-            requires = info.get("requires", [])
-            caps = model_capabilities(model_id)
-            models.append({
-                "id": model_id,
-                "name": info["name"],
-                "description": info["description"],
-                "type": info["type"],
-                "size_gb": info["size_gb"],
-                # vram_mb is what a render is booked for (typical use);
-                # min_vram_gb is the card size the preflight refuses below.
-                "vram_mb": info["vram_mb"],
-                "min_vram_gb": card_vram_floor_gb(model_id),
-                "below_card_floor": card_below_vram_floor(model_id, total_vram_mb),
-                # UI/SSOT dimension helpers (mirror videoGeneratorPresets MODEL_OPTIONS).
-                "dimension_alignment": info.get("dimension_alignment"),
-                "max_pixel_area": info.get("max_pixel_area"),
-                # is_downloaded = this model's own files present.
-                # is_ready = model + every required companion present (truly usable).
-                "is_downloaded": _check_model_downloaded(model_id),
-                "is_ready": all(_check_model_downloaded(e) for e in ready_plan),
-                # The exact files still missing (model + companions) — empty when
-                # ready. Makes a partial/wrong-quant install diagnosable (issue #36).
-                "missing_files": _missing_check_files(model_id),
-                # Of those, the files that are on disk but cut short or
-                # unreadable, with the reason; Install fetches them again.
-                "incomplete_files": _incomplete_check_files(model_id),
-                "requires": requires,
-                # Total bytes an Install click will fetch (model + missing deps).
-                "install_size_gb": round(
-                    sum(VIDEO_MODEL_REGISTRY[e]["size_gb"]
-                        for e in plan if not _check_model_downloaded(e)),
-                    2,
-                ),
-                # Capability contract (registry SSOT): empty for companions.
-                # tier_defaults is already resolved for this card's VRAM class
-                # so the page seeds its controls without knowing the tiers.
-                "capabilities": caps,
-                "tier_defaults": tier_defaults_for(model_id, total_vram_mb) if caps else {},
-                "license": license_notice(info),
-                **license_fields(model_id),
-                # LoRA companions name the generation entries they apply to;
-                # adapter False marks one no picker may offer.
-                "applies_to": info.get("applies_to", []),
-                "adapter": info.get("adapter"),
-                # The strength a LoRA renders at when a request names none.
-                "strength": (float(info.get("strength") or DEFAULT_ADAPTER_STRENGTH)
-                             if info.get("type") == "lora" else None),
-                "active": model_id in {active_t2v, active_i2v} and bool(model_id),
-                "user": bool(info.get("user")) or is_user_model_id(model_id),
-                "like": info.get("like"),
-                # User text encoders name the shipped companion they stand in for;
-                # generation rows say whether their graph accepts one.
-                "replaces": info.get("replaces"),
-                "encoder_swap": info.get("type") in TEXT_ENCODER_SWAP_TYPES,
-                "lora_stack": info.get("type") in LORA_STACK_TYPES,
-                # A lower-RAM variant sits beside its entry; it is suggested when
-                # this machine has less RAM than that entry needs (#534).
-                "min_system_ram_gb": info.get("min_system_ram_gb"),
-                "lower_ram_variant_of": info.get("lower_ram_variant_of"),
-                "suggested_for_ram": lower_ram_variant_suggested(model_id, total_ram_gb),
-                # The modal shows the "needs about N GB" chip from this flag
-                # rather than comparing again, so the two cannot drift.
-                "short_on_ram": short_on_ram(info.get("min_system_ram_gb"), total_ram_gb),
-                "measured": info.get("measured"),
-            })
-        return success_response({
-            "models": models, "active_t2v": active_t2v, "active_i2v": active_i2v,
-            # This machine's card, 0 when unread; the page names it in the
-            # warning on a model the card is under.
-            "total_vram_mb": total_vram_mb,
-            "total_ram_gb": total_ram_gb,
-        })
+        return success_response(video_models_payload())
     except Exception as e:
         logger.error(f"Error listing video models: {e}")
         return error_response(str(e), 500)

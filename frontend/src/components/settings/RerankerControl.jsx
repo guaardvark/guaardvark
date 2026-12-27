@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Line, Hint, StatusPill, ActionButton } from "./ui";
 import { getRerankerStatus, installReranker } from "../../api/settingsService";
 import { useUiTranslation } from "../../i18n";
+import { useOwnInstall } from "../../stores/useModelDownloadsStore";
 
 const RerankerControl = ({ showMessage }) => {
   const { t } = useUiTranslation();
@@ -25,6 +26,7 @@ const RerankerControl = ({ showMessage }) => {
   }, [load]);
 
   const running = status?.install?.state === "running";
+  useOwnInstall("reranker", running, load);
   useEffect(() => {
     if (!running) return undefined;
     timer.current = setTimeout(load, 2000);

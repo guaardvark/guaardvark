@@ -653,7 +653,7 @@
   },
   {
    "name": "models and llm runtime",
-   "description": "Which chat, vision and embedding models are installed and what they can do, model selection, the LLM call layer and Ollama settings.",
+   "description": "Which chat, vision and embedding models are installed and what they can do, model selection, the LLM call layer and Ollama settings, and the Model library: every studio's models in one list, with Remove.",
    "globs": [
     "backend/utils/llm_*.py",
     "backend/services/model_*.py",
@@ -674,7 +674,7 @@
     "scripts/model_capability_report.py",
     "scripts/validate_native_toolcalls.py",
     "frontend/src/stores/useModelDownloadsStore.js",
-    "frontend/src/components/models/CommercialBlock.jsx"
+    "frontend/src/components/models/*"
    ]
   },
   {

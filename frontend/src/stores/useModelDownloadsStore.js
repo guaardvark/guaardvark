@@ -152,6 +152,9 @@ export const useModelDownloadsStore = create(
         else get()._runQueue(kind);
       },
 
+      /** A model of this kind was removed: pages reload their lists as after a download. */
+      markChanged: (kind) => set((s) => ({ versions: { ...s.versions, [kind]: (s.versions[kind] || 0) + 1 } })),
+
       _apply: (kind, next) => {
         const state = get();
         const prev = state.statuses[kind];
@@ -291,4 +294,19 @@ export function useModelsChanged(kind, onChange) {
     seenRef.current = version;
     callbackRef.current?.();
   }, [version]);
+}
+
+/**
+ * For a Settings control that follows its own install (reranker, docling,
+ * identity): says so when that install ends, and loads again when the model is
+ * installed or removed somewhere else.
+ */
+export function useOwnInstall(kind, running, load) {
+  const markChanged = useModelDownloadsStore((s) => s.markChanged);
+  const wasRunning = useRef(false);
+  useModelsChanged(kind, load);
+  useEffect(() => {
+    if (wasRunning.current && !running) markChanged(kind);
+    wasRunning.current = running;
+  }, [kind, running, markChanged]);
 }

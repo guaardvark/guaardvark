@@ -1608,3 +1608,32 @@ def rebuild_index_profile(name):
     except Exception as e:
         current_app.logger.error(f"Failed to rebuild profile {name}: {e}", exc_info=True)
         return error_response(f"Failed to rebuild profile: {e}", status_code=500)
+
+
+@settings_bp.route("/model-library", methods=["GET"])
+def get_model_library():
+    """Every model the app can install, with its state, size on disk, who shares
+    its files, and the free space on each disk (backend/services/model_library.py)."""
+    from backend.services import model_library
+    try:
+        return success_response(model_library.library())
+    except Exception as e:
+        current_app.logger.error("Model library failed: %s", e, exc_info=True)
+        return error_response(f"Could not list the models: {e}", status_code=500)
+
+
+@settings_bp.route("/model-library/<kind>/<path:model_id>", methods=["GET", "DELETE"])
+def model_library_entry(kind, model_id):
+    """GET: what Remove would delete (paths, bytes, which models keep a shared
+    file) and whether the model is busy. DELETE: delete exactly that; with the
+    plan's ``fingerprint`` it is refused when the plan has changed since."""
+    from backend.services import model_library
+    try:
+        if request.method == "DELETE":
+            return success_response(model_library.remove(kind, model_id, request.args.get("fingerprint")))
+        return success_response(model_library.removal_plan(kind, model_id))
+    except model_library.RemovalRefused as e:
+        return error_response(str(e), status_code=e.status, error_code=e.code)
+    except Exception as e:
+        current_app.logger.error("Model library %s %s/%s failed: %s", request.method, kind, model_id, e, exc_info=True)
+        return error_response(str(e), status_code=500)

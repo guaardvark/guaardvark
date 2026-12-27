@@ -64,7 +64,8 @@ def _start_upscaling_for_job():
     Starts the upscaling plugin first when it is down, unless
     GUAARDVARK_JOB_SERVICE_START=0; then a down service is refused here,
     before a single image takes (and maybe frees memory for) a GPU turn it
-    cannot use. Health, model and job-list routes never start it.
+    cannot use. Installing a model starts it the same way, since the service
+    does the download. Health, model-list and job-list routes never start it.
     """
     from backend.services.plugin_bridge import job_service_start_enabled, start_for_job
     if not job_service_start_enabled("upscale"):
@@ -218,6 +219,14 @@ def download_model():
     if not model or not isinstance(model, str):
         return error_response("model is required", 400)
 
+    # The plugin's sidecar fetches from GitHub releases or the Hub, outside
+    # this process's guard, so Network Access is asked before handing it on.
+    from backend.utils import network_access as na
+    na.require_mode(na.INTERNET, "model-install")
+    down = _start_upscaling_for_job()
+    if down is not None:
+        return down
+
     from backend.services import model_license, upscaling_license
     if model_license.commercial_safe_enabled():
         listing, listing_status = _proxy_get("/models")
@@ -227,10 +236,6 @@ def download_model():
         if blocked:
             return error_response(str(blocked), 409, "LICENSE_NOT_COMMERCIAL", details=_license_details(blocked))
 
-    # The plugin's sidecar fetches from GitHub releases or the Hub, outside
-    # this process's guard, so Network Access is asked before handing it on.
-    from backend.utils import network_access as na
-    na.require_mode(na.INTERNET, "model-install")
     data, status = _proxy_post_download("/models/download", {"model": model})
     if status in (200, 202) and isinstance(data, dict):
         if data.get("already_installed"):
