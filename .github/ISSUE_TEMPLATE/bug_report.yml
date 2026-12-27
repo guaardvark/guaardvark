@@ -16,7 +16,7 @@ body:
       label: What happened?
       description: What you did, what you expected, and what you got instead. The exact error text helps a lot.
       placeholder: |
-        1. Opened the Images page, picked Z-Image Turbo
+        1. Opened Image Gen, picked Z-Image Turbo
         2. Pressed Generate
         3. Expected a picture; the job failed with "..."
     validations:
