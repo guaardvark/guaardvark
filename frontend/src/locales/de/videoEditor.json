@@ -226,7 +226,11 @@
       "stopped": "Gestoppt. Es wurde kein Video erstellt.",
       "needsInstall": "Ein Schnitt erfordert eine einmalige Installation auf diesem Gerät.",
       "install": "Installieren",
-      "installing": "Schnitt-Service wird installiert"
+      "installing": "Schnitt-Service wird installiert",
+      "madeName": "{{title}} Schnitt",
+      "madeNameUntitled": "Schnitt",
+      "inLibrary": "In der Bibliothek als {{name}}",
+      "notInLibrary": "Das Video wurde erstellt, aber es konnte nicht zur Bibliothek hinzugefügt werden: {{why}}"
     }
   }
 }

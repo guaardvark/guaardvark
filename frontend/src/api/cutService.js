@@ -16,6 +16,9 @@ export const cutError = (e) =>
 
 const isDown = (e) => e?.response?.status === 503 && e?.response?.data?.error?.code === "SERVICE_DOWN";
 
+/** True when a request failed because the cut service is stopped. */
+export const isCutServiceDown = (e) => isDown(e);
+
 /** The styles a cut can be made in, or null when this install has no cut engine. */
 export const listCutStyles = async () => {
   try {
@@ -109,7 +112,23 @@ export const cutFileUrl = (job, path) => {
   return `${BASE}/jobs/${job.id}/file/${name.split("/").map(encodeURIComponent).join("/")}`;
 };
 
-export const openCutInShotcut = async (id) => data(await axios.post(`${BASE}/jobs/${id}/open-in-shotcut`, {}));
+/** Open the job's Shotcut project; a stopped service is started first, since it holds the job's record. */
+export const openCutInShotcut = async (id) => {
+  const open = () => axios.post(`${BASE}/jobs/${id}/open-in-shotcut`, {});
+  try {
+    return data(await open());
+  } catch (e) {
+    if (!isDown(e)) throw e;
+    await startCutService();
+    return data(await open());
+  }
+};
+
+/** Add the job's finished video to the library under `name`: { id, filename }. */
+export const cutToLibrary = async (id, name) => data(await axios.post(`${BASE}/jobs/${id}/library`, { name }));
+
+/** Where a library file plays from. */
+export const libraryFileUrl = (id) => `${API_BASE}/files/document/${id}/download`;
 
 const ENDED = ["done", "failed", "cancelled", "interrupted"];
 

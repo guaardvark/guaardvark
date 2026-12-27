@@ -10,6 +10,7 @@ plugin/ (start it from the Plugins page) through the client in cane/service.py.
     GET    /jobs/ID[?wait_s=N]        POST /jobs/ID/cancel     DELETE /jobs/ID
     GET    /jobs/ID/file/PATH         a file inside the job's folder; range requests are answered
     POST   /jobs/ID/open-in-shotcut   the job's Shotcut project, opened on this machine
+    POST   /jobs/ID/library           the job's finished video, added to Guaardvark's library
 
 Every route that writes, and the file route, first asks core's rule for a protected route.
 Opening Shotcut, reading footage outside the media folders (`local` on an arrange job) and
@@ -151,6 +152,14 @@ def _library_file(doc_id: Any, what: str) -> str:
     return str(found)
 
 
+def _library_name(doc_id: Any) -> Optional[str]:
+    """The name the library shows for an entry; its file is stored under another."""
+    from backend.models import Document, db
+
+    doc = db.session.get(Document, int(doc_id))
+    return doc.filename if doc is not None else None
+
+
 def _source(source: Any) -> Any:
     """Turn what the page sends into what the arranger reads: library ids become files, and a
     Long Take is given the place its record is kept. Anything else goes on as it is, and the
@@ -163,10 +172,14 @@ def _source(source: Any) -> Any:
         if not isinstance(ids, list) or not ids:
             raise _stop("A library source needs 'ids': the clips to cut, in order.", 400)
         out: Dict[str, Any] = {"kind": "files", "files": [_library_file(i, "clip") for i in ids]}
+        named = dict(zip(out["files"], ids))
         if source.get("song_id") not in (None, ""):
             out["song"] = _library_file(source["song_id"], "song")
+            named[out["song"]] = source["song_id"]
         elif source.get("song"):
             out["song"] = source["song"]
+        # The plan speaks of each file by the name the library shows for it.
+        out["names"] = {path: name for path, name in ((p, _library_name(i)) for p, i in named.items()) if name}
         return out
     if kind == "long_take":
         from backend.config import OUTPUT_DIR
@@ -272,3 +285,28 @@ def open_in_shotcut(job_id: str):
                               f"opened. Start Shotcut yourself and open {project} from its File menu.", 409,
                               error_code="SHOTCUT_CLOSED")
     return success_response({"opened": str(project), "program": shotcut})
+
+
+@cane_bp.route("/jobs/<job_id>/library", methods=["POST"])
+def to_library(job_id: str):
+    """Add the job's finished video to the library, where it is: {"id", "filename"}. `name` in the
+    body is what the library calls it; asking again for the same job answers the same entry."""
+    _guard()
+    record = _job(job_id)
+    named = (record.get("result") or {}).get("out")
+    folder = Path(record["dir"])
+    done = record.get("status") == "done" and isinstance(named, str) and named
+    video = _inside(folder, os.path.relpath(named, folder)) if done else None
+    if video is None:
+        return error_response(f"Job {job_id} has no finished video. Make the video first.", 409)
+    body = request.get_json(silent=True)
+    name = body.get("name") if isinstance(body, dict) else None
+    name = re.sub(r"[\\/\x00-\x1f]+", " ", name).strip()[:120] if isinstance(name, str) else ""
+    from backend.services.output_registration import register_file
+
+    doc = register_file(physical_path=str(video), folder_name="Videos", subfolder_name="Cuts",
+                        filename=f"{name or record.get('title') or video.stem}{video.suffix}",
+                        file_metadata={"source": "cut", "job": job_id, "style": record.get("style")})
+    if doc is None:
+        return error_response(f"The video was made ({video}) but the library did not take it.", 500)
+    return success_response({"id": doc.id, "filename": doc.filename})

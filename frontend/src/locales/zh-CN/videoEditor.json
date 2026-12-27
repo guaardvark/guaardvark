@@ -221,7 +221,11 @@
       "stopped": "已停止。未生成视频。",
       "needsInstall": "执行剪切操作需要在此机器上进行一次性安装。",
       "install": "安装",
-      "installing": "正在安装剪切服务"
+      "installing": "正在安装剪切服务",
+      "madeName": "{{title}} 剪辑",
+      "madeNameUntitled": "剪辑",
+      "inLibrary": "已加入库，名称为 {{name}}",
+      "notInLibrary": "视频已生成，但无法添加到库：{{why}}"
     }
   }
 }

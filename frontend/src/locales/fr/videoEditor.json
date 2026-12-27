@@ -226,7 +226,11 @@
       "stopped": "Arrêté. Aucune vidéo n'a été créée.",
       "needsInstall": "Une coupe nécessite une installation unique sur cette machine.",
       "install": "Installer",
-      "installing": "Installation du service de coupe"
+      "installing": "Installation du service de coupe",
+      "madeName": "{{title}} coupé",
+      "madeNameUntitled": "Coupe",
+      "inLibrary": "Dans la Bibliothèque sous le nom {{name}}",
+      "notInLibrary": "La vidéo a été créée, mais elle n'a pas pu être ajoutée à la Bibliothèque : {{why}}"
     }
   }
 }

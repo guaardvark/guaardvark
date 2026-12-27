@@ -221,7 +221,11 @@
       "stopped": "停止しました。動画は作成されませんでした。",
       "needsInstall": "カットの実行には、このマシンへの初回インストールが必要です。",
       "install": "インストール",
-      "installing": "カットサービスをインストール中"
+      "installing": "カットサービスをインストール中",
+      "madeName": "{{title}} カット",
+      "madeNameUntitled": "カット",
+      "inLibrary": "ライブラリに「{{name}}」として追加されました",
+      "notInLibrary": "動画は作成されましたが、ライブラリに追加できませんでした：{{why}}"
     }
   }
 }

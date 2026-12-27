@@ -226,7 +226,11 @@
       "stopped": "Detenido. No se creó ningún video.",
       "needsInstall": "Realizar un corte requiere una instalación única en esta máquina.",
       "install": "Instalar",
-      "installing": "Instalando el servicio de corte"
+      "installing": "Instalando el servicio de corte",
+      "madeName": "{{title}} cortado",
+      "madeNameUntitled": "Cortado",
+      "inLibrary": "En la Biblioteca como {{name}}",
+      "notInLibrary": "El video se creó, pero no se pudo añadir a la Biblioteca: {{why}}"
     }
   }
 }

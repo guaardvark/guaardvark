@@ -1,0 +1,56 @@
+{
+  "name": "Straight cut",
+  "description": "The clips as they are, one after the other with hard cuts. Nothing is added to the picture, and the sound is brought to one level.",
+  "art_director_bias": {
+    "prefer_subjects": [],
+    "prefer_energy": [],
+    "prefer_motion": []
+  },
+  "filter_palette": [],
+  "transition_palette": ["hard-cut"],
+  "global_filter": null,
+  "audio_treatment": "as-is",
+  "gx_style": {
+    "schema": "gx.style/1",
+    "id": "straight-cut",
+    "version": "0.1.0",
+    "family": "house",
+    "status": "authored",
+    "summary": "Hard cuts, no lettering, no camera moves, no grade.",
+    "pacing": {
+      "grid": "free"
+    },
+    "camera": {
+      "punch_in": {"on": "never"},
+      "speed_ramps": false
+    },
+    "transitions": {
+      "default": "hard-cut",
+      "mix": {"hard-cut": 1.0},
+      "placement": "anywhere"
+    },
+    "graphics": {},
+    "captions": {"mode": "none"},
+    "look": {
+      "notes": "The footage's own look, no grade."
+    },
+    "audio": {
+      "lufs": -14.0
+    },
+    "export": {
+      "default": "wide-1080p30",
+      "presets": {
+        "wide-1080p30": {"w": 1920, "h": 1080, "fps": 30, "codec": "libx264", "crf": 16, "preset": "slow", "pix_fmt": "yuv420p"}
+      }
+    },
+    "rules": [
+      {"id": "dead-air", "check": "dead-air", "text": "No stretch over 2 s with a still picture and no sound."},
+      {"id": "as-shot", "check": "manual", "text": "Every clip plays as it was made: no lettering, moves or grade are added."}
+    ],
+    "provenance": {
+      "method": "authored",
+      "date": "2026-12-27",
+      "own_work_only": true
+    }
+  }
+}

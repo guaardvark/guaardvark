@@ -226,7 +226,11 @@
       "stopped": "Parado. Nenhum vídeo foi criado.",
       "needsInstall": "Fazer um corte precisa de uma instalação única nesta máquina.",
       "install": "Instalar",
-      "installing": "Instalando o serviço de corte"
+      "installing": "Instalando o serviço de corte",
+      "madeName": "{{title}} cortado",
+      "madeNameUntitled": "Cortado",
+      "inLibrary": "Na Biblioteca como {{name}}",
+      "notInLibrary": "O vídeo foi feito, mas não pôde ser adicionado à Biblioteca: {{why}}"
     }
   }
 }

@@ -226,7 +226,11 @@
       "stopped": "Stopped. No video was made.",
       "needsInstall": "Making a cut needs a one-time install on this machine.",
       "install": "Install",
-      "installing": "Installing the cut service"
+      "installing": "Installing the cut service",
+      "madeName": "{{title}} cut",
+      "madeNameUntitled": "Cut",
+      "inLibrary": "In the library as {{name}}",
+      "notInLibrary": "The video was made, but it could not be added to the library: {{why}}"
     }
   }
 }

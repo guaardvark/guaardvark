@@ -391,6 +391,24 @@ def test_with_a_song_the_cuts_are_the_bin_placement(clips, tmp_path):
 
 
 @needs_ffmpeg
+def test_the_sentences_use_the_names_the_caller_gives_its_files(clips, tmp_path):
+    """A library stores a file under one name and shows another; the plan uses the shown one."""
+    song = tone(tmp_path / "stored-7f3a.wav", 12.0)
+    files = [str(clips / n) for n in ("a-wide.mp4", "b-close.mp4", "c-insert.mp4")]
+    names = {files[2]: "Harbor clip 03.mp4", str(song): "Night drive.wav"}
+    heard = {"bars": [0.5, 2.5, 4.5, 6.5, 8.5, 10.5], "duration": 12.0, "tempo": 120.0}
+    plan = build({"kind": "files", "files": files, "song": str(song), "names": names}, tmp_path,
+                 options={"bars_per_cut": 1, "beats": heard})
+    assert plan["ok"], plan["problems"]
+    assert plan["left_out"] == [{"file": "Harbor clip 03.mp4", "why": "is shorter than one bar"}]
+    assert "The song Night drive.wav plays under it." in plan["summary"]
+    assert "stored-7f3a" not in " ".join(plan["summary"])
+
+    plan = build({"kind": "files", "files": files, "names": ["Harbor clip 03.mp4"]}, tmp_path)
+    assert not plan["ok"] and "names of the clips could not be read" in reasons(plan)
+
+
+@needs_ffmpeg
 def test_problems_say_what_to_change(clips, tmp_path):
     song = tone(tmp_path / "song.wav", 12.0)
     heard = {"bars": [0.5, 2.5, 4.5, 6.5, 8.5, 10.5], "duration": 12.0}

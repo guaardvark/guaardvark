@@ -50063,6 +50063,22 @@
     "tools.cut.installing": {
       "en": "3ecc447dfd8c",
       "out": "256ff89c754b"
+    },
+    "tools.cut.madeName": {
+      "en": "da08a3a282e0",
+      "out": "112f8d2e2cdf"
+    },
+    "tools.cut.madeNameUntitled": {
+      "en": "38d13bda5c40",
+      "out": "f7f33c6a28bc"
+    },
+    "tools.cut.inLibrary": {
+      "en": "8dc80365f69d",
+      "out": "51b1d64cf4ee"
+    },
+    "tools.cut.notInLibrary": {
+      "en": "1eda7678b8b6",
+      "out": "007d69ad11cc"
     }
   },
   "videoGenerator": {

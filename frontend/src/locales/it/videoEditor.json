@@ -226,7 +226,11 @@
       "stopped": "Interrotto. Non è stato creato alcun video.",
       "needsInstall": "Il taglio richiede un'installazione una tantum su questa macchina.",
       "install": "Installa",
-      "installing": "Installazione del servizio di taglio"
+      "installing": "Installazione del servizio di taglio",
+      "madeName": "{{title}} tagliato",
+      "madeNameUntitled": "Tagliato",
+      "inLibrary": "Nella Libreria come {{name}}",
+      "notInLibrary": "Il video è stato creato, ma non è stato possibile aggiungerlo alla Libreria: {{why}}"
     }
   }
 }

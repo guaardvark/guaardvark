@@ -49289,6 +49289,22 @@
     "tools.cut.installing": {
       "en": "3ecc447dfd8c",
       "out": "5771d0cd83be"
+    },
+    "tools.cut.madeName": {
+      "en": "da08a3a282e0",
+      "out": "40ece0e55216"
+    },
+    "tools.cut.madeNameUntitled": {
+      "en": "38d13bda5c40",
+      "out": "6c1ad4cc68fb"
+    },
+    "tools.cut.inLibrary": {
+      "en": "8dc80365f69d",
+      "out": "2f9bfb2a224c"
+    },
+    "tools.cut.notInLibrary": {
+      "en": "1eda7678b8b6",
+      "out": "c1ef9fdb57cf"
     }
   },
   "videoGenerator": {

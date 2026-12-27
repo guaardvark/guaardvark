@@ -231,7 +231,11 @@
       "stopped": "Zatrzymano. Nie utworzono filmu.",
       "needsInstall": "Wykonanie cięcia wymaga jednorazowej instalacji na tej maszynie.",
       "install": "Zainstaluj",
-      "installing": "Instalowanie usługi cięcia"
+      "installing": "Instalowanie usługi cięcia",
+      "madeName": "{{title}} cut",
+      "madeNameUntitled": "Cut",
+      "inLibrary": "W Bibliotece jako {{name}}",
+      "notInLibrary": "Wideo zostało utworzone, ale nie można go dodać do Biblioteki: {{why}}"
     }
   }
 }

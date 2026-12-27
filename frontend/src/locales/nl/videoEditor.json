@@ -226,7 +226,11 @@
       "stopped": "Gestopt. Er is geen video gemaakt.",
       "needsInstall": "Het maken van een snit vereist een eenmalige installatie op deze machine.",
       "install": "Installeren",
-      "installing": "De snit-service wordt geïnstalleerd"
+      "installing": "De snit-service wordt geïnstalleerd",
+      "madeName": "{{title}} gesneden",
+      "madeNameUntitled": "Gesneden",
+      "inLibrary": "In de Bibliotheek als {{name}}",
+      "notInLibrary": "De video is gemaakt, maar kon niet aan de Bibliotheek worden toegevoegd: {{why}}"
     }
   }
 }
