@@ -272,3 +272,30 @@ def test_the_route_carries_the_refusal_text(client):
     resp = client.put(f"/api/batch-video/video/{BATCH}/{CLIP_A}/rename", json={"new_name": "x.webm"})
     assert resp.status_code == 400
     assert "stays .mp4" in json.dumps(resp.get_json())
+
+
+def test_two_threads_saving_one_batch_leave_a_readable_file(uploads, caplog):
+    import logging
+    import threading
+
+    gen, batch_dir, status = _generator(uploads)
+    status.metadata["note"] = "x" * 20000
+    go = threading.Event()
+
+    def save():
+        go.wait()
+        for _ in range(40):
+            gen._save_metadata(status)
+            _disk(batch_dir)
+
+    with caplog.at_level(logging.WARNING):
+        threads = [threading.Thread(target=save) for _ in range(6)]
+        for t in threads:
+            t.start()
+        go.set()
+        for t in threads:
+            t.join()
+
+    assert "Failed to save batch metadata" not in caplog.text
+    assert _disk(batch_dir)["batch_id"] == BATCH
+    assert not list(batch_dir.glob("*.tmp"))

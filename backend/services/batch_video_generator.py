@@ -141,6 +141,9 @@ ITEM_METADATA_KEYS = ("ref_images", "ref_videos", "ref_audios")
 
 # Render options the generate routes store on the batch's metadata that the
 # clip graph reads from each clip's request metadata. An item's own value wins.
+# One batch_metadata.json write at a time across threads of this process.
+_METADATA_WRITE_LOCK = threading.Lock()
+
 BATCH_RENDER_OPTIONS = ("upscale", "teacache_threshold", "feta_weight", "steps_explicit")
 
 # Batch metadata flag: each clip is a start image speaking its voice guide,
@@ -1099,11 +1102,14 @@ class BatchVideoGenerator:
             if batch_status.end_time:
                 serializable["end_time"] = batch_status.end_time.isoformat()
             # Written to a temp file and swapped in, so the page polling this
-            # file never reads it half-written.
-            tmp_file = metadata_file.with_suffix(".json.tmp")
-            with open(tmp_file, "w") as f:
-                json.dump(serializable, f, indent=2)
-            os.replace(tmp_file, metadata_file)
+            # file never reads it half-written. The render thread and a request
+            # (pause, cancel, rename) can save the same batch at once: each
+            # writes its own temp file, one at a time.
+            tmp_file = metadata_file.with_suffix(f".json.{threading.get_ident()}.tmp")
+            with _METADATA_WRITE_LOCK:
+                with open(tmp_file, "w") as f:
+                    json.dump(serializable, f, indent=2)
+                os.replace(tmp_file, metadata_file)
 
             try:
                 from backend.socketio_instance import socketio
