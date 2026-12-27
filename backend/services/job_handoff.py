@@ -283,7 +283,7 @@ HANDOFFS: dict[str, Handoff] = {
     # Render take button's route, so a person approves the plan by day and the
     # hour on the GPU runs at night.
     "long_take": Handoff(
-        label="Long take render", page="/long-take",
+        label="Long take render", page="/video-editor",
         starts={"render": "/api/long-shot/{take_id}/segments"},
         path_params=("take_id",), id_from_path="take_id", empty_body=True,
         status="/api/long-shot/{id}", cancel="/api/long-shot/{id}/stop",

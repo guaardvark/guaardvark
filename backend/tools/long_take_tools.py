@@ -4,7 +4,7 @@ generate_long_take starts what POST /api/long-shot starts (backend/services/long
 a local chat model plans the shot, a still is made at each keyframe, and the video
 model renders the whole take in one pass with those stills pinned. long_take_step
 reads a take and starts its next stage. Every take is on the Long Take page, where
-/long-take?take=<id> opens it.
+/video-editor?take=<id> opens it.
 
 By default the tool stops at the plan, so the person can read it and change it
 before the GPU is spent; review=false runs the keyframes and the render as well.
@@ -126,7 +126,7 @@ def _describe_clips(tool: BaseTool, p: Dict[str, Any]) -> str:
     if (p.get("finish") or {}).get("mouth"):
         lines.extend(_describe_mouth(tool, pid, p["finish"]["mouth"]))
     lines.append("A take grows by adding pictures on its page; each adds one clip.")
-    lines.append(f"Open it: {_link(tool, f'/long-take?take={pid}')}")
+    lines.append(f"Open it: {_link(tool, f'/video-editor?take={pid}')}")
     return "\n".join(lines)
 
 
@@ -184,7 +184,7 @@ def describe(tool: BaseTool, p: Dict[str, Any]) -> str:
         jumps = [j for j in (p.get("seams") or {}).get("hardest_jumps") or [] if j.get("flagged")]
         if jumps:
             lines.append("Hardest jumps, at frame: " + ", ".join(f"{j['frame']} ({j['ratio']}x)" for j in jumps))
-    lines.append(f"Open it: {_link(tool, f'/long-take?take={pid}')}")
+    lines.append(f"Open it: {_link(tool, f'/video-editor?take={pid}')}")
     return "\n".join(lines)
 
 
@@ -341,8 +341,8 @@ class LongTakeTool(BaseTool):
                 output="\n".join(x for x in [
                     f"Long take {pid} is being planned ({float(p['duration_s']):g} s, {layout['keyframes']} pictures, "
                     "one clip for each).",
-                    after, each, f"Open it: {_link(self, f'/long-take?take={pid}')}"] if x),
-                metadata={"take_id": pid, "status_tool": "long_take_step", "studio_url": f"/long-take?take={pid}",
+                    after, each, f"Open it: {_link(self, f'/video-editor?take={pid}')}"] if x),
+                metadata={"take_id": pid, "status_tool": "long_take_step", "studio_url": f"/video-editor?take={pid}",
                           "review": review})
         estimate = long_shot.render_estimate(p["settings"], layout["total_frames"])
         after = (f"When the plan is written, read it with long_take_step(take_id=\"{p['id']}\", action=\"status\") "
@@ -356,9 +356,9 @@ class LongTakeTool(BaseTool):
                 f"Long take {p['id']} is being planned ({layout['total_s']} s, {layout['keyframes']} keyframes).",
                 after,
                 _estimate_line(estimate),
-                f"Open it: {_link(self, f'/long-take?take={pid}')}",
+                f"Open it: {_link(self, f'/video-editor?take={pid}')}",
             ] if x),
-            metadata={"take_id": p["id"], "status_tool": "long_take_step", "studio_url": f"/long-take?take={p['id']}",
+            metadata={"take_id": p["id"], "status_tool": "long_take_step", "studio_url": f"/video-editor?take={p['id']}",
                       "review": review},
         )
 
@@ -438,7 +438,7 @@ class LongTakeStepTool(BaseTool):
             logger.exception("long_take_step failed")
             return ToolResult(success=False, error=str(e))
         metadata = {"take_id": p["id"], "status": p.get("status"), "stage": p.get("stage"),
-                    "studio_url": f"/long-take?take={p['id']}"}
+                    "studio_url": f"/video-editor?take={p['id']}"}
         if action == "render":
             # A scheduled render is followed until the take is rendered (job_handoff).
             metadata.update(batch_id=p["id"], queued=True)

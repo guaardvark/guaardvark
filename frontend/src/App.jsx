@@ -569,6 +569,17 @@ const AppContainer = () => {
                         element={
                           <AppLayout>
                             <ErrorBoundary>
+                              <LongTakePage />
+                            </ErrorBoundary>
+                          </AppLayout>
+                        }
+                      />
+                      <Route path="/long-take" element={<RedirectKeepingQuery to="/video-editor" />} />
+                      <Route
+                        path="/video-editor/classic"
+                        element={
+                          <AppLayout>
+                            <ErrorBoundary>
                               <VideoEditorPage />
                             </ErrorBoundary>
                           </AppLayout>
@@ -756,16 +767,6 @@ const AppContainer = () => {
                           <AppLayout>
                             <ErrorBoundary>
                               <FilmCrewPage />
-                            </ErrorBoundary>
-                          </AppLayout>
-                        }
-                      />
-                      <Route
-                        path="/long-take"
-                        element={
-                          <AppLayout>
-                            <ErrorBoundary>
-                              <LongTakePage />
                             </ErrorBoundary>
                           </AppLayout>
                         }

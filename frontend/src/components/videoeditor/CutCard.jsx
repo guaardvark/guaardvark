@@ -195,6 +195,24 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
     }
   };
 
+  // Quick render: arrange, then make the video from the arrangement that comes back.
+  const [quickFrom, setQuickFrom] = useState(null);
+  const runNow = useRef(run);
+  runNow.current = run;
+  const quickRender = () => {
+    director.clearError();
+    setQuickFrom({ job: directed?.job || "" });
+    director.arrange();
+  };
+  useEffect(() => {
+    if (!quickFrom) return;
+    if (director.error) setQuickFrom(null);
+    else if (directed && directed.job !== quickFrom.job && !director.planning && !director.starting && !busy) {
+      setQuickFrom(null);
+      runNow.current("render");
+    }
+  }, [quickFrom, directed, director.error, director.planning, director.starting, busy]);
+
   const madeName = () => {
     const title = (take?.title || "").trim();
     return title ? t("videoEditor.tools.cut.madeName", { title }) : t("videoEditor.tools.cut.madeNameUntitled");
@@ -445,7 +463,7 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
         )}
         {dropping && <LinearProgress />}
 
-        {!fromTake && <CutDirector cut={cut} change={change} director={director} disabled={Boolean(busy)} />}
+        {!fromTake && <CutDirector cut={cut} change={change} director={director} disabled={Boolean(busy)} onQuickRender={quickRender} />}
 
         {!directed && <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", rowGap: 1 }}>
           <FormControl size="small" sx={{ minWidth: 170, flex: 1 }}>

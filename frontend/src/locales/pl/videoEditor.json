@@ -251,6 +251,8 @@
       "undo": "Cofnij ostatnią zmianę w tym cięciu (Ctrl+Z)",
       "arrange": "Ułóż dla mnie",
       "arrangeAgain": "Ułóż ponownie",
+      "quickRender": "Szybki render",
+      "quickRenderHelp": "Dopasowuje klipy do utworu i tworzy wideo jednym krokiem.",
       "arrangeHelp": "Dyrektor Artystyczny ogląda każdy klip i układa je do utworu.",
       "arrangeNeedsSong": "Mając klipy i utwór w cięciu, Dyrektor Artystyczny może obejrzeć klipy i ułożyć je do utworu.",
       "arrangeChanged": "Cięcie zmieniło się podczas układania, więc poprzednie ułożenie nie zostało zachowane. Ułóż ponownie.",

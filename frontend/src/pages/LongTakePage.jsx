@@ -13,7 +13,7 @@
 //
 // ?take=<id> opens a take.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import axios from "axios";
 import {
   Alert,
@@ -79,11 +79,9 @@ import {
   deleteLongTakeClipVersion,
   finishLongTake,
   makeLongTakeClips,
-  openLongTakeInEditor,
   paintLongTakeBetween,
   restyleLongTakePicture,
   settleLongTakeBetween,
-  videoEditorAvailable,
   pickLongTakeClip,
   previewLongTakePlan,
   previewLongTakeRow,
@@ -472,14 +470,6 @@ const LongTakePage = () => {
   const finishPhase = finishing && take.finish.phase
     ? t(`longTake.progress.phase.${take.finish.phase}`, { defaultValue: "" })
     : "";
-  const navigate = useNavigate();
-  // The hand-over button shows only where the Video Editor answers.
-  const [editorThere, setEditorThere] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    videoEditorAvailable().then((ok) => { if (alive) setEditorThere(ok); });
-    return () => { alive = false; };
-  }, []);
   // Queued renders keep the page polling without locking the take.
   const queueActive = (take?.queue || []).some((row) => row.status === "queued" || row.status === "rendering");
   // A finished render picked from the queue to watch; cleared when the take changes or renders anew.
@@ -1549,20 +1539,19 @@ const LongTakePage = () => {
       refreshList();
     }
   };
-  // The hand-over to the Video Editor: a project there with the ready clips in its bin.
+  // The take's ready clips go onto the Cut card, as library videos.
   const openInEditor = async () => {
     setSaving(true);
     setError(null);
     try {
-      await openLongTakeInEditor(take.id);
-      navigate("/video-editor");
+      if (await editorTools.addTakeClips()) setDropNote({ text: t("longTake.clips.openInEditorDone"), severity: "success" });
     } catch (e) {
       setError(apiError(e));
     } finally {
       setSaving(false);
     }
   };
-  const clipsExtraActions = editorThere && (
+  const clipsExtraActions = (
     <Tooltip title={!(take?.clips?.ready > 0) ? t("longTake.clips.openInEditorNeedClip") : t("longTake.clips.openInEditorHelp")}>
       <span>
         <Button color="inherit" disabled={saving || !(take?.clips?.ready > 0)} onClick={openInEditor} sx={{ textTransform: "none" }}>
@@ -2714,6 +2703,38 @@ const LongTakePage = () => {
     </Typography>
   ));
 
+  // Space plays or pauses a video on the page: the one last played or clicked,
+  // else the first one showing. Not while typing or with a control in focus.
+  const pageRoot = useRef(null);
+  useEffect(() => {
+    let last = null;
+    const remember = (e) => {
+      const video = e.target instanceof HTMLVideoElement ? e.target : e.target?.closest?.("[data-space-video]")?.querySelector("video");
+      if (video) last = video;
+    };
+    const onKey = (e) => {
+      if (e.code !== "Space" || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      const at = e.target;
+      if (at?.closest?.("input, textarea, select, button, a, video, [contenteditable=true], [role=button], [role=switch], [role=tab], [role=slider], [role=menuitem], [role=option], [role=combobox], [role=dialog]")) return;
+      const root = pageRoot.current;
+      if (!root) return;
+      const video = last && root.contains(last) && last.offsetParent ? last : [...root.querySelectorAll("video")].find((v) => v.offsetParent && v.currentSrc);
+      if (!video) return;
+      e.preventDefault();
+      last = video;
+      if (video.paused) video.play()?.catch?.(() => {});
+      else video.pause();
+    };
+    document.addEventListener("play", remember, true);
+    document.addEventListener("pointerdown", remember, true);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("play", remember, true);
+      document.removeEventListener("pointerdown", remember, true);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
   // A picture clicked in the Library card goes where "Add picture" from the library puts it.
   const editorTools = useEditorTools({
     take,
@@ -2741,11 +2762,11 @@ const LongTakePage = () => {
           {tool === "fork" ? <ForkTake take={take} limits={limits} locked={locked} create={fork} /> :
             tool === "preview" ? <CameraPreview key={take.id} take={take} locked={locked} nest={nest} shift={shift}
             save={(patch) => finishTool(() => patchLongTakePlan(take.id, patch))} /> :
-            <RenderReview key={finalUrl} take={take} locked={locked} history={changeHistory} />}
+            <RenderReview key={finalUrl} take={take} locked={locked} history={changeHistory} onToCut={editorTools.addClip} />}
         </DialogContent>
         <DialogActions><Button onClick={() => setTool(null)}>{t("longTake.tools.close")}</Button></DialogActions>
       </Dialog>}
-      <Box {...dropProps} sx={{ position: "relative" }}>
+      <Box {...dropProps} ref={pageRoot} sx={{ position: "relative" }}>
         {dropNote && (
           <Alert severity={dropNote.severity} onClose={() => setDropNote(null)} sx={{ mb: 1 }}>{dropNote.text}</Alert>
         )}

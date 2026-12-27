@@ -246,6 +246,8 @@
       "undo": "Annuler la dernière modification de cette coupe (Ctrl+Z)",
       "arrange": "Organiser pour moi",
       "arrangeAgain": "Réorganiser",
+      "quickRender": "Rendu rapide",
+      "quickRenderHelp": "Organise les clips sur la chanson et crée la vidéo en une seule étape.",
       "arrangeHelp": "Le Directeur Artistique regarde chaque clip et les organise sur la chanson.",
       "arrangeNeedsSong": "Avec des clips et une chanson sur la coupe, le Directeur Artistique peut regarder les clips et les organiser sur la chanson.",
       "arrangeChanged": "La coupe a changé pendant l'organisation, l'arrangement n'a donc pas été conservé. Réorganiser.",
