@@ -222,6 +222,18 @@ def _rerun_job(kind: str, variant: str, request: dict) -> dict:
     return {"type": kind, "variant": variant, "request": request, "path": {}, "stale_on_edit": ["ui_config"]}
 
 
+def _show_what_ran(answer: dict, params: dict) -> None:
+    """Put the steps and guidance the render uses in a batch's read-only fields."""
+    from backend.services.video_render_limits import asked_sampling
+
+    if not params.get("model"):
+        return
+    ran = dict(zip(("num_inference_steps", "guidance_scale"), asked_sampling(params)))
+    for field in answer.get("fields") or []:
+        if field.get("name") in ran:
+            field["value"] = ran[field["name"]]
+
+
 def _video_gen(native_id: str) -> Optional[dict]:
     from backend.services.batch_video_generator import get_batch_video_generator
 
@@ -229,8 +241,11 @@ def _video_gen(native_id: str) -> Optional[dict]:
     if status is None:
         return None
     again = video_batch_request(status.retry_data)
-    job = _rerun_job("video_batch", *again) if again else None
-    return _batch(status.retry_data, str(native_id), "/video", job)
+    if again:
+        return _batch(status.retry_data, str(native_id), "/video", _rerun_job("video_batch", *again))
+    shown = _batch(status.retry_data, str(native_id), "/video")
+    _show_what_ran(shown, _as_dict((status.retry_data or {}).get("params")))
+    return shown
 
 
 def _image_batch(native_id: str) -> Optional[dict]:

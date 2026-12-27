@@ -1,0 +1,166 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gx.edit/1",
+  "title": "Edit (gx.edit/1)",
+  "description": "The content of one video: which footage, in what order, for how long, with which words, hits and sounds. The style it names decides how all of it looks and sounds. Times are seconds on the output timeline unless a key says otherwise. Positions are pixels in the layout frame and scale with the export size. File paths may be absolute or relative to the edit file.",
+  "type": "object",
+  "required": ["schema", "name", "shots"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": "gx.edit/1"},
+    "name": {
+      "description": "Names the output files, so letters, digits, dot, dash and underscore only.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$"
+    },
+    "style": {"description": "A style id (a file name under styles/, without .json).", "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
+    "layout": {
+      "description": "[width, height] of the frame that overlay positions are given in. Default [1080, 1920].",
+      "type": "array", "prefixItems": [{"type": "integer", "minimum": 2}, {"type": "integer", "minimum": 2}], "minItems": 2, "maxItems": 2
+    },
+    "export": {
+      "description": "One of the style's export presets, or a frame of its own: the size and rate given, encoded like the named preset. Default: the style's own default.",
+      "oneOf": [
+        {"type": "string"},
+        {
+          "type": "object",
+          "required": ["w", "h", "fps"],
+          "additionalProperties": false,
+          "properties": {
+            "like": {"description": "The preset whose codec settings are used. Default: the style's own default.", "type": "string"},
+            "w": {"description": "Width in pixels; even, as the encoder needs.", "type": "integer", "minimum": 2, "multipleOf": 2},
+            "h": {"description": "Height in pixels; even.", "type": "integer", "minimum": 2, "multipleOf": 2},
+            "fps": {"description": "Whole frames a second.", "type": "integer", "minimum": 1, "maximum": 240}
+          }
+        }
+      ]
+    },
+    "shots": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/shot"}},
+    "overlays": {"type": "array", "items": {"$ref": "#/$defs/overlay"}},
+    "flashes": {"description": "Times of white flashes.", "type": "array", "items": {"$ref": "#/$defs/time"}},
+    "shakes": {"description": "Times of camera shakes.", "type": "array", "items": {"$ref": "#/$defs/time"}},
+    "audio": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "bed": {
+          "description": "The music or narration under the whole video.",
+          "type": "object",
+          "required": ["path"],
+          "additionalProperties": false,
+          "properties": {
+            "path": {"type": "string", "minLength": 1},
+            "from": {"description": "Seconds into the file where the bed starts.", "type": ["number", "null"], "minimum": 0},
+            "fade_out_at": {"type": ["number", "null"], "minimum": 0},
+            "fade_out": {"description": "Fade length in seconds. Default: the style's.", "type": "number", "exclusiveMinimum": 0}
+          }
+        },
+        "stings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["cue", "at"],
+            "additionalProperties": false,
+            "properties": {
+              "cue": {"description": "A name in the style's sting set.", "type": "string"},
+              "at": {"$ref": "#/$defs/time"},
+              "gain_db": {"type": "number"}
+            }
+          }
+        }
+      }
+    },
+    "provenance": {"description": "Where the edit came from. Free form; nothing reads it.", "type": "object"}
+  },
+  "$defs": {
+    "time": {"type": "number", "minimum": 0},
+    "framing": {
+      "description": "[center x, center y, zoom]: the center as fractions of the source, zoom 1.0 = the largest crop of the output's shape.",
+      "type": "array",
+      "prefixItems": [{"type": "number", "minimum": 0, "maximum": 1}, {"type": "number", "minimum": 0, "maximum": 1}, {"type": "number", "minimum": 1}],
+      "minItems": 3, "maxItems": 3
+    },
+    "shot": {
+      "type": "object",
+      "required": ["dur"],
+      "properties": {
+        "kind": {"enum": ["video", "still", "triptych", "single"]},
+        "dur": {"description": "Seconds on the output timeline.", "type": "number", "exclusiveMinimum": 0},
+        "dim": {"description": "Darken the whole frame, lettering included: 0 = none, 1 = black.", "type": "number", "minimum": 0, "maximum": 1}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"kind": {"enum": ["triptych", "single"]}}, "required": ["kind"]},
+          "then": {
+            "description": "Vertical clips on a wide frame: three side by side, or one centered over a blurred copy of itself.",
+            "required": ["panels"],
+            "properties": {
+              "kind": true, "dur": true, "dim": true,
+              "push": {"description": "How far the panels zoom in over the shot: 0.04 = 4 %.", "type": "number", "minimum": 0},
+              "panels": {"type": "array", "minItems": 1, "maxItems": 3, "items": {"$ref": "#/$defs/panel"}}
+            },
+            "additionalProperties": false
+          },
+          "else": {
+            "required": ["src"],
+            "properties": {
+              "kind": true, "dur": true, "dim": true,
+              "src": {"type": "string", "minLength": 1},
+              "from": {"description": "Seconds into the source where the shot starts.", "type": "number", "minimum": 0},
+              "speed": {"description": "2.0 plays the source twice as fast.", "type": "number", "exclusiveMinimum": 0},
+              "cam": {
+                "description": "The shot's own camera move, instead of the style's punch-in.",
+                "type": "object",
+                "required": ["from"],
+                "additionalProperties": false,
+                "properties": {
+                  "from": {"$ref": "#/$defs/framing"},
+                  "to": {"$ref": "#/$defs/framing"},
+                  "ease": {"enum": ["linear", "smoothstep", "cubic-out", "cubic-in-out"]}
+                }
+              },
+              "ff": {
+                "description": "Spans of the source, [from, to] in source seconds, that carry the fast-forward badge.",
+                "type": "array",
+                "items": {"type": "array", "prefixItems": [{"$ref": "#/$defs/time"}, {"$ref": "#/$defs/time"}], "minItems": 2, "maxItems": 2}
+              },
+              "badge_y": {"description": "Vertical position of the fast-forward badge, layout pixels.", "type": "number"}
+            },
+            "additionalProperties": false
+          }
+        },
+        {"if": {"properties": {"kind": {"const": "triptych"}}, "required": ["kind"]}, "then": {"properties": {"panels": {"minItems": 3}}}},
+        {"if": {"properties": {"kind": {"const": "single"}}, "required": ["kind"]}, "then": {"properties": {"panels": {"maxItems": 1}}}}
+      ]
+    },
+    "panel": {
+      "type": "object",
+      "required": ["src"],
+      "additionalProperties": false,
+      "properties": {
+        "src": {"type": "string", "minLength": 1},
+        "from": {"type": "number", "minimum": 0},
+        "speed": {"type": "number", "exclusiveMinimum": 0},
+        "cy": {"description": "Vertical center of the crop as a fraction of the source (triptych only).", "type": "number", "minimum": 0, "maximum": 1}
+      }
+    },
+    "overlay": {
+      "description": "One piece of lettering: a preset from the style, the words, when and where.",
+      "type": "object",
+      "required": ["preset", "at", "until"],
+      "additionalProperties": false,
+      "properties": {
+        "preset": {"description": "A name under the style's graphics presets.", "type": "string"},
+        "text": {"description": "The words; a line break starts a new line.", "type": ["string", "null"]},
+        "at": {"$ref": "#/$defs/time"},
+        "until": {"$ref": "#/$defs/time"},
+        "x": {"description": "Center, layout pixels. Default: the middle of the frame.", "type": ["number", "null"]},
+        "y": {"type": ["number", "null"]},
+        "rotate": {"description": "Degrees, counter-clockwise.", "type": "number"},
+        "scale": {"type": "number", "exclusiveMinimum": 0},
+        "enter": {"description": "An animation move, or none. Default: the preset's.", "type": "string"},
+        "params": {"description": "Only what differs from the preset.", "type": "object"}
+      }
+    }
+  }
+}

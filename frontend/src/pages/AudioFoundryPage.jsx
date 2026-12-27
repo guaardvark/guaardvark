@@ -1286,10 +1286,14 @@ const AudioFoundryPage = () => {
   const isAce15 = musicModel === "ace-step-1.5";
   const direct = isAce15 && !musicArrange;
   const ace15Polish = direct && musicPolish;
+  // What Direct sends as the style: the box as typed, or the sound the polisher
+  // wrote for a style that names something or gives an instruction.
+  const directStyle = (ace15Polish && polished?.caption?.trim()) || musicExtra.trim();
 
   // ACE-Step 1.5 polish: tempo, key, meter, language, length and the timing
-  // sketch, with the style and words left as typed. A value you set is sent
-  // along and comes back unchanged.
+  // sketch, and for a style that names something or asks for something, the
+  // sound it means (`caption`). The words stay as typed. A value you set is
+  // sent along and comes back unchanged.
   const polishSong = async () => {
     const style = musicExtra.trim();
     if (!style) {
@@ -1324,6 +1328,9 @@ const AudioFoundryPage = () => {
       setFieldOwner((prev) => ({ ...prev, ...owners }));
       setPolished({
         lyrics: data.lyrics || "",
+        caption: data.caption || "",
+        // The caption box stays while it is emptied and typed into again.
+        captionOffered: !!data.caption,
         tagChanges: data.tag_changes || [],
         notes: data.notes || [],
         fallback: !!data.fallback,
@@ -1599,7 +1606,7 @@ const AudioFoundryPage = () => {
   // yet, it only has to be when the job starts.
   const musicPayload = ({ forLater = false } = {}) => {
     const intent = direct
-      ? musicExtra.trim()
+      ? directStyle
       : isAce15
         ? composeAce15Query(musicGenres, musicMoods, musicInstruments, musicExtra)
         : composeMusicIntent(musicGenres, musicMoods, musicInstruments, musicExtra);
@@ -1609,6 +1616,12 @@ const AudioFoundryPage = () => {
     }
     if (isAce15 && !direct && !arrangement?.caption?.trim()) {
       setError(t("audio.page.arrangeFirst"));
+      return null;
+    }
+    // Polish reads the style and sets the tempo before anything is sent,
+    // a scheduled song included.
+    if (ace15Polish && !polished) {
+      setError(t("audio.page.polishFirst"));
       return null;
     }
 
@@ -1670,6 +1683,8 @@ const AudioFoundryPage = () => {
     }
     // The library names the song after it; without one, after its first sung line.
     if (songTitle.trim()) payload.title = songTitle.trim().slice(0, 200);
+    // A song made from a polisher's caption is named for what was asked.
+    else if (direct && directStyle !== musicExtra.trim()) payload.title = musicExtra.trim().slice(0, 200);
     return payload;
   };
 
@@ -1677,7 +1692,7 @@ const AudioFoundryPage = () => {
   // Music tab would send now. The cover runs on ACE-Step 1.5, so its query form.
   const coverFields = () => {
     const style = direct
-      ? musicExtra.trim()
+      ? directStyle
       : (arrangement?.caption?.trim() || composeAce15Query(musicGenres, musicMoods, musicInstruments, musicExtra));
     const words = direct ? (polished ? polished.lyrics : musicLyrics) : (arrangement?.lyrics || musicLyrics);
     return { style, lyrics: musicInstrumental ? "" : (words || "") };
@@ -1689,7 +1704,7 @@ const AudioFoundryPage = () => {
     setError(null);
     return {
       type: "music",
-      name: t("audio.music.scheduledName", { style: (songTitle.trim() || String(payload.style_prompt || "")).slice(0, 80) }),
+      name: t("audio.music.scheduledName", { style: (payload.title || String(payload.style_prompt || "")).slice(0, 80) }),
       request: payload,
     };
   };
@@ -2442,7 +2457,7 @@ const AudioFoundryPage = () => {
                     />
                     {direct && (
                       <Ace15TextCounter
-                        caption={musicExtra}
+                        caption={directStyle}
                         lyrics={instrumental ? "" : (polished ? polished.lyrics : musicLyrics)}
                         bpm={directFields.bpm}
                         keyscale={directFields.keyscale}
@@ -2781,7 +2796,20 @@ const AudioFoundryPage = () => {
                             </Button>
                           </Box>
                           <Typography variant="body2" data-testid="polish-summary">{polishSummary()}</Typography>
-                          <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("audio.music.polishedKeepsWords")}</Typography>
+                          {polished.captionOffered ? (
+                            <TextField
+                              label={t("audio.music.polishedCaptionLabel")}
+                              value={polished.caption}
+                              onChange={(e) => setPolished((prev) => (prev ? { ...prev, caption: e.target.value } : prev))}
+                              helperText={t("audio.music.polishedCaptionHelp")}
+                              multiline
+                              fullWidth
+                              size="small"
+                              slotProps={{ htmlInput: { "data-testid": "polish-caption" } }}
+                            />
+                          ) : (
+                            <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("audio.music.polishedKeepsWords")}</Typography>
+                          )}
                           {polished.tagChanges.length > 0 && (
                             <Box>
                               <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("audio.music.polishedTags")}</Typography>

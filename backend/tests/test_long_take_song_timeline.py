@@ -414,7 +414,7 @@ def test_a_run_renders_singing_and_ordinary_clips_each_their_way(takes, tmp_path
     monkeypatch.setattr(long_shot, "_render_song_clip", song_clip)
     monkeypatch.setattr(long_shot, "_render_clip", ordinary)
     monkeypatch.setattr(long_shot, "_ensure_song_vocals", lambda pid, held: vocals.append(pid))
-    monkeypatch.setattr(long_shot, "finish_clips", lambda pid: None)
+    monkeypatch.setattr(long_shot, "finish_clips", lambda pid, **kw: None)
     p = long_shot.run_clips(take["id"])
     assert states(p) == ["ready"] * 3 and vocals == [take["id"]]
     assert len(sung) == 1 and sung[0]["voice"] == [5.0, 10.0]
@@ -427,7 +427,7 @@ def test_no_singing_clip_splits_no_vocal(takes, tmp_path, monkeypatch):
     long_shot.set_song(take["id"], wav(tmp_path, 20))
     monkeypatch.setattr(long_shot, "_ensure_song_vocals", lambda pid, held: pytest.fail("split a vocal"))
     monkeypatch.setattr(long_shot, "_render_clip", lambda **kw: str(kw["out_dir"] / "x.mp4"))
-    monkeypatch.setattr(long_shot, "finish_clips", lambda pid: None)
+    monkeypatch.setattr(long_shot, "finish_clips", lambda pid, **kw: None)
     long_shot.run_clips(take["id"])
 
 

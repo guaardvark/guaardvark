@@ -3077,6 +3077,11 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
             except Exception as _be:
                 logger.warning(f"Progress bridge unavailable (non-fatal): {_be}")
 
+            # Read from the graph itself, so the clip's record gives what ran
+            # rather than what the page asked for.
+            from backend.services.comfyui_video_workflows import graph_sampling
+            result.metadata["sampling"] = graph_sampling(workflow)
+
             from backend.services.video_model_registry import live_preview_for_model
             prompt_id = self._queue_prompt(
                 workflow, client_id=client_id, live_preview=live_preview_for_model(model),

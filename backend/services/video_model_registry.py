@@ -1297,6 +1297,11 @@ VIDEO_MODEL_REGISTRY = {
             # render time (4105 s against 4074 s). Measured 2026-12-06,
             # 1280x736, 481 frames, Lightning.
             "max_pin_gap": 40,
+            # Shortest clip a person can set in a take made clip by clip (a
+            # clip pins its own picture and the next one). 41 frames is the
+            # pin spacing of the render above, the shortest distance between
+            # two pinned pictures that has been rendered and looked at.
+            "clip_frames_min": 41,
             "window": {"length": 81, "overlap": 44, "schedule": "standard_static",
                        "fuse": "pyramid", "freenoise": True},
             "measured": {

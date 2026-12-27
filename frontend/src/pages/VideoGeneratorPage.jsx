@@ -68,7 +68,7 @@ import {
   applicableAdapters as applicableAdapterModels,
   applicableEncoders as applicableEncoderModels,
 } from "../utils/videoAdapters";
-import { LIP_SYNC_CINEMA_SIZE, lipSyncSpeed, capStepsForHighRes, stepsFromProfile, stepsTileNote } from "../utils/videoSteps";
+import { LIP_SYNC_CINEMA_SIZE, lipSyncSpeed, capStepsForHighRes, stepsFromProfile, stepsTileNote, speedProfileChoice } from "../utils/videoSteps";
 import { promptControlsState } from "../utils/videoPromptControls";
 import { joinPreviews,  promptsToPreview } from "../utils/videoPreviewPrompts";
 import { applyClipRename, applyClipRenameToPlayer, clipFileName } from "../utils/videoRename";
@@ -347,6 +347,9 @@ const VideoGeneratorPage = ({ embedded = false }) => {
   // Which model the registry's per-VRAM-class defaults were last applied to.
   // Restored settings count as applied: they are the person's own choices.
   const seededTierFor = useRef(opening.restored ? opening.model : null);
+  // Set while a retried batch without a snapshot waits for its model's defaults:
+  // the length is seeded then, the speed stays the batch's own.
+  const retriedSpeedFor = useRef(null);
   // Which model the guidance scale was last set for, restored settings included.
   const guidanceSetFor = useRef(opening.restored ? opening.model : null);
 
@@ -749,14 +752,14 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     }
   }, [offeredStyles, promptStyle]);
   // Null when the model declares no speed profiles (the registry sends {}),
-  // so the control is hidden; otherwise always one of the declared names.
-  const activeSpeedProfile = useMemo(() => {
-    const profiles = modelCaps?.speed_profiles || {};
-    const names = Object.keys(profiles);
-    if (!names.length) return null;
-    if (profiles[advancedParams.speed_profile]) return advancedParams.speed_profile;
-    return profiles.standard ? "standard" : names[0];
-  }, [modelCaps, advancedParams.speed_profile]);
+  // so the control is hidden; otherwise always one of the declared names. A
+  // profile whose LoRA is not installed stays the wanted one and the render
+  // uses standard until the LoRA arrives.
+  const speedChoice = useMemo(
+    () => speedProfileChoice({ profiles: modelCaps?.speed_profiles, wanted: advancedParams.speed_profile, rows: modelRows }),
+    [modelCaps, advancedParams.speed_profile, modelRows],
+  );
+  const activeSpeedProfile = speedChoice.active;
   const activeProfileSpec = useMemo(
     () => (activeSpeedProfile ? modelCaps?.speed_profiles?.[activeSpeedProfile] || null : null),
     [modelCaps, activeSpeedProfile],
@@ -777,7 +780,9 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     const tier = modelMeta[model]?.tier_defaults;
     if (!tier || seededTierFor.current === model) return;
     seededTierFor.current = model;
-    if (tier.speed_profile) {
+    const speedRestored = retriedSpeedFor.current === model;
+    retriedSpeedFor.current = null;
+    if (tier.speed_profile && !speedRestored) {
       setAdvancedParams((prev) => ({ ...prev, speed_profile: tier.speed_profile }));
     }
     if (tier.frames) {
@@ -1647,7 +1652,9 @@ const VideoGeneratorPage = ({ embedded = false }) => {
         inputMode, promptsText, lookAndFeel, model,
         qualityPreset, durationPreset, motionPreset, aspectRatio, videoSize,
         promptStyle, cinematicKeyframe, fidelityMode, negativePrompt,
-        storyboardMode, storyboardShots, lowVramMode, highConsistencyMode, advancedParams,
+        storyboardMode, storyboardShots, lowVramMode, highConsistencyMode,
+        // The speed this batch renders with, not a wanted one that is not installed.
+        advancedParams: { ...advancedParams, speed_profile: activeSpeedProfile || advancedParams.speed_profile },
         selectedImages, endFrame, refBoard,
         lipSync: lipSyncActive, lipSyncCheck, lipSyncProfile, lipSyncSteps, audioGuide: lipSyncActive ? audioGuide : null,
       };
@@ -1839,7 +1846,14 @@ const VideoGeneratorPage = ({ embedded = false }) => {
         if (typeof cfg.storyboardMode === "boolean") setStoryboardMode(cfg.storyboardMode);
         if (cfg.storyboardShots) setStoryboardShots(cfg.storyboardShots);
         if (typeof cfg.lowVramMode === "boolean") setLowVramMode(cfg.lowVramMode);
-        if (cfg.advancedParams && typeof cfg.advancedParams === "object") setAdvancedParams(cfg.advancedParams);
+        if (cfg.advancedParams && typeof cfg.advancedParams === "object") {
+          setAdvancedParams(cfg.advancedParams);
+          // The batch's own speed, length and guidance, not its model's starting ones.
+          if (cfg.model) {
+            seededTierFor.current = cfg.model;
+            guidanceSetFor.current = cfg.model;
+          }
+        }
         if (cfg.endFrame && (cfg.endFrame.ref || cfg.endFrame.path)) {
           setEndFrame({ ...cfg.endFrame, ref: cfg.endFrame.ref || cfg.endFrame.path });
         }
@@ -1869,7 +1883,11 @@ const VideoGeneratorPage = ({ embedded = false }) => {
         } else if (Array.isArray(rd.prompts)) {
           setPromptsText(rd.prompts.join("\n"));
         }
-        if (p.model) setModel(p.model);
+        if (p.model) {
+          setModel(p.model);
+          if (seededTierFor.current !== p.model) retriedSpeedFor.current = p.model;
+          if (p.guidance_scale != null) guidanceSetFor.current = p.model;
+        }
         if (typeof p.negative_prompt === "string") setNegativePrompt(p.negative_prompt);
         if (p.prompt_style) setPromptStyle(p.prompt_style);
         if (typeof p.fidelity_mode === "boolean") setFidelityMode(p.fidelity_mode);
@@ -2406,7 +2424,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
               layout: VIDEO_GEN_LAYOUTS[0].layout.settings,
               body: (
                 <VideoSettingsCard
-                  activeSpeedProfile={activeSpeedProfile}
+                  speedChoice={speedChoice}
                   advancedParams={advancedParams}
                   allowedAspectRatios={allowedAspectRatios}
                   anyModelReady={anyModelReady}

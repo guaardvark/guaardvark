@@ -164,6 +164,11 @@ class GxClient(
 
     val notes: NotesApi = retrofit.create(NotesApi::class.java)
 
+    /** McBeak's approvals: an answer and an enrollment code each work once, so they go out once. */
+    val mcbeak: McBeakApi = retrofit.newBuilder()
+        .callFactory { request -> (if (request.method == "GET") http else httpOnce).newCall(request) }
+        .build().create(McBeakApi::class.java)
+
     /** Bulk Import: starting an import and making a folder go out once; a repeat would start a second import. */
     val bulkImport: BulkImportApi = retrofit.newBuilder()
         .callFactory { request -> (if (request.method == "GET") http else httpOnce).newCall(request) }

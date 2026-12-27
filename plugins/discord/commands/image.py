@@ -20,8 +20,14 @@ from core.rate_limiter import RateLimiter
 from core.security import sanitize_input
 
 logger = logging.getLogger(__name__)
+# Polls while the picture renders. Time spent in line for the graphics card is
+# not counted here; QUEUE_LIMIT_S bounds the whole wait.
 MAX_POLL_ATTEMPTS = 60
 POLL_INTERVAL = 2
+# Discord accepts follow-ups for 15 minutes after the command.
+QUEUE_LIMIT_S = 14 * 60
+IN_LINE = "The graphics card is finishing another job. Your picture is in line and will post here."
+PUBLIC_FAILURE = "That picture didn't come out. Please try again in a few minutes."
 # Cache trained cast list for autocomplete (seconds)
 _CAST_CACHE_TTL = 60
 
@@ -256,10 +262,25 @@ class ImageCog(commands.Cog):
                         cast_label = "auto from prompt"
                         break
 
-            for _ in range(MAX_POLL_ATTEMPTS):
+            deadline = time.monotonic() + QUEUE_LIMIT_S
+            polls = 0
+            in_line_polls = 0
+            told_in_line = False
+            while polls < MAX_POLL_ATTEMPTS and time.monotonic() < deadline:
                 await asyncio.sleep(POLL_INTERVAL)
                 status = await self.api.get_batch_status(batch_id)
                 state = status.get("status", "unknown")
+
+                if state in ("pending", "queued", "running") and (
+                    state != "running" or status.get("gpu_wait_reason")
+                ):
+                    in_line_polls += 1
+                    # A free card picks a picture up within a poll or two, so a short wait goes unmentioned.
+                    if not told_in_line and (status.get("gpu_wait_reason") or in_line_polls >= 5):
+                        told_in_line = True
+                        await interaction.followup.send(content=IN_LINE)
+                    continue
+                polls += 1
 
                 if state == "completed":
                     results = status.get("results", [])
@@ -284,22 +305,20 @@ class ImageCog(commands.Cog):
                             if results
                             else "No results"
                         )
-                        await interaction.followup.send(
-                            content=f"Image generation failed: {error}"
-                        )
+                        await self._send_failure(interaction, f"Image generation failed: {error}", public)
                     return
-                elif state == "failed":
-                    await interaction.followup.send(
-                        content=f"Image generation failed: {status.get('error', 'Unknown')}"
+                elif state in ("failed", "error", "cancelled"):
+                    await self._send_failure(
+                        interaction, f"Image generation failed: {status.get('error', 'Unknown')}", public
                     )
                     return
 
-            await interaction.followup.send(content="Image generation timed out.")
+            # Nobody is waiting for it any more, so it should not take the card later.
+            await self.api.cancel_batch(batch_id)
+            await self._send_failure(interaction, "Image generation timed out.", public)
 
         except APIError as e:
-            await interaction.followup.send(
-                content=f"Image generation error: {e}"
-            )
+            await self._send_failure(interaction, f"Image generation error: {e}", public)
         except Exception:
             logger.exception("Unexpected error in /imagine")
             await interaction.followup.send(
@@ -309,6 +328,12 @@ class ImageCog(commands.Cog):
             self._active_jobs = max(0, self._active_jobs - 1)
             if public and self._active_jobs == 0:
                 public_mode.mark_job(False)
+
+    @staticmethod
+    async def _send_failure(interaction, detail: str, public: bool):
+        """Tell the person it failed. Error details can name local jobs and models, so strangers get a plain line."""
+        logger.warning("/imagine for user %s: %s", interaction.user.id, detail)
+        await interaction.followup.send(content=PUBLIC_FAILURE if public else detail)
 
     @app_commands.command(
         name="enhance-prompt", description="Improve an image generation prompt"

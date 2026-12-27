@@ -389,8 +389,9 @@ def recipe_for_clip(batch_id: str, item_id: str) -> Optional[Dict[str, Any]]:
     _row(rows, "frames", params.get("duration_frames"))
     _row(rows, "fps", params.get("fps"))
     _row(rows, "duration_s", frames.get("duration_s"))
-    _row(rows, "steps", params.get("num_inference_steps"))
-    _row(rows, "guidance", params.get("guidance_scale"))
+    steps, guidance = _video_sampling(params, meta)
+    _row(rows, "steps", steps)
+    _row(rows, "guidance", guidance)
     _row(rows, "speed_profile", params.get("speed_profile"))
     _row(rows, "prompt_style", params.get("prompt_style"))
     _row(rows, "negative_prompt", params.get("negative_prompt"))
@@ -405,6 +406,24 @@ def recipe_for_clip(batch_id: str, item_id: str) -> Optional[Dict[str, Any]]:
     if rd:
         recipe["adjust"] = {"path": ADJUST_PAGES["video"], "query": {"retry": batch_id, "clip": item_id}}
     return recipe
+
+
+def _video_sampling(params: Dict[str, Any], meta: Optional[Dict[str, Any]] = None) -> tuple:
+    """(steps, guidance) a clip was sampled with: read from its graph when the
+    clip recorded it, worked out from the batch's settings for an older clip."""
+    meta = meta or {}
+    ran = meta.get("sampling") or {}
+    if ran.get("steps"):
+        steps = ran["steps"]
+        return steps[0] if len(steps) == 1 else " + ".join(map(str, steps)), ran.get("cfg")
+    try:
+        from backend.services.video_render_limits import asked_sampling
+        steps, guidance = asked_sampling(params)
+    except Exception:  # noqa: BLE001 — the saved request still says what was asked for
+        logger.warning("Could not work out the sampling of %s", params.get("model"), exc_info=True)
+        steps, guidance = params.get("num_inference_steps"), params.get("guidance_scale")
+    # A lip-sync clip records its step count itself.
+    return meta.get("steps") or steps, guidance
 
 
 def _video_model_name(model_id: Optional[str]) -> Optional[str]:

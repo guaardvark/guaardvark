@@ -39,7 +39,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 try:
     import fcntl
@@ -106,9 +106,10 @@ def database_parameters(url: str) -> dict:
     parts = urlsplit(url)
     if not parts.scheme.startswith("postgres"):
         raise StepFailed("the database is not PostgreSQL, so it could not be backed up before the update")
+    options = parse_qs(parts.query)  # ?host= names a socket folder
     return {
-        "host": parts.hostname or "localhost",
-        "port": str(parts.port or 5432),
+        "host": options.get("host", [""])[0] or unquote(parts.hostname or "") or "localhost",
+        "port": options.get("port", [""])[0] or str(parts.port or 5432),
         "user": unquote(parts.username or ""),
         "password": unquote(parts.password or ""),
         "dbname": unquote(parts.path.lstrip("/")),

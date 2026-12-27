@@ -21,6 +21,9 @@ def record(project):
 
 def remember_render(project, when):
     versions = project.setdefault("versions", [])
+    if (project.get("finish") or {}).get("so_far"):
+        # The stitch a clip run makes of the clips ready so far was not asked for as a render; the next one replaces it.
+        return
     if project.get("final_path") and not any(v["state"]["final_path"] == project["final_path"] for v in versions):
         project["version_number"] = project.get("version_number", len(versions)) + 1
         versions.append({"id": uuid.uuid4().hex, "number": project["version_number"],

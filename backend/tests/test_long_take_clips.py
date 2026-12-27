@@ -359,7 +359,7 @@ def renders(monkeypatch):
     monkeypatch.setattr(long_shot, "_render_clip", r)
     # These clips are not real video; the stitch has its own tests below.
     r.finished = []
-    monkeypatch.setattr(long_shot, "finish_clips", lambda pid: r.finished.append(pid))
+    monkeypatch.setattr(long_shot, "finish_clips", lambda pid, **kw: r.finished.append(pid))
     return r
 
 
@@ -441,7 +441,7 @@ def test_one_failed_clip_does_not_stop_the_rest(take3, renders):
     p = long_shot.run_clips(take3["id"])
     assert states(p) == ["ready", "failed", "ready"] and p["status"] == "failed"
     assert "Clip 2" in p["error"] and "out of memory" in p["error"]
-    assert renders.finished == []  # not stitched past a clip that is missing
+    assert renders.finished == [take3["id"]]  # the clip ready from the start is joined; the stitch stops at the gap
     assert len(renders) == 3  # it is not tried again in the same run
 
 
@@ -816,6 +816,22 @@ def test_a_clip_the_library_refuses_is_reported(takes, tmp_path):
     made(take, 0)
     with pytest.raises(long_shot.LongShotError, match="library"):
         long_shot.editor_project(take["id"], store=FakeStore(), register=lambda *a: None)
+
+
+def test_a_takes_ready_clips_become_library_files_without_a_project(takes, tmp_path):
+    take = pictures_take(tmp_path, 3, title="Hill")
+    made(take, 0)
+    made(take, 1)
+    before = long_shot.load(take["id"])
+    seen = []
+    docs = long_shot.library_clips(take["id"], register=fake_register(seen))
+    assert docs == [{"id": 101, "filename": "Hill clip 01.mp4"}, {"id": 102, "filename": "Hill clip 02.mp4"}]
+    assert [s[0] for s in seen] == [seg["path"] for seg in before["plan"]["segments"][:2]]
+    assert long_shot.load(take["id"]) == before  # the take is not changed
+
+
+def test_a_take_with_no_clip_made_has_no_library_clips(take3):
+    assert long_shot.library_clips(take3["id"], register=fake_register([])) == []
 
 
 # ── pictures that share little, and a picture painted between ────────────
@@ -1821,3 +1837,413 @@ def test_the_clip_estimate_learns_from_the_clips_made_here(takes, tmp_path, monk
     assert abs(long_shot.clip_estimate(small, 81)["seconds"] - 2 * said_small) <= 1
     (long_shot.root_dir() / long_shot.CLIP_TIMES_FILE).write_text("not json")
     assert long_shot.clip_estimate(big, 81)["seconds"] == said
+
+
+# ── one clip at a time, and what each clip made teaches the take ─────────
+
+def test_one_clip_is_made_when_not_ready_and_made_again_when_ready(take3):
+    assert long_shot.one_clip(take3["id"], 1) == ([1], None)
+    made(take3, 1)
+    assert long_shot.one_clip(take3["id"], 1) == (None, 1)
+    with pytest.raises(long_shot.LongShotError, match="clips 1 to 3"):
+        long_shot.one_clip(take3["id"], 3)
+
+
+def test_making_one_clip_leaves_the_others_alone(take3, renders):
+    p = long_shot.run_clips(take3["id"], only=[1])
+    assert len(renders) == 1 and states(p) == ["not_made", "ready", "not_made"]
+
+
+def test_the_chat_tool_makes_one_clip(takes, tmp_path, monkeypatch):
+    from backend.tools import long_take_tools
+    take = pictures_take(tmp_path, 3)
+    started = []
+    monkeypatch.setattr(long_shot, "start_stage", lambda *a: started.append(a) or "task-1")
+    monkeypatch.setattr(long_take_tools, "is_mcp_transport", lambda t: False)
+    tool = long_take_tools.LongTakeStepTool()
+    assert tool.execute(take_id=take["id"], action="render", clip=2).success
+    made(take, 1)
+    assert tool.execute(take_id=take["id"], action="render", clip=2).success
+    assert [a[3:] for a in started] == [(take["id"], [1], None), (take["id"], None, 1)]
+    assert not tool.execute(take_id=take["id"], action="render", clip=9).success
+
+
+@needs_ffmpeg
+def test_clips_ready_from_the_start_are_stitched_after_one_is_made(takes, tmp_path, monkeypatch):
+    take = real_take(tmp_path, 3, [])
+    monkeypatch.setattr(long_shot, "_render_clip", lambda **kw: clip(kw["out_dir"], kw["label"]))
+    p = long_shot.run_clips(take["id"], only=[0])
+    assert p["status"] == "keyframes_ready" and (p["finish"]["clips"], p["finish"]["of"]) == (1, 3)
+    assert Path(p["final_path"]).is_file()
+    # A clip made away from the start joins nothing yet, and the video stays as it was.
+    first = p["final_path"]
+    p = long_shot.run_clips(take["id"], only=[2])
+    assert p["final_path"] == first and p["finish"]["clips"] == 1
+
+
+@needs_ffmpeg
+def test_a_clip_made_is_read_for_its_motion_and_its_joins(takes, tmp_path, monkeypatch):
+    take = real_take(tmp_path, 3, [0])
+    monkeypatch.setattr(long_shot, "_render_clip", lambda **kw: clip(kw["out_dir"], kw["label"]))
+    p = long_shot.run_clips(take["id"], only=[1])
+    one, two, three = p["plan"]["segments"]
+    assert long_shot.motion_mark(two)["speed"] and len(long_shot.motion_mark(two)["zoom"]) == 3
+    assert long_shot.motion_mark(one)  # the neighbour it joins is read too
+    mark = long_shot.join_mark(p, 1)
+    assert mark["paths"] == [one["path"], two["path"]] and "flagged" in mark and "pace" in mark
+    assert long_shot.join_mark(p, 2) is None and not three.get("moves")
+    assert all(isinstance(seg.get("motion") or "", str) for seg in (one, two, three))  # the notes are untouched
+    # A join is the join of the two files it was read from: another clip there, and it is not shown.
+    p["plan"]["segments"][0]["path"] = clip(tmp_path, "other")
+    assert long_shot.join_mark(p, 1) is None
+
+
+def test_pace_across_a_join():
+    still = {"speed": [0.01, 0.01, 0.01], "zoom": [0.0, 0.0, 0.0]}
+    walk = {"speed": [1.0, 1.0, 1.0], "zoom": [0.0, 0.0, 0.0]}
+    fast = {"speed": [2.0, 2.0, 2.0], "zoom": [0.0, 0.0, 0.0]}
+    assert long_shot.join_pace(still, still) == {"of": "speed", "ratio": None, "flagged": False}
+    assert long_shot.join_pace(walk, walk) == {"of": "speed", "ratio": 1.0, "flagged": False}
+    assert long_shot.join_pace(walk, fast) == {"of": "speed", "ratio": 2.0, "flagged": True}
+    assert long_shot.join_pace(still, walk)["flagged"]
+    assert long_shot.ends_still(still) and not long_shot.ends_still(walk)
+
+
+def test_the_wand_is_told_how_the_clip_before_ends():
+    from backend.services import long_take_wand
+    plan = {"keyframes": [{"t": 0}, {"t": 5}, {"t": 10}],
+            "segments": [{"motion": ""}, {"motion": "", "after": "moving"}]}
+    lines = long_take_wand._stretch_lines(plan, {}, {"motion": "", "seconds": 5, "after": "still"})
+    assert "already made" not in lines[0]
+    assert "still moving as it ends" in lines[1] and "comes to rest" in lines[2]
+
+
+# ── a clip's length, set without a song ──────────────────────────────────
+
+def test_a_set_length_is_rendered_at_that_length_from_the_same_seed(take3, renders):
+    long_shot.run_clips(take3["id"])
+    before = long_shot.load(take3["id"])["plan"]["segments"]
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "span_s": 3}]})
+    assert states(p) == ["out_of_date", "ready", "ready"]
+    assert p["plan"]["segments"][0]["clip_frames"] == 49
+    assert p["layout"]["total_s"] == 13.0 and [k["t"] for k in p["plan"]["keyframes"]] == [0.0, 3.0, 8.0]
+    p = long_shot.run_clips(take3["id"])
+    assert len(renders) == 4 and renders[3]["frames"] == 49 and renders[3]["pinned"][-1]["frame"] == 48
+    assert renders[3]["seed"] == renders[0]["seed"]
+    seg = p["plan"]["segments"][0]
+    assert seg["versions"][0]["path"] == before[0]["path"]  # the draft is kept
+    assert [s["path"] for s in p["plan"]["segments"][1:]] == [s["path"] for s in before[1:]]
+    assert states(p) == ["ready"] * 3
+
+
+def test_going_back_to_a_length_already_made_renders_nothing(take3, renders):
+    long_shot.run_clips(take3["id"])
+    first = long_shot.load(take3["id"])["plan"]["segments"][0]["path"]
+    long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "span_s": 3}]})
+    short = long_shot.run_clips(take3["id"])["plan"]["segments"][0]["path"]
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "span_s": 5}]})
+    assert "clip_frames" not in p["plan"]["segments"][0] and p["layout"]["total_s"] == long_shot.clip_layout(3)["total_s"]
+    p = long_shot.run_clips(take3["id"])
+    seg = p["plan"]["segments"][0]
+    assert len(renders) == 4 and seg["path"] == first
+    assert [v["path"] for v in seg["versions"]] == [short]
+
+
+def test_a_length_outside_what_the_model_renders_is_refused(take3):
+    with pytest.raises(long_shot.LongShotError, match="2.5 to 5 seconds"):
+        long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "span_s": 1}]})
+    with pytest.raises(long_shot.LongShotError, match="2.5 to 5 seconds"):
+        long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "span_s": 8}]})
+    assert long_shot.clip_length_view(long_shot.load(take3["id"])) == {"min_s": 2.5, "max_s": 5.0, "step_s": 0.25}
+
+
+def test_a_take_with_no_length_set_is_as_it_was(take3):
+    p = long_shot.load(take3["id"])
+    assert not long_shot._timed(p) and "frames" not in long_shot.clip_inputs(p, 0)
+    assert p["layout"] == long_shot.clip_layout(3)
+
+
+def test_picking_an_earlier_version_brings_its_length_back(take3, renders):
+    long_shot.run_clips(take3["id"])
+    long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "span_s": 3}]})
+    seg = long_shot.run_clips(take3["id"])["plan"]["segments"][1]
+    p = long_shot.pick_clip(take3["id"], 1, seg["versions"][0]["id"])
+    assert "clip_frames" not in p["plan"]["segments"][1] and states(p) == ["ready"] * 3
+    p = long_shot.pick_clip(take3["id"], 1, p["plan"]["segments"][1]["versions"][0]["id"])
+    assert p["plan"]["segments"][1]["clip_frames"] == 49 and states(p) == ["ready"] * 3 and len(renders) == 4
+
+
+@needs_ffmpeg
+def test_a_clip_that_runs_free_is_shortened_by_cutting_it(takes, tmp_path, monkeypatch):
+    take = pictures_take(tmp_path, 2)
+    calls = []
+    monkeypatch.setattr(long_shot, "_render_clip",
+                        lambda **kw: calls.append(kw) or clip(kw["out_dir"], f"{kw['label']}_{len(calls)}", kw["frames"]))
+    long_shot.run_clips(take["id"])
+    long_shot.update_plan(take["id"], {"segments": [{"index": 1, "span_s": 3}]})
+    p = long_shot.run_clips(take["id"])
+    seg = p["plan"]["segments"][1]
+    assert len(calls) == 2  # nothing rendered for the shorter clip
+    assert long_shot._probe(seg["path"])["frames"] == 49 and long_shot._probe(seg["versions"][0]["path"])["frames"] == 81
+    assert states(p) == ["ready", "ready"]
+
+
+def test_the_view_serves_lengths(client, takes, tmp_path, renders):
+    take = pictures_take(tmp_path, 3)
+    long_shot.run_clips(take["id"])
+    long_shot.update_plan(take["id"], {"segments": [{"index": 0, "span_s": 3}]})
+    long_shot.run_clips(take["id"])
+    long_shot.update_plan(take["id"], {"segments": [{"index": 0, "span_s": 4}]})
+    long_shot.run_clips(take["id"])
+    body = client.get(f"/api/long-shot/{take['id']}").get_json()
+    rows = body["plan"]["segments"]
+    assert [(r["start_s"], r["length_s"]) for r in rows] == [(0.0, 4.0), (4.0, 5.0), (9.0, 5.0)]
+    assert rows[0]["length_set"] and "length_set" not in rows[1] and "clip_frames" in rows[0]
+    assert [v["length_s"] for v in rows[0]["versions"]] == [3.0, None]
+    assert body["clip_length"] == {"min_s": 2.5, "max_s": 5.0, "step_s": 0.25}
+
+
+def test_a_length_is_refused_on_a_video_brought_in(take3):
+    p = long_shot.load(take3["id"])
+    p["plan"]["segments"][0]["own"] = {"path": "x.mp4", "name": "x.mp4", "frames": 40}
+    long_shot.save(p)
+    with pytest.raises(long_shot.LongShotError, match="plays as it is"):
+        long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "span_s": 3}]})
+
+
+def test_a_set_length_follows_the_model_it_renders_on(monkeypatch):
+    assert long_shot._length_on(long_shot.SEGMENT_MODEL, 49, 81) == 49
+    assert long_shot._length_on(long_shot.SEGMENT_MODEL, 47, 81) == 45  # onto the frame grid
+    assert long_shot._length_on(long_shot.SEGMENT_MODEL, 21, 81) == 41  # not under the shortest
+    assert long_shot._length_on(long_shot.SEGMENT_MODEL, 97, 81) == 81
+
+
+def test_one_clip_draws_only_the_pictures_it_is_made_from(takes, tmp_path, renders, monkeypatch):
+    take = pictures_take(tmp_path, 2)
+    long_shot.edit_keyframes(take["id"], insert={"at": 2, "frame": "a red barn at dusk"})
+    drawn = []
+    monkeypatch.setattr(long_shot, "_draw_clip_picture", lambda p, i, held, failed: drawn.append(i))
+    p = long_shot.run_clips(take["id"], only=[0])
+    assert drawn == [] and long_shot.clip_state(p, 0) == "ready"
+
+
+@needs_ffmpeg
+def test_a_stitch_of_the_clips_so_far_says_so_and_is_replaced_not_kept(takes, tmp_path, monkeypatch):
+    take = real_take(tmp_path, 3, [])
+    monkeypatch.setattr(long_shot, "_render_clip", lambda **kw: clip(kw["out_dir"], kw["label"]))
+    p = long_shot.run_clips(take["id"], only=[0])
+    first = p["final_path"]
+    assert p["finish"]["so_far"] and p["finish"]["unsmoothed"] == long_shot.SO_FAR_SAYS[long_shot.UNSMOOTHED_WAITS_FOR_CLIPS]
+    p = long_shot.run_clips(take["id"], only=[1])
+    assert p["finish"]["clips"] == 2 and not Path(first).exists() and not p.get("versions")
+
+
+def test_the_clips_route_makes_one_clip_either_way(client, take3, monkeypatch):
+    sent = []
+    monkeypatch.setattr(long_shot, "start_stage", lambda *a: sent.append(a[3:]) or "task-1")
+    assert client.post(f"/api/long-shot/{take3['id']}/clips", json={"one": 1}).status_code == 202
+    made(take3, 1)
+    assert client.post(f"/api/long-shot/{take3['id']}/clips", json={"one": 1}).status_code == 202
+    assert sent == [(take3["id"], [1], None), (take3["id"], None, 1)]
+    assert client.post(f"/api/long-shot/{take3['id']}/clips", json={"one": 9}).status_code == 400
+
+
+def test_a_length_change_keeps_the_seed_even_when_the_face_changed(takes, tmp_path, renders, monkeypatch):
+    take = pictures_take(tmp_path, 2)
+    shares = iter([0.3, 0.5] + [0.3] * 10)
+    monkeypatch.setattr(long_shot, "_clip_face", lambda p, i, path: {"path": path, "held": False, "share": next(shares)})
+    p = long_shot.run_clips(take["id"], only=[0])
+    seg = p["plan"]["segments"][0]
+    # First made: the face changed, so it was tried once more, and the second try is the clip.
+    assert len(renders) == 2 and seg["face_second"] and seg["seed"] == renders[1]["seed"] != renders[0]["seed"]
+    long_shot.update_plan(take["id"], {"segments": [{"index": 0, "span_s": 3}]})
+    p = long_shot.run_clips(take["id"], only=[0])
+    seg = p["plan"]["segments"][0]
+    # Made again for its length alone: one render, from the seed the clip had, and no other try takes its place.
+    assert len(renders) == 3 and renders[2]["seed"] == renders[1]["seed"] == seg["seed"] and renders[2]["frames"] == 49
+    assert "face_second" not in seg and long_shot.held_face(seg) is False  # the changed face is still marked
+    # Back to the first length: the clip made at it is taken up again, nothing renders.
+    long_shot.update_plan(take["id"], {"segments": [{"index": 0, "span_s": 5}]})
+    p = long_shot.run_clips(take["id"], only=[0])
+    assert len(renders) == 3 and long_shot.clip_state(p, 0) == "ready"
+
+
+# ── headings and bridge points ───────────────────────────────────────────────
+
+def test_a_heading_is_read_by_the_clip_and_sends_it_back(take3, renders):
+    long_shot.run_clips(take3["id"])
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "heading": "toward"}]})
+    assert states(p) == ["ready", "out_of_date", "ready"]
+    said = long_shot.clip_inputs(p, 1)["prompt"]
+    assert "straight toward the camera" in said and "moves backward in front of them" in said
+    assert "toward the camera" not in long_shot.clip_inputs(p, 0)["prompt"]
+    p = long_shot.run_clips(take3["id"])
+    assert len(renders) == 4 and "straight toward the camera" in renders[3]["prompt"]
+    # Cleared, the clip made before the heading is the clip again and nothing renders.
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "heading": None}]})
+    assert "heading" not in p["plan"]["segments"][1]
+    long_shot.run_clips(take3["id"])
+    assert len(renders) == 4 and states(long_shot.load(take3["id"])) == ["ready"] * 3
+
+
+def test_a_bridge_point_directs_the_clip_on_each_side_of_its_join(take3, renders):
+    long_shot.run_clips(take3["id"])
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "bridge_point": "come_to_rest"}]})
+    # Coming to rest is told to the clip that ends at the join, and only to it.
+    assert "comes to a stop" in long_shot.clip_inputs(p, 0)["prompt"]
+    assert "comes to a stop" not in long_shot.clip_inputs(p, 1)["prompt"]
+    assert states(p) == ["out_of_date", "ready", "ready"]
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "bridge_point": "character_turn"}]})
+    assert "turns around on the spot" in long_shot.clip_inputs(p, 1)["prompt"]
+    assert states(p) == ["ready", "out_of_date", "ready"]
+
+
+def test_directions_that_cannot_count_are_refused(take3):
+    with pytest.raises(long_shot.LongShotError, match="heads one of: toward, away"):
+        long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "heading": "left"}]})  # its trial did not hold
+    with pytest.raises(long_shot.LongShotError, match="A bridge point is one of: continue, character_turn, come_to_rest"):
+        long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "bridge_point": "camera_turn"}]})  # its trial did not hold
+    with pytest.raises(long_shot.LongShotError, match="between two clips"):
+        long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "bridge_point": "continue"}]})
+    p = long_shot.load(take3["id"])
+    p["plan"]["segments"][0]["own"] = {"path": "x.mp4", "name": "x.mp4", "frames": 40}
+    long_shot.save(p)
+    with pytest.raises(long_shot.LongShotError, match="plays as it is"):
+        long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "heading": "away"}]})
+    with pytest.raises(long_shot.LongShotError, match="plays as it is"):
+        long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "bridge_point": "come_to_rest"}]})
+    # A bridge point that only directs the clip after the video is taken.
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "bridge_point": "start_moving"}]})
+    assert p["plan"]["segments"][1]["bridge_point"] == "start_moving"
+
+
+def test_carrying_on_keeps_a_picture_the_person_brought(take3):
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "bridge_point": "continue"}]})
+    assert p["plan"]["keyframes"][1]["source"] == "file" and p["plan"]["keyframes"][1]["path"]
+    assert "carries straight on" in long_shot.clip_inputs(p, 1)["prompt"]
+
+
+def test_a_heading_is_checked_against_the_faces_the_clip_shows():
+    from backend.services import long_take_bridge_points as bp
+    front, behind, mixed = {"seen": 5, "frames": 6}, {"seen": 0, "frames": 6}, {"seen": 2, "frames": 6}
+    assert (bp.heading_read(front), bp.heading_read(behind), bp.heading_read(mixed)) == ("toward", "away", None)
+    assert bp.heading_kept({"heading": "toward"}, front) is True and bp.heading_kept({"heading": "toward"}, behind) is False
+    assert bp.heading_kept({"heading": "away"}, behind) is True and bp.heading_kept({"heading": "away"}, front) is False
+    # A side view is only ever found wrong: no frontal face cannot tell a profile from a back.
+    assert bp.heading_kept({"heading": "left"}, front) is False and bp.heading_kept({"heading": "left"}, behind) is None
+    assert bp.heading_kept({"heading": "toward"}, mixed) is None
+    assert bp.heading_kept({"heading": "toward"}, {"score": 0.8, "held": True}) is None  # read before frames were counted
+    assert bp.heading_kept({}, front) is None and bp.heading_kept({"heading": "toward"}, None) is None
+
+
+def test_a_heading_decides_the_view_of_a_picture_the_take_draws(take3):
+    from backend.services import long_take_bridge_points as bp
+    p = long_shot.load(take3["id"])
+    # Drawn from its text, as a row edit leaves every picture the take made.
+    p["plan"]["keyframes"][2].update(source="render", change="He is further down the street.", status="done")
+    long_shot.save(p)
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 2, "heading": "away"}]})
+    keys, segs = p["plan"]["keyframes"], p["plan"]["segments"]
+    assert (keys[2]["source"], keys[2]["status"]) == ("edit", "stale") and keys[1]["status"] == "done"  # the person's own picture stays
+    told = long_shot.keyframe_instruction(p["plan"], keys[2])
+    assert "He is further down the street." in told and "seen from behind" in told
+    assert "seen from behind" not in long_shot.keyframe_instruction(p["plan"], keys[1])
+    # A turn at the join: the clip opens in the view of the clip before and turns, so its picture shows that view.
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "heading": "toward"},
+                                                          {"index": 2, "bridge_point": "character_turn"}]})
+    segs = p["plan"]["segments"]
+    assert [bp.picture_view(segs, k) for k in range(3)] == [None, "toward", "toward"]
+    assert "seen from the front" in long_shot.keyframe_instruction(p["plan"], p["plan"]["keyframes"][2])
+
+
+def test_a_bridge_point_is_checked_against_the_clips_as_made():
+    from backend.services import long_take_bridge_points as bp
+    floors = (0.05, 0.05)
+    moving, resting = {"speed": [2.0, 2.0, 2.0], "zoom": [0.3, 0.3, 0.3]}, {"speed": [2.0, 0.01, 1.0], "zoom": [0.3, 0.0, 0.2]}
+    sets_off = {"speed": [0.01, 2.0, 1.0], "zoom": [0.0, 0.3, 0.2]}
+    assert bp.bridge_kept("come_to_rest", None, resting, moving, floors) is True
+    assert bp.bridge_kept("come_to_rest", None, moving, moving, floors) is False
+    assert bp.bridge_kept("start_moving", None, moving, sets_off, floors) is True
+    assert bp.bridge_kept("start_moving", None, moving, moving, floors) is False
+    # Held by its second pin, an opening still reads at the level grain alone gives; told in words only, it does not.
+    held = {"speed": [0.0509, 3.2934, 4.67], "zoom": [0.017, 0.4637, 0.5504]}
+    told = {"speed": [0.5283, 3.2385, 4.2974], "zoom": [0.2511, 0.531, 0.7653]}
+    assert bp.bridge_kept("start_moving", None, moving, held, floors) is True
+    assert bp.bridge_kept("start_moving", None, moving, told, floors) is False
+    assert bp.bridge_kept("continue", {"flagged": False, "pace": {"flagged": True}}, moving, moving, floors) is False
+    assert bp.bridge_kept("continue", {"flagged": False}, moving, moving, floors) is None  # the pace was not read
+    assert bp.bridge_kept("continue", {"flagged": False, "pace": {"flagged": False}}, moving, moving, floors) is True
+    assert bp.bridge_kept("character_turn", {"flagged": False}, moving, moving, floors) is None  # a turn is not measured
+    assert bp.bridge_kept("come_to_rest", None, None, moving, floors) is None
+
+
+def test_the_view_serves_directions_and_a_planned_change_of_pace(client, takes, tmp_path, renders):
+    take = pictures_take(tmp_path, 3)
+    long_shot.run_clips(take["id"])
+    long_shot.update_plan(take["id"], {"segments": [{"index": 1, "heading": "toward", "bridge_point": "come_to_rest"}]})
+    long_shot.run_clips(take["id"])
+    p = long_shot.load(take["id"])
+    segs = p["plan"]["segments"]
+    segs[0]["moves"] = {"path": segs[0]["path"], "speed": [2.0, 0.01, 1.0], "zoom": [0.3, 0.0, 0.2]}
+    segs[1]["moves"] = {"path": segs[1]["path"], "speed": [2.0, 2.0, 2.0], "zoom": [0.3, 0.3, 0.3]}
+    segs[1]["likeness"] = {"path": segs[1]["path"], "score": None, "held": None, "share": 0.0, "seen": 0, "frames": 6}
+    segs[1]["join"] = {"paths": [segs[0]["path"], segs[1]["path"]], "ratio": 1.0, "flagged": False,
+                       "pace": {"of": "speed", "ratio": 200.0, "flagged": True}}
+    long_shot.save(p)
+    body = client.get(f"/api/long-shot/{take['id']}").get_json()
+    row = body["plan"]["segments"][1]
+    assert (row["heading"], row["heading_read"], row["heading_kept"]) == ("toward", "away", False)
+    assert (row["bridge_point"], row["bridge_kept"]) == ("come_to_rest", True)
+    # Placed again after a change, it is not judged on the clip made before it was placed.
+    long_shot.update_plan(take["id"], {"segments": [{"index": 1, "bridge_point": None}]})
+    long_shot.run_clips(take["id"])
+    long_shot.update_plan(take["id"], {"segments": [{"index": 1, "bridge_point": "come_to_rest"}]})
+    again = client.get(f"/api/long-shot/{take['id']}").get_json()["plan"]["segments"]
+    assert (again[0]["state"], again[1]["bridge_kept"]) == ("out_of_date", None)
+    assert row["join"]["pace"] == {"of": "speed", "ratio": 200.0, "flagged": False, "planned": True}
+    assert body["directions"] == {"headings": ["toward", "away"],
+                                  "bridges": ["continue", "character_turn", "come_to_rest", "start_moving"]}
+    assert body["plan"]["segments"][0]["heading_kept"] is None
+
+
+def test_a_clip_told_to_turn_away_is_not_made_again_for_its_face(take3):
+    p = long_shot.load(take3["id"])
+    assert long_shot._face_worth_retry(p, 1) is True
+    p["plan"]["segments"][1]["bridge_point"] = "character_turn"
+    assert long_shot._face_worth_retry(p, 1) is False
+    p["plan"]["segments"][1].pop("bridge_point")
+    p["plan"]["segments"][1]["heading"] = "away"
+    assert long_shot._face_worth_retry(p, 1) is False
+    p["plan"]["segments"][1]["heading"] = "toward"
+    assert long_shot._face_worth_retry(p, 1) is True
+
+
+def test_a_clip_seen_from_behind_is_not_told_what_the_character_looks_like_from_the_front(take3):
+    p = long_shot.load(take3["id"])
+    p["plan"]["who"] = "a man in a white shirt and a bow tie"
+    long_shot.save(p)
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "heading": "away"}, {"index": 2, "heading": "toward"}]})
+    away, toward = long_shot.clip_inputs(p, 1)["prompt"], long_shot.clip_inputs(p, 2)["prompt"]
+    assert "bow tie" not in away and "without ever turning around" in away
+    assert "bow tie" in toward and "bow tie" in long_shot.clip_inputs(p, 0)["prompt"]
+    # A clip that opens from the front and turns away still says who turns.
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "bridge_point": "character_turn"}]})
+    assert "bow tie" in long_shot.clip_inputs(p, 1)["prompt"]
+
+
+def test_coming_to_rest_and_setting_off_pin_the_join_picture_a_second_time(take3, renders):
+    long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "bridge_point": "come_to_rest"}]})
+    long_shot.run_clips(take3["id"], only=[0, 1])
+    rest, plain = renders[0]["pinned"], renders[1]["pinned"]
+    assert [(Path(x["path"]).name == Path(rest[-1]["path"]).name, x["frame"]) for x in rest] == [(False, 0), (True, 68), (True, 80)]
+    assert [x["frame"] for x in plain] == [0, 80]
+    long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "bridge_point": "start_moving"}]})
+    p = long_shot.load(take3["id"])
+    assert states(p)[:2] == ["out_of_date", "out_of_date"]
+    long_shot.run_clips(take3["id"], only=[0, 1])
+    assert [x["frame"] for x in renders[2]["pinned"]] == [0, 80]
+    sets_off = renders[3]["pinned"]
+    assert [x["frame"] for x in sets_off] == [0, 12, 80] and sets_off[0]["path"] == sets_off[1]["path"]
+    # The last clip runs free: there is no picture to rest on, so it is told in words only.
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "bridge_point": None}]})
+    assert "rests" not in long_shot.clip_inputs(p, 2) and "opens_still" not in long_shot.clip_inputs(p, 0)

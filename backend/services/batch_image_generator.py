@@ -2949,13 +2949,24 @@ class BatchImageGenerator:
         
         from backend.services.output_registration import iter_batch_dirs
         try:
+            # A batch folder copied or moved while its batch ran keeps the status of that moment for
+            # good. Of the folders that carry one batch id, the one whose record was written last is
+            # the batch; the others are copies and are not listed.
+            newest: Dict[str, tuple] = {}
             for batch_folder in iter_batch_dirs(self.base_output_dir):
                 if batch_folder.name in active_batch_ids:
                     continue
                 batch_status = self._status_from_metadata(batch_folder)
-                if batch_status:
-                    completed_batches.append(batch_status)
-                    
+                if not batch_status or batch_status.batch_id in active_batch_ids:
+                    continue
+                try:
+                    written = (batch_folder / "batch_metadata.json").stat().st_mtime
+                except OSError:
+                    written = 0.0
+                if batch_status.batch_id not in newest or written > newest[batch_status.batch_id][0]:
+                    newest[batch_status.batch_id] = (written, batch_status)
+            completed_batches.extend(status for _, status in newest.values())
+
         except Exception as e:
             logger.error(f"Error scanning batch directories: {e}")
         

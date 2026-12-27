@@ -4,6 +4,10 @@ bot:
   # sync to that server at once; empty, they sync to every server the bot has
   # joined, then globally (which Discord can take up to an hour to show).
   guild_id: "${DISCORD_GUILD_ID:-}"
+  # Your own cogs, as module names under this folder (DISCORD_EXTRA_COGS in .env,
+  # e.g. "local.greeter"). They also load in public mode, which does not limit
+  # what they answer or which channels they use.
+  extra_cogs: "${DISCORD_EXTRA_COGS:-}"
 
 api:
   base_url: "http://localhost:${FLASK_PORT:-5000}/api"
@@ -43,7 +47,8 @@ voice:
 
 image:
   max_queue_depth: 5
-  default_steps: 9
+  # DISCORD_IMAGE_STEPS in .env. 9 suits Z-Image Turbo; MOSS-Image needs 25 (at 9 it garbles lettering).
+  default_steps: ${DISCORD_IMAGE_STEPS:-9}
   default_size: 1024
   # Catalog key such as "sana-sprint" (DISCORD_IMAGE_MODEL in .env); empty lets
   # the backend's auto-router pick. Cast characters always use their LoRA's model.

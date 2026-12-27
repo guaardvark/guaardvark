@@ -2064,6 +2064,16 @@ def _saved_voice_clip(voice_id: str) -> tuple:
         return None, str(e)
 
 
+def _steps_text(params: dict, clip: Optional[dict] = None) -> str:
+    """The step count for a reply: the finished clip's own record, or what these
+    settings render with."""
+    ran = ((clip or {}).get("sampling") or {}).get("steps")
+    if ran:
+        return " + ".join(map(str, ran))
+    from backend.services.video_render_limits import asked_sampling
+    return str(asked_sampling(params)[0] or "model default")
+
+
 def _default_reference_prompt(prompt: str, refs: dict, params: dict, voice_audios=()) -> str:
     """The reference build's prompt for a tool call, which carries no roles:
     pictures and clips are kept as shown, clips go in silent, and audio is a
@@ -2555,7 +2565,7 @@ class VideoGeneratorTool(BaseTool):
                         f"Video generation queued as batch {batch_id} (stage: {stage}).",
                         f"Model: {model_id}",
                         f"Prompt: {prompt}",
-                        f"Frames: {duration_frames} | Steps: {num_inference_steps}",
+                        f"Frames: {duration_frames} | Steps: {_steps_text(params)}",
                         f"Open Video Gen: {studio_url}",
                         f"Jobs: {jobs_url}",
                         ("The clip will play in this chat reply when it finishes, and appear in "
@@ -2622,7 +2632,7 @@ class VideoGeneratorTool(BaseTool):
                 f"Video generated successfully" + (f" in {gen_seconds:.0f}s." if gen_seconds else "."),
                 f"Model: {model_id}",
                 f"Prompt: {prompt}",
-                f"Frames: {duration_frames} | Steps: {num_inference_steps} | Batch: {batch_id}",
+                f"Frames: {duration_frames} | Steps: {_steps_text(params, result.metadata)} | Batch: {batch_id}",
                 f"Video: {video_url}",
                 f"Open Video Gen: {studio_url}",
             ]

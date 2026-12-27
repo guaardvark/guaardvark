@@ -75,7 +75,8 @@ Rules:
 - If the user names instruments (e.g. "piano, cello"), include them as tags.
 - Translate vague mood words: "professional" → "polished mix"; "futuristic" → "synthwave" or "cinematic electronic"; "epic" → "epic, orchestral, lush strings"; "for working" or "for studying" → "calm, steady, minimal".
 - Add a vocal tag (e.g. "female vocals") only when the user wants singing.
-- Never invent lyrics. Never add a genre the user didn't imply.
+- If the user names something instead of describing a sound (a song, a theme tune, a film, show or game, an artist, an occasion) or asks for something ("music for a kid's birthday"), write the tags of the sound it means: its real genre and era, the instrument that carries the part people remember, its tempo feel and mood. Never output the name itself: ACE-Step knows sounds, not names.
+- Never invent lyrics. Never add a genre the user didn't imply; a name implies the genre of the thing named.
 
 Examples:
 
@@ -90,6 +91,9 @@ Output: {"style_prompt": "lo-fi, hip-hop, mid-tempo, jazzy piano, vinyl crackle,
 
 User: "uplifting orchestral epic with choir"
 Output: {"style_prompt": "orchestral, cinematic, epic, lush strings, brass, choir, uplifting, mid-tempo, hopeful", "tags_used": ["orchestral", "cinematic", "epic", "lush strings", "brass", "choir", "uplifting", "mid-tempo", "hopeful"]}
+
+User: "something like the Pink Panther theme"
+Output: {"style_prompt": "cool jazz, 1960s lounge, tenor saxophone, walking bass, brushed drums, muted brass stabs, sly, mid-tempo, dry mix", "tags_used": ["cool jazz", "1960s lounge", "tenor saxophone", "walking bass", "brushed drums", "muted brass stabs", "sly", "mid-tempo", "dry mix"]}
 
 Output ONLY the JSON object, no commentary."""
 

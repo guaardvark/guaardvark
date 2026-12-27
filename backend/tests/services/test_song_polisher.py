@@ -78,3 +78,35 @@ def test_song_length_follows_the_measured_bars_per_line():
     assert sp.song_seconds(17, 52) == 150
     assert sp.song_seconds(2, 120) == sp.MIN_SECONDS
     assert sp.song_seconds(60, 40) == sp.MAX_SECONDS
+
+
+def test_a_style_that_names_something_gets_the_sound_it_asks_for(model_says):
+    model_says({"about": "Twangy electric guitar riff over big band brass.",
+                "caption": "Caption: A 1960s spy film theme: a **twangy** electric guitar riff over punchy big band brass.",
+                "bpm": 136, "key": "E minor", "meter": "4/4"})
+    out = sp.polish_song("that famous spy film theme", instrumental=True, model="m")
+
+    assert out["caption"] == "A 1960s spy film theme: a twangy electric guitar riff over punchy big band brass."
+    assert out["fields"]["bpm"] == 136 and out["set_by"]["bpm"] == "polisher"
+
+
+def test_a_style_that_describes_a_sound_goes_as_typed(model_says):
+    model_says({"caption": "", "bpm": 85, "key": "Bb minor", "meter": "4/4"})
+    assert sp.polish_song("lo-fi hip hop, soft piano", model="m")["caption"] == ""
+
+    model_says({"caption": "Lo-fi hip hop, soft piano.", "bpm": 85})
+    assert sp.polish_song("lo-fi hip hop, soft piano", model="m")["caption"] == ""
+
+    model_says({"caption": ["not", "text"], "bpm": 85})
+    assert sp.polish_song("lo-fi hip hop, soft piano", model="m")["caption"] == ""
+
+
+def test_a_long_caption_is_cut_at_a_sentence(model_says):
+    model_says({"caption": "A brass fanfare over strings. " * 40})
+    caption = sp.polish_song("a film theme", model="m")["caption"]
+    assert len(caption) <= sp.MAX_CAPTION_CHARS and caption.endswith(".")
+
+
+def test_without_the_chat_model_there_is_no_caption(model_says):
+    model_says(None)
+    assert sp.polish_song("a film theme", model="m")["caption"] == ""

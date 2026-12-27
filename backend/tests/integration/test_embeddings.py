@@ -5,7 +5,9 @@ Integration tests for embedding functionality using REAL Ollama embeddings.
 Tests the mxbai-embed-large integration, validates 1024-dim embeddings,
 and tests the complete upload → indexing → retrieval pipeline.
 
-IMPORTANT: These tests require Ollama to be running with mxbai-embed-large model available.
+IMPORTANT: These tests require Ollama to be running with an embedding model, and
+the ones that index need DATABASE_URL to name a throwaway PostgreSQL database
+with the pgvector extension; without one they are skipped and say so.
 """
 
 import os
@@ -23,7 +25,8 @@ try:
     from backend.api.search_api import search_bp
     from backend.services import indexing_service
     from backend import config
-    from llama_index.core import VectorStoreIndex, StorageContext, load_index_from_storage, Settings
+    from backend.utils.index_embedding import IndexOllamaEmbedding
+    from llama_index.core import VectorStoreIndex, Settings
     from llama_index.core.schema import Document
 except Exception as e:
     pytest.skip(f"Flask or backend modules not available: {e}", allow_module_level=True)
@@ -86,6 +89,23 @@ def client(app):
     return app.test_client()
 
 
+@pytest.fixture
+def vector_db():
+    """Skip when the run's DATABASE_URL has no pgvector database behind it."""
+    psycopg2 = pytest.importorskip("psycopg2")
+    try:
+        conn = indexing_service._pg_connect()
+    except (psycopg2.OperationalError, ValueError) as e:
+        pytest.skip(f"DATABASE_URL names no reachable PostgreSQL database: {e}")
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1 FROM pg_available_extensions WHERE name = 'vector'")
+            if cur.fetchone() is None:
+                pytest.skip("the PostgreSQL server DATABASE_URL names has no pgvector extension")
+    finally:
+        conn.close()
+
+
 @pytest.mark.indexing
 def test_embedding_model_initialization():
     """
@@ -99,9 +119,9 @@ def test_embedding_model_initialization():
     model_type = type(Settings.embed_model).__name__
     print(f"Loaded embedding model type: {model_type}")
 
-    # Should be OllamaEmbedding if Ollama is available
-    # Otherwise it falls back to other models
-    assert model_type in ["OllamaEmbedding", "HuggingFaceEmbedding", "SimpleTextEmbedding"], \
+    # The client the index stores passages with; there is no other-model fallback,
+    # because its vectors would not match the index.
+    assert isinstance(Settings.embed_model, IndexOllamaEmbedding), \
         f"Unexpected embedding model type: {model_type}"
 
 
@@ -153,7 +173,7 @@ def test_embedding_fallback():
 
 
 @pytest.mark.indexing
-def test_document_indexing_with_embeddings(app, tmp_path):
+def test_document_indexing_with_embeddings(app, vector_db, tmp_path):
     """
     Test complete document indexing flow with real embeddings.
     Upload file → index → verify in vector store.
@@ -217,7 +237,7 @@ def test_document_indexing_with_embeddings(app, tmp_path):
 
 
 @pytest.mark.indexing
-def test_search_with_embeddings(app, tmp_path):
+def test_search_with_embeddings(app, vector_db, tmp_path):
     """
     Test semantic search with real embeddings.
     Query → embedding → similarity search → results.
@@ -309,16 +329,13 @@ def test_dimension_compatibility(app, tmp_path):
 
 
 @pytest.mark.indexing
-def test_index_persistence(app, tmp_path):
+def test_index_persistence(app, vector_db, tmp_path):
     """
-    Test index persistence and reload functionality.
-    Index creation → save → reload → verify integrity.
+    A document indexed before a restart is found after it: with the index held in
+    memory dropped, search rebuilds it from the vector table.
     """
     with app.app_context():
-        index_path = Path(app.config["INDEX_ROOT"])
-
-        # Create and persist index
-        test_content = "This is a persistence test document."
+        test_content = "This is a persistence test document about migrating cranes."
         test_file = tmp_path / "persist_test.txt"
         test_file.write_text(test_content)
 
@@ -332,40 +349,22 @@ def test_index_persistence(app, tmp_path):
         db.session.add(doc)
         db.session.commit()
 
-        # Index document (returns bool)
         result = indexing_service.add_file_to_index(
             file_path=str(test_file),
             db_document=doc,
             progress_callback=None
         )
-
         assert result is True, "Initial indexing should succeed"
 
-        # Verify index files exist
-        assert (index_path / "docstore.json").exists(), "Docstore should be persisted"
+        before = indexing_service.index
+        app.config.get("INDEX_CACHE", {}).clear()
+        indexing_service.index = None
+        indexing_service.storage_context = None
 
-        # Clear index cache to force reload
-        if hasattr(indexing_service, '_index_cache'):
-            indexing_service._index_cache = {}
+        results = indexing_service.search_with_llamaindex("migrating cranes", max_chunks=5)
 
-        # Reload index from storage
-        try:
-            storage_context = StorageContext.from_defaults(persist_dir=str(index_path))
-            reloaded_index = load_index_from_storage(storage_context)
-
-            assert reloaded_index is not None, "Index should reload successfully"
-
-            # Test query on reloaded index
-            query_engine = reloaded_index.as_query_engine()
-            response = query_engine.query("persistence")
-
-            assert response is not None, "Reloaded index should support queries"
-            print(f"Reloaded index query response: {response}")
-
-        except Exception as e:
-            # Some backends might not support load_index_from_storage
-            print(f"Index reload test skipped: {e}")
-            pytest.skip(f"Index persistence not supported: {e}")
+        assert indexing_service.index is not None and indexing_service.index is not before
+        assert any("migrating cranes" in r["text"] for r in results), results
 
 
 if __name__ == "__main__":

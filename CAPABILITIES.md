@@ -398,7 +398,7 @@ Local audio generation for voiceover, music, ambience, and effects. Shipped as t
 ### Music Generation
 - **ACE-Step v1 (3.5B)** — full-song generation with vocals; runs locally on GPU
 - **Tag chips** — pick genre, mood and instruments; the wand by the style box turns them and plain English into tags you can read and edit before composing
-- **ACE-Step 1.5** (optional install) — your style and lyrics go to the model as typed, so the same text and seed give the same song; Polish, on by default, fills in tempo, key, meter, language and length without changing your words, and under Advanced Settings ACE-Step's own planner can rewrite the song into an arrangement you edit before it composes
+- **ACE-Step 1.5** (optional install) — a style that describes a sound, and your lyrics, go to the model as typed, so the same text and seed give the same song; Polish, on by default, fills in tempo, key, meter, language and length without changing your words, and turns a style that names a song, a film or an artist, or asks for something, into a description of its sound that you read and edit before composing, and under Advanced Settings ACE-Step's own planner can rewrite the song into an arrangement you edit before it composes
 - **MiniMax Music 3** (optional install, through ComfyUI) — songs with vocals from a caption and tagged lyrics, up to about 5 minutes
 
 ### Sound Effects / Ambience
