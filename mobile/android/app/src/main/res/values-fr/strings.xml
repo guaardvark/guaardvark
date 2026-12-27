@@ -315,6 +315,7 @@
     <string name="create_video_defaults_note">La durée, la fréquence d\'images, la taille et les étapes suivent les valeurs natives du modèle pour la carte de cette machine.</string>
     <string name="create_camera">Appareil photo</string>
     <string name="create_photos">Photos</string>
+    <string name="create_camera_refused">L\'accès à l\'appareil photo est désactivé pour Guaardvark. Autorisez-le dans les paramètres du téléphone, ou choisissez une image avec Photos.</string>
     <string name="create_start_frame">Image de départ</string>
     <string name="create_uploading">Envoi…</string>
     <string name="create_remove">Supprimer</string>

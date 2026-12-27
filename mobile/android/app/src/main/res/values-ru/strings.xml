@@ -321,6 +321,7 @@
     <string name="create_video_defaults_note">Длительность, частота кадров, размер и шаги берутся из собственных настроек модели для видеокарты этой машины.</string>
     <string name="create_camera">Камера</string>
     <string name="create_photos">Фото</string>
+    <string name="create_camera_refused">Доступ к камере для Guaardvark выключен. Разрешите его в настройках телефона или выберите изображение через «Фото».</string>
     <string name="create_start_frame">Первый кадр</string>
     <string name="create_uploading">Загрузка…</string>
     <string name="create_remove">Убрать</string>

@@ -321,6 +321,7 @@
     <string name="create_video_defaults_note">Długość, liczba klatek na sekundę, rozmiar i liczba kroków wynikają z natywnych ustawień domyślnych modelu dla karty tej maszyny.</string>
     <string name="create_camera">Aparat</string>
     <string name="create_photos">Zdjęcia</string>
+    <string name="create_camera_refused">Dostęp do aparatu jest wyłączony dla Guaardvark. Zezwól na niego w ustawieniach telefonu albo wybierz obraz przez Zdjęcia.</string>
     <string name="create_start_frame">Obraz początkowy</string>
     <string name="create_uploading">Przesyłanie…</string>
     <string name="create_remove">Usuń</string>

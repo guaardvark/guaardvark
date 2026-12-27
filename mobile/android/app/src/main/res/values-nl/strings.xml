@@ -309,6 +309,7 @@
     <string name="create_video_defaults_note">Lengte, framerate, formaat en stappen volgen de eigen standaardwaarden van het model voor de grafische kaart van deze machine.</string>
     <string name="create_camera">Camera</string>
     <string name="create_photos">Foto\'s</string>
+    <string name="create_camera_refused">Cameratoegang staat uit voor Guaardvark. Sta die toe in de instellingen van de telefoon, of kies in plaats daarvan een afbeelding via Foto\'s.</string>
     <string name="create_start_frame">Startbeeld</string>
     <string name="create_uploading">Uploaden…</string>
     <string name="create_remove">Verwijderen</string>

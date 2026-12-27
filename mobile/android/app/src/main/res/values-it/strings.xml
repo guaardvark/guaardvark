@@ -315,6 +315,7 @@
     <string name="create_video_defaults_note">Durata, frequenza dei fotogrammi, dimensioni e passi seguono i valori nativi del modello per la scheda di questa macchina.</string>
     <string name="create_camera">Fotocamera</string>
     <string name="create_photos">Foto</string>
+    <string name="create_camera_refused">L\'accesso alla fotocamera è disattivato per Guaardvark. Consentilo nelle impostazioni del telefono, oppure scegli un\'immagine con Foto.</string>
     <string name="create_start_frame">Immagine iniziale</string>
     <string name="create_uploading">Caricamento…</string>
     <string name="create_remove">Rimuovi</string>

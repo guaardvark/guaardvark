@@ -309,6 +309,7 @@
     <string name="create_video_defaults_note">Länge, Bildrate, Größe und Schritte folgen den nativen Standardwerten des Modells für die Grafikkarte dieses Rechners.</string>
     <string name="create_camera">Kamera</string>
     <string name="create_photos">Fotos</string>
+    <string name="create_camera_refused">Der Kamerazugriff ist für Guaardvark ausgeschaltet. Erlaube ihn in den Einstellungen des Telefons, oder wähle stattdessen über „Fotos“ ein Bild aus.</string>
     <string name="create_start_frame">Startbild</string>
     <string name="create_uploading">Lädt hoch…</string>
     <string name="create_remove">Entfernen</string>

@@ -303,6 +303,7 @@
     <string name="create_video_defaults_note">길이, 프레임 속도, 크기, 단계 수는 이 머신의 그래픽 카드에 맞는 모델 기본값을 따릅니다.</string>
     <string name="create_camera">카메라</string>
     <string name="create_photos">사진</string>
+    <string name="create_camera_refused">Guaardvark의 카메라 접근이 꺼져 있습니다. 휴대폰 설정에서 허용하거나 ‘사진’에서 이미지를 선택하세요.</string>
     <string name="create_start_frame">시작 이미지</string>
     <string name="create_uploading">업로드 중…</string>
     <string name="create_remove">제거</string>

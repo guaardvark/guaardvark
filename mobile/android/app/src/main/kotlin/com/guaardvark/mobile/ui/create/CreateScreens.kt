@@ -1,10 +1,13 @@
 package com.guaardvark.mobile.ui.create
 
+import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.Intent
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.net.toUri
 import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -38,6 +41,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -79,6 +83,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.guaardvark.mobile.R
 import com.guaardvark.mobile.i18n.tr
 import com.guaardvark.mobile.net.CreateFailure
+import com.guaardvark.mobile.pair.granted
 import com.guaardvark.mobile.net.GxError
 import com.guaardvark.mobile.net.IMAGE_MAX_QUANTITY
 import com.guaardvark.mobile.net.ImageOptions
@@ -400,24 +405,56 @@ fun ImageCreateContent(
 // ---------------------------------------------------------------------------
 // Video
 
-/** Camera capture into the app's cache, handed to the camera app through the FileProvider. */
+/**
+ * Camera capture into the app's cache, handed to the camera app through the FileProvider.
+ *
+ * The manifest declares CAMERA for the pairing scanner, and Android refuses ACTION_IMAGE_CAPTURE to an
+ * app that declares it without holding it, so the permission is asked for before the camera app opens.
+ */
 @Composable
 fun rememberPhotoInputs(onPhoto: (Uri) -> Unit): Pair<() -> Unit, () -> Unit> {
     val context = LocalContext.current
     var pending by rememberSaveable { mutableStateOf<String?>(null) }
+    var refused by rememberSaveable { mutableStateOf(false) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(onPhoto) }
     val take = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         pending?.let { if (ok) onPhoto(it.toUri()) }
         pending = null
     }
     val photos = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-    val camera = {
+    val openCamera = {
         val dir = File(context.cacheDir, "captures").apply { mkdirs() }
         dir.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 24 * 60 * 60 * 1000 }?.forEach { it.delete() }
         val file = File(dir, "photo_${System.currentTimeMillis()}.jpg")
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
         pending = uri.toString()
-        try { take.launch(uri) } catch (_: ActivityNotFoundException) { pending = null }
+        try {
+            take.launch(uri)
+        } catch (_: ActivityNotFoundException) {
+            pending = null
+        } catch (_: SecurityException) {
+            pending = null
+            refused = true
+        }
+    }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) openCamera() else refused = true
+    }
+    val camera = {
+        if (granted(context, Manifest.permission.CAMERA)) openCamera() else ask.launch(Manifest.permission.CAMERA)
+    }
+    if (refused) {
+        AlertDialog(
+            onDismissRequest = { refused = false },
+            text = { Text(stringResource(R.string.create_camera_refused)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    refused = false
+                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+                }) { Text(stringResource(R.string.open_system_settings)) }
+            },
+            dismissButton = { TextButton(onClick = { refused = false }) { Text(tr("dialogs.shared.cancel")) } },
+        )
     }
     return camera to photos
 }

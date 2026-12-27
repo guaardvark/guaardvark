@@ -303,6 +303,7 @@
     <string name="create_video_defaults_note">时长、帧率、尺寸和步数采用模型针对此机器显卡的原生默认值。</string>
     <string name="create_camera">相机</string>
     <string name="create_photos">照片</string>
+    <string name="create_camera_refused">Guaardvark 的相机权限已关闭。请在手机设置中允许，或改用“照片”选择图片。</string>
     <string name="create_start_frame">起始图像</string>
     <string name="create_uploading">正在上传…</string>
     <string name="create_remove">移除</string>

@@ -309,6 +309,7 @@
     <string name="create_video_defaults_note">Length, frame rate, size and steps follow the model\'s native defaults for this machine\'s card.</string>
     <string name="create_camera">Camera</string>
     <string name="create_photos">Photos</string>
+    <string name="create_camera_refused">Camera access is off for Guaardvark. Allow it in the phone\'s settings, or choose a picture with Photos instead.</string>
     <string name="create_start_frame">Start image</string>
     <string name="create_uploading">Uploading…</string>
     <string name="create_remove">Remove</string>
