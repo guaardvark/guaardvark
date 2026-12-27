@@ -805,7 +805,7 @@ const UpscalingPage = ({ embedded = false }) => {
         <Button size="small" startIcon={<BackIcon />} onClick={() => navigate("/video")}>
           {t("upscaling.page.videoGen")}
         </Button>
-        <IconButton size="small" onClick={() => { checkService(); fetchJobs(); }}>
+        <IconButton size="small" aria-label={t("common.refresh")} onClick={() => { checkService(); fetchJobs(); }}>
           <RefreshIcon />
         </IconButton>
       </Stack>
@@ -999,6 +999,7 @@ const UpscalingPage = ({ embedded = false }) => {
                           {!isImageMode && (
                             <IconButton
                               size="small"
+                              aria-label={t("upscaling.upload.previewFile", { name: f.name })}
                               onClick={() => setPreviewFile(f)}
                               disabled={isUploading}
                             >
@@ -1007,6 +1008,7 @@ const UpscalingPage = ({ embedded = false }) => {
                           )}
                           <IconButton
                             size="small"
+                            aria-label={t("upscaling.upload.removeFile", { name: f.name })}
                             onClick={() => handleRemoveFile(i)}
                             disabled={isUploading}
                           >
@@ -1288,7 +1290,7 @@ const UpscalingPage = ({ embedded = false }) => {
                   <Typography variant="h6" sx={{ fontWeight: 600 }} noWrap>
                     {imageResult.name}
                   </Typography>
-                  <IconButton size="small" onClick={closeImageResult}>
+                  <IconButton size="small" aria-label={t("common.close")} onClick={closeImageResult}>
                     <CloseIcon />
                   </IconButton>
                 </Stack>
@@ -1346,7 +1348,7 @@ const UpscalingPage = ({ embedded = false }) => {
                   <Typography variant="h6" sx={{ fontWeight: 600 }}>
                     {t("upscaling.preview.title")}
                   </Typography>
-                  <IconButton size="small" onClick={closePreview}>
+                  <IconButton size="small" aria-label={t("common.close")} onClick={closePreview}>
                     <CloseIcon />
                   </IconButton>
                 </Stack>
