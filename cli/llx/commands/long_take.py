@@ -188,10 +188,15 @@ def long_take_size(
 def long_take_render(
     take: str = typer.Argument(..., help="Take id"),
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
+    clip: int = typer.Option(None, "--clip", "-c", min=1, help="Make only this clip, counted from 1; a clip already made is made again as another version"),
     json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
     """Render a take whose keyframes are ready (GPU; status shows the estimate)."""
-    _run(json_out, lambda: _client(server).post(f"/api/long-shot/{take}/segments", json={}))
+    if clip is None:
+        _run(json_out, lambda: _client(server).post(f"/api/long-shot/{take}/segments", json={}))
+    else:
+        # One clip: made when it is not ready, made again as another version when it is; a number past the end is refused.
+        _run(json_out, lambda: _client(server).post(f"/api/long-shot/{take}/clips", json={"one": clip - 1}))
 
 
 @long_take_app.command("stop")

@@ -1,9 +1,14 @@
-"""Polish an ACE-Step 1.5 song request without rewriting it.
+"""Polish an ACE-Step 1.5 song request.
 
-The style and the sung words go to the model exactly as typed. What the polisher
-fills in is what the model would otherwise guess: tempo, key, meter, sung language
-and length, plus shorter section tags and the timing sketch. Every value it sets is
-returned with where it came from, and a value the person set always wins.
+A style that describes a sound, and the sung words, go to the model exactly as typed.
+What the polisher fills in is what the model would otherwise guess: tempo, key, meter,
+sung language and length, plus shorter section tags and the timing sketch. Every value
+it sets is returned with where it came from, and a value the person set always wins.
+
+A style that names something instead (a known piece, a film, an artist, an occasion) or
+gives an instruction is a request the music model cannot read: it knows sounds, not
+names. For those the chat model writes the sound asked for, returned as ``caption`` for
+the person to read and edit before it is sent in place of the style.
 
 Measured on 2026-11-02 (one blues song, 17 sung lines, five seeds each):
   * ACE-Step's own planner rewrote the same description to 130, 71 and 79 bpm and once
@@ -42,19 +47,41 @@ logger = logging.getLogger(__name__)
 BARS_PER_LINE = 1.75
 ENDING_SECONDS = 12
 MIN_SECONDS, MAX_SECONDS = 30, 240
-_TIMEOUT_S = 60
+# The answer took 34-41 s on a 12B chat model sharing the card with ACE-Step
+# (2026-12-26); at 60 s two of eight requests were cut off.
+_TIMEOUT_S = 150
+# The caption shares ACE-Step's 256-token text window with the tempo, key and meter,
+# which come last and drop off silently past roughly 900 characters.
+MAX_CAPTION_CHARS = 500
 
 _TAG_RE = re.compile(r"^\s*\[([^\]]+)\]\s*$")
 
-_SYSTEM_PROMPT = """You set up a song for a music model. You never change the person's words.
-Given a style description and the section tags of a lyric, choose what a session musician would choose.
+_SYSTEM_PROMPT = """You set up a song for a music model. You never change the person's lyrics.
+Given a style and the section tags of a lyric, choose what a well-informed session musician would choose.
 
 Return JSON with exactly these keys:
+- "about": when the style names or asks for something, one or two sentences of what you know about it as music:
+  who or what plays the part people remember, on which instrument, how fast, in which key, from which era.
+  An empty string when the style already describes a sound.
+- "caption": see Caption below. An empty string when the style already describes a sound.
 - "bpm": whole number, 30-300.
 - "key": a note and major or minor, e.g. "C minor", "F# major", "Bb minor".
 - "meter": one of "4/4", "3/4", "6/8", "2/4".
 - "language": two-letter code of the language the lyrics are written in ("en", "es", ...); if there are no lyrics, the description's language, else "en".
 - "tags": an object mapping each tag number given to a short tag.
+
+Caption: the music model knows sounds, not names, titles or requests. Read the style first.
+If it only describes a sound (genres, instruments, moods, tempo and production words), "caption" is "".
+If it names or points at anything (a song, a theme tune, a film, show or game, an artist, band or composer, a
+place, an event or occasion) or asks for something ("a song for my daughter's birthday", "make it sound like..."),
+write the sound it calls for in "caption": 1 to 3 plain sentences, under 400 characters, the way a producer
+describes a finished recording: genre and era, the lead and supporting instruments and what they play, the rhythm
+and tempo feel, the mood, the production sound, and the kind of voice. Say it is instrumental only when Voice says so.
+Build it from "about": the real instrumentation of the thing named, its signature figure and its feel, not a
+generic guess at the genre. Name the instrument that carries the part people remember.
+Keep every sound the person asked for alongside it (an added instrument, a mood, a voice, a language).
+Never put the name of an artist, band, composer, title, film or character in the caption; describe the sound.
+When you write a caption, the bpm, key and meter are the ones that fit it (the named piece's own, when you know them).
 
 Tempo: very slow or crawling 40-55; slow ballad 56-75; mid-tempo 76-105; upbeat 106-130; fast 131-170; very fast 171+.
 Without a tempo word, use the genre's usual tempo (slow blues 50-65, reggae 70-90, hip-hop 85-100, house 120-128, punk 160-200).
@@ -91,6 +118,22 @@ def _short_tag(original: str, proposed: Any) -> str:
     return f"[{text}]"
 
 
+def clean_caption(caption: Any, style: str) -> str:
+    """The model's caption as one paragraph within MAX_CAPTION_CHARS, or "" when it
+    is not usable text or only repeats the style."""
+    if not isinstance(caption, str):
+        return ""
+    text = re.sub(r"^\s*(caption|style)\s*:\s*", "", caption, flags=re.I)
+    text = re.sub(r"[*_#`]", "", text)
+    text = " ".join(text.split()).strip("\"'“”‘’ ")
+    if len(text) > MAX_CAPTION_CHARS:
+        cut = text[:MAX_CAPTION_CHARS]
+        end = max(cut.rfind(". "), cut.rfind("; "))
+        text = cut[: end + 1] if end > MAX_CAPTION_CHARS // 3 else cut[: cut.rfind(" ")].rstrip(" ,;") + "."
+    same = lambda t: re.sub(r"\W+", " ", t).strip().lower()  # noqa: E731
+    return "" if same(text) == same(style) else text
+
+
 def sung_line_count(lyrics: str) -> int:
     return sum(1 for line in (lyrics or "").splitlines() if line.strip() and not _TAG_RE.match(line))
 
@@ -101,10 +144,13 @@ def song_seconds(lines: int, bpm: int) -> int:
     return int(min(MAX_SECONDS, max(MIN_SECONDS, math.ceil(seconds / 10.0) * 10)))
 
 
-def _ask_model(style: str, tags: List[str], lyrics: str, model: str) -> Optional[Dict[str, Any]]:
+def _ask_model(style: str, tags: List[str], lyrics: str, model: str,
+               instrumental: bool = False) -> Optional[Dict[str, Any]]:
     numbered = "\n".join(f"{i}: {t}" for i, t in enumerate(tags)) or "(none)"
     sample = "\n".join(l for l in lyrics.splitlines() if l.strip() and not _TAG_RE.match(l))[:600]
-    user = f"Style:\n{style}\n\nTags:\n{numbered}\n\nFirst lyric lines:\n{sample or '(instrumental)'}"
+    voice = "instrumental, no voice" if instrumental else ("sung, with the lyrics below" if sample else "not said")
+    user = (f"Style:\n{style}\n\nVoice: {voice}\n\nTags:\n{numbered}\n\n"
+            f"First lyric lines:\n{sample or '(none)'}")
     payload = {
         "model": model,
         "messages": [{"role": "system", "content": _SYSTEM_PROMPT}, {"role": "user", "content": user}],
@@ -146,10 +192,11 @@ def polish_song(style: str, lyrics: str = "", instrumental: bool = False,
     facts = extract_music_facts(style)
     chosen = model or get_saved_active_model_name() or "gemma4:e4b"
     tags = _section_tags(lyrics) if sings else []
-    answer = _ask_model(style, tags, lyrics if sings else "", chosen) or {}
+    answer = _ask_model(style, tags, lyrics if sings else "", chosen, instrumental=instrumental) or {}
 
     fields: Dict[str, Any] = {}
     set_by: Dict[str, str] = {}
+    caption = clean_caption(answer.get("caption"), style)
 
     def put(key: str, value: Any, source: str) -> None:
         if value not in (None, ""):
@@ -215,6 +262,9 @@ def polish_song(style: str, lyrics: str = "", instrumental: bool = False,
         "fields": {**fields, "audio_sketch": sings},
         "set_by": {**set_by, **({"audio_sketch": "polisher"} if sings else {})},
         "lyrics": polished_lyrics if sings else "",
+        # The sound the style asks for, when it named something or gave an
+        # instruction; "" when the style goes to the model as typed.
+        "caption": caption,
         "tag_changes": tag_changes,
         "notes": notes,
         "model": chosen,

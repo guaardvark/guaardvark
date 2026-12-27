@@ -32,6 +32,19 @@ class NotificationPlannerTest {
         assertTrue("nothing new, nothing sent", n3.isEmpty())
     }
 
+    @Test fun aVoiceTeamRequestIsToldOnceEvenOnTheFirstContact() {
+        val (w1, n1) = plan(MachineWatch(), Observation(1, true, true, voiceApprovals = mapOf("a" to 60_000L)))
+        assertEquals(listOf(NotificationRequest.VoiceTeamWaiting(60_000)), n1)
+        val (w2, n2) = plan(w1, Observation(2, true, true, voiceApprovals = mapOf("a" to 30_000L)))
+        assertTrue("told already", n2.isEmpty())
+        // One lapsed and another came: the count is the same, the request is new.
+        val (w3, n3) = plan(w2, Observation(3, true, true, voiceApprovals = mapOf("b" to 90_000L)))
+        assertEquals(listOf(NotificationRequest.VoiceTeamWaiting(90_000)), n3)
+        val (w4, n4) = plan(w3, Observation(4, true, true, voiceApprovals = null))
+        assertTrue(n4.isEmpty() && w4.voiceApprovals == setOf("b"))
+        assertTrue("lapsed before it was seen", plan(w4, Observation(5, true, true, voiceApprovals = mapOf("c" to 0L))).second.isEmpty())
+    }
+
     @Test fun aJobThatFinishedBetweenPollsIsReported() {
         val (w1, _) = plan(MachineWatch(), Observation(1_000, true, true, emptyList()))
         // failedVideo finished at 2026-10-29T12:06:00Z, after the first contact at t=1000 ms.

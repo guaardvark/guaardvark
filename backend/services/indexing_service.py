@@ -1138,15 +1138,30 @@ def _make_vector_store(project_id=None, profile: Optional[str] = None):
         )
 
 
+def _database_url(driver: str):
+    """config.DATABASE_URL as a SQLAlchemy URL for ``driver``.
+
+    Read the way the app's own engine reads it: the password, host and port are
+    optional, special characters are percent-encoded, and ``?`` options count.
+    """
+    from sqlalchemy.engine import make_url
+    from backend.config import DATABASE_URL
+    url = make_url(DATABASE_URL).set(drivername=f"postgresql+{driver}")
+    if driver == "asyncpg":
+        # asyncpg refuses libpq's option names; it takes sslmode's values as ``ssl``.
+        options = {k: v for k, v in url.query.items() if k in ("host", "port")}
+        if "sslmode" in url.query:
+            options["ssl"] = url.query["sslmode"]
+        url = url.set(query=options)
+    return url
+
+
 def _pgvector_store(table: str, dim: int):
     """A pgvector store over ``data_<table>``, its lookup indexes in place. Raises on failure."""
-    from backend.config import DATABASE_URL
-    m = re.match(r"postgresql(?:\+\w+)?://([^:]+):([^@]+)@([^:/]+):(\d+)/(.+)", DATABASE_URL)
-    if not m:
-        raise ValueError("DATABASE_URL is not a parseable postgresql:// URL")
-    user, password, host, port, database = m.groups()
     store = _pgvector_store_class().from_params(
-        host=host, port=port, database=database, user=user, password=password,
+        # As text with the password in it: the library calls str() on a URL, which masks it.
+        connection_string=_database_url("psycopg2").render_as_string(hide_password=False),
+        async_connection_string=_database_url("asyncpg").render_as_string(hide_password=False),
         table_name=table,
         embed_dim=dim,
         hybrid_search=True,
@@ -1357,13 +1372,10 @@ def _ensure_indexes_after_write(project_id=None, profile: Optional[str] = None) 
 
 
 def _pg_connect():
-    from backend.config import DATABASE_URL
-    m = re.match(r"postgresql(?:\+\w+)?://([^:]+):([^@]+)@([^:/]+):(\d+)/(.+)", DATABASE_URL)
-    if not m:
-        raise ValueError("DATABASE_URL is not a parseable postgresql:// URL")
     import psycopg2
-    user, password, host, port, database = m.groups()
-    return psycopg2.connect(host=host, port=port, dbname=database, user=user, password=password)
+    url = _database_url("psycopg2")
+    args, kwargs = url.get_dialect()().create_connect_args(url)
+    return psycopg2.connect(*args, **kwargs)
 
 
 class PurgeResult(int):

@@ -106,9 +106,9 @@ if [ -z "$_configured_url" ] && [ -f "$ENV_FILE" ]; then
   _configured_url=$(grep -E '^DATABASE_URL=' "$ENV_FILE" | tail -1 | sed 's/^DATABASE_URL=//; s/^"//; s/"$//')
 fi
 if [ -n "$_configured_url" ] && pg_url_parse "$_configured_url"; then
-  PG_USER="$PG_URL_USER"
-  PG_DB="$PG_URL_DB"
-  [ -n "$PG_URL_HOST" ] && PG_HOST="$PG_URL_HOST"
+  PG_USER=$(pg_url_decode "$PG_URL_USER")
+  PG_DB=$(pg_url_decode "$PG_URL_DB")
+  [ -n "$PG_URL_HOST" ] && PG_HOST=$(pg_url_decode "$PG_URL_HOST")
   [ -n "$PG_URL_PORT" ] && PG_PORT="$PG_URL_PORT"
   if [ "$PG_USER" != "guaardvark" ] || [ "$PG_DB" != "guaardvark" ]; then
     STOCK_ROLE=0
@@ -411,8 +411,11 @@ if pg_is_running && { [ -n "$_configured_url" ] || [ -f "$ENV_FILE" ]; }; then
   # The same URL the role/db above came from (environment first, then .env).
   EXISTING_URL="${_configured_url:-$(grep -E '^DATABASE_URL=' "$ENV_FILE" | tail -1 | sed 's/^DATABASE_URL=//')}"
   if [ -n "$EXISTING_URL" ]; then
-    EXISTING_PASS=$(echo "$EXISTING_URL" | sed -n 's|.*://[^:]*:\([^@]*\)@.*|\1|p')
-    if [ -n "$EXISTING_PASS" ] && PGPASSWORD="$EXISTING_PASS" psql -h "$PG_HOST" -p "$PG_PORT" -U "$PG_USER" -d "$PG_DB" -c "SELECT 1;" >/dev/null 2>&1; then
+    # The password may be absent: a trust or peer rule, or ~/.pgpass, lets the
+    # role in without one. -w fails instead of prompting when it is needed.
+    EXISTING_PASS=""
+    pg_url_parse "$EXISTING_URL" && EXISTING_PASS=$(pg_url_decode "$PG_URL_PASS")
+    if PGPASSWORD="$EXISTING_PASS" psql -w -h "$PG_HOST" -p "$PG_PORT" -U "$PG_USER" -d "$PG_DB" -c "SELECT 1;" >/dev/null 2>&1; then
       if vector_extension_ready_as_app "$EXISTING_PASS"; then
         vader_success "PostgreSQL ready (connection verified)."
       else
@@ -672,8 +675,11 @@ if [ -f "$ENV_FILE" ]; then
   # The same URL the role/db above came from (environment first, then .env).
   EXISTING_URL="${_configured_url:-$(grep -E '^DATABASE_URL=' "$ENV_FILE" | tail -1 | sed 's/^DATABASE_URL=//')}"
   if [ -n "$EXISTING_URL" ]; then
-    EXISTING_PASS=$(echo "$EXISTING_URL" | sed -n 's|.*://[^:]*:\([^@]*\)@.*|\1|p')
-    if [ -n "$EXISTING_PASS" ] && PGPASSWORD="$EXISTING_PASS" psql -h "$PG_HOST" -p "$PG_PORT" -U "$PG_USER" -d "$PG_DB" -c "SELECT 1;" >/dev/null 2>&1; then
+    # The password may be absent: a trust or peer rule, or ~/.pgpass, lets the
+    # role in without one. -w fails instead of prompting when it is needed.
+    EXISTING_PASS=""
+    pg_url_parse "$EXISTING_URL" && EXISTING_PASS=$(pg_url_decode "$PG_URL_PASS")
+    if PGPASSWORD="$EXISTING_PASS" psql -w -h "$PG_HOST" -p "$PG_PORT" -U "$PG_USER" -d "$PG_DB" -c "SELECT 1;" >/dev/null 2>&1; then
       vader_success "PostgreSQL connection verified (existing DATABASE_URL works)."
       vector_extension_ready_as_app "$EXISTING_PASS" || ensure_vector_extension "$EXISTING_PASS" || true
       exit 0

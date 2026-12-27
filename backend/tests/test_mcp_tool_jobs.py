@@ -57,6 +57,14 @@ def tree(tmp_path, monkeypatch):
     return SimpleNamespace(outputs=outputs, outside=outside)
 
 
+def _flask_app(name: str) -> Flask:
+    """An app with a socketio, like the real one: without it a job's footer entry
+    imports the whole of backend.app to find one, which outlasts the waits here."""
+    app = Flask(name)
+    app.extensions["socketio"] = SimpleNamespace(emit=lambda *args, **kwargs: None)
+    return app
+
+
 def _finished(job_id: str) -> dict:
     snapshot = tool_jobs.wait(job_id, 5)
     assert snapshot["status"] in ("done", "failed"), snapshot
@@ -100,7 +108,7 @@ def test_the_job_thread_keeps_the_mcp_mark_and_the_app_context():
         seen["in_job"] = tool_jobs.in_job()
         return ToolResult(success=True)
 
-    with Flask("jobs-test").app_context():
+    with _flask_app("jobs-test").app_context():
         job = tool_jobs.submit("edit_image", run)
     _finished(job["job_id"])
     assert seen == {"mcp": True, "app": "jobs-test", "in_job": True}
@@ -184,7 +192,7 @@ def test_the_wait_bound_is_half_the_mcp_timeout_up_to_a_minute(monkeypatch):
 def _backend(tools):
     from backend.api.tools_api import tools_bp
 
-    app = Flask(__name__)
+    app = _flask_app(__name__)
     app.register_blueprint(tools_bp)
     by_name = {t.name: t for t in tools}
     app.tool_registry = SimpleNamespace(

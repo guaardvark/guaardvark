@@ -3,6 +3,7 @@ package com.guaardvark.mobile.ui.machines
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.guaardvark.mobile.data.ApproverKeys
 import com.guaardvark.mobile.data.Connections
 import com.guaardvark.mobile.data.DemoMode
 import com.guaardvark.mobile.data.MachineData
@@ -18,6 +19,7 @@ import com.guaardvark.mobile.net.MachineAddress
 import com.guaardvark.mobile.net.ProbeResult
 import com.guaardvark.mobile.net.probe
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +31,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 data class MachineRow(
@@ -166,6 +169,7 @@ class MachineDetailViewModel @Inject constructor(
     private val statusDao: MachineStatusDao,
     private val machineData: MachineData,
     private val paired: PairedMachines,
+    private val approverKeys: ApproverKeys,
 ) : ViewModel() {
     val id: String = checkNotNull(savedState["id"])
 
@@ -240,6 +244,7 @@ class MachineDetailViewModel @Inject constructor(
         _removing.value = true
         (machine.value ?: store.get(id))?.let { paired.unpair(it) }
         machineData.forget(id)
+        withContext(Dispatchers.IO) { runCatching { approverKeys.forget(id) } }
         store.remove(id)
         onRemoved()
     }

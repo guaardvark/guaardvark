@@ -97,7 +97,8 @@ def test_ltx23_distilled_lora_is_not_offered():
 
 def test_verify_registry_flags_a_lora_without_targets(monkeypatch):
     lora = {"name": "x", "type": "lora", "local_subdir": "loras",
-            "files": [{"dst": "x.safetensors"}], "check_files": ["loras/x.safetensors"]}
+            "files": [{"dst": "x.safetensors"}], "check_files": ["loras/x.safetensors"],
+            "license": {"name": "MIT", "commercial": "yes"}}
     mid = "test-lora-no-scope"
     monkeypatch.setitem(vmr.VIDEO_MODEL_REGISTRY, mid, dict(lora))
     assert any(f"{mid}: LoRA must list" in p for p in vmr.verify_registry())

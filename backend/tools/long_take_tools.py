@@ -375,7 +375,8 @@ class LongTakeStepTool(BaseTool):
         "plan (camera move, motion, each keyframe) and the link to its video once rendered. "
         "action=\"keyframes\" makes the keyframe pictures still needed (GPU, about half a minute each). "
         "action=\"render\" makes the clips that are not ready and keeps the rest (GPU; the status says how "
-        "long each is expected to take), only after the user has agreed to the plan. action=\"replan\" writes a new plan from the brief. "
+        "long each is expected to take), only after the user has agreed to the plan; with clip=N it makes only clip N "
+        "(counted from 1), and a clip already made is made again as another version. action=\"replan\" writes a new plan from the brief. "
         "action=\"stop\" stops the stage that is running. The take id comes from generate_long_take."
     )
     chat_summary = "Read a long take's plan and status, make its keyframes, render it, plan it again or stop it."
@@ -388,11 +389,17 @@ class LongTakeStepTool(BaseTool):
             name="action", type="string", required=False, default="status", enum=list(ACTIONS),
             description="status (default), keyframes, render, replan or stop.",
         ),
+        "clip": ToolParameter(
+            name="clip", type="integer", required=False, default=None,
+            description="With action=render on a take made clip by clip: the one clip to make, counted from 1. "
+                        "Leave out to make every clip that is not ready.",
+        ),
     }
 
-    def execute(self, take_id: str = "", action: Optional[str] = "status", **kwargs) -> ToolResult:
+    def execute(self, take_id: str = "", action: Optional[str] = "status", clip: Optional[int] = None, **kwargs) -> ToolResult:
         if is_mcp_transport(self):
-            return run_tool_in_backend(self.name, {"take_id": take_id, "action": action or "status"})
+            return run_tool_in_backend(self.name, {"take_id": take_id, "action": action or "status",
+                                                   **({"clip": clip} if clip not in (None, "") else {})})
         from backend.services import long_shot
 
         action = str(action or "status").strip().lower()
@@ -409,9 +416,14 @@ class LongTakeStepTool(BaseTool):
                     "render": ("segments", "long_shot.segments", (take_id, None, True)),
                     "replan": ("plan", "long_shot.plan", (take_id,)),
                 }[action]
+                one = clip not in (None, "") and action == "render"
+                if one and not long_shot.is_clips(long_shot.current(take_id)):
+                    return ToolResult(success=False, error="clip is for a take made clip by clip; this take renders in one pass.")
                 if action == "render" and long_shot.is_clips(long_shot.current(take_id)):
                     # Made clip by clip: pictures still to be drawn are drawn first, then each clip not ready.
                     task, args = "long_shot.clips", (take_id, None, None)
+                    if one:
+                        task, args = "long_shot.clips", (take_id, *long_shot.one_clip(take_id, int(clip) - 1))
                 elif action == "render":
                     plan = long_shot.current(take_id).get("plan") or {}
                     waiting = [k for k in plan.get("keyframes") or [] if k.get("status") != "done" or not k.get("path")]

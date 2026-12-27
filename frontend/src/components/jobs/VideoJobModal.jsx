@@ -23,6 +23,7 @@ import {
   stepFloor,
   writeVideoJob,
 } from "./videoJob";
+import { speedProfileChoice } from "../../utils/videoSteps";
 import { useUiTranslation } from "../../i18n";
 
 const FALLBACK_RATIOS = ["16:9", "9:16", "1:1"];
@@ -31,6 +32,7 @@ const VideoJobModal = ({ open, task, onClose, onSaved, onRemove, onPromptChange,
   const { t } = useUiTranslation();
   const job = useMemo(() => (task ? readVideoJob(task) : null), [task]);
   const [models, setModels] = useState(null);
+  const [rows, setRows] = useState([]); // every row, LoRAs included
   const [fields, setFields] = useState(null);
   const [lengthTouched, setLengthTouched] = useState(false);
 
@@ -55,7 +57,12 @@ const VideoJobModal = ({ open, task, onClose, onSaved, onRemove, onPromptChange,
     let alive = true;
     fetch(`${BASE_URL}/batch-video/models`)
       .then((res) => res.json())
-      .then((body) => alive && setModels((body?.data?.models || body?.models || []).filter((m) => m.capabilities?.modes?.length)))
+      .then((body) => {
+        if (!alive) return;
+        const all = body?.data?.models || body?.models || [];
+        setRows(all);
+        setModels(all.filter((m) => m.capabilities?.modes?.length));
+      })
       .catch(() => alive && setModels([]));
     return () => {
       alive = false;
@@ -71,7 +78,7 @@ const VideoJobModal = ({ open, task, onClose, onSaved, onRemove, onPromptChange,
   const choices = (models || []).filter((m) => m.is_downloaded && modelFits(m.capabilities, job.role));
   const ratios = caps?.aspect_ratios?.length ? caps.aspect_ratios : FALLBACK_RATIOS;
   const styles = caps?.prompt_styles || (models || []).find((m) => m.capabilities?.prompt_styles)?.capabilities.prompt_styles || [];
-  const profiles = Object.entries(caps?.speed_profiles || {});
+  const speeds = speedProfileChoice({ profiles: caps?.speed_profiles, wanted: fields.speed, rows }).options;
   const range = lengthRange(caps);
   const floor = stepFloor(caps, fields.speed);
   const usualSteps = defaultSteps(caps, fields.speed);
@@ -248,7 +255,7 @@ const VideoJobModal = ({ open, task, onClose, onSaved, onRemove, onPromptChange,
                 ))}
               </TextField>
             )}
-            {(profiles.length > 0 || fields.speed) && (
+            {(speeds.length > 0 || fields.speed) && (
               <TextField
                 select
                 size="small"
@@ -264,8 +271,12 @@ const VideoJobModal = ({ open, task, onClose, onSaved, onRemove, onPromptChange,
                 sx={{ ...fieldSx, gridColumn: { sm: "span 2" } }}
               >
                 <MenuItem value="">{t("jobs.jobEditor.modelDefault")}</MenuItem>
-                {profiles.map(([id, spec]) => <MenuItem key={id} value={id}>{spec.label || id}</MenuItem>)}
-                {fields.speed && !profiles.some(([id]) => id === fields.speed) && (
+                {speeds.map((o) => (
+                  <MenuItem key={o.key} value={o.key} disabled={!o.installed}>
+                    {o.installed ? o.label : `${o.label} · ${t("videoGenerator.tiles.notInstalled")}`}
+                  </MenuItem>
+                ))}
+                {fields.speed && !speeds.some((o) => o.key === fields.speed) && (
                   <MenuItem value={fields.speed}>{fields.speed}</MenuItem>
                 )}
               </TextField>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { capStepsForHighRes, lipSyncSpeed, stepsFromProfile, stepsTileNote } from "./videoSteps";
+import { capStepsForHighRes, lipSyncSpeed, speedProfileChoice, stepsFromProfile, stepsTileNote } from "./videoSteps";
 
 const turbo = { label: "Turbo (8 steps)", steps: 8, min_steps: 8 };
 const standard = { label: "Standard (20 steps)", steps: 20, min_steps: 20 };
@@ -23,6 +23,43 @@ describe("stepsFromProfile", () => {
 
   it("yields to a step count typed in Advanced", () => {
     expect(stepsFromProfile({ profileSpec: turbo, stepsTyped: true }).fixed).toBe(false);
+  });
+});
+
+describe("speedProfileChoice", () => {
+  const h3 = { standard, "turbo-8": { ...turbo, lora: "h3-turbo" } };
+  const wan = { standard, "lightx2v-4": { label: "Lightning", steps: 4, loras: { unet_high: "hi", unet_low: "lo" } } };
+  const row = (id, is_ready) => ({ id, is_ready, install_size_gb: is_ready ? 0 : 1.14 });
+
+  it("renders at standard while the wanted profile's LoRA is not installed", () => {
+    const choice = speedProfileChoice({ profiles: h3, wanted: "turbo-8", rows: [row("h3-turbo", false)] });
+    expect(choice.active).toBe("standard");
+    expect(choice.blocked).toMatchObject({ key: "turbo-8", installed: false, missing: [{ id: "h3-turbo" }], sizeGb: 1.14 });
+  });
+
+  it("uses the wanted profile once its LoRA is installed", () => {
+    const choice = speedProfileChoice({ profiles: h3, wanted: "turbo-8", rows: [row("h3-turbo", true)] });
+    expect(choice).toMatchObject({ active: "turbo-8", blocked: null });
+  });
+
+  it("needs both LoRAs of a pair, and names only the missing one", () => {
+    const choice = speedProfileChoice({ profiles: wan, wanted: "lightx2v-4", rows: [row("hi", true), row("lo", false)] });
+    expect(choice.active).toBe("standard");
+    expect(choice.blocked.missing.map((m) => m.id)).toEqual(["lo"]);
+  });
+
+  it("marks a missing profile without blocking when standard is picked", () => {
+    const choice = speedProfileChoice({ profiles: h3, wanted: "standard", rows: [row("h3-turbo", false)] });
+    expect(choice).toMatchObject({ active: "standard", blocked: null });
+    expect(choice.options.map((o) => o.installed)).toEqual([true, false]);
+  });
+
+  it("keeps the wanted profile while the model list is unknown", () => {
+    expect(speedProfileChoice({ profiles: h3, wanted: "turbo-8", rows: [] })).toMatchObject({ active: "turbo-8", blocked: null });
+  });
+
+  it("is empty on a model without profiles", () => {
+    expect(speedProfileChoice({ profiles: null, wanted: "turbo-8" })).toEqual({ options: [], active: null, blocked: null });
   });
 });
 

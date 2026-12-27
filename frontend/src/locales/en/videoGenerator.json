@@ -263,6 +263,7 @@
     "fetaWeight": "FETA weight",
     "samplerProfile": "Sampler profile",
     "speedProfile": "Speed profile",
+    "speedNotInstalled": "{{wanted}} is not installed. Clips render at {{used}} until it is.",
     "styleEmbedding": "Style embedding",
     "audioGuide": "Audio guide",
     "audioToPerform": "Audio to perform",

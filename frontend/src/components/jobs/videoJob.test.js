@@ -56,6 +56,14 @@ describe("videoJob", () => {
     expect(fields.locked).toContain("model");
   });
 
+  it("leaves the step count to the speed profile unless someone typed it", () => {
+    const withRequest = (more) => ({ ...batchJob, workflow_config_parsed: { variant: "text",
+      request: { ...batchJob.workflow_config_parsed.request, speed_profile: "lightx2v-4", ...more } } });
+    expect(readVideoJob(withRequest({})).steps).toBeNull();
+    expect(readVideoJob(withRequest({ steps_explicit: true })).steps).toBe(25);
+    expect(readVideoJob(batchJob).steps).toBe(25);
+  });
+
   it("lets the backend size a batch's new shape and marks typed steps", () => {
     const request = writeVideoJob(batchJob, { ...untouched(batchJob), aspect: "9:16", seconds: 3, steps: 30 }, { native_fps: 16 });
     expect(request.width).toBeUndefined();

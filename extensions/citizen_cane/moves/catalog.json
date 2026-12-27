@@ -1,0 +1,52 @@
+{
+  "about": "Every named move a style may use. status: editor-builtin = the stock Video Editor already has it (plugins/video_editor/mlt/filters.py, transitions.py); script = works in a one-off build script and is still to be ported here; ported = implemented in this pack (impl = module:function; source = where it was ported from); planned = not built yet. A style that names a move missing from this file fails the check.",
+  "moves": {
+    "hard-cut":        {"kind": "transition", "status": "editor-builtin"},
+    "cross-dissolve":  {"kind": "transition", "status": "editor-builtin"},
+    "dip-to-black":    {"kind": "transition", "status": "editor-builtin"},
+    "luma-circle":     {"kind": "transition", "status": "editor-builtin"},
+    "luma-wipe":       {"kind": "transition", "status": "editor-builtin"},
+    "white-flash":     {"kind": "transition", "status": "ported", "impl": "cane.moves.motion:white_flash", "source": "wash.py (flashes)",
+                        "params": {"levels": [0.85, 0.5, 0.2]}},
+
+    "none":             {"kind": "filter", "status": "editor-builtin"},
+    "warm-tint":        {"kind": "filter", "status": "editor-builtin"},
+    "cool-tint":        {"kind": "filter", "status": "editor-builtin"},
+    "high-contrast-bw": {"kind": "filter", "status": "editor-builtin"},
+    "sepia":            {"kind": "filter", "status": "editor-builtin"},
+    "desaturate":       {"kind": "filter", "status": "editor-builtin"},
+    "slow-zoom-in":     {"kind": "filter", "status": "editor-builtin"},
+    "vertigo":          {"kind": "filter", "status": "editor-builtin"},
+    "pan-left":         {"kind": "filter", "status": "editor-builtin"},
+    "oldfilm":          {"kind": "filter", "status": "editor-builtin"},
+    "vignette":         {"kind": "filter", "status": "editor-builtin"},
+    "glow":             {"kind": "filter", "status": "editor-builtin"},
+    "pixelate":         {"kind": "filter", "status": "editor-builtin"},
+    "wave-distort":     {"kind": "filter", "status": "editor-builtin"},
+
+    "block":       {"kind": "graphic", "status": "ported", "impl": "cane.moves.lettering:block", "source": "fx.py block()",
+                    "params": {"size": 170, "fill": "#FFE500", "stroke": "#E10600", "stroke_w": 14, "shadow": [14, 16], "outer": "#000000", "outer_w": 6, "line_gap": 0.92, "font": "Anton-Regular.ttf"}},
+    "starburst":   {"kind": "graphic", "status": "ported", "impl": "cane.moves.lettering:starburst", "source": "fx.py starburst()",
+                    "params": {"radius": 230, "points": 18, "fill": "#E10600", "edge": "#FFE500", "edge_w": 10, "inner": 0.78}},
+    "badge":       {"kind": "graphic", "status": "ported", "impl": "cane.moves.lettering:badge", "source": "fx.py badge()",
+                    "params": {"radius": 230, "fill": "#E10600", "edge": "#FFE500", "text_fill": "#FFFFFF", "size": 86, "tilt": -12, "font": "Bungee-Regular.ttf"}},
+    "stamp":       {"kind": "graphic", "status": "ported", "impl": "cane.moves.lettering:stamp", "source": "fx.py stamp()",
+                    "params": {"size": 150, "color": "#E10600", "tilt": -9, "font": "Anton-Regular.ttf"}},
+    "price-slash": {"kind": "graphic", "status": "ported", "impl": "cane.moves.lettering:price_slash", "source": "fx.py price_slash()",
+                    "params": {"size": 150}},
+    "ff-badge":    {"kind": "graphic", "status": "ported", "impl": "cane.moves.lettering:ff_badge", "source": "car wash specs.py capture_steps(); demo director fast_forward()",
+                    "params": {"text": "FAST-FORWARD"}},
+    "lower-third": {"kind": "graphic", "status": "planned"},
+
+    "pop":   {"kind": "animation", "status": "ported", "impl": "cane.moves.motion:pop", "source": "fx.py pop_scale()", "params": {"dur_s": 0.1333, "peak": 1.32}},
+    "slam":  {"kind": "animation", "status": "ported", "impl": "cane.moves.motion:slam", "source": "fx.py slam_scale()", "params": {"dur_s": 0.1667, "from": 2.4, "undershoot": 0.94}},
+    "spin":  {"kind": "animation", "status": "ported", "impl": "cane.moves.motion:spin", "source": "wash.py overlay spin", "params": {"deg_per_s": 8}},
+
+    "punch-in":   {"kind": "camera", "status": "ported", "impl": "cane.moves.motion:punch_in", "source": "wash.py cam_box()", "params": {"zoom_from": 1.0, "zoom_to": 1.12, "ease": "smoothstep"}},
+    "eased-zoom": {"kind": "camera", "status": "script", "source": "zoom.py", "params": {"peak": 1.2, "ramp_s": 1.5, "sampling": "subpixel"}},
+    "shake":      {"kind": "camera", "status": "ported", "impl": "cane.moves.motion:shake", "source": "fx.py shake()", "params": {"amp_px": 18, "dur_s": 0.1}},
+
+    "pause-trim": {"kind": "edit", "status": "script", "source": "tighten.py", "params": {"longer_than_s": 1.2, "keep_each_end_s": 0.45, "silence_dbfs": -50}},
+    "beat-grid":  {"kind": "edit", "status": "script", "source": "car wash specs.py Grid"}
+  }
+}

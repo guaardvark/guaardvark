@@ -94,7 +94,8 @@ export const readVideoJob = (task) => {
     seconds: null,
     frames: num(request.duration_frames),
     fps: num(request.fps),
-    steps: num(request.num_inference_steps),
+    // A speed profile brings its own count; the saved number runs only when someone typed it.
+    steps: request.speed_profile && !request.steps_explicit ? null : num(request.num_inference_steps),
     // The batch routes read a missing style as cinematic.
     style: request.prompt_style || "cinematic",
     speed: request.speed_profile || "",

@@ -1,0 +1,28 @@
+{
+  "schema": "gx.edit/1",
+  "name": "sample",
+  "style": "car-wash-infomercial",
+  "layout": [1080, 1920],
+  "export": "short-1080p30",
+  "shots": [
+    {"src": "media/wide.mp4", "dur": 1.5},
+    {"src": "media/small.mp4", "dur": 1.5, "from": 0.5, "speed": 2.0, "ff": [[0.5, 3.0]],
+     "cam": {"from": [0.5, 0.4, 1.0], "to": [0.5, 0.5, 1.3]}},
+    {"kind": "still", "src": "media/card.png", "dur": 1.0, "dim": 0.2},
+    {"src": "media/wide.mp4", "dur": 1.0, "from": 2.0,
+     "cam": {"from": [0.3, 0.5, 1.2], "to": [0.7, 0.5, 1.0], "ease": "linear"}}
+  ],
+  "overlays": [
+    {"preset": "title", "text": "SAMPLE\nEDIT", "at": 0.2, "until": 1.4, "y": 420},
+    {"preset": "badge", "text": "NEW", "at": 1.6, "until": 2.8, "x": 800, "y": 520},
+    {"preset": "stamp", "text": "TESTED", "at": 3.1, "until": 3.9},
+    {"preset": "price", "text": "$99\n$0", "at": 4.1, "until": 4.9, "y": 1400}
+  ],
+  "flashes": [1.5, 3.0],
+  "shakes": [3.0],
+  "audio": {
+    "bed": {"path": "media/bed.wav", "fade_out_at": 4.2, "fade_out": 0.8},
+    "stings": [{"cue": "open", "at": 0.0, "gain_db": -8}, {"cue": "pop", "at": 1.5}, {"cue": "slam", "at": 3.0}]
+  },
+  "provenance": {"from": "tools/sample.py test patterns"}
+}

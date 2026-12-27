@@ -476,6 +476,12 @@ def _stretch_lines(plan: Dict[str, Any], drafts: Dict[int, str],
                          f"meaning where the pictures support it): {note}")
         else:
             lines.append(f"{head} no note yet.")
+        if seg.get("after") == "moving":
+            lines[-1] += (" The clip before this stretch is already made and is still moving as it ends, so this "
+                          "stretch opens in the same motion, without a pause or a fresh start.")
+        elif seg.get("after") == "still":
+            lines[-1] += (" The clip before this stretch is already made and comes to rest as it ends, so this "
+                          "stretch opens from stillness and eases into its motion.")
     return lines
 
 

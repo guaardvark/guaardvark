@@ -164,6 +164,8 @@ def test_database_parameters_decode_the_url():
     spec.loader.exec_module(module)
     params = module.database_parameters("postgresql+psycopg2://us%40er:p%2Fw@db.local:5544/guaardvark")
     assert params == {"host": "db.local", "port": "5544", "user": "us@er", "password": "p/w", "dbname": "guaardvark"}
+    params = module.database_parameters("postgresql://me@/db?host=/run/postgresql&port=5433")
+    assert params == {"host": "/run/postgresql", "port": "5433", "user": "me", "password": "", "dbname": "db"}
     with pytest.raises(module.StepFailed):
         module.database_parameters("sqlite:///x.db")
 

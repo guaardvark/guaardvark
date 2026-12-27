@@ -520,6 +520,7 @@ jobs:
             backend/tests/test_search_result_scores.py \
             backend/tests/test_knowledge_tools_same_name.py \
             backend/tests/test_vector_table_lookup.py \
+            backend/tests/unit/test_pg_url_parse.py \
             backend/tests/test_csv_quote_repair.py \
             backend/tests/test_generation_reply_validation.py \
             backend/tests/services/test_image_render_limits.py \
@@ -573,6 +574,12 @@ jobs:
             backend/tests/test_api_outputs_record_refusal.py \
             backend/tests/unit/test_decision_sets.py \
             backend/tests/unit/test_decision_data.py \
+            backend/tests/unit/test_decide.py \
+            backend/tests/unit/test_chat_rag_failure_visible.py \
+            backend/tests/unit/test_mcp_search_in_backend.py \
+            backend/tests/services/test_chat_image_tools.py \
+            backend/tests/services/test_ollama_booking_keeps_model.py \
+            backend/tests/tasks/test_production_swarm_tasks.py \
             plugins/discord/tests/test_api_client.py \
             plugins/discord/tests/test_chat_streamer.py \
             plugins/discord/tests/test_public_mode.py \

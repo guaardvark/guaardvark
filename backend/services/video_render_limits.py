@@ -312,6 +312,34 @@ def resolve_steps(model_id: str, requested, *, explicit: bool = False, profile: 
     return steps
 
 
+def asked_sampling(params: dict) -> tuple:
+    """(steps, guidance) the render uses for a batch's saved settings.
+
+    The page saves its own step count next to a speed profile that brings its
+    own, so the saved number alone is not what runs. Guidance is None for a
+    model that samples without it."""
+    from backend.services.video_model_registry import speed_profile_for
+
+    model_id, profile_id = params.get("model"), params.get("speed_profile")
+    meta = params.get("metadata") or {}
+    guidance = params.get("guidance_scale")
+    caps = limits_for(model_id)
+    typed = str(meta.get("steps_explicit", "")).lower() in ("1", "true")
+    if meta.get("lip_sync"):
+        from backend.services.film_talking_shots import TalkingShotGenerator
+        talking = TalkingShotGenerator(speed_profile=profile_id,
+                                       steps=params.get("num_inference_steps") if typed else None)
+        steps, profile = talking.render_steps(), speed_profile_for(talking.model, talking._speed_profile())
+    else:
+        profile = speed_profile_for(model_id, profile_id)
+        steps = resolve_steps(model_id, params.get("num_inference_steps"), explicit=typed, profile=profile) or None
+    if not caps.get("cfg", True):
+        guidance = None
+    elif (profile or {}).get("cfg") is not None:
+        guidance = profile["cfg"]
+    return steps, guidance
+
+
 def expert_handoff_step(steps, profile: Optional[dict] = None) -> int:
     """The step at which a two-expert model (Wan 2.2 14B) passes from its
     high-noise expert to its low-noise one: half way, as the templates split.

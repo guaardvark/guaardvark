@@ -20,7 +20,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Dict, List, Optional
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from flask import Flask, current_app, has_app_context
@@ -86,6 +86,13 @@ CODE_RELEASE_SKIP_PATHS = (
     "plugins/remote_access/data",
     "plugins/lora_trainer/ai-toolkit",
 )
+
+
+def _stays_out_of_release(rel: str) -> bool:
+    """CODE_RELEASE_SKIP_PATHS, plus plugins/<id>/local, which one install adds to a plugin for itself."""
+    parts = rel.split("/")
+    return rel in CODE_RELEASE_SKIP_PATHS or (len(parts) == 3 and parts[0] == "plugins" and parts[2] == "local")
+
 
 # Source trees where a folder called "models" (or another name the ignore list
 # reserves for downloads and build output) is code: the weights rule dropped
@@ -188,14 +195,19 @@ def _private_backup_dir() -> None:
         logger.warning("Could not restrict %s to its owner: %s", config.BACKUP_DIR, e)
 
 
-def _private_zip(zip_path) -> ZipFile:
+def _private_zip(zip_path, mode: int = 0o600) -> ZipFile:
     """A new backup zip that only its owner can read, from the first byte."""
-    os.close(os.open(zip_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600))
+    os.close(os.open(zip_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode))
     try:
-        os.chmod(zip_path, 0o600)
+        os.chmod(zip_path, mode)
     except OSError as e:
-        logger.warning("Could not restrict %s to its owner: %s", zip_path, e)
+        logger.warning("Could not set the permissions of %s: %s", zip_path, e)
     return ZipFile(zip_path, "w", ZIP_DEFLATED)
+
+
+# A code release is made to be carried to another machine, often by another
+# account or over a share, so whoever is handed the file can read it.
+CODE_RELEASE_ZIP_MODE = 0o644
 
 
 _ALL_COMPONENTS = [
@@ -485,12 +497,13 @@ def _create_plugin_ignore_function(project_root=None):
 def _parse_database_url(db_url: str) -> dict:
     """Parse a PostgreSQL DATABASE_URL into connection components."""
     parsed = urlparse(db_url)
+    options = parse_qs(parsed.query)  # ?host= names a socket folder
     return {
-        "host": parsed.hostname or "localhost",
-        "port": str(parsed.port or 5432),
-        "user": parsed.username or "guaardvark",
-        "password": parsed.password or "",
-        "dbname": parsed.path.lstrip("/") or "guaardvark",
+        "host": options.get("host", [""])[0] or unquote(parsed.hostname or "") or "localhost",
+        "port": options.get("port", [""])[0] or str(parsed.port or 5432),
+        "user": unquote(parsed.username or "") or "guaardvark",
+        "password": unquote(parsed.password or ""),
+        "dbname": unquote(parsed.path.lstrip("/")) or "guaardvark",
     }
 
 
@@ -1839,7 +1852,7 @@ def create_code_release(name: str | None = None) -> str:
                                                 ignored.add(name)
                                     rel_parent = Path(dirname).resolve().relative_to(project_root.resolve())
                                     ignored |= {name for name in names
-                                                if (rel_parent / name).as_posix() in CODE_RELEASE_SKIP_PATHS}
+                                                if _stays_out_of_release((rel_parent / name).as_posix())}
                                     return ignored | _external_symlinks(dirname, names, project_root)
 
                                 ignored = set(shutil.ignore_patterns(
@@ -2001,7 +2014,7 @@ To restore existing data, use a separate Guaardvark data backup.
                 logger.info("Created empty directory with README: %s", dir_name)
             
             # Create ZIP archive
-            with _private_zip(zip_path) as zf:
+            with _private_zip(zip_path, CODE_RELEASE_ZIP_MODE) as zf:
                 for root, _dirs, filenames in os.walk(tmp):
                     for name in filenames:
                         file_path = Path(root) / name
