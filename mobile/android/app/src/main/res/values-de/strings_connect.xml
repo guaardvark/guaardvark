@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="conn_access_title">Dein Computer lässt noch keine anderen Geräte zu</string>
+    <string name="conn_access_body_local">Öffne Guaardvark auf dem Computer, gehe zu Einstellungen, Netzwerkzugriff, und wähle Lokales Netzwerk. Versuche es dann erneut.</string>
+    <string name="conn_access_body_internet">Öffne Guaardvark auf dem Computer, gehe zu Einstellungen, Netzwerkzugriff, und wähle Internet. Versuche es dann erneut. Dieses Telefon ist nicht im eigenen Netzwerk des Computers.</string>
+    <string name="conn_try_again">Erneut versuchen</string>
+    <string name="conn_name_not_found">Unter diesem Namen wurde kein Computer gefunden. Verwende seine Zahlenadresse, zum Beispiel 192.168.1.20.</string>
+    <string name="conn_mobile_data">Dieses Telefon nutzt mobile Daten. Verbinde es mit demselben WLAN wie deinen Computer oder schalte Tailscale ein.</string>
+    <string name="conn_refused">Unter dieser Adresse läuft Guaardvark nicht. Starte es auf dem Computer.</string>
+    <string name="conn_no_answer">Keine Antwort. Der Computer ist vielleicht aus, im Ruhezustand oder hat eine neue Adresse. Prüfe, ob dieses Telefon im selben WLAN ist.</string>
+    <string name="conn_bad_numbers">Diese Adresse ist ungültig. Sie braucht vier Zahlen von 0 bis 255, zum Beispiel 192.168.1.20.</string>
+    <string name="conn_bad_port">Dieser Port ist ungültig. Ein Port ist eine Zahl von 1 bis 65535.</string>
+    <string name="conn_bad_address">Diese Adresse ist ungültig. Gib die Zahlenadresse des Computers ein, zum Beispiel 192.168.1.20.</string>
+    <string name="conn_find_address">Wo finde ich die Adresse?</string>
+    <string name="conn_find_address_body">Sieh auf dem Computer nach, auf dem Guaardvark läuft. Windows: Einstellungen, Netzwerk und Internet, deine Verbindung, IPv4-Adresse. Mac: Systemeinstellungen, Netzwerk, deine Verbindung, Details. Linux: Gib hostname -I in ein Terminal ein.</string>
+    <string name="conn_more_options">Weitere Optionen</string>
+    <string name="conn_scan_heading">Oder einen Code scannen</string>
+    <string name="conn_allow_network">Zugriff auf dein Netzwerk erlauben</string>
+    <string name="conn_key_not_saved">Dieses Telefon konnte den Schlüssel nicht sicher speichern. Starte das Telefon neu und versuche es noch einmal.</string>
+    <string name="conn_pair_not_saved">Dieses Telefon konnte seinen Schlüssel nicht sicher speichern. Starte das Telefon neu, zeige dann auf dem Computer einen neuen Code an und scanne ihn.</string>
+</resources>

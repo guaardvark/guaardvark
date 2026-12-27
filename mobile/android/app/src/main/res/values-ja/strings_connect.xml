@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="conn_access_title">コンピューターがまだ他のデバイスの接続を許可していません</string>
+    <string name="conn_access_body_local">コンピューターでGuaardvarkを開き、「設定」の「ネットワークアクセス」で「ローカルネットワーク」を選んでください。その後、もう一度お試しください。</string>
+    <string name="conn_access_body_internet">コンピューターでGuaardvarkを開き、「設定」の「ネットワークアクセス」で「インターネット」を選んでください。その後、もう一度お試しください。このスマートフォンはコンピューターと同じネットワークにありません。</string>
+    <string name="conn_try_again">もう一度試す</string>
+    <string name="conn_name_not_found">その名前のコンピューターが見つかりません。192.168.1.20のような数字のアドレスを使ってください。</string>
+    <string name="conn_mobile_data">このスマートフォンはモバイルデータ通信を使っています。コンピューターと同じWi-Fiに接続するか、Tailscaleをオンにしてください。</string>
+    <string name="conn_refused">そのアドレスではGuaardvarkが実行されていません。コンピューターで起動してください。</string>
+    <string name="conn_no_answer">応答がありません。コンピューターの電源が切れているか、スリープ中か、アドレスが変わった可能性があります。このスマートフォンが同じWi-Fiにあることを確認してください。</string>
+    <string name="conn_bad_numbers">そのアドレスは正しくありません。192.168.1.20のように、0から255までの数字が4つ必要です。</string>
+    <string name="conn_bad_port">そのポートは正しくありません。ポートは1から65535までの数字です。</string>
+    <string name="conn_bad_address">そのアドレスは正しくありません。192.168.1.20のようなコンピューターの数字のアドレスを入力してください。</string>
+    <string name="conn_find_address">アドレスはどこで確認できますか？</string>
+    <string name="conn_find_address_body">Guaardvarkを実行しているコンピューターで確認します。Windows: 「設定」、「ネットワークとインターネット」、使用中の接続、「IPv4アドレス」。Mac: 「システム設定」、「ネットワーク」、使用中の接続、「詳細」。Linux: ターミナルで hostname -I と入力します。</string>
+    <string name="conn_more_options">その他のオプション</string>
+    <string name="conn_scan_heading">またはコードを読み取る</string>
+    <string name="conn_allow_network">ネットワークへのアクセスを許可</string>
+    <string name="conn_key_not_saved">このスマートフォンはキーを安全に保存できませんでした。スマートフォンを再起動して、もう一度お試しください。</string>
+    <string name="conn_pair_not_saved">このスマートフォンはキーを安全に保存できませんでした。スマートフォンを再起動し、コンピューターで新しいコードを表示して読み取ってください。</string>
+</resources>

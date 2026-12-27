@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="get_title">Guaardvark ophalen</string>
+    <string name="get_body">De demo toont voorbeelden. Installeer Guaardvark op je eigen computer om echt te chatten en te renderen. Het is gratis en open source.</string>
+    <string name="get_needs">Het draait op een pc met Linux of Windows 11 en een NVIDIA-videokaart (8 GB of meer), of op een Mac met Apple-chip.</string>
+    <string name="get_send">Link naar mijn computer sturen</string>
+    <string name="get_share_text">Installeer Guaardvark op deze computer: %1$s</string>
+    <string name="connected_message">Verbonden. Wat je hier start, draait op je computer.</string>
+    <string name="need_computer">Voeg eerst je computer toe of probeer de demo.</string>
+    <string name="home_start_chat">Een chat starten</string>
+    <string name="home_make_picture">Een afbeelding maken</string>
+    <string name="demo_sample_note">Dit is een voorbeeld. Op je eigen computer maakt Guaardvark wat je hebt getypt.</string>
+    <string name="tell_me">Laat me weten wanneer het klaar is</string>
+    <string name="tell_me_on">Je krijgt een melding wanneer het klaar is.</string>
+    <string name="tell_me_later">Je computer toont deze taak nog niet. Probeer het zo opnieuw.</string>
+    <string name="tell_me_refused">Meldingen staan uit voor deze app. Bij Activiteit zie je wanneer het klaar is.</string>
+    <string name="rate_body">Als Guaardvark goed voor je werkt, helpt een beoordeling op Google Play anderen om het te vinden.</string>
+    <string name="rate_not_now">Niet nu</string>
+</resources>

@@ -35,7 +35,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.guaardvark.mobile.R
 import com.guaardvark.mobile.i18n.tr
 import com.guaardvark.mobile.net.MachineAddress
-import com.guaardvark.mobile.ui.common.errorText
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -150,8 +149,8 @@ fun PairConfirmScreen(
                 val machine = (s as? PairViewModel.State.Pairing)?.machineName.orEmpty()
                 Text(if (machine.isBlank()) stringResource(R.string.pair_working) else stringResource(R.string.pair_working_with, machine))
             }
-            is PairViewModel.State.Failed -> {
-                Text(errorText(s.error), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("pairError"))
+            is PairViewModel.State.Failed, is PairViewModel.State.KeyNotSaved -> {
+                Text(failureText(s), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("pairError"))
                 FailedActions(
                     onScanAgain = { vm.decline(); onScanAgain() },
                     onClose = { vm.decline(); onCancel() },

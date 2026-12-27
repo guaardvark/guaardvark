@@ -7,6 +7,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.net.toUri
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -67,6 +68,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -81,6 +83,11 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.guaardvark.mobile.R
+import com.guaardvark.mobile.data.isDemo
+import com.guaardvark.mobile.notify.LongJobService
+import com.guaardvark.mobile.notify.Notifier
+import com.guaardvark.mobile.ui.home.RatePrompt
+import kotlinx.coroutines.launch
 import com.guaardvark.mobile.i18n.tr
 import com.guaardvark.mobile.net.CreateFailure
 import com.guaardvark.mobile.pair.granted
@@ -231,7 +238,46 @@ fun FailureCard(f: CreateFailure, starting: Boolean, actions: CommonActions, nav
 @Composable
 private fun WithMachineMedia(common: CreateCommon, vm: CreateViewModelBase, content: @Composable () -> Unit) {
     val media = rememberMachineMedia(common.machine?.id, remember(common.machine) { vm.client() })
-    CompositionLocalProvider(LocalMachineMedia provides media, content = content)
+    val context = LocalContext.current
+    val host = remember(common.machine) {
+        val m = common.machine
+        when {
+            m == null -> CreateHost()
+            m.isDemo -> CreateHost(demo = true)
+            else -> CreateHost(
+                follow = { id -> vm.jobOf(id)?.let { LongJobService.follow(context, m, it); true } ?: false },
+                finished = { id -> RatePrompt.finished(context, id) },
+            )
+        }
+    }
+    CompositionLocalProvider(LocalMachineMedia provides media, LocalCreateHost provides host, content = content)
+}
+
+/** What a job's card can do with the machine it runs on; the demo only says its results are samples. */
+class CreateHost(val demo: Boolean = false, val follow: (suspend (String) -> Boolean)? = null, val finished: (String) -> Unit = {})
+
+val LocalCreateHost = androidx.compose.runtime.staticCompositionLocalOf { CreateHost() }
+
+/**
+ * "Tell me when it's done" on a running card: asks for notifications where the phone needs it,
+ * then follows the job in the background until it ends.
+ */
+@Composable
+private fun TellMe(t: Tracked, follow: suspend (String) -> Boolean) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var said by rememberSaveable(t.id) { mutableStateOf<Int?>(null) }
+    val start: () -> Unit = {
+        if (Notifier.canPost(context)) scope.launch { said = if (follow(t.id)) R.string.tell_me_on else R.string.tell_me_later }
+        else said = R.string.tell_me_refused
+    }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { start() }
+    val answer = said
+    if (answer != null) Text(stringResource(answer), Modifier.testTag("tellMeAnswer"), style = MaterialTheme.typography.bodySmall)
+    // A job the machine has not listed yet can be asked about again.
+    if (answer == null || answer == R.string.tell_me_later) TextButton(onClick = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !Notifier.canPost(context)) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else start()
+    }, modifier = Modifier.testTag("tellMe")) { Text(stringResource(R.string.tell_me)) }
 }
 
 /**
@@ -253,6 +299,7 @@ private fun TrackedResult(t: Tracked, nav: CreateNav) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TrackedRow(t: Tracked, actions: CommonActions, nav: CreateNav) {
+    val host = LocalCreateHost.current
     Card(Modifier.fillMaxWidth().padding(top = 8.dp).testTag("tracked-${t.id}")) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(t.label, maxLines = 2, style = MaterialTheme.typography.bodyMedium)
@@ -275,7 +322,12 @@ private fun TrackedRow(t: Tracked, actions: CommonActions, nav: CreateNav) {
                 Text(f.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 f.action?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
-            if (t.succeeded) TrackedResult(t, nav)
+            if (t.succeeded) {
+                if (host.demo) Text(stringResource(R.string.demo_sample_note), Modifier.testTag("demoSample"), style = MaterialTheme.typography.bodySmall)
+                TrackedResult(t, nav)
+                LaunchedEffect(t.id) { host.finished(t.id) }
+            }
+            if (!t.finished) host.follow?.let { TellMe(t, it) }
             FlowRow {
                 if (!t.finished) TextButton(onClick = { actions.cancel(t.id) }) { Text(tr("common.cancel")) }
                 // With the result on the card, Media is for the rest of the library; Activity is for work still going or gone wrong.

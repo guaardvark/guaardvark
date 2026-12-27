@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="get_title">Получить Guaardvark</string>
+    <string name="get_body">Демо показывает примеры. Чтобы общаться и создавать по-настоящему, установите Guaardvark на свой компьютер. Он бесплатный, с открытым исходным кодом.</string>
+    <string name="get_needs">Работает на ПК с Linux или Windows 11 и видеокартой NVIDIA (от 8 ГБ) или на Mac с чипом Apple.</string>
+    <string name="get_send">Отправить ссылку на мой компьютер</string>
+    <string name="get_share_text">Установите Guaardvark на этот компьютер: %1$s</string>
+    <string name="connected_message">Подключено. Всё, что вы запускаете здесь, выполняется на вашем компьютере.</string>
+    <string name="need_computer">Сначала добавьте свой компьютер или попробуйте демо.</string>
+    <string name="home_start_chat">Начать чат</string>
+    <string name="home_make_picture">Создать изображение</string>
+    <string name="demo_sample_note">Это пример. На вашем компьютере Guaardvark создаёт то, что вы ввели.</string>
+    <string name="tell_me">Сообщить, когда будет готово</string>
+    <string name="tell_me_on">Вы получите уведомление, когда всё будет готово.</string>
+    <string name="tell_me_later">Ваш компьютер ещё не показывает эту задачу. Повторите попытку чуть позже.</string>
+    <string name="tell_me_refused">Уведомления для этого приложения выключены. Готовность видна в разделе активности.</string>
+    <string name="rate_body">Если Guaardvark вам полезен, оценка в Google Play поможет другим его найти.</string>
+    <string name="rate_not_now">Не сейчас</string>
+</resources>

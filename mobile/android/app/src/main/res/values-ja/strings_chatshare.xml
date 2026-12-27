@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chat, sharing, uploads and the web page. -->
+<resources>
+    <string name="chats_empty">チャットはまだありません</string>
+    <string name="chats_new">新しいチャット</string>
+    <string name="chat_starter_what">何ができますか？</string>
+    <string name="chat_starter_picture">夕暮れの赤いロードスターの画像を作って</string>
+    <string name="chat_starter_week">今週の予定を立てるのを手伝って</string>
+    <string name="chat_add_computer_first">先にコンピューターを追加してください。メッセージはそれまでここに残ります。</string>
+    <string name="chat_add_computer">コンピューターを追加</string>
+    <string name="upload_keep_open">アップロードが終わるまで、この画面を開いたままにしてください。</string>
+    <string name="share_computer_gone">何も送信されませんでした。そのコンピューターはもうアプリにありません。</string>
+    <string name="web_download_failed">%1$s をダウンロードできませんでした。スマートフォンの空き容量と、アプリのストレージ権限を確認してください。</string>
+</resources>

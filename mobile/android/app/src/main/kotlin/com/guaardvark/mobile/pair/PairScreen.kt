@@ -143,14 +143,18 @@ fun PairScreen(
                 val machine = (s as? PairViewModel.State.Pairing)?.machineName.orEmpty()
                 Text(if (machine.isBlank()) stringResource(R.string.pair_working) else stringResource(R.string.pair_working_with, machine))
             }
-            is PairViewModel.State.Failed -> {
-                Text(errorText(s.error), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("pairError"))
+            is PairViewModel.State.Failed, is PairViewModel.State.KeyNotSaved -> {
+                Text(failureText(s), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("pairError"))
                 Button(onClick = vm::scanAgain) { Text(stringResource(R.string.pair_scan_again)) }
                 TextButton(onClick = onTypeInstead) { Text(stringResource(R.string.pair_type_instead)) }
             }
         }
     }
 }
+
+@Composable
+internal fun failureText(state: PairViewModel.State): String =
+    (state as? PairViewModel.State.Failed)?.let { errorText(it.error) } ?: stringResource(R.string.conn_pair_not_saved)
 
 @Composable
 internal fun problemText(problem: PairingInvite.Problem): String = stringResource(

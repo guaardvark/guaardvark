@@ -399,6 +399,8 @@ class DemoMachine(
             }
             method == "PATCH" && parts[0] == "chat-sessions" -> ok(planMode(s))
             path == "batch-image/validate-settings" -> data(buildJsonObject { put("is_valid", true) })
+            // A photo for a sample video: only its id is needed, so nothing of it is read or kept.
+            path == "files/upload" -> data(buildJsonObject { put("id", synchronized(lock) { s.nextId++ }); put("filename", "photo.jpg") })
             path == "batch-image/generate/prompts" -> startRender(s, "image", (body["prompts"] as? JsonArray)?.firstOrNull().text() ?: "")
             path == "batch-video/generate/text" -> startRender(s, "video", (body["prompts"] as? JsonArray)?.firstOrNull().text() ?: "")
             path == "batch-video/generate/image" -> startRender(s, "video", body.str("prompt")?.ifBlank { null } ?: "A clip from your picture")
@@ -526,11 +528,11 @@ class DemoMachine(
         val offset = q("offset")?.toIntOrNull() ?: 0
         val limit = q("limit")?.toIntOrNull() ?: total
         val page = files.drop(offset).take(limit)
-        val folders = if (recursive || path != "/") emptyList() else all.mapNotNull { it.str("folder") }.filter { it != "/" }.distinct().sorted()
+        val folders = if (recursive || path != "/") emptyList() else all.mapNotNull { it.str("folder") }.filter { it != "/" }.map { "/" + it.trimStart('/').substringBefore('/') }.distinct().sorted()
         return buildJsonObject {
             put("path", path)
             put("folders", JsonArray(folders.mapIndexed { i, f ->
-                val inside = all.filter { it.str("folder") == f }
+                val inside = all.filter { it.str("folder") == f || it.str("folder").orEmpty().startsWith("$f/") }
                 buildJsonObject {
                     put("id", 9000 + i); put("name", f.trimStart('/')); put("path", f)
                     put("document_count", inside.size); put("indexed_document_count", inside.size)
@@ -687,7 +689,8 @@ class DemoMachine(
         if (pool.isEmpty()) return null
         val sample = pool[s.nextResult++ % pool.size]
         val id = s.nextId++
-        s.files += mediaRow(sample, id, r.startedAt + r.durationMs, prompt = r.label, model = s.messages.str("result_model"))
+        s.files += mediaRow(sample, id, r.startedAt + r.durationMs, prompt = r.label, model = s.messages.str("result_model"),
+            folder = "${if (r.kind == "image") "/Images" else "/Videos"}/${r.id}")
         id
     }
 

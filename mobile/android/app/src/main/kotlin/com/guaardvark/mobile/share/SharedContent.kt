@@ -56,6 +56,18 @@ fun Intent.grantingRead(uris: List<Uri>, context: Context): Intent {
     return this
 }
 
+/**
+ * Starts [intent] with read access to [uris]. Android refuses the whole start when the app that
+ * shared never gave that access; the screen then opens without it and says what it could not read.
+ */
+internal fun startGrantingRead(intent: Intent, uris: List<Uri>, context: Context, start: (Intent) -> Unit) {
+    try {
+        start(Intent(intent).grantingRead(uris, context))
+    } catch (_: SecurityException) {
+        start(Intent(intent).grantingRead(uris, context).apply { flags = flags and Intent.FLAG_GRANT_READ_URI_PERMISSION.inv() })
+    }
+}
+
 /** The URIs a component was handed with [grantingRead]. */
 fun Intent.grantedUris(): List<Uri> = clipData?.let { c -> (0 until c.itemCount).mapNotNull { c.getItemAt(it).uri } }.orEmpty()
 

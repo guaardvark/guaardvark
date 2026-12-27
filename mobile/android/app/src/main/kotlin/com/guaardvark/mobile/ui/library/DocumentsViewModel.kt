@@ -308,7 +308,7 @@ class DocumentsViewModel @Inject constructor(
         var lastError: GxError? = null
         for (f in files) {
             val id = UUID.randomUUID().toString()
-            _state.update { it.copy(transfers = it.transfers + Transfer(id, f.name, total = f.size)) }
+            _state.update { it.copy(transfers = it.transfers + Transfer(id, f.name, total = f.size, upload = true)) }
             try {
                 c.uploadFile(f.name, f.mime, f.size, UploadTarget(folderPath = path), { d, t -> progress(id, d, t) }) {
                     context.contentResolver.openInputStream(f.uri) ?: throw java.io.FileNotFoundException(f.name)
@@ -367,8 +367,10 @@ class DocumentsViewModel @Inject constructor(
             val uri = HandOff.fetch(context, c, downloadPath(id), file.filename) { d, t -> progress(tid, d, t) }
             finish(tid, null)
             _effects.value = DocumentsEffect.Launch(intent(uri))
-        } catch (e: GxError) {
-            finish(tid, e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            finish(tid, GxError.from(e))
         }
     }
 

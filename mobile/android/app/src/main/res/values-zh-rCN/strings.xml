@@ -9,7 +9,7 @@
 
     <string name="machines_title">机器</string>
     <string name="machines_empty_title">尚未添加机器</string>
-    <string name="machines_empty_body">添加家庭网络中运行 Guaardvark 的电脑。此版本仅在家庭网络内连接。</string>
+    <string name="machines_empty_body">添加运行 Guaardvark 的电脑。在家中的 Wi-Fi 下可用，配合 Tailscale 在外出时也可用。</string>
     <string name="machine_add">添加机器</string>
     <string name="machine_check">检查</string>
     <string name="machine_save">保存</string>
@@ -522,10 +522,10 @@
     <string name="web_paired_title">请在机器上打开</string>
     <string name="web_paired_body">此页面属于 %1$s 提供的网页界面。这部手机通过二维码配对，经由 Remote Access 连接，而 Remote Access 目前还不传输网页界面。请在 %1$s 上的浏览器中打开此页面。</string>
     <!-- Pairing by QR code (the machine's Remote Access page) -->
-    <string name="pair_offer">如果您的机器装有 Remote Access（远程访问），请扫描其 Remote Access 页面上的 QR 码来配对此手机。之后手机在家中可用，配合 Tailscale 在外出时也可用。</string>
+    <string name="pair_offer">在电脑上打开 Guaardvark，进入“设置”，开启“远程访问”，点击“配对手机”，再点击 Show QR code（显示 QR 码）。之后手机在家中可用，配合 Tailscale 在外出时也可用。</string>
     <string name="pair_scan">扫描机器上的 QR 码</string>
     <string name="pair_or_type">或输入地址</string>
-    <string name="pair_scan_intro">在您的机器上打开 Remote Access，按下 Show QR code（显示 QR 码）。然后将此手机对准该 QR 码。</string>
+    <string name="pair_scan_intro">在电脑上打开 Guaardvark，进入“设置”，开启“远程访问”，点击“配对手机”，再点击 Show QR code（显示 QR 码）。然后将此手机对准该 QR 码。</string>
     <string name="pair_camera_reason">Guaardvark 只在此界面使用相机，用来读取您机器上的 QR 码。画面在手机上读取，不会保存，也不会发送到任何地方。</string>
     <string name="pair_camera_allow">允许使用相机</string>
     <string name="pair_camera_refused">Guaardvark 的相机权限已关闭。请在手机设置中允许，或改为输入机器的地址。</string>

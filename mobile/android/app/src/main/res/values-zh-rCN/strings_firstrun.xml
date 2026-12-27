@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="get_title">获取 Guaardvark</string>
+    <string name="get_body">演示仅展示示例。要真正对话和生成内容，请在您自己的电脑上安装 Guaardvark。它免费且开源。</string>
+    <string name="get_needs">它可在配备 NVIDIA 显卡（8 GB 或以上）的 Linux 或 Windows 11 电脑上运行，也可在搭载 Apple 芯片的 Mac 上运行。</string>
+    <string name="get_send">把链接发送到我的电脑</string>
+    <string name="get_share_text">在这台电脑上安装 Guaardvark：%1$s</string>
+    <string name="connected_message">已连接。您在这里开始的任务会在您的电脑上运行。</string>
+    <string name="need_computer">请先添加您的电脑，或试用演示。</string>
+    <string name="home_start_chat">开始对话</string>
+    <string name="home_make_picture">生成图片</string>
+    <string name="demo_sample_note">这是示例。在您自己的电脑上，Guaardvark 会生成您输入的内容。</string>
+    <string name="tell_me">完成后通知我</string>
+    <string name="tell_me_on">完成后您会收到通知。</string>
+    <string name="tell_me_later">您的电脑尚未列出此任务。请稍后重试。</string>
+    <string name="tell_me_refused">此应用的通知已关闭。可在活动中查看是否完成。</string>
+    <string name="rate_body">如果 Guaardvark 对您有帮助，在 Google Play 上评分可以让更多人找到它。</string>
+    <string name="rate_not_now">以后再说</string>
+</resources>

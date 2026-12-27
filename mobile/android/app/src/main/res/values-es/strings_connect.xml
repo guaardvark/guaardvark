@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="conn_access_title">Tu equipo todavía no deja entrar a otros dispositivos</string>
+    <string name="conn_access_body_local">En el equipo, abre Guaardvark, ve a Ajustes, Acceso a la red, y elige Red local. Después inténtalo de nuevo.</string>
+    <string name="conn_access_body_internet">En el equipo, abre Guaardvark, ve a Ajustes, Acceso a la red, y elige Internet. Después inténtalo de nuevo. Este teléfono no está en la red del propio equipo.</string>
+    <string name="conn_try_again">Intentar de nuevo</string>
+    <string name="conn_name_not_found">No se encontró ningún equipo con ese nombre. Usa su dirección numérica, por ejemplo 192.168.1.20.</string>
+    <string name="conn_mobile_data">Este teléfono usa datos móviles. Conéctalo a la misma red Wi-Fi que tu equipo o activa Tailscale.</string>
+    <string name="conn_refused">Guaardvark no está en ejecución en esa dirección. Inícialo en el equipo.</string>
+    <string name="conn_no_answer">Sin respuesta. Puede que el equipo esté apagado, en reposo o tenga una dirección nueva. Comprueba que este teléfono está en la misma red Wi-Fi.</string>
+    <string name="conn_bad_numbers">Esa dirección no es válida. Necesita cuatro números del 0 al 255, por ejemplo 192.168.1.20.</string>
+    <string name="conn_bad_port">Ese puerto no es válido. Un puerto es un número del 1 al 65535.</string>
+    <string name="conn_bad_address">Esa dirección no es válida. Escribe la dirección numérica del equipo, por ejemplo 192.168.1.20.</string>
+    <string name="conn_find_address">¿Dónde encuentro la dirección?</string>
+    <string name="conn_find_address_body">Mira en el equipo que ejecuta Guaardvark. Windows: Configuración, Red e Internet, tu conexión, Dirección IPv4. Mac: Ajustes del Sistema, Red, tu conexión, Detalles. Linux: escribe hostname -I en un terminal.</string>
+    <string name="conn_more_options">Más opciones</string>
+    <string name="conn_scan_heading">O escanea un código</string>
+    <string name="conn_allow_network">Permitir el acceso a tu red</string>
+    <string name="conn_key_not_saved">Este teléfono no pudo guardar la clave de forma segura. Reinicia el teléfono e inténtalo de nuevo.</string>
+    <string name="conn_pair_not_saved">Este teléfono no pudo guardar su clave de forma segura. Reinicia el teléfono, muestra un código nuevo en el equipo y escanéalo.</string>
+</resources>

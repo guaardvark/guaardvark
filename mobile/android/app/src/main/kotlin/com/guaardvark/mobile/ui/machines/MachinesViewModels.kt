@@ -15,9 +15,13 @@ import com.guaardvark.mobile.data.SavedMachine
 import com.guaardvark.mobile.data.SecretStore
 import com.guaardvark.mobile.data.toEntity
 import com.guaardvark.mobile.net.GxError
+import com.guaardvark.mobile.net.HomeNetworkOnlyException
+import com.guaardvark.mobile.net.InvalidAddress
 import com.guaardvark.mobile.net.MachineAddress
 import com.guaardvark.mobile.net.ProbeResult
+import com.guaardvark.mobile.net.UnreachableReason
 import com.guaardvark.mobile.net.probe
+import com.guaardvark.mobile.pair.isKeyStorageFailure
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -30,6 +34,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -39,6 +44,8 @@ data class MachineRow(
     val status: MachineStatusEntity?,
     val keySaved: Boolean,
     val selected: Boolean,
+    /** What the last check in this session failed with; the saved status keeps only that it failed. */
+    val error: GxError? = null,
 )
 
 @HiltViewModel
@@ -55,11 +62,13 @@ class MachinesViewModel @Inject constructor(
     fun enterDemo() = viewModelScope.launch { demo.enter() }
     fun leaveDemo() = viewModelScope.launch { demo.leave() }
 
+    private val errors = MutableStateFlow<Map<String, GxError?>>(emptyMap())
+
     val rows: StateFlow<List<MachineRow>?> = combine(
-        store.machines, store.selectedId, statusDao.observeAll(), secrets.changes,
-    ) { machines, selected, statuses, _ ->
+        store.machines, store.selectedId, statusDao.observeAll(), secrets.changes, errors,
+    ) { machines, selected, statuses, _, failed ->
         val byId = statuses.associateBy { it.machineId }
-        machines.map { m -> MachineRow(m, byId[m.id], secrets.hasKey(m.id), m.id == (selected ?: machines.firstOrNull()?.id)) }
+        machines.map { m -> MachineRow(m, byId[m.id], secrets.hasKey(m.id), m.id == (selected ?: machines.firstOrNull()?.id), failed[m.id]) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _refreshing = MutableStateFlow(false)
@@ -74,7 +83,11 @@ class MachinesViewModel @Inject constructor(
             _refreshing.value = true
             try {
                 store.machines.first().map { m ->
-                    async { if (connections.probe(m).reachable) paired.refreshRoutes(m) }
+                    async {
+                        val result = connections.probe(m)
+                        errors.update { it + (m.id to result.error) }
+                        if (result.reachable) paired.refreshRoutes(m)
+                    }
                 }.awaitAll()
             } finally {
                 _refreshing.value = false
@@ -106,6 +119,30 @@ class CurrentMachineViewModel @Inject constructor(
     val settings = store.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 }
 
+/**
+ * Checks [address], and when Guaardvark is not on the normal port and the person named none
+ * ([portTyped]), the port a Mac install uses. Returns the address that answered with its answer,
+ * or [address] with the first failure when neither did.
+ */
+internal suspend fun probeWithMacPort(
+    address: MachineAddress,
+    portTyped: Boolean,
+    probe: suspend (MachineAddress) -> ProbeResult,
+): Pair<MachineAddress, ProbeResult> {
+    val first = probe(address)
+    if (portTyped || address.apiPort != MachineAddress.DEFAULT_API_PORT || !first.isNotGuaardvark()) return address to first
+    val mac = address.copy(apiPort = MachineAddress.MAC_API_PORT)
+    val second = probe(mac)
+    return if (second.isNotGuaardvark()) address to first else mac to second
+}
+
+/** Nothing answered there, or something else did, as macOS itself does on port 5000. */
+private fun ProbeResult.isNotGuaardvark(): Boolean = when (val e = error) {
+    null, is GxError.Refused, is GxError.HomeNetworkOnly -> false
+    is GxError.Unreachable -> e.reason != UnreachableReason.NAME_NOT_FOUND
+    else -> version == null
+}
+
 /** The add-machine form: check the address (and key) against the machine before saving. */
 @HiltViewModel
 class AddMachineViewModel @Inject constructor(
@@ -122,7 +159,13 @@ class AddMachineViewModel @Inject constructor(
             /** Saving needs an answer, and key_ok when a key was given. */
             val canSave: Boolean get() = result.reachable && result.error == null && (!keyGiven || result.auth?.keyOk == true)
         }
-        data class Invalid(val message: String, val homeNetworkOnly: Boolean) : Check
+        /** [problem] is null for a valid address outside the home network. */
+        data class Invalid(val problem: InvalidAddress.Problem?) : Check
+        /** The computer answered, but this phone could not store the API key. */
+        data object KeyNotSaved : Check
+
+        /** True when the last press ended without a computer that can be saved. */
+        val failed: Boolean get() = this is Invalid || this is KeyNotSaved || (this is Done && !canSave)
     }
 
     private val _check = MutableStateFlow<Check>(Check.Idle)
@@ -133,14 +176,14 @@ class AddMachineViewModel @Inject constructor(
     fun check(addressText: String, apiPort: String, uiPort: String, key: String) {
         val parsed = MachineAddress.parse(addressText, apiPort.trim().toIntOrNull(), uiPort.trim().toIntOrNull())
         val address = parsed.getOrElse {
-            _check.value = Check.Invalid(it.message ?: "", it is com.guaardvark.mobile.net.HomeNetworkOnlyException)
+            _check.value = Check.Invalid(if (it is HomeNetworkOnlyException) null else (it as? InvalidAddress)?.problem ?: InvalidAddress.Problem.NOT_AN_ADDRESS)
             return
         }
         _check.value = Check.Running
         viewModelScope.launch {
             val k = key.trim().takeIf { it.isNotEmpty() }
-            val result = probe(connections.transient(address, k))
-            _check.value = Check.Done(address, result, k != null)
+            val (answered, result) = probeWithMacPort(address, MachineAddress.typedApiPort(addressText) != null) { probe(connections.transient(it, k)) }
+            _check.value = Check.Done(answered, result, k != null)
         }
     }
 
@@ -150,7 +193,13 @@ class AddMachineViewModel @Inject constructor(
         viewModelScope.launch {
             val label = name.trim().ifEmpty { done.result.auth?.machine ?: done.address.host }
             val machine = SavedMachine(name = label, addresses = listOf(done.address))
-            key.trim().takeIf { it.isNotEmpty() }?.let { secrets.setApiKey(machine.id, it) }
+            try {
+                key.trim().takeIf { it.isNotEmpty() }?.let { secrets.setApiKey(machine.id, it) }
+            } catch (e: Exception) {
+                if (!e.isKeyStorageFailure()) throw e
+                _check.value = Check.KeyNotSaved
+                return@launch
+            }
             store.upsert(machine)
             store.select(machine.id)
             statusDao.upsert(done.result.toEntity(machine.id))
@@ -188,6 +237,8 @@ class MachineDetailViewModel @Inject constructor(
         data object Checking : KeyState
         data class Failed(val error: GxError?, val keyNotAccepted: Boolean) : KeyState
         data object Saved : KeyState
+        /** The computer accepted the key, but this phone could not store it. */
+        data object NotSaved : KeyState
     }
 
     private val _keyState = MutableStateFlow<KeyState>(KeyState.Idle)
@@ -214,7 +265,13 @@ class MachineDetailViewModel @Inject constructor(
         viewModelScope.launch {
             val r = probe(connections.transient(m.primary, k))
             if (r.error == null && r.auth?.keyOk == true) {
-                secrets.setApiKey(id, k)
+                try {
+                    secrets.setApiKey(id, k)
+                } catch (e: Exception) {
+                    if (!e.isKeyStorageFailure()) throw e
+                    _keyState.value = KeyState.NotSaved
+                    return@launch
+                }
                 connections.forget(id)
                 _keyState.value = KeyState.Saved
                 refresh()

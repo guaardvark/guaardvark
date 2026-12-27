@@ -9,7 +9,7 @@
 
     <string name="machines_title">Maszyny</string>
     <string name="machines_empty_title">Nie ma jeszcze maszyny</string>
-    <string name="machines_empty_body">Dodaj komputer, na którym działa Guaardvark w Twojej sieci domowej. Ta wersja łączy się tylko w sieci domowej.</string>
+    <string name="machines_empty_body">Dodaj komputer, na którym działa Guaardvark. Działa w domowej sieci Wi-Fi, a z Tailscale także poza domem.</string>
     <string name="machine_add">Dodaj maszynę</string>
     <string name="machine_check">Sprawdź</string>
     <string name="machine_save">Zapisz</string>
@@ -570,10 +570,10 @@
     <string name="web_paired_title">Otwiera się na maszynie</string>
     <string name="web_paired_body">Ta strona jest częścią interfejsu webowego udostępnianego przez %1$s. Ten telefon jest sparowany kodem QR i łączy się przez Remote Access, który nie przekazuje jeszcze interfejsu webowego. Otwórz tę stronę w przeglądarce na %1$s.</string>
     <!-- Pairing by QR code (the machine's Remote Access page) -->
-    <string name="pair_offer">Jeśli Twoja maszyna ma Remote Access (dostęp zdalny), sparuj ten telefon, skanując kod QR na jej stronie Remote Access. Telefon działa wtedy w domu, a z Tailscale także poza domem.</string>
+    <string name="pair_offer">Na komputerze otwórz Guaardvark, przejdź do Ustawienia, włącz Zdalny dostęp, naciśnij Sparuj telefon, a potem Show QR code (pokaż kod QR). Telefon działa wtedy w domu, a z Tailscale także poza domem.</string>
     <string name="pair_scan">Zeskanuj kod QR na swojej maszynie</string>
     <string name="pair_or_type">Albo wpisz adres</string>
-    <string name="pair_scan_intro">Na swojej maszynie otwórz Remote Access i naciśnij Show QR code (pokaż kod QR). Potem skieruj ten telefon na kod.</string>
+    <string name="pair_scan_intro">Na komputerze otwórz Guaardvark, przejdź do Ustawienia, włącz Zdalny dostęp, naciśnij Sparuj telefon, a potem Show QR code (pokaż kod QR). Potem skieruj ten telefon na kod.</string>
     <string name="pair_camera_reason">Guaardvark używa aparatu tylko na tym ekranie, aby odczytać kod QR na Twojej maszynie. Obraz jest odczytywany na telefonie i nie jest zapisywany ani nigdzie wysyłany.</string>
     <string name="pair_camera_allow">Zezwól na aparat</string>
     <string name="pair_camera_refused">Dostęp do aparatu jest wyłączony dla Guaardvark. Zezwól na niego w ustawieniach telefonu albo wpisz adres maszyny.</string>

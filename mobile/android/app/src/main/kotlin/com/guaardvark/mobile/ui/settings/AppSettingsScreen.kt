@@ -188,14 +188,8 @@ private fun SupportProject() {
     Text(stringResource(R.string.support_body), style = MaterialTheme.typography.bodySmall)
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-        // The app's page in the Play Store app, where a rating is left; the web page of the same listing without it.
         androidx.compose.material3.Button(
-            onClick = {
-                val id = context.packageName
-                val store = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=$id")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                val web = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=$id")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                runCatching { context.startActivity(store) }.onFailure { runCatching { context.startActivity(web) } }
-            },
+            onClick = { com.guaardvark.mobile.ui.home.openStoreListing(context) },
             modifier = Modifier.testTag("supportRate"),
         ) { Text(stringResource(R.string.support_rate)) }
         androidx.compose.material3.OutlinedButton(

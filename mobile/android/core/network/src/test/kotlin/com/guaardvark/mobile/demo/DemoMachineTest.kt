@@ -13,6 +13,8 @@ import com.guaardvark.mobile.net.probe
 import com.guaardvark.mobile.net.thumbnailPath
 import com.guaardvark.mobile.net.videoRequest
 import com.guaardvark.mobile.net.VideoOptions
+import com.guaardvark.mobile.net.UploadTarget
+import com.guaardvark.mobile.net.uploadFile
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.takeWhile
@@ -156,6 +158,15 @@ class DemoMachineTest {
     }
 
     @Test
+    fun aPhotoStartsASampleVideoWithoutBeingRead(): Unit = runBlocking {
+        val photo = client.uploadFile("me.jpg", "image/jpeg", 3, UploadTarget("/Images"), autoIndex = false) { error("the photo was read") }
+        val q = client.on(client.create, "generate") { generateVideoFromImages(videoRequest("", listOf(photo.intId.toString()), VideoOptions())) }.data!!
+        now += 8_000
+        assertEquals("completed", client.on(client.create, "status") { videoStatus(q.batchId) }.data!!.status)
+        assertEquals(1, client.on(client.library, "browse") { browse(path = "/Videos/${q.batchId}", mediaOnly = "1") }.data!!.documents.size)
+    }
+
+    @Test
     fun aSampleImageRendersAndLandsInTheLibrary(): Unit = runBlocking {
         val before = client.on(client.library, "browse") { browse(recursive = "1", mediaOnly = "1") }.data!!.documents.size
         val q = client.on(client.create, "generate") { generateImages(imageRequest(listOf("a castle on a hill"), ImageOptions())) }.data!!
@@ -171,6 +182,10 @@ class DemoMachineTest {
         assertEquals(before + 1, after.size)
         assertEquals("a castle on a hill", after.first().prompt)
         assertTrue(after.first().model!!.contains("demo"))
+        // The create screen shows a batch from its own folder, and Files lists only the folder above it.
+        val made = client.on(client.library, "browse") { browse(path = "/Images/${q.batchId}", mediaOnly = "1") }.data!!
+        assertEquals(listOf(after.first().intId), made.documents.map { it.intId })
+        assertTrue(client.on(client.library, "browse") { browse(path = "/") }.data!!.folders.none { q.batchId in it.name })
         client.http.newCall(Request.Builder().url(client.resolve(downloadPath(after.first().intId!!))).build()).execute().use { assertEquals(200, it.code) }
     }
 

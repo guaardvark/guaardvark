@@ -100,6 +100,10 @@ class GxSocket(private val client: GxClient, private val policy: ReconnectPolicy
         if (client.hasKey) {
             try {
                 client.signIn()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // The screen that asked is gone; left at Connecting, no later connect() would open a socket.
+                _state.value = SocketState.Lost
+                throw e
             } catch (e: GxError.Refused) {
                 // An install without a key answers no_key; the header alone is then all there is.
                 if (e.code != RefusalCode.NO_KEY) {

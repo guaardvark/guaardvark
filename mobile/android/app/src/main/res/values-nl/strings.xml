@@ -9,7 +9,7 @@
 
     <string name="machines_title">Machines</string>
     <string name="machines_empty_title">Nog geen machine</string>
-    <string name="machines_empty_body">Voeg de computer toe waarop Guaardvark draait in je thuisnetwerk. Deze versie maakt alleen verbinding via het thuisnetwerk.</string>
+    <string name="machines_empty_body">Voeg de computer toe waarop Guaardvark draait. Het werkt via je wifi thuis en, met Tailscale, ook buitenshuis.</string>
     <string name="machine_add">Machine toevoegen</string>
     <string name="machine_check">Testen</string>
     <string name="machine_save">Opslaan</string>
@@ -538,10 +538,10 @@
     <string name="web_paired_title">Opent op de machine</string>
     <string name="web_paired_body">Deze pagina hoort bij de webinterface die %1$s aanbiedt. Deze telefoon is gekoppeld met een QR-code en verbindt via Remote Access, dat de webinterface nog niet doorgeeft. Open deze pagina in een browser op %1$s.</string>
     <!-- Pairing by QR code (the machine's Remote Access page) -->
-    <string name="pair_offer">Als je machine Remote Access (toegang op afstand) heeft, koppel je deze telefoon door de QR-code op de pagina Remote Access te scannen. De telefoon werkt dan thuis en, met Tailscale, ook buitenshuis.</string>
+    <string name="pair_offer">Open Guaardvark op je computer, ga naar Instellingen, zet Remote toegang aan, druk op Koppel een telefoon en dan op Show QR code. De telefoon werkt dan thuis en, met Tailscale, ook buitenshuis.</string>
     <string name="pair_scan">Scan de QR-code op je machine</string>
     <string name="pair_or_type">Of typ het adres</string>
-    <string name="pair_scan_intro">Open op je machine Remote Access en druk op Show QR code. Richt daarna deze telefoon op de code.</string>
+    <string name="pair_scan_intro">Open Guaardvark op je computer, ga naar Instellingen, zet Remote toegang aan, druk op Koppel een telefoon en dan op Show QR code. Richt daarna deze telefoon op de code.</string>
     <string name="pair_camera_reason">Guaardvark gebruikt de camera alleen op dit scherm, om de QR-code op je machine te lezen. Het beeld wordt op de telefoon gelezen en wordt niet opgeslagen of ergens heen verzonden.</string>
     <string name="pair_camera_allow">Camera toestaan</string>
     <string name="pair_camera_refused">Cameratoegang staat uit voor Guaardvark. Sta die toe in de instellingen van de telefoon, of typ in plaats daarvan het adres van de machine.</string>
