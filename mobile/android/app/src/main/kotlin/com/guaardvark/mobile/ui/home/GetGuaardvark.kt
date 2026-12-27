@@ -1,5 +1,6 @@
 package com.guaardvark.mobile.ui.home
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.guaardvark.mobile.R
+import com.guaardvark.mobile.share.ShareActivity
 
 /** Where a person without a machine gets Guaardvark; opened in the phone's browser, never inside the app. */
 internal const val GUAARDVARK_SITE = "https://guaardvark.com"
@@ -26,7 +28,10 @@ internal fun openGuaardvarkSite(context: Context) {
 /** Guaardvark installs on a computer, not on the phone being held: the share sheet carries its address there. */
 internal fun sendInstallLink(context: Context) {
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, context.getString(R.string.get_share_text, GUAARDVARK_SITE))
-    runCatching { context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    // This app takes shared text too, and is the one place the link is of no use.
+    val chooser = Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(context, ShareActivity::class.java)))
+    runCatching { context.startActivity(chooser) }
 }
 
 /** From the demo: what the real thing needs and how to get it onto a computer. */
