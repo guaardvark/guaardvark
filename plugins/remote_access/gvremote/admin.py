@@ -24,7 +24,6 @@ import asyncio
 import hmac
 import logging
 import time
-from html import escape
 from pathlib import Path
 from typing import Optional
 
@@ -43,6 +42,8 @@ _FORWARDED = ("X-Forwarded-For", "X-Forwarded-Host", "Forwarded", "X-Real-IP", "
 _PAGE = Path(__file__).with_name("page.html")
 # The phone app's page on Google Play; Play's own report counts visits by utm_source.
 STORE_URL = "https://play.google.com/store/apps/details?id=com.guaardvark.mobile&utm_source=desktop&utm_campaign=pairing_page"
+_STORE_CODE = (" The phone's camera opens it from this code:"
+               '<div class="qr store" role="img" aria-label="QR code that opens Guaardvark Mobile on Google Play">{svg}</div>')
 _SUMMARY_SECONDS = 3
 AT_MACHINE_ONLY = "Remote Access is set up on the machine itself. Open this page in a browser on that machine."
 # Tailscale actions that reach Tailscale's servers, and what each does, for the refusal sentence.
@@ -135,7 +136,7 @@ class Admin:
 
     async def page(self, request: web.Request) -> web.Response:
         html = _PAGE.read_text(encoding="utf-8").replace("__ADMIN_SECRET__", self.secret)
-        html = html.replace("__STORE_URL__", escape(STORE_URL)).replace("__STORE_QR__", qr.svg(STORE_URL))
+        html = html.replace("<!-- STORE_QR -->", _STORE_CODE.format(svg=qr.svg(STORE_URL)))
         # Only Guaardvark's own pages on this machine may show this page inside theirs.
         ancestors = " ".join(["'self'", "http://localhost:*", "http://127.0.0.1:*"]
                              + [f"http://{a}:*" for a in netinfo.lan_addresses()])
