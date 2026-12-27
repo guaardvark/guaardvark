@@ -236,6 +236,16 @@ def test_sanitize_is_idempotent():
     assert "ANTHROPIC_API_KEY=sk-ant-real-key" in twice
 
 
+def test_code_release_can_be_read_by_whoever_is_handed_it(app):
+    """A code release is carried to another machine; a data backup stays with its owner."""
+    with app.app_context():
+        path = backup_service.create_code_release()
+    assert oct(os.stat(path).st_mode & 0o777) == "0o644"
+    private = Path(path).with_name("owner_only_check.zip")
+    backup_service._private_zip(private).close()
+    assert oct(private.stat().st_mode & 0o777) == "0o600"
+
+
 def test_code_release_includes_cluster_middleware(app):
     """Regression: cluster proxy middleware must ship in code-release zips."""
     with app.app_context():

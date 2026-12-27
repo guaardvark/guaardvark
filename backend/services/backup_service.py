@@ -195,14 +195,19 @@ def _private_backup_dir() -> None:
         logger.warning("Could not restrict %s to its owner: %s", config.BACKUP_DIR, e)
 
 
-def _private_zip(zip_path) -> ZipFile:
+def _private_zip(zip_path, mode: int = 0o600) -> ZipFile:
     """A new backup zip that only its owner can read, from the first byte."""
-    os.close(os.open(zip_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600))
+    os.close(os.open(zip_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode))
     try:
-        os.chmod(zip_path, 0o600)
+        os.chmod(zip_path, mode)
     except OSError as e:
-        logger.warning("Could not restrict %s to its owner: %s", zip_path, e)
+        logger.warning("Could not set the permissions of %s: %s", zip_path, e)
     return ZipFile(zip_path, "w", ZIP_DEFLATED)
+
+
+# A code release is made to be carried to another machine, often by another
+# account or over a share, so whoever is handed the file can read it.
+CODE_RELEASE_ZIP_MODE = 0o644
 
 
 _ALL_COMPONENTS = [
@@ -2009,7 +2014,7 @@ To restore existing data, use a separate Guaardvark data backup.
                 logger.info("Created empty directory with README: %s", dir_name)
             
             # Create ZIP archive
-            with _private_zip(zip_path) as zf:
+            with _private_zip(zip_path, CODE_RELEASE_ZIP_MODE) as zf:
                 for root, _dirs, filenames in os.walk(tmp):
                     for name in filenames:
                         file_path = Path(root) / name
