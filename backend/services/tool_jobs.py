@@ -274,6 +274,12 @@ def _run(job: _Job, run: Callable[[], Any], app: Any, for_mcp: bool) -> None:
     logger.info("tool job %s (%s) %s", job.job_id, job.tool, job.status)
 
 
+def under_way() -> Optional[str]:
+    """The title of a job that is queued or running, or None."""
+    with _lock:
+        return next((job.title for job in _jobs.values() if job.finished_mono is None), None)
+
+
 def get(job_id: str) -> Optional[Dict[str, Any]]:
     """The job's snapshot, or None when this process does not know it."""
     with _lock:

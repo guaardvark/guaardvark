@@ -30,11 +30,7 @@ import InboundGuardSection from "../components/settings/InboundGuardSection";
 import AgentDisplaySection from "../components/settings/AgentDisplaySection";
 import KillSwitchModal from "../components/modals/KillSwitchModal";
 import RebootProgressModal from "../components/modals/RebootProgressModal";
-import ImageModelsModal from "../components/modals/ImageModelsModal";
-import InfographicModelsModal from "../components/modals/InfographicModelsModal";
-import VideoModelsModal from "../components/modals/VideoModelsModal";
-import VoiceModelsModal from "../components/modals/VoiceModelsModal";
-import AudioFoundryModelsModal from "../components/modals/AudioFoundryModelsModal";
+import ModelLibraryDialog, { ModelLibrarySummary, useModelLibrary } from "../components/models/ModelLibraryDialog";
 import OllamaModelsModal from "../components/modals/OllamaModelsModal";
 import TrainingLibrariesModal from "../components/modals/TrainingLibrariesModal";
 import InterconnectorSettingsModal from "../components/modals/InterconnectorSettingsModal";
@@ -153,6 +149,14 @@ const _UNIFIED_CHAT_ENABLED_KEY = "use_unified_chat";
 // Voice settings localStorage keys (must match key used by voice components)
 const VOICE_SETTINGS_KEY = "guaardvark_voiceSettings";
 const VOICE_CHAT_ENABLED_KEY = "guaardvark_voiceChatEnabled";
+
+// What the models take on this computer, under the button that opens the list.
+const ModelLibraryLine = () => {
+  const { t } = useUiTranslation();
+  const { data, error } = useModelLibrary();
+  if (data) return <Hint><ModelLibrarySummary data={data} /></Hint>;
+  return <Hint>{error || t("settings.generationPanel.libraryReading")}</Hint>;
+};
 
 const SettingsPage = () => {
   const { t } = useUiTranslation();
@@ -386,12 +390,8 @@ const SettingsPage = () => {
   const [deleteHistoryInProgress, setDeleteHistoryInProgress] = useState(false);
   const [rebootInProgress, setRebootInProgress] = useState(false);
   const [rebootProgressModalOpen, setRebootProgressModalOpen] = useState(false);
-  const [imageModelsModalOpen, setImageModelsModalOpen] = useState(false);
-  const [infographicModelsModalOpen, setInfographicModelsModalOpen] =
-    useState(false);
-  const [videoModelsModalOpen, setVideoModelsModalOpen] = useState(false);
-  const [voiceModelsModalOpen, setVoiceModelsModalOpen] = useState(false);
-  const [audioModelsModalOpen, setAudioModelsModalOpen] = useState(false);
+  // The kind the Model library is open on ("all" for every kind), or null.
+  const [modelLibraryKind, setModelLibraryKind] = useState(null);
   const [ollamaModelsModalOpen, setOllamaModelsModalOpen] = useState(false);
   const [trainingLibrariesModalOpen, setTrainingLibrariesModalOpen] = useState(false);
   const [imageGenStatus, setImageGenStatus] = useState(null);
@@ -772,7 +772,7 @@ const SettingsPage = () => {
     } finally {
       setIsInstallingWhisper(false);
     }
-    setVoiceModelsModalOpen(true);
+    setModelLibraryKind("speech");
   };
 
   const fetchBranding = useCallback(async () => {
@@ -3480,20 +3480,8 @@ const SettingsPage = () => {
                 : imageGenUnavailableHint
             }
           />
-          <ActionButton onClick={() => setImageModelsModalOpen(true)}>
-            {t("settings.generationPanel.image")}
-          </ActionButton>
-          <ActionButton onClick={() => setInfographicModelsModalOpen(true)}>
-            {t("settings.generationPanel.infographic")}
-          </ActionButton>
-          <ActionButton onClick={() => setVideoModelsModalOpen(true)}>
-            {t("settings.generationPanel.video")}
-          </ActionButton>
-          <ActionButton onClick={() => setVoiceModelsModalOpen(true)}>
-            {t("settings.generationPanel.voice")}
-          </ActionButton>
-          <ActionButton onClick={() => setAudioModelsModalOpen(true)}>
-            {t("settings.generationPanel.audio")}
+          <ActionButton onClick={() => setModelLibraryKind("all")}>
+            {t("settings.generationPanel.openLibrary")}
           </ActionButton>
           <ActionButton
             onClick={() => setTrainingLibrariesModalOpen(true)}
@@ -3502,6 +3490,7 @@ const SettingsPage = () => {
             {t("settings.generationPanel.training")}
           </ActionButton>
         </Line>
+        <ModelLibraryLine />
       </Cluster>
     </SettingsPanel>
   );
@@ -4396,7 +4385,7 @@ const SettingsPage = () => {
         systemName={persistedSystemName}
         whisperManualInstall={whisperManualInstall}
         onCopyWhisperCommand={copyWhisperCommand}
-        onManageVoiceModels={() => setVoiceModelsModalOpen(true)}
+        onManageVoiceModels={() => setModelLibraryKind("voice")}
         showMessage={showMessage}
       />
       <InterconnectorSettingsModal
@@ -4573,40 +4562,20 @@ const SettingsPage = () => {
         open={rebootProgressModalOpen}
         onClose={handleRebootProgressModalClose}
       />
-      <ImageModelsModal
-        open={imageModelsModalOpen}
+      <ModelLibraryDialog
+        open={modelLibraryKind !== null}
+        kind={modelLibraryKind || "all"}
         onClose={() => {
-          setImageModelsModalOpen(false);
+          setModelLibraryKind(null);
           fetch("/api/batch-image/status")
             .then((res) => res.json())
             .then((data) => data.success && setImageGenStatus(data.data))
             .catch(console.error);
-        }}
-        showMessage={showMessage}
-      />
-      <InfographicModelsModal
-        open={infographicModelsModalOpen}
-        onClose={() => setInfographicModelsModalOpen(false)}
-        showMessage={showMessage}
-      />
-      <VideoModelsModal
-        open={videoModelsModalOpen}
-        onClose={() => setVideoModelsModalOpen(false)}
-        showMessage={showMessage}
-      />
-      <VoiceModelsModal
-        open={voiceModelsModalOpen}
-        onClose={() => {
-          setVoiceModelsModalOpen(false);
           // Clears the voice settings' install prompt once the model is in.
           loadVoiceConfiguration();
         }}
         showMessage={showMessage}
-      />
-      <AudioFoundryModelsModal
-        open={audioModelsModalOpen}
-        onClose={() => setAudioModelsModalOpen(false)}
-        showMessage={showMessage}
+        onOpenTraining={() => setTrainingLibrariesModalOpen(true)}
       />
       <OllamaModelsModal
         open={ollamaModelsModalOpen}

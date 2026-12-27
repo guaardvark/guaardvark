@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Line, Hint, StatusPill, ActionButton } from "./ui";
 import { getDoclingModelsStatus, installDoclingModels } from "../../api/settingsService";
 import { useUiTranslation } from "../../i18n";
+import { useOwnInstall } from "../../stores/useModelDownloadsStore";
 
 const DoclingModelsControl = ({ showMessage }) => {
   const { t } = useUiTranslation();
@@ -25,6 +26,7 @@ const DoclingModelsControl = ({ showMessage }) => {
   }, [load]);
 
   const running = status?.install?.state === "running";
+  useOwnInstall("docling", running, load);
   useEffect(() => {
     if (!running) return undefined;
     timer.current = setTimeout(load, 2000);

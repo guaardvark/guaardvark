@@ -385,17 +385,14 @@
     "identityCheck": "Cast identity check",
     "identityCheckHelp": "An image encoder that compares a character's post-training test picture with its reference photos, and each cinematic clip's middle frame with its keyframe. Optional: without it there is no identity score and clips are compared by color.",
     "libraries": "Model libraries",
-    "librariesHelp": "Download and manage the models behind each studio.",
+    "librariesHelp": "Every model Guaardvark can install, in one list: what is on this computer, how much space it takes, and what you can add or remove.",
     "imageChecking": "Image generation: checking",
     "imageAvailable": "Image generation available",
     "imageUnavailable": "Image generation unavailable",
-    "image": "Image",
-    "infographic": "Infographic",
-    "video": "Video",
-    "voice": "Voice",
-    "audio": "Audio",
     "trainingTooltip": "Optional Python libraries the Training page needs for fine-tuning; installed only when you click Install",
-    "training": "Training libraries"
+    "training": "Training libraries",
+    "openLibrary": "Manage models",
+    "libraryReading": "Reading the installed models"
   },
   "knowledgePanel": {
     "title": "Knowledge",

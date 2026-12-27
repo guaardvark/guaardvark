@@ -3216,56 +3216,61 @@ def _do_whisper_download(backend_path, model_id, model_config):
             raise RuntimeError(f"faster-whisper weights for '{model_id}' are incomplete after download")
 
 
+def voice_model_rows() -> list:
+    """GET /models/all's rows: every speech model and Piper voice, with its install state."""
+    backend_path = get_backend_path()
+
+    models = []
+
+    # Whisper STT models
+    for model_id, model_config in WHISPER_MODELS.items():
+        model_path = os.path.join(backend_path, model_config["path"])
+        missing = _whisper_missing_parts(backend_path, model_id, model_config)
+        is_installed = not missing
+        if not is_installed:
+            size_mb = _whisper_download_mb(model_id, missing)
+        elif os.path.exists(model_path):
+            size_mb = os.path.getsize(model_path) / (1024 * 1024)
+        else:
+            size_mb = WHISPER_MODEL_SIZES_MB.get(model_id, 0)
+
+        models.append({
+            "id": model_id,
+            "name": model_config["name"],
+            "description": model_config["description"],
+            "model_type": "whisper",
+            "category": "Speech-to-Text",
+            "is_downloaded": is_installed,
+            "size_mb": round(size_mb, 1),
+            **model_license.license_fields(model_config, _whisper_label(model_config)),
+        })
+
+    # Piper TTS models
+    for voice_id, voice_config in PIPER_VOICES.items():
+        model_path = os.path.join(backend_path, voice_config["model"])
+        config_path = model_path + ".json"
+        is_installed = os.path.exists(model_path) and os.path.exists(config_path)
+        size_mb = os.path.getsize(model_path) / (1024 * 1024) if is_installed else PIPER_MODEL_SIZES_MB.get(voice_id, 0)
+
+        models.append({
+            "id": voice_id,
+            "name": voice_config["name"],
+            "description": voice_config["description"],
+            "model_type": "piper",
+            "category": "Text-to-Speech",
+            "is_downloaded": is_installed,
+            "size_mb": round(size_mb, 1),
+            **model_license.license_fields(voice_config, _piper_label(voice_config)),
+        })
+
+    return models
+
+
 @voice_bp.route("/models/all", methods=["GET"])
 def list_all_voice_models():
     """List all voice models (Piper TTS + Whisper STT) with installation status."""
     try:
-        backend_path = get_backend_path()
-
-        models = []
-
-        # Whisper STT models
-        for model_id, model_config in WHISPER_MODELS.items():
-            model_path = os.path.join(backend_path, model_config["path"])
-            missing = _whisper_missing_parts(backend_path, model_id, model_config)
-            is_installed = not missing
-            if not is_installed:
-                size_mb = _whisper_download_mb(model_id, missing)
-            elif os.path.exists(model_path):
-                size_mb = os.path.getsize(model_path) / (1024 * 1024)
-            else:
-                size_mb = WHISPER_MODEL_SIZES_MB.get(model_id, 0)
-
-            models.append({
-                "id": model_id,
-                "name": model_config["name"],
-                "description": model_config["description"],
-                "model_type": "whisper",
-                "category": "Speech-to-Text",
-                "is_downloaded": is_installed,
-                "size_mb": round(size_mb, 1),
-                **model_license.license_fields(model_config, _whisper_label(model_config)),
-            })
-
-        # Piper TTS models
-        for voice_id, voice_config in PIPER_VOICES.items():
-            model_path = os.path.join(backend_path, voice_config["model"])
-            config_path = model_path + ".json"
-            is_installed = os.path.exists(model_path) and os.path.exists(config_path)
-            size_mb = os.path.getsize(model_path) / (1024 * 1024) if is_installed else PIPER_MODEL_SIZES_MB.get(voice_id, 0)
-
-            models.append({
-                "id": voice_id,
-                "name": voice_config["name"],
-                "description": voice_config["description"],
-                "model_type": "piper",
-                "category": "Text-to-Speech",
-                "is_downloaded": is_installed,
-                "size_mb": round(size_mb, 1),
-                **model_license.license_fields(voice_config, _piper_label(voice_config)),
-            })
-
-        return success_response({"models": models})
+        return success_response({"models": voice_model_rows()})
 
     except Exception as e:
         logger.error(f"Error listing all voice models: {e}", exc_info=True)

@@ -384,17 +384,14 @@
     "identityCheck": "角色身份检查",
     "identityCheckHelp": "一种图像编码器，用于将角色训练后的测试图与参考照片进行对比，并将每个电影片段的中帧与关键帧进行对比。可选：若不启用，则没有身份评分，片段将按颜色进行对比。",
     "libraries": "模型库",
-    "librariesHelp": "下载并管理每个工作室背后的模型。",
+    "librariesHelp": "Guaardvark 可安装的所有模型列表：包含本地模型、占用空间以及可添加或移除的内容。",
     "imageChecking": "图像生成：正在检查",
     "imageAvailable": "图像生成可用",
     "imageUnavailable": "图像生成不可用",
-    "image": "图像",
-    "infographic": "信息图",
-    "video": "视频",
-    "voice": "语音",
-    "audio": "音频",
     "trainingTooltip": "训练页面所需的可选 Python 库用于微调；仅在您点击安装时才会安装",
-    "training": "训练库"
+    "training": "训练库",
+    "openLibrary": "管理模型",
+    "libraryReading": "正在读取已安装的模型"
   },
   "knowledgePanel": {
     "title": "知识",

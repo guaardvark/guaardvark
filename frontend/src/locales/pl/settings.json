@@ -386,17 +386,14 @@
     "identityCheck": "Sprawdzenie tożsamości Cast",
     "identityCheckHelp": "Kodowanie obrazu, które porównuje testowe zdjęcie postaci po Treningu z jej zdjęciami referencyjnymi, a klatkę środkową każdego klipu kinowego z jego kluczową klatką. Opcjonalnie: bez niego nie ma wyniku tożsamości, a klipy są porównywane według koloru.",
     "libraries": "Biblioteki modeli",
-    "librariesHelp": "Pobieraj i zarządzaj modelami stojącymi za każdą studią.",
+    "librariesHelp": "Każdy model, który Guaardvark może zainstalować, w jednej liście: co znajduje się na tym komputerze, ile miejsca zajmuje oraz co możesz dodać lub usunąć.",
     "imageChecking": "Generowanie obrazów: sprawdzanie",
     "imageAvailable": "Generowanie obrazów dostępne",
     "imageUnavailable": "Generowanie obrazów niedostępne",
-    "image": "Obraz",
-    "infographic": "Infografika",
-    "video": "Wideo",
-    "voice": "Głos",
-    "audio": "Audio",
     "trainingTooltip": "Opcjonalne biblioteki Python, których strona Trening potrzebuje do dostrajania; instalowane tylko po kliknięciu Instaluj",
-    "training": "Biblioteki treningowe"
+    "training": "Biblioteki treningowe",
+    "openLibrary": "Zarządzaj modelami",
+    "libraryReading": "Odczytywanie zainstalowanych modeli"
   },
   "knowledgePanel": {
     "title": "Wiedza",

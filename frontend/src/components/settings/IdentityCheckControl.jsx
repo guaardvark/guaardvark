@@ -10,6 +10,7 @@ import {
   removeIdentityEncoder,
 } from "../../api/productionService";
 import { translate, useUiTranslation } from "../../i18n";
+import { useModelDownloadsStore, useOwnInstall } from "../../stores/useModelDownloadsStore";
 
 const describeChecks = (status) => {
   const smoke =
@@ -46,6 +47,8 @@ const IdentityCheckControl = ({ showMessage }) => {
   }, [load]);
 
   const running = status?.install?.state === "running";
+  const markChanged = useModelDownloadsStore((s) => s.markChanged);
+  useOwnInstall("identity", running, load);
   useEffect(() => {
     if (!running) return undefined;
     timer.current = setTimeout(load, 1500);
@@ -131,6 +134,7 @@ const IdentityCheckControl = ({ showMessage }) => {
         onConfirm={async () => {
           await act(removeIdentityEncoder, (error) => t("settingsAccess.identityCheck.actionFailedRemove", { error }));
           setConfirmRemove(false);
+          markChanged("identity");
         }}
         onClose={() => setConfirmRemove(false)}
       />

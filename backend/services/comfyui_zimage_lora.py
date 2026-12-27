@@ -575,13 +575,12 @@ def place_in_loras_dir(src: Path, loras_dir: Path) -> str:
     return _link(src, loras_dir)
 
 
-def remove_comfy_entries(path, loras_dir: Optional[Path]) -> list[str]:
-    """Remove the links and renamed copy ``comfy_lora_name`` made in ``loras_dir``
-    for the LoRA at ``path``; returns the paths removed.
+def comfy_entries(path, loras_dir: Optional[Path]) -> list[Path]:
+    """The links and renamed copy ``comfy_lora_name`` made in ``loras_dir`` for the
+    LoRA at ``path``, and the file itself when a move put it there.
 
-    Call it before deleting the LoRA file itself. Only entries that are this
-    file's are touched: a link that points at it, and a copy whose metadata
-    names it. Anything else under those names is left alone.
+    Only entries that are this file's: a link that points at it, and a copy whose
+    metadata names it. Anything else under those names is left out.
     """
     if loras_dir is None:
         return []
@@ -589,36 +588,52 @@ def remove_comfy_entries(path, loras_dir: Optional[Path]) -> list[str]:
     if src is None:
         # Links and copies are only ever made for files inside the library.
         return []
-    # Named before the release: the copy's name hashes the resolved source, and
-    # for a moved LoRA that is the moved file, which the release takes away.
-    copy = loras_dir / _copy_name(src)
-    removed: list[str] = release_moved_lora(src, loras_dir)
+    moved = _moved_name(src, loras_dir)
+    found = [loras_dir / moved] if moved is not None else []
     wanted = src.resolve()
-    with _LINK_LOCK:
-        for name in (src.name, _hashed_link_name(src)):
-            target = loras_dir / name
-            if not target.is_symlink():
-                continue
-            try:
-                if Path(os.readlink(target)) != wanted:
-                    continue
-                target.unlink()
-            except OSError as e:
-                logger.warning("Could not remove LoRA link %s: %s", target, e)
-                continue
-            removed.append(str(target))
+    for name in (src.name, _hashed_link_name(src)):
+        target = loras_dir / name
+        try:
+            if target.is_symlink() and Path(os.readlink(target)) == wanted:
+                found.append(target)
+        except OSError as e:
+            logger.warning("Could not read LoRA link %s: %s", target, e)
+    copy = loras_dir / _copy_name(src)
+    if copy.is_file() and not copy.is_symlink():
+        try:
+            meta = read_header(copy).get("__metadata__") or {}
+        except (OSError, ValueError):
+            meta = {}
+        if meta.get("guaardvark_source") == src.name:
+            found.append(copy)
+    return found
+
+
+def remove_comfy_entries(path, loras_dir: Optional[Path]) -> list[str]:
+    """Remove ``comfy_entries`` of the LoRA at ``path``; returns the paths removed.
+
+    Call it before deleting the LoRA file itself."""
+    if loras_dir is None:
+        return []
+    src = _library_file(path, loras_dir)
+    if src is None:
+        return []
+    copy = loras_dir / _copy_name(src)
     with _copy_lock(copy):
-        if copy.is_file() and not copy.is_symlink():
-            try:
-                meta = read_header(copy).get("__metadata__") or {}
-            except (OSError, ValueError):
-                meta = {}
-            if meta.get("guaardvark_source") == src.name:
+        # Listed before the release: the copy's name hashes the resolved source, and
+        # for a moved LoRA that is the moved file, which the release takes away.
+        entries = comfy_entries(src, loras_dir)
+        removed: list[str] = release_moved_lora(src, loras_dir)
+        with _LINK_LOCK:
+            for target in entries:
+                if str(target) in removed:
+                    continue
                 try:
-                    copy.unlink()
-                    removed.append(str(copy))
+                    target.unlink()
                 except OSError as e:
-                    logger.warning("Could not remove LoRA copy %s: %s", copy, e)
+                    logger.warning("Could not remove %s: %s", target, e)
+                    continue
+                removed.append(str(target))
     return removed
 
 
