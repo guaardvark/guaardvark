@@ -2420,10 +2420,13 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
 
             # Before anything starts: RIFE would otherwise reach for its weights
             # only after the whole clip had rendered.
-            from backend.services.video_model_registry import interpolation_refusal
+            from backend.services.video_model_registry import interpolation_refusal, upscale_refusal
             interp_error = interpolation_refusal(request.interpolation_multiplier)
             if interp_error:
                 return result.fail(RenderErrorKind.MODEL_NOT_INSTALLED, interp_error)
+            upscale_error = upscale_refusal((request.metadata or {}).get("upscale"))
+            if upscale_error:
+                return result.fail(RenderErrorKind.MODEL_NOT_INSTALLED, upscale_error)
 
             # The running ComfyUI must carry this model's --reserve-vram (a
             # reference board with clips may declare its own).

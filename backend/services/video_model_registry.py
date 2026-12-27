@@ -408,6 +408,22 @@ def interpolation_refusal(multiplier) -> Optional[str]:
     ))
 
 
+UPSCALER_ENTRY = "realesrgan-x2"
+
+
+def upscale_refusal(wanted) -> Optional[str]:
+    """Why a render asking for the 2x upscale cannot run here, or None.
+    ComfyUI refuses the whole clip when the upscaler's file is not on disk."""
+    if not wanted or is_model_installed(UPSCALER_ENTRY):
+        return None
+    entry = VIDEO_MODEL_REGISTRY[UPSCALER_ENTRY]
+    size_mb = round(sum(entry["file_bytes"].values()) / 1e6)
+    return RenderFailure(RenderErrorKind.MODEL_NOT_INSTALLED, (
+        f"The 2x upscale needs '{entry['name']}' ({size_mb} MB): Install it in "
+        "Manage Video Models, or render without the upscale."
+    ))
+
+
 def license_notice(entry: dict) -> Optional[dict]:
     """The entry's license when it asks for something a person must see
     (a credit in the product, a form); None for the rest.
@@ -1785,7 +1801,11 @@ VIDEO_MODEL_REGISTRY = {
     "realesrgan-x2": {
         "license": model_license.BSD_3,
         "name": "Real-ESRGAN 2x Upscaler",
-        "description": "Upscales video frames 2x. Applied as post-processing after generation.",
+        "description": "Upscales video frames 2x after generation. Comes with every video "
+                       "model's Install; renders without the upscale do not need it.",
+        # Fetched with the Install of every model of these types, not needed to render:
+        # only a render that asks for the upscale is refused without it (upscale_refusal).
+        "optional_companion_of": GENERATION_TYPES,
         "hf_repo": "ai-forever/Real-ESRGAN",
         "hf_filename": "RealESRGAN_x2.pth",
         "local_subdir": "upscale_models",
@@ -3812,11 +3832,13 @@ def comfyui_down_failure(err, context: Optional[str] = "video", why: str = ""):
         f"{requirement} {service_down_message('comfyui', context=context, why=why)}").strip())
 
 
-def prepare_video_model(model_id: str, interpolation: int = 1) -> tuple[bool, str]:
+def prepare_video_model(model_id: str, interpolation: int = 1, upscale: bool = False) -> tuple[bool, str]:
     """preflight_video_model, starting ComfyUI first when that is all that is missing.
 
     ``interpolation`` is the render's frame-interpolation multiplier; above 1 it
     is refused here when the RIFE weights are not installed.
+    ``upscale`` is whether the render asks for the 2x upscale, refused the same
+    way when the upscaler is not installed.
 
     Used by every place that queues a render (Video Gen batches, the
     generate_video tool). The start goes through plugin_bridge's stage path
@@ -3836,7 +3858,7 @@ def prepare_video_model(model_id: str, interpolation: int = 1) -> tuple[bool, st
     if not ready and "ComfyUI" not in (err or ""):
         return ready, err
     # After the model's own check, before ComfyUI is started for nothing.
-    refused = interpolation_refusal(interpolation)
+    refused = interpolation_refusal(interpolation) or upscale_refusal(upscale)
     if refused:
         return False, refused
     if ready:

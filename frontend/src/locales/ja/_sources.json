@@ -50316,6 +50316,22 @@
       "en": "3f7eb7aba6df",
       "out": "efdf3fefc974"
     },
+    "finish.upscaleInstalls": {
+      "en": "923ddf4c25c3",
+      "out": "34d487bf7d29"
+    },
+    "finish.upscalerInstalling": {
+      "en": "459bae7bcfac",
+      "out": "1d60be741277"
+    },
+    "finish.upscalerInstallingThenRender": {
+      "en": "3f65f8c8a000",
+      "out": "0eb12620dc45"
+    },
+    "finish.upscalerFailed": {
+      "en": "c1010bb99d38",
+      "out": "104fc2a0a151"
+    },
     "finish.pngFrames": {
       "en": "d3cfc9252d40",
       "out": "e99e5a371adf"
@@ -50339,6 +50355,10 @@
     "finish.speedProfile": {
       "en": "333858586c5b",
       "out": "e00b7fcfba58"
+    },
+    "finish.speedNotInstalled": {
+      "en": "93432b13e3fd",
+      "out": "771b6383ce43"
     },
     "finish.styleEmbedding": {
       "en": "e1d9f4fed669",
@@ -50743,6 +50763,45 @@
     "lipSync.needVoice": {
       "en": "32146bfa4761",
       "out": "a6cac211c9f7"
+    },
+    "lipSync.quality": {
+      "en": "a60f2c73604f"
+    },
+    "lipSync.quick": {
+      "en": "7ef6f2ac8c65"
+    },
+    "lipSync.fullQuality": {
+      "en": "10b28a8c1e44"
+    },
+    "lipSync.cinema": {
+      "en": "f4ea571bfe06"
+    },
+    "lipSync.quickHint": {
+      "en": "bc09eb537d19"
+    },
+    "lipSync.fullQualityHint": {
+      "en": "8bbf14e2b4a0"
+    },
+    "lipSync.cinemaHint": {
+      "en": "e36176dc3e2a"
+    },
+    "lipSync.toCinema": {
+      "en": "5647c6089499"
+    },
+    "lipSync.toCinemaHint": {
+      "en": "148dec1d4f38"
+    },
+    "lipSync.quickToCinemaHint": {
+      "en": "94eb456571a7"
+    },
+    "lipSync.keptSize": {
+      "en": "af8ced1ef614"
+    },
+    "lipSync.full": {
+      "en": "813c7879a5a0"
+    },
+    "lipSync.fullHint": {
+      "en": "230903f4f11f"
     },
     "lipSync.check": {
       "en": "af1d21ebc863",

@@ -154,3 +154,25 @@ def test_interpolation_without_rife_is_refused_before_the_render(monkeypatch):
 def test_interpolation_with_rife_installed_is_allowed(monkeypatch):
     monkeypatch.setattr(vmr, "is_model_installed", lambda m: True)
     assert vmr.interpolation_refusal(2) is None
+
+
+# ---- the 2x upscale needs its model, a plain render does not ----
+@pytest.mark.real_rife_check
+def test_upscale_without_its_model_is_refused_before_the_render(monkeypatch):
+    monkeypatch.setattr(vmr, "is_model_installed", lambda m: m != vmr.UPSCALER_ENTRY)
+    assert vmr.upscale_refusal(False) is None
+    refused = vmr.upscale_refusal(True)
+    assert refused and "Real-ESRGAN" in str(refused) and "Manage Video Models" in str(refused)
+
+
+@pytest.mark.real_rife_check
+def test_upscale_with_its_model_installed_is_allowed(monkeypatch):
+    monkeypatch.setattr(vmr, "is_model_installed", lambda m: True)
+    assert vmr.upscale_refusal(True) is None
+
+
+def test_every_video_model_install_brings_the_upscaler():
+    for model_id, entry in vmr.VIDEO_MODEL_REGISTRY.items():
+        if entry.get("type") in vmr.GENERATION_TYPES:
+            assert vmr.UPSCALER_ENTRY in vmr.download_plan(model_id), model_id
+            assert vmr.UPSCALER_ENTRY not in vmr.install_plan(model_id), model_id

@@ -176,6 +176,11 @@ def _int_field(data, key: str, default: int) -> int:
         raise _BadField(f"{key} must be a whole number, got {raw!r}.")
 
 
+def _wants_upscale(data) -> bool:
+    """Whether a render request asks for the 2x upscale (a form sends "true")."""
+    return str(data.get("upscale", "false")).lower() == "true"
+
+
 def _optional_positive_float(data, key: str):
     """A tuning value where 0 or blank means off (TeaCache threshold, FETA weight)."""
     value = _parse_float(data.get(key), key)
@@ -358,7 +363,7 @@ def _render_params(data, model_id: str) -> dict:
         "metadata": {
             **{k: v for k, v in (data.get("metadata") or {}).items() if k != "image_loras"},
             **({"image_loras": image_loras} if image_loras else {}),
-            "upscale": str(data.get("upscale", "false")).lower() == "true",
+            "upscale": _wants_upscale(data),
             "teacache_threshold": _optional_positive_float(data, "teacache_threshold"),
             "feta_weight": _optional_positive_float(data, "feta_weight"),
             "high_consistency": str(data.get("high_consistency", "false")).lower() == "true",
@@ -378,7 +383,8 @@ def _saved_batch_preflight(params: dict):
     if not model_id:
         return _failure_response("This batch did not save which model it used.")
     ready, preflight_err = prepare_video_model(
-        model_id, interpolation=params.get("interpolation_multiplier", 2))
+        model_id, interpolation=params.get("interpolation_multiplier", 2),
+        upscale=bool((params.get("metadata") or {}).get("upscale")))
     if not ready:
         return _failure_response(preflight_err)
     return _withheld_style_error(params)
@@ -566,7 +572,8 @@ def generate_text_to_video_batch():
         if resolve_err:
             return _failure_response(resolve_err)
         ready, preflight_err = prepare_video_model(
-            model_id, interpolation=_int_field(data, "interpolation_multiplier", 2))
+            model_id, interpolation=_int_field(data, "interpolation_multiplier", 2),
+            upscale=_wants_upscale(data))
         if not ready:
             return _failure_response(preflight_err)
         # Per-prompt guides (audio or image anchors) on models that declare
@@ -649,7 +656,8 @@ def generate_image_to_video_batch():
             if frame_err:
                 return _failure_response(frame_err)
         ready, preflight_err = prepare_video_model(
-            model_id, interpolation=_int_field(data, "interpolation_multiplier", 2))
+            model_id, interpolation=_int_field(data, "interpolation_multiplier", 2),
+            upscale=_wants_upscale(data))
         if not ready:
             return _failure_response(preflight_err)
 
@@ -831,7 +839,8 @@ def generate_reference_video_batch():
             return _failure_response(ref_err)
         inputs, spec = resolved
         ready, preflight_err = prepare_video_model(
-            model_id, interpolation=_int_field(data, "interpolation_multiplier", 2))
+            model_id, interpolation=_int_field(data, "interpolation_multiplier", 2),
+            upscale=_wants_upscale(data))
         if not ready:
             return _failure_response(preflight_err)
 

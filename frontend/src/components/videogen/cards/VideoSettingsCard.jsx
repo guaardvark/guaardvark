@@ -200,6 +200,9 @@ function VideoSettingsCard({
   setModel,
   setMotionPreset,
   setPostUpscale,
+  upscalerReady,
+  upscalerInstalling,
+  upscalerSizeMb,
   setPromptStyle,
   setQualityPreset,
   setQualityTier,
@@ -661,7 +664,14 @@ function VideoSettingsCard({
             label={t("videoGenerator.finish.upscale")}
             on={postUpscale || qualityTier === "cinema"}
             disabled={qualityTier === "cinema"}
-            tooltip={qualityTier === "cinema" ? t("videoGenerator.finish.upscaleCinema") : t("videoGenerator.finish.upscaleTooltip")}
+            note={upscalerInstalling ? t("videoGenerator.finish.upscalerInstalling") : undefined}
+            tooltip={
+              qualityTier === "cinema"
+                ? t("videoGenerator.finish.upscaleCinema")
+                : upscalerReady === false
+                  ? t("videoGenerator.finish.upscaleInstalls", { size: upscalerSizeMb })
+                  : t("videoGenerator.finish.upscaleTooltip")
+            }
             onToggle={setPostUpscale}
           />
           <SettingChip

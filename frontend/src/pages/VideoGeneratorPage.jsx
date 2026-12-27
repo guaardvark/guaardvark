@@ -104,7 +104,7 @@ import lazyWithReload from "../utils/lazyWithReload";
 import PageStatus, { PagePrimaryAction, StatusChip } from "../components/layout/PageStatus";
 import { usePageHasHeader } from "../components/layout/pageHeaderSlot";
 import { useSnackbar } from "../components/common/SnackbarProvider";
-import { useModelsChanged } from "../stores/useModelDownloadsStore";
+import { useModelsChanged, useDownloadStatus, useModelDownloadsStore } from "../stores/useModelDownloadsStore";
 import { useUiTranslation, uiLocale, Trans } from "../i18n";
 import ResetSettingsButton from "../components/layout/ResetSettingsButton";
 import { clearSavedSettings, readSavedSettings, savedValue, writeSavedSettings } from "../utils/savedSettings";
@@ -153,6 +153,8 @@ const VIDEO_GEN_BOARD_VERSION = 3;
 // The settings the page remembers between visits (utils/savedSettings), with
 // the value each has on a first visit and after Reset settings.
 const SAVED_SETTINGS_PAGE = "videoGenerator";
+// The registry entry the 2x upscale loads.
+const UPSCALER_ID = "realesrgan-x2";
 
 const SETTING_DEFAULTS = {
   inputMode: "text",
@@ -1579,10 +1581,49 @@ const VideoGeneratorPage = ({ embedded = false }) => {
   const handleGenerate = () => submitBatch(null);
   const handleSchedule = (schedule) => submitBatch(schedule);
 
+  // The 2x upscale needs its own small model. Asking for it while that model
+  // is missing installs it first, then carries on with what was asked: the
+  // chip turns on, or the render is queued.
+  const upscaler = modelRows.find((m) => m.id === UPSCALER_ID);
+  const upscalerReady = upscaler ? Boolean(upscaler.is_ready) : null;
+  const [upscaleWaiting, setUpscaleWaiting] = useState(null);
+  const videoDownload = useDownloadStatus("video", null);
+  const installUpscaler = (then) => {
+    setUpscaleWaiting(then);
+    useModelDownloadsStore.getState().installAll("video", [
+      { body: { model_id: UPSCALER_ID }, name: upscaler?.name, status: { current_model: UPSCALER_ID } },
+    ]);
+  };
+  const toggleUpscale = (next) => {
+    if (next && upscalerReady === false) installUpscaler({ chip: true });
+    else setPostUpscale(next);
+  };
+  const submitRef = useRef(null);
+  useEffect(() => {
+    if (!upscaleWaiting) return;
+    if (upscalerReady) {
+      setUpscaleWaiting(null);
+      if (upscaleWaiting.chip) setPostUpscale(true);
+      else submitRef.current?.(upscaleWaiting.schedule);
+    } else if (videoDownload?.status === "failed" && !videoDownload.is_downloading) {
+      setUpscaleWaiting(null);
+      setSuccess("");
+      setError(t("videoGenerator.finish.upscalerFailed", { error: videoDownload.error || "" }));
+    }
+  }, [upscaleWaiting, upscalerReady, videoDownload]);
+
   const submitBatch = async (schedule) => {
     setError("");
+
     setSuccess("");
     setBatchStatus(null);
+
+    const wantsUpscale = postUpscale || Boolean((OUTPUT_QUALITY_TIERS[qualityTier] || {}).upscale);
+    if (wantsUpscale && upscalerReady === false) {
+      installUpscaler({ schedule });
+      setSuccess(t("videoGenerator.finish.upscalerInstallingThenRender", { name: upscaler?.name }));
+      return;
+    }
 
     if (inputMode === "text" && parsedPrompts.length === 0) {
       setError(t("videoGenerator.errors.needPrompt"));
@@ -1805,6 +1846,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       setIsGenerating(false);
     }
   };
+  submitRef.current = submitBatch;
 
   // Adjust & Retry: load a batch's saved control-panel config back into the form so
   // the user can tweak one thing and re-generate (instead of remembering all the
@@ -2502,7 +2544,10 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   setLowVramMode={setLowVramMode}
                   setModel={setModel}
                   setMotionPreset={setMotionPreset}
-                  setPostUpscale={setPostUpscale}
+                  setPostUpscale={toggleUpscale}
+                  upscalerReady={upscalerReady}
+                  upscalerInstalling={Boolean(upscaleWaiting)}
+                  upscalerSizeMb={upscaler ? Math.round(upscaler.size_gb * 1000) : null}
                   setPromptStyle={setPromptStyle}
                   setQualityPreset={setQualityPreset}
                   setQualityTier={setQualityTier}

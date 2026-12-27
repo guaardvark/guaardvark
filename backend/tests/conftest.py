@@ -261,6 +261,8 @@ def _rife_installed_for_render_tests(request, monkeypatch):
     except Exception:
         return
     monkeypatch.setattr(video_model_registry, "interpolation_refusal", lambda multiplier: None)
+    # The same for the 2x upscaler, which CI does not hold either.
+    monkeypatch.setattr(video_model_registry, "upscale_refusal", lambda wanted: None)
 
 
 @pytest.fixture(autouse=True)
