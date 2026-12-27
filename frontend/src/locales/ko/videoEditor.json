@@ -218,7 +218,10 @@
       "shotcut": "Shotcut에서 열기",
       "shotcutOpened": "Shotcut에서 프로젝트를 여는 중입니다.",
       "notInstalled": "이 기기에 컷 엔진이 설치되어 있지 않아 아직 클립을 함께 자를 수 없습니다.",
-      "stopped": "중단됨. 비디오가 생성되지 않았습니다."
+      "stopped": "중단됨. 비디오가 생성되지 않았습니다.",
+      "needsInstall": "컷 기능을 사용하려면 이 기기에 한 번 설치해야 합니다.",
+      "install": "설치",
+      "installing": "컷 서비스 설치 중"
     }
   }
 }

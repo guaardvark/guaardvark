@@ -223,7 +223,10 @@
       "shotcut": "Abrir no Shotcut",
       "shotcutOpened": "O Shotcut está abrindo o projeto.",
       "notInstalled": "O motor de corte não está instalado nesta máquina, portanto os clipes ainda não podem ser cortados juntos aqui.",
-      "stopped": "Parado. Nenhum vídeo foi criado."
+      "stopped": "Parado. Nenhum vídeo foi criado.",
+      "needsInstall": "Fazer um corte precisa de uma instalação única nesta máquina.",
+      "install": "Instalar",
+      "installing": "Instalando o serviço de corte"
     }
   }
 }

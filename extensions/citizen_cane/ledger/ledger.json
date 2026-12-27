@@ -1,0 +1,232 @@
+{
+  "about": "One row per asset, dependency and outside tool. tools/check.py fails on an asset without a row, a changed file, a missing license file, or a third-party module the code imports that no row lists under 'imports'; --release also fails on any asset in use that is not ship = yes.",
+  "rows": [
+    {
+      "id": "font-anton",
+      "kind": "font",
+      "path": "fonts/Anton-Regular.ttf",
+      "sha256": "a4ba3a92350ebb031da0cb47630ac49eb265082ca1bc0450442f4a83ab947cab",
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/OFL-Anton.txt",
+      "source": "https://github.com/google/fonts/tree/main/ofl/anton (file byte-identical to upstream, checked 2026-11-08)",
+      "ship": "yes",
+      "note": "OFL: may be bundled and sold with software; the font itself may not be sold alone; keep the licence file with it"
+    },
+    {
+      "id": "font-bungee",
+      "kind": "font",
+      "path": "fonts/Bungee-Regular.ttf",
+      "sha256": "c4f5361ce120af3e6b9156d0bf379fa19cda2ea0cd18ac01fd99596c6bf66e3f",
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/OFL-Bungee.txt",
+      "source": "https://github.com/google/fonts/tree/main/ofl/bungee (file byte-identical to upstream, checked 2026-11-08)",
+      "ship": "yes",
+      "note": "OFL: may be bundled and sold with software; the font itself may not be sold alone; keep the licence file with it"
+    },
+    {
+      "id": "sting-airhorn",
+      "kind": "sound",
+      "path": "stings/airhorn.wav",
+      "sha256": "12b32f2a3ea24d5c58f734cf5ad01f778d17014cf08d835c555a8fc1e0207eee",
+      "licence": "Own work (computed by tools/stings.py), under the pack's license",
+      "source": "tools/stings.py: tones, seeded noise and envelopes; no recording, sample, preset or model is read",
+      "ship": "yes",
+      "note": "Synthesized 2026-12-27 to replace a model-made sting. tools/stings.py --check says whether the file is still what the script makes."
+    },
+    {
+      "id": "sting-boing",
+      "kind": "sound",
+      "path": "stings/boing.wav",
+      "sha256": "04337cd21ea678eb8c435eebf34cdb46a561ae6984bfeca41ea70946b04648a6",
+      "licence": "Own work (computed by tools/stings.py), under the pack's license",
+      "source": "tools/stings.py: tones, seeded noise and envelopes; no recording, sample, preset or model is read",
+      "ship": "yes",
+      "note": "Synthesized 2026-12-27 to replace a model-made sting. tools/stings.py --check says whether the file is still what the script makes."
+    },
+    {
+      "id": "sting-ding",
+      "kind": "sound",
+      "path": "stings/ding.wav",
+      "sha256": "bf3236f91d7d1e55450159a1bf1e1db186c225d7c925f7f4c0d1207705ee09be",
+      "licence": "Own work (computed by tools/stings.py), under the pack's license",
+      "source": "tools/stings.py: tones, seeded noise and envelopes; no recording, sample, preset or model is read",
+      "ship": "yes",
+      "note": "Synthesized 2026-12-27 to replace a model-made sting. tools/stings.py --check says whether the file is still what the script makes."
+    },
+    {
+      "id": "sting-record",
+      "kind": "sound",
+      "path": "stings/record.wav",
+      "sha256": "02d4f806f47788ffb2c72edfc3605f5a0f732ea542052daba74fdb717ab7529f",
+      "licence": "Own work (computed by tools/stings.py), under the pack's license",
+      "source": "tools/stings.py: tones, seeded noise and envelopes; no recording, sample, preset or model is read",
+      "ship": "yes",
+      "note": "Synthesized 2026-12-27 to replace a model-made sting. tools/stings.py --check says whether the file is still what the script makes."
+    },
+    {
+      "id": "sting-stamp",
+      "kind": "sound",
+      "path": "stings/stamp.wav",
+      "sha256": "e628213ac9c2122ac8157385bc17e1b54bc4a43f9cd6e7c275004943e66d011b",
+      "licence": "Own work (computed by tools/stings.py), under the pack's license",
+      "source": "tools/stings.py: tones, seeded noise and envelopes; no recording, sample, preset or model is read",
+      "ship": "yes",
+      "note": "Synthesized 2026-12-27 to replace a model-made sting. tools/stings.py --check says whether the file is still what the script makes."
+    },
+    {
+      "id": "sting-whoosh",
+      "kind": "sound",
+      "path": "stings/whoosh.wav",
+      "sha256": "9f6c35679943c874e45b6d4658ae65a20816ecde998ae6c5c92ba58b3ea5750f",
+      "licence": "Own work (computed by tools/stings.py), under the pack's license",
+      "source": "tools/stings.py: tones, seeded noise and envelopes; no recording, sample, preset or model is read",
+      "ship": "yes",
+      "note": "Synthesized 2026-12-27 to replace a model-made sting. tools/stings.py --check says whether the file is still what the script makes."
+    },
+    {
+      "id": "dep-jsonschema",
+      "kind": "dependency",
+      "licence": "MIT",
+      "source": "https://pypi.org/project/jsonschema/",
+      "ship": "not-bundled",
+      "imports": [
+        "jsonschema"
+      ],
+      "note": "validates styles and edits against their schemas in cane/style.py and cane/edit.py; installed from PyPI into the pack's .venv (requirements.txt), never vendored"
+    },
+    {
+      "id": "dep-skia-python",
+      "kind": "dependency",
+      "licence": "BSD-3-Clause",
+      "source": "https://pypi.org/project/skia-python/ 144.1 (2026-10-20); github.com/skia-python/skia-python",
+      "ship": "not-bundled",
+      "imports": [
+        "skia"
+      ],
+      "note": "draws every frame in cane/render.py and the graphics in cane/moves; installed from PyPI into the pack's .venv (requirements.txt), never vendored. The wheel carries Skia's own third-party notices under its dist-info/licenses."
+    },
+    {
+      "id": "dep-uharfbuzz",
+      "kind": "dependency",
+      "licence": "Apache-2.0 (binding); HarfBuzz itself is MIT ('Old MIT')",
+      "source": "https://pypi.org/project/uharfbuzz/ 0.57.0 (2026-10-23); github.com/harfbuzz/uharfbuzz",
+      "ship": "not-bundled",
+      "imports": [
+        "uharfbuzz"
+      ],
+      "note": "shapes lettering (kerning) before skia draws the glyph outlines; installed from PyPI into the pack's .venv (requirements.txt)"
+    },
+    {
+      "id": "dep-numpy",
+      "kind": "dependency",
+      "licence": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0",
+      "source": "https://pypi.org/project/numpy/ 2.5.4 (2026-10-10)",
+      "ship": "not-bundled",
+      "imports": [
+        "numpy"
+      ],
+      "note": "frame buffers and the stamp's ink noise; installed from PyPI into the pack's .venv (requirements.txt)"
+    },
+    {
+      "id": "dep-flask",
+      "kind": "dependency",
+      "licence": "BSD-3-Clause",
+      "source": "https://pypi.org/project/Flask/ (license read from the installed 3.1.3 metadata, 2026-12-23)",
+      "ship": "not-bundled",
+      "imports": [
+        "flask"
+      ],
+      "note": "the /api/cane blueprint in api/; comes from the host's backend Python (Guaardvark's own requirement); never installed, vendored or bundled by the pack"
+    },
+    {
+      "id": "dep-librosa",
+      "kind": "dependency",
+      "licence": "ISC",
+      "source": "https://pypi.org/project/librosa/ (license read from the installed 0.11.0 metadata, 2026-12-23)",
+      "ship": "not-bundled",
+      "imports": [
+        "librosa"
+      ],
+      "note": "finds the bars of a song in cane/beats.py, run under the host's Python; comes from the host's backend Python (Guaardvark's own requirement); never installed, vendored or bundled by the pack"
+    },
+    {
+      "id": "dep-transformers",
+      "kind": "dependency",
+      "licence": "Apache-2.0",
+      "source": "https://pypi.org/project/transformers/ (license read from the installed 5.27.1 metadata, 2026-12-23)",
+      "ship": "not-bundled",
+      "imports": [
+        "transformers"
+      ],
+      "note": "loads the Qwen tokenizers that count a prompt in cane/shots/tokens.py; comes from the host's backend Python (Guaardvark's own requirement); never installed, vendored or bundled by the pack"
+    },
+    {
+      "id": "dep-sentencepiece",
+      "kind": "dependency",
+      "licence": "Apache-2.0",
+      "source": "https://pypi.org/project/sentencepiece/ (license read from the installed 0.2.3 metadata, 2026-12-23)",
+      "ship": "not-bundled",
+      "imports": [
+        "sentencepiece"
+      ],
+      "note": "counts UMT5 tokens in cane/shots/tokens.py; comes from the host's backend Python (Guaardvark's own requirement); never installed, vendored or bundled by the pack"
+    },
+    {
+      "id": "dep-safetensors",
+      "kind": "dependency",
+      "licence": "Apache-2.0",
+      "source": "https://pypi.org/project/safetensors/ (license read from the installed 0.8.0 metadata, 2026-12-23)",
+      "ship": "not-bundled",
+      "imports": [
+        "safetensors"
+      ],
+      "note": "reads the tokenizer model stored inside the UMT5 encoder file in cane/shots/tokens.py; comes from the host's backend Python (Guaardvark's own requirement); never installed, vendored or bundled by the pack"
+    },
+    {
+      "id": "dep-pytest",
+      "kind": "dependency",
+      "licence": "MIT",
+      "source": "https://pypi.org/project/pytest/ (license read from the installed 9.2.0 metadata, 2026-12-23)",
+      "ship": "not-bundled",
+      "imports": [
+        "pytest"
+      ],
+      "note": "runs tests/ only; no shipped module imports it; comes from the host's backend Python (Guaardvark's own requirement); never installed, vendored or bundled by the pack"
+    },
+    {
+      "id": "tool-melt",
+      "kind": "tool",
+      "licence": "LGPL-2.1+ (MLT; some modules GPL)",
+      "source": "https://www.mltframework.org/",
+      "ship": "separate-program",
+      "note": "run as its own process to render Shotcut projects; never linked or bundled"
+    },
+    {
+      "id": "tool-ffmpeg",
+      "kind": "tool",
+      "licence": "LGPL-2.1+ / GPL-2+ depending on build",
+      "source": "https://ffmpeg.org/",
+      "ship": "separate-program",
+      "note": "run as its own process; never linked or bundled"
+    },
+    {
+      "id": "tool-shotcut",
+      "kind": "tool",
+      "licence": "GPL-3.0",
+      "source": "https://shotcut.org/",
+      "ship": "separate-program",
+      "note": "the editor that opens our projects; the buyer's own install"
+    },
+    {
+      "id": "host-guaardvark",
+      "kind": "tool",
+      "licence": "MIT",
+      "source": "https://github.com/guaardvark/guaardvark (LICENSE file, read 2026-12-23)",
+      "ship": "separate-program",
+      "imports": [
+        "backend"
+      ],
+      "note": "the host application: api/ and tools/measure.py import its backend modules and run inside its Python; the pack is loaded by it and never contains a copy of it"
+    }
+  ]
+}

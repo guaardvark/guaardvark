@@ -218,7 +218,10 @@
       "shotcut": "在 Shotcut 中打开",
       "shotcutOpened": "Shotcut 正在打开项目。",
       "notInstalled": "此机器上未安装剪切引擎，因此尚无法在此合并剪辑片段。",
-      "stopped": "已停止。未生成视频。"
+      "stopped": "已停止。未生成视频。",
+      "needsInstall": "执行剪切操作需要在此机器上进行一次性安装。",
+      "install": "安装",
+      "installing": "正在安装剪切服务"
     }
   }
 }

@@ -228,7 +228,10 @@
       "shotcut": "Otwórz w Shotcut",
       "shotcutOpened": "Shotcut otwiera projekt.",
       "notInstalled": "Silnik cięcia nie jest zainstalowany na tej maszynie, więc klipy nie mogą być jeszcze łączone tutaj.",
-      "stopped": "Zatrzymano. Nie utworzono filmu."
+      "stopped": "Zatrzymano. Nie utworzono filmu.",
+      "needsInstall": "Wykonanie cięcia wymaga jednorazowej instalacji na tej maszynie.",
+      "install": "Zainstaluj",
+      "installing": "Instalowanie usługi cięcia"
     }
   }
 }

@@ -223,7 +223,10 @@
       "shotcut": "Openen in Shotcut",
       "shotcutOpened": "Shotcut opent het project.",
       "notInstalled": "De snedemotor is niet geïnstalleerd op deze machine, dus clips kunnen hier nog niet samen worden gesneden.",
-      "stopped": "Gestopt. Er is geen video gemaakt."
+      "stopped": "Gestopt. Er is geen video gemaakt.",
+      "needsInstall": "Het maken van een snit vereist een eenmalige installatie op deze machine.",
+      "install": "Installeren",
+      "installing": "De snit-service wordt geïnstalleerd"
     }
   }
 }

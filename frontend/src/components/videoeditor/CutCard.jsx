@@ -26,7 +26,7 @@ import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import MusicNoteIcon from "@mui/icons-material/MusicNote";
 import { uploadDroppedMedia } from "./useExternalDrop";
-import { cancelCutJob, cutError, cutFileUrl, followCutJob, openCutInShotcut, submitCutJob } from "../../api/cutService";
+import { cancelCutJob, CutNotInstalled, cutError, cutFileUrl, followCutJob, installCutEngine, openCutInShotcut, submitCutJob } from "../../api/cutService";
 import { useUiTranslation } from "../../i18n";
 
 const BARS = [1, 2, 4];
@@ -47,7 +47,9 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
   const { t } = useUiTranslation();
   // { key, arrange, render, stage, error }: the jobs made for the cut with that key.
   const [work, setWork] = useState({});
-  const [busy, setBusy] = useState(null); // "check" | "render" | "starting"
+  const [busy, setBusy] = useState(null); // "check" | "render" | "starting" | "installing"
+  // { downloads, then }: the cut service's packages are missing; `then` is what was asked for.
+  const [needsInstall, setNeedsInstall] = useState(null);
   const [dropping, setDropping] = useState(false);
   const [note, setNote] = useState(null);
   const alive = useRef(true);
@@ -100,9 +102,28 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
         if (done.status === "done") onLibraryChanged?.();
       }
     } catch (e) {
-      if (alive.current) setWork({ ...next, error: cutError(e) });
+      if (!alive.current) return;
+      if (e instanceof CutNotInstalled) setNeedsInstall({ downloads: e.downloads, then: kind });
+      else setWork({ ...next, error: cutError(e) });
     } finally {
       if (alive.current) setBusy(null);
+    }
+  };
+
+  const install = async () => {
+    const then = needsInstall.then;
+    setBusy("installing");
+    try {
+      await installCutEngine();
+      if (!alive.current) return;
+      setNeedsInstall(null);
+      setBusy(null);
+      run(then);
+    } catch (e) {
+      if (alive.current) {
+        setBusy(null);
+        setNote(cutError(e));
+      }
     }
   };
 
@@ -280,7 +301,8 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
         {busy && (
           <Box>
             <Typography variant="caption" sx={{ opacity: 0.8 }}>
-              {busy === "starting" ? t("videoEditor.tools.cut.starting")
+              {busy === "installing" ? t("videoEditor.tools.cut.installing")
+                : busy === "starting" ? t("videoEditor.tools.cut.starting")
                 : busy === "check" ? t("videoEditor.tools.cut.checking")
                 : progress?.stage ? `${progress.stage}${progress.total ? ` ${progress.done} / ${progress.total}` : ""}`
                 : t("videoEditor.tools.cut.rendering")}
@@ -292,6 +314,13 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
           </Box>
         )}
 
+        {needsInstall && busy !== "installing" && (
+          <Alert severity="info" action={(
+            <Button color="inherit" size="small" onClick={install}>{t("videoEditor.tools.cut.install")}</Button>
+          )}>
+            {t("videoEditor.tools.cut.needsInstall")} {needsInstall.downloads}
+          </Alert>
+        )}
         {stylesError && <Alert severity="error">{stylesError}</Alert>}
         {!busy && current.render?.status === "cancelled" && <Alert severity="info">{t("videoEditor.tools.cut.stopped")}</Alert>}
         {failed && <Alert severity="error">{failed}</Alert>}

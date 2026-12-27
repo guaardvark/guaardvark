@@ -50051,6 +50051,18 @@
     "tools.cut.stopped": {
       "en": "7bd1fc43f6d9",
       "out": "8a4595961d19"
+    },
+    "tools.cut.needsInstall": {
+      "en": "3f29688fa62e",
+      "out": "89771fb00a92"
+    },
+    "tools.cut.install": {
+      "en": "fd6c3ebf7bef",
+      "out": "b32f3008bf03"
+    },
+    "tools.cut.installing": {
+      "en": "3ecc447dfd8c",
+      "out": "b25436712b9c"
     }
   },
   "videoGenerator": {

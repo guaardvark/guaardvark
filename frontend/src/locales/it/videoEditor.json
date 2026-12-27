@@ -223,7 +223,10 @@
       "shotcut": "Apri in Shotcut",
       "shotcutOpened": "Shotcut sta aprendo il progetto.",
       "notInstalled": "Il motore di taglio non è installato su questa macchina, quindi le clip non possono ancora essere tagliate insieme qui.",
-      "stopped": "Interrotto. Non è stato creato alcun video."
+      "stopped": "Interrotto. Non è stato creato alcun video.",
+      "needsInstall": "Il taglio richiede un'installazione una tantum su questa macchina.",
+      "install": "Installa",
+      "installing": "Installazione del servizio di taglio"
     }
   }
 }

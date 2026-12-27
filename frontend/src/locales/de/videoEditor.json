@@ -223,7 +223,10 @@
       "shotcut": "In Shotcut Öffnen",
       "shotcutOpened": "Shotcut öffnet das Projekt.",
       "notInstalled": "Die Schnitt-Engine ist auf diesem Rechner nicht installiert, daher können Clips hier noch nicht zusammengeschnitten werden.",
-      "stopped": "Gestoppt. Es wurde kein Video erstellt."
+      "stopped": "Gestoppt. Es wurde kein Video erstellt.",
+      "needsInstall": "Ein Schnitt erfordert eine einmalige Installation auf diesem Gerät.",
+      "install": "Installieren",
+      "installing": "Schnitt-Service wird installiert"
     }
   }
 }

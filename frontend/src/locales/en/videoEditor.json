@@ -223,7 +223,10 @@
       "shotcut": "Open in Shotcut",
       "shotcutOpened": "Shotcut is opening the project.",
       "notInstalled": "The cut engine is not installed on this machine, so clips cannot be cut together here yet.",
-      "stopped": "Stopped. No video was made."
+      "stopped": "Stopped. No video was made.",
+      "needsInstall": "Making a cut needs a one-time install on this machine.",
+      "install": "Install",
+      "installing": "Installing the cut service"
     }
   }
 }

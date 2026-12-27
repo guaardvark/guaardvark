@@ -223,7 +223,10 @@
       "shotcut": "Ouvrir dans Shotcut",
       "shotcutOpened": "Shotcut ouvre le projet.",
       "notInstalled": "Le moteur de coupe n'est pas installé sur cette machine, les clips ne peuvent donc pas encore être coupés ensemble ici.",
-      "stopped": "Arrêté. Aucune vidéo n'a été créée."
+      "stopped": "Arrêté. Aucune vidéo n'a été créée.",
+      "needsInstall": "Une coupe nécessite une installation unique sur cette machine.",
+      "install": "Installer",
+      "installing": "Installation du service de coupe"
     }
   }
 }

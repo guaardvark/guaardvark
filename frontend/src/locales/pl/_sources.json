@@ -50826,6 +50826,18 @@
     "tools.cut.stopped": {
       "en": "7bd1fc43f6d9",
       "out": "4753427c7efa"
+    },
+    "tools.cut.needsInstall": {
+      "en": "3f29688fa62e",
+      "out": "dddc8e8fd2e4"
+    },
+    "tools.cut.install": {
+      "en": "fd6c3ebf7bef",
+      "out": "60c87c901187"
+    },
+    "tools.cut.installing": {
+      "en": "3ecc447dfd8c",
+      "out": "1253372bfed1"
     }
   },
   "videoGenerator": {
