@@ -286,6 +286,10 @@ def start(bridge_id: str) -> Dict[str, Any]:
     b = current(bridge_id)
     if b.get("status") == "running":
         raise BridgeError("this bridge is already rendering")
+    # Before the bridge is claimed: its video model must be able to run, as a long take's must.
+    refused = long_shot.render_refusal_for(MODEL)
+    if refused:
+        raise BridgeError(refused)
     task_id = uuid.uuid4().hex
     b.update(status="running", run=time.time(), task_id=task_id, error=None)
     save(b)
