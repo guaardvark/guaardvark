@@ -45,6 +45,12 @@ class BinClip:
     clip_id: str
     source_path: str
     document_id: Optional[int] = None
+    # What the person sees the clip called; messages use it instead of the stored file name.
+    name: Optional[str] = None
+
+    @property
+    def shown(self) -> str:
+        return self.name or Path(self.source_path).name
 
 
 @dataclass
@@ -120,6 +126,7 @@ def run_plan(
         cache_dir=vision_cache_dir,
         progress_cb=progress_cb,
     )
+    warnings.extend(_not_watched_warnings(req.bin_clips, clip_analyses))
 
     # Apply Director's Notes overrides on top of the vision output. Overrides
     # are NOT persisted to the cache file — they're per-Plan-call. Re-plan
@@ -165,7 +172,7 @@ def _analyze_all_clips(
 
     for i, clip in enumerate(req.bin_clips):
         if progress_cb:
-            progress_cb(0.05 + 0.30 * (i / total), f"Scanning {Path(clip.source_path).name}")
+            progress_cb(0.05 + 0.30 * (i / total), f"Scanning {clip.shown}")
         try:
             result = analyze_mod.analyze_clip(
                 clip.source_path,
@@ -177,13 +184,11 @@ def _analyze_all_clips(
             )
             kept[clip.clip_id] = [(r.start, r.end) for r in result.kept_ranges]
             if not result.kept_ranges:
-                # Auto-editor decided everything was cut. Fall back to "keep whole clip".
+                # The scan cut everything, so the whole clip stays available.
                 kept[clip.clip_id] = [(0.0, _safe_duration_seconds(clip.source_path))]
-                warnings.append(f"{Path(clip.source_path).name}: no kept ranges from {req.scan_mode}; using full clip")
+                warnings.append(f"{clip.shown}: nothing in it passed the {result.mode} scan, so the whole clip is used.")
         except RuntimeError as e:
-            # Common: clip has no audio stream + audio-mode requested.
-            msg = str(e)
-            warnings.append(f"{Path(clip.source_path).name}: {msg[:200]}")
+            warnings.append(f"{clip.shown}: {str(e)[:300]}. The whole clip is used.")
             kept[clip.clip_id] = [(0.0, _safe_duration_seconds(clip.source_path))]
     return kept
 
@@ -225,7 +230,7 @@ def _vision_analyze_all_clips(
 
     for i, clip in enumerate(req.bin_clips):
         if progress_cb:
-            progress_cb(0.60 + 0.28 * (i / total), f"Art Director: {Path(clip.source_path).name}")
+            progress_cb(0.60 + 0.28 * (i / total), f"Art Director: {clip.shown}")
 
         cache_file = cache_path_for(clip.source_path, cache_dir)
         cached = _read_cached_analysis(cache_file, clip)
@@ -246,9 +251,25 @@ def _vision_analyze_all_clips(
             source_path=clip.source_path,
             recipe=req.style_recipe,
         )
-        _write_cached_analysis(cache_file, analysis)
+        # Only a reading is kept: a clip that was not watched is watched next time.
+        if not analysis.problem:
+            _write_cached_analysis(cache_file, analysis)
         out.append(analysis)
     return out
+
+
+def _not_watched_warnings(clips: list[BinClip], analyses: list[ClipAnalysis]) -> list[str]:
+    """One sentence per reason the Art Director did not watch clips, naming them."""
+    shown = {clip.clip_id: clip.shown for clip in clips}
+    by_reason: dict[str, list[str]] = {}
+    for analysis in analyses:
+        if analysis.problem:
+            by_reason.setdefault(analysis.problem, []).append(shown.get(analysis.clip_id, analysis.clip_id))
+    return [
+        f"The Art Director did not watch {', '.join(names)}: {reason}. "
+        f"{'It is' if len(names) == 1 else 'They are'} placed without a reading."
+        for reason, names in by_reason.items()
+    ]
 
 
 def _read_cached_analysis(cache_file: Path, clip: BinClip) -> Optional[ClipAnalysis]:
@@ -257,6 +278,11 @@ def _read_cached_analysis(cache_file: Path, clip: BinClip) -> Optional[ClipAnaly
     try:
         d = json.loads(cache_file.read_text())
     except json.JSONDecodeError:
+        return None
+    # Readings were once stored whether or not the model answered. A file that
+    # does not say it was watched and holds exactly the neutral reading is not
+    # trusted, and the clip is watched again.
+    if "watched" not in d and all(d.get(key) == value for key, value in _NEUTRAL.items()):
         return None
     return ClipAnalysis(
         clip_id=clip.clip_id,                  # cache file is hashed per-content; reuse caller's clip_id
@@ -275,6 +301,11 @@ def _read_cached_analysis(cache_file: Path, clip: BinClip) -> Optional[ClipAnaly
 def _write_cached_analysis(cache_file: Path, analysis: ClipAnalysis) -> None:
     cache_file.write_text(json.dumps(analysis.to_dict(), indent=2))
 
+
+_NEUTRAL = {
+    "subject": "abstract", "energy": "medium", "dominant_palette": "neutral", "motion": "medium",
+    "mood": "uplifting", "recommended_filter": "none", "best_section_fit": ["any"],
+}
 
 _OVERRIDABLE_FIELDS = (
     "subject", "energy", "dominant_palette", "motion", "mood",

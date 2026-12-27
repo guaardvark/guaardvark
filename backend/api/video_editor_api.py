@@ -130,6 +130,16 @@ def _resolve_document(doc_id: Any) -> Optional[str]:
     return str(found) if found else None
 
 
+def _document_name(doc_id: Any) -> Optional[str]:
+    """The name the library shows for a document, for messages about it."""
+    try:
+        from backend.models import Document, db
+        doc = db.session.get(Document, int(doc_id))
+        return doc.filename if doc else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _expand_paths(payload: dict[str, Any]) -> dict[str, Any]:
     """In-place: replace document_id / video_document_ids with absolute file paths.
 
@@ -319,6 +329,7 @@ def submit_plan():
                     "clip_id": entry.get("clip_id") or f"doc{doc_id}",
                     "source_path": path,
                     "document_id": doc_id,
+                    "name": entry.get("name") or _document_name(doc_id),
                 })
             else:
                 unresolved_clip_ids.append(doc_id)

@@ -33,6 +33,9 @@ class ClipAnalysis:
     best_section_fit: list[str] = field(default_factory=lambda: ["any"])
     source_path: str = ""
     cached: bool = False  # True when read from cache rather than freshly inferred
+    # Empty when the clip was watched. Otherwise why it was not: the other
+    # fields are then the neutral reading, not something the model saw.
+    problem: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -46,6 +49,8 @@ class ClipAnalysis:
             "best_section_fit": self.best_section_fit,
             "source_path": self.source_path,
             "cached": self.cached,
+            "watched": not self.problem,
+            "problem": self.problem,
         }
 
 
@@ -158,6 +163,19 @@ class LocalArtDirector:
         self.ollama_url = ollama_url
         self.vision_model = vision_model
         self.vision_timeout_s = vision_timeout_s
+        # (when, model, why not): which installed model watches, asked again after a minute.
+        self._resolved: tuple[float, Optional[str], str] = (0.0, None, "")
+        self._loaded: Optional[str] = None
+
+    def _model(self) -> tuple[Optional[str], str]:
+        import time
+        from service.art_director import resolve_vision_model
+
+        when, model, why = self._resolved
+        if time.monotonic() - when > 60.0 or (model is None and not why):
+            model, why = resolve_vision_model(self.ollama_url, self.vision_model)
+            self._resolved = (time.monotonic(), model, why)
+        return model, why
 
     def analyze_clip(
         self,
@@ -166,7 +184,7 @@ class LocalArtDirector:
         source_path: str,
         recipe: Optional[dict[str, Any]] = None,
     ) -> ClipAnalysis:
-        from service.art_director import analyze_frames
+        from service.art_director import LOAD_TIMEOUT_S, _not_watched, analyze_frames
         from mlt.filters import PRESETS as FILTER_PRESETS
 
         # Constrain available filters to the recipe palette if one is set;
@@ -176,13 +194,20 @@ class LocalArtDirector:
         else:
             available_slugs = list(FILTER_PRESETS.keys())
 
-        analysis = analyze_frames(
-            frames,
-            available_filter_slugs=available_slugs,
-            model=self.vision_model,
-            ollama_url=self.ollama_url,
-            timeout_s=self.vision_timeout_s,
-        )
+        model, why_not = self._model()
+        if model is None:
+            analysis = _not_watched(why_not)
+        else:
+            analysis = analyze_frames(
+                frames,
+                available_filter_slugs=available_slugs,
+                model=model,
+                ollama_url=self.ollama_url,
+                # The first reading waits for the model to load as well.
+                timeout_s=self.vision_timeout_s if self._loaded == model else max(self.vision_timeout_s, LOAD_TIMEOUT_S),
+            )
+            if not analysis.get("problem"):
+                self._loaded = model
         return ClipAnalysis(
             clip_id=clip_id,
             source_path=source_path,
@@ -193,6 +218,7 @@ class LocalArtDirector:
             mood=analysis["mood"],
             recommended_filter=analysis["recommended_filter"],
             best_section_fit=analysis["best_section_fit"],
+            problem=analysis.get("problem", ""),
         )
 
     def arrange(

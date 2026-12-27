@@ -153,6 +153,7 @@ class PlanBinClip(BaseModel):
     clip_id: str
     source_path: str
     document_id: Optional[int] = None
+    name: Optional[str] = None
 
 
 class PlanBody(BaseModel):
@@ -553,7 +554,7 @@ def submit_plan(body: PlanBody) -> dict[str, Any]:
     recipe_dict = recipe.to_dict() if recipe else None
 
     plan_req = PlanRequest(
-        bin_clips=[BinClip(clip_id=c.clip_id, source_path=c.source_path, document_id=c.document_id)
+        bin_clips=[BinClip(clip_id=c.clip_id, source_path=c.source_path, document_id=c.document_id, name=c.name)
                    for c in body.bin_clips],
         song_path=body.song_path,
         scan_mode=body.scan_mode,
@@ -802,9 +803,10 @@ def rescan_clip(body: RescanClipBody) -> dict[str, Any]:
         source_path=body.source_path,
         recipe=recipe_dict,
     )
-    # Persist for next Plan run.
-    cache_file.parent.mkdir(parents=True, exist_ok=True)
-    cache_file.write_text(json.dumps(analysis.to_dict(), indent=2))
+    # Kept for the next Plan run, when the clip was watched.
+    if not analysis.problem:
+        cache_file.parent.mkdir(parents=True, exist_ok=True)
+        cache_file.write_text(json.dumps(analysis.to_dict(), indent=2))
 
     return {
         "analysis": analysis.to_dict(),
