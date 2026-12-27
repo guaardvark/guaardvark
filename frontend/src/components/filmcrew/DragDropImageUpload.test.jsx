@@ -8,11 +8,9 @@ vi.mock("axios");
 
 beforeEach(() => {
   vi.resetAllMocks();
-  // jsdom doesn't ship URL.createObjectURL — stub it for staged previews.
-  if (!global.URL.createObjectURL) {
-    global.URL.createObjectURL = vi.fn(() => "blob:fake");
-    global.URL.revokeObjectURL = vi.fn();
-  }
+  // A staged preview only needs a URL, not the file's bytes.
+  global.URL.createObjectURL = vi.fn(() => "blob:fake");
+  global.URL.revokeObjectURL = vi.fn();
 });
 
 describe("DragDropImageUpload", () => {

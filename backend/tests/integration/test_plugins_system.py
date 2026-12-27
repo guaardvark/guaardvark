@@ -27,6 +27,12 @@ except ImportError as e:
     pytest.skip(f"Plugin modules not available: {e}", allow_module_level=True)
 
 
+@pytest.fixture(autouse=True)
+def no_bundled_extensions(monkeypatch):
+    """Leave out the sidecars of the packs in extensions/, which discovery adds to any plugins folder."""
+    monkeypatch.setattr("backend.extensions.discover", lambda *args, **kwargs: [])
+
+
 @pytest.fixture
 def plugins_dir(tmp_path):
     """Create a temporary plugins directory with test plugin."""

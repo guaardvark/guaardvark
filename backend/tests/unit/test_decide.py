@@ -10,6 +10,7 @@ of zero proves nothing was called.
 from __future__ import annotations
 
 import socket
+import threading
 
 import ollama
 import pytest
@@ -27,12 +28,15 @@ REAL_GPU_BUSY = ncp.gpu_busy
 
 @pytest.fixture
 def network(monkeypatch):
-    """Counts every way decide() could reach Ollama or the network."""
+    """Counts every way decide() could reach Ollama or the network. Threads left
+    running by an earlier test are refused too, but are not decide()'s calls."""
     counts = dict.fromkeys(NETWORK, 0)
+    others = set(threading.enumerate()) - {threading.current_thread()}
 
     def counter(name):
         def call(*args, **kwargs):
-            counts[name] += 1
+            if threading.current_thread() not in others:
+                counts[name] += 1
             raise ConnectionError(f"{name} is not reachable in this test")
         return call
 
