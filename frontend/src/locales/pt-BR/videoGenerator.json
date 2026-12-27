@@ -258,6 +258,8 @@
     "upscaleCinema": "Ativado porque a Saída é Cinema.",
     "upscaleTooltip": "Real-ESRGAN após a geração.",
     "upscaleInstalls": "Real-ESRGAN após a geração. Ainda não instalado: ativar isso o instalará primeiro ({{size}} MB).",
+    "faceRestoreInstalls": "Restauração facial CodeFormer. Não instalado ainda: ativar isso o instala primeiro ({{size}} MB).",
+    "faceRestoreFailed": "CodeFormer não pôde ser instalado, então Corrigir anatomia permanece desligado: {{error}}",
     "upscalerInstalling": "instalando…",
     "upscalerInstallingThenRender": "Instalando {{name}} para o upscale de 2×. Sua renderização será enfileirada assim que estiver pronta.",
     "upscalerFailed": "O upscaler não pôde ser instalado, então nada foi enfileirado: {{error}} Desative o upscale de 2× para renderizar sem ele.",

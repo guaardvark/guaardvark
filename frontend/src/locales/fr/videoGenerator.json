@@ -258,6 +258,8 @@
     "upscaleCinema": "Activé car la sortie est Cinema.",
     "upscaleTooltip": "Real-ESRGAN après génération.",
     "upscaleInstalls": "Real-ESRGAN après la génération. Pas encore installé : l'activer l'installe d'abord ({{size}} Mo).",
+    "faceRestoreInstalls": "Restauration faciale CodeFormer. Pas encore installé : l'activer l'installe d'abord ({{size}} Mo).",
+    "faceRestoreFailed": "CodeFormer n'a pas pu être installé, donc Correction de l'anatomie reste désactivée : {{error}}",
     "upscalerInstalling": "installation en cours…",
     "upscalerInstallingThenRender": "Installation de {{name}} pour l'agrandissement 2×. Votre rendu sera mis en file d'attente dès qu'il sera prêt.",
     "upscalerFailed": "L'agrandisseur n'a pas pu être installé, rien n'a été mis en file d'attente : {{error}} Désactivez l'agrandissement 2× pour lancer le rendu sans lui.",

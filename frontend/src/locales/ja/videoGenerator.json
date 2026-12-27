@@ -256,6 +256,8 @@
     "upscaleCinema": "出力がCinemaのためオン",
     "upscaleTooltip": "生成後にReal-ESRGANを適用。",
     "upscaleInstalls": "生成後のReal-ESRGAN。未インストールです：これをオンにすると先にインストールされます（{{size}} MB）。",
+    "faceRestoreInstalls": "CodeFormer 顔修復。未インストールです：これをオンにすると先にインストールされます（{{size}} MB）。",
+    "faceRestoreFailed": "CodeFormer をインストールできなかったため、解剖学的修正はオフのままです：{{error}}",
     "upscalerInstalling": "インストール中…",
     "upscalerInstallingThenRender": "2倍アップスケールのための{{name}}をインストール中です。完了次第、レンダリングがキューに追加されます。",
     "upscalerFailed": "アップスケーラーをインストールできなかったため、キューに追加されませんでした：{{error}} 2倍アップスケールをオフにしてレンダリングしてください。",

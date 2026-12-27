@@ -49430,6 +49430,14 @@
       "en": "923ddf4c25c3",
       "out": "38e264196b79"
     },
+    "finish.faceRestoreInstalls": {
+      "en": "3f2c74781e3f",
+      "out": "d8182fd38296"
+    },
+    "finish.faceRestoreFailed": {
+      "en": "be299fc14af5",
+      "out": "4e3c8d7a7f3d"
+    },
     "finish.upscalerInstalling": {
       "en": "459bae7bcfac",
       "out": "3bd803998bf4"

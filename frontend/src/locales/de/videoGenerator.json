@@ -258,6 +258,8 @@
     "upscaleCinema": "An, da der Output auf Cinema steht.",
     "upscaleTooltip": "Real-ESRGAN nach der Generierung.",
     "upscaleInstalls": "Real-ESRGAN nach der Generierung. Noch nicht installiert: Wenn du dies einschaltest, wird es zuerst installiert ({{size}} MB).",
+    "faceRestoreInstalls": "CodeFormer Gesichtswiederherstellung. Noch nicht installiert: Wenn du dies einschaltest, wird es zuerst installiert ({{size}} MB).",
+    "faceRestoreFailed": "CodeFormer konnte nicht installiert werden, daher bleibt Anatomie-Fix aus: {{error}}",
     "upscalerInstalling": "Wird installiert…",
     "upscalerInstallingThenRender": "{{name}} wird für das 2× Upscale installiert. Dein Render wird sofort in die Warteschlange aufgenommen, sobald es fertig ist.",
     "upscalerFailed": "Der Upscaler konnte nicht installiert werden, daher wurde nichts in die Warteschlange aufgenommen: {{error}} Schalte das 2× Upscale aus, um ohne diesen zu rendern.",

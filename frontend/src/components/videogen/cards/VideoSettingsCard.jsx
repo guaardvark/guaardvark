@@ -200,6 +200,9 @@ function VideoSettingsCard({
   setModel,
   setMotionPreset,
   setPostUpscale,
+  toggleFaceRestore,
+  faceRestoreInstalling,
+  faceRestoreSizeMb,
   upscalerReady,
   upscalerInstalling,
   upscalerSizeMb,
@@ -642,15 +645,16 @@ function VideoSettingsCard({
           <SettingChip
             label={t("videoGenerator.finish.fixAnatomy")}
             on={advancedParams.face_restore}
-            disabled={!faceRestoreAvailable}
+            disabled={!faceRestoreNodeAvailable}
+            note={faceRestoreInstalling ? t("videoGenerator.finish.upscalerInstalling") : undefined}
             tooltip={
               faceRestoreAvailable
                 ? t("videoGenerator.finish.faceRestore")
                 : !faceRestoreNodeAvailable
                   ? t("videoGenerator.finish.nodeMissing")
-                  : t("videoGenerator.finish.weightsMissing")
+                  : t("videoGenerator.finish.faceRestoreInstalls", { size: faceRestoreSizeMb })
             }
-            onToggle={(next) => setAdvancedParams({ ...advancedParams, face_restore: next })}
+            onToggle={toggleFaceRestore}
             onSettings={
               faceRestoreNodeAvailable && faceRestoreModelReady === false
                 ? () => {

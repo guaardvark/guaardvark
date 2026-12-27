@@ -155,6 +155,8 @@ const VIDEO_GEN_BOARD_VERSION = 3;
 const SAVED_SETTINGS_PAGE = "videoGenerator";
 // The registry entry the 2x upscale loads.
 const UPSCALER_ID = "realesrgan-x2";
+// The registry entry "Fix anatomy" loads.
+const FACE_RESTORE_ID = "codeformer";
 
 const SETTING_DEFAULTS = {
   inputMode: "text",
@@ -1594,6 +1596,27 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       { body: { model_id: UPSCALER_ID }, name: upscaler?.name, status: { current_model: UPSCALER_ID } },
     ]);
   };
+  // "Fix anatomy" works the same way with CodeFormer's files.
+  const [restoreWaiting, setRestoreWaiting] = useState(false);
+  const toggleFaceRestore = (next) => {
+    if (next && faceRestoreModelReady === false) {
+      setRestoreWaiting(true);
+      const row = modelRows.find((m) => m.id === FACE_RESTORE_ID);
+      useModelDownloadsStore.getState().installAll("video", [
+        { body: { model_id: FACE_RESTORE_ID }, name: row?.name, status: { current_model: FACE_RESTORE_ID } },
+      ]);
+    } else setAdvancedParams((prev) => ({ ...prev, face_restore: next }));
+  };
+  useEffect(() => {
+    if (!restoreWaiting) return;
+    if (faceRestoreModelReady) {
+      setRestoreWaiting(false);
+      setAdvancedParams((prev) => ({ ...prev, face_restore: true }));
+    } else if (videoDownload?.status === "failed" && !videoDownload.is_downloading) {
+      setRestoreWaiting(false);
+      setError(t("videoGenerator.finish.faceRestoreFailed", { error: videoDownload.error || "" }));
+    }
+  }, [restoreWaiting, faceRestoreModelReady, videoDownload]);
   const toggleUpscale = (next) => {
     if (next && upscalerReady === false) installUpscaler({ chip: true });
     else setPostUpscale(next);
@@ -2490,6 +2513,9 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   durationPreset={durationPreset}
                   durationPresets={durationPresets}
                   faceRestoreAvailable={faceRestoreAvailable}
+                  toggleFaceRestore={toggleFaceRestore}
+                  faceRestoreInstalling={restoreWaiting}
+                  faceRestoreSizeMb={Math.round((modelRows.find((m) => m.id === FACE_RESTORE_ID)?.install_size_gb || 0) * 1000)}
                   faceRestoreModelReady={faceRestoreModelReady}
                   faceRestoreNodeAvailable={faceRestoreNodeAvailable}
                   fetaEnabled={fetaEnabled}

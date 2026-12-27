@@ -258,6 +258,8 @@
     "upscaleCinema": "Aan omdat Output op Cinema staat.",
     "upscaleTooltip": "Real-ESRGAN na generatie.",
     "upscaleInstalls": "Real-ESRGAN na generatie. Nog niet geïnstalleerd: als je dit aanzet, wordt het eerst geïnstalleerd ({{size}} MB).",
+    "faceRestoreInstalls": "CodeFormer face restore. Nog niet geïnstalleerd: als je dit aanzet, wordt het eerst geïnstalleerd ({{size}} MB).",
+    "faceRestoreFailed": "CodeFormer kon niet worden geïnstalleerd, dus Fix anatomy blijft uit: {{error}}",
     "upscalerInstalling": "installeren…",
     "upscalerInstallingThenRender": "Installeren van {{name}} voor de 2× upscale. Je render wordt in de wachtrij gezet zodra het klaar is.",
     "upscalerFailed": "De upscaler kon niet worden geïnstalleerd, dus er is niets in de wachtrij gezet: {{error}} Zet de 2× upscale uit om zonder deze te renderen.",

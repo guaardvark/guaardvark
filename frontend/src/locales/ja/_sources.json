@@ -50508,6 +50508,14 @@
       "en": "923ddf4c25c3",
       "out": "34d487bf7d29"
     },
+    "finish.faceRestoreInstalls": {
+      "en": "3f2c74781e3f",
+      "out": "c18d429f8c9e"
+    },
+    "finish.faceRestoreFailed": {
+      "en": "be299fc14af5",
+      "out": "dad8bb6684a8"
+    },
     "finish.upscalerInstalling": {
       "en": "459bae7bcfac",
       "out": "1d60be741277"

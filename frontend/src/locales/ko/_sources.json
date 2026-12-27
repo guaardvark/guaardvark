@@ -50496,6 +50496,14 @@
       "en": "923ddf4c25c3",
       "out": "d4d0aacc08dd"
     },
+    "finish.faceRestoreInstalls": {
+      "en": "3f2c74781e3f",
+      "out": "285deb414c55"
+    },
+    "finish.faceRestoreFailed": {
+      "en": "be299fc14af5",
+      "out": "386d8068a32d"
+    },
     "finish.upscalerInstalling": {
       "en": "459bae7bcfac",
       "out": "a1ed8b7cd997"
