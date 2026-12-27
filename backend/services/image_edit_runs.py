@@ -174,6 +174,12 @@ def list_runs(limit: int = 200) -> List[Dict[str, Any]]:
         return [_view(r) for r in kept]
 
 
+def under_way() -> Optional[str]:
+    """The title of a run that is waiting or rendering, or None."""
+    with _lock:
+        return next((r.get("title") or "Image Edit" for r in _runs.values() if r.get("status") in ACTIVE), None)
+
+
 def get(run_id: str) -> Optional[Dict[str, Any]]:
     with _lock:
         _load()

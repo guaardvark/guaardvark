@@ -1625,13 +1625,15 @@ def get_model_library():
 @settings_bp.route("/model-library/<kind>/<path:model_id>", methods=["GET", "DELETE"])
 def model_library_entry(kind, model_id):
     """GET: what Remove would delete (paths, bytes, which models keep a shared
-    file) and whether the model is busy. DELETE: delete exactly that."""
+    file) and whether the model is busy. DELETE: delete exactly that; with the
+    plan's ``fingerprint`` it is refused when the plan has changed since."""
     from backend.services import model_library
-    act = model_library.remove if request.method == "DELETE" else model_library.removal_plan
     try:
-        return success_response(act(kind, model_id))
+        if request.method == "DELETE":
+            return success_response(model_library.remove(kind, model_id, request.args.get("fingerprint")))
+        return success_response(model_library.removal_plan(kind, model_id))
     except model_library.RemovalRefused as e:
-        return error_response(str(e), status_code=e.status)
+        return error_response(str(e), status_code=e.status, error_code=e.code)
     except Exception as e:
         current_app.logger.error("Model library %s %s/%s failed: %s", request.method, kind, model_id, e, exc_info=True)
         return error_response(str(e), status_code=500)

@@ -304,6 +304,22 @@ def list_projects(limit: int = 50) -> List[Dict[str, Any]]:
     return out
 
 
+def under_way() -> Optional[str]:
+    """The name of a take, or of a render queued from one, that is working or
+    waiting for its turn, or None. A stage whose worker is gone does not count."""
+    for path in root_dir().glob("ls_*/project.json"):
+        try:
+            p = json.loads(path.read_text())
+        except Exception:  # noqa: BLE001 — a damaged file is skipped, not fatal
+            continue
+        finish = p.get("finish") or {}
+        stitching = (finish.get("status") == "running"
+                     and time.time() - float(finish.get("started_at") or 0) < STAGE_TTL_S["join"])
+        if stitching or (p.get("status") == "running" and not _lost(p)):
+            return p.get("title") or "Long Take"
+    return None
+
+
 # ── segment arithmetic ───────────────────────────────────────────────────
 
 def max_duration_s(model: str = SEGMENT_MODEL) -> float:

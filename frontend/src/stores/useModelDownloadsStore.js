@@ -295,3 +295,18 @@ export function useModelsChanged(kind, onChange) {
     callbackRef.current?.();
   }, [version]);
 }
+
+/**
+ * For a Settings control that follows its own install (reranker, docling,
+ * identity): says so when that install ends, and loads again when the model is
+ * installed or removed somewhere else.
+ */
+export function useOwnInstall(kind, running, load) {
+  const markChanged = useModelDownloadsStore((s) => s.markChanged);
+  const wasRunning = useRef(false);
+  useModelsChanged(kind, load);
+  useEffect(() => {
+    if (wasRunning.current && !running) markChanged(kind);
+    wasRunning.current = running;
+  }, [kind, running, markChanged]);
+}

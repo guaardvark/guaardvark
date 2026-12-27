@@ -13,7 +13,8 @@ import backend.api.upscaling_api as m
 
 
 @pytest.fixture
-def client():
+def client(monkeypatch):
+    monkeypatch.setattr(m, "_upscaling_up", lambda: True)
     app = Flask(__name__)
     app.register_blueprint(m.upscaling_bp)
     return app.test_client()
@@ -53,6 +54,22 @@ def test_a_busy_downloader_is_a_409_with_its_reason(client, monkeypatch):
     resp = client.post("/api/upscaling/models/download", json={"model": "RealESRGAN_x2plus"})
     assert resp.status_code == 409
     assert "Already downloading: HAT-L_SRx4" in str(resp.get_json()["error"])
+
+
+def test_a_stopped_service_is_started_for_a_download_or_says_why_not(client, monkeypatch):
+    calls, starts = [], []
+    _stand_in(monkeypatch, "_proxy_post_download", ({"status": "started", "model": "HAT-L_SRx4"}, 202), calls)
+    monkeypatch.setattr(m, "_upscaling_up", lambda: False)
+    outcome = (True, "")
+    monkeypatch.setattr("backend.services.plugin_bridge.start_for_job",
+                        lambda context, stage, *, is_up: starts.append(context) or outcome)
+    assert client.post("/api/upscaling/models/download", json={"model": "HAT-L_SRx4"}).status_code == 202
+    assert starts == ["upscale"] and len(calls) == 1
+
+    outcome = (False, "automatic start failed: turned off on the Plugins page")
+    resp = client.post("/api/upscaling/models/download", json={"model": "HAT-L_SRx4"})
+    assert resp.status_code == 503 and len(calls) == 1
+    assert "turned off on the Plugins page" in str(resp.get_json()["error"])
 
 
 def test_a_download_needs_a_model_name(client):

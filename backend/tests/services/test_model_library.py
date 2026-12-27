@@ -30,13 +30,14 @@ def show(monkeypatch, tmp_path):
     """show(rows, companions={id: [paths]}): the rows the studios report."""
     monkeypatch.setattr(ml, "_render_job", lambda: None)
     monkeypatch.setattr(ml, "_disks", lambda folders: [])
+    monkeypatch.setattr("backend.api.upscaling_api._proxy_get", lambda path, timeout=0: ({}, 503))
     monkeypatch.setattr("backend.services.local_weights.hf_repo_cache_dir",
                         lambda repo: tmp_path / "hub" / f"models--{repo.replace('/', '--')}")
 
-    def _show(rows, companions=None):
+    def _show(rows, companions=None, problems=None):
         companions = companions or {}
         registry = ml._registry()
-        monkeypatch.setattr(ml, "_collect", lambda: ([dict(r) for r in rows], {}))
+        monkeypatch.setattr(ml, "_collect", lambda: ([dict(r) for r in rows], problems or {}))
         monkeypatch.setattr(registry, "download_plan", lambda model_id: [model_id, *companions])
         monkeypatch.setattr(ml, "_entry_paths", lambda entry_id: companions.get(entry_id, []))
     return _show
@@ -88,7 +89,8 @@ def test_one_studio_that_fails_does_not_empty_the_list(monkeypatch):
     def broken():
         raise RuntimeError("Ollama is not running")
 
-    for name in ("_image_rows", "_audio_rows", "_voice_rows", "_upscaling_rows", "_training_rows"):
+    for name in ("_image_rows", "_audio_rows", "_voice_rows", "_upscaling_rows", "_training_rows",
+                 "_settings_rows"):
         monkeypatch.setattr(ml, name, lambda: [])
     monkeypatch.setattr(ml, "_video_rows", lambda listed: ["video row"])
     monkeypatch.setattr(ml, "_ollama_rows", broken)
@@ -255,7 +257,7 @@ def test_an_added_model_leaves_the_catalog_too(show, monkeypatch, tmp_path):
     a, forgotten = _file(tmp_path / "a"), []
     show([_row("user-a", [a], source={"user": True})])
     monkeypatch.setattr("backend.services.user_video_models.remove_user_model",
-                        lambda model_id, delete_files: forgotten.append(model_id))
+                        lambda model_id: forgotten.append(model_id))
     ml.remove("video", "user-a")
     assert forgotten == ["user-a"] and not a.exists()
 
@@ -287,6 +289,208 @@ def test_unknown_missing_and_package_rows_are_refused(show, tmp_path):
         assert refused.value.status == status
 
 
+def test_nothing_is_removed_when_a_model_list_could_not_be_read(show, tmp_path):
+    a, shared = _file(tmp_path / "a"), _file(tmp_path / "shared")
+    rows = [_row("a", [a, shared], own=[a])]
+    show(rows, problems={"image": "the image generator is not initialized"})
+    with pytest.raises(ml.RemovalRefused, match="image generator is not initialized") as refused:
+        ml.remove("video", "a")
+    assert refused.value.status == 503 and a.exists() and shared.exists()
+
+    # Ollama shares no file with the rest, and is stopped on many computers.
+    show(rows, problems={"chat": "Ollama is not running"})
+    ml.remove("video", "a")
+    assert not a.exists()
+
+
+def test_an_added_model_gives_up_its_place_but_not_a_file_another_reads(show, monkeypatch, tmp_path):
+    shared, forgotten = _file(tmp_path / "t5"), []
+    monkeypatch.setattr("backend.services.user_video_models.remove_user_model", forgotten.append)
+    show([_row("user-t5", [shared], kind="helper", source={"user": True}), _row("flux", [shared], own=[])])
+    plan = ml.remove("helper", "user-t5")
+    assert (plan["paths"], plan["bytes"], plan["kept_for"]) == ([], 0, ["FLUX"])
+    assert forgotten == ["user-t5"] and shared.exists()
+
+    # The same weights under a shipped name: only the added name goes.
+    show([_row("user-lora", [shared], kind="lora", source={"user": True}), _row("shipped", [shared], kind="lora")])
+    assert ml.remove("lora", "user-lora")["also"] == []
+    assert shared.exists()
+
+
+def test_an_added_model_that_was_never_installed_can_leave_the_list(show, monkeypatch, tmp_path):
+    forgotten, encoder = [], _file(tmp_path / "encoder")
+    monkeypatch.setattr("backend.services.user_video_models.remove_user_model", forgotten.append)
+    show([_row("user-a", [tmp_path / "a", encoder], own=[tmp_path / "a"], installed=False, source={"user": True})])
+    assert ml.library()["models"][0]["removable"] is True
+    assert ml.remove("video", "user-a")["paths"] == []
+    assert forgotten == ["user-a"] and encoder.exists()
+
+
+def test_a_training_set_shares_its_render_models_without_locking_them():
+    """MOSS-Image trains on the files it renders with: each named the other as
+    its reader, so neither could be removed."""
+    row = next(r for r in ml._cast_training_rows() if r["cast_base"] == "moss-image")
+    own, renders = set(row["_own"]), set(ml._entry_paths("moss-image")) | set(ml._entry_paths("moss-image-vae"))
+    assert own <= set(row["_paths"])
+    assert renders <= set(row["_paths"]) and not renders & own
+
+
+def test_no_two_models_can_only_be_removed_after_each_other(monkeypatch):
+    """With every model installed, each one is removable in some order."""
+    with Flask(__name__).app_context():
+        rows = ml._video_rows(set()) + ml._cast_training_rows()
+    ids = {}
+    monkeypatch.setattr(ml, "_file_ids", lambda paths: {
+        (1, ids.setdefault(os.path.abspath(p), len(ids))): 2 * MB for p in paths})
+    left = [{**row, "installed": True} for row in rows if row["kind"] != "helper"]
+    while left:
+        removable = [row for row in left if not _is_refused(row, [o for o in left if o is not row])]
+        assert removable, [row["id"] for row in left]
+        left = [row for row in left if row not in removable]
+
+
+def _is_refused(row, others):
+    try:
+        ml._delete_targets(row, others)
+    except ml.RemovalRefused:
+        return True
+    return False
+
+
+def test_a_model_this_comfyui_is_too_old_for_still_shows_and_keeps_its_files(monkeypatch, tmp_path):
+    from backend.api import batch_video_generation_api as video_api
+    weights = _file(tmp_path / "weights")
+    monkeypatch.setattr(ml, "_entry_paths", lambda eid: [weights] if eid == "pan2-int8" else [])
+    monkeypatch.setattr(video_api, "video_models_payload", lambda: {"models": []})
+    rows = ml._video_rows(set())
+    assert [(r["id"], r["kind"], r["_own"]) for r in rows] == [("pan2-int8", "video", [weights])]
+
+
+def test_the_models_settings_installs_elsewhere_are_in_the_list():
+    rows = {r["control"]: r for r in ml._settings_rows()}
+    assert set(rows) == {"reranker", "docling", "identity"}
+    assert all(r["_paths"] and r["download_bytes"] > 0 for r in rows.values())
+
+
+def test_a_lora_goes_with_the_copy_made_for_comfyui(monkeypatch, tmp_path):
+    from backend.services import comfyui_zimage_lora as z
+    loras = tmp_path / "loras"
+    lora = _file(tmp_path / "library" / "style.safetensors", 10)
+    loras.mkdir()
+    monkeypatch.setattr(z, "_library_file", lambda path, loras_dir: path)
+    link, copy = loras / "style.safetensors", loras / z._copy_name(lora)
+    link.symlink_to(lora.resolve())
+    copy.write_bytes(b"x")
+    monkeypatch.setattr(z, "read_header", lambda path: {"__metadata__": {"guaardvark_source": "style.safetensors"}})
+    _file(loras / "other.safetensors", 10)
+    assert z.comfy_entries(lora, loras) == [link, copy]
+    assert z.remove_comfy_entries(lora, loras) == [str(link), str(copy)]
+    assert lora.exists() and [p.name for p in loras.iterdir()] == ["other.safetensors"]
+
+
+# ---- busy ----------------------------------------------------------------------
+
+def _downloads():
+    from backend.api import batch_image_generation_api, batch_video_generation_api, voice_api
+    from backend.services import audio_foundry_models, cast_train_adapter, identity_encoder, ollama_model_catalog
+    from backend.services import training_base_models
+    from backend.utils import docling_loader, reranker
+    tracker, job = {"is_downloading": True, "current_model": "Harbor 9B"}, {"state": "running"}
+    return {
+        "image": (batch_image_generation_api.model_download_status, tracker),
+        "video": (batch_video_generation_api._video_model_download_status, tracker),
+        "voice": (voice_api._voice_download_status, tracker),
+        "audio": (audio_foundry_models._download_state, {"is_downloading": True, "current_id": "Harbor 9B"}),
+        "chat": (ollama_model_catalog._state, tracker),
+        "cast": (cast_train_adapter._installs, {"org/repo": job}),
+        "training": (training_base_models._download, {**job, "model": "Harbor 9B"}),
+        "reranker": (reranker._install, job),
+        "docling": (docling_loader._install, job),
+        "identity": (identity_encoder._job, job),
+    }
+
+
+@pytest.mark.parametrize("installer", ["image", "video", "voice", "audio", "chat", "cast", "training", "reranker",
+                                       "docling", "identity", "upscaling"])
+@pytest.mark.parametrize("kind", ["video", "voice"])
+def test_nothing_is_removed_while_any_installer_fetches(show, monkeypatch, tmp_path, installer, kind):
+    a = _file(tmp_path / "a")
+    show([_row("a", [a], kind=kind)])
+    assert ml.removal_plan(kind, "a")["busy"] is None
+    if installer == "upscaling":
+        monkeypatch.setattr("backend.api.upscaling_api._proxy_get",
+                            lambda path, timeout=0: ({"is_downloading": True, "current_model": "HAT-L"}, 200))
+    else:
+        state, change = _downloads()[installer]
+        for key, value in change.items():
+            monkeypatch.setitem(state, key, value)
+    with pytest.raises(ml.RemovalRefused, match="is downloading"):
+        ml.remove(kind, "a")
+    assert a.exists()
+
+
+@pytest.fixture
+def quiet(monkeypatch):
+    """No job of any kind, for the tests that add one."""
+    from backend.api import unified_jobs_resource_api as jobs
+    from backend.services import image_edit_runs, long_shot, tool_jobs
+    from backend.utils import gpu_check
+    for table in (jobs._COLLECTORS, jobs._NAMED_COLLECTORS):
+        for kind in table:
+            monkeypatch.setitem(table, kind, lambda *, since, limit: [])
+    for module, name in ((image_edit_runs, "under_way"), (long_shot, "under_way"), (tool_jobs, "under_way"),
+                         (gpu_check, "gpu_reserved_reason")):
+        monkeypatch.setattr(module, name, lambda: None)
+    monkeypatch.setattr("backend.services.comfyui_video_generator.get_video_generator",
+                        lambda: type("ComfyUI", (), {"_comfyui_queue_idle": lambda self: None})())
+    return jobs
+
+
+def test_a_draft_or_a_stage_that_waits_for_a_person_does_not_hold_models(quiet, monkeypatch):
+    from types import SimpleNamespace
+    from backend.services.job_registry import adapt_production
+    from backend.services.job_types import JobKind
+
+    def film(stage):
+        return adapt_production(SimpleNamespace(id=1, name="Neon Harbor", current_stage=stage, status=stage,
+                                                created_at=None, updated_at=None, error_blob=None, project_id=None))
+    for stage, held in (("draft", None), ("awaiting_approval", None), ("complete", None),
+                        ("generating", "Neon Harbor")):
+        monkeypatch.setitem(quiet._NAMED_COLLECTORS, JobKind.PRODUCTION, lambda *, since, limit, s=stage: [film(s)])
+        assert ml._render_job() == held, stage
+
+
+@pytest.mark.parametrize("work", ["long_shot.under_way", "image_edit_runs.under_way", "tool_jobs.under_way"])
+def test_work_without_a_job_record_counts_as_a_render(quiet, monkeypatch, work):
+    assert ml._render_job() is None
+    monkeypatch.setattr(f"backend.services.{work}", lambda: "Tree of Faces")
+    assert ml._render_job() == "Tree of Faces"
+
+
+def test_the_gpu_lease_counts_as_a_render(quiet, monkeypatch):
+    monkeypatch.setattr("backend.utils.gpu_check.gpu_reserved_reason", lambda: "a render holds the GPU lease")
+    assert ml._render_job() == "a render holds the GPU lease"
+
+
+def test_a_long_take_is_under_way_while_it_works_waits_or_joins(monkeypatch, tmp_path):
+    import json
+    import time
+    from backend.services import long_shot as ls
+    monkeypatch.setattr(ls, "root_dir", lambda: tmp_path)
+    monkeypatch.setattr(ls, "project_dir", lambda pid: tmp_path / pid)
+    now = time.time()
+    take = tmp_path / "ls_1" / "project.json"
+    take.parent.mkdir()
+    for state, expected in (
+            ({"status": "ready"}, None),
+            ({"status": "running", "stage": "segments", "stage_started_at": now}, "Harbor"),
+            ({"status": "running", "stage": "segments", "stage_started_at": now - 13 * 3600}, None),
+            ({"status": "ready", "finish": {"status": "running", "started_at": now}}, "Harbor"),
+            ({"status": "ready", "finish": {"status": "running", "started_at": now - 7200}}, None)):
+        take.write_text(json.dumps({"id": "ls_1", "title": "Harbor", **state}))
+        assert ls.under_way() == expected, state
+
+
 # ---- the routes ----------------------------------------------------------------
 
 @pytest.fixture
@@ -312,3 +516,17 @@ def test_the_routes_plan_with_get_and_delete_with_delete(client, show, tmp_path)
 def test_removing_a_model_is_a_protected_change():
     from backend.utils.auth_guard import MUTATION_PROTECTED_PREFIXES
     assert "/api/settings/model-library/video/a".startswith(MUTATION_PROTECTED_PREFIXES)
+
+
+def test_a_plan_that_changed_since_it_was_shown_deletes_nothing(client, show, tmp_path):
+    mine, shared = _file(tmp_path / "mine"), _file(tmp_path / "shared")
+    show([_row("a", [mine, shared], own=[mine])])
+    url = "/api/settings/model-library/video/a"
+    shown = client.get(url).get_json()["data"]["fingerprint"]
+    show([_row("a", [mine, shared], own=[mine]), _row("b", [_file(tmp_path / "other"), shared])])
+    answer = client.delete(f"{url}?fingerprint={shown}")
+    assert answer.status_code == 409 and answer.get_json()["error"]["code"] == "PLAN_CHANGED"
+    assert mine.exists() and shared.exists()
+    now = client.get(url).get_json()["data"]["fingerprint"]
+    assert client.delete(f"{url}?fingerprint={now}").status_code == 200
+    assert not mine.exists() and shared.exists()

@@ -384,6 +384,7 @@
       "upscaling": "Upscaling",
       "chat": "Chat",
       "embedding": "Embedding",
+      "documents": "Search and documents",
       "training": "Training",
       "helper": "Support files"
     },

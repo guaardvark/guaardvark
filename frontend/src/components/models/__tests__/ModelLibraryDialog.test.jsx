@@ -19,7 +19,7 @@ const missing = row({
   kind: "image", id: "org/zimage", name: "Z-Image", state: "available", installed: false, download_bytes: 20_500_000_000,
   size_bytes: 0, tracker: "image", install_body: { model_path: "org/zimage" }, removable: false, description: "",
 });
-const PLAN = { bytes: 21_580_000_000, paths: ["models/unet/high.gguf"], kept_for: ["Wan S2V"], stays: [], also: [], busy: null };
+const PLAN = { bytes: 21_580_000_000, paths: ["models/unet/high.gguf"], kept_for: ["Wan S2V"], stays: [], also: [], busy: null, fingerprint: "f1" };
 
 let library;
 let plan;
@@ -94,6 +94,47 @@ describe("Install", () => {
     expect(axios.post).toHaveBeenCalledTimes(1);
   });
 
+  it("asks first when the graphics card is under the model's floor", async () => {
+    library.machine.vram_mb = 16311;
+    library.models[1] = { ...missing, below_card_floor: true, min_vram_gb: 48 };
+    await open();
+    fireEvent.click(within(screen.getByTestId("model-row-image-org/zimage")).getByRole("button", { name: "Install" }));
+    expect(axios.post).not.toHaveBeenCalled();
+    expect(screen.getByText(/at least 48 GB of VRAM and this card has 16 GB/)).toBeInTheDocument();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Install anyway" })));
+    expect(axios.post).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers a model Settings installs elsewhere with that model's own control, and reloads when it ends", async () => {
+    const reranker = row({
+      kind: "documents", id: "reranker", name: "BAAI/bge-reranker-v2-m3", state: "available", installed: false,
+      tracker: null, install_body: null, control: "reranker", removable: false, size_bytes: 0, download_bytes: 2_300_000_000,
+    });
+    library.models.push(reranker);
+    let status = { enabled: true, installed: false, size_gb: 2.3, model: "BAAI/bge-reranker-v2-m3", install: { state: "idle" } };
+    const fetched = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+      if (init?.method === "POST") status = { ...status, install: { state: "running", progress: 5 } };
+      return new Response(JSON.stringify(status), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await open();
+      const line = screen.getByTestId("model-row-documents-reranker");
+      expect(within(line).queryByRole("button", { name: "Open Training libraries" })).toBeNull();
+      const install = await within(line).findByRole("button", { name: /Install/ });
+      await act(async () => fireEvent.click(install));
+      expect(fetched.mock.calls.some(([url, init]) => String(url).includes("/meta/reranker/install") && init.method === "POST")).toBe(true);
+      const reads = () => axios.get.mock.calls.filter(([url]) => url === "/api/settings/model-library").length;
+      const before = reads();
+      status = { ...status, installed: true, install: { state: "done" } };
+      await act(async () => vi.advanceTimersByTimeAsync(2500));
+      await waitFor(() => expect(reads()).toBe(before + 1));
+    } finally {
+      vi.useRealTimers();
+      fetched.mockRestore();
+    }
+  });
+
   it("shows the server's reason when it refuses", async () => {
     const showMessage = await open();
     axios.post.mockRejectedValue({ response: { status: 409, data: { error: { message: "Already downloading" } } } });
@@ -115,10 +156,21 @@ describe("Remove", () => {
     expect(screen.getByText(/files that Wan S2V still use/)).toBeInTheDocument();
     expect(axios.delete).not.toHaveBeenCalled();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Remove" })));
-    expect(axios.delete).toHaveBeenCalledWith("/api/settings/model-library/video/wan");
+    expect(axios.delete).toHaveBeenCalledWith("/api/settings/model-library/video/wan", { params: { fingerprint: "f1" } });
     expect(showMessage).toHaveBeenCalledWith("Wan 2.2 was removed. 22 GB freed.", "success");
     const reads = () => axios.get.mock.calls.filter(([url]) => url === "/api/settings/model-library").length;
     await waitFor(() => expect(reads()).toBe(2));
+  });
+
+  it("asks again with the new list when what would go has changed", async () => {
+    await open();
+    await ask();
+    axios.delete.mockRejectedValueOnce({ response: { status: 409, data: { error: { code: "PLAN_CHANGED", message: "The installed models changed" } } } });
+    plan.bytes = 5_000_000_000;
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Remove" })));
+    expect(axios.delete).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("5 GB")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove" })).toBeEnabled();
   });
 
   it("cannot be confirmed while the model is busy", async () => {

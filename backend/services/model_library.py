@@ -15,7 +15,9 @@ plan again and deletes that. A file another installed model reads stays.
 """
 from __future__ import annotations
 
+import hashlib
 import importlib.util
+import json
 import logging
 import os
 import shutil
@@ -31,8 +33,6 @@ CODE_ROOT = Path(__file__).resolve().parents[2]
 REPO_ROOT = Path(os.environ.get("GUAARDVARK_ROOT") or CODE_ROOT)
 UPSCALING_MODELS_DIR = REPO_ROOT / "plugins" / "upscaling" / "models"
 
-# Kinds whose weights a queued or running render may be about to load.
-_RENDER_KINDS = {"image", "editing", "video", "lora", "helper", "upscaling"}
 # Below this a folder holds configs from an interrupted install, not weights.
 _PARTIAL_MIN_BYTES = 1_000_000
 
@@ -44,9 +44,10 @@ class NotRunning(RuntimeError):
 
 
 class RemovalRefused(Exception):
-    def __init__(self, message: str, status: int = 409):
+    def __init__(self, message: str, status: int = 409, code: Optional[str] = None):
         super().__init__(message)
         self.status = status
+        self.code = code
 
 
 # ---- files ---------------------------------------------------------------------
@@ -96,7 +97,7 @@ def _row(kind: str, model_id: str, name: str, *, installed: bool, download_gb: A
          install_body: Optional[dict], source: dict, paths: List[Path], own: Optional[List[Path]] = None,
          entries: Iterable[str] = (), removable: bool = True, description: str = "",
          uses: Iterable[str] = (), cast_base: Optional[str] = None,
-         installs_with: Optional[str] = None) -> Dict[str, Any]:
+         installs_with: Optional[str] = None, control: Optional[str] = None) -> Dict[str, Any]:
     return {
         "kind": kind, "id": model_id, "name": name, "description": description,
         "installed": bool(installed),
@@ -107,11 +108,16 @@ def _row(kind: str, model_id: str, name: str, *, installed: bool, download_gb: A
         "cast_base": cast_base,
         # The row whose Install brings this one; it has none of its own.
         "installs_with": installs_with,
+        # The Settings control that installs this one, for the few no tracker follows.
+        "control": control,
         "user": bool(source.get("user")),
         "gated": bool(source.get("gated")),
         # What the machine's memory says about running it; None when nobody measured it.
         "ram_gb": source.get("ram_gb") or source.get("min_system_ram_gb"),
         "fits_ram": not source["short_on_ram"] if "short_on_ram" in source else source.get("fits_ram"),
+        # The graphics card a render of it is refused below, and whether this machine's is.
+        "min_vram_gb": source.get("min_vram_gb"),
+        "below_card_floor": bool(source.get("below_card_floor")),
         **{key: value for key, value in source.items() if key.startswith("commercial_")},
         "license_info": source.get("license_info"),
         "missing_files": list(source.get("missing_files") or []),
@@ -131,18 +137,30 @@ def _image_generator():
 
 def _image_rows() -> List[Dict[str, Any]]:
     from backend.api.batch_image_generation_api import image_models_payload
+    from backend.services.comfyui_image_generator import _comfyui_loras_dir
+    from backend.services.comfyui_zimage_lora import comfy_entries
     from backend.services.user_image_models import _user_dest_dir, companion_ids
 
     batch = _image_generator()
     generator, registry = batch.image_generator, _registry().VIDEO_MODEL_REGISTRY
     payload = image_models_payload(batch)
+    loras_dir = _comfyui_loras_dir()
 
     def user_files(model_id: str) -> List[Path]:
         entry = generator._user_file_entry(model_id)
         if not entry:
             return []
         base = _user_dest_dir(generator, entry)
-        return [base / spec["dst"] for spec in entry.get("files") or []] or [base]
+        files = [base / spec["dst"] for spec in entry.get("files") or []]
+        links = [link for path in files for link in comfy_entries(path, loras_dir)] if entry.get("kind") == "lora" else []
+        # Most have a folder of their own; it goes whole.
+        folder = base if base.name == model_id else next((p.parent for p in files if p.parent.name == model_id), None)
+        if folder is not None:
+            return [folder] + links
+        if entry.get("kind") == "lora":
+            # Install writes the LoRA's family beside it.
+            files += [path.with_suffix(".json") for path in files]
+        return files + links
 
     rows = []
     for m in payload["models"] + payload["unavailable_models"]:
@@ -190,13 +208,26 @@ def _video_kind(entry: dict) -> str:
     return "video" if entry.get("capabilities") else "helper"
 
 
+def _not_offered(known: Set[str]) -> List[Dict[str, Any]]:
+    """The entries no list shows because they need a newer ComfyUI, when their
+    weights are on disk: they take space, and they read files others share."""
+    reg = _registry()
+    return [{"id": eid, "name": entry["name"], "description": entry["description"], "type": entry["type"],
+             "capabilities": reg.model_capabilities(eid), "is_ready": reg.is_plan_installed(eid),
+             "install_size_gb": entry["size_gb"], "applies_to": entry.get("applies_to", []),
+             "user": bool(entry.get("user")), **model_license.license_fields(entry, entry["name"])}
+            for eid, entry in reg.VIDEO_MODEL_REGISTRY.items()
+            if eid not in known and sum(_file_ids(_entry_paths(eid)).values()) >= _PARTIAL_MIN_BYTES]
+
+
 def _video_rows(listed: Set[str]) -> List[Dict[str, Any]]:
     """The registry entries no other list shows. ``listed`` holds the ids that are."""
     from backend.api.batch_video_generation_api import video_models_payload
 
     reg = _registry()
     rows = []
-    for m in video_models_payload()["models"]:
+    offered = video_models_payload()["models"]
+    for m in offered + _not_offered(listed | {m["id"] for m in offered}):
         if m["id"] in listed:
             continue
         entries = reg.install_plan(m["id"])
@@ -310,6 +341,15 @@ def _upscaling_rows() -> List[Dict[str, Any]]:
     return rows
 
 
+def _render_paths() -> Set[Path]:
+    """The files some model renders with: they come with that model's Install."""
+    needed: Set[str] = set()
+    for eid, entry in _registry().VIDEO_MODEL_REGISTRY.items():
+        if entry.get("requires"):
+            needed.update((eid, *entry["requires"]))
+    return set(_entries_paths(needed))
+
+
 def _cast_training_rows() -> List[Dict[str, Any]]:
     """What the Cast page's Install fetches: each train base's files, and
     ai-toolkit, the program some of them train with. ``cast_base`` names the
@@ -334,10 +374,12 @@ def _cast_training_rows() -> List[Dict[str, Any]]:
             paths = [_models_dir() / d["dir"] for d in spec["downloads"]]
         else:
             paths = [hf_repo_cache_dir(spec["hf_repo"])]
+        own = [path for path in paths if path not in _render_paths()] if entries else paths
         fields = model_license.license_fields(spec, spec["name"])
         rows.append(_row("training", f"cast-{base_id}", spec["name"], installed=found is not None,
                          download_gb=float(spec.get("size_mb") or 0) / 1000, tracker=None, install_body=None,
-                         source=fields, paths=paths, entries=entries, removable=not theirs, cast_base=base_id))
+                         source=fields, paths=paths, own=own, entries=entries, removable=not theirs,
+                         cast_base=base_id))
         trainer = cta.trainer_status(base_id)
         if trainer and trainer_row is None:
             from plugins.lora_trainer.real_trainer import RealLoraTrainer
@@ -358,6 +400,39 @@ def _training_rows() -> List[Dict[str, Any]]:
                  tracker=None, install_body=None, source={k: v for k, v in m.items() if k != "license"},
                  paths=[hf_repo_cache_dir(m["repo"])], description=m["description"])
             for m in training_base_models.status()["models"]]
+
+
+def _settings_rows() -> List[Dict[str, Any]]:
+    """The models Settings installs beside the feature that reads them: the
+    search reranker, the PDF layout models and the Cast identity check."""
+    from backend.services import identity_encoder
+    from backend.services.local_weights import hf_repo_cache_dir
+    from backend.utils import docling_loader, reranker
+
+    entry, name = next(iter(reranker.license_entries()))
+    status = reranker.install_status()
+    rows = [_row("documents", "reranker", name, installed=status["installed"], download_gb=status["size_gb"],
+                 tracker=None, install_body=None, control="reranker",
+                 description="Puts the passages that answer the question first in chat and document searches.",
+                 source=model_license.license_fields(entry, name), paths=[hf_repo_cache_dir(name)])]
+
+    pdf_models = docling_loader.PDF_MODELS
+    # With DOCLING_ARTIFACTS_PATH set, the files are the person's own.
+    theirs = docling_loader._own_artifacts_path() is not None
+    fields = [model_license.license_fields(entry, name) for entry, name in docling_loader.license_entries()]
+    rows.append(_row("documents", "docling", "Docling: " + ", ".join(m["repo_id"].split("/")[-1] for m in pdf_models),
+                     installed=docling_loader.is_installed(), download_gb=docling_loader.INSTALL_BYTES / 1e9,
+                     tracker=None, install_body=None, control="docling", removable=not theirs,
+                     description="Reads the layout and tables of PDF pages when documents are indexed.",
+                     source=next((f for f in fields if f.get("commercial_blocked")), fields[0]),
+                     paths=[] if theirs else [hf_repo_cache_dir(m["repo_id"]) for m in pdf_models]))
+
+    encoder = identity_encoder.status()
+    rows.append(_row("training", "identity-check", encoder["name"], installed=encoder["installed"],
+                     download_gb=encoder["size_bytes"] / 1e9, tracker=None, install_body=None, control="identity",
+                     description="Compares a Cast member's face and look in trained LoRAs and rendered clips.",
+                     source=encoder, paths=[identity_encoder.encoder_dir()]))
+    return rows
 
 
 def _ollama_rows() -> List[Dict[str, Any]]:
@@ -397,6 +472,7 @@ def _collect() -> Tuple[List[Dict[str, Any]], Dict[str, str]]:
     add("voice", _voice_rows)
     add("upscaling", _upscaling_rows)
     add("training", _training_rows)
+    add("documents", _settings_rows)
     add("chat", _ollama_rows)
     return rows, problems
 
@@ -443,10 +519,12 @@ def library() -> Dict[str, Any]:
         row["shared_bytes"] = sum(files[fid] for fid in shared) if row["installed"] else 0
         row["shared_with"] = sorted({rows[j]["name"] for fid in shared for j in readers[fid] if j != i}) \
             if row["installed"] else []
-        row["removable"] = row["_removable"] and row["state"] != "available"
+        # A model the person added can leave the list without having been installed.
+        row["removable"] = row["_removable"] and (row["state"] != "available" or row["user"])
         ollama_bytes += extra
         for key in [k for k in row if k.startswith("_")]:
             row.pop(key)
+    from backend.api.batch_video_generation_api import _detected_total_vram_mb
     from backend.services.local_weights import hf_repo_cache_dir
     from backend.services.system_load_gate import running_under_wsl, total_ram_gb
     total_ram = total_ram_gb()
@@ -457,7 +535,8 @@ def library() -> Dict[str, Any]:
         "installed_count": sum(1 for r in rows if r["installed"]),
         "installed_bytes": sum(seen.values()) + ollama_bytes,
         "disks": _disks(folders),
-        "machine": {"wsl": running_under_wsl(), "ram_gb": round(total_ram, 1) if total_ram else None},
+        "machine": {"wsl": running_under_wsl(), "ram_gb": round(total_ram, 1) if total_ram else None,
+                    "vram_mb": _detected_total_vram_mb()},
         "problems": problems,
     }
 
@@ -465,7 +544,14 @@ def library() -> Dict[str, Any]:
 # ---- remove --------------------------------------------------------------------
 
 def _find(kind: str, model_id: str) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
-    rows, _problems = _collect()
+    rows, problems = _collect()
+    # Without a studio's rows nobody knows which files its models still read.
+    # Ollama keeps its files apart from everyone else's.
+    unread = {studio: reason for studio, reason in problems.items() if studio != "chat"}
+    if unread and kind not in ("chat", "embedding"):
+        raise RemovalRefused("Nothing was deleted: Guaardvark could not read every model list, so it cannot tell "
+                             "which files are still needed. "
+                             + "; ".join(f"{studio}: {reason}" for studio, reason in unread.items()), 503)
     rows = _without_parts(rows)
     row = next((r for r in rows if r["kind"] == kind and r["id"] == model_id), None)
     if row is None:
@@ -479,10 +565,11 @@ def _delete_targets(row: Dict[str, Any], others: List[Dict[str, Any]]) -> Dict[s
     """What Remove deletes and what it leaves: ``paths`` to delete, ``kept_for``
     the installed models that still read some of its files, ``stays`` the ones
     its Install brought along that have a row of their own, and ``also`` the
-    ones that are the same files under another name and go with it."""
+    ones that are the same files under another name and go with it. A model the
+    person added only gives up its own place: a file any other model reads stays."""
     installed = [o for o in others if o["installed"] and o["kind"] != "helper"]
     own = _file_ids(row["_own"]).keys()
-    twins = [o for o in installed if own and _file_ids(o["_own"]).keys() == own]
+    twins = [o for o in installed if own and not row["user"] and _file_ids(o["_own"]).keys() == own]
     readers = [o for o in installed if o not in twins]
     kept: Dict[FileId, List[Dict[str, Any]]] = {}
     for other in readers:
@@ -493,10 +580,11 @@ def _delete_targets(row: Dict[str, Any], others: List[Dict[str, Any]]) -> Dict[s
         return [o for fid in _file_ids(paths) for o in kept.get(fid, [])]
 
     needed_by = sorted({o["name"] for o in kept_by(row["_own"])})
-    if needed_by:
+    if needed_by and not row["user"]:
         raise RemovalRefused(f"{', '.join(needed_by)} uses {row['name']}. Remove that first.")
-    paths = list(row["_paths"])
-    if row["_entries"]:
+    # A model that was added but never installed brought no companions along.
+    paths = list(row["_paths"] if row["installed"] or own else row["_own"])
+    if row["_entries"] and (row["installed"] or own):
         # The optional companions its Install fetched go with the last model that wants them.
         plan = _registry().download_plan
         wanted = {eid for o in readers if o["_entries"] for eid in plan(o["id"])}
@@ -585,7 +673,7 @@ def _plan(kind: str, model_id: str) -> Dict[str, Any]:
     held = {repo for repo in repos if kept_ids & set(_file_ids([repo]))}
     files = [t for t in targets if _hub_repo(t) is None]
     strategy = _hub_strategy(repos - held)
-    if not files and strategy is None:
+    if not files and strategy is None and not row["user"]:
         raise RemovalRefused(f"Nothing of {row['name']} is on this machine to remove.")
     return {**base, **found, "paths": [_display(p) for p in files] + sorted(_display(r) for r in repos - held),
             "bytes": _freed(files) + (strategy.expected_freed_size if strategy else 0),
@@ -594,32 +682,73 @@ def _plan(kind: str, model_id: str) -> Dict[str, Any]:
 
 def busy_reason(row: Dict[str, Any]) -> Optional[str]:
     """Why the model cannot be removed right now, or None."""
-    from backend.api import batch_image_generation_api as image_api
-    from backend.api import batch_video_generation_api as video_api
-    for status in (image_api.model_download_status, video_api._video_model_download_status):
+    name = row["name"]
+    downloading = _download_running()
+    if downloading:
+        return f"A model is downloading ({downloading}). Remove {name} when it has finished."
+    job = _render_job()
+    if job:
+        return f"A render is running or waiting ({job}). Remove {name} when it has finished."
+    if row["kind"] == "training":
+        from backend.models import TrainingJob, db
+        running = db.session.query(TrainingJob).filter(
+            TrainingJob.status == "running", TrainingJob.base_model == row["id"]).count()
+        if running:
+            return f"{running} training job(s) on {name} are running. Wait for them to finish or cancel them."
+    return None
+
+
+def _download_running() -> Optional[str]:
+    """What any of the app's installers is fetching now, or None."""
+    from backend.api import batch_image_generation_api, batch_video_generation_api, upscaling_api, voice_api
+    from backend.services import audio_foundry_models, cast_train_adapter, identity_encoder, ollama_model_catalog
+    from backend.services import training_base_models
+    from backend.utils import docling_loader, reranker
+
+    trackers = [batch_image_generation_api.model_download_status,
+                batch_video_generation_api._video_model_download_status,
+                voice_api._voice_download_status, audio_foundry_models.download_status(),
+                ollama_model_catalog.pull_status()]
+    # The upscaling service fetches its own; one that is stopped fetches nothing.
+    answer, code = upscaling_api._proxy_get("/models/download/status", timeout=3)
+    if code == 200 and isinstance(answer, dict):
+        trackers.append(answer)
+    for status in trackers:
         if status.get("is_downloading"):
-            return (f"A model is downloading ({status.get('current_model')}). "
-                    f"Remove {row['name']} when it has finished.")
-    if row["cast_base"]:
-        from backend.services import cast_train_adapter
-        if any(job.get("state") == "running" for job in list(cast_train_adapter._installs.values())):
-            return f"The Cast training files are being installed. Remove {row['name']} when that has finished."
-    if row["kind"] in _RENDER_KINDS or row["_entries"] or row["cast_base"]:
-        job = _render_job()
-        if job:
-            return f"A render is running or waiting ({job}). Remove {row['name']} when it has finished."
+            return status.get("current_model") or status.get("current_id") or "in progress"
+
+    if any(job.get("state") == "running" for job in list(cast_train_adapter._installs.values())):
+        return "Cast training files"
+    base = training_base_models._download_snapshot()
+    if base["state"] == "running":
+        return base["model"]
+    for name, job in (("search reranker", reranker._install), ("PDF layout models", docling_loader._install),
+                      ("identity check", identity_encoder._job_snapshot())):
+        if job["state"] == "running":
+            return name
     return None
 
 
 def _render_job() -> Optional[str]:
-    from backend.api.unified_jobs_resource_api import _COLLECTORS, _NAMED_COLLECTORS
-    from backend.services.job_types import JobKind, JobStatus
+    """What is rendering, training or waiting to, or None."""
+    from backend.api.unified_jobs_resource_api import _COLLECTORS, _NAMED_COLLECTORS, _under_way
+    from backend.services import image_edit_runs, long_shot, tool_jobs
+    from backend.services.job_types import JobKind
+    from backend.utils.gpu_check import gpu_reserved_reason
+
     collectors = {**_COLLECTORS, **_NAMED_COLLECTORS}
     for kind in (JobKind.IMAGE_BATCH, JobKind.VIDEO_GEN, JobKind.MUSIC_VIDEO, JobKind.PRODUCTION,
                  JobKind.LORA_TRAIN, JobKind.UPSCALE):
         for job in collectors[kind](since=None, limit=200):
-            if job.status in (JobStatus.PENDING, JobStatus.RUNNING):
+            # A draft, and a stage that waits for a person, render nothing.
+            if _under_way(job):
                 return job.label or kind.value
+    # Work that keeps no job record: chat's pictures and edits, Cast portraits
+    # and everything else that holds the card take the GPU lease.
+    for waiting in (long_shot.under_way, image_edit_runs.under_way, tool_jobs.under_way, gpu_reserved_reason):
+        found = waiting()
+        if found:
+            return found
     from backend.services.comfyui_video_generator import get_video_generator
     if get_video_generator()._comfyui_queue_idle() is False:
         return "ComfyUI"
@@ -627,7 +756,8 @@ def _render_job() -> Optional[str]:
 
 
 def _public(plan: Dict[str, Any]) -> Dict[str, Any]:
-    return {k: v for k, v in plan.items() if not k.startswith("_")}
+    shown = {k: v for k, v in plan.items() if not k.startswith("_")}
+    return {**shown, "fingerprint": hashlib.sha256(json.dumps(shown, sort_keys=True).encode()).hexdigest()[:16]}
 
 
 def removal_plan(kind: str, model_id: str) -> Dict[str, Any]:
@@ -635,10 +765,14 @@ def removal_plan(kind: str, model_id: str) -> Dict[str, Any]:
     return {**_public(plan), "busy": busy_reason(plan["_row"])}
 
 
-def remove(kind: str, model_id: str) -> Dict[str, Any]:
-    """Delete what ``removal_plan`` lists. Raises RemovalRefused."""
+def remove(kind: str, model_id: str, fingerprint: Optional[str] = None) -> Dict[str, Any]:
+    """Delete what ``removal_plan`` lists. Raises RemovalRefused, also when the
+    list is no longer the one ``fingerprint`` came with."""
     plan = _plan(kind, model_id)
     row = plan["_row"]
+    if fingerprint and fingerprint != _public(plan)["fingerprint"]:
+        raise RemovalRefused(f"The installed models changed, and so did what removing {row['name']} deletes. "
+                             "Nothing was deleted. Look at the list again.", code="PLAN_CHANGED")
     busy = busy_reason(row)
     if busy:
         raise RemovalRefused(busy)
@@ -651,8 +785,6 @@ def remove(kind: str, model_id: str) -> Dict[str, Any]:
         if status != 200:
             raise RemovalRefused(payload.get("error") or "This model could not be removed.", status)
     else:
-        if kind == "training":
-            _refuse_training_in_progress(row)
         _delete_files(row, plan)
         _forget(row)
     logger.info("Model library: removed %s %s (%d bytes)", kind, model_id, plan["bytes"])
@@ -679,9 +811,16 @@ def _delete_files(row: Dict[str, Any], plan: Dict[str, Any]) -> None:
 
 
 def _forget(row: Dict[str, Any]) -> None:
-    """Take a model the person added out of its catalog, and a training base
-    model out of the record of what was downloaded."""
-    if row["kind"] == "training":
+    """Drop what the app remembers of a removed model: the copy a process has
+    loaded, the record of a training base model, the catalog entry of a model
+    the person added. Its files are gone, or stay for the model that reads them."""
+    if row["control"] == "reranker":
+        from backend.utils import reranker
+        reranker.unload()
+    elif row["control"] == "identity":
+        from backend.services import identity_encoder, video_consistency_metrics
+        video_consistency_metrics.forget_image_encoder(identity_encoder.encoder_repo())
+    elif row["kind"] == "training":
         from backend.services import training_base_models as tbm
         record = tbm._read_record()
         if record.pop(row["id"], None) is not None:
@@ -690,23 +829,10 @@ def _forget(row: Dict[str, Any]) -> None:
         return
     if row["tracker"] == "image":
         from backend.services.user_image_models import remove_user_model
-        remove_user_model(_image_generator().image_generator, row["id"], delete_files=True)
+        remove_user_model(_image_generator().image_generator, row["id"])
     elif row["tracker"] == "video":
         from backend.services.user_video_models import remove_user_model
-        remove_user_model(row["id"], delete_files=True)
-
-
-def _refuse_training_in_progress(row: Dict[str, Any]) -> None:
-    from backend.models import TrainingJob, db
-    from backend.services import training_base_models as tbm
-    running = db.session.query(TrainingJob).filter(
-        TrainingJob.status == "running", TrainingJob.base_model == row["id"]).count()
-    if running:
-        raise RemovalRefused(f"{running} training job(s) on {row['name']} are running. "
-                             "Wait for them to finish or cancel them.")
-    download = tbm._download_snapshot()
-    if download["state"] == "running" and download["model"] == row["id"]:
-        raise RemovalRefused(f"{row['name']} is downloading; wait for it to finish.")
+        remove_user_model(row["id"])
 
 
 def _remove_ollama(name: str) -> None:

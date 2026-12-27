@@ -33,12 +33,17 @@ import { formatUiError } from "../../utils/uiError";
 import TrainAdapterInstall from "../filmcrew/TrainAdapterInstall";
 import AddImageModelDialog from "../modals/AddImageModelDialog";
 import AddVideoModelDialog from "../modals/AddVideoModelDialog";
+import DoclingModelsControl from "../settings/DoclingModelsControl";
+import IdentityCheckControl from "../settings/IdentityCheckControl";
+import RerankerControl from "../settings/RerankerControl";
 import { ActionButton, ChoiceChips, ConfirmActionDialog } from "../settings/ui";
 import { CommercialBlockChip, CommercialBlockNote, isCommercialBlocked, useCommercialAckRefresh } from "./CommercialBlock";
 import { diskText, filterModels, isDownloadOf, kindCounts, sizeLabel } from "./modelLibrary";
 
 const URL = "/api/settings/model-library";
 const TRACKERS = Object.keys(DOWNLOAD_KINDS);
+// The models Settings installs beside the feature that reads them, by the row's `control`.
+const CONTROLS = { reranker: RerankerControl, docling: DoclingModelsControl, identity: IdentityCheckControl };
 
 const errorText = (err) => formatUiError(err?.response?.data?.error) || err?.message || "";
 
@@ -97,8 +102,9 @@ const Progress = ({ status }) => {
   );
 };
 
-const Row = ({ model, status, onInstall, onRemove, onOpenTraining, onChanged }) => {
+const Row = ({ model, status, onInstall, onRemove, onOpenTraining, onChanged, showMessage }) => {
   const { t } = useUiTranslation();
+  const Control = CONTROLS[model.control];
   const installed = model.state === "installed";
   const downloading = isDownloadOf(model, status, downloadModelOf);
   const incomplete = Object.entries(model.incomplete_files);
@@ -160,7 +166,7 @@ const Row = ({ model, status, onInstall, onRemove, onOpenTraining, onChanged }) 
             <Progress status={status} />
           ) : installed ? (
             <Chip icon={<CheckCircleIcon />} label={t("models.shared.installed")} color="success" size="small" variant="outlined" />
-          ) : isCommercialBlocked(model) || model.cast_base ? null : model.tracker ? (
+          ) : isCommercialBlocked(model) || model.cast_base || Control ? null : model.tracker ? (
             <Button
               variant="outlined"
               size="small"
@@ -190,6 +196,11 @@ const Row = ({ model, status, onInstall, onRemove, onOpenTraining, onChanged }) 
           <TrainAdapterInstall baseModelId={model.cast_base} onInstalled={onChanged} />
         </Box>
       )}
+      {Control && !installed && !isCommercialBlocked(model) && (
+        <Box sx={{ mt: 1 }}>
+          <Control showMessage={showMessage} />
+        </Box>
+      )}
     </Box>
   );
 };
@@ -214,6 +225,7 @@ const ModelLibraryDialog = ({ open, kind: openKind = "all", onClose, showMessage
   const [search, setSearch] = useState("");
   const [adding, setAdding] = useState(null);
   const [ramWarn, setRamWarn] = useState(null);
+  const [cardWarn, setCardWarn] = useState(null);
   const [removing, setRemoving] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const planFor = useRef(null);
@@ -259,7 +271,12 @@ const ModelLibraryDialog = ({ open, kind: openKind = "all", onClose, showMessage
       );
     }
   };
-  const requestInstall = (model) => (model.fits_ram === false ? setRamWarn(model) : install(model));
+  const cardGb = Math.round((data?.machine.vram_mb || 0) / 1024);
+  const requestInstall = (model) => {
+    if (model.below_card_floor && cardGb > 0) setCardWarn(model);
+    else if (model.fits_ram === false) setRamWarn(model);
+    else install(model);
+  };
 
   const entryUrl = (model) => `${URL}/${model.kind}/${model.id.split("/").map(encodeURIComponent).join("/")}`;
 
@@ -275,20 +292,24 @@ const ModelLibraryDialog = ({ open, kind: openKind = "all", onClose, showMessage
   };
 
   const remove = async () => {
-    const { model } = removing;
+    const { model, plan: shownPlan } = removing;
     setDeleting(true);
+    let changed = false;
     try {
-      const res = await axios.delete(entryUrl(model));
+      const res = await axios.delete(entryUrl(model), { params: { fingerprint: shownPlan.fingerprint } });
       showMessage?.(t("models.library.removed", { name: model.name, size: sizeLabel(res.data.data.bytes) }), "success");
-      if (model.tracker) markChanged(model.tracker);
+      if (model.tracker || model.control) markChanged(model.tracker || model.control);
       else reload();
     } catch (err) {
-      showMessage?.(errorText(err) || t("models.shared.couldNotRemove"), "error");
+      changed = err?.response?.data?.error?.code === "PLAN_CHANGED";
+      showMessage?.(errorText(err) || t("models.shared.couldNotRemove"), changed ? "warning" : "error");
       reload();
     } finally {
       setDeleting(false);
       setRemoving(null);
     }
+    // Asked again with what would go now.
+    if (changed) await askRemove(model);
   };
 
   // A changed filter starts from the top of its own results.
@@ -380,6 +401,7 @@ const ModelLibraryDialog = ({ open, kind: openKind = "all", onClose, showMessage
             onRemove={askRemove}
             onOpenTraining={onOpenTraining}
             onChanged={reload}
+            showMessage={showMessage}
           />
         ))}
         {data && shown.length === 0 && (
@@ -448,6 +470,23 @@ const ModelLibraryDialog = ({ open, kind: openKind = "all", onClose, showMessage
         busy={deleting}
         onClose={() => setRemoving(null)}
         onConfirm={remove}
+      />
+      <ConfirmActionDialog
+        open={Boolean(cardWarn)}
+        reversible
+        title={t("models.videoModels.belowCardTitle", { name: cardWarn?.name || "" })}
+        description={t("models.videoModels.belowCardDescription", {
+          need: cardWarn?.min_vram_gb || 0,
+          have: cardGb,
+          size: Number(((cardWarn?.download_bytes || 0) / 1e9).toFixed(1)),
+        })}
+        confirmLabel={t("models.videoModels.installAnyway")}
+        onClose={() => setCardWarn(null)}
+        onConfirm={() => {
+          const model = cardWarn;
+          setCardWarn(null);
+          install(model);
+        }}
       />
       <ConfirmActionDialog
         open={Boolean(ramWarn)}

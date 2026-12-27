@@ -395,6 +395,7 @@
       "upscaling": "Upscaling",
       "chat": "Czat",
       "embedding": "Embedding",
+      "documents": "Wyszukiwanie i dokumenty",
       "training": "Trening",
       "helper": "Pliki pomocnicze"
     },

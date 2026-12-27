@@ -373,6 +373,7 @@
       "upscaling": "超分辨率",
       "chat": "对话",
       "embedding": "嵌入",
+      "documents": "搜索与文档",
       "training": "训练",
       "helper": "支持文件"
     },

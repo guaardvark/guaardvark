@@ -3,7 +3,7 @@
 
 // The order the kind filters are shown in.
 const KIND_ORDER = [
-  "image", "editing", "video", "lora", "audio", "voice", "speech", "upscaling", "chat", "embedding", "training", "helper",
+  "image", "editing", "video", "lora", "audio", "voice", "speech", "upscaling", "chat", "embedding", "documents", "training", "helper",
 ];
 
 /** 413_000_000_000 → "413 GB". Decimal units, as model pages and disks are labeled. */
