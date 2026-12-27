@@ -2,6 +2,8 @@ package com.guaardvark.mobile.ui.chat
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.util.Base64
 import androidx.core.graphics.scale
 import androidx.lifecycle.SavedStateHandle
@@ -81,6 +83,10 @@ data class ChatUiState(
     val loading: Boolean = false,
     /** Text the composer should show (a plan's "keep planning" or replan prompt). */
     val prefill: String? = null,
+    /** A message that did not go out, for the composer to take back beside whatever was typed since. */
+    val unsent: String? = null,
+    /** True when no computer is saved, so there is nothing to send to yet. */
+    val noMachine: Boolean = false,
 ) {
     val busy: Boolean get() = live != null && !live.finished
 }
@@ -108,6 +114,8 @@ class ChatViewModel @Inject constructor(
     private var voiceAwaiting = false
     /** A transcript that arrived while a turn was running; sent when it ends (the web UI's sink waits too). */
     private var queuedVoice: String? = null
+    /** Uploaded documents to announce once the running turn ends, one message each. */
+    private val queuedNotices = ArrayDeque<String>()
 
     private val voiceSink = object : com.guaardvark.mobile.voice.VoiceSink {
         override val client get() = repo.client(requireNotNull(_state.value.machine))
@@ -151,8 +159,8 @@ class ChatViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            open(requestedSession?.takeIf { it != "new" })
             requestedPrefill?.let { prefill(it) }
+            open(requestedSession?.takeIf { it != "new" })
             if (requestedPlan) setPlanModeNow(true)
         }
     }
@@ -162,10 +170,15 @@ class ChatViewModel @Inject constructor(
 
     /** Opens [sessionId], or a new chat; cached history first, then the server's. */
     suspend fun open(sessionId: String?) {
-        val machine = currentMachine() ?: return
+        val machine = currentMachine() ?: run {
+            // The chat opens by itself once a computer is added; what was typed stays in the composer.
+            _state.update { it.copy(noMachine = true) }
+            store.machines.first { it.isNotEmpty() }
+            currentMachine() ?: return
+        }
         val sid = sessionId ?: UUID.randomUUID().toString()
         eventsJob?.cancel()
-        _state.value = ChatUiState(machine = machine, sessionId = sid, loading = sessionId != null)
+        _state.update { ChatUiState(machine = machine, sessionId = sid, loading = sessionId != null, prefill = it.prefill) }
         if (sessionId != null) {
             val cached = repo.cachedHistory(machine, sid)
             if (cached.isNotEmpty()) _state.update { it.copy(items = historyToItems(cached)) }
@@ -304,6 +317,7 @@ class ChatViewModel @Inject constructor(
             voiceTurnEnded(machine, turn.content.takeIf { turn.status == TurnStatus.COMPLETE })
         }
         queuedVoice?.let { q -> queuedVoice = null; send(q, voice = true) }
+        if (!_state.value.busy) queuedNotices.removeFirstOrNull()?.let(::announce)
         viewModelScope.launch { runCatching { repo.refreshSessions(machine) } }
     }
 
@@ -346,6 +360,7 @@ class ChatViewModel @Inject constructor(
 
     fun dismissError() = _state.update { it.copy(error = null) }
     fun consumePrefill() = _state.update { it.copy(prefill = null) }
+    fun consumeUnsent() = _state.update { it.copy(unsent = null) }
 
     /** Sends [text] (and the attached pictures) as ChatPage does; "/plan …" is handled here like the web UI's slash command. */
     fun send(text: String, voice: Boolean = false) {
@@ -360,16 +375,33 @@ class ChatViewModel @Inject constructor(
             return
         }
         if (trimmed.isEmpty() && s.attachments.isEmpty()) return
-        val pictures = s.attachments.map { it.base64 }
         val total = s.attachments.sumOf { it.byteLength.toLong() }
         if (total > s.attachmentMaxBytes) {
             notice("Attachments total ${"%.1f".format(total / 1048576.0)} MB; the limit is ${s.attachmentMaxBytes / 1048576} MB.", true)
+            if (trimmed.isNotEmpty()) _state.update { it.copy(unsent = trimmed) }
             return
         }
+        deliver(machine, sid, trimmed, s.attachments, voice)
+    }
+
+    /**
+     * Tells the model about an uploaded document, after the running turn when there is one. Pictures
+     * waiting in the composer stay there for the person's own message.
+     */
+    private fun announce(text: String) {
+        val s = _state.value
+        val machine = s.machine ?: return
+        val sid = s.sessionId ?: return
+        if (s.busy) queuedNotices.addLast(text) else deliver(machine, sid, text, emptyList(), voice = false, fromPerson = false)
+    }
+
+    private fun deliver(machine: SavedMachine, sid: String, trimmed: String, attached: List<Attachment>, voice: Boolean, fromPerson: Boolean = true) {
+        val pictures = attached.map { it.base64 }
+        val bubble = "u${System.nanoTime()}"
         _state.update {
             it.copy(
-                items = it.items + ChatItem.User("u${System.nanoTime()}", trimmed, localImages = pictures.size),
-                attachments = emptyList(),
+                items = it.items + ChatItem.User(bubble, trimmed, localImages = pictures.size),
+                attachments = it.attachments - attached.toSet(),
                 live = ChatTurn(status = TurnStatus.SENDING),
                 error = null,
             )
@@ -399,7 +431,15 @@ class ChatViewModel @Inject constructor(
                 _state.update { st -> st.copy(live = st.live?.copy(requestId = ack.requestId, status = if (st.live.status == TurnStatus.SENDING) TurnStatus.THINKING else st.live.status)) }
                 if (_state.value.socket !is SocketState.Connected) scheduleRecovery(3_000, repeat = true)
             } catch (e: GxError) {
-                _state.update { it.copy(live = null, error = e) }
+                _state.update { st ->
+                    // Still SENDING: nothing of a reply arrived, so the message goes back to the composer.
+                    if (fromPerson && st.live?.status == TurnStatus.SENDING) st.copy(
+                        live = null, error = e,
+                        items = st.items.filterNot { it.key == bubble },
+                        attachments = attached + st.attachments,
+                        unsent = trimmed.ifEmpty { null },
+                    ) else st.copy(live = null, error = e)
+                }
                 if (voice) voiceTurnEnded(machine, null)
             }
         }
@@ -546,6 +586,12 @@ class ChatViewModel @Inject constructor(
         _state.update { it.copy(attachments = it.attachments + Attachment(UUID.randomUUID().toString(), name, Base64.encodeToString(encoded, Base64.NO_WRAP), encoded.size)) }
     }
 
+    /** [addImage] for a picked or shared picture; one that cannot be read is said in the chat. */
+    fun addPicture(name: String, read: () -> ByteArray?) = viewModelScope.launch {
+        val bytes = withContext(Dispatchers.IO) { runCatching { read() }.getOrNull() }
+        if (bytes == null) notice("Could not prepare this image", true) else addImage(name, bytes).join()
+    }
+
     fun removeAttachment(id: String) = _state.update { it.copy(attachments = it.attachments.filterNot { a -> a.id == id }) }
 
     /** A document: refused with the web UI's notice, or uploaded, indexed and announced in the chat. */
@@ -561,7 +607,7 @@ class ChatViewModel @Inject constructor(
             val id = ChatDocuments.upload(c, sid, name, bytes, mime)
             val (outcome, reason) = ChatDocuments.waitForIndexing(c, id)
             _state.update { it.copy(uploading = null) }
-            send(ChatDocuments.notice(name, bytes.size.toLong(), id, outcome, reason))
+            announce(ChatDocuments.notice(name, bytes.size.toLong(), id, outcome, reason))
         } catch (e: CancellationException) {
             throw e
         } catch (e: GxError) {
@@ -586,7 +632,7 @@ class ChatViewModel @Inject constructor(
             val id = withContext(Dispatchers.IO) { ChatDocuments.uploadStream(c, sid, name, mime, size, { d, _ -> sent = d }, open) }
             val (outcome, reason) = ChatDocuments.waitForIndexing(c, id)
             _state.update { it.copy(uploading = null) }
-            send(ChatDocuments.notice(name, size ?: sent, id, outcome, reason))
+            announce(ChatDocuments.notice(name, size ?: sent, id, outcome, reason))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -604,7 +650,7 @@ class ChatViewModel @Inject constructor(
     private fun JsonObject.str(k: String) = (this[k] as? JsonPrimitive)?.contentOrNull
 }
 
-/** Longest edge to 2048 px, JPEG quality 90; null when the bytes are not a picture. */
+/** Upright, longest edge to 2048 px, JPEG quality 90; null when the bytes are not a picture. */
 fun downscale(bytes: ByteArray): ByteArray? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
@@ -613,8 +659,28 @@ fun downscale(bytes: ByteArray): ByteArray? {
     while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= ATTACHMENT_MAX_EDGE) sample *= 2
     val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
     val scale = minOf(1f, ATTACHMENT_MAX_EDGE.toFloat() / maxOf(bmp.width, bmp.height))
-    val out = if (scale < 1f) bmp.scale((bmp.width * scale).toInt(), (bmp.height * scale).toInt()) else bmp
+    val scaled = if (scale < 1f) bmp.scale((bmp.width * scale).toInt(), (bmp.height * scale).toInt()) else bmp
+    val out = uprightMatrix(bytes)?.let { Bitmap.createBitmap(scaled, 0, 0, scaled.width, scaled.height, it, true) } ?: scaled
     return ByteArrayOutputStream().use { os -> out.compress(Bitmap.CompressFormat.JPEG, 90, os); os.toByteArray() }
+}
+
+/** How to turn the pixels upright: a camera stores them as the sensor saw them and the turn in EXIF, which the new JPEG lacks. */
+private fun uprightMatrix(bytes: ByteArray): Matrix? {
+    val orientation = runCatching {
+        ExifInterface(bytes.inputStream()).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+    }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+    val m = Matrix()
+    when (orientation) {
+        ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.postScale(-1f, 1f)
+        ExifInterface.ORIENTATION_ROTATE_180 -> m.postRotate(180f)
+        ExifInterface.ORIENTATION_FLIP_VERTICAL -> m.postScale(1f, -1f)
+        ExifInterface.ORIENTATION_TRANSPOSE -> { m.postRotate(90f); m.postScale(-1f, 1f) }
+        ExifInterface.ORIENTATION_ROTATE_90 -> m.postRotate(90f)
+        ExifInterface.ORIENTATION_TRANSVERSE -> { m.postRotate(270f); m.postScale(-1f, 1f) }
+        ExifInterface.ORIENTATION_ROTATE_270 -> m.postRotate(270f)
+        else -> return null
+    }
+    return m
 }
 
 /** The event a paired machine's Remote Access service sends when it held a message back (gvremote/socketio.py). */

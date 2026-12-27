@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chat, sharing, uploads and the web page. -->
+<resources>
+    <string name="chats_empty">Чатов пока нет</string>
+    <string name="chats_new">Новый чат</string>
+    <string name="chat_starter_what">Что ты умеешь?</string>
+    <string name="chat_starter_picture">Нарисуй красный родстер в сумерках</string>
+    <string name="chat_starter_week">Помоги спланировать мою неделю</string>
+    <string name="chat_add_computer_first">Сначала добавьте свой компьютер. До этого сообщение останется здесь.</string>
+    <string name="chat_add_computer">Добавить компьютер</string>
+    <string name="upload_keep_open">Не закрывайте этот экран, пока загрузка не закончится.</string>
+    <string name="share_computer_gone">Ничего не отправлено: этого компьютера больше нет в приложении.</string>
+    <string name="web_download_failed">Не удалось скачать %1$s. Проверьте свободное место на телефоне и разрешение приложения на доступ к памяти.</string>
+</resources>

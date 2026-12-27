@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chat, sharing, uploads and the web page. -->
+<resources>
+    <string name="chats_empty">Nog geen chats</string>
+    <string name="chats_new">Nieuwe chat</string>
+    <string name="chat_starter_what">Wat kun je allemaal?</string>
+    <string name="chat_starter_picture">Maak een afbeelding van een rode roadster in de schemering</string>
+    <string name="chat_starter_week">Help me mijn week te plannen</string>
+    <string name="chat_add_computer_first">Voeg eerst je computer toe. Je bericht blijft hier tot die tijd staan.</string>
+    <string name="chat_add_computer">Computer toevoegen</string>
+    <string name="upload_keep_open">Houd dit scherm open tot het uploaden klaar is.</string>
+    <string name="share_computer_gone">Er is niets verzonden: die computer staat niet meer in de app.</string>
+    <string name="web_download_failed">%1$s kon niet worden gedownload. Controleer de vrije ruimte op deze telefoon en de opslagtoestemming van de app.</string>
+</resources>

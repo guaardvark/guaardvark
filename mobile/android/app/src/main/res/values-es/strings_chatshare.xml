@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chat, sharing, uploads and the web page. -->
+<resources>
+    <string name="chats_empty">Aún no hay chats</string>
+    <string name="chats_new">Nuevo chat</string>
+    <string name="chat_starter_what">¿Qué puedes hacer?</string>
+    <string name="chat_starter_picture">Haz una imagen de un descapotable rojo al anochecer</string>
+    <string name="chat_starter_week">Ayúdame a planificar mi semana</string>
+    <string name="chat_add_computer_first">Primero añade tu ordenador. Tu mensaje se queda aquí hasta entonces.</string>
+    <string name="chat_add_computer">Añadir ordenador</string>
+    <string name="upload_keep_open">Mantén esta pantalla abierta hasta que termine la subida.</string>
+    <string name="share_computer_gone">No se envió nada: ese ordenador ya no está en la app.</string>
+    <string name="web_download_failed">No se pudo descargar %1$s. Comprueba el espacio libre del teléfono y el permiso de almacenamiento de la app.</string>
+</resources>
