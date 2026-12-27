@@ -155,7 +155,9 @@ def test_render_skips_timeline_when_video_editor_not_provided(tmp_path):
 
 
 def test_render_video_only_when_audio_foundry_none(tmp_path):
-    """AudioFoundry plugin down → no VO, no music, but the render still completes."""
+    """A caller that hands in no sound client gets a film with no VO and no
+    music. The Film Crew render never does: run_editor starts Audio Foundry or
+    stops before rendering."""
     i2v, _audio, ffmpeg = _make_editor(tmp_path)
     editor = Editor(i2v=i2v, audio_foundry=None, ffmpeg=ffmpeg)
     result = editor.render(
@@ -165,6 +167,25 @@ def test_render_video_only_when_audio_foundry_none(tmp_path):
     assert result.music_path is None
     assert result.voiceover_paths == [None]
     ffmpeg.concat_with_audio.assert_called_once()
+
+
+def test_a_score_that_fails_is_reported_with_its_reason(tmp_path):
+    i2v, audio, ffmpeg = _make_editor(tmp_path)
+    audio.generate_music.side_effect = RuntimeError("Audio Foundry refused (409): ACE-Step is not installed")
+    editor = Editor(i2v=i2v, audio_foundry=audio, ffmpeg=ffmpeg)
+    result = editor.render(
+        production_id=1, production_name="X", shots=[_make_shot(1)], output_dir=str(tmp_path),
+    )
+    assert result.music_path is None
+    assert result.sound_notes == [
+        "The score could not be made (Audio Foundry refused (409): ACE-Step is not installed); "
+        "this film has no music."]
+    # A second render starts clean.
+    audio.generate_music.side_effect = lambda **kw: kw["output_path"]
+    again = editor.render(
+        production_id=1, production_name="X", shots=[_make_shot(1)], output_dir=str(tmp_path),
+    )
+    assert again.sound_notes == []
 
 
 def test_render_creates_output_directories(tmp_path):

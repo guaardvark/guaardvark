@@ -228,7 +228,16 @@
     "whoSingsWoman": "Een vrouw",
     "whoSingsMan": "Een man",
     "lyrics": "Songtekst (optioneel)",
-    "lyricsPlaceholder": "Plak de songtekst. De woorden die in de zang worden gehoord geven de timing aan, zodat elke zangcut zijn woorden kent."
+    "lyricsPlaceholder": "Plak de songtekst. De woorden die in de zang worden gehoord geven de timing aan, zodat elke zangcut zijn woorden kent.",
+    "keyframeInstallsOnPick": "{{name}} (installeren bij selectie)",
+    "keyframeInstalling": "Installeren van {{name}}. Het wordt geselecteerd zodra het klaar is.",
+    "keyframeInstallingThenCreate": "Installeren van {{name}}, het keyframe-model dat deze video gebruikt. De video wordt aangemaakt zodra het klaar is.",
+    "keyframeInstallingThenCarryOn": "Installeren van {{name}}, het keyframe-model dat deze video gebruikt. Wat je vroeg wordt voortgezet zodra het klaar is.",
+    "keyframeInstallFailed": "{{name}} kon niet worden geïnstalleerd: {{error}}",
+    "keyframeInstallNotReady": "{{name}} is gedownload maar is niet klaar om te renderen. Openen Beheer Beeldmodellen of Beheer Videomodellen om te zien wat ontbreekt.",
+    "meltInstall": "Installeren melt",
+    "meltInstalling": "Installeren melt. Als er een wachtwoordprompt op je bureaublad verschijnt, keur deze dan goed.",
+    "meltInstallFailed": "melt kon niet worden geïnstalleerd."
   },
   "list": {
     "title": "Jouw muziekvideo's",

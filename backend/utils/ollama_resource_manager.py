@@ -319,6 +319,12 @@ def get_ollama_base_url() -> str:
 _MISSING_MODEL_RE = re.compile(r"model ['\"]([^'\"]+)['\"] not found")
 
 
+def missing_model_name(error_str: str) -> Optional[str]:
+    """The model Ollama says is not installed ("model 'NAME' not found"), else None."""
+    match = _MISSING_MODEL_RE.search(error_str or "")
+    return match.group(1) if match else None
+
+
 def missing_model_user_message(error_str: str) -> Optional[str]:
     """Plain-language reply when Ollama says a model is not installed, else None.
 
@@ -326,15 +332,48 @@ def missing_model_user_message(error_str: str) -> Optional[str]:
     "model 'NAME' not found (status code: 404)". Passed through as is, that
     reads like a crash, and nothing says how to get the model.
     """
-    match = _MISSING_MODEL_RE.search(error_str or "")
-    if not match:
+    name = missing_model_name(error_str)
+    if not name:
         return None
-    name = match.group(1)
     if os.environ.get("GUAARDVARK_DOCKER") == "1":
         how = f"Run: docker compose exec ollama ollama pull {name}"
     else:
         how = f"Run ./start.sh again to download the models this machine needs, or run: ollama pull {name}"
     return f"The model {name} is not installed in Ollama yet, so this can't be answered. {how}"
+
+
+def ollama_tags_if_up(timeout: float = 5.0) -> Optional[list]:
+    """Ollama's /api/tags "models" entries, or None when Ollama does not answer.
+
+    One request tells a caller both things a chat turn needs before it starts:
+    whether Ollama is there, and which models it has.
+    """
+    try:
+        resp = requests.get(f"{get_ollama_base_url()}/api/tags", timeout=timeout)
+        if resp.ok:
+            return list(resp.json().get("models") or [])
+    except Exception as e:  # noqa: BLE001 - down is a state, not an error
+        logger.debug("Could not list Ollama models: %s", e)
+    return None
+
+
+def ollama_down_user_message(why: str = "", *, external: bool = False) -> str:
+    """Plain-language reply when Ollama does not answer and could not be started.
+
+    ``why`` is what the start attempt reported. ``external`` is an Ollama the
+    person runs themselves (their own service or, under Docker, its own
+    container), which Guaardvark never starts.
+    """
+    if os.environ.get("GUAARDVARK_DOCKER") == "1":
+        how = "Start it with: docker compose up -d ollama"
+    elif external:
+        how = "Start your Ollama, then send the message again"
+    else:
+        how = "Start Ollama on the Plugins page, then send the message again"
+    text = "Ollama is not running, so this can't be answered."
+    if why and not external:
+        text += f" Guaardvark could not start it: {why.rstrip('.')}."
+    return f"{text} {how}."
 
 
 def is_vision_model(model_name: str) -> bool:
@@ -777,13 +816,7 @@ def _full_model_name(model_name: str) -> str:
 
 def _ollama_tags() -> list:
     """Ollama's /api/tags "models" entries; [] when it cannot be read."""
-    try:
-        resp = requests.get(f"{get_ollama_base_url()}/api/tags", timeout=5)
-        if resp.ok:
-            return list(resp.json().get("models") or [])
-    except Exception as e:  # noqa: BLE001
-        logger.debug("Could not list Ollama models: %s", e)
-    return []
+    return ollama_tags_if_up() or []
 
 
 def model_digests(model_name: str, tags: Optional[list] = None) -> frozenset:

@@ -51,6 +51,8 @@ def services(monkeypatch):
     import backend.services.gpu_memory_orchestrator as gmo
     monkeypatch.setattr(gmo, "get_orchestrator", lambda: SimpleNamespace(prepare_for_stage=lambda c, s: {}))
     monkeypatch.setattr(plugin_bridge, "_stage_wait_s", lambda c, s: 0.0)
+    # This machine's Plugins page choices are not under test.
+    monkeypatch.setattr(plugin_bridge, "job_plugin_blocker", lambda plugin_id: None)
     monkeypatch.delenv(JOB_SERVICE_START_ENV, raising=False)
     monkeypatch.delenv("GUAARDVARK_PLUGIN_AUTO_ORCHESTRATOR", raising=False)
     monkeypatch.delenv("GUAARDVARK_MCP_PROCESS", raising=False)
@@ -366,3 +368,98 @@ def test_editor_starts_comfyui_for_its_model(rendering_production, services, mon
     db.session.refresh(prod)
     assert services.started == ["comfyui"]
     assert prod.error_blob["error"] == "No approved shots"
+
+
+# ── Film Crew sound ────────────────────────────────────────────────────────
+
+def _shot(line=None, on_camera=False):
+    return SimpleNamespace(dialogue_text=line, speaker_on_camera=on_camera)
+
+
+def _sound_client(services):
+    return SimpleNamespace(available=lambda: "audio_foundry" in services.up)
+
+
+def test_film_sound_names_a_real_plugin_and_starts_by_default(services):
+    assert plugin_bridge.plugins_for_stage("film-sound", "rendering") == ["audio_foundry"]
+    assert plugin_bridge.job_service_start_enabled("film-sound") is True
+    # Opening the Film Crew page prepares film-crew/rendering; sound is not part of that.
+    assert "audio_foundry" not in plugin_bridge.plugins_for_stage("film-crew", "rendering")
+
+
+def test_every_film_needs_the_score_and_a_spoken_line_needs_a_voice():
+    from backend.tasks.production_swarm_tasks import _film_sound_needs
+    assert _film_sound_needs([_shot()], {}, False) == ["the score"]
+    assert _film_sound_needs([_shot("Hello"), _shot("Again"), _shot()], {}, False) == [
+        "the voice for 2 spoken lines", "the score"]
+    assert _film_sound_needs([_shot("Hello", on_camera=True)], {"lip_sync": True}, False) == [
+        "the voice for 1 spoken line", "lip sync", "the score"]
+    # A scene-window model speaks the lines itself; the score is still Audio Foundry's.
+    assert _film_sound_needs([_shot("Hello", on_camera=True)], {"lip_sync": True}, True) == ["the score"]
+
+
+def test_film_sound_starts_audio_foundry_when_it_is_stopped(services):
+    from backend.tasks.production_swarm_tasks import _start_film_sound
+    assert _start_film_sound(_sound_client(services), ["the score"]) is None
+    assert services.started == ["audio_foundry"]
+
+
+def test_film_sound_leaves_a_running_audio_foundry_alone(services):
+    from backend.tasks.production_swarm_tasks import _start_film_sound
+    services.up.add("audio_foundry")
+    assert _start_film_sound(_sound_client(services), ["the score"]) is None
+    assert services.started == []
+
+
+def test_film_sound_that_cannot_start_says_what_the_film_needs_and_why(services):
+    from backend.services.job_types import RenderErrorKind, failure_kind
+    from backend.tasks.production_swarm_tasks import _start_film_sound
+    services.refuse["audio_foundry"] = "could not start 'audio_foundry': port 8206 is taken"
+    problem = _start_film_sound(_sound_client(services), ["the voice for 2 spoken lines", "lip sync", "the score"])
+    assert failure_kind(problem) == RenderErrorKind.SERVICE_DOWN
+    assert problem.startswith("Nothing was rendered. This film needs Audio Foundry for "
+                              "the voice for 2 spoken lines, lip sync and the score.")
+    assert "port 8206 is taken" in problem and "/api/plugins/audio_foundry/start" in problem
+    assert problem.endswith("Then press Retry stage.")
+
+
+def test_film_sound_with_the_plugin_turned_off_names_the_switch_to_turn(services, monkeypatch):
+    from backend.tasks.production_swarm_tasks import _start_film_sound
+    monkeypatch.setattr(plugin_bridge, "job_plugin_blocker", lambda pid: (
+        "The Audio Foundry plugin is turned off", "Turn it on from the Plugins page"))
+    problem = _start_film_sound(_sound_client(services), ["the score"])
+    assert "The Audio Foundry plugin is turned off. Turn it on from the Plugins page, then press Retry stage." in problem
+    assert services.started == []
+
+
+def test_film_sound_with_the_start_switched_off_names_the_setting(services, monkeypatch):
+    from backend.tasks.production_swarm_tasks import _start_film_sound
+    monkeypatch.setenv(JOB_SERVICE_START_ENV, "0")
+    problem = _start_film_sound(_sound_client(services), ["the score"])
+    assert f"{JOB_SERVICE_START_ENV}=1" in problem
+    assert services.started == []
+
+
+def test_editor_stops_before_rendering_when_sound_cannot_start(rendering_production, services, monkeypatch):
+    from backend.models import ProductionShot
+    from backend.services.swarm import clients
+    from backend.tasks import production_swarm_tasks as pst
+    db, prod = rendering_production
+    services.up.add("comfyui")
+    services.refuse["audio_foundry"] = "could not start 'audio_foundry': its venv is missing"
+    db.session.add(ProductionShot(
+        production_id=prod.id, scene_number=1, shot_number=1, description="Wide",
+        dialogue_text="We ride at dawn.", storyboard_image_path="/nowhere/i.png", approved=True))
+    db.session.commit()
+    monkeypatch.setattr(clients.AudioFoundryClient, "available", lambda self: "audio_foundry" in services.up)
+    rendered = []
+    monkeypatch.setattr(pst.Editor, "render", lambda self, **kw: rendered.append(kw))
+
+    pst.run_editor(prod.id, i2v=object(), ffmpeg=object())
+
+    db.session.refresh(prod)
+    assert prod.status == "failed_rendering"
+    assert prod.error_blob["error_kind"] == "service_down"
+    assert "the voice for 1 spoken line and the score" in prod.error_blob["error"]
+    assert "its venv is missing" in prod.error_blob["error"]
+    assert services.started == ["audio_foundry"] and rendered == []

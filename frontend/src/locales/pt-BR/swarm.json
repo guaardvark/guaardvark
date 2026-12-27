@@ -71,6 +71,18 @@
   "usage": {
     "tokens": "{{tokens}} tokens"
   },
+  "plugin": {
+    "stopped": "O plugin Swarm está parado. Iniciar um swarm ou criar um plano o inicia.",
+    "turnedOff": "O plugin Swarm está desligado.",
+    "starting": "Iniciando o plugin Swarm…",
+    "startFailed": "O plugin Swarm não iniciou: {{error}}",
+    "startFailedUnknown": "não forneceu nenhum motivo",
+    "start": "Iniciar",
+    "turnOnAndStart": "Ligar e iniciar",
+    "turnedOffTitle": "O plugin Swarm está desligado",
+    "turnedOffAsk": "Ele está desligado na página de Plugins. Ligue e inicie para continuar?",
+    "notNow": "Agora não"
+  },
   "empty": {
     "title": "Nenhum Swarm em Execução",
     "description": "Lance um swarm de Agentes de IA para trabalhar no seu código em paralelo.",

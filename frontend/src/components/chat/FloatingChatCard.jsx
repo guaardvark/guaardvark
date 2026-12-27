@@ -39,6 +39,7 @@ import { directToolOptions } from "../../utils/slashCommandRegistry";
 import SlashCommandPopup from "./SlashCommandPopup";
 import ChatFeatureMenu from "./ChatFeatureMenu";
 import FileDropOverlay from "./FileDropOverlay";
+import ChatTurnRecovery, { chatRecoveryOf } from "./ChatTurnRecovery";
 import useFileDropZone from "../../hooks/useFileDropZone";
 import { debugLog } from "../../utils/debugLog";
 import { contextChipLabel } from "../../utils/contextChipLabel";
@@ -445,6 +446,15 @@ const FloatingChatCard = () => {
     });
   }, [sessionId, addReviewMessage]);
 
+  // A turn refused because Ollama was stopped or the chat model is missing is
+  // shown with its Start or Install button; the turn as sent is kept so the
+  // button can send it again.
+  const [turnRecovery, setTurnRecovery] = useState(null);
+  const lastTurnRef = useRef(null);
+  useEffect(() => {
+    setTurnRecovery(null);
+  }, [sessionId]);
+
   const handleSendMessage = useCallback(async (overrideText, _file, sendOptions) => {
     const isVoice = Boolean(sendOptions?.isVoiceMessage);
     const isNotice = Boolean(sendOptions?.documentNotice);
@@ -491,6 +501,7 @@ const FloatingChatCard = () => {
 
     setIsSending(true);
     clearError();
+    setTurnRecovery(null);
 
     const imageBase64 = pending?.preview?.includes(",")
       ? pending.preview.split(",")[1]
@@ -507,12 +518,14 @@ const FloatingChatCard = () => {
         // on that turn, so the engine's "no search ran" nudge and note stay off.
         // A slash command (/imagine, /removebg, ...) names its tool; the
         // engine runs it directly instead of leaving the choice to the model.
-        await unifiedChatService.sendMessage(sessionId, content, {
+        const turnOptions = {
           use_rag: true,
           page_context: pageContext,
           ...directToolOptions(sendOptions),
           ...(isNotice ? { skip_nudges: true } : {}),
-        }, imageBase64, isVoice);
+        };
+        lastTurnRef.current = { sessionId, text: content, options: turnOptions, images: imageBase64, isVoice };
+        await unifiedChatService.sendMessage(sessionId, content, turnOptions, imageBase64, isVoice);
       } catch (err) {
         console.error("FloatingChat: Unified send failed:", err);
         setIsStreamingMessage(false);
@@ -761,12 +774,16 @@ const FloatingChatCard = () => {
     if (!useFloatingChatStore.getState().isSending) return;
     const kept = partialReplyMessage(streamingMessageRef.current?.getPartialState() || {}, "error");
     if (kept) addMessage(kept);
-    addMessage({
-      id: `err_${Date.now()}`,
-      role: "system",
-      content: t("chat.floating.errorNotice", { error: errorText }),
-      timestamp: new Date().toISOString(),
-    });
+    // A refusal with a Start or Install button is shown at the composer, not
+    // left in the thread as an error line.
+    if (errorText) {
+      addMessage({
+        id: `err_${Date.now()}`,
+        role: "system",
+        content: t("chat.floating.errorNotice", { error: errorText }),
+        timestamp: new Date().toISOString(),
+      });
+    }
     setIsStreamingMessage(false);
     setIsSending(false);
     finishVoiceReply();
@@ -779,6 +796,13 @@ const FloatingChatCard = () => {
     if (!socket || !sessionId) return;
     const handleChatError = (data) => {
       if (!data || (data.session_id && data.session_id !== sessionId)) return;
+      const recovery = lastTurnRef.current?.sessionId === sessionId ? chatRecoveryOf(data) : null;
+      if (recovery) {
+        clearError();
+        setTurnRecovery({ ...recovery, key: Date.now() });
+        handleTurnError(null);
+        return;
+      }
       const errorText = chatErrorMessage(data);
       setError(errorText);
       handleTurnError(errorText);
@@ -787,7 +811,32 @@ const FloatingChatCard = () => {
     return () => {
       socket.off("chat:error", handleChatError);
     };
-  }, [sessionId, socketRef, setError, handleTurnError]);
+  }, [sessionId, socketRef, setError, clearError, handleTurnError]);
+
+  // Send the last turn again after its Start or Install button did its work.
+  // The message is already in the thread and saved, so nothing is added and
+  // the server takes its saved row as this turn's (options.resend).
+  const resendLastTurn = useCallback(async () => {
+    const turn = lastTurnRef.current;
+    if (!turn || turn.sessionId !== sessionId || useFloatingChatStore.getState().isSending) return;
+    setTurnRecovery(null);
+    if (!unifiedChatService) {
+      setError({ kind: "notConnected" });
+      return;
+    }
+    clearError();
+    voiceReplyPendingRef.current = turn.isVoice;
+    setIsSending(true);
+    setIsStreamingMessage(true);
+    try {
+      await unifiedChatService.sendMessage(sessionId, turn.text, { ...turn.options, resend: true }, turn.images, turn.isVoice);
+    } catch (err) {
+      setIsStreamingMessage(false);
+      setIsSending(false);
+      finishVoiceReply();
+      setError(err.message || { kind: "sendFailed" });
+    }
+  }, [sessionId, unifiedChatService, setIsSending, setError, clearError, finishVoiceReply]);
 
   const handleKeyDown = (e) => {
     // Slash command popup navigation intercepts first
@@ -1105,6 +1154,16 @@ const FloatingChatCard = () => {
               >
                 {t("chat.floating.voiceTurnsWaiting", { count: voiceTurns.length })}
               </Typography>
+            )}
+
+            {turnRecovery && (
+              <ChatTurnRecovery
+                key={turnRecovery.key}
+                recovery={turnRecovery}
+                onResend={resendLastTurn}
+                onDismiss={() => setTurnRecovery(null)}
+                dense
+              />
             )}
 
             {/* Error */}

@@ -164,6 +164,19 @@
     "late": "智能体已完成任务，未看到此消息。如仍需要，请重新发送。",
     "failed": "消息未送达智能体"
   },
+  "recovery": {
+    "modelMissing": "对话模型 {{model}} 尚未安装。安装完成后，您的消息将被回答。",
+    "install": "安装 {{model}}",
+    "installing": "正在安装 {{model}}。安装完成后，您的消息将被回答。",
+    "installFailed": "{{model}} 安装失败：{{error}}",
+    "progress": "{{progress}}%",
+    "ollamaDown": "Ollama 未运行。请启动它，您的消息将被回答。",
+    "start": "启动 Ollama",
+    "starting": "正在启动 Ollama。启动完成后，您的消息将被回答。",
+    "startFailed": "Ollama 启动失败：{{error}}",
+    "sendAgain": "重新发送",
+    "noReason": "未提供原因"
+  },
   "floating": {
     "openShortcut": "打开对话 (Ctrl+Shift+C)",
     "hideButton": "隐藏对话按钮",

@@ -171,6 +171,19 @@
     "late": "The agent had already finished, so it didn't see this. Send it again if you still want it.",
     "failed": "Note not delivered to the agent"
   },
+  "recovery": {
+    "modelMissing": "The chat model {{model}} is not installed yet. Install it and your message is answered when it is in.",
+    "install": "Install {{model}}",
+    "installing": "Installing {{model}}. Your message is answered when it is in.",
+    "installFailed": "{{model}} was not installed: {{error}}",
+    "progress": "{{progress}}%",
+    "ollamaDown": "Ollama is not running. Start it and your message is answered.",
+    "start": "Start Ollama",
+    "starting": "Starting Ollama. Your message is answered when it is up.",
+    "startFailed": "Ollama did not start: {{error}}",
+    "sendAgain": "Send again",
+    "noReason": "no reason was given"
+  },
   "floating": {
     "openShortcut": "Open chat (Ctrl+Shift+C)",
     "hideButton": "Hide chat button",

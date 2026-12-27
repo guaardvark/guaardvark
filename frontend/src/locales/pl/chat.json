@@ -178,6 +178,19 @@
     "late": "Agent już zakończył pracę, więc nie widział tej notatki. Wyślij ją ponownie, jeśli nadal chcesz, aby została uwzględniona.",
     "failed": "Notatka nie została dostarczona do agenta"
   },
+  "recovery": {
+    "modelMissing": "Model Czat {{model}} nie jest jeszcze zainstalowany. Zainstaluj go, a Twoja wiadomość zostanie odpowiedzana po jego uruchomieniu.",
+    "install": "Zainstaluj {{model}}",
+    "installing": "Instalowanie {{model}}. Twoja wiadomość zostanie odpowiedzana po zakończeniu instalacji.",
+    "installFailed": "{{model}} nie został zainstalowany: {{error}}",
+    "progress": "{{progress}}%",
+    "ollamaDown": "Ollama nie jest uruchomiona. Uruchom ją, aby Twoja wiadomość została odpowiedzana.",
+    "start": "Uruchom Ollama",
+    "starting": "Uruchamianie Ollamy. Twoja wiadomość zostanie odpowiedzana po jej uruchomieniu.",
+    "startFailed": "Ollama nie została uruchomiona: {{error}}",
+    "sendAgain": "Wyślij ponownie",
+    "noReason": "nie podano powodu"
+  },
   "floating": {
     "openShortcut": "Otwórz Czat (Ctrl+Shift+C)",
     "hideButton": "Ukryj przycisk Czat",

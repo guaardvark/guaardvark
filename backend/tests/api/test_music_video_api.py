@@ -471,7 +471,7 @@ def test_redoing_one_storyboard_on_moss_renders_an_images_page_still(client, app
     monkeypatch.setattr(cig, "ComfyUIImageGenerator", _Still)
     monkeypatch.setattr("backend.services.plugin_bridge.ensure_plugins_for_stage", lambda *a, **k: None)
     monkeypatch.setattr("backend.services.plugin_bridge.prepare_plugins_for_route", lambda *a, **k: None)
-    monkeypatch.setattr("backend.api.music_video_api.gpu_session",
+    monkeypatch.setattr("backend.api.music_video_api.gpu_session_when_free",
                         lambda *a, **k: booked.append(k) or contextlib.nullcontext())
     monkeypatch.setattr("backend.api.music_video_api.free_comfyui_vram", lambda: None)
     monkeypatch.setattr("backend.tasks.music_video_tasks._clip_dir", lambda mv_id: tmp_path)
@@ -497,3 +497,178 @@ def test_redoing_one_storyboard_on_moss_renders_an_images_page_still(client, app
     assert call["seed"] == 3002
     assert booked[0]["vram_estimate_mb"] == 8200
     assert r.get_json()["clips"][0]["storyboard_path"] == str(tmp_path / "storyboard_0.png")
+
+
+# ── refused where the request is taken: keyframe model and melt ──────────────
+
+_NOT_INSTALLED = {
+    "error": "The keyframe model FLUX.1 Schnell is not installed, so no keyframe can be drawn.",
+    "keyframe_model": "flux-schnell",
+    "install": {"kind": "video", "body": {"model_id": "flux-schnell"}},
+}
+_NO_MELT = "The finished music video is assembled with melt, which is not installed on this machine. Install it"
+
+
+def _keyframe_model_missing(monkeypatch, missing="flux-schnell"):
+    monkeypatch.setattr(
+        "backend.services.music_video_service.keyframe_install_problem",
+        lambda settings, rows=None: _NOT_INSTALLED if (settings or {}).get("keyframe_model") == missing else None)
+
+
+def _at_the_gate(tmp_path, clips=None, keyframe_model="flux-schnell"):
+    doc = _song_doc(tmp_path)
+    mv = MusicVideoService(db.session).create(
+        name="x", song_document_id=doc.id, song_path=str(tmp_path / "song.wav"), style_prompt="x",
+        project_id=None, settings={"keyframe_model": keyframe_model}, check_keyframe_model=False)
+    mv.current_stage = "awaiting_approval"
+    mv.status = "awaiting_approval"
+    mv.cut_plan = [{"index": 0, "start_s": 0.0, "end_s": 2.0, "energy": 1.0, "section_label": "a"}]
+    mv.clips = clips if clips is not None else [{"index": 0, "start": 0.0, "end": 2.0, "status": "pending"}]
+    db.session.commit()
+    return mv.id
+
+
+def test_create_refuses_a_keyframe_model_that_is_not_installed(client, app, tmp_path, monkeypatch):
+    _keyframe_model_missing(monkeypatch)
+    with app.app_context():
+        doc = _song_doc(tmp_path)
+        resp = client.post("/api/music-video", json={
+            "name": "x", "style_prompt": "deep blue", "song_document_id": doc.id,
+            "settings": {"keyframe_model": "flux-schnell"}})
+        assert resp.status_code == 400
+        assert resp.get_json() == _NOT_INSTALLED
+        assert MusicVideo.query.count() == 0
+
+
+def test_create_refuses_the_default_keyframe_model_when_nothing_is_installed(client, app, tmp_path, monkeypatch):
+    _keyframe_model_missing(monkeypatch)
+    monkeypatch.setattr("backend.api.music_video_api.default_keyframe_model", lambda: "flux-schnell")
+    with app.app_context():
+        doc = _song_doc(tmp_path)
+        resp = client.post("/api/music-video", json={
+            "name": "x", "style_prompt": "deep blue", "song_document_id": doc.id})
+        assert resp.status_code == 400 and resp.get_json()["keyframe_model"] == "flux-schnell"
+
+
+def test_create_refuses_when_melt_is_not_installed(client, app, tmp_path, monkeypatch):
+    monkeypatch.setattr("backend.services.music_video_service.melt_problem", lambda: _NO_MELT)
+    with app.app_context():
+        doc = _song_doc(tmp_path)
+        resp = client.post("/api/music-video", json={
+            "name": "x", "style_prompt": "deep blue", "song_document_id": doc.id,
+            "settings": {"keyframe_model": "zimage-turbo"}})
+        assert resp.status_code == 409
+        body = resp.get_json()
+        assert body["missing"] == "melt"
+        assert body["error"] == f"{_NO_MELT}, then create the video again."
+        assert MusicVideo.query.count() == 0
+
+
+def test_approve_refuses_when_melt_is_not_installed(client, app, tmp_path, monkeypatch):
+    monkeypatch.setattr("backend.services.music_video_service.melt_problem", lambda: _NO_MELT)
+    with app.app_context():
+        mv_id = _at_the_gate(tmp_path)
+    resp = client.post(f"/api/music-video/{mv_id}/approve")
+    assert resp.status_code == 409
+    assert resp.get_json()["error"] == f"{_NO_MELT}, then approve again."
+    assert client.get(f"/api/music-video/{mv_id}").get_json()["current_stage"] == "awaiting_approval"
+
+
+def test_approve_refuses_cuts_that_still_need_a_keyframe_from_a_missing_model(client, app, tmp_path, monkeypatch):
+    _keyframe_model_missing(monkeypatch)
+    with app.app_context():
+        mv_id = _at_the_gate(tmp_path)
+    resp = client.post(f"/api/music-video/{mv_id}/approve")
+    assert resp.status_code == 409 and resp.get_json() == _NOT_INSTALLED
+    assert client.get(f"/api/music-video/{mv_id}").get_json()["current_stage"] == "awaiting_approval"
+
+
+def test_approve_goes_ahead_when_every_cut_already_has_its_keyframe(client, app, tmp_path, monkeypatch):
+    _keyframe_model_missing(monkeypatch)
+    still = tmp_path / "sb0.png"
+    still.write_bytes(b"x")
+    with app.app_context():
+        mv_id = _at_the_gate(tmp_path, clips=[
+            {"index": 0, "start": 0.0, "end": 2.0, "status": "pending", "storyboard_path": str(still)}])
+    resp = client.post(f"/api/music-video/{mv_id}/approve")
+    assert resp.status_code == 200 and resp.get_json()["current_stage"] == "generating"
+
+
+def test_storyboards_are_refused_for_a_keyframe_model_that_is_not_installed(client, app, tmp_path, monkeypatch):
+    _keyframe_model_missing(monkeypatch)
+    with app.app_context():
+        mv_id = _at_the_gate(tmp_path)
+    for url in (f"/api/music-video/{mv_id}/generate-storyboards", f"/api/music-video/{mv_id}/regen-storyboard/0"):
+        resp = client.post(url, json={})
+        assert resp.status_code == 409 and resp.get_json() == _NOT_INSTALLED
+    with app.app_context():
+        assert not (db.session.get(MusicVideo, mv_id).settings_json or {}).get("storyboard_generating")
+
+
+def test_a_copy_is_made_even_when_its_keyframe_model_is_gone(client, app, tmp_path, monkeypatch):
+    _keyframe_model_missing(monkeypatch)
+    with app.app_context():
+        mv_id = _at_the_gate(tmp_path)
+    resp = client.post(f"/api/music-video/{mv_id}/duplicate", json={})
+    assert resp.status_code == 201
+
+
+# ── the Install melt button ──────────────────────────────────────────────────
+
+@pytest.fixture
+def apt(monkeypatch):
+    """A Linux machine with apt, no melt, and Network Access on. ``result`` is
+    what the privileged install returns; ``installs`` records what it was asked
+    for, and a successful one puts melt on the machine."""
+    state = {"melt": False, "installs": [], "result": {"ok": True, "method": "sudo", "returncode": 0, "stderr": ""}}
+    monkeypatch.setattr("backend.services.music_video_service.melt_problem",
+                        lambda: None if state["melt"] else _NO_MELT)
+    monkeypatch.setattr("sys.platform", "linux")
+    monkeypatch.setattr("shutil.which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr("backend.utils.network_access.require_mode", lambda *a, **k: None)
+
+    def run(packages, *, allowed, **kw):
+        assert set(packages) <= allowed
+        state["installs"].append(list(packages))
+        state["melt"] = bool(state["result"]["ok"])
+        return state["result"]
+    monkeypatch.setattr("backend.utils.privileged_apt.run_privileged_apt", run)
+    return state
+
+
+def test_install_melt_installs_only_melt(client, apt):
+    resp = client.post("/api/music-video/install-melt")
+    assert resp.status_code == 200 and resp.get_json() == {"success": True, "method": "sudo"}
+    assert apt["installs"] == [["melt"]]
+
+
+def test_install_melt_with_melt_present_installs_nothing(client, apt):
+    apt["melt"] = True
+    assert client.post("/api/music-video/install-melt").get_json() == {"success": True, "already_installed": True}
+    assert apt["installs"] == []
+
+
+def test_install_melt_without_a_way_to_ask_for_the_password_gives_the_command(client, apt):
+    apt["result"] = {"ok": False, "method": "none", "returncode": None, "stderr": ""}
+    resp = client.post("/api/music-video/install-melt")
+    body = resp.get_json()
+    assert resp.status_code == 409 and body["needs_manual_install"] is True
+    assert body["manual_command"] == "sudo apt-get update && sudo apt-get install -y melt"
+    assert body["manual_command"] in body["error"]
+
+
+def test_install_melt_reports_a_dismissed_prompt_and_apt_s_own_error(client, apt):
+    apt["result"] = {"ok": False, "method": "pkexec", "returncode": 126, "stderr": ""}
+    resp = client.post("/api/music-video/install-melt")
+    assert resp.status_code == 403 and "prompt was dismissed" in resp.get_json()["error"]
+    apt["result"] = {"ok": False, "method": "sudo", "returncode": 100, "stderr": "E: Unable to locate package melt"}
+    resp = client.post("/api/music-video/install-melt")
+    assert resp.status_code == 500 and "Unable to locate package melt" in resp.get_json()["error"]
+
+
+def test_install_melt_off_apt_says_what_to_run(client, apt, monkeypatch):
+    monkeypatch.setattr("sys.platform", "darwin")
+    resp = client.post("/api/music-video/install-melt")
+    body = resp.get_json()
+    assert resp.status_code == 409 and body["manual_command"] == "brew install mlt"
+    assert apt["installs"] == []

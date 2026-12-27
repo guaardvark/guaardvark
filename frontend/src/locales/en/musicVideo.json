@@ -228,7 +228,16 @@
     "whoSingsWoman": "A woman",
     "whoSingsMan": "A man",
     "lyrics": "Lyrics (optional)",
-    "lyricsPlaceholder": "Paste the song's lyrics. The words heard in the vocal give them their timing, so each singing cut knows its words."
+    "lyricsPlaceholder": "Paste the song's lyrics. The words heard in the vocal give them their timing, so each singing cut knows its words.",
+    "keyframeInstallsOnPick": "{{name}} (installs when picked)",
+    "keyframeInstalling": "Installing {{name}}. It is selected as soon as it is ready.",
+    "keyframeInstallingThenCreate": "Installing {{name}}, the keyframe model this video uses. The video is created as soon as it is ready.",
+    "keyframeInstallingThenCarryOn": "Installing {{name}}, the keyframe model this video uses. What you asked for carries on as soon as it is ready.",
+    "keyframeInstallFailed": "{{name}} could not be installed: {{error}}",
+    "keyframeInstallNotReady": "{{name}} was downloaded but is not ready to render. Open Manage Image Models or Manage Video Models to see what is missing.",
+    "meltInstall": "Install melt",
+    "meltInstalling": "Installing melt. If a password prompt opens on your desktop, approve it.",
+    "meltInstallFailed": "melt could not be installed."
   },
   "list": {
     "title": "Your music videos",

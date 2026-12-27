@@ -75,6 +75,7 @@
     "needSongDescription": "Describe the song, or pick a genre, mood or instrument.",
     "noCaption": "The planner did not return a caption.",
     "arrangeFailed": "Arrange failed. Audio Foundry has to be running with ACE-Step 1.5 loaded.",
+    "arrangeNotStarted": "Arrange needs Audio Foundry, and it did not start: {{error}}",
     "arrangeFirst": "Arrange the song first, then compose.",
     "polishFirst": "Press Polish & Preview first, so you see what the music model is given.",
     "badTempo": "Tempo must be a whole number between 30 and 300 bpm.",

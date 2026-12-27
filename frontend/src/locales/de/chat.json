@@ -171,6 +171,19 @@
     "late": "Der Agent war bereits fertig und hat dies nicht gesehen. Sende es erneut, wenn du es noch möchtest.",
     "failed": "Notiz wurde nicht an den Agenten übermittelt"
   },
+  "recovery": {
+    "modelMissing": "Das Chat-Modell {{model}} ist noch nicht installiert. Installiere es, damit deine Nachricht beantwortet werden kann.",
+    "install": "{{model}} installieren",
+    "installing": "{{model}} wird installiert. Deine Nachricht wird beantwortet, sobald es bereit ist.",
+    "installFailed": "{{model}} wurde nicht installiert: {{error}}",
+    "progress": "{{progress}}%",
+    "ollamaDown": "Ollama läuft nicht. Starte es, um deine Nachricht zu senden.",
+    "start": "Ollama starten",
+    "starting": "Ollama wird gestartet. Deine Nachricht wird beantwortet, sobald es läuft.",
+    "startFailed": "Ollama konnte nicht gestartet werden: {{error}}",
+    "sendAgain": "Erneut senden",
+    "noReason": "kein Grund angegeben"
+  },
   "floating": {
     "openShortcut": "Chat öffnen (Strg+Umschalt+C)",
     "hideButton": "Chatschaltfläche ausblenden",

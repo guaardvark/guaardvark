@@ -75,6 +75,7 @@
     "needSongDescription": "곡을 설명하거나 장르, 무드 또는 악기를 선택해 주세요.",
     "noCaption": "플래너가 캡션을 반환하지 않았습니다.",
     "arrangeFailed": "편곡 실패. Audio Foundry가 ACE-Step 1.5를 로드한 상태로 실행 중이어야 합니다.",
+    "arrangeNotStarted": "Arrange를 실행하려면 Audio Foundry가 필요하지만 시작되지 않았습니다: {{error}}",
     "arrangeFirst": "먼저 곡을 편곡한 후 작곡을 진행해 주세요.",
     "polishFirst": "먼저 \"다듬기 및 미리보기\"를 눌러 음악 모델에 입력될 내용을 확인하세요.",
     "badTempo": "템포는 30에서 300 bpm 사이의 정수여야 합니다.",

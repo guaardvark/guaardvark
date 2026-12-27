@@ -71,6 +71,18 @@
   "usage": {
     "tokens": "{{tokens}} tokenów"
   },
+  "plugin": {
+    "stopped": "Wtyczka Swarm jest zatrzymana. Uruchomienie Swarmu lub tworzenie planu ją uruchomi.",
+    "turnedOff": "Wtyczka Swarm jest wyłączona.",
+    "starting": "Uruchamianie wtyczki Swarm…",
+    "startFailed": "Nie udało się uruchomić wtyczki Swarm: {{error}}",
+    "startFailedUnknown": "nie podano powodu",
+    "start": "Uruchom",
+    "turnOnAndStart": "Włącz i uruchom",
+    "turnedOffTitle": "Wtyczka Swarm jest wyłączona",
+    "turnedOffAsk": "Jest wyłączona na stronie Wtyczki. Włącz i uruchom ją, aby kontynuować?",
+    "notNow": "Nie teraz"
+  },
   "empty": {
     "title": "Brak uruchomionych Swarmów",
     "description": "Uruchom Swarm Agenców AI, aby pracowały nad Twoim kodem równolegle.",

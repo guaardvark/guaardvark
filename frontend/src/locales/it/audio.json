@@ -75,6 +75,7 @@
     "needSongDescription": "Descrivi la canzone, oppure scegli un genere, umore o strumento.",
     "noCaption": "Il planner non ha restituito una didascalia.",
     "arrangeFailed": "Arrangiamento fallito. Audio Foundry deve essere in esecuzione con ACE-Step 1.5 caricato.",
+    "arrangeNotStarted": "Arrange richiede Audio Foundry e non è partito: {{error}}",
     "arrangeFirst": "Arrangia la canzone prima, poi componila.",
     "polishFirst": "Premi prima \"Rifinisci e Anteprima\" per vedere cosa viene fornito al modello musicale.",
     "badTempo": "Il tempo deve essere un numero intero tra 30 e 300 bpm.",

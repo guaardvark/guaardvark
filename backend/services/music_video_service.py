@@ -15,9 +15,11 @@ no I/O, no GPU — so it unit-tests in isolation.
 from __future__ import annotations
 
 import math
+import os
 import subprocess
 from fractions import Fraction
 from math import gcd
+from pathlib import Path
 from typing import Any, Optional
 
 from backend.models import MusicVideo
@@ -355,8 +357,8 @@ def compute_bar_cut_plan(
 # Keyframe and storyboard models in the order a new project prefers them, and
 # where each one's install state is read: the Images page's catalog for an
 # offline pipeline, the video registry's install plan (unet, encoders, VAE) for
-# a ComfyUI one. SDXL is in neither, so its state is unknown here: it is never
-# picked for anyone, and can still be picked by hand.
+# a ComfyUI one, and the SDXL graph's own check for SDXL, which renders on the
+# Images page's SDXL Base ("sd-xl") linked into ComfyUI.
 #
 # "renders": "stills" means a keyframe without a cast renders as the Images
 # page renders that catalog model through ComfyUI
@@ -364,22 +366,32 @@ def compute_bar_cut_plan(
 # canvas limits come from the model's registry rows, not from Music Video's own
 # keyframe defaults.
 KEYFRAME_MODELS = (
-    {"id": "moss-image", "image_model": "moss-image", "renders": "stills"},
-    {"id": "zimage-turbo", "image_model": "zimage-turbo"},
+    {"id": "moss-image", "name": "MOSS-Image", "image_model": "moss-image", "renders": "stills"},
+    {"id": "zimage-turbo", "name": "Z-Image Turbo", "image_model": "zimage-turbo"},
     # "loras": False: the schnell graph has no LoRA loader, so image LoRAs are
     # refused for it (image_lora_choices.keyframe_model_refusal).
-    {"id": "flux-schnell", "video_model": "flux-schnell", "loras": False},
-    {"id": "flux-dev-lora", "video_model": "flux-dev"},
-    {"id": "sdxl"},
-    {"id": "sdxl-lora"},
+    {"id": "flux-schnell", "name": "FLUX.1 Schnell", "video_model": "flux-schnell", "loras": False},
+    {"id": "flux-dev-lora", "name": "FLUX.1 Dev + LoRA", "video_model": "flux-dev"},
+    {"id": "sdxl", "name": "SDXL", "sdxl_base": "sd-xl"},
+    {"id": "sdxl-lora", "name": "SDXL + LoRAs", "sdxl_base": "sd-xl"},
 )
 # What a machine with none of them installed opens on.
 KEYFRAME_CATALOG_DEFAULT = "flux-schnell"
 
 
+def _keyframe_install(entry: dict) -> dict:
+    """How the page installs a keyframe model: the model downloader it goes
+    through (``kind``, as frontend/src/stores/useModelDownloadsStore.js names
+    them) and the body that downloader's start route takes."""
+    if "video_model" in entry:
+        return {"kind": "video", "body": {"model_id": entry["video_model"]}}
+    return {"kind": "image", "body": {"model_path": entry.get("image_model") or entry["sdxl_base"]}}
+
+
 def keyframe_model_rows() -> list[dict]:
-    """``{"id", "installed"}`` for each of KEYFRAME_MODELS, in order.
-    ``installed`` is None where this machine's state cannot be read."""
+    """``{"id", "name", "installed", "install"}`` for each of KEYFRAME_MODELS,
+    in order. ``installed`` is None where this machine's state cannot be read;
+    ``install`` is what the page sends to install the model (_keyframe_install)."""
     image_models = None
     rows = []
     for entry in KEYFRAME_MODELS:
@@ -394,10 +406,81 @@ def keyframe_model_rows() -> list[dict]:
             elif "video_model" in entry:
                 from backend.services.video_model_registry import is_plan_installed
                 installed = is_plan_installed(entry["video_model"])
+            elif "sdxl_base" in entry:
+                from backend.services.comfyui_image_generator import sdxl_lora_graph_problem
+                installed = sdxl_lora_graph_problem(entry["id"]) is None
         except Exception:  # noqa: BLE001 — an unreadable state is reported as unknown
             installed = None
-        rows.append({"id": entry["id"], "installed": installed})
+        rows.append({"id": entry["id"], "name": entry["name"], "installed": installed,
+                     "install": _keyframe_install(entry)})
     return rows
+
+
+def keyframe_install_problem(settings: dict | None, rows: list[dict] | None = None) -> dict | None:
+    """Why this video's keyframes cannot be drawn here, or None.
+
+    ``{"error", "keyframe_model", "install"}`` when the keyframe model its
+    settings name is known not to be installed; ``install`` is the row's, so a
+    caller with a page can install it. A model whose state cannot be read is
+    let through. A video that stars photos draws no keyframes of its own, and a
+    cast with LoRA consistency picks the model from the LoRA
+    (music_video_tasks._settings), so neither is checked here.
+    """
+    settings = settings or {}
+    if settings.get("source_photos"):
+        return None
+    key = str(settings.get("keyframe_model") or "").strip().lower()
+    cast_reachable = bool(settings.get("loras") or settings.get("lora_paths") or settings.get("subject_ids"))
+    if settings.get("use_lora_consistency") and cast_reachable and not ("flux" in key and "dev" in key):
+        return None
+    rows = keyframe_model_rows() if rows is None else rows
+    row = next((r for r in rows if r["id"] == key), None)
+    if row is None or row["installed"] is not False:
+        return None
+    ready = [r["name"] for r in rows if r["installed"]]
+    where = "Manage Video Models" if row["install"]["kind"] == "video" else "Manage Image Models"
+    step = (f"Pick it under Keyframe model on the Music Video page to install it (or Install it in {where})")
+    if ready:
+        step += f", or use an installed keyframe model: {', '.join(ready)}"
+    return {
+        "error": f"The keyframe model {row['name']} is not installed, so no keyframe can be drawn. {step}.",
+        "keyframe_model": row["id"],
+        "install": row["install"],
+    }
+
+
+def melt_problem() -> str | None:
+    """Why a finished music video could not be assembled on this machine, or None.
+
+    The Video Editor plugin renders the final cut with melt. Its ``/status``
+    is believed when it reports melt found. It resolves melt once at start, so
+    a "not found" from it, or no answer at all (the plugin starts with the
+    assembly stage), is checked against the machine: the search VarkVid uses
+    and the path in the plugin's config.yaml.
+    """
+    try:
+        import requests
+        from backend.services.plugin_bridge import _registry_and_user_prefs
+        meta = _registry_and_user_prefs()[0].get_plugin("video_editor")
+        base = meta.config.service_url or f"http://127.0.0.1:{meta.port}"
+        status = requests.get(f"{base.rstrip('/')}/status", timeout=2).json()
+        if ((status.get("prereqs") or {}).get("melt") or {}).get("found"):
+            return None
+    except Exception:  # noqa: BLE001 - a stopped plugin says nothing about melt
+        pass
+    from backend.services.varkvid.render import resolve_melt
+    if resolve_melt():
+        return None
+    try:
+        import yaml
+        config = Path(__file__).resolve().parents[2] / "plugins" / "video_editor" / "config.yaml"
+        configured = ((yaml.safe_load(config.read_text()) or {}).get("melt") or {}).get("path")
+        if configured and os.access(configured, os.X_OK):
+            return None
+    except Exception:  # noqa: BLE001 - no readable config means no configured path
+        pass
+    return ("The finished music video is assembled with melt, which is not installed on this machine. "
+            "Install it (Linux: sudo apt-get install -y melt, or install Shotcut; macOS: brew install mlt)")
 
 
 def stills_keyframe_model(keyframe_model: str | None) -> str | None:
@@ -414,6 +497,19 @@ def default_keyframe_model(rows: list[dict] | None = None) -> str:
     """The first installed model in KEYFRAME_MODELS, else KEYFRAME_CATALOG_DEFAULT."""
     rows = keyframe_model_rows() if rows is None else rows
     return next((r["id"] for r in rows if r["installed"]), KEYFRAME_CATALOG_DEFAULT)
+
+
+def stored_keyframe_model(settings: dict | None) -> str:
+    """The keyframe model a video's settings name. A video saved before the
+    model was stored rendered on KEYFRAME_CATALOG_DEFAULT; it keeps that while
+    it is installed, and otherwise takes the model a new video would."""
+    named = (settings or {}).get("keyframe_model")
+    if named:
+        return named
+    rows = keyframe_model_rows()
+    if any(r["id"] == KEYFRAME_CATALOG_DEFAULT and r["installed"] for r in rows):
+        return KEYFRAME_CATALOG_DEFAULT
+    return default_keyframe_model(rows)
 
 
 def probe_duration(path: str) -> float:
@@ -960,6 +1056,7 @@ class MusicVideoService(PipelineService):
         style_prompt: str,
         project_id: int | None,
         settings: dict | None = None,
+        check_keyframe_model: bool = True,
     ) -> MusicVideo:
         settings = dict(settings or {})
         lora_problem = explicit_lora_problem(settings)
@@ -967,6 +1064,11 @@ class MusicVideoService(PipelineService):
             raise ValueError(lora_problem)
         if not settings.get("keyframe_model"):
             settings["keyframe_model"] = default_keyframe_model()
+        # Every way a video is made (the page, chat and MCP tools) comes
+        # through here, so none starts on a keyframe model that is not installed.
+        keyframe_problem = keyframe_install_problem(settings) if check_keyframe_model else None
+        if keyframe_problem:
+            raise ValueError(keyframe_problem["error"])
         from backend.services.music_video_performance import NEW_VIDEO_RENDER_SPEED
         settings.setdefault("render_speed", NEW_VIDEO_RENDER_SPEED)
         mv = MusicVideo(

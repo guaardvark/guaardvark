@@ -101,11 +101,10 @@ def _mk(svc, **kw):
 
 
 class _Resp:
-    def __init__(self, payload):
+    def __init__(self, payload, status_code=200):
         self._p = payload
-
-    def raise_for_status(self):
-        pass
+        self.status_code = status_code
+        self.text = ""
 
     def json(self):
         return self._p
@@ -366,6 +365,65 @@ def test_assembler_sets_output_and_completes(app, sent, monkeypatch, tmp_path):
     assert slot == pytest.approx(clip0["source_out"] - clip0["source_in"])
     assert captured["body"]["audio_path"] == mv.song_path
     assert captured["body"]["render_mp4"] is True
+
+
+def test_a_failed_assembly_reports_the_plugin_s_own_reason(app, sent, monkeypatch, tmp_path):
+    svc = MusicVideoService(db.session)
+    mv = _mk(svc)
+    mv.current_stage = "assembling"
+    mv.status = "assembling"
+    f0 = tmp_path / "c0.mp4"; f0.write_bytes(b"x")
+    mv.clips = [{"index": 0, "start": 0.0, "end": 2.0, "clip_path": str(f0), "status": "done"}]
+    mv.cut_plan = [{"index": 0, "start_s": 0.0, "end_s": 2.0, "energy": 1.0, "section_label": "a"}]
+    db.session.commit()
+    reason = "melt unavailable: melt binary not found (tried 'melt' and $PATH). Linux: `apt install melt`"
+    monkeypatch.setattr(mvt.requests, "post",
+                        lambda *a, **k: _Resp({"detail": reason}, status_code=500), raising=False)
+
+    mvt.run_assembler(mv.id)
+
+    db.session.refresh(mv)
+    assert mv.status == "failed_assembling"
+    error = str(mv.error_blob["error"])
+    assert error == f"The Video Editor plugin could not assemble the final cut: {reason}"
+    assert "500 Server Error" not in error
+
+
+def test_a_plugin_refusal_without_a_reason_still_names_the_status():
+    class Bare:
+        status_code = 502
+        text = ""
+
+        def json(self):
+            raise ValueError("no body")
+
+    with pytest.raises(RuntimeError, match="could not read the song: HTTP 502"):
+        mvt._raise_plugin_refusal(Bare(), "read the song")
+    # A request the plugin could not parse lists each field.
+    invalid = _Resp({"detail": [{"loc": ["body", "fps_num"], "msg": "field required"}]}, status_code=422)
+    with pytest.raises(RuntimeError, match="body.fps_num: field required"):
+        mvt._raise_plugin_refusal(invalid, "assemble the final cut")
+    assert mvt._raise_plugin_refusal(_Resp({}), "read the song") is None
+
+
+def test_storyboards_stop_before_comfyui_when_the_keyframe_model_is_not_installed(
+        app, sent, monkeypatch, stage_plugins):
+    from backend.services import music_video_service
+    svc = MusicVideoService(db.session)
+    mv = _mk(svc, settings={"keyframe_model": "flux-schnell"})
+    mv.current_stage = "awaiting_approval"
+    mv.clips = [{"index": 0, "start": 0.0, "end": 2.0, "status": "pending"}]
+    db.session.commit()
+    monkeypatch.setattr(music_video_service, "keyframe_install_problem", lambda settings, rows=None: {
+        "error": "The keyframe model FLUX.1 Schnell is not installed, so no keyframe can be drawn.",
+        "keyframe_model": "flux-schnell", "install": {"kind": "video", "body": {"model_id": "flux-schnell"}}})
+
+    mvt.run_storyboard_generator(mv.id)
+
+    db.session.refresh(mv)
+    assert mv.settings_json["storyboard_generating"] is False
+    assert mv.settings_json["storyboard_error"].startswith("The keyframe model FLUX.1 Schnell is not installed")
+    assert stage_plugins == []
 
 
 # --- render-tuning settings (moonwalk fix + cost knobs) ----------------------

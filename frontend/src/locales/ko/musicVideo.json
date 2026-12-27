@@ -228,7 +228,16 @@
     "whoSingsWoman": "여성",
     "whoSingsMan": "남성",
     "lyrics": "가사 (선택 사항)",
-    "lyricsPlaceholder": "노래 가사를 붙여넣으세요. 보컬에서 들리는 단어를 기준으로 타이밍이 설정되어, 각 노래 컷이 해당 단어를 인식하게 됩니다."
+    "lyricsPlaceholder": "노래 가사를 붙여넣으세요. 보컬에서 들리는 단어를 기준으로 타이밍이 설정되어, 각 노래 컷이 해당 단어를 인식하게 됩니다.",
+    "keyframeInstallsOnPick": "{{name}} (선택 시 설치됨)",
+    "keyframeInstalling": "{{name}} 설치 중. 준비가 되는 즉시 선택됩니다.",
+    "keyframeInstallingThenCreate": "이 비디오에서 사용하는 키프레임 모델인 {{name}}을(를) 설치하는 중입니다. 준비가 되는 즉시 비디오가 생성됩니다.",
+    "keyframeInstallingThenCarryOn": "이 비디오에서 사용하는 키프레임 모델인 {{name}}을(를) 설치하는 중입니다. 준비가 되는 즉시 요청하신 작업이 계속됩니다.",
+    "keyframeInstallFailed": "{{name}}을(를) 설치할 수 없습니다: {{error}}",
+    "keyframeInstallNotReady": "{{name}}이(가) 다운로드되었으나 렌더링 준비가 되지 않았습니다. 누락된 항목을 확인하려면 이미지 모델 관리 또는 비디오 모델 관리를 열기 하세요.",
+    "meltInstall": "melt 설치",
+    "meltInstalling": "melt 설치 중. 데스크톱에 비밀번호 입력창이 뜨면 승인해 주세요.",
+    "meltInstallFailed": "melt을(를) 설치할 수 없습니다."
   },
   "list": {
     "title": "내 뮤직비디오",

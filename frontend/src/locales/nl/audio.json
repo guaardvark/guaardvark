@@ -75,6 +75,7 @@
     "needSongDescription": "Beschrijf het nummer, of kies een genre, stemming of instrument.",
     "noCaption": "De planner heeft geen bijschrift geretourneerd.",
     "arrangeFailed": "Arrangeren mislukt. Audio Foundry moet draaien met ACE-Step 1.5 geladen.",
+    "arrangeNotStarted": "Arrange heeft Audio Foundry nodig en is niet gestart: {{error}}",
     "arrangeFirst": "Arranjeer het nummer eerst, en componeer daarna.",
     "polishFirst": "Druk eerst op Polijsten & Preview, zodat je ziet wat het muziekmodel krijgt.",
     "badTempo": "Tempo moet een geheel getal zijn tussen 30 en 300 bpm.",

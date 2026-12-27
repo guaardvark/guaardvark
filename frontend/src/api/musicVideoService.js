@@ -23,6 +23,12 @@ export const createMusicVideo = async (data) => {
   return response.data;
 };
 
+// Install melt, which assembles the finished video. May open a password prompt on the desktop.
+export const installMusicVideoMelt = async () => {
+  const response = await axios.post(`${API_BASE}/music-video/install-melt`);
+  return response.data;
+};
+
 // One photo of the person a video stars; the name goes into settings.source_photos.
 export const uploadMusicVideoPhoto = async (file) => {
   const form = new FormData();

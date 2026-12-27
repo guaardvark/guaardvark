@@ -164,6 +164,19 @@
     "late": "에이전트가 이미 작업을 마쳤으므로 이를 확인하지 못했습니다. 계속 필요하다면 다시 보내주세요.",
     "failed": "에이전트에게 메모가 전달되지 않았습니다."
   },
+  "recovery": {
+    "modelMissing": "채팅 모델 {{model}}이(가) 아직 설치되지 않았습니다. 설치를 완료하면 메시지에 대한 답변을 받을 수 있습니다.",
+    "install": "{{model}} 설치",
+    "installing": "{{model}} 설치 중입니다. 설치가 완료되면 메시지에 대한 답변을 받을 수 있습니다.",
+    "installFailed": "{{model}} 설치 실패: {{error}}",
+    "progress": "{{progress}}%",
+    "ollamaDown": "Ollama가 실행 중이 아닙니다. 실행하면 메시지에 대한 답변을 받을 수 있습니다.",
+    "start": "Ollama 시작",
+    "starting": "Ollama를 시작하는 중입니다. 실행이 완료되면 메시지에 대한 답변을 받을 수 있습니다.",
+    "startFailed": "Ollama를 시작할 수 없습니다: {{error}}",
+    "sendAgain": "다시 보내기",
+    "noReason": "제시된 이유 없음"
+  },
   "floating": {
     "openShortcut": "채팅 열기 (Ctrl+Shift+C)",
     "hideButton": "채팅 버튼 숨기기",

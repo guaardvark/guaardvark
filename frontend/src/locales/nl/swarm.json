@@ -71,6 +71,18 @@
   "usage": {
     "tokens": "{{tokens}} tokens"
   },
+  "plugin": {
+    "stopped": "De Swarm-plugin is gestopt. Het lanceren van een swarm of het maken van een plan start het.",
+    "turnedOff": "De Swarm-plugin staat uit.",
+    "starting": "Swarm-plugin opstarten…",
+    "startFailed": "De Swarm-plugin kon niet starten: {{error}}",
+    "startFailedUnknown": "er werd geen reden opgegeven",
+    "start": "Starten",
+    "turnOnAndStart": "Aan en starten",
+    "turnedOffTitle": "De Swarm-plugin staat uit",
+    "turnedOffAsk": "Het staat uit op de Plugins-pagina. Zet het aan en start het om verder te gaan?",
+    "notNow": "Niet nu"
+  },
   "empty": {
     "title": "Geen actieve Swarms",
     "description": "Start een swarm van AI-agenten om parallel aan je codebase te werken.",

@@ -72,6 +72,8 @@ import { useSnackbar } from "../components/common/SnackbarProvider";
 import EntityContextMenu from "../components/common/EntityContextMenu";
 import useContextMenu from "../hooks/useContextMenu";
 import copyText from "../utils/copyText";
+import { startPluginsForRoute } from "../hooks/useGpuIntent";
+import { getPlugin } from "../api/pluginsService";
 import SwarmGraph from "../components/swarm/SwarmGraph";
 import {
   getAllStatus,
@@ -111,6 +113,9 @@ const statusConfig = () => ({
 });
 
 
+const SWARM_PLUGIN_ID = "swarm";
+const SWARM_ROUTE = "/swarm";
+
 // Task states whose logs and diff are worth opening.
 const VIEWABLE_TASK_STATUSES = ["running", "done", "failed", "needs_review", "no_changes", "timed_out"];
 
@@ -130,6 +135,14 @@ const SwarmPage = () => {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  // The plugin behind the page while its service is offline: turned off on
+  // the Plugins page (or never turned on), being started, or why a start failed.
+  const [pluginOff, setPluginOff] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [startProblem, setStartProblem] = useState(null);
+  // What was pressed while the plugin was turned off, held until the person
+  // agrees to turn it on.
+  const [heldPress, setHeldPress] = useState(null);
 
   // dialogs
   const [launchOpen, setLaunchOpen] = useState(false);
@@ -180,8 +193,20 @@ const SwarmPage = () => {
         const data = res.data || res;
         setSwarms(data.swarms || []);
         // A stopped service still answers 200, with an empty list.
-        setServiceOnline(data.service_online !== false);
+        const online = data.service_online !== false;
+        setServiceOnline(online);
         setError(null);
+        if (online) {
+          setPluginOff(false);
+          setStartProblem(null);
+        } else {
+          try {
+            const plugin = await getPlugin(SWARM_PLUGIN_ID);
+            setPluginOff((plugin?.data || plugin)?.status === "disabled");
+          } catch {
+            // The Start button below still names what went wrong when pressed.
+          }
+        }
       }
     } catch {
       setServiceOnline(false);
@@ -424,6 +449,41 @@ const SwarmPage = () => {
     }
   };
 
+  // Start the plugin for a press that needs it, then carry on with the press.
+  // The backend turns the plugin on first when it was off.
+  const startSwarmPlugin = async (then) => {
+    setHeldPress(null);
+    setStarting(true);
+    setStartProblem(null);
+    let problem = null;
+    try {
+      const res = await startPluginsForRoute(SWARM_ROUTE);
+      if (!res?.success) problem = res?.error || t("swarm.plugin.startFailedUnknown");
+    } catch (err) {
+      problem = err?.message || t("swarm.plugin.startFailedUnknown");
+    }
+    setStarting(false);
+    if (problem) {
+      setStartProblem(problem);
+      fetchStatus();
+      return;
+    }
+    setServiceOnline(true);
+    setPluginOff(false);
+    await Promise.all([fetchStatus(), fetchConnectivity(), fetchTemplates(), fetchHistory()]);
+    then?.();
+  };
+
+  // Run a press that needs the swarm service. Stopped: started here. Turned
+  // off: the person is told and asked, since turning it on is their choice.
+  const whenServiceReady = (then) => {
+    if (serviceOnline) return then();
+    if (starting) return undefined;
+    if (pluginOff) return setHeldPress(() => then);
+    return startSwarmPlugin(then);
+  };
+  const openLaunch = () => whenServiceReady(() => (setDirtyTreeSeen(false), setLaunchOpen(true)));
+
   const handleOpenEditor = async (filename = "") => {
     if (filename) {
       try {
@@ -517,7 +577,7 @@ const SwarmPage = () => {
           label: t("swarm.menu.launch"),
           onClick: () => {
             handleTemplateSelect(p.tmpl.filename);
-            (setDirtyTreeSeen(false), setLaunchOpen(true));
+            openLaunch();
           },
         },
       ];
@@ -585,8 +645,7 @@ const SwarmPage = () => {
             variant="outlined"
             size="small"
             startIcon={<AddIcon />}
-            onClick={() => handleOpenEditor()}
-            disabled={!serviceOnline}
+            onClick={() => whenServiceReady(() => handleOpenEditor())}
           >
             {t("swarm.header.createPlan")}
           </Button>
@@ -597,8 +656,7 @@ const SwarmPage = () => {
         <Button
           variant="contained"
           startIcon={<LaunchIcon />}
-          onClick={() => (setDirtyTreeSeen(false), setLaunchOpen(true))}
-          disabled={!serviceOnline}
+          onClick={openLaunch}
         >
           {t("swarm.header.launchSwarm")}
         </Button>
@@ -608,6 +666,43 @@ const SwarmPage = () => {
           {error}
         </Alert>
       )}
+      {!loading && !serviceOnline && (
+        <Alert
+          severity={starting ? "info" : startProblem ? "error" : "warning"}
+          sx={{ mb: 2 }}
+          action={
+            <Button
+              color="inherit"
+              size="small"
+              startIcon={starting ? <CircularProgress size={14} color="inherit" /> : <LaunchIcon />}
+              disabled={starting}
+              onClick={() => startSwarmPlugin()}
+            >
+              {pluginOff ? t("swarm.plugin.turnOnAndStart") : t("swarm.plugin.start")}
+            </Button>
+          }
+        >
+          {starting
+            ? t("swarm.plugin.starting")
+            : startProblem
+              ? t("swarm.plugin.startFailed", { error: startProblem })
+              : pluginOff
+                ? t("swarm.plugin.turnedOff")
+                : t("swarm.plugin.stopped")}
+        </Alert>
+      )}
+      <Dialog open={Boolean(heldPress)} onClose={() => setHeldPress(null)}>
+        <DialogTitle>{t("swarm.plugin.turnedOffTitle")}</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2">{t("swarm.plugin.turnedOffAsk")}</Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setHeldPress(null)}>{t("swarm.plugin.notNow")}</Button>
+          <Button variant="contained" onClick={() => startSwarmPlugin(heldPress)}>
+            {t("swarm.plugin.turnOnAndStart")}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       {/* Running swarms, templates and past swarms are cards on the shared board. */}
       <CardWorkspace
@@ -658,13 +753,11 @@ const SwarmPage = () => {
           </Typography>
           <Typography variant="body2" sx={{ color: "text.secondary", mb: 3 }}>
             {t("swarm.empty.description")}
-            {!serviceOnline && ` ${t("swarm.empty.startPlugin")}`}
           </Typography>
           <Button
             variant="contained"
             startIcon={<LaunchIcon />}
-            onClick={() => (setDirtyTreeSeen(false), setLaunchOpen(true))}
-            disabled={!serviceOnline}
+            onClick={openLaunch}
           >
             {t("swarm.empty.launchFirst")}
           </Button>
@@ -697,7 +790,7 @@ const SwarmPage = () => {
                   }}
                   onClick={() => {
                     handleTemplateSelect(tmpl.filename);
-                    (setDirtyTreeSeen(false), setLaunchOpen(true));
+                    openLaunch();
                   }}
                   onContextMenu={(e) => itemMenu.open(e, { kind: "template", tmpl })}
                 >

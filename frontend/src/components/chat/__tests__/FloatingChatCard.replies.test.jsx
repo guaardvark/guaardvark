@@ -199,6 +199,34 @@ describe("FloatingChatCard replies", () => {
     expect(screen.getByText("LLM error: boom")).toBeInTheDocument();
   });
 
+  it("offers Start for a stopped Ollama and answers the same message once it is up", async () => {
+    renderCard();
+    await typeAndSend("what is in my notes?");
+    fetch.mockImplementation(async (url) =>
+      jsonResponse(String(url).includes("/gpu/memory/intent") ? { success: true, error: null } : {})
+    );
+
+    await act(async () => {
+      emitFromServer("chat:error", {
+        error: "Ollama is not running, so this can't be answered.",
+        code: "ollama_down", reason: "", external: false, session_id: "floating_test",
+      });
+    });
+    expect(useFloatingChatStore.getState().isSending).toBe(false);
+    expect(screen.queryByText(/^Error:/)).toBeNull();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Start Ollama" }));
+    });
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2));
+    const [first, again] = sendMessage.mock.calls;
+    expect(again[1]).toBe("what is in my notes?");
+    expect(again[2]).toEqual({ ...first[2], resend: true });
+    expect(useFloatingChatStore.getState().isSending).toBe(true);
+    expect(useFloatingChatStore.getState().messages.filter((m) => m.role === "user")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Start Ollama" })).toBeNull();
+  });
+
   it("leaves the thread alone for a chat:error from another session", async () => {
     renderCard();
     await typeAndSend("hello");

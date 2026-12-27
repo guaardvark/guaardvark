@@ -228,7 +228,16 @@
     "whoSingsWoman": "Uma mulher",
     "whoSingsMan": "Um homem",
     "lyrics": "Letra (opcional)",
-    "lyricsPlaceholder": "Cole a letra da música. As palavras ouvidas no vocal dão o tempo delas, para que cada corte de canto conheça suas palavras."
+    "lyricsPlaceholder": "Cole a letra da música. As palavras ouvidas no vocal dão o tempo delas, para que cada corte de canto conheça suas palavras.",
+    "keyframeInstallsOnPick": "{{name}} (instala ao selecionar)",
+    "keyframeInstalling": "Instalando {{name}}. Ele será selecionado assim que estiver pronto.",
+    "keyframeInstallingThenCreate": "Instalando {{name}}, o modelo de keyframe que este vídeo usa. O vídeo será criado assim que estiver pronto.",
+    "keyframeInstallingThenCarryOn": "Instalando {{name}}, o modelo de keyframe que este vídeo usa. O que você pediu continuará assim que estiver pronto.",
+    "keyframeInstallFailed": "{{name}} não pôde ser instalado: {{error}}",
+    "keyframeInstallNotReady": "{{name}} foi baixado, mas não está pronto para renderizar. Abrir Gerenciar Modelos de Imagem ou Gerenciar Modelos de Vídeo para ver o que está faltando.",
+    "meltInstall": "Instalar melt",
+    "meltInstalling": "Instalando melt. Se uma solicitação de senha abrir na sua área de trabalho, aprove-a.",
+    "meltInstallFailed": "melt não pôde ser instalado."
   },
   "list": {
     "title": "Seus vídeos musicais",

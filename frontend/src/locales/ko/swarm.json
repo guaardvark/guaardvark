@@ -71,6 +71,18 @@
   "usage": {
     "tokens": "{{tokens}} 토큰"
   },
+  "plugin": {
+    "stopped": "Swarm 플러그인이 중지되었습니다. Swarm을 실행하거나 계획을 생성하면 시작됩니다.",
+    "turnedOff": "Swarm 플러그인이 꺼져 있습니다.",
+    "starting": "Swarm 플러그인을 시작하는 중…",
+    "startFailed": "Swarm 플러그인을 시작할 수 없습니다: {{error}}",
+    "startFailedUnknown": "이유를 알 수 없습니다.",
+    "start": "시작",
+    "turnOnAndStart": "켜기 및 시작",
+    "turnedOffTitle": "Swarm 플러그인이 꺼져 있습니다",
+    "turnedOffAsk": "플러그인 페이지에서 꺼져 있습니다. 계속하려면 켜고 시작하시겠습니까?",
+    "notNow": "나중에"
+  },
   "empty": {
     "title": "실행 중인 Swarm 없음",
     "description": "코드베이스에서 병렬로 작업할 AI 에이전트 Swarm을 실행하세요.",

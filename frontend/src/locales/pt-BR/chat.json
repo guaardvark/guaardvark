@@ -171,6 +171,19 @@
     "late": "O agente já havia terminado, então não viu isso. Envie novamente se ainda quiser.",
     "failed": "Nota não entregue ao agente"
   },
+  "recovery": {
+    "modelMissing": "O modelo de chat {{model}} ainda não está instalado. Instale-o e sua mensagem será respondida quando ele estiver pronto.",
+    "install": "Instalar {{model}}",
+    "installing": "Instalando {{model}}. Sua mensagem será respondida quando ele estiver pronto.",
+    "installFailed": "{{model}} não foi instalado: {{error}}",
+    "progress": "{{progress}}%",
+    "ollamaDown": "Ollama não está em execução. Inicie-o e sua mensagem será respondida.",
+    "start": "Iniciar Ollama",
+    "starting": "Iniciando Ollama. Sua mensagem será respondida quando ele estiver ativo.",
+    "startFailed": "Ollama não iniciou: {{error}}",
+    "sendAgain": "Enviar novamente",
+    "noReason": "nenhum motivo foi fornecido"
+  },
   "floating": {
     "openShortcut": "Abrir chat (Ctrl+Shift+C)",
     "hideButton": "Ocultar botão de chat",

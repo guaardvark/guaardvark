@@ -228,7 +228,16 @@
     "whoSingsWoman": "女性",
     "whoSingsMan": "男性",
     "lyrics": "歌詞（任意）",
-    "lyricsPlaceholder": "曲の歌詞を貼り付けてください。ボーカルで聞き取れる単語がタイミングを決定するため、各歌唱カットに単語が割り当てられます。"
+    "lyricsPlaceholder": "曲の歌詞を貼り付けてください。ボーカルで聞き取れる単語がタイミングを決定するため、各歌唱カットに単語が割り当てられます。",
+    "keyframeInstallsOnPick": "{{name}}（選択時にインストール）",
+    "keyframeInstalling": "{{name}}をインストール中。準備ができ次第、選択されます。",
+    "keyframeInstallingThenCreate": "このビデオで使用するキーフレームモデル「{{name}}」をインストール中。準備ができ次第、ビデオを作成します。",
+    "keyframeInstallingThenCarryOn": "このビデオで使用するキーフレームモデル「{{name}}」をインストール中。準備ができ次第、リクエストを続行します。",
+    "keyframeInstallFailed": "{{name}}をインストールできませんでした：{{error}}",
+    "keyframeInstallNotReady": "{{name}}はダウンロードされましたが、レンダリングの準備ができていません。「画像モデルの管理」または「ビデオモデルの管理」を開いて、不足している項目を確認してください。",
+    "meltInstall": "meltをインストール",
+    "meltInstalling": "meltをインストール中。デスクトップにパスワードのプロンプトが表示された場合は、承認してください。",
+    "meltInstallFailed": "meltをインストールできませんでした。"
   },
   "list": {
     "title": "あなたのミュージックビデオ",

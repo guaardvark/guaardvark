@@ -75,6 +75,7 @@
     "needSongDescription": "Décrivez la chanson, ou choisissez un genre, une ambiance ou un instrument.",
     "noCaption": "Le planificateur n'a pas renvoyé de légende.",
     "arrangeFailed": "Échec de l'arrangement. Audio Foundry doit être en cours d'exécution avec ACE-Step 1.5 chargé.",
+    "arrangeNotStarted": "L'arrangement nécessite Audio Foundry et n'a pas démarré : {{error}}",
     "arrangeFirst": "Arrangez la chanson d'abord, puis composez.",
     "polishFirst": "Appuyez sur Polir & Aperçu d'abord, pour voir ce qui est donné au modèle de musique.",
     "badTempo": "Le tempo doit être un nombre entier entre 30 et 300 bpm.",
