@@ -150,7 +150,7 @@ torchsde>=0.2.6
 sentencepiece>=0.2.3
 kornia>=0.7.1
 spandrel>=0.4.2
-av>=18.1.0
+av>=19.1.0
 pydantic-settings>=2.15.0
 gguf>=0.19.0
 
@@ -209,7 +209,7 @@ tree-sitter-rust>=0.24.2
 tree-sitter-c>=0.24.2
 tree-sitter-cpp>=0.23.4
 tree-sitter-ruby>=0.23.0
-tree-sitter-php>=0.25.2
+tree-sitter-php>=0.26.0
 tree-sitter-c-sharp>=0.23.5
 pathspec>=1.1.1
 networkx>=3.7
