@@ -19,6 +19,9 @@ updates:
       - dependency-name: opencv-python
       - dependency-name: opencv-python-headless
       - dependency-name: opencv-contrib-python
+      # pandas 3 requires numpy>=2.0.2. Same migration.
+      - dependency-name: pandas
+        update-types: ["version-update:semver-major"]
       # The pinned datasets 4.8.5 (Training libraries) requires fsspec<=2026.2.0.
       # Lift this when that pin moves (see backend/constraints.txt).
       - dependency-name: fsspec

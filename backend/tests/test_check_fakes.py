@@ -3,6 +3,7 @@ import importlib.util
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -67,6 +68,21 @@ HONEST = [
 @pytest.mark.parametrize("path,text", HONEST)
 def test_leaves_alone(path, text):
     assert rules(path, text) == []
+
+
+@pytest.mark.parametrize("calls", ["\tconsole.a()" * 2000, "console.a(" + ")console.a(" * 2000, "console.a()" + " " * 2000])
+def test_a_long_run_of_console_calls_is_read_quickly(calls):
+    code = (
+        "import importlib.util, sys\n"
+        "spec = importlib.util.spec_from_file_location('c', sys.argv[1])\n"
+        "c = importlib.util.module_from_spec(spec)\n"
+        "spec.loader.exec_module(c)\n"
+        "calls = sys.stdin.read()\n"
+        "assert not c.JS_EMPTY.match('() => {' + calls + 'x')\n"
+        "assert not c.JS_EMPTY.match('function () {' + calls + 'x')\n"
+        "assert not c.JS_CATCH_BODY.match(calls + 'x')\n"
+    )
+    subprocess.run([sys.executable, "-c", code, check_fakes.__file__], input=calls, text=True, check=True, timeout=20)
 
 
 def test_only_added_lines_count():
