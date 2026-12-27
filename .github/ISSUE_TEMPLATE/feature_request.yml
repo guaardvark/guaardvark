@@ -1,64 +1,53 @@
-name: Feature Request
-description: Suggest a new feature or improvement
+name: Feature request
+description: Something you want Guaardvark to do
 title: "[Feature]: "
 labels: ["enhancement"]
 body:
-  - type: markdown
-    attributes:
-      value: |
-        Got an idea for Guaardvark? We'd love to hear it.
-
   - type: textarea
     id: problem
     attributes:
-      label: What problem does this solve?
-      description: Describe the use case or pain point. What are you trying to do that you can't do today?
-      placeholder: I'm trying to...
+      label: What are you trying to do?
+      description: The job you have in mind, and where Guaardvark stops short today.
+      placeholder: "I make a weekly video for my shop and have to..."
     validations:
       required: true
 
   - type: textarea
     id: solution
     attributes:
-      label: Proposed solution
-      description: How do you think this should work? Be as specific or high-level as you want.
-    validations:
-      required: true
-
-  - type: textarea
-    id: alternatives
-    attributes:
-      label: Alternatives considered
-      description: Have you tried any workarounds? Are there other approaches you considered?
+      label: How would you like it to work?
+      description: A sketch, a screenshot or another app that does it well all help. Leave it empty if you only know the problem.
 
   - type: dropdown
     id: area
     attributes:
-      label: Area
-      description: Which part of Guaardvark does this relate to?
+      label: Which part does it touch?
       options:
-        - Chat / RAG
-        - Image Generation
-        - Video Generation
-        - Document Manager
-        - Voice
-        - Agents / Tools
-        - Plugin System
-        - CLI
-        - Interconnector
-        - Self-Improvement
-        - Dashboard / UI
-        - New Feature Area
-        - Other
+        - Installing, updating or starting
+        - Chat, documents and search (RAG)
+        - Images and image editing
+        - Video, Long Take and the video editor
+        - Music videos and Film Crew
+        - Music, sound effects and voice
+        - Cast Library and LoRA training
+        - Models (installing, removing, downloads)
+        - Agents, agent screen and tools
+        - Coding agents (Swarm, MCP server, plugins, skills)
+        - Android app
+        - Command line (guaardvark)
+        - Plugins, GPU and jobs
+        - Interconnector and Remote Access
+        - Outreach, social accounts and Discord bot
+        - Interface, layout and translations
+        - Something new
     validations:
       required: true
 
   - type: dropdown
     id: contribution
     attributes:
-      label: Would you like to work on this?
-      description: Would you be interested in implementing this yourself?
+      label: Would you like to work on it?
       options:
-        - "Yes, I'd like to submit a PR"
-        - "I could help with guidance"
+        - "Yes, point me at the right files and I'll open a pull request"
+        - "I can test it or give feedback while someone builds it"
         - "No, just suggesting"

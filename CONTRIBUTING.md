@@ -4,18 +4,18 @@ Thanks for your interest in contributing to Guaardvark! Whether it's a bug repor
 
 ## Quick Links
 
-- [Open Issues](https://github.com/guaardvark/guaardvark/issues)
-- [Good First Issues](https://github.com/guaardvark/guaardvark/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
-- [Project Board](https://github.com/guaardvark/guaardvark/projects)
-- [README — Get Involved](README.md#get-involved)
-- Questions that do not fit an issue: info@guaardvark.com
+- [Starter tasks](https://github.com/guaardvark/guaardvark/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) · [help wanted](https://github.com/guaardvark/guaardvark/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) · [all open issues](https://github.com/guaardvark/guaardvark/issues)
+- [Discord](https://discord.gg/bBjYXJxRNX) and [Discussions](https://github.com/guaardvark/guaardvark/discussions) for questions
+- [README: Get Involved](README.md#get-involved)
 
-### I want to help — 4 steps
+### Your first pull request
 
-1. **Join Discord** (community + live Guaardvark bot: chat, `/imagine`, status) — invite link in the README when the server bot is live.
-2. **Run the project:** `git clone … && ./start.sh` (see Development Setup below).
-3. **Pick a** [`good first issue`](https://github.com/guaardvark/guaardvark/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) — especially docs, CLI, hardware tiers (#46–#49).
-4. **Open a focused PR** and expect feedback within 24–48 hours when possible.
+1. **Pick a [starter task](https://github.com/guaardvark/guaardvark/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)** and comment on it, so two people don't do the same work. Each one names the files to open and how to tell when you are done. If you would rather fix something you ran into yourself, that is just as welcome.
+2. **Get the code:** fork the repository, clone your fork, and make a branch. Many starter tasks (documentation, translations, CLI, most tests) need no graphics card and no running Guaardvark; the task says so. For the rest, run `./start.sh` (see [Development Setup](#development-setup)).
+3. **Make the change and check it** the way the task describes.
+4. **Open the pull request.** A draft is fine if you are stuck or unsure. The first time, a bot asks you to sign the [CLA](CLA.md) by posting one comment. We aim to answer within 24–48 hours.
+
+No code? [Tell us how Guaardvark ran on your hardware](https://github.com/guaardvark/guaardvark/issues/new?template=hardware_report.yml), or [correct a translation](docs/LOCALIZATION.md#correcting-a-translation).
 
 ### Safe vs high-risk areas
 
@@ -60,22 +60,22 @@ The checks are in `backend/services/agent_knowledge_validator.py`.
 
 ### Report a Bug
 
-Open an issue using the **Bug Report** template. Include:
-- Steps to reproduce
-- Expected vs actual behavior
-- Browser, OS, GPU info if relevant
-- Logs from `logs/` directory if applicable
+Open an issue with the **Bug report** form. The quickest way to include your version, hardware and logs is **Settings → About → Report a problem**, or `guaardvark report`: it writes a zip on your computer and sends nothing. Look through it, then attach it to the issue.
+
+### Report Your Hardware
+
+Open an issue with the **It ran on my hardware** form: what you ran, on what machine, and how it went.
 
 ### Suggest a Feature
 
-Open an issue using the **Feature Request** template. Describe the use case — not just the solution.
+Open an issue with the **Feature request** form. Start with the job you are trying to do.
 
 ### Submit Code
 
 1. **Fork** the repo and clone your fork
 2. **Create a branch** from `main`: `git checkout -b feature/my-feature`
 3. **Make your changes** (see Development Setup below)
-4. **Test** your changes: `python3 run_tests.py`
+4. **Test** your changes: the test files for the code you touched (see [Running Tests](#running-tests))
 5. **Commit** with a clear message following the project style (see below)
 6. **Push** and open a Pull Request against `main`. If your change is larger or
    still settling, target the `dev` integration branch instead; CI and CodeQL run
@@ -364,7 +364,7 @@ it has seen.
 - **Describe what and why** in the PR description. Link related issues.
 - **Include screenshots** for UI changes.
 - **Keep PRs reviewable** — under 500 lines of diff when possible.
-- **Don't break the build.** Run `npm run lint` and `python3 run_tests.py` before pushing.
+- **Don't break the build.** Run `npm run lint` for frontend changes, and the test files for the backend code you touched, before pushing. CI runs its own set of checks on the pull request.
 - **Install the hooks** once per clone with `scripts/install_hooks.sh` — see
   [Portability and Secrets](#portability-and-secrets). The pre-commit hook catches
   machine paths and secrets before they reach a commit, which is the only point at
@@ -459,6 +459,6 @@ Be respectful, constructive, and kind. We're building something together. Harass
 
 ## Questions?
 
-Open a [Question issue](https://github.com/guaardvark/guaardvark/issues/new?template=question.yml) or start a [Discussion](https://github.com/guaardvark/guaardvark/discussions) if enabled.
+Ask in [Discussions](https://github.com/guaardvark/guaardvark/discussions/new?category=q-a) or on [Discord](https://discord.gg/bBjYXJxRNX), or write to info@guaardvark.com.
 
 Thanks for helping make Guaardvark better!
