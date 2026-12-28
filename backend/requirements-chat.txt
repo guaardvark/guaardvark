@@ -64,6 +64,7 @@ python-slugify==8.0.4
 PyYAML>=6.0.4
 redis==8.1.0
 regex>=2026.9.29
+reportlab>=5.2.0
 requests==2.34.2
 setuptools<85
 soupsieve>=4.0

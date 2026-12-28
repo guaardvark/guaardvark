@@ -5,6 +5,7 @@
 import logging
 import io
 import os
+import re
 import tempfile
 from typing import Dict, List, Optional, Union, Any, Tuple
 from pathlib import Path
@@ -272,6 +273,76 @@ class CSVProcessor(FileProcessor):
             logger.error(f"Error generating CSV file {output_path}: {e}")
             return False
 
+_BLOCKS = (
+    ("heading", re.compile(r"^(#{1,6})\s+(.+?)\s*#*$")),
+    ("check", re.compile(r"^\s*(?:[-*+]\s+)?\[([ xX])\]\s+(.+)$")),
+    ("bullet", re.compile(r"^(\s*)[-*+\u2022]\s+(.+)$")),
+    ("number", re.compile(r"^\s*(\d{1,3})[.)]\s+(.+)$")),
+)
+
+
+def _text_blocks(content: str) -> List[Tuple[str, str, str]]:
+    """Text with Markdown marks as (kind, mark, words), one per line. Kinds: heading (mark is its level), check
+    (x or a space), bullet, number (the number), rule and text."""
+    blocks = []
+    for line in content.split("\n"):
+        if not line.strip():
+            continue
+        if re.fullmatch(r"\s*([-*_])(?:\s*\1){2,}\s*", line):
+            blocks.append(("rule", "", ""))
+            continue
+        for kind, pattern in _BLOCKS:
+            m = pattern.match(line)
+            if m:
+                mark = str(len(m.group(1))) if kind == "heading" else m.group(1)
+                blocks.append((kind, mark, m.group(2)))
+                break
+        else:
+            blocks.append(("text", "", line.strip()))
+    return blocks
+
+
+def _bold_runs(words: str) -> List[Tuple[str, bool]]:
+    """(text, bold) pieces of a line; the other inline marks are left out."""
+    pieces = re.split(r"\*\*(.+?)\*\*", words)
+    return [(re.sub(r"`([^`]*)`", r"\1", piece), i % 2 == 1) for i, piece in enumerate(pieces) if piece]
+
+
+# (regular, bold) fonts with the letters of most alphabets, by where Linux, macOS and Windows keep them.
+_PDF_FONTS = (
+    ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
+    ("/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf", "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf"),
+    ("/usr/share/fonts/TTF/DejaVuSans.ttf", "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf"),
+    ("/System/Library/Fonts/Supplemental/Arial.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf"),
+    ("C:/Windows/Fonts/arial.ttf", "C:/Windows/Fonts/arialbd.ttf"),
+    ("Vera.ttf", "VeraBd.ttf"),  # comes with reportlab: Western European letters only
+)
+# Fonts every PDF reader supplies itself, by the letters that call for them.
+_PDF_READER_FONTS = (("[\uac00-\ud7af]", "HYGothic-Medium"), ("[\u3040-\u30ff]", "HeiseiKakuGo-W5"),
+                     ("[\u4e00-\u9fff]", "STSong-Light"))
+
+
+def _pdf_fonts(content: str):
+    """(regular font, bold font, whether the regular one has a character) for a document's text."""
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.cidfonts import UnicodeCIDFont
+    from reportlab.pdfbase.ttfonts import TTFError, TTFont
+
+    for letters, name in _PDF_READER_FONTS:
+        if re.search(letters, content):
+            pdfmetrics.registerFont(UnicodeCIDFont(name))
+            return name, name, lambda char: ord(char) < 0x10000 and char not in "\u2610\u2611"
+    for regular, bold in _PDF_FONTS:
+        try:
+            font = TTFont("Guaardvark-Text", regular)
+            pdfmetrics.registerFont(font)
+            pdfmetrics.registerFont(TTFont("Guaardvark-Text-Bold", bold))
+        except (TTFError, OSError):
+            continue
+        return "Guaardvark-Text", "Guaardvark-Text-Bold", lambda char: ord(char) in font.face.charToGlyph
+    return "Helvetica", "Helvetica-Bold", lambda char: ord(char) < 256
+
+
 class PDFProcessor(FileProcessor):
     """Enhanced PDF processor with extraction capabilities"""
     
@@ -318,12 +389,52 @@ class PDFProcessor(FileProcessor):
             raise
     
     def generate(self, content: str, output_path: str, **kwargs) -> bool:
-        """Generate PDF file (requires additional libraries)"""
+        """Write text with Markdown marks as an A4 PDF: headings, lists, check boxes, bold and paragraphs."""
         try:
-            # For now, return False - PDF generation requires reportlab or similar
-            logger.warning("PDF generation not implemented - requires additional libraries")
+            from xml.sax.saxutils import escape
+            from reportlab.lib.pagesizes import A4
+            from reportlab.lib.styles import ParagraphStyle
+            from reportlab.lib.units import mm
+            from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate
+
+            regular, bold, has = _pdf_fonts(content)
+
+            def words(text: str) -> str:
+                # A character the font has no shape for (an emoji) would print as an empty box.
+                runs = [("".join(c for c in piece if has(c)), strong) for piece, strong in _bold_runs(text)]
+                return "".join(f'<font name="{bold}">{escape(piece)}</font>' if strong else escape(piece)
+                               for piece, strong in runs)
+
+            text = ParagraphStyle("text", fontName=regular, fontSize=10.5, leading=15, spaceAfter=6)
+            item = ParagraphStyle("item", parent=text, leftIndent=7 * mm, bulletIndent=1.5 * mm, spaceAfter=3,
+                                  bulletFontName=regular)
+            story = []
+            for kind, mark, line in _text_blocks(content):
+                if kind == "rule":
+                    story.append(HRFlowable(width="100%", thickness=0.5, spaceBefore=4, spaceAfter=8))
+                elif kind == "heading":
+                    size = {1: 18, 2: 14.5, 3: 12.5}.get(int(mark), 11)
+                    story.append(Paragraph(words(line), ParagraphStyle(
+                        f"h{mark}", parent=text, fontName=bold, fontSize=size, leading=size * 1.25,
+                        spaceBefore=size * 0.5, spaceAfter=size * 0.4, keepWithNext=1)))
+                elif kind == "text":
+                    story.append(Paragraph(words(line), text))
+                else:
+                    boxes = ("\u2611", "\u2610") if has("\u2610") else ("[x]", "[ ]")
+                    sign = {"bullet": "\u2022", "number": f"{mark}."}.get(kind) or boxes[mark == " "]
+                    story.append(Paragraph(words(line), item, bulletText=sign))
+            if not story:
+                logger.error(f"No text for PDF file {output_path}")
+                return False
+            title = os.path.splitext(os.path.basename(output_path))[0].replace("_", " ")
+            SimpleDocTemplate(output_path, pagesize=A4, title=title, leftMargin=22 * mm, rightMargin=22 * mm,
+                              topMargin=20 * mm, bottomMargin=20 * mm).build(story)
+            logger.info(f"Generated PDF file: {output_path}")
+            return True
+
+        except ImportError:
+            logger.error("reportlab library not available for PDF generation")
             return False
-            
         except Exception as e:
             logger.error(f"Error generating PDF file {output_path}: {e}")
             return False
@@ -388,17 +499,21 @@ class DOCXProcessor(FileProcessor):
             raise
     
     def generate(self, content: str, output_path: str, **kwargs) -> bool:
-        """Generate DOCX file with basic formatting"""
+        """Write text with Markdown marks as a Word file: headings, lists, check boxes, bold and paragraphs."""
         try:
             import docx
             
             doc = docx.Document()
-            
-            # Add content as paragraphs
-            paragraphs = content.split('\n')
-            for paragraph_text in paragraphs:
-                if paragraph_text.strip():
-                    doc.add_paragraph(paragraph_text)
+            styles = {"bullet": "List Bullet", "number": "List Number"}
+            for kind, mark, line in _text_blocks(content):
+                if kind == "heading":
+                    paragraph = doc.add_heading(level=int(mark))
+                else:
+                    paragraph = doc.add_paragraph(style=styles.get(kind))
+                if kind == "check":
+                    paragraph.add_run("\u2610 " if mark == " " else "\u2611 ")
+                for piece, strong in _bold_runs(line):
+                    paragraph.add_run(piece).bold = strong or None
             
             doc.save(output_path)
             logger.info(f"Generated DOCX file: {output_path}")

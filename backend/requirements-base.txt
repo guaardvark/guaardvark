@@ -41,6 +41,7 @@ pypdf==7.4.2
 # brings all of these; named here because backend code imports them directly.
 python-pptx>=1.0.2
 python-docx>=1.2.0
+reportlab>=5.2.0
 openpyxl>=3.1.5
 defusedxml>=0.7.1
 olefile>=0.47

@@ -25,7 +25,16 @@ _FENCE = "```"
 
 # File types whose own content can hold fenced code blocks, so a fence in the
 # model's reply is not proof of a wrapper; and the fence tags that do mark one.
-_PROSE_EXTENSIONS = {"", ".md", ".markdown", ".mdx", ".txt", ".rst"}
+_PROSE_EXTENSIONS = {"", ".md", ".markdown", ".mdx", ".txt", ".rst", ".pdf", ".docx"}
+# Documents generate_file lays out from the model's text, and the package each needs.
+_DOCUMENT_PACKAGES = {".pdf": "reportlab", ".docx": "docx"}
+# Files that are not text: words saved under these names would not open. Each with what does make one.
+_NOT_TEXT = {
+    **dict.fromkeys((".xlsx", ".xls", ".ods"), "Use generate_csv for a table a spreadsheet opens."),
+    **dict.fromkeys((".png", ".jpg", ".jpeg", ".webp", ".gif"), "Use generate_image for a picture."),
+    **dict.fromkeys((".mp3", ".wav", ".flac", ".mp4", ".mov", ".webm", ".zip", ".pptx", ".ppt", ".doc", ".odt",
+                     ".epub"), "Ask for a .pdf, .docx, .md or .txt file."),
+}
 _PROSE_FENCE_TAGS = {"markdown", "md", "mdx", "text", "txt", "plaintext", "rst"}
 
 
@@ -356,7 +365,7 @@ class FileGeneratorTool(BaseTool):
     description = (
         "Create a brand-NEW output file from a description, written under data/outputs/files "
         "(a file already at that name there is replaced; an empty model reply is an error and "
-        "writes nothing). "
+        "writes nothing). A .pdf or .docx name gives a laid-out document. "
         "It generates from the description ALONE and never reads any existing file. "
         "Do NOT use it to improve, refactor, modify, or produce a new version of an existing or "
         "uploaded file — it cannot see that file and would fabricate. For that, use `codegen` "
@@ -550,6 +559,19 @@ class FileGeneratorTool(BaseTool):
         output_path.parent.mkdir(parents=True, exist_ok=True)
         return str(output_path)
 
+    @staticmethod
+    def _cannot_write(filename: str) -> str:
+        """Why a file of this name cannot be written here, "" when it can."""
+        import importlib.util
+        ext = os.path.splitext(str(filename or ""))[1].lower()
+        if ext in _NOT_TEXT:
+            return f"generate_file writes text and documents, not {ext} files. {_NOT_TEXT[ext]}"
+        package = _DOCUMENT_PACKAGES.get(ext)
+        if package and importlib.util.find_spec(package) is None:
+            return (f"Writing {ext} files needs a part this computer does not have yet ({package}). Restart "
+                    "Guaardvark with ./start.sh to add it, or ask for a .md or .txt file.")
+        return ""
+
     def _stopped_check(self):
         """A test for Stop, pressed in the chat this call came from or on the job that runs it."""
         from backend.services import tool_jobs
@@ -575,7 +597,8 @@ class FileGeneratorTool(BaseTool):
         if not result.success or not output.get("output_path"):
             return []
         check = {"kind": "file_exists", "path": output["output_path"], "written_now": True}
-        if os.linesep == "\n" and isinstance(output.get("content"), str):
+        document = os.path.splitext(output["output_path"])[1].lower() in _DOCUMENT_PACKAGES
+        if os.linesep == "\n" and isinstance(output.get("content"), str) and not document:
             check["bytes"] = len(output["content"].encode("utf-8"))
         return [check]
 
@@ -603,9 +626,16 @@ class FileGeneratorTool(BaseTool):
                     ),
                 )
 
+            reason = self._cannot_write(filename)
+            if reason:
+                return ToolResult(success=False, error=reason)
+
             # Detect file type if auto
             if file_type == "auto":
                 file_type = self._detect_file_type(filename)
+            document = os.path.splitext(str(filename))[1].lower() in _DOCUMENT_PACKAGES
+            laid_out = ("Write it as Markdown (headings, lists, **bold**); it is laid out as the document afterwards.\n"
+                        if document else "")
 
             output_path = None
             if save_to_disk:
@@ -619,7 +649,7 @@ class FileGeneratorTool(BaseTool):
             prompt = f"""You are a file generator. Generate ONLY the file content requested.
 Do not include any explanations, meta-text, or markdown code fences.
 Output the actual file content that should be saved.
-
+{laid_out}
 Filename: {filename}
 File Type: {file_type}
 Request: {content_description}
@@ -649,7 +679,13 @@ Generate the file content now:"""
                     ),
                 )
 
-            if save_to_disk:
+            if save_to_disk and document:
+                from backend.utils.enhanced_file_processor import FileFormat, create_file_processor
+                kind = FileFormat(os.path.splitext(output_path)[1].lower().lstrip("."))
+                if not create_file_processor().generate_file(file_content, output_path, kind):
+                    return ToolResult(success=False, error=f"The text was written but {filename} could not be made. "
+                                                           "Ask for a .md or .txt file instead.")
+            elif save_to_disk:
                 with open(output_path, 'w', encoding='utf-8') as f:
                     f.write(file_content)
 

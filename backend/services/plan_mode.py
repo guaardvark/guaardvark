@@ -852,8 +852,8 @@ def validate(data: Dict[str, Any], *, registry, haystack: str, web_used: bool = 
     return fields, warnings
 
 
-# File names whose content is plain text, which is what generate_file writes.
-_TEXT_FILE = re.compile(r"\b[\w-]+\.(?:txt|md|csv|html|json|yaml|yml)\b", re.I)
+# File names generate_file can write from a description.
+_TEXT_FILE = re.compile(r"\b[\w-]+\.(?:txt|md|pdf|docx|html|json|yaml|yml)\b", re.I)
 # A file step with fewer words than this says where to save, not what the file holds.
 _SAVES_ONLY_WORDS = 20
 

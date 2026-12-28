@@ -273,3 +273,48 @@ def test_stop_pressed_in_the_chat_ends_a_file_being_written(outputs, monkeypatch
     result = tool.execute(filename="list.md", content_description="A moving-out checklist")
     assert not result.success and "Stopped" in result.error
     assert not (outputs / "files" / "list.md").exists()
+
+
+# --------------------------------------------------------------------------
+# Documents
+# --------------------------------------------------------------------------
+LETTER = ("# Moving out\n\nGive **60 days** notice & keep a copy.\n\n- [ ] Clean the oven\n- Return 2 keys\n"
+          "1. Zażółć gęślą jaźń\n\n---\nПривет")
+
+
+def test_a_pdf_is_a_real_pdf_with_its_text(outputs):
+    pytest.importorskip("reportlab")
+    import pypdf
+    _, result = _file(LETTER, filename="letter.pdf")
+    assert result.success, result.error
+    path = outputs / "files" / "letter.pdf"
+    text = "\n".join(page.extract_text() for page in pypdf.PdfReader(str(path)).pages)
+    for words in ("Moving out", "60 days", "notice & keep", "Clean the oven", "Return 2 keys"):
+        assert words in text
+    assert "**" not in text and "# " not in text
+    assert "bytes" not in FileGeneratorTool().outcome_checks({}, result)[0]
+
+
+def test_a_word_file_has_headings_lists_and_bold(outputs):
+    import docx
+    _, result = _file(LETTER, filename="letter.docx")
+    assert result.success, result.error
+    paragraphs = docx.Document(str(outputs / "files" / "letter.docx")).paragraphs
+    assert [p.style.name for p in paragraphs[:4]] == ["Heading 1", "Normal", "Normal", "List Bullet"]
+    assert paragraphs[2].text == "\u2610 Clean the oven"
+    assert [r.text for r in paragraphs[1].runs if r.bold] == ["60 days"]
+
+
+@pytest.mark.parametrize("name,says", [("table.xlsx", "generate_csv"), ("cover.png", "generate_image"),
+                                       ("talk.pptx", ".pdf")])
+def test_a_name_that_is_not_text_is_refused_before_the_model_runs(outputs, name, says):
+    tool, result = _file("words", filename=name)
+    assert not result.success and says in result.error
+    assert tool._llm.calls == 0
+
+
+def test_a_missing_document_part_is_said_before_the_model_runs(outputs, monkeypatch):
+    monkeypatch.setattr("importlib.util.find_spec", lambda name, package=None: None)
+    tool, result = _file("words", filename="letter.pdf")
+    assert not result.success and "./start.sh" in result.error
+    assert tool._llm.calls == 0

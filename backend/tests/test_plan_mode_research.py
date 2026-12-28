@@ -419,6 +419,6 @@ def test_a_text_file_is_written_in_one_direct_step(registry):
 
 def test_a_file_step_that_cannot_stand_alone_is_left_to_the_chat(registry):
     kept = [_step("lookup", "Read the lease"), _step("file", "Save it as move_out.txt", ["generate_file"]),
-            _step("write", "Write a letter"), _step("file", "Save the letter as letter.pdf", ["generate_file"])]
+            _step("write", "Write a letter"), _step("file", "Save the letter as letter.pptx", ["generate_file"])]
     after = pm.files_in_one_step(kept, registry)
     assert len(after) == 4 and not any("direct" in s for s in after)
