@@ -32,6 +32,7 @@ import gc
 import logging
 import math
 import os
+import re
 import threading
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -187,6 +188,60 @@ def drop_unrelated(results: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]],
     related_sources = {_source(r) for r in rated if _related(r)}
     kept = [r for r in results if (_related(r) if _rated(r) else _source(r) in related_sources)]
     return kept, len(results) - len(kept)
+
+
+_COMMON_WORDS = frozenset(
+    "the and for are was were what when where which who whom why how does did can could should would will "
+    "with from have has had this that these those there their they them you your our about into than then "
+    "tell give show mean much many long need any some not but its his her".split())
+
+
+def _question_words(text: str) -> set:
+    """The words of ``text`` that say what it is about, cut to their first six letters so "blinks" finds "blink"."""
+    return {w[:6].rstrip("s") for w in re.findall(r"[a-z0-9]+", (text or "").lower())
+            if len(w) > 2 and w not in _COMMON_WORDS}
+
+
+def fit_passages(passages: List[Dict[str, Any]], question: str, max_chars: int) -> List[Dict[str, Any]]:
+    """The closest passages within ``max_chars`` in all, for a computer that reads slowly.
+
+    Closest by the search's own ``similarity``; one with none comes after. A passage that does not fit is cut
+    to the run of whole sentences that shares the most words with the question. What is left out is still a
+    search_knowledge_base call away."""
+    words = _question_words(question)
+    ranked = sorted(passages, key=lambda p: -(p.get("similarity") or 0.0))
+    kept: List[Dict[str, Any]] = []
+    room = max_chars
+    for passage in ranked:
+        text = passage.get("text") or ""
+        if len(text) > room:
+            if kept and room < max_chars // 4:
+                break
+            text = _closest_run(text, words, room)
+        if not text:
+            continue
+        kept.append({**passage, "text": text})
+        room -= len(text)
+    return kept
+
+
+def _closest_run(text: str, words: set, room: int) -> str:
+    """The consecutive sentences of ``text`` within ``room`` characters sharing the most of ``words``; the
+    earliest such run on a tie."""
+    pieces = [m.group(0) for m in re.finditer(r".+?(?:[.!?:](?=\s)|\n\s*\n|$)\s*", text, re.S)]
+    found = [_question_words(p) & words for p in pieces]
+    best, best_score = "", (-1, -1)
+    for start in range(len(pieces)):
+        run, seen, total = "", set(), 0
+        for i in range(start, len(pieces)):
+            if len(run) + len(pieces[i]) > room:
+                break
+            run += pieces[i]
+            seen |= found[i]
+            total += len(found[i])
+        if (len(seen), total) > best_score and run:
+            best, best_score = run, (len(seen), total)
+    return best.strip() or text[:room].rsplit(" ", 1)[0]
 
 
 def _cuda_unusable_reason() -> Optional[str]:

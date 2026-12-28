@@ -71,6 +71,27 @@ def fixed_tools(registered: Iterable[str]) -> List[str]:
     return [t for t in dict.fromkeys(names) if t in known]
 
 
+# Characters of document excerpts sent with a message when the chat model runs on the processor. At 800, about
+# 190 tokens, qwen3.5:4b on six cores starts its answer about 5 s after the question; the usual five passages
+# of up to 1,500 took it 10 to 40 s. The answer to 10 of 10 test questions was inside (2026-12-28).
+SLOW_READ_EXCERPT_CHARS = 800
+
+
+def excerpt_chars(model: Optional[str]) -> Optional[int]:
+    """How much of the person's documents goes with a message, None for the usual passages. Only a chat with a
+    fixed tool list on a model that is not on a graphics card is limited."""
+    if not model or not fixed_tools_on():
+        return None
+    try:
+        from backend.services.chat_keep_ready import _loaded_entry
+        entry = _loaded_entry(model)
+    except Exception:  # noqa: BLE001 - no answer means no limit
+        return None
+    if entry and entry.get("size_vram") and entry["size_vram"] >= 0.5 * (entry.get("size") or 0):
+        return None
+    return SLOW_READ_EXCERPT_CHARS
+
+
 # What each chat's system prompt starts with: {(session, project): (memory stamp, memories)}.
 _PINNED: "OrderedDict[Tuple[str, Any], Tuple[Dict[Any, str], str]]" = OrderedDict()
 _PINNED_MAX = 200

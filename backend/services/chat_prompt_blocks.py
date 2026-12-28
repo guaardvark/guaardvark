@@ -81,6 +81,11 @@ def _rules_for(tool_list: str) -> str:
     return "\n".join(kept)
 
 
+def _excerpts_rule() -> str:
+    from backend.services import steady_prompt
+    return KB_EXCERPTS_RULE if steady_prompt.fixed_tools_on() else ""
+
+
 # Shown above the folder list when the person has library folders.
 CHAT_LIBRARY_HEADER = (
     "LIBRARY FOLDERS (the person's own folders; find_files, search_files and read_file work in "
@@ -100,6 +105,11 @@ CHAT_KB_CONTEXT_HEADER = (
     "web search. Otherwise answer from your own knowledge as usual and do not mention "
     "them or the knowledge base."
 )
+
+# With a fixed tool list the header above is in the system prompt, read ahead of
+# the message, and the message carries only this label.
+KB_EXCERPTS_LABEL = "DOCUMENT EXCERPTS:"
+KB_EXCERPTS_RULE = f"\n\n{KB_EXCERPTS_LABEL} A message may start with these. {CHAT_KB_CONTEXT_HEADER}"
 
 # Each excerpt under that header is cut to this many characters. Passages run to
 # about 1,100 characters on a stock index (median ~800: 15 pre-turn passages for
@@ -173,7 +183,7 @@ def build_chat_tools_prompt_tail(tool_list: str, voice_suffix: str = "") -> str:
         f"TOOLS:\n{tool_list}\n\n"
         f"{CHAT_TOOL_XML_FORMAT}"
         f"{CHAT_IMAGE_TOOL_EXAMPLE if 'generate_image' in tool_list else ''}\n\n"
-        f"{_rules_for(tool_list)}{_library_block()}{voice_suffix}"
+        f"{_rules_for(tool_list)}{_excerpts_rule()}{_library_block()}{voice_suffix}"
     )
 
 

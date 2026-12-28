@@ -3967,8 +3967,10 @@ class UnifiedChatEngine:
                 "Do it now: call the tool for it in this reply."
             )
         if rag_context and not hold_rag_for_code:
-            from backend.services.chat_prompt_blocks import CHAT_KB_CONTEXT_HEADER
-            context_parts.append(f"{CHAT_KB_CONTEXT_HEADER}\n{rag_context}")
+            from backend.services.chat_prompt_blocks import CHAT_KB_CONTEXT_HEADER, KB_EXCERPTS_LABEL
+            # With a fixed tool list the header is part of the system prompt.
+            header = KB_EXCERPTS_LABEL if fixed_tools else CHAT_KB_CONTEXT_HEADER
+            context_parts.append(f"{header}\n{rag_context}")
         _rag_failed = self._rag_failure_note()
         if _rag_failed:
             context_parts.append(_rag_failed)
@@ -7522,6 +7524,11 @@ class UnifiedChatEngine:
                 })
             if found["passages"] and trace.get("legs"):
                 found["notes"]["rag_legs"] = list(trace["legs"])
+            from backend.services import steady_prompt
+            room = steady_prompt.excerpt_chars(getattr(getattr(self, "llm", None), "model", None))
+            if room:
+                from backend.utils.reranker import fit_passages
+                found["passages"] = fit_passages(found["passages"], query, room)
             try:
                 from backend.services.knowledge_sources import retrieve_from_sources
                 for hit in retrieve_from_sources(query):

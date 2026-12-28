@@ -106,3 +106,118 @@ def test_read_ahead_only_on_a_model_ready_on_the_gpu(entry, busy, reads):
     assert chat.called is reads
     if reads:
         assert chat.call_args.kwargs["options"] == {"num_ctx": 8192, "num_predict": 1}
+@pytest.fixture
+def one_tool_list(monkeypatch, stamp):
+    monkeypatch.setenv("GUAARDVARK_STEADY_PROMPT", "1")
+    monkeypatch.setenv("GUAARDVARK_CHAT_TOOLS", "read_file, save_memory,not_registered,read_file")
+    monkeypatch.setattr(steady_prompt, "_opening_read", None)
+    steady_prompt._OPENING.clear()
+    stamp["value"] = {1: "a"}
+    yield stamp
+    steady_prompt._OPENING.clear()
+
+
+def test_a_fixed_tool_list_keeps_its_order_and_drops_what_is_not_registered(one_tool_list, monkeypatch):
+    assert steady_prompt.fixed_tools(REGISTERED) == ["read_file", "save_memory"]
+    monkeypatch.setenv("GUAARDVARK_STEADY_PROMPT", "0")
+    assert steady_prompt.fixed_tools(REGISTERED) == []
+
+
+class _Registry:
+    def list_tools(self):
+        return list(REGISTERED)
+
+    def get_tool(self, name):
+        from types import SimpleNamespace
+        return SimpleNamespace(name=name, description=f"{name} does it.", parameters={})
+
+    def get_tool_schemas(self, **_):
+        return ""
+
+
+def _memories(limit=20, max_tokens=500, query=None, **_):
+    return TRUCK if query and "truck" in query else NOTES
+
+
+@pytest.fixture
+def state(one_tool_list):
+    BrainState.reset()
+    state = BrainState.get_instance()
+    state.system_prompts = {"chat": "PREFIX\n\n{MEMORY_BLOCK}{DESKTOP_STATE}"}
+    state._app, state.tool_registry, state.active_model = None, _Registry(), "plain-model"
+    with patch("backend.api.memory_api.get_memories_for_context", side_effect=_memories), \
+            patch("backend.utils.ollama_resource_manager.model_supports_thinking", return_value=False):
+        yield state
+    BrainState.reset()
+
+
+def test_what_is_read_ahead_is_what_a_new_chat_sends(state):
+    from backend.services.unified_chat_engine import build_concise_tool_list
+    (opening,), think = state.opening_messages()
+    tools = build_concise_tool_list(state.tool_registry, steady_prompt.fixed_tools(REGISTERED))
+    for session, message, extra in (("a", "hello", []), ("b", "my truck", ["Known facts:\n- Drives a 2019 truck"])):
+        notes = []
+        assert state.get_system_prompt("chat", query=message, session_id=session, tool_list=tools,
+                                       turn_notes=notes) == opening["content"]
+        assert notes == extra
+    assert think is None and "metric units" in opening["content"]
+
+
+def test_a_new_memory_leaves_a_running_chat_alone_and_an_edited_one_does_not(one_tool_list):
+    assert steady_prompt.pin_memories("s", None, "", NOTES) == (NOTES, "")
+    one_tool_list["value"] = {1: "a", 2: "b"}
+    assert steady_prompt.pin_memories("s", None, TRUCK, TRUCK) == (NOTES, "Known facts:\n- Drives a 2019 truck")
+    one_tool_list["value"] = {1: "changed", 2: "b"}
+    assert steady_prompt.pin_memories("s", None, "", TRUCK) == (TRUCK, "")
+
+
+def test_rules_for_tools_that_are_not_there_are_left_out(one_tool_list, monkeypatch):
+    from backend.services.chat_prompt_blocks import CHAT_KB_CONTEXT_HEADER, build_chat_tools_prompt_tail
+    small = build_chat_tools_prompt_tail("- read_file() - reads")
+    assert "generate_image" not in small and "agent_task_execute" not in small
+    assert "17. FILES ON DISK" in small and CHAT_KB_CONTEXT_HEADER in small
+    monkeypatch.delenv("GUAARDVARK_CHAT_TOOLS")
+    usual = build_chat_tools_prompt_tail("- read_file() - reads")
+    assert "8. IMAGE GENERATION" in usual and CHAT_KB_CONTEXT_HEADER not in usual
+
+
+class _Reply:
+    def __init__(self, body):
+        self.body = body
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return self.body
+
+
+def test_the_read_ahead_stops_where_the_persons_words_start(monkeypatch):
+    sent = []
+
+    def post(url, json=None, timeout=None):
+        sent.append((url.rsplit("/", 1)[1], json))
+        if url.endswith("/chat"):
+            return _Reply({"_debug_info": {"rendered_template": "<sys>S</sys><user>" + json["messages"][-1]["content"] + "</user><bot>"}})
+        return _Reply({"prompt_eval_count": 9, "prompt_eval_duration": 1e9})
+
+    monkeypatch.setattr("requests.post", post)
+    assert steady_prompt.read_opening("m", [{"role": "system", "content": "S"}], 4096, -1, False)
+    assert [s[0] for s in sent] == ["chat", "generate"]
+    assert sent[1][1]["raw"] is True and sent[1][1]["prompt"] == "<sys>S</sys><user>" + steady_prompt._PAD
+    assert sent[0][1]["options"]["num_ctx"] == sent[1][1]["options"]["num_ctx"] == 4096
+
+
+def test_an_ollama_that_does_not_show_its_layout_is_left_alone(monkeypatch):
+    sent = []
+    monkeypatch.setattr("requests.post", lambda url, json=None, timeout=None: sent.append(url) or _Reply({"message": {}}))
+    assert steady_prompt.read_opening("m", [], 4096, -1) is False
+    assert len(sent) == 1
+
+
+@pytest.mark.parametrize("entry, limited", [({"size": 100, "size_vram": 0}, True), ({"size": 100, "size_vram": 100}, False)])
+def test_excerpts_are_short_only_off_the_graphics_card(one_tool_list, monkeypatch, entry, limited):
+    monkeypatch.setattr("backend.services.chat_keep_ready._loaded_entry", lambda model: entry)
+    assert (steady_prompt.excerpt_chars("m") is not None) is limited
+    monkeypatch.delenv("GUAARDVARK_CHAT_TOOLS")
+    assert steady_prompt.excerpt_chars("m") is None
