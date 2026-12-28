@@ -215,3 +215,15 @@ def test_repository_analysis_uses_the_same_resolver(tmp_path):
         assert R._resolve_python_import("backend/services/a.py", level, module, lookup) == \
             import_resolution.resolve_python_import("backend/services/a.py", level, module, lookup) == \
             "backend/services/b.py"
+
+
+def test_comfyui_node_files_named_by_a_model_paths_file_are_not_dormant(tmp_path):
+    _write(tmp_path, "plugins/comfyui/model_paths.yaml", "nodes:\n    custom_nodes: our_nodes  # loaded by ComfyUI\n")
+    _write(tmp_path, "plugins/comfyui/our_nodes/pin_frames.py", "NODE_CLASS_MAPPINGS = {}\n")
+    _write(tmp_path, "plugins/comfyui/other/unused.py", "X = 1\n")
+    result = dependency_graph.analyze(tmp_path)
+    dormant = {f.paths[0] for f in result["findings"] if f.kind == FindingKind.DORMANT_MODULE}
+    assert "plugins/comfyui/our_nodes/pin_frames.py" not in dormant
+    assert "plugins/comfyui/other/unused.py" in dormant
+    meta = [m for m in result["node_meta"].values() if m["path"] == "plugins/comfyui/our_nodes/pin_frames.py"][0]
+    assert meta["lifecycle"] == "auto-loaded" and meta["started_by"] == ["plugins/comfyui/model_paths.yaml"]

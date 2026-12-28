@@ -129,8 +129,19 @@ class View:
         self._importers: Optional[dict[str, list]] = None
         self._defs_by_name: Optional[dict[str, list]] = None
         self._df: Optional[Counter] = None
+        self._test_texts: dict[str, str] = {}
 
     # -- files ----------------------------------------------------------------
+    def test_text(self, rel: str) -> str:
+        """The text of a test file, read once; empty when it cannot be read."""
+        if rel not in self._test_texts:
+            try:
+                text = (self.root / rel).read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                text = ""
+            self._test_texts[rel] = text if len(text) <= 400_000 else ""
+        return self._test_texts[rel]
+
     def resolve_file(self, arg: str) -> tuple[Optional[str], list[str]]:
         """(file, candidates) for a path, a dotted module name or a file name."""
         a = (arg or "").strip().strip("`'\"").removeprefix("./")
@@ -688,6 +699,11 @@ def _tests_for(v: View, rels: set[str], depth: int = 2) -> list[str]:
         for f in v.files:
             if Path(f).name in (f"test_{stem}.py", f"{stem}Test.kt") or Path(f).name.startswith(f"{stem}.test."):
                 tests.add(f)
+    # A test that loads a file by its path (a plugin's node or script no package
+    # can import) names that path; the import graph has no edge for it.
+    for f in v.files:
+        if f not in tests and is_test_file(f) and any(rel in v.test_text(f) for rel in rels if "/" in rel):
+            tests.add(f)
     return sorted(tests)
 
 

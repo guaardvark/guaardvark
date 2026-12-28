@@ -307,7 +307,9 @@ class Corpus:
         Android manifest starts the activities, services and receivers it
         names, and a Python module starts a script it names by path: a
         sibling through ``Path(__file__).with_name("x.py")``, or
-        ``<dir> / "scripts" / "x.py"``."""
+        ``<dir> / "scripts" / "x.py"``. A ComfyUI model-paths file starts
+        every Python file of a folder it names under ``custom_nodes:``, which
+        ComfyUI loads as nodes at its own start."""
         import re as _re
 
         if self._entries is not None:
@@ -348,6 +350,10 @@ class Corpus:
                     if cand in py:
                         targets.add(cand)
                         break
+            if src.endswith((".yml", ".yaml")):
+                for m in _re.finditer(r"(?m)^\s*custom_nodes:\s*[\"']?([\w./-]+?)[\"']?\s*(?:#.*)?$", text):
+                    folder = posixpath.normpath(posixpath.join(str(PurePosixPath(src).parent), m.group(1)))
+                    targets.update(f for f in py if str(PurePosixPath(f).parent) == folder)
             for t in targets:
                 if t != src:
                     out.setdefault(t, []).append(src)
