@@ -392,8 +392,10 @@ def _create_from_template(body: Dict[str, Any]):
         return refusal
     try:
         p = from_template(template, title=body.get("title") if isinstance(body.get("title"), str) else None)
-    except (long_shot.LongShotError, ValueError) as e:
+    except long_shot.LongShotError as e:
         return _error(e)
+    except (ValueError, TypeError) as e:
+        return jsonify({"error": f"This Long Take template's settings cannot be used: {e}"}), 400
     if p.get("plan"):
         return jsonify({**_view(p), "template_notices": notices}), 201
     return _dispatch(p["id"], "plan", "long_shot.plan", p["id"])

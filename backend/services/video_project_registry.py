@@ -185,6 +185,7 @@ _TEMPLATE_NEEDS_TEXT = {MusicVideo.KIND: ("style_prompt",), LONG_TAKE_KIND: ("br
                         Production.KIND: ("script_text",)}
 _CUT_FIELDS = {"start_s": (int, float), "end_s": (int, float), "section_label": str,
                "prompt": str, "sings": bool, "locked": bool}
+_CUT_OPTIONAL_FIELDS = {"energy": (int, float)}
 _PLAN_FIELDS = {"move": str, "camera": str, "look": str, "keyframes": list, "motion_notes": list}
 
 # Keys that name something on one machine: a row, a file, a weight, a credential.
@@ -192,13 +193,23 @@ _PRIVATE_KEY = re.compile(
     r"(_ids?|_paths?|_dir|_url|_file|_stem)$|^(loras?|lora_paths|image_loras|video_adapters|"
     r"video_text_encoder|source_photos|path|url|host|hostname|user|username)$|"
     r"(api_?key|token|secret|password|credential)", re.I)
-_WEIGHT_FILE = re.compile(r"\.(safetensors|ckpt|pth?|gguf|bin|onnx)\b", re.I)
+# A model weight named in text: a weight file, or a prompt tag that loads one.
+_WEIGHT_FILE = re.compile(r"[^\s\"'<>|,;]*\.(?:safetensors|ckpt|pth?|gguf|onnx)\b|<(?:lora|lyco|hypernet)\b[^>]*>", re.I)
 _SECRET_TEXT = re.compile(
-    r"\b(sk-[A-Za-z0-9_-]{16,}|hf_[A-Za-z0-9]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|"
-    r"xox[abprs]-[A-Za-z0-9-]{10,}|Bearer\s+[A-Za-z0-9._-]{20,})")
-# An absolute path: a home shorthand, a drive letter, or a rooted path of two or more parts.
-_PATH_TEXT = re.compile(r"(?<![\w/.])(~[/\\][^\s\"'<>|]*|[A-Za-z]:\\[^\s\"'<>|]*|/(?:[\w.@+-]+/)+[\w.@+-]*)")
+    r"\b(?:sk[-_][A-Za-z0-9_-]{16,}|hf_[A-Za-z0-9]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|"
+    r"AKIA[0-9A-Z]{16}|AIza[A-Za-z0-9_-]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|Bearer\s+[A-Za-z0-9._-]{20,}|"
+    r"eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|"
+    r"(?:api[_-]?key|token|secret|password|passwd)\s*[=:]\s*\S+)", re.I)
+# A path on some machine: a home shorthand, a variable, a drive letter or a
+# network share (to the end of the line, since their folders hold spaces), a
+# path that climbs with "..", or a rooted path of two or more parts.
+_PATH_PART = r"[\w.@+-]+(?: [\w.@+-]+){0,2}"
+_PATH_TEXT = re.compile(
+    r"(?<![\w/.])(?:~[\w.-]*[/\\][^\s\"'<>|]*|(?:\$\{?\w+\}?|%\w+%)[/\\][^\s\"'<>|]*|"
+    r"[A-Za-z]:\\[^\n\"'<>|]*|\\\\[\w.-]+\\[^\n\"'<>|]*|//[\w.-]+/[^\s\"'<>|]*|"
+    r"(?:\.\.[/\\])+[^\s\"'<>|]*|/(?:" + _PATH_PART + r"/)+[\w.@+-]*)")
 _URL_TEXT = re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s\"'<>]+", re.I)
+_ADDRESS_TEXT = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?::\d{2,5})?(?![\w.])|\blocalhost:\d{2,5}\b", re.I)
 
 
 def _machine_names() -> list[str]:
@@ -224,13 +235,15 @@ def _identity_text() -> re.Pattern | None:
     if not names:
         return None
     return re.compile(rf"(?<![\w.-])(?:[\w.-]+@(?:{names})|(?:{names})@[\w.-]+|"
-                      rf"(?:{names})(?:\.(?:local|lan|home|internal)|:\d{{2,5}}))(?![\w-])", re.I)
+                      rf"(?:{names})(?:(?:\.[a-z0-9-]+)+(?::\d{{2,5}})?|:\d{{2,5}}))(?![\w-])", re.I)
 
 
 def _scrub_text(text: str) -> str:
     out = _URL_TEXT.sub("", text)
+    out = _WEIGHT_FILE.sub("", out)
     out = _PATH_TEXT.sub("", out)
     out = _SECRET_TEXT.sub("", out)
+    out = _ADDRESS_TEXT.sub("", out)
     identity = _identity_text()
     if identity:
         out = identity.sub("", out)
@@ -244,7 +257,7 @@ def _scrub(value):
     if isinstance(value, (list, tuple)):
         return [_scrub(v) for v in value]
     if isinstance(value, str):
-        return "" if _WEIGHT_FILE.search(value) else _scrub_text(value)
+        return _scrub_text(value)
     return value
 
 
@@ -266,8 +279,9 @@ def template_private_data(template) -> list[str]:
             for i, v in enumerate(value):
                 walk(v, f"{where}[{i}]")
         elif isinstance(value, str):
-            for what, pattern in (("a file path", _PATH_TEXT), ("a link", _URL_TEXT), ("a key", _SECRET_TEXT),
-                                  ("a model weight file", _WEIGHT_FILE), ("a host or account name", identity)):
+            for what, pattern in (("a model weight", _WEIGHT_FILE), ("a file path", _PATH_TEXT), ("a link", _URL_TEXT),
+                                  ("a key", _SECRET_TEXT), ("a network address", _ADDRESS_TEXT),
+                                  ("a host or account name", identity)):
                 if pattern is not None and pattern.search(value):
                     found.append(f"{where}: {what}")
 
@@ -287,6 +301,10 @@ def build_template(kind: str, fields: dict) -> dict:
     left = template_private_data(template)
     if left:
         raise ValueError("The template could not be saved because it would carry private data: " + "; ".join(left[:5]))
+    # A file this install could not read back is not handed out as saved.
+    _, problem = check_template(template, expect=kind)
+    if problem:
+        raise ValueError(problem.replace("cannot be used", "could not be saved", 1))
     return template
 
 
@@ -344,7 +362,8 @@ def check_template(data, expect: str | None = None) -> tuple[dict | None, str | 
                     wrong.append(f"cuts[{i}] should be a group of fields")
                     continue
                 m, w = _field_problems(cut, _CUT_FIELDS, f"cuts[{i}].")
-                missing, wrong = missing + m, wrong + w
+                given = {k: v for k, v in _CUT_OPTIONAL_FIELDS.items() if cut.get(k) is not None}
+                missing, wrong = missing + m, wrong + w + _field_problems(cut, given, f"cuts[{i}].")[1]
         elif kind == LONG_TAKE_KIND:
             m, w = _field_problems(data["plan"], _PLAN_FIELDS, "plan.")
             missing, wrong = missing + m, wrong + w

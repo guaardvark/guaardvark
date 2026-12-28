@@ -396,6 +396,14 @@ def template_for_this_machine(template):
 
     plan = template["plan"]
     clips = (settings.get("engine") or shot.default_settings()["engine"]) == "clips"
+    if not clips and _plan_is_whole(plan, clips):
+        try:
+            shot.layout_for_segments(len(plan["keyframes"]) - 1, settings.get("segment_model") or shot.SEGMENT_MODEL)
+        except shot.LongShotError:
+            settings["engine"], clips = "clips", True
+            notices.append(f"The template is one pass over {len(plan['keyframes'])} pictures, more than the video "
+                           "model here renders in one pass. The take will be made clip by clip instead, which "
+                           "has no length limit.")
     if not _plan_is_whole(plan, clips):
         notices.append("The template does not describe every picture, so the take will be planned from its brief.")
     else:

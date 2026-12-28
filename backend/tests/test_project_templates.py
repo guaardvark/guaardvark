@@ -161,6 +161,33 @@ def test_a_file_that_would_still_carry_private_data_is_not_saved(monkeypatch):
         reg.build_template("music_video", fields)
 
 
+@pytest.mark.parametrize("private", [
+    f"../../home/{USER}/refs/a.png", f"~{USER}/notes/a.txt", f"/My Files/{USER}/shots/a.png", "$HOME/data/x.png",
+    f"\\\\{HOST}\\share\\{USER}\\a.png", "//nas01/share/a.png", f"{HOST}.example.com", "192.168.1.20:8188",
+    "sk_live_abcdefghijklmnop1234", "github_pat_ABCDEFGHIJKLMNOPQRSTUV12", "AIzaSyA-abcdefghijklmnopqrstu",
+    "eyJhbGciOiJI.eyJzdWIiOiIx.SflKxwRJSMeKKF2QT4", "api_key=abc123", "<lora:hero_v2:0.8>",
+    "C:\\Users\\Dana Smith\\Videos\\a.png", "hero_v2.safetensors",
+])
+def test_private_forms_in_free_text_are_taken_out(private):
+    t = reg.build_template("film", {"name": "N", "frame": "16:9", "video_model": "",
+                                    "script_text": f"INT. ROOM. She waits.\nNote: {private}\nShe leaves."})
+    assert t["script_text"].startswith("INT. ROOM. She waits.") and t["script_text"].endswith("She leaves.")
+    assert private not in t["script_text"] and USER not in t["script_text"] and "Smith" not in t["script_text"]
+    assert reg.template_private_data(t) == []
+
+
+def test_ordinary_words_and_file_names_in_a_script_are_kept():
+    script = "INT. LAB. firmware.bin on the desk, black/white/grey, f/2.8, he and/or she, shot at 1/50 s, v2.1 look."
+    assert reg.build_template("film", {"name": "N", "frame": "16:9", "video_model": "",
+                                       "script_text": script})["script_text"] == script
+
+
+def test_a_template_emptied_by_cleaning_is_not_saved():
+    with pytest.raises(ValueError, match="could not be saved: it is missing script_text"):
+        reg.build_template("film", {"name": "N", "frame": "16:9", "video_model": "",
+                                    "script_text": "/home/someone/scripts/tram.txt"})
+
+
 def test_a_prompt_may_use_the_account_name_as_a_plain_word(monkeypatch):
     monkeypatch.setattr(reg, "_machine_names", lambda: ["alpaca"])
     t = reg.build_template("film", {"name": "Herd", "frame": "16:9", "video_model": "",
@@ -198,6 +225,20 @@ def test_a_bad_file_is_refused_with_what_is_wrong(change, says):
     change(t)
     template, problem = reg.check_template(t, expect="music_video")
     assert template is None and says in problem
+
+
+def test_settings_and_cut_values_of_the_wrong_kind_are_refused_before_create(client, app, tmp_path):
+    doc = _song(tmp_path)
+    for change, says in ((lambda t: t["settings"].update(max_stretch="x"), "settings.max_stretch should be a number above zero"),
+                         (lambda t: t["settings"].update(fps="abc"), "settings.fps should be a number above zero"),
+                         (lambda t: t["settings"].update(director_enabled="yes"), "settings.director_enabled should be true or false"),
+                         (lambda t: t["cuts"][0].update(energy="high"), "cuts[0].energy should be a number")):
+        t = _good()
+        change(t)
+        for resp in (client.post("/api/music-video/template/check", json=t),
+                     client.post("/api/music-video", json={"song_document_id": doc.id, "template": t})):
+            assert resp.status_code == 400 and says in resp.get_json()["error"], resp.get_json()
+    assert MusicVideo.query.count() == 0
 
 
 def test_a_file_that_is_not_an_object_or_of_another_kind_is_refused():
@@ -267,12 +308,21 @@ def test_create_from_a_template_parks_its_cuts_until_the_song_is_read(client, ap
 def test_the_templates_own_song_keeps_its_timing_one_to_one():
     cuts = [{"start_s": 0.0, "end_s": 4.0, "section_label": "intro", "prompt": "a", "energy": 0.2},
             {"start_s": 4.0, "end_s": 12.2, "section_label": "chorus", "prompt": "b"}]
-    plan = mvs.template_plan(cuts, 12.0)
+    beats = [1.0, 2.0, 3.0, 4.05, 5.0]
+    plan = mvs.template_plan(cuts, 12.0, beats)
     assert [(c["index"], c["start_s"], c["end_s"], c["section_label"]) for c in plan] == [
         (0, 0.0, 4.0, "intro"), (1, 4.0, 12.0, "chorus")]
+    assert mvs.template_is_one_to_one(plan, cuts)
     assert [t["prompt"] for t in mvs.map_template_cuts(plan, cuts)] == ["a", "b"]
-    assert mvs.template_plan(cuts, 30.0) is None
-    assert mvs.template_plan([cuts[0], {**cuts[1], "start_s": 6.0}], 12.0) is None
+    assert mvs.template_plan(cuts, 30.0, beats) is None
+    assert mvs.template_plan([cuts[0], {**cuts[1], "start_s": 6.0}], 12.0, beats) is None
+
+
+def test_another_song_of_the_same_length_keeps_its_own_cuts():
+    cuts = [{"start_s": 0.0, "end_s": 4.0, "section_label": "intro", "prompt": "a"},
+            {"start_s": 4.0, "end_s": 12.0, "section_label": "chorus", "prompt": "b"}]
+    assert mvs.template_plan(cuts, 12.0, [0.7, 1.4, 2.1, 2.8, 3.5, 4.2, 4.9]) is None
+    assert mvs.template_plan(cuts, 12.0, []) is None
 
 
 def test_another_song_takes_prompts_by_section_then_order():
@@ -320,12 +370,39 @@ def test_the_analyzer_lays_the_template_over_a_new_song_without_the_director(cli
     by_label = {}
     for cut, clip in zip(made.cut_plan, made.clips):
         by_label.setdefault(cut["section_label"], []).append(clip)
-    assert {c["prompt"] for c in by_label["intro"]} == {"the courier waits at the stop"}
-    assert all(c.get("locked") for c in by_label["intro"])
+    intro = [c["prompt"] for c in by_label["intro"]]
+    assert intro and all(p.startswith("the courier waits at the stop") for p in intro)
+    # A locked template cut locks one cut, and no two cuts are given the same words.
+    assert [bool(c.get("locked")) for c in made.clips] == [True] + [False] * (len(made.clips) - 1)
+    assert len({c["prompt"] for c in made.clips}) == len(made.clips)
+    # No cut of the new song sings, so its chorus takes the chorus prompt that is not sung.
     chorus = [c["prompt"] for c in by_label["chorus"]]
-    assert set(chorus) <= {"she sings under the shelter light", "the tram doors close on the rain"}
-    assert chorus == sorted(chorus, key=["she sings under the shelter light", "the tram doors close on the rain"].index)
+    assert len(chorus) > 1 and all(p.startswith("the tram doors close on the rain") for p in chorus)
     assert made.cut_plan[-1]["end_s"] == 20.0
+
+
+def test_a_template_whose_cuts_cannot_be_timed_still_gives_a_video(client, app, tmp_path, monkeypatch):
+    doc = _song(tmp_path)
+    svc = MusicVideoService(db.session)
+    mv = svc.create(name="X", song_document_id=doc.id, song_path=doc.path, style_prompt="neon rain", project_id=None,
+                    settings={"director_enabled": False, mvs.PENDING_TEMPLATE_KEY: {"cuts": [
+                        {"start_s": "soon", "end_s": 10.0, "section_label": "a", "prompt": "p"}]}},
+                    check_keyframe_model=False)
+    svc.advance_if_predecessor(mv.id, expected_predecessor="draft")
+    structure = {"tempo_bpm": 120.0, "duration_seconds": 10.0, "beat_times": [float(i) for i in range(1, 10)],
+                 "sections": [{"label": "a", "start": 0.0, "end": 10.0, "mean_energy": 0.5}]}
+
+    class _Resp:
+        status_code, text = 200, ""
+
+        def json(self):
+            return structure
+
+    monkeypatch.setattr(mvt.requests, "post", lambda *a, **k: _Resp(), raising=False)
+    mvt.run_analyzer(mv.id)
+    db.session.refresh(mv)
+    assert mv.current_stage == "awaiting_approval", mv.error_blob
+    assert mv.clips and mvs.PENDING_TEMPLATE_KEY not in mv.settings_json
 
 
 # --- Long Take ------------------------------------------------------------------
@@ -410,6 +487,26 @@ def test_pictures_the_maker_brought_in_are_drawn_from_their_clip_notes(client, t
     plan = shot.load(made.get_json()["id"])["plan"]
     assert [k["frame"] for k in plan["keyframes"]] == ["she crosses the square", "a doorway at dusk"]
     assert [s["motion"] for s in plan["segments"]] == ["she crosses the square", "she stops"]
+
+
+def test_a_single_pass_template_too_long_for_this_model_is_made_clip_by_clip(client, takes):
+    t = _good("long_take")
+    count = int(shot.max_duration_s() / shot.layout_for_segments(1)["segment_s"]) + 3
+    t["settings"] = {"engine": "single_pass"}
+    t["plan"].update(keyframes=[f"picture {i}" for i in range(count)], motion_notes=[f"move {i}" for i in range(count)])
+    data = client.post("/api/long-shot/template/check", json=t).get_json()
+    assert data["template"]["settings"]["engine"] == "clips"
+    assert any("made clip by clip instead" in n for n in data["notices"])
+    made = client.post("/api/long-shot", json={"template": t})
+    assert made.status_code == 201, made.get_json()
+    assert len(shot.load(made.get_json()["id"])["plan"]["keyframes"]) == count
+
+
+def test_long_take_settings_of_the_wrong_kind_are_refused_in_a_sentence(client, takes):
+    t = _good("long_take")
+    t["settings"] = {"lip_sync_max_tries": "many", "nest_zoom": "wide"}
+    resp = client.post("/api/long-shot", json={"template": t})
+    assert resp.status_code == 400 and resp.get_json()["error"]
 
 
 def test_a_take_with_no_text_is_not_saved_as_a_template(client, takes):

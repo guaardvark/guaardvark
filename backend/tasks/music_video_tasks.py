@@ -39,6 +39,7 @@ from backend.services.music_video_service import (
     held_cuts,
     map_template_cuts,
     probe_duration,
+    template_is_one_to_one,
     stills_keyframe_model,
     stored_keyframe_model,
     template_plan,
@@ -1200,7 +1201,13 @@ def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
     # template's own song; on another song the cuts are this song's.
     pending_template = s.get(PENDING_TEMPLATE_KEY) if isinstance(s.get(PENDING_TEMPLATE_KEY), dict) else None
     if pending_template:
-        plan = template_plan(pending_template.get("cuts"), structure["duration_seconds"]) or plan
+        try:
+            plan = template_plan(pending_template.get("cuts"), structure["duration_seconds"],
+                                 structure.get("beat_times")) or plan
+        except (TypeError, ValueError):
+            # Cuts that cannot be read as timing leave the song its own cuts and the Director its work.
+            log.warning("music_video %s: the template's cuts could not be read; planning without them", mv_id)
+            pending_template = None
 
     # A video from a photo: have the vision model say who is in it, once, so
     # the Director and the singer prompt name them correctly.
@@ -1222,13 +1229,25 @@ def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
     # that storyline. This prevents the "every cut is just the global style repeated"
     # problem. Still degrades gracefully to the old behavior on any LLM failure.
     shot_plans = {}
+    locked_cuts: set = set()
     template_cuts = map_template_cuts(plan, pending_template.get("cuts")) if pending_template else []
     if any(template_cuts):
         # The template's prompts are the shots; no chat model writes any.
         stage_job.step("director", message="Laying the template over the song")
         prompts = [(t or {}).get("prompt") or "" for t in template_cuts]
+        if not template_is_one_to_one(plan, pending_template.get("cuts")):
+            # Laid over another song a prompt serves several cuts; each repeat takes a cue of its own.
+            from backend.services.music_video_director import _ensure_distinct_and_energy_aware
+            prompts = _ensure_distinct_and_energy_aware(
+                prompts, plan, mv.style_prompt, max_stretch=float(s.get("max_stretch", 2.0))) or prompts
         shot_plans = {i: {k: t[k] for k in ("subject", "location", "face") if k in t}
                       for i, t in enumerate(template_cuts) if t}
+        # A locked template cut locks the first cut it lands on, not every cut that shares its prompt.
+        locked_cuts, taken = set(), set()
+        for i, t in enumerate(template_cuts):
+            if t and t.get("locked") and id(t) not in taken:
+                taken.add(id(t))
+                locked_cuts.add(i)
         ss = dict(mv.settings_json or {})
         from backend.services.music_video_director import clean_continuity_sheet
         sheet = clean_continuity_sheet(pending_template.get("continuity"))
@@ -1388,7 +1407,7 @@ def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
             clip["vocal_coverage"] = c["vocal_coverage"]
         if c.get("kind"):
             clip["kind"] = c["kind"]
-        if idx < len(template_cuts) and (template_cuts[idx] or {}).get("locked"):
+        if idx in locked_cuts:
             clip["locked"] = True
         mv.clips.append(clip)
     db.session.commit()

@@ -29,6 +29,7 @@ from backend.services.music_video_service import (
     stored_keyframe_model,
     template_of,
     template_settings,
+    template_settings_problem,
 )
 from backend.services import music_video_photos as mv_photos
 from backend.services.music_video_performance import SINGER_PRONOUNS
@@ -639,6 +640,7 @@ def _checked_template(raw) -> tuple[dict | None, list[str], tuple | None]:
     saying what is wrong with the file)."""
     from backend.services import video_project_registry as registry
     template, problem = registry.check_template(raw, expect=MusicVideo.KIND)
+    problem = problem or template_settings_problem(template["settings"])
     if problem:
         return None, [], (jsonify({"error": problem}), 400)
     template, notices = _template_for_this_machine(template)
