@@ -399,3 +399,26 @@ def test_a_plan_being_written_reports_its_steps_and_can_be_stopped():
     assert steps == [1, 2]
     assert pm._whole_answer(_stream(parts, closed), lambda: bool(steps), steps.append) is None
     assert closed
+
+
+def _step(kind, action, tools=(), title="t"):
+    return {"index": 9, "title": title, "action": action, "kind": kind, "tools": list(tools), "status": "pending"}
+
+
+def test_a_text_file_is_written_in_one_direct_step(registry):
+    steps = pm.files_in_one_step([
+        _step("write", "Write a checklist: 60 days written notice, $2,100 deposit."),
+        _step("file", "Use generate_file to save the checklist as 'move_out.txt'.", ["generate_file"]),
+        _step("lookup", "Look up the landlord's address"),
+    ], registry)
+    assert [s["index"] for s in steps] == [1, 2] and steps[1]["kind"] == "lookup"
+    assert steps[0]["action"] == "Write a checklist: 60 days written notice, $2,100 deposit. Save it as move_out.txt."
+    assert steps[0]["direct"]["direct_tool_params"] == {
+        "filename": "move_out.txt", "content_description": "Write a checklist: 60 days written notice, $2,100 deposit."}
+
+
+def test_a_file_step_that_cannot_stand_alone_is_left_to_the_chat(registry):
+    kept = [_step("lookup", "Read the lease"), _step("file", "Save it as move_out.txt", ["generate_file"]),
+            _step("write", "Write a letter"), _step("file", "Save the letter as letter.pdf", ["generate_file"])]
+    after = pm.files_in_one_step(kept, registry)
+    assert len(after) == 4 and not any("direct" in s for s in after)

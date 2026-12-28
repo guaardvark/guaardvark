@@ -240,3 +240,36 @@ def test_generate_csv_starts_a_very_long_table_as_a_job(outputs, monkeypatch):
     assert tool._llm.calls == 0
     assert sent["path"] == "/api/night-shift/jobs" and sent["when"] == "now"
     assert sent["arguments"]["row_count"] == 1000
+
+
+# --------------------------------------------------------------------------
+# A file written piece by piece
+# --------------------------------------------------------------------------
+class _StreamingLLM:
+    def __init__(self, pieces):
+        self.pieces = pieces
+
+    def stream_chat(self, messages):
+        for piece in self.pieces:
+            yield SimpleNamespace(delta=piece)
+
+    def chat(self, messages):
+        raise AssertionError("a file waited for whole can pass the model's time limit")
+
+
+def test_a_file_is_read_from_the_model_as_it_is_written(outputs):
+    tool = FileGeneratorTool()
+    tool._llm = _StreamingLLM(["# Moving out\n", "- 60 days", " written notice"])
+    result = tool.execute(filename="list.md", content_description="A moving-out checklist")
+    assert result.success
+    assert (outputs / "files" / "list.md").read_text() == "# Moving out\n- 60 days written notice"
+
+
+def test_stop_pressed_in_the_chat_ends_a_file_being_written(outputs, monkeypatch):
+    monkeypatch.setattr("backend.services.unified_chat_engine.is_aborted", lambda session: session == "chat-1")
+    tool = FileGeneratorTool()
+    tool.set_context({"chat_session_id": "chat-1"})
+    tool._llm = _StreamingLLM(["# Moving out\n", "- 60 days"])
+    result = tool.execute(filename="list.md", content_description="A moving-out checklist")
+    assert not result.success and "Stopped" in result.error
+    assert not (outputs / "files" / "list.md").exists()

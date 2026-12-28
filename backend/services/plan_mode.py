@@ -317,7 +317,8 @@ class PlanModeRunner:
             if result.kind != "plan":
                 return None
             plan = self.save(result, session_id=session_id, project_id=project_id, objective=message,
-                             current=current, research=research, steps=steps, options=options, image_url=image_url)
+                             current=current, research=research, steps=steps, options=options, image_url=image_url,
+                             straight_to_file=True)
             payload = plan.to_dict()
             extra.update({"messageType": "plan", "planId": payload["id"], "plan": payload, "findings": ""})
             return render_reply(plan)
@@ -427,7 +428,7 @@ class PlanModeRunner:
     # -- save ---------------------------------------------------------------
 
     def save(self, result: ComposeResult, *, session_id, project_id, objective, current, research,
-             steps, options, image_url):
+             steps, options, image_url, straight_to_file=False):
         haystack = "\n".join([
             objective or "", _history_text(session_id),
             research_text(steps, session_id),
@@ -440,6 +441,8 @@ class PlanModeRunner:
         fields, warnings = validate(result.data, registry=self.full, haystack=haystack, web_used=web_used,
                                     session_id=session_id, state=self.state,
                                     project_root=(options or {}).get("project_root"))
+        if straight_to_file:
+            fields["steps"] = files_in_one_step(fields["steps"], self.full)
         if current is not None and current.status == "paused":
             # A replan after a failed step keeps the steps that already ran.
             finished = [s for s in (current.steps or []) if s.get("status") in ("done", "skipped")]
@@ -847,6 +850,39 @@ def validate(data: Dict[str, Any], *, registry, haystack: str, web_used: bool = 
         "questions": _strings(data.get("questions")),
     }
     return fields, warnings
+
+
+# File names whose content is plain text, which is what generate_file writes.
+_TEXT_FILE = re.compile(r"\b[\w-]+\.(?:txt|md|csv|html|json|yaml|yml)\b", re.I)
+# A file step with fewer words than this says where to save, not what the file holds.
+_SAVES_ONLY_WORDS = 20
+
+
+def files_in_one_step(steps: List[Dict[str, Any]], registry) -> List[Dict[str, Any]]:
+    """Each text file as one direct generate_file call, taking in the writing step right before it.
+
+    generate_file writes the text itself from a description. A writing step before it and a chat turn to pick the
+    tool have the model write the same text three times, minutes of waiting on the processor."""
+    out: List[Dict[str, Any]] = []
+    tool = registry.get_tool("generate_file") if registry is not None else None
+    for step in steps:
+        named = _TEXT_FILE.search(f"{step['action']} {step['title']}")
+        if tool is None or not named or step["tools"] != ["generate_file"] or step.get("direct") \
+                or step["status"] != "pending":
+            out.append(step)
+            continue
+        before = out[-1] if out and out[-1]["kind"] == "write" and out[-1]["status"] == "pending" else None
+        saves_only = len(step["action"].split()) < _SAVES_ONLY_WORDS
+        if before is None and saves_only:
+            out.append(step)  # what the file holds came from somewhere else
+            continue
+        about = " ".join(a for a in (before and before["action"], "" if before and saves_only else step["action"]) if a)
+        if before:
+            out.pop()
+        out.append({**step, "action": f"{about.rstrip()} Save it as {named.group(0)}." if before else about,
+                    "direct": {"direct_tool": "generate_file",
+                               "direct_tool_params": {"filename": named.group(0), "content_description": about}}})
+    return [{**step, "index": i} for i, step in enumerate(out, start=1)]
 
 
 def _code_roots(project_root: Optional[str]) -> List[str]:

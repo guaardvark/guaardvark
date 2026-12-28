@@ -10,6 +10,7 @@ import io
 import logging
 import os
 import re
+import sys
 from collections import Counter
 from pathlib import Path, PurePosixPath
 from typing import Any, List, Optional, Tuple
@@ -549,6 +550,15 @@ class FileGeneratorTool(BaseTool):
         output_path.parent.mkdir(parents=True, exist_ok=True)
         return str(output_path)
 
+    def _stopped_check(self):
+        """A test for Stop, pressed in the chat this call came from or on the job that runs it."""
+        from backend.services import tool_jobs
+        session = str((self._context or {}).get("chat_session_id") or "")
+        if not session:
+            return tool_jobs.stop_requested
+        from backend.services.unified_chat_engine import is_aborted
+        return lambda: tool_jobs.stop_requested() or is_aborted(session)
+
     def file_effects(self, params) -> list:
         """The file a call writes, replacing one of that name (BaseTool.file_effects)."""
         if not params.get("save_to_disk", True):
@@ -618,7 +628,12 @@ Generate the file content now:"""
 
             from backend.utils.llm_service import ChatMessage, MessageRole
             messages = [ChatMessage(role=MessageRole.USER, content=prompt)]
-            reply = _reply_text(llm.chat(messages))
+            # Streamed, because the model's time limit then counts from one piece to the next: waited for whole,
+            # a file that takes a slow computer longer than the limit to write was lost.
+            stopped = self._stopped_check()
+            reply = _streamed(llm, messages, sys.maxsize, stopped)
+            if stopped():
+                return ToolResult(success=False, error="Stopped, so nothing was written.")
             if not reply:
                 return ToolResult(
                     success=False,
