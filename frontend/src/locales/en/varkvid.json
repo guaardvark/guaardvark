@@ -1,7 +1,18 @@
 {
   "title": "VarkVid",
-  "needsMelt": "VarkVid renders with melt, which is not installed here. Install Shotcut or the melt package, then reload this page.",
-  "needsVoice": "No voice is available. Start Audio Foundry on the Plugins page, or install a Piper voice in Settings.",
+  "needsMelt": "VarkVid renders with melt, which is not installed here. Install it here, or press Approve and render: it installs melt first.",
+  "needsVoice": "No voice is available to read the script. Install one here, or press Approve and render: it installs a voice first. Starting Audio Foundry on the Plugins page gives more voices.",
+  "install": {
+    "meltButton": "Install melt",
+    "voiceButton": "Install a voice",
+    "voiceName": "LibriTTS voice",
+    "short": "Installing",
+    "melt": "Installing melt. If a password prompt opens on your desktop, approve it.",
+    "voice": "Installing the LibriTTS voice ({{percent}}%).",
+    "meltStillMissing": "The install finished, but melt was still not found on this machine. Install the melt package or Shotcut yourself, then press Approve and render again.",
+    "voiceFailed": "The voice could not be installed: {{error}}",
+    "voiceNotReady": "The voice was downloaded but still cannot speak. Open Settings, Voice, to see its state."
+  },
   "planning": "Writing the plan. On a CPU this usually takes under a minute.",
   "rendering": "Rendering",
   "stop": "Stop",
@@ -180,8 +191,8 @@
   "why": {
     "noModel": "Pick a chat model in Settings first.",
     "brief": "Say what the video is about first.",
-    "noMelt": "melt is not installed, so nothing can render.",
-    "noVoice": "No voice is available to read the script."
+    "noMelt": "melt is not installed. Pressing this installs it, then renders.",
+    "noVoice": "No voice is installed. Pressing this installs one, then renders."
   },
   "lengths": {
     "30": "30 seconds",
