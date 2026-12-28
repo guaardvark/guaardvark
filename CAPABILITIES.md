@@ -421,18 +421,16 @@ Local audio generation for voiceover, music, ambience, and effects. Shipped as t
 
 ## Video Editor
 
-Long takes and cuts on one page (`/video-editor`; `/long-take` opens the same page). A take is built clip by clip; the Library, Cut and Captions cards turn clips into a finished video.
+Montage assembly built into Guaardvark: put clips in a bin, pick a song, and an Art Director plans the cut.
 
 ### Workflow
-- **Clips and song** — on the Cut card, add a take's ready clips with one button, click or drag videos and a song from the Library card, or drop files from your computer; trim any clip by hand
-- **Arrange for me** — clips are scanned for the ranges worth keeping, the song for beats and loudness, and a vision model reads sampled frames from each clip (cached) to arrange the cut; a hand trim limits what it may use
+- **Bin and song** — drag clips from the Media Library or drop files from your computer, and pick a song the same way
+- **Plan** — clips are scanned for the ranges worth keeping, the song for beats and sections, and a vision model reads sampled frames from each clip (cached) to arrange the cut
 - **Style Recipes** — Default, Grunge, Dark, Cinematic and Music Video; each biases the Art Director and limits its filters and transitions
-- **Director's Notes** — per clip: subject, energy, palette, motion and mood, a filter from the catalog, or a fresh analysis. Energy, motion and mood place a clip on the louder or quieter parts of the song; the next clip keeps the palette and changes the subject where it can
+- **Director's Notes** — per clip: subject, energy, palette, motion and mood, a filter from the catalog, or a fresh analysis
 - **Filters and transitions** — Color, Motion, Stylize and Glitch filters; hard cut, cross dissolve, dip to black, luma circle and luma wipe
-- **Make the video** — writes an MLT project and an MP4, both registered in Documents; **Quick render** arranges and makes in one press, and **Open in Shotcut** takes the project on for hand edits
-- **A plain cut** — without the Art Director, the same card cuts clips on the song's bar lines in a chosen style, with vertical and GIF exports of the result
-- **Undo** — Ctrl+Z steps back through the last 20 changes to a cut, and Space plays or pauses a video on the page
-- **Saved projects** — a project saved on the earlier editor page can be brought onto a cut with its clips, song, recipe and notes
+- **Render** — writes an MLT project and an MP4, both registered in Documents; **Quick Render** chains Plan and Render, and **Open in Shotcut** takes the project on for hand edits
+- **Undo** — Ctrl+Z steps back through the last timeline changes, and Space plays or pauses the preview
 
 ### Film Crew
 - The Production Pipeline (Film Crew) can drive the editor, dropping generated clips into a project on its own
