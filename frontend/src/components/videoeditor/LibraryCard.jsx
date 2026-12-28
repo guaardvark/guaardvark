@@ -1,8 +1,6 @@
 // The Library card of the Video Editor: the videos, songs and pictures on this
 // machine, fetched a page at a time with a search box, so nothing is cut off
 // at a fixed count. What a click does is the page's: `onPick(item, kind)`.
-// A tile can also be dragged: onto the Cut card, or onto the take's row and
-// timeline, where the page decides what the drop does.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, IconButton, InputAdornment, TextField, Typography } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
@@ -13,30 +11,6 @@ import { formatUiError } from "../../utils/uiError";
 import { useUiTranslation } from "../../i18n";
 
 const KINDS = ["video", "audio", "image"];
-
-const DRAG_TYPE = "application/x-guaardvark-library";
-
-/** Put a library item on a drag: { id, kind, filename }. */
-export const startLibraryDrag = (event, item, kind) => {
-  const data = JSON.stringify({ id: item.id, kind, filename: item.filename });
-  event.dataTransfer.setData(DRAG_TYPE, data);
-  // The same item for drop targets that read the plain JSON form.
-  event.dataTransfer.setData("application/json", data);
-  event.dataTransfer.effectAllowed = "copy";
-};
-
-/** True while a library item is being dragged over (its content is readable only on the drop). */
-export const carriesLibraryItem = (event) => Array.from(event?.dataTransfer?.types || []).includes(DRAG_TYPE);
-
-/** The library item a drop carries, or null. */
-export const droppedLibraryItem = (event) => {
-  try {
-    const item = JSON.parse(event.dataTransfer.getData(DRAG_TYPE) || "null");
-    return item && item.id != null && KINDS.includes(item.kind) ? item : null;
-  } catch {
-    return null;
-  }
-};
 const PAGE = 60;
 const EMPTY = { items: [], total: 0, hasMore: false };
 
@@ -155,9 +129,7 @@ const LibraryCard = ({ library, onPick, note, hint }) => {
   );
 
   return (
-    <Box data-library-card sx={{ height: "100%" }}>
     <MediaLibraryPanel
-      onItemDragStart={startLibraryDrag}
       videos={lists.video.items}
       audios={lists.audio.items}
       images={lists.image.items}
@@ -168,7 +140,6 @@ const LibraryCard = ({ library, onPick, note, hint }) => {
       toolbar={toolbar}
       footer={footer}
     />
-    </Box>
   );
 };
 

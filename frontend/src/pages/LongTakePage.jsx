@@ -65,7 +65,6 @@ import TakeTimeline, { clipTimes } from "../components/longtake/TakeTimeline";
 import { canMakeClip, dropPlace, lengthText, makeCount, needsConfirm, sizeText, songClipCount, songTime, sortDropped } from "../components/longtake/clips";
 import { uploadDroppedMedia } from "../components/videoeditor/useExternalDrop";
 import useEditorTools from "../components/videoeditor/useEditorTools";
-import { carriesLibraryItem, droppedLibraryItem } from "../components/videoeditor/LibraryCard";
 import ScheduleRequestButton from "../components/jobs/ScheduleRequestButton";
 import { orderAfterMove } from "../components/longtake/keyframeOrder";
 import VideoLoraPanel, { loraChoicePayload, offeredFor, useVideoModelRows } from "../components/videogen/VideoLoraPanel";
@@ -1110,15 +1109,10 @@ const LongTakePage = () => {
   const [droppedMedia, setDroppedMedia] = useState(null);
   // A row can grow at its end while its clips are being made; every other edit waits.
   const growsOnly = Boolean(take) && isClips && running;
-  const dropFiles = (files, event) => dropMedia(sortDropped(files), event);
-  // Something dragged from the Library card: a file already in the library, so nothing is uploaded.
-  const dropLibraryItem = (item, event) => dropMedia(
-    { image: [], audio: [], video: [], other: [], [item.kind]: [{ id: item.id, kind: item.kind, filename: item.filename, name: item.filename }] },
-    event,
-  );
-  const dropMedia = async ({ image, audio, video, other }, event) => {
+  const dropFiles = async (files, event) => {
     const place = dropPlace(event);
     setDropHover(null);
+    const { image, audio, video, other } = sortDropped(files);
     const notes = [];
     if (other.length) notes.push(t("longTake.drop.notMedia", { names: other.map((f) => f.name).join(", ") }));
     let pictures = image;
@@ -1156,22 +1150,19 @@ const LongTakePage = () => {
     }
 
     const wanted = [...pictures, ...songs, ...videos];
-    const inLibrary = wanted.filter((entry) => !(entry instanceof File));
-    const fresh = wanted.filter((entry) => entry instanceof File);
     let docs = [];
-    if (fresh.length) {
+    if (wanted.length) {
       setError(null);
       setDropNote({ text: t("longTake.drop.uploading"), severity: "info" });
       try {
         // Inputs to a render, not documents to search: no index pass, as on the Video page.
-        docs = await uploadDroppedMedia(fresh, { http: axios, autoIndex: false });
+        docs = await uploadDroppedMedia(wanted, { http: axios, autoIndex: false });
       } catch (e) {
         setDropNote(null);
         setError(apiError(e));
         return;
       }
     }
-    docs = [...inLibrary, ...docs];
     setDropNote(notes.length ? { text: notes.join(" "), severity: "warning" } : null);
     const pics = docs.filter((d) => d.kind === "image");
     const song = docs.find((d) => d.kind === "audio");
@@ -1205,24 +1196,11 @@ const LongTakePage = () => {
     handler(e);
     also?.(e);
   };
-  // A library item is taken anywhere on the page except back on the Library card it came from.
-  const overLibraryItem = (e) => {
-    if (!carriesLibraryItem(e) || e.target?.closest?.("[data-library-card]")) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "copy";
-  };
-  const dropLibrary = (e) => {
-    if (!carriesLibraryItem(e) || e.target?.closest?.("[data-library-card]")) return;
-    const item = droppedLibraryItem(e);
-    if (!item) return;
-    e.preventDefault();
-    dropLibraryItem(item, e);
-  };
   const dropProps = {
     onDragEnter: onPage(fileDrop.dropProps.onDragEnter),
     onDragLeave: onPage(fileDrop.dropProps.onDragLeave),
-    onDragOver: onPage(fileDrop.dropProps.onDragOver, (e) => { overLibraryItem(e); setDropHover(dropPlace(e)); }),
-    onDrop: onPage(fileDrop.dropProps.onDrop, dropLibrary),
+    onDragOver: onPage(fileDrop.dropProps.onDragOver, (e) => setDropHover(dropPlace(e))),
+    onDrop: onPage(fileDrop.dropProps.onDrop),
   };
   let dropHint;
   if (!take) dropHint = t(fromBrief ? "longTake.drop.hintBrief" : "longTake.drop.hintNew");

@@ -183,7 +183,7 @@
     "library": {
       "search": "Cerca nella Libreria per nome",
       "clearSearch": "Cancella la ricerca",
-      "hint": "Clicca su un video per aggiungerlo al taglio, su una canzone per metterla sotto il taglio, su un'immagine per aggiungerla alla ripresa. Oppure trascina uno degli elementi sul taglio, oppure sulle clip della ripresa e sulla timeline.",
+      "hint": "Clicca su un video per aggiungerlo al taglio, su una canzone per metterla sotto il taglio, su un'immagine per aggiungerla alla ripresa.",
       "more": "Mostra altro",
       "showing": "{{shown}} di {{total}}",
       "empty": "Niente di questo tipo è ancora nella Libreria.",
@@ -247,26 +247,7 @@
       "trimEndBeforeStart": "La fine deve venire dopo l'inizio. Sposta prima la fine più avanti nella clip.",
       "trimRange": "da {{from}} a {{to}}",
       "trimRangeToEnd": "da {{from}}",
-      "notInLibrary": "Il video è stato creato, ma non è stato possibile aggiungerlo alla Libreria: {{why}}",
-      "undo": "Annulla l'ultima modifica a questo taglio (Ctrl+Z)",
-      "arrange": "Organizza per me",
-      "arrangeAgain": "Organizza di nuovo",
-      "arrangeHelp": "Il Direttore Artistico guarda ogni clip e le organizza sulla canzone.",
-      "arrangeNeedsSong": "Con le clip e una canzone nel taglio, il Direttore Artistico può guardare le clip e organizzarle sulla canzone.",
-      "arrangeChanged": "Il taglio è cambiato durante l'organizzazione, quindi quell'ordine non è stato mantenuto. Organizza di nuovo.",
-      "arrangement": "Organizzazione del Direttore Artistico",
-      "arrangementHelp": "Rendi il video conforme a questa organizzazione. Cambiando le clip, un taglio, la canzone o la ricetta, si torna all'ordine elencato.",
-      "dropArrangement": "Abbandona l'organizzazione e torna all'ordine elencato",
-      "arrangeUnused_one": "Non in questa disposizione: {{names}}. Un clip va su ogni parte della canzone (parti: {{parts}}), e l'Art Director ha scelto altri clip.",
-      "arrangeUnused_other": "Non in questa disposizione: {{names}}. Un clip va su ogni parte della canzone (parti: {{parts}}), e l'Art Director ha scelto altri clip.",
-      "notesHint": "Una modifica qui verrà utilizzata la prossima volta che premerai di nuovo Arrange.",
-      "notesFor": "Note del regista su questa clip",
-      "notesChanged": "Le Note sono cambiate. Organizza di nuovo per usarle.",
-      "notWatched": "Il Direttore Artistico non ha guardato questa clip: {{why}}. Quello mostrato è una lettura neutra.",
-      "notWatchedShort": "non guardata",
-      "editorStarting": "Avvio del servizio editor",
-      "editorNotStarted": "Il servizio editor non è partito. Controllalo nella pagina Plugin.",
-      "dragToTake": "Trascina questo sulle clip della ripresa o sulla timeline per aggiungere il video come clip."
+      "notInLibrary": "Il video è stato creato, ma non è stato possibile aggiungerlo alla Libreria: {{why}}"
     }
   }
 }
