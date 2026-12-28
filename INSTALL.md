@@ -45,7 +45,7 @@ The startup script handles everything: Python 3.12 (auto-installed if needed), d
 
 First run may ask for your password once (PostgreSQL, Node.js, or Python packages via apt).
 
-**Optional but recommended — Hugging Face token:** the first image/video generation triggers a one-time multi-GB model download. Without a token these downloads are unauthenticated and may be rate-limited. Create a free token at https://huggingface.co/settings/tokens and add one line to `.env` in the project root:
+**Optional but recommended — Hugging Face token:** installing an image or video model downloads several GB, once. Without a token these downloads are unauthenticated and may be rate-limited. Create a free token at https://huggingface.co/settings/tokens and add one line to `.env` in the project root:
 
 ```bash
 HF_TOKEN=hf_...
