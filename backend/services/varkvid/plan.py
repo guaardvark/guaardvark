@@ -49,7 +49,12 @@ MOODS = {
 PLANNED_KINDS = ("title", "statement", "stat", "list", "steps", "compare", "quote", "chart", "closing")
 
 _MARKUP = re.compile(r"[*_#`~|]|\[[^\]]*\]|\([^)]*(?:music|pause|sfx|beat)[^)]*\)", re.IGNORECASE)
-_LABEL = re.compile(r"^\s*(?:narrator|voice\s*over|vo|shot\s*\d+|scene\s*\d+)\s*[:\-]\s*", re.IGNORECASE)
+# A speaker or shot label opens a line, or follows a stage direction on the same
+# line ("[music swells] Narrator: ..."). The same words inside a sentence are
+# the person's own text and stay.
+_LABEL = re.compile(
+    r"(?:^|(?<=[\]\)]))[ \t]*(?:narrator|voice\s*over|vo|shot\s*\d+|scene\s*\d+)[ \t]*[:\-][ \t]*",
+    re.IGNORECASE | re.MULTILINE)
 _EMOJI = re.compile("[\U0001F000-\U0001FAFF☀-➿]")
 _NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 _NUMBER_WORDS = {
@@ -68,8 +73,8 @@ def clean_text(value: Any) -> str:
     leak = _FIELD_LEAK.search(text)
     if leak:
         text = text[:leak.start()]
+    text = _LABEL.sub(" ", text)
     text = _EMOJI.sub("", _MARKUP.sub("", text))
-    text = _LABEL.sub("", text)
     text = " ".join(text.split()).strip(" -–—:;,")
     return text.strip('"“”')
 
