@@ -16,7 +16,6 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -56,14 +55,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -83,6 +80,7 @@ import com.google.ar.core.exceptions.UnavailableUserDeclinedInstallationExceptio
 import com.guaardvark.mobile.R
 import com.guaardvark.mobile.i18n.tr
 import com.guaardvark.mobile.ui.common.findActivity
+import java.io.File
 import java.io.RandomAccessFile
 import java.nio.channels.FileChannel
 import java.util.Locale
@@ -124,18 +122,18 @@ private enum class RoomTrouble(@param:StringRes val text: Int) {
 }
 
 /**
- * The model of [ask] in the person's own room. Asks for what it needs one thing at a time, says
+ * The model of [file] in the person's own room. Asks for what it needs one thing at a time, says
  * why, and goes on by itself; [onLeave] goes back to the plain viewer.
  */
 @Composable
-fun RoomStage(ask: RoomAsk, onLeave: () -> Unit) {
+fun RoomStage(file: File, clay: Boolean, onLeave: () -> Unit) {
     val context = LocalContext.current
     val activity = context.findActivity()
     var step by rememberSaveable { mutableStateOf(if (ArSupport.told(context)) RoomStep.SERVICE else RoomStep.NOTICE) }
     var trouble by rememberSaveable { mutableStateOf<RoomTrouble?>(null) }
     var round by remember { mutableIntStateOf(0) }
     fun allowed() = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) step = RoomStep.ROOM else trouble = RoomTrouble.CAMERA_OFF }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) step = RoomStep.ROOM else trouble = RoomTrouble.CAMERA_OFF }
     BackHandler(onBack = onLeave)
 
     Box(Modifier.fillMaxSize().background(Color.Black).testTag("roomStage")) {
@@ -161,12 +159,12 @@ fun RoomStage(ask: RoomAsk, onLeave: () -> Unit) {
                 Button(onClick = { ArSupport.tell(context); step = RoomStep.SERVICE }, Modifier.testTag("roomGoOn")) { Text(tr("dialogs.firstRunProfile.continue")) }
                 ArLinks(Color.White)
             }
-            step == RoomStep.CAMERA || !allowed() && step == RoomStep.ROOM -> LaunchedEffect(Unit) { if (allowed()) step = RoomStep.ROOM else camera.launch(Manifest.permission.CAMERA) }
+            step == RoomStep.CAMERA || !allowed() && step == RoomStep.ROOM -> LaunchedEffect(Unit) { if (allowed()) step = RoomStep.ROOM else ask.launch(Manifest.permission.CAMERA) }
             step == RoomStep.SERVICE -> {
                 CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
                 ArServiceCheck(activity, { step = RoomStep.CAMERA }) { if (it == RoomTrouble.UNSUPPORTED) ArSupport.refuse(context); trouble = it }
             }
-            activity != null -> key(round) { Room(activity, ask, { round++ }) { trouble = it } }
+            activity != null -> key(round) { Room(activity, file, clay, { round++ }) { trouble = it } }
         }
         // Over the room its own bar has this button.
         if (wrong != null || step != RoomStep.ROOM) BackButton(onLeave, Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(4.dp))
@@ -234,8 +232,7 @@ private fun ArServiceCheck(activity: Activity?, onReady: () -> Unit, onTrouble: 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Room(activity: Activity, ask: RoomAsk, onLost: () -> Unit, onTrouble: (RoomTrouble) -> Unit) {
-    val file = ask.file
+private fun Room(activity: Activity, file: File, clay: Boolean, onLost: () -> Unit, onTrouble: (RoomTrouble) -> Unit) {
     var room by remember(file) { mutableStateOf<ArRoom?>(null) }
     var renderer by remember(file) { mutableStateOf<ModelRenderer?>(null) }
     var state by remember { mutableStateOf(RoomState.LOOKING) }
@@ -243,11 +240,6 @@ private fun Room(activity: Activity, ask: RoomAsk, onLost: () -> Unit, onTrouble
     var chrome by rememberSaveable { mutableStateOf(true) }
     var hint by remember { mutableStateOf(true) }
     val feet = remember { measuresInFeet() }
-    // The doorway scene: what is being pointed out for it, the wall's end once known, and the doorway played.
-    var pointing by remember { mutableStateOf<Pointing?>(null) }
-    var edge by remember { mutableStateOf<FloatArray?>(null) }
-    var missed by remember { mutableStateOf<Int?>(null) }
-    var doorway by remember { mutableStateOf<Doorway?>(null) }
 
     AndroidView(
         factory = { ctx ->
@@ -259,7 +251,7 @@ private fun Room(activity: Activity, ask: RoomAsk, onLost: () -> Unit, onTrouble
                     renderer = r
                     val glb = RandomAccessFile(file, "r").use { it.channel.map(FileChannel.MapMode.READ_ONLY, 0, it.length()) }
                     if (!r.load(glb)) error("${file.name} is not a model this phone reads")
-                    r.setClay(ask.clay)
+                    r.setClay(clay)
                 } catch (t: Throwable) {
                     // A missing graphics feature or native library is an Error, not an Exception.
                     android.util.Log.w("RoomStage", "cannot open the room", t)
@@ -278,24 +270,6 @@ private fun Room(activity: Activity, ask: RoomAsk, onLost: () -> Unit, onTrouble
         r.resume(); renderer?.draw()
         onPauseOrDispose { r.pause() }
     }
-    LaunchedEffect(renderer, ask.move, doorway) { if (doorway == null) renderer?.play(ask.move) }
-    LaunchedEffect(r, pointing != null) { r.seekWalls(pointing != null) }
-    fun begin(d: Doorway) { pointing = null; edge = null; missed = null; doorway = d; r.play(d) }
-    fun leaveDoorway() { pointing = null; edge = null; missed = null; doorway = null; r.endTake() }
-    fun point(at: Offset) {
-        val spot = r.floorAt(at.x, at.y)
-        if (spot == null) { missed = R.string.ar_doorway_no_floor; return }
-        missed = null
-        val from = edge
-        if (pointing == Pointing.EDGE || from == null) {
-            val seen = r.doorwayAt(spot)
-            if (seen != null) begin(seen) else { edge = spot; pointing = Pointing.WALL }
-        } else {
-            val shown = r.doorway(from, spot)
-            if (shown != null) begin(shown) else missed = R.string.ar_doorway_too_near
-        }
-    }
-    BackHandler(pointing != null || doorway != null) { leaveDoorway() }
     LaunchedEffect(state) { if (state == RoomState.STANDING) { delay(HINT_MS); hint = false } }
     // The viewer keeps the screen on. A phone laid down with the room open would keep its camera on too.
     val view = LocalView.current
@@ -317,77 +291,39 @@ private fun Room(activity: Activity, ask: RoomAsk, onLost: () -> Unit, onTrouble
                     val pressed = event.changes.filter { it.pressed }
                     if (pressed.isEmpty()) break
                     fingers = maxOf(fingers, pressed.size)
-                    // In the scene the figure has its marks; a finger does not pull it off them.
-                    if (doorway != null) moved = moved || (pressed.first().position - down.position).getDistance() > viewConfiguration.touchSlop
-                    else if (pressed.size > 1) {
+                    if (pressed.size > 1) {
                         moved = true
                         r.placement.takeIf { it.placed }?.pinch(event.calculateZoom(), event.calculateRotation())
                     } else if (fingers == 1) {
                         val by: Offset = pressed.first().position - down.position
-                        if (!moved && by.getDistance() > viewConfiguration.touchSlop) { moved = true; if (pointing == null) grabbed = r.foot() ?: floatArrayOf(down.position.x, down.position.y) }
+                        if (!moved && by.getDistance() > viewConfiguration.touchSlop) { moved = true; grabbed = r.foot() ?: floatArrayOf(down.position.x, down.position.y) }
                         // The foot moves as far as the finger did, wherever on the model the finger is.
                         grabbed?.let { r.drag(it[0] + by.x, it[1] + by.y) }
                     }
                     event.changes.forEach { it.consume() }
                 }
-                if (!moved && state == RoomState.STANDING) { if (pointing != null) point(down.position) else chrome = !chrome }
+                if (!moved && state == RoomState.STANDING) chrome = !chrome
             }
         },
     )
 
     Box(Modifier.fillMaxSize()) {
         val standing = state == RoomState.STANDING
-        edge?.let { Mark(r, it) }
         if (!standing) Row(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(24.dp)) { Pill(stringResource(state.says())) }
-        pointing?.takeIf { standing }?.let { p ->
-            Column(
-                Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Pill(stringResource(missed ?: p.text))
-                TextButton(onClick = ::leaveDoorway, Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x99000000)).testTag("roomDoorwayCancel")) { Text(tr("common.cancel"), color = Color.White) }
-            }
-        }
-        AnimatedVisibility(standing && chrome && pointing == null, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(standing && chrome, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
             Column(
                 Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000)))).safeDrawingPadding().padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 if (hint) Text(stringResource(R.string.ar_hint), color = Color.White, style = MaterialTheme.typography.bodySmall)
-                if (ask.moves.isNotEmpty()) MovePicker(
-                    ask.moves, if (doorway == null) ask.move else "", "roomMove",
-                    extra = {
-                        if (ask.moves.containsAll(DoorwayTake.NEEDS)) {
-                            Switchable(stringResource(R.string.ar_doorway), doorway != null, "roomDoorway") { leaveDoorway(); pointing = Pointing.EDGE }
-                            doorway?.let { d -> Switchable(stringResource(R.string.ar_doorway_again), false, "roomDoorwayAgain") { r.again() } }
-                        }
-                    },
-                ) { leaveDoorway(); ask.pick(it) }
                 val now = remember(meters) { r.placement.size() }
-                // The scene is played life-size, beside a real door.
-                if (doorway == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
                     Switchable(stringResource(R.string.ar_small), now == RoomPlacement.SMALL, "roomSmall") { r.placement.setSize(RoomPlacement.SMALL) }
                     Switchable(stringResource(R.string.ar_big), now == RoomPlacement.BIG, "roomBig") { r.placement.setSize(RoomPlacement.BIG) }
                 }
                 Text(stringResource(R.string.ar_tall, RoomPlacement.sizeText(meters, feet)), Modifier.testTag("roomSize"), color = Color.White, style = MaterialTheme.typography.labelMedium)
             }
         }
-    }
-}
-
-/** What the person is asked to tap for the doorway scene. */
-private enum class Pointing(@param:StringRes val text: Int) { EDGE(R.string.ar_doorway_edge), WALL(R.string.ar_doorway_wall) }
-
-/** A ring on the spot that was tapped, which stays on it as the phone moves. */
-@Composable
-private fun Mark(room: ArRoom, spot: FloatArray) {
-    var at by remember(spot) { mutableStateOf<Offset?>(null) }
-    LaunchedEffect(room, spot) { while (true) withFrameNanos { at = room.onScreen(spot)?.let { Offset(it[0], it[1]) } } }
-    Canvas(Modifier.fillMaxSize().testTag("roomMark")) {
-        val c = at ?: return@Canvas
-        drawCircle(Color(0x66000000), 13.dp.toPx(), c, style = Stroke(6.dp.toPx()))
-        drawCircle(Color.White, 13.dp.toPx(), c, style = Stroke(3.dp.toPx()))
-        drawCircle(Color.White, 3.dp.toPx(), c)
     }
 }
 

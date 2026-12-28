@@ -35,8 +35,6 @@ class RoomPlacement {
 
     /** The model's height in the room, in meters, once it has finished changing. */
     val height: Float get() = 2f * halfY * goalScale
-    /** From its middle to its back, as a share of its height. */
-    val back: Float get() = halfZ / (2f * halfY)
     /** The longest side in the room, in meters: what a shadow has to cover. */
     val reach: Float get() = 2f * max(halfY, hypot(halfX, halfZ)) * scale
 
@@ -67,12 +65,6 @@ class RoomPlacement {
         x = goalX; y = goalY; z = goalZ
         yaw = Math.toDegrees(atan2(-dx, -dz).toDouble()).toFloat() + if (halfZ > halfX * OrbitView.LONG) OrbitView.CORNER_YAW else 0f
         placed = true
-    }
-
-    /** Puts the foot at once where a scene has it, facing [degrees]. */
-    fun stand(atX: Float, atY: Float, atZ: Float, degrees: Float) {
-        x = atX; y = atY; z = atZ; yaw = degrees
-        moveTo(floatArrayOf(x, y, z))
     }
 
     fun moveTo(at: FloatArray) { goalX = at[0]; goalY = at[1]; goalZ = at[2] }

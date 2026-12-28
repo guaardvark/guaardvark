@@ -108,10 +108,6 @@ data class ToolJobDto(
     val status: String = "queued",
     /** Set while a running job waits for the GPU; the status then reads "queued". */
     val note: String? = null,
-    /** 0 to 100, for work that says how far it is. */
-    val progress: Double? = null,
-    /** A step before the work itself: "installing" while the machine downloads what the work needs. */
-    val stage: String? = null,
     val created: Double? = null,
     @SerialName("elapsed_s") val elapsedS: Double? = null,
     val result: ToolResultDto? = null,

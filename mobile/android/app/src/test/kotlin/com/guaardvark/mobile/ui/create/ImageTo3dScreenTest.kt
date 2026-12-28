@@ -24,7 +24,6 @@ import com.guaardvark.mobile.net.Model3dDto
 import com.guaardvark.mobile.net.Model3dListDto
 import com.guaardvark.mobile.net.ToolJobDto
 import com.guaardvark.mobile.ui.model3d.ModelViewerContent
-import com.guaardvark.mobile.ui.model3d.RoomAsk
 import com.guaardvark.mobile.ui.model3d.StageState
 import com.guaardvark.mobile.ui.model3d.ViewerActions
 import org.junit.Assert.assertEquals
@@ -140,7 +139,7 @@ class ImageTo3dScreenTest {
             WithWebStrings {
                 ModelViewerContent(
                     Open3d(models.first(), file = File("model.glb")), "Roadster", ViewerActions(), roomOffered = true,
-                    room = { ask, back -> clay = ask.clay; leave = back; Box(Modifier.size(200.dp).testTag("theRoom")) },
+                    room = { _, c, back -> clay = c; leave = back; Box(Modifier.size(200.dp).testTag("theRoom")) },
                 ) { _, _, onReady, _, _ -> androidx.compose.runtime.LaunchedEffect(Unit) { onReady() }; Box(Modifier.size(200.dp).testTag("stage")) }
             }
         }
@@ -153,62 +152,6 @@ class ImageTo3dScreenTest {
         rule.waitForIdle()
         rule.onNodeWithTag("theRoom").assertDoesNotExist()
         rule.onNodeWithTag("modelRoom").assertExists()
-    }
-
-    private val figure = decode<Envelope<Model3dListDto>>("studio/image3d_model_moves.json").data!!.models.single()
-
-    private fun viewer(open: () -> Open3d, asked: MutableList<StageState> = mutableListOf(), actions: ViewerActions = ViewerActions(), room: (RoomAsk) -> Unit = {}) =
-        rule.setContent {
-            WithWebStrings {
-                ModelViewerContent(open(), "Firefighter", actions, roomOffered = true, room = { ask, _ -> room(ask) }) { _, s, onReady, _, _ ->
-                    asked += s
-                    androidx.compose.runtime.LaunchedEffect(Unit) { onReady() }
-                }
-            }
-        }
-
-    @Test fun aFigureWithMovesStartsMovingAndDoesWhatIsPicked() {
-        val asked = mutableListOf<StageState>()
-        var ask: RoomAsk? = null
-        viewer({ Open3d(figure, file = File("m.glb"), key = "glb_moves", play = "Idle") }, asked) { ask = it }
-        rule.waitForIdle()
-        assertEquals("Idle", asked.last().move)
-        rule.onNodeWithTag("modelMove-CoverLeft").performScrollTo().performClick()
-        rule.waitForIdle()
-        assertEquals("CoverLeft", asked.last().move)
-        rule.onNodeWithTag("modelAddMoves").assertDoesNotExist()
-        rule.onNodeWithTag("modelRoom").performClick()
-        rule.waitForIdle()
-        assertEquals("the room goes on with the same move", "CoverLeft", ask!!.move)
-        assertTrue(ask!!.moves.containsAll(com.guaardvark.mobile.ui.model3d.DoorwayTake.NEEDS))
-        rule.runOnIdle { ask!!.pick(null) }
-        rule.waitForIdle()
-        assertEquals(null, ask!!.move)
-    }
-
-    @Test fun movesAreOfferedAndTheirProgressIsShown() {
-        var pressed = 0
-        val open = androidx.compose.runtime.mutableStateOf(Open3d(figure, file = File("m.glb"), offer = MovesOffer(1.05, null)))
-        viewer({ open.value }, actions = ViewerActions(addMoves = { pressed++ }))
-        rule.onNodeWithText("Install and add moves (1.05 GB)").performClick()
-        assertEquals(1, pressed)
-        open.value = open.value.copy(offer = MovesOffer(1.05, MovesRun(figure.stem, installed = 0.4f)))
-        rule.onNodeWithText("Installing the skeleton model. The moves are added when it is done.").assertExists()
-        rule.onNodeWithTag("modelAddMoves").assertDoesNotExist()
-        open.value = open.value.copy(offer = MovesOffer(null, MovesRun(figure.stem, error = "This model is not a standing figure.")))
-        rule.onNodeWithText("This model is not a standing figure.").assertExists()
-        rule.onNodeWithText("Add moves").performClick()
-        assertEquals(2, pressed)
-    }
-
-    @Test fun movesAreOnlyOfferedWhereTheyCanBePlayed() {
-        val can = ready.copy(caps = decode<Envelope<ImageTo3dCapsDto>>("studio/image3d_capabilities_moves.json").data!!)
-        assertEquals(MovesOffer(null, null), can.offer(Open3d(models.first(), key = "glb")))
-        assertEquals("a small phone too", MovesOffer(null, null), can.offer(Open3d(models.first(), key = "glb_vertexcolor")))
-        assertEquals("it has them", null, can.offer(Open3d(figure, key = "glb_moves")))
-        assertEquals("an older machine cannot", null, ready.offer(Open3d(models.first(), key = "glb")))
-        val missing = can.copy(caps = can.caps!!.copy(moves = ImageTo3dCapsDto.MovesDto(false, can.caps!!.moves!!.install!!.copy(downloadGb = 1.05))))
-        assertEquals(1.05, missing.offer(Open3d(models.first(), key = "glb"))!!.installGb!!, 0.0)
     }
 
     @Test fun aPhoneThatCannotDoItIsNotOfferedTheRoom() {

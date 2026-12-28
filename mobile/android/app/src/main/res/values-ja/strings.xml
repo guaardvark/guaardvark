@@ -653,12 +653,6 @@
     <string name="ar_small">小</string>
     <string name="ar_big">大</string>
     <string name="ar_tall">高さ %1$s</string>
-    <string name="ar_doorway">戸口で</string>
-    <string name="ar_doorway_edge">壁が戸口で終わるところの床をタップしてください</string>
-    <string name="ar_doorway_wall">次に、同じ壁沿いのもっと手前の床をタップしてください</string>
-    <string name="ar_doorway_no_floor">そこに床はありません。もっと下の、壁の近くの床をタップしてください</string>
-    <string name="ar_doorway_too_near">輪に近すぎます。壁沿いのもっと離れたところをタップしてください</string>
-    <string name="ar_doorway_again">もう一度</string>
     <string name="ar_camera_refused">Guaardvark のカメラへのアクセスがオフです。部屋でモデルを見るには、スマートフォンの設定で許可してください。</string>
     <string name="ar_declined">これには Google の無料アプリ「Google Play 開発者サービス（AR）」が必要です。続けるには、インストール、更新、または有効化してください。</string>
     <string name="ar_unsupported">Google の AR サービスがこのスマートフォンに対応していないため、部屋にモデルを立たせることはできません。3D ビューアは引き続き使えます。</string>

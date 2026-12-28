@@ -9,7 +9,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Download
@@ -41,8 +39,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
@@ -57,14 +53,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -79,7 +73,6 @@ import com.guaardvark.mobile.R
 import com.guaardvark.mobile.data.SaveFolder
 import com.guaardvark.mobile.i18n.tr
 import com.guaardvark.mobile.ui.common.errorText
-import com.guaardvark.mobile.ui.create.MovesOffer
 import com.guaardvark.mobile.ui.create.Open3d
 import com.guaardvark.mobile.ui.gallery.LocalMachineMedia
 import java.io.File
@@ -91,27 +84,15 @@ import kotlinx.coroutines.delay
 /** The viewer's own dark, the renderer's background seen through its tone curve. */
 private val Backdrop = Color(0xFF1B1B1D)
 
-data class ViewerActions(
-    val close: () -> Unit = {}, val save: () -> Unit = {}, val share: () -> Unit = {}, val retry: () -> Unit = {},
-    val addMoves: () -> Unit = {},
-)
+data class ViewerActions(val close: () -> Unit = {}, val save: () -> Unit = {}, val share: () -> Unit = {}, val retry: () -> Unit = {})
 
-/**
- * What the buttons ask of the model on screen. [turn] counts presses, so Front pressed twice faces the front twice.
- * [above] and [below] are the shares of the height the buttons cover.
- */
-data class StageState(val face: Float = 0f, val turn: Int = 0, val clay: Boolean = false, val turntable: Boolean = false, val move: String? = null, val above: Float = 0f, val below: Float = 0f) {
+/** What the buttons ask of the model on screen. [turn] counts presses, so Front pressed twice faces the front twice. */
+data class StageState(val face: Float = 0f, val turn: Int = 0, val clay: Boolean = false, val turntable: Boolean = false) {
     companion object {
-        /** Turning the phone keeps the clay, the turntable and the move; the model arrives anew. */
-        val Saved = listSaver<StageState, Any>(
-            { listOf(it.clay, it.turntable, it.move.orEmpty()) },
-            { StageState(clay = it[0] as Boolean, turntable = it[1] as Boolean, move = (it[2] as String).ifEmpty { null }) },
-        )
+        /** Turning the phone keeps the clay and the turntable; the model arrives anew. */
+        val Saved = listSaver<StageState, Boolean>({ listOf(it.clay, it.turntable) }, { StageState(clay = it[0], turntable = it[1]) })
     }
 }
-
-/** What the room is opened with, and how it says which move was picked there. */
-data class RoomAsk(val file: File, val clay: Boolean, val moves: List<String> = emptyList(), val move: String? = null, val pick: (String?) -> Unit = {})
 
 /**
  * One 3D model, full screen: a finger turns it, two move and zoom, a tap clears everything else
@@ -136,7 +117,7 @@ fun ModelViewerContent(
     title: String,
     actions: ViewerActions,
     roomOffered: Boolean? = null,
-    room: @Composable (RoomAsk, () -> Unit) -> Unit = { ask, leave -> RoomStage(ask, leave) },
+    room: @Composable (File, Boolean, () -> Unit) -> Unit = { f, clay, leave -> RoomStage(f, clay, leave) },
     stage: @Composable (File, StageState, () -> Unit, (Throwable) -> Unit, (Boolean) -> Unit) -> Unit,
 ) {
     var chrome by rememberSaveable { mutableStateOf(true) }
@@ -145,11 +126,6 @@ fun ModelViewerContent(
     var hint by rememberSaveable { mutableStateOf(true) }
     var state by rememberSaveable(stateSaver = StageState.Saved) { mutableStateOf(StageState()) }
 
-    val moves = open.playable
-    // A figure that can move is not left standing like a doll; one that just learned to, walks.
-    var greeted by rememberSaveable { mutableStateOf<String?>(null) }
-    val greeting = "${open.model.stem} ${open.play}"
-    if (open.play != null && greeted != greeting) { greeted = greeting; state = state.copy(move = open.play) }
     var inRoom by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     // Read again on the way back: the room is where a phone turns out not to be supported.
@@ -170,24 +146,17 @@ fun ModelViewerContent(
     LaunchedEffect(ready) { if (ready) { delay(HINT_MS); hint = false } }
 
     // One renderer at a time: the room takes the plain viewer's place and gives it back.
-    if (inRoom) open.file?.let { f ->
-        room(RoomAsk(f, state.clay, moves, state.move) { state = state.copy(move = it) }) { inRoom = false; ready = false; chrome = true }
-        return
-    }
+    if (inRoom) open.file?.let { f -> room(f, state.clay) { inRoom = false; ready = false; chrome = true }; return }
 
-    var tall by remember { mutableIntStateOf(1) }
-    var top by remember { mutableIntStateOf(0) }
-    var bottom by remember { mutableIntStateOf(0) }
-    val covered = if (chrome && ready) state.copy(above = top.toFloat() / tall, below = bottom.toFloat() / tall) else state
-    Box(Modifier.fillMaxSize().background(Backdrop).onSizeChanged { tall = it.height.coerceAtLeast(1) }.testTag("modelViewer")) {
-        open.file?.takeIf { !broken }?.let { f -> stage(f, covered, { ready = true }, { broken = true }, { twice ->
+    Box(Modifier.fillMaxSize().background(Backdrop).testTag("modelViewer")) {
+        open.file?.takeIf { !broken }?.let { f -> stage(f, state, { ready = true }, { broken = true }, { twice ->
             chrome = !chrome
             if (twice) state = state.copy(face = 0f, turn = state.turn + 1, turntable = false)
         }) }
 
         if (!ready) Waiting(open, broken, actions, Modifier.align(Alignment.Center))
 
-        AnimatedVisibility(chrome, Modifier.align(Alignment.TopCenter).onSizeChanged { if (chrome) top = it.height }, enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(chrome, Modifier.align(Alignment.TopCenter), enter = fadeIn(), exit = fadeOut()) {
             Row(
                 Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xB3000000), Color.Transparent))).safeDrawingPadding().padding(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -202,7 +171,7 @@ fun ModelViewerContent(
             }
         }
         val note = open.error != null && ready || open.phoneFull && open.file != null || open.saved
-        AnimatedVisibility(chrome && (ready || note), Modifier.align(Alignment.BottomCenter).onSizeChanged { if (chrome) bottom = it.height }, enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(chrome && (ready || note), Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
             Column(
                 Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000)))).safeDrawingPadding().padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -210,7 +179,7 @@ fun ModelViewerContent(
                 when {
                     open.error != null -> Note(errorText(open.error))
                     open.phoneFull -> Note(stringResource(R.string.model3d_phone_full))
-                    open.saved -> Note(stringResource(R.string.saved_to, open.model.savedName, SaveFolder.DOWNLOADS.shown))
+                    open.saved -> Note(stringResource(R.string.saved_to, open.model.files["glb"] ?: "${open.model.stem}.glb", SaveFolder.DOWNLOADS.shown))
                     hint -> Note(stringResource(R.string.model3d_hint))
                     !open.textured -> Note(stringResource(R.string.model3d_lighter))
                 }
@@ -218,13 +187,11 @@ fun ModelViewerContent(
                     Side(tr("imageTo3d.front"), "modelFront") { state = state.copy(face = 0f, turn = state.turn + 1, turntable = false) }
                     Side(tr("imageTo3d.side"), "modelSide") { state = state.copy(face = -90f, turn = state.turn + 1, turntable = false) }
                     Side(tr("imageTo3d.back"), "modelBack") { state = state.copy(face = 180f, turn = state.turn + 1, turntable = false) }
+                }
+                if (ready) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
                     Switchable(tr("imageTo3d.turntable"), state.turntable, "modelTurntable") { state = state.copy(turntable = !state.turntable) }
                     // The lighter file's colors sit in the mesh itself and would tint the clay.
                     if (open.textured) Switchable(tr("imageTo3d.clay"), state.clay, "modelClay") { state = state.copy(clay = !state.clay) }
-                }
-                if (ready) {
-                    if (moves.isNotEmpty()) MovePicker(moves, state.move, "modelMove") { state = state.copy(move = it) }
-                    else open.offer?.let { AddMoves(it, actions.addMoves) }
                 }
                 if (ready && offered) FilledTonalButton(onClick = { inRoom = true }, Modifier.testTag("modelRoom")) {
                     Icon(Icons.Outlined.ViewInAr, null, Modifier.size(18.dp))
@@ -238,52 +205,8 @@ fun ModelViewerContent(
     }
 }
 
-/** What the figure does, one press each, with standing still first. */
 @Composable
-internal fun MovePicker(moves: List<String>, now: String?, tag: String, extra: @Composable () -> Unit = {}, pick: (String?) -> Unit) =
-    Row(
-        Modifier.horizontalScroll(rememberScrollState()).testTag(tag),
-        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        extra()
-        Switchable(tr("imageTo3d.moveNone"), now == null, "$tag-none") { pick(null) }
-        moves.forEach { m -> Switchable(moveName(m), now == m, "$tag-$m") { pick(m) } }
-    }
-
-/** A move a newer machine added has no translation here yet and goes by its own name. */
-@Composable
-private fun moveName(move: String): String = tr("imageTo3d.moves.$move").takeUnless { it.endsWith("moves.$move") } ?: move
-
-/** The button that has the machine give this figure moves, and how far that is. */
-@Composable
-private fun AddMoves(offer: MovesOffer, onAdd: () -> Unit) {
-    val run = offer.run
-    if (run != null && run.error == null && run.refused == null) {
-        var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
-        LaunchedEffect(run.startedAt) { while (true) { now = android.os.SystemClock.elapsedRealtime(); delay(500) } }
-        Row(Modifier.testTag("modelMovesRun"), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            val part = run.installed
-            if (part != null && part > 0f) CircularProgressIndicator(progress = { part }, Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-            else CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-            Note(
-                run.away?.let { errorText(it) } ?: when {
-                    run.installed != null -> tr("imageTo3d.movesInstalling")
-                    run.startedAt == null -> tr("imageTo3d.queued")
-                    else -> tr("imageTo3d.movesRunning", "s" to ((now - run.startedAt) / 1000).coerceAtLeast(0))
-                },
-            )
-        }
-        return
-    }
-    if (run != null) Note(run.refused?.let { errorText(it) } ?: run.error.orEmpty().ifBlank { tr("imageTo3d.movesFailed") })
-    OutlinedButton(onClick = onAdd, Modifier.testTag("modelAddMoves")) {
-        Text(if (offer.installGb == null) tr("imageTo3d.addMoves") else tr("imageTo3d.addMovesInstall", "gb" to offer.installGb), color = Color.White)
-    }
-    if (run == null) Text(tr("imageTo3d.addMovesHelp"), Modifier.widthIn(max = 420.dp), color = Color(0xB3FFFFFF), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
-}
-
-@Composable
-private fun Note(text: String) = Text(text, Modifier.testTag("modelNote"), color = Color.White, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+private fun Note(text: String) = Text(text, Modifier.testTag("modelNote"), color = Color.White, style = MaterialTheme.typography.bodySmall)
 
 @Composable
 private fun chipColors() = FilterChipDefaults.filterChipColors(labelColor = Color.White, containerColor = Color(0x33FFFFFF))
@@ -333,9 +256,7 @@ private fun FilamentStage(file: File, state: StageState, onReady: () -> Unit, on
     LaunchedEffect(file) { delay(50); wait = false }
     LaunchedEffect(renderer, state.turn) { if (state.turn > 0) renderer?.let { it.orbit.face(state.face); it.draw() } }
     LaunchedEffect(renderer, state.turntable) { renderer?.let { it.orbit.turntable = state.turntable; it.draw() } }
-    LaunchedEffect(renderer, state.above, state.below) { renderer?.let { it.orbit.cover(state.above, state.below); it.draw() } }
     LaunchedEffect(renderer, state.clay) { renderer?.setClay(state.clay) }
-    LaunchedEffect(renderer, state.move) { renderer?.play(state.move) }
 
     if (!wait) {
         AndroidView(

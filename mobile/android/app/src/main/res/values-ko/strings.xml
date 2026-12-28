@@ -653,12 +653,6 @@
     <string name="ar_small">작게</string>
     <string name="ar_big">크게</string>
     <string name="ar_tall">높이 %1$s</string>
-    <string name="ar_doorway">문가에서</string>
-    <string name="ar_doorway_edge">벽이 문 쪽에서 끝나는 곳의 바닥을 탭하세요</string>
-    <string name="ar_doorway_wall">이제 같은 벽을 따라 더 뒤쪽 바닥을 탭하세요</string>
-    <string name="ar_doorway_no_floor">그곳에는 바닥이 없습니다. 더 아래, 벽 근처 바닥을 탭하세요</string>
-    <string name="ar_doorway_too_near">고리에 너무 가깝습니다. 벽을 따라 더 먼 곳을 탭하세요</string>
-    <string name="ar_doorway_again">다시</string>
     <string name="ar_camera_refused">Guaardvark의 카메라 접근이 꺼져 있습니다. 방에서 모델을 보려면 휴대폰 설정에서 허용하세요.</string>
     <string name="ar_declined">Google의 무료 앱인 AR용 Google Play 서비스가 필요합니다. 계속하려면 설치하거나 업데이트하거나 사용 설정하세요.</string>
     <string name="ar_unsupported">Google의 AR 서비스가 이 휴대폰을 지원하지 않아 방 안에 모델을 세울 수 없습니다. 3D 뷰어는 계속 사용할 수 있습니다.</string>

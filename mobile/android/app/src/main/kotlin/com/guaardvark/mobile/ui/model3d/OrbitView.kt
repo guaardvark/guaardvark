@@ -27,11 +27,6 @@ class OrbitView {
     private var halfWidth = 0.5f
     private var halfHeight = 0.5f
     private var aspect = 1f
-    /** Shares of the view's height that buttons cover at the top and the bottom; the model is fitted between them. */
-    private var above = 0f
-    private var below = 0f
-    /** How far up the picture sits now, as a share of the view's height. */
-    var lift = 0f; private set
     /** Degrees a second left from a flick. */
     private var spin = 0f
     private var goal: Goal? = null
@@ -56,17 +51,7 @@ class OrbitView {
 
     private fun fit(across: Float, deep: Float): Float {
         val t = tan(Math.toRadians(FOV / 2.0)).toFloat()
-        val free = 1f - above - below
-        return max(max(halfHeight * MARGIN_V, halfHeight * MARGIN_CLEAR / free) / t, across * MARGIN_H / (t * aspect)) + deep
-    }
-
-    /** Buttons now cover [top] and [bottom] of the view's height. Where they leave too little, as on a phone held sideways, they lie over the model. */
-    fun cover(top: Float, bottom: Float) {
-        val scale = ((1f - LEAST_FREE) / max(top + bottom, 0.001f)).coerceAtMost(1f)
-        if (above == top * scale && below == bottom * scale) return
-        above = top * scale; below = bottom * scale
-        if (touched) return
-        goal = (goal ?: Goal(yaw, pitch, distance, panX, panY)).let { it.copy(distance = if (turntable || widen) fitDistance else fitAt(it.yaw)) }
+        return max(halfHeight * MARGIN_V / t, across * MARGIN_H / (t * aspect)) + deep
     }
 
     /** A car or a boat says little head-on, so its first look is from the corner; a figure faces the person. */
@@ -133,19 +118,6 @@ class OrbitView {
     /** Moves on by [seconds]; true while something still moves. */
     fun step(seconds: Float): Boolean {
         val s = seconds.coerceIn(0f, 0.1f)
-        val lifting = rise(s)
-        return swing(s) || lifting
-    }
-
-    private fun rise(s: Float): Boolean {
-        val to = (below - above) / 2f
-        if (lift == to) return false
-        lift += (to - lift) * (1f - exp(-s * EASE))
-        if (abs(to - lift) < 0.0005f) lift = to
-        return true
-    }
-
-    private fun swing(s: Float): Boolean {
         goal?.let { g ->
             val k = 1f - exp(-s * EASE)
             yaw += (g.yaw - yaw) * k
@@ -208,9 +180,6 @@ class OrbitView {
         private const val MAX_PITCH = 85f
         private const val MARGIN_V = 1.28f
         private const val MARGIN_H = 1.06f
-        /** Around the model where buttons already mark the edge. */
-        private const val MARGIN_CLEAR = 1.1f
-        private const val LEAST_FREE = 0.5f
         private const val TURN_PER_DP = 0.45f
         private const val MAX_SPIN = 900f
         private const val FRICTION = 2.6f

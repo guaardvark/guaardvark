@@ -688,12 +688,6 @@
     <string name="ar_small">Pequeno</string>
     <string name="ar_big">Grande</string>
     <string name="ar_tall">%1$s de altura</string>
-    <string name="ar_doorway">Em uma porta</string>
-    <string name="ar_doorway_edge">Toque no chão onde a parede termina, no vão da porta</string>
-    <string name="ar_doorway_wall">Agora toque no chão mais para trás, junto à mesma parede</string>
-    <string name="ar_doorway_no_floor">Ali não há chão. Toque mais abaixo, no chão perto da parede</string>
-    <string name="ar_doorway_too_near">Está perto demais do anel. Toque mais para trás, junto à parede</string>
-    <string name="ar_doorway_again">De novo</string>
     <string name="ar_camera_refused">O Guaardvark está sem acesso à câmera. Permita nas configurações do telefone para ver o modelo no seu ambiente.</string>
     <string name="ar_declined">Isto precisa do Google Play Services para RA, um app gratuito do Google. Instale, atualize ou ative para continuar.</string>
     <string name="ar_unsupported">O serviço de RA do Google não é compatível com este telefone, então o modelo não pode ficar no ambiente aqui. O visualizador 3D continua funcionando.</string>

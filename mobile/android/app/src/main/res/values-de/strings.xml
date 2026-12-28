@@ -671,12 +671,6 @@
     <string name="ar_small">Klein</string>
     <string name="ar_big">Groß</string>
     <string name="ar_tall">%1$s hoch</string>
-    <string name="ar_doorway">An einer Tür</string>
-    <string name="ar_doorway_edge">Tippe auf den Boden, wo die Wand an der Türöffnung endet</string>
-    <string name="ar_doorway_wall">Tippe jetzt weiter hinten an derselben Wand auf den Boden</string>
-    <string name="ar_doorway_no_floor">Dort ist kein Boden. Tippe weiter unten auf den Boden an der Wand</string>
-    <string name="ar_doorway_too_near">Das ist zu nah am Ring. Tippe weiter hinten an der Wand</string>
-    <string name="ar_doorway_again">Noch einmal</string>
     <string name="ar_camera_refused">Guaardvark darf die Kamera nicht benutzen. Erlaube es in den Telefoneinstellungen, um das Modell in deinem Raum zu sehen.</string>
     <string name="ar_declined">Dafür braucht es Google Play-Dienste für AR, eine kostenlose App von Google. Installiere, aktualisiere oder aktiviere sie, um weiterzumachen.</string>
     <string name="ar_unsupported">Der AR-Dienst von Google unterstützt dieses Telefon nicht, daher kann das Modell hier nicht im Raum stehen. Der 3D-Betrachter funktioniert weiterhin.</string>

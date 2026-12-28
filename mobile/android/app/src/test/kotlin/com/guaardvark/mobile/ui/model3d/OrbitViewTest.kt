@@ -87,35 +87,4 @@ class OrbitViewTest {
         val at = (0..2).map { m[it] * 0.2f + m[4 + it] * 0.4f + m[8 + it] * -0.1f + m[12 + it] }
         at.forEach { assertEquals(0f, it, 1e-5f) }
     }
-
-    @Test fun buttonsLeaveTheWholeFigureInSight() {
-        val v = figure().apply { arrive(); run(3f) }
-        fun place(): Pair<Float, Float> {
-            val half = 0.5f / ((v.distance - 0.3f) * tan(Math.toRadians(OrbitView.FOV / 2)).toFloat()) / 2f
-            return (0.5f + v.lift - half) to (0.5f + v.lift + half)
-        }
-        v.cover(0.1f, 0.35f)
-        v.run(4f)
-        val (feet, head) = place()
-        assertTrue("feet at $feet", feet >= 0.35f)
-        assertTrue("head at $head", head <= 0.9f)
-        assertFalse(v.step(1f / 60f))
-        val near = v.distance
-        v.cover(0f, 0f)
-        v.run(4f)
-        assertEquals(0f, v.lift, 0f)
-        assertTrue("it fills the cleared screen again", v.distance <= near)
-        v.cover(0.2f, 0.8f)
-        v.run(4f)
-        assertTrue("a low screen keeps a figure of some size", v.distance < near * 1.5f)
-    }
-
-    @Test fun aViewSetByHandKeepsItsZoom() {
-        val v = figure().apply { arrive(); run(3f) }
-        v.pinch(1.8f, 0f, 0f)
-        val own = v.distance
-        v.cover(0.1f, 0.35f)
-        v.run(3f)
-        assertEquals(own, v.distance, 0f)
-    }
 }
