@@ -103,6 +103,17 @@ def test_the_model_switch_warms_through_the_helper():
     assert '"options": {"num_predict": 1}' not in source
 
 
+def test_nothing_loads_a_model_by_asking_for_a_whole_answer():
+    """A completion without num_predict writes a full reply; on the CPU the first message waits for it."""
+    from pathlib import Path
+    backend = Path(orm.__file__).parents[1]
+    for name in ("app.py", "api/model_api.py", "utils/llm_service.py"):
+        source = (backend / name).read_text(encoding="utf-8")
+        for probe in ('.complete("warmup")', 'llm.complete("Test.")'):
+            assert probe not in source, f"{name} loads the model with {probe}"
+        assert "warm_chat_model(" in source
+
+
 class TestWaitingForTheModel:
     @pytest.fixture(autouse=True)
     def _fast_poll(self, monkeypatch):

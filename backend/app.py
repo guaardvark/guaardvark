@@ -1860,9 +1860,11 @@ def initialize_llm_and_index_async():
                     model_name = getattr(llm, "model", "unknown")
                     app.logger.info(f"[LLM-Init] Warming up model '{model_name}' (loading into GPU)...")
                     warmup_start = time.time()
-                    from backend.utils.ollama_resource_manager import load_in_flight
-                    with load_in_flight(model_name, getattr(llm, "context_window", None)):
-                        llm.complete("warmup")
+                    # One token, not a whole answer: on the CPU a reply to the
+                    # warm-up would hold the first message up for minutes.
+                    from backend.config import get_chat_keep_alive
+                    from backend.utils.ollama_resource_manager import warm_chat_model
+                    warm_chat_model(llm, keep_alive=get_chat_keep_alive())
                     warmup_duration = time.time() - warmup_start
                     app.logger.info(f"[LLM-Init] Model warmup completed in {warmup_duration:.1f}s — ready for chat")
                 except Exception as e:
