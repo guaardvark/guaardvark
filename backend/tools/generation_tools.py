@@ -10,7 +10,6 @@ import io
 import logging
 import os
 import re
-import sys
 from collections import Counter
 from pathlib import Path, PurePosixPath
 from typing import Any, List, Optional, Tuple
@@ -50,9 +49,34 @@ def _reply_text(response) -> str:
     return str(content).strip() if content is not None else ""
 
 
-def _streamed(llm, messages, most_chars: int, stopped) -> str:
+# How much of the newest text has to have been written twice before, word for word, to call it going in circles.
+_CIRCLE_CHARS = 400
+# The longest file one description makes, about 20,000 words.
+_MOST_FILE_CHARS = 120_000
+
+
+def _where_it_circles(text: str, prose: bool) -> Optional[int]:
+    """Where ``text`` starts to say again what it has said, once its end has come round for the third time, else
+    None. In prose the numbers are left out of the comparison: a small model past its subject writes the same
+    chapter under a new number. Data and code may repeat with other numbers on purpose."""
+    if len(text) < 3 * _CIRCLE_CHARS:
+        return None
+    if prose:
+        text = re.sub(r"\d", "0", text)
+    tail = text[-_CIRCLE_CHARS:]
+    first = text.find(tail)
+    second = text.find(tail, first + 1)
+    if not 0 <= second < len(text) - _CIRCLE_CHARS:
+        return None
+    while first > 0 and text[first - 1] == text[second - 1]:  # back to where the second round set out
+        first, second = first - 1, second - 1
+    return second
+
+
+def _streamed(llm, messages, most_chars: int, stopped, circles=None) -> str:
     """The text of a reply, ended early when it runs past ``most_chars`` or the
-    work is stopped; its last, unfinished line is then left out."""
+    work is stopped; its last, unfinished line is then left out. ``circles`` says
+    where a text began to repeat itself, and it ends there."""
     if not hasattr(llm, "stream_chat"):
         return _reply_text(llm.chat(messages))
     from backend.services.unified_chat_engine import _until_stopped
@@ -62,6 +86,12 @@ def _streamed(llm, messages, most_chars: int, stopped) -> str:
         for chunk in stream:
             parts.append(chunk.delta or "")
             length += len(parts[-1])
+            if circles and "\n" in parts[-1]:
+                text = "".join(parts)
+                end = circles(text)
+                if end is not None:
+                    logger.info("the model went in circles after %d characters; %d kept", len(text), end)
+                    return text[:end].rpartition("\n")[0].strip()
             if length > most_chars or stopped():
                 return "".join(parts).rpartition("\n")[0].strip()
     finally:
@@ -662,7 +692,16 @@ Generate the file content now:"""
             # Streamed, because the model's time limit then counts from one piece to the next: waited for whole,
             # a file that takes a slow computer longer than the limit to write was lost.
             stopped = self._stopped_check()
-            reply = _streamed(llm, messages, sys.maxsize, stopped)
+            prose = os.path.splitext(str(filename))[1].lower() in _PROSE_EXTENSIONS
+            cut_short = []
+
+            def circles(text):
+                end = _where_it_circles(text, prose)
+                if end is not None:
+                    cut_short.append(end)
+                return end
+
+            reply = _streamed(llm, messages, _MOST_FILE_CHARS, stopped, circles)
             if stopped():
                 return ToolResult(success=False, error="Stopped, so nothing was written.")
             if not reply:
@@ -697,7 +736,8 @@ Generate the file content now:"""
                     "output_path": output_path,
                     "filename": filename,
                     "file_type": file_type,
-                    "content_length": len(file_content)
+                    "content_length": len(file_content),
+                    **({"note": "The model began to repeat itself, so the file ends there."} if cut_short else {}),
                 },
                 metadata={
                     "filename": filename,

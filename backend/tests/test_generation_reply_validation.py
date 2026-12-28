@@ -359,3 +359,37 @@ def test_stop_ends_a_file_before_the_models_first_word():
     assert _streamed(Loading(), [], 1000, lambda: True) == ""
     assert time.monotonic() - began < 5
     loading.set()
+
+
+def _chapter(number, topic):
+    return (f"## Chapter {number}\n\nThis part of the handbook is about {topic}. "
+            + " ".join(f"Point {i} on {topic} is worth a moment of care." for i in range(12)) + "\n\n")
+
+
+def test_a_file_ends_where_the_model_starts_going_in_circles():
+    from backend.tools.generation_tools import _where_it_circles
+    good = "".join(_chapter(n, topic) for n, topic in enumerate(("tools", "soil", "water", "pests"), start=1))
+    assert _where_it_circles(good, prose=True) is None
+    looping = good + "".join(_chapter(n, "winter") for n in range(5, 9))
+    end = _where_it_circles(looping, prose=True)
+    assert looping[:end].count("is about winter") == 1 and looping[:end].startswith(good)
+    # The same words under new numbers may be meant in data and code.
+    rows = "".join(f"add_point({i}, {i * 3}, label='sample')\n" for i in range(200))
+    assert _where_it_circles(rows, prose=False) is None and _where_it_circles(rows, prose=True) is not None
+
+
+def test_streaming_stops_at_the_circle_and_closes_the_stream():
+    from types import SimpleNamespace
+    from backend.tools.generation_tools import _streamed, _where_it_circles
+    sent, closed = [], []
+
+    def stream(_messages):
+        try:
+            for n in range(1, 500):
+                sent.append(n)
+                yield SimpleNamespace(delta=_chapter(n % 10, "winter"))
+        finally:
+            closed.append(True)
+
+    text = _streamed(SimpleNamespace(stream_chat=stream), [], 10**6, lambda: False, lambda t: _where_it_circles(t, True))
+    assert len(sent) < 8 and closed and text.count("is about winter") == 1

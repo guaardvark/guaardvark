@@ -3209,7 +3209,7 @@ def _file_written_text(artifact: Dict[str, Any], output: Dict[str, Any]) -> str:
     """The reply for a file a direct tool wrote. The file's card opens it; a format the card cannot preview (PDF,
     Word) has its words here."""
     text = str(output.get("content") or "").strip()
-    saved = f"Saved {artifact['filename']}."
+    saved = " ".join(filter(None, (f"Saved {artifact['filename']}.", output.get("note"))))
     if "content" in artifact or not text:
         return saved
     shown = text if len(text) <= 4000 else text[:4000].rsplit("\n", 1)[0] + "\n\n..."
