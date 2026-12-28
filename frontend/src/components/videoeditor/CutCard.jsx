@@ -9,7 +9,6 @@
 // added.
 import React, { useEffect, useRef, useState } from "react";
 import axios from "axios";
-import { useNavigate } from "react-router-dom";
 import {
   Alert,
   Box,
@@ -32,7 +31,6 @@ import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import MusicNoteIcon from "@mui/icons-material/MusicNote";
 import ContentCutIcon from "@mui/icons-material/ContentCut";
 import ClipTrim, { trimSeconds } from "./ClipTrim";
-import ShareExportButton from "../share/ShareExportButton";
 import { uploadDroppedMedia } from "./useExternalDrop";
 import { cancelCutJob, CutNotInstalled, cutError, cutFileUrl, cutToLibrary, followCutJob, installCutEngine, isCutServiceDown, libraryFileUrl, openCutInShotcut, submitCutJob } from "../../api/cutService";
 import { useUiTranslation } from "../../i18n";
@@ -54,7 +52,6 @@ export const cutKey = (cut, take) =>
 
 const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeClipsBusy, onLibraryChanged }) => {
   const { t } = useUiTranslation();
-  const navigate = useNavigate();
   // { key, arrange, render, stage, error }: the jobs made for the cut with that key.
   const [work, setWork] = useState({});
   const [busy, setBusy] = useState(null); // "check" | "render" | "starting" | "installing"
@@ -450,19 +447,12 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
                 {t("videoEditor.tools.cut.inLibrary", { name: made.doc.filename })}
               </Typography>
             )}
-            <Stack direction="row" spacing={1} sx={{ mt: 0.75, flexWrap: "wrap", rowGap: 0.75 }}>
+            <Stack direction="row" spacing={1} sx={{ mt: 0.75 }}>
               <Button size="small" variant="outlined" component="a" href={videoUrl} download={videoName}>
                 {t("videoEditor.tools.cut.download")}
               </Button>
               {(made ? made.project : rendered.result?.project) && (
                 <Button size="small" onClick={shotcut} sx={{ textTransform: "none" }}>{t("videoEditor.tools.cut.shotcut")}</Button>
-              )}
-              {/* The other shapes are made from the library's copy of the video. */}
-              {made && <ShareExportButton source={{ documentId: made.doc.id }} short />}
-              {made && (
-                <Button size="small" sx={{ textTransform: "none" }} onClick={() => navigate(`/video-to-gif?document=${made.doc.id}`)}>
-                  {t("videoEditor.tools.cut.makeGif")}
-                </Button>
               )}
             </Stack>
           </Box>

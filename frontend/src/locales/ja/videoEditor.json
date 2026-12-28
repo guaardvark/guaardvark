@@ -231,7 +231,6 @@
       "madeName": "{{title}} カット",
       "madeNameUntitled": "カット",
       "inLibrary": "ライブラリに「{{name}}」として追加されました",
-      "makeGif": "GIFを作成",
       "trim": "クリップをトリミング",
       "trimStartHere": "ここから開始",
       "trimEndHere": "ここで終了",
