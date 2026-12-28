@@ -1,7 +1,18 @@
 {
   "title": "VarkVid",
-  "needsMelt": "VarkVid 使用 melt 进行渲染，但此处未安装。请安装 Shotcut 或 melt 软件包，然后重新加载此页面。",
-  "needsVoice": "未检测到语音。请在“插件”页面启动 Audio Foundry，或在“设置”中安装 Piper 语音。",
+  "needsMelt": "VarkVid 需要 melt 进行渲染，但此处尚未安装。请在此安装，或点击“批准”并渲染：系统将先安装 melt。",
+  "needsVoice": "当前没有可用的语音来朗读脚本。请在此安装一个，或点击“批准”并渲染：系统将先安装语音。在“插件”页面启动 Audio Foundry 可获得更多语音。",
+  "install": {
+    "meltButton": "安装 melt",
+    "voiceButton": "安装语音",
+    "voiceName": "LibriTTS 语音",
+    "short": "正在安装",
+    "melt": "正在安装 melt。如果桌面弹出密码提示，请予以批准。",
+    "voice": "正在安装 LibriTTS 语音 ({{percent}}%)。",
+    "meltStillMissing": "安装已完成，但仍未在此机器上找到 melt。请手动安装 melt 软件包或 Shotcut，然后再次点击“批准”并渲染。",
+    "voiceFailed": "语音安装失败：{{error}}",
+    "voiceNotReady": "语音已下载但仍无法发声。请打开“设置” > “语音”查看其状态。"
+  },
   "planning": "正在编写计划。在 CPU 上通常耗时不到一分钟。",
   "rendering": "正在渲染",
   "stop": "停止",
@@ -177,8 +188,8 @@
   "why": {
     "noModel": "请先在“设置”中选择一个对话模型。",
     "brief": "请先说明视频的主题。",
-    "noMelt": "未安装 melt，因此无法进行渲染。",
-    "noVoice": "没有可用的语音来朗读脚本。"
+    "noMelt": "未安装 melt。点击此处将安装 melt 并开始渲染。",
+    "noVoice": "未安装语音。点击此处将安装一个语音并开始渲染。"
   },
   "lengths": {
     "30": "30 秒",

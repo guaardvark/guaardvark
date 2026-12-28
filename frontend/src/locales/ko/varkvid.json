@@ -1,7 +1,18 @@
 {
   "title": "VarkVid",
-  "needsMelt": "VarkVid은 melt를 사용하여 렌더링하지만, 현재 설치되어 있지 않습니다. Shotcut 또는 melt 패키지를 설치한 후 이 페이지를 다시 불러오기 해주세요.",
-  "needsVoice": "사용 가능한 음성이 없습니다. 플러그인 페이지에서 Audio Foundry를 시작하거나, 설정에서 Piper 음성을 설치하세요.",
+  "needsMelt": "VarkVid은 melt를 사용하여 렌더링하지만, 현재 설치되어 있지 않습니다. 여기서 설치하거나, 승인 후 렌더링을 누르세요. melt를 먼저 설치합니다.",
+  "needsVoice": "스크립트를 읽을 수 있는 음성이 없습니다. 여기서 하나를 설치하거나, 승인 후 렌더링을 누르세요. 음성을 먼저 설치합니다. 플러그인 페이지에서 Audio Foundry를 시작하면 더 많은 음성을 사용할 수 있습니다.",
+  "install": {
+    "meltButton": "melt 설치",
+    "voiceButton": "음성 설치",
+    "voiceName": "LibriTTS 음성",
+    "short": "설치 중",
+    "melt": "melt를 설치하는 중입니다. 데스크톱에 비밀번호 입력창이 뜨면 승인해 주세요.",
+    "voice": "LibriTTS 음성을 설치하는 중입니다 ({{percent}}%).",
+    "meltStillMissing": "설치가 완료되었으나, 이 기기에서 여전히 melt를 찾을 수 없습니다. melt 패키지나 Shotcut을 직접 설치한 후, 다시 승인 후 렌더링을 눌러주세요.",
+    "voiceFailed": "음성을 설치할 수 없습니다: {{error}}",
+    "voiceNotReady": "음성이 다운로드되었으나 아직 말할 수 없습니다. 설정 > 음성에서 상태를 확인하세요."
+  },
   "planning": "계획 작성 중. CPU에서는 보통 1분 미만이 소요됩니다.",
   "rendering": "렌더링 중",
   "stop": "중지",
@@ -177,8 +188,8 @@
   "why": {
     "noModel": "먼저 설정에서 채팅 모델을 선택하세요.",
     "brief": "먼저 비디오의 내용을 말해주세요.",
-    "noMelt": "melt가 설치되지 않아 렌더링을 할 수 없습니다.",
-    "noVoice": "스크립트를 읽을 수 있는 음성이 없습니다."
+    "noMelt": "melt가 설치되어 있지 않습니다. 이 버튼을 누르면 설치 후 렌더링을 진행합니다.",
+    "noVoice": "설치된 음성이 없습니다. 이 버튼을 누르면 음성을 설치한 후 렌더링을 진행합니다."
   },
   "lengths": {
     "30": "30초",

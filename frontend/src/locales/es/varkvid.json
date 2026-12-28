@@ -1,7 +1,18 @@
 {
   "title": "VarkVid",
-  "needsMelt": "VarkVid renderiza con melt, que no está instalado aquí. Instala Shotcut o el paquete melt, luego recarga esta página.",
-  "needsVoice": "No hay ninguna Voz disponible. Inicia Audio Foundry en la página de Plugins, o instala una Voz Piper en Ajustes.",
+  "needsMelt": "VarkVid renderiza con melt, que no está instalado aquí. Instálalo aquí, o pulsa Aprobar y renderizar: instalará melt primero.",
+  "needsVoice": "No hay ninguna Voz disponible para leer el guion. Instala una aquí, o pulsa Aprobar y renderizar: instalará una Voz primero. Iniciar Audio Foundry en la página de Plugins ofrece más voces.",
+  "install": {
+    "meltButton": "Instalar melt",
+    "voiceButton": "Instalar una Voz",
+    "voiceName": "Voz LibriTTS",
+    "short": "Instalando",
+    "melt": "Instalando melt. Si se abre un aviso de contraseña en tu escritorio, aprébalo.",
+    "voice": "Instalando la Voz LibriTTS ({{percent}}%).",
+    "meltStillMissing": "La instalación terminó, pero aún no se encontró melt en esta máquina. Instala el paquete melt o Shotcut tú mismo, luego pulsa Aprobar y renderizar de nuevo.",
+    "voiceFailed": "No se pudo instalar la Voz: {{error}}",
+    "voiceNotReady": "La Voz se descargó pero aún no puede hablar. Abre Ajustes, Voz, para ver su estado."
+  },
   "planning": "Escribiendo el plan. En una CPU esto suele tardar menos de un minuto.",
   "rendering": "Renderizando",
   "stop": "Detener",
@@ -180,8 +191,8 @@
   "why": {
     "noModel": "Elige un modelo de chat en Ajustes primero.",
     "brief": "Di primero de qué trata el video.",
-    "noMelt": "melt no está instalado, así que no se puede renderizar nada.",
-    "noVoice": "No hay ninguna Voz disponible para leer el guion."
+    "noMelt": "melt no está instalado. Pulsar esto lo instala y luego renderiza.",
+    "noVoice": "No hay ninguna Voz instalada. Pulsar esto instala una y luego renderiza."
   },
   "lengths": {
     "30": "30 segundos",

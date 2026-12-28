@@ -41,6 +41,18 @@
     "bargeIn": "発話中の返答を割り込んで中断",
     "bargeInHelp": "オフ：返答中にマイクを一時停止します。オン：ヘッドフォンまたは優れたエコーキャンセルが必要です。そうでない場合、返答が途切れる可能性があります。"
   },
+  "substitution": {
+    "voice_not_installed": "{{picked}} がインストールされていないため、この返答は {{used}} で話されました。",
+    "engine_not_running": "{{picked}} は Kokoro 音声であり、Audio Foundry によって話されますが、応答しませんでした。この返答は Piper の {{used}} で話されました。",
+    "kokoro_speaks": "{{picked}} は Piper 音声です。Audio Foundry が動作している間、Kokoro が返答を話すため、この返答は {{used}} で話されました。話者を変更するには、音声 設定で Kokoro 音声を選択してください。",
+    "install": "{{name}} をインストール",
+    "installing": "{{percent}}% をインストール中",
+    "installFailed": "{{name}} をインストールできませんでした: {{error}}",
+    "installNotReady": "{{name}} はダウンロードされましたが、まだ使用できません。音声 設定を開いて状態を確認してください。",
+    "startAudioFoundry": "Audio Foundry を開始",
+    "starting": "Audio Foundry を開始中",
+    "startFailed": "Audio Foundry を開始できませんでした: {{error}}"
+  },
   "session": {
     "settings": "設定",
     "lastHeard": "最後に聞き取った内容（{{outcome}}）",
