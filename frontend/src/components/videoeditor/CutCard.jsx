@@ -411,12 +411,10 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
     } catch (e) {
       if (alive.current) {
         setBusy(null);
-        if (!offerNetworkAccess(e, () => installNow.current())) setNote(cutError(e));
+        setNote(cutError(e));
       }
     }
   };
-  const installNow = useRef(install);
-  installNow.current = install;
 
   const stop = async () => {
     if (!current.render?.id) return;
