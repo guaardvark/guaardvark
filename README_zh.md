@@ -617,7 +617,7 @@ Guaardvark 是开源的（MIT），并且公开开发。无论你是想试试机
 
 | 渠道 | 内容 |
 |-------|------|
-| **Discord** | Discord 机器人以插件形式提供：把你的机器人 token 以 `DISCORD_BOT_TOKEN` 写入 `.env`（再把你服务器的 id 写为 `DISCORD_GUILD_ID`，斜杠命令就会立即出现），即可针对你自己的安装进行本地对话、用 `/imagine` 生成图像和搜索（见 `plugins/discord/`）。 |
+| **[Discord](https://discord.gg/bBjYXJxRNX)** | 提问求助、展示你的作品，或者在 #imagine 频道写下你想要的画面，Guaardvark 机器人会画出来。想在自己的服务器上运行同样的机器人，见 [`plugins/discord/`](plugins/discord/)。 |
 | **[GitHub Issues](https://github.com/guaardvark/guaardvark/issues)** | 缺陷、功能需求和带标签的入门任务 |
 | **[GitHub Discussions](https://github.com/guaardvark/guaardvark/discussions)** | 提问、想法和作品展示 |
 
