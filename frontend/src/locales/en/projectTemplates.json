@@ -1,0 +1,21 @@
+{
+  "save": "Save as template",
+  "saveTooltip": "Save this project's text and settings as a file you can share or start a new project from. Media, cast and anything about this computer are left out.",
+  "saved": "Template saved as {{filename}}",
+  "saveFailed": "The template could not be saved.",
+  "load": "Load template",
+  "loadTooltip": "Start from a template file (.gvtemplate.json) saved from another project.",
+  "loadFailed": "The template could not be read.",
+  "notATemplate": "{{filename}} is not a Guaardvark project template.",
+  "using": "Template: {{name}}",
+  "usingCuts_one": "Template: {{name}} · {{count}} cut",
+  "usingCuts_other": "Template: {{name}} · {{count}} cuts",
+  "usingPictures_one": "Template: {{name}} · {{count}} picture",
+  "usingPictures_other": "Template: {{name}} · {{count}} pictures",
+  "musicVideoHelp": "The template's prompts are laid over your song's cuts, section by section, and wait for your approval before anything renders. Style and story are kept with the video: the Director uses them if you ask for new prompts later.",
+  "longTakeHelp": "The take is made with the template's brief, look, picture lines and clip notes. Nothing is drawn or rendered until you ask.",
+  "longTakeCreate": "Create take from template",
+  "filmCrewLoaded": "Loaded {{name}}. Check the fields, then create the production.",
+  "remove": "Stop using this template",
+  "dropEdits": "The plan has unsaved edits. Save the template without them?"
+}

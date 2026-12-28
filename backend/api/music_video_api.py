@@ -15,6 +15,7 @@ from backend.models import db, MusicVideo, MusicVideoRevision, Project, Document
 from backend.utils.clock import iso_any, iso_db
 from backend.services.music_video_service import (
     MAX_REVISIONS_PER_VIDEO,
+    PENDING_TEMPLATE_KEY,
     MusicVideoService,
     clean_settings,
     clip_needs_render,
@@ -26,6 +27,9 @@ from backend.services.music_video_service import (
     snapshot_of,
     stills_keyframe_model,
     stored_keyframe_model,
+    template_of,
+    template_settings,
+    template_settings_problem,
 )
 from backend.services import music_video_photos as mv_photos
 from backend.services.music_video_performance import SINGER_PRONOUNS
@@ -566,16 +570,135 @@ def install_melt():
     return install_editor_tool("melt", installed=lambda: music_video_service.melt_problem() is None)
 
 
+def _template_for_this_machine(template: dict) -> tuple[dict, list[str]]:
+    """A checked template with the models this machine lacks replaced by ones
+    it has, and a sentence for each replacement or missing install. Only the
+    settings a template may carry come back."""
+    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY, resolve_active_video_model
+    settings = template_settings(template.get("settings"))
+    notices: list[str] = []
+
+    def video_name(model_id: str) -> str:
+        return (VIDEO_MODEL_REGISTRY.get(model_id) or {}).get("name") or model_id
+
+    named = str(settings.get("i2v_model") or "").strip()
+    if named:
+        _, problem = resolve_active_video_model("i2v", named, surface="music-video", comfyui_down_ok=True)
+        if problem:
+            for key in ("i2v_model", "i2v_engine", "i2v_steps", "i2v_width", "i2v_height"):
+                settings.pop(key, None)
+            other, _ = resolve_active_video_model("i2v", None, surface="music-video", comfyui_down_ok=True)
+            if other:
+                settings["i2v_model"] = other
+                notices.append(f"The template's video model, {video_name(named)}, is not ready on this machine. "
+                               f"{video_name(other)} will be used instead; install {video_name(named)} in "
+                               "Manage Video Models and load the template again to use it.")
+            else:
+                notices.append(f"The template's video model, {video_name(named)}, is not ready on this machine and "
+                               "no other video model is installed. Install one in Manage Video Models before "
+                               "creating the video.")
+
+    named = str(settings.get("keyframe_model") or "").strip().lower()
+    if named:
+        rows = keyframe_model_rows()
+        row = next((r for r in rows if r["id"] == named), None)
+        if row is None or row["installed"] is False:
+            label = row["name"] if row else named
+            ready = next((r for r in rows if r["installed"]), None)
+            if ready:
+                settings["keyframe_model"] = ready["id"]
+                for key in ("keyframe_steps", "still_width", "still_height"):
+                    settings.pop(key, None)
+                notices.append(f"The template's keyframe model, {label}, is not installed here. {ready['name']} "
+                               "will draw the keyframes instead.")
+            elif row is None:
+                settings.pop("keyframe_model", None)
+                notices.append(f"The template's keyframe model, {label}, is not one this Guaardvark has. "
+                               "The default keyframe model will be used.")
+            else:
+                notices.append(f"The template's keyframe model, {label}, is not installed here. Create will "
+                               "offer to install it before anything is made.")
+
+    if settings.get("performance_enabled"):
+        problem = _singer_install_problem(settings)
+        if problem:
+            for key in [k for k in settings if k.startswith("performance_")] + ["lip_sync_check"]:
+                settings.pop(key, None)
+            notices.append(f"The template has a singer on camera, which cannot be made here yet: {problem} "
+                           "Until then the video is made without singing cuts.")
+    if settings.get("lip_sync_check"):
+        from backend.services import lip_sync_score
+        reason = lip_sync_score.unavailable_reason()
+        if reason:
+            settings.pop("lip_sync_check", None)
+            notices.append(f"The template checks lip sync, which is not available here: {reason}")
+    return {**template, "settings": settings}, notices
+
+
+def _checked_template(raw) -> tuple[dict | None, list[str], tuple | None]:
+    """(template fit for this machine, notices, None), or (None, [], a 400
+    saying what is wrong with the file)."""
+    from backend.services import video_project_registry as registry
+    template, problem = registry.check_template(raw, expect=MusicVideo.KIND)
+    problem = problem or template_settings_problem(template["settings"])
+    if problem:
+        return None, [], (jsonify({"error": problem}), 400)
+    template, notices = _template_for_this_machine(template)
+    return template, notices, None
+
+
+@bp.post("/template/check")
+def check_template():
+    """Read a template file before anything is created from it.
+
+    Body: the template. Answers ``{"template", "notices", "cuts"}``: the
+    template with models this machine lacks replaced, and a sentence for each
+    replacement; 400 with ``error`` when the file cannot be used."""
+    template, notices, refusal = _checked_template(request.get_json(silent=True))
+    if refusal:
+        return refusal
+    return jsonify({"template": template, "notices": notices, "cuts": len(template["cuts"])})
+
+
+@bp.get("/<int:mv_id>/template")
+def music_video_template(mv_id):
+    """The video as a template file: its look, settings and cut prompts,
+    without the song, the cast or anything that names this machine."""
+    from backend.services import video_project_registry as registry
+    mv = db.session.get(MusicVideo, mv_id)
+    if mv is None:
+        return jsonify({"error": "not_found"}), 404
+    try:
+        template = registry.build_template(MusicVideo.KIND, template_of(mv))
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 409
+    response = jsonify(template)
+    response.headers["Content-Disposition"] = f'attachment; filename="{registry.template_file_name(mv.name)}"'
+    return response
+
+
 @bp.post("")
 def create():
     body = request.get_json(silent=True) or {}
-    name = (body.get("name") or "").strip()
+    # template: a loaded template file. Its name, look and settings stand in
+    # for whatever the request leaves out, and its cut prompts are laid over
+    # the song's cuts once the song has been read.
+    template, template_notices = None, []
+    if body.get("template") is not None:
+        template, template_notices, refusal = _checked_template(body["template"])
+        if refusal:
+            return refusal
+    name = (body.get("name") or (template or {}).get("name") or "").strip()
     song_document_id = body.get("song_document_id")
-    style_prompt = (body.get("style_prompt") or "").strip()
+    style_prompt = (body.get("style_prompt") or (template or {}).get("style_prompt") or "").strip()
     project_id = body.get("project_id")
     settings = body.get("settings") or {}
     if not isinstance(settings, dict):
         return jsonify({"error": "settings must be an object"}), 400
+    if template:
+        settings = {**template["settings"], **settings}
+        if template["cuts"]:
+            settings[PENDING_TEMPLATE_KEY] = {"cuts": template["cuts"], "continuity": template.get("continuity")}
     # User-provided treatment / short story takes precedence as the creative source
     if body.get("user_treatment"):
         if not isinstance(body["user_treatment"], str):
@@ -658,7 +781,8 @@ def create():
         dispatch = dispatch_report(svc.try_dispatch(mv.id, "analyzer"))
         db.session.refresh(mv)
 
-    return jsonify({**_mv_dict(mv), **dispatch}), 201
+    notices = {"template_notices": template_notices} if template else {}
+    return jsonify({**_mv_dict(mv), **dispatch, **notices}), 201
 
 
 @bp.get("")

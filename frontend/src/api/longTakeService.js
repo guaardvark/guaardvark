@@ -42,6 +42,10 @@ export const createLongTake = async ({ brief, title, durationS, style, speedProf
     },
   })).data;
 
+// A take from a template file the backend has checked (projectTemplateService.checkProjectTemplate).
+export const createLongTakeFromTemplate = async (template, title) =>
+  (await axios.post(BASE, { template, ...(title ? { title } : {}) })).data;
+
 // patch: { brief?, motion?, camera?, look?, keyframes?: [{index, frame?, source?, image?}],
 //          segments?: [{index, motion?, sing?}] (sing: whether the clip lip-syncs the take's song),
 //          settings?: {speed_profile?, keyframe_model?, subject_ids?, picture_editor?, nest_zoom?, nest_anchor?: [x, y], shift_step?, size?,
