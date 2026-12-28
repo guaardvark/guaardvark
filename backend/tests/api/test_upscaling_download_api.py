@@ -108,3 +108,72 @@ def test_cancel_is_relayed(client, monkeypatch):
     assert resp.status_code == 200
     assert resp.get_json()["data"] == {"cancelled": True}
     assert calls[0][0] == "/models/download/cancel"
+
+
+# ---- the Python packages Face Enhancement runs on install from a press ----
+@pytest.fixture
+def packages(monkeypatch):
+    """The package installer with pip, the thread and Network Access stood in."""
+    import subprocess
+    import threading
+
+    from backend.services import face_restoration_service as frs
+    from backend.utils import network_access as na
+
+    state = {"missing": ["gfpgan", "realesrgan", "basicsr"], "pip": [], "returncode": 0, "stderr": ""}
+
+    def pip(cmd, **kwargs):
+        state["pip"].append((cmd, kwargs.get("env", {}).get("PIP_CONSTRAINT")))
+        if state["returncode"] == 0:
+            state["missing"] = []
+        return subprocess.CompletedProcess(cmd, state["returncode"], "", state["stderr"])
+
+    class _InlineThread:
+        def __init__(self, target, **kwargs):
+            self.target = target
+
+        def start(self):
+            self.target()
+
+    def loaded():
+        frs.restoration_available = not state["missing"]
+
+    monkeypatch.setattr(frs, "packages_missing", lambda: list(state["missing"]))
+    monkeypatch.setattr(subprocess, "run", pip)
+    monkeypatch.setattr(threading, "Thread", _InlineThread)
+    monkeypatch.setattr(na, "require_mode", lambda *a, **k: None)
+    monkeypatch.setattr(frs, "_load_dependencies", loaded)
+    monkeypatch.setattr(frs, "restoration_available", False)
+    monkeypatch.setattr(frs, "_packages_run", {"is_installing": False, "status": "idle", "error": None})
+    return state
+
+
+def test_package_status_names_what_is_missing(client, packages):
+    body = client.get("/api/upscaling/face-enhance/packages/status").get_json()["data"]
+    assert body["installed"] is False and body["missing"] == ["gfpgan", "realesrgan", "basicsr"]
+
+
+def test_package_install_runs_pip_on_the_cv_extra_under_the_constraints(client, packages):
+    resp = client.post("/api/upscaling/face-enhance/packages/install")
+    assert resp.status_code == 202
+    (cmd, constraint), = packages["pip"]
+    assert cmd[1:4] == ["-m", "pip", "install"] and cmd[-1].endswith("requirements-cv.txt")
+    assert constraint and constraint.endswith("constraints.txt")
+    body = client.get("/api/upscaling/face-enhance/packages/status").get_json()["data"]
+    assert body["status"] == "completed" and body["installed"] is True and body["error"] is None
+
+
+def test_package_install_reports_pips_own_reason(client, packages):
+    packages["returncode"] = 1
+    packages["stderr"] = "ERROR: Failed building wheel for basicsr"
+    client.post("/api/upscaling/face-enhance/packages/install")
+    body = client.get("/api/upscaling/face-enhance/packages/status").get_json()["data"]
+    assert body["status"] == "failed" and "Failed building wheel for basicsr" in body["error"]
+    assert body["installed"] is False
+
+
+def test_package_install_does_nothing_when_they_are_present(client, packages):
+    packages["missing"] = []
+    resp = client.post("/api/upscaling/face-enhance/packages/install")
+    assert resp.status_code == 200 and resp.get_json()["data"]["already_installed"] is True
+    assert packages["pip"] == []

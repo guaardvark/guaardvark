@@ -43690,6 +43690,34 @@
       "en": "5b6b13213ad9",
       "out": "f4ff65189525"
     },
+    "voice.pressToInstallVoice": {
+      "en": "c2570cad0917",
+      "out": "e249eb7ab9b8"
+    },
+    "voice.voiceInstalling": {
+      "en": "7cb7b9384c48",
+      "out": "f69129fdaff8"
+    },
+    "voice.voiceInstallFailed": {
+      "en": "9b97698d1361",
+      "out": "3d08b3db6bf3"
+    },
+    "voice.voiceInstallNotReady": {
+      "en": "e758e7fb84a4",
+      "out": "9fc4940b275b"
+    },
+    "voice.pressToStartAudioFoundry": {
+      "en": "5cdb7d13f743",
+      "out": "9e20feb2df7d"
+    },
+    "voice.audioFoundryStarting": {
+      "en": "2423115d71f7",
+      "out": "874cd5fe2667"
+    },
+    "voice.audioFoundryStartFailed": {
+      "en": "2e28a8b53b1d",
+      "out": "90bab43dcb51"
+    },
     "voice.test": {
       "en": "640ab2bae07b",
       "out": "640ab2bae07b"
@@ -48056,12 +48084,32 @@
       "out": "ca1b48d87a6c"
     },
     "settings.faceEnhanceUnsupported": {
-      "en": "8b885c23bdc9",
-      "out": "d5af978a706c"
+      "en": "37b9d6b5e49c",
+      "out": "dfe0090bab3b"
     },
     "settings.faceEnhanceNotInstalled": {
-      "en": "ee83c2b2d0fd",
-      "out": "eb8167e51698"
+      "en": "b344b3d47f2b",
+      "out": "24381f99b4fb"
+    },
+    "settings.faceEnhanceInstallingPackages": {
+      "en": "e02040c952b6",
+      "out": "160e34630eb2"
+    },
+    "settings.faceEnhanceInstallingWeights": {
+      "en": "881c3aab2c2f",
+      "out": "aa2f7aafbb06"
+    },
+    "settings.faceEnhancePackagesFailed": {
+      "en": "17ebacb84310",
+      "out": "af1e87b7ed79"
+    },
+    "settings.faceEnhancePackagesSlow": {
+      "en": "a812fe4ed3fd",
+      "out": "71f4ae1c1170"
+    },
+    "settings.faceEnhanceStillUnsupported": {
+      "en": "8333a98b66ec",
+      "out": "fe6fd5914133"
     },
     "settings.doubleFps": {
       "en": "f02fde2ecfa7",
@@ -48386,12 +48434,48 @@
       "out": "4b4e777a25ca"
     },
     "needsMelt": {
-      "en": "a34f0ed5c228",
-      "out": "23d8fdd1e58f"
+      "en": "143b218d8802",
+      "out": "e7ceda5cb321"
     },
     "needsVoice": {
-      "en": "0bdd7c62f0ce",
-      "out": "634e4ac9ef7f"
+      "en": "55c601aa4de8",
+      "out": "cdde9bdf7527"
+    },
+    "install.meltButton": {
+      "en": "bbe54add6d6a",
+      "out": "52572df5636c"
+    },
+    "install.voiceButton": {
+      "en": "66916682f617",
+      "out": "30e247d08c06"
+    },
+    "install.voiceName": {
+      "en": "802b0f3367c3",
+      "out": "b4c35faad207"
+    },
+    "install.short": {
+      "en": "e38432618ce4",
+      "out": "2718ab07873e"
+    },
+    "install.melt": {
+      "en": "2827fd166133",
+      "out": "868ea40faf35"
+    },
+    "install.voice": {
+      "en": "3996e77c2706",
+      "out": "560a064481c3"
+    },
+    "install.meltStillMissing": {
+      "en": "2ac340f968c5",
+      "out": "32ce99ec7a6b"
+    },
+    "install.voiceFailed": {
+      "en": "f2b2e81e22ec",
+      "out": "c53f0023e64c"
+    },
+    "install.voiceNotReady": {
+      "en": "b66e3816f472",
+      "out": "d93dbc4d8e0a"
     },
     "planning": {
       "en": "a0ed25ff599d",
@@ -48972,12 +49056,12 @@
       "out": "5f39eb6cd43d"
     },
     "why.noMelt": {
-      "en": "73ecc94d2e71",
-      "out": "ebb0e24021d3"
+      "en": "30cb48364f75",
+      "out": "c9a0203b5a04"
     },
     "why.noVoice": {
-      "en": "790f68b0bb6f",
-      "out": "5140b7aa6cee"
+      "en": "a7a251fa2fae",
+      "out": "2f5b3cd7c41f"
     },
     "lengths.30": {
       "en": "bb7defb138b4",
@@ -51602,8 +51686,20 @@
       "out": "8a3d521edc81"
     },
     "finish.nodeMissing": {
-      "en": "f68aba6b36e1",
-      "out": "69cc857f193e"
+      "en": "de6186cd17c5",
+      "out": "49bd57c49b7d"
+    },
+    "finish.restoreNodeFetching": {
+      "en": "9bc1b6d1aa48",
+      "out": "d455cba2b616"
+    },
+    "finish.restoreNodeFailed": {
+      "en": "54007551c7e5",
+      "out": "e916e477199b"
+    },
+    "finish.restoreNodeStillMissing": {
+      "en": "1fdfb4bd3923",
+      "out": "e11fe13d0e92"
     },
     "finish.weightsMissing": {
       "en": "39b797e66cf2",
@@ -52625,6 +52721,46 @@
     "listening.bargeInHelp": {
       "en": "0063ccb6da81",
       "out": "c12b5ca9848c"
+    },
+    "substitution.voice_not_installed": {
+      "en": "b1ee261feda6",
+      "out": "c096eb322081"
+    },
+    "substitution.engine_not_running": {
+      "en": "ec06083c7619",
+      "out": "a179ce1c4525"
+    },
+    "substitution.kokoro_speaks": {
+      "en": "f08f9302605a",
+      "out": "7c3815fffbd9"
+    },
+    "substitution.install": {
+      "en": "a23b2dcb0423",
+      "out": "3430f417e7c9"
+    },
+    "substitution.installing": {
+      "en": "5ab5acb4a8fa",
+      "out": "0a5006615750"
+    },
+    "substitution.installFailed": {
+      "en": "9b97698d1361",
+      "out": "d6c1fd9c3959"
+    },
+    "substitution.installNotReady": {
+      "en": "dadf765d2827",
+      "out": "7654ed1a30de"
+    },
+    "substitution.startAudioFoundry": {
+      "en": "8e72fe5d2a06",
+      "out": "780bbb8a1331"
+    },
+    "substitution.starting": {
+      "en": "220f60e54df2",
+      "out": "49e84d5b98ad"
+    },
+    "substitution.startFailed": {
+      "en": "df72b81f7f27",
+      "out": "33266ef43a5b"
     },
     "session.settings": {
       "en": "c7f73bb54d92",

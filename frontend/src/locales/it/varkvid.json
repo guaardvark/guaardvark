@@ -1,7 +1,18 @@
 {
   "title": "VarkVid",
-  "needsMelt": "VarkVid renderizza con melt, che non è installato qui. Installa Shotcut o il pacchetto melt, poi ricarica questa pagina.",
-  "needsVoice": "Nessuna Voce è disponibile. Avvia Audio Foundry nella pagina Plugin, oppure installa una Voce Piper nelle Impostazioni.",
+  "needsMelt": "VarkVid renderizza con melt, che non è installato qui. Installalo qui, oppure premi Approva e renderizza: installerà melt prima.",
+  "needsVoice": "Nessuna Voce è disponibile per leggere lo script. Installane una qui, oppure premi Approva e renderizza: installerà una Voce prima. Avviare Audio Foundry nella pagina Plugin fornisce più voci.",
+  "install": {
+    "meltButton": "Installa melt",
+    "voiceButton": "Installa una Voce",
+    "voiceName": "Voce LibriTTS",
+    "short": "Installazione in corso",
+    "melt": "Installazione di melt. Se si apre una richiesta di password sul tuo desktop, approvala.",
+    "voice": "Installazione della Voce LibriTTS ({{percent}}%).",
+    "meltStillMissing": "L'installazione è terminata, ma melt non è stato ancora trovato su questa macchina. Installa il pacchetto melt o Shotcut manualmente, quindi premi Approva e renderizza di nuovo.",
+    "voiceFailed": "La Voce non è stata installata: {{error}}",
+    "voiceNotReady": "La Voce è stata scaricata ma non può ancora parlare. Apri Impostazioni, Voce, per vederne lo stato."
+  },
   "planning": "Scrittura del piano. Su una CPU solitamente richiede meno di un minuto.",
   "rendering": "Rendering",
   "stop": "Ferma",
@@ -180,8 +191,8 @@
   "why": {
     "noModel": "Scegli prima un modello di chat nelle Impostazioni.",
     "brief": "Specifica prima di cosa parla il video.",
-    "noMelt": "melt non è installato, quindi non può essere renderizzato nulla.",
-    "noVoice": "Nessuna Voce è disponibile per leggere lo script."
+    "noMelt": "melt non è installato. Premendo questo pulsante verrà installato e poi renderizzato.",
+    "noVoice": "Nessuna Voce è installata. Premendo questo pulsante ne verrà installata una e poi renderizzato."
   },
   "lengths": {
     "30": "30 secondi",

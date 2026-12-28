@@ -41,6 +41,18 @@
     "bargeIn": "在语音回复时说话可中断它",
     "bargeInHelp": "关闭：在播放回复时麦克风暂停。开启需要耳机或良好的回声消除，否则回复可能会被中断。"
   },
+  "substitution": {
+    "voice_not_installed": "{{picked}} 未安装，因此此回复使用 {{used}} 发音。",
+    "engine_not_running": "{{picked}} 是 Kokoro 语音，由 Audio Foundry 发音，但其未响应。此回复使用 Piper 的 {{used}} 发音。",
+    "kokoro_speaks": "{{picked}} 是 Piper 语音。当 Audio Foundry 运行时，Kokoro 会负责发音，因此此回复使用 {{used}} 发音。请在语音设置中选择 Kokoro 语音来选择发音人。",
+    "install": "安装 {{name}}",
+    "installing": "正在安装 {{percent}}%",
+    "installFailed": "无法安装 {{name}}: {{error}}",
+    "installNotReady": "{{name}} 已下载但仍不可用。打开语音设置查看其状态。",
+    "startAudioFoundry": "启动 Audio Foundry",
+    "starting": "正在启动 Audio Foundry",
+    "startFailed": "无法启动 Audio Foundry: {{error}}"
+  },
   "session": {
     "settings": "设置",
     "lastHeard": "最后听到 ({{outcome}})",

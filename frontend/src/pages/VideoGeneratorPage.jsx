@@ -105,6 +105,8 @@ import PageStatus, { PagePrimaryAction, StatusChip } from "../components/layout/
 import { usePageHasHeader } from "../components/layout/pageHeaderSlot";
 import { useSnackbar } from "../components/common/SnackbarProvider";
 import { useModelsChanged, useDownloadStatus, useModelDownloadsStore, useInstallThen } from "../stores/useModelDownloadsStore";
+import { restartPlugin, startPlugin } from "../api/pluginsService";
+import { offerNetworkAccess } from "../api/networkAccess";
 import { useUiTranslation, uiLocale, Trans } from "../i18n";
 import ResetSettingsButton from "../components/layout/ResetSettingsButton";
 import { clearSavedSettings, readSavedSettings, savedValue, writeSavedSettings } from "../utils/savedSettings";
@@ -157,6 +159,9 @@ const SAVED_SETTINGS_PAGE = "videoGenerator";
 const UPSCALER_ID = "realesrgan-x2";
 // The registry entry "Fix anatomy" loads.
 const FACE_RESTORE_ID = "codeformer";
+// How long a ComfyUI start is watched for the face restore node: 45 reads, 2 s apart.
+const RESTORE_NODE_POLLS = 45;
+const RESTORE_NODE_POLL_MS = 2000;
 
 const SETTING_DEFAULTS = {
   inputMode: "text",
@@ -282,6 +287,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
   const [postUpscale, setPostUpscale] = useState(opening.postUpscale); // independent 2x upscale (quality post-processing)
   const [faceRestoreNodeAvailable, setFaceRestoreNodeAvailable] = useState(null);
   const [faceRestoreModelReady, setFaceRestoreModelReady] = useState(null);
+  const comfyRunningRef = useRef(false);
   const faceRestoreAvailable =
     faceRestoreNodeAvailable === true && faceRestoreModelReady === true;
   // Where the backend talks to ComfyUI (/gpu/comfyui/status); the ComfyUI
@@ -415,6 +421,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     }
   }, [highConsistencyMode, model, inputMode, faceRestoreAvailable]);
 
+  // Resolves to what was read ({ nodeOk, modelOk, running, nodeState }), or null.
   const refreshFaceRestoreStatus = useCallback(async () => {
     try {
       const [gpuRes, modelsRes] = await Promise.all([
@@ -423,9 +430,14 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       ]);
       let nodeOk = false;
       let modelOk = false;
+      let running = false;
+      let nodeState = null;
       if (gpuRes.ok) {
         const gpu = await gpuRes.json();
         nodeOk = gpu?.data?.face_restore_node_available === true;
+        running = gpu?.data?.comfyui_running === true;
+        nodeState = gpu?.data?.face_restore_node_state || null;
+        comfyRunningRef.current = running;
         setFaceRestoreNodeAvailable(nodeOk);
         if (gpu?.data?.comfyui_url) setComfyUiUrl(gpu.data.comfyui_url);
       }
@@ -438,8 +450,10 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       if (!nodeOk || !modelOk) {
         setAdvancedParams((prev) => (prev.face_restore ? { ...prev, face_restore: false } : prev));
       }
+      return { nodeOk, modelOk, running, nodeState };
     } catch {
-      // ComfyUI down / API unavailable — leave toggle disabled until known.
+      // The API did not answer: pressing the chip reads it again.
+      return null;
     }
   }, []);
 
@@ -1638,16 +1652,58 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     setUpscaleWaiting(then);
     startInstall(UPSCALER_ID);
   };
-  // "Fix anatomy" works the same way with CodeFormer's files.
+  // "Fix anatomy" needs the facerestore_cf node in ComfyUI and CodeFormer's
+  // files. Turning it on gets whichever is missing first: ComfyUI's start
+  // fetches the node (a running one is restarted to load it), then CodeFormer
+  // installs like the upscaler. `restoreWaiting` is "node", "model" or false.
   const [restoreWaiting, setRestoreWaiting] = useState(false);
-  const toggleFaceRestore = (next) => {
-    if (next && faceRestoreModelReady === false) {
-      setRestoreWaiting(true);
+  const fetchRestoreNode = async () => {
+    await (comfyRunningRef.current ? restartPlugin("comfyui") : startPlugin("comfyui"));
+    // The start returns before ComfyUI has loaded its nodes.
+    let seen = null;
+    for (let i = 0; i < RESTORE_NODE_POLLS; i += 1) {
+      seen = await refreshFaceRestoreStatus();
+      if (seen?.running && seen.nodeState) break;
+      await new Promise((resolve) => setTimeout(resolve, RESTORE_NODE_POLL_MS));
+    }
+    return seen;
+  };
+  const toggleFaceRestore = async (next) => {
+    if (!next) {
+      setAdvancedParams((prev) => ({ ...prev, face_restore: false }));
+      return;
+    }
+    if (restoreWaiting) return;
+    let seen = { nodeOk: faceRestoreNodeAvailable === true, modelOk: faceRestoreModelReady === true };
+    if (!seen.nodeOk) {
+      setRestoreWaiting("node");
+      setError("");
+      try {
+        seen = await fetchRestoreNode();
+      } catch (e) {
+        setRestoreWaiting(false);
+        // Network Access off: its own prompt offers to turn it on and try again.
+        if (!offerNetworkAccess(e, () => toggleFaceRestore(true))) {
+          setError(t("videoGenerator.finish.restoreNodeFailed", { error: e?.message || "" }));
+        }
+        return;
+      }
+      if (!seen?.nodeOk) {
+        setRestoreWaiting(false);
+        setError(t("videoGenerator.finish.restoreNodeStillMissing"));
+        return;
+      }
+    }
+    if (!seen.modelOk) {
+      setRestoreWaiting("model");
       startInstall(FACE_RESTORE_ID);
-    } else setAdvancedParams((prev) => ({ ...prev, face_restore: next }));
+      return;
+    }
+    setRestoreWaiting(false);
+    setAdvancedParams((prev) => ({ ...prev, face_restore: true }));
   };
   useEffect(() => {
-    if (!restoreWaiting) return;
+    if (restoreWaiting !== "model") return;
     if (faceRestoreModelReady) {
       setRestoreWaiting(false);
       setAdvancedParams((prev) => ({ ...prev, face_restore: true }));

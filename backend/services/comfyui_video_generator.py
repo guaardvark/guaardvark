@@ -2420,13 +2420,17 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
 
             # Before anything starts: RIFE would otherwise reach for its weights
             # only after the whole clip had rendered.
-            from backend.services.video_model_registry import interpolation_refusal, upscale_refusal
+            from backend.services.video_model_registry import (
+                face_restore_refusal, interpolation_refusal, upscale_refusal)
             interp_error = interpolation_refusal(request.interpolation_multiplier)
             if interp_error:
                 return result.fail(RenderErrorKind.MODEL_NOT_INSTALLED, interp_error)
             upscale_error = upscale_refusal((request.metadata or {}).get("upscale"))
             if upscale_error:
                 return result.fail(RenderErrorKind.MODEL_NOT_INSTALLED, upscale_error)
+            restore_error = face_restore_refusal(request.face_restore)
+            if restore_error:
+                return result.fail(RenderErrorKind.MODEL_NOT_INSTALLED, restore_error)
 
             # The running ComfyUI must carry this model's --reserve-vram (a
             # reference board with clips may declare its own).
@@ -2983,48 +2987,26 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
                     if source_ref:
                         self._add_upscale_node(workflow, source_ref, vhs_node_id)
 
-            # Apply FaceRestore if requested (requires facerestore_cf custom node).
-            # The node downloads its face detector and parser when they are
-            # missing, so CodeFormer counts as ready only with its whole install
-            # plan on disk.
+            # Face restore needs the facerestore_cf classes in the running
+            # ComfyUI; its files were checked by face_restore_refusal above.
             if request.face_restore:
-                try:
-                    from backend.services.video_model_registry import is_plan_installed
-                    model_ready = is_plan_installed("codeformer")
-                except Exception:
-                    model_ready = False
-                if (
+                if not (
                     self.comfy_node_available("FaceRestoreModelLoader")
                     and self.comfy_node_available("FaceRestoreCFWithModel")
-                    and model_ready
                 ):
-                    vhs_node_id = next(
-                        (nid for nid, node in workflow.items() if node.get("class_type") == "VHS_VideoCombine"),
-                        None
-                    )
-                    if vhs_node_id:
-                        source_ref = workflow[vhs_node_id]["inputs"].get("images", [None])[0]
-                        if source_ref:
-                            self._add_face_detailer_node(workflow, source_ref, vhs_node_id)
-                else:
-                    if not self.comfy_node_available("FaceRestoreModelLoader"):
-                        logger.warning(
-                            "Face restore requested but ComfyUI node FaceRestoreModelLoader is not "
-                            "installed. Restart ComfyUI to load facerestore_cf. Continuing without "
-                            "face restore."
-                        )
-                    else:
-                        try:
-                            from backend.services.video_model_registry import missing_plan_files
-                            missing_restore = ", ".join(missing_plan_files("codeformer"))
-                        except Exception:
-                            missing_restore = ""
-                        logger.warning(
-                            "Face restore requested but CodeFormer is not fully installed%s. "
-                            "Install CodeFormer from Manage Video Models. Continuing without "
-                            "face restore.",
-                            f" (missing {missing_restore})" if missing_restore else "",
-                        )
+                    return result.fail(RenderErrorKind.NODE_MISSING, (
+                        "Fix anatomy (face restore) was asked for, but the running ComfyUI has "
+                        "not loaded the facerestore_cf node. Restart the ComfyUI plugin so it "
+                        "loads the node, or render without face restore."
+                    ))
+                vhs_node_id = next(
+                    (nid for nid, node in workflow.items() if node.get("class_type") == "VHS_VideoCombine"),
+                    None
+                )
+                if vhs_node_id:
+                    source_ref = workflow[vhs_node_id]["inputs"].get("images", [None])[0]
+                    if source_ref:
+                        self._add_face_detailer_node(workflow, source_ref, vhs_node_id)
 
             # A legacy lora_name that is not a catalog LoRA for this model was
             # left out by _resolve_adapters (CogVideoX has no adapter path at

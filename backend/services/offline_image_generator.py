@@ -194,6 +194,66 @@ except ImportError as e:
     face_restoration_available = False
     logger.warning(f"Face restoration service not available: {e}")
 
+class PostProcessFailed(RuntimeError):
+    """Face restoration or background removal was asked for and did not run."""
+
+
+def post_process_refusal(restore_faces: bool, remove_background: bool) -> Optional[str]:
+    """Why the post-processing an image request asks for cannot run on this
+    machine, with what to install, or None. Asked before a request is accepted
+    and again before the render."""
+    if restore_faces:
+        if not face_restoration_available:
+            from backend.services.face_restoration_service import PACKAGES_MISSING_MESSAGE
+            return PACKAGES_MISSING_MESSAGE
+        problem = get_face_restoration_service().problem()
+        if problem:
+            return problem
+    if remove_background:
+        from backend.services import background_removal
+        if background_removal.installed_model() is None:
+            return background_removal._missing_message()
+    return None
+
+
+def apply_post_process(image, *, restore_faces: bool = False, face_restoration_weight: float = 0.5,
+                       remove_background: bool = False):
+    """``(image, face_restoration_metadata)`` after the post-processing asked
+    for. Raises PostProcessFailed when a step that was asked for does not run."""
+    face_meta = None
+    if restore_faces:
+        try:
+            ok, restored, face_meta = get_face_restoration_service().restore_face_from_pil(
+                image=image, weight=face_restoration_weight)
+        except Exception as e:  # noqa: BLE001 - reported as the reason
+            raise PostProcessFailed(f"Face restoration failed: {e}") from e
+        if not ok or restored is None:
+            raise PostProcessFailed(
+                f"Face restoration failed: {(face_meta or {}).get('error') or 'no restored image came back'}")
+        image = restored
+        logger.info("Face restoration applied: %s faces enhanced", face_meta.get("faces_detected", 0))
+    if remove_background:
+        try:
+            from backend.services.background_removal import remove_background as cut_out
+            image = cut_out(image)
+        except Exception as e:  # noqa: BLE001 - reported as the reason
+            raise PostProcessFailed(f"Background removal failed: {e}") from e
+        logger.info("Transparent background applied")
+    return image, face_meta
+
+
+def post_process_file(image_path: str, **wanted) -> Optional[dict]:
+    """apply_post_process on a saved picture, written back in place (PNG keeps
+    the alpha channel). Returns the face restoration metadata."""
+    if not (wanted.get("restore_faces") or wanted.get("remove_background")):
+        return None
+    with Image.open(image_path) as opened:
+        image = opened.convert("RGB")
+    image, face_meta = apply_post_process(image, **wanted)
+    image.save(image_path, "PNG")
+    return face_meta
+
+
 @dataclass
 class ImageGenerationRequest:
     prompt: str
@@ -3162,6 +3222,12 @@ Negative Prompt: {negative_prompt}""",
         if fault:
             result.error = fault
             return result
+        # Before the GPU session: a render whose asked-for finish cannot run
+        # would be thrown away.
+        refused = post_process_refusal(request.restore_faces, getattr(request, "remove_background", False))
+        if refused:
+            result.error = refused
+            return result
 
         with self._generation_lock:
             self._notify_vision_pipeline("start")
@@ -3900,50 +3966,22 @@ Negative Prompt: {negative_prompt}""",
 
                 image.save(image_path, "PNG")
 
+                # Faces are restored only when the prompt has a person in it.
+                wants_faces = bool(request.restore_faces and detection
+                                   and (detection.get("has_person") or detection.get("has_face")))
+                wants_cut_out = bool(getattr(request, "remove_background", False))
                 face_restoration_metadata = None
-                if request.restore_faces:
+                if wants_faces or wants_cut_out:
                     try:
-                        face_service = get_face_restoration_service()
-                        service_available = face_service.service_available
-                    except Exception as e:
-                        logger.warning(f"Could not check face restoration availability: {e}")
-                        service_available = False
-
-                    if service_available:
-                        should_restore = detection.get("has_person") or detection.get("has_face") if detection else False
-
-                        if should_restore:
-                            logger.info("Applying GFPGAN face restoration...")
-                            try:
-                                success, restored_pil, restore_meta = face_service.restore_face_from_pil(
-                                    image=image,
-                                    weight=request.face_restoration_weight
-                                )
-
-                                if success and restored_pil:
-                                    image = restored_pil
-                                    image.save(image_path, "PNG")
-                                    face_restoration_metadata = restore_meta
-                                    logger.info(f"Face restoration applied: {restore_meta.get('faces_detected', 0)} faces enhanced")
-                                else:
-                                    logger.warning(f"Face restoration failed: {restore_meta.get('error', 'Unknown error') if restore_meta else 'No metadata'}")
-                            except Exception as e:
-                                logger.error(f"Face restoration error: {e}")
-                        else:
-                            logger.debug("Skipping face restoration - no faces detected in prompt")
-                    else:
-                        logger.debug("Face restoration requested but service not available")
-
-                # Optional: knock out the background → transparent RGBA PNG (icons,
-                # clip-art, logos). Post-process pass; diffusion itself outputs opaque RGB.
-                if getattr(request, "remove_background", False):
-                    try:
-                        from backend.services.background_removal import remove_background
-                        image = remove_background(image)  # RGBA; needs an installed pack
-                        image.save(image_path, "PNG")  # PNG preserves the alpha channel
-                        logger.info("Transparent background applied")
-                    except Exception as e:
-                        logger.error(f"Background removal failed: {e}")
+                        image, face_restoration_metadata = apply_post_process(
+                            image, restore_faces=wants_faces,
+                            face_restoration_weight=request.face_restoration_weight,
+                            remove_background=wants_cut_out)
+                    except PostProcessFailed:
+                        # The picture as rendered stays on disk for the caller.
+                        result.image_path = str(image_path)
+                        raise
+                    image.save(image_path, "PNG")
 
                 result.success = True
                 result.image_path = str(image_path)
@@ -3998,6 +4036,10 @@ Negative Prompt: {negative_prompt}""",
                 _detach_exception(stopped)
                 result.error = "Stopped before the image finished; nothing was saved."
                 result.metadata = {"stopped": True}
+                result.generation_time = time.time() - start_time
+            except PostProcessFailed as e:
+                logger.error("Image rendered, then %s", e)
+                result.error = f"{e} The picture without it is at {result.image_path}."
                 result.generation_time = time.time() - start_time
             except Exception as e:
                 logger.error(f"Image generation failed: {type(e).__name__}: {e}", exc_info=True)

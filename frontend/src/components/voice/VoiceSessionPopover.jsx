@@ -20,6 +20,7 @@ import {
 } from "@mui/material";
 import { useShallow } from "zustand/react/shallow";
 import { useVoice } from "../../contexts/VoiceContext";
+import VoiceSubstitutionNotice from "./VoiceSubstitutionNotice";
 import { useVoiceSession, useVoiceSessionState } from "../../contexts/VoiceSessionContext";
 import { useAppStore } from "../../stores/useAppStore";
 import { useVoiceSettings } from "../../hooks/useVoiceSettings";
@@ -307,6 +308,7 @@ const VoiceSessionPopover = ({ anchorEl, open, onClose, placement = "below" }) =
           {speakError}
         </Alert>
       )}
+      <VoiceSubstitutionNotice sx={{ mt: 1 }} />
 
       <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mt: 1.5 }}>
         <Typography variant="caption" sx={{ color: "text.secondary" }}>

@@ -41,6 +41,18 @@
     "bargeIn": "Parler pendant une réponse parlée l'arrête",
     "bargeInHelp": "Désactivé : le micro s'arrête pendant qu'une réponse est prononcée. Activé nécessite un casque ou une bonne annulation d'écho, sinon la réponse peut s'interrompre elle-même."
   },
+  "substitution": {
+    "voice_not_installed": "{{picked}} n'est pas installé, cette réponse a donc été prononcée avec {{used}}.",
+    "engine_not_running": "{{picked}} est une voix Kokoro, prononcée par Audio Foundry, qui n'a pas répondu. Cette réponse a été prononcée avec la {{used}} de Piper.",
+    "kokoro_speaks": "{{picked}} est une voix Piper. Kokoro prononce les réponses pendant qu'Audio Foundry tourne, donc cette réponse a été prononcée avec {{used}}. Choisissez une voix Kokoro dans les Paramètres Voix pour choisir qui parle.",
+    "install": "Installer {{name}}",
+    "installing": "Installation de {{percent}}%",
+    "installFailed": "{{name}} n'a pas pu être installé : {{error}}",
+    "installNotReady": "{{name}} a été téléchargé mais n'est pas encore utilisable. Ouvrez les Paramètres Voix pour voir son état.",
+    "startAudioFoundry": "Démarrer Audio Foundry",
+    "starting": "Démarrage d'Audio Foundry",
+    "startFailed": "Audio Foundry n'a pas pu être démarré : {{error}}"
+  },
   "session": {
     "settings": "Paramètres",
     "lastHeard": "Dernièrement entendu ({{outcome}})",

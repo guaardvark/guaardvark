@@ -97,3 +97,25 @@ def test_dark_and_black_inputs_still_upscale():
         out = upscale_image(frame, _Scaled(1.0), 4, device="cpu", precision="fp32", sharpen=0)
         assert out.shape == (32, 32, 3)
         assert int(out.max()) == value
+
+
+def test_gfpgan_installed_while_the_service_runs_is_found_without_a_restart(monkeypatch):
+    """An absent gfpgan is looked for again once it is on disk; a gfpgan that
+    is there and broken is tried once."""
+    import sys
+    import types
+    from service import upscaler
+
+    monkeypatch.setattr(upscaler, "_gfpgan_import_error", None)
+    monkeypatch.setattr(upscaler, "_gfpgan_was_absent", False)
+    monkeypatch.setattr(upscaler, "_gfpgan_on_disk", lambda: False)
+    monkeypatch.setitem(sys.modules, "gfpgan", None)  # import raises ModuleNotFoundError
+    assert upscaler.face_enhance_supported() is False
+
+    installed = types.ModuleType("gfpgan")
+    installed.GFPGANer = object
+    monkeypatch.setitem(sys.modules, "gfpgan", installed)
+    assert upscaler.face_enhance_supported() is False  # not on disk yet: not tried again
+    monkeypatch.setattr(upscaler, "_gfpgan_on_disk", lambda: True)
+    assert upscaler.face_enhance_supported() is True
+    assert upscaler.face_enhance_unavailable_message() is None or "gfpgan" not in upscaler.face_enhance_unavailable_message()

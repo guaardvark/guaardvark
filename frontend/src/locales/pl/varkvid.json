@@ -1,7 +1,18 @@
 {
   "title": "VarkVid",
-  "needsMelt": "VarkVid renderuje z użyciem melt, który nie jest tutaj zainstalowany. Zainstaluj Shotcut lub pakiet melt, a następnie przeładuj tę stronę.",
-  "needsVoice": "Brak dostępnego głosu. Uruchom Audio Foundry na stronie Wtyczki lub zainstaluj głos Piper w Ustawieniach.",
+  "needsMelt": "VarkVid renderuje z użyciem melt, którego nie ma tutaj. Zainstaluj go tutaj lub naciśnij Zatwierdź i renderuj: najpierw zainstaluje melt.",
+  "needsVoice": "Brak dostępnego Głosu do odczytu skryptu. Zainstaluj jeden tutaj lub naciśnij Zatwierdź i renderuj: najpierw zainstaluje Głos. Uruchomienie Audio Foundry na stronie Wtyczki daje więcej głosów.",
+  "install": {
+    "meltButton": "Zainstaluj melt",
+    "voiceButton": "Zainstaluj Głos",
+    "voiceName": "Głos LibriTTS",
+    "short": "Instalowanie",
+    "melt": "Instalowanie melt. Jeśli na pulpicie pojawi się prośba o hasło, zatwierdź ją.",
+    "voice": "Instalowanie Głosu LibriTTS ({{percent}}%).",
+    "meltStillMissing": "Instalacja zakończona, ale melt nadal nie został znaleziony na tym urządzeniu. Zainstaluj pakiet melt lub Shotcut samodzielnie, a następnie ponownie naciśnij Zatwierdź i renderuj.",
+    "voiceFailed": "Nie udało się zainstalować Głosu: {{error}}",
+    "voiceNotReady": "Głos został pobrany, ale nadal nie może mówić. Otwórz Ustawienia, Głos, aby sprawdzić jego stan."
+  },
   "planning": "Pisanie planu. Na CPU zazwyczaj zajmuje to mniej niż minutę.",
   "rendering": "Renderowanie",
   "stop": "Zatrzymaj",
@@ -183,8 +194,8 @@
   "why": {
     "noModel": "Najpierw wybierz model Czat w Ustawieniach.",
     "brief": "Najpierw opisz, o czym jest wideo.",
-    "noMelt": "melt nie jest zainstalowany, więc nic nie może zostać wyrenderowane.",
-    "noVoice": "Brak dostępnego głosu do odczytania skryptu."
+    "noMelt": "melt nie jest zainstalowany. Naciśnięcie tego przycisku zainstaluje go, a następnie uruchomi renderowanie.",
+    "noVoice": "Nie jest zainstalowany żaden Głos. Naciśnięcie tego przycisku zainstaluje jeden, a następnie uruchomi renderowanie."
   },
   "lengths": {
     "30": "30 sekund",

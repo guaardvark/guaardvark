@@ -116,6 +116,28 @@ def _stopped_still(prompt: str, enhance_mode: str, **sampling) -> StillResult:
     )
 
 
+def finish_still(still, *, restore_faces: bool = False, face_restoration_weight: float = 0.5,
+                 remove_background: bool = False):
+    """Face restoration and background removal for a still rendered outside the
+    offline generator (ComfyUI, Cast), which applies them itself. ``still`` is
+    any result with success, image_path and error; a step that was asked for
+    and did not run makes it a failure that keeps the picture's path."""
+    if not (restore_faces or remove_background) or not still.success or not still.image_path:
+        return still
+    from backend.services.offline_image_generator import PostProcessFailed, post_process_file
+    try:
+        face_meta = post_process_file(
+            still.image_path, restore_faces=restore_faces,
+            face_restoration_weight=face_restoration_weight, remove_background=remove_background)
+    except PostProcessFailed as e:
+        still.success = False
+        still.error = f"{e} The picture without it is at {still.image_path}."
+        return still
+    if face_meta is not None:
+        still.metadata = {**(still.metadata or {}), "face_restoration": face_meta}
+    return still
+
+
 def run_stills_pipeline(
     prompts: list[str],
     *,
@@ -181,6 +203,14 @@ def run_stills_pipeline(
             cleaned.append(s)
     if not cleaned:
         return [StillResult(success=False, error="No valid prompts after sanitize")]
+
+    # Before any model loads: a finish that cannot run here is refused with
+    # what to install, on every route.
+    from backend.services.offline_image_generator import post_process_refusal
+    refused = post_process_refusal(restore_faces, remove_background)
+    if refused:
+        return [StillResult(success=False, error=refused, prompt_used=p,
+                            metadata={"error_kind": "model_not_installed"}) for p in cleaned]
 
     # Auto honours the Stills model chosen in Settings > Generation, resolved here
     # so the family defaults below and the engine dispatch in _generate_one agree
@@ -355,14 +385,16 @@ def _generate_one(
     # GUAARDVARK_ZIMAGE_USE_COMFYUI=1, else FLUX).
     from backend.services.user_model_families import comfy_t2i_family
     mid = (model or "").lower()
+    finish = dict(restore_faces=restore_faces, face_restoration_weight=face_restoration_weight,
+                  remove_background=remove_background)
     if comfy_t2i_family(model):
-        return _generate_comfy_flux(
+        return finish_still(_generate_comfy_flux(
             prompt=prompt, negative=negative, model=model,
             width=width, height=height, steps=steps, guidance=guidance,
             steps_explicit=steps_explicit,
             seed=seed, enhance_mode=enhance_mode, output=output, output_dir=output_dir,
             hold_gpu=hold_gpu, should_stop=should_stop,
-        )
+        ), **finish)
     if mid in ("comfyui", "comfy"):
         # run_stills_pipeline resolves the engine once and hands it down so the
         # dispatched engine cannot disagree with the family defaults it used.
@@ -381,19 +413,19 @@ def _generate_one(
             )
         engine, comfy_model = choice
         if engine == "zimage":
-            return _generate_comfy_zimage(
+            return finish_still(_generate_comfy_zimage(
                 prompt=prompt, negative=negative, model=f"comfyui ({engine})",
                 width=width, height=height, steps=steps, guidance=guidance,
                 seed=seed, enhance_mode=enhance_mode, output=output, output_dir=output_dir,
                 should_stop=should_stop,
-            )
-        return _generate_comfy_flux(
+            ), **finish)
+        return finish_still(_generate_comfy_flux(
             prompt=prompt, negative=negative, model=f"comfyui ({engine})",
             width=width, height=height, steps=steps, steps_explicit=steps_explicit,
             guidance=guidance,
             seed=seed, enhance_mode=enhance_mode, output=output, output_dir=output_dir,
             comfy_model=comfy_model, should_stop=should_stop,
-        )
+        ), **finish)
 
     try:
         generator = get_image_generator()

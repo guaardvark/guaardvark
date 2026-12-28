@@ -401,6 +401,7 @@ def optional_features_render(comfy, monkeypatch, model_id: str, **fields):
     restore_plan = video_model_registry.install_plan("codeformer")
     monkeypatch.setattr(video_model_registry, "is_model_installed",
                         lambda mid: True if mid in restore_plan else real(mid))
+    monkeypatch.setattr(video_model_registry, "custom_node_on_disk", lambda name: True)
     metadata = {"upscale": True, **fields.pop("metadata", {})}
     return comfy.render(model=model_id, interpolation_multiplier=2, face_restore=True,
                         generate_frames_only=True, metadata=metadata, **fields)

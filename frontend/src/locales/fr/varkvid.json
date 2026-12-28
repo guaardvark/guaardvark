@@ -1,7 +1,18 @@
 {
   "title": "VarkVid",
-  "needsMelt": "VarkVid utilise melt, qui n'est pas installé ici. Installez Shotcut ou le paquet melt, puis rechargez cette page.",
-  "needsVoice": "Aucune Voix n'est disponible. Démarrez Audio Foundry sur la page des Plugins, ou installez une Voix Piper dans les Paramètres.",
+  "needsMelt": "VarkVid utilise melt, qui n'est pas installé ici. Installez-le ici, ou appuyez sur Approuver et lancer le rendu : il installera melt d'abord.",
+  "needsVoice": "Aucune Voix n'est disponible pour lire le script. Installez-en une ici, ou appuyez sur Approuver et lancer le rendu : il installera une Voix d'abord. Lancer Audio Foundry sur la page des Plugins offre plus de Voix.",
+  "install": {
+    "meltButton": "Installer melt",
+    "voiceButton": "Installer une Voix",
+    "voiceName": "Voix LibriTTS",
+    "short": "Installation",
+    "melt": "Installation de melt. Si une invite de mot de passe s'ouvre sur votre bureau, approuvez-la.",
+    "voice": "Installation de la Voix LibriTTS ({{percent}}%).",
+    "meltStillMissing": "L'installation est terminée, mais melt n'a toujours pas été trouvé sur cette machine. Installez le package melt ou Shotcut vous-même, puis appuyez à nouveau sur Approuver et lancer le rendu.",
+    "voiceFailed": "La Voix n'a pas pu être installée : {{error}}",
+    "voiceNotReady": "La Voix a été téléchargée mais ne peut pas encore parler. Ouvrez Paramètres, Voix, pour voir son état."
+  },
   "planning": "Rédaction du plan. Sur un CPU, cela prend généralement moins d'une minute.",
   "rendering": "Rendu",
   "stop": "Arrêter",
@@ -180,8 +191,8 @@
   "why": {
     "noModel": "Choisissez d'abord un modèle de chat dans les Paramètres.",
     "brief": "Dites d'abord de quoi parle la vidéo.",
-    "noMelt": "melt n'est pas installé, rien ne peut être rendu.",
-    "noVoice": "Aucune voix n'est disponible pour lire le script."
+    "noMelt": "melt n'est pas installé. Appuyer ici l'installe, puis lance le rendu.",
+    "noVoice": "Aucune Voix n'est installée. Appuyer ici en installe une, puis lance le rendu."
   },
   "lengths": {
     "30": "30 secondes",

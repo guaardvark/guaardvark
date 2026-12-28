@@ -41,6 +41,18 @@
     "bargeIn": "Mówienie podczas wypowiadanej odpowiedzi przerywa ją",
     "bargeInHelp": "Wyłączone: mikrofon wstrzymuje się, gdy wypowiadana jest odpowiedź. Włączone wymaga słuchawek lub dobrej redukcji echa, w przeciwnym razie odpowiedź może zostać przerwana."
   },
+  "substitution": {
+    "voice_not_installed": "{{picked}} nie jest zainstalowane, więc ta odpowiedź została wypowiedziana przez {{used}}.",
+    "engine_not_running": "{{picked}} to głos Kokoro, wypowiadany przez Audio Foundry, który nie odpowiedział. Ta odpowiedź została wypowiedziana przez {{used}} z Piper.",
+    "kokoro_speaks": "{{picked}} to głos Piper. Kokoro wypowiada odpowiedzi, gdy działa Audio Foundry, więc ta odpowiedź została wypowiedziana przez {{used}}. Wybierz głos Kokoro w Ustawieniach Głos, aby wybrać, kto mówi.",
+    "install": "Zainstaluj {{name}}",
+    "installing": "Instalowanie {{percent}}%",
+    "installFailed": "Nie można było zainstalować {{name}}: {{error}}",
+    "installNotReady": "{{name}} zostało pobrane, ale wciąż nie jest gotowe do użycia. Otwórz Ustawienia Głos, aby sprawdzić jego stan.",
+    "startAudioFoundry": "Uruchom Audio Foundry",
+    "starting": "Uruchamianie Audio Foundry",
+    "startFailed": "Nie można było uruchomić Audio Foundry: {{error}}"
+  },
   "session": {
     "settings": "Ustawienia",
     "lastHeard": "Ostatnio usłyszane ({{outcome}})",

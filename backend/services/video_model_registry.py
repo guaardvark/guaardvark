@@ -424,6 +424,39 @@ def upscale_refusal(wanted) -> Optional[str]:
     ))
 
 
+FACE_RESTORE_ENTRY = "codeformer"
+
+
+def custom_node_on_disk(name: str) -> bool:
+    """Whether the ComfyUI custom node folder ``name`` is on disk with its
+    entry module. ComfyUI's start fetches the nodes in custom_nodes.manifest."""
+    return (comfyui_models_dir().parent / "custom_nodes" / name / "__init__.py").is_file()
+
+
+def face_restore_refusal(wanted) -> Optional[str]:
+    """Why a render asking for face restore (Fix anatomy) cannot run here, or
+    None: CodeFormer's files, then the custom node that loads them."""
+    if not wanted:
+        return None
+    entry = VIDEO_MODEL_REGISTRY[FACE_RESTORE_ENTRY]
+    if not is_plan_installed(FACE_RESTORE_ENTRY):
+        size_mb = round(sum(
+            sum((VIDEO_MODEL_REGISTRY[eid].get("file_bytes") or {}).values())
+            for eid in install_plan(FACE_RESTORE_ENTRY)) / 1e6)
+        return RenderFailure(RenderErrorKind.MODEL_NOT_INSTALLED, (
+            f"Fix anatomy (face restore) needs '{entry['name']}' ({size_mb} MB): Install it in "
+            "Manage Video Models, or render without face restore."
+        ))
+    node = entry.get("custom_node")
+    if node and not custom_node_on_disk(node):
+        return RenderFailure(RenderErrorKind.NODE_MISSING, (
+            f"Fix anatomy (face restore) needs the ComfyUI custom node '{node}', which is not "
+            "installed. Turn Network Access on and restart the ComfyUI plugin: its start "
+            "fetches the node. Or render without face restore."
+        ))
+    return None
+
+
 def license_notice(entry: dict) -> Optional[dict]:
     """The entry's license when it asks for something a person must see
     (a credit in the product, a form); None for the rest.
@@ -1734,6 +1767,8 @@ VIDEO_MODEL_REGISTRY = {
             }
         ],
         "requires": ["facerestore-facedetection"],
+        # The custom node folder whose classes load this file (face_restore_refusal).
+        "custom_node": "facerestore_cf",
         # Published sizes in bytes (Content-Length of each file's URL, read 2026-11-23).
         "file_bytes": {"codeformer.pth": 376637898},
         "size_gb": 0.35,
@@ -3832,13 +3867,15 @@ def comfyui_down_failure(err, context: Optional[str] = "video", why: str = ""):
         f"{requirement} {service_down_message('comfyui', context=context, why=why)}").strip())
 
 
-def prepare_video_model(model_id: str, interpolation: int = 1, upscale: bool = False) -> tuple[bool, str]:
+def prepare_video_model(model_id: str, interpolation: int = 1, upscale: bool = False,
+                        face_restore: bool = False) -> tuple[bool, str]:
     """preflight_video_model, starting ComfyUI first when that is all that is missing.
 
     ``interpolation`` is the render's frame-interpolation multiplier; above 1 it
     is refused here when the RIFE weights are not installed.
     ``upscale`` is whether the render asks for the 2x upscale, refused the same
-    way when the upscaler is not installed.
+    way when the upscaler is not installed. ``face_restore`` is whether it asks
+    for Fix anatomy, refused without CodeFormer or its custom node.
 
     Used by every place that queues a render (Video Gen batches, the
     generate_video tool). The start goes through plugin_bridge's stage path
@@ -3858,7 +3895,8 @@ def prepare_video_model(model_id: str, interpolation: int = 1, upscale: bool = F
     if not ready and "ComfyUI" not in (err or ""):
         return ready, err
     # After the model's own check, before ComfyUI is started for nothing.
-    refused = interpolation_refusal(interpolation) or upscale_refusal(upscale)
+    refused = (interpolation_refusal(interpolation) or upscale_refusal(upscale)
+               or face_restore_refusal(face_restore))
     if refused:
         return False, refused
     if ready:

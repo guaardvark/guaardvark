@@ -61,6 +61,10 @@ import VideosCard from "../components/varkvid/VideosCard";
 import VoiceSelect, { isSavedVoice } from "../components/varkvid/VoiceSelect";
 import { minutes, stageText } from "../components/varkvid/shared";
 import { useUiTranslation } from "../i18n";
+import { installEditorTool } from "../api/videoEditorService";
+import { offerNetworkAccess } from "../api/networkAccess";
+import { useDownloadStatus, useInstallThen } from "../stores/useModelDownloadsStore";
+import { VOICE_DEFAULTS } from "../config/voiceDefaults";
 
 const POLL_WAIT_S = 3;
 const PENDING_KEY = "varkvid.pendingJob.v1";
@@ -184,8 +188,10 @@ export default function VarkVidPage() {
       // the person's own voice is never swapped for another one without them seeing it.
       const voices = [...(data.voices?.kokoro || []), ...(data.voices?.piper || [])];
       setVoiceId((current) => (current && !isSavedVoice(current) && !voices.includes(current) ? "" : current));
+      return data;
     } catch (err) {
       setStatusError(err.message);
+      return null;
     }
   }, []);
 
@@ -318,8 +324,54 @@ export default function VarkVidPage() {
     return found;
   };
 
+  // What a render needs and this machine lacks is installed from the press
+  // that asked for the render, which then carries on: "melt" or "voice" while
+  // one is being installed, and `resume` once the render should be tried again.
+  const [installing, setInstalling] = useState(null);
+  const [resume, setResume] = useState(false);
+  const voiceDownload = useDownloadStatus("voice");
+  const voiceInstall = useInstallThen({
+    isReady: () => Boolean(status?.engines?.piper || status?.engines?.kokoro),
+    reload: refreshStatus,
+  });
+  const installMelt = async (thenRender) => {
+    setInstalling("melt");
+    setError("");
+    try {
+      await installEditorTool("melt");
+      const now = await refreshStatus();
+      setInstalling(null);
+      if (!now?.melt) setError(t("varkvid.install.meltStillMissing"));
+      else if (thenRender) setResume(true);
+    } catch (err) {
+      setInstalling(null);
+      // Network Access off: its own prompt offers to turn it on and install again.
+      if (!offerNetworkAccess(err, () => installMelt(thenRender))) setError(err.videoEditorMessage || err.message);
+    }
+  };
+  const installVoice = (thenRender) => {
+    setInstalling("voice");
+    setError("");
+    const id = VOICE_DEFAULTS.voice;
+    voiceInstall.start(
+      { kind: "voice", key: id, name: t("varkvid.install.voiceName"), body: { model_type: "piper", model_id: id } },
+      {
+        then: () => {
+          setInstalling(null);
+          if (thenRender) setResume(true);
+        },
+        failed: (message) => {
+          setInstalling(null);
+          setError(message ? t("varkvid.install.voiceFailed", { error: message }) : t("varkvid.install.voiceNotReady"));
+        },
+      },
+    );
+  };
+
   const beginRender = async () => {
-    if (startingRef.current) return;
+    if (startingRef.current || installing) return;
+    if (status && !status.melt) return installMelt(true);
+    if (status && !status.engines?.kokoro && !status.engines?.piper) return installVoice(true);
     startingRef.current = true;
     setStarting(true);
     setError("");
@@ -335,6 +387,13 @@ export default function VarkVidPage() {
       setStarting(false);
     }
   };
+
+  // After an install the render is started from a fresh draw, with the status just read.
+  useEffect(() => {
+    if (!resume || installing) return;
+    setResume(false);
+    beginRender();
+  });
 
   const stop = useCallback(async () => {
     stoppingRef.current = true;
@@ -522,7 +581,13 @@ export default function VarkVidPage() {
   const noteCount = used(redoNote, limits.notes);
   const hasPlan = Boolean(plan?.shots);
   const cannotPlan = noModel ? t("varkvid.why.noModel") : briefShort ? t("varkvid.why.brief") : "";
+  // Approve installs what is missing first; this says so before the press.
   const cannotRender = noMelt ? t("varkvid.why.noMelt") : noVoice ? t("varkvid.why.noVoice") : "";
+  const installNote = installing === "melt"
+    ? t("varkvid.install.melt")
+    : installing === "voice"
+      ? t("varkvid.install.voice", { percent: voiceDownload?.is_downloading ? Math.round(voiceDownload.progress || 0) : 0 })
+      : "";
   const lookName = (id) => t(`varkvid.looks.${id}`, { defaultValue: (status?.looks || []).find((l) => l.id === id)?.label || id });
   const voiceProps = {
     groups: voiceGroups,
@@ -551,14 +616,21 @@ export default function VarkVidPage() {
       <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
         <Tooltip title={cannotRender}>
           <span>
-            <Button variant="contained" size="small" startIcon={<PlayIcon />} disabled={Boolean(cannotRender) || starting} onClick={beginRender} sx={primarySx}>
-              {t("varkvid.plan.approve")}
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={installing ? <CircularProgress size={14} color="inherit" /> : <PlayIcon />}
+              disabled={starting || Boolean(installing)}
+              onClick={beginRender}
+              sx={primarySx}
+            >
+              {installing ? t("varkvid.install.short") : t("varkvid.plan.approve")}
             </Button>
           </span>
         </Tooltip>
         <ScheduleRequestButton
           disabled={Boolean(cannotRender)}
-          tooltip={cannotRender}
+          tooltip={noMelt ? t("varkvid.needsMelt") : noVoice ? t("varkvid.needsVoice") : ""}
           job={async () => {
             if (!plan?.shots) return t("varkvid.schedule.noPlan");
             try {
@@ -891,8 +963,32 @@ export default function VarkVidPage() {
               {t("varkvid.needsModel")}
             </Alert>
           )}
-          {noMelt && <Alert severity="warning">{t("varkvid.needsMelt")}</Alert>}
-          {noVoice && <Alert severity="warning">{t("varkvid.needsVoice")}</Alert>}
+          {noMelt && (
+            <Alert
+              severity="warning"
+              data-testid="varkvid-needs-melt"
+              action={(
+                <Button size="small" color="inherit" disabled={Boolean(installing)} onClick={() => installMelt(false)}>
+                  {installing === "melt" ? <CircularProgress size={16} color="inherit" /> : t("varkvid.install.meltButton")}
+                </Button>
+              )}
+            >
+              {installing === "melt" ? installNote : t("varkvid.needsMelt")}
+            </Alert>
+          )}
+          {noVoice && (
+            <Alert
+              severity="warning"
+              data-testid="varkvid-needs-voice"
+              action={(
+                <Button size="small" color="inherit" disabled={Boolean(installing)} onClick={() => installVoice(false)}>
+                  {installing === "voice" ? <CircularProgress size={16} color="inherit" /> : t("varkvid.install.voiceButton")}
+                </Button>
+              )}
+            >
+              {installing === "voice" ? installNote : t("varkvid.needsVoice")}
+            </Alert>
+          )}
           {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
         </Stack>
       )}

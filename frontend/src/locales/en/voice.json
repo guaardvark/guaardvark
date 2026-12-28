@@ -41,6 +41,18 @@
     "bargeIn": "Talking over a spoken reply stops it",
     "bargeInHelp": "Off: the mic pauses while a reply is spoken. On needs headphones or good echo cancellation, or the reply can interrupt itself."
   },
+  "substitution": {
+    "voice_not_installed": "{{picked}} is not installed, so this reply was spoken with {{used}}.",
+    "engine_not_running": "{{picked}} is a Kokoro voice, spoken by Audio Foundry, which did not answer. This reply was spoken with Piper's {{used}}.",
+    "kokoro_speaks": "{{picked}} is a Piper voice. Kokoro speaks replies while Audio Foundry runs, so this reply was spoken with {{used}}. Pick a Kokoro voice in Voice settings to choose who speaks.",
+    "install": "Install {{name}}",
+    "installing": "Installing {{percent}}%",
+    "installFailed": "{{name}} could not be installed: {{error}}",
+    "installNotReady": "{{name}} was downloaded but is still not usable. Open Voice settings to see its state.",
+    "startAudioFoundry": "Start Audio Foundry",
+    "starting": "Starting Audio Foundry",
+    "startFailed": "Audio Foundry could not be started: {{error}}"
+  },
   "session": {
     "settings": "Settings",
     "lastHeard": "Last heard ({{outcome}})",
