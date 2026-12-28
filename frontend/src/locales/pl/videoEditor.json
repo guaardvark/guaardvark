@@ -208,7 +208,7 @@
       "moveUp": "Przesuń wcześniej",
       "moveDown": "Przesuń później",
       "removeClip": "Usuń ten klip z cięcia",
-      "noSong": "Brak utworu. Klipy odtwarzają się w tej kolejności, z własnym dźwiękiem.",
+      "noSong": "Brak utworu. Klipy odtwarzają się w całości w podanej kolejności.",
       "removeSong": "Usuń utwór z cięcia",
       "style": "Styl",
       "frame": "Rozmiar",
@@ -241,16 +241,6 @@
       "madeName": "{{title}} cut",
       "madeNameUntitled": "Cut",
       "inLibrary": "W Bibliotece jako {{name}}",
-      "trim": "Przytnij ten klip",
-      "trimStartHere": "Zacznij tutaj",
-      "trimEndHere": "Zakończ tutaj",
-      "trimWhole": "Użyj całego klipu",
-      "trimHint": "Odtwórz lub przesuń do wybranego momentu, a następnie naciśnij „Zacznij tutaj” lub „Zakończ tutaj”. Cięcie obejmie fragment pomiędzy nimi.",
-      "trimKept": "Cięcie obejmuje fragment od {{from}} do {{to}} tego klipu.",
-      "trimTheEnd": "koniec",
-      "trimEndBeforeStart": "Koniec musi nastąpić po początku. Najpierw przesuń znacznik końca dalej w klipie.",
-      "trimRange": "{{from}} do {{to}}",
-      "trimRangeToEnd": "od {{from}}",
       "notInLibrary": "Wideo zostało utworzone, ale nie można go dodać do Biblioteki: {{why}}"
     }
   }

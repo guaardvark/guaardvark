@@ -200,7 +200,7 @@
       "moveUp": "앞으로 이동",
       "moveDown": "뒤로 이동",
       "removeClip": "컷에서 이 클립 제거",
-      "noSong": "곡 없음. 클립은 각자의 소리와 함께 이 순서대로 재생됩니다.",
+      "noSong": "노래 없음. 클립이 이 순서대로 전체 재생됩니다.",
       "removeSong": "컷에서 노래 제거",
       "style": "스타일",
       "frame": "크기",
@@ -231,16 +231,6 @@
       "madeName": "{{title}} 컷",
       "madeNameUntitled": "컷",
       "inLibrary": "라이브러리에 {{name}}으로 추가됨",
-      "trim": "클립 자르기",
-      "trimStartHere": "여기부터",
-      "trimEndHere": "여기까지",
-      "trimWhole": "클립 전체 사용",
-      "trimHint": "재생하거나 드래그하여 원하는 지점으로 이동한 후, '여기부터' 또는 '여기까지'를 누르세요. 두 지점 사이의 구간이 잘립니다.",
-      "trimKept": "이 클립의 {{from}}부터 {{to}}까지를 사용합니다.",
-      "trimTheEnd": "끝",
-      "trimEndBeforeStart": "끝 지점은 시작 지점보다 뒤에 있어야 합니다. 클립의 더 뒷부분으로 먼저 이동해 주세요.",
-      "trimRange": "{{from}}부터 {{to}}까지",
-      "trimRangeToEnd": "{{from}}부터",
       "notInLibrary": "비디오가 생성되었으나 라이브러리에 추가할 수 없습니다: {{why}}"
     }
   }

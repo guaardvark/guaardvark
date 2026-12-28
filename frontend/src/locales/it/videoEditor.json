@@ -204,7 +204,7 @@
       "moveUp": "Sposta prima",
       "moveDown": "Sposta dopo",
       "removeClip": "Rimuovi questa clip dal taglio",
-      "noSong": "Nessuna canzone. I clip vengono riprodotti in questo ordine, con il proprio audio.",
+      "noSong": "Nessuna canzone. Le clip vengono riprodotte intere, in questo ordine.",
       "removeSong": "Rimuovi la canzone dal taglio",
       "style": "Stile",
       "frame": "Dimensione",
@@ -236,16 +236,6 @@
       "madeName": "{{title}} tagliato",
       "madeNameUntitled": "Tagliato",
       "inLibrary": "Nella Libreria come {{name}}",
-      "trim": "Taglia questa clip",
-      "trimStartHere": "Inizia qui",
-      "trimEndHere": "Finisci qui",
-      "trimWhole": "Usa l'intera clip",
-      "trimHint": "Riproduci o trascina fino a un momento, poi premi Inizia qui o Finisci qui. Il taglio userà la parte intermedia.",
-      "trimKept": "Il taglio usa da {{from}} a {{to}} di questa clip.",
-      "trimTheEnd": "la fine",
-      "trimEndBeforeStart": "La fine deve venire dopo l'inizio. Sposta prima la fine più avanti nella clip.",
-      "trimRange": "da {{from}} a {{to}}",
-      "trimRangeToEnd": "da {{from}}",
       "notInLibrary": "Il video è stato creato, ma non è stato possibile aggiungerlo alla Libreria: {{why}}"
     }
   }

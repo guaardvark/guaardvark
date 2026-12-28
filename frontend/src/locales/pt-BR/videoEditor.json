@@ -204,7 +204,7 @@
       "moveUp": "Mover para antes",
       "moveDown": "Mover para depois",
       "removeClip": "Remover este clipe do corte",
-      "noSong": "Sem música. Os clipes são reproduzidos nesta ordem, com seus próprios sons.",
+      "noSong": "Sem música. Os clipes serão reproduzidos inteiros, nesta ordem.",
       "removeSong": "Remover a música do corte",
       "style": "Estilo",
       "frame": "Tamanho",
@@ -236,16 +236,6 @@
       "madeName": "{{title}} cortado",
       "madeNameUntitled": "Cortado",
       "inLibrary": "Na Biblioteca como {{name}}",
-      "trim": "Recortar este clipe",
-      "trimStartHere": "Começar aqui",
-      "trimEndHere": "Terminar aqui",
-      "trimWhole": "Usar o clipe todo",
-      "trimHint": "Reproduza ou arraste até um momento, depois pressione Começar aqui ou Terminar aqui. O corte usará a parte entre eles.",
-      "trimKept": "O corte usa {{from}} até {{to}} deste clipe.",
-      "trimTheEnd": "o fim",
-      "trimEndBeforeStart": "O fim deve vir depois do início. Mova para mais adiante no clipe primeiro.",
-      "trimRange": "{{from}} até {{to}}",
-      "trimRangeToEnd": "de {{from}}",
       "notInLibrary": "O vídeo foi feito, mas não pôde ser adicionado à Biblioteca: {{why}}"
     }
   }

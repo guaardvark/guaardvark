@@ -204,7 +204,7 @@
       "moveUp": "Move earlier",
       "moveDown": "Move later",
       "removeClip": "Take this clip out of the cut",
-      "noSong": "No song. The clips play in this order, with their own sound.",
+      "noSong": "No song. The clips play whole, in this order.",
       "removeSong": "Take the song out of the cut",
       "style": "Style",
       "frame": "Size",
@@ -236,16 +236,6 @@
       "madeName": "{{title}} cut",
       "madeNameUntitled": "Cut",
       "inLibrary": "In the library as {{name}}",
-      "trim": "Trim this clip",
-      "trimStartHere": "Start here",
-      "trimEndHere": "End here",
-      "trimWhole": "Use the whole clip",
-      "trimHint": "Play or drag to a moment, then press Start here or End here. The cut uses the part between.",
-      "trimKept": "The cut uses {{from}} to {{to}} of this clip.",
-      "trimTheEnd": "the end",
-      "trimEndBeforeStart": "The end has to come after the start. Move later in the clip first.",
-      "trimRange": "{{from}} to {{to}}",
-      "trimRangeToEnd": "from {{from}}",
       "notInLibrary": "The video was made, but it could not be added to the library: {{why}}"
     }
   }

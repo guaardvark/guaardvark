@@ -200,7 +200,7 @@
       "moveUp": "移至前面",
       "moveDown": "移至后面",
       "removeClip": "从剪辑中移除此片段",
-      "noSong": "无歌曲。片段将按此顺序播放，并保留各自的音效。",
+      "noSong": "无歌曲。片段将按此顺序完整播放。",
       "removeSong": "从剪辑中移除歌曲",
       "style": "风格",
       "frame": "尺寸",
@@ -231,16 +231,6 @@
       "madeName": "{{title}} 剪辑",
       "madeNameUntitled": "剪辑",
       "inLibrary": "已加入库，名称为 {{name}}",
-      "trim": "修剪此片段",
-      "trimStartHere": "从此处开始",
-      "trimEndHere": "到此处结束",
-      "trimWhole": "使用整个片段",
-      "trimHint": "播放或拖动到特定时刻，然后按“从此处开始”或“到此处结束”。剪辑将使用两者之间的部分。",
-      "trimKept": "剪辑将使用此片段的 {{from}} 到 {{to}} 部分。",
-      "trimTheEnd": "结尾",
-      "trimEndBeforeStart": "结尾必须在开始之后。请先将结尾移动到片段的更晚位置。",
-      "trimRange": "{{from}} 到 {{to}}",
-      "trimRangeToEnd": "从 {{from}} 开始",
       "notInLibrary": "视频已生成，但无法添加到库：{{why}}"
     }
   }

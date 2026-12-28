@@ -172,8 +172,6 @@ def _source(source: Any) -> Any:
         if not isinstance(ids, list) or not ids:
             raise _stop("A library source needs 'ids': the clips to cut, in order.", 400)
         out: Dict[str, Any] = {"kind": "files", "files": [_library_file(i, "clip") for i in ids]}
-        if source.get("ranges") is not None:
-            out["ranges"] = source["ranges"]   # the part of each clip to use; the arranger checks them
         named = dict(zip(out["files"], ids))
         if source.get("song_id") not in (None, ""):
             out["song"] = _library_file(source["song_id"], "song")
