@@ -42,21 +42,25 @@ def test_the_graphics_card_modules_load_without_pytorch(monkeypatch):
     assert hardware.HardwareService.get_system_capabilities()["device_type"] == "cpu"
 
 
-def test_studio_plugins_and_extensions_are_left_out(monkeypatch):
+def test_studio_plugins_and_extensions_are_left_out(monkeypatch, tmp_path):
     from backend import extensions
     from backend.plugins.plugin_registry import PluginRegistry
 
     plugins_dir = BACKEND.parent / "plugins"
+    studio_ext = tmp_path / extensions.PACKAGE / "studio_tool"
+    studio_ext.mkdir(parents=True)
+    (studio_ext / extensions.MANIFEST).write_text('{"id": "studio_tool", "studio_only": true}', encoding="utf-8")
 
     def offered():
-        found = {e.id for e in extensions.discover()}
+        found = {e.id for e in extensions.discover(tmp_path)}
         return found, set(PluginRegistry(plugins_dir)._plugins)
 
     monkeypatch.delenv("GUAARDVARK_INSTALL_SET", raising=False)
+    monkeypatch.delenv(extensions.EXTENSIONS_ENV, raising=False)
     exts, plugins = offered()
-    assert "citizen_cane" in exts and {"comfyui", "ollama"} <= plugins
+    assert "studio_tool" in exts and {"comfyui", "ollama"} <= plugins
 
     monkeypatch.setenv("GUAARDVARK_INSTALL_SET", "chat")
     exts, plugins = offered()
-    assert "citizen_cane" not in exts
+    assert "studio_tool" not in exts
     assert plugins == {"discord", "ollama", "remote_access"}

@@ -22,7 +22,7 @@
   "nav": {
     "hidden": [
       "/images", "/batch-images", "/image-edit", "/image-to-3d", "/upscaling", "/infographic",
-      "/video", "/video-editor", "/video-to-gif", "/audio", "/varkvid", "/music-video", "/film-crew", "/cast",
+      "/video", "/video-editor", "/long-take", "/video-to-gif", "/audio", "/varkvid", "/music-video", "/film-crew", "/cast",
       "/websites", "/outreach", "/file-generation", "/content-library",
       "/code-editor", "/swarm", "/system-map", "/self-improvement",
       "/agents", "/tools", "/autoresearch", "/training", "/dev-tools"
