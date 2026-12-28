@@ -550,21 +550,30 @@ class VideoGenerationRouter:
     def get_status(self) -> dict:
         """Get current status of the video generation system."""
         comfyui_running = self._check_comfyui()
-        face_restore_node_available = False
+        # Fix anatomy: CodeFormer's files and the facerestore_cf node, read from
+        # disk so the answer does not depend on ComfyUI being up. A running
+        # ComfyUI also says whether it loaded the node.
+        face_restore_node_state = "missing"
         face_restore_model_ready = False
-        if comfyui_running:
-            try:
+        try:
+            from backend.services.video_model_registry import (
+                FACE_RESTORE_ENTRY, VIDEO_MODEL_REGISTRY, custom_node_on_disk, is_plan_installed)
+            face_restore_model_ready = is_plan_installed(FACE_RESTORE_ENTRY)
+            node = VIDEO_MODEL_REGISTRY[FACE_RESTORE_ENTRY].get("custom_node")
+            on_disk = bool(node) and custom_node_on_disk(node)
+            face_restore_node_state = "on_disk" if on_disk else "missing"
+            if comfyui_running:
                 from backend.services.comfyui_video_generator import ComfyUIVideoGenerator
-                from backend.services.video_model_registry import is_plan_installed
                 gen = ComfyUIVideoGenerator()
-                face_restore_node_available = (
+                loaded = (
                     gen.comfy_node_available("FaceRestoreModelLoader")
                     and gen.comfy_node_available("FaceRestoreCFWithModel")
                 )
-                # CodeFormer plus the face detector and parser the node reads.
-                face_restore_model_ready = is_plan_installed("codeformer")
-            except Exception:
-                pass
+                # On disk but not loaded: fetched since this ComfyUI started.
+                face_restore_node_state = "loaded" if loaded else ("not_loaded" if on_disk else "missing")
+        except Exception:
+            logger.debug("face restore status not read", exc_info=True)
+        face_restore_node_available = face_restore_node_state in ("loaded", "on_disk")
         return {
             "backend_preference": self._backend_pref,
             "comfyui_running": comfyui_running,
@@ -575,6 +584,9 @@ class VideoGenerationRouter:
             "active_generations": self._active_generation_count,
             "is_generating": self.is_generating,
             "face_restore_node_available": face_restore_node_available,
+            # "loaded", "on_disk" (ComfyUI stopped; loads at its next start),
+            # "not_loaded" (a restart loads it) or "missing" (a start fetches it).
+            "face_restore_node_state": face_restore_node_state,
             "face_restore_model_ready": face_restore_model_ready,
             "face_restore_available": face_restore_node_available and face_restore_model_ready,
         }
