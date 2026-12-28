@@ -97,6 +97,7 @@ class Profile:
             "landing_route": self.landing_route,
             "chat_surfaces": list(self.chat_surfaces) if self.chat_surfaces is not None else None,
             "chat_tools": list(self.chat_tools) or None,
+            "studio": self.env.get("GUAARDVARK_INSTALL_SET") != "chat",
             "brand": {k: v for k, v in self.brand.items() if v},
         }
         if self.fallback_reason:

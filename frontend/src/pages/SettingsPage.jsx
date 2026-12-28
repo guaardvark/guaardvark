@@ -73,6 +73,7 @@ import {
 } from "../api/settingsService";
 import { enablePlugin, startPlugin } from "../api/pluginsService";
 import { useAppStore } from "../stores/useAppStore";
+import { hasStudio } from "../config/profile";
 import { useStatus } from "../contexts/StatusContext";
 import PageLayout from "../components/layout/PageLayout";
 import {
@@ -890,6 +891,7 @@ const SettingsPage = () => {
     }
   }, [voiceChatEnabled]);
 
+  const studio = useAppStore((state) => hasStudio(state.profile));
   const themeName = useAppStore((state) => state.themeName);
   const navChrome = useAppStore((state) => state.navChrome);
   const setNavChrome = useAppStore((state) => state.setNavChrome);
@@ -3024,7 +3026,7 @@ const SettingsPage = () => {
             )}
           </Line>
         )}
-        {renderTimeChat && (
+        {studio && renderTimeChat && (
           <Line nowrap>
             <FormControl size="small" className="grow" disabled={savingRenderTimeChat}>
               <InputLabel>{t("settings.modelsPanel.renderTimeModel")}</InputLabel>
@@ -3061,7 +3063,7 @@ const SettingsPage = () => {
             </FormControl>
           </Line>
         )}
-        {renderTimeChat && <Hint>{t("settings.modelsPanel.renderTimeHelp")}</Hint>}
+        {studio && renderTimeChat && <Hint>{t("settings.modelsPanel.renderTimeHelp")}</Hint>}
       </Cluster>
 
       <Cluster
@@ -3182,24 +3184,28 @@ const SettingsPage = () => {
             onToggle={handlePlanModeDefaultToggle}
             tooltip={t("settings.chatPanel.planModeTooltip")}
           />
-          <SettingChip
-            label={t("settings.chatPanel.voiceChat")}
-            on={voiceChatEnabled}
-            onToggle={setVoiceChatEnabled}
-            onSettings={() => {
-              setVoiceSettingsTab(null);
-              setVoiceSettingsModalOpen(true);
-            }}
-            tooltip={t("settings.chatPanel.voiceChatTooltip")}
-          />
+          {studio && (
+            <SettingChip
+              label={t("settings.chatPanel.voiceChat")}
+              on={voiceChatEnabled}
+              onToggle={setVoiceChatEnabled}
+              onSettings={() => {
+                setVoiceSettingsTab(null);
+                setVoiceSettingsModalOpen(true);
+              }}
+              tooltip={t("settings.chatPanel.voiceChatTooltip")}
+            />
+          )}
         </Line>
       </Cluster>
-      <Cluster
-        label={t("settings.chatPanel.agentBrowser")}
-        help={t("settings.chatPanel.agentBrowserHelp")}
-      >
-        <AgentBrowserControl showMessage={showMessage} />
-      </Cluster>
+      {studio && (
+        <Cluster
+          label={t("settings.chatPanel.agentBrowser")}
+          help={t("settings.chatPanel.agentBrowserHelp")}
+        >
+          <AgentBrowserControl showMessage={showMessage} />
+        </Cluster>
+      )}
       <Cluster
         label={t("settings.chatPanel.retrieval")}
         help={t("settings.chatPanel.retrievalHelp")}
@@ -3228,7 +3234,7 @@ const SettingsPage = () => {
     </SettingsPanel>
   );
 
-  const generationPanel = (
+  const generationPanel = studio && (
     <SettingsPanel
       id="settings-generation"
       title={t("settings.generationPanel.title")}
@@ -3716,22 +3722,26 @@ const SettingsPage = () => {
         </Line>
       </Cluster>
       <OutsideAgentsSetting showMessage={showMessage} />
-      <Cluster
-        label={t("settings.agentsPanel.socialAccounts")}
-        help={t("settings.agentsPanel.socialAccountsHelp")}
-      >
-        <Line>
-          <ActionButton onClick={() => setSocialAccountsOpen(true)}>
-            {t("settings.agentsPanel.manageSocialAccounts")}
-          </ActionButton>
-        </Line>
-      </Cluster>
-      <Cluster
-        label={t("settings.agentsPanel.display")}
-        help={t("settings.agentsPanel.displayHelp")}
-      >
-        <AgentDisplaySection showMessage={showMessage} />
-      </Cluster>
+      {studio && (
+        <Cluster
+          label={t("settings.agentsPanel.socialAccounts")}
+          help={t("settings.agentsPanel.socialAccountsHelp")}
+        >
+          <Line>
+            <ActionButton onClick={() => setSocialAccountsOpen(true)}>
+              {t("settings.agentsPanel.manageSocialAccounts")}
+            </ActionButton>
+          </Line>
+        </Cluster>
+      )}
+      {studio && (
+        <Cluster
+          label={t("settings.agentsPanel.display")}
+          help={t("settings.agentsPanel.displayHelp")}
+        >
+          <AgentDisplaySection showMessage={showMessage} />
+        </Cluster>
+      )}
     </SettingsPanel>
   );
 

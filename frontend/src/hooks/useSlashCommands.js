@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { getAllCommands, getBuiltInCommands, filterCommands, parseCommand } from "../utils/slashCommandRegistry";
 import { translate } from "../i18n";
-import { chatHasTools } from "../config/profile";
+import { commandOffered } from "../config/profile";
 import { useAppStore } from "../stores/useAppStore";
 
 /**
@@ -40,7 +40,7 @@ export default function useSlashCommands({ addMessage, updateMessage, onSendMess
 
     if (trimmed.startsWith("/")) {
       setIsCommand(true);
-      const matches = filterCommands(allCommands, trimmed).filter((c) => chatHasTools(profile, c.needs));
+      const matches = filterCommands(allCommands, trimmed).filter((c) => commandOffered(profile, c));
       setFilteredCommands(matches);
       setPopupVisible(matches.length > 0);
       setSelectedIndex(0);
@@ -57,7 +57,7 @@ export default function useSlashCommands({ addMessage, updateMessage, onSendMess
     // Find the command in registry
     const cmd = allCommands.find((c) => c.name === name);
     if (!cmd) return { handled: false };
-    if (!chatHasTools(profile, cmd.needs)) {
+    if (!commandOffered(profile, cmd)) {
       addMessage?.({
         role: "system",
         content: translate("messages.slash.notInProfile", { command: name, profile: profile.label }),

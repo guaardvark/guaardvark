@@ -2326,7 +2326,11 @@ if [ "$FIRST_SETUP_DONE" -eq 0 ]; then
     vader_header
     vader_title "  First-time / recovery setup — installing core dependencies"
     vader_header
-    vader_info "This can take several minutes on first run (PyTorch, etc.). Progress is logged to $SETUP_LOG"
+    if gv_chat_install; then
+        vader_info "This can take a few minutes on first run. Progress is logged to $SETUP_LOG"
+    else
+        vader_info "This can take several minutes on first run (PyTorch, etc.). Progress is logged to $SETUP_LOG"
+    fi
 fi
 
 source "$VENV_DIR/bin/activate" || { vader_error "Failed to activate venv"; exit 1; }

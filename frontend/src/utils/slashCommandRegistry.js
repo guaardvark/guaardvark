@@ -305,6 +305,7 @@ const BUILT_IN_COMMANDS = [
   },
   {
     name: "/voice",
+    studio: true,
     get description() {
       return translate("options.slashCommands.voice");
     },
@@ -316,6 +317,7 @@ const BUILT_IN_COMMANDS = [
   },
   {
     name: "/vision",
+    studio: true,
     get description() {
       return translate("options.slashCommands.vision");
     },

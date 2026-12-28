@@ -19,6 +19,7 @@ export const DEFAULT_PROFILE = Object.freeze({
   landing_route: null,
   chat_surfaces: null,
   chat_tools: null,
+  studio: true,
   brand: {},
 });
 
@@ -49,3 +50,10 @@ export const chatHasTools = (profile, names = []) => {
   const tools = profile?.chat_tools;
   return !Array.isArray(tools) || names.every((name) => tools.includes(name));
 };
+
+/** Whether the media studio, voice and camera belong to this install. */
+export const hasStudio = (profile) => profile?.studio !== false;
+
+/** Whether a slash command can run on this install. */
+export const commandOffered = (profile, command) =>
+  chatHasTools(profile, command.needs) && (!command.studio || hasStudio(profile));
