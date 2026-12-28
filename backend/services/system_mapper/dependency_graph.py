@@ -140,7 +140,8 @@ def analyze(root: Path, extra_excludes: frozenset[str] = frozenset(),
             lazy[src].add(dst)
         else:
             type_only[src].add(dst)
-            continue
+            if e.kind != "top":
+                continue
         if corpus.is_test(e.src):
             test_importers[dst].add(src)
         else:

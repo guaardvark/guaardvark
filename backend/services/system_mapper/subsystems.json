@@ -1192,7 +1192,7 @@
   },
   {
    "name": "mobile app",
-   "description": "The Android app and its build-time tools.",
+   "description": "The Android app and its build-time tools: native chat, create screens (image, video, song, upscaling, 3D with its model viewer), media, agents and settings, and the web pages it opens.",
    "globs": [
     "mobile/*"
    ]
