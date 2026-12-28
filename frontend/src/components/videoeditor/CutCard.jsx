@@ -2,11 +2,7 @@
 // optional song and a style become one video. Nothing here needs a song or a
 // plan: with no song the clips play whole, one after the other. "Check the
 // cut" asks the arranger for the plan in sentences; "Make the video" renders
-// it to an MP4 with a Shotcut project beside it, and adds the video to the
-// library. The cut remembers the video made from it (`cut.made`), so it is
-// still on the card after a reload, and the render it is waiting for
-// (`cut.making`), so a video that finished while the page was away is still
-// added.
+// it to an MP4 with a Shotcut project beside it.
 import React, { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import {
@@ -30,7 +26,7 @@ import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import MusicNoteIcon from "@mui/icons-material/MusicNote";
 import { uploadDroppedMedia } from "./useExternalDrop";
-import { cancelCutJob, CutNotInstalled, cutError, cutFileUrl, cutToLibrary, followCutJob, installCutEngine, isCutServiceDown, libraryFileUrl, openCutInShotcut, submitCutJob } from "../../api/cutService";
+import { cancelCutJob, CutNotInstalled, cutError, cutFileUrl, followCutJob, installCutEngine, openCutInShotcut, submitCutJob } from "../../api/cutService";
 import { useUiTranslation } from "../../i18n";
 
 const BARS = [1, 2, 4];
@@ -58,18 +54,11 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
   const [note, setNote] = useState(null);
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
-  // The list can be edited while a video is being made; what is written afterwards starts from the newest.
-  const cutNow = useRef(cut);
-  cutNow.current = cut;
-  // The render job this card is following.
-  const following = useRef(null);
 
   const key = cutKey(cut, take);
   const current = work.key === key ? work : {};
   const plan = current.arrange?.result;
   const rendered = current.render?.status === "done" ? current.render : null;
-  // { key, job, doc: { id, filename }, project }: the video made from the cut with that key.
-  const made = cut.made?.key === key ? cut.made : null;
   const style = (styles || []).find((entry) => entry.id === cut.style);
   const fromTake = cut.source === "take";
   const takeJoined = Boolean(take?.final_url);
@@ -107,81 +96,17 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
       if (kind === "render" && ok) {
         if (alive.current) setBusy("render");
         const queued = await submitCutJob({ kind: "full", from: next.arrange.id });
-        following.current = queued.id;
-        if (alive.current) setCut({ ...cutNow.current, making: { key, job: queued.id, name: madeName() } });
         const done = await followCutJob(queued.id, (job) => alive.current && setWork({ ...next, render: job }), () => alive.current);
         next = { ...next, render: done };
         if (alive.current) setWork(next);
-        if (done.status === "done") await keep(done, { key, job: done.id, name: madeName() });
-        else if (alive.current) forget(done.id);
+        if (done.status === "done") onLibraryChanged?.();
       }
     } catch (e) {
       if (!alive.current) return;
       if (e instanceof CutNotInstalled) setNeedsInstall({ downloads: e.downloads, then: kind });
       else setWork({ ...next, error: cutError(e) });
     } finally {
-      following.current = null;
       if (alive.current) setBusy(null);
-    }
-  };
-
-  const madeName = () => {
-    const title = (take?.title || "").trim();
-    return title ? t("videoEditor.tools.cut.madeName", { title }) : t("videoEditor.tools.cut.madeNameUntitled");
-  };
-
-  // Written only while the cut on the card is still the one waiting for that job: another take's cut may be open by now.
-  const settle = (job, patch) => {
-    if (alive.current && cutNow.current.making?.job === job) setCut({ ...cutNow.current, making: undefined, ...patch });
-  };
-  const forget = (job) => settle(job, {});
-
-  // The finished video goes into the library, and the cut remembers it.
-  const keep = async (job, making) => {
-    try {
-      const doc = await cutToLibrary(job.id, making.name);
-      settle(job.id, { made: { key: making.key, job: job.id, doc, project: Boolean(job.result?.project) } });
-      if (alive.current) onLibraryChanged?.();
-    } catch (e) {
-      forget(job.id);
-      if (alive.current) setNote(t("videoEditor.tools.cut.notInLibrary", { why: cutError(e) }));
-    }
-  };
-
-  // A render the page left behind (a reload, another page, another take) is picked up again.
-  const waitingFor = cut.making?.job;
-  useEffect(() => {
-    const making = cutNow.current.making;
-    if (!making?.job || following.current === making.job) return;
-    following.current = making.job;
-    (async () => {
-      setBusy("render");
-      try {
-        const done = await followCutJob(making.job, (job) => alive.current && setWork({ key: making.key, render: job }), () => alive.current);
-        if (!alive.current) return;
-        setWork({ key: making.key, render: done });
-        if (done.status === "done") await keep(done, making);
-        else forget(making.job);
-      } catch (e) {
-        // A stopped service still holds the job; a job that is gone has nothing to add.
-        if (!isCutServiceDown(e)) forget(making.job);
-      } finally {
-        following.current = null;
-        if (alive.current) setBusy(null);
-      }
-    })();
-  }, [waitingFor]);
-
-  // The player failed on a kept video: when its library entry was deleted, the cut stops saying it has one.
-  const madeGone = async () => {
-    const was = cutNow.current.made;
-    if (!was?.doc?.id) return;
-    try {
-      await axios.head(libraryFileUrl(was.doc.id));
-    } catch (e) {
-      if (e?.response?.status === 404 && alive.current && cutNow.current.made?.doc?.id === was.doc.id) {
-        setCut({ ...cutNow.current, made: undefined });
-      }
     }
   };
 
@@ -213,7 +138,7 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
 
   const shotcut = async () => {
     try {
-      await openCutInShotcut(made?.job || rendered.id);
+      await openCutInShotcut(rendered.id);
       setNote(t("videoEditor.tools.cut.shotcutOpened"));
     } catch (e) {
       setNote(cutError(e));
@@ -261,8 +186,7 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
     || (current.arrange && current.arrange.status !== "done" && (current.arrange.error || t("videoEditor.tools.cut.checkFailed")))
     || (current.render && ["failed", "interrupted"].includes(current.render.status) && (current.render.error || t("videoEditor.tools.cut.renderFailed")));
   const progress = current.render?.progress;
-  const videoUrl = made ? libraryFileUrl(made.doc.id) : rendered && cutFileUrl(rendered, rendered.result?.out);
-  const videoName = made ? made.doc.filename : `${rendered?.result?.name || "cut"}.mp4`;
+  const videoUrl = rendered && cutFileUrl(rendered, rendered.result?.out);
 
   return (
     <Box {...dropProps} data-testid="cut-card" sx={{ height: "100%", overflow: "auto", p: 1.5 }}>
@@ -417,17 +341,12 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
 
         {videoUrl && (
           <Box>
-            <video src={videoUrl} controls onError={made ? madeGone : undefined} style={{ width: "100%", maxHeight: 280, background: "#000", borderRadius: 4 }} />
-            {made && (
-              <Typography variant="caption" sx={{ display: "block", opacity: 0.7 }}>
-                {t("videoEditor.tools.cut.inLibrary", { name: made.doc.filename })}
-              </Typography>
-            )}
+            <video src={videoUrl} controls style={{ width: "100%", maxHeight: 280, background: "#000", borderRadius: 4 }} />
             <Stack direction="row" spacing={1} sx={{ mt: 0.75 }}>
-              <Button size="small" variant="outlined" component="a" href={videoUrl} download={videoName}>
+              <Button size="small" variant="outlined" component="a" href={videoUrl} download={`${rendered.result?.name || "cut"}.mp4`}>
                 {t("videoEditor.tools.cut.download")}
               </Button>
-              {(made ? made.project : rendered.result?.project) && (
+              {rendered.result?.project && (
                 <Button size="small" onClick={shotcut} sx={{ textTransform: "none" }}>{t("videoEditor.tools.cut.shotcut")}</Button>
               )}
             </Stack>

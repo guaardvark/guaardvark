@@ -232,11 +232,7 @@
       "installShotcut": "Installa Shotcut",
       "installingTool": "Installazione di {{name}}. Se appare una richiesta di password sulla tua scrivania, approvala.",
       "install": "Installa",
-      "installing": "Installazione del servizio di taglio",
-      "madeName": "{{title}} tagliato",
-      "madeNameUntitled": "Tagliato",
-      "inLibrary": "Nella Libreria come {{name}}",
-      "notInLibrary": "Il video è stato creato, ma non è stato possibile aggiungerlo alla Libreria: {{why}}"
+      "installing": "Installazione del servizio di taglio"
     }
   }
 }

@@ -7,7 +7,9 @@ its job routes talk to a real sidecar on a free port.
 Importing Guaardvark's real `backend` package would start half the backend (Socket.IO, the index
 manager). So `backend` and `backend.utils` are empty packages here, and `backend.utils` reads its
 modules from the Guaardvark checkout named by GUAARDVARK_ROOT: the response helpers and the
-access guard (auth_guard) the blueprint calls are the real files. The library and the app's settings are stood in for, because the real ones need the database: the lookup of a file by its id (backend.services.document_path_resolver.resolve_by_id), the name an entry is shown under (backend.models), adding a file (backend.services.output_registration.register_file) and backend.config.OUTPUT_DIR.
+access guard (auth_guard) the blueprint calls are the real files. Two things are stood in for,
+because the real ones need the database and the app's settings: the library's lookup of a file by
+its id (backend.services.document_path_resolver.resolve_by_id) and backend.config.OUTPUT_DIR.
 Without GUAARDVARK_ROOT or without Flask, these tests skip.
 """
 import functools
@@ -62,8 +64,6 @@ def host(monkeypatch, tmp_path):
         package.__path__ = path
         monkeypatch.setitem(sys.modules, name, package)
     library = {}
-    names = {}       # document id -> the name the library shows
-    registered = []  # what the blueprint asked the library to take
 
     def resolve_by_id(doc_id):
         return library.get(int(doc_id))
@@ -71,27 +71,12 @@ def host(monkeypatch, tmp_path):
     resolver = types.ModuleType("backend.services.document_path_resolver")
     resolver.resolve_by_id = resolve_by_id
     monkeypatch.setitem(sys.modules, resolver.__name__, resolver)
-    models = types.ModuleType("backend.models")
-    models.Document = object()
-    models.db = types.SimpleNamespace(session=types.SimpleNamespace(
-        get=lambda _model, doc_id: types.SimpleNamespace(filename=names[doc_id]) if doc_id in names else None))
-    monkeypatch.setitem(sys.modules, models.__name__, models)
-
-    def register_file(**asked):
-        registered.append(asked)
-        if not names.get("taken", True):
-            return None
-        return types.SimpleNamespace(id=500 + len(registered), filename=asked["filename"])
-
-    registration = types.ModuleType("backend.services.output_registration")
-    registration.register_file = register_file
-    monkeypatch.setitem(sys.modules, registration.__name__, registration)
     settings = types.ModuleType("backend.config")
     settings.OUTPUT_DIR = str(tmp_path / "outputs")
     monkeypatch.setitem(sys.modules, settings.__name__, settings)
     for name in ("GUAARDVARK_API_KEY", "GUAARDVARK_TRUST_LOCAL_NETWORK", "GUAARDVARK_NETWORK_ACCESS"):
         monkeypatch.delenv(name, raising=False)
-    yield types.SimpleNamespace(library=library, names=names, registered=registered, outputs=tmp_path / "outputs")
+    yield types.SimpleNamespace(library=library, outputs=tmp_path / "outputs")
     for name in [n for n in sys.modules if n.startswith("backend.")]:
         monkeypatch.delitem(sys.modules, name, raising=False)
 
@@ -175,7 +160,6 @@ def test_the_routes(api, client):
         ("/api/cane/jobs", ["GET"]), ("/api/cane/jobs", ["POST"]),
         ("/api/cane/jobs/<job_id>", ["DELETE"]), ("/api/cane/jobs/<job_id>", ["GET"]),
         ("/api/cane/jobs/<job_id>/cancel", ["POST"]), ("/api/cane/jobs/<job_id>/file/<path:name>", ["GET"]),
-        ("/api/cane/jobs/<job_id>/library", ["POST"]),
         ("/api/cane/jobs/<job_id>/open-in-shotcut", ["POST"]),
         ("/api/cane/schema/<which>", ["GET"]), ("/api/cane/styles", ["GET"]), ("/api/cane/styles/<style_id>", ["GET"])]
 
@@ -399,31 +383,14 @@ def test_library_clips_become_files_and_a_caller_on_this_machine_is_local(client
     assert r.status_code == 202 and r.json["data"]["kind"] == "arrange"
     assert request_of(sidecar, r.json["data"]["id"]) == {
         "kind": "arrange", "style": "hybrid-proof", "options": {"name": "two-clips"}, "local": True,
-        "source": {"kind": "files", "files": [str(media / "tall.mov"), str(media / "red.mov")], "song": str(media / "tone.wav"),
-                   "names": {}}}
+        "source": {"kind": "files", "files": [str(media / "tall.mov"), str(media / "red.mov")], "song": str(media / "tone.wav")}}
     assert finished(client, r.json["data"]["id"])["status"] in ("done", "failed")   # the arranger's to say
 
     body["source"] = {"kind": "library", "ids": [11], "song": str(media / "tone.wav")}   # a song by its path
     r = client.post("/api/cane/jobs", json=body)
     assert request_of(sidecar, r.json["data"]["id"])["source"] == {
-        "kind": "files", "files": [str(media / "red.mov")], "song": str(media / "tone.wav"), "names": {}}
+        "kind": "files", "files": [str(media / "red.mov")], "song": str(media / "tone.wav")}
     finished(client, r.json["data"]["id"])
-
-
-def test_the_plan_is_given_the_names_the_library_shows(client, sidecar, host, media):
-    host.library.update({11: media / "red.mov", 12: media / "tall.mov", 30: media / "tone.wav"})
-    host.names.update({11: "Harbor clip 01.mp4", 30: "Night drive.wav"})   # 12 has no entry of its own name
-    r = client.post("/api/cane/jobs", json={"kind": "arrange", "style": "hybrid-proof",
-                                            "source": {"kind": "library", "ids": [12, 11], "song_id": 30}})
-    assert request_of(sidecar, r.json["data"]["id"])["source"]["names"] == {
-        str(media / "red.mov"): "Harbor clip 01.mp4", str(media / "tone.wav"): "Night drive.wav"}
-    finished(client, r.json["data"]["id"])
-
-
-def test_a_job_without_a_finished_video_is_not_added_to_the_library(client, host, failed_job):
-    r = client.post(f"/api/cane/jobs/{failed_job['id']}/library", json={"name": "x"})
-    assert r.status_code == 409 and "Make the video first" in r.json["error"]["message"]
-    assert host.registered == []
 
 
 @pytest.mark.parametrize("source, status, reason", [
@@ -595,20 +562,3 @@ def test_a_full_job_through_the_api_plays_in_parts_and_opens_in_shotcut(client, 
     monkeypatch.setenv("CANE_SHOTCUT", str(tmp_path / "gone" / "shotcut"))   # set, and not a program
     r = client.post(f"/api/cane/jobs/{job['id']}/open-in-shotcut")
     assert r.status_code == 409 and "could not be started" in r.json["error"]["message"]
-
-
-@needs_render_python
-def test_a_finished_video_is_added_to_the_library_where_it_is(client, host, edit, sidecar):
-    job = finished(client, client.post("/api/cane/jobs", json={"kind": "full", "edit": edit(), "title": "Red"}).json["data"]["id"])
-    assert job["status"] == "done", job
-    r = client.post(f"/api/cane/jobs/{job['id']}/library", json={"name": "Harbor/night: cut"})
-    assert r.status_code == 200 and r.json["data"] == {"id": 501, "filename": "Harbor night: cut.mp4"}
-    assert host.registered == [{"physical_path": str(sidecar.out_dir / job["id"] / "t.mp4"), "folder_name": "Videos",
-                                "subfolder_name": "Cuts", "filename": "Harbor night: cut.mp4",
-                                "file_metadata": {"source": "cut", "job": job["id"], "style": "hybrid-proof"}}]
-    r = client.post(f"/api/cane/jobs/{job['id']}/library")          # no name: the job's title
-    assert r.json["data"]["filename"] == "Red.mp4"
-    assert client.post(f"/api/cane/jobs/{job['id']}/library", environ_overrides=ELSEWHERE).status_code == 403
-    host.names["taken"] = False                                     # the library refuses the file
-    r = client.post(f"/api/cane/jobs/{job['id']}/library")
-    assert r.status_code == 500 and "the library did not take it" in r.json["error"]["message"]

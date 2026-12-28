@@ -227,11 +227,7 @@
       "installShotcut": "Shotcut 설치",
       "installingTool": "{{name}} 설치 중입니다. 데스크톱에 비밀번호 입력 창이 뜨면 승인해 주세요.",
       "install": "설치",
-      "installing": "컷 서비스 설치 중",
-      "madeName": "{{title}} 컷",
-      "madeNameUntitled": "컷",
-      "inLibrary": "라이브러리에 {{name}}으로 추가됨",
-      "notInLibrary": "비디오가 생성되었으나 라이브러리에 추가할 수 없습니다: {{why}}"
+      "installing": "컷 서비스 설치 중"
     }
   }
 }

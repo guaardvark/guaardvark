@@ -237,11 +237,7 @@
       "installShotcut": "Zainstaluj Shotcut",
       "installingTool": "Instalowanie {{name}}. Jeśli na pulpicie pojawi się prośba o hasło, zatwierdź ją.",
       "install": "Zainstaluj",
-      "installing": "Instalowanie usługi cięcia",
-      "madeName": "{{title}} cut",
-      "madeNameUntitled": "Cut",
-      "inLibrary": "W Bibliotece jako {{name}}",
-      "notInLibrary": "Wideo zostało utworzone, ale nie można go dodać do Biblioteki: {{why}}"
+      "installing": "Instalowanie usługi cięcia"
     }
   }
 }

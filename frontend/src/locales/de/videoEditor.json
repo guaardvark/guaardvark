@@ -232,11 +232,7 @@
       "installShotcut": "Shotcut installieren",
       "installingTool": "{{name}} wird installiert. Wenn eine Passwortabfrage auf deinem Desktop erscheint, bestätige sie.",
       "install": "Installieren",
-      "installing": "Schnitt-Service wird installiert",
-      "madeName": "{{title}} Schnitt",
-      "madeNameUntitled": "Schnitt",
-      "inLibrary": "In der Bibliothek als {{name}}",
-      "notInLibrary": "Das Video wurde erstellt, aber es konnte nicht zur Bibliothek hinzugefügt werden: {{why}}"
+      "installing": "Schnitt-Service wird installiert"
     }
   }
 }

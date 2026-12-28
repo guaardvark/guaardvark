@@ -232,11 +232,7 @@
       "installShotcut": "Instalar Shotcut",
       "installingTool": "Instalando {{name}}. Se uma solicitação de senha aparecer na sua área de trabalho, aprove-a.",
       "install": "Instalar",
-      "installing": "Instalando o serviço de corte",
-      "madeName": "{{title}} cortado",
-      "madeNameUntitled": "Cortado",
-      "inLibrary": "Na Biblioteca como {{name}}",
-      "notInLibrary": "O vídeo foi feito, mas não pôde ser adicionado à Biblioteca: {{why}}"
+      "installing": "Instalando o serviço de corte"
     }
   }
 }

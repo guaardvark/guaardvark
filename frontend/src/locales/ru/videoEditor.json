@@ -237,11 +237,7 @@
       "installShotcut": "Установить Shotcut",
       "installingTool": "Установка {{name}}. Если на рабочем столе появится запрос пароля, подтвердите его.",
       "install": "Установить",
-      "installing": "Установка сервиса обрезки",
-      "madeName": "{{title}} cut",
-      "madeNameUntitled": "Cut",
-      "inLibrary": "В Библиотеке как {{name}}",
-      "notInLibrary": "Видео было создано, но его не удалось добавить в Библиотеку: {{why}}"
+      "installing": "Установка сервиса обрезки"
     }
   }
 }

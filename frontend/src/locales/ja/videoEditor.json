@@ -227,11 +227,7 @@
       "installShotcut": "Shotcutをインストール",
       "installingTool": "{{name}}をインストール中です。デスクトップにパスワードのプロンプトが表示された場合は、承認してください。",
       "install": "インストール",
-      "installing": "カットサービスをインストール中",
-      "madeName": "{{title}} カット",
-      "madeNameUntitled": "カット",
-      "inLibrary": "ライブラリに「{{name}}」として追加されました",
-      "notInLibrary": "動画は作成されましたが、ライブラリに追加できませんでした：{{why}}"
+      "installing": "カットサービスをインストール中"
     }
   }
 }

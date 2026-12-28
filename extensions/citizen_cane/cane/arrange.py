@@ -330,25 +330,8 @@ def _song(source: Dict[str, Any], ctx: _Ctx) -> Optional[Path]:
     return path
 
 
-def _names(source: Dict[str, Any]) -> Dict[str, str]:
-    """What the caller calls its files: {path: name}. A library keeps a file under a stored name
-    and shows the person another; the plan's sentences use the one they know."""
-    names = source.get("names")
-    if names is None:
-        return {}
-    if not isinstance(names, dict) or not all(isinstance(k, str) and isinstance(v, str) and v for k, v in names.items()):
-        raise Refusal("source/names", "names must map a file path to the name it is shown under",
-                      "The names of the clips could not be read. Pick the clips again.")
-    return {str(Path(k).expanduser().resolve()): v for k, v in names.items()}
-
-
 def _from_bin(source: Dict[str, Any], style: Dict[str, Any], opts: Dict[str, Any], ctx: _Ctx) -> Dict[str, Any]:
     kind = source["kind"]
-    names = _names(source)
-
-    def called(path: Any) -> str:
-        return names.get(str(Path(path).resolve())) or Path(path).name
-
     if kind == "folder":
         folder = source.get("folder")
         if not isinstance(folder, str) or not folder:
@@ -366,13 +349,7 @@ def _from_bin(source: Dict[str, Any], style: Dict[str, Any], opts: Dict[str, Any
     try:
         takes = B.scan_takes(given, ctx.cfg.ffprobe)
     except (ValueError, RuntimeError) as e:
-        told = say(str(e))
-        # The scan names the file by its path or stored name; the sentence uses the caller's name.
-        for path in given if isinstance(given, list) else []:
-            if str(path) in str(e) or str(e).startswith(f"{path.name} "):
-                told = told.replace(str(path) if str(path) in told else path.name, called(path), 1)
-                break
-        raise Refusal("source", str(e), told)
+        raise Refusal("source", str(e), say(str(e)))
     if not takes:
         raise Refusal("source", f"no video files directly in {given}",
                       f"The folder {title} has no video files directly in it. Pick the folder that holds the clips.")
@@ -384,8 +361,7 @@ def _from_bin(source: Dict[str, Any], style: Dict[str, Any], opts: Dict[str, Any
         try:
             seen.append(probe(t.path, ctx.cfg.ffprobe))
         except ValueError as e:
-            raise Refusal("source", str(e), f"{called(t.path)} cannot be read as a video. Take it out of the footage.")
-    shown = {t.name: called(t.path) for t in takes}
+            raise Refusal("source", str(e), f"{t.name} cannot be read as a video. Take it out of the footage.")
 
     def footage() -> Dict[str, Any]:
         """The size and rate most of the clips share; the first clip's on a tie."""
@@ -415,7 +391,7 @@ def _from_bin(source: Dict[str, Any], style: Dict[str, Any], opts: Dict[str, Any
                                   "The song's beat cannot be read on this machine yet: the beat analysis runs under "
                                   "Guaardvark's Python. Set GUAARDVARK_ROOT to the Guaardvark folder, or "
                                   "CANE_BEATS_PYTHON to a Python that has librosa.")
-                raise Refusal("source/song", message, f"The beat of {called(song)} could not be read. Check that it is "
+                raise Refusal("source/song", message, f"The beat of {song.name} could not be read. Check that it is "
                               "a sound file, or pick another song.")
             (ctx.out_dir / "beats.json").write_text(json.dumps(heard) + "\n", encoding="utf-8")
         ctx.step("placing cuts")
@@ -429,7 +405,7 @@ def _from_bin(source: Dict[str, Any], style: Dict[str, Any], opts: Dict[str, Any
                 # With fewer than two bar lines the whole song counts as one bar, so no clip fits:
                 # the song is what to change, not the clips.
                 raise Refusal("source/song", f"fewer than two bars were heard in {song.name}",
-                              f"No steady beat could be heard in {called(song)}, so there are no bar lines to cut on. "
+                              f"No steady beat could be heard in {song.name}, so there are no bar lines to cut on. "
                               "Pick a song with a beat, or leave the song out to play the clips whole.")
             raise Refusal("source", str(e), say(str(e)))
         used = {c.take.name for c in placement.cuts}
@@ -443,11 +419,11 @@ def _from_bin(source: Dict[str, Any], style: Dict[str, Any], opts: Dict[str, Any
                      f"No clip is as long as {_count(opts['bars_per_cut'], 'bar')} of this song ({_length(asked)}), so each "
                      f"cut falls on the last bar line its clip reaches: the longest runs {_length(longest)}. "
                      "Use longer clips or fewer bars between cuts.")
-        left_out += [{"file": shown.get(n, n), "why": "is shorter than one bar"} for n in placement.too_short]
-        left_out += [{"file": shown[t.name], "why": "was not needed: the song ended before its turn"}
+        left_out += [{"file": n, "why": "is shorter than one bar"} for n in placement.too_short]
+        left_out += [{"file": t.name, "why": "was not needed: the song ended before its turn"}
                      for t in takes if t.name not in used and t.name not in placement.too_short]
         edit["provenance"]["cuts_off_bar"] = placement.off_bar
-        facts.update(tempo=heard.get("tempo"), bars_per_cut=opts["bars_per_cut"], song=called(song),
+        facts.update(tempo=heard.get("tempo"), bars_per_cut=opts["bars_per_cut"], song=song.name,
                      pinned=sum(c.pinned for c in placement.cuts), off_bar=len(placement.off_bar),
                      slowed=sum(c.speed != 1.0 for c in placement.cuts),
                      slowest=min([c.speed for c in placement.cuts] or [1.0]), sound="song", bars=len(heard["bars"]))
@@ -460,7 +436,7 @@ def _from_bin(source: Dict[str, Any], style: Dict[str, Any], opts: Dict[str, Any
         for t, info in zip(takes, seen):
             n = int(math.floor(t.dur * fps + 1e-6))
             if n < 1:
-                left_out.append({"file": shown[t.name], "why": "is shorter than one frame"})
+                left_out.append({"file": t.name, "why": "is shorter than one frame"})
                 continue
             shots.append({"src": t.path, "dur": round(n / fps, 6)})
             heard_in.append(bool(info["audio"]))

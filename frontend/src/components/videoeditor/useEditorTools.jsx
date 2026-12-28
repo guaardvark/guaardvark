@@ -14,7 +14,7 @@ import { formatUiError } from "../../utils/uiError";
 import { useUiTranslation } from "../../i18n";
 
 // Plain hard cuts at the footage's own size: a cut that looks like its clips.
-const PLAIN_STYLE = "straight-cut";
+const PLAIN_STYLE = "walkthrough";
 const NEW_CUT = { source: "clips", clips: [], song: null, style: PLAIN_STYLE, frame: "source", barsPerCut: 2 };
 
 /** Where a take's cut is kept: board keys are lower-case letters, digits and hyphens. */

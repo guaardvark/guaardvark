@@ -232,11 +232,7 @@
       "installShotcut": "Install Shotcut",
       "installingTool": "Installing {{name}}. If a password prompt opens on your desktop, approve it.",
       "install": "Install",
-      "installing": "Installing the cut service",
-      "madeName": "{{title}} cut",
-      "madeNameUntitled": "Cut",
-      "inLibrary": "In the library as {{name}}",
-      "notInLibrary": "The video was made, but it could not be added to the library: {{why}}"
+      "installing": "Installing the cut service"
     }
   }
 }
