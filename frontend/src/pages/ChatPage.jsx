@@ -2669,6 +2669,7 @@ const ChatPage = () => {
             <Tooltip title={t("chatPage.header.beginLesson")}>
               <span>
                 <IconButton
+                  aria-label={t("chatPage.header.beginLesson")}
                   onClick={handleBeginLesson}
                   disabled={lessonBusy || !sessionId}
                   sx={{
@@ -2686,6 +2687,7 @@ const ChatPage = () => {
             <Tooltip title={t("chatPage.header.endLesson")}>
               <span>
                 <IconButton
+                  aria-label={t("chatPage.header.endLesson")}
                   onClick={handleEndLesson}
                   disabled={lessonBusy}
                   sx={{
@@ -2703,6 +2705,7 @@ const ChatPage = () => {
           <Tooltip title={t("chatPage.header.allChats")}>
             <span>
               <IconButton
+                aria-label={t("chatPage.header.allChats")}
                 onClick={() => setPreviousChatsOpen(true)}
                 sx={{
                   width: 40,
@@ -2718,6 +2721,7 @@ const ChatPage = () => {
           <Tooltip title={t("chatPage.header.newChat")}>
             <span>
               <IconButton
+                aria-label={t("chatPage.header.newChat")}
                 onClick={handleNewChat}
                 sx={{
                   width: 20,
