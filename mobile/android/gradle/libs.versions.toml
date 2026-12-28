@@ -34,6 +34,7 @@ media3 = "1.11.1"
 glance = "1.2.0"
 camerax = "1.7.0"
 zxing = "3.5.4"
+filament = "1.82.0"
 
 [libraries]
 androidx-core = { module = "androidx.core:core-ktx", version.ref = "core" }
@@ -91,6 +92,10 @@ androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", versi
 androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
 # QR decoding on the phone itself: no Google ML Kit, no Play services, no network.
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
+# Draws the .glb models of the 3D page on the phone's GPU: Google's own renderer, no Play services, no network.
+filament-android = { module = "com.google.android.filament:filament-android", version.ref = "filament" }
+filament-gltfio = { module = "com.google.android.filament:gltfio-android", version.ref = "filament" }
+filament-utils = { module = "com.google.android.filament:filament-utils-android", version.ref = "filament" }
 # Android's own org.json implementation, Apache-2.0, for the JVM-only modules (Android ships org.json).
 android-json = { module = "com.vaadin.external.google:android-json", version.ref = "android-json" }
 

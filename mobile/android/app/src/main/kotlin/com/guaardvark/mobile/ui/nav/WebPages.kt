@@ -50,7 +50,7 @@ object WebPages {
         p("varkvid", "/varkvid", "Studio", "VarkVid"),
         p("long-take", "/long-take", "Studio", "Long Take"),
         p("video-gif", "/video-to-gif", "Studio", "Video to GIF"),
-        p("image-to-3d", "/image-to-3d", "Studio", "3D"),
+        p("image-to-3d", "/image-to-3d", "Studio", "3D").copy(nativeRoute = "create/3d"),
         p("clients", "/clients", "Work", "Clients").copy(nativeRoute = "clients"),
         p("projects", "/projects", "Work", "Projects").copy(nativeRoute = "projects"),
         p("websites", "/websites", "Work", "Websites").copy(nativeRoute = "websites"),

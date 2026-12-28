@@ -28,6 +28,7 @@
 - **Safer PDF reading.** The PDF reader (pypdf) is updated to 7.4.2, which stops a specially made PDF from using up the machine's memory.
 - **Preset arguments for connected MCP servers work.** When a server's configuration fills in an argument the tool requires, the chat model is no longer asked for it and its call is no longer refused as incomplete.
 - **Use your own PostgreSQL address.** `DATABASE_URL` can now leave out the password or the port, name a socket folder, carry options such as `sslmode`, and hold a password with special characters written percent-encoded. Before, documents could not be indexed with such an address, `start.sh` refused it or tried to reset the database user, and backups failed on an encoded password.
+- **3D models in the Android app.** Studio has a 3D page of its own: take or pick a picture, make a textured 3D model on your computer, and turn it with a finger when it is done. Pinch to go close, look at the front, side or back, let it turn by itself, or see the bare shape in clay. Save or share the .glb. Leaving the page or closing the app keeps the run. Image Edit is in the Studio menu too. (Arrives with the next app version.)
 
 ## 3.11.0 — Long takes you can direct, LoRAs on every render, search everywhere, and the Android app
 

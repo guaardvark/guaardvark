@@ -78,6 +78,8 @@ import com.guaardvark.mobile.ui.theme.GxStatus
 
 /** Where the Cast screens lead out of themselves. */
 data class CastNav(
+    /** The 3D page with an approved sample chosen, "<subject id>:<sample id>". */
+    val make3d: (String) -> Unit = {},
     val openWeb: (String) -> Unit = {},
     val addKey: () -> Unit = {},
     /** Another Studio tab by its id (WebPages), on its native screen. */
@@ -1039,7 +1041,7 @@ private fun GenerateTab(s: CastSubjectDto, m: CastMemberState, vm: CastViewModel
         } else {
             itemsIndexed(sheet, key = { _, smp -> "smp-${smp.id}" }) { i, smp ->
                 SampleCard(smp, s, media.loader?.let { smp.imageUrl?.let(media.model) }, onOpen = { lightbox = i }, onApprove = { vm.toggleApprove(smp) },
-                    onRegen = { regen = smp }, onRemove = { vm.deleteSample(smp) }, onMake3d = { nav.openWeb("/image-to-3d?cast=${s.id}:${smp.id}") })
+                    onRegen = { regen = smp }, onRemove = { vm.deleteSample(smp) }, onMake3d = { nav.make3d("${s.id}:${smp.id}") })
             }
         }
         full {

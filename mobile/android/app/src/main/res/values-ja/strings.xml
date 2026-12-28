@@ -634,4 +634,11 @@
     <string name="voice_prompt_start">先頭部分: %1$s… 残りは後ろの画面にあります。</string>
     <string name="voice_needs_pairing">スマートフォンで承認するには、このスマートフォンを%1$sとペアリングする必要があります。%1$sでRemote Accessを開いてQRコードを表示し、このスマートフォンで読み取ってください。</string>
     <string name="voice_no_key_left">%1$sのリストにあるのは、使えなくなったこのスマートフォンの古いキーだけです。そのため、新しいキーを承認できるものがありません。%1$sでファイル %2$s を削除してから、このスマートフォンをもう一度追加してください。</string>
+    <string name="model3d_hint">ドラッグで回転、ピンチで拡大、タップでモデルだけを表示</string>
+    <string name="model3d_cannot_draw">このスマートフォンではモデルを表示できませんでした。保存または共有して、別のアプリで開いてください。</string>
+    <string name="model3d_lighter">このスマートフォンのメモリに合わせた軽い版を表示しています。保存と共有では元のファイルを使います。</string>
+    <string name="model3d_triangles">%1$s ポリゴン</string>
+    <string name="model3d_lost">コンピューターが再起動し、この処理を見つけられません。モデルはできていません。もう一度作成してください。</string>
+    <string name="model3d_unknown">画像の送信後、コンピューターから応答がありませんでした。モデルは作成中かもしれません。もう一度作成する前に、3D モデルの一覧を確認してください。</string>
+    <string name="model3d_phone_full">このスマートフォンにモデルを保存できませんでした。空き容量を増やしてから、もう一度お試しください。</string>
 </resources>

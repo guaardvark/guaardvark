@@ -669,4 +669,11 @@
     <string name="voice_prompt_start">Empieza por: %1$s… El resto está en la pantalla de detrás.</string>
     <string name="voice_needs_pairing">Para aprobar desde un teléfono, este teléfono tiene que estar vinculado con %1$s. En %1$s, abre Remote Access, muestra el código QR y escanéalo con este teléfono.</string>
     <string name="voice_no_key_left">La única clave de la lista en %1$s es la antigua de este teléfono, que ya no funciona, así que no queda nada que pueda aprobar la nueva. En %1$s, elimina el archivo %2$s y vuelve a añadir este teléfono.</string>
+    <string name="model3d_hint">Arrastra para girar, pellizca para ampliar, toca para ver solo el modelo</string>
+    <string name="model3d_cannot_draw">Este teléfono no pudo mostrar el modelo. Guárdalo o compártelo para abrirlo en otra app.</string>
+    <string name="model3d_lighter">Se muestra una versión más ligera para la memoria de este teléfono. Guardar y Compartir usan el archivo completo.</string>
+    <string name="model3d_triangles">%1$s triángulos</string>
+    <string name="model3d_lost">El equipo se reinició y ya no conoce este proceso. No salió ningún modelo; vuelve a crearlo.</string>
+    <string name="model3d_unknown">El equipo no respondió después de enviar la imagen. Puede que el modelo esté en camino: mira en tus modelos 3D antes de crearlo otra vez.</string>
+    <string name="model3d_phone_full">Este teléfono no pudo guardar el modelo. Libera espacio e inténtalo de nuevo.</string>
 </resources>

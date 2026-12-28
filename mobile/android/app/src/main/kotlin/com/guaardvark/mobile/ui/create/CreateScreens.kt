@@ -211,8 +211,9 @@ fun CreateLayout(
 }
 
 /** The backend's reason and the one thing the web UI offers for it. */
+/** [standing]: it says how things are, so there is nothing to dismiss until they change. */
 @Composable
-fun FailureCard(f: CreateFailure, starting: Boolean, actions: CommonActions, nav: CreateNav) {
+fun FailureCard(f: CreateFailure, starting: Boolean, actions: CommonActions, nav: CreateNav, standing: Boolean = false) {
     Card(
         Modifier.fillMaxWidth().padding(top = 8.dp).testTag("createFailure"),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
@@ -228,7 +229,7 @@ fun FailureCard(f: CreateFailure, starting: Boolean, actions: CommonActions, nav
                     }
                 }
                 f.installAt?.let { path -> TextButton(onClick = { nav.openWeb(path) }) { Text(stringResource(R.string.create_open_manage_models)) } }
-                TextButton(onClick = actions.dismiss) { Text(tr("common.dismiss")) }
+                if (!standing) TextButton(onClick = actions.dismiss) { Text(tr("common.dismiss")) }
             }
         }
     }
@@ -236,7 +237,7 @@ fun FailureCard(f: CreateFailure, starting: Boolean, actions: CommonActions, nav
 
 /** The machine's image loader and client for what a create screen shows from the machine (finished renders). */
 @Composable
-private fun WithMachineMedia(common: CreateCommon, vm: CreateViewModelBase, content: @Composable () -> Unit) {
+internal fun WithMachineMedia(common: CreateCommon, vm: CreateViewModelBase, content: @Composable () -> Unit) {
     val media = rememberMachineMedia(common.machine?.id, remember(common.machine) { vm.client() })
     val context = LocalContext.current
     val host = remember(common.machine) {
@@ -263,7 +264,7 @@ val LocalCreateHost = androidx.compose.runtime.staticCompositionLocalOf { Create
  * then follows the job in the background until it ends.
  */
 @Composable
-private fun TellMe(t: Tracked, follow: suspend (String) -> Boolean) {
+internal fun TellMe(t: Tracked, follow: suspend (String) -> Boolean) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var said by rememberSaveable(t.id) { mutableStateOf<Int?>(null) }

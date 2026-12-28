@@ -1,0 +1,156 @@
+{
+ "data": {
+  "models": [
+   {
+    "animated": false,
+    "attributes": [
+     "NORMAL",
+     "POSITION",
+     "TEXCOORD_0"
+    ],
+    "bounds": {
+     "max": [
+      0.29872,
+      0.3073,
+      0.50065
+     ],
+     "min": [
+      -0.29861,
+      -0.30693,
+      -0.50135
+     ]
+    },
+    "cast": null,
+    "comfyui": "0.46",
+    "created_at": "2026-12-20T02:36:50",
+    "files": {
+     "clay_png": "model3d_20261220_022443_92ab2d_clay.png",
+     "cutout_png": "model3d_20261220_022443_92ab2d_cutout.png",
+     "glb": "model3d_20261220_022443_92ab2d.glb",
+     "glb_vertexcolor": "model3d_20261220_022443_92ab2d_vc.glb",
+     "preview_png": "model3d_20261220_022443_92ab2d_preview.png"
+    },
+    "front_axis": "+Z",
+    "ground_offset_y": 0.5,
+    "height_m": null,
+    "meshes": 1,
+    "model": "TRELLIS.2",
+    "model_ids": [
+     "trellis2-int8",
+     "trellis2-dinov3",
+     "trellis2-shape-vae",
+     "trellis2-texture-vae",
+     "comfy-birefnet"
+    ],
+    "seconds": 727.2,
+    "seed": 1220,
+    "sizes": {
+     "clay_png": 192515,
+     "cutout_png": 883672,
+     "glb": 51491644,
+     "glb_vertexcolor": 20884664,
+     "preview_png": 429682
+    },
+    "skinned": false,
+    "source": {
+     "kind": "image",
+     "name": "edit_20261220_021139_10d274b7.png"
+    },
+    "stem": "model3d_20261220_022443_92ab2d",
+    "textures": [
+     "baseColorTexture",
+     "metallicRoughnessTexture"
+    ],
+    "triangles": 695639,
+    "units": "normalised, height 1.0, centred on origin",
+    "up_axis": "+Y",
+    "urls": {
+     "clay_png": "/api/outputs/generated_3d/model3d_20261220_022443_92ab2d_clay.png",
+     "cutout_png": "/api/outputs/generated_3d/model3d_20261220_022443_92ab2d_cutout.png",
+     "glb": "/api/outputs/generated_3d/model3d_20261220_022443_92ab2d.glb",
+     "glb_vertexcolor": "/api/outputs/generated_3d/model3d_20261220_022443_92ab2d_vc.glb",
+     "preview_png": "/api/outputs/generated_3d/model3d_20261220_022443_92ab2d_preview.png"
+    },
+    "vertices": 470583,
+    "vram_booked_mb": 9500
+   },
+   {
+    "animated": false,
+    "attributes": [
+     "NORMAL",
+     "POSITION",
+     "TEXCOORD_0"
+    ],
+    "bounds": {
+     "max": [
+      0.20851,
+      0.17965,
+      0.50104
+     ],
+     "min": [
+      -0.20886,
+      -0.17911,
+      -0.50104
+     ]
+    },
+    "cast": null,
+    "comfyui": "0.46",
+    "created_at": "2026-12-19T03:02:06",
+    "files": {
+     "clay_png": "model3d_20261219_025833_d4bf76_clay.png",
+     "cutout_png": "model3d_20261219_025833_d4bf76_cutout.png",
+     "glb": "model3d_20261219_025833_d4bf76.glb",
+     "glb_vertexcolor": "model3d_20261219_025833_d4bf76_vc.glb",
+     "preview_png": "model3d_20261219_025833_d4bf76_preview.png"
+    },
+    "front_axis": "+Z",
+    "ground_offset_y": 0.5,
+    "height_m": null,
+    "meshes": 1,
+    "model": "TRELLIS.2",
+    "model_ids": [
+     "trellis2-int8",
+     "trellis2-dinov3",
+     "trellis2-shape-vae",
+     "trellis2-texture-vae",
+     "comfy-birefnet"
+    ],
+    "seconds": 213.0,
+    "seed": 186518789,
+    "sizes": {
+     "clay_png": 90765,
+     "cutout_png": 382307,
+     "glb": 49862088,
+     "glb_vertexcolor": 20715224,
+     "preview_png": 142476
+    },
+    "skinned": false,
+    "source": {
+     "kind": "image",
+     "name": "page_src_ec1eff832a47.png"
+    },
+    "stem": "model3d_20261219_025833_d4bf76",
+    "textures": [
+     "baseColorTexture",
+     "metallicRoughnessTexture"
+    ],
+    "triangles": 688650,
+    "units": "normalised, height 1.0, centred on origin",
+    "up_axis": "+Y",
+    "urls": {
+     "clay_png": "/api/outputs/generated_3d/model3d_20261219_025833_d4bf76_clay.png",
+     "cutout_png": "/api/outputs/generated_3d/model3d_20261219_025833_d4bf76_cutout.png",
+     "glb": "/api/outputs/generated_3d/model3d_20261219_025833_d4bf76.glb",
+     "glb_vertexcolor": "/api/outputs/generated_3d/model3d_20261219_025833_d4bf76_vc.glb",
+     "preview_png": "/api/outputs/generated_3d/model3d_20261219_025833_d4bf76_preview.png"
+    },
+    "vertices": 505042,
+    "vram_booked_mb": 9500
+   }
+  ]
+ },
+ "message": "Operation completed successfully",
+ "status_code": 200,
+ "success": true,
+ "timestamp": "2026-12-27T21:02:15.194847-05:00"
+}
