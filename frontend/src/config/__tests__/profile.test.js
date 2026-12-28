@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DEFAULT_PROFILE, chatHasTools, chatSurfacesFor, commandOffered, filterNavGroups, landingRouteFor } from "../profile";
+import { DEFAULT_PROFILE, chatHasTools, chatSurfacesFor, commandOffered, filterNavGroups, homeCardsLeftOut, landingRouteFor } from "../profile";
 import { getBuiltInCommands } from "../../utils/slashCommandRegistry";
 import { FLOATING_CHAT_HIDDEN_ROUTES } from "../floatingChat";
 
@@ -50,5 +50,18 @@ describe("a profile with its own tool list", () => {
     expect(offered(DEFAULT_PROFILE)).toHaveLength(getBuiltInCommands().length);
     expect(offered(undefined)).toHaveLength(getBuiltInCommands().length);
     expect(chatHasTools(undefined, ["generate_image"])).toBe(true);
+  });
+});
+
+describe("Home cards", () => {
+  const hidden_routes = ["/video", "/batch-images", "/self-improvement"];
+
+  it("an install without the studio leaves out the cards of the pages it hides", () => {
+    expect(homeCardsLeftOut({ studio: false, hidden_routes })).toEqual({ imggen: true, videogen: true, family: true, gpu: true });
+  });
+
+  it("a full install keeps every card, whatever its menu hides", () => {
+    expect(homeCardsLeftOut({ studio: true, hidden_routes })).toEqual({});
+    expect(homeCardsLeftOut(undefined)).toEqual({});
   });
 });

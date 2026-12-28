@@ -35,7 +35,7 @@ export default function UncleClaudeSection() {
       if (claudeRes.status === "fulfilled") {
         setStatus(claudeRes.value?.data);
       } else {
-        setFailure(t("settingsAccess.uncleClaude.statusReadFailed", { error: formatUiError(claudeRes.reason) || t("settingsAccess.uncleClaude.requestFailed") }));
+        setFailure(t("settingsAccess.uncleClaude.statusReadFailed", { error: formatUiError(claudeRes.reason).replace(/\.$/, "") || t("settingsAccess.uncleClaude.requestFailed") }));
       }
     } catch (err) {
       console.error("Failed to fetch Uncle Claude status:", err);

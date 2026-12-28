@@ -54,6 +54,27 @@ export const chatHasTools = (profile, names = []) => {
 /** Whether the media studio, voice and camera belong to this install. */
 export const hasStudio = (profile) => profile?.studio !== false;
 
+/** The page each Home card belongs to; "studio" cards have no page of their own. */
+const HOME_CARD_PAGES = {
+  imggen: "/batch-images",
+  videogen: "/video",
+  website: "/websites",
+  csvgen: "/file-generation",
+  codegen: "/code-editor",
+  family: "/self-improvement",
+  autoresearch: "/autoresearch",
+  gpu: "studio",
+};
+
+/** Home cards an install without the studio does not have, as card id -> true. */
+export const homeCardsLeftOut = (profile) => {
+  if (hasStudio(profile)) return {};
+  const hidden = new Set([...(profile.hidden_routes || []), "studio"]);
+  return Object.fromEntries(
+    Object.entries(HOME_CARD_PAGES).filter(([, page]) => hidden.has(page)).map(([id]) => [id, true]),
+  );
+};
+
 /** Whether a slash command can run on this install. */
 export const commandOffered = (profile, command) =>
   chatHasTools(profile, command.needs) && (!command.studio || hasStudio(profile));
