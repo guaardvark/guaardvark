@@ -1436,16 +1436,33 @@ def create(brief: str = "", duration_s: Optional[float] = None, *, style: Option
            start_image: Optional[str] = None, end_image: Optional[str] = None,
            settings: Optional[Dict[str, Any]] = None, title: Optional[str] = None,
            pictures: Optional[List[str]] = None, song: Optional[str] = None,
-           lyrics: Optional[str] = None, lyrics_from: str = "pasted") -> Dict[str, Any]:
+           lyrics: Optional[str] = None, lyrics_from: str = "pasted",
+           media: Optional[List[Dict[str, str]]] = None) -> Dict[str, Any]:
     """A new take. From a ``brief`` it waits to be planned; from ``pictures``
     alone (clip by clip only) it is ready for its clips, one per picture.
     With a ``song`` (an audio file) the pictures sing it: one clip for each
     stretch of the song (see song_cuts), or one per picture when there are
     more pictures than stretches. Picture i opens clip i; clips past the last
     picture open on it again and carry on from the clip before. ``lyrics``
-    are the song's written words, kept with it as set_song keeps them."""
+    are the song's written words, kept with it as set_song keeps them.
+
+    ``media`` in place of ``pictures`` is the take's row in order, each entry
+    ``{"picture": path}`` or ``{"video": path}``: a video comes in as a clip
+    of its own (bring_in_video) with its last frame as the picture after it,
+    so a take can start from videos alone. A take whose first entry is a
+    video and that names no shape takes the offered shape nearest the video's."""
     brief = (brief or "").strip()
     pictures = [str(x) for x in (pictures or []) if x]
+    row = []
+    for entry in media or []:
+        kinds = [kind for kind in ("picture", "video") if entry.get(kind)]
+        if len(kinds) != 1:
+            raise LongShotError("each entry of media is a picture or a video")
+        row.append({kinds[0]: str(entry[kinds[0]])})
+    if row and pictures:
+        raise LongShotError("give pictures or media, not both")
+    if row and not any("video" in entry for entry in row):
+        pictures, row = [entry["picture"] for entry in row], []
     s = default_settings()
     given = settings or {}
     for k, v in given.items():
@@ -1461,8 +1478,22 @@ def create(brief: str = "", duration_s: Optional[float] = None, *, style: Option
     clips = s["engine"] == "clips"
     if pictures and not clips:
         raise LongShotError("a take that starts from pictures is made clip by clip")
-    if not brief and not pictures:
+    if row and not clips:
+        raise LongShotError("a take that starts from videos is made clip by clip")
+    if row and song:
+        raise LongShotError("A song goes under a take that starts from a video once the take is made.")
+    if not brief and not pictures and not row:
         raise LongShotError("a brief or a picture is required" if clips else "a brief is required")
+    for entry in row:
+        src = Path(entry.get("picture") or entry["video"])
+        if not src.is_file():
+            raise LongShotError(f"file not found: {src.name}")
+        if "video" in entry and src.suffix.lower() not in OWN_VIDEO_EXT:
+            raise LongShotError(f"not a video file: {src.name}")
+    if row and "video" in row[0] and not given.get("aspect_ratio"):
+        given = {**given, "aspect_ratio": _nearest_shape(row[0]["video"], s["segment_model"])}
+        if given.get("size") not in canvases(s["segment_model"])[given["aspect_ratio"]]:
+            given.pop("size", None)
     for src in pictures:
         if not Path(src).is_file():
             raise LongShotError(f"picture not found: {Path(src).name}")
@@ -1516,8 +1547,8 @@ def create(brief: str = "", duration_s: Optional[float] = None, *, style: Option
     if song_s:
         cuts = song_cuts(song_s, count=max(len(pictures), len(song_cuts(song_s)) - 1))
         layout = _song_layout(cuts, _song_fps())
-    elif pictures:
-        layout = clip_layout(len(pictures), s["segment_model"])
+    elif pictures or row:
+        layout = clip_layout(len(pictures) or 1, s["segment_model"])
     elif clips:
         step_s = clip_layout(1, s["segment_model"])["segment_s"]
         longest = max_duration_s(s["segment_model"])
@@ -1596,7 +1627,41 @@ def create(brief: str = "", duration_s: Optional[float] = None, *, style: Option
         }
         project["status"] = "keyframes_ready"
         _settle_clips(project)
+    if row:
+        project["title"] = project["title"] or "Untitled take"
+        project["plan"] = {
+            "title": project["title"], "move": "other", "camera": "", "look": (style or "").strip(),
+            "keyframes": [], "segments": [],
+            "notes": [], "motion": "", "motion_whole": False, "who": None,
+        }
+        project["status"] = "keyframes_ready"
+        try:
+            for entry in row:
+                have = len(project["plan"]["keyframes"])
+                video = entry.get("video")
+                project = _edit_clip_row(project, [*range(have), None, *([None] if video else [])], "",
+                                         entry.get("picture"), None, video=video)
+        except Exception:
+            # A file that cannot be read leaves no half-made take behind.
+            shutil.rmtree(d, ignore_errors=True)
+            raise
+        return project
     return save(project)
+
+
+def _nearest_shape(video: str, model: str) -> str:
+    """The shape a take on ``model`` is offered at that is nearest the video's own, so a take that
+    starts from a video crops as little of it as it can."""
+    try:
+        seen = _probe(video)
+        aspect = seen["width"] / seen["height"]
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, KeyError, IndexError, ValueError, ZeroDivisionError):
+        raise LongShotError(f"could not read {Path(video).name} as a video") from None
+
+    def distance(ratio: str) -> float:
+        w, h = (float(x) for x in ratio.split(":"))
+        return abs(math.log(aspect / (w / h)))
+    return min(canvases(model), key=distance)
 
 
 # ── claiming a take, heartbeat, stop ─────────────────────────────────────
