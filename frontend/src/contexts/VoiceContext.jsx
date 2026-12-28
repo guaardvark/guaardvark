@@ -596,6 +596,7 @@ export const VoiceProvider = ({ children }) => {
     micEnabled,
     speakError,
     voiceSubstitution,
+    noteVoiceSubstitution: noteSubstitution,
     clearVoiceSubstitution,
 
     micPermissionState,

@@ -23,9 +23,11 @@ import voiceService from '../../api/voiceService';
 import { BASE_URL } from '../../api/apiClient';
 import { useUiTranslation } from '../../i18n';
 import { isSavedVoiceId } from '../../config/voiceDefaults';
+import { useVoice } from '../../contexts/VoiceContext';
 
 export default function NarrateButton({ text, voice, size = 'small', variant = 'icon', showEngineToggle = true }) {
   const { t } = useUiTranslation();
+  const { noteVoiceSubstitution } = useVoice() || {};
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
@@ -49,6 +51,8 @@ export default function NarrateButton({ text, voice, size = 'small', variant = '
       };
       const data = await voiceService.narrate(text, options);
       setResult(data);
+      // Another voice than the picked one narrated: the chat's notice says which, with the install.
+      if (data?.substituted) noteVoiceSubstitution?.(data.substituted);
     } catch (err) {
       setError(err.message || t('layoutCommon.narrate.failed'));
     } finally {
