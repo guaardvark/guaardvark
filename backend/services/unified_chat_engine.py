@@ -3198,11 +3198,22 @@ def _artifact_for_result(res) -> Optional[Dict[str, Any]]:
             raw = file_path.read_bytes()
             # A NUL byte marks a binary file (image, archive); its bytes are
             # not useful inline, so only the url is offered.
-            if b"\x00" not in raw:
+            if b"\x00" not in raw and not raw.startswith(b"%PDF"):
                 artifact["content"] = raw.decode("utf-8", errors="replace")
         except OSError:
             pass
     return artifact
+
+
+def _file_written_text(artifact: Dict[str, Any], output: Dict[str, Any]) -> str:
+    """The reply for a file a direct tool wrote. The file's card opens it; a format the card cannot preview (PDF,
+    Word) has its words here."""
+    text = str(output.get("content") or "").strip()
+    saved = f"Saved {artifact['filename']}."
+    if "content" in artifact or not text:
+        return saved
+    shown = text if len(text) <= 4000 else text[:4000].rsplit("\n", 1)[0] + "\n\n..."
+    return f"{saved}\n\n{shown}"
 
 
 def _passage_record(passage: Dict[str, Any]) -> Dict[str, Any]:
@@ -5957,6 +5968,8 @@ class UnifiedChatEngine:
         elif result.success and tool_name == "web_search":
             response = self._web_search_answer(
                 params.get("query") or user_message, result.output, emit_fn, session_id)
+        elif _direct_artifact and isinstance(result.output, dict):
+            response = _file_written_text(_direct_artifact, result.output)
         elif result.success:
             response = str(result.output)
         elif (result.metadata or {}).get("stopped"):
@@ -5964,26 +5977,7 @@ class UnifiedChatEngine:
         else:
             response = f"Sorry, that didn't work: {result.error}"
 
-        complete_payload = {
-            "response": response, "iterations": 1, "steps": [],
-            "session_id": session_id, "request_id": request_id,
-        }
-        if generated_images:
-            complete_payload["generated_images"] = generated_images
-        if pending_media:
-            complete_payload["pending_media"] = pending_media
-        if tool_name == "generate_image" and not result.success and session_id in _SESSION_PENDING_IMAGE_PROMPT:
-            complete_payload["gpu_busy"] = True
-            complete_payload["pending_image_prompt"] = _SESSION_PENDING_IMAGE_PROMPT[session_id]
-        if tool_name == "edit_image" and not result.success and session_id in _SESSION_PENDING_IMAGE_EDIT:
-            complete_payload["gpu_busy"] = True
-            complete_payload["pending_image_edit"] = _SESSION_PENDING_IMAGE_EDIT[session_id]
-
-        emit_fn("chat:complete", complete_payload)
         _dur_ms = int((time.time() - _t0) * 1000)
-        extra_data = {"generatedImages": generated_images} if generated_images else None
-        if pending_media:
-            extra_data = {**(extra_data or {}), "pendingMedia": pending_media}
         # Persist the tool-call step (params + result) so the ToolCallCard "thinking
         # step" survives a hard refresh. The /history endpoint maps extra_data["steps"]
         # → toolCalls + isUnifiedChat=True, exactly like the main ReACT loop. Without
@@ -6005,6 +5999,26 @@ class UnifiedChatEngine:
         _direct_call.update(_safety_summary(result))
         _direct_call.update(_card_summary(result))
         _direct_step = {"iteration": 1, "thoughts": "", "tool_calls": [_direct_call]}
+
+        complete_payload = {
+            "response": response, "iterations": 1, "steps": [_direct_step],
+            "session_id": session_id, "request_id": request_id,
+        }
+        if generated_images:
+            complete_payload["generated_images"] = generated_images
+        if pending_media:
+            complete_payload["pending_media"] = pending_media
+        if tool_name == "generate_image" and not result.success and session_id in _SESSION_PENDING_IMAGE_PROMPT:
+            complete_payload["gpu_busy"] = True
+            complete_payload["pending_image_prompt"] = _SESSION_PENDING_IMAGE_PROMPT[session_id]
+        if tool_name == "edit_image" and not result.success and session_id in _SESSION_PENDING_IMAGE_EDIT:
+            complete_payload["gpu_busy"] = True
+            complete_payload["pending_image_edit"] = _SESSION_PENDING_IMAGE_EDIT[session_id]
+
+        emit_fn("chat:complete", complete_payload)
+        extra_data = {"generatedImages": generated_images} if generated_images else None
+        if pending_media:
+            extra_data = {**(extra_data or {}), "pendingMedia": pending_media}
         if extra_data is None:
             extra_data = {}
         extra_data["steps"] = [_direct_step]
