@@ -24,7 +24,7 @@ const NotFoundPage = () => {
         <Typography variant="h5" component="h1" gutterBottom>
           {t("notFound.heading")}
         </Typography>
-        <Button component={RouterLink} to="/" variant="outlined" sx={{ mt: 2 }}>
+        <Button component={RouterLink} to="/dashboard" variant="outlined" sx={{ mt: 2 }}>
           {t("notFound.home")}
         </Button>
       </Box>

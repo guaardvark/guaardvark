@@ -407,7 +407,7 @@
     "optimizeFailed": "优化索引失败",
     "optimizeTooltip": "移除已不存在文档的向量。其他内容不会改变。",
     "optimize": "优化",
-    "summariesConfirm": "构建语料库摘要？这将替换之前的摘要树，并占用 GPU 数分钟。",
+    "summariesConfirm": "构建语料库摘要？这将替换之前的摘要树，需要数分钟。",
     "summariesQueuing": "正在排队构建摘要...",
     "summariesQueued": "摘要构建已加入队列。",
     "summariesFailed": "无法将摘要构建加入队列",

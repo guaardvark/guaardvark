@@ -408,7 +408,7 @@
     "optimizeFailed": "Falha ao otimizar índice",
     "optimizeTooltip": "Remove vetores cujos documentos sumiram. Nada mais muda.",
     "optimize": "Otimizar",
-    "summariesConfirm": "Construir resumos do corpus? Isso substitui a árvore de resumos anterior e usa a GPU por vários minutos.",
+    "summariesConfirm": "Construir resumos do corpus? Isso substitui a árvore de resumos anterior e leva vários minutos.",
     "summariesQueuing": "Enfileirando construção de resumo...",
     "summariesQueued": "Construção de resumo enfileirada.",
     "summariesFailed": "Falha ao enfileirar a construção do resumo",

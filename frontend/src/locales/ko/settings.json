@@ -407,7 +407,7 @@
     "optimizeFailed": "인덱스 최적화 실패",
     "optimizeTooltip": "문서가 사라진 벡터를 제거합니다. 다른 사항은 변경되지 않습니다.",
     "optimize": "최적화",
-    "summariesConfirm": "말뭉이 요약본을 생성하시겠습니까? 이 작업은 이전 요약 트리를 대체하며 몇 분 동안 GPU를 사용합니다.",
+    "summariesConfirm": "말뭉이 요약본을 생성하시겠습니까? 이 작업은 이전 요약 트리를 대체하며 몇 분이 걸립니다.",
     "summariesQueuing": "요약 생성 대기열 추가 중...",
     "summariesQueued": "요약 생성 대기열에 추가됨.",
     "summariesFailed": "요약 생성 대기열 추가 실패",

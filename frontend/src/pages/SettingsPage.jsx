@@ -2825,7 +2825,7 @@ const SettingsPage = () => {
       )}
       <LanguageSetting />
       <TipsSetting />
-      <JobOrderSetting showMessage={showMessage} />
+      {studio && <JobOrderSetting showMessage={showMessage} />}
       <Cluster
         label={t("settings.generalPanel.mediaLibrary")}
         help={t("settings.generalPanel.mediaLibraryHelp")}
@@ -3126,7 +3126,11 @@ const SettingsPage = () => {
             {t("settings.modelsPanel.setActive")}
           </ActionButton>
           <ActionButton
-            onClick={fetchEmbeddingModels}
+            onClick={async () => {
+              if (ollamaOffline) await handleStartOllama();
+              await fetchEmbeddingModels();
+            }}
+            loading={startingOllama}
             tooltip={t("settings.modelsPanel.embeddingRefreshTooltip")}
             aria-label={t("settings.modelsPanel.embeddingRefreshAria")}
             sx={{ px: 1, minWidth: 0 }}

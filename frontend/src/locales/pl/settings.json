@@ -409,7 +409,7 @@
     "optimizeFailed": "Błąd optymalizacji indeksu",
     "optimizeTooltip": "Usuwa wektory, których dokumenty już nie istnieją. Nic innego się nie zmienia.",
     "optimize": "Optymalizuj",
-    "summariesConfirm": "Budować podsumowania korpusu? Zastąpi to poprzednie drzewo podsumowań i wykorzysta GPU przez kilka minut.",
+    "summariesConfirm": "Budować podsumowania korpusu? Zastąpi to poprzednie drzewo podsumowań i potrwa kilka minut.",
     "summariesQueuing": "Włączanie budowania podsumowań do kolejki...",
     "summariesQueued": "Budowanie podsumowań dodane do kolejki.",
     "summariesFailed": "Błąd dodania budowania podsumowań do kolejki",

@@ -408,7 +408,7 @@
     "optimizeFailed": "Fout bij het optimaliseren van de index",
     "optimizeTooltip": "Verwijdert vectoren waarvan het document is verdwenen. Niets anders verandert.",
     "optimize": "Optimaliseer",
-    "summariesConfirm": "Corpus-samenvattingen maken? Dit vervangt de vorige samenvattingsboom en gebruikt de GPU voor een paar minuten.",
+    "summariesConfirm": "Corpus-samenvattingen maken? Dit vervangt de vorige samenvattingsboom en duurt een paar minuten.",
     "summariesQueuing": "Samenvattingsopbouw in wachtrij plaatsen...",
     "summariesQueued": "Samenvattingsopbouw in wachtrij geplaatst.",
     "summariesFailed": "Fout bij het toevoegen van de samenvattingsopbouw aan de wachtrij",
