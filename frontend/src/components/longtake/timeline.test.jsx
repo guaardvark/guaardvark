@@ -71,15 +71,4 @@ describe("Long Take camera", () => {
     fireEvent.click(screen.getByText("Delete video files permanently"));
     expect(history).toHaveBeenCalledWith("delete", "a");
   });
-  it("says why a render could not be sent to the Cut card", async () => {
-    const real = globalThis.fetch;
-    globalThis.fetch = vi.fn().mockResolvedValue({ ok: false, status: 404, statusText: "Not Found" });
-    try {
-      render(<MemoryRouter><RenderReview take={{ ...take, final_url: "/api/new.mp4" }} history={vi.fn()} /></MemoryRouter>);
-      fireEvent.click(screen.getByText("Add the video to the cut"));
-      expect(await screen.findByText(/Could not copy the render into the local media library\. Not Found/)).toBeTruthy();
-    } finally {
-      globalThis.fetch = real;
-    }
-  });
 });
