@@ -48,7 +48,7 @@ const PassagesUsed = ({ items, legs }) => {
         {[...bySource].map(([name, passages]) => {
           const isOpen = open === name;
           return (
-            <Tooltip key={name} title={t(isOpen ? "chat.contextUsed.passages.hide" : "chat.contextUsed.passages.show", { name })}>
+            <Tooltip key={name} placement="top" title={t(isOpen ? "chat.contextUsed.passages.hide" : "chat.contextUsed.passages.show", { name })}>
               <Chip size="small" variant={isOpen ? "filled" : "outlined"} aria-expanded={isOpen}
                 label={t("chat.contextUsed.passages.chip", { name, count: passages.length })}
                 onClick={() => setOpen(isOpen ? null : name)} sx={chipSx} />

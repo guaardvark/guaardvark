@@ -852,7 +852,9 @@ const ChatPage = () => {
                   return false;
                 }
 
-                if (recentMessages.has(primaryKey)) {
+                // After a reload nothing is on the page yet, so a message sent
+                // seconds ago has to come from the saved history.
+                if (currentMessages.length > 0 && recentMessages.has(primaryKey)) {
                   return false;
                 }
 
