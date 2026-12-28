@@ -27,6 +27,7 @@ goes down the caller's fallback chain as plain text. DOCX and PPTX need no model
 
 import logging
 import os
+import re
 import threading
 import time
 from pathlib import Path
@@ -445,6 +446,52 @@ def _heading_level(item, fallback: int) -> int:
     return int(lvl) if isinstance(lvl, int) and lvl > 0 else fallback
 
 
+def _table_text(item, doc) -> str:
+    """The table as Markdown rows, without the padding that lines its columns up."""
+    rows = item.export_to_markdown(doc=doc)
+    return re.sub(r"-{4,}", "---", re.sub(r" {2,}", " ", rows)).strip()
+
+
+def _holders(item, doc) -> set:
+    """What the item sits inside, among "table" (whose rows already hold its words) and "figure"."""
+    found = set()
+    parent = getattr(item, "parent", None)
+    while parent is not None:
+        node = parent.resolve(doc)
+        if hasattr(node, "export_to_dataframe"):
+            found.add("table")
+        elif str(getattr(node, "label", "") or "") in ("picture", "chart"):
+            found.add("figure")
+        parent = getattr(node, "parent", None)
+    return found
+
+
+# A page whose layout reading kept less than this share of the letters in the PDF's own text, figures aside, is
+# taken from that text instead: a small page with a table is often read as one picture, which breaks up its rows.
+# Running headers and footers, which the layout leaves out on purpose, stay well inside the share.
+_MIN_KEPT = 0.6
+
+
+def _pages_the_layout_lost(file_path: str, filename: str, pages: Dict[int, Dict[str, Any]]) -> Dict[int, str]:
+    """The PDF's own text for the pages on which the layout models dropped much of it. Never raises."""
+    if Path(file_path).suffix.lower() != ".pdf":
+        return {}
+    lost = {}
+    try:
+        from pypdf import PdfReader
+        for page_no, page in enumerate(PdfReader(file_path).pages, start=1):
+            own = page.extract_text() or ""
+            letters = sum(c.isalnum() for c in own)
+            if letters >= 40 and (pages.get(page_no) or {}).get("kept", 0) < _MIN_KEPT * letters:
+                lost[page_no] = own.strip()
+    except Exception as e:  # noqa: BLE001
+        logger.warning("Could not compare %s with its own text: %s: %s", filename, e.__class__.__name__, str(e)[:160])
+    if lost:
+        logger.info("%s: %d page(s) taken from the PDF's own text, the layout reading left most of it out",
+                    filename, len(lost))
+    return lost
+
+
 def _ocr_textless_pages(file_path: str, filename: str, doc, pages: Dict[int, Dict[str, Any]]) -> Dict[int, str]:
     """OCR text for the PDF pages Docling found little or no text on.
 
@@ -514,9 +561,13 @@ def load_documents(file_path: str, filename: str, LlamaDocument) -> Optional[Lis
     heading_stack: List[tuple] = []  # (level, text)
 
     try:
-        for item, depth in doc.iterate_items():
+        for item, depth in doc.iterate_items(traverse_pictures=True):
             label = str(getattr(item, "label", "") or "")
-            text = (getattr(item, "text", "") or "").strip()
+            is_table = hasattr(item, "export_to_dataframe")
+            holders = _holders(item, doc)
+            text = _table_text(item, doc) if is_table else (getattr(item, "text", "") or "").strip()
+            if "table" in holders:
+                text = ""
             prov = getattr(item, "prov", None)
             page_no = prov[0].page_no if prov else None
 
@@ -533,11 +584,15 @@ def load_documents(file_path: str, filename: str, LlamaDocument) -> Optional[Lis
             # pageless key keeps one code path instead of two, and page_label is simply
             # omitted downstream rather than invented.
             bucket_key = page_no if page_no is not None else 0
-            bucket = pages.setdefault(bucket_key, {"lines": [], "headings": None, "boxes": 0})
+            bucket = pages.setdefault(bucket_key, {"lines": [], "headings": None, "boxes": 0, "kept": 0})
+            if "figure" not in holders:
+                bucket["kept"] += sum(c.isalnum() for c in text)
             if bucket["headings"] is None:
                 bucket["headings"] = " > ".join(h for _, h in heading_stack)
             if label == "section_header":
                 bucket["lines"].append(f"\n## {text}")
+            elif is_table:
+                bucket["lines"].append(f"\n{text}\n")
             else:
                 bucket["lines"].append(text)
             if prov and getattr(prov[0], "bbox", None) is not None:
@@ -546,6 +601,9 @@ def load_documents(file_path: str, filename: str, LlamaDocument) -> Optional[Lis
         logger.warning("Docling item walk failed on %s: %s — falling back", filename, e)
         return None
 
+    for page_no, own in _pages_the_layout_lost(file_path, filename, pages).items():
+        pages.setdefault(page_no, {"lines": [], "headings": None, "boxes": 0})["lines"] = [own]
+
     # Pages Docling found no text on are read by OCR once, here, and kept with
     # the parse so a cached file is not read again.
     for page_no, ocr_text in _ocr_textless_pages(file_path, filename, doc, pages).items():
@@ -553,6 +611,10 @@ def load_documents(file_path: str, filename: str, LlamaDocument) -> Optional[Lis
 
     _write_parsed_cache(cache_file, pages)
     return _page_documents(pages, file_path, filename, LlamaDocument)
+
+
+# Raise when load_documents keeps something it left out before, so kept parses are read again.
+_READING = 2
 
 
 def _parsed_cache_file(file_path: str) -> Optional[Path]:
@@ -575,7 +637,7 @@ def _parsed_cache_file(file_path: str) -> Optional[Path]:
                 digest.update(block)
         from backend.utils import page_ocr
         ocr = "off" if page_ocr.unavailable_reason() else "on"
-        digest.update(f"docling {version('docling')} ocr={ocr}".encode())
+        digest.update(f"docling {version('docling')} ocr={ocr} reading={_READING}".encode())
         return Path(CACHE_DIR) / "docling_parsed" / f"{digest.hexdigest()}.json.gz"
     except Exception as e:  # noqa: BLE001 - no cache is a slower parse, not a failure
         logger.debug("Docling cache unavailable for %s: %s", file_path, e)

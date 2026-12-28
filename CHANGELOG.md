@@ -6,6 +6,7 @@
 - **Real PDF and Word files.** Ask for a PDF or a Word document and that is what you get, with headings, lists, check boxes, tables and bold text. Before, a file named .pdf held plain text. A name whose format cannot be written from text, such as .xlsx or .zip, is now refused with what to ask for instead.
 - **Files written in chat open.** Download and Open on the card of a PDF, Word, CSV or code file written in chat now give you the file; before, they answered that it was not found.
 - **Install carries on after you turn on Network Access.** For better document search, the PDF layout models, a plugin or the training libraries, pressing Turn on Network Access now goes straight on with the install you asked for, instead of asking you to press it again.
+- **Tables in your documents are read.** With the PDF layout models installed, tables in PDF, Word and PowerPoint files were left out of the knowledge base, along with any page the layout models took for a picture. Tables are now kept row by row and such pages are read from the PDF's own text. Index a document again to pick up its tables.
 - **Long files get finished.** Writing a file from a description no longer stops at three minutes, and Stop ends it, also while the model is still loading.
 - **Stop works sooner.** Stop now ends a reply while the model is still loading or still reading your message.
 - **Faster document search.** Looking for repeated passages takes far less time: only passages that share wording are compared.

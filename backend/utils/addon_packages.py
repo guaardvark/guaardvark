@@ -32,8 +32,9 @@ class Addon(NamedTuple):
 ADDONS: Dict[str, Addon] = {
     "reranker": Addon(("torch", "sentence_transformers"), ("transformers", "sentence-transformers"), 0.4,
                       "from sentence_transformers import CrossEncoder"),
-    "docling": Addon(("torch", "docling", "rapidocr"), ("transformers", "docling", "rapidocr"), 0.6,
-                     "import cv2, rapidocr; from docling.document_converter import DocumentConverter"),
+    "docling": Addon(("torch", "docling", "rapidocr", "onnxruntime"),
+                     ("transformers", "docling", "rapidocr", "onnxruntime"), 0.6,
+                     "import cv2, rapidocr, onnxruntime; from docling.document_converter import DocumentConverter"),
 }
 # What PyTorch for an NVIDIA card downloads on top (torch 2.14 for CUDA 13 is 3.05 GB, for the processor 0.26).
 _CUDA_GB = 2.8

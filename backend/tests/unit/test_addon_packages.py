@@ -1,4 +1,5 @@
 """The parts a small install leaves out: their Install gets the Python libraries before the model."""
+import re
 import subprocess
 import sys
 
@@ -20,7 +21,7 @@ def machine(monkeypatch):
         if "install_pytorch.sh" in command[1]:
             present.add("torch")
         elif command[1] == "-m":
-            present.update(["sentence_transformers", "docling", "rapidocr"])
+            present.update(["sentence_transformers", "docling", "rapidocr", "onnxruntime"])
         return subprocess.CompletedProcess(command, 0, "", "")
 
     monkeypatch.setattr(addon_packages.importlib.util, "find_spec", find_spec)
@@ -32,7 +33,7 @@ def machine(monkeypatch):
 def test_every_part_has_its_lines_in_the_requirements(addon):
     names = addon_packages.ADDONS[addon].requirements
     specs = addon_packages._specs(names)
-    assert len(specs) == len(names) and all(">=" in spec for spec in specs)
+    assert len(specs) == len(names) and all(re.search("[>=]=", spec) for spec in specs)
 
 
 def test_install_gets_pytorch_first_and_then_the_libraries(machine):
