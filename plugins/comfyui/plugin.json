@@ -6,6 +6,7 @@
   "author": "GUAARDVARK Team",
   "type": "service",
   "category": "generation",
+  "studio_only": true,
   "port": 8188,
   "vram_estimate_mb": 6000,
   "core": false,

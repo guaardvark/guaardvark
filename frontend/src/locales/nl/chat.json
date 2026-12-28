@@ -71,6 +71,7 @@
     "placeholderAgent": "Beschrijf een actie op het scherm — elke bericht is een taak in agent-modus",
     "placeholderImage": "Stel een vraag over deze afbeelding...",
     "placeholder": "Typ je bericht, plak een afbeelding of gebruik Stem...",
+    "placeholderNoVoice": "Typ je bericht of plak een afbeelding...",
     "sendNote": "Verstuur notitie naar de agent (hij blijft doorwerken)",
     "stop": "Stop (Esc)",
     "preparingImage": "Afbeelding wordt voorbereid...",

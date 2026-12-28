@@ -149,7 +149,7 @@ def test_a_start_that_fails_is_refused_with_the_reason(ollama):
     ollama.refuse = "plugin 'ollama' is user-disabled"
     blocked, _ = _blocker(_engine())
     assert blocked["code"] == "ollama_down" and blocked["external"] is False
-    assert "user-disabled" in blocked["reason"] and "user-disabled" in blocked["error"]
+    assert "switched off" in blocked["reason"] and "switched off" in blocked["error"]
 
 
 def test_the_switch_off_is_refused_and_named(ollama, monkeypatch):

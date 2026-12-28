@@ -1066,6 +1066,7 @@ def get_profile():
     return success_response({
         "active": active.public_dict(),
         "configured": P.configured_name() or P.DEFAULT_PROFILE,
+        "named": P.configured_name() is not None,
         "available": available,
         "env_writable": P.env_file_writable(),
         "extensions": X.load_report(),

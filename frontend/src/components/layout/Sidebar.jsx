@@ -26,7 +26,7 @@ import { spacing } from "../../theme/tokens";
 
 import { BrandLogo } from "../branding";
 import brand from "../../config/brand";
-import { filterNavGroups, landingRouteFor } from "../../config/profile";
+import { filterNavGroups, hasStudio, landingRouteFor } from "../../config/profile";
 import { longestActivePath, mergeSidebarGroups } from "../../config/navCatalog";
 import { extensionNavGroups } from "../../extensions";
 import { usePendingApprovals } from "../../hooks/usePendingApprovals";
@@ -393,34 +393,36 @@ const Sidebar = () => {
             </Tooltip>
 
             {/* Agent Screen toggle */}
-            <Tooltip title={isExpanded ? "" : t("navigation.agentScreen")} placement="right" arrow>
-              <IconButton
-                onClick={toggleAgentScreen}
-                sx={{
-                  width: "100%",
-                  height: 36,
-                  borderRadius: "6px",
-                  justifyContent: isExpanded ? "flex-start" : "center",
-                  px: isExpanded ? 2 : 0,
-                  gap: 1.5,
-                  color: agentScreenOpen ? theme.palette.success.main : theme.palette.text.secondary,
-                  backgroundColor: agentScreenOpen ? theme.palette.action.selected : "transparent",
-                  "&:hover": {
-                    backgroundColor: agentScreenOpen
-                      ? theme.palette.action.selected
-                      : theme.palette.action.hover,
-                    color: theme.palette.success.main,
-                  },
-                }}
-              >
-                <DesktopWindowsIcon sx={{ fontSize: 22 }} />
-                {isExpanded && (
-                  <Typography variant="body2" sx={{ fontSize: "0.825rem" }}>
-                    {t("navigation.agentScreen")}
-                  </Typography>
-                )}
-              </IconButton>
-            </Tooltip>
+            {hasStudio(profile) && (
+              <Tooltip title={isExpanded ? "" : t("navigation.agentScreen")} placement="right" arrow>
+                <IconButton
+                  onClick={toggleAgentScreen}
+                  sx={{
+                    width: "100%",
+                    height: 36,
+                    borderRadius: "6px",
+                    justifyContent: isExpanded ? "flex-start" : "center",
+                    px: isExpanded ? 2 : 0,
+                    gap: 1.5,
+                    color: agentScreenOpen ? theme.palette.success.main : theme.palette.text.secondary,
+                    backgroundColor: agentScreenOpen ? theme.palette.action.selected : "transparent",
+                    "&:hover": {
+                      backgroundColor: agentScreenOpen
+                        ? theme.palette.action.selected
+                        : theme.palette.action.hover,
+                      color: theme.palette.success.main,
+                    },
+                  }}
+                >
+                  <DesktopWindowsIcon sx={{ fontSize: 22 }} />
+                  {isExpanded && (
+                    <Typography variant="body2" sx={{ fontSize: "0.825rem" }}>
+                      {t("navigation.agentScreen")}
+                    </Typography>
+                  )}
+                </IconButton>
+              </Tooltip>
+            )}
 
             <GlobalMicButton variant="rail" expanded={isExpanded} label={t("common.voice")} primary />
 

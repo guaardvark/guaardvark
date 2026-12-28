@@ -133,3 +133,12 @@ def test_desktop_idle_reads_the_milliseconds_not_the_type_name(monkeypatch):
 def test_desktop_idle_unreadable_without_a_session_bus(monkeypatch):
     monkeypatch.setattr(ns, "_gdbus", lambda *args: None)
     assert ns.desktop_idle()["seconds"] is None
+
+
+def test_the_small_install_offers_only_what_it_can_run(monkeypatch):
+    from backend.services import schedulable
+
+    monkeypatch.setenv("GUAARDVARK_INSTALL_SET", "chat")
+    assert {k["id"] for k in schedulable.catalog()} == {"file", "csv", "code", "research"}
+    monkeypatch.delenv("GUAARDVARK_INSTALL_SET")
+    assert {"image", "video"} <= {k["id"] for k in schedulable.catalog()}

@@ -9,6 +9,7 @@ import os
 import hashlib
 import json
 import logging
+import queue
 import re
 import time
 import uuid
@@ -772,6 +773,46 @@ def is_aborted(session_id: str) -> bool:
         if mark is None:
             mark = _newest_turn_marks.get(session_id, 0)
         return stops > mark
+
+
+def _until_stopped(chunks, stopped: Callable[[], bool]):
+    """``chunks``, given up as soon as ``stopped()`` is true, also before the first one arrives.
+
+    A model that is loading or reading a long prompt sends nothing, on the processor for a minute or more,
+    so the first chunk is waited for on another thread. When it comes too late that thread closes the
+    stream, which ends the request."""
+    source = iter(chunks)
+    first: queue.Queue = queue.Queue()
+    given_up = threading.Event()
+
+    def _wait():
+        try:
+            got = ("chunk", next(source))
+        except StopIteration:
+            got = ("end", None)
+        except BaseException as e:  # noqa: BLE001 - raised again on the turn's own thread
+            got = ("error", e)
+        first.put(got)
+        if given_up.is_set():
+            getattr(chunks, "close", lambda: None)()
+
+    threading.Thread(target=_wait, daemon=True, name="chat-first-chunk").start()
+    while True:
+        try:
+            kind, value = first.get(timeout=0.2)
+            break
+        except queue.Empty:
+            if stopped():
+                given_up.set()
+                if not first.empty():
+                    getattr(chunks, "close", lambda: None)()
+                return
+    if kind == "error":
+        raise value
+    if kind == "end":
+        return
+    yield value
+    yield from source
 
 
 def turn_replaced(session_id: str, mark: int) -> bool:
@@ -3157,11 +3198,22 @@ def _artifact_for_result(res) -> Optional[Dict[str, Any]]:
             raw = file_path.read_bytes()
             # A NUL byte marks a binary file (image, archive); its bytes are
             # not useful inline, so only the url is offered.
-            if b"\x00" not in raw:
+            if b"\x00" not in raw and not raw.startswith(b"%PDF"):
                 artifact["content"] = raw.decode("utf-8", errors="replace")
         except OSError:
             pass
     return artifact
+
+
+def _file_written_text(artifact: Dict[str, Any], output: Dict[str, Any]) -> str:
+    """The reply for a file a direct tool wrote. The file's card opens it; a format the card cannot preview (PDF,
+    Word) has its words here."""
+    text = str(output.get("content") or "").strip()
+    saved = " ".join(filter(None, (f"Saved {artifact['filename']}.", output.get("note"))))
+    if "content" in artifact or not text:
+        return saved
+    shown = text if len(text) <= 4000 else text[:4000].rsplit("\n", 1)[0] + "\n\n..."
+    return f"{saved}\n\n{shown}"
 
 
 def _passage_record(passage: Dict[str, Any]) -> Dict[str, Any]:
@@ -3273,6 +3325,8 @@ def chat_model_blocker(model: Optional[str], emit_fn: Callable) -> Optional[Dict
             started, why = False, str(exc)
         if not started:
             logger.warning("Chat turn refused: Ollama is not running (%s)", why)
+            if "user-disabled" in why:
+                why = "it is switched off"
             return {
                 "error": ollama_down_user_message(why, external=False),
                 "code": "ollama_down",
@@ -3520,11 +3574,57 @@ class UnifiedChatEngine:
         """chat_model_blocker for this engine's model."""
         return chat_model_blocker(getattr(self.llm, "model", None), emit_fn)
 
+    def _answer_at_once(self, message: str, session_id: str, options: Dict[str, Any],
+                        emit_fn: Callable, request_id: str) -> Optional[Dict[str, Any]]:
+        """The answer the app can give itself in a chat that runs on a fixed tool list, None for any other turn.
+
+        That is the interface's own note about an uploaded document, and a message that only asks to remember
+        a fact: the app stores it, and a small model told so has answered that it cannot remember things."""
+        from backend.services import steady_prompt
+        if not steady_prompt.fixed_tools_on():
+            return None
+        reply = ""
+        if options.get("document_notice"):
+            from backend.services.chat_prompt_blocks import upload_reply
+            reply = upload_reply(message)
+        elif options.get("persist", True) and not options.get("skip_memory_capture"):
+            from backend.services.memory_capture import capture_from_message, only_a_remember
+            fact = only_a_remember(message)
+            if fact:
+                try:
+                    kept = capture_from_message(message, session_id=session_id,
+                                                project_id=getattr(self, "_project_id", None))
+                except Exception as e:  # noqa: BLE001 - the usual turn stores it, or says it could not
+                    logger.warning("fact not stored ahead of the turn: %s", e)
+                    kept = None
+                reply = f"I'll remember: {fact}" if kept else ""
+        if not reply:
+            return None
+        emit_fn("chat:token", {"content": reply, "session_id": session_id})
+        return self._send_ready(reply, session_id, emit_fn, request_id)
+
+    def _send_ready(self, reply: str, session_id: str, emit_fn: Callable, request_id: str,
+                    extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """End the turn with a reply the chat model did not write; an empty one (a stopped turn) is not saved."""
+        extra = dict(extra or {})
+        emit_fn("chat:complete", {
+            "response": reply, "iterations": 0, "steps": [],
+            "session_id": session_id, "request_id": request_id,
+            **{k: v for k, v in extra.items() if k in ("plan", "findings", "plan_kind")},
+        })
+        if reply:
+            self._save_message(session_id, "assistant", reply, extra_data=extra or None)
+        return {"success": True, "response": reply, "request_id": request_id, "session_id": session_id}
+
     def _run_chat(self, session_id: str, message: str, options: Dict[str, Any],
                   emit_fn: Callable, request_id: str, steps: List) -> Dict[str, Any]:
         """Internal chat execution with app context assumed."""
         from backend.utils.agent_output_parser import parse_tool_calls_xml, format_tool_result_for_llm, failure_text
         _t = getattr(self, "_turn_t0", None) or time.perf_counter()
+
+        at_once = self._answer_at_once(message, session_id, options, emit_fn, request_id)
+        if at_once is not None:
+            return at_once
 
         # A shortcut takes the turn without the chat model when the turn's
         # decision names one (a slash command, "pause", "draw a cat").
@@ -3589,6 +3689,17 @@ class UnifiedChatEngine:
         if rag_context:
             run_taint.note_source(session_id, "your indexed documents")
 
+        # Plan mode may have its plan before the chat model writes anything.
+        plan_first = options.get("plan_first_fn")
+        if callable(plan_first):
+            try:
+                ready = plan_first(rag_context)
+            except Exception:  # noqa: BLE001 - the usual turn still answers
+                logger.exception("[UNIFIED_ENGINE] plan_first_fn failed; running the usual turn")
+                ready = None
+            if ready is not None:
+                return self._send_ready(ready, session_id, emit_fn, request_id, options.get("complete_extra"))
+
         # 3. Route-aware tool selection (skipped for social / skip_tools path)
         # A "yes" to the assistant's own offer is selected for by what was
         # offered: "yes" alone matches no tool, and the selectors read it as
@@ -3611,9 +3722,35 @@ class UnifiedChatEngine:
         from backend.services import steady_prompt
         turn_notes: Optional[List[str]] = [] if steady_prompt.enabled() and not _skip_tools else None
 
+        # A profile's fixed tool list keeps the prompt the same in every chat;
+        # tools another mode names for this message still win over it.
+        fixed_tools = []
+        if turn_notes is not None and options.get("tool_names") is None \
+                and not options.get("research_mode") and not options.get("agent_screen_active"):
+            fixed_tools = steady_prompt.fixed_tools(self.registry.list_tools())
+
         if _skip_tools:
             selected_tools = []
             tool_list = ""
+        elif fixed_tools:
+            rules_persona = self._load_rules(model_name)
+            named = [t for t in (options.get("step_tools") or ()) if t in self.registry.list_tools()]
+            try:
+                named += select_mcp_tools_for_message(selection_text, self.registry)
+            except Exception as exc:
+                logger.debug(f"MCP tool selection skipped: {exc}")
+            more_tools = [t for t in dict.fromkeys(named) if t not in fixed_tools and t not in withheld_tools]
+            selected_tools = fixed_tools + more_tools
+            tool_list = build_concise_tool_list(self.registry, fixed_tools)
+            more = (build_concise_tool_list(self.registry, more_tools)
+                    + build_mcp_inventory_for_prompt(more_tools)).strip()
+            if more:
+                turn_notes.append(f"{steady_prompt.MORE_TOOLS_HEADER}\n{more}")
+            if "save_memory" in fixed_tools and options.get("persist", True) \
+                    and not options.get("skip_memory_capture"):
+                from backend.services.memory_capture import will_capture
+                if will_capture(message):
+                    turn_notes.append(steady_prompt.ALREADY_SAVED_NOTE)
         else:
             rules_persona = self._load_rules(model_name)
 
@@ -3941,8 +4078,10 @@ class UnifiedChatEngine:
                 "Do it now: call the tool for it in this reply."
             )
         if rag_context and not hold_rag_for_code:
-            from backend.services.chat_prompt_blocks import CHAT_KB_CONTEXT_HEADER
-            context_parts.append(f"{CHAT_KB_CONTEXT_HEADER}\n{rag_context}")
+            from backend.services.chat_prompt_blocks import CHAT_KB_CONTEXT_HEADER, KB_EXCERPTS_LABEL
+            # With a fixed tool list the header is part of the system prompt.
+            header = KB_EXCERPTS_LABEL if fixed_tools else CHAT_KB_CONTEXT_HEADER
+            context_parts.append(f"{header}\n{rag_context}")
         _rag_failed = self._rag_failure_note()
         if _rag_failed:
             context_parts.append(_rag_failed)
@@ -4142,7 +4281,7 @@ class UnifiedChatEngine:
             if _render_time:
                 _status = _render_time.status
             else:
-                _status = "Calling LLM..."
+                _status = "Thinking..."
                 if iteration == 1:
                     _chat_model = getattr(self.llm, "model", None)
                     if _chat_model_resident(_chat_model) is False:
@@ -4166,6 +4305,8 @@ class UnifiedChatEngine:
                 token_usage["input_tokens"] += in_tok
                 token_usage["output_tokens"] += out_tok
                 log_llm_response("unified_chat", llm_response, session_id=session_id, iteration=iteration)
+                if is_aborted(session_id) and not (llm_response or "").strip():
+                    continue  # stopped before a word was written; the top of the loop ends the turn
             except Exception as e:
                 error_str = str(e)
                 logger.error(f"LLM call failed at iteration {iteration}: {error_str}")
@@ -5320,7 +5461,16 @@ class UnifiedChatEngine:
     def _shortcut(self, route, args: Dict[str, Any], message: str, session_id: str,
                   options: Dict[str, Any], emit_fn: Callable, request_id: str) -> Optional[Dict[str, Any]]:
         """Run the shortcut for ``route``."""
+        from backend.profiles import active_profile, chat_install
         from backend.services.turn_router import Route
+
+        if chat_install() and route in (
+                Route.IMAGE_RETRY, Route.EDIT_RETRY, Route.NAMED_IMAGE, Route.EDIT_IMAGE,
+                Route.MUSIC_VIDEO, Route.FILM_CREW, Route.VIDEO, Route.NEW_IMAGE):
+            return self._pipeline_usage_notice(
+                session_id, emit_fn, request_id, message,
+                f"Making or changing pictures and video isn't part of {active_profile().label}. "
+                "I can write it out in words instead, or help with your documents, notes and plans.")
 
         if route in (Route.WORKSTATION, Route.DIRECT_TOOL):
             if args.get("command") == "schedule":
@@ -5820,6 +5970,8 @@ class UnifiedChatEngine:
         elif result.success and tool_name == "web_search":
             response = self._web_search_answer(
                 params.get("query") or user_message, result.output, emit_fn, session_id)
+        elif _direct_artifact and isinstance(result.output, dict):
+            response = _file_written_text(_direct_artifact, result.output)
         elif result.success:
             response = str(result.output)
         elif (result.metadata or {}).get("stopped"):
@@ -5827,26 +5979,7 @@ class UnifiedChatEngine:
         else:
             response = f"Sorry, that didn't work: {result.error}"
 
-        complete_payload = {
-            "response": response, "iterations": 1, "steps": [],
-            "session_id": session_id, "request_id": request_id,
-        }
-        if generated_images:
-            complete_payload["generated_images"] = generated_images
-        if pending_media:
-            complete_payload["pending_media"] = pending_media
-        if tool_name == "generate_image" and not result.success and session_id in _SESSION_PENDING_IMAGE_PROMPT:
-            complete_payload["gpu_busy"] = True
-            complete_payload["pending_image_prompt"] = _SESSION_PENDING_IMAGE_PROMPT[session_id]
-        if tool_name == "edit_image" and not result.success and session_id in _SESSION_PENDING_IMAGE_EDIT:
-            complete_payload["gpu_busy"] = True
-            complete_payload["pending_image_edit"] = _SESSION_PENDING_IMAGE_EDIT[session_id]
-
-        emit_fn("chat:complete", complete_payload)
         _dur_ms = int((time.time() - _t0) * 1000)
-        extra_data = {"generatedImages": generated_images} if generated_images else None
-        if pending_media:
-            extra_data = {**(extra_data or {}), "pendingMedia": pending_media}
         # Persist the tool-call step (params + result) so the ToolCallCard "thinking
         # step" survives a hard refresh. The /history endpoint maps extra_data["steps"]
         # → toolCalls + isUnifiedChat=True, exactly like the main ReACT loop. Without
@@ -5868,6 +6001,26 @@ class UnifiedChatEngine:
         _direct_call.update(_safety_summary(result))
         _direct_call.update(_card_summary(result))
         _direct_step = {"iteration": 1, "thoughts": "", "tool_calls": [_direct_call]}
+
+        complete_payload = {
+            "response": response, "iterations": 1, "steps": [_direct_step],
+            "session_id": session_id, "request_id": request_id,
+        }
+        if generated_images:
+            complete_payload["generated_images"] = generated_images
+        if pending_media:
+            complete_payload["pending_media"] = pending_media
+        if tool_name == "generate_image" and not result.success and session_id in _SESSION_PENDING_IMAGE_PROMPT:
+            complete_payload["gpu_busy"] = True
+            complete_payload["pending_image_prompt"] = _SESSION_PENDING_IMAGE_PROMPT[session_id]
+        if tool_name == "edit_image" and not result.success and session_id in _SESSION_PENDING_IMAGE_EDIT:
+            complete_payload["gpu_busy"] = True
+            complete_payload["pending_image_edit"] = _SESSION_PENDING_IMAGE_EDIT[session_id]
+
+        emit_fn("chat:complete", complete_payload)
+        extra_data = {"generatedImages": generated_images} if generated_images else None
+        if pending_media:
+            extra_data = {**(extra_data or {}), "pendingMedia": pending_media}
         if extra_data is None:
             extra_data = {}
         extra_data["steps"] = [_direct_step]
@@ -6839,7 +6992,7 @@ class UnifiedChatEngine:
                 # Held visible text goes out on time even while the model
                 # writes something that is not shown (tool markup).
                 _tick = getattr(emit_fn, "tick", None)
-                for chunk in chunks:
+                for chunk in _until_stopped(chunks, lambda: is_aborted(session_id)):
                     if _tick is not None:
                         _tick()
                     if not getattr(self, "_turn_first_chunk", True):
@@ -7496,6 +7649,11 @@ class UnifiedChatEngine:
                 })
             if found["passages"] and trace.get("legs"):
                 found["notes"]["rag_legs"] = list(trace["legs"])
+            from backend.services import steady_prompt
+            room = steady_prompt.excerpt_chars(getattr(getattr(self, "llm", None), "model", None))
+            if room:
+                from backend.utils.reranker import fit_passages
+                found["passages"] = fit_passages(found["passages"], query, room)
             try:
                 from backend.services.knowledge_sources import retrieve_from_sources
                 for hit in retrieve_from_sources(query):
@@ -8383,7 +8541,10 @@ You are a private, local AI assistant running on the user's own hardware. There 
                     sampling_profiles.DEFAULT_PROFILE, num_ctx=engine._chat_context_window(),
                     extra={"num_keep": -1}),
             )
-            steady_prompt.read_ahead(request)
+            if steady_prompt.fixed_tools_on():
+                steady_prompt.read_conversation(request)
+            else:
+                steady_prompt.read_ahead(request)
 
         return _run
 

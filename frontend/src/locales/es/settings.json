@@ -408,7 +408,7 @@
     "optimizeFailed": "Error al optimizar el índice",
     "optimizeTooltip": "Elimina vectores cuyos documentos ya no existen. No cambia nada más.",
     "optimize": "Optimizar",
-    "summariesConfirm": "¿Construir resúmenes del corpus? Esto reemplaza el árbol de resúmenes anterior y usa la GPU durante varios minutos.",
+    "summariesConfirm": "¿Construir resúmenes del corpus? Esto reemplaza el árbol de resúmenes anterior y tarda varios minutos.",
     "summariesQueuing": "Encolando construcción de resúmenes...",
     "summariesQueued": "Construcción de resúmenes encolada.",
     "summariesFailed": "Error al encolar la construcción de resúmenes",

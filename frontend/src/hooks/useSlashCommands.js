@@ -1,6 +1,8 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { getAllCommands, getBuiltInCommands, filterCommands, parseCommand } from "../utils/slashCommandRegistry";
 import { translate } from "../i18n";
+import { commandOffered } from "../config/profile";
+import { useAppStore } from "../stores/useAppStore";
 
 /**
  * Shared slash command hook for all chat inputs.
@@ -15,6 +17,7 @@ import { translate } from "../i18n";
  */
 export default function useSlashCommands({ addMessage, updateMessage, onSendMessage, setInputText, chatState }) {
   const [allCommands, setAllCommands] = useState(getBuiltInCommands());
+  const profile = useAppStore((state) => state.profile);
   const [filteredCommands, setFilteredCommands] = useState([]);
   const [popupVisible, setPopupVisible] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -37,7 +40,7 @@ export default function useSlashCommands({ addMessage, updateMessage, onSendMess
 
     if (trimmed.startsWith("/")) {
       setIsCommand(true);
-      const matches = filterCommands(allCommands, trimmed);
+      const matches = filterCommands(allCommands, trimmed).filter((c) => commandOffered(profile, c));
       setFilteredCommands(matches);
       setPopupVisible(matches.length > 0);
       setSelectedIndex(0);
@@ -46,7 +49,7 @@ export default function useSlashCommands({ addMessage, updateMessage, onSendMess
       setPopupVisible(false);
       setFilteredCommands([]);
     }
-  }, [allCommands]);
+  }, [allCommands, profile]);
 
   const executeCommand = useCallback(async (text) => {
     const { name, args } = parseCommand(text);
@@ -54,6 +57,14 @@ export default function useSlashCommands({ addMessage, updateMessage, onSendMess
     // Find the command in registry
     const cmd = allCommands.find((c) => c.name === name);
     if (!cmd) return { handled: false };
+    if (!commandOffered(profile, cmd)) {
+      addMessage?.({
+        role: "system",
+        content: translate("messages.slash.notInProfile", { command: name, profile: profile.label }),
+        tempId: `off-${Date.now()}`,
+      });
+      return { handled: true };
+    }
 
     // Route to handler — each handler is imported from the execution module
     try {
@@ -70,7 +81,7 @@ export default function useSlashCommands({ addMessage, updateMessage, onSendMess
       });
       return { handled: true };
     }
-  }, [allCommands, addMessage, updateMessage, onSendMessage, chatState]);
+  }, [allCommands, profile, addMessage, updateMessage, onSendMessage, chatState]);
 
   const selectCommand = useCallback((cmd, options = {}) => {
     setPopupVisible(false);

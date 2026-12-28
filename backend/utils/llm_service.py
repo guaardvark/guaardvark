@@ -800,6 +800,7 @@ def load_active_llm() -> Ollama:
                         mark_provisional,
                         resolve_num_ctx_decision,
                         thinking_kwargs,
+                        warm_chat_model,
                     )
                     decision = resolve_num_ctx_decision(saved_model)
                     num_ctx = decision.num_ctx
@@ -815,7 +816,7 @@ def load_active_llm() -> Ollama:
                         **thinking_kwargs(saved_model),
                     )
                     mark_provisional(llm, decision.resolved)
-                    llm.complete("Test.")
+                    warm_chat_model(llm, keep_alive=get_chat_keep_alive(), timeout=timeout_value)
                     return llm
                 else:
                     logger.warning(

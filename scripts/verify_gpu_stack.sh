@@ -172,6 +172,14 @@ print(mod.HardwareDetector()._probe_gpu().get("vendor", "none"))
 PYEOF
 }
 
+# Guaardvark Chat is installed without PyTorch; Ollama finds a card by itself.
+if [ "${GUAARDVARK_INSTALL_SET:-}" = chat ]; then
+    mkdir -p "$REPO_ROOT/data"
+    printf '{"degraded": false, "components": []}\n' > "$STATUS_FILE"
+    echo "Guaardvark Chat is ready: chat, memory, your documents and planning. No graphics card is needed."
+    exit 0
+fi
+
 # No GPU at all is a supported machine (docs/HARDWARE.md, Tier A), not a
 # degraded one: say what that means instead of reporting CUDA failures.
 if [ "$(gpu_vendor)" = none ]; then

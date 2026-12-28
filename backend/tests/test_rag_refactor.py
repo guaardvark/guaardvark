@@ -24,21 +24,21 @@ def test_dedup_drops_duplicate_with_single_batched_call():
     fake_router.get_embeddings_batch.return_value = [
         [1.0, 0.0, 0.0],
         [1.0, 0.0, 0.0],   # identical vector → duplicate
-        [0.0, 1.0, 0.0],
     ]
     with patch("backend.utils.embedding_router.get_embedding_router", return_value=fake_router), \
          patch("backend.config.get_active_embedding_model", return_value="test-model"):
         out = ix.deduplicate_chunks(chunks)
 
     assert len(out) == 2                     # one duplicate removed
-    assert fake_router.get_embeddings_batch.call_count == 1   # ONE batched call, not O(N)
+    # ONE batched call, and only for the passages that share wording.
+    fake_router.get_embeddings_batch.assert_called_once_with(["alpha beta", "alpha beta"])
     kept_scores = {c["score"] for c in out}
     assert 0.5 not in kept_scores            # the lower-scored duplicate was the one dropped
 
 
 def test_dedup_returns_unchanged_on_router_error():
     from backend.services import indexing_service as ix
-    chunks = [{"text": "a", "score": 1}, {"text": "b", "score": 1}]
+    chunks = [{"text": "a", "score": 1}, {"text": "a", "score": 1}]
     fake_router = MagicMock()
     fake_router.get_embeddings_batch.side_effect = RuntimeError("ollama down")
     with patch("backend.utils.embedding_router.get_embedding_router", return_value=fake_router), \
@@ -49,13 +49,33 @@ def test_dedup_returns_unchanged_on_router_error():
 
 def test_dedup_returns_unchanged_on_shape_mismatch():
     from backend.services import indexing_service as ix
-    chunks = [{"text": "a", "score": 1}, {"text": "b", "score": 1}, {"text": "c", "score": 1}]
+    chunks = [{"text": "a", "score": 1}, {"text": "a", "score": 1}, {"text": "a", "score": 1}]
     fake_router = MagicMock()
     fake_router.get_embeddings_batch.return_value = [[1.0, 0.0]]  # wrong length (1 != 3)
     with patch("backend.utils.embedding_router.get_embedding_router", return_value=fake_router), \
          patch("backend.config.get_active_embedding_model", return_value="m"):
         out = ix.deduplicate_chunks(chunks)
     assert out == chunks                     # negative case: malformed embeddings → skip dedup
+
+
+def test_dedup_embeds_nothing_when_no_passages_share_wording():
+    from backend.services import indexing_service as ix
+    chunks = [{"text": "Rent is due on the first of each month.", "score": 1},
+              {"text": "The anode rod is part number AR-7719.", "score": 1}]
+    fake_router = MagicMock()
+    with patch("backend.utils.embedding_router.get_embedding_router", return_value=fake_router), \
+         patch("backend.config.get_active_embedding_model", return_value="m"):
+        assert ix.deduplicate_chunks(chunks) == chunks
+    fake_router.get_embeddings_batch.assert_not_called()
+
+
+def test_passages_sharing_wording_finds_edited_copies():
+    from backend.services.indexing_service import _passages_sharing_wording as alike
+    lease = "Birds and reptiles are not allowed in the apartment. One cat or dog under 35 pounds is allowed."
+    texts = [lease, "The deductible for hitting an animal is 250 dollars.", lease.replace("35 pounds", "40 pounds")]
+    assert alike(texts) == [0, 2]
+    assert alike(["公寓内不允许饲养鸟类和爬行动物", "公寓内不允许饲养鸟类或爬行动物", "自付额为二百五十元"]) == [0, 1]
+    assert alike(["", "one", "two"]) == []
 
 
 # ---------- Phase 2: adaptive alpha bands ----------

@@ -674,8 +674,8 @@ def _handle_chat_send_local(payload):
         try:
             _sio.emit("chat:error", {
                 "session_id": session_id,
-                "error": "A previous request for this session is still running and didn't "
-                         "respond to the abort signal. Stop it, or start a new chat.",
+                "error": "The last answer in this chat is still being stopped. "
+                         "Send your message again in a moment, or start a new chat.",
             }, room=session_id)
         except Exception as _e:
             logger.warning("[BRIDGE-LOCAL] emit chat:error failed: %s", _e)

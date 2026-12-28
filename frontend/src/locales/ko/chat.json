@@ -66,6 +66,7 @@
     "placeholderAgent": "화면 동작 설명 — 에이전트 모드에서는 모든 메시지가 작업으로 처리됩니다.",
     "placeholderImage": "이 이미지에 대해 물어보세요...",
     "placeholder": "메시지 입력, 이미지 붙여넣기 또는 음성 사용...",
+    "placeholderNoVoice": "메시지 입력 또는 이미지 붙여넣기...",
     "sendNote": "에이전트에게 메모 전송 (계속 작업 진행)",
     "stop": "중지 (Esc)",
     "preparingImage": "이미지 준비 중...",

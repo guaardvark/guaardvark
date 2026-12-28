@@ -66,6 +66,7 @@
     "placeholderAgent": "描述屏幕操作 —— 在智能体模式下，每条消息都是一个任务",
     "placeholderImage": "询问关于此图片的内容...",
     "placeholder": "输入消息、粘贴图片或使用语音...",
+    "placeholderNoVoice": "输入消息或粘贴图片...",
     "sendNote": "向智能体发送备注（它将继续工作）",
     "stop": "停止 (Esc)",
     "preparingImage": "正在准备图片...",

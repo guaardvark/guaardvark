@@ -3,7 +3,7 @@ import pytest
 
 import backend.config as cfg
 from backend.services.agent_tools import ToolResult
-from backend.services.unified_chat_engine import _ARTIFACT_INLINE_MAX_BYTES, _artifact_for_result
+from backend.services.unified_chat_engine import _ARTIFACT_INLINE_MAX_BYTES, _artifact_for_result, _file_written_text
 
 ARTIFACT_KEYS = {"filename", "file_type", "size_bytes", "url", "content_truncated"}
 
@@ -91,3 +91,17 @@ class TestNoArtifact:
 
     def test_directory_path_gives_none(self, output_dir):
         assert _artifact_for_result(ToolResult(success=True, output={"output_path": str(output_dir)})) is None
+
+
+def test_the_reply_for_a_written_file_is_words_not_a_dict(output_dir):
+    pdf = output_dir / "list.pdf"
+    pdf.write_bytes(b"%PDF-1.4 no zero bytes here")
+    output = {"output_path": str(pdf), "content": "# Moving out\n- Clean"}
+    artifact = _artifact_for_result(ToolResult(success=True, output=output))
+    assert "content" not in artifact and artifact["url"].endswith("/list.pdf")
+    assert _file_written_text(artifact, output) == "Saved list.pdf.\n\n# Moving out\n- Clean"
+    note = output_dir / "list.md"
+    _write(note, "# Moving out")
+    output = {"output_path": str(note), "content": "# Moving out"}
+    artifact = _artifact_for_result(ToolResult(success=True, output=output))
+    assert _file_written_text(artifact, output) == "Saved list.md."

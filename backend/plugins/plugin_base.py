@@ -108,6 +108,8 @@ class PluginMetadata:
     # What the running service reaches, as {"needed": "local"|"internet",
     # "purpose": <network_access purpose id>}. Start is refused below it.
     network_access: Dict[str, str] = field(default_factory=dict)
+    # Needs the media libraries, so Guaardvark Chat's install leaves it out.
+    studio_only: bool = False
 
     @classmethod
     def from_json_file(cls, json_path: Path) -> 'PluginMetadata':
@@ -159,6 +161,7 @@ class PluginMetadata:
                 dependencies=data.get('dependencies', []),
                 config=config,
                 requirements=data.get('requirements', {}),
+                studio_only=bool(data.get('studio_only', False)),
                 endpoints=data.get('endpoints', {}),
                 instance_check=data.get('instance_check') or {},
                 routes=[r for r in (data.get('routes') or []) if isinstance(r, str) and r.startswith('/')],

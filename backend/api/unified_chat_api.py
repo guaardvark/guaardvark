@@ -432,10 +432,8 @@ def unified_chat():
         )
         return jsonify({
             "success": False,
-            "error": "A previous request for this session is still running "
-                     "and didn't respond to the abort signal. "
-                     "Use /abort (CLI), POST /api/chat/unified/<session_id>/abort, "
-                     "or /new for a fresh session.",
+            "error": "The last answer in this chat is still being stopped. "
+                     "Send your message again in a moment, or start a new chat.",
             "request_id": request_id,
         }), 409
 

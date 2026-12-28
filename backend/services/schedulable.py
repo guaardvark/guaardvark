@@ -34,7 +34,8 @@ class Feature:
     (backend/services/job_handoff.py) and ``body`` builds its request.
     ``words`` are how a chat message names the feature. ``person_only``
     features run tools that need a person's approval each time: the Jobs page
-    may schedule them (the click is the approval), chat may not.
+    may schedule them (the click is the approval), chat may not. ``small_install``
+    features are the ones Guaardvark Chat's install can run; it offers no others.
     """
 
     id: str
@@ -48,6 +49,7 @@ class Feature:
     body: Optional[Callable[[str], dict]] = None
     words: tuple = ()
     person_only: bool = False
+    small_install: bool = False
 
 
 FEATURES: dict[str, Feature] = {f.id: f for f in (
@@ -74,17 +76,18 @@ FEATURES: dict[str, Feature] = {f.id: f for f in (
     Feature("file", "Written file", "/file-generation", "What the file should contain",
             tool="generate_file", param="content_description",
             extra=lambda p: {"filename": f"{_slug(p, 'scheduled')}.md"},
-            words=("report", "document", "article", "write-up", "summary")),
+            words=("report", "document", "article", "write-up", "summary"), small_install=True),
     Feature("csv", "CSV table", "/content-library", "The columns and the rows the table holds",
             tool="generate_csv", param="data_description",
             extra=lambda p: {"filename": f"{_slug(p, 'scheduled')}.csv"},
-            words=("csv", "spreadsheet", "table")),
+            words=("csv", "spreadsheet", "table"), small_install=True),
     Feature("code", "Code file", "/code-editor", "What the code should do",
             tool="codegen", param="instructions",
             extra=lambda p: {"output_filename": f"{_slug(p, 'scheduled')}.py"},
-            words=("code", "script", "program")),
+            words=("code", "script", "program"), small_install=True),
     Feature("research", "Web research", "/chat", "What to search the web for",
-            tool="web_search", param="query", words=("research", "web search", "search the web")),
+            tool="web_search", param="query", words=("research", "web search", "search the web"),
+            small_install=True),
     Feature("agent_task", "Agent screen task", "/agents", "What the agent should do on its screen",
             tool="agent_task_execute", param="task", words=("agent task", "screen task")),
     Feature("swarm", "Coding swarm", "/swarm", "What the swarm should build or investigate",
@@ -221,15 +224,17 @@ def feature_fields(feature: Feature) -> list[dict]:
 
 def catalog() -> list[dict]:
     """The features and kinds a page can offer, for GET /api/night-shift/kinds."""
+    from backend.profiles import chat_install
     from backend.services.job_handoff import HANDOFFS
 
+    small = chat_install()
     return [{"id": f.id, "label": f.label, "page": f.page, "hint": f.hint,
              "tool": f.tool, "kind": f.kind or "tool_call", "param": f.param,
-             "fields": feature_fields(f)} for f in FEATURES.values()] + [
+             "fields": feature_fields(f)} for f in FEATURES.values() if f.small_install or not small] + [
         {"id": f"page:{key}", "label": kind.label, "page": kind.page, "hint": None, "tool": None,
          "kind": key, "page_only": True}
         for key, kind in HANDOFFS.items()
-        if key != "tool_call" and not any(f.kind == key for f in FEATURES.values())
+        if not small and key != "tool_call" and not any(f.kind == key for f in FEATURES.values())
     ]
 
 

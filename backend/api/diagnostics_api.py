@@ -240,6 +240,11 @@ def test_llm_endpoint():
     if not llm:
         return jsonify({"error": "LLM not configured"}), 503
     model_name = getattr(llm, "model", None) or "unknown"
+    # As for a chat message: a stopped Ollama is started and waited for, and what is left is said in words.
+    from backend.services.unified_chat_engine import chat_model_blocker
+    blocked = chat_model_blocker(model_name, lambda *_: None)
+    if blocked:
+        return jsonify({"error": blocked["error"]}), 503
     # Fast connectivity test: cap output and disable chain-of-thought so thinking
     # models (gemma4:12b, qwen3, ...) don't spend the whole test reasoning before
     # answering (an uncapped "ping" was ~6.5s on gemma4:12b; this is ~0.3s).

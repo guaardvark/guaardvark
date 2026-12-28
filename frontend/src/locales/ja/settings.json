@@ -407,7 +407,7 @@
     "optimizeFailed": "インデックスの最適化に失敗しました",
     "optimizeTooltip": "存在しないドキュメントのベクトルを削除します。その他に変更はありません。",
     "optimize": "最適化",
-    "summariesConfirm": "コーパスの要約を構築しますか？これにより以前の要約ツリーが置き換えられ、数分間GPUを使用します。",
+    "summariesConfirm": "コーパスの要約を構築しますか？これにより以前の要約ツリーが置き換えられ、数分かかります。",
     "summariesQueuing": "要約の構築をキューに追加中...",
     "summariesQueued": "要約の構築をキューに追加しました。",
     "summariesFailed": "要約の構築をキューに追加できませんでした",

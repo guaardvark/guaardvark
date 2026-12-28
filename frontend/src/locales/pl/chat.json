@@ -76,6 +76,7 @@
     "placeholderAgent": "Opisz akcję na ekranie — każda wiadomość to zadanie w trybie agenta",
     "placeholderImage": "Zapytaj o ten obraz...",
     "placeholder": "Wpisz wiadomość, wklej obraz lub użyj Głosu...",
+    "placeholderNoVoice": "Wpisz wiadomość lub wklej obraz...",
     "sendNote": "Wyślij notatkę do agenta (będzie kontynuował pracę)",
     "stop": "Zatrzymaj (Esc)",
     "preparingImage": "Przygotowywanie obrazu...",

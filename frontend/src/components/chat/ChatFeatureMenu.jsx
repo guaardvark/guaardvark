@@ -9,6 +9,8 @@ import { BASE_URL } from "../../api/apiClient";
 import { onNetworkAccessChanged } from "../../api/networkAccess";
 import { useUiTranslation } from "../../i18n";
 import { CHAT_FEATURES, CHAT_FEATURE_COLUMNS } from "./chatFeatures";
+import { chatHasTools } from "../../config/profile";
+import { useAppStore } from "../../stores/useAppStore";
 
 // What this install can do: its chat tools and whether web search may run
 // (allow_web_search is the effective value: Network Access set to Internet
@@ -49,6 +51,7 @@ export default function ChatFeatureMenu({
   size = "medium",
 }) {
   const { t } = useUiTranslation();
+  const profile = useAppStore((state) => state.profile);
   const [anchor, setAnchor] = useState(null);
   const [avail, setAvail] = useState(cached);
   const triggerRef = useRef(null);
@@ -70,7 +73,7 @@ export default function ChatFeatureMenu({
   }, []);
 
   const features = CHAT_FEATURES.filter(
-    (f) => !avail.tools || (f.needs || []).every((name) => avail.tools.has(name)),
+    (f) => chatHasTools(profile, f.needs) && (!avail.tools || (f.needs || []).every((name) => avail.tools.has(name))),
   );
   const isOff = (f) => Boolean(f.webAccess && avail.webAccess === false);
 

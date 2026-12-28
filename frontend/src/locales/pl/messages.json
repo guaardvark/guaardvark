@@ -473,6 +473,7 @@
       "exitFailed": "Nie udało się wyjść z trybu agenta: {{reason}}"
     },
     "commandFailed": "Błąd polecenia: {{reason}}",
+    "notInProfile": "{{command}} nie jest częścią {{profile}}.",
     "plan": {
       "needsSession": "/plan wymaga czatu; otwórz go najpierw.",
       "switchFailed": "Nie udało się przełączyć trybu planu: {{reason}}",

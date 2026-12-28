@@ -408,7 +408,7 @@
     "optimizeFailed": "Errore nell'ottimizzare l'indice",
     "optimizeTooltip": "Rimuove i vettori i cui documenti sono spariti. Nulla altro cambia.",
     "optimize": "Ottimizza",
-    "summariesConfirm": "Costruire i riassunti del corpus? Questo sostituisce l'albero dei riassunti precedente e utilizza la GPU per diversi minuti.",
+    "summariesConfirm": "Costruire i riassunti del corpus? Questo sostituisce l'albero dei riassunti precedente e richiede diversi minuti.",
     "summariesQueuing": "In coda per la creazione dei riassunti...",
     "summariesQueued": "Creazione riassunti in coda.",
     "summariesFailed": "Errore nell'inserire la creazione dei riassunti in coda",

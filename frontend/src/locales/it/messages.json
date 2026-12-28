@@ -468,6 +468,7 @@
       "exitFailed": "Impossibile uscire dalla modalità agente: {{reason}}"
     },
     "commandFailed": "Comando fallito: {{reason}}",
+    "notInProfile": "{{command}} non fa parte di {{profile}}.",
     "plan": {
       "needsSession": "/plan richiede una chat; aprine una prima.",
       "switchFailed": "Impossibile cambiare la modalità del piano: {{reason}}",

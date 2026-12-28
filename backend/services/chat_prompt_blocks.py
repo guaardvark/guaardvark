@@ -4,6 +4,8 @@ Single source of truth — do not duplicate rules in brain_state.py and
 unified_chat_engine.py separately.
 """
 
+import re
+
 CHAT_TOOL_XML_FORMAT = """TO USE A TOOL, output this exact format:
 <tool_call>
 <tool>tool_name</tool>
@@ -52,6 +54,40 @@ CHAT_TOOL_RULES_BLOCK = """RULES:
 18. Nothing keeps running after your reply ends. If you offer to search and the user agrees, call the tool in that reply. Never write that you are searching, or that you searched or will report back, unless a tool call is in the same reply.
 19. When search_knowledge_base says NO EXACT MATCH, its passages are only the nearest by meaning and may be about something else: do not present them as the thing the user asked about. Look with find_files and search_files. If those find nothing either, say you could not find it under that name and ask where it is."""
 
+# The rules that only make sense while one of these tools is on offer. With a
+# fixed tool list the ones without their tool are left out: a rule that says to
+# call generate_image makes a model without it promise a picture.
+_RULES_FOR_TOOLS = {
+    "6. If browser tools fail": ("browser_navigate",),
+    "8. IMAGE GENERATION": ("generate_image",),
+    "9. VIRTUAL SCREEN": ("agent_task_execute",),
+    "11. NEVER HALLUCINATE ACTIONS": ("agent_task_execute",),
+    "13. FILE DESTINATION": ("edit_code",),
+    "14. If a file request": ("edit_code",),
+}
+
+
+def _rules_for(tool_list: str) -> str:
+    """CHAT_TOOL_RULES_BLOCK, less the rules for tools a fixed tool list does not have."""
+    from backend.services import steady_prompt
+
+    if not steady_prompt.fixed_tools_on():
+        return CHAT_TOOL_RULES_BLOCK
+    kept, keep = [], True
+    for line in CHAT_TOOL_RULES_BLOCK.split("\n"):
+        if line[:1].isdigit():
+            needs = next((t for start, t in _RULES_FOR_TOOLS.items() if line.startswith(start)), ())
+            keep = not needs or any(f"- {t}(" in tool_list for t in needs)
+        if keep:
+            kept.append(line)
+    return "\n".join(kept)
+
+
+def _excerpts_rule() -> str:
+    from backend.services import steady_prompt
+    return KB_EXCERPTS_RULE if steady_prompt.fixed_tools_on() else ""
+
+
 # Shown above the folder list when the person has library folders.
 CHAT_LIBRARY_HEADER = (
     "LIBRARY FOLDERS (the person's own folders; find_files, search_files and read_file work in "
@@ -71,6 +107,11 @@ CHAT_KB_CONTEXT_HEADER = (
     "web search. Otherwise answer from your own knowledge as usual and do not mention "
     "them or the knowledge base."
 )
+
+# With a fixed tool list the header above is in the system prompt, read ahead of
+# the message, and the message carries only this label.
+KB_EXCERPTS_LABEL = "DOCUMENT EXCERPTS:"
+KB_EXCERPTS_RULE = f"\n\n{KB_EXCERPTS_LABEL} A message may start with these. {CHAT_KB_CONTEXT_HEADER}"
 
 # Each excerpt under that header is cut to this many characters. Passages run to
 # about 1,100 characters on a stock index (median ~800: 15 pre-turn passages for
@@ -144,7 +185,7 @@ def build_chat_tools_prompt_tail(tool_list: str, voice_suffix: str = "") -> str:
         f"TOOLS:\n{tool_list}\n\n"
         f"{CHAT_TOOL_XML_FORMAT}"
         f"{CHAT_IMAGE_TOOL_EXAMPLE if 'generate_image' in tool_list else ''}\n\n"
-        f"{CHAT_TOOL_RULES_BLOCK}{_library_block()}{voice_suffix}"
+        f"{_rules_for(tool_list)}{_excerpts_rule()}{_library_block()}{voice_suffix}"
     )
 
 
@@ -166,3 +207,36 @@ def _library_block() -> str:
         text = ""
     _library_block_cache = (time.monotonic(), text)
     return text
+
+
+_NOTICE_PARTS = re.compile(r"\n(?=\*\*[^*:\n]+\*\*\n)")
+_NOTICE_FILE = re.compile(r"\*\*(?:Name|File):\*\* (.+)")
+_NOTICE_STATUS = re.compile(r"\*\*Status:\*\* (.+)")
+
+
+def upload_reply(notice: str) -> str:
+    """The answer to the chat's own note about uploaded documents (frontend utils/chatDocumentUpload.js),
+    for a chat that does not put that note to the model: on the processor its remark about a file name
+    takes a minute, and the person cannot send a question until it is done."""
+    ready, waiting, refused = [], [], []
+    for part in _NOTICE_PARTS.split(notice or ""):
+        name, status = _NOTICE_FILE.search(part), _NOTICE_STATUS.search(part)
+        if not name:
+            continue
+        status = status.group(1) if status else "failed"
+        pile = refused if "failed" in status else ready if "and indexed" in status else waiting
+        pile.append(name.group(1).strip())
+
+    def listed(names):
+        return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+    said = []
+    if ready:
+        said.append(f"I have {listed(ready)} now. What would you like to know?")
+    if waiting:
+        one = len(waiting) == 1
+        said.append(f"{listed(waiting)} {'is' if one else 'are'} still being read. "
+                    f"You can ask about {'it' if one else 'them'} in a moment.")
+    if refused:
+        said.append(f"I could not take in {listed(refused)}. The note above says why.")
+    return " ".join(said)

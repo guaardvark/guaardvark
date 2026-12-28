@@ -19,6 +19,8 @@ import { useInRouterContext, useLocation, useNavigate } from 'react-router-dom';
 import ImageEditor from './ImageEditor';
 import { guardedMediaSrc, isLocalAssetUrl } from '../../utils/assetGuard';
 import copyText from '../../utils/copyText';
+import { pageOffered } from '../../config/profile';
+import { useAppStore } from '../../stores/useAppStore';
 import { useUiTranslation } from '../../i18n';
 
 const IMAGE_EDIT_PATH = '/image-edit';
@@ -56,8 +58,9 @@ const CopyPromptButton = ({ text, label, copiedLabel }) => {
 const AiEditButton = ({ imageUrl, onClose, label }) => {
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const offered = useAppStore((state) => pageOffered(state.profile, IMAGE_EDIT_PATH));
   // The Image Edit page has its own "Edit this result".
-  if (pathname === IMAGE_EDIT_PATH) return null;
+  if (!offered || pathname === IMAGE_EDIT_PATH) return null;
   return (
     <Tooltip title={label}>
       <IconButton

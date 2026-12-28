@@ -408,7 +408,7 @@
     "optimizeFailed": "Index-Optimierung fehlgeschlagen",
     "optimizeTooltip": "Entfernt Vektoren gelöschter Dokumente. Alles andere bleibt erhalten.",
     "optimize": "Optimieren",
-    "summariesConfirm": "Korpus-Zusammenfassungen erstellen? Dies ersetzt den vorherigen Zusammenfassungsbaum und nutzt die GPU für einige Minuten.",
+    "summariesConfirm": "Korpus-Zusammenfassungen erstellen? Dies ersetzt den vorherigen Zusammenfassungsbaum und dauert einige Minuten.",
     "summariesQueuing": "Zusammenfassungsaufbau wird in die Warteschlange aufgenommen...",
     "summariesQueued": "Zusammenfassungsaufbau in die Warteschlange aufgenommen.",
     "summariesFailed": "Fehler beim Hinzufügen des Zusammenfassungsaufbaus zur Warteschlange",

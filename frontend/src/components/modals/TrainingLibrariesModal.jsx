@@ -43,6 +43,7 @@ import {
   removeTrainingBaseModel,
   removeTrainingLibraries,
 } from "../../api/trainingService";
+import { offerNetworkAccess } from "../../api/networkAccess";
 import { translate, useUiTranslation, Trans } from "../../i18n";
 import {
   CommercialBlockChip,
@@ -278,6 +279,7 @@ const TrainingLibrariesModal = ({
         onConverterChangedRef.current?.(data);
       }
     } catch (err) {
+      if (offerNetworkAccess(err, () => runConverterAction(action))) return;
       const message = err.message || (action === "install" ? t("dialogs.trainingLibraries.converterInstallError") : t("dialogs.trainingLibraries.converterRemoveError"));
       showMessageRef.current?.(message, "error");
       setConverterError(message);
@@ -305,6 +307,7 @@ const TrainingLibrariesModal = ({
         onBaseModelsChangedRef.current?.(data);
       }
     } catch (err) {
+      if (offerNetworkAccess(err, () => runBaseAction(action, model))) return;
       const message = err.message || (action === "download" ? t("dialogs.trainingLibraries.modelDownloadError", { model: model.name }) : t("dialogs.trainingLibraries.modelRemoveError", { model: model.name }));
       showMessageRef.current?.(message, "error");
       setBaseError(message);
@@ -329,6 +332,7 @@ const TrainingLibrariesModal = ({
       lastRunState.current = data?.run?.state || "running";
       setInfo(data);
     } catch (err) {
+      if (offerNetworkAccess(err, () => runAction(action, options))) return;
       const message = err.message || (action === "install" ? t("dialogs.trainingLibraries.startInstallError") : t("dialogs.trainingLibraries.startRemoveError"));
       showMessageRef.current?.(message, "error");
       setActionError(message);
