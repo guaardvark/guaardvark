@@ -8409,7 +8409,10 @@ You are a private, local AI assistant running on the user's own hardware. There 
                     sampling_profiles.DEFAULT_PROFILE, num_ctx=engine._chat_context_window(),
                     extra={"num_keep": -1}),
             )
-            steady_prompt.read_ahead(request)
+            if steady_prompt.fixed_tools_on():
+                steady_prompt.read_conversation(request)
+            else:
+                steady_prompt.read_ahead(request)
 
         return _run
 

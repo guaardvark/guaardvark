@@ -163,7 +163,7 @@ def pin_memories(session_id: Optional[str], project_id: Any, text: str,
 def read_ahead(request: Dict[str, Any]) -> bool:
     """Have Ollama read ``request`` (a chat call's model, messages and options) so the next message
     resumes after it. Only on a model already loaded on the GPU at the same window: it never loads or
-    reloads one, and on the CPU the read would hold up the next message, unless the tool list is fixed."""
+    reloads one, and on the CPU the read would hold up the next message."""
     import ollama
 
     from backend.services.chat_keep_ready import _loaded_entry
@@ -174,10 +174,7 @@ def read_ahead(request: Dict[str, Any]) -> bool:
     entry = _loaded_entry(request["model"])
     if not entry or entry.get("context_length") != request["options"].get("num_ctx"):
         return False
-    on_gpu = bool(entry.get("size_vram")) and entry["size_vram"] >= 0.95 * (entry.get("size") or 0)
-    # With a fixed tool list the next message needs exactly these words, so a read it has to wait for is
-    # not time lost.
-    if not on_gpu and not fixed_tools_on():
+    if not entry.get("size_vram") or entry["size_vram"] < 0.95 * (entry.get("size") or 0):
         return False
     reply = ollama.chat(**{**request, "stream": False, "options": {**request["options"], "num_predict": 1}})
     logger.debug("read ahead: %s tokens, %.2f s", reply.get("prompt_eval_count"),
@@ -186,7 +183,7 @@ def read_ahead(request: Dict[str, Any]) -> bool:
 
 
 # Stands for the person's words when the opening is laid out; the read stops where it starts.
-_CUT = "@@FIRST-MESSAGE@@"
+_CUT = "@@NEXT-MESSAGE@@"
 # The model server keeps a point to resume from four tokens before the end of what it read, and models with
 # a running state (qwen3.5) can resume nowhere else. Three short words put that point at the end of the opening.
 _PAD = "a b c"
@@ -196,7 +193,7 @@ _opening_read: Optional[str] = None
 
 
 def read_opening(model: str, messages: List[Dict[str, str]], num_ctx: int, keep_alive: Any, think: Any = None) -> bool:
-    """Have Ollama read ``messages`` (the system prompt) up to where the first message starts. False when this
+    """Have Ollama read ``messages`` up to where the person's next message starts. False when this
     Ollama cannot show how it lays a prompt out."""
     import requests
 
@@ -217,9 +214,24 @@ def read_opening(model: str, messages: List[Dict[str, str]], num_ctx: int, keep_
                           json=dict(body, prompt=text.split(_CUT)[0] + _PAD, raw=True))
     reply.raise_for_status()
     done = reply.json()
-    logger.info("chat opening read ahead: %s tokens in %.1f s", done.get("prompt_eval_count"),
+    logger.info("chat read ahead: %s tokens in %.1f s", done.get("prompt_eval_count"),
                 (done.get("prompt_eval_duration") or 0) / 1e9)
     return True
+
+
+def read_conversation(request: Dict[str, Any]) -> bool:
+    """read_ahead for a chat with a fixed tool list, on the processor too: the read stops where the next
+    message starts, so a message that has to wait for it needed exactly these words. Read as a finished
+    exchange instead, qwen3.5 lays the last reply out differently and starts over from the opening."""
+    from backend.services.chat_keep_ready import _loaded_entry
+    from backend.utils.ollama_resource_manager import gpu_job_running
+
+    entry = _loaded_entry(request["model"])
+    num_ctx = request["options"].get("num_ctx")
+    if gpu_job_running() or not entry or entry.get("context_length") != num_ctx:
+        return False
+    return read_opening(request["model"], request["messages"], num_ctx, request.get("keep_alive"),
+                        request.get("think"))
 
 
 def opening_pass() -> bool:
