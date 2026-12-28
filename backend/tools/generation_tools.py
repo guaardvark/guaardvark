@@ -73,24 +73,50 @@ def _where_it_circles(text: str, prose: bool) -> Optional[int]:
     return second
 
 
-def _streamed(llm, messages, most_chars: int, stopped, circles=None) -> str:
+# Words in a row with no punctuation at all, to call a paragraph a run of loose words. The longest run in the good
+# files and the documents of this project it was measured on is 29.
+_RAMBLE_WORDS = 80
+
+
+def _where_it_rambles(text: str, _prose: bool = True) -> Optional[int]:
+    """Where the newest paragraph of ``text`` starts, once it has become word after word with no sentence in it,
+    else None. It never repeats and never ends a line, so nothing else would stop it."""
+    start = text.rfind("\n") + 1
+    since = re.split(r"[^\w\s'’*_-]", text[start:])[-1]
+    return start if len(since.split()) >= _RAMBLE_WORDS else None
+
+
+def _for_long_text(llm):
+    """``llm`` without a presence penalty. Some models ship with one (qwen3.5: 1.5), which marks down every word
+    already used: good for a chat reply, but a long text or a table needs its words again."""
+    settings = getattr(llm, "additional_kwargs", None)
+    if not isinstance(settings, dict) or not hasattr(llm, "model_copy"):
+        return llm
+    return llm.model_copy(update={"additional_kwargs": {**settings, "presence_penalty": 0.0}})
+
+
+def _streamed(llm, messages, most_chars: int, stopped, goes_wrong=None, ended=None) -> str:
     """The text of a reply, ended early when it runs past ``most_chars`` or the
-    work is stopped; its last, unfinished line is then left out. ``circles`` says
-    where a text began to repeat itself, and it ends there."""
+    work is stopped; its last, unfinished line is then left out. ``goes_wrong`` says
+    where a text began to repeat itself or to ramble, and it ends there. ``ended``
+    is called when the model had no room left to finish."""
     if not hasattr(llm, "stream_chat"):
         return _reply_text(llm.chat(messages))
+    llm = _for_long_text(llm)
     from backend.services.unified_chat_engine import _until_stopped
-    parts, length = [], 0
+    parts, length, looked = [], 0, 0
+    chunk = None
     stream = _until_stopped(llm.stream_chat(messages), stopped)
     try:
         for chunk in stream:
             parts.append(chunk.delta or "")
             length += len(parts[-1])
-            if circles and "\n" in parts[-1]:
+            if goes_wrong and ("\n" in parts[-1] or length - looked > _CIRCLE_CHARS):
+                looked = length
                 text = "".join(parts)
-                end = circles(text)
+                end = goes_wrong(text)
                 if end is not None:
-                    logger.info("the model went in circles after %d characters; %d kept", len(text), end)
+                    logger.info("the model lost its way after %d characters; %d kept", len(text), end)
                     return text[:end].rpartition("\n")[0].strip()
             if length > most_chars or stopped():
                 return "".join(parts).rpartition("\n")[0].strip()
@@ -99,6 +125,9 @@ def _streamed(llm, messages, most_chars: int, stopped, circles=None) -> str:
         close = getattr(stream, "close", None)
         if close:
             close()
+    if ended and (getattr(chunk, "raw", None) or {}).get("done_reason") == "length":
+        ended()
+        return "".join(parts).rpartition("\n")[0].strip()
     return "".join(parts).strip()
 
 
@@ -695,13 +724,17 @@ Generate the file content now:"""
             prose = os.path.splitext(str(filename))[1].lower() in _PROSE_EXTENSIONS
             cut_short = []
 
-            def circles(text):
-                end = _where_it_circles(text, prose)
-                if end is not None:
-                    cut_short.append(end)
-                return end
+            def goes_wrong(text):
+                for where, why in ((_where_it_circles, "The model began to repeat itself, so the file ends there."),
+                                   (_where_it_rambles, "The model lost its way, so the file ends before that.")):
+                    end = where(text, prose) if prose or where is _where_it_circles else None
+                    if end is not None:
+                        cut_short.append(why)
+                        return end
+                return None
 
-            reply = _streamed(llm, messages, _MOST_FILE_CHARS, stopped, circles)
+            reply = _streamed(llm, messages, _MOST_FILE_CHARS, stopped, goes_wrong, lambda: cut_short.append(
+                "The model had no room for more, so the file ends there. Ask for the rest as a second file."))
             if stopped():
                 return ToolResult(success=False, error="Stopped, so nothing was written.")
             if not reply:
@@ -737,7 +770,7 @@ Generate the file content now:"""
                     "filename": filename,
                     "file_type": file_type,
                     "content_length": len(file_content),
-                    **({"note": "The model began to repeat itself, so the file ends there."} if cut_short else {}),
+                    **({"note": cut_short[0]} if cut_short else {}),
                 },
                 metadata={
                     "filename": filename,

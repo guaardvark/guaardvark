@@ -393,3 +393,59 @@ def test_streaming_stops_at_the_circle_and_closes_the_stream():
 
     text = _streamed(SimpleNamespace(stream_chat=stream), [], 10**6, lambda: False, lambda t: _where_it_circles(t, True))
     assert len(sent) < 8 and closed and text.count("is about winter") == 1
+
+
+def test_a_text_that_falls_apart_ends_before_the_loose_words():
+    from backend.tools.generation_tools import _where_it_rambles
+    good = "".join(_chapter(n, topic) for n, topic in enumerate(("tools", "soil"), start=1))
+    loose = " ".join(f"word{chr(97 + i % 26)} well-being plant's" for i in range(60))
+    assert _where_it_rambles(good) is None
+    assert _where_it_rambles(good + "One long sentence, " + " ".join(["with"] * 40)) is None
+    assert _where_it_rambles(good + "It starts well. Then " + loose) == len(good)
+
+
+class _Model:
+    """A model that writes ``pieces`` and says why it stopped, with the settings it was asked with."""
+    def __init__(self, pieces, reason="stop", asked=None, **settings):
+        self.pieces, self.reason, self.additional_kwargs = pieces, reason, settings
+        self.asked = asked if asked is not None else []
+
+    def model_copy(self, update):
+        return _Model(self.pieces, self.reason, self.asked, **update["additional_kwargs"])
+
+    def stream_chat(self, _messages):
+        from types import SimpleNamespace
+        self.asked.append(self.additional_kwargs)
+        for i, piece in enumerate(self.pieces):
+            last = i == len(self.pieces) - 1
+            yield SimpleNamespace(delta=piece, raw={"done_reason": self.reason if last else None})
+
+
+def _file_from(model, tmp_path, monkeypatch, name="handbook.md"):
+    import backend.config as config
+    from backend.tools.generation_tools import FileGeneratorTool
+    monkeypatch.setattr(config, "OUTPUT_DIR", str(tmp_path))
+    tool = FileGeneratorTool()
+    tool._llm = model
+    return tool.execute(filename=name, content_description="A handbook for new volunteers")
+
+
+def test_a_long_file_is_written_without_the_models_own_word_penalty(tmp_path, monkeypatch):
+    model = _Model([_chapter(1, "tools")], num_ctx=16384)
+    assert _file_from(model, tmp_path, monkeypatch).success
+    assert model.asked == [{"num_ctx": 16384, "presence_penalty": 0.0}]
+    assert model.additional_kwargs == {"num_ctx": 16384}, "the shared model keeps its settings"
+
+
+def test_loose_words_without_a_line_end_stop_the_file(tmp_path, monkeypatch):
+    chapter = _chapter(1, "tools")
+    result = _file_from(_Model([chapter] + [f"{chr(97 + i % 26)}{chr(97 + i // 26 % 26)}{chr(97 + i // 676)} " for i in range(5000)]), tmp_path, monkeypatch)
+    assert result.output["content"] == chapter.strip() and "lost its way" in result.output["note"]
+
+
+def test_a_file_that_ran_out_of_room_says_so(tmp_path, monkeypatch):
+    chapter = _chapter(1, "tools")
+    result = _file_from(_Model([chapter, "## Chapter 2\n", "This part is ab"], reason="length"), tmp_path, monkeypatch)
+    assert result.output["content"] == (chapter + "## Chapter 2").strip() and "no room" in result.output["note"]
+    whole = _file_from(_Model([chapter]), tmp_path, monkeypatch)
+    assert "note" not in whole.output
