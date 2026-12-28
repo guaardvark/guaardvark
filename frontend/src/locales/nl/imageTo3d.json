@@ -45,6 +45,7 @@
   "movesInstalling": "Het skeletmodel wordt geïnstalleerd. De acties worden toegevoegd zodra dit klaar is.",
   "movesRunning": "Acties toevoegen: {{s}} s",
   "movesFailed": "De acties konden niet worden toegevoegd.",
+  "movesNotReady": "Het skeletmodel is niet klaar geïnstalleerd. Druk op de knop om het opnieuw te proberen.",
   "move": "Actie",
   "moveNone": "Stilstaan",
   "downloadMoves": ".glb met acties downloaden",

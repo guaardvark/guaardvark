@@ -171,29 +171,23 @@ def model(stem):
 
 @image_to_3d_bp.route("/models/<stem>/moves", methods=["POST"])
 def add_moves(stem):
-    """Give one figure a skeleton and the shipped moves, as a tool job. Body
-    (optional): ``install`` true to have the job download the skeleton model
-    first when it is missing (the job's ``stage`` is then "installing").
-    Without it a missing model is 409 MODEL_NOT_INSTALLED, with ``install``
-    the pack it needs."""
-    from backend.services.image_editing_packs import missing_message, require_pack_network
+    """Give one figure a skeleton and the shipped moves, as a tool job. When
+    the skeleton model is missing: 409 MODEL_NOT_INSTALLED with ``install``,
+    the pack a client installs before it asks again."""
+    from backend.services.image_editing_packs import missing_message
     from backend.services.image_to_3d import get_result
     if get_result(stem) is None:
         return error_response("No such 3D model.", 404)
     row = _pack_rows().get(MOVES_PACK_ID) or {}
     if row.get("commercial_blocked"):
         return error_response(row.get("commercial_block_reason"), 409, "LICENSE_NOT_COMMERCIAL")
-    missing = None if row.get("installed") else MOVES_PACK_ID
-    if missing:
-        if (request.get_json(silent=True) or {}).get("install") is not True:
-            return error_response(missing_message(MOVES_TOOL), 409, "MODEL_NOT_INSTALLED", details={"install": row})
-        # Refused here, not minutes into the job: a download Network Access does not allow.
-        require_pack_network(missing)
+    if not row.get("installed"):
+        return error_response(missing_message(MOVES_TOOL), 409, "MODEL_NOT_INSTALLED", details={"install": row})
 
     from backend.services import tool_jobs
     from backend.tools.image_tools import run_add_moves
     try:
-        snapshot = tool_jobs.submit(MOVES_TOOL, lambda: run_add_moves(stem, install=missing), for_mcp=False)
+        snapshot = tool_jobs.submit(MOVES_TOOL, lambda: run_add_moves(stem), for_mcp=False)
     except tool_jobs.ToolJobsBusy as e:
         return error_response(str(e), 429)
     logger.info("Image-to-3D page: started %s for %s", snapshot["job_id"], stem)

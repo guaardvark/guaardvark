@@ -64,7 +64,7 @@ def add_moves(source, target, *, lighter=None, device: str = "cuda", should_stop
     if proc.returncode == NOT_A_FIGURE and result:
         raise NotAFigure(result["error"])
     if proc.returncode != 0 or not result:
-        raise RuntimeError(f"{((stderr or '').strip().splitlines() or ['no output'])[-1]}")
+        raise RuntimeError(f"Adding moves failed: {((stderr or '').strip().splitlines() or ['no output'])[-1]}")
     return result
 
 

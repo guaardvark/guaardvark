@@ -45,6 +45,7 @@
   "movesInstalling": "正在安装骨骼模型。安装完成后将添加动作。",
   "movesRunning": "正在添加动作：{{s}} s",
   "movesFailed": "无法添加动作。",
+  "movesNotReady": "骨骼模型安装未完成。点击按钮重试。",
   "move": "动作",
   "moveNone": "静止",
   "downloadMoves": "下载包含动作的 .glb",

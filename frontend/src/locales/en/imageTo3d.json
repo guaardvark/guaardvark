@@ -45,6 +45,7 @@
   "movesInstalling": "Installing the skeleton model. The moves are added when it is done.",
   "movesRunning": "Adding moves: {{s}} s",
   "movesFailed": "The moves could not be added.",
+  "movesNotReady": "The skeleton model did not finish installing. Press the button to try again.",
   "move": "Move",
   "moveNone": "Standing still",
   "downloadMoves": "Download .glb with moves",

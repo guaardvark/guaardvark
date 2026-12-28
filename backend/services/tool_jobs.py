@@ -79,8 +79,6 @@ class _Job:
     gpu_wait_mono: Optional[float] = None
     # How far the work is, 0-100, for work that says (note_progress).
     progress: Optional[float] = None
-    # A step before the work itself that a reader words on its own: "installing".
-    stage: Optional[str] = None
     # Set by request_stop; the job's own work reads it through stop_requested.
     stop: bool = False
     # ToolResult.to_dict() of the finished run.
@@ -100,7 +98,6 @@ class _Job:
             "status": status,
             "note": note,
             "progress": self.progress,
-            "stage": self.stage,
             "created": self.created,
             "elapsed_s": round(end - self.created_mono, 1),
             "result": dict(self.result) if self.result is not None else None,
@@ -157,19 +154,6 @@ def note_progress(percent: float, message: str) -> None:
     entry = footer_jobs.current()
     if entry is not None:
         entry.update(message, int(percent))
-
-
-def note_stage(stage: Optional[str], message: str = "", percent: Optional[float] = None) -> None:
-    """The step before its work this thread's job is at, with how far it is
-    where that is known. None: the work itself begins, its progress unset."""
-    job = getattr(_current, "job", None)
-    if job is not None:
-        job.stage = stage
-        job.progress = None if percent is None else round(max(0.0, min(100.0, float(percent))), 1)
-    from backend.services import footer_jobs
-    entry = footer_jobs.current()
-    if entry is not None and message:
-        entry.update(message, int(percent or 0))
 
 
 def note_gpu_wait(reason: str) -> None:

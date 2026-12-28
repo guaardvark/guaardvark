@@ -45,6 +45,7 @@
   "movesInstalling": "스켈레톤 모델을 설치하는 중입니다. 설치가 완료되면 동작이 추가됩니다.",
   "movesRunning": "동작 추가 중: {{s}} s",
   "movesFailed": "동작을 추가할 수 없습니다.",
+  "movesNotReady": "스켈레톤 모델 설치가 완료되지 않았습니다. 버튼을 눌러 다시 시도하세요.",
   "move": "동작",
   "moveNone": "정지",
   "downloadMoves": "동작 포함 .glb 다운로드",

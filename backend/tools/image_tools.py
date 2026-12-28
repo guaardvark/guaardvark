@@ -3424,19 +3424,12 @@ def run_model_3d(src: str, *, seed=None, source: Optional[dict] = None,
         return _failed("3D model failed", e)
 
 
-def run_add_moves(stem: str, install: str | None = None) -> ToolResult:
-    """Give one finished 3D model its moves, as a tool result (the 3D page's job).
-    ``install`` is a pack to download first, when the work lacks it."""
-    from backend.services import tool_jobs
+def run_add_moves(stem: str) -> ToolResult:
+    """Give one finished 3D model its moves, as a tool result (the 3D page's job)."""
     from backend.services.figure_moves.fit import NotAFigure
-    from backend.services.image_editing_packs import PackInstallFailed, install_pack
     gpu_wait = None
     try:
         from backend.services.image_to_3d import add_moves
-        if install:
-            install_pack(install, should_stop=tool_jobs.stop_requested, on_progress=lambda percent: tool_jobs.note_stage(
-                "installing", "Moves for a 3D model: installing the skeleton model", percent))
-            tool_jobs.note_stage(None, "Moves for a 3D model")
         gpu_wait = _chat_gpu_wait()
         record = add_moves(stem, gpu_wait=gpu_wait, should_stop=(gpu_wait or {}).get("should_stop"))
         urls, names = record.get("urls") or {}, [m["name"] for m in record.get("moves") or []]
@@ -3447,8 +3440,6 @@ def run_add_moves(stem: str, install: str | None = None) -> ToolResult:
         )
     except NotAFigure as e:
         return ToolResult(success=False, error=str(e), metadata={"error_kind": "not_a_figure"})
-    except PackInstallFailed as e:
-        return ToolResult(success=False, error=str(e), metadata={"error_kind": "model_not_installed"})
     except Exception as e:
         refusal = _gpu_refusal(e, gpu_wait)
         if refusal:

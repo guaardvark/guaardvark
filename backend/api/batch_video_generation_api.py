@@ -2209,17 +2209,12 @@ def delete_user_video_model(model_id):
     return success_response(result)
 
 
-def get_video_model_download_state() -> dict:
-    """The download under way, or the last one's outcome (a copy)."""
-    with _video_model_download_lock:
-        return dict(_video_model_download_status)
-
-
 @batch_video_bp.route("/models/download-status", methods=["GET"])
 def get_video_model_download_status():
     """Get current video model download progress."""
     try:
-        return success_response(get_video_model_download_state())
+        with _video_model_download_lock:
+            return success_response(_video_model_download_status.copy())
     except Exception as e:
         logger.error(f"Error getting download status: {e}")
         return error_response(str(e), 500)
