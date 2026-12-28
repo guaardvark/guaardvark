@@ -32,6 +32,7 @@ import GlobalCameraButton from "../voice/GlobalCameraButton";
 import { useAppStore } from "../../stores/useAppStore";
 import { answerInReview, resumeReview, reviewOpen } from "./outreachReview";
 import { useVoice } from "../../contexts/VoiceContext";
+import VoiceSubstitutionNotice from "../voice/VoiceSubstitutionNotice";
 import { useVoiceSession, useVoiceSessionState } from "../../contexts/VoiceSessionContext";
 import extractSpeakableText from "../../utils/extractSpeakableText";
 import useSlashCommands from "../../hooks/useSlashCommands";
@@ -1257,6 +1258,8 @@ const FloatingChatCard = () => {
                 )}
               </Box>
             )}
+
+            <VoiceSubstitutionNotice sx={{ mx: 1.5, mb: 0.5 }} />
 
             {/* Input */}
             <Box

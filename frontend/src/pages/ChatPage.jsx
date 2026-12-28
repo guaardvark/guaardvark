@@ -28,6 +28,7 @@ import UnifiedUploadModal from "../components/modals/UnifiedUploadModal";
 import PageLayout from "../components/layout/PageLayout";
 import BackgroundWaveform from "../components/voice/BackgroundWaveform";
 import { useVoice } from "../contexts/VoiceContext";
+import VoiceSubstitutionNotice from "../components/voice/VoiceSubstitutionNotice";
 import { useStatus } from "../contexts/StatusContext";
 import { generateBulkCSV } from "../api/bulkGenerationService";
 import {
@@ -2950,6 +2951,7 @@ const ChatPage = () => {
           />
         </Box>
       )}
+      <VoiceSubstitutionNotice sx={{ mx: 2, mb: 0.5 }} />
       <ChatInput
         onSendMessage={handleSendMessage}
         onStop={handleStop}
