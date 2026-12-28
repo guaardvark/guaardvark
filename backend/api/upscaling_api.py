@@ -244,6 +244,26 @@ def download_model():
     return error_response(_proxy_error(data, "Download failed"), status if status not in (200, 202) else 500)
 
 
+@upscaling_bp.route("/face-enhance/packages/status", methods=["GET"])
+def face_enhance_packages_status():
+    """Whether the Python packages Face Enhancement runs on (gfpgan,
+    realesrgan, basicsr) are in the environment the plugin shares with the
+    backend, and the state of their install."""
+    from backend.services import face_restoration_service
+    return success_response(data=face_restoration_service.packages_status(), message="Package status")
+
+
+@upscaling_bp.route("/face-enhance/packages/install", methods=["POST"])
+def face_enhance_packages_install():
+    """Start installing those packages (backend/requirements-cv.txt). Answers
+    once it has started; follow it at GET /face-enhance/packages/status."""
+    from backend.services import face_restoration_service
+    data = face_restoration_service.start_packages_install()
+    if data.get("already_installed"):
+        return success_response(data=data, message="Packages already installed")
+    return success_response(data=data, message="Package install started", status_code=202)
+
+
 @upscaling_bp.route("/models/download-status", methods=["GET"])
 def download_status():
     """Progress of the plugin's model install (the idle status when the

@@ -20,7 +20,7 @@ def test_nothing_asked_is_never_refused(monkeypatch):
 def test_face_restoration_without_its_packages_names_the_step(monkeypatch):
     monkeypatch.setattr(oig, "face_restoration_available", False)
     refused = oig.post_process_refusal(True, False)
-    assert "requirements-cv.txt" in refused and "gfpgan" in refused
+    assert "packages/install" in refused and "gfpgan" in refused
 
 
 def test_face_restoration_without_its_weights_names_the_install(monkeypatch):
