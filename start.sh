@@ -322,6 +322,13 @@ for _envfile in "$SCRIPT_DIR/.env" "$SCRIPT_DIR/OLD.env"; do
   fi
 done
 
+# A restart from inside the app starts with the running profile's settings in its environment. They are
+# taken back here, so a profile chosen since then gets its own instead of the last one's.
+for _key in $(printf '%s' "${GUAARDVARK_PROFILE_SET_KEYS:-}" | tr ',' ' '); do
+  case "$_key" in *[!A-Z0-9_]*) ;; *) unset "$_key" ;; esac
+done
+unset GUAARDVARK_PROFILE_SET_KEYS _key
+
 if [ -f "$SCRIPT_DIR/.env" ]; then
   set -a
   . "$SCRIPT_DIR/.env"
