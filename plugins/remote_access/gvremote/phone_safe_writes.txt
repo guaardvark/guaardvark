@@ -249,7 +249,6 @@ POST /api/image-edit/runs/clear
 POST /api/image-edit/runs/import
 POST /api/image-edit/uploads
 DELETE /api/image-to-3d/models/<>
-POST /api/image-to-3d/models/<>/moves
 POST /api/image-to-3d/run
 POST /api/image-to-3d/uploads
 POST /api/image/extract
