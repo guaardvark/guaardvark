@@ -54,7 +54,7 @@
     "contextUseTip": "O último prompt deste chat usou {{used}} tokens da janela de {{window}} tokens do modelo. Mensagens antigas são resumidas, para que a conversa possa continuar."
   },
   "status": {
-    "modelWarmingUp": "O modelo está sendo carregado na memória da GPU... O chat estará pronto em um momento.",
+    "modelWarmingUp": "O modelo de chat está sendo carregado. O chat estará pronto em um momento.",
     "typing": "O assistente está digitando...",
     "agentBudget": "O modo agente está ativado: cada mensagem é uma tarefa que o assistente executa com suas ferramentas, até {{total}} etapas por mensagem; a última tarefa tinha {{remaining}} etapas restantes."
   }

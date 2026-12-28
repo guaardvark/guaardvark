@@ -54,7 +54,7 @@
     "contextUseTip": "Der letzte Prompt dieses Chats hat {{used}} Token des {{window}}-Token-Fensters des Modells verwendet. Ältere Nachrichten werden zusammengefasst, sodass das Gespräch fortgesetzt werden kann."
   },
   "status": {
-    "modelWarmingUp": "Modell wird in den Grafikspeicher geladen … Der Chat ist gleich bereit.",
+    "modelWarmingUp": "Das Chatmodell wird geladen. Der Chat ist gleich bereit.",
     "typing": "Assistent schreibt …",
     "agentBudget": "Agentenmodus ist an: Jede Nachricht ist eine Aufgabe, die der Assistent mit seinen Werkzeugen ausführt, bis zu {{total}} Schritten pro Nachricht; die letzte Aufgabe hatte noch {{remaining}} Schritte übrig."
   }

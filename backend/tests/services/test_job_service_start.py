@@ -496,3 +496,18 @@ def test_a_film_is_made_silent_with_a_note_when_job_service_starts_are_off(servi
     monkeypatch.setenv(JOB_SERVICE_START_ENV, "0")
     note = _film_sound_turned_off(_sound_client(services), ["the score"])
     assert "set not to start services for a job" in note and services.started == []
+
+
+def test_a_service_stopped_from_outside_is_started_again(services, monkeypatch):
+    """This process still calls it running; a chat message then waited for it and nothing started it."""
+    from backend.plugins.plugin_base import PluginStatus
+    pm = SimpleNamespace(
+        registry=SimpleNamespace(get_plugin=lambda plugin_id: SimpleNamespace(type="service", config=None)),
+        _plugin_status={"ollama": PluginStatus.RUNNING}, _check_service_running=lambda meta: False)
+    monkeypatch.setattr(plugin_bridge, "_plugin_manager", lambda: pm)
+    monkeypatch.setattr(plugin_bridge, "_plugin_status", pm._plugin_status.get)
+    plugin_bridge._forget_if_down("ollama")
+    assert pm._plugin_status["ollama"] == PluginStatus.STOPPED
+    pm._plugin_status["ollama"], pm._check_service_running = PluginStatus.RUNNING, lambda meta: True
+    plugin_bridge._forget_if_down("ollama")
+    assert pm._plugin_status["ollama"] == PluginStatus.RUNNING

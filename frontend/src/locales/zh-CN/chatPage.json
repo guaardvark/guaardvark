@@ -53,7 +53,7 @@
     "contextUseTip": "此对话的最后一条提示词使用了模型 {{window}} 标记窗口中的 {{used}} 个标记。较旧的消息已被总结，因此对话可以继续进行。"
   },
   "status": {
-    "modelWarmingUp": "模型正在加载到 GPU 显存中... 稍后即可开始对话。",
+    "modelWarmingUp": "正在加载聊天模型，稍后即可开始对话。",
     "typing": "助手正在输入...",
     "agentBudget": "代理模式已开启：每条消息都是助手使用其工具执行的任务，每条消息最多 {{total}} 步；上一个任务还剩 {{remaining}} 步。"
   }
