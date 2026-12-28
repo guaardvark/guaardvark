@@ -27871,6 +27871,18 @@
       "en": "057065734985",
       "out": "2d0122ab1c44"
     },
+    "video.cutsToNext": {
+      "en": "6732a0fb083e",
+      "out": "ff55d03450df"
+    },
+    "video.cutsToEnd": {
+      "en": "dc36b849d3de",
+      "out": "342f8cabed62"
+    },
+    "video.clipAfter": {
+      "en": "6bd78c8a9742",
+      "out": "b38ec733a764"
+    },
     "timeline.label": {
       "en": "018514a3d58a",
       "out": "018514a3d58a"
@@ -27922,6 +27934,10 @@
     "timeline.zoomReset": {
       "en": "d85f088438a3",
       "out": "7e8e403402b0"
+    },
+    "timeline.title": {
+      "en": "018514a3d58a",
+      "out": "018514a3d58a"
     },
     "directions.palette": {
       "en": "f814a9fb4687",
@@ -28040,8 +28056,8 @@
       "out": "8d77349ebf7f"
     },
     "drop.hintEnd": {
-      "en": "7270322ce339",
-      "out": "3ac11ce4e374"
+      "en": "8a5998955ad4",
+      "out": "99748985d746"
     },
     "drop.hintSmoothEnd": {
       "en": "b5183518ec00",
@@ -28086,10 +28102,6 @@
     "drop.busyEnd": {
       "en": "c558b7d857f8",
       "out": "c8210088ac17"
-    },
-    "timeline.title": {
-      "en": "018514a3d58a",
-      "out": "018514a3d58a"
     }
   },
   "mcp": {

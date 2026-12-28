@@ -666,7 +666,10 @@
     "lastFrame": "Aggiungi l'ultimo fotogramma come immagine successiva, così la clip dopo prosegue senza tagli",
     "go": "Inserisci",
     "mark": "Il tuo video: {{name}}",
-    "detail": "Questa clip è il tuo video {{name}}. Viene riprodotto così com'è; la sua nota non viene utilizzata."
+    "detail": "Questa clip è il tuo video {{name}}. Viene riprodotto così com'è; la sua nota non viene utilizzata.",
+    "cutsToNext": "Questo video passa direttamente alla clip successiva. Non viene generato nulla qui a meno che tu non lo chieda.",
+    "cutsToEnd": "La ripresa termina con questo video. Non viene generato nulla dopo a meno che tu non lo chieda.",
+    "clipAfter": "Genera una clip dopo questo video"
   },
   "timeline": {
     "label": "Timeline",
@@ -722,7 +725,7 @@
   "drop": {
     "hintNew": "Trascina immagini o video per iniziare una ripresa, e una canzone per far cantare le immagini",
     "hintBrief": "Trascina un'immagine: la prima è dove la ripresa inizia, la seconda dove finisce",
-    "hintEnd": "Trascina immagini, video o una canzone. Immagini e video verranno aggiunti alla fine della riga",
+    "hintEnd": "Trascina immagini, video o una canzone. Immagini e video vanno alla fine della timeline",
     "hintSmoothEnd": "Trascina le immagini. Verranno aggiunte alla fine della timeline",
     "hintAt": "Trascina per metterlo prima dell'immagine {{number}}",
     "uploading": "Importazione dei tuoi File…",

@@ -666,7 +666,10 @@
     "lastFrame": "Voeg het laatste frame toe als de volgende afbeelding, zodat de clip daarna direct doorloopt zonder harde knip.",
     "go": "Importeren",
     "mark": "Jouw video: {{name}}",
-    "detail": "Deze clip is jouw video {{name}}. Het wordt afgespeeld zoals het is; de noot wordt niet gebruikt."
+    "detail": "Deze clip is jouw video {{name}}. Het wordt afgespeeld zoals het is; de noot wordt niet gebruikt.",
+    "cutsToNext": "Deze video springt direct naar het volgende clip. Er wordt hier niets gegenereerd tenzij je daarom vraagt.",
+    "cutsToEnd": "De opname eindigt met deze video. Er wordt daarna niets gegenereerd tenzij je daarom vraagt.",
+    "clipAfter": "Genereer een clip na deze video"
   },
   "timeline": {
     "label": "Tijdlijn",
@@ -722,7 +725,7 @@
   "drop": {
     "hintNew": "Sleep afbeeldingen of video's naar binnen om een take te starten, en een liedje voor de afbeeldingen om te zingen",
     "hintBrief": "Sleep een afbeelding: de eerste is waar de take begint, de tweede waar hij eindigt",
-    "hintEnd": "Sleep afbeeldingen, video's of een liedje naar binnen. Afbeeldingen en video's komen aan het einde van de rij",
+    "hintEnd": "Sleep afbeeldingen, video's of een liedje naar binnen. Afbeeldingen en video's gaan aan het einde van de tijdlijn",
     "hintSmoothEnd": "Sleep afbeeldingen. Ze komen aan het einde van de tijdlijn.",
     "hintAt": "Sleep om het voor afbeelding {{number}} te plaatsen",
     "uploading": "Je Bestanden worden binnengehaald…",

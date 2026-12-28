@@ -666,7 +666,10 @@
     "lastFrame": "Adicione seu último frame como a próxima imagem, para que o clipe seguinte continue sem cortes",
     "go": "Importar",
     "mark": "Seu vídeo: {{name}}",
-    "detail": "Este clipe é o seu vídeo {{name}}. Ele toca como está; sua nota não é usada."
+    "detail": "Este clipe é o seu vídeo {{name}}. Ele toca como está; sua nota não é usada.",
+    "cutsToNext": "Este vídeo corta direto para o clipe seguinte. Nada é gerado aqui, a menos que você peça.",
+    "cutsToEnd": "A tomada termina com este vídeo. Nada é gerado depois dele, a menos que você peça.",
+    "clipAfter": "Gerar um clipe após este vídeo"
   },
   "timeline": {
     "label": "Linha do tempo",
@@ -722,7 +725,7 @@
   "drop": {
     "hintNew": "Solte imagens ou vídeos para iniciar uma cena, e uma música para as imagens cantarem",
     "hintBrief": "Arraste uma imagem: a primeira é onde a cena abre, a segunda onde termina",
-    "hintEnd": "Solte imagens, vídeos ou uma música. Imagens e vídeos vão para o final da fila",
+    "hintEnd": "Solte fotos, vídeos ou uma música. Fotos e vídeos vão para o final da linha do tempo",
     "hintSmoothEnd": "Arraste imagens. Elas vão para o final da linha do tempo",
     "hintAt": "Arraste para colocar antes da imagem {{number}}",
     "uploading": "Importando seus Arquivos…",

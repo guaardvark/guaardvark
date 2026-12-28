@@ -22,17 +22,11 @@ export const rowDocuments = (row, uploaded, kindOf) => {
   return row.map((entry) => (entry instanceof File ? waiting[kindOf(entry.name)]?.shift() : entry)).filter(Boolean);
 };
 
-// One insert for each dropped document, from place `at` on. A video takes two places in the row:
-// its own, opening on its first frame, and its last frame as the picture after it.
-export const rowInserts = (docs, at) => {
-  let place = at;
-  return docs.map((doc) => {
-    const video = doc.kind === "video";
-    const insert = video ? { at: place, video: String(doc.id), thenLastFrame: true } : { at: place, image: String(doc.id) };
-    place += video ? 2 : 1;
-    return insert;
-  });
-};
+// One insert for each dropped document, from place `at` on. A video is one row: it cuts straight to
+// whatever follows it, and a generated clip after it is added only when the person asks for one.
+export const rowInserts = (docs, at) => docs.map((doc, n) => (
+  doc.kind === "video" ? { at: at + n, video: String(doc.id) } : { at: at + n, image: String(doc.id) }
+));
 
 // A take's name from the first file it was started with: the file's name without its ending.
 export const takeNameFrom = (filename) => String(filename || "").replace(/\.[A-Za-z0-9]{1,5}$/, "").trim().slice(0, 120);

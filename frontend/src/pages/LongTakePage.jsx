@@ -1214,10 +1214,7 @@ const LongTakePage = () => {
     if (!isClips) await apply(insertAll);
     else if (at >= end) await addPicture(insertAll);
     // Between two pictures: the clip before now lands on the new picture, so a ready one is asked about.
-    else {
-      const { thenLastFrame, ...first } = inserts[0];
-      await editRow({ insert: thenLastFrame ? { ...first, then_last_frame: true } : first }, () => apply(insertAll));
-    }
+    else await editRow({ insert: inserts[0] }, () => apply(insertAll));
   };
   const fileDrop = useFileDropZone({ onFiles: dropFiles });
   // The landing place is forgotten when a drag ends anywhere, dropped or not.
@@ -2655,7 +2652,17 @@ const LongTakePage = () => {
   const directionName = (kind, name) => (name ? t(`longTake.directions.${kind}.${name}`) : t("longTake.directions.none"));
   const setClipHeading = (index, name) => patchWide({ segments: [{ index, heading: name }] },
     t("longTake.directions.headingConfirm", { number: index + 1, name: directionName("heading", name) }));
-  const setClipBridge = (index, name) => patchWide({ segments: [{ index, bridge_point: name }] },
+  // A generated clip after a brought-in video, only when asked for: it opens on the video's last frame.
+  const clipAfterVideo = (position) => addPicture(() => insertLongTakeKeyframe(take.id, { at: position + 1, carry: true }));
+  // A bridge point dropped where two brought-in videos meet has no generated clip to direct, so one is put between them first.
+  const bridgeBetweenVideos = (index, name) => apply(async () => {
+    await insertLongTakeKeyframe(take.id, { at: index, carry: true });
+    return patchLongTakePlan(take.id, { segments: [{ index, bridge_point: name }] });
+  });
+  const setClipBridge = (index, name) => (name && segments[index - 1]?.own && segments[index]?.own
+    ? bridgeBetweenVideos(index, name)
+    : setPlainBridge(index, name));
+  const setPlainBridge = (index, name) => patchWide({ segments: [{ index, bridge_point: name }] },
     t("longTake.directions.bridgeConfirm", { before: index, number: index + 1, name: directionName("bridge", name) }));
 
   const clipRow = isClips && keyframes.length > 0 && (
@@ -2682,6 +2689,7 @@ const LongTakePage = () => {
       onLength={setClipLength}
       onHeading={setClipHeading}
       onBridge={setClipBridge}
+      onClipAfter={clipAfterVideo}
       onPick={(index, version) => {
         const run = () => apply(() => pickLongTakeClip(take.id, index, version));
         // A version made at another length moves the clips after it in time; said before it happens.

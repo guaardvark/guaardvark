@@ -666,7 +666,10 @@
     "lastFrame": "Füge das letzte Frame als nächstes Bild hinzu, damit der Clip danach ohne Schnitt direkt weitergeht",
     "go": "Importieren",
     "mark": "Dein Video: {{name}}",
-    "detail": "Dieser Clip ist dein Video {{name}}. Er wird so abgespielt, wie er ist; seine Note wird nicht verwendet."
+    "detail": "Dieser Clip ist dein Video {{name}}. Er wird so abgespielt, wie er ist; seine Note wird nicht verwendet.",
+    "cutsToNext": "Dieses Video springt direkt zum nächsten Clip. Es wird hier nichts generiert, es sei denn, du bittest darum.",
+    "cutsToEnd": "Die Aufnahme endet mit diesem Video. Es wird danach nichts generiert, es sei denn, du bittest darum.",
+    "clipAfter": "Clip nach diesem Video generieren"
   },
   "timeline": {
     "label": "Timeline",
@@ -722,7 +725,7 @@
   "drop": {
     "hintNew": "Ziehe Bilder oder Videos hierher, um eine Szene zu starten, und ein Lied, das die Bilder singen sollen",
     "hintBrief": "Ein Bild ablegen: das erste ist dort, wo die Aufnahme beginnt, das zweite, wo sie endet",
-    "hintEnd": "Ziehe Bilder, Videos oder ein Lied hierher. Bilder und Videos werden am Ende der Reihe platziert",
+    "hintEnd": "Bilder, Videos oder ein Lied ablegen. Bilder und Videos werden am Ende der Timeline platziert",
     "hintSmoothEnd": "Bilder ablegen. Sie werden am Ende der Timeline platziert.",
     "hintAt": "Ablegen, um es vor Bild {{number}} zu platzieren",
     "uploading": "Deine Dateien werden geladen…",

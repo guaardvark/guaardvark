@@ -136,9 +136,9 @@ describe("Files dropped on the page", () => {
     uploadDroppedMedia.mockImplementation(stored);
     fireEvent.drop(cards[0].parentElement, fileDrag(["pier.mp4", "gull.png", "tide.mov"]));
     await waitFor(() => expect(insertLongTakeKeyframe).toHaveBeenCalledTimes(3));
-    expect(insertLongTakeKeyframe).toHaveBeenNthCalledWith(1, take.id, { at: 2, video: "30", thenLastFrame: true });
-    expect(insertLongTakeKeyframe).toHaveBeenNthCalledWith(2, take.id, { at: 4, image: "31" });
-    expect(insertLongTakeKeyframe).toHaveBeenNthCalledWith(3, take.id, { at: 5, video: "32", thenLastFrame: true });
+    expect(insertLongTakeKeyframe).toHaveBeenNthCalledWith(1, take.id, { at: 2, video: "30" });
+    expect(insertLongTakeKeyframe).toHaveBeenNthCalledWith(2, take.id, { at: 3, image: "31" });
+    expect(insertLongTakeKeyframe).toHaveBeenNthCalledWith(3, take.id, { at: 4, video: "32" });
     expect(screen.queryByText(/one at a time/)).toBeNull();
   });
 
@@ -150,8 +150,8 @@ describe("Files dropped on the page", () => {
     const drop = createEvent.drop(cards[1], { dataTransfer: { types: [type], files: [], getData: (asked) => (asked === type ? item : "") } });
     Object.defineProperty(drop, "clientX", { value: 110 });
     fireEvent(cards[1], drop);
-    await waitFor(() => expect(insertLongTakeKeyframe).toHaveBeenCalledWith(take.id, { at: 1, video: "7", thenLastFrame: true }));
-    expect(previewLongTakeRow).toHaveBeenCalledWith(take.id, { insert: { at: 1, video: "7", then_last_frame: true } });
+    await waitFor(() => expect(insertLongTakeKeyframe).toHaveBeenCalledWith(take.id, { at: 1, video: "7" }));
+    expect(previewLongTakeRow).toHaveBeenCalledWith(take.id, { insert: { at: 1, video: "7" } });
     expect(uploadDroppedMedia).not.toHaveBeenCalled();
   });
 

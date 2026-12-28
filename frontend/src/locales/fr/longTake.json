@@ -666,7 +666,10 @@
     "lastFrame": "Ajoute sa dernière image comme image suivante, afin que le clip d'après continue sans coupure",
     "go": "Importer",
     "mark": "Votre vidéo : {{name}}",
-    "detail": "Ce clip est votre vidéo {{name}}. Il est joué tel quel ; sa note n'est pas utilisée."
+    "detail": "Ce clip est votre vidéo {{name}}. Il est joué tel quel ; sa note n'est pas utilisée.",
+    "cutsToNext": "Cette vidéo coupe directement vers le clip suivant. Rien n'est généré ici à moins que vous ne le demandiez.",
+    "cutsToEnd": "La prise se termine avec cette vidéo. Rien n'est généré après, à moins que vous ne le demandiez.",
+    "clipAfter": "Générer un clip après cette vidéo"
   },
   "timeline": {
     "label": "Timeline",
@@ -722,7 +725,7 @@
   "drop": {
     "hintNew": "Déposez des images ou des vidéos pour lancer une prise, et une chanson pour que les images chantent",
     "hintBrief": "Déposez une image : la première est là où la prise commence, la seconde là où elle finit",
-    "hintEnd": "Déposez des images, des vidéos ou une chanson. Les images et vidéos s'ajoutent à la fin de la rangée",
+    "hintEnd": "Déposez des images, des vidéos ou une chanson. Les images et vidéos vont à la fin de la timeline",
     "hintSmoothEnd": "Déposez des images. Elles s'ajouteront à la fin de la timeline",
     "hintAt": "Déposez pour placer avant l'image {{number}}",
     "uploading": "Importation de vos Fichiers…",

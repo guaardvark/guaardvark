@@ -91,12 +91,12 @@ describe("clip-by-clip take helpers", () => {
     expect(rowDocuments([pier, gull], [{ id: 21, kind: "image" }], kindForFile).map((d) => d.id)).toEqual([21]);
   });
 
-  it("lands several dropped files in order from the drop point, a video with its last frame after it", () => {
+  it("lands several dropped files in order from the drop point, one row each", () => {
     const docs = [{ id: 4, kind: "video" }, { id: 5, kind: "image" }, { id: 6, kind: "video" }];
     expect(rowInserts(docs, 2)).toEqual([
-      { at: 2, video: "4", thenLastFrame: true },
-      { at: 4, image: "5" },
-      { at: 5, video: "6", thenLastFrame: true },
+      { at: 2, video: "4" },
+      { at: 3, image: "5" },
+      { at: 4, video: "6" },
     ]);
     expect(rowInserts([], 0)).toEqual([]);
   });

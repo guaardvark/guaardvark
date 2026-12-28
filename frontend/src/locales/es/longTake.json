@@ -666,7 +666,10 @@
     "lastFrame": "Añade su último cuadro como la siguiente imagen, para que el clip posterior continúe sin cortes",
     "go": "Añadir",
     "mark": "Tu video: {{name}}",
-    "detail": "Este clip es tu video {{name}}. Se reproduce tal cual; su nota no se utiliza."
+    "detail": "Este clip es tu video {{name}}. Se reproduce tal cual; su nota no se utiliza.",
+    "cutsToNext": "Este video corta directamente al clip siguiente. No se genera nada aquí a menos que lo pidas.",
+    "cutsToEnd": "La toma termina con este video. No se genera nada después a menos que lo pidas.",
+    "clipAfter": "Generar un clip después de este video"
   },
   "timeline": {
     "label": "Línea de tiempo",
@@ -722,7 +725,7 @@
   "drop": {
     "hintNew": "Arrastra imágenes o videos para empezar una toma, y una canción para que las imágenes canten",
     "hintBrief": "Arrastra una imagen: la primera es donde abre la toma, la segunda donde termina",
-    "hintEnd": "Arrastra imágenes, videos o una canción. Las imágenes y videos se añaden al final de la fila",
+    "hintEnd": "Arrastra imágenes, videos o una canción. Las imágenes y videos se añadirán al final de la línea de tiempo",
     "hintSmoothEnd": "Arrastra imágenes. Se añadirán al final de la línea de tiempo",
     "hintAt": "Arrastra para ponerlo antes de la imagen {{number}}",
     "uploading": "Importando tus Archivos…",

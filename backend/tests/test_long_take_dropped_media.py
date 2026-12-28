@@ -45,11 +45,11 @@ def test_a_take_starts_from_one_video(takes, tmp_path):
     p = long_shot.create(title="Harbor walk", media=[{"video": mp4(tmp_path, 2, "harbor")}])
     segs, keys = p["plan"]["segments"], p["plan"]["keyframes"]
     assert p["title"] == "Harbor walk" and p["status"] == "keyframes_ready"
-    # The video is the first clip, opening on its own first frame; its last frame is the picture after it.
-    assert len(segs) == 2 and segs[0]["own"]["name"] == "harbor.mp4"
-    assert keys[0]["path"] == segs[0]["own"]["first"] and keys[1]["path"] == segs[0]["own"]["last"]
+    # The video is the take's only clip, opening on its own first frame: nothing is left to generate.
+    assert len(segs) == 1 and segs[0]["own"]["name"] == "harbor.mp4"
+    assert keys[0]["path"] == segs[0]["own"]["first"]
     assert all(Path(k["path"]).is_file() and str(takes) in k["path"] for k in keys)
-    assert long_shot.clip_state(p, 0) == "ready" and long_shot.clip_state(p, 1) == "not_made"
+    assert long_shot.clip_state(p, 0) == "ready"
     assert long_shot.load(p["id"])["plan"]["segments"][0]["own"]["frames"] == 2 * long_shot._take_fps(p)
 
 
@@ -70,14 +70,25 @@ def test_pictures_and_videos_land_in_the_order_given(takes, tmp_path):
     p = long_shot.create(media=[{"picture": png(tmp_path, "opening")}, {"video": mp4(tmp_path, 1, "first")},
                                 {"video": mp4(tmp_path, 1.5, "second", size="64x64", rate=30)}])
     segs, keys = p["plan"]["segments"], p["plan"]["keyframes"]
-    assert [(s.get("own") or {}).get("name") for s in segs] == [None, "first.mp4", None, "second.mp4", None]
-    assert [k["index"] for k in keys] == [0, 1, 2, 3, 4] and len({r["id"] for r in keys + segs}) == 10
-    # The picture's clip lands on the first video's first frame; the clip between the videos joins one to the other.
+    # The two videos sit next to each other with nothing generated between them.
+    assert [(s.get("own") or {}).get("name") for s in segs] == [None, "first.mp4", "second.mp4"]
+    assert [k["index"] for k in keys] == [0, 1, 2] and len({r["id"] for r in keys + segs}) == 6
+    # The picture's clip lands on the first video's first frame.
     assert long_shot.clip_inputs(p, 0)["end"] == segs[1]["own"]["first"]
-    between = long_shot.clip_inputs(p, 2)
-    assert (between["start"], between["end"]) == (segs[1]["own"]["last"], segs[3]["own"]["first"])
+    assert [long_shot.clip_state(p, i) for i in (1, 2)] == ["ready", "ready"]
     fps = long_shot._take_fps(p)
-    assert segs[3]["own"]["frames"] == round(1.5 * fps)
+    assert segs[2]["own"]["frames"] == round(1.5 * fps)
+
+
+def test_a_clip_between_two_videos_is_added_only_when_asked_for(takes, tmp_path):
+    p = long_shot.create(media=[{"video": mp4(tmp_path, 1, "first")}, {"video": mp4(tmp_path, 1, "second")}])
+    assert len(p["plan"]["segments"]) == 2
+    p = long_shot.edit_keyframes(p["id"], insert={"at": 1, "carry": True})
+    segs, keys = p["plan"]["segments"], p["plan"]["keyframes"]
+    assert [(s.get("own") or {}).get("name") for s in segs] == ["first.mp4", None, "second.mp4"]
+    # It opens on the last frame of the video before it and lands on the first frame of the video after.
+    assert keys[1]["source"] == "carry" and long_shot.clip_state(p, 1) != "ready"
+    assert long_shot.clip_inputs(p, 1)["end"] == segs[2]["own"]["first"]
 
 
 def test_media_of_pictures_alone_is_a_take_from_pictures(takes, tmp_path):
@@ -102,7 +113,6 @@ def test_videos_of_other_sizes_and_rates_are_joined_at_the_takes(takes, tmp_path
     p = long_shot.create(media=[{"video": mp4(tmp_path, 1, "wide")}], settings={"aspect_ratio": "16:9"})
     # Straight after it, with no picture between: the two play back to back.
     p = long_shot.edit_keyframes(p["id"], insert={"at": 1, "video": mp4(tmp_path, 1, "square", size="64x64", rate=30)})
-    p = long_shot.edit_keyframes(p["id"], delete=2)
     assert [long_shot.clip_state(p, i) for i in range(2)] == ["ready", "ready"]
     p = long_shot.finish_clips(p["id"], gpu=False)
     fps = long_shot._take_fps(p)

@@ -1448,7 +1448,7 @@ def create(brief: str = "", duration_s: Optional[float] = None, *, style: Option
 
     ``media`` in place of ``pictures`` is the take's row in order, each entry
     ``{"picture": path}`` or ``{"video": path}``: a video comes in as a clip
-    of its own (bring_in_video) with its last frame as the picture after it,
+    of its own (bring_in_video) that cuts straight to whatever follows it,
     so a take can start from videos alone. A take whose first entry is a
     video and that names no shape takes the offered shape nearest the video's."""
     brief = (brief or "").strip()
@@ -1639,8 +1639,7 @@ def create(brief: str = "", duration_s: Optional[float] = None, *, style: Option
             for entry in row:
                 have = len(project["plan"]["keyframes"])
                 video = entry.get("video")
-                project = _edit_clip_row(project, [*range(have), None, *([None] if video else [])], "",
-                                         entry.get("picture"), None, video=video)
+                project = _edit_clip_row(project, [*range(have), None], "", entry.get("picture"), None, video=video)
         except Exception:
             # A file that cannot be read leaves no half-made take behind.
             shutil.rmtree(d, ignore_errors=True)
@@ -3006,14 +3005,15 @@ def _drop_picture(p: Dict[str, Any], path: Optional[str]) -> bool:
     return True
 
 
-def _check_can_carry(p: Dict[str, Any], at: int) -> None:
-    """Raise when picture ``at`` cannot be the last frame of the clip before it."""
+def _check_can_carry(p: Dict[str, Any], at: int, new_row: bool = False) -> None:
+    """Raise when picture ``at`` cannot be the last frame of the clip before it.
+    ``new_row``: the picture is a row being inserted at ``at``, not the one there now."""
     if not is_clips(p):
         raise LongShotError("Only a take made clip by clip can carry on from the clip before.")
     if at < 1:
         raise LongShotError("There is no clip before the first picture to carry on from.")
     segs = p["plan"]["segments"]
-    if at < len(segs) and _row_own(segs[at]):
+    if not new_row and at < len(segs) and _row_own(segs[at]):
         raise LongShotError("This clip is a video you brought in; it opens on its own first frame.")
 
 
@@ -3095,7 +3095,7 @@ def _edit_keyframes(project_id: str, order: Optional[List[int]], insert: Optiona
             video = insert.get("video")
             carry = bool(insert.get("carry"))
             if carry:
-                _check_can_carry(p, at)
+                _check_can_carry(p, at, new_row=True)
                 if picture or video:
                     raise LongShotError("give a picture, a video or carry, not two of them")
             if video and not clips:

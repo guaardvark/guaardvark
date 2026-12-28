@@ -674,7 +674,10 @@
     "lastFrame": "Dodaj jego ostatnią klatkę jako następny obraz, aby klip po nim trwał bez cięcia",
     "go": "Dodaj",
     "mark": "Twoje wideo: {{name}}",
-    "detail": "Ten klip to Twój film {{name}}. Odtwarzany jest w oryginalnej formie; jego notacja nie jest używana."
+    "detail": "Ten klip to Twój film {{name}}. Odtwarzany jest w oryginalnej formie; jego notacja nie jest używana.",
+    "cutsToNext": "To wideo przechodzi bezpośrednio do następnego klipu. Nic nie zostanie wygenerowane, chyba że o to poprosisz.",
+    "cutsToEnd": "Ten ujęty materiał kończy sekwencję. Nic nie zostanie wygenerowane po nim, chyba że o to poprosisz.",
+    "clipAfter": "Wygeneruj klip po tym wideo"
   },
   "timeline": {
     "label": "Oś czasu",
@@ -730,7 +733,7 @@
   "drop": {
     "hintNew": "Przeciągnij obrazy lub filmy, aby rozpocząć ujęcie, oraz utwór, który obrazy mają zaśpiewać",
     "hintBrief": "Przeciągnij obraz: pierwszy to miejsce rozpoczęcia ujęcia, drugi to miejsce jego zakończenia",
-    "hintEnd": "Przeciągnij obrazy, filmy lub utwór. Obrazy i filmy zostaną dodane na końcu rzędu",
+    "hintEnd": "Przeciągnij zdjęcia, filmy lub utwór. Zdjęcia i filmy zostaną dodane na końcu osi czasu",
     "hintSmoothEnd": "Przeciągnij obrazy. Zostaną dodane na końcu osi czasu",
     "hintAt": "Przeciągnij, aby umieścić przed obrazem {{number}}",
     "uploading": "Importowanie Twoich plików…",
