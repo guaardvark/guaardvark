@@ -279,7 +279,7 @@ class FaceRestorationService:
         from backend.services import model_license
         blocked = model_license.commercial_block_reason(*next(license_entries()))
         if blocked:
-            return f"Face restoration skipped: {blocked}"
+            return f"Face restoration cannot run: {blocked}"
         missing = [
             f for f in (f"GFPGANv{self.gfpgan_model_version}.pth", ESRGAN_FILE)
             if not _present(self.models_dir / f)
@@ -294,7 +294,7 @@ class FaceRestorationService:
         except Exception:  # noqa: BLE001 - the entry id still names it
             pass
         return (
-            f"Face restoration skipped: {', '.join(missing)} not installed. Install "
+            f"Face restoration cannot run: {', '.join(missing)} not installed. Install "
             f"'{install_name}' in Manage Video Models; it brings the face detector and "
             "parser too. Face restoration never downloads weights on its own."
         )

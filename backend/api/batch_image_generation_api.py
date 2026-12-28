@@ -2254,15 +2254,18 @@ def _refuse_unavailable_finish(params: dict) -> None:
         return
     try:
         from backend.services.offline_image_generator import post_process_refusal
-        refusal = post_process_refusal(bool(params.get("restore_faces")), bool(params.get("remove_background")))
+        faces = post_process_refusal(bool(params.get("restore_faces")), False)
+        refusal = faces or post_process_refusal(False, bool(params.get("remove_background")))
     except Exception as e:  # noqa: BLE001 - the batch worker asks again
         logger.debug("finish preflight skipped: %s", e)
         return
     if refusal:
         from backend.services.job_types import RenderErrorKind
+        # The face restoration weights are a Manage Video Models entry, so that
+        # refusal carries the video wording of the action.
         raise BatchRequestError(
             str(refusal), 409,
-            failure=describe_failure(RenderErrorKind.MODEL_NOT_INSTALLED, refusal, "image"),
+            failure=describe_failure(RenderErrorKind.MODEL_NOT_INSTALLED, refusal, None if faces else "image"),
         )
 
 
