@@ -36,6 +36,14 @@ interface ImageTo3dApi {
     @GET("api/image-to-3d/models")
     suspend fun models(): Response<Envelope<Model3dListDto>>
 
+    /**
+     * backend/api/image_to_3d_api.py:add_moves; 202 with the tool job, whose result names the same
+     * model. With `install` true the job downloads [ImageTo3dCapsDto.moves] first when it is
+     * missing; without it that is a 409 MODEL_NOT_INSTALLED.
+     */
+    @POST("api/image-to-3d/models/{stem}/moves")
+    suspend fun addMoves(@Path("stem") stem: String, @Body body: JsonObject): Response<Envelope<ToolJobDto>>
+
     /** backend/api/image_to_3d_api.py:delete_model; removes the model with its previews and sidecar. */
     @DELETE("api/image-to-3d/models/{stem}")
     suspend fun delete(@Path("stem") stem: String): Response<Envelope<JsonObject>>
@@ -52,7 +60,12 @@ data class ImageTo3dCapsDto(
     val install: ModelPackDto? = null,
     val notices: List<ModelNoticeDto> = emptyList(),
     val measured: MeasuredDto? = null,
+    /** What moves for a figure need; null on a machine that cannot give any. */
+    val moves: MovesDto? = null,
 ) {
+    @Serializable
+    data class MovesDto(val installed: Boolean = false, val install: ModelPackDto? = null)
+
     @Serializable
     data class MeasuredDto(val seconds: List<Double> = emptyList(), val card: String? = null)
 }
@@ -80,7 +93,7 @@ data class ModelNoticeDto(
 @Serializable
 data class Model3dListDto(val models: List<Model3dDto> = emptyList())
 
-/** backend/services/image_to_3d.py:public_record. [urls] and [sizes] share keys: glb, glb_vertexcolor, preview_png, clay_png, cutout_png. */
+/** backend/services/image_to_3d.py:public_record. [urls] and [sizes] share keys: glb, glb_vertexcolor, preview_png, clay_png, cutout_png, and glb_moves and glb_vertexcolor_moves for a figure that was given [moves]. */
 @Serializable
 data class Model3dDto(
     val stem: String = "",
@@ -92,17 +105,34 @@ data class Model3dDto(
     val urls: Map<String, String> = emptyMap(),
     val files: Map<String, String> = emptyMap(),
     val sizes: Map<String, Long> = emptyMap(),
+    /** What the glb_moves file can do, in the order to offer it. */
+    val moves: List<MoveDto> = emptyList(),
 ) {
     @Serializable
     data class CastOfModelDto(val name: String? = null)
+
+    @Serializable
+    data class MoveDto(val name: String = "", val seconds: Double? = null)
 
     val still: String? get() = urls["preview_png"] ?: urls["clay_png"]
 
     /**
      * The file to draw. The textured one carries two 4096 x 4096 textures, some 170 MB once
      * unpacked, so a phone short of memory draws the vertex-color one where the machine made it.
+     * Either comes with the moves where the figure has them. Answers a key of [urls].
      */
-    fun toShow(smallPhone: Boolean): String? = (if (smallPhone) urls["glb_vertexcolor"] else null) ?: urls["glb"] ?: urls["glb_vertexcolor"]
+    fun toShow(smallPhone: Boolean): String? = (if (smallPhone) LIGHTER + FULL else FULL + LIGHTER).firstOrNull { it in urls }
+
+    /** The file to save or share: the fullest one there is. */
+    val toSave: String? get() = (FULL + LIGHTER).firstOrNull { it in urls }
+    val savedName: String get() = files[toSave] ?: "$stem.glb"
+
+    companion object {
+        private val FULL = listOf("glb_moves", "glb")
+        private val LIGHTER = listOf("glb_vertexcolor_moves", "glb_vertexcolor")
+        fun lighter(key: String) = key in LIGHTER
+        fun moving(key: String) = key.endsWith("_moves")
+    }
 }
 
 /** An approved Cast sample as the picture to work from. */

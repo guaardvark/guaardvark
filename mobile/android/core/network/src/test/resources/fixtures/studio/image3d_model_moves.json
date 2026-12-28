@@ -1,0 +1,164 @@
+{
+ "data": {
+  "models": [
+   {
+    "animated": false,
+    "attributes": [
+     "NORMAL",
+     "POSITION",
+     "TEXCOORD_0"
+    ],
+    "bounds": {
+     "max": [
+      0.28381,
+      0.50088,
+      0.12433
+     ],
+     "min": [
+      -0.28414,
+      -0.50121,
+      -0.12022
+     ]
+    },
+    "cast": null,
+    "comfyui": "0.50",
+    "created_at": "2026-12-28T03:11:26",
+    "files": {
+     "clay_png": "model3d_20261228_030730_c45428_clay.png",
+     "cutout_png": "model3d_20261228_030730_c45428_cutout.png",
+     "glb": "model3d_20261228_030730_c45428.glb",
+     "glb_moves": "model3d_20261228_030730_c45428_moves.glb",
+     "glb_vertexcolor": "model3d_20261228_030730_c45428_vc.glb",
+     "glb_vertexcolor_moves": "model3d_20261228_030730_c45428_vc_moves.glb",
+     "preview_png": "model3d_20261228_030730_c45428_preview.png"
+    },
+    "front_axis": "+Z",
+    "ground_offset_y": 0.5,
+    "height_m": null,
+    "meshes": 1,
+    "model": "TRELLIS.2",
+    "model_ids": [
+     "trellis2-int8",
+     "trellis2-dinov3",
+     "trellis2-shape-vae",
+     "trellis2-texture-vae",
+     "comfy-birefnet"
+    ],
+    "moves": [
+     {
+      "name": "Idle",
+      "seconds": 2.5
+     },
+     {
+      "name": "Talk",
+      "seconds": 2.93
+     },
+     {
+      "name": "Walk",
+      "seconds": 1.33
+     },
+     {
+      "name": "Stroll",
+      "seconds": 1.33
+     },
+     {
+      "name": "Jog",
+      "seconds": 0.93
+     },
+     {
+      "name": "Sprint",
+      "seconds": 0.67
+     },
+     {
+      "name": "Crouch",
+      "seconds": 2.93
+     },
+     {
+      "name": "Sneak",
+      "seconds": 2.0
+     },
+     {
+      "name": "Dance",
+      "seconds": 1.0
+     },
+     {
+      "name": "Jump",
+      "seconds": 2.63
+     },
+     {
+      "name": "Roll",
+      "seconds": 1.47
+     },
+     {
+      "name": "Punch",
+      "seconds": 1.9
+     },
+     {
+      "name": "Ready",
+      "seconds": 1.67
+     },
+     {
+      "name": "Aim",
+      "seconds": 0.17
+     },
+     {
+      "name": "Cover",
+      "seconds": 3.0
+     },
+     {
+      "name": "CoverLeft",
+      "seconds": 3.0
+     },
+     {
+      "name": "CoverRight",
+      "seconds": 3.0
+     }
+    ],
+    "moves_made": {
+     "device": "cuda",
+     "peak_vram_mib": 2058,
+     "seconds": 31.0
+    },
+    "seconds": 235.0,
+    "seed": 7,
+    "sizes": {
+     "clay_png": 254490,
+     "cutout_png": 517012,
+     "glb": 46317304,
+     "glb_moves": 53144216,
+     "glb_vertexcolor": 20954576,
+     "glb_vertexcolor_moves": 20954576,
+     "preview_png": 273146
+    },
+    "skinned": false,
+    "source": {
+     "kind": "image",
+     "name": "ImageGen_12-28-2026_030522_001.png"
+    },
+    "stem": "model3d_20261228_030730_c45428",
+    "textures": [
+     "baseColorTexture",
+     "metallicRoughnessTexture"
+    ],
+    "triangles": 698371,
+    "units": "normalised, height 1.0, centred on origin",
+    "up_axis": "+Y",
+    "urls": {
+     "clay_png": "/api/outputs/generated_3d/model3d_20261228_030730_c45428_clay.png",
+     "cutout_png": "/api/outputs/generated_3d/model3d_20261228_030730_c45428_cutout.png",
+     "glb": "/api/outputs/generated_3d/model3d_20261228_030730_c45428.glb",
+     "glb_moves": "/api/outputs/generated_3d/model3d_20261228_030730_c45428_moves.glb",
+     "glb_vertexcolor": "/api/outputs/generated_3d/model3d_20261228_030730_c45428_vc.glb",
+     "glb_vertexcolor_moves": "/api/outputs/generated_3d/model3d_20261228_030730_c45428_vc_moves.glb",
+     "preview_png": "/api/outputs/generated_3d/model3d_20261228_030730_c45428_preview.png"
+    },
+    "vertices": 480386,
+    "vram_booked_mb": 9500
+   }
+  ]
+ },
+ "message": "Operation completed successfully",
+ "status_code": 200,
+ "success": true,
+ "timestamp": "2026-12-28T04:02:39.186805-05:00"
+}

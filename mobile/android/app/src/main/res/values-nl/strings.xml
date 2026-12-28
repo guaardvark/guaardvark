@@ -671,6 +671,12 @@
     <string name="ar_small">Klein</string>
     <string name="ar_big">Groot</string>
     <string name="ar_tall">%1$s hoog</string>
+    <string name="ar_doorway">Bij een deuropening</string>
+    <string name="ar_doorway_edge">Tik op de vloer waar de muur bij de deuropening eindigt</string>
+    <string name="ar_doorway_wall">Tik nu verder naar achteren op de vloer langs dezelfde muur</string>
+    <string name="ar_doorway_no_floor">Daar is geen vloer. Tik lager, op de vloer bij de muur</string>
+    <string name="ar_doorway_too_near">Dat is te dicht bij de ring. Tik verder naar achteren langs de muur</string>
+    <string name="ar_doorway_again">Nog een keer</string>
     <string name="ar_camera_refused">Guaardvark heeft geen toegang tot de camera. Sta dit toe in de instellingen van de telefoon om het model in je kamer te zien.</string>
     <string name="ar_declined">Hiervoor is Google Play-services voor AR nodig, een gratis app van Google. Installeer, update of schakel die in om verder te gaan.</string>
     <string name="ar_unsupported">De AR-service van Google ondersteunt deze telefoon niet, dus het model kan hier niet in de kamer staan. De 3D-weergave werkt nog wel.</string>
