@@ -18981,6 +18981,114 @@
     "castModels": {
       "en": "800cfbf5a2e0",
       "out": "80c40d3e6a85"
+    },
+    "addMoves": {
+      "en": "f8d054668c31",
+      "out": "77f8cd235f98"
+    },
+    "addMovesInstall": {
+      "en": "b1facdfcdd2c",
+      "out": "4716ce4a3a41"
+    },
+    "addMovesHelp": {
+      "en": "41587259c7f3",
+      "out": "8520a23cfb86"
+    },
+    "movesInstalling": {
+      "en": "3af8bd82c04b",
+      "out": "18028e7f435d"
+    },
+    "movesRunning": {
+      "en": "666e0ebc349a",
+      "out": "f3b77f604d12"
+    },
+    "movesFailed": {
+      "en": "6e731c6548bf",
+      "out": "c05aa4795a3d"
+    },
+    "movesNotReady": {
+      "en": "28b1bbb119b4",
+      "out": "30d57ab57c4a"
+    },
+    "move": {
+      "en": "76cdb9507216",
+      "out": "4d158170d80f"
+    },
+    "moveNone": {
+      "en": "6f2888faeea1",
+      "out": "1d441e78c39c"
+    },
+    "downloadMoves": {
+      "en": "bd7f12630fac",
+      "out": "f61280a5f633"
+    },
+    "moves.Idle": {
+      "en": "c3f873fa5729",
+      "out": "b0cb79502822"
+    },
+    "moves.Talk": {
+      "en": "4e6a710d7f85",
+      "out": "f582ef21e628"
+    },
+    "moves.Walk": {
+      "en": "e0c705d18e3f",
+      "out": "365c8dce78b1"
+    },
+    "moves.Stroll": {
+      "en": "411a250d861e",
+      "out": "b25e07cb7c21"
+    },
+    "moves.Jog": {
+      "en": "d05c6f82b1c6",
+      "out": "d8e69afbb006"
+    },
+    "moves.Sprint": {
+      "en": "8ca15484a6a5",
+      "out": "de1a8a56933f"
+    },
+    "moves.Crouch": {
+      "en": "10720c739097",
+      "out": "8e3102106f9e"
+    },
+    "moves.Sneak": {
+      "en": "b263dacd08f9",
+      "out": "e42beef0a1c1"
+    },
+    "moves.Dance": {
+      "en": "1b9f359ce480",
+      "out": "92611f0fda18"
+    },
+    "moves.Jump": {
+      "en": "1eba140fdd9c",
+      "out": "217f7f08dd03"
+    },
+    "moves.Roll": {
+      "en": "03d4b0566642",
+      "out": "82d4d4af382f"
+    },
+    "moves.Punch": {
+      "en": "0fff4fb3bd4a",
+      "out": "356d6dbc3fc2"
+    },
+    "moves.Ready": {
+      "en": "7443b45f191a",
+      "out": "850c0af371d4"
+    },
+    "moves.Aim": {
+      "en": "cf4f1fe5d0ba",
+      "out": "272e644acdb2"
+    },
+    "moves.Cover": {
+      "en": "3cea2ad5a809",
+      "out": "27fa89e9790b"
+    },
+    "moves.CoverLeft": {
+      "en": "5a7dae3b009a",
+      "out": "ed272e5804df"
+    },
+    "moves.CoverRight": {
+      "en": "d174365e0bdc",
+      "out": "14b0a279e747"
     }
   },
   "images": {

@@ -19,14 +19,13 @@ image_to_3d_bp = Blueprint("image_to_3d", __name__, url_prefix="/api/image-to-3d
 
 TOOL_NAME = "generate_3d_model"
 PACK_ID = "trellis2-int8"
+MOVES_TOOL = "add_3d_moves"
+MOVES_PACK_ID = "figure-skeleton"
 
 
-def _pack_row():
+def _pack_rows():
     from backend.services.image_editing_packs import pack_rows
-    for row in pack_rows():
-        if row["id"] == PACK_ID:
-            return row
-    return None
+    return {row["id"]: row for row in pack_rows()}
 
 
 _PICTURE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
@@ -54,10 +53,11 @@ def capabilities():
     from backend.services.comfyui_image_generator import ComfyUIImageGenerator
     from backend.services.image_editing_packs import missing_message
     try:
-        row = _pack_row()
+        rows = _pack_rows()
     except Exception as e:  # noqa: BLE001 - the page still renders its install card
-        logger.warning("image-to-3D pack row failed: %s", e)
-        row = None
+        logger.warning("image-to-3D pack rows failed: %s", e)
+        rows = {}
+    row, moves_row = rows.get(PACK_ID), rows.get(MOVES_PACK_ID)
     installed = bool(row and row.get("installed"))
     comfyui_up = ComfyUIImageGenerator()._available()
     if not installed:
@@ -78,6 +78,8 @@ def capabilities():
         "measured": {"seconds": list(d.MEASURED["seconds"]),
                      "vram_mib": list(d.MEASURED["comfyui_peak_mib"]), "card": d.MEASURED["card"]},
         "frame": d.GLB_FRAME,
+        # Moves for a finished figure: their own small model, installed on its own.
+        "moves": {"installed": bool(moves_row and moves_row.get("installed")), "install": moves_row},
     })
 
 
@@ -165,6 +167,31 @@ def model(stem):
     if record is None:
         return error_response("No such 3D model.", 404)
     return success_response(data=record)
+
+
+@image_to_3d_bp.route("/models/<stem>/moves", methods=["POST"])
+def add_moves(stem):
+    """Give one figure a skeleton and the shipped moves, as a tool job. When
+    the skeleton model is missing: 409 MODEL_NOT_INSTALLED with ``install``,
+    the pack a client installs before it asks again."""
+    from backend.services.image_editing_packs import missing_message
+    from backend.services.image_to_3d import get_result
+    if get_result(stem) is None:
+        return error_response("No such 3D model.", 404)
+    row = _pack_rows().get(MOVES_PACK_ID) or {}
+    if row.get("commercial_blocked"):
+        return error_response(row.get("commercial_block_reason"), 409, "LICENSE_NOT_COMMERCIAL")
+    if not row.get("installed"):
+        return error_response(missing_message(MOVES_TOOL), 409, "MODEL_NOT_INSTALLED", details={"install": row})
+
+    from backend.services import tool_jobs
+    from backend.tools.image_tools import run_add_moves
+    try:
+        snapshot = tool_jobs.submit(MOVES_TOOL, lambda: run_add_moves(stem), for_mcp=False)
+    except tool_jobs.ToolJobsBusy as e:
+        return error_response(str(e), 429)
+    logger.info("Image-to-3D page: started %s for %s", snapshot["job_id"], stem)
+    return success_response(data=snapshot, message="Started", status_code=202)
 
 
 @image_to_3d_bp.route("/models/<stem>", methods=["DELETE"])

@@ -1,8 +1,8 @@
 // frontend/src/components/viewer/GlbViewer.jsx
-// An interactive viewer for one GLB: orbit, zoom, a clay toggle and a
-// turntable. It draws only when something changes (a drag, a resize, the
-// turntable), never in a standing animation loop, so an idle page costs the
-// GPU nothing. Import it lazily (React.lazy) so three.js stays out of every
+// An interactive viewer for one GLB: orbit, zoom, a clay toggle, a turntable
+// and the model's own animations. It draws only when something changes (a drag,
+// a resize, the turntable, a playing move), never in a standing animation loop,
+// so an idle page costs the GPU nothing. Import it lazily (React.lazy) so three.js stays out of every
 // other page's bundle.
 
 import React, { useEffect, useRef, useState } from "react";
@@ -16,6 +16,8 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const TURNTABLE_FPS = 30;
 const TURNTABLE_DEG_PER_S = 30;
 const CLAY_COLOR = 0xb9b4ac;
+// One move blends into the next over this long.
+const MOVE_FADE_S = 0.25;
 
 const disposeMaterial = (material) => {
   Object.values(material).forEach((value) => {
@@ -47,12 +49,13 @@ const disposeObject = (root) => {
  * @param {string} url        the .glb to show
  * @param {boolean} clay      draw every surface in one matte grey
  * @param {boolean} turntable spin the model about its vertical axis
+ * @param {string} move       name of the model's animation to play in a loop; empty holds it still
  * @param {number} viewYaw    camera yaw in degrees (0 = the model's front, +Z);
  *                            a change moves the camera there and undoes any turntable spin
  * @param {number} viewKey    bump to apply viewYaw again when it has not changed
  * @param {number|string} height CSS height of the canvas box
  */
-const GlbViewer = ({ url, clay = false, turntable = false, viewYaw = 0, viewKey = 0, height = 480, background = "#2b2b2b" }) => {
+const GlbViewer = ({ url, clay = false, turntable = false, move = "", viewYaw = 0, viewKey = 0, height = 480, background = "#2b2b2b" }) => {
   const mountRef = useRef(null);
   const stateRef = useRef(null);
   const [status, setStatus] = useState("loading");
@@ -94,7 +97,7 @@ const GlbViewer = ({ url, clay = false, turntable = false, viewYaw = 0, viewKey 
     });
     resize.observe(mount);
 
-    stateRef.current = { renderer, scene, camera, controls, render, model: null, originals: new Map(), clayMaterial: null, radius: 1, spin: null };
+    stateRef.current = { renderer, scene, camera, controls, render, model: null, originals: new Map(), clayMaterial: null, radius: 1, spin: null, mixer: null, clips: [], action: null };
     return () => {
       const state = stateRef.current;
       if (state?.spin) cancelAnimationFrame(state.spin);
@@ -137,6 +140,13 @@ const GlbViewer = ({ url, clay = false, turntable = false, viewYaw = 0, viewKey 
         const center = box.getCenter(new THREE.Vector3());
         const size = box.getSize(new THREE.Vector3());
         gltf.scene.position.sub(center);
+        // A limb leaves the box the figure stands in, so a posed mesh is always drawn.
+        gltf.scene.traverse((node) => {
+          if (node.isSkinnedMesh) node.frustumCulled = false;
+        });
+        state.clips = gltf.animations || [];
+        state.mixer = state.clips.length ? new THREE.AnimationMixer(gltf.scene) : null;
+        state.action = null;
         state.radius = Math.max(size.length() / 2, 0.01);
         state.scene.add(model);
         state.model = model;
@@ -193,17 +203,39 @@ const GlbViewer = ({ url, clay = false, turntable = false, viewYaw = 0, viewKey 
     state.render();
   }, [clay, status]);
 
-  // Turntable: the only loop, capped, and only while it is on.
+  // Which move plays; the loop below advances it.
   useEffect(() => {
     const state = stateRef.current;
-    if (!state?.model || status !== "ready" || !turntable) return undefined;
+    if (!state?.mixer || status !== "ready") return;
+    const clip = move ? THREE.AnimationClip.findByName(state.clips, move) : null;
+    if (!clip) {
+      state.mixer.stopAllAction();
+      state.action = null;
+      state.render();
+      return;
+    }
+    const next = state.mixer.clipAction(clip);
+    if (next === state.action) return;
+    next.reset().play();
+    if (state.action) state.action.crossFadeTo(next, MOVE_FADE_S, false);
+    state.action = next;
+  }, [move, status]);
+
+  // The only loop: it runs while the turntable is on or a move plays.
+  const moving = Boolean(move);
+  useEffect(() => {
+    const state = stateRef.current;
+    if (!state?.model || status !== "ready" || !(turntable || (moving && state.mixer))) return undefined;
+    const least = moving ? 0 : 1000 / TURNTABLE_FPS;
     let last = performance.now();
     const step = (now) => {
       const s = stateRef.current;
       if (!s) return;
-      const elapsed = now - last;
-      if (elapsed >= 1000 / TURNTABLE_FPS) {
-        s.model.rotation.y += ((TURNTABLE_DEG_PER_S * Math.PI) / 180) * (elapsed / 1000);
+      const elapsed = Math.max(0, now - last);
+      if (elapsed >= least) {
+        if (turntable) s.model.rotation.y += ((TURNTABLE_DEG_PER_S * Math.PI) / 180) * (elapsed / 1000);
+        // A tab left in the background picks the move up where it was.
+        if (moving) s.mixer?.update(Math.min(elapsed / 1000, 0.1));
         last = now;
         s.render();
       }
@@ -214,7 +246,7 @@ const GlbViewer = ({ url, clay = false, turntable = false, viewYaw = 0, viewKey 
       if (stateRef.current?.spin) cancelAnimationFrame(stateRef.current.spin);
       if (stateRef.current) stateRef.current.spin = null;
     };
-  }, [turntable, status]);
+  }, [turntable, moving, status]);
 
   return (
     <Box sx={{ position: "relative", width: "100%", height, borderRadius: 1, overflow: "hidden", bgcolor: background }}>
