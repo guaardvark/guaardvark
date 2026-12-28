@@ -101,6 +101,17 @@ def test_ollama_tuning_no_gpu_disables_gpu_knobs():
     assert "IGPU_ENABLE" not in t
 
 
+def test_guaardvark_chat_without_a_card_keeps_the_embedding_model_loaded():
+    none = {"vendor": "none"}
+    assert hp.ollama_tuning(none, ram_gb=16, chat_install=True)["MAX_LOADED_MODELS"] == 2
+    assert hp.ollama_tuning(none, ram_gb=7.6, chat_install=True)["MAX_LOADED_MODELS"] == 2
+    assert hp.ollama_tuning(none, ram_gb=4, chat_install=True)["MAX_LOADED_MODELS"] == 1
+    assert hp.ollama_tuning(none, chat_install=True)["MAX_LOADED_MODELS"] == 1
+    assert hp.ollama_tuning(none, ram_gb=16)["MAX_LOADED_MODELS"] == 1
+    card = {"vendor": "nvidia", "vram_mb": 12288}
+    assert hp.ollama_tuning(card, ram_gb=16, chat_install=True) == hp.ollama_tuning(card)
+
+
 _INTEL_IGPU = {"vendor": "none", "integrated": {"vendor": "intel", "vulkan": True}}
 
 

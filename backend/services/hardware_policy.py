@@ -119,7 +119,8 @@ def unified_pool_mb() -> int:
     return gpu_memory_mb(gpu) if shares_system_memory(gpu) else 0
 
 
-def ollama_tuning(gpu: dict[str, Any], igpu: bool = True) -> dict[str, Any]:
+def ollama_tuning(gpu: dict[str, Any], igpu: bool = True, ram_gb: float = 0,
+                  chat_install: bool = False) -> dict[str, Any]:
     """Derive Ollama server env from VRAM.
 
     The 16 GB ceiling is the design target (see CLAUDE.md). On a 16 GB card,
@@ -137,6 +138,12 @@ def ollama_tuning(gpu: dict[str, Any], igpu: bool = True) -> dict[str, Any]:
     use an integrated GPU). The model still lives in system RAM; the gain is
     mostly prompt reading. `igpu=False` (GUAARDVARK_OLLAMA_IGPU=0) keeps such a
     machine on the CPU.
+
+    `chat_install` (Guaardvark Chat) without a graphics card keeps the embedding
+    model beside the chat model, 0.4 GB for nomic-embed-text, on machines with
+    more memory than TINY_MAX_RAM_GB. With one model at a time every document
+    search unloads the chat model, which then loads again and reads its whole
+    prompt from the start: 7 s and 65 s for qwen3.5:4b on a busy six-core CPU.
     """
     vendor = (gpu or {}).get("vendor", "none")
     vram = gpu_memory_mb(gpu)
@@ -145,7 +152,7 @@ def ollama_tuning(gpu: dict[str, Any], igpu: bool = True) -> dict[str, Any]:
             "NUM_PARALLEL": 1,
             "KV_CACHE_TYPE": "f16",
             "FLASH_ATTENTION": 0,
-            "MAX_LOADED_MODELS": 1,
+            "MAX_LOADED_MODELS": 2 if chat_install and (ram_gb or 0) > TINY_MAX_RAM_GB else 1,
             "KEEP_ALIVE": "15m",
             "VULKAN": 0,
         }
@@ -336,8 +343,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{'practical' if fit['practical'] else 'not-practical'}\t{fit['reason']}")
     elif key == "ollama_env":
         import os
+        from backend.profiles import chat_install
         igpu = os.environ.get("GUAARDVARK_OLLAMA_IGPU", "1") != "0"
-        for k, v in ollama_tuning(gpu, igpu=igpu).items():
+        ram_gb = (hw.get("ram", {}) or {}).get("total_gb", 0)
+        for k, v in ollama_tuning(gpu, igpu=igpu, ram_gb=ram_gb, chat_install=chat_install()).items():
             print(f'Environment="OLLAMA_{k}={v}"')
     elif key == "model_tier":
         ram_gb = (hw.get("ram", {}) or {}).get("total_gb", 0)
