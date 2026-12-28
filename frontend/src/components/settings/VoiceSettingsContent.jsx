@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import {
   Link,
@@ -19,6 +19,8 @@ import SystemVoiceRow from "./SystemVoiceRow";
 import SingInVoiceSetting from "./SingInVoiceSetting";
 import { SettingChip } from "./ui";
 import { useUiTranslation, Trans } from "../../i18n";
+import { useDownloadStatus, useInstallThen } from "../../stores/useModelDownloadsStore";
+import { startPlugin } from "../../api/pluginsService";
 import {
   groupReplyVoices,
   isSavedVoiceId,
@@ -44,6 +46,7 @@ const VoiceSettingsContent = ({
   whisperManualInstall,
   onCopyWhisperCommand,
   onManageVoiceModels,
+  onReloadVoices,
   showMessage,
 }) => {
   const { t } = useUiTranslation();
@@ -67,26 +70,95 @@ const VoiceSettingsContent = ({
   const ownVoiceGone = isSavedVoiceId(voiceSettings.voice) && !chosenVoice;
   const ownVoiceStopped = Boolean(chosenVoice) && isSavedVoiceId(chosenVoice.id) && chosenVoice.available === false;
 
+  // A voice that is not on this machine is installed by pressing its chip,
+  // then chosen; a saved voice whose plugin is stopped starts the plugin.
+  const voiceDownload = useDownloadStatus("voice");
+  const voiceInstall = useInstallThen({
+    isReady: (item) => availableVoices.some((v) => v.id === item.key && v.available !== false),
+    reload: onReloadVoices,
+  });
+  const [startingFor, setStartingFor] = useState(null);
+  const installThenChoose = (voice) => {
+    voiceInstall.start(
+      { kind: "voice", key: voice.id, name: voice.name, body: { model_type: "piper", model_id: voice.id } },
+      {
+        then: () => handleVoiceSettingChange('voice', voice.id),
+        failed: (message) => showMessage?.(
+          message
+            ? t("settingsSections.voice.voiceInstallFailed", { name: voice.name, error: message })
+            : t("settingsSections.voice.voiceInstallNotReady", { name: voice.name }),
+          "error",
+        ),
+      },
+    );
+  };
+  const startPluginThenChoose = async (voice) => {
+    setStartingFor(voice.id);
+    try {
+      await startPlugin("audio_foundry");
+      await onReloadVoices?.();
+      handleVoiceSettingChange('voice', voice.id);
+    } catch (error) {
+      showMessage?.(
+        t("settingsSections.voice.audioFoundryStartFailed", { name: voice.name, error: error?.message || "" }),
+        "error",
+      );
+    } finally {
+      setStartingFor(null);
+    }
+  };
+
   const voiceChip = (voice, unavailableLabel) => {
     const isAvailable = voice.available !== false;
     const isSelected = voiceSettings.voice === voice.id;
-    return (
+    const own = isSavedVoiceId(voice.id);
+    const installing = voiceInstall.waiting?.key === voice.id;
+    const starting = startingFor === voice.id;
+    // Commercial-safe models refuses this voice's license: nothing to install.
+    const refused = !isAvailable && voice.commercial_blocked;
+    const busy = Boolean(voiceInstall.waiting) || Boolean(startingFor);
+    let label = isAvailable ? voice.name : unavailableLabel;
+    let hint = "";
+    if (installing) {
+      const percent = voiceDownload?.is_downloading ? Math.round(voiceDownload.progress || 0) : 0;
+      label = t("settingsSections.voice.voiceInstalling", { name: voice.name, percent });
+    } else if (starting) {
+      label = t("settingsSections.voice.audioFoundryStarting", { name: voice.name });
+    } else if (refused) {
+      hint = voice.commercial_block_reason || "";
+    } else if (!isAvailable) {
+      hint = own
+        ? t("settingsSections.voice.pressToStartAudioFoundry")
+        : t("settingsSections.voice.pressToInstallVoice", { name: voice.name });
+    }
+    const press = () => {
+      if (isAvailable) handleVoiceSettingChange('voice', voice.id);
+      else if (busy || refused) return;
+      else if (own) startPluginThenChoose(voice);
+      else installThenChoose(voice);
+    };
+    const chip = (
       <Chip
         key={voice.id}
-        label={isAvailable ? voice.name : unavailableLabel}
+        label={label}
         size="small"
         color={isSelected ? 'primary' : 'default'}
-        onClick={() => isAvailable && handleVoiceSettingChange('voice', voice.id)}
+        icon={installing || starting ? <CircularProgress size={12} /> : undefined}
+        onClick={press}
         variant={isSelected ? 'filled' : 'outlined'}
-        disabled={!voiceSettings.ttsEnabled || !isAvailable}
+        disabled={!voiceSettings.ttsEnabled || refused || (!isAvailable && busy && !installing && !starting)}
         sx={{
           '& .MuiChip-label': {
-            color: isSelected ? 'inherit' : (isAvailable ? 'text.secondary' : 'text.disabled')
+            color: isSelected ? 'inherit' : 'text.secondary'
           },
-          opacity: isAvailable ? 1 : 0.5
         }}
       />
     );
+    return hint ? (
+      <Tooltip key={voice.id} title={hint}>
+        <span>{chip}</span>
+      </Tooltip>
+    ) : chip;
   };
 
   return (
