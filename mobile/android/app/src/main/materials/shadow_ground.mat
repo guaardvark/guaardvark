@@ -1,0 +1,18 @@
+// The floor under a model in the room: invisible except where the model's shadow falls,
+// and fading out toward its own edge.
+material {
+    name : shadow_ground,
+    shadingModel : unlit,
+    shadowMultiplier : true,
+    blending : transparent,
+    requires : [ uv0 ],
+    parameters : [ { type : float, name : strength } ]
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        float out_ = length(getUV0() * 2.0 - 1.0);
+        material.baseColor = vec4(0.0, 0.0, 0.0, materialParams.strength * (1.0 - smoothstep(0.6, 1.0, out_)));
+    }
+}

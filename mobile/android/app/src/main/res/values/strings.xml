@@ -106,7 +106,7 @@
     <string name="report_subject">Guaardvark Mobile %1$s</string>
     <string name="report_no_mail_app">No mail app answered. The address is %1$s.</string>
     <string name="privacy_title">Privacy policy</string>
-    <string name="privacy_text">Guaardvark Mobile connects only to the Guaardvark machines you add, on your home network or over your own VPN. What you type, say, attach or share goes to that machine and nowhere else. The app has no account, no advertising, no analytics and no crash reporting, and its developer receives nothing from it. The link to guaardvark.com on the first screen opens your browser, and Report a problem opens your mail app: if you send that email, the developer receives the email and nothing else.\n\nThe microphone is open only while a mic button or hands-free voice is on; the sound goes to your machine, which turns it into text. The camera is open only on the screen that scans the pairing code shown by your machine; the picture is read on this phone and is not saved or sent.\n\nOn this phone the app keeps the addresses and names of your machines, each API key or pairing key (encrypted), your settings, and copies of things you opened. Clear under Storage removes the copies; uninstalling the app removes everything. If Android backup is on for this phone, your settings and machine list are part of that backup; API keys, pairing keys and the copies are not.\n\nQuestions: support@guaardvark.com</string>
+    <string name="privacy_text">Guaardvark Mobile connects only to the Guaardvark machines you add, on your home network or over your own VPN. What you type, say, attach or share goes to that machine and nowhere else. The app has no account, no advertising, no analytics and no crash reporting, and its developer receives nothing from it. The link to guaardvark.com on the first screen opens your browser, and Report a problem opens your mail app: if you send that email, the developer receives the email and nothing else.\n\nThe microphone is open only while a mic button or hands-free voice is on; the sound goes to your machine, which turns it into text. The camera is open only on the screen that scans the pairing code shown by your machine and while you stand a 3D model in the room; the app does not save or send the picture. Standing a model in the room runs on Google Play Services for AR (ARCore), a separate app that is provided by Google and governed by the Google Privacy Policy, and that may send usage data to Google.\n\nOn this phone the app keeps the addresses and names of your machines, each API key or pairing key (encrypted), your settings, and copies of things you opened. Clear under Storage removes the copies; uninstalling the app removes everything. If Android backup is on for this phone, your settings and machine list are part of that backup; API keys, pairing keys and the copies are not.\n\nQuestions: support@guaardvark.com</string>
 
     <string name="dismiss">Dismiss</string>
     <string name="remove">Remove</string>
@@ -542,7 +542,7 @@
     <string name="pair_scan">Scan the QR code on your machine</string>
     <string name="pair_or_type">Or type the address</string>
     <string name="pair_scan_intro">On your computer, open Guaardvark, go to Settings, turn on Remote Access, press Pair a phone, then Show QR code. Then point this phone at the code.</string>
-    <string name="pair_camera_reason">Guaardvark uses the camera only on this screen, to read the QR code on your machine. The picture is read on the phone and is not saved or sent anywhere.</string>
+    <string name="pair_camera_reason">On this screen Guaardvark uses the camera only to read the QR code on your machine. The picture is read on the phone and is not saved or sent anywhere.</string>
     <string name="pair_camera_allow">Allow camera</string>
     <string name="pair_camera_refused">Camera access is off for Guaardvark. Allow it in the phone\'s settings, or type the machine\'s address instead.</string>
     <string name="pair_type_instead">Type the address instead</string>
@@ -659,4 +659,21 @@
     <string name="model3d_lost">The machine restarted and no longer knows this run. No model came of it; press Make 3D model to try again.</string>
     <string name="model3d_unknown">The machine did not answer after the picture was sent. The model may still be on its way: look under My 3D models before making it again.</string>
     <string name="model3d_phone_full">This phone could not store the model. Free some space and try again.</string>
+    <string name="ar_open">Stand it in the room</string>
+    <string name="ar_notice">Your camera shows the room, and the model stands in it. This works on phones that Google\'s AR service supports; the next step checks yours.\n\nThis application runs on Google Play Services for AR (ARCore), which is provided by Google and governed by the Google Privacy Policy. Guaardvark does not save or send the camera picture. Google\'s service may send usage data to Google.</string>
+    <string name="ar_google_privacy">Google Privacy Policy</string>
+    <string name="ar_look">Point at the floor or a table and move the phone slowly</string>
+    <string name="ar_dark">It is too dark to find the floor. Turn on a light.</string>
+    <string name="ar_fast">Move the phone more slowly</string>
+    <string name="ar_plain">Point at something with a pattern, like a rug or a wooden floor</string>
+    <string name="ar_camera_busy">The camera did not open. Close other apps that use it, then come back here.</string>
+    <string name="ar_hint">Drag to move, pinch to resize, twist two fingers to turn</string>
+    <string name="ar_small">Small</string>
+    <string name="ar_big">Big</string>
+    <string name="ar_tall">%1$s tall</string>
+    <string name="ar_camera_refused">Camera access is off for Guaardvark. Allow it in the phone\'s settings to see the model in your room.</string>
+    <string name="ar_declined">This needs Google Play Services for AR, a free app from Google. Install it, update it or turn it on to go on.</string>
+    <string name="ar_unsupported">Google\'s AR service does not support this phone, so the model cannot stand in the room here. The 3D viewer still works.</string>
+    <string name="ar_unknown">Google Play could not be asked whether this phone does AR. Check the internet connection and try again.</string>
+    <string name="ar_failed">The room view could not start on this phone. Try again, or restart the phone if it keeps happening.</string>
 </resources>

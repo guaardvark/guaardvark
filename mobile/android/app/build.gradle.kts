@@ -296,6 +296,7 @@ dependencies {
     implementation(libs.filament.android)
     implementation(libs.filament.gltfio)
     implementation(libs.filament.utils)
+    implementation(libs.arcore)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

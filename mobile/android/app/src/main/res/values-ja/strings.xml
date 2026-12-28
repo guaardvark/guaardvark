@@ -106,7 +106,7 @@
     <string name="report_subject">Guaardvark Mobile %1$s</string>
     <string name="report_no_mail_app">応答するメールアプリがありません。アドレスは %1$s です。</string>
     <string name="privacy_title">プライバシーポリシー</string>
-    <string name="privacy_text">Guaardvark Mobileが接続するのは、ホームネットワーク上またはお使いのVPN経由で、ご自身で追加したGuaardvarkマシンだけです。入力、発話、添付、共有した内容はそのマシンに送られ、ほかのどこにも送られません。このアプリにはアカウント、広告、アナリティクス、クラッシュレポートがなく、開発者がアプリから受け取るものは何もありません。最初の画面にあるguaardvark.comへのリンクはブラウザを開き、「問題を報告」はメールアプリを開きます。そのメールを送信した場合、開発者が受け取るのはそのメールだけです。\n\nマイクが有効になるのは、マイクボタンまたはハンズフリー音声がオンの間だけです。音声はマシンに送られ、マシンがテキストに変換します。カメラが有効になるのは、マシンに表示されたペアリングコードを読み取る画面だけです。映像はこのスマートフォン上で読み取られ、保存も送信もされません。\n\nアプリがこのスマートフォンに保持するのは、マシンのアドレスと名前、各APIキーまたはペアリングキー（暗号化）、設定、開いたもののコピーです。「ストレージ」の「クリア」でコピーが削除され、アプリをアンインストールするとすべて削除されます。このスマートフォンでAndroidのバックアップがオンの場合、設定とマシンの一覧はバックアップに含まれますが、APIキー、ペアリングキー、コピーは含まれません。\n\nお問い合わせ: support@guaardvark.com</string>
+    <string name="privacy_text">Guaardvark Mobileが接続するのは、ホームネットワーク上またはお使いのVPN経由で、ご自身で追加したGuaardvarkマシンだけです。入力、発話、添付、共有した内容はそのマシンに送られ、ほかのどこにも送られません。このアプリにはアカウント、広告、アナリティクス、クラッシュレポートがなく、開発者がアプリから受け取るものは何もありません。最初の画面にあるguaardvark.comへのリンクはブラウザを開き、「問題を報告」はメールアプリを開きます。そのメールを送信した場合、開発者が受け取るのはそのメールだけです。\n\nマイクが有効になるのは、マイクボタンまたはハンズフリー音声がオンの間だけです。音声はマシンに送られ、マシンがテキストに変換します。カメラが有効になるのは、マシンに表示されたペアリングコードを読み取る画面と、3D モデルを部屋に立たせている間だけです。アプリが映像を保存または送信することはありません。部屋にモデルを立たせる機能は Google Play 開発者サービス（AR）（ARCore）で動作します。これは Google が提供する別のアプリで、Google プライバシー ポリシーが適用され、使用状況データを Google に送信することがあります。\n\nアプリがこのスマートフォンに保持するのは、マシンのアドレスと名前、各APIキーまたはペアリングキー（暗号化）、設定、開いたもののコピーです。「ストレージ」の「クリア」でコピーが削除され、アプリをアンインストールするとすべて削除されます。このスマートフォンでAndroidのバックアップがオンの場合、設定とマシンの一覧はバックアップに含まれますが、APIキー、ペアリングキー、コピーは含まれません。\n\nお問い合わせ: support@guaardvark.com</string>
 
     <string name="dismiss">閉じる</string>
     <string name="remove">削除</string>
@@ -526,7 +526,7 @@
     <string name="pair_scan">マシンのQRコードを読み取る</string>
     <string name="pair_or_type">またはアドレスを入力</string>
     <string name="pair_scan_intro">コンピューターでGuaardvarkを開き、「設定」で「リモートアクセス」をオンにして、「スマートフォンをペアリング」、「Show QR code」（QRコードを表示）の順に押します。次に、このスマートフォンをコードに向けてください。</string>
-    <string name="pair_camera_reason">Guaardvarkがカメラを使うのはこの画面だけで、マシンのQRコードを読み取るためです。映像はスマートフォン上で読み取られ、保存されず、どこにも送信されません。</string>
+    <string name="pair_camera_reason">この画面でGuaardvarkがカメラを使うのは、マシンのQRコードを読み取るためだけです。映像はスマートフォン上で読み取られ、保存されず、どこにも送信されません。</string>
     <string name="pair_camera_allow">カメラを許可</string>
     <string name="pair_camera_refused">Guaardvarkのカメラへのアクセスがオフになっています。スマートフォンの設定で許可するか、代わりにマシンのアドレスを入力してください。</string>
     <string name="pair_type_instead">代わりにアドレスを入力</string>
@@ -641,4 +641,21 @@
     <string name="model3d_lost">コンピューターが再起動し、この処理を見つけられません。モデルはできていません。もう一度作成してください。</string>
     <string name="model3d_unknown">画像の送信後、コンピューターから応答がありませんでした。モデルは作成中かもしれません。もう一度作成する前に、3D モデルの一覧を確認してください。</string>
     <string name="model3d_phone_full">このスマートフォンにモデルを保存できませんでした。空き容量を増やしてから、もう一度お試しください。</string>
+    <string name="ar_open">部屋に立たせる</string>
+    <string name="ar_notice">カメラに映った部屋の中にモデルが立ちます。Google の AR サービスに対応したスマートフォンで使えます。次のステップで対応しているか確認します。\n\nこのアプリは Google Play 開発者サービス（AR）（ARCore）で動作します。このサービスは Google が提供し、Google プライバシー ポリシーが適用されます。Guaardvark がカメラの映像を保存または送信することはありません。Google のサービスは使用状況データを Google に送信することがあります。</string>
+    <string name="ar_google_privacy">Google プライバシー ポリシー</string>
+    <string name="ar_look">床かテーブルに向けて、スマートフォンをゆっくり動かしてください</string>
+    <string name="ar_dark">暗すぎて床を見つけられません。明かりをつけてください。</string>
+    <string name="ar_fast">もっとゆっくり動かしてください</string>
+    <string name="ar_plain">ラグや木の床など、模様のあるものに向けてください</string>
+    <string name="ar_camera_busy">カメラを開けませんでした。カメラを使っている他のアプリを閉じてから、ここに戻ってください。</string>
+    <string name="ar_hint">ドラッグで移動、ピンチでサイズ変更、2本指でひねって回転</string>
+    <string name="ar_small">小</string>
+    <string name="ar_big">大</string>
+    <string name="ar_tall">高さ %1$s</string>
+    <string name="ar_camera_refused">Guaardvark のカメラへのアクセスがオフです。部屋でモデルを見るには、スマートフォンの設定で許可してください。</string>
+    <string name="ar_declined">これには Google の無料アプリ「Google Play 開発者サービス（AR）」が必要です。続けるには、インストール、更新、または有効化してください。</string>
+    <string name="ar_unsupported">Google の AR サービスがこのスマートフォンに対応していないため、部屋にモデルを立たせることはできません。3D ビューアは引き続き使えます。</string>
+    <string name="ar_unknown">このスマートフォンが AR に対応しているかを Google Play に確認できませんでした。インターネット接続を確認して、もう一度お試しください。</string>
+    <string name="ar_failed">このスマートフォンで部屋の表示を開始できませんでした。もう一度お試しください。繰り返す場合はスマートフォンを再起動してください。</string>
 </resources>
