@@ -39,7 +39,7 @@ describe("LoadTemplateButton", () => {
     rerender(<LoadTemplateButton kind="music_video" loaded={template} onLoaded={onLoaded} />);
     expect(screen.getByTestId("loaded-template")).toHaveTextContent("Template: Night Tram");
     expect(screen.getByTestId("template-notice")).toHaveTextContent("Z-Image is not installed here.");
-    fireEvent.click(screen.getByLabelText("Stop using this template"));
+    fireEvent.click(screen.getByTitle("Stop using this template"));
     expect(onLoaded).toHaveBeenLastCalledWith(null, null);
   });
 

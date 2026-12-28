@@ -1896,7 +1896,9 @@ const MusicVideoPage = () => {
     const ts = template.settings || {};
     setName(template.name || "");
     setStylePrompt(template.style_prompt || "");
-    setUserTreatment(ts.user_treatment || "");
+    setUserTreatment(ts.user_treatment || ts.director_treatment || "");
+    setSingerPronoun(["She", "He"].includes(ts.singer_pronoun) ? ts.singer_pronoun : "");
+    setLipSyncCheck(Boolean(ts.lip_sync_check));
     if (ts.fill_method) setFillMethod(ts.fill_method);
     if (ts.max_stretch) setMaxStretch(String(ts.max_stretch));
     if (ts.interpolation_multiplier) setInterp(String(ts.interpolation_multiplier));

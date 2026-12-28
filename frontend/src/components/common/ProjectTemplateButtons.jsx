@@ -125,7 +125,7 @@ export function LoadTemplateButton({ kind, loaded, onLoaded, disabled = false, f
             size="small" data-testid="loaded-template"
             label={summary || t("projectTemplates.using", { name: loaded.name })}
             onDelete={clear}
-            deleteIcon={<CloseIcon aria-label={t("projectTemplates.remove")} />}
+            deleteIcon={<CloseIcon titleAccess={t("projectTemplates.remove")} />}
           />
         )}
       </Stack>
