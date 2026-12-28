@@ -82,6 +82,7 @@ const DoclingModelsControl = ({ showMessage }) => {
           {size ? t("settingsSections.doclingModels.installWithSize", { size }) : t("settingsSections.doclingModels.install")}
         </ActionButton>
       )}
+      {running && status.libraries_gb > 0 && <Hint>{t("settingsSections.gettingLibraries")}</Hint>}
       {job.state === "failed" && <Hint>{t("settingsSections.doclingModels.installFailed", { error: job.error })}</Hint>}
     </Line>
   );

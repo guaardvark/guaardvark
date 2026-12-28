@@ -135,6 +135,7 @@
     "locked": "プロファイルは、このサーバーから書き込みできない <code>.env</code> 内の <code>GUAARDVARK_PROFILE</code> によって設定されています。ファイルを編集するか、<code>./start.sh --profile NAME</code> で起動してください。",
     "restartNeeded": "新しいプロファイルを適用するには Guaardvark を再起動してください。現在実行中: {{name}}。"
   },
+  "gettingLibraries": "まず必要なライブラリを取得しています。数分かかることがあります。",
   "reranker": {
     "installStartFailed": "インストールの開始に失敗しました: {{error}}",
     "size": "{{size}} GB",

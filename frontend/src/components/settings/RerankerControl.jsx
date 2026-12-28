@@ -83,6 +83,7 @@ const RerankerControl = ({ showMessage }) => {
           {size ? t("settingsSections.reranker.installWithSize", { size }) : t("settingsSections.reranker.install")}
         </ActionButton>
       )}
+      {running && status.libraries_gb > 0 && <Hint>{t("settingsSections.gettingLibraries")}</Hint>}
       {job.state === "failed" && <Hint>{t("settingsSections.reranker.installFailed", { error: job.error })}</Hint>}
     </Line>
   );

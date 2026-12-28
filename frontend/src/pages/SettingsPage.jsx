@@ -2627,7 +2627,7 @@ const SettingsPage = () => {
           progress={gpu.utilization_pct}
         />
       )}
-      {gpuResources && (
+      {(studio || gpu?.total_mb > 0) && gpuResources && (
         <DashboardTile
           label={t("settings.strip.loaded")}
           help={t("settings.strip.loadedHelp")}
@@ -2663,7 +2663,7 @@ const SettingsPage = () => {
             ?.scrollIntoView({ behavior: "smooth", block: "start" })
         }
       />
-      <DashboardTile
+      {studio && <DashboardTile
         label={t("settings.strip.imageGeneration")}
         help={t("settings.strip.imageGenerationHelp")}
         tone={
@@ -2683,7 +2683,7 @@ const SettingsPage = () => {
         sub={
           imageGenAvailable ? undefined : imageGenUnavailableHint
         }
-      />
+      />}
       {interconnectorEnabled && (
         <DashboardTile
           label={t("settings.strip.interconnector")}

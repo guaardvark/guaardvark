@@ -37,6 +37,8 @@ import threading
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from backend.utils import addon_packages
+
 from backend.utils.backend_http import in_mcp_process
 
 logger = logging.getLogger(__name__)
@@ -110,7 +112,8 @@ def _local_snapshot(name: str) -> Optional[str]:
 
 
 def is_installed() -> bool:
-    return _local_snapshot(model_name()) is not None
+    """True when the model and the libraries that run it are on this machine."""
+    return not addon_packages.missing("reranker") and _local_snapshot(model_name()) is not None
 
 
 def not_installed_reason() -> str:
@@ -508,6 +511,12 @@ def commercial_block_reason(name: Optional[str] = None) -> Optional[str]:
     return model_license.commercial_block_reason(*_license_pair(name or model_name()))
 
 
+def _download_gb(name: str) -> Optional[float]:
+    """What Install downloads: the model, and its libraries when they are missing."""
+    size = INSTALL_SIZE_GB.get(name)
+    return round(size + addon_packages.size_gb("reranker"), 1) if size else None
+
+
 def install_status() -> Dict[str, Any]:
     """For Settings > Knowledge: on or off, installed or not, and any install in progress."""
     name = model_name()
@@ -517,7 +526,8 @@ def install_status() -> Dict[str, Any]:
         "enabled": is_enabled(),
         "model": name,
         "installed": is_installed(),
-        "size_gb": INSTALL_SIZE_GB.get(name),
+        "size_gb": _download_gb(name),
+        "libraries_gb": addon_packages.size_gb("reranker"),
         "load_error": _load_failed_reason,
         "install": job,
     }
@@ -584,6 +594,7 @@ def _run_install(name: str) -> None:
 
     threading.Thread(target=_watch, daemon=True, name="reranker-install-progress").start()
     try:
+        addon_packages.install("reranker")
         logger.info("Reranker: installing %s", name)
         snapshot_download(repo_id=name, allow_patterns=_INSTALL_PATTERNS, token=False)
         if not _local_snapshot(name):

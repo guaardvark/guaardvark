@@ -136,6 +136,7 @@
     "locked": "Il profilo è impostato da <code>GUAARDVARK_PROFILE</code> in <code>.env</code>, che questo server non può modificare. Modifica il file o avvia con <code>./start.sh --profile NOME</code>.",
     "restartNeeded": "Riavvia Guaardvark per applicare il nuovo profilo. In esecuzione ora: {{name}}."
   },
+  "gettingLibraries": "Prima vengono scaricate le librerie necessarie; possono volerci alcuni minuti.",
   "reranker": {
     "installStartFailed": "Impossibile avviare l'installazione: {{error}}",
     "size": "{{size}} GB",

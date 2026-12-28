@@ -203,6 +203,7 @@
     "backend/utils/*index*",
     "backend/utils/hybrid_rag_pipeline.py",
     "backend/utils/reranker.py",
+    "backend/utils/addon_packages.py",
     "backend/utils/advanced_retrieval_strategies.py",
     "backend/utils/enhanced_rag_chunking.py",
     "backend/utils/contextual_prepender.py",

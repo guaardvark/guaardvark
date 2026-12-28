@@ -75,6 +75,8 @@ import { EmbeddingPathSection, PluginInstallSection } from '../components/plugin
 import { CardWorkspace } from '../components/board';
 import ExtensionCatalogCard from '../components/plugins/ExtensionCatalogCard';
 import { getExtensionsCatalog } from '../api/extensionsService';
+import { hasStudio } from '../config/profile';
+import { useAppStore } from '../stores/useAppStore';
 import { translate, useUiTranslation } from '../i18n';
 
 // ── Constants ──────────────────────────────────────────────────────────
@@ -865,6 +867,9 @@ const PluginsPage = () => {
   // Catalogued extensions not loaded yet (Mr. McBeak): a card each to install it.
   const [catalog, setCatalog] = useState([]);
   const [gpuVram, setGpuVram] = useState(null);
+  // Without the studio and without a card there is no graphics memory to share out.
+  const studio = useAppStore((state) => hasStudio(state.profile));
+  const showVram = studio || Number(gpuVram?.total_mb) > 0;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const { showMessage } = useSnackbar();
@@ -1150,20 +1155,21 @@ const PluginsPage = () => {
     w: CARD_COLS,
     h: CARD_ROWS,
   });
+  const firstPlugin = showVram ? 1 : 0;
   const cards = [
-    {
+    ...(showVram ? [{
       id: "vram",
       title: t('plugins.vram.title'),
       layout: cardPlace(0),
       body: <VramBudgetBar plugins={plugins} gpuVram={gpuVram} />,
-    },
+    }] : []),
     ...plugins.map((plugin, index) => ({
       id: `plugin-${plugin.id}`,
       title: plugin.name,
-      layout: cardPlace(index + 1),
+      layout: cardPlace(firstPlugin + index),
       body: (
         <PluginCard
-          plugin={plugin}
+          plugin={showVram ? plugin : { ...plugin, vram_estimate_mb: 0 }}
           onAction={handlePluginAction}
           onConfigSave={handleConfigSave}
           showMessage={showMessage}
@@ -1173,7 +1179,7 @@ const PluginsPage = () => {
     ...catalog.map((ext, index) => ({
       id: `extension-${ext.id}`,
       title: t('plugins.extensions.title', { name: ext.name }),
-      layout: cardPlace(plugins.length + 1 + index),
+      layout: cardPlace(firstPlugin + plugins.length + index),
       body: <ExtensionCatalogCard extension={ext} showMessage={showMessage} />,
     })),
   ];

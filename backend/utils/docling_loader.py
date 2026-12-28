@@ -32,6 +32,8 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from backend.utils import addon_packages
+
 logger = logging.getLogger(__name__)
 
 # Formats where recovering layout earns the extra cost. Plain text and markdown
@@ -137,7 +139,9 @@ def _link(link: Path, target: Path) -> None:
 
 
 def is_installed() -> bool:
-    """True when the PDF models are on this machine. Never touches the network."""
+    """True when the PDF models and the libraries that run them are on this machine. Never touches the network."""
+    if addon_packages.missing("docling"):
+        return False
     own = _own_artifacts_path()
     if own is not None:
         return all(_has_files(own / _repo_folder(m["repo_id"]), m) for m in PDF_MODELS)
@@ -188,7 +192,8 @@ def install_status() -> Dict[str, Any]:
         "enabled": is_enabled(),
         "model": ", ".join(f"{m['repo_id']}@{m['revision']}" for m in PDF_MODELS),
         "installed": is_installed(),
-        "size_gb": round(INSTALL_BYTES / 1e9, 2),
+        "size_gb": round(INSTALL_BYTES / 1e9 + addon_packages.size_gb("docling"), 2),
+        "libraries_gb": addon_packages.size_gb("docling"),
         "install": job,
     }
 
@@ -262,6 +267,7 @@ def _run_install() -> None:
 
     threading.Thread(target=_watch, daemon=True, name="docling-models-install-progress").start()
     try:
+        addon_packages.install("docling")
         for model in PDF_MODELS:
             logger.info("Docling: installing %s@%s", model["repo_id"], model["revision"])
             snapshot_download(repo_id=model["repo_id"], revision=model["revision"],
