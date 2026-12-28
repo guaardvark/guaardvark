@@ -211,7 +211,7 @@ brew install mlt
 **Linux**
 ```bash
 # Ubuntu/Debian (apt)
-sudo apt-get install -y melt ffmpeg shotcut
+sudo apt-get install -y melt frei0r-plugins ffmpeg shotcut
 
 # Flatpak (works on most distros, including Fedora/Arch)
 flatpak install flathub org.shotcut.Shotcut

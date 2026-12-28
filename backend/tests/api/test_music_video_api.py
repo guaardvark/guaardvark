@@ -636,10 +636,10 @@ def apt(monkeypatch):
     return state
 
 
-def test_install_melt_installs_only_melt(client, apt):
+def test_install_melt_installs_melt_and_its_effects(client, apt):
     resp = client.post("/api/music-video/install-melt")
     assert resp.status_code == 200 and resp.get_json() == {"success": True, "method": "sudo"}
-    assert apt["installs"] == [["melt"]]
+    assert apt["installs"] == [["frei0r-plugins", "melt"]]
 
 
 def test_install_melt_with_melt_present_installs_nothing(client, apt):
@@ -653,7 +653,7 @@ def test_install_melt_without_a_way_to_ask_for_the_password_gives_the_command(cl
     resp = client.post("/api/music-video/install-melt")
     body = resp.get_json()
     assert resp.status_code == 409 and body["needs_manual_install"] is True
-    assert body["manual_command"] == "sudo apt-get update && sudo apt-get install -y melt"
+    assert body["manual_command"] == "sudo apt-get update && sudo apt-get install -y frei0r-plugins melt"
     assert body["manual_command"] in body["error"]
 
 

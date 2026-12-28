@@ -13,6 +13,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     lsof \
     procps \
     melt \
+    frei0r-plugins \
     && rm -rf /var/lib/apt/lists/*
 
 # pg_dump/pg_restore for the daily backup and for restores. The client must match the server's major version

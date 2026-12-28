@@ -169,7 +169,7 @@ def _resolve_melt(configured: str) -> Path:
         # Resolve snap "current" symlink so we don't break mid-render on a snap refresh.
         return p.resolve()
 
-    found = shutil.which(configured) or shutil.which("melt")
+    found = shutil.which(configured) or shutil.which("melt") or shutil.which("mlt-melt")
     if found:
         return Path(found).resolve()
 
