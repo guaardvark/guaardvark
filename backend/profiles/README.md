@@ -31,6 +31,7 @@ Select with `GUAARDVARK_PROFILE=<name>` in `.env`, or `./start.sh --profile <nam
 | `landing_route` | route | what `/` navigates to |
 | `chat_surfaces` | `[route]` | pages where the floating chat is hidden (they are chat surfaces themselves) |
 | `brand.app_name` / `tagline` / `theme` | string | fallbacks below the DB branding setting and above `brand.jsx` |
+| `chat_tools` | `[tool name]` | the tools every chat message gets, instead of a pick per message; carried in `GUAARDVARK_CHAT_TOOLS`. With `GUAARDVARK_STEADY_PROMPT=1` and Keep ready on, a new chat's opening is read ahead (`steady_prompt.opening_pass`) |
 | `default_models.chat` / `embed` | model tag | exported as `GUAARDVARK_DEFAULT_LLM` / `GUAARDVARK_EMBEDDING_MODEL` when unset |
 
 `python backend/profiles/__main__.py show creator` prints the resolved profile;

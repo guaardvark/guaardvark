@@ -42,6 +42,7 @@ logger = logging.getLogger(__name__)
 
 PROFILE_ENV = "GUAARDVARK_PROFILE"
 PLUGIN_DEFAULTS_ENV = "GUAARDVARK_PROFILE_PLUGIN_DEFAULTS"
+CHAT_TOOLS_ENV = "GUAARDVARK_CHAT_TOOLS"
 DEFAULT_PROFILE = "workstation"
 
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
@@ -51,7 +52,7 @@ _ENV_KEY_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
 # build can read a newer profile.
 KNOWN_KEYS = frozenset({
     "name", "label", "description", "env", "plugins", "startup", "nav",
-    "landing_route", "chat_surfaces", "brand", "default_models",
+    "landing_route", "chat_surfaces", "brand", "default_models", "chat_tools",
 })
 # startup key -> the shell variable start.sh consults when no flag was passed.
 STARTUP_KEYS = {
@@ -75,6 +76,7 @@ class Profile:
     chat_surfaces: Optional[list[str]] = None
     brand: dict[str, Optional[str]] = field(default_factory=dict)
     default_models: dict[str, Optional[str]] = field(default_factory=dict)
+    chat_tools: list[str] = field(default_factory=list)
     source: str = "core"          # "core" | "extension"
     path: Optional[Path] = None
     fallback_reason: Optional[str] = None
@@ -200,6 +202,7 @@ def parse_profile(data: dict[str, Any], *, name: str, source: str, path: Optiona
         chat_surfaces=([str(s) for s in chat_surfaces] if isinstance(chat_surfaces, list) else None),
         brand={k: (str(v) if v else None) for k, v in (data.get("brand") or {}).items()},
         default_models=default_models,
+        chat_tools=[str(t) for t in (data.get("chat_tools") or [])],
         source=source,
         path=path,
         warnings=warnings,
@@ -282,6 +285,8 @@ def _effective_env(profile: Profile) -> dict[str, str]:
             env[DEFAULT_MODEL_ENV[key]] = model
     if profile.plugins:
         env[PLUGIN_DEFAULTS_ENV] = plugin_defaults_string(profile)
+    if profile.chat_tools:
+        env[CHAT_TOOLS_ENV] = ",".join(profile.chat_tools)
     for key, value in profile.startup.items():
         env[STARTUP_KEYS[key]] = "1" if value else "0"
     return env

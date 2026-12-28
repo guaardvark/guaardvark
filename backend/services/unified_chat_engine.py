@@ -3611,9 +3611,35 @@ class UnifiedChatEngine:
         from backend.services import steady_prompt
         turn_notes: Optional[List[str]] = [] if steady_prompt.enabled() and not _skip_tools else None
 
+        # A profile's fixed tool list keeps the prompt the same in every chat;
+        # tools another mode names for this message still win over it.
+        fixed_tools = []
+        if turn_notes is not None and options.get("tool_names") is None \
+                and not options.get("research_mode") and not options.get("agent_screen_active"):
+            fixed_tools = steady_prompt.fixed_tools(self.registry.list_tools())
+
         if _skip_tools:
             selected_tools = []
             tool_list = ""
+        elif fixed_tools:
+            rules_persona = self._load_rules(model_name)
+            named = [t for t in (options.get("step_tools") or ()) if t in self.registry.list_tools()]
+            try:
+                named += select_mcp_tools_for_message(selection_text, self.registry)
+            except Exception as exc:
+                logger.debug(f"MCP tool selection skipped: {exc}")
+            more_tools = [t for t in dict.fromkeys(named) if t not in fixed_tools and t not in withheld_tools]
+            selected_tools = fixed_tools + more_tools
+            tool_list = build_concise_tool_list(self.registry, fixed_tools)
+            more = (build_concise_tool_list(self.registry, more_tools)
+                    + build_mcp_inventory_for_prompt(more_tools)).strip()
+            if more:
+                turn_notes.append(f"{steady_prompt.MORE_TOOLS_HEADER}\n{more}")
+            if "save_memory" in fixed_tools and options.get("persist", True) \
+                    and not options.get("skip_memory_capture"):
+                from backend.services.memory_capture import will_capture
+                if will_capture(message):
+                    turn_notes.append(steady_prompt.ALREADY_SAVED_NOTE)
         else:
             rules_persona = self._load_rules(model_name)
 

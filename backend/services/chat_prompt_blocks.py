@@ -52,6 +52,35 @@ CHAT_TOOL_RULES_BLOCK = """RULES:
 18. Nothing keeps running after your reply ends. If you offer to search and the user agrees, call the tool in that reply. Never write that you are searching, or that you searched or will report back, unless a tool call is in the same reply.
 19. When search_knowledge_base says NO EXACT MATCH, its passages are only the nearest by meaning and may be about something else: do not present them as the thing the user asked about. Look with find_files and search_files. If those find nothing either, say you could not find it under that name and ask where it is."""
 
+# The rules that only make sense while one of these tools is on offer. With a
+# fixed tool list the ones without their tool are left out: a rule that says to
+# call generate_image makes a model without it promise a picture.
+_RULES_FOR_TOOLS = {
+    "6. If browser tools fail": ("browser_navigate",),
+    "8. IMAGE GENERATION": ("generate_image",),
+    "9. VIRTUAL SCREEN": ("agent_task_execute",),
+    "11. NEVER HALLUCINATE ACTIONS": ("agent_task_execute",),
+    "13. FILE DESTINATION": ("edit_code",),
+    "14. If a file request": ("edit_code",),
+}
+
+
+def _rules_for(tool_list: str) -> str:
+    """CHAT_TOOL_RULES_BLOCK, less the rules for tools a fixed tool list does not have."""
+    from backend.services import steady_prompt
+
+    if not steady_prompt.fixed_tools_on():
+        return CHAT_TOOL_RULES_BLOCK
+    kept, keep = [], True
+    for line in CHAT_TOOL_RULES_BLOCK.split("\n"):
+        if line[:1].isdigit():
+            needs = next((t for start, t in _RULES_FOR_TOOLS.items() if line.startswith(start)), ())
+            keep = not needs or any(f"- {t}(" in tool_list for t in needs)
+        if keep:
+            kept.append(line)
+    return "\n".join(kept)
+
+
 # Shown above the folder list when the person has library folders.
 CHAT_LIBRARY_HEADER = (
     "LIBRARY FOLDERS (the person's own folders; find_files, search_files and read_file work in "
@@ -144,7 +173,7 @@ def build_chat_tools_prompt_tail(tool_list: str, voice_suffix: str = "") -> str:
         f"TOOLS:\n{tool_list}\n\n"
         f"{CHAT_TOOL_XML_FORMAT}"
         f"{CHAT_IMAGE_TOOL_EXAMPLE if 'generate_image' in tool_list else ''}\n\n"
-        f"{CHAT_TOOL_RULES_BLOCK}{_library_block()}{voice_suffix}"
+        f"{_rules_for(tool_list)}{_library_block()}{voice_suffix}"
     )
 
 
