@@ -333,3 +333,17 @@ def test_an_apply_whose_process_vanished_is_reported_with_the_way_back(origin, t
     status = service.status()
     assert status["phase"] == "failed"
     assert "git checkout main" in status["apply"]["message"]
+
+
+def test_an_apply_cut_off_while_moving_files_names_their_folder(origin, tmp_path, monkeypatch):
+    checkout = origin.clone(tmp_path / "install")
+    service = _checked(origin, checkout)
+    started = service.start_apply()["apply"]["started_ts"]
+    (checkout / "data" / "updater" / "journal.json").write_text(json.dumps({
+        "pid": 4242, "started_ts": started, "ts": started, "step": "stash",
+        "stash": "a" * 40, "stashed_files": ["VERSION"], "moved_files": ["api/new.py"], "moved_to": "/x/set-aside/1",
+    }))
+    monkeypatch.setattr(us, "_pid_alive", lambda pid: False)
+    monkeypatch.setattr(us, "_INTERRUPTED_AFTER_S", -1)
+    message = service.status()["apply"]["message"]
+    assert "/x/set-aside/1" in message and "a" * 12 in message

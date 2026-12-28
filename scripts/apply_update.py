@@ -12,7 +12,8 @@ starts:
     verify    the fetched tag again, against the installed release keys
     backup    pg_dump of the database into data/updater/backups/
     idle      ask the running backend once more that no job is in flight
-    stash     set tracked-file edits aside in a git stash, and move files git
+    stash     check that every folder the release changes can be written, then
+              set tracked-file edits aside in a git stash, and move files git
               does not track out of the way where the release has the same path
               (data/updater/set-aside/), and list both
     switch    git checkout --detach <release commit>
@@ -32,6 +33,7 @@ started it, and keeps running while the code under it is replaced.
 
 from __future__ import annotations
 
+import errno
 import importlib.util
 import json
 import os
@@ -234,16 +236,47 @@ def files_in_the_way(root: Path, commit: str) -> list:
     return sorted(found)
 
 
+def unwritable_folders(root: Path, commit: str) -> list:
+    """Folders the switch has to write in and cannot.
+
+    git reports success after a switch that left files in such a folder at
+    their old version, so this is asked before anything is touched.
+    """
+    paths = set()
+    for against in (["HEAD"], ["HEAD", commit]):  # the edits to set aside, then the release
+        listed = _git(root, "diff", "--name-only", "--no-renames", "-z", *against)
+        if listed.returncode != 0:
+            raise StepFailed("the files the release changes could not be listed")
+        paths.update(path for path in listed.stdout.split("\0") if path)
+    folders = set()
+    for path in paths:
+        folder = (root / path).parent
+        while not folder.is_dir():
+            folder = folder.parent
+        folders.add(folder)
+    return sorted(
+        str(folder.relative_to(root)) for folder in folders if not os.access(folder, os.W_OK | os.X_OK)
+    )
+
+
 def move_files(paths: list, source: Path, dest: Path) -> list:
-    """Move ``paths`` from one root to another; returns those that stayed because the place is taken."""
+    """Move ``paths`` from one root to another; returns those that could not be moved."""
     left = []
     for path in paths:
-        target = dest / path
-        if os.path.lexists(target) or not os.path.lexists(source / path):
+        here, target = source / path, dest / path
+        if os.path.lexists(target) or not os.path.lexists(here):
             left.append(path)
             continue
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(source / path), str(target))
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                os.rename(here, target)
+            except OSError as exc:
+                if exc.errno != errno.EXDEV:
+                    raise
+                shutil.move(str(here), str(target))  # data/ is on another disk
+        except OSError:
+            left.append(path)
     return left
 
 
@@ -258,19 +291,43 @@ class SetAside:
     def __init__(self, root: Path, journal: Journal, folder: Path):
         self.root, self.journal, self.folder = root, journal, folder
         self.stash_sha, self.edited, self.moved = None, [], []
+        self.half_stashed = False
+
+    def _newest_stash(self) -> str:
+        return _git(self.root, "rev-parse", "--verify", "--quiet", "refs/stash").stdout.strip()
 
     def take(self, label: str, commit: str) -> None:
-        self.stash_sha, self.edited = stash_edits(self.root, label)
+        locked = unwritable_folders(self.root, commit)
+        if locked:
+            raise StepFailed(
+                f"Guaardvark may not write in {_names(locked)}. Give the account that runs it "
+                "ownership of the Guaardvark folder, then update again"
+            )
+        before = self._newest_stash()
+        try:
+            self.stash_sha, self.edited = stash_edits(self.root, label)
+        except StepFailed:
+            # git saves the stash first and reverts the files after, so a
+            # failure in between leaves a complete stash and some files reverted.
+            newest = self._newest_stash()
+            if newest and newest != before:
+                self.stash_sha, self.half_stashed = newest, True
+            raise
         self.journal.write(stashed_files=self.edited, stash=self.stash_sha)
         self.moved = files_in_the_way(self.root, commit)
         if self.moved:
             # Written first, so that an update cut off in the middle names the folder.
             self.journal.write(moved_files=self.moved, moved_to=str(self.folder))
-            move_files(self.moved, self.root, self.folder)
+            left = move_files(self.moved, self.root, self.folder)
+            if left:
+                self.moved = [path for path in self.moved if path not in left]
+                raise StepFailed(f"these files could not be moved out of the way: {_names(left)}")
 
     def put_back(self) -> str:
         """Restore everything; returns what the person has to do about the rest, or ''."""
         note = ""
+        if self.half_stashed:
+            _git(self.root, "checkout", "--force", "HEAD")  # everything it discards is in the stash
         if self.stash_sha and not restore_stash(self.root, self.stash_sha):
             note += (
                 " Your own edits are still set aside: run git stash apply "
@@ -278,6 +335,7 @@ class SetAside:
             )
         elif self.stash_sha:
             self.edited = []
+            self.journal.write(stash=None)
         # A file whose move never happened is still in its place.
         taken = [path for path in self.moved if os.path.lexists(self.folder / path)]
         self.moved = move_files(taken, self.folder, self.root)
@@ -311,12 +369,14 @@ class SetAside:
 def roll_back(root: Path, job: dict, journal: Journal, aside: SetAside, log_path: Path, reason: str) -> None:
     journal.step("rollback")
     target = job.get("from_branch") or job["from_sha"]
-    back = _git(root, "checkout", *([] if job.get("from_branch") else ["--detach"]), target)
+    # --force: what start.sh wrote to the release's files (a lock file, say) must not stop the way back.
+    back = _git(root, "checkout", "--force", *([] if job.get("from_branch") else ["--detach"]), target)
     if back.returncode != 0 or _git(root, "rev-parse", "HEAD").stdout.strip() != job["from_sha"]:
         journal.write(outcome="failed", message=(
             f"The update to {job['version']} did not start ({reason}), and going back to "
             f"{job['from_version']} failed too. In a terminal in {root} run: "
-            f"git checkout {target} && ./start.sh"
+            f"git checkout --force {target} && ./start.sh"
+            + (f" Your own edits are in the git stash {aside.stash_sha[:12]}." if aside.stash_sha else "")
             + (f" Files moved out of the way are in {aside.folder}." if aside.moved else "")
         ))
         return
@@ -373,6 +433,8 @@ def apply(root: Path) -> int:
         journal.step("switch")
         _must_git(root, "checkout", "--detach", release.commit)
         switched = True
+        if _git(root, "diff", "--quiet", "HEAD").returncode != 0:
+            raise StepFailed("some files could not be replaced with the release's")
         if _git(root, "rev-parse", "--verify", "--quiet", f"refs/tags/{release.tag}").returncode != 0:
             _git(root, "update-ref", f"refs/tags/{release.tag}", release.tag_sha)
 

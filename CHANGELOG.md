@@ -3,7 +3,8 @@
 ## 3.12.1 — Updates install when files were copied over an older checkout
 
 - **Update now works on installs with copied files.** An install whose files came from a release zip or another machine stopped with "untracked working tree files would be overwritten". Those files are now moved aside first, and put back if the new version does not start. The message after a failed update also no longer tells you to run `git stash pop` when your edits are already back.
-- **If Update now has already stopped this way**, your install is unchanged, but it needs this once. Press Check for updates, let running jobs finish, then in the Guaardvark folder run `git stash push -m before-update && git checkout -f --detach refs/guaardvark-update/candidate && ./start.sh`. Files you edited are kept in the git stash; the copied files that stood in the way are replaced.
+- **If Update now has already stopped this way**, your install is unchanged, but its updater needs replacing once. Press Check for updates, run `git checkout refs/guaardvark-update/candidate -- scripts/apply_update.py` in the Guaardvark folder, then press Update now. Your own files are kept, as above.
+- **An update that cannot finish leaves things as they were.** It now checks first that it may write in every folder the release changes, and going back to the earlier version no longer stops on files the restart had changed.
 
 ## 3.12.0 — Guaardvark Chat for computers without a graphics card, real PDF and Word files, and long takes built clip by clip
 
