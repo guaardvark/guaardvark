@@ -166,6 +166,7 @@
   },
   "recovery": {
     "modelMissing": "채팅 모델 {{model}}이(가) 아직 설치되지 않았습니다. 설치를 완료하면 메시지에 대한 답변을 받을 수 있습니다.",
+    "visionMissing": "설치된 모델 중 이미지를 읽을 수 있는 모델이 없습니다. {{model}}을 설치하면 이미지를 읽을 수 있습니다.",
     "install": "{{model}} 설치",
     "installing": "{{model}} 설치 중입니다. 설치가 완료되면 메시지에 대한 답변을 받을 수 있습니다.",
     "installFailed": "{{model}} 설치 실패: {{error}}",

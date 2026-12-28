@@ -435,7 +435,11 @@
       "rejectedBusy": "Trainingssessie geweigerd: {{reason}} — gebruik de kill switch of wacht op de huidige sessie.",
       "rejected": "Trainingssessie geweigerd: {{reason}}",
       "unknownError": "onbekende fout",
-      "failed": "Trainingssessie mislukt: {{reason}}"
+      "failed": "Trainingssessie mislukt: {{reason}}",
+      "installingDisplay": "Het Agenten-scherm heeft pakketten nodig die nog niet zijn geïnstalleerd ({{packages}}). Deze worden nu geïnstalleerd, daarna begint de trainingssessie.",
+      "installingDisplayPassword": "Het Agenten-scherm heeft pakketten nodig die nog niet zijn geïnstalleerd ({{packages}}). Keur de wachtwoordprompt op je desktop goed; de trainingssessie begint zodra ze zijn geïnstalleerd.",
+      "displayManual": "De pakketten van het Agenten-scherm zijn Systeem-pakketten, en Guaardvark kan vanaf hier niet om het wachtwoord van deze computer vragen. Voer dit uit in een terminal op de computer zelf, en stuur daarna het commando opnieuw: `{{command}}`",
+      "displayInstallFailed": "De pakketten van het Agenten-scherm zijn niet geïnstalleerd: {{reason}}"
     },
     "rule": {
       "failedDetails": "{{name}} mislukt: {{reason}} ({{details}})",

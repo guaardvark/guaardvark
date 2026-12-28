@@ -561,6 +561,30 @@
       "en": "77e0cc121c26",
       "out": "efcf12fb940a"
     },
+    "screen.install.needs": {
+      "en": "da5d70662d03",
+      "out": "3f1f460c4832"
+    },
+    "screen.install.button": {
+      "en": "10cc803fbf36",
+      "out": "eb57ceb26391"
+    },
+    "screen.install.manual": {
+      "en": "1d8640d3a12d",
+      "out": "48aad22bfbbb"
+    },
+    "screen.install.retry": {
+      "en": "042c862e4467",
+      "out": "0c767cecf65e"
+    },
+    "screen.install.copied": {
+      "en": "8e3df45a49db",
+      "out": "e5c85b1755c1"
+    },
+    "screen.install.noReason": {
+      "en": "b3334f96f212",
+      "out": "df711e9c1d13"
+    },
     "keyboard.forwardingOn": {
       "en": "46678746df09",
       "out": "9c25edf49adb"
@@ -5930,6 +5954,10 @@
     "recovery.modelMissing": {
       "en": "74b906be62ed",
       "out": "8f81c08a26a8"
+    },
+    "recovery.visionMissing": {
+      "en": "3a06b1ad3c1d",
+      "out": "a64ad745d643"
     },
     "recovery.install": {
       "en": "2f13ff012139",
@@ -15510,6 +15538,30 @@
     "validation.fileNameTooLong": {
       "en": "a6ff9ed7d5d9",
       "out": "ff10ed1f7333"
+    },
+    "vision.needed_other": {
+      "en": "c9bbcf9d70b5",
+      "out": "3de5f5af18d8"
+    },
+    "vision.install": {
+      "en": "2f13ff012139",
+      "out": "d1b066af5508"
+    },
+    "vision.installing": {
+      "en": "2bc4b6403f5d",
+      "out": "1264063e060f"
+    },
+    "vision.indexing_other": {
+      "en": "354ce42e9d36",
+      "out": "dd9fba65f293"
+    },
+    "vision.installFailed": {
+      "en": "7c9f2b534c6a",
+      "out": "a4879b662f07"
+    },
+    "vision.noReason": {
+      "en": "b3334f96f212",
+      "out": "5e3113247005"
     },
     "indexing.nothing": {
       "en": "c806a81e6638",
@@ -28255,6 +28307,12 @@
       "en": "2f405e57a8b8",
       "out": "27e0f0079458"
     },
+    "batchVideo.renderingFull": {
+      "en": "fefd1ebc6ca2"
+    },
+    "batchVideo.renderingCinema": {
+      "en": "37cc2f58defe"
+    },
     "batchVideo.rerenderFailed": {
       "en": "0dee45d1ec9e",
       "out": "904116d6f452"
@@ -28694,6 +28752,22 @@
     "slash.training.failed": {
       "en": "9084e9796e1c",
       "out": "9f3583aa2d0f"
+    },
+    "slash.training.installingDisplay": {
+      "en": "15f5c6c4efde",
+      "out": "3a23dacdcc6f"
+    },
+    "slash.training.installingDisplayPassword": {
+      "en": "9132761e0389",
+      "out": "39ed53f41808"
+    },
+    "slash.training.displayManual": {
+      "en": "11894aab9deb",
+      "out": "41af13d4ee71"
+    },
+    "slash.training.displayInstallFailed": {
+      "en": "7c3e8344dbf2",
+      "out": "be46e1e6ed17"
     },
     "slash.rule.failedDetails": {
       "en": "5009332263a6",

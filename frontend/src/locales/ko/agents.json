@@ -155,7 +155,15 @@
     "dock": "Guaardvark 창으로 돌아가기",
     "reconnecting": "화면 연결이 끊겼습니다. 재연결 중…",
     "pause": "화면 일시 중지",
-    "resume": "화면 재개"
+    "resume": "화면 재개",
+    "install": {
+      "needs": "에이전트 화면에 이 컴퓨터에 아직 설치되지 않은 패키지가 필요합니다: {{packages}}.",
+      "button": "설치 및 시작",
+      "manual": "이것들은 시스템 패키지이며, Guaardvark는 여기서 이 컴퓨터의 비밀번호를 요청할 수 없습니다. 컴퓨터의 터미널에서 직접 실행한 후 '다시 시도'를 누르세요.",
+      "retry": "다시 시도",
+      "copied": "복사됨",
+      "noReason": "이유가 제공되지 않음"
+    }
   },
   "keyboard": {
     "forwardingOn": "키보드 → 에이전트 화면: 켜짐 (클릭하여 중지)",

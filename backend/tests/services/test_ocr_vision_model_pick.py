@@ -95,3 +95,35 @@ def test_no_vision_capability_means_no_pick(ollama, text_only_chat_model):
     # "llama3.2-vision-notes" would match a name pattern; Ollama says it cannot see.
     ollama({TEXT_ONLY: ["completion"], "llama3.2-vision-notes:latest": ["completion"]})
     assert _picker()._get_available_vision_model() is None
+
+
+# ── asked where the request is taken ───────────────────────────────────────
+
+def test_no_model_that_sees_names_the_one_to_install(ollama):
+    from backend.services.model_capability_data import INSTALL_VISION_MODEL
+    from backend.utils.chat_utils import vision_model_need
+    ollama({TEXT_ONLY: ["completion"], "nomic-embed-text:latest": ["embedding"]})
+    need = vision_model_need()
+    assert need["model"] == INSTALL_VISION_MODEL and INSTALL_VISION_MODEL in need["message"]
+
+
+def test_an_installed_model_that_sees_is_no_need(ollama):
+    from backend.utils.chat_utils import vision_model_need
+    ollama({TEXT_ONLY: ["completion"], QWEN_VL: ["completion", "vision"]})
+    assert vision_model_need() is None
+
+
+def test_an_ollama_that_does_not_answer_is_no_need(ollama, monkeypatch):
+    from backend.utils.chat_utils import vision_model_need
+    ollama({TEXT_ONLY: ["completion"]})
+    monkeypatch.setattr(orm, "ollama_tags_if_up", lambda timeout=5.0: None)
+    assert vision_model_need() is None
+
+
+def test_only_an_image_asks_for_a_model_that_sees(ollama):
+    ollama({TEXT_ONLY: ["completion"]})
+    assert ics.image_reading_need(["notes.txt", "report.pdf", "logo.svg"]) is None
+    need = ics.image_reading_need(["notes.txt", "scan.PNG"])
+    assert need["model"] and "index" in need["message"]
+    ollama({TEXT_ONLY: ["completion"], QWEN_VL: ["completion", "vision"]})
+    assert ics.image_reading_need(["scan.png"]) is None

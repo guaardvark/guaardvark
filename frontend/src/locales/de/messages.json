@@ -435,7 +435,11 @@
       "rejectedBusy": "Trainingslauf abgelehnt: {{reason}} — nutze Kill-Switch oder warte auf den aktuellen Lauf.",
       "rejected": "Trainingslauf abgelehnt: {{reason}}",
       "unknownError": "unbekannter Fehler",
-      "failed": "Trainingslauf fehlgeschlagen: {{reason}}"
+      "failed": "Trainingslauf fehlgeschlagen: {{reason}}",
+      "installingDisplay": "Der Agentenbildschirm benötigt Pakete, die noch nicht installiert sind ({{packages}}). Diese werden jetzt installiert, danach startet der Trainingslauf.",
+      "installingDisplayPassword": "Der Agentenbildschirm benötigt Pakete, die noch nicht installiert sind ({{packages}}). Bestätige die Passwortabfrage auf deinem Desktop; der Trainingslauf startet, sobald sie installiert sind.",
+      "displayManual": "Die Pakete des Agentenbildschirms sind Systempakete, und Guaardvark kann das Passwort dieses Computers von hier aus nicht abfragen. Führe dies in einem Terminal auf dem Computer selbst aus und sende den Befehl dann erneut: `{{command}}`",
+      "displayInstallFailed": "Die Pakete des Agentenbildschirms wurden nicht installiert: {{reason}}"
     },
     "rule": {
       "failedDetails": "{{name}} fehlgeschlagen: {{reason}} ({{details}})",

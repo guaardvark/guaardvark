@@ -695,6 +695,51 @@ class AgentBrain:
                                     fallback="screen_task", ctx=(options or {}).get("_decide_ctx"))
         return result.answer != "chat"
 
+    def _turn_refusal(self, emit_fn: Callable, session_id: str, request_id: str,
+                      *, screen: bool = False) -> Optional[Dict[str, Any]]:
+        """The result of a turn refused before it starts, or None when it can run.
+
+        The tiers that bypass the chat engine (the screen loop, Tier 3) make
+        the engine's own check here: Ollama answers and has the model, started
+        if it was stopped. A screen task also needs the agent display up.
+        """
+        from backend.services.unified_chat_engine import chat_model_blocker, refuse_turn
+        model = (getattr(getattr(self.state, "llm", None), "model", None)
+                 or getattr(self.state, "active_model", None) or None)
+        blocked = chat_model_blocker(model, emit_fn)
+        if not blocked and screen:
+            blocked = self._screen_blocker(emit_fn)
+        return refuse_turn(blocked, emit_fn, session_id, request_id) if blocked else None
+
+    @staticmethod
+    def _screen_blocker(emit_fn: Callable) -> Optional[Dict[str, Any]]:
+        """Why the agent display cannot be used, as a ``chat:error`` payload, or
+        None once it is up (started here when it was not). ``display_packages_missing``
+        carries what the display installer would install, for the chat's Install button."""
+        from backend.utils.agent_display_utils import probe_display_socket, start_agent_display_if_needed
+        from backend.utils.platform import os_name, screen_agent_available
+        if not screen_agent_available():
+            return {
+                "code": "display_unavailable",
+                "error": (f"The agent screen needs an X11 virtual display (Xvfb), which {os_name()} "
+                          "does not have, so this task was not run."),
+            }
+        if not probe_display_socket():
+            emit_fn("chat:thinking", {"iteration": 0, "status": "Starting the agent screen..."})
+        if start_agent_display_if_needed():
+            return None
+        from backend.api.agent_control_api import display_install_need
+        need = display_install_need()
+        if need:
+            logger.warning("Screen task refused: the agent display's packages are not installed")
+            return need
+        logger.warning("Screen task refused: the agent display did not start")
+        return {
+            "code": "display_down",
+            "error": ("The agent screen did not start, so this task was not run. "
+                      "Settings, Agent Display shows what it needs; then send the message again."),
+        }
+
     def _screen_direct(
         self,
         session_id: str,
@@ -721,6 +766,10 @@ class AgentBrain:
             return None
         if not self._screen_task_by_decision(message, options):
             return None
+
+        refused = self._turn_refusal(emit_fn, session_id, request_id, screen=True)
+        if refused is not None:
+            return {**refused, "tier": 0}
 
         try:
             from backend.services.local_screen_backend import LocalScreenBackend
@@ -1505,6 +1554,10 @@ class AgentBrain:
                 image_url=image_url, is_voice_message=is_voice_message,
                 budget=budget,
             )
+
+        refused = self._turn_refusal(emit_fn, session_id, request_id or "")
+        if refused is not None:
+            return {**refused, "tier": 3}
 
         try:
             from backend.services.agent_executor import AgentExecutor

@@ -157,7 +157,15 @@
     "dock": "Torna nella finestra di Guaardvark",
     "reconnecting": "Immagine persa, riconnessione in corso…",
     "pause": "Metti in pausa l'immagine",
-    "resume": "Riprendi l'immagine"
+    "resume": "Riprendi l'immagine",
+    "install": {
+      "needs": "La Schermata Agente necessita di pacchetti che non sono ancora installati su questo computer: {{packages}}.",
+      "button": "Installa e avvia",
+      "manual": "Questi sono pacchetti di Sistema e Guaardvark non può richiedere la password di questo computer da qui. Eseguili in un terminale sul computer stesso, quindi premi Riprova.",
+      "retry": "Riprova",
+      "copied": "Copiato",
+      "noReason": "non è stata fornita alcuna motivazione"
+    }
   },
   "keyboard": {
     "forwardingOn": "Tastiera → Agente: ON (clicca per interrompere)",

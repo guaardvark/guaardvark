@@ -379,6 +379,27 @@ def is_image_file(file_path: str) -> bool:
     return image_extractor.is_image_file(file_path)
 
 
+def image_reading_need(file_names) -> Optional[Dict[str, Any]]:
+    """``{"model", "message"}`` when any of ``file_names`` is an image this
+    service reads with a vision model and no installed model can read one;
+    None otherwise. Asked where an index request is taken, so the person is
+    told then and not left with an image indexed by its name alone."""
+    if not any(is_image_file(str(name or "")) for name in file_names):
+        return None
+    from backend.utils.chat_utils import vision_model_need
+    need = vision_model_need()
+    if not need:
+        return None
+    from backend.services.model_capability_data import INSTALL_VISION_MODEL
+    return {
+        "model": need["model"],
+        "message": (
+            "No installed model can read pictures, so the text and content of an image cannot be "
+            f"indexed yet. Install {INSTALL_VISION_MODEL}, then index it again."
+        ),
+    }
+
+
 def get_image_service_status() -> Dict[str, Any]:
     """Convenience function to get service status."""
     return image_extractor.get_service_status() 

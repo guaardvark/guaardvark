@@ -430,7 +430,11 @@
       "rejectedBusy": "训练任务被拒绝：{{reason}} — 请使用紧急停止开关或等待当前任务完成。",
       "rejected": "训练任务被拒绝：{{reason}}",
       "unknownError": "未知错误",
-      "failed": "训练任务失败：{{reason}}"
+      "failed": "训练任务失败：{{reason}}",
+      "installingDisplay": "“智能体界面”需要尚未安装的软件包 ({{packages}})。正在安装，安装完成后将开始“训练”。",
+      "installingDisplayPassword": "“智能体界面”需要尚未安装的软件包 ({{packages}})。请在桌面上批准密码提示；软件包安装完成后，“训练”将开始。",
+      "displayManual": "“智能体界面”的软件包是“系统”软件包，Guaardvark 无法从此处请求此电脑的密码。请在电脑本身的终端中运行此命令，然后再次发送命令：`{{command}}`",
+      "displayInstallFailed": "“智能体界面”的软件包安装失败：{{reason}}"
     },
     "rule": {
       "failedDetails": "{{name}} 失败：{{reason}} ({{details}})",

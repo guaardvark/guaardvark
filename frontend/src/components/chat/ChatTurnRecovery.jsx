@@ -9,16 +9,23 @@ import { useUiTranslation } from "../../i18n";
 import { startPluginsForRoute } from "../../hooks/useGpuIntent";
 import { useDownloadStatus, useModelDownloadsStore } from "../../stores/useModelDownloadsStore";
 import { chatErrorMessage } from "../../utils/chatAttachment";
+import { displayNeedOf } from "../../api/agentDisplayService";
+import AgentDisplayInstall from "../agent/AgentDisplayInstall";
 
 const CHAT_ROUTE = "/chat";
-const CODES = ["model_missing", "ollama_down"];
+// vision_model_missing: a picture was sent and no installed model reads
+// pictures. display_packages_missing: a screen task, and the agent display's
+// packages are not installed.
+const MODEL_CODES = ["model_missing", "vision_model_missing"];
+const CODES = [...MODEL_CODES, "ollama_down", "display_packages_missing"];
 
 /** The recovery a chat:error payload offers, or null for an ordinary error. */
 export function chatRecoveryOf(payload) {
   if (!payload || !CODES.includes(payload.code)) return null;
-  if (payload.code === "model_missing" && !payload.model) return null;
+  if (MODEL_CODES.includes(payload.code) && !payload.model) return null;
   return {
     code: payload.code,
+    display: displayNeedOf(payload),
     model: payload.model || null,
     reason: payload.reason || "",
     external: payload.external === true,
@@ -47,6 +54,7 @@ export default function ChatTurnRecovery({ recovery, onResend, onDismiss, dense 
   });
 
   const { code, model, external } = recovery;
+  const installsModel = MODEL_CODES.includes(code);
 
   const install = () => {
     const store = useModelDownloadsStore.getState();
@@ -57,7 +65,7 @@ export default function ChatTurnRecovery({ recovery, onResend, onDismiss, dense 
   };
 
   useEffect(() => {
-    if (!working || code !== "model_missing" || !seen.current) return;
+    if (!working || !installsModel || !seen.current) return;
     if ((refusal?.n || 0) > seen.current.refusals) {
       setWorking(false);
       setProblem(refusal.message || t("chat.recovery.noReason"));
@@ -75,7 +83,7 @@ export default function ChatTurnRecovery({ recovery, onResend, onDismiss, dense 
       return;
     }
     resendRef.current?.();
-  }, [working, code, pull, refusal, version, t]);
+  }, [working, installsModel, pull, refusal, version, t]);
 
   const start = async () => {
     setProblem(null);
@@ -92,11 +100,24 @@ export default function ChatTurnRecovery({ recovery, onResend, onDismiss, dense 
     else resendRef.current?.();
   };
 
+  if (recovery.display) {
+    return (
+      <AgentDisplayInstall
+        need={recovery.display}
+        onInstalled={() => resendRef.current?.()}
+        onDismiss={onDismiss}
+        dense={dense}
+        sx={{ mb: 1, ...(dense ? { mx: 1 } : {}) }}
+      />
+    );
+  }
+
   let text;
   let label;
   let press;
-  if (code === "model_missing") {
-    text = working ? t("chat.recovery.installing", { model }) : t("chat.recovery.modelMissing", { model });
+  if (installsModel) {
+    const missing = code === "vision_model_missing" ? "chat.recovery.visionMissing" : "chat.recovery.modelMissing";
+    text = working ? t("chat.recovery.installing", { model }) : t(missing, { model });
     label = t("chat.recovery.install", { model });
     press = install;
     if (problem) text = t("chat.recovery.installFailed", { model, error: problem });
@@ -112,7 +133,7 @@ export default function ChatTurnRecovery({ recovery, onResend, onDismiss, dense 
     else if (!working && recovery.reason) text = t("chat.recovery.startFailed", { error: recovery.reason });
   }
 
-  const pulling = working && code === "model_missing";
+  const pulling = working && installsModel;
   const percent = pulling && pull?.is_downloading ? Number(pull.progress) || 0 : 0;
 
   return (

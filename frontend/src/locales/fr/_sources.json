@@ -569,6 +569,30 @@
       "en": "77e0cc121c26",
       "out": "b2afd91df197"
     },
+    "screen.install.needs": {
+      "en": "da5d70662d03",
+      "out": "808cabdfdb8d"
+    },
+    "screen.install.button": {
+      "en": "10cc803fbf36",
+      "out": "7ebb15984dbe"
+    },
+    "screen.install.manual": {
+      "en": "1d8640d3a12d",
+      "out": "f3400ed0ea70"
+    },
+    "screen.install.retry": {
+      "en": "042c862e4467",
+      "out": "895d416be8cd"
+    },
+    "screen.install.copied": {
+      "en": "8e3df45a49db",
+      "out": "b3ae01521622"
+    },
+    "screen.install.noReason": {
+      "en": "b3334f96f212",
+      "out": "6c44ebbc1ff1"
+    },
     "keyboard.forwardingOn": {
       "en": "46678746df09",
       "out": "984790bc7d82"
@@ -6024,6 +6048,10 @@
     "recovery.modelMissing": {
       "en": "74b906be62ed",
       "out": "186badbef9f5"
+    },
+    "recovery.visionMissing": {
+      "en": "3a06b1ad3c1d",
+      "out": "817df2520b3b"
     },
     "recovery.install": {
       "en": "2f13ff012139",
@@ -15704,6 +15732,38 @@
     "validation.fileNameTooLong": {
       "en": "a6ff9ed7d5d9",
       "out": "cc2ce240411b"
+    },
+    "vision.needed_one": {
+      "en": "ea31e288d2f9",
+      "out": "f1f53c9162ba"
+    },
+    "vision.needed_other": {
+      "en": "c9bbcf9d70b5",
+      "out": "200254e832f5"
+    },
+    "vision.install": {
+      "en": "2f13ff012139",
+      "out": "721eb45fbb5e"
+    },
+    "vision.installing": {
+      "en": "2bc4b6403f5d",
+      "out": "9ed7f4bcad7c"
+    },
+    "vision.indexing_one": {
+      "en": "4590923fde9b",
+      "out": "2bb2f27a9f2e"
+    },
+    "vision.indexing_other": {
+      "en": "354ce42e9d36",
+      "out": "d3a5b7b74040"
+    },
+    "vision.installFailed": {
+      "en": "7c9f2b534c6a",
+      "out": "328bd291bf59"
+    },
+    "vision.noReason": {
+      "en": "b3334f96f212",
+      "out": "6c44ebbc1ff1"
     },
     "indexing.nothing": {
       "en": "c806a81e6638",
@@ -28717,6 +28777,12 @@
       "en": "2f405e57a8b8",
       "out": "c20535eac4b3"
     },
+    "batchVideo.renderingFull": {
+      "en": "fefd1ebc6ca2"
+    },
+    "batchVideo.renderingCinema": {
+      "en": "37cc2f58defe"
+    },
     "batchVideo.rerenderFailed": {
       "en": "0dee45d1ec9e",
       "out": "f9191d8270f3"
@@ -29176,6 +29242,22 @@
     "slash.training.failed": {
       "en": "9084e9796e1c",
       "out": "a4ea915c8d1a"
+    },
+    "slash.training.installingDisplay": {
+      "en": "15f5c6c4efde",
+      "out": "b9cc156784f4"
+    },
+    "slash.training.installingDisplayPassword": {
+      "en": "9132761e0389",
+      "out": "e5acb7f87dc5"
+    },
+    "slash.training.displayManual": {
+      "en": "11894aab9deb",
+      "out": "74938cb6a010"
+    },
+    "slash.training.displayInstallFailed": {
+      "en": "7c3e8344dbf2",
+      "out": "0f4faf58b4e9"
     },
     "slash.rule.failedDetails": {
       "en": "5009332263a6",

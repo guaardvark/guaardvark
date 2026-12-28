@@ -180,6 +180,7 @@
   },
   "recovery": {
     "modelMissing": "Model Czat {{model}} nie jest jeszcze zainstalowany. Zainstaluj go, a Twoja wiadomość zostanie odpowiedzana po jego uruchomieniu.",
+    "visionMissing": "Żaden zainstalowany model nie może odczytywać obrazów. Zainstaluj {{model}}, a Twoje zdjęcie zostanie odczytane po jego dodaniu.",
     "install": "Zainstaluj {{model}}",
     "installing": "Instalowanie {{model}}. Twoja wiadomość zostanie odpowiedzana po zakończeniu instalacji.",
     "installFailed": "{{model}} nie został zainstalowany: {{error}}",

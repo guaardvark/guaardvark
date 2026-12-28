@@ -307,8 +307,9 @@ def _long_take_model_ready_for_tests(request, monkeypatch):
 
 
 # CI has no Ollama, and a chat turn is refused (after trying to start it)
-# without Ollama and the chat model. Treat both as ready unless a test is
-# marked `real_chat_check`.
+# without Ollama and the chat model; a picture needs a model that sees and a
+# screen task starts the agent display. Treat all of it as ready unless a test
+# is marked `real_chat_check`.
 @pytest.fixture(autouse=True)
 def _chat_model_ready_for_tests(request, monkeypatch):
     if request.node.get_closest_marker("real_chat_check"):
@@ -318,6 +319,14 @@ def _chat_model_ready_for_tests(request, monkeypatch):
     except Exception:
         return
     monkeypatch.setattr(UnifiedChatEngine, "_chat_model_blocker", lambda self, emit_fn: None)
+    import backend.services.unified_chat_engine as engine_module
+    monkeypatch.setattr(engine_module, "chat_model_blocker", lambda model, emit_fn: None)
+    monkeypatch.setattr(engine_module, "picture_reader_blocker", lambda model: None)
+    try:
+        from backend.services.agent_brain import AgentBrain
+        monkeypatch.setattr(AgentBrain, "_screen_blocker", staticmethod(lambda emit_fn: None))
+    except Exception:
+        pass
 
 
 @pytest.fixture(autouse=True)

@@ -435,7 +435,11 @@
       "rejectedBusy": "Ejecución de entrenamiento rechazada: {{reason}} — usa el interruptor de apagado o espera a que termine la ejecución actual.",
       "rejected": "Ejecución de entrenamiento rechazada: {{reason}}",
       "unknownError": "error desconocido",
-      "failed": "Ejecución de entrenamiento fallida: {{reason}}"
+      "failed": "Ejecución de entrenamiento fallida: {{reason}}",
+      "installingDisplay": "La Pantalla del agente necesita paquetes que aún no están instalados ({{packages}}). Instalándolos ahora, luego comenzará el Entrenamiento.",
+      "installingDisplayPassword": "La Pantalla del agente necesita paquetes que aún no están instalados ({{packages}}). Aprueba el aviso de contraseña en tu escritorio; el Entrenamiento comenzará cuando estén instalados.",
+      "displayManual": "Los paquetes de la Pantalla del agente son paquetes del Sistema, y Guaardvark no puede solicitar la contraseña de esta computadora desde aquí. Ejecuta esto en una terminal en la propia computadora, luego envía el comando de nuevo: `{{command}}`",
+      "displayInstallFailed": "Los paquetes de la Pantalla del agente no se instalaron: {{reason}}"
     },
     "rule": {
       "failedDetails": "{{name}} falló: {{reason}} ({{details}})",

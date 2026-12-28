@@ -435,7 +435,11 @@
       "rejectedBusy": "Execução de Treinamento rejeitada: {{reason}} — use o interruptor de emergência ou aguarde a execução atual.",
       "rejected": "Execução de Treinamento rejeitada: {{reason}}",
       "unknownError": "erro desconhecido",
-      "failed": "Falha na execução de Treinamento: {{reason}}"
+      "failed": "Falha na execução de Treinamento: {{reason}}",
+      "installingDisplay": "A Tela do Agente precisa de pacotes que ainda não estão instalados ({{packages}}). Instalando-os agora, depois a execução do Treinamento começa.",
+      "installingDisplayPassword": "A Tela do Agente precisa de pacotes que ainda não estão instalados ({{packages}}). Aprove o prompt de senha na sua área de trabalho; a execução do Treinamento começa quando eles estiverem instalados.",
+      "displayManual": "os pacotes da Tela do Agente são pacotes do Sistema, e o Guaardvark não pode solicitar a senha deste computador por aqui. Execute isso em um terminal no próprio computador, depois envie o comando novamente: `{{command}}`",
+      "displayInstallFailed": "os pacotes da Tela do Agente não foram instalados: {{reason}}"
     },
     "rule": {
       "failedDetails": "{{name}} falhou: {{reason}} ({{details}})",

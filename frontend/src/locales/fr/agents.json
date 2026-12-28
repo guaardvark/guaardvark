@@ -157,7 +157,15 @@
     "dock": "Retour à la fenêtre Guaardvark",
     "reconnecting": "Image perdue, reconnexion…",
     "pause": "Mettre l'image en pause",
-    "resume": "Reprendre l'image"
+    "resume": "Reprendre l'image",
+    "install": {
+      "needs": "L'Écran Agent nécessite des paquets qui ne sont pas encore installés sur cet ordinateur : {{packages}}.",
+      "button": "Installer et démarrer",
+      "manual": "Ce sont des paquets Système, et Guaardvark ne peut pas demander le mot de passe de cet ordinateur depuis ici. Exécutez ceci dans un terminal sur l'ordinateur lui-même, puis appuyez sur Réessayer.",
+      "retry": "Réessayer",
+      "copied": "Copié",
+      "noReason": "aucune raison n'a été donnée"
+    }
   },
   "keyboard": {
     "forwardingOn": "Clavier → Agent : ACTIVÉ (cliquez pour arrêter)",

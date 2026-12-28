@@ -83,7 +83,7 @@ STAGE_PLUGIN_REQUIREMENTS: dict[str, dict[str, list[str]]] = {
         "generating": ["comfyui"],
     },
     # A chat turn the chat model answers. Ollama is started by the turn itself
-    # (unified_chat_engine._chat_model_blocker) when it does not answer.
+    # (unified_chat_engine.chat_model_blocker) when it does not answer.
     "chat": {
         "answering": ["ollama"],
     },

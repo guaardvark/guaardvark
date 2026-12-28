@@ -150,6 +150,16 @@
     "folderNameTooLong": "Il nome della cartella è troppo lungo. La lunghezza massima è di {{max}} caratteri.",
     "fileNameTooLong": "Il nome del file è troppo lungo. La lunghezza massima è di {{max}} caratteri."
   },
+  "vision": {
+    "needed_one": "{{count}} immagine è indicizzata solo per nome: nessun modello installato può leggere le immagini. Installa {{model}} e verrà letta e indicizzata.",
+    "needed_other": "{{count}} immagini sono indicizzate solo per nome: nessun modello installato può leggere le immagini. Installa {{model}} e verranno lette e indicizzate.",
+    "install": "Installa {{model}}",
+    "installing": "Installazione di {{model}}. Le immagini verranno indicizzate una volta completata.",
+    "indexing_one": "{{model}} è installato. Indicizzazione di {{count}} immagine.",
+    "indexing_other": "{{model}} è installato. Indicizzazione di {{count}} immagini.",
+    "installFailed": "{{model}} non è stato installato: {{error}}",
+    "noReason": "nessun motivo fornito"
+  },
   "indexing": {
     "nothing": "Nulla da indicizzare",
     "alreadyIndexedOne": "Già indicizzato; il file non è cambiato",

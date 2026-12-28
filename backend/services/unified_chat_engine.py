@@ -3188,6 +3188,109 @@ def emit_message_saved(emit_fn, session_id: str, request_id, message_id, role: s
         logger.debug(f"chat:message_saved emit failed (non-fatal): {e}")
 
 
+def chat_model_blocker(model: Optional[str], emit_fn: Callable) -> Optional[Dict[str, Any]]:
+    """Why the chat model cannot answer this turn, as a ``chat:error``
+    payload, or None when it can. ``model`` is the model the turn runs on.
+
+    A stopped Ollama is started here through the plugin bridge (the
+    "chat"/"answering" stage) and waited for, so the message that was sent
+    is answered without a second press. What is left is refused before the
+    turn loads or saves anything, with a ``code`` the chat surfaces turn
+    into a button: ``ollama_down`` (Start; ``external`` when the person
+    runs Ollama themselves and nothing here may start it) and
+    ``model_missing`` (Install ``model``).
+    """
+    from backend.utils.ollama_resource_manager import (
+        chat_client_has_model,
+        installed_name_for,
+        missing_model_user_message,
+        ollama_down_user_message,
+        ollama_tags_if_up,
+    )
+
+    # Asked at most once, and only when the list is about to refuse a turn.
+    asked: list = []
+
+    def client_says() -> Optional[bool]:
+        if not asked:
+            asked.append(chat_client_has_model(model) if model else None)
+        return asked[0]
+
+    tags = ollama_tags_if_up()
+    if tags is None and client_says() is True:
+        # The list is read at one address and the turn is sent through the
+        # ollama client's own (OLLAMA_HOST); that one answers and has the model.
+        return None
+    if tags is None and client_says() is None:
+        external = False
+        try:
+            from backend.plugins.plugin_manager import ollama_is_external
+            external = ollama_is_external()
+        except Exception:  # noqa: BLE001 - the start below reports what it finds
+            pass
+        if external:
+            # The person's own Ollama: nothing here may start it.
+            logger.warning("Chat turn refused: the person's own Ollama is not running")
+            return {
+                "error": ollama_down_user_message(external=True),
+                "code": "ollama_down",
+                "reason": "",
+                "external": True,
+            }
+        emit_fn("chat:thinking", {"iteration": 0, "status": "Starting Ollama..."})
+        try:
+            from backend.services.plugin_bridge import start_for_job
+            started, why = start_for_job(
+                "chat", "answering", is_up=lambda: ollama_tags_if_up() is not None,
+            )
+        except Exception as exc:  # noqa: BLE001 - reported to the person, never raised into the turn
+            logger.warning("Starting Ollama for a chat turn failed: %s", exc)
+            started, why = False, str(exc)
+        if not started:
+            logger.warning("Chat turn refused: Ollama is not running (%s)", why)
+            return {
+                "error": ollama_down_user_message(why, external=False),
+                "code": "ollama_down",
+                "reason": why,
+                "external": False,
+            }
+        logger.info("Ollama started for a chat turn")
+        tags = ollama_tags_if_up() or []
+        asked.clear()
+
+    if model and not installed_name_for(model, tags or []) and client_says() is not True:
+        logger.warning("Chat turn refused: chat model %s is not installed", model)
+        return {
+            "error": missing_model_user_message(f"model '{model}' not found"),
+            "code": "model_missing",
+            "model": model,
+        }
+    return None
+
+
+def refuse_turn(blocked: Dict[str, Any], emit_fn: Callable, session_id: str,
+                request_id: str) -> Dict[str, Any]:
+    """Tell the chat a turn was refused before it started (``chat:error`` with
+    the payload's ``code``) and return the turn's result."""
+    emit_fn("chat:error", {**blocked, "session_id": session_id, "request_id": request_id})
+    return {"success": False, "error": blocked["error"], "code": blocked["code"],
+            "request_id": request_id, "session_id": session_id, "iterations": 0}
+
+
+def picture_reader_blocker(model: Optional[str]) -> Optional[Dict[str, Any]]:
+    """Why a picture sent with this turn cannot be read, as a ``chat:error``
+    payload (``vision_model_missing``, with the ``model`` an Install brings),
+    or None when the chat model or another installed model can read it."""
+    from backend.utils.chat_utils import is_vision_model, vision_model_need
+    if model and is_vision_model(model):
+        return None
+    need = vision_model_need()
+    if not need:
+        return None
+    logger.warning("Chat turn refused: a picture was sent and no installed model can read pictures")
+    return {"error": need["message"], "code": "vision_model_missing", "model": need["model"]}
+
+
 class UnifiedChatEngine:
     """Core engine combining RAG + tools + conversation in one ReACT loop."""
 
@@ -3389,84 +3492,8 @@ class UnifiedChatEngine:
             return None
 
     def _chat_model_blocker(self, emit_fn: Callable) -> Optional[Dict[str, Any]]:
-        """Why the chat model cannot answer this turn, as a ``chat:error``
-        payload, or None when it can.
-
-        A stopped Ollama is started here through the plugin bridge (the
-        "chat"/"answering" stage) and waited for, so the message that was sent
-        is answered without a second press. What is left is refused before the
-        turn loads or saves anything, with a ``code`` the chat surfaces turn
-        into a button: ``ollama_down`` (Start; ``external`` when the person
-        runs Ollama themselves and nothing here may start it) and
-        ``model_missing`` (Install ``model``).
-        """
-        from backend.utils.ollama_resource_manager import (
-            chat_client_has_model,
-            installed_name_for,
-            missing_model_user_message,
-            ollama_down_user_message,
-            ollama_tags_if_up,
-        )
-
-        model = getattr(self.llm, "model", None)
-        # Asked at most once, and only when the list is about to refuse a turn.
-        asked: list = []
-
-        def client_says() -> Optional[bool]:
-            if not asked:
-                asked.append(chat_client_has_model(model) if model else None)
-            return asked[0]
-
-        tags = ollama_tags_if_up()
-        if tags is None and client_says() is True:
-            # The list is read at one address and the turn is sent through the
-            # ollama client's own (OLLAMA_HOST); that one answers and has the model.
-            return None
-        if tags is None and client_says() is None:
-            external = False
-            try:
-                from backend.plugins.plugin_manager import ollama_is_external
-                external = ollama_is_external()
-            except Exception:  # noqa: BLE001 - the start below reports what it finds
-                pass
-            if external:
-                # The person's own Ollama: nothing here may start it.
-                logger.warning("Chat turn refused: the person's own Ollama is not running")
-                return {
-                    "error": ollama_down_user_message(external=True),
-                    "code": "ollama_down",
-                    "reason": "",
-                    "external": True,
-                }
-            emit_fn("chat:thinking", {"iteration": 0, "status": "Starting Ollama..."})
-            try:
-                from backend.services.plugin_bridge import start_for_job
-                started, why = start_for_job(
-                    "chat", "answering", is_up=lambda: ollama_tags_if_up() is not None,
-                )
-            except Exception as exc:  # noqa: BLE001 - reported to the person, never raised into the turn
-                logger.warning("Starting Ollama for a chat turn failed: %s", exc)
-                started, why = False, str(exc)
-            if not started:
-                logger.warning("Chat turn refused: Ollama is not running (%s)", why)
-                return {
-                    "error": ollama_down_user_message(why, external=False),
-                    "code": "ollama_down",
-                    "reason": why,
-                    "external": False,
-                }
-            logger.info("Ollama started for a chat turn")
-            tags = ollama_tags_if_up() or []
-            asked.clear()
-
-        if model and not installed_name_for(model, tags or []) and client_says() is not True:
-            logger.warning("Chat turn refused: chat model %s is not installed", model)
-            return {
-                "error": missing_model_user_message(f"model '{model}' not found"),
-                "code": "model_missing",
-                "model": model,
-            }
-        return None
+        """chat_model_blocker for this engine's model."""
+        return chat_model_blocker(getattr(self.llm, "model", None), emit_fn)
 
     def _run_chat(self, session_id: str, message: str, options: Dict[str, Any],
                   emit_fn: Callable, request_id: str, steps: List) -> Dict[str, Any]:
@@ -3507,10 +3534,11 @@ class UnifiedChatEngine:
         # has the chat model, or the turn ends here with what the person can
         # press to fix it.
         blocked = self._chat_model_blocker(emit_fn)
+        if not blocked and self._image_data:
+            # A picture the chat model is asked about needs a model that sees.
+            blocked = picture_reader_blocker(getattr(self.llm, "model", None))
         if blocked:
-            emit_fn("chat:error", {**blocked, "session_id": session_id, "request_id": request_id})
-            return {"success": False, "error": blocked["error"], "code": blocked["code"],
-                    "request_id": request_id, "iterations": 0}
+            return refuse_turn(blocked, emit_fn, session_id, request_id)
 
         _t = self._stage_done("intercepts", _t)
         # 1. Load conversation history

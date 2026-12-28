@@ -1237,6 +1237,20 @@ def upload_file():
             return success_response(
                 response_data, "This file is already here; the existing copy was kept", status_code=200)
 
+        if auto_index:
+            # The image is stored and indexed by its name; the page offers the
+            # model that reads it and indexes it again once that is installed.
+            try:
+                from backend.services.image_content_service import image_reading_need
+                need = image_reading_need([document.filename])
+            except Exception as e:  # noqa: BLE001 - the upload stands either way
+                logger.debug(f"Vision model check skipped: {e}")
+                need = None
+            if need:
+                response_data['vision_model_missing'] = {
+                    "model": need["model"], "message": need["message"], "document_ids": [document.id],
+                }
+
         logger.info(f"Successfully uploaded file {document.filename} (ID: {document.id})")
         return success_response(response_data, "File uploaded successfully", status_code=201)
         

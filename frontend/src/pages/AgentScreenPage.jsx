@@ -16,7 +16,8 @@ import CloseFullscreenIcon from '@mui/icons-material/CloseFullscreen';
 import CircleIcon from '@mui/icons-material/Circle';
 import axios from 'axios';
 import { BASE_URL } from '../api/apiClient';
-import { startDisplay, cancelDisplayIdle } from '../api/agentDisplayService';
+import { startDisplay, cancelDisplayIdle, displayNeedOf } from '../api/agentDisplayService';
+import AgentDisplayInstall from '../components/agent/AgentDisplayInstall';
 import { useUiTranslation } from '../i18n';
 import { attachMouseForwarding } from '../components/agent/screenInput';
 import { attachKeyForwarding } from '../hooks/useKeyboardForwarding';
@@ -60,6 +61,7 @@ export default function AgentScreenPage() {
   const [fps, setFps] = useState(loadFps);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState(null);
+  const [need, setNeed] = useState(null); // display packages to install
   const [still, setStill] = useState(null); // last frame, shown while paused
   const [streamKey, setStreamKey] = useState(0);
   const imgRef = useRef(null);
@@ -78,19 +80,31 @@ export default function AgentScreenPage() {
     return () => { document.body.style.overflow = previous; };
   }, [t]);
 
-  useEffect(() => {
-    let cancelled = false;
-    cancelDisplayIdle().catch(() => {});
+  // Start the display; when its packages are not installed, `need` holds what
+  // the install notice offers, and the notice calls this again afterwards.
+  const mounted = useRef(true);
+  useEffect(() => () => { mounted.current = false; }, []);
+  const bringUp = useCallback(() => {
+    setNeed(null);
+    setError(null);
     startDisplay()
       .then((result) => {
-        if (cancelled) return;
+        if (!mounted.current) return;
         if (result?.success || result?.display_running) setReady(true);
         else setError(result?.error || t('agents.screen.startFailed'));
       })
-      .catch(() => {
-        if (!cancelled) setError(t('agents.screen.startFailed'));
+      .catch((err) => {
+        if (!mounted.current) return;
+        const missing = displayNeedOf(err?.data);
+        if (missing) setNeed(missing);
+        else setError(t('agents.screen.startFailed'));
       });
-    return () => { cancelled = true; };
+  }, [t]);
+
+  useEffect(() => {
+    mounted.current = true;
+    cancelDisplayIdle().catch(() => {});
+    bringUp();
   }, []);
 
   // Tell the other windows this one is up; close when one takes the screen back.
@@ -266,6 +280,8 @@ export default function AgentScreenPage() {
             onError={still ? undefined : onStreamError}
             style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', cursor }}
           />
+        ) : need ? (
+          <AgentDisplayInstall need={need} onInstalled={bringUp} sx={{ maxWidth: 640, mx: 2 }} />
         ) : (
           <Typography variant="caption" sx={{ color: error ? 'error.main' : 'grey.600' }}>
             {error || t('agents.screen.starting')}

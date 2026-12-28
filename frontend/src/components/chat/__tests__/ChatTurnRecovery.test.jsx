@@ -46,7 +46,7 @@ beforeEach(() => {
     return pullAnswer(body);
   });
   global.fetch = vi.fn(async (url, options = {}) => {
-    starts.push({ url: String(url), body: JSON.parse(options.body) });
+    starts.push({ url: String(url), body: options.body ? JSON.parse(options.body) : null });
     return {
       ok: true, status: 200, headers: { get: () => "application/json" },
       json: async () => startAnswer, text: async () => JSON.stringify(startAnswer),
@@ -73,6 +73,51 @@ describe("chatRecoveryOf", () => {
     expect(chatRecoveryOf({ code: "model_missing" })).toBeNull();
     expect(chatRecoveryOf(missing)).toMatchObject({ code: "model_missing", model: MODEL });
     expect(chatRecoveryOf({ ...down, external: true })).toMatchObject({ code: "ollama_down", external: true });
+  });
+});
+
+describe("a picture with no model that reads pictures", () => {
+  const blind = { code: "vision_model_missing", model: MODEL, error: "No installed model can read pictures" };
+
+  it("installs the model and then sends the message again", async () => {
+    pullAnswer = async () => ({ data: { success: true, data: { model: MODEL, already_installed: true } } });
+    expect(chatRecoveryOf({ code: "vision_model_missing" })).toBeNull();
+    const { onResend } = show(blind);
+    expect(screen.getByText(/No installed model can read pictures/)).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: `Install ${MODEL}` }));
+    });
+    expect(axios.post).toHaveBeenCalledWith(PULL, { model: MODEL });
+    expect(onResend).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a screen task without the agent display's packages", () => {
+  const need = {
+    code: "display_packages_missing", error: "needs xvfb", missing_apt_packages: ["xvfb", "x11vnc"],
+    missing_pip_packages: ["mss"], install_method: "pkexec", can_auto_install: true, manual_command: null,
+  };
+
+  it("installs them and then sends the message again", async () => {
+    startAnswer = { success: true };
+    const { onResend } = show(need);
+    expect(screen.getByText(/xvfb, x11vnc, mss/)).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Install and start" }));
+    });
+    expect(starts.map((s) => s.url)).toEqual(["/api/agent-control/install-display"]);
+    expect(onResend).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the command to run when the machine cannot be asked for its password", async () => {
+    const command = "sudo apt-get update && sudo apt-get install -y xvfb";
+    const { onResend } = show({ ...need, install_method: "none", can_auto_install: false, manual_command: command });
+    expect(screen.getByText(command)).toBeInTheDocument();
+    expect(starts).toEqual([]);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    });
+    expect(onResend).toHaveBeenCalledTimes(1);
   });
 });
 

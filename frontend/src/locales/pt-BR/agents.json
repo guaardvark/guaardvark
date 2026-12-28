@@ -157,7 +157,15 @@
     "dock": "Voltar para a janela do Guaardvark",
     "reconnecting": "Imagem perdida, reconectando…",
     "pause": "Pausar a imagem",
-    "resume": "Retomar a imagem"
+    "resume": "Retomar a imagem",
+    "install": {
+      "needs": "A Tela do Agente precisa de pacotes que ainda não estão instalados neste computador: {{packages}}.",
+      "button": "Instalar e iniciar",
+      "manual": "Estes são pacotes do Sistema, e o Guaardvark não pode solicitar a senha deste computador por aqui. Execute isso em um terminal no próprio computador e, depois, pressione Tentar novamente.",
+      "retry": "Tentar novamente",
+      "copied": "Copiado",
+      "noReason": "nenhum motivo foi fornecido"
+    }
   },
   "keyboard": {
     "forwardingOn": "Teclado $\rightarrow$ Agente: ATIVO (clique para parar)",

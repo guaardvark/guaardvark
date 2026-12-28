@@ -173,6 +173,7 @@
   },
   "recovery": {
     "modelMissing": "O modelo de chat {{model}} ainda não está instalado. Instale-o e sua mensagem será respondida quando ele estiver pronto.",
+    "visionMissing": "Nenhum modelo instalado pode ler imagens. Instale {{model}} e sua imagem será lida quando estiver disponível.",
     "install": "Instalar {{model}}",
     "installing": "Instalando {{model}}. Sua mensagem será respondida quando ele estiver pronto.",
     "installFailed": "{{model}} não foi instalado: {{error}}",

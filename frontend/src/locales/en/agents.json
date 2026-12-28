@@ -157,7 +157,15 @@
     "dock": "Back into the Guaardvark window",
     "reconnecting": "Picture lost, reconnecting…",
     "pause": "Pause the picture",
-    "resume": "Resume the picture"
+    "resume": "Resume the picture",
+    "install": {
+      "needs": "The Agent Screen needs packages that are not installed on this computer yet: {{packages}}.",
+      "button": "Install and start",
+      "manual": "These are system packages, and Guaardvark cannot ask for this computer's password from here. Run this in a terminal on the computer itself, then press Try again.",
+      "retry": "Try again",
+      "copied": "Copied",
+      "noReason": "no reason was given"
+    }
   },
   "keyboard": {
     "forwardingOn": "Keyboard → Agent: ON (click to stop)",

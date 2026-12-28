@@ -150,6 +150,16 @@
     "folderNameTooLong": "Mapnaam is te lang. Maximale lengte is {{max}} tekens.",
     "fileNameTooLong": "Bestandsnaam is te lang. Maximale lengte is {{max}} tekens."
   },
+  "vision": {
+    "needed_one": "{{count}} afbeelding is alleen geïndexeerd op naam: geen van de geïnstalleerde modellen kan afbeeldingen lezen. Installeer {{model}} en deze wordt gelezen en geïndexeerd.",
+    "needed_other": "{{count}} afbeeldingen zijn alleen geïndexeerd op naam: geen van de geïnstalleerde modellen kan afbeeldingen lezen. Installeer {{model}} en deze worden gelezen en geïndexeerd.",
+    "install": "Installeer {{model}}",
+    "installing": "Installeren van {{model}}. De afbeeldingen worden geïndexeerd zodra het klaar is.",
+    "indexing_one": "{{model}} is geïnstalleerd. Indexeren van {{count}} afbeelding.",
+    "indexing_other": "{{model}} is geïnstalleerd. Indexeren van {{count}} afbeeldingen.",
+    "installFailed": "{{model}} kon niet worden geïnstalleerd: {{error}}",
+    "noReason": "geen reden opgegeven"
+  },
   "indexing": {
     "nothing": "Niets om te indexeren",
     "alreadyIndexedOne": "Al geïndexeerd; het bestand is niet veranderd",

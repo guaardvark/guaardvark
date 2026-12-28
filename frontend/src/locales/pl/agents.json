@@ -159,7 +159,15 @@
     "dock": "Powrót do okna Guaardvark",
     "reconnecting": "Obraz utracony, łączenie ponownie…",
     "pause": "Zatrzymaj obraz",
-    "resume": "Wznów obraz"
+    "resume": "Wznów obraz",
+    "install": {
+      "needs": "Ekran agenta wymaga pakietów, które nie są jeszcze zainstalowane na tym komputerze: {{packages}}.",
+      "button": "Zainstaluj i uruchom",
+      "manual": "Są to pakiety systemowe, a Guaardvark nie może poprosić o hasło do tego komputera w tym miejscu. Uruchom to w terminalu na samym komputerze, a następnie naciśnij Spróbuj ponownie.",
+      "retry": "Spróbuj ponownie",
+      "copied": "Skopiowano",
+      "noReason": "nie podano powodu"
+    }
   },
   "keyboard": {
     "forwardingOn": "Klawiatura → Agent: WŁ. (kliknij, aby wyłączyć)",

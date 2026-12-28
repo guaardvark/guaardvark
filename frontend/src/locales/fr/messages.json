@@ -435,7 +435,11 @@
       "rejectedBusy": "Lancement d'entraînement rejeté : {{reason}} — utilisez le bouton d'arrêt d'urgence ou attendez la fin de l'exécution actuelle.",
       "rejected": "Lancement d'entraînement rejeté : {{reason}}",
       "unknownError": "erreur inconnue",
-      "failed": "Échec du lancement d'entraînement : {{reason}}"
+      "failed": "Échec du lancement d'entraînement : {{reason}}",
+      "installingDisplay": "L'Écran Agent a besoin de paquets qui ne sont pas encore installés ({{packages}}). Installation en cours, puis l'Entraînement commencera.",
+      "installingDisplayPassword": "L'Écran Agent a besoin de paquets qui ne sont pas encore installés ({{packages}}). Approuvez la demande de mot de passe sur votre bureau ; l'Entraînement commencera une fois installés.",
+      "displayManual": "Les paquets de l'Écran Agent sont des paquets Système, et Guaardvark ne peut pas demander le mot de passe de cet ordinateur d'ici. Exécutez ceci dans un terminal sur l'ordinateur lui-même, puis renvoyez la commande : `{{command}}`",
+      "displayInstallFailed": "Les paquets de l'Écran Agent n'ont pas pu être installés : {{reason}}"
     },
     "rule": {
       "failedDetails": "{{name}} échoué : {{reason}} ({{details}})",

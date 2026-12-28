@@ -440,7 +440,11 @@
       "rejectedBusy": "Trening odrzucony: {{reason}} — użyj przełącznika awaryjnego lub poczekaj na bieżące uruchomienie.",
       "rejected": "Trening odrzucony: {{reason}}",
       "unknownError": "nieznany błąd",
-      "failed": "Trening nieudany: {{reason}}"
+      "failed": "Trening nieudany: {{reason}}",
+      "installingDisplay": "Ekran agenta wymaga pakietów, które nie są jeszcze zainstalowane ({{packages}}). Instalowanie ich teraz, a następnie rozpocznie się Trening.",
+      "installingDisplayPassword": "Ekran agenta wymaga pakietów, które nie są jeszcze zainstalowane ({{packages}}). Zatwierdź prompt hasła na swoim pulpicie; Trening rozpocznie się po ich zainstalowaniu.",
+      "displayManual": "Pakiety Ekranu agenta są pakietami systemowymi, a Guaardvark nie może poprosić o hasło do tego komputera z tego miejsca. Uruchom to w terminalu na samym komputerze, a następnie wyślij ponownie komendę: `{{command}}`",
+      "displayInstallFailed": "Nie udało się zainstalować pakietów Ekranu agenta: {{reason}}"
     },
     "rule": {
       "failedDetails": "{{name}} nieudane: {{reason}} ({{details}})",

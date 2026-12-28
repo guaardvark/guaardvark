@@ -166,6 +166,7 @@
   },
   "recovery": {
     "modelMissing": "对话模型 {{model}} 尚未安装。安装完成后，您的消息将被回答。",
+    "visionMissing": "没有可用的模型支持图片读取。请安装 {{model}}，图片将在模型加载后可正常读取。",
     "install": "安装 {{model}}",
     "installing": "正在安装 {{model}}。安装完成后，您的消息将被回答。",
     "installFailed": "{{model}} 安装失败：{{error}}",

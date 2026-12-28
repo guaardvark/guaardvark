@@ -154,6 +154,9 @@ def execute_task():
         # chat tool and outreach start it the same way before using the screen.
         from backend.utils.agent_display_utils import start_agent_display_if_needed
         if not start_agent_display_if_needed():
+            need = display_install_need()
+            if need:
+                return jsonify(need), 409
             return jsonify({"success": False, "error": "Agent display could not be started"}), 503
 
         screen = LocalScreenBackend()
@@ -1378,6 +1381,9 @@ def capture_raw():
         data = request.get_json() or {}
         if data.get("auto_start") and not _probe_display_socket(99):
             if not start_agent_display_if_needed():
+                need = display_install_need()
+                if need:
+                    return jsonify(need), 409
                 _capture_error_cache["error"] = "Agent display not running"
                 _capture_error_cache["expires"] = now + 5
                 return jsonify({"success": False, "error": "Agent display not running"}), 503
@@ -1862,6 +1868,61 @@ def set_browser_signins():
     return jsonify({"success": True, "enabled": _browser_signin_copy_enabled()})
 
 
+def _missing_display_packages():
+    """(apt packages, pip packages) the agent display needs and this machine lacks."""
+    import shutil
+    from importlib.util import find_spec
+
+    missing_apt = [pkg for pkg, cmd in _DISPLAY_SYSTEM_DEPS if not shutil.which(cmd)]
+    if not any(_browser_usable(cmd) for _, cmd in _DISPLAY_BROWSER_CHOICES):
+        missing_apt.append("firefox")
+    try:
+        mss_missing = find_spec("mss") is None
+    except Exception:
+        mss_missing = True
+    return missing_apt, (["mss"] if mss_missing else [])
+
+
+def display_install_need():
+    """What a press that needs the agent display is answered with when its
+    packages are not installed, or None when they all are.
+
+    The payload names the packages and how POST /install-display would get
+    them (``install_method``: sudo, pkexec, or none with ``manual_command``),
+    so the surface that was pressed can run the install and carry on.
+    """
+    from backend.utils.platform import screen_agent_available
+    if not screen_agent_available():
+        # No X11 display to install for; the start script says so itself.
+        return None
+    missing_apt, missing_pip = _missing_display_packages()
+    if not missing_apt and not missing_pip:
+        return None
+    install_method = None
+    manual_command = None
+    if missing_apt:
+        if _passwordless_sudo_available():
+            install_method = "sudo"
+        elif _desktop_session_available():
+            install_method = "pkexec"
+        else:
+            install_method = "none"
+            manual_command = _manual_apt_command(missing_apt)
+    names = ", ".join(missing_apt + missing_pip)
+    step = (f"Run this on the machine itself, then try again: {manual_command}" if manual_command
+            else "Install them from the Agent Screen or Settings, Agent Display, then try again.")
+    return {
+        "success": False,
+        "code": "display_packages_missing",
+        "error": f"The agent screen needs packages that are not installed here yet ({names}). {step}",
+        "missing_apt_packages": missing_apt,
+        "missing_pip_packages": missing_pip,
+        "install_method": install_method,
+        "can_auto_install": install_method != "none",
+        "manual_command": manual_command,
+    }
+
+
 @agent_control_bp.route("/display-status", methods=["GET"])
 def display_status():
     """Probe everything the agent virtual display needs and report per-component.
@@ -2167,7 +2228,8 @@ def start_display():
     """Bring the agent display up. Idempotent — the start script returns
     fast if Xvfb / the XFCE session / x11vnc are already running.
 
-    Returns 200 on success with a `display_running` flag, 500 on script
+    Returns 200 on success with a `display_running` flag, 409 with
+    display_install_need() when its packages are not installed, 500 on script
     failure with stderr_tail for debugging.
     """
     from backend.utils.agent_display_utils import start_agent_display_if_needed
@@ -2179,6 +2241,9 @@ def start_display():
             "display_running": True,
             "message": "Agent display is up on :99.",
         })
+    need = display_install_need()
+    if need:
+        return jsonify(need), 409
     result = _run_display_script("start", timeout=60)
     error = f"start_agent_display.sh start failed (exit {result.get('returncode')})"
     if result.get("returncode") == 3:
