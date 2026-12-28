@@ -669,4 +669,11 @@
     <string name="voice_prompt_start">Commence par : %1$s… La suite est sur l\'écran derrière.</string>
     <string name="voice_needs_pairing">Pour approuver depuis un téléphone, ce téléphone doit être associé à %1$s. Sur %1$s, ouvrez Remote Access, affichez le code QR, puis scannez-le avec ce téléphone.</string>
     <string name="voice_no_key_left">La seule clé de la liste sur %1$s est l\'ancienne clé de ce téléphone, qui ne fonctionne plus : rien ne peut donc approuver la nouvelle. Sur %1$s, supprimez le fichier %2$s, puis ajoutez de nouveau ce téléphone.</string>
+    <string name="model3d_hint">Glissez pour tourner, pincez pour zoomer, touchez pour dégager la vue</string>
+    <string name="model3d_cannot_draw">Ce téléphone n\'a pas pu afficher le modèle. Enregistrez-le ou partagez-le pour l\'ouvrir dans une autre application.</string>
+    <string name="model3d_lighter">Version allégée, adaptée à la mémoire de ce téléphone. Enregistrer et Partager utilisent le fichier complet.</string>
+    <string name="model3d_triangles">%1$s triangles</string>
+    <string name="model3d_lost">La machine a redémarré et ne connaît plus ce rendu. Aucun modèle n’en est sorti ; relancez-le.</string>
+    <string name="model3d_unknown">La machine n’a pas répondu après l’envoi de l’image. Le modèle est peut-être en route : regardez dans vos modèles 3D avant de le relancer.</string>
+    <string name="model3d_phone_full">Ce téléphone n’a pas pu enregistrer le modèle. Libérez de l’espace et réessayez.</string>
 </resources>

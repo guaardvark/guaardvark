@@ -652,4 +652,11 @@
     <string name="voice_prompt_start">Begint met: %1$s… De rest staat op het scherm hierachter.</string>
     <string name="voice_needs_pairing">Om vanaf een telefoon goed te keuren, moet deze telefoon aan %1$s gekoppeld zijn. Open op %1$s de pagina Remote Access, toon de QR-code en scan die met deze telefoon.</string>
     <string name="voice_no_key_left">De enige sleutel op de lijst op %1$s is de oude van deze telefoon, die niet meer werkt. Er is dus niets meer dat de nieuwe kan goedkeuren. Verwijder op %1$s het bestand %2$s en voeg deze telefoon daarna opnieuw toe.</string>
+    <string name="model3d_hint">Sleep om te draaien, knijp om te zoomen, tik voor vrij zicht</string>
+    <string name="model3d_cannot_draw">Deze telefoon kon het model niet tonen. Bewaar of deel het om het in een andere app te openen.</string>
+    <string name="model3d_lighter">Lichtere versie die in het geheugen van deze telefoon past. Bewaren en Delen gebruiken het volledige bestand.</string>
+    <string name="model3d_triangles">%1$s driehoeken</string>
+    <string name="model3d_lost">De computer is opnieuw gestart en kent deze taak niet meer. Er is geen model uit gekomen; maak het opnieuw.</string>
+    <string name="model3d_unknown">De computer antwoordde niet nadat de afbeelding was verstuurd. Het model kan nog onderweg zijn: kijk bij je 3D-modellen voordat je het opnieuw maakt.</string>
+    <string name="model3d_phone_full">Deze telefoon kon het model niet opslaan. Maak ruimte vrij en probeer het opnieuw.</string>
 </resources>

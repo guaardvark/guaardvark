@@ -64,6 +64,7 @@ import com.guaardvark.mobile.ui.chat.ChatsScreen
 import com.guaardvark.mobile.ui.create.CreateNav
 import com.guaardvark.mobile.ui.create.ImageCreateScreen
 import com.guaardvark.mobile.ui.create.SoundCreateScreen
+import com.guaardvark.mobile.ui.create.ImageTo3dScreen
 import com.guaardvark.mobile.ui.create.UpscaleScreen
 import com.guaardvark.mobile.ui.create.VideoCreateScreen
 import com.guaardvark.mobile.ui.gallery.GalleryScreen
@@ -162,6 +163,9 @@ object Routes {
     const val CREATE_VIDEO = "create/video?image={image}&name={name}&prompt={prompt}&go={go}"
     const val CREATE_SOUND = "create/sound?prompt={prompt}&doc={doc}"
     const val CREATE_UPSCALE = "create/upscale?doc={doc}&name={name}"
+    /** Studio's 3D page; [cast] is an approved Cast sample to start from, "<subject id>:<sample id>". */
+    const val CREATE_3D = "create/3d?cast={cast}"
+    fun create3d(cast: String) = "create/3d?cast=" + android.net.Uri.encode(cast)
     /** Make a video from a Media picture: that document is the start frame. */
     fun createVideo(imageDoc: Int, name: String) = "create/video?image=$imageDoc&name=" + android.net.Uri.encode(name)
 
@@ -607,6 +611,7 @@ private fun AppNavHost(
             JobsScreen(onAddKey = { nav.navigate(Routes.machine(it)) }, showScopes = false, onOpen = { place ->
                 when (place) {
                     com.guaardvark.mobile.ui.jobs.JobPlace.MEDIA -> showWorkspace(Workspaces.LIBRARY, "media")
+                    com.guaardvark.mobile.ui.jobs.JobPlace.MODELS_3D -> showWorkspace(Workspaces.STUDIO, "image-to-3d")
                     com.guaardvark.mobile.ui.jobs.JobPlace.SELF_IMPROVEMENT -> nav.navigate(Routes.SELF_IMPROVEMENT)
                     com.guaardvark.mobile.ui.jobs.JobPlace.AUTORESEARCH -> nav.navigate(Routes.AUTORESEARCH)
                     com.guaardvark.mobile.ui.jobs.JobPlace.MUSIC_VIDEO -> nav.navigate(Routes.MUSIC_VIDEO)
@@ -661,6 +666,10 @@ private fun AppNavHost(
                 navArgument("name") { type = NavType.StringType; nullable = true; defaultValue = null },
             ),
         ) { UpscaleScreen(createNav) }
+        composable(
+            Routes.CREATE_3D,
+            arguments = listOf(navArgument("cast") { type = NavType.StringType; nullable = true; defaultValue = null }),
+        ) { ImageTo3dScreen(createNav) }
         composable(Routes.AGENT) { AgentScreen(onAddKey = { nav.navigate(Routes.machine(it)) }) }
         val directorNav = com.guaardvark.mobile.ui.directors.DirectorNav(openWeb = { nav.navigate(Routes.webPath(it)) }, addKey = addKeyCurrent)
         composable(Routes.FILM_CREW) { com.guaardvark.mobile.ui.directors.FilmCrewScreen(directorNav) }
@@ -671,6 +680,7 @@ private fun AppNavHost(
         val castNav = com.guaardvark.mobile.ui.cast.CastNav(
             openWeb = { nav.navigate(Routes.webPath(it)) },
             addKey = addKeyCurrent,
+            make3d = { cast -> openStudio("image-to-3d", Routes.create3d(cast)) },
             openStudioTab = { id -> com.guaardvark.mobile.ui.nav.WebPages.byId(id)?.nativeRoute?.let { openStudio(id, it) } },
         )
         composable(Routes.CAST) { com.guaardvark.mobile.ui.cast.CastScreen(castNav) }

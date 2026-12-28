@@ -634,4 +634,11 @@
     <string name="voice_prompt_start">开头为：%1$s… 其余内容在后面的屏幕上。</string>
     <string name="voice_needs_pairing">要用手机批准，需要先将此手机与 %1$s 配对。请在 %1$s 上打开 Remote Access 并显示 QR 码，然后用此手机扫描。</string>
     <string name="voice_no_key_left">%1$s 的列表中只剩此手机已失效的旧密钥，因此没有任何设备可以批准新密钥。请在 %1$s 上删除文件 %2$s，然后重新添加此手机。</string>
+    <string name="model3d_hint">拖动旋转，双指缩放，点按只看模型</string>
+    <string name="model3d_cannot_draw">这部手机无法显示该模型。请保存或分享后用其他应用打开。</string>
+    <string name="model3d_lighter">为适应这部手机的内存，显示的是较轻的版本。保存和分享使用完整文件。</string>
+    <string name="model3d_triangles">%1$s 个三角形</string>
+    <string name="model3d_lost">电脑已重启，找不到这次任务了。模型没有生成，请重新制作。</string>
+    <string name="model3d_unknown">图片发送后电脑没有回应。模型可能仍在制作：请先查看你的 3D 模型，再决定是否重新制作。</string>
+    <string name="model3d_phone_full">这部手机无法保存模型。请腾出一些空间后重试。</string>
 </resources>

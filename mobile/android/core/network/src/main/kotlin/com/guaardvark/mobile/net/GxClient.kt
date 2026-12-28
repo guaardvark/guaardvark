@@ -355,6 +355,11 @@ class GxClient(
         .callFactory { request -> (if (request.method == "GET") http else httpOnceSlow).newCall(request) }
         .build().create(VideoGifApi::class.java)
 
+    /** 3D: a run takes the graphics card for minutes, so it goes out once. */
+    val imageTo3d: ImageTo3dApi = retrofit.newBuilder()
+        .callFactory { request -> (if (request.method == "GET") http else httpOnce).newCall(request) }
+        .build().create(ImageTo3dApi::class.java)
+
     /**
      * Self-Improvement. Applying a fix and reverting a self-edit run the machine's checks before
      * they answer, so they wait as long as a slow plan does; every write goes out once.

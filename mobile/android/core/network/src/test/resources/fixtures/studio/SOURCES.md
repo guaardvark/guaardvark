@@ -32,3 +32,5 @@ Every file but one is written by `mobile/android/tools/make_studio_fixtures.py`:
 | gif_invalid_field_400.json, gif_not_a_video_400.json | backend/api/video_gif_api.py:convert |
 | audio_job_music3_done.json, audio_job_music3_failed.json | backend/api/audio_foundry_api.py:job_status, a MiniMax Music 3 job |
 | audio_job_done_mp3.json | By hand: plugins/audio_foundry/service/jobs.py:Job.public with the result of service/app.py:_finalize and the meta of backends/music_gen_acestep.py, proxied unchanged by backend/api/audio_foundry_api.py:job_status |
+| image3d_capabilities.json | backend/api/image_to_3d_api.py:capabilities, the model pack installed and ComfyUI running |
+| image3d_models.json | backend/api/image_to_3d_api.py:models (cut to two) |

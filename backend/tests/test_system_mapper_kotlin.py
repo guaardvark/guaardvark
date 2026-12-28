@@ -126,6 +126,9 @@ def test_files_of_a_package_using_each_other_are_no_import_cycle(tmp_path):
     assert (f"{APP}/ui/A.kt", f"{APP}/ui/B.kt") in _edges(tmp_path)
     assert not [f for f in smap.findings if f.kind == FindingKind.IMPORT_CYCLE]
     assert smap.node_meta[f"{APP}/ui/A.kt"]["lang"] == "kt"
+    # In use all the same: only a file nothing refers to is dormant.
+    assert smap.node_meta[f"{APP}/ui/A.kt"]["lifecycle"] == "active"
+    assert smap.node_meta[f"{APP}/ui/A.kt"]["importers"] == 1
 
 
 @pytest.fixture
@@ -181,3 +184,13 @@ def test_name_only_matches_stay_in_the_definitions_language(mapped):
     text = query.answer(root, snapshot, index, "symbol", "Remake.open")
     assert f"{APP}/create/SoundViewModel.kt:8" in text
     assert "backend/files.py" not in text
+
+
+def test_where_keeps_the_3d_in_a_question(mapped):
+    root, _snapshot, _index = mapped
+    _write(root, f"{APP}/create/ImageTo3dScreen.kt", "package com.example.app.create\n\nfun ImageTo3dScreen() = 1\n")
+    _write(root, f"{APP}/create/ImageScreen.kt", "package com.example.app.create\n\nfun ImageScreen() = 1\n")
+    snapshot = store.build(root)
+    text = query.answer(root, snapshot, store.load_index(root, snapshot), "where", "image to 3D")
+    assert "3d" in text.splitlines()[0]
+    assert "ImageTo3dScreen.kt" in text.split("Best files:")[1].strip().splitlines()[0]

@@ -688,4 +688,11 @@
     <string name="voice_prompt_start">Początek: %1$s… Reszta jest na ekranie z tyłu.</string>
     <string name="voice_needs_pairing">Aby zatwierdzać z telefonu, ten telefon musi być sparowany z %1$s. Na %1$s otwórz Remote Access, wyświetl kod QR i zeskanuj go tym telefonem.</string>
     <string name="voice_no_key_left">Jedyny klucz na liście na %1$s to stary klucz tego telefonu, który już nie działa, więc nic nie może zatwierdzić nowego. Na %1$s usuń plik %2$s, a potem dodaj ten telefon ponownie.</string>
+    <string name="model3d_hint">Przeciągnij, aby obrócić, ściągnij palce, aby przybliżyć, dotknij, aby odsłonić widok</string>
+    <string name="model3d_cannot_draw">Ten telefon nie mógł wyświetlić modelu. Zapisz go lub udostępnij, aby otworzyć go w innej aplikacji.</string>
+    <string name="model3d_lighter">Lżejsza wersja dopasowana do pamięci tego telefonu. Zapisywanie i udostępnianie używa pełnego pliku.</string>
+    <string name="model3d_triangles">%1$s trójkątów</string>
+    <string name="model3d_lost">Komputer uruchomił się ponownie i nie zna już tego zadania. Model nie powstał; utwórz go jeszcze raz.</string>
+    <string name="model3d_unknown">Komputer nie odpowiedział po wysłaniu obrazu. Model może być w drodze: sprawdź swoje modele 3D, zanim utworzysz go ponownie.</string>
+    <string name="model3d_phone_full">Ten telefon nie mógł zapisać modelu. Zwolnij miejsce i spróbuj ponownie.</string>
 </resources>

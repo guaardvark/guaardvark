@@ -30,7 +30,7 @@ class WebPagesParityTest {
         assertTrue(routes.size > 40)
         // The pages that render on the machine are in the Studio menu, not only in the list.
         val studio = com.guaardvark.mobile.ui.shell.Workspaces.byId(com.guaardvark.mobile.ui.shell.Workspaces.STUDIO).tabs.map { it.id }
-        assertTrue(studio.containsAll(listOf("varkvid", "long-take", "video-gif")))
+        assertTrue(studio.containsAll(listOf("varkvid", "long-take", "video-gif", "image-edit", "image-to-3d")))
     }
 
     @Test fun idsAreUnique() {

@@ -117,7 +117,7 @@ from pathlib import Path
 from typing import Any
 
 # Bumped when the shape of the facts changes, so a stored cache is not reused.
-FACTS_VERSION = 14
+FACTS_VERSION = 15
 
 PY_SUFFIXES = (".py",)
 JS_SUFFIXES = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs")
@@ -132,13 +132,16 @@ CLONE_MIN_LINES = 10
 _DOTTED_STRING = re.compile(r"^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+$")
 _WORD = re.compile(r"[A-Za-z][a-z]+|[A-Z]+(?![a-z])|[a-z]+")
 _TOKEN_SOURCE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+# "3D" in "3D model", image_to_3d and ImageTo3dScreen; "4K" the same way.
+_DIGIT_WORD = re.compile(r"(?<![0-9])[0-9][dDkK](?![a-z0-9])")
 _MAX_TOKENS = 4000
 
 
 def tokens_of(text: str) -> set[str]:
     """Lower-case words in ``text``: identifiers split at underscores and case
-    changes ("parseImageSeed" gives parse, image, seed), three letters or more."""
-    out: set[str] = set()
+    changes ("parseImageSeed" gives parse, image, seed), three letters or more,
+    and the short words that start with a digit (3d, 4k)."""
+    out: set[str] = {w.lower() for w in _DIGIT_WORD.findall(text)}
     for ident in _TOKEN_SOURCE.findall(text):
         for word in _WORD.findall(ident):
             if len(word) >= 3:
