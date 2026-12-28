@@ -228,7 +228,8 @@ The check asks GitHub (`api.github.com`, then a `git fetch` from `github.com`) a
 turned on in Settings. An update is installed only when its tag is signed with a release key your install already
 carries in `packaging/release-signers`; anything else is refused and nothing changes. A checkout with commits of its
 own is left alone, and the page gives the `git` command to use instead. Edits to tracked files are set aside in a
-`git stash` and listed. The backup taken before each update is kept under `data/updater/backups/`.
+`git stash` and listed. Other files standing where the release puts one of its own are moved to
+`data/updater/set-aside/`. The backup taken before each update is kept under `data/updater/backups/`.
 
 This covers installs made with `install.sh` or `git clone` on Linux, macOS and WSL, including the Guaardvark that the
 Windows desktop app runs. Docker installs update with the commands under [Docker](#alternative-docker-linux). To

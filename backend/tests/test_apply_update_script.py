@@ -118,6 +118,127 @@ def test_a_version_that_never_answers_is_rolled_back(origin, tmp_path, script, m
     assert git(checkout, "rev-parse", "HEAD") == job["from_sha"]
 
 
+def _release_with_new_files(origin):
+    """v3.10.0 adds files that a 3.8.0 checkout does not track."""
+    origin.release("3.10.0", files={"api/new.py": "release\n", "tools/run": "release\n", "other.py": "release\n"})
+
+
+def _copy_newer_files_over(checkout):
+    """What unpacking a release zip or a sync leaves: newer files, the old commit."""
+    (checkout / "VERSION").write_text("3.9.5\n")
+    (checkout / "api").mkdir()
+    (checkout / "api" / "new.py").write_text("copied in\n")
+
+
+def test_untracked_files_the_release_also_has_do_not_stop_it(origin, tmp_path, script):
+    _release_with_new_files(origin)
+    checkout, _job = _install(origin, tmp_path, tag="v3.10.0")
+    (checkout / "api").mkdir()
+    (checkout / "api" / "new.py").write_text("mine\n")
+    (checkout / "api" / "unrelated.py").write_text("mine\n")
+    assert script.apply(checkout) == 0
+    journal = _journal(checkout)
+    assert (checkout / "api" / "new.py").read_text() == "release\n"
+    assert (checkout / "api" / "unrelated.py").read_text() == "mine\n"
+    assert journal["moved_files"] == ["api/new.py"]
+    assert (Path(journal["moved_to"]) / "api" / "new.py").read_text() == "mine\n"
+    assert "api/new.py" in journal["message"] and journal["moved_to"] in journal["message"]
+
+
+def test_an_ignored_file_the_release_also_has_is_kept(origin, tmp_path, script):
+    _release_with_new_files(origin)
+    checkout, _job = _install(origin, tmp_path, tag="v3.10.0")
+    with open(checkout / ".git" / "info" / "exclude", "a") as exclude:
+        exclude.write("other.py\n")
+    (checkout / "other.py").write_text("mine\n")
+    assert script.apply(checkout) == 0
+    assert (Path(_journal(checkout)["moved_to"]) / "other.py").read_text() == "mine\n"
+
+
+def test_a_link_where_the_release_has_a_folder_is_moved_not_followed(origin, tmp_path, script):
+    _release_with_new_files(origin)
+    checkout, _job = _install(origin, tmp_path, tag="v3.10.0")
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "run").write_text("mine\n")
+    (checkout / "tools").symlink_to(elsewhere)
+    assert script.apply(checkout) == 0
+    assert _journal(checkout)["moved_files"] == ["tools"]
+    assert (elsewhere / "run").read_text() == "mine\n"
+    assert not (checkout / "tools").is_symlink()
+
+
+def test_files_copied_over_an_older_checkout_are_not_called_edits(origin, tmp_path, script):
+    _release_with_new_files(origin)
+    checkout, _job = _install(origin, tmp_path, tag="v3.10.0")
+    _copy_newer_files_over(checkout)
+    assert script.apply(checkout) == 0
+    journal = _journal(checkout)
+    assert (checkout / "VERSION").read_text().strip() == "3.10.0"
+    assert git(checkout, "status", "--porcelain") == ""
+    # git stash pop would lay the earlier version's files over the new one.
+    assert journal["stashed_files"] == []
+    assert "git stash pop" not in journal["message"]
+    assert journal["stash"][:12] in journal["message"]
+
+
+def test_a_refused_switch_puts_everything_back_and_says_so(origin, tmp_path, script, monkeypatch):
+    _release_with_new_files(origin)
+    checkout, job = _install(origin, tmp_path, tag="v3.10.0")
+    _copy_newer_files_over(checkout)
+    real = script._must_git
+
+    def refuse(root, *args):
+        if args[0] == "checkout":
+            raise script.StepFailed("git checkout --detach failed: refused")
+        return real(root, *args)
+
+    monkeypatch.setattr(script, "_must_git", refuse)
+    before = git(checkout, "status", "--porcelain")
+    assert script.apply(checkout) == 1
+    journal = _journal(checkout)
+    assert git(checkout, "status", "--porcelain") == before
+    assert (checkout / "api" / "new.py").read_text() == "copied in\n"
+    assert git(checkout, "stash", "list") == ""
+    assert journal["stashed_files"] == [] and journal["moved_files"] == []
+    assert "Nothing was changed" in journal["message"]
+
+
+def test_edits_that_cannot_be_put_back_are_reported(origin, tmp_path, script, monkeypatch):
+    checkout, _job = _install(origin, tmp_path)
+    (checkout / ".gitignore").write_text("data/\nlogs/\nmine\n")
+    real = script._must_git
+
+    def refuse(root, *args):
+        if args[0] == "checkout":
+            raise script.StepFailed("refused")
+        return real(root, *args)
+
+    monkeypatch.setattr(script, "_must_git", refuse)
+    monkeypatch.setattr(script, "restore_stash", lambda root, sha: False)
+    assert script.apply(checkout) == 1
+    journal = _journal(checkout)
+    assert journal["stashed_files"] == [".gitignore"]
+    assert "Nothing was changed" not in journal["message"]
+    assert "git stash apply" in journal["message"]
+
+
+def test_a_rollback_brings_the_moved_files_back(origin, tmp_path, script, monkeypatch):
+    _release_with_new_files(origin)
+    checkout, job = _install(origin, tmp_path, tag="v3.10.0")
+    _copy_newer_files_over(checkout)
+    codes = iter([1, 0])
+    monkeypatch.setattr(script, "run_start", lambda root, log: next(codes))
+    assert script.apply(checkout) == 1
+    journal = _journal(checkout)
+    assert journal["outcome"] == "rolled_back"
+    assert git(checkout, "rev-parse", "HEAD") == job["from_sha"]
+    assert (checkout / "VERSION").read_text().strip() == "3.9.5"
+    assert (checkout / "api" / "new.py").read_text() == "copied in\n"
+    assert not (checkout / "other.py").exists()
+    assert journal["stashed_files"] == [] and journal["moved_files"] == []
+
+
 def test_a_job_naming_another_commit_changes_nothing(origin, tmp_path, script):
     checkout, job = _install(origin, tmp_path)
     _write_job(checkout, {**job, "commit": job["from_sha"]})
