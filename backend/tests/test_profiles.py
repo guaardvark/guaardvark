@@ -224,7 +224,7 @@ def test_chat_profile_carries_its_tools_and_small_install(env):
     profile = P.load_profile(environ=env)
     assert not profile.warnings and not profile.fallback_reason
     P.apply_env(profile, env)
-    assert env["GUAARDVARK_INSTALL_SET"] == "chat" and env["GUAARDVARK_DEFAULT_LLM"]
+    assert env["GUAARDVARK_INSTALL_SET"] == "chat" and "GUAARDVARK_DEFAULT_LLM" not in env
     tools = env["GUAARDVARK_CHAT_TOOLS"].split(",")
     assert tools == profile.chat_tools and "search_knowledge_base" in tools
     from backend.tools.tool_registry_init import initialize_all_tools

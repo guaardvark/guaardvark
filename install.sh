@@ -49,6 +49,7 @@ ensure_git() {
                 || fail "Could not install git. Install it manually (sudo apt-get install -y git) and re-run."
         else
             sudo -n apt-get install -y git \
+                || { sudo -n apt-get update -qq && sudo -n apt-get install -y git; } \
                 || fail "Could not install git non-interactively. Install it manually and re-run."
         fi
     elif command -v dnf >/dev/null 2>&1 && [ ! -e /run/ostree-booted ]; then
@@ -80,6 +81,7 @@ ensure_libatomic() {
             || warn "Could not install libatomic1. If the Node.js step fails, run: sudo apt-get install -y libatomic1"
     else
         sudo -n apt-get install -y libatomic1 \
+            || { sudo -n apt-get update -qq && sudo -n apt-get install -y libatomic1; } \
             || warn "Could not install libatomic1 non-interactively. If the Node.js step fails, run: sudo apt-get install -y libatomic1"
     fi
 }

@@ -29,9 +29,5 @@
     ]
   },
   "landing_route": "/chat",
-  "chat_surfaces": ["/chat"],
-  "default_models": {
-    "chat": "qwen3.5:4b",
-    "embed": "nomic-embed-text"
-  }
+  "chat_surfaces": ["/chat"]
 }
