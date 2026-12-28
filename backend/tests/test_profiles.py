@@ -217,3 +217,16 @@ def test_set_env_value_writes_through_a_symlinked_env(tmp_path):
     assert (root / ".env").is_symlink()
     assert (state / ".env").read_text() == "GUAARDVARK_A=1\nGUAARDVARK_B=2\n"
     assert not list(root.glob(".env.tmp*"))
+
+
+def test_chat_profile_carries_its_tools_and_small_install(env):
+    env["GUAARDVARK_PROFILE"] = "chat"
+    profile = P.load_profile(environ=env)
+    assert not profile.warnings and not profile.fallback_reason
+    P.apply_env(profile, env)
+    assert env["GUAARDVARK_INSTALL_SET"] == "chat" and env["GUAARDVARK_DEFAULT_LLM"]
+    tools = env["GUAARDVARK_CHAT_TOOLS"].split(",")
+    assert tools == profile.chat_tools and "search_knowledge_base" in tools
+    from backend.tools.tool_registry_init import initialize_all_tools
+    registered = set(initialize_all_tools().list_tools())
+    assert [t for t in tools if t not in registered] == []

@@ -44,7 +44,14 @@ class BackendVenv(Reconciler):
     def __init__(self, repo_root: Path):
         self.root = repo_root
 
+    @staticmethod
+    def _chat_set() -> bool:
+        """Guaardvark Chat's small package set (start.sh exports it from the profile)."""
+        return os.environ.get("GUAARDVARK_INSTALL_SET", "") == "chat"
+
     def manifests(self) -> list[Path]:
+        if self._chat_set():
+            return [self.root / "backend" / "requirements-chat.txt"]
         return [
             self.root / "backend" / "requirements-base.txt",
             self.root / "backend" / "requirements.txt",
@@ -105,7 +112,7 @@ class BackendVenv(Reconciler):
             # right CUDA major version. We invoke it unconditionally on each
             # drifted install; if torch is fine it's a no-op.
             torch_script = self.root / "scripts" / "install_pytorch.sh"
-            if torch_script.is_file():
+            if torch_script.is_file() and not self._chat_set():
                 log.write(f"Running {torch_script}\n")
                 log.flush()
                 rc = self._run_subprocess(["bash", str(torch_script)], log)

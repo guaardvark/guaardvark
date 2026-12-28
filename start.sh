@@ -77,7 +77,7 @@ for arg in "$@"; do
       echo "  --no-browser       Do not launch browser"
       echo "  --discord          Also start the Discord bot plugin"
       echo "  --plugins          Start all enabled plugins after backend is up"
-      echo "  --profile NAME     Select a profile (workstation, creator, or an extension's);"
+      echo "  --profile NAME     Select a profile (workstation, creator, chat, or an extension's);"
       echo "                     written to .env so it persists. See backend/profiles/README.md"
       echo "  --wsl-keep-alive   WSL only: keep Guaardvark running after the terminal closes"
       echo "                     (writes two idle timeouts to your Windows .wslconfig, then exits)"
@@ -362,6 +362,11 @@ fi
 if [ -s "$SCRIPT_DIR/.start_cache/profile.err" ]; then
   while IFS= read -r _line; do echo "  ⚠ profile: ${_line#\# WARNING: }"; done < "$SCRIPT_DIR/.start_cache/profile.err"
 fi
+# gv_chat_install: Guaardvark Chat's small install (the chat profile), without
+# PyTorch, FFmpeg, the video renderer or speech. Another profile installs the
+# rest at its next start.
+gv_chat_install() { [ "${GUAARDVARK_INSTALL_SET:-}" = "chat" ]; }
+
 # startup skips the profile asks for, unless the flag was passed explicitly
 if [ "$VOICE_FLAG_GIVEN" = 0 ] && [ "${GUAARDVARK_PROFILE_VOICE_CHECK:-1}" = "0" ]; then
   VOICE_CHECK=0
@@ -1436,6 +1441,11 @@ venv_reqs_fingerprint() {
     # constraints.txt and requirements-cv.txt shape the same venv (caps and CV
     # pins) — a change to either must invalidate the stamp too, or a box with a
     # stamped-but-drifted venv never picks the fix up.
+    if gv_chat_install; then
+        cat "$BACKEND_DIR/requirements-chat.txt" "$BACKEND_DIR/constraints.txt" 2>/dev/null \
+            | sha256sum 2>/dev/null | awk '{print $1}'
+        return
+    fi
     cat "$BACKEND_DIR/requirements-base.txt" "$BACKEND_DIR/requirements.txt" \
         "$BACKEND_DIR/requirements-cv.txt" "$BACKEND_DIR/constraints.txt" 2>/dev/null \
         | sha256sum 2>/dev/null | awk '{print $1}'
@@ -1747,13 +1757,18 @@ ensure_backend_python_environment() {
         # Fail fast: if the core files can't install there is nothing to boot —
         # stop HERE with the real error instead of cascading numpy tracebacks
         # through the hardware probe, vite build, and reconciler (24.04 lesson).
-        if [ -f "$BACKEND_DIR/requirements-base.txt" ]; then
+        if gv_chat_install; then
+            if ! pip_install_requirements "$BACKEND_DIR/requirements-chat.txt"; then
+                deactivate
+                return 1
+            fi
+        elif [ -f "$BACKEND_DIR/requirements-base.txt" ]; then
             if ! pip_install_requirements "$BACKEND_DIR/requirements-base.txt"; then
                 deactivate
                 return 1
             fi
         fi
-        if [ -f "$BACKEND_DIR/requirements.txt" ]; then
+        if [ -f "$BACKEND_DIR/requirements.txt" ] && ! gv_chat_install; then
             if ! pip_install_requirements "$BACKEND_DIR/requirements.txt"; then
                 deactivate
                 return 1
@@ -1768,7 +1783,7 @@ ensure_backend_python_environment() {
         # when absent (restoration_available=False), so skipping costs nothing
         # at boot.
         # Failure here WARNS but never fails the core install.
-        if [ -f "$BACKEND_DIR/requirements-cv.txt" ]; then
+        if [ -f "$BACKEND_DIR/requirements-cv.txt" ] && ! gv_chat_install; then
             if [ "${GUAARDVARK_INSTALL_CV:-0}" = "1" ]; then
                 vader_info "Installing optional CV/face-restoration deps (requirements-cv.txt)..."
                 _vader_run "$SETUP_LOG" -- pip install -r "$BACKEND_DIR/requirements-cv.txt"
@@ -1784,7 +1799,7 @@ ensure_backend_python_environment() {
         # Use hardware_policy as single source of truth for the torch channel
         # (same as the isolated plugin setup_venv.sh scripts use). Falls back
         # gracefully if the policy module or backend venv is not ready yet.
-        if [ -f "$SCRIPT_DIR/scripts/install_pytorch.sh" ]; then
+        if [ -f "$SCRIPT_DIR/scripts/install_pytorch.sh" ] && ! gv_chat_install; then
             _VADER_ACTIVITY="installing PyTorch"
             progress_info "Installing PyTorch"
             GUAARDVARK_TORCH_CHANNEL="$("$VENV_DIR/bin/python" -m backend.services.hardware_policy torch_channel 2>/dev/null || true)" \
@@ -2121,7 +2136,9 @@ _ffmpeg_libs_missing() {
     ldc="$(command -v ldconfig || echo /sbin/ldconfig)"
     [ -x "$ldc" ] && ! "$ldc" -p 2>/dev/null | grep -q 'libavcodec\.so\.'
 }
-if ! command_exists ffmpeg || _ffmpeg_libs_missing; then
+if gv_chat_install; then
+    vader_info "Guaardvark Chat: FFmpeg and the video renderer are not needed."
+elif ! command_exists ffmpeg || _ffmpeg_libs_missing; then
     if [ "$(gv_pkg_manager)" = dnf ] && [ "$FAST_START" -ne 1 ] && gv_may_download "FFmpeg"; then
         # Fedora's own build (ffmpeg-free); a full ffmpeg from RPM Fusion, if present, already passed the check above.
         vader_info "Installing FFmpeg (voice features and audio file I/O need it)"
@@ -2153,7 +2170,7 @@ fi
 # melt puts finished videos together: the Video Editor, music videos and
 # VarkVid all render with it. Same password prompt as FFmpeg above. Without it
 # everything else works, and those pages offer an Install button.
-if [ "$(gv_pkg_manager)" = apt ] || [ "$(gv_pkg_manager)" = dnf ]; then
+if ! gv_chat_install && { [ "$(gv_pkg_manager)" = apt ] || [ "$(gv_pkg_manager)" = dnf ]; }; then
     _MELT_PKGS="$(gv_melt_missing)"
     if [ -n "$_MELT_PKGS" ] && [ "$FAST_START" -ne 1 ] && gv_may_download "the video renderer ($_MELT_PKGS)"; then
         vader_info "Installing the video renderer ($_MELT_PKGS)"

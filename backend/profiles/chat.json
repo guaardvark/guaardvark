@@ -3,6 +3,7 @@
   "label": "Guaardvark Chat",
   "description": "Private chat with memory, your documents and planning, on a computer with or without a graphics card. The media studio is not installed.",
   "env": {
+    "GUAARDVARK_INSTALL_SET": "chat",
     "GUAARDVARK_STEADY_PROMPT": "1",
     "GUAARDVARK_CHAT_KEEP_READY": "1",
     "GUAARDVARK_CHAT_WINDOW_MAX": "16384",
@@ -17,6 +18,15 @@
   ],
   "startup": {
     "voice_check": false
+  },
+  "nav": {
+    "hidden": [
+      "/images", "/batch-images", "/image-edit", "/image-to-3d", "/upscaling", "/infographic",
+      "/video", "/video-editor", "/video-to-gif", "/audio", "/varkvid", "/music-video", "/film-crew", "/cast",
+      "/websites", "/outreach", "/file-generation", "/content-library",
+      "/code-editor", "/swarm", "/system-map", "/self-improvement",
+      "/agents", "/tools", "/autoresearch", "/training", "/dev-tools"
+    ]
   },
   "landing_route": "/chat",
   "chat_surfaces": ["/chat"],
