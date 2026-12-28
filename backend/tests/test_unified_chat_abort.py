@@ -161,3 +161,35 @@ def test_a_new_turn_waits_for_the_previous_one_to_exit(app_ctx):
     assert spans["second"][0] >= spans["first"][1]
     with api._inflight_lock:
         assert session_id not in api._inflight
+
+
+class TestStopBeforeTheFirstWord:
+    """A model that is loading or reading sends nothing; a stop ends the turn anyway."""
+
+    def test_the_wait_ends_and_the_late_stream_is_closed(self):
+        from backend.services.unified_chat_engine import _until_stopped
+        answer, closed = threading.Event(), threading.Event()
+
+        def stream():
+            try:
+                answer.wait(10)
+                yield {"message": {"content": "late"}}
+            finally:
+                closed.set()
+
+        assert list(_until_stopped(stream(), lambda: True)) == []
+        assert not closed.is_set()
+        answer.set()
+        assert closed.wait(5)
+
+    def test_a_running_stream_passes_through_and_errors_reach_the_turn(self):
+        from backend.services.unified_chat_engine import _until_stopped
+        assert list(_until_stopped([1, 2, 3], lambda: False)) == [1, 2, 3]
+        assert list(_until_stopped([], lambda: False)) == []
+
+        def broken():
+            raise ConnectionError("Ollama is gone")
+            yield
+
+        with pytest.raises(ConnectionError, match="Ollama is gone"):
+            list(_until_stopped(broken(), lambda: False))

@@ -2871,6 +2871,29 @@ def _initialize_index(storage_path: str):
                     storage_context = None
 
 
+# Passages sharing at least this part of the shorter one's word 3-grams are compared as
+# possible copies. The thresholds in config count a pair sharing under half as distinct.
+COPY_WORDING_SHARE = 0.25
+
+
+def _passages_sharing_wording(texts: List[str]) -> List[int]:
+    """Indexes of the texts that share wording with another one, in order."""
+    grams = []
+    for text in texts:
+        # Chinese, Japanese and Korean are compared by character: they have no spaces between words.
+        words = re.findall(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]|\w+", text.lower())
+        size = min(3, len(words))
+        grams.append({tuple(words[k:k + size]) for k in range(len(words) - size + 1)} if words else set())
+    alike = set()
+    for i in range(len(texts)):
+        for j in range(i + 1, len(texts)):
+            shorter = min(len(grams[i]), len(grams[j]))
+            shared = len(grams[i] & grams[j])
+            if texts[i] == texts[j] or (shorter and shared >= COPY_WORDING_SHARE * shorter):
+                alike.update((i, j))
+    return sorted(alike)
+
+
 def deduplicate_chunks(chunks: list, similarity_threshold: float = None) -> list:
     """Remove near-duplicate retrieved chunks based on embedding similarity.
 
@@ -2883,6 +2906,7 @@ def deduplicate_chunks(chunks: list, similarity_threshold: float = None) -> list
     if len(chunks) <= 1:
         return chunks
 
+    everything = chunks
     try:
         from backend.config import get_active_embedding_model, get_dedup_threshold
         from backend.utils.embedding_router import get_embedding_router
@@ -2899,6 +2923,13 @@ def deduplicate_chunks(chunks: list, similarity_threshold: float = None) -> list
             for c in chunks
         ]
 
+        # Only passages that share wording can be copies. Without a graphics card the
+        # model takes about 0.2 s for each passage, so the others are not embedded.
+        alike = _passages_sharing_wording(texts)
+        if not alike:
+            return chunks
+        everything, chunks, texts = chunks, [chunks[i] for i in alike], [texts[i] for i in alike]
+
         # One batched call against the active model (correct vector space), instead of
         # N sequential calls to a hardcoded model.
         embeddings = get_embedding_router().get_embeddings_batch(texts)
@@ -2911,7 +2942,7 @@ def deduplicate_chunks(chunks: list, similarity_threshold: float = None) -> list
                 "Chunk dedup skipped: embedding shape mismatch "
                 f"(got {len(embeddings) if embeddings else 0}, expected {len(texts)}, model={active_model})"
             )
-            return chunks
+            return everything
 
         import numpy as np
         emb_array = np.array(embeddings)
@@ -2932,17 +2963,18 @@ def deduplicate_chunks(chunks: list, similarity_threshold: float = None) -> list
                     score_j = chunks[j].get("score", 0) if isinstance(chunks[j], dict) else getattr(chunks[j], "score", 0)
                     keep.discard(j if score_i >= score_j else i)
 
-        deduped = [chunks[i] for i in sorted(keep)]
-        if len(deduped) < len(chunks):
+        dropped = {alike[i] for i in range(len(chunks)) if i not in keep}
+        deduped = [c for i, c in enumerate(everything) if i not in dropped]
+        if dropped:
             logger.info(
-                f"Deduplicated {len(chunks)} chunks to {len(deduped)} "
+                f"Deduplicated {len(everything)} chunks to {len(deduped)} "
                 f"(model={active_model}, threshold={threshold})"
             )
         return deduped
 
     except Exception as e:
         logger.warning(f"Chunk deduplication failed: {e}")
-        return chunks
+        return everything
 
 
 def _expand_query(query: str) -> Optional[str]:

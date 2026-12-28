@@ -177,8 +177,7 @@ Please wait for indexing to finish before processing. File: ${file.name} (${file
 - **Size:** ${fileSizeKB} KB
 - **Document ID:** ${documentId || "N/A"}
 
-**Status:** ${lines.status}
-${lines.now}
+**Status:** ${lines.status}. ${lines.now}
 
 ${readable
     ? "You can ask questions about this code file and I'll analyze the complete content."
@@ -195,8 +194,7 @@ ${readable
 - **Size:** ${fileSizeKB} KB
 - **Document ID:** ${documentId || "N/A"}
 
-**Status:** ${lines.status}
-${lines.now}`,
+**Status:** ${lines.status}. ${lines.now}`,
   };
 }
 

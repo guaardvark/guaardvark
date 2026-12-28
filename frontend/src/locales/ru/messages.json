@@ -473,6 +473,7 @@
       "exitFailed": "Не удалось выйти из режима агента: {{reason}}"
     },
     "commandFailed": "Команда не выполнена: {{reason}}",
+    "notInProfile": "{{command}} не входит в {{profile}}.",
     "plan": {
       "needsSession": "/plan требует чата; сначала откройте один.",
       "switchFailed": "Не удалось переключить режим плана: {{reason}}",

@@ -16,8 +16,9 @@ import { DEFAULT_PROFILE } from "../../config/profile";
  * them back.
  *
  * Stock installs never need it, so the card shows only when a custom project
- * does: an extension ships its own profile, or this install runs or has chosen
- * a profile other than the default (so whoever switched can switch back).
+ * does: an extension ships its own profile, this install runs a profile other
+ * than the default, or .env names one, the default included (so whoever
+ * switched can switch back).
  */
 const ProfileSection = () => {
   const { t } = useUiTranslation();
@@ -68,7 +69,8 @@ const ProfileSection = () => {
 
   const needed =
     Boolean(info) &&
-    (available.some((p) => p.source === "extension") ||
+    (info.named ||
+      available.some((p) => p.source === "extension") ||
       (info.configured || DEFAULT_PROFILE.name) !== DEFAULT_PROFILE.name ||
       (activeName || DEFAULT_PROFILE.name) !== DEFAULT_PROFILE.name);
 

@@ -653,6 +653,17 @@ def _stage_wait_s(context: str, stage: str) -> float:
     return max(waits)
 
 
+def _forget_if_down(plugin_id: str) -> None:
+    """Mark a service stopped that this process remembers as running and that does not answer: stopped from
+    outside or crashed, it would otherwise be taken for running and never started."""
+    from backend.plugins.plugin_base import PluginStatus
+    pm = _plugin_manager()
+    meta = pm.registry.get_plugin(plugin_id)
+    if (meta is not None and getattr(meta, "type", None) == "service"
+            and _plugin_status(plugin_id) == PluginStatus.RUNNING and not pm._check_service_running(meta)):
+        pm._plugin_status[plugin_id] = PluginStatus.STOPPED
+
+
 def start_for_job(context: str, stage: str, *, is_up, wait_s: Optional[float] = None) -> tuple[bool, str]:
     """Start what (context, stage) needs when ``is_up()`` says it is down.
 
@@ -678,6 +689,8 @@ def start_for_job(context: str, stage: str, *, is_up, wait_s: Optional[float] = 
 
     logger.info("plugin_bridge: %s/%s needs %s; starting", context, stage, ", ".join(needed))
     try:
+        for plugin_id in needed:
+            _forget_if_down(plugin_id)
         ensure_plugins_for_stage(context, stage)
     except PluginUnavailable as exc:
         return False, f"automatic start failed: {exc}"

@@ -463,6 +463,7 @@
       "exitFailed": "退出代理模式失败：{{reason}}"
     },
     "commandFailed": "命令失败：{{reason}}",
+    "notInProfile": "{{profile}} 不包含 {{command}}。",
     "plan": {
       "needsSession": "/plan 需要一个对话；请先打开一个。",
       "switchFailed": "无法切换计划模式：{{reason}}",

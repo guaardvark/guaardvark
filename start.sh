@@ -77,7 +77,7 @@ for arg in "$@"; do
       echo "  --no-browser       Do not launch browser"
       echo "  --discord          Also start the Discord bot plugin"
       echo "  --plugins          Start all enabled plugins after backend is up"
-      echo "  --profile NAME     Select a profile (workstation, creator, or an extension's);"
+      echo "  --profile NAME     Select a profile (workstation, creator, chat, or an extension's);"
       echo "                     written to .env so it persists. See backend/profiles/README.md"
       echo "  --wsl-keep-alive   WSL only: keep Guaardvark running after the terminal closes"
       echo "                     (writes two idle timeouts to your Windows .wslconfig, then exits)"
@@ -322,6 +322,13 @@ for _envfile in "$SCRIPT_DIR/.env" "$SCRIPT_DIR/OLD.env"; do
   fi
 done
 
+# A restart from inside the app starts with the running profile's settings in its environment. They are
+# taken back here, so a profile chosen since then gets its own instead of the last one's.
+for _key in $(printf '%s' "${GUAARDVARK_PROFILE_SET_KEYS:-}" | tr ',' ' '); do
+  case "$_key" in *[!A-Z0-9_]*) ;; *) unset "$_key" ;; esac
+done
+unset GUAARDVARK_PROFILE_SET_KEYS _key
+
 if [ -f "$SCRIPT_DIR/.env" ]; then
   set -a
   . "$SCRIPT_DIR/.env"
@@ -362,6 +369,11 @@ fi
 if [ -s "$SCRIPT_DIR/.start_cache/profile.err" ]; then
   while IFS= read -r _line; do echo "  ⚠ profile: ${_line#\# WARNING: }"; done < "$SCRIPT_DIR/.start_cache/profile.err"
 fi
+# gv_chat_install: Guaardvark Chat's small install (the chat profile), without
+# PyTorch, FFmpeg, the video renderer or speech. Another profile installs the
+# rest at its next start.
+gv_chat_install() { [ "${GUAARDVARK_INSTALL_SET:-}" = "chat" ]; }
+
 # startup skips the profile asks for, unless the flag was passed explicitly
 if [ "$VOICE_FLAG_GIVEN" = 0 ] && [ "${GUAARDVARK_PROFILE_VOICE_CHECK:-1}" = "0" ]; then
   VOICE_CHECK=0
@@ -1436,6 +1448,11 @@ venv_reqs_fingerprint() {
     # constraints.txt and requirements-cv.txt shape the same venv (caps and CV
     # pins) — a change to either must invalidate the stamp too, or a box with a
     # stamped-but-drifted venv never picks the fix up.
+    if gv_chat_install; then
+        cat "$BACKEND_DIR/requirements-chat.txt" "$BACKEND_DIR/constraints.txt" 2>/dev/null \
+            | sha256sum 2>/dev/null | awk '{print $1}'
+        return
+    fi
     cat "$BACKEND_DIR/requirements-base.txt" "$BACKEND_DIR/requirements.txt" \
         "$BACKEND_DIR/requirements-cv.txt" "$BACKEND_DIR/constraints.txt" 2>/dev/null \
         | sha256sum 2>/dev/null | awk '{print $1}'
@@ -1747,13 +1764,18 @@ ensure_backend_python_environment() {
         # Fail fast: if the core files can't install there is nothing to boot —
         # stop HERE with the real error instead of cascading numpy tracebacks
         # through the hardware probe, vite build, and reconciler (24.04 lesson).
-        if [ -f "$BACKEND_DIR/requirements-base.txt" ]; then
+        if gv_chat_install; then
+            if ! pip_install_requirements "$BACKEND_DIR/requirements-chat.txt"; then
+                deactivate
+                return 1
+            fi
+        elif [ -f "$BACKEND_DIR/requirements-base.txt" ]; then
             if ! pip_install_requirements "$BACKEND_DIR/requirements-base.txt"; then
                 deactivate
                 return 1
             fi
         fi
-        if [ -f "$BACKEND_DIR/requirements.txt" ]; then
+        if [ -f "$BACKEND_DIR/requirements.txt" ] && ! gv_chat_install; then
             if ! pip_install_requirements "$BACKEND_DIR/requirements.txt"; then
                 deactivate
                 return 1
@@ -1768,7 +1790,7 @@ ensure_backend_python_environment() {
         # when absent (restoration_available=False), so skipping costs nothing
         # at boot.
         # Failure here WARNS but never fails the core install.
-        if [ -f "$BACKEND_DIR/requirements-cv.txt" ]; then
+        if [ -f "$BACKEND_DIR/requirements-cv.txt" ] && ! gv_chat_install; then
             if [ "${GUAARDVARK_INSTALL_CV:-0}" = "1" ]; then
                 vader_info "Installing optional CV/face-restoration deps (requirements-cv.txt)..."
                 _vader_run "$SETUP_LOG" -- pip install -r "$BACKEND_DIR/requirements-cv.txt"
@@ -1784,7 +1806,7 @@ ensure_backend_python_environment() {
         # Use hardware_policy as single source of truth for the torch channel
         # (same as the isolated plugin setup_venv.sh scripts use). Falls back
         # gracefully if the policy module or backend venv is not ready yet.
-        if [ -f "$SCRIPT_DIR/scripts/install_pytorch.sh" ]; then
+        if [ -f "$SCRIPT_DIR/scripts/install_pytorch.sh" ] && ! gv_chat_install; then
             _VADER_ACTIVITY="installing PyTorch"
             progress_info "Installing PyTorch"
             GUAARDVARK_TORCH_CHANNEL="$("$VENV_DIR/bin/python" -m backend.services.hardware_policy torch_channel 2>/dev/null || true)" \
@@ -2121,7 +2143,9 @@ _ffmpeg_libs_missing() {
     ldc="$(command -v ldconfig || echo /sbin/ldconfig)"
     [ -x "$ldc" ] && ! "$ldc" -p 2>/dev/null | grep -q 'libavcodec\.so\.'
 }
-if ! command_exists ffmpeg || _ffmpeg_libs_missing; then
+if gv_chat_install; then
+    vader_info "Guaardvark Chat: FFmpeg and the video renderer are not needed."
+elif ! command_exists ffmpeg || _ffmpeg_libs_missing; then
     if [ "$(gv_pkg_manager)" = dnf ] && [ "$FAST_START" -ne 1 ] && gv_may_download "FFmpeg"; then
         # Fedora's own build (ffmpeg-free); a full ffmpeg from RPM Fusion, if present, already passed the check above.
         vader_info "Installing FFmpeg (voice features and audio file I/O need it)"
@@ -2153,7 +2177,7 @@ fi
 # melt puts finished videos together: the Video Editor, music videos and
 # VarkVid all render with it. Same password prompt as FFmpeg above. Without it
 # everything else works, and those pages offer an Install button.
-if [ "$(gv_pkg_manager)" = apt ] || [ "$(gv_pkg_manager)" = dnf ]; then
+if ! gv_chat_install && { [ "$(gv_pkg_manager)" = apt ] || [ "$(gv_pkg_manager)" = dnf ]; }; then
     _MELT_PKGS="$(gv_melt_missing)"
     if [ -n "$_MELT_PKGS" ] && [ "$FAST_START" -ne 1 ] && gv_may_download "the video renderer ($_MELT_PKGS)"; then
         vader_info "Installing the video renderer ($_MELT_PKGS)"
@@ -2182,15 +2206,18 @@ _extension_apt_missing() {
         *)   return 0 ;;
     esac
     python3 - "$SCRIPT_DIR/extensions" "${GUAARDVARK_EXTENSIONS:-}" <<'PY' | while read -r pkg; do
-import json, pathlib, re, sys
+import json, os, pathlib, re, sys
 root, only = pathlib.Path(sys.argv[1]), {x.strip() for x in sys.argv[2].split(",") if x.strip()}
 seen = set()
 for manifest in sorted(root.glob("[!_]*/extension.json")):
     if only and manifest.parent.name not in only:
         continue
     try:
-        deps = json.loads(manifest.read_text()).get("system_deps") or {}
+        data = json.loads(manifest.read_text())
+        deps = data.get("system_deps") or {}
     except (OSError, ValueError):
+        continue
+    if data.get("studio_only") and os.environ.get("GUAARDVARK_INSTALL_SET") == "chat":
         continue
     for pkg in deps.get("apt") or []:
         # A package name, never an apt option or anything a shell would read.
@@ -2306,7 +2333,11 @@ if [ "$FIRST_SETUP_DONE" -eq 0 ]; then
     vader_header
     vader_title "  First-time / recovery setup — installing core dependencies"
     vader_header
-    vader_info "This can take several minutes on first run (PyTorch, etc.). Progress is logged to $SETUP_LOG"
+    if gv_chat_install; then
+        vader_info "This can take a few minutes on first run. Progress is logged to $SETUP_LOG"
+    else
+        vader_info "This can take several minutes on first run (PyTorch, etc.). Progress is logged to $SETUP_LOG"
+    fi
 fi
 
 source "$VENV_DIR/bin/activate" || { vader_error "Failed to activate venv"; exit 1; }
@@ -2624,7 +2655,14 @@ if [ "${GUAARDVARK_OLLAMA_TUNING:-1}" != "0" ] && command_exists systemctl && [ 
         elif sudo -n true 2>/dev/null; then
             if sudo -n install -D -m 0644 "$DROPIN_SRC" "$OLLAMA_DROPIN_DST" 2>/dev/null \
                && sudo -n systemctl daemon-reload 2>/dev/null; then
-                vader_success "Ollama systemd tuning drop-in installed (applies on next ollama restart; not force-restarting)"
+                if gv_chat_install && ! ollama_flag_on "${GUAARDVARK_OLLAMA_EXTERNAL:-}" && sudo -n systemctl restart ollama 2>/dev/null; then
+                    # The installer started Ollama before these settings existed, and without a
+                    # graphics card the first answers depend on them. The backend is not up yet.
+                    for _ in $(seq 1 30); do curl -sf --max-time 1 http://127.0.0.1:11434/ >/dev/null 2>&1 && break; sleep 0.5; done
+                    vader_success "Ollama set up for this computer"
+                else
+                    vader_success "Ollama systemd tuning drop-in installed (applies on next ollama restart; not force-restarting)"
+                fi
             else
                 vader_info "Could not install Ollama systemd drop-in (non-critical); manual: sudo install -D -m 0644 '$DROPIN_SRC' '$OLLAMA_DROPIN_DST' && sudo systemctl daemon-reload && sudo systemctl restart ollama"
             fi

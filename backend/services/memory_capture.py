@@ -121,6 +121,14 @@ def will_capture(message: str, *, explicit_only: bool = False) -> bool:
     return isinstance(message, str) and _extract_fact(message, explicit_only=explicit_only) is not None
 
 
+def only_a_remember(message: str) -> str | None:
+    """The fact when the whole message asks to keep one ("remember that …") and asks for nothing else."""
+    if not isinstance(message, str) or not _is_remember(message.strip()):
+        return None
+    fact = _extract_fact(message)
+    return fact if fact and fact == _extract_fact(message, explicit_only=True) else None
+
+
 def _is_remember(message: str) -> bool:
     return any(pattern.match(message or "") for pattern in _REMEMBER_PATTERNS)
 

@@ -135,6 +135,7 @@
     "locked": "配置文件由 <code>.env</code> 中的 <code>GUAARDVARK_PROFILE</code> 设置，此服务器无法写入。请编辑文件或使用 <code>./start.sh --profile NAME</code> 启动。",
     "restartNeeded": "重启 Guaardvark 以应用新配置文件。当前运行中：{{name}}。"
   },
+  "gettingLibraries": "正在先获取所需的库，可能需要几分钟。",
   "reranker": {
     "installStartFailed": "无法启动安装：{{error}}",
     "size": "{{size}} GB",

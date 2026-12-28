@@ -69,6 +69,8 @@ import { reviewRepoScope } from "../../api/documentService";
 import axios from 'axios';
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
+import { hasStudio } from '../../config/profile';
+import { useAppStore } from '../../stores/useAppStore';
 import { useUiTranslation, translate } from '../../i18n';
 import useDeferredClick from '../../hooks/useDeferredClick';
 import DesktopToolbar from "./DesktopToolbar";
@@ -165,7 +167,7 @@ export const indexingMessage = (queued, skipped, folderCount) => {
 const FileDesktop = forwardRef(({
   rootPath = '/',
   stateEndpoint,
-  features = FILES_FEATURES,
+  features: wanted = FILES_FEATURES,
   view = FILES_VIEW_DEFAULTS,
   onViewChange,
   mediaOnly = false,
@@ -175,6 +177,11 @@ const FileDesktop = forwardRef(({
   refreshOnEvents = NO_EVENTS,
 }, ref) => {
   const { t } = useUiTranslation();
+  // The code editor and the review agent are not in an install without the studio.
+  const studio = useAppStore((state) => hasStudio(state.profile));
+  const features = useMemo(
+    () => (studio ? wanted : { ...wanted, codeEditor: false, reviewWithAgent: false }), [studio, wanted],
+  );
   const { gridSettings } = useLayout();
   const { RGL_WIDTH_PROP_PX } = gridSettings;
   const { showMessage } = useSnackbar();
@@ -3416,7 +3423,7 @@ const FileDesktop = forwardRef(({
         onClose={() => setCodeViewer(null)}
         file={codeViewer?.file}
         startEditing={Boolean(codeViewer?.editMode)}
-        onOpenInCodeEditor={handleOpenInCodeEditor}
+        onOpenInCodeEditor={features.codeEditor ? handleOpenInCodeEditor : undefined}
       />
 
       {/* PDF Viewer Modal */}

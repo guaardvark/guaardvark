@@ -6,6 +6,7 @@
   "author": "GUAARDVARK Team",
   "type": "service",
   "category": "indexing",
+  "studio_only": true,
   "port": 8204,
   "vram_estimate_mb": 0,
   "dependencies": [],

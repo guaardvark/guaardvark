@@ -6,6 +6,7 @@
   "author": "Guaardvark",
   "type": "service",
   "category": "orchestration",
+  "studio_only": true,
   "port": 8210,
   "vram_estimate_mb": 0,
   "core": false,

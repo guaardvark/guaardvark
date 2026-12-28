@@ -105,6 +105,8 @@ def test_a_direct_tool_runs_without_a_model_turn_and_is_recorded(env, send):
     assert model_turns == []
     assert tool.calls == ["hi"]
     assert room.complete()[-1]["response"] == "echo: hi"
+    # The finished reply brings its own tool card.
+    assert room.complete()[-1]["steps"][0]["tool_calls"][0]["tool_name"] == "echo_text"
     assert turns == [("/echo hi", "echo_text")]
 
 

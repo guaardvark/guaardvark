@@ -55,7 +55,7 @@
     "contextUseTip": "Ostatni prompt w tym czacie wykorzystał {{used}} tokenów z {{window}}-tokenowego okna modelu. Starsze wiadomości są podsumowywane, dzięki czemu rozmowa może trwać dalej."
   },
   "status": {
-    "modelWarmingUp": "Model jest ładowany do pamięci GPU... Czat będzie gotowy za chwilę.",
+    "modelWarmingUp": "Model czatu jest ładowany. Czat będzie gotowy za chwilę.",
     "typing": "Asystent pisze...",
     "agentBudget": "Tryb agenta jest włączony: każda wiadomość to zadanie, które asystent wykonuje za pomocą swoich narzędzi, do {{total}} kroków na wiadomość; ostatnie zadanie miało {{remaining}} kroków pozostałych."
   }

@@ -16,6 +16,8 @@ export function formatUiError(err) {
   if (typeof err === "string") return err;
   if (typeof err === "number" || typeof err === "boolean") return String(err);
   if (typeof err === "object") {
+    // The browser's own words for a request given up on: "signal is aborted without reason".
+    if (err.name === "AbortError" || err.name === "TimeoutError") return translate("messages.errors.timeout");
     if (typeof err.message === "string" && err.message) return err.message;
     if (typeof err.error === "string" && err.error) return err.error;
     if (typeof err.error === "object" && err.error) return formatUiError(err.error);

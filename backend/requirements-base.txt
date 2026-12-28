@@ -37,9 +37,12 @@ regex>=2026.9.29
 beautifulsoup4==4.15.0
 lxml==6.2.1
 pypdf==7.4.2
-# Slides, EPUB and HWP files (backend/utils/enhanced_file_processor.py). Docling
-# brings all three; named here because backend code imports them directly.
+# Slides, Word, Excel, EPUB and HWP files (backend/utils/enhanced_file_processor.py). Docling
+# brings all of these; named here because backend code imports them directly.
 python-pptx>=1.0.2
+python-docx>=1.2.0
+reportlab>=5.2.0
+openpyxl>=3.1.5
 defusedxml>=0.7.1
 olefile>=0.47
 requests==2.34.2

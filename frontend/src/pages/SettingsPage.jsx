@@ -73,6 +73,7 @@ import {
 } from "../api/settingsService";
 import { enablePlugin, startPlugin } from "../api/pluginsService";
 import { useAppStore } from "../stores/useAppStore";
+import { hasStudio } from "../config/profile";
 import { useStatus } from "../contexts/StatusContext";
 import PageLayout from "../components/layout/PageLayout";
 import {
@@ -890,6 +891,7 @@ const SettingsPage = () => {
     }
   }, [voiceChatEnabled]);
 
+  const studio = useAppStore((state) => hasStudio(state.profile));
   const themeName = useAppStore((state) => state.themeName);
   const navChrome = useAppStore((state) => state.navChrome);
   const setNavChrome = useAppStore((state) => state.setNavChrome);
@@ -2625,7 +2627,7 @@ const SettingsPage = () => {
           progress={gpu.utilization_pct}
         />
       )}
-      {gpuResources && (
+      {(studio || gpu?.total_mb > 0) && gpuResources && (
         <DashboardTile
           label={t("settings.strip.loaded")}
           help={t("settings.strip.loadedHelp")}
@@ -2661,7 +2663,7 @@ const SettingsPage = () => {
             ?.scrollIntoView({ behavior: "smooth", block: "start" })
         }
       />
-      <DashboardTile
+      {studio && <DashboardTile
         label={t("settings.strip.imageGeneration")}
         help={t("settings.strip.imageGenerationHelp")}
         tone={
@@ -2681,7 +2683,7 @@ const SettingsPage = () => {
         sub={
           imageGenAvailable ? undefined : imageGenUnavailableHint
         }
-      />
+      />}
       {interconnectorEnabled && (
         <DashboardTile
           label={t("settings.strip.interconnector")}
@@ -2823,7 +2825,7 @@ const SettingsPage = () => {
       )}
       <LanguageSetting />
       <TipsSetting />
-      <JobOrderSetting showMessage={showMessage} />
+      {studio && <JobOrderSetting showMessage={showMessage} />}
       <Cluster
         label={t("settings.generalPanel.mediaLibrary")}
         help={t("settings.generalPanel.mediaLibraryHelp")}
@@ -3024,7 +3026,7 @@ const SettingsPage = () => {
             )}
           </Line>
         )}
-        {renderTimeChat && (
+        {studio && renderTimeChat && (
           <Line nowrap>
             <FormControl size="small" className="grow" disabled={savingRenderTimeChat}>
               <InputLabel>{t("settings.modelsPanel.renderTimeModel")}</InputLabel>
@@ -3061,7 +3063,7 @@ const SettingsPage = () => {
             </FormControl>
           </Line>
         )}
-        {renderTimeChat && <Hint>{t("settings.modelsPanel.renderTimeHelp")}</Hint>}
+        {studio && renderTimeChat && <Hint>{t("settings.modelsPanel.renderTimeHelp")}</Hint>}
       </Cluster>
 
       <Cluster
@@ -3124,7 +3126,11 @@ const SettingsPage = () => {
             {t("settings.modelsPanel.setActive")}
           </ActionButton>
           <ActionButton
-            onClick={fetchEmbeddingModels}
+            onClick={async () => {
+              if (ollamaOffline) await handleStartOllama();
+              await fetchEmbeddingModels();
+            }}
+            loading={startingOllama}
             tooltip={t("settings.modelsPanel.embeddingRefreshTooltip")}
             aria-label={t("settings.modelsPanel.embeddingRefreshAria")}
             sx={{ px: 1, minWidth: 0 }}
@@ -3182,24 +3188,28 @@ const SettingsPage = () => {
             onToggle={handlePlanModeDefaultToggle}
             tooltip={t("settings.chatPanel.planModeTooltip")}
           />
-          <SettingChip
-            label={t("settings.chatPanel.voiceChat")}
-            on={voiceChatEnabled}
-            onToggle={setVoiceChatEnabled}
-            onSettings={() => {
-              setVoiceSettingsTab(null);
-              setVoiceSettingsModalOpen(true);
-            }}
-            tooltip={t("settings.chatPanel.voiceChatTooltip")}
-          />
+          {studio && (
+            <SettingChip
+              label={t("settings.chatPanel.voiceChat")}
+              on={voiceChatEnabled}
+              onToggle={setVoiceChatEnabled}
+              onSettings={() => {
+                setVoiceSettingsTab(null);
+                setVoiceSettingsModalOpen(true);
+              }}
+              tooltip={t("settings.chatPanel.voiceChatTooltip")}
+            />
+          )}
         </Line>
       </Cluster>
-      <Cluster
-        label={t("settings.chatPanel.agentBrowser")}
-        help={t("settings.chatPanel.agentBrowserHelp")}
-      >
-        <AgentBrowserControl showMessage={showMessage} />
-      </Cluster>
+      {studio && (
+        <Cluster
+          label={t("settings.chatPanel.agentBrowser")}
+          help={t("settings.chatPanel.agentBrowserHelp")}
+        >
+          <AgentBrowserControl showMessage={showMessage} />
+        </Cluster>
+      )}
       <Cluster
         label={t("settings.chatPanel.retrieval")}
         help={t("settings.chatPanel.retrievalHelp")}
@@ -3228,7 +3238,7 @@ const SettingsPage = () => {
     </SettingsPanel>
   );
 
-  const generationPanel = (
+  const generationPanel = studio && (
     <SettingsPanel
       id="settings-generation"
       title={t("settings.generationPanel.title")}
@@ -3584,12 +3594,11 @@ const SettingsPage = () => {
           </ActionButton>
         </Line>
       </Cluster>
-      <Cluster
+      <RerankerControl
+        showMessage={showMessage}
         label={t("settings.knowledgePanel.reranker")}
         help={t("settings.knowledgePanel.rerankerHelp")}
-      >
-        <RerankerControl showMessage={showMessage} />
-      </Cluster>
+      />
       <Cluster
         label={t("settings.knowledgePanel.libraryFolders")}
         help={t("settings.knowledgePanel.libraryFoldersHelp")}
@@ -3602,41 +3611,43 @@ const SettingsPage = () => {
       >
         <DoclingModelsControl showMessage={showMessage} />
       </Cluster>
-      <Cluster
-        label={t("settings.knowledgePanel.autoresearch")}
-        help={t("settings.knowledgePanel.autoresearchHelp")}
-      >
-        <Line>
-          <SettingChip
-            label={t("settings.knowledgePanel.nightly")}
-            on={autoresearchSettings?.rag_autoresearch_auto_enabled === "true"}
-            onToggle={(next) =>
-              handleAutoresearchSettingChange(
-                "rag_autoresearch_auto_enabled",
-                next,
-              )
-            }
-            note={
-              autoresearchSettings?.autoresearch_nightly_window || undefined
-            }
-            tooltip={t("settings.knowledgePanel.nightlyTooltip")}
-          />
-          <ActionButton
-            kind="link"
-            startIcon={<OpenInNewIcon sx={{ fontSize: 14 }} />}
-            onClick={() => navigate("/autoresearch")}
-          >
-            {t("settings.knowledgePanel.autoresearchLink")}
-          </ActionButton>
-          <ActionButton
-            kind="link"
-            startIcon={<OpenInNewIcon sx={{ fontSize: 14 }} />}
-            onClick={() => navigate("/dev-tools")}
-          >
-            {t("settings.knowledgePanel.retrievalHealth")}
-          </ActionButton>
-        </Line>
-      </Cluster>
+      {studio && (
+        <Cluster
+          label={t("settings.knowledgePanel.autoresearch")}
+          help={t("settings.knowledgePanel.autoresearchHelp")}
+        >
+          <Line>
+            <SettingChip
+              label={t("settings.knowledgePanel.nightly")}
+              on={autoresearchSettings?.rag_autoresearch_auto_enabled === "true"}
+              onToggle={(next) =>
+                handleAutoresearchSettingChange(
+                  "rag_autoresearch_auto_enabled",
+                  next,
+                )
+              }
+              note={
+                autoresearchSettings?.autoresearch_nightly_window || undefined
+              }
+              tooltip={t("settings.knowledgePanel.nightlyTooltip")}
+            />
+            <ActionButton
+              kind="link"
+              startIcon={<OpenInNewIcon sx={{ fontSize: 14 }} />}
+              onClick={() => navigate("/autoresearch")}
+            >
+              {t("settings.knowledgePanel.autoresearchLink")}
+            </ActionButton>
+            <ActionButton
+              kind="link"
+              startIcon={<OpenInNewIcon sx={{ fontSize: 14 }} />}
+              onClick={() => navigate("/dev-tools")}
+            >
+              {t("settings.knowledgePanel.retrievalHealth")}
+            </ActionButton>
+          </Line>
+        </Cluster>
+      )}
     </SettingsPanel>
   );
 
@@ -3716,22 +3727,26 @@ const SettingsPage = () => {
         </Line>
       </Cluster>
       <OutsideAgentsSetting showMessage={showMessage} />
-      <Cluster
-        label={t("settings.agentsPanel.socialAccounts")}
-        help={t("settings.agentsPanel.socialAccountsHelp")}
-      >
-        <Line>
-          <ActionButton onClick={() => setSocialAccountsOpen(true)}>
-            {t("settings.agentsPanel.manageSocialAccounts")}
-          </ActionButton>
-        </Line>
-      </Cluster>
-      <Cluster
-        label={t("settings.agentsPanel.display")}
-        help={t("settings.agentsPanel.displayHelp")}
-      >
-        <AgentDisplaySection showMessage={showMessage} />
-      </Cluster>
+      {studio && (
+        <Cluster
+          label={t("settings.agentsPanel.socialAccounts")}
+          help={t("settings.agentsPanel.socialAccountsHelp")}
+        >
+          <Line>
+            <ActionButton onClick={() => setSocialAccountsOpen(true)}>
+              {t("settings.agentsPanel.manageSocialAccounts")}
+            </ActionButton>
+          </Line>
+        </Cluster>
+      )}
+      {studio && (
+        <Cluster
+          label={t("settings.agentsPanel.display")}
+          help={t("settings.agentsPanel.displayHelp")}
+        >
+          <AgentDisplaySection showMessage={showMessage} />
+        </Cluster>
+      )}
     </SettingsPanel>
   );
 
@@ -3986,13 +4001,15 @@ const SettingsPage = () => {
         >
           {t("settings.developerPanel.clearCache")}
         </ActionButton>
-        <ActionButton
-          kind="link"
-          startIcon={<OpenInNewIcon sx={{ fontSize: 14 }} />}
-          onClick={() => navigate("/dev-tools")}
-        >
-          {t("settings.developerPanel.diagnostics")}
-        </ActionButton>
+        {studio && (
+          <ActionButton
+            kind="link"
+            startIcon={<OpenInNewIcon sx={{ fontSize: 14 }} />}
+            onClick={() => navigate("/dev-tools")}
+          >
+            {t("settings.developerPanel.diagnostics")}
+          </ActionButton>
+        )}
       </Line>
     </SettingsPanel>
   );

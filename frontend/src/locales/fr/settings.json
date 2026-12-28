@@ -408,7 +408,7 @@
     "optimizeFailed": "Échec de l'optimisation de l'index",
     "optimizeTooltip": "Supprime les vecteurs dont le document a disparu. Rien d'autre ne change.",
     "optimize": "Optimiser",
-    "summariesConfirm": "Construire les résumés du corpus ? Cela remplace l'arbre de résumés précédent et utilise le GPU pendant plusieurs minutes.",
+    "summariesConfirm": "Construire les résumés du corpus ? Cela remplace l'arbre de résumés précédent et prend plusieurs minutes.",
     "summariesQueuing": "Mise en file d'attente de la construction des résumés...",
     "summariesQueued": "Construction des résumés en file d'attente.",
     "summariesFailed": "Échec de la mise en file d'attente de la construction des résumés",

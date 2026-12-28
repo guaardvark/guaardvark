@@ -1365,6 +1365,19 @@ def _gpu_loaded_window(entry: Optional[dict], model_info: dict) -> int:
     return min(loaded_ctx, ceiling)
 
 
+def chat_window_ceiling() -> int:
+    """CHAT_WINDOW_CEILING, or the lower one a profile sets in GUAARDVARK_CHAT_WINDOW_MAX.
+
+    Without a graphics card a long window holds more than the processor can read again in a wait anyone would
+    accept: qwen3.5:4b on six cores reads 16,384 tokens in about 7 minutes and 131,072 in about 53, and at
+    131,072 it takes 8.1 GB of memory (measured 2026-12-28)."""
+    try:
+        limit = int(os.environ.get("GUAARDVARK_CHAT_WINDOW_MAX", "") or 0)
+    except ValueError:
+        limit = 0
+    return min(CHAT_WINDOW_CEILING, limit) if limit >= MIN_NUM_CTX else CHAT_WINDOW_CEILING
+
+
 def _own_ram_mb(entry: Optional[dict]) -> float:
     """RAM (MB) a loaded model holds outside the GPU, from its /api/ps entry."""
     if not entry:
@@ -1505,7 +1518,7 @@ def _size_num_ctx(model_name: str, model_info: dict, resources: Dict[str, float]
         return floor
 
     cost = kv_cost(model_name, model_info)
-    ceiling = min(native_ctx, CHAT_WINDOW_CEILING) if native_ctx > 0 else CHAT_WINDOW_CEILING
+    ceiling = min(native_ctx, chat_window_ceiling()) if native_ctx > 0 else chat_window_ceiling()
 
     def in_ram(num_ctx: int) -> float:
         return max(0.0, weights_mb - max(0.0, gpu_budget_mb - cost.at(num_ctx)))

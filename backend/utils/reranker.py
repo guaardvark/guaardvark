@@ -32,9 +32,12 @@ import gc
 import logging
 import math
 import os
+import re
 import threading
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
+
+from backend.utils import addon_packages
 
 from backend.utils.backend_http import in_mcp_process
 
@@ -70,6 +73,19 @@ _idle = IdleRelease("reranker", _release_idle)
 
 def is_enabled() -> bool:
     return os.environ.get("GUAARDVARK_RERANK_CROSS_ENCODER", "true").lower() == "true"
+
+
+def too_slow_here() -> bool:
+    """Guaardvark Chat on a computer without a graphics card: not offered and not run there. On six cores a search's
+    20 passages took 16.5 s at 2,000 characters each and 8.1 s at 1,000, all before the reply's first word."""
+    from backend.profiles import chat_install
+    if not chat_install():
+        return False
+    from backend.services.gpu_resource_coordinator import has_gpu
+    return not has_gpu()
+
+
+_TOO_SLOW = "reranking needs a graphics card; on this computer it would add 8 to 16 seconds to every answer"
 
 
 def model_name() -> str:
@@ -109,7 +125,8 @@ def _local_snapshot(name: str) -> Optional[str]:
 
 
 def is_installed() -> bool:
-    return _local_snapshot(model_name()) is not None
+    """True when the model and the libraries that run it are on this machine."""
+    return not addon_packages.missing("reranker") and _local_snapshot(model_name()) is not None
 
 
 def not_installed_reason() -> str:
@@ -187,6 +204,60 @@ def drop_unrelated(results: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]],
     related_sources = {_source(r) for r in rated if _related(r)}
     kept = [r for r in results if (_related(r) if _rated(r) else _source(r) in related_sources)]
     return kept, len(results) - len(kept)
+
+
+_COMMON_WORDS = frozenset(
+    "the and for are was were what when where which who whom why how does did can could should would will "
+    "with from have has had this that these those there their they them you your our about into than then "
+    "tell give show mean much many long need any some not but its his her".split())
+
+
+def _question_words(text: str) -> set:
+    """The words of ``text`` that say what it is about, cut to their first six letters so "blinks" finds "blink"."""
+    return {w[:6].rstrip("s") for w in re.findall(r"[a-z0-9]+", (text or "").lower())
+            if len(w) > 2 and w not in _COMMON_WORDS}
+
+
+def fit_passages(passages: List[Dict[str, Any]], question: str, max_chars: int) -> List[Dict[str, Any]]:
+    """The closest passages within ``max_chars`` in all, for a computer that reads slowly.
+
+    Closest by the search's own ``similarity``; one with none comes after. A passage that does not fit is cut
+    to the run of whole sentences that shares the most words with the question. What is left out is still a
+    search_knowledge_base call away."""
+    words = _question_words(question)
+    ranked = sorted(passages, key=lambda p: -(p.get("similarity") or 0.0))
+    kept: List[Dict[str, Any]] = []
+    room = max_chars
+    for passage in ranked:
+        text = passage.get("text") or ""
+        if len(text) > room:
+            if kept and room < max_chars // 4:
+                break
+            text = _closest_run(text, words, room)
+        if not text:
+            continue
+        kept.append({**passage, "text": text})
+        room -= len(text)
+    return kept
+
+
+def _closest_run(text: str, words: set, room: int) -> str:
+    """The consecutive sentences of ``text`` within ``room`` characters sharing the most of ``words``; the
+    earliest such run on a tie."""
+    pieces = [m.group(0) for m in re.finditer(r".+?(?:[.!?:](?=\s)|\n\s*\n|$)\s*", text, re.S)]
+    found = [_question_words(p) & words for p in pieces]
+    best, best_score = "", (-1, -1)
+    for start in range(len(pieces)):
+        run, seen, total = "", set(), 0
+        for i in range(start, len(pieces)):
+            if len(run) + len(pieces[i]) > room:
+                break
+            run += pieces[i]
+            seen |= found[i]
+            total += len(found[i])
+        if (len(seen), total) > best_score and run:
+            best, best_score = run, (len(seen), total)
+    return best.strip() or text[:room].rsplit(" ", 1)[0]
 
 
 def _cuda_unusable_reason() -> Optional[str]:
@@ -453,6 +524,12 @@ def commercial_block_reason(name: Optional[str] = None) -> Optional[str]:
     return model_license.commercial_block_reason(*_license_pair(name or model_name()))
 
 
+def _download_gb(name: str) -> Optional[float]:
+    """What Install downloads: the model, and its libraries when they are missing."""
+    size = INSTALL_SIZE_GB.get(name)
+    return round(size + addon_packages.size_gb("reranker"), 1) if size else None
+
+
 def install_status() -> Dict[str, Any]:
     """For Settings > Knowledge: on or off, installed or not, and any install in progress."""
     name = model_name()
@@ -460,9 +537,11 @@ def install_status() -> Dict[str, Any]:
         job = dict(_install)
     return {
         "enabled": is_enabled(),
+        "offered": not too_slow_here(),
         "model": name,
         "installed": is_installed(),
-        "size_gb": INSTALL_SIZE_GB.get(name),
+        "size_gb": _download_gb(name),
+        "libraries_gb": addon_packages.size_gb("reranker"),
         "load_error": _load_failed_reason,
         "install": job,
     }
@@ -473,7 +552,7 @@ def start_install() -> Dict[str, Any]:
     name = model_name()
     if is_installed():
         return install_status()
-    blocked = commercial_block_reason(name)
+    blocked = commercial_block_reason(name) or (_TOO_SLOW if too_slow_here() else None)
     if blocked:
         with _install_lock:
             if _install["state"] != "running":
@@ -482,6 +561,7 @@ def start_install() -> Dict[str, Any]:
     from backend.utils import network_access as na
 
     na.require(na.hugging_face_url(), "model-install")
+    addon_packages.require_network("reranker")
     with _install_lock:
         # install_status() takes _install_lock too, so it is called only
         # after the lock is released: a second Install used to hang here.
@@ -498,37 +578,39 @@ def start_install() -> Dict[str, Any]:
 
 def _run_install(name: str) -> None:
     global _load_failed_reason
-    from huggingface_hub import snapshot_download
-    from backend.services.local_weights import hf_repo_cache_dir
-
-    cache = hf_repo_cache_dir(name)
     stop = threading.Event()
     total = INSTALL_SIZE_GB.get(name)
-
-    def _bytes() -> int:
-        n = 0
-        for root, _dirs, files in os.walk(cache):
-            for f in files:
-                try:
-                    n += os.path.getsize(os.path.join(root, f))
-                except OSError:
-                    pass
-        return n
-
-    baseline = _bytes()
-
-    def _watch() -> None:
-        while not stop.wait(1.0):
-            done = max(0, _bytes() - baseline) / 1024 ** 3
-            with _install_lock:
-                if _install["state"] != "running":
-                    return
-                _install["downloaded_gb"] = round(done, 2)
-                if total:
-                    _install["progress"] = min(99, int(100 * done / total))
-
-    threading.Thread(target=_watch, daemon=True, name="reranker-install-progress").start()
     try:
+        addon_packages.install("reranker")
+        # A small install has no huggingface_hub before the line above.
+        from huggingface_hub import snapshot_download
+        from backend.services.local_weights import hf_repo_cache_dir
+
+        cache = hf_repo_cache_dir(name)
+
+        def _bytes() -> int:
+            n = 0
+            for root, _dirs, files in os.walk(cache):
+                for f in files:
+                    try:
+                        n += os.path.getsize(os.path.join(root, f))
+                    except OSError:
+                        pass
+            return n
+
+        baseline = _bytes()
+
+        def _watch() -> None:
+            while not stop.wait(1.0):
+                done = max(0, _bytes() - baseline) / 1024 ** 3
+                with _install_lock:
+                    if _install["state"] != "running":
+                        return
+                    _install["downloaded_gb"] = round(done, 2)
+                    if total:
+                        _install["progress"] = min(99, int(100 * done / total))
+
+        threading.Thread(target=_watch, daemon=True, name="reranker-install-progress").start()
         logger.info("Reranker: installing %s", name)
         snapshot_download(repo_id=name, allow_patterns=_INSTALL_PATTERNS, token=False)
         if not _local_snapshot(name):
@@ -771,6 +853,9 @@ def rerank(query: str, results: List[Dict[str, Any]],
             info["backend_unavailable"] = remote.get("reason")
 
     if scores is None:
+        if too_slow_here():
+            info["reason"] = _TOO_SLOW
+            return results, info
         model = _get_model()
         if model is None:
             info["reason"] = _deferred_reason or _load_failed_reason or (

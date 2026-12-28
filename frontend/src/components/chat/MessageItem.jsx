@@ -26,6 +26,7 @@ import Tooltip from "@mui/material/Tooltip";
 import IconButton from "@mui/material/IconButton";
 import { BrandLogo } from "../branding";
 import { useAppStore } from "../../stores/useAppStore";
+import { hasStudio } from "../../config/profile";
 import { BASE_URL } from "../../api/apiClient";
 import AgentResultDisplay from "./AgentResultDisplay";
 import { StatusChip } from "../../utils/familyColors";
@@ -99,6 +100,7 @@ const MessageItem = ({ message, sessionId: sessionIdProp, onOrchestratorUpdate }
     return { showNarrate: true, voice: 'libritts' };
   };
 
+  const studio = useAppStore((state) => hasStudio(state.profile));
   const [showNarrate, setShowNarrate] = useState(() => readVoiceSettings().showNarrate);
   const [selectedVoice, setSelectedVoice] = useState(() => readVoiceSettings().voice);
 
@@ -857,7 +859,7 @@ const MessageItem = ({ message, sessionId: sessionIdProp, onOrchestratorUpdate }
                 )}
               </IconButton>
             </Tooltip>
-            {showNarrate && <NarrateButton text={message.content} voice={selectedVoice} size="small" />}
+            {studio && showNarrate && <NarrateButton text={message.content} voice={selectedVoice} size="small" />}
           </Box>
           {taughtNote && (
             <Typography variant="caption" sx={{ display: "block", textAlign: "right", fontSize: "0.65rem", color: "text.secondary", mt: 0.25 }}>

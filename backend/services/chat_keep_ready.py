@@ -53,6 +53,7 @@ _lock = threading.Lock()
 # The orchestrator's loop and the Settings route both run passes.
 _pass_lock = threading.Lock()
 _load_thread: Optional[threading.Thread] = None
+_opening_thread: Optional[threading.Thread] = None
 _status = {"state": "off", "detail": None, "model": None, "since": time.time()}
 
 
@@ -358,6 +359,20 @@ def keep_ready_pass() -> None:
         _pass()
     finally:
         _pass_lock.release()
+    _read_opening()
+
+
+def _read_opening() -> None:
+    """Have the loaded model read what every new chat starts with (steady_prompt.opening_pass), off this
+    thread: without a graphics card the read takes a minute."""
+    global _opening_thread
+    from backend.services import steady_prompt
+    if not steady_prompt.fixed_tools_on() or (_opening_thread is not None and _opening_thread.is_alive()):
+        return
+    if status()["state"] != "ready":
+        return
+    _opening_thread = threading.Thread(target=steady_prompt.opening_pass, name="chat-opening", daemon=True)
+    _opening_thread.start()
 
 
 def _pass() -> None:

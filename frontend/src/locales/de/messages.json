@@ -468,6 +468,7 @@
       "exitFailed": "Ausstieg aus dem Agentenmodus fehlgeschlagen: {{reason}}"
     },
     "commandFailed": "Befehl fehlgeschlagen: {{reason}}",
+    "notInProfile": "{{command}} gehört nicht zu {{profile}}.",
     "plan": {
       "needsSession": "/plan benötigt einen Chat; öffne zuerst einen.",
       "switchFailed": "Planmodus konnte nicht umgeschaltet werden: {{reason}}",

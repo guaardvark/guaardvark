@@ -42,6 +42,8 @@ import { getClipRecipe, getDocumentRecipe, regenerateMedia } from '../../api/med
 import VerticalIcon from '@mui/icons-material/StayCurrentPortrait';
 import ShareExportDialog from '../share/ShareExportDialog';
 import { isAudioFile, isVideoFile } from '../documents/fileUtils.jsx';
+import { hasStudio } from '../../config/profile';
+import { useAppStore } from '../../stores/useAppStore';
 import { useUiTranslation } from '../../i18n';
 import copyText from '../../utils/copyText';
 import { failureText } from '../../utils/renderFailure';
@@ -62,6 +64,7 @@ const saveFile = (url, name) => {
 const MediaDetailsModal = ({ open, target, onClose, onPrev, onNext, hasPrev = false, hasNext = false, onFullSize }) => {
   const { t } = useUiTranslation();
   const navigate = useNavigate();
+  const studio = useAppStore((state) => hasStudio(state.profile));
   const [clipIndex, setClipIndex] = useState(0);
   const [recipe, setRecipe] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -325,7 +328,7 @@ const MediaDetailsModal = ({ open, target, onClose, onPrev, onNext, hasPrev = fa
             {t('images.shared.download')}
           </Button>
         )}
-        {media === 'video' && !isClip && target?.documentId != null && (
+        {studio && media === 'video' && !isClip && target?.documentId != null && (
           <Button startIcon={<VerticalIcon />} onClick={() => setShareOpen(true)}>
             {t('share.export.openShort')}
           </Button>
@@ -333,6 +336,7 @@ const MediaDetailsModal = ({ open, target, onClose, onPrev, onNext, hasPrev = fa
         {onFullSize && media === 'image' && (
           <Button startIcon={<FullSizeIcon />} onClick={onFullSize}>{t('images.details.fullSize')}</Button>
         )}
+        {studio && (<>
         <Box sx={{ flex: 1 }} />
         {reasonText && !regen.available && (
           <Typography variant="caption" sx={{ color: "text.secondary" }}>{reasonText}</Typography>
@@ -367,6 +371,7 @@ const MediaDetailsModal = ({ open, target, onClose, onPrev, onNext, hasPrev = fa
             </Button>
           </span>
         </Tooltip>
+        </>)}
       </DialogActions>
       <ShareExportDialog
         open={shareOpen}

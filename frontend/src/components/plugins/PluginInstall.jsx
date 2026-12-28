@@ -5,6 +5,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Box, Button, LinearProgress, Typography } from '@mui/material';
 import { getEmbeddingPath, getPluginInstall, startPluginInstall } from '../../api/pluginsService';
+import { offerNetworkAccess } from '../../api/networkAccess';
 import { useUiTranslation } from '../../i18n';
 
 const POLL_MS = 2000;
@@ -58,7 +59,7 @@ export const PluginInstallSection = ({ plugin, showMessage }) => {
       setStatus(res?.data || { ...status, state: 'installing' });
       timer.current = setTimeout(poll, POLL_MS);
     } catch (e) {
-      showMessage?.(e.message, 'error');
+      if (!offerNetworkAccess(e, install)) showMessage?.(e.message, 'error');
     } finally {
       setBusy(false);
     }

@@ -54,6 +54,8 @@ import { useStatus } from "../contexts/StatusContext"; // For active model displ
 import { formatTimestamp } from "../utils/fileTypeUtils";
 import PageLayout from "../components/layout/PageLayout";
 import { ContextualLoader } from "../components/common/LoadingStates";
+import { hasStudio } from "../config/profile";
+import { useAppStore } from "../stores/useAppStore";
 import { PROJECT_TABS } from "../utils/entityLinks";
 import ProjectVideosPanel from "../components/projects/ProjectVideosPanel";
 import { uiLocale, useUiTranslation, Trans } from "../i18n";
@@ -229,7 +231,10 @@ const ProjectDetailPage = () => {
   // ?tab=documents (and the other PROJECT_TABS names) opens that tab.
   const [searchParams] = useSearchParams();
   const tabParam = searchParams.get("tab");
-  const [tabValue, setTabValue] = useState(() => tabIndexFor(tabParam));
+  // Websites and videos are made with the studio; without it a link to their tab opens the first one.
+  const studio = useAppStore((state) => hasStudio(state.profile));
+  const [chosenTab, setTabValue] = useState(() => tabIndexFor(tabParam));
+  const tabValue = !studio && ["websites", "videos"].includes(PROJECT_TABS[chosenTab]) ? 0 : chosenTab;
   useEffect(() => {
     if (tabParam) setTabValue(tabIndexFor(tabParam));
   }, [tabParam]);
@@ -824,30 +829,39 @@ const ProjectDetailPage = () => {
           }}
         >
           <Tab
+            value={0}
             label={t("projects.detail.tabs.tasks")}
             id="project-tab-tasks"
             aria-controls="project-panel-tasks"
           />
           <Tab
+            value={1}
             label={t("projects.detail.tabs.documents")}
             id="project-tab-documents"
             aria-controls="project-panel-documents"
           />
+          {studio && (
+            <Tab
+              value={2}
+              label={t("projects.detail.tabs.websites")}
+              id="project-tab-websites"
+              aria-controls="project-panel-websites"
+            />
+          )}
           <Tab
-            label={t("projects.detail.tabs.websites")}
-            id="project-tab-websites"
-            aria-controls="project-panel-websites"
-          />
-          <Tab
+            value={3}
             label={t("projects.detail.tabs.rules")}
             id="project-tab-rules"
             aria-controls="project-panel-rules"
           />
-          <Tab
-            label={t("projects.detail.tabs.videos")}
-            id="project-tab-videos"
-            aria-controls="project-panel-videos"
-          />
+          {studio && (
+            <Tab
+              value={4}
+              label={t("projects.detail.tabs.videos")}
+              id="project-tab-videos"
+              aria-controls="project-panel-videos"
+            />
+          )}
         </Tabs>
       </Box>
 

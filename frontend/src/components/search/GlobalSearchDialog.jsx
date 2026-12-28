@@ -16,6 +16,7 @@ import {
 import SearchIcon from "@mui/icons-material/Search";
 import { useUiTranslation } from "../../i18n";
 import { useAppStore } from "../../stores/useAppStore";
+import { hasStudio } from "../../config/profile";
 import { NAV_CHROME } from "../../config/navCatalog";
 import {
   SEARCH_GROUPS,
@@ -123,7 +124,7 @@ const GlobalSearchDialog = () => {
   const groups = useMemo(() => {
     const local = {
       pages: query ? { status: "done", hits: searchPages(query, catalog).slice(0, MAX_PAGES) } : IDLE,
-      settings: query ? { status: "done", hits: searchSettings(query).slice(0, MAX_SETTINGS) } : IDLE,
+      settings: query ? { status: "done", hits: searchSettings(query, hasStudio(profile)).slice(0, MAX_SETTINGS) } : IDLE,
     };
     // `start` is the group's first row in the flat order the arrow keys walk.
     let start = 0;

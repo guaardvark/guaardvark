@@ -23,11 +23,24 @@ class ImageTo3dApiTest {
 
     @Test fun aSmallPhoneDrawsTheLighterFile() {
         val m = read<Model3dListDto>("image3d_models.json").models.first()
-        assertTrue(m.toShow(smallPhone = false)!!.endsWith("${m.stem}.glb"))
-        assertTrue(m.toShow(smallPhone = true)!!.endsWith("_vc.glb"))
-        assertEquals(m.urls["glb"], m.copy(urls = m.urls - "glb_vertexcolor").toShow(smallPhone = true))
+        assertEquals("glb", m.toShow(smallPhone = false))
+        assertEquals("glb_vertexcolor", m.toShow(smallPhone = true))
+        assertEquals("glb", m.copy(urls = m.urls - "glb_vertexcolor").toShow(smallPhone = true))
         assertTrue(m.sizes.getValue("glb") > m.sizes.getValue("glb_vertexcolor"))
         assertTrue(m.still!!.endsWith("_preview.png"))
+    }
+
+    @Test fun aFigureWithMovesIsShownAndSavedWithThem() {
+        val m = read<Model3dListDto>("image3d_model_moves.json").models.single()
+        assertEquals("glb_moves", m.toShow(smallPhone = false))
+        assertEquals("a small phone keeps to the lighter file", "glb_vertexcolor_moves", m.toShow(smallPhone = true))
+        assertEquals("${m.stem}_moves.glb", m.savedName)
+        assertEquals("Idle", m.moves.first().name)
+        assertTrue(m.moves.any { it.name == "CoverLeft" })
+        assertTrue(m.sizes.getValue("glb_moves") > m.sizes.getValue("glb"))
+        val caps = read<ImageTo3dCapsDto>("image3d_capabilities_moves.json")
+        assertEquals("figure-skeleton", caps.moves!!.install!!.id)
+        assertNull("an older machine has none to give", read<ImageTo3dCapsDto>("image3d_capabilities.json").moves)
     }
 
     @Test fun aRunNamesOneSource() {

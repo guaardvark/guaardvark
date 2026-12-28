@@ -54,7 +54,7 @@
     "contextUseTip": "The last prompt of this chat used {{used}} tokens of the model's {{window}}-token window. Older messages are summarized, so the conversation can keep going."
   },
   "status": {
-    "modelWarmingUp": "Model is loading into GPU memory... Chat will be ready in a moment.",
+    "modelWarmingUp": "The chat model is loading. Chat will be ready in a moment.",
     "typing": "Assistant is typing...",
     "agentBudget": "Agent mode is on: each message is a task the assistant carries out with its tools, up to {{total}} steps per message; the last task had {{remaining}} steps left."
   }

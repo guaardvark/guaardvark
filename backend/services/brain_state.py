@@ -10,6 +10,7 @@ here instead: tool schemas, system prompts, model capabilities, and the
 compiled reflex table.
 """
 
+import contextlib
 import json
 import logging
 import os
@@ -575,6 +576,8 @@ class BrainState:
                 prompt from one message to the next (memories the chat did not
                 start with, budget, facts), to go with the message (steady_prompt)
         """
+        from backend.services import steady_prompt
+
         if context and role == "chat":
             role = context
 
@@ -614,7 +617,8 @@ class BrainState:
 
             # Off Linux there is no agent screen; querying it only puts
             # "query failed" in the prompt, which small models repeat back.
-            if screen_agent_available():
+            # A fixed tool list has no screen tools, and the state changes the prompt.
+            if screen_agent_available() and not (turn_notes is not None and steady_prompt.fixed_tools_on()):
                 from backend.services.agent_control_service import AgentControlService
                 desktop = AgentControlService._get_desktop_state()
                 if desktop:
@@ -642,12 +646,9 @@ class BrainState:
 
         if turn_notes is not None and role == "chat":
             # Memories stay at the top: with the list elsewhere, gemma4 wrote tool calls Ollama could not read.
-            from backend.services.steady_prompt import pin_memories
-            if self._app is not None:
-                with self._app.app_context():
-                    pinned, more = pin_memories(session_id, project_id, memory_text)
-            else:
-                pinned, more = pin_memories(session_id, project_id, memory_text)
+            with (self._app.app_context() if self._app is not None else contextlib.nullcontext()):
+                opening = self._opening_memories(project_id)
+                pinned, more = steady_prompt.pin_memories(session_id, project_id, memory_text, opening)
             memory_block = f"{pinned}\n\n" if pinned else ""
             turn_notes.extend(b.strip() for b in (more, budget_block, facts_block) if b.strip())
             budget_block = facts_block = ""
@@ -720,6 +721,43 @@ class BrainState:
         return f"{filled_prefix}{voice_suffix}"
 
     @staticmethod
+    def _opening_memories(project_id) -> Optional[str]:
+        """The memories every new chat starts with, None when they follow the first message."""
+        from backend.services import steady_prompt
+
+        if not steady_prompt.fixed_tools_on():
+            return None
+        from backend.api.memory_api import get_memories_for_context
+
+        # Named for no chat, so memories kept for one chat stay out of the others' opening.
+        return steady_prompt.opening_memories(project_id, lambda: get_memories_for_context(
+            limit=20, max_tokens=500, session_id="new-chat", project_id=project_id))
+
+    def opening_messages(self) -> Tuple[List[Dict[str, str]], Any]:
+        """(what a new chat sends before the person's words, its ``think`` value) for a fixed tool list,
+        in the same words a turn uses (steady_prompt.opening_pass)."""
+        from backend.services import steady_prompt
+        from backend.services.unified_chat_engine import (
+            UnifiedChatEngine, _template_safe, build_concise_tool_list,
+        )
+        from backend.utils.ollama_resource_manager import model_supports_thinking, think_off_value
+        from backend.utils.settings_utils import get_setting
+
+        if not self.tool_registry:
+            return [], None
+        tools = steady_prompt.fixed_tools(self.tool_registry.list_tools())
+        system = self.get_system_prompt(
+            role="chat", session_id=None, tool_list=build_concise_tool_list(self.tool_registry, tools), turn_notes=[])
+        messages = [{"role": "system", "content": system}]
+        think = None
+        if model_supports_thinking(self.active_model):
+            messages = UnifiedChatEngine._sanitize_messages_for_thinking_model(messages)
+            with (self._app.app_context() if self._app is not None else contextlib.nullcontext()):
+                on = get_setting("chat_thinking_default", default=False, cast=bool)
+            think = True if on else think_off_value(self.active_model)
+        return _template_safe(self.active_model, messages), think
+
+    @staticmethod
     def _ollama_user_enabled() -> bool:
         """Return True if the user has Ollama enabled, False if disabled.
 
@@ -773,6 +811,8 @@ class BrainState:
                 if generation == self._warm_up_generation:
                     self.health.warm_up_status = WarmUpStatus.READY
                 logger.info(f"Model warm-up complete: {model} is hot")
+                from backend.services import steady_prompt
+                steady_prompt.opening_pass()
             except Exception as e:
                 if generation == self._warm_up_generation:
                     self.health.warm_up_status = WarmUpStatus.FAILED

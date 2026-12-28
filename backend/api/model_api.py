@@ -1038,7 +1038,8 @@ def switch_active_model(new_model_name: str):
         additional_kwargs={"num_ctx": num_ctx, "top_p": 0.8, "top_k": 30},
         **thinking_kwargs(new_model_name),
     )
-    new_llm.complete("Test.")
+    from backend.utils.ollama_resource_manager import warm_chat_model
+    warm_chat_model(new_llm, keep_alive="30m")
     logger.info(f"Successfully created and tested Ollama instance for {new_model_name}")
 
     # New model confirmed — now unload the old one

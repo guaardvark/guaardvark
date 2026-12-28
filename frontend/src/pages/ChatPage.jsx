@@ -2195,7 +2195,7 @@ const ChatPage = () => {
           };
           // An upload notice only acknowledges the file: no search is possible
           // on that turn, so the engine's "no search ran" nudge and note stay off.
-          if (voiceOptions?.documentNotice) sendOptions.skip_nudges = true;
+          if (voiceOptions?.documentNotice) Object.assign(sendOptions, { skip_nudges: true, document_notice: true });
           if (fileGenerationState) {
             sendOptions.file_generation = fileGenerationState;
             sendOptions.file_generation_filename = fileDetection.filename || "";
@@ -2333,7 +2333,7 @@ const ChatPage = () => {
               use_rag: true,
               chat_mode: chatMode,
               project_id: projectId,
-              ...(voiceOptions?.documentNotice ? { skip_nudges: true } : {}),
+              ...(voiceOptions?.documentNotice ? { skip_nudges: true, document_notice: true } : {}),
               ...(fileGenerationState
                 ? {
                     file_generation: fileGenerationState,
@@ -2669,6 +2669,7 @@ const ChatPage = () => {
             <Tooltip title={t("chatPage.header.beginLesson")}>
               <span>
                 <IconButton
+                  aria-label={t("chatPage.header.beginLesson")}
                   onClick={handleBeginLesson}
                   disabled={lessonBusy || !sessionId}
                   sx={{
@@ -2686,6 +2687,7 @@ const ChatPage = () => {
             <Tooltip title={t("chatPage.header.endLesson")}>
               <span>
                 <IconButton
+                  aria-label={t("chatPage.header.endLesson")}
                   onClick={handleEndLesson}
                   disabled={lessonBusy}
                   sx={{
@@ -2703,6 +2705,7 @@ const ChatPage = () => {
           <Tooltip title={t("chatPage.header.allChats")}>
             <span>
               <IconButton
+                aria-label={t("chatPage.header.allChats")}
                 onClick={() => setPreviousChatsOpen(true)}
                 sx={{
                   width: 40,
@@ -2718,6 +2721,7 @@ const ChatPage = () => {
           <Tooltip title={t("chatPage.header.newChat")}>
             <span>
               <IconButton
+                aria-label={t("chatPage.header.newChat")}
                 onClick={handleNewChat}
                 sx={{
                   width: 20,
@@ -2779,7 +2783,7 @@ const ChatPage = () => {
         </Alert>
       )}
 
-      {!llmReady && (
+      {!llmReady && !turnRecovery && (
         <Alert severity="info" sx={{ mx: 2, mb: 1 }}>
           {t("chatPage.status.modelWarmingUp")}
         </Alert>

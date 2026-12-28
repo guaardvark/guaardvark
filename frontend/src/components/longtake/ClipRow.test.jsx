@@ -52,7 +52,9 @@ describe("ClipRow", () => {
     const squares = screen.getAllByTestId("note-square");
     expect(squares).toHaveLength(5);
     expect(squares[4]).toHaveAccessibleName("Ending");
-    expect(squares.map((el) => el.querySelector("[data-filled]").dataset.filled)).toEqual(["no", "yes", "no", "no", "no"]);
+    expect(squares.map((el) => el.dataset.filled)).toEqual(["no", "yes", "no", "no", "no"]);
+    expect(squares.every((el) => el.textContent === "")).toBe(true);
+    expect(squares.map((el) => el.dataset.purpose)).toEqual(["ready", "out_of_date", "making", "plain", "plain"]);
   });
 
   it("opens a note from its square and saves it only if it changed", () => {

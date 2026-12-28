@@ -71,6 +71,7 @@
     "placeholderAgent": "Bildschirmaktion beschreiben — im Agentenmodus ist jede Nachricht eine Aufgabe",
     "placeholderImage": "Zu diesem Bild fragen …",
     "placeholder": "Nachricht eingeben, Bild einfügen oder Sprache verwenden …",
+    "placeholderNoVoice": "Nachricht eingeben oder Bild einfügen …",
     "sendNote": "Notiz an Agenten senden (er arbeitet weiter)",
     "stop": "Stoppen (Esc)",
     "preparingImage": "Bild wird vorbereitet …",

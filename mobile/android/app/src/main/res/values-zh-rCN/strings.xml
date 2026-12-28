@@ -653,6 +653,12 @@
     <string name="ar_small">小</string>
     <string name="ar_big">大</string>
     <string name="ar_tall">高 %1$s</string>
+    <string name="ar_doorway">在门口</string>
+    <string name="ar_doorway_edge">点按墙在门口处结束的地面</string>
+    <string name="ar_doorway_wall">现在沿同一面墙，点按更靠后的地面</string>
+    <string name="ar_doorway_no_floor">那里没有地面。请点按更低处、靠近墙的地面</string>
+    <string name="ar_doorway_too_near">离圆环太近了。请沿着墙点按更远的地方</string>
+    <string name="ar_doorway_again">再来一次</string>
     <string name="ar_camera_refused">Guaardvark 没有相机权限。请在手机设置中允许，以便在房间里查看模型。</string>
     <string name="ar_declined">这需要 Google 的免费应用 Google Play Services for AR。请安装、更新或启用后继续。</string>
     <string name="ar_unsupported">Google 的 AR 服务不支持这部手机，因此无法把模型放到房间里。3D 查看器仍可使用。</string>

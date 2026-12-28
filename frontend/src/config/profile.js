@@ -18,6 +18,8 @@ export const DEFAULT_PROFILE = Object.freeze({
   hidden_routes: [],
   landing_route: null,
   chat_surfaces: null,
+  chat_tools: null,
+  studio: true,
   brand: {},
 });
 
@@ -42,3 +44,42 @@ export const chatSurfacesFor = (profile) => {
   const extra = extensionChatSurfaces();
   return extra.length ? [...base, ...extra] : base;
 };
+
+/** Whether chat has every tool named. A profile without a tool list has them all. */
+export const chatHasTools = (profile, names = []) => {
+  const tools = profile?.chat_tools;
+  return !Array.isArray(tools) || names.every((name) => tools.includes(name));
+};
+
+/** Whether the media studio, voice and camera belong to this install. */
+export const hasStudio = (profile) => profile?.studio !== false;
+
+/** Whether a link to ``path`` belongs on this install. Elsewhere a hidden page is only unlisted and still works. */
+export const pageOffered = (profile, path) =>
+  hasStudio(profile) || !(profile.hidden_routes || []).includes(path.split(/[?#]/)[0]);
+
+/** The page each Home card belongs to; "studio" cards have no page of their own. */
+const HOME_CARD_PAGES = {
+  imggen: "/batch-images",
+  videogen: "/video",
+  website: "/websites",
+  csvgen: "/file-generation",
+  codegen: "/code-editor",
+  family: "/self-improvement",
+  autoresearch: "/autoresearch",
+  approvals: "/outreach",
+  gpu: "studio",
+};
+
+/** Home cards an install without the studio does not have, as card id -> true. */
+export const homeCardsLeftOut = (profile) => {
+  if (hasStudio(profile)) return {};
+  const hidden = new Set([...(profile.hidden_routes || []), "studio"]);
+  return Object.fromEntries(
+    Object.entries(HOME_CARD_PAGES).filter(([, page]) => hidden.has(page)).map(([id]) => [id, true]),
+  );
+};
+
+/** Whether a slash command can run on this install. */
+export const commandOffered = (profile, command) =>
+  chatHasTools(profile, command.needs) && (!command.studio || hasStudio(profile));

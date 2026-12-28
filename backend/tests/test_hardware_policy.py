@@ -1,3 +1,5 @@
+import pytest
+
 from backend.services import hardware_policy as hp
 
 
@@ -99,6 +101,54 @@ def test_ollama_tuning_no_gpu_disables_gpu_knobs():
     assert t["MAX_LOADED_MODELS"] == 1
     assert t["VULKAN"] == 0
     assert "IGPU_ENABLE" not in t
+
+
+def test_guaardvark_chat_without_a_card_keeps_the_embedding_model_loaded():
+    none = {"vendor": "none"}
+    assert hp.ollama_tuning(none, ram_gb=16, chat_install=True)["MAX_LOADED_MODELS"] == 2
+    assert hp.ollama_tuning(none, ram_gb=7.6, chat_install=True)["MAX_LOADED_MODELS"] == 2
+    assert hp.ollama_tuning(none, ram_gb=4, chat_install=True)["MAX_LOADED_MODELS"] == 1
+    assert hp.ollama_tuning(none, chat_install=True)["MAX_LOADED_MODELS"] == 1
+    assert hp.ollama_tuning(none, ram_gb=16)["MAX_LOADED_MODELS"] == 1
+    card = {"vendor": "nvidia", "vram_mb": 12288}
+    assert hp.ollama_tuning(card, ram_gb=16, chat_install=True) == hp.ollama_tuning(card)
+
+
+def _sysfs(tmp_path, siblings, fast=None):
+    cpu = tmp_path / "system" / "cpu"
+    for n, shared in enumerate(siblings):
+        (cpu / f"cpu{n}" / "topology").mkdir(parents=True)
+        (cpu / f"cpu{n}" / "topology" / "thread_siblings_list").write_text(shared + "\n")
+    (cpu / "online").write_text(f"0-{len(siblings) - 1}\n")
+    if fast:
+        (tmp_path / "cpu_core").mkdir()
+        (tmp_path / "cpu_core" / "cpus").write_text(fast + "\n")
+    return str(tmp_path)
+
+
+def test_work_cores_counts_physical_fast_cores(tmp_path):
+    assert hp.work_cores(_sysfs(tmp_path / "plain", ["0", "1", "2", "3"])) == 4
+    assert hp.work_cores(_sysfs(tmp_path / "smt", ["0,2", "1,3", "0,2", "1,3"])) == 2
+    # Two fast cores with two threads each, four slow ones.
+    mixed = ["0-1", "0-1", "2-3", "2-3", "4", "5", "6", "7"]
+    assert hp.work_cores(_sysfs(tmp_path / "mixed", mixed, fast="0-3")) == 2
+    assert hp.work_cores(str(tmp_path / "missing")) == 0
+
+
+@pytest.mark.parametrize("cores, threads", [(0, 0), (1, 0), (2, 0), (4, 3), (6, 5)])
+def test_one_core_stays_free_for_other_programs(cores, threads):
+    assert hp.cpu_threads(cores) == threads
+
+
+@pytest.mark.parametrize("install_set, vendor, printed", [
+    ("chat", "none", True), ("chat", "nvidia", False), ("", "none", False)])
+def test_the_thread_count_is_for_guaardvark_chat_on_the_processor(monkeypatch, capsys, install_set, vendor, printed):
+    gpu = {"vendor": vendor, "vram_mb": 16311 if vendor == "nvidia" else None}
+    monkeypatch.setattr(hp, "_load_hardware", lambda: {"gpu": gpu, "ram": {"total_gb": 16}})
+    monkeypatch.setattr(hp, "work_cores", lambda: 6)
+    monkeypatch.setenv("GUAARDVARK_INSTALL_SET", install_set)
+    assert hp.main(["ollama_env"]) == 0
+    assert ('Environment="LLAMA_ARG_THREADS=5"' in capsys.readouterr().out) is printed
 
 
 _INTEL_IGPU = {"vendor": "none", "integrated": {"vendor": "intel", "vulkan": True}}

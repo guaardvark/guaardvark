@@ -31,6 +31,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import { useStatus } from "../contexts/StatusContext";
 import { useAppStore } from "../stores/useAppStore";
+import { homeCardsLeftOut } from "../config/profile";
 import PageLayout from "../components/layout/PageLayout";
 
 import ProjectManagerCard from "../components/dashboard/ProjectManagerCard";
@@ -175,6 +176,8 @@ const DashboardPage = () => {
   const [cardColors, setCardColors] = useState({});
   const [minimizedCards, setMinimizedCards] = useState({});
   const [hiddenCards, setHiddenCards] = useState({});
+  const profile = useAppStore((state) => state.profile);
+  const leftOut = useMemo(() => homeCardsLeftOut(profile), [profile]);
   // Cards behind another card's tabs, saved with the board; the save is defined further down.
   const tabGroupsRef = useRef({});
   const tabsChangedRef = useRef(() => {});
@@ -185,15 +188,15 @@ const DashboardPage = () => {
   );
   tabGroupsRef.current = cardTabs.groups;
   const loadTabs = cardTabs.load;
-  // Off the board: hidden cards and cards behind another card's tabs. The
+  // Off the board: hidden cards, cards this install does not have and cards behind another card's tabs. The
   // arrangement is made of the rest; only hidden cards are offered to show again.
   const offBoard = useMemo(() => {
-    const out = { ...hiddenCards };
+    const out = { ...hiddenCards, ...leftOut };
     cardTabs.tabbed.forEach((id) => {
       out[id] = true;
     });
     return out;
-  }, [hiddenCards, cardTabs.tabbed]);
+  }, [hiddenCards, leftOut, cardTabs.tabbed]);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const backgroundMenu = useContextMenu();
   const [layoutMode, setLayoutMode] = useState("normal");
@@ -659,7 +662,7 @@ const DashboardPage = () => {
     backgroundMenu.open(e);
   };
 
-  const hiddenIds = hiddenCardIds(hiddenCards);
+  const hiddenIds = hiddenCardIds(hiddenCards).filter((id) => !leftOut[id]);
   const backgroundActions = backgroundMenu.isOpen
     ? [
         ...LAYOUT_MODES.map((mode, idx) => ({

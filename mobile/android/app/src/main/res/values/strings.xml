@@ -671,6 +671,12 @@
     <string name="ar_small">Small</string>
     <string name="ar_big">Big</string>
     <string name="ar_tall">%1$s tall</string>
+    <string name="ar_doorway">At a doorway</string>
+    <string name="ar_doorway_edge">Tap the floor where the wall ends at the doorway</string>
+    <string name="ar_doorway_wall">Now tap the floor farther back along the same wall</string>
+    <string name="ar_doorway_no_floor">There is no floor there. Tap lower, on the floor near the wall</string>
+    <string name="ar_doorway_too_near">That is too close to the ring. Tap farther back along the wall</string>
+    <string name="ar_doorway_again">Again</string>
     <string name="ar_camera_refused">Camera access is off for Guaardvark. Allow it in the phone\'s settings to see the model in your room.</string>
     <string name="ar_declined">This needs Google Play Services for AR, a free app from Google. Install it, update it or turn it on to go on.</string>
     <string name="ar_unsupported">Google\'s AR service does not support this phone, so the model cannot stand in the room here. The 3D viewer still works.</string>

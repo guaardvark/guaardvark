@@ -468,6 +468,7 @@
       "exitFailed": "Échec de la sortie du mode agent : {{reason}}"
     },
     "commandFailed": "Commande échouée : {{reason}}",
+    "notInProfile": "{{command}} ne fait pas partie de {{profile}}.",
     "plan": {
       "needsSession": "/plan nécessite une discussion ; ouvrez-en une d'abord.",
       "switchFailed": "Impossible de changer le mode du plan : {{reason}}",

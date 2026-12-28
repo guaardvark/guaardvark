@@ -206,6 +206,9 @@ def check_gpu_stack():
     stale driver package don't get blocked.
     """
     print("\n\033[1m[G] GPU stack\033[0m")
+    if os.environ.get("GUAARDVARK_INSTALL_SET") == "chat":
+        print(f"  {PASS} Guaardvark Chat is installed without PyTorch")
+        return True
     smi = shutil.which("nvidia-smi")
     if smi is None:
         print(f"  {PASS} No NVIDIA driver found (nvidia-smi is absent) — GPU torch not required")

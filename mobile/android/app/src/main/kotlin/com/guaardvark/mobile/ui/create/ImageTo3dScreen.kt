@@ -119,11 +119,11 @@ fun ImageTo3dScreen(nav: CreateNav, vm: ImageTo3dViewModel = hiltViewModel()) {
     WithMachineMedia(common, vm) {
         ImageTo3dContent(common, state, nav, ImageTo3dActions(
             camera = camera, photos = photos, library = { vm.openLibrary() }, closeLibrary = vm::closeLibrary, pick = { vm.pick(it) },
-            make = { vm.make() }, open = vm::open, delete = { vm.delete(it) }, install = { vm.install() },
+            make = { vm.make() }, open = { vm.open(it) }, delete = { vm.delete(it) }, install = { vm.install() },
             follow = common.machine?.let { m -> { _ -> vm.listedJob()?.let { LongJobService.follow(context, m, it); true } ?: false } },
             common = CommonActions(startPlugin = { vm.startPlugin(it) }, dismiss = vm::dismiss, refresh = { vm.pull() }),
         ))
-        state.open?.let { ModelViewer(it, modelName(it.model), ViewerActions(close = vm::closeViewer, save = { save(Unit) }, share = { vm.share() }, retry = vm::retryOpen)) }
+        state.open?.let { ModelViewer(it.copy(offer = state.offer(it)), modelName(it.model), ViewerActions(close = vm::closeViewer, save = { save(Unit) }, share = { vm.share() }, retry = vm::retryOpen, addMoves = vm::addMoves)) }
     }
 }
 

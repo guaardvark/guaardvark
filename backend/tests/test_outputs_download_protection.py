@@ -89,3 +89,13 @@ def test_the_api_outputs_prefix_is_not_caught_by_the_download_rule():
     # The web UI loads outputs through /api/outputs from LAN browsers.
     with Flask(__name__).test_request_context("/api/outputs/generated_images/a.png"):
         assert auth_guard._is_protected() is False
+
+
+@pytest.mark.parametrize("rel", ["csv/table.csv", "generated_images/cat.png", "screenshots/agent_capture_1.webp"])
+def test_the_address_a_chat_file_card_links_to_serves_it_under_the_same_rule(client, rel):
+    def get(addr, query=""):
+        return client.get(f"/api/outputs/{rel}{query}", environ_base={"REMOTE_ADDR": addr})
+    saved, shown = get(LOCAL), get(LOCAL, "?inline=1")
+    assert saved.status_code == 200 and "attachment" in saved.headers["Content-Disposition"]
+    assert shown.status_code == 200 and "attachment" not in shown.headers.get("Content-Disposition", "")
+    assert get(REMOTE).status_code == 403

@@ -408,7 +408,7 @@
     "optimizeFailed": "Failed to optimize index",
     "optimizeTooltip": "Removes vectors whose document is gone. Nothing else changes.",
     "optimize": "Optimize",
-    "summariesConfirm": "Build corpus summaries? This replaces the previous summary tree and uses the GPU for several minutes.",
+    "summariesConfirm": "Build corpus summaries? This replaces the previous summary tree and takes several minutes.",
     "summariesQueuing": "Queuing summary build...",
     "summariesQueued": "Summary build queued.",
     "summariesFailed": "Failed to queue the summary build",

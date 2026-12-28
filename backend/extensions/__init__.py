@@ -48,6 +48,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable, MutableMapping, Optional
 
+from backend.profiles import chat_install
+
 logger = logging.getLogger(__name__)
 
 EXTENSIONS_ENV = "GUAARDVARK_EXTENSIONS"
@@ -165,6 +167,9 @@ def discover(root: Optional[Path] = None, environ: Optional[MutableMapping[str, 
                 raise ValueError("top level must be an object")
         except Exception as e:
             logger.error("extension %s: %s unreadable (%s); skipped", d.name, MANIFEST, e)
+            continue
+        if manifest.get("studio_only") and chat_install(environ):
+            logger.info("extension %s needs the media studio; not part of this install", d.name)
             continue
         declared = manifest.get("id")
         if declared and declared != d.name:
