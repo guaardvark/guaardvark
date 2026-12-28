@@ -199,7 +199,6 @@ TOOL_TITLES = {
     "remove_background": "Remove background",
     "generate_animation": "Animation",
     "generate_3d_model": "3D model",
-    "add_3d_moves": "Moves for a 3D model",
 }
 
 

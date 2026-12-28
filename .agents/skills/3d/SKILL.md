@@ -41,10 +41,5 @@ Read `setup` first if the backend or the `comfyui` plugin state is unknown.
 - `Preview`: a lit front render, shown inline in chat.
 - Frame: Y up, front facing +Z, height normalised to 1.0, centred on the origin with the feet
   at y = -0.5. To stand it on a floor at y = 0, add 0.5 on Y and scale by the real height in metres.
-- Moves for a standing person or robot: `POST /api/image-to-3d/models/<stem>/moves` starts a tool
-  job (under a minute); poll it like the model's own job. The record then has `urls.glb_moves` (the
-  model with a 52-bone skeleton and every animation) and `moves` (their names and lengths). A 409
-  `MODEL_NOT_INSTALLED` names the pack to install under `details.install`. A model that is not a
-  figure, or whose arm is joined to its body, fails with the reason: relay it.
 - `GET /api/image-to-3d/models` lists past results with counts, bounds and seed
   (`?subject_id=` for one Cast member). Studio → 3D shows them in an orbit viewer.

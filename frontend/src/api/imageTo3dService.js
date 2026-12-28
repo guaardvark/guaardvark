@@ -33,9 +33,5 @@ export const listModels = async (subjectId) => {
   return handleResponse(await fetch(`${BASE_URL}/models${query}`, { method: "GET" }));
 };
 
-// Gives a finished figure its moves; answers with a tool job like startRun.
-export const startMoves = async (stem) =>
-  handleResponse(await fetch(`${BASE_URL}/models/${encodeURIComponent(stem)}/moves`, { method: "POST" }));
-
 export const deleteModel = async (stem) =>
   handleResponse(await fetch(`${BASE_URL}/models/${encodeURIComponent(stem)}`, { method: "DELETE" }));

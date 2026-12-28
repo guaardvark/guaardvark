@@ -60,13 +60,6 @@ def face_restoration_dir() -> Path:
     return Path(root) / "data" / "models" / "face_restoration"
 
 
-def figure_moves_dir() -> Path:
-    """Home of the skeleton network's weights (dest "figure_moves"), read by
-    backend/services/figure_moves/runner.py."""
-    root = os.environ.get("GUAARDVARK_ROOT") or str(Path(__file__).resolve().parents[2])
-    return Path(root) / "data" / "models" / "figure_moves"
-
-
 def _comfyui_external() -> bool:
     """Whether ComfyUI runs outside this backend (GUAARDVARK_COMFYUI_EXTERNAL)."""
     try:
@@ -160,8 +153,7 @@ def resolve_entry_dir(entry: dict) -> Path:
     downloads into its own package folder unless the file is already there;
     the first of facexlib_weight_dirs), "rife" (see rife_weight_dir), "bgremove"
     (the backend's background-removal service), "face_restoration" (the
-    backend's image face restoration), "figure_moves" (the backend's skeletons for
-    3D figures), "hf_cache" (the Hugging Face cache, for nodes
+    backend's image face restoration), "hf_cache" (the Hugging Face cache, for nodes
     that call hf_hub_download; the directory is only used for progress, the
     ready check goes through the cache probe).
     """
@@ -174,8 +166,6 @@ def resolve_entry_dir(entry: dict) -> Path:
         return background_removal_dir()
     if dest == "face_restoration":
         return face_restoration_dir()
-    if dest == "figure_moves":
-        return figure_moves_dir()
     if dest == "hf_cache":
         from backend.services.local_weights import hf_repo_cache_dir
         return hf_repo_cache_dir(entry["hf_repo"])
@@ -2600,33 +2590,6 @@ VIDEO_MODEL_REGISTRY = {
         # The node files it uses (nodes_trellis2, nodes_save_3d, mesh post-process)
         # first shipped in 0.39 and are unchanged in 0.43 and 0.46.
         "min_comfyui": "0.39",
-        "type": "image-to-3d",
-    },
-    # The skeleton network behind Add moves on a 3D model. One checkpoint holds the
-    # network and its skin decoder; backend/services/figure_moves loads it with
-    # weights_only, so nothing in the file is executed.
-    "figure-skeleton": {
-        "license": _MIT,
-        "license_source": "huggingface.co/VAST-AI/SkinTokens model card, read 2026-12-28",
-        "name": "SkinTokens skeletons for 3D figures",
-        "description": "Finds the skeleton in a 3D model of a standing person or robot, so it can walk, "
-                       "run, dance and take cover. MIT.",
-        "hf_repo": "VAST-AI/SkinTokens",
-        "dest": "figure_moves",
-        "local_subdir": "figure_moves",
-        "files": [
-            {
-                "src": "experiments/articulation_xl_quantization_256_token_4/grpo_1400.ckpt",
-                "dst": "skintokens_grpo_1400.ckpt",
-                "revision": "79736cad0fd84de384d5eede659b4ebd24effe33",
-                "sha256": "f4e4706a11cfb520cdde65156a0358545e4fbf8f36237aca01ea5e79d5cb5692",
-            },
-        ],
-        "file_bytes": {"skintokens_grpo_1400.ckpt": 1131603979},
-        "size_gb": 1.05,
-        # Measured 2026-12-28 on a 16 GB card: 2,209 MiB at its peak, plus the
-        # CUDA context of its own process.
-        "vram_mb": 2800,
         "type": "image-to-3d",
     },
     "trellis2-dinov3": {

@@ -3424,33 +3424,6 @@ def run_model_3d(src: str, *, seed=None, source: Optional[dict] = None,
         return _failed("3D model failed", e)
 
 
-def run_add_moves(stem: str) -> ToolResult:
-    """Give one finished 3D model its moves, as a tool result (the 3D page's job)."""
-    from backend.services.figure_moves.fit import NotAFigure
-    gpu_wait = None
-    try:
-        from backend.services.image_to_3d import add_moves
-        gpu_wait = _chat_gpu_wait()
-        record = add_moves(stem, gpu_wait=gpu_wait, should_stop=(gpu_wait or {}).get("should_stop"))
-        urls, names = record.get("urls") or {}, [m["name"] for m in record.get("moves") or []]
-        return ToolResult(
-            success=True,
-            output=f"{len(names)} moves added (.glb): {urls.get('glb_moves')}",
-            metadata={"stem": stem, "glb_moves_url": urls.get("glb_moves"), "moves": names},
-        )
-    except NotAFigure as e:
-        return ToolResult(success=False, error=str(e), metadata={"error_kind": "not_a_figure"})
-    except Exception as e:
-        refusal = _gpu_refusal(e, gpu_wait)
-        if refusal:
-            return ToolResult(success=False, error=refusal, metadata={"gpu_busy": True, "error_kind": "vram_busy"})
-        stopped = _stopped_result(e)
-        if stopped:
-            return stopped
-        logger.error("adding moves to %s failed: %s", stem, e, exc_info=True)
-        return _failed("Adding moves failed", e)
-
-
 class InpaintImageTool(BaseTool):
     """Describe what to change or remove in an attached photo."""
 

@@ -4,7 +4,7 @@
 
 Guaardvark's own code is MIT-licensed. The models it installs are not part of
 that: each one comes under its publisher's license, and some of those rule out
-paid work. This page lists the 191 models and model files Guaardvark can
+paid work. This page lists the 190 models and model files Guaardvark can
 install, the license each one is under (33 licenses in all) and whether
 that license allows commercial use.
 
@@ -20,7 +20,7 @@ A model you add yourself from Hugging Face is not listed here. Guaardvark reads
 the license tag on its model card, and treats a missing or custom tag as "Not
 confirmed".
 
-Of the 191 rows, 119 allow commercial use, 52 allow it with conditions, 18 do not, and 2 are not confirmed.
+Of the 190 rows, 118 allow commercial use, 52 allow it with conditions, 18 do not, and 2 are not confirmed.
 
 ## Video
 
@@ -239,7 +239,6 @@ Of the 191 rows, 119 allow commercial use, 52 allow it with conditions, 18 do no
 | Ideogram 4 unconditional transformer (int8 convrot) | [Ideogram Non-Commercial Model Agreement](https://huggingface.co/ideogram-ai/ideogram-4-fp8/blob/main/LICENSE.md) | No. Non-commercial use only; Ideogram sells commercial licenses for the weights. | Not for paid or client work under this license. |
 | Ideogram 4 (int8 convrot) | [Ideogram Non-Commercial Model Agreement](https://huggingface.co/ideogram-ai/ideogram-4-fp8/blob/main/LICENSE.md) | No. Non-commercial use only; Ideogram sells commercial licenses for the weights. | Not for paid or client work under this license. |
 | TRELLIS.2 image-to-3D (int8) | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
-| SkinTokens skeletons for 3D figures | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
 | DINOv3 ViT-L image encoder (TRELLIS.2) | [DINOv3 License](https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m/blob/main/LICENSE.md) | Yes. Commercial use is allowed. Redistributing the weights requires a copy of the DINOv3 License; research publications must acknowledge DINO; uses under ITAR or trade controls, and military, nuclear, espionage or weapons uses are excluded. | Paid and client work is allowed; the license's notice and credit terms still apply. |
 | TRELLIS.2 shape VAE (bf16) | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
 | TRELLIS.2 texture VAE (bf16) | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |

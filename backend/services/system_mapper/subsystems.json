@@ -343,7 +343,6 @@
     "scripts/migrate_batch_images.py",
     "backend/api/image_edit_api.py",
     "backend/api/image_to_3d_api.py",
-    "backend/services/figure_moves/*",
     "backend/services/face_reference.py",
     "backend/services/likeness_score.py",
     "backend/services/comfyui_zimage_lora.py",
