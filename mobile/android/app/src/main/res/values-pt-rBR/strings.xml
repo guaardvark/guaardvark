@@ -106,7 +106,7 @@
     <string name="report_subject">Guaardvark Mobile %1$s</string>
     <string name="report_no_mail_app">Nenhum app de e-mail respondeu. O endereço é %1$s.</string>
     <string name="privacy_title">Política de privacidade</string>
-    <string name="privacy_text">O Guaardvark Mobile se conecta apenas às máquinas Guaardvark que você adiciona, na sua rede doméstica ou pela sua própria VPN. O que você digita, fala, anexa ou compartilha vai para essa máquina e para nenhum outro lugar. O app não tem conta, publicidade, análise de uso nem relatórios de falhas, e o desenvolvedor não recebe nada dele. O link para guaardvark.com na primeira tela abre o seu navegador, e Relatar um problema abre o seu app de e-mail: se você enviar esse e-mail, o desenvolvedor recebe o e-mail e nada mais.\n\nO microfone fica aberto apenas enquanto um botão de microfone ou a voz em mãos livres está ativada; o som vai para a sua máquina, que o transforma em texto. A câmera fica aberta apenas na tela que lê o código de pareamento exibido pela sua máquina; a imagem é lida neste telefone e não é salva nem enviada.\n\nNeste telefone, o app guarda os endereços e nomes das suas máquinas, cada chave de API ou chave de pareamento (com criptografia), as suas configurações e cópias do que você abriu. Limpar, em Armazenamento, remove as cópias; desinstalar o app remove tudo. Se o backup do Android estiver ativado neste telefone, as suas configurações e a lista de máquinas fazem parte desse backup; as chaves de API, as chaves de pareamento e as cópias, não.\n\nDúvidas: support@guaardvark.com</string>
+    <string name="privacy_text">O Guaardvark Mobile se conecta apenas às máquinas Guaardvark que você adiciona, na sua rede doméstica ou pela sua própria VPN. O que você digita, fala, anexa ou compartilha vai para essa máquina e para nenhum outro lugar. O app não tem conta, publicidade, análise de uso nem relatórios de falhas, e o desenvolvedor não recebe nada dele. O link para guaardvark.com na primeira tela abre o seu navegador, e Relatar um problema abre o seu app de e-mail: se você enviar esse e-mail, o desenvolvedor recebe o e-mail e nada mais.\n\nO microfone fica aberto apenas enquanto um botão de microfone ou a voz em mãos livres está ativada; o som vai para a sua máquina, que o transforma em texto. A câmera fica aberta apenas na tela que lê o código de pareamento exibido pela sua máquina e enquanto você coloca um modelo 3D no ambiente; o app não salva nem envia a imagem. Colocar um modelo no ambiente usa o Google Play Services para RA (ARCore), um app separado fornecido pelo Google, regido pela Política de Privacidade do Google e que pode enviar dados de uso ao Google.\n\nNeste telefone, o app guarda os endereços e nomes das suas máquinas, cada chave de API ou chave de pareamento (com criptografia), as suas configurações e cópias do que você abriu. Limpar, em Armazenamento, remove as cópias; desinstalar o app remove tudo. Se o backup do Android estiver ativado neste telefone, as suas configurações e a lista de máquinas fazem parte desse backup; as chaves de API, as chaves de pareamento e as cópias, não.\n\nDúvidas: support@guaardvark.com</string>
 
     <string name="dismiss">Descartar</string>
     <string name="remove">Remover</string>
@@ -558,7 +558,7 @@
     <string name="pair_scan">Ler o código QR na sua máquina</string>
     <string name="pair_or_type">Ou digite o endereço</string>
     <string name="pair_scan_intro">No seu computador, abra o Guaardvark, vá em Configurações, ative o Acesso Remoto, pressione Parear um telefone e depois Show QR code (mostrar código QR). Depois, aponte este telefone para o código.</string>
-    <string name="pair_camera_reason">O Guaardvark usa a câmera apenas nesta tela, para ler o código QR na sua máquina. A imagem é lida no telefone e não é salva nem enviada a lugar nenhum.</string>
+    <string name="pair_camera_reason">Nesta tela, o Guaardvark usa a câmera apenas para ler o código QR na sua máquina. A imagem é lida no telefone e não é salva nem enviada a lugar nenhum.</string>
     <string name="pair_camera_allow">Permitir câmera</string>
     <string name="pair_camera_refused">O acesso à câmera está desativado para o Guaardvark. Permita-o nas configurações do telefone ou digite o endereço da máquina.</string>
     <string name="pair_type_instead">Digitar o endereço</string>
@@ -676,4 +676,21 @@
     <string name="model3d_lost">O computador reiniciou e não conhece mais esta execução. Nenhum modelo foi criado; crie de novo.</string>
     <string name="model3d_unknown">O computador não respondeu depois do envio da imagem. O modelo pode estar a caminho: veja seus modelos 3D antes de criar de novo.</string>
     <string name="model3d_phone_full">Este celular não conseguiu guardar o modelo. Libere espaço e tente de novo.</string>
+    <string name="ar_open">Colocar na sala</string>
+    <string name="ar_notice">A câmera mostra o ambiente, e o modelo fica em pé nele. Funciona nos telefones compatíveis com o serviço de RA do Google; o próximo passo verifica o seu.\n\nEste aplicativo usa o Google Play Services para RA (ARCore), fornecido pelo Google e regido pela Política de Privacidade do Google. O Guaardvark não salva nem envia a imagem da câmera. O serviço do Google pode enviar dados de uso ao Google.</string>
+    <string name="ar_google_privacy">Política de Privacidade do Google</string>
+    <string name="ar_look">Aponte para o chão ou uma mesa e mova o telefone devagar</string>
+    <string name="ar_dark">Está escuro demais para achar o chão. Acenda uma luz.</string>
+    <string name="ar_fast">Mova o telefone mais devagar</string>
+    <string name="ar_plain">Aponte para algo com estampa, como um tapete ou piso de madeira</string>
+    <string name="ar_camera_busy">A câmera não abriu. Feche outros apps que a usam e volte aqui.</string>
+    <string name="ar_hint">Arraste para mover, belisque para mudar o tamanho, torça dois dedos para girar</string>
+    <string name="ar_small">Pequeno</string>
+    <string name="ar_big">Grande</string>
+    <string name="ar_tall">%1$s de altura</string>
+    <string name="ar_camera_refused">O Guaardvark está sem acesso à câmera. Permita nas configurações do telefone para ver o modelo no seu ambiente.</string>
+    <string name="ar_declined">Isto precisa do Google Play Services para RA, um app gratuito do Google. Instale, atualize ou ative para continuar.</string>
+    <string name="ar_unsupported">O serviço de RA do Google não é compatível com este telefone, então o modelo não pode ficar no ambiente aqui. O visualizador 3D continua funcionando.</string>
+    <string name="ar_unknown">Não foi possível perguntar ao Google Play se este telefone tem RA. Verifique a conexão com a internet e tente de novo.</string>
+    <string name="ar_failed">A visualização do ambiente não iniciou neste telefone. Tente de novo ou reinicie o telefone se continuar acontecendo.</string>
 </resources>

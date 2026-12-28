@@ -37,9 +37,16 @@ import kotlin.math.sin
 /**
  * Draws one .glb with Filament on [surface]. Every call, the frame callback included, is on the
  * main thread, which owns the engine. Frames are drawn only while something moves or loads, so a
- * model left on screen costs the graphics chip nothing.
+ * model left on screen costs the graphics chip nothing. With a [room] the model stands in the
+ * camera's picture instead of on a dark ground, and a frame is drawn for every picture that comes;
+ * the room outlives the renderer, and whoever made it closes it afterwards.
  */
-class ModelRenderer(context: Context, private val surface: SurfaceView, private val onReady: () -> Unit) {
+class ModelRenderer(
+    context: Context,
+    private val surface: SurfaceView,
+    private val room: ArRoom? = null,
+    private val onReady: () -> Unit,
+) {
     val orbit = OrbitView()
 
     private val engine: Engine
@@ -49,10 +56,10 @@ class ModelRenderer(context: Context, private val surface: SurfaceView, private 
     private val camera: Camera
     private val cameraEntity: Int
     private val light: Int
-    private val skybox: Skybox
+    private val skybox: Skybox?
     private val grading: ColorGrading
     private val reflections: Texture
-    private val ambient: IndirectLight
+    private val ambient: IndirectLight?
     private val materials: UbershaderProvider
     private val assets: AssetLoader
     private val resources: ResourceLoader
@@ -62,6 +69,7 @@ class ModelRenderer(context: Context, private val surface: SurfaceView, private 
 
     private var asset: FilamentAsset? = null
     private var shown = false
+    private var inScene = false
     private var center = floatArrayOf(0f, 0f, 0f)
     private var clay: List<Pair<MaterialInstance, MaterialInstance>> = emptyList()
     private var clayOn = false
@@ -71,10 +79,12 @@ class ModelRenderer(context: Context, private val surface: SurfaceView, private 
     private var ticking = false
     private var last = 0L
     private var destroyed = false
+    private var turned = Surface.ROTATION_0
 
     init {
         Filament.init(); Gltfio.init(); Utils.init()
-        engine = Engine.create()
+        // The camera's picture comes in through OpenGL, so a room needs that and not Vulkan.
+        engine = room?.let { Engine.Builder().backend(Engine.Backend.OPENGL).sharedContext(it.gl).build() } ?: Engine.create()
         try {
             renderer = engine.createRenderer()
             scene = engine.createScene()
@@ -86,20 +96,27 @@ class ModelRenderer(context: Context, private val surface: SurfaceView, private 
             view.multiSampleAntiAliasingOptions = view.multiSampleAntiAliasingOptions.apply { enabled = true }
             view.ambientOcclusionOptions = view.ambientOcclusionOptions.apply { enabled = true; radius = 0.025f; intensity = 0.7f }
             // A slower phone draws fewer pixels rather than fewer frames.
-            view.dynamicResolutionOptions = view.dynamicResolutionOptions.apply { enabled = true; minScale = 0.5f; quality = View.QualityLevel.MEDIUM }
+            view.dynamicResolutionOptions = view.dynamicResolutionOptions.apply { enabled = room == null; minScale = 0.5f; quality = View.QualityLevel.MEDIUM }
+            if (room != null) view.shadowType = View.ShadowType.PCSS
             // Keeps the texture's own colors; the film curves meant for photographs darken them.
             grading = ColorGrading.Builder().toneMapper(ToneMapper.PBRNeutral()).build(engine)
             view.colorGrading = grading
-            skybox = Skybox.Builder().color(BACKGROUND, BACKGROUND, BACKGROUND * 1.12f, 1f).build(engine)
+            skybox = if (room == null) Skybox.Builder().color(BACKGROUND, BACKGROUND, BACKGROUND * 1.12f, 1f).build(engine) else null
             scene.skybox = skybox
 
             reflections = studio()
-            ambient = IndirectLight.Builder().reflections(reflections).intensity(AMBIENT_LUX).build(engine)
-            scene.indirectLight = ambient
+            ambient = if (room == null) IndirectLight.Builder().reflections(reflections).intensity(AMBIENT_LUX).build(engine) else null
+            ambient?.let { scene.indirectLight = it }
             light = EntityManager.get().create()
             LightManager.Builder(LightManager.Type.DIRECTIONAL)
-                .color(1f, 0.97f, 0.93f).intensity(KEY_LUX).direction(-0.55f, -0.75f, -0.85f).castShadows(true).build(engine, light)
+                .color(1f, 0.97f, 0.93f).intensity(KEY_LUX).direction(-0.55f, -0.75f, -0.85f).castShadows(true)
+                .apply {
+                    // The light of a room comes from windows and lamps of some size, so its shadows have soft edges.
+                    if (room != null) shadowOptions(LightManager.ShadowOptions().apply { mapSize = 2048; shadowBulbRadius = 0.12f })
+                }
+                .build(engine, light)
             scene.addEntity(light)
+            room?.attach(engine, scene, light, reflections)
 
             materials = UbershaderProvider(engine)
             assets = AssetLoader(engine, materials, EntityManager.get())
@@ -123,6 +140,8 @@ class ModelRenderer(context: Context, private val surface: SurfaceView, private 
                 override fun onResized(width: Int, height: Int) {
                     view.viewport = Viewport(0, 0, width, height)
                     orbit.setAspect(width.toFloat() / height.coerceAtLeast(1))
+                    turned = rotation()
+                    room?.resized(width, height, turned)
                     draw()
                 }
             }
@@ -142,6 +161,7 @@ class ModelRenderer(context: Context, private val surface: SurfaceView, private 
             center = b.center
             val h = b.halfExtent
             orbit.setModel(h[0], h[1], h[2])
+            room?.placement?.setModel(center, h)
         }
         if (!resources.asyncBeginLoad(a)) return false
         draw()
@@ -174,7 +194,14 @@ class ModelRenderer(context: Context, private val surface: SurfaceView, private 
                 resources.asyncUpdateLoad()
                 if (resources.asyncGetLoadProgress() >= 1f) show()
             }
-            val moving = shown && orbit.step(if (last == 0L) 0f else (now - last) / 1e9f)
+            if (room != null) {
+                owed = SETTLE_FRAMES
+                // From one side to the other the screen turns without a change of size.
+                if (rotation() != turned) { turned = rotation(); view.viewport.let { room.resized(it.width, it.height, turned) } }
+                // Between two camera pictures there is nothing new to draw.
+                if (!room.update(now)) { Choreographer.getInstance().postFrameCallback(this); return }
+            }
+            val moving = room == null && shown && orbit.step(if (last == 0L) 0f else (now - last) / 1e9f)
             last = now
             if (moving || loading) owed = SETTLE_FRAMES
             place()
@@ -187,10 +214,12 @@ class ModelRenderer(context: Context, private val surface: SurfaceView, private 
         }
     }
 
+    private fun rotation() = surface.display?.rotation ?: Surface.ROTATION_0
+
     private fun show() {
         val a = asset ?: return
         shown = true
-        scene.addEntities(a.entities)
+        room?.ready = true
         a.releaseSourceData()
         if (clayOn) applyClay()
         orbit.arrive()
@@ -200,8 +229,14 @@ class ModelRenderer(context: Context, private val surface: SurfaceView, private 
     private fun place() {
         asset?.let { a ->
             val tm = engine.transformManager
-            tm.setTransform(tm.getInstance(a.root), orbit.modelMatrix(center))
+            tm.setTransform(tm.getInstance(a.root), room?.placement?.modelMatrix() ?: orbit.modelMatrix(center))
+            val visible = shown && room?.standing != false
+            if (visible != inScene) {
+                inScene = visible
+                if (visible) scene.addEntities(a.entities) else scene.removeEntities(a.entities)
+            }
         }
+        if (room != null) { room.aim(camera); return }
         val e = orbit.eye()
         camera.lookAt(
             (e[0] + orbit.panX).toDouble(), (e[1] + orbit.panY).toDouble(), e[2].toDouble(),
@@ -301,10 +336,11 @@ class ModelRenderer(context: Context, private val surface: SurfaceView, private 
         materials.destroyMaterials()
         materials.destroy()
         resources.destroy()
+        room?.detach()
         engine.destroyEntity(light)
-        engine.destroyIndirectLight(ambient)
+        ambient?.let(engine::destroyIndirectLight)
         engine.destroyTexture(reflections)
-        engine.destroySkybox(skybox)
+        skybox?.let(engine::destroySkybox)
         engine.destroyRenderer(renderer)
         engine.destroyView(view)
         engine.destroyColorGrading(grading)

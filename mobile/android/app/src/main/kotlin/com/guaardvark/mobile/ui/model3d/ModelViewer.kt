@@ -25,8 +25,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.ViewInAr
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,6 +53,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -103,7 +106,7 @@ fun ModelViewer(
     stage: @Composable (File, StageState, () -> Unit, (Throwable) -> Unit, (Boolean) -> Unit) -> Unit = { f, s, ready, failed, tap -> FilamentStage(f, s, ready, failed, tap) },
 ) {
     Dialog(onDismissRequest = actions.close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        ModelViewerContent(open, title, actions, stage)
+        ModelViewerContent(open, title, actions, stage = stage)
     }
 }
 
@@ -113,6 +116,8 @@ fun ModelViewerContent(
     open: Open3d,
     title: String,
     actions: ViewerActions,
+    roomOffered: Boolean? = null,
+    room: @Composable (File, Boolean, () -> Unit) -> Unit = { f, clay, leave -> RoomStage(f, clay, leave) },
     stage: @Composable (File, StageState, () -> Unit, (Throwable) -> Unit, (Boolean) -> Unit) -> Unit,
 ) {
     var chrome by rememberSaveable { mutableStateOf(true) }
@@ -120,6 +125,11 @@ fun ModelViewerContent(
     var broken by remember(open.file) { mutableStateOf(false) }
     var hint by rememberSaveable { mutableStateOf(true) }
     var state by rememberSaveable(stateSaver = StageState.Saved) { mutableStateOf(StageState()) }
+
+    var inRoom by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    // Read again on the way back: the room is where a phone turns out not to be supported.
+    val offered = roomOffered ?: remember(inRoom) { ArSupport.offered(context) }
 
     val window = (LocalView.current.parent as? DialogWindowProvider)?.window
     DisposableEffect(window, chrome) {
@@ -134,6 +144,9 @@ fun ModelViewerContent(
     val view = LocalView.current
     DisposableEffect(view) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
     LaunchedEffect(ready) { if (ready) { delay(HINT_MS); hint = false } }
+
+    // One renderer at a time: the room takes the plain viewer's place and gives it back.
+    if (inRoom) open.file?.let { f -> room(f, state.clay) { inRoom = false; ready = false; chrome = true }; return }
 
     Box(Modifier.fillMaxSize().background(Backdrop).testTag("modelViewer")) {
         open.file?.takeIf { !broken }?.let { f -> stage(f, state, { ready = true }, { broken = true }, { twice ->
@@ -180,6 +193,10 @@ fun ModelViewerContent(
                     // The lighter file's colors sit in the mesh itself and would tint the clay.
                     if (open.textured) Switchable(tr("imageTo3d.clay"), state.clay, "modelClay") { state = state.copy(clay = !state.clay) }
                 }
+                if (ready && offered) FilledTonalButton(onClick = { inRoom = true }, Modifier.testTag("modelRoom")) {
+                    Icon(Icons.Outlined.ViewInAr, null, Modifier.size(18.dp))
+                    Text(stringResource(R.string.ar_open), Modifier.padding(start = 8.dp))
+                }
                 open.model.triangles?.let {
                     Text(stringResource(R.string.model3d_triangles, NumberFormat.getIntegerInstance().format(it)), color = Color(0xB3FFFFFF), style = MaterialTheme.typography.labelSmall)
                 }
@@ -199,7 +216,7 @@ private fun Side(label: String, tag: String, onClick: () -> Unit) =
     FilterChip(false, onClick, { Text(label) }, Modifier.testTag(tag), colors = chipColors(), border = null)
 
 @Composable
-private fun Switchable(label: String, on: Boolean, tag: String, onClick: () -> Unit) =
+internal fun Switchable(label: String, on: Boolean, tag: String, onClick: () -> Unit) =
     FilterChip(on, onClick, { Text(label) }, Modifier.testTag(tag), colors = chipColors(), border = null)
 
 /** The model's picture while its file comes down and is read, or why neither happened. */
@@ -246,7 +263,7 @@ private fun FilamentStage(file: File, state: StageState, onReady: () -> Unit, on
             factory = { ctx ->
                 SurfaceView(ctx).also { surface ->
                     try {
-                        val r = ModelRenderer(ctx, surface) { onReady() }
+                        val r = ModelRenderer(ctx, surface, onReady = onReady)
                         renderer = r
                         val glb = RandomAccessFile(file, "r").use { it.channel.map(FileChannel.MapMode.READ_ONLY, 0, it.length()) }
                         if (!r.load(glb)) error("${file.name} is not a model this phone reads")
