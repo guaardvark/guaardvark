@@ -23,6 +23,13 @@ logger = logging.getLogger(__name__)
 DESKTOP_AUTOMATION_ENABLED = os.getenv("GUAARDVARK_DESKTOP_AUTOMATION", "false").lower() == "true"
 GUI_AUTOMATION_ENABLED = os.getenv("GUAARDVARK_GUI_AUTOMATION", "false").lower() == "true"
 
+# The one step a person takes when no window tool is installed. apt is named
+# because the agent display's own installer is apt-based (agent_control_api).
+_XDOTOOL_INSTALL_STEP = (
+    "Install the xdotool package (on Ubuntu or Debian: sudo apt-get install -y xdotool), "
+    "then ask again."
+)
+
 
 def _wayland_bridge():
     """The Wayland desktop bridge client on a Wayland session, else None. There the
@@ -517,33 +524,51 @@ class DesktopAutomationService:
         if not GUI_AUTOMATION_ENABLED:
             return {"success": False, "error": "GUI automation disabled"}
         
-        try:
-            if window_title:
-                result = subprocess.run(
-                    ["wmctrl", "-a", window_title],
-                    capture_output=True,
-                    text=True
-                )
-                if result.returncode == 0:
-                    return {"success": True, "method": "wmctrl", "pattern": window_title}
-            
+        have_wmctrl = shutil.which("wmctrl") is not None
+        have_xdotool = shutil.which("xdotool") is not None
+        if not (have_wmctrl or have_xdotool):
+            return {
+                "success": False,
+                "missing": "xdotool",
+                "error": (
+                    "Bringing a window to the front needs xdotool, which is not installed "
+                    f"on this computer. {_XDOTOOL_INSTALL_STEP}"
+                ),
+            }
+
+        # (tool, arguments, pattern): wmctrl matches titles only; xdotool
+        # matches a title (--name) or the program's window class (--class).
+        attempts = []
+        if window_title:
+            if have_wmctrl:
+                attempts.append(("wmctrl", ["wmctrl", "-a", window_title], window_title))
+            if have_xdotool:
+                attempts.append(("xdotool", ["xdotool", "search", "--name", window_title, "windowactivate"], window_title))
+        if process_name and have_xdotool:
+            attempts.append(("xdotool", ["xdotool", "search", "--class", process_name, "windowactivate"], process_name))
+            attempts.append(("xdotool", ["xdotool", "search", "--name", process_name, "windowactivate"], process_name))
+        if not attempts:
             if process_name:
-                result = subprocess.run(
-                    ["xdotool", "search", "--name", process_name, "windowactivate"],
-                    capture_output=True,
-                    text=True
-                )
+                return {
+                    "success": False,
+                    "missing": "xdotool",
+                    "error": (
+                        "Finding a window by its program name needs xdotool, which is not "
+                        f"installed on this computer. {_XDOTOOL_INSTALL_STEP}"
+                    ),
+                }
+            return {"success": False, "error": "Give a window title or a program name to bring to the front."}
+
+        try:
+            for method, cmd, pattern in attempts:
+                result = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
                 if result.returncode == 0:
-                    return {"success": True, "method": "xdotool", "pattern": process_name}
-            
+                    return {"success": True, "method": method, "pattern": pattern}
             return {"success": False, "error": "Window not found"}
-            
-        except FileNotFoundError:
-            return {"success": False, "error": "wmctrl/xdotool not installed"}
         except Exception as e:
             return {"success": False, "error": str(e)}
-    
-    
+
+
     def gui_click(
         self,
         x: int,
