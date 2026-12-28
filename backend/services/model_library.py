@@ -416,6 +416,9 @@ def _settings_rows() -> List[Dict[str, Any]]:
                  description="Puts the passages that answer the question first in chat and document searches.",
                  source=model_license.license_fields(entry, name), paths=[hf_repo_cache_dir(name)])]
 
+    if not status["offered"] and not status["installed"]:
+        rows = []
+
     pdf_models = docling_loader.PDF_MODELS
     # With DOCLING_ARTIFACTS_PATH set, the files are the person's own.
     theirs = docling_loader._own_artifacts_path() is not None

@@ -75,6 +75,19 @@ def is_enabled() -> bool:
     return os.environ.get("GUAARDVARK_RERANK_CROSS_ENCODER", "true").lower() == "true"
 
 
+def too_slow_here() -> bool:
+    """Guaardvark Chat on a computer without a graphics card: not offered and not run there. On six cores a search's
+    20 passages took 16.5 s at 2,000 characters each and 8.1 s at 1,000, all before the reply's first word."""
+    from backend.profiles import chat_install
+    if not chat_install():
+        return False
+    from backend.services.gpu_resource_coordinator import has_gpu
+    return not has_gpu()
+
+
+_TOO_SLOW = "reranking needs a graphics card; on this computer it would add 8 to 16 seconds to every answer"
+
+
 def model_name() -> str:
     return os.environ.get("GUAARDVARK_RERANK_MODEL", DEFAULT_MODEL)
 
@@ -524,6 +537,7 @@ def install_status() -> Dict[str, Any]:
         job = dict(_install)
     return {
         "enabled": is_enabled(),
+        "offered": not too_slow_here(),
         "model": name,
         "installed": is_installed(),
         "size_gb": _download_gb(name),
@@ -538,7 +552,7 @@ def start_install() -> Dict[str, Any]:
     name = model_name()
     if is_installed():
         return install_status()
-    blocked = commercial_block_reason(name)
+    blocked = commercial_block_reason(name) or (_TOO_SLOW if too_slow_here() else None)
     if blocked:
         with _install_lock:
             if _install["state"] != "running":
@@ -839,6 +853,9 @@ def rerank(query: str, results: List[Dict[str, Any]],
             info["backend_unavailable"] = remote.get("reason")
 
     if scores is None:
+        if too_slow_here():
+            info["reason"] = _TOO_SLOW
+            return results, info
         model = _get_model()
         if model is None:
             info["reason"] = _deferred_reason or _load_failed_reason or (

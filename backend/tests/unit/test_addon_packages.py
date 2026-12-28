@@ -107,3 +107,15 @@ def test_a_small_install_gets_the_libraries_before_anything_uses_them(module, mo
     monkeypatch.setitem(part._install, "state", "running")
     part._run_install(*(["some/model"] if module == "reranker" else []))
     assert asked and part._install["state"] == "failed" and "no room on the disk" in part._install["error"]
+
+
+@pytest.mark.parametrize("install_set, gpu, offered", [("chat", False, False), ("chat", True, True), ("full", False, True)])
+def test_the_reranker_is_left_out_where_it_would_hold_up_every_answer(install_set, gpu, offered, monkeypatch):
+    from backend.services import gpu_resource_coordinator
+    monkeypatch.setenv("GUAARDVARK_INSTALL_SET", install_set)
+    monkeypatch.setattr(gpu_resource_coordinator, "has_gpu", lambda: gpu)
+    monkeypatch.setattr(reranker, "_get_model", lambda: None)
+    assert reranker.install_status()["offered"] is offered
+    found = [{"text": "one"}, {"text": "two"}]
+    kept, info = reranker.rerank("a question", found)
+    assert kept == found and ("graphics card" in info["reason"]) is not offered

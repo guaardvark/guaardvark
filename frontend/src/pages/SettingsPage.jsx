@@ -3590,12 +3590,11 @@ const SettingsPage = () => {
           </ActionButton>
         </Line>
       </Cluster>
-      <Cluster
+      <RerankerControl
+        showMessage={showMessage}
         label={t("settings.knowledgePanel.reranker")}
         help={t("settings.knowledgePanel.rerankerHelp")}
-      >
-        <RerankerControl showMessage={showMessage} />
-      </Cluster>
+      />
       <Cluster
         label={t("settings.knowledgePanel.libraryFolders")}
         help={t("settings.knowledgePanel.libraryFoldersHelp")}
