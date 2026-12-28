@@ -33,9 +33,16 @@ export const listModels = async (subjectId) => {
   return handleResponse(await fetch(`${BASE_URL}/models${query}`, { method: "GET" }));
 };
 
-// Gives a finished figure its moves; answers with a tool job like startRun.
+// Gives a finished figure its moves; answers with a tool job like startRun. The
+// job downloads the skeleton model first when it is missing (stage "installing").
 export const startMoves = async (stem) =>
-  handleResponse(await fetch(`${BASE_URL}/models/${encodeURIComponent(stem)}/moves`, { method: "POST" }));
+  handleResponse(
+    await fetch(`${BASE_URL}/models/${encodeURIComponent(stem)}/moves`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ install: true }),
+    }),
+  );
 
 export const deleteModel = async (stem) =>
   handleResponse(await fetch(`${BASE_URL}/models/${encodeURIComponent(stem)}`, { method: "DELETE" }));

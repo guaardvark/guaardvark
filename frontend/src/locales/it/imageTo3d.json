@@ -45,7 +45,6 @@
   "movesInstalling": "Installazione del modello dello scheletro. I movimenti verranno aggiunti al termine.",
   "movesRunning": "Aggiunta movimenti: {{s}} s",
   "movesFailed": "I movimenti non sono stati aggiunti.",
-  "movesNotReady": "L'installazione del modello dello scheletro non è terminata. Premi il pulsante per riprovare.",
   "move": "Movimento",
   "moveNone": "Fermo",
   "downloadMoves": "Scarica .glb con movimenti",

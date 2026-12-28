@@ -58,6 +58,11 @@ class ImageTo3dViewModelTest {
     private val caps = fixture("studio/image3d_capabilities.json")
     @Volatile private var runDelayMs = 0L
     @Volatile private var stems = listOf("old")
+    /** More of each model's record, as JSON. */
+    @Volatile private var files = ""
+    private val movesAsked = AtomicInteger()
+    @Volatile private var movesCaps = false
+    @Volatile private var movesBody = ""
 
     private fun json(body: String, code: Int = 200) = MockResponse().setHeader("Content-Type", "application/json").setResponseCode(code).setBody(body)
 
@@ -66,13 +71,19 @@ class ImageTo3dViewModelTest {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.requestUrl!!.encodedPath
                 return when {
-                    path == "/api/image-to-3d/capabilities" -> json(caps)
-                    path == "/api/image-to-3d/models" -> json("""{"success":true,"data":{"models":[${stems.joinToString { """{"stem":"$it"}""" }}]}}""")
+                    path == "/api/image-to-3d/capabilities" -> json(if (movesCaps) fixture("studio/image3d_capabilities_moves.json") else caps)
+                    path == "/api/image-to-3d/models" -> json("""{"success":true,"data":{"models":[${stems.joinToString { """{"stem":"$it"$files}""" }}]}}""")
                     path == "/api/image-to-3d/run" -> {
                         sent.incrementAndGet()
                         json("""{"success":true,"data":{"job_id":"tooljob_a","status":"queued"}}""", 202).setHeadersDelay(runDelayMs, TimeUnit.MILLISECONDS)
                     }
                     path == "/api/tools/jobs/tooljob_a" -> job()
+                    path.startsWith("/api/image-to-3d/models/") && path.endsWith("/moves") -> {
+                        movesAsked.incrementAndGet()
+                        movesBody = request.body.readUtf8()
+                        json("""{"success":true,"data":{"job_id":"tooljob_a","status":"queued"}}""", 202)
+                    }
+                    path.startsWith("/api/outputs/") -> MockResponse().setBody("glb")
                     else -> json("""{"success":false,"error":"none"}""", 404)
                 }
             }
@@ -88,6 +99,7 @@ class ImageTo3dViewModelTest {
         owner.clear()
         shadowOf(Looper.getMainLooper()).idle()
         runs.forget("m1")
+        runs.keptMoves("m1").keys.forEach { runs.forgetMoves("m1", it) }
         store.machines.first().forEach { store.remove(it.id) }
         server.shutdown()
         db.close()
@@ -121,6 +133,82 @@ class ImageTo3dViewModelTest {
         until("the run followed again") { back.state.value.run?.id == "tooljob_a" }
         assertEquals(7, back.state.value.source?.documentId)
         assertEquals(1, sent.get())
+    }
+
+    private val plain = ""","urls":{"glb":"/api/outputs/old.glb"}"""
+    private val moving = ""","urls":{"glb":"/api/outputs/old.glb","glb_moves":"/api/outputs/old_moves.glb"},"moves":[{"name":"Idle"},{"name":"Walk"}]"""
+
+    private fun opened(): ImageTo3dViewModel {
+        movesCaps = true
+        files = plain
+        return page().also { vm ->
+            until("the page") { vm.state.value.modelsRead }
+            vm.open(vm.state.value.models.single())
+            until("the file") { vm.state.value.open?.file != null }
+        }
+    }
+
+    @Test fun aFigureIsGivenMovesAndWalks() {
+        val vm = opened()
+        assertNull(vm.state.value.open!!.play)
+        vm.addMoves()
+        vm.addMoves()
+        until("the job") { vm.state.value.moves["old"]?.startedAt != null }
+        assertEquals("one press, one job", 1, movesAsked.get())
+        files = moving
+        job = { json("""{"success":true,"data":{"job_id":"tooljob_a","status":"done","result":{"success":true,"metadata":{"stem":"old"}}}}""") }
+        until("the figure with its moves") { vm.state.value.open?.let { it.key == "glb_moves" && it.file != null } == true }
+        assertEquals("Walk", vm.state.value.open!!.play)
+        assertEquals(listOf("Idle", "Walk"), vm.state.value.open!!.playable)
+        assertTrue(vm.state.value.moves.isEmpty())
+        assertTrue(runs.keptMoves("m1").isEmpty())
+    }
+
+    @Test fun theSkeletonModelIsInstalledInTheSameJob() {
+        job = { json("""{"success":true,"data":{"job_id":"tooljob_a","status":"running","stage":"installing","progress":40.0,"elapsed_s":9}}""") }
+        val vm = opened()
+        vm.addMoves()
+        until("the install shown") { vm.state.value.moves["old"]?.installed == 0.4f }
+        assertTrue(movesBody.contains("\"install\":true"))
+        assertEquals("kept from the press on", mapOf("old" to "tooljob_a"), runs.keptMoves("m1"))
+        owner.clear()
+        job = { json("""{"success":true,"data":{"job_id":"tooljob_a","status":"running","elapsed_s":30}}""") }
+        val back = page()
+        until("the work itself") { back.state.value.moves["old"]?.let { it.startedAt != null && it.installed == null } == true }
+        assertEquals(1, movesAsked.get())
+    }
+
+    @Test fun aSecondFigureCanBeAskedForMeanwhile() {
+        stems = listOf("old", "other")
+        movesCaps = true
+        files = ""","urls":{"glb":"/api/outputs/old.glb"}"""
+        val vm = page()
+        until("the figures") { vm.state.value.models.size == 2 && vm.state.value.caps?.moves != null }
+        for (m in vm.state.value.models) { vm.open(m); vm.addMoves() }
+        until("both jobs") { vm.state.value.moves.count { it.value.startedAt != null } == 2 }
+        assertEquals(setOf("old", "other"), runs.keptMoves("m1").keys)
+    }
+
+    @Test fun aModelThatIsNoFigureSaysSo() {
+        job = { json("""{"success":true,"data":{"job_id":"tooljob_a","status":"done","result":{"success":false,"error":"This model is not a standing figure."}}}""") }
+        val vm = opened()
+        vm.addMoves()
+        until("the reason") { vm.state.value.moves["old"]?.ended == true }
+        assertEquals("This model is not a standing figure.", vm.state.value.moves.getValue("old").error)
+        assertEquals("the model stays open", "glb", vm.state.value.open!!.key)
+        assertTrue(runs.keptMoves("m1").isEmpty())
+    }
+
+    @Test fun movesBeingMadeAreFollowedAgainOnReturn() {
+        val vm = opened()
+        vm.addMoves()
+        until("the job") { vm.state.value.moves["old"]?.startedAt != null }
+        owner.clear()
+        files = moving
+        job = { json("""{"success":false,"error":"unknown job","reason":"restarted"}""", 404) }
+        val back = page()
+        until("the moves found") { back.state.value.models.singleOrNull()?.moves?.size == 2 && back.state.value.moves.isEmpty() && runs.keptMoves("m1").isEmpty() }
+        assertEquals(1, movesAsked.get())
     }
 
     @Test fun aRunTheMachineForgotIsSaidOnReturn() {

@@ -82,7 +82,8 @@ data class Run3d(
 data class Open3d(
     val model: Model3dDto,
     val file: File? = null,
-    val textured: Boolean = true,
+    /** Which of the model's files is shown, a key of [Model3dDto.urls]. */
+    val key: String = "glb",
     val done: Long = 0,
     val total: Long? = null,
     val error: GxError? = null,
@@ -91,7 +92,31 @@ data class Open3d(
     val saved: Boolean = false,
     /** A save or share is copying the file. */
     val busy: Boolean = false,
-)
+    /** The move to begin with. */
+    val play: String? = null,
+    /** Moves the machine can give this figure, or is giving it. */
+    val offer: MovesOffer? = null,
+) {
+    val textured: Boolean get() = !Model3dDto.lighter(key)
+    val playable: List<String> get() = if (Model3dDto.moving(key)) model.moves.map { it.name } else emptyList()
+}
+
+/** Giving the figure [stem] moves. [startedAt] is this phone's clock once the machine is at work on it. */
+data class MovesRun(
+    val stem: String,
+    val startedAt: Long? = null,
+    /** The machine still downloads the skeleton model for it: how much is there, 0 to 1. */
+    val installed: Float? = null,
+    val away: GxError? = null,
+    /** Why it ended without moves, in the machine's words; blank when it gave none. */
+    val error: String? = null,
+    val refused: GxError? = null,
+) {
+    val ended: Boolean get() = error != null || refused != null
+}
+
+/** [installGb]: what the machine downloads first, null when it has all it needs. */
+data class MovesOffer(val installGb: Double?, val run: MovesRun?)
 
 data class ImageTo3dState(
     val demo: Boolean = false,
@@ -112,7 +137,14 @@ data class ImageTo3dState(
     val open: Open3d? = null,
     val install: ModelDownloadDto? = null,
     val installRefused: String? = null,
+    /** By figure: a second one can be asked for while the first is made. */
+    val moves: Map<String, MovesRun> = emptyMap(),
 ) {
+    /** Moves are made from the textured file, once. */
+    fun offer(o: Open3d): MovesOffer? = caps?.moves?.takeIf { !Model3dDto.moving(o.key) && "glb" in o.model.urls && "glb_moves" !in o.model.urls && it.install?.commercialBlocked != true }?.let { m ->
+        MovesOffer(if (m.installed) null else m.install?.let { p -> p.downloadGb?.takeIf { it > 0 } ?: p.sizeGb } ?: 0.0, moves[o.model.stem])
+    }
+
     val canMake: Boolean get() = source != null && run == null && sending == null && caps?.available == true
 }
 
@@ -137,6 +169,7 @@ class ImageTo3dViewModel @Inject constructor(
     private var sharing: Job? = null
     private var fetch: Job? = null
     private var watch: Job? = null
+    private val moving = mutableMapOf<String, Job>()
     private val machineId get() = common.value.machine?.id.orEmpty()
 
     /** The textured file needs some 170 MB for its textures alone; a small phone draws the lighter one. */
@@ -154,6 +187,7 @@ class ImageTo3dViewModel @Inject constructor(
             readModels(c)
             if (caps?.installed == false) watchInstall()
         }
+        runs.keptMoves(machineId).forEach { (stem, job) -> if (moving[stem]?.isActive != true) giveMoves(stem, job) }
         if (_state.value.run != null || common.value.submitting) return
         runs.inFlight(machineId)?.let { common.update { c -> c.copy(submitting = true) }; begin(it); return }
         runs.kept(machineId)?.let { k ->
@@ -263,54 +297,111 @@ class ImageTo3dViewModel @Inject constructor(
         follow?.cancel()
         _state.update { it.copy(run = Run3d(id, first)) }
         follow = viewModelScope.launch {
-            var misses = 0
-            // The first read answers at once, so a run picked up again shows how far it is.
-            var wait: Int? = null
-            while (true) {
-                val c = client() ?: return@launch
-                val job = try {
-                    c.on(c.varkvid, "/api/tools/jobs/$id") { toolJob(id, waitS = wait) }.data.also { misses = 0; wait = POLL_WAIT_S }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: GxError) {
-                    if (e is GxError.Refused) {
-                        // The key went away, not the run: it stays kept and is followed again once this phone is let in.
-                        _state.update { it.copy(run = null) }
-                        fail(e)
-                        return@launch
-                    }
-                    if (e !is GxError.Server || e.status != 404) {
-                        if (++misses >= MISSES) _state.update { s -> s.copy(run = s.run?.copy(away = e)) }
-                        delay(RETRY_MS)
-                        continue
-                    }
-                    val before = runs.kept(machineId)?.newest
-                    val newest = modelsOrNull(c)?.firstOrNull()?.stem
-                    end()
-                    // A newer model than the run began with: it finished while nobody looked.
-                    if (newest == null || newest == before) _state.update { it.copy(lost = true) }
-                    return@launch
+            val job = try {
+                watchJob(id, away = { e -> _state.update { s -> s.copy(run = s.run?.copy(away = e)) } }) { job ->
+                    _state.update { s -> s.copy(run = s.run?.copy(job = job, startedAt = job.begun() ?: s.run.startedAt, away = null)) }
                 }
-                if (job == null) { delay(RETRY_MS); continue }
-                if (!job.state.finished) {
-                    _state.update { s ->
-                        val at = job.elapsedS?.let { SystemClock.elapsedRealtime() - (it * 1000).toLong() }
-                        s.copy(run = s.run?.copy(job = job, startedAt = at ?: s.run.startedAt, away = null))
-                    }
-                    delay(POLL_GAP_MS)
-                    continue
-                }
-                val rows = modelsOrNull(c).orEmpty()
-                end()
-                if (job.state == ToolJobState.DONE && job.result?.success == true) {
-                    val stem = (job.result?.metadata?.get("stem") as? JsonPrimitive)?.contentOrNull
-                    rows.firstOrNull { it.stem == stem }?.let(::open)
-                } else {
-                    _state.update { it.copy(failed = job.result?.error.orEmpty()) }
-                }
+            } catch (e: GxError) {
+                // The key went away, not the run: it stays kept and is followed again once this phone is let in.
+                _state.update { it.copy(run = null) }
+                fail(e)
                 return@launch
             }
+            val c = client() ?: return@launch
+            if (job == null) {
+                val before = runs.kept(machineId)?.newest
+                val newest = modelsOrNull(c)?.firstOrNull()?.stem
+                end()
+                // A newer model than the run began with: it finished while nobody looked.
+                if (newest == null || newest == before) _state.update { it.copy(lost = true) }
+                return@launch
+            }
+            val rows = modelsOrNull(c).orEmpty()
+            end()
+            if (job.state == ToolJobState.DONE && job.result?.success == true) {
+                val stem = (job.result?.metadata?.get("stem") as? JsonPrimitive)?.contentOrNull
+                rows.firstOrNull { it.stem == stem }?.let { open(it) }
+            } else {
+                _state.update { it.copy(failed = job.result?.error.orEmpty()) }
+            }
         }
+    }
+
+    /**
+     * Reads a tool job until it ends and returns it, or null when the machine no longer knows it.
+     * [away] hears why the machine has not answered for a while; a refused key is thrown.
+     */
+    private suspend fun watchJob(id: String, away: (GxError) -> Unit, news: (ToolJobDto) -> Unit): ToolJobDto? {
+        var misses = 0
+        // The first read answers at once, so a run picked up again shows how far it is.
+        var wait: Int? = null
+        while (true) {
+            val c = client() ?: throw CancellationException("no machine")
+            val job = try {
+                c.on(c.varkvid, "/api/tools/jobs/$id") { toolJob(id, waitS = wait) }.data.also { misses = 0; wait = POLL_WAIT_S }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: GxError) {
+                if (e is GxError.Refused) throw e
+                if (e is GxError.Server && e.status == 404) return null
+                if (++misses >= MISSES) away(e)
+                delay(RETRY_MS)
+                continue
+            }
+            if (job == null) { delay(RETRY_MS); continue }
+            if (job.state.finished) return job
+            news(job)
+            delay(POLL_GAP_MS)
+        }
+    }
+
+    /** When the machine began, on this phone's clock. */
+    private fun ToolJobDto.begun(): Long? = elapsedS?.let { SystemClock.elapsedRealtime() - (it * 1000).toLong() }
+
+    // Moves for a figure
+
+    /** Gives the figure in the viewer moves; what the machine lacks for that, the same job downloads first. */
+    fun addMoves() {
+        val stem = _state.value.open?.model?.stem ?: return
+        if (moving[stem]?.isActive != true) giveMoves(stem)
+    }
+
+    private fun giveMoves(stem: String, known: String? = null) {
+        _state.update { it.copy(moves = it.moves + (stem to MovesRun(stem))) }
+        fun change(edit: (MovesRun) -> MovesRun) = _state.update { s -> s.moves[stem]?.let { s.copy(moves = s.moves + (stem to edit(it))) } ?: s }
+        fun drop() = _state.update { it.copy(moves = it.moves - stem) }
+        moving[stem] = viewModelScope.launch {
+            val c = client() ?: return@launch drop()
+            try {
+                val id = known ?: askForMoves(c, stem).also { runs.keepMoves(machineId, stem, it) }
+                val job = watchJob(id, away = { e -> change { it.copy(away = e) } }) { job -> change { it.at(job) } }
+                runs.forgetMoves(machineId, stem)
+                val made = readModels(c).firstOrNull { it.stem == stem }
+                if (made != null && "glb_moves" in made.urls) {
+                    drop()
+                    if (_state.value.open?.model?.stem == stem) open(made, play = FIRST_MOVE)
+                } else {
+                    change { it.copy(error = job?.result?.error.orEmpty()) }
+                }
+                // Whether the skeleton model is there now decides what the next button says.
+                runCatching { c.on(c.imageTo3d, "/api/image-to-3d/capabilities") { capabilities() }.data }.getOrNull()?.let { caps -> _state.update { it.copy(caps = caps) } }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                change { it.copy(refused = GxError.from(e), installed = null) }
+            }
+        }
+    }
+
+    private suspend fun askForMoves(c: GxClient, stem: String): String =
+        c.on(c.imageTo3d, "/api/image-to-3d/models/$stem/moves") { addMoves(stem, buildJsonObject { put("install", JsonPrimitive(true)) }) }.data?.jobId
+            ?: throw GxError.Malformed(IllegalStateException("moves answered without a job"))
+
+    private fun MovesRun.at(job: ToolJobDto): MovesRun = when {
+        job.stage == INSTALLING -> copy(installed = ((job.progress ?: 0.0) / 100).toFloat().coerceIn(0f, 1f), startedAt = null, away = null)
+        job.state == ToolJobState.QUEUED -> copy(installed = null, startedAt = null, away = null)
+        // After an install the seconds count the work alone.
+        else -> copy(installed = null, startedAt = startedAt ?: (if (installed != null) null else job.begun()) ?: SystemClock.elapsedRealtime(), away = null)
     }
 
     /** The list again, asked a few times: a finished run should not go unseen over one lost answer. */
@@ -339,11 +430,12 @@ class ImageTo3dViewModel @Inject constructor(
     // The models
 
     /** Opens the viewer and brings the file down, kept on the phone for the next look. */
-    fun open(m: Model3dDto) {
+    fun open(m: Model3dDto, play: String = USUAL_MOVE) {
         fetch?.cancel()
-        val path = m.toShow(smallPhone) ?: return
-        val textured = path == m.urls["glb"]
-        _state.update { it.copy(open = Open3d(m, textured = textured, total = m.sizes[if (textured) "glb" else "glb_vertexcolor"])) }
+        val key = m.toShow(smallPhone) ?: return
+        val path = m.urls.getValue(key)
+        // What ended badly last time is not said again.
+        _state.update { it.copy(open = Open3d(m, key = key, total = m.sizes[key], play = play.takeIf { p -> Model3dDto.moving(key) && m.moves.any { it.name == p } }), moves = it.moves.filterValues { r -> !r.ended }) }
         fetch = viewModelScope.launch {
             val c = client() ?: return@launch
             val r = runCatching { withContext(Dispatchers.IO) { bring(c, path, m) } }
@@ -388,7 +480,7 @@ class ImageTo3dViewModel @Inject constructor(
     private fun change(m: Model3dDto, edit: (Open3d) -> Open3d) =
         _state.update { s -> if (s.open?.model?.stem == m.stem) s.copy(open = edit(s.open)) else s }
 
-    fun retryOpen() { _state.value.open?.model?.let(::open) }
+    fun retryOpen() { _state.value.open?.let { open(it.model, it.play ?: USUAL_MOVE) } }
 
     fun closeViewer() {
         fetch?.cancel()
@@ -426,19 +518,19 @@ class ImageTo3dViewModel @Inject constructor(
     fun consumeLaunch() { _launch.value = null }
 
     /**
-     * Saves and shares the textured file whichever one the viewer drew: that is the one other apps
+     * Saves and shares the fullest file whichever one the viewer drew: that is the one other apps
      * want. The viewer's own copy is used when it is that file, so nothing comes down twice.
      */
     private fun export(scope: CoroutineScope, block: suspend (Model3dDto, String, suspend (OutputStream) -> Unit) -> Unit) = scope.launch {
         val open = _state.value.open ?: return@launch
         val m = open.model
-        val key = if ("glb" in m.urls) "glb" else "glb_vertexcolor"
-        val path = m.urls[key] ?: return@launch
+        val key = m.toSave ?: return@launch
+        val path = m.urls.getValue(key)
         val c = client() ?: return@launch
         change(m) { it.copy(busy = true, error = null, phoneFull = false, saved = false) }
         val failed = try {
-            block(m, m.files[key] ?: "${m.stem}.glb") { out ->
-                val here = open.file?.takeIf { open.textured == (key == "glb") && it.isFile }
+            block(m, m.savedName) { out ->
+                val here = open.file?.takeIf { open.key == key && it.isFile }
                 if (here != null) withContext(Dispatchers.IO) { here.inputStream().use { it.copyTo(out) } } else c.download(path, out, null)
             }
             null
@@ -514,6 +606,10 @@ class ImageTo3dViewModel @Inject constructor(
         private const val MISSES = 3
         private const val LIST_TRIES = 4
         private const val INSTALL_POLL_MS = 1_500L
+        private const val INSTALLING = "installing"
+        /** What a figure does when its viewer opens, and the first thing it does once it can move. */
+        private const val USUAL_MOVE = "Idle"
+        private const val FIRST_MOVE = "Walk"
         private const val LIBRARY_PAGE = 60
         /** The ring moves this many bytes at a time, not with every read. */
         private const val TELL_EVERY = 512L * 1024

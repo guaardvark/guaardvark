@@ -73,6 +73,8 @@ class ModelRenderer(
     private var center = floatArrayOf(0f, 0f, 0f)
     private var clay: List<Pair<MaterialInstance, MaterialInstance>> = emptyList()
     private var clayOn = false
+    private var moves: FigureMoves? = null
+    private var move: String? = null
 
     /** Frames still to draw after the last change; a few, so smoothing and shadows settle. */
     private var owed = 0
@@ -176,6 +178,13 @@ class ModelRenderer(
         draw()
     }
 
+    /** What the figure does, over and over; null stands still. A model without moves of its own ignores it. */
+    fun play(name: String?) {
+        move = name
+        moves?.play(name)
+        draw()
+    }
+
     /** Asks for the next frames; call after anything changed. */
     fun draw() {
         owed = SETTLE_FRAMES
@@ -201,9 +210,12 @@ class ModelRenderer(
                 // Between two camera pictures there is nothing new to draw.
                 if (!room.update(now)) { Choreographer.getInstance().postFrameCallback(this); return }
             }
-            val moving = room == null && shown && orbit.step(if (last == 0L) 0f else (now - last) / 1e9f)
+            val seconds = if (last == 0L) 0f else (now - last) / 1e9f
             last = now
-            if (moving || loading) owed = SETTLE_FRAMES
+            val moving = room == null && shown && orbit.step(seconds)
+            room?.cue()?.let { (name, fade) -> moves?.play(name, fade) }
+            val acting = moves?.step(seconds.coerceAtMost(LONGEST_STEP)) == true
+            if (moving || acting || loading) owed = SETTLE_FRAMES
             place()
             if (renderer.beginFrame(swapChain!!, now)) {
                 renderer.render(view)
@@ -219,7 +231,8 @@ class ModelRenderer(
     private fun show() {
         val a = asset ?: return
         shown = true
-        room?.ready = true
+        moves = FigureMoves.of(engine, a)?.also { it.play(move) }
+        room?.let { r -> r.ready = true; moves?.let { r.walkSpeed = it.walkSpeed } }
         a.releaseSourceData()
         if (clayOn) applyClay()
         orbit.arrive()
@@ -230,7 +243,7 @@ class ModelRenderer(
         asset?.let { a ->
             val tm = engine.transformManager
             tm.setTransform(tm.getInstance(a.root), room?.placement?.modelMatrix() ?: orbit.modelMatrix(center))
-            val visible = shown && room?.standing != false
+            val visible = shown && room?.shows != false
             if (visible != inScene) {
                 inScene = visible
                 if (visible) scene.addEntities(a.entities) else scene.removeEntities(a.entities)
@@ -245,6 +258,7 @@ class ModelRenderer(
         val v = view.viewport
         val aspect = v.width.toDouble() / v.height.coerceAtLeast(1)
         camera.setProjection(OrbitView.FOV, aspect, orbit.distance / 50.0, orbit.distance * 20.0, Camera.Fov.VERTICAL)
+        camera.setShift(0.0, orbit.lift.toDouble())
     }
 
     private fun applyClay() {
@@ -353,6 +367,8 @@ class ModelRenderer(
 
     private companion object {
         const val SETTLE_FRAMES = 4
+        /** A held-up frame carries a move on by no more than this, in seconds. */
+        const val LONGEST_STEP = 0.1f
         const val BACKGROUND = 0.018f
         const val AMBIENT_LUX = 28_000f
         const val KEY_LUX = 50_000f
