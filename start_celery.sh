@@ -12,20 +12,13 @@ LOGS_DIR="$SCRIPT_DIR/logs"
 
 # Celery processes that belong to THIS checkout: matched on the real worker/beat
 # CLI (never a parent shell that embeds the pattern in its argv) and then kept
-# only when the process's working directory is under this repo. Two installs on
-# one machine — the engine and a client vertical — otherwise see each other's
-# workers as their own: this script reported "already running" and started
-# nothing, and start.sh recorded the other install's PID.
+# only when the process runs from this install. Two installs on one machine, or
+# a git worktree inside this one, otherwise see each other's workers as their
+# own: this script reported "already running" and started nothing.
 own_celery_pids() {  # $1 = worker | beat
-  local pid cwd
+  local pid
   for pid in $(pgrep -f "celery -A backend.celery_app.celery $1" 2>/dev/null); do
-    cwd=""
-    if [ -e "/proc/$pid/cwd" ]; then
-      cwd=$(readlink -f "/proc/$pid/cwd" 2>/dev/null)
-    elif command -v lsof >/dev/null 2>&1; then
-      cwd=$(lsof -a -d cwd -p "$pid" -Fn 2>/dev/null | sed -n 's/^n//p' | head -1)
-    fi
-    case "$cwd" in "$SCRIPT_DIR"|"$SCRIPT_DIR"/*) echo "$pid" ;; esac
+    if proc_in_install "$pid" "$SCRIPT_DIR" cwd; then echo "$pid"; fi
   done
 }
 
