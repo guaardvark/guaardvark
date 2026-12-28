@@ -846,8 +846,9 @@ class ComfyUIImageGenerator:
         sentence every tool gives for a stopped service
         (plugin_bridge.service_down_message), as a COMFYUI_DOWN failure.
 
-        With GUAARDVARK_JOB_SERVICE_START on, ComfyUI is started first through
-        the image stage; the reason a start did not help is added to the error.
+        ComfyUI is started first through the image stage, unless
+        GUAARDVARK_JOB_SERVICE_START=0, the person turned the plugin off or runs
+        their own ComfyUI; the reason a start did not help is added to the error.
         """
         if self._available():
             return
@@ -855,7 +856,8 @@ class ComfyUIImageGenerator:
             job_service_start_enabled, service_down_message, start_for_job,
         )
         why = ""
-        if job_service_start_enabled():
+        if job_service_start_enabled("image"):
+            logger.info("ComfyUI is stopped; starting it for this picture")
             ok, why = start_for_job("image", "generating", is_up=self._available)
             if ok:
                 return

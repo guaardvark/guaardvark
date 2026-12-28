@@ -77,6 +77,17 @@ def test_each_job_context_names_a_real_plugin(context, plugin):
 # ── start_for_job ──────────────────────────────────────────────────────────
 
 def test_off_by_default_starts_nothing(services):
+    ok, why = start_for_job("audio", "generating", is_up=lambda: "audio_foundry" in services.up)
+    assert ok is False and JOB_SERVICE_START_ENV in why
+    assert services.started == []
+
+
+def test_a_picture_starts_comfyui_by_default_and_the_switch_turns_it_off(services, monkeypatch):
+    assert start_for_job("image", "generating", is_up=lambda: "comfyui" in services.up) == (True, "")
+    assert services.started == ["comfyui"]
+    services.started.clear()
+    services.up.clear()
+    monkeypatch.setenv(JOB_SERVICE_START_ENV, "0")
     ok, why = start_for_job("image", "generating", is_up=lambda: "comfyui" in services.up)
     assert ok is False and JOB_SERVICE_START_ENV in why
     assert services.started == []
@@ -154,7 +165,8 @@ def comfy(services, monkeypatch):
     return cig.ComfyUIImageGenerator(comfy_url="http://127.0.0.1:8188")
 
 
-def test_image_down_and_start_off_keeps_the_old_error(comfy, services):
+def test_image_down_and_start_off_keeps_the_old_error(comfy, services, monkeypatch):
+    monkeypatch.setenv(JOB_SERVICE_START_ENV, "0")
     with pytest.raises(RuntimeError) as err:
         comfy._require_up("ComfyUI not reachable at http://127.0.0.1:8188 — cannot edit image")
     # The old error still leads; the sentence every tool gives for a stopped
@@ -166,8 +178,7 @@ def test_image_down_and_start_off_keeps_the_old_error(comfy, services):
     assert services.started == []
 
 
-def test_image_down_and_start_on_starts_comfyui(comfy, services, monkeypatch):
-    _on(monkeypatch)
+def test_image_down_starts_comfyui_without_any_setting(comfy, services):
     comfy._require_up("down")
     assert services.started == ["comfyui"]
 
@@ -303,10 +314,13 @@ def test_upscale_down_and_start_off_is_the_old_503(upscaler, services, monkeypat
     assert r.status_code == 503 and services.started == [] and posted == []
 
 
-def test_upscale_starts_by_default_and_image_does_not(services):
+def test_upscale_and_image_start_by_default_and_audio_does_not(services, monkeypatch):
     assert plugin_bridge.job_service_start_enabled("upscale") is True
-    assert plugin_bridge.job_service_start_enabled("image") is False
+    assert plugin_bridge.job_service_start_enabled("image") is True
+    assert plugin_bridge.job_service_start_enabled("audio") is False
     assert plugin_bridge.job_service_start_enabled() is False
+    monkeypatch.setenv(JOB_SERVICE_START_ENV, "0")
+    assert plugin_bridge.job_service_start_enabled("image") is False
 
 
 def test_upscale_job_starts_the_upscaler(upscaler, services):

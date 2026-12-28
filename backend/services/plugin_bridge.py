@@ -570,9 +570,11 @@ JOB_SERVICE_START_ENV = "GUAARDVARK_JOB_SERVICE_START"
 # otherwise came out with no voices, score or lip sync and nothing on its page
 # starts Audio Foundry. A chat turn ("chat") is here because a person who
 # pressed Send otherwise got "Cannot connect to Ollama" and had to find the
-# Plugins page. Set the variable to 0 to turn it off, or to 1 to turn it on
-# for all.
-JOB_SERVICE_START_DEFAULT_ON = frozenset({"upscale", "film-sound", "chat"})
+# Plugins page. A picture ("image") is here because a person who pressed
+# Generate, Edit or Make keyframes with ComfyUI stopped otherwise got "ComfyUI
+# not reachable" after the job was already queued. Set the variable to 0 to
+# turn it off, or to 1 to turn it on for all.
+JOB_SERVICE_START_DEFAULT_ON = frozenset({"upscale", "film-sound", "chat", "image"})
 
 
 def job_service_start_enabled(context: Optional[str] = None) -> bool:
