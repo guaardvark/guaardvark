@@ -114,13 +114,7 @@
   "keyframeModel": {
     "label": "Modelo de keyframe",
     "noLora": "O elenco escolhido não possui LoRA para este modelo",
-    "nestNote": "Este movimento de câmera constrói seus keyframes a partir de uma imagem: {{model}} renderiza essa imagem, e {{painter}} pinta os arredores nas outras.",
-    "standsIn": "{{wanted}} não está instalado, então as imagens são desenhadas com {{model}}."
-  },
-  "needsModel": {
-    "install": "Instalar {{model}}",
-    "installing": "Instalando…",
-    "thenContinues": "Ele continua sozinho quando o download termina."
+    "nestNote": "Este movimento de câmera constrói seus keyframes a partir de uma imagem: {{model}} renderiza essa imagem, e {{painter}} pinta os arredores nas outras."
   },
   "cast": {
     "label": "Elenco",
@@ -455,7 +449,6 @@
     "finishing": "Unindo…",
     "finishedPart": "Unidos {{clips}} de {{of}} clipes, até o primeiro que não foi feito.",
     "unsmoothed": "Este vídeo foi unido sem suavização, então o movimento pode parecer truncado. {{reason}}",
-    "mouthSkipped": "As bocas neste vídeo não foram alteradas para cantar. {{reason}}",
     "finishedAll": "Todos os {{of}} clipes foram unidos.",
     "finishFailed": "Falha ao unir: {{error}}",
     "openInEditor": "Adicionar os clipes ao corte",
@@ -669,8 +662,7 @@
     "detail": "Este clipe é o seu vídeo {{name}}. Ele toca como está; sua nota não é usada."
   },
   "timeline": {
-    "title": "Linha do tempo",
-    "label": "Linha do tempo",
+    "label": "Clipes no tempo",
     "plain": "Clipe {{number}}: {{from}} até {{to}}",
     "sings": "Clipe {{number}}: {{from}} até {{to}}, canta",
     "own": "Clipe {{number}}: {{from}} até {{to}}, seu vídeo {{name}}",
@@ -722,8 +714,8 @@
   "drop": {
     "hintNew": "Arraste imagens para iniciar uma cena e uma música para elas cantarem",
     "hintBrief": "Arraste uma imagem: a primeira é onde a cena abre, a segunda onde termina",
-    "hintEnd": "Arraste imagens, uma música ou um vídeo. As imagens vão para o final da linha do tempo",
-    "hintSmoothEnd": "Arraste imagens. Elas vão para o final da linha do tempo",
+    "hintEnd": "Arraste imagens, uma música ou um vídeo. As imagens vão para o final da linha",
+    "hintSmoothEnd": "Arraste imagens. Elas vão para o final da linha",
     "hintAt": "Arraste para colocar antes da imagem {{number}}",
     "uploading": "Importando seus Arquivos…",
     "notMedia": "Excluído, não é um arquivo de imagem, vídeo ou som: {{names}}.",

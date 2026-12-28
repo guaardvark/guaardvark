@@ -165,8 +165,7 @@ const Wave = ({ peaks, offset, total, color, drawn }) => {
 
 // `player` joins the row to the page's player: timeOf() is the take time it shows (null when it shows
 // nothing of the take), seek(seconds) moves it there. It is read every frame, so it must not change between renders.
-// dropAt: the place in the row something dragged in from outside would land (a picture's index, or the count for the end).
-const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu, onHeading, onBridge, player, dropAt = null }) => {
+const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu, onHeading, onBridge, player }) => {
   const { t } = useUiTranslation();
   const theme = useTheme();
   const keyframes = take?.plan?.keyframes || [];
@@ -390,10 +389,6 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu, onHeadin
           </Button>
         </Box>
       )}
-      <Typography component="div" data-testid="timeline-title" variant="caption"
-        sx={{ position: "sticky", left: 0, width: "fit-content", fontWeight: 600, opacity: 0.75, mb: 0.25 }}>
-        {t("longTake.timeline.title")}
-      </Typography>
       {offered && (
         <Box data-testid="timeline-directions" role="toolbar" aria-label={t("longTake.directions.palette")}
           sx={{ position: "sticky", left: 0, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.5, mb: 0.5 }}>
@@ -536,12 +531,6 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu, onHeadin
             role="img" aria-label={t("longTake.timeline.wave", { name: song.name || "" })}>
             <Wave peaks={peaks} offset={Number(song.offset_s) || 0} total={total} color={theme.palette.primary.main} drawn={`${zoom}:${span}`} />
           </Box>
-        )}
-        {dropAt != null && moving == null && !placing && times.length > 0 && (
-          <Box data-testid="timeline-drop-line" aria-hidden
-            style={{ left: at(dropAt < times.length ? times[dropAt].start : whole) }}
-            sx={{ position: "absolute", top: RULER_H, height: trackH, width: 0, zIndex: 3, pointerEvents: "none",
-              borderLeft: "3px solid", borderColor: "primary.main", transform: "translateX(-1.5px)" }} />
         )}
         {player && (
           <Box ref={head} data-testid="timeline-playhead" aria-hidden

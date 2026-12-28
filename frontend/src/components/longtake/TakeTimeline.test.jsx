@@ -29,20 +29,6 @@ const show = (props = {}) => {
 };
 
 describe("TakeTimeline", () => {
-  it("is named, and marks where something dragged in would land", () => {
-    show({ dropAt: 1 });
-    expect(screen.getByTestId("timeline-title").textContent).toBeTruthy();
-    // Before the second clip, which starts 2 of 27 seconds in.
-    expect(parseFloat(screen.getByTestId("timeline-drop-line").style.left)).toBeCloseTo((2 / 27) * 100, 3);
-  });
-
-  it("marks the end of the row for a drop after the last clip, and nothing when nothing is dragged in", () => {
-    show({ dropAt: 3 });
-    expect(screen.getByTestId("timeline-drop-line").style.left).toBe("100%");
-    show();
-    expect(screen.getAllByTestId("timeline-drop-line")).toHaveLength(1);
-  });
-
   it("lays each clip out by where it starts and how long it shows", () => {
     expect(clipTimes(take())).toEqual([{ start: 0, length: 2 }, { start: 2, length: 20 }, { start: 22, length: 5 }]);
     // An even take gives no times: every clip is one clip length.

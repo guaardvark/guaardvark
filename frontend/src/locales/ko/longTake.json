@@ -114,13 +114,7 @@
   "keyframeModel": {
     "label": "키프레임 모델",
     "noLora": "선택한 캐스트에 이 모델에 대한 LoRA가 없습니다",
-    "nestNote": "이 카메라 움직임은 한 장의 사진으로부터 키프레임을 외부로 확장합니다: {{model}}이 해당 사진을 렌더링하고, {{painter}}가 다른 사진들의 주변 환경을 그립니다.",
-    "standsIn": "{{wanted}}이(가) 설치되어 있지 않아, {{model}}로 그림을 그립니다."
-  },
-  "needsModel": {
-    "install": "{{model}} 설치",
-    "installing": "설치 중…",
-    "thenContinues": "다운로드가 끝나면 자동으로 계속됩니다."
+    "nestNote": "이 카메라 움직임은 한 장의 사진으로부터 키프레임을 외부로 확장합니다: {{model}}이 해당 사진을 렌더링하고, {{painter}}가 다른 사진들의 주변 환경을 그립니다."
   },
   "cast": {
     "label": "캐스트",
@@ -451,7 +445,6 @@
     "finishing": "합치는 중…",
     "finishedPart": "첫 번째로 생성되지 않은 클립까지, {{of}}개 중 {{clips}}개의 클립이 합쳐졌습니다.",
     "unsmoothed": "이 비디오는 부드럽게 처리(smoothing) 없이 합쳐졌으므로 움직임이 끊겨 보일 수 있습니다. {{reason}}",
-    "mouthSkipped": "이 영상의 입 모양은 노래에 맞춰 변경되지 않았습니다. {{reason}}",
     "finishedAll": "모든 {{of}}개의 클립이 합쳐졌습니다.",
     "finishFailed": "합치기 실패: {{error}}",
     "openInEditor": "클립을 컷에 추가",
@@ -661,8 +654,7 @@
     "detail": "이 클립은 사용자 비디오 {{name}}입니다. 있는 그대로 재생되며, 노트는 사용되지 않습니다."
   },
   "timeline": {
-    "title": "타임라인",
-    "label": "타임라인",
+    "label": "시간순 클립",
     "plain": "클립 {{number}}: {{from}} ~ {{to}}",
     "sings": "클립 {{number}}: {{from}} ~ {{to}}, 노래",
     "own": "클립 {{number}}: {{from}} ~ {{to}}, 사용자 비디오 {{name}}",
@@ -714,8 +706,8 @@
   "drop": {
     "hintNew": "테이크를 시작할 사진과 노래를 드래그하세요.",
     "hintBrief": "사진을 드래그하세요: 첫 번째는 시작 지점, 두 번째는 종료 지점입니다.",
-    "hintEnd": "사진, 노래 또는 영상을 드래그하세요. 사진은 타임라인 끝에 추가됩니다.",
-    "hintSmoothEnd": "사진을 드래그하세요. 타임라인 끝에 추가됩니다.",
+    "hintEnd": "사진, 노래 또는 비디오를 드래그하세요. 사진은 행의 끝에 추가됩니다.",
+    "hintSmoothEnd": "사진을 드래그하세요. 행의 끝에 추가됩니다.",
     "hintAt": "사진 {{number}} 앞에 배치하려면 드래그하세요.",
     "uploading": "파일을 가져오는 중…",
     "notMedia": "제외됨, 사진, 비디오 또는 사운드 파일이 아님: {{names}}.",

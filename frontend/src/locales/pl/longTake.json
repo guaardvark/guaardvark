@@ -114,13 +114,7 @@
   "keyframeModel": {
     "label": "Model kluczowych klatek",
     "noLora": "Wybrany obsada nie posiada LoRA dla tego modelu",
-    "nestNote": "Ten ruch kamery buduje kluczowe klatki na zewnątrz od jednego obrazu: {{model}} renderuje ten obraz, a {{painter}} maluje otoczenie na pozostałych.",
-    "standsIn": "{{wanted}} nie jest zainstalowane, więc obrazy są generowane za pomocą {{model}}."
-  },
-  "needsModel": {
-    "install": "Zainstaluj {{model}}",
-    "installing": "Instalowanie…",
-    "thenContinues": "Ciągnie się automatycznie po zakończeniu pobierania."
+    "nestNote": "Ten ruch kamery buduje kluczowe klatki na zewnątrz od jednego obrazu: {{model}} renderuje ten obraz, a {{painter}} maluje otoczenie na pozostałych."
   },
   "cast": {
     "label": "Obsada",
@@ -459,7 +453,6 @@
     "finishing": "Łączenie…",
     "finishedPart": "Połączono {{clips}} z {{of}} klipów, do pierwszego, który nie został wykonany.",
     "unsmoothed": "To wideo zostało połączone bez wygładzania, więc ruch może wydawać się szarpany. {{reason}}",
-    "mouthSkipped": "Usta w tym wideo nie zostały zmienione tak, aby śpiewały. {{reason}}",
     "finishedAll": "Wszystkie {{of}} klipy zostały połączone.",
     "finishFailed": "Błąd łączenia: {{error}}",
     "openInEditor": "Dodaj klipy do cięcia",
@@ -677,8 +670,7 @@
     "detail": "Ten klip to Twój film {{name}}. Odtwarzany jest w oryginalnej formie; jego notacja nie jest używana."
   },
   "timeline": {
-    "title": "Oś czasu",
-    "label": "Oś czasu",
+    "label": "Klipy w czasie",
     "plain": "Klip {{number}}: {{from}} do {{to}}",
     "sings": "Klip {{number}}: {{from}} do {{to}}, śpiewa",
     "own": "Klip {{number}}: {{from}} do {{to}}, Twój film {{name}}",
@@ -730,8 +722,8 @@
   "drop": {
     "hintNew": "Przeciągnij obrazy, aby rozpocząć ujęcie, oraz utwór, który mają zaśpiewać",
     "hintBrief": "Przeciągnij obraz: pierwszy to miejsce rozpoczęcia ujęcia, drugi to miejsce jego zakończenia",
-    "hintEnd": "Przeciągnij obrazy, utwór lub wideo. Obrazy zostaną dodane na końcu osi czasu",
-    "hintSmoothEnd": "Przeciągnij obrazy. Zostaną dodane na końcu osi czasu",
+    "hintEnd": "Przeciągnij obrazy, utwór lub wideo. Obrazy zostaną dodane na końcu wiersza",
+    "hintSmoothEnd": "Przeciągnij obrazy. Zostaną dodane na końcu wiersza",
     "hintAt": "Przeciągnij, aby umieścić przed obrazem {{number}}",
     "uploading": "Importowanie Twoich plików…",
     "notMedia": "Pominięto, to nie jest plik obrazu, wideo ani dźwięku: {{names}}.",
