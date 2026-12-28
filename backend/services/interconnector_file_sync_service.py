@@ -65,8 +65,6 @@ EXTENSIONS_SCAFFOLD = (
     "extensions/README.md",
     "extensions/__init__.py",
     "extensions/_template/",
-    # Ships with the product: the Video Editor's cut engine.
-    "extensions/citizen_cane/",
 )
 # plugins/<id>/local/ holds what one install added to a plugin for itself.
 PLUGIN_LOCAL_FOLDER = "local"

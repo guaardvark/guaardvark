@@ -444,7 +444,6 @@
     "frontend/src/api/videoEditorService.js",
     "frontend/src/api/videoOverlayService.js",
     "frontend/src/api/cutService.js",
-    "extensions/citizen_cane/*",
     "frontend/src/components/VideoPlayer.jsx"
    ]
   },

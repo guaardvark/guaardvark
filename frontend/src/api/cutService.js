@@ -28,39 +28,8 @@ export const listCutStyles = async () => {
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** The cut service's Install step: { installed, state, downloads, log_tail }. */
-export const cutInstallStatus = async () => data(await axios.get(`${API_BASE}/plugins/${PLUGIN}/install`));
-
-/** Thrown when the cut service's packages are not installed; `downloads` says what Install fetches. */
-export class CutNotInstalled extends Error {
-  constructor(downloads) {
-    super("not installed");
-    this.downloads = downloads || "";
-  }
-}
-
-/** Run the Install step and wait for it to end; `onUpdate` sees each status on the way. */
-export const installCutEngine = async (onUpdate) => {
-  await axios.post(`${API_BASE}/plugins/${PLUGIN}/install`, {}).catch((e) => {
-    // An install already under way is followed, not started twice.
-    if (e?.response?.status !== 409) throw e;
-  });
-  for (;;) {
-    const status = await cutInstallStatus();
-    onUpdate?.(status);
-    if (status.installed) return status;
-    if (status.state !== "running" && status.state !== "installing") {
-      throw new Error((status.log_tail || "").trim().split("\n").slice(-3).join(" ") || "The install did not finish.");
-    }
-    await pause(1500);
-  }
-};
-
 /** Start the cut service; answers once it takes requests. */
 export const startCutService = async () => {
-  // Its packages are downloaded only by the Install step, which the person presses.
-  const install = await cutInstallStatus().catch(() => null);
-  if (install && !install.installed) throw new CutNotInstalled(install.downloads);
   // Asking for a cut is the person switching the service on; a plugin that is off is enabled first.
   await axios.post(`${API_BASE}/plugins/${PLUGIN}/enable`, {}).catch(() => {});
   let refusal = null;

@@ -1,8 +1,6 @@
 # Extensions
 
 A client vertical — a distribution of Guaardvark for one trade or one customer — lives here as `extensions/<id>/`, one folder, and never edits a core file. Core loads it through fixed hook points; a downstream sync produces no conflicts.
-One extension here ships with the product: `citizen_cane/`, the cut engine behind the Long Take page's Cut card. It is tracked, travels with syncs and code releases, and is the working example of an extension with a sidecar.
-
 
 Copy `_template/` to start. The folder name is the extension id (lowercase, digits, underscore). Underscore folders are templates and never load. Presence is intent: every folder with `extension.json` loads; `GUAARDVARK_EXTENSIONS=a,b` in `.env` restricts to a list.
 

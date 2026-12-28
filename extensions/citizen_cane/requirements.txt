@@ -1,4 +1,0 @@
-skia-python==144.1
-numpy==2.5.4
-jsonschema==4.26.0
-uharfbuzz==0.57.0
