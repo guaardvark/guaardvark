@@ -1,5 +1,6 @@
 """The parts a small install leaves out: their Install gets the Python libraries before the model."""
 import subprocess
+import sys
 
 import pytest
 
@@ -88,3 +89,21 @@ def test_a_model_without_its_libraries_is_not_installed(machine, monkeypatch):
     alone = reranker.install_status()
     assert alone["libraries_gb"] == 0
     assert with_libraries["size_gb"] == pytest.approx(alone["size_gb"] + with_libraries["libraries_gb"], abs=0.06)
+
+
+@pytest.mark.parametrize("module", ["reranker", "docling_loader"])
+def test_a_small_install_gets_the_libraries_before_anything_uses_them(module, monkeypatch):
+    """huggingface_hub comes with the libraries: needing it first ended the install thread and left it at 0%."""
+    import importlib
+    part = importlib.import_module(f"backend.utils.{module}")
+    monkeypatch.setitem(sys.modules, "huggingface_hub", None)
+    asked = []
+
+    def refuse(addon):
+        asked.append(addon)
+        raise RuntimeError("no room on the disk")
+
+    monkeypatch.setattr(part.addon_packages, "install", refuse)
+    monkeypatch.setitem(part._install, "state", "running")
+    part._run_install(*(["some/model"] if module == "reranker" else []))
+    assert asked and part._install["state"] == "failed" and "no room on the disk" in part._install["error"]

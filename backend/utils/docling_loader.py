@@ -235,40 +235,41 @@ def start_install() -> Dict[str, Any]:
 
 
 def _run_install() -> None:
-    from huggingface_hub import snapshot_download
-    from backend.services.local_weights import hf_repo_cache_dir
-
-    caches = [hf_repo_cache_dir(m["repo_id"]) for m in PDF_MODELS]
     stop = threading.Event()
-
-    def _bytes() -> int:
-        n = 0
-        for cache in caches:
-            for root, _dirs, files in os.walk(cache):
-                for f in files:
-                    path = os.path.join(root, f)
-                    if os.path.islink(path):  # snapshots/ links to blobs/; count each file once
-                        continue
-                    try:
-                        n += os.path.getsize(path)
-                    except OSError:
-                        pass
-        return n
-
-    baseline = _bytes()
-
-    def _watch() -> None:
-        while not stop.wait(1.0):
-            done = max(0, _bytes() - baseline)
-            with _install_lock:
-                if _install["state"] != "running":
-                    return
-                _install["downloaded_gb"] = round(done / 1e9, 2)
-                _install["progress"] = min(99, int(100 * done / INSTALL_BYTES))
-
-    threading.Thread(target=_watch, daemon=True, name="docling-models-install-progress").start()
     try:
         addon_packages.install("docling")
+        # A small install has no huggingface_hub before the line above.
+        from huggingface_hub import snapshot_download
+        from backend.services.local_weights import hf_repo_cache_dir
+
+        caches = [hf_repo_cache_dir(m["repo_id"]) for m in PDF_MODELS]
+
+        def _bytes() -> int:
+            n = 0
+            for cache in caches:
+                for root, _dirs, files in os.walk(cache):
+                    for f in files:
+                        path = os.path.join(root, f)
+                        if os.path.islink(path):  # snapshots/ links to blobs/; count each file once
+                            continue
+                        try:
+                            n += os.path.getsize(path)
+                        except OSError:
+                            pass
+            return n
+
+        baseline = _bytes()
+
+        def _watch() -> None:
+            while not stop.wait(1.0):
+                done = max(0, _bytes() - baseline)
+                with _install_lock:
+                    if _install["state"] != "running":
+                        return
+                    _install["downloaded_gb"] = round(done / 1e9, 2)
+                    _install["progress"] = min(99, int(100 * done / INSTALL_BYTES))
+
+        threading.Thread(target=_watch, daemon=True, name="docling-models-install-progress").start()
         for model in PDF_MODELS:
             logger.info("Docling: installing %s@%s", model["repo_id"], model["revision"])
             snapshot_download(repo_id=model["repo_id"], revision=model["revision"],

@@ -564,38 +564,39 @@ def start_install() -> Dict[str, Any]:
 
 def _run_install(name: str) -> None:
     global _load_failed_reason
-    from huggingface_hub import snapshot_download
-    from backend.services.local_weights import hf_repo_cache_dir
-
-    cache = hf_repo_cache_dir(name)
     stop = threading.Event()
     total = INSTALL_SIZE_GB.get(name)
-
-    def _bytes() -> int:
-        n = 0
-        for root, _dirs, files in os.walk(cache):
-            for f in files:
-                try:
-                    n += os.path.getsize(os.path.join(root, f))
-                except OSError:
-                    pass
-        return n
-
-    baseline = _bytes()
-
-    def _watch() -> None:
-        while not stop.wait(1.0):
-            done = max(0, _bytes() - baseline) / 1024 ** 3
-            with _install_lock:
-                if _install["state"] != "running":
-                    return
-                _install["downloaded_gb"] = round(done, 2)
-                if total:
-                    _install["progress"] = min(99, int(100 * done / total))
-
-    threading.Thread(target=_watch, daemon=True, name="reranker-install-progress").start()
     try:
         addon_packages.install("reranker")
+        # A small install has no huggingface_hub before the line above.
+        from huggingface_hub import snapshot_download
+        from backend.services.local_weights import hf_repo_cache_dir
+
+        cache = hf_repo_cache_dir(name)
+
+        def _bytes() -> int:
+            n = 0
+            for root, _dirs, files in os.walk(cache):
+                for f in files:
+                    try:
+                        n += os.path.getsize(os.path.join(root, f))
+                    except OSError:
+                        pass
+            return n
+
+        baseline = _bytes()
+
+        def _watch() -> None:
+            while not stop.wait(1.0):
+                done = max(0, _bytes() - baseline) / 1024 ** 3
+                with _install_lock:
+                    if _install["state"] != "running":
+                        return
+                    _install["downloaded_gb"] = round(done, 2)
+                    if total:
+                        _install["progress"] = min(99, int(100 * done / total))
+
+        threading.Thread(target=_watch, daemon=True, name="reranker-install-progress").start()
         logger.info("Reranker: installing %s", name)
         snapshot_download(repo_id=name, allow_patterns=_INSTALL_PATTERNS, token=False)
         if not _local_snapshot(name):
