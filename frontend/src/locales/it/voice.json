@@ -41,6 +41,18 @@
     "bargeIn": "Parlare sopra una risposta vocale la interrompe",
     "bargeInHelp": "Spento: il microfono si mette in pausa mentre viene pronunciata una risposta. Acceso richiede cuffie o una buona cancellazione dell'eco, altrimenti la risposta può interrompersi da sola."
   },
+  "substitution": {
+    "voice_not_installed": "{{picked}} non è installato, quindi questa risposta è stata pronunciata con {{used}}.",
+    "engine_not_running": "{{picked}} è una voce Kokoro, pronunciata da Audio Foundry, che non ha risposto. Questa risposta è stata pronunciata con {{used}} di Piper.",
+    "kokoro_speaks": "{{picked}} è una voce Piper. Kokoro pronuncia le risposte mentre Audio Foundry è in esecuzione, quindi questa risposta è stata pronunciata con {{used}}. Scegli una voce Kokoro nelle Impostazioni Voce per decidere chi parla.",
+    "install": "Installa {{name}}",
+    "installing": "Installazione {{percent}}%",
+    "installFailed": "Impossibile installare {{name}}: {{error}}",
+    "installNotReady": "{{name}} è stato scaricato ma non è ancora utilizzabile. Apri le Impostazioni Voce per vederne lo stato.",
+    "startAudioFoundry": "Avvia Audio Foundry",
+    "starting": "Avvio di Audio Foundry",
+    "startFailed": "Impossibile avviare Audio Foundry: {{error}}"
+  },
   "session": {
     "settings": "Impostazioni",
     "lastHeard": "Ultimo sentito ({{outcome}})",

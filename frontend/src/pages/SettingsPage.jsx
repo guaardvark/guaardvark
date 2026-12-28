@@ -4386,6 +4386,7 @@ const SettingsPage = () => {
         whisperManualInstall={whisperManualInstall}
         onCopyWhisperCommand={copyWhisperCommand}
         onManageVoiceModels={() => setModelLibraryKind("voice")}
+        onReloadVoices={loadVoiceConfiguration}
         showMessage={showMessage}
       />
       <InterconnectorSettingsModal

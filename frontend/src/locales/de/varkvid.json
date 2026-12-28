@@ -1,7 +1,18 @@
 {
   "title": "VarkVid",
-  "needsMelt": "VarkVid rendert mit melt, das hier nicht installiert ist. Installiere Shotcut oder das melt-Paket und lade diese Seite dann neu.",
-  "needsVoice": "Keine Sprache verfügbar. Starte Audio Foundry auf der Plugins-Seite oder installiere eine Piper-Sprache in den Einstellungen.",
+  "needsMelt": "VarkVid rendert mit melt, das hier nicht installiert ist. Installiere es hier oder drücke auf Genehmigen und Rendern: Es installiert melt zuerst.",
+  "needsVoice": "Keine Sprache ist verfügbar, um das Skript vorzulesen. Installiere eine hier oder drücke auf Genehmigen und Rendern: Es installiert zuerst eine Sprache. Das Starten von Audio Foundry auf der Plugins-Seite bietet mehr Sprachen.",
+  "install": {
+    "meltButton": "melt installieren",
+    "voiceButton": "Sprache installieren",
+    "voiceName": "LibriTTS-Sprache",
+    "short": "Installiere...",
+    "melt": "melt wird installiert. Wenn sich auf deinem Desktop eine Passwortabfrage öffnet, bestätige sie.",
+    "voice": "Die LibriTTS-Sprache wird installiert ({{percent}}%).",
+    "meltStillMissing": "Die Installation ist abgeschlossen, aber melt wurde auf diesem Rechner immer noch nicht gefunden. Installiere das melt-Paket oder Shotcut selbst, drücke dann erneut auf Genehmigen und Rendern.",
+    "voiceFailed": "Die Sprache konnte nicht installiert werden: {{error}}",
+    "voiceNotReady": "Die Sprache wurde heruntergeladen, kann aber noch nicht sprechen. Öffne Einstellungen, Sprache, um ihren Status zu sehen."
+  },
   "planning": "Schreibe den Plan. Auf einer CPU dauert das normalerweise weniger als eine Minute.",
   "rendering": "Rendering",
   "stop": "Stopp",
@@ -180,8 +191,8 @@
   "why": {
     "noModel": "Wähle zuerst ein Chat-Modell in den Einstellungen aus.",
     "brief": "Sag zuerst, worum es in dem Video geht.",
-    "noMelt": "melt ist nicht installiert, daher kann nichts gerendert werden.",
-    "noVoice": "Keine Sprache ist verfügbar, um das Skript vorzulesen."
+    "noMelt": "melt ist nicht installiert. Durch Drücken wird es installiert und dann gerendert.",
+    "noVoice": "Keine Sprache ist installiert. Durch Drücken wird eine installiert und dann gerendert."
   },
   "lengths": {
     "30": "30 Sekunden",

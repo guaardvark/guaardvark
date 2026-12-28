@@ -1446,6 +1446,15 @@ class BatchImageGenerator:
             else:
                 result = None
 
+            if result is not None:
+                # These routes render outside the offline generator, which
+                # applies the finish itself on the stills path below.
+                from backend.services.stills_pipeline import finish_still
+                result = finish_still(
+                    result, restore_faces=restore_faces,
+                    face_restoration_weight=face_restoration_weight,
+                    remove_background=remove_background)
+
             if result is None:
                 # Shared stills façade (same sanitize/defaults/enhance policy as chat).
                 # hold_gpu=False: batch-level gpu_session + adopt_gpu_session already held.
@@ -2216,16 +2225,19 @@ class BatchImageGenerator:
                 except Exception as e:  # noqa: BLE001
                     logger.warning("Could not unload the kept image model: %s", e)
 
-            # Every image would need a model that is not installed: end here,
+            # Every image would need a model that is not installed, or a finish
+            # (face restoration, background removal) that cannot run: end here,
             # before the GPU session evicts the chat model to make room for it.
-            if not request.allow_model_download:
+            from backend.services.offline_image_generator import post_process_refusal
+            refusal = post_process_refusal(request.restore_faces, request.remove_background)
+            if not refusal and not request.allow_model_download:
                 refusal = self.refusal_before_start(request.prompts)
-                if refusal:
-                    logger.warning(f"Batch {batch_id} refused: {refusal}")
-                    self._finish_refused_before_start(
-                        batch_id, batch_status, output_dir, request, refusal,
-                    )
-                    return
+            if refusal:
+                logger.warning(f"Batch {batch_id} refused: {refusal}")
+                self._finish_refused_before_start(
+                    batch_id, batch_status, output_dir, request, refusal,
+                )
+                return
 
             if self._batch_uses_cuda_offline_gen():
                 from backend.services.gpu_resource_policy import (

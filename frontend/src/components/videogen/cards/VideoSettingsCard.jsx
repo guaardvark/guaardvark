@@ -665,8 +665,13 @@ function VideoSettingsCard({
           <SettingChip
             label={t("videoGenerator.finish.fixAnatomy")}
             on={advancedParams.face_restore}
-            disabled={!faceRestoreNodeAvailable}
-            note={faceRestoreInstalling ? t("videoGenerator.finish.upscalerInstalling") : undefined}
+            note={
+              faceRestoreInstalling === "node"
+                ? t("videoGenerator.finish.restoreNodeFetching")
+                : faceRestoreInstalling
+                  ? t("videoGenerator.finish.upscalerInstalling")
+                  : undefined
+            }
             tooltip={
               faceRestoreAvailable
                 ? t("videoGenerator.finish.faceRestore")

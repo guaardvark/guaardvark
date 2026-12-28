@@ -181,6 +181,11 @@ def _wants_upscale(data) -> bool:
     return str(data.get("upscale", "false")).lower() == "true"
 
 
+def _wants_face_restore(data) -> bool:
+    """Whether a render request asks for face restore (a form sends "true")."""
+    return str(data.get("face_restore", "false")).lower() == "true"
+
+
 def _optional_positive_float(data, key: str):
     """A tuning value where 0 or blank means off (TeaCache threshold, FETA weight)."""
     value = _parse_float(data.get(key), key)
@@ -345,7 +350,7 @@ def _render_params(data, model_id: str) -> dict:
         "negative_prompt": data.get("negative_prompt", "") or "",
         # "freeu" is accepted and ignored: FreeU patches UNet skip connections
         # and every routed video model is a transformer, so it never applied.
-        "face_restore": str(data.get("face_restore", "false")).lower() == "true",
+        "face_restore": _wants_face_restore(data),
         "lora_name": data.get("lora_name"),
         # None when not sent: a catalog LoRA then renders at its own strength.
         "lora_strength": _parse_float(data.get("lora_strength"), "lora_strength"),
@@ -402,7 +407,8 @@ def _saved_batch_preflight(params: dict, mode: str | None = None):
         return _failure_response("This batch did not save which model it used.")
     ready, preflight_err = prepare_video_model(
         model_id, interpolation=params.get("interpolation_multiplier", 2),
-        upscale=bool((params.get("metadata") or {}).get("upscale")))
+        upscale=bool((params.get("metadata") or {}).get("upscale")),
+        face_restore=bool(params.get("face_restore")))
     if not ready:
         return _failure_response(preflight_err)
     if mode == "text":
@@ -595,7 +601,7 @@ def generate_text_to_video_batch():
             return _failure_response(resolve_err)
         ready, preflight_err = prepare_video_model(
             model_id, interpolation=_int_field(data, "interpolation_multiplier", 2),
-            upscale=_wants_upscale(data))
+            upscale=_wants_upscale(data), face_restore=_wants_face_restore(data))
         if not ready:
             return _failure_response(preflight_err)
         # Per-prompt guides (audio or image anchors) on models that declare
@@ -682,7 +688,7 @@ def generate_image_to_video_batch():
                 return _failure_response(frame_err)
         ready, preflight_err = prepare_video_model(
             model_id, interpolation=_int_field(data, "interpolation_multiplier", 2),
-            upscale=_wants_upscale(data))
+            upscale=_wants_upscale(data), face_restore=_wants_face_restore(data))
         if not ready:
             return _failure_response(preflight_err)
 
@@ -865,7 +871,7 @@ def generate_reference_video_batch():
         inputs, spec = resolved
         ready, preflight_err = prepare_video_model(
             model_id, interpolation=_int_field(data, "interpolation_multiplier", 2),
-            upscale=_wants_upscale(data))
+            upscale=_wants_upscale(data), face_restore=_wants_face_restore(data))
         if not ready:
             return _failure_response(preflight_err)
 

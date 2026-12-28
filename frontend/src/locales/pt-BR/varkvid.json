@@ -1,7 +1,18 @@
 {
   "title": "VarkVid",
-  "needsMelt": "O VarkVid renderiza com o melt, que não está instalado aqui. Instale o Shotcut ou o pacote melt, depois recarregue esta página.",
-  "needsVoice": "Nenhuma Voz está disponível. Inicie o Audio Foundry na página de Plugins, ou instale uma voz Piper nas Configurações.",
+  "needsMelt": "VarkVid renderiza com melt, que não está instalado aqui. Instale aqui ou pressione Aprovar e renderizar: ele instala o melt primeiro.",
+  "needsVoice": "Nenhuma Voz está disponível para ler o script. Instale uma aqui ou pressione Aprovar e renderizar: ele instala uma Voz primeiro. Iniciar o Audio Foundry na página de Plugins oferece mais vozes.",
+  "install": {
+    "meltButton": "Instalar melt",
+    "voiceButton": "Instalar uma Voz",
+    "voiceName": "Voz LibriTTS",
+    "short": "Instalando",
+    "melt": "Instalando o melt. Se um prompt de senha abrir na sua área de trabalho, aprove-o.",
+    "voice": "Instalando a Voz LibriTTS ({{percent}}%).",
+    "meltStillMissing": "A instalação terminou, mas o melt ainda não foi encontrado nesta máquina. Instale o pacote melt ou o Shotcut manualmente, depois pressione Aprovar e renderizar novamente.",
+    "voiceFailed": "A Voz não pôde ser instalada: {{error}}",
+    "voiceNotReady": "A Voz foi baixada, mas ainda não pode falar. Abra Configurações, Voz, para ver o estado dela."
+  },
   "planning": "Escrevendo o plano. Em uma CPU, isso geralmente leva menos de um minuto.",
   "rendering": "Renderizando",
   "stop": "Parar",
@@ -180,8 +191,8 @@
   "why": {
     "noModel": "Escolha um modelo de chat nas Configurações primeiro.",
     "brief": "Diga primeiro sobre o que é o vídeo.",
-    "noMelt": "O melt não está instalado, então nada pode ser renderizado.",
-    "noVoice": "Nenhuma voz está disponível para ler o roteiro."
+    "noMelt": "O melt não está instalado. Pressionar isso o instala e depois renderiza.",
+    "noVoice": "Nenhuma Voz está instalada. Pressionar isso instala uma e depois renderiza."
   },
   "lengths": {
     "30": "30 segundos",

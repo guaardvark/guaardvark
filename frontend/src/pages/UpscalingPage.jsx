@@ -59,6 +59,7 @@ import ScheduleButton from "../components/jobs/ScheduleButton";
 import { createScheduledBatch, WHEN } from "../api/nightShiftService";
 import { useModelDownloadsStore, useModelsChanged } from "../stores/useModelDownloadsStore";
 import GpuGateBanner from "../components/common/GpuGateBanner";
+import { offerNetworkAccess } from "../api/networkAccess";
 import ResultsList, { RESULTS_KEY_ATTR } from "../components/results/ResultsList";
 
 const UpscalingModelsModal = lazyWithReload(() =>
@@ -66,6 +67,9 @@ const UpscalingModelsModal = lazyWithReload(() =>
 );
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
+// The package install is followed for as long as the backend lets pip run: 900 reads, 2 s apart.
+const FACE_PACKAGE_POLLS = 900;
+const FACE_PACKAGE_POLL_MS = 2000;
 // How often the job list looks for new jobs while none is running.
 const JOBS_IDLE_POLL_MS = 10000;
 
@@ -138,6 +142,8 @@ const UpscalingPage = ({ embedded = false }) => {
   const [targetResolution, setTargetResolution] = useState(opening.targetResolution);
   const [twoPass, setTwoPass] = useState(opening.twoPass);
   const [faceEnhance, setFaceEnhance] = useState(opening.faceEnhance);
+  // "packages" or "weights" while switching Face Enhancement on installs one.
+  const [faceEnhanceWork, setFaceEnhanceWork] = useState(null);
   const [doubleFps, setDoubleFps] = useState(opening.doubleFps);
   const [sharpen, setSharpen] = useState(opening.sharpen);
   const [denoiseStrength, setDenoiseStrength] = useState(opening.denoiseStrength);
@@ -294,12 +300,14 @@ const UpscalingPage = ({ embedded = false }) => {
   const refreshModels = useCallback(
     async (options = {}) => {
       const { selectModel } = options;
-      if (!serviceAvailable) return;
+      if (!serviceAvailable) return null;
+      let listed = null;
       try {
         const res = await upscalingService.getModels();
         const data = res.data || res;
         setModels(data);
         setModelsLoaded(true);
+        listed = data;
         if (selectModel) {
           setSelectedModel(selectModel);
         } else if (data.downloaded?.length > 0) {
@@ -315,6 +323,7 @@ const UpscalingPage = ({ embedded = false }) => {
         // Without the list the model picker is empty; say why.
         setError(t("upscaling.errors.modelsLoadFailed", { error: formatUiError(e) || t("upscaling.errors.requestFailed") }));
       }
+      return listed;
     },
     [serviceAvailable],
   );
@@ -341,6 +350,7 @@ const UpscalingPage = ({ embedded = false }) => {
     (name) => {
       if (faceEnhanceInfo && name === faceEnhanceInfo.name) {
         refreshModels();
+        setFaceEnhanceWork(null);
         setFaceEnhance(true);
         return;
       }
@@ -355,13 +365,14 @@ const UpscalingPage = ({ embedded = false }) => {
     if (ended?.status === "completed" && ended.current_model) {
       handleUpscalingModelInstalled(ended.current_model);
     } else {
+      setFaceEnhanceWork((work) => (work === "weights" ? null : work));
       refreshModels();
     }
   });
 
-  // The service refuses a Face Enhancement request it cannot run, so the
-  // switch is off until it can: where gfpgan does not load it says so, and
-  // where only the weights are missing it offers their Install.
+  // Face Enhancement needs the gfpgan packages in the service's Python and
+  // GFPGAN's weights. Switching it on gets whichever is missing first, shows
+  // that, then switches on; the service refuses a request it cannot run.
   const faceEnhanceUnsupported = !!serviceAvailable && modelsLoaded && faceEnhanceInfo?.supported === false;
   const faceEnhanceToInstall =
     !!serviceAvailable && modelsLoaded && faceEnhanceInfo?.supported === true && !faceEnhanceInfo.installed
@@ -371,6 +382,54 @@ const UpscalingPage = ({ embedded = false }) => {
   useEffect(() => {
     if (faceEnhanceBlocked) setFaceEnhance(false);
   }, [faceEnhanceBlocked]);
+  // An install the downloader would not start (Network Access off, another
+  // download running) ends the wait; the downloader has said why.
+  const upscaleRefusals = useModelDownloadsStore((state) => state.refusals.upscale?.n || 0);
+  const refusalsAtPress = useRef(upscaleRefusals);
+  useEffect(() => {
+    if (faceEnhanceWork === "weights" && upscaleRefusals > refusalsAtPress.current) setFaceEnhanceWork(null);
+  }, [faceEnhanceWork, upscaleRefusals]);
+  const installFaceEnhanceWeights = (info) => {
+    refusalsAtPress.current = upscaleRefusals;
+    setFaceEnhanceWork("weights");
+    useModelDownloadsStore.getState().installAll("upscale", [
+      { body: { model: info.name }, name: info.name, status: { current_model: info.name } },
+    ]);
+  };
+  const turnOnFaceEnhance = async () => {
+    if (faceEnhanceWork) return;
+    setError("");
+    let info = faceEnhanceInfo;
+    if (faceEnhanceUnsupported) {
+      setFaceEnhanceWork("packages");
+      try {
+        await upscalingService.installFaceEnhancePackages();
+        let state = null;
+        for (let i = 0; i < FACE_PACKAGE_POLLS; i += 1) {
+          const res = await upscalingService.getFaceEnhancePackages();
+          state = res.data || res;
+          if (!state.is_installing) break;
+          await new Promise((resolve) => setTimeout(resolve, FACE_PACKAGE_POLL_MS));
+        }
+        if (!state?.installed) throw new Error(state?.error || t("upscaling.settings.faceEnhancePackagesSlow"));
+        info = (await refreshModels())?.face_enhance || null;
+        if (info?.supported === false) throw new Error(t("upscaling.settings.faceEnhanceStillUnsupported"));
+      } catch (e) {
+        setFaceEnhanceWork(null);
+        // Network Access off: its own prompt offers to turn it on and try again.
+        if (!offerNetworkAccess(e, turnOnFaceEnhance)) {
+          setError(t("upscaling.settings.faceEnhancePackagesFailed", { error: formatUiError(e) || e?.message || "" }));
+        }
+        return;
+      }
+    }
+    if (info && info.supported !== false && !info.installed) {
+      installFaceEnhanceWeights(info);
+      return;
+    }
+    setFaceEnhanceWork(null);
+    setFaceEnhance(true);
+  };
 
   // Upscaling never downloads a model. With none installed a request would use
   // the service's default and be refused, so the page offers Install for it.
@@ -1133,8 +1192,11 @@ const UpscalingPage = ({ embedded = false }) => {
                     control={
                       <Switch
                         checked={faceEnhance}
-                        onChange={(e) => setFaceEnhance(e.target.checked)}
-                        disabled={faceEnhanceBlocked}
+                        onChange={(e) => {
+                          if (e.target.checked && faceEnhanceBlocked) turnOnFaceEnhance();
+                          else setFaceEnhance(e.target.checked);
+                        }}
+                        disabled={Boolean(faceEnhanceWork)}
                         size="small"
                       />
                     }
@@ -1142,7 +1204,11 @@ const UpscalingPage = ({ embedded = false }) => {
                       <Stack>
                         <Typography variant="body2">{t("upscaling.settings.faceEnhance")}</Typography>
                         <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                          {faceEnhanceUnsupported
+                          {faceEnhanceWork === "packages"
+                            ? t("upscaling.settings.faceEnhanceInstallingPackages")
+                            : faceEnhanceWork === "weights"
+                              ? t("upscaling.settings.faceEnhanceInstallingWeights")
+                              : faceEnhanceUnsupported
                             ? t("upscaling.settings.faceEnhanceUnsupported")
                             : faceEnhanceToInstall
                               ? t("upscaling.settings.faceEnhanceNotInstalled", { size: faceEnhanceToInstall.size_mb })
@@ -1151,7 +1217,8 @@ const UpscalingPage = ({ embedded = false }) => {
                       </Stack>
                     }
                   />
-                  {faceEnhanceToInstall && (
+                  {faceEnhanceWork && <CircularProgress size={16} />}
+                  {faceEnhanceToInstall && !faceEnhanceWork && (
                     <Button
                       size="small"
                       startIcon={<CloudDownloadIcon />}

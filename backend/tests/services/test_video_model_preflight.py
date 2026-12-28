@@ -171,6 +171,38 @@ def test_upscale_with_its_model_installed_is_allowed(monkeypatch):
     assert vmr.upscale_refusal(True) is None
 
 
+# ---- Fix anatomy needs CodeFormer and its node, a plain render does not ----
+def test_face_restore_without_codeformer_is_refused_before_the_render(monkeypatch):
+    monkeypatch.setattr(vmr, "is_model_installed", lambda m: m != "facerestore-facedetection")
+    monkeypatch.setattr(vmr, "custom_node_on_disk", lambda name: True)
+    assert vmr.face_restore_refusal(False) is None
+    refused = vmr.face_restore_refusal(True)
+    assert refused and "CodeFormer" in str(refused) and "Manage Video Models" in str(refused)
+    assert refused.kind.value == "model_not_installed"
+
+
+def test_face_restore_without_its_node_names_the_step(monkeypatch):
+    monkeypatch.setattr(vmr, "is_model_installed", lambda m: True)
+    monkeypatch.setattr(vmr, "custom_node_on_disk", lambda name: False)
+    refused = vmr.face_restore_refusal(True)
+    assert refused and "facerestore_cf" in str(refused) and "restart the ComfyUI plugin" in str(refused)
+    assert refused.kind.value == "node_missing"
+
+
+def test_face_restore_with_everything_installed_is_allowed(monkeypatch):
+    monkeypatch.setattr(vmr, "is_model_installed", lambda m: True)
+    monkeypatch.setattr(vmr, "custom_node_on_disk", lambda name: True)
+    assert vmr.face_restore_refusal(True) is None
+
+
+def test_prepare_refuses_face_restore_before_comfyui_is_started(monkeypatch):
+    monkeypatch.setattr(vmr, "preflight_video_model", lambda m: (True, ""))
+    monkeypatch.setattr(vmr, "is_model_installed", lambda m: m != vmr.FACE_RESTORE_ENTRY)
+    ready, why = vmr.prepare_video_model("wan22-5b", face_restore=True)
+    assert ready is False and "CodeFormer" in str(why)
+    assert vmr.prepare_video_model("wan22-5b") == (True, "")
+
+
 def test_every_video_model_install_brings_the_upscaler():
     for model_id, entry in vmr.VIDEO_MODEL_REGISTRY.items():
         if entry.get("type") in vmr.GENERATION_TYPES:

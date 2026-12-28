@@ -41,6 +41,18 @@
     "bargeIn": "Unterbrechen einer gesprochenen Antwort stoppt diese",
     "bargeInHelp": "Aus: Das Mikrofon pausiert, während eine Antwort gesprochen wird. Ein, benötigt Kopfhörer oder gute Echounterdrückung, da die Antwort sonst selbst unterbrochen werden kann."
   },
+  "substitution": {
+    "voice_not_installed": "{{picked}} ist nicht installiert, daher wurde diese Antwort mit {{used}} gesprochen.",
+    "engine_not_running": "{{picked}} ist eine Kokoro-Sprache, gesprochen von Audio Foundry, das nicht geantwortet hat. Diese Antwort wurde mit Piper's {{used}} gesprochen.",
+    "kokoro_speaks": "{{picked}} ist eine Piper-Sprache. Kokoro spricht Antworten, während Audio Foundry läuft, daher wurde diese Antwort mit {{used}} gesprochen. Wähle eine Kokoro-Sprache in den Sprache-Einstellungen aus, um zu entscheiden, wer spricht.",
+    "install": "{{name}} installieren",
+    "installing": "{{percent}}% wird installiert",
+    "installFailed": "{{name}} konnte nicht installiert werden: {{error}}",
+    "installNotReady": "{{name}} wurde heruntergeladen, ist aber noch nicht verwendbar. Öffnen der Sprache-Einstellungen, um den Status zu sehen.",
+    "startAudioFoundry": "Audio Foundry starten",
+    "starting": "Audio Foundry wird gestartet",
+    "startFailed": "Audio Foundry konnte nicht gestartet werden: {{error}}"
+  },
   "session": {
     "settings": "Einstellungen",
     "lastHeard": "Zuletzt gehört ({{outcome}})",

@@ -304,3 +304,62 @@ def test_fast_narration_accepts_an_audio_foundry_voice_id(client, monkeypatch, t
     assert resp.status_code == 503
     resp = client.post("/api/voice/narrate", json={"script": "One.", "voice": "nobody"})
     assert resp.status_code == 400
+
+
+# ---- a voice that was picked and did not speak is named, with the way to get it ----
+def _one_piper_voice(monkeypatch, tmp_path, installed="libritts"):
+    monkeypatch.setattr(voice_api, "get_backend_path", lambda: str(tmp_path))
+    monkeypatch.setattr(voice_api, "_narrations_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(voice_api, "_try_audio_foundry_voice", lambda *a, **k: None)
+    monkeypatch.setattr(voice_api, "piper_block_reason", lambda voice: None)
+    monkeypatch.setattr(voice_api, "_installed_piper_voice", lambda voice: installed)
+
+
+def test_an_uninstalled_piper_voice_is_named_with_its_install(client, monkeypatch, tmp_path):
+    _one_piper_voice(monkeypatch, tmp_path)
+    other = next(v for v in voice_api.PIPER_VOICES if v != "libritts")
+    body = client.post("/api/voice/text-to-speech", json={"text": "Hello", "voice": other}).get_json()
+    note = body["substituted"]
+    assert body["voice"] == "libritts"
+    assert note["reason"] == "voice_not_installed"
+    assert note["picked"] == other and note["used"] == "libritts"
+    assert note["install"] == {"type": "piper", "voice_id": other}
+    assert voice_api.PIPER_VOICES[other]["name"] in note["message"]
+
+
+def test_a_kokoro_voice_spoken_by_piper_names_the_plugin_to_start(client, monkeypatch, tmp_path):
+    _one_piper_voice(monkeypatch, tmp_path)
+    body = client.post("/api/voice/text-to-speech", json={"text": "Hello", "voice": "af_heart"}).get_json()
+    note = body["substituted"]
+    assert note["reason"] == "engine_not_running"
+    assert note["install"] == {"type": "plugin", "plugin": "audio_foundry"}
+    assert "Audio Foundry" in note["message"]
+
+
+def test_the_picked_voice_speaking_carries_no_note(client, monkeypatch, tmp_path):
+    _one_piper_voice(monkeypatch, tmp_path)
+    body = client.post("/api/voice/text-to-speech", json={"text": "Hello", "voice": "libritts"}).get_json()
+    assert "substituted" not in body
+    # No voice picked: the engine's default is what was asked for.
+    body = client.post("/api/voice/text-to-speech", json={"text": "Hello"}).get_json()
+    assert "substituted" not in body
+
+
+def test_a_piper_voice_spoken_by_kokoro_is_named(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(voice_api, "_narrations_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(
+        voice_api, "_try_audio_foundry_voice",
+        lambda *a, **k: {"filename": "reply.wav", "engine": "kokoro"})
+    body = client.post("/api/voice/text-to-speech", json={"text": "Hello", "voice": "libritts"}).get_json()
+    assert body["substituted"]["reason"] == "kokoro_speaks"
+    assert "install" not in body["substituted"]
+    body = client.post("/api/voice/text-to-speech", json={"text": "Hello", "voice": "af_heart"}).get_json()
+    assert "substituted" not in body
+
+
+def test_a_streamed_reply_carries_the_note_in_a_header(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(voice_api, "_narrations_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(voice_api, "_open_audio_foundry_stream", lambda text, voice: iter([b"RIFF"]))
+    resp = client.post("/api/voice/text-to-speech", json={"text": "Hello", "voice": "libritts", "stream": True})
+    assert resp.mimetype == "audio/wav"
+    assert '"reason": "kokoro_speaks"' in resp.headers["X-Voice-Substituted"]

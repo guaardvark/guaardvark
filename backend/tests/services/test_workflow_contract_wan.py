@@ -192,6 +192,33 @@ def test_optional_post_nodes_chain_into_the_video(comfy, monkeypatch, model):
     wc.assert_optional_features(wf, fps)
 
 
+def test_face_restore_without_codeformer_fails_the_clip_and_queues_nothing(comfy, monkeypatch):
+    from backend.services import video_model_registry
+
+    real = video_model_registry.is_model_installed
+    monkeypatch.setattr(video_model_registry, "is_model_installed",
+                        lambda mid: False if mid == "codeformer" else real(mid))
+    result, wf, req = comfy.render(model="wan22-5b", fps=24, width=832, height=480, duration_frames=49,
+                                   face_restore=True)
+    assert wf is None
+    assert result.success is False and result.error_kind == "model_not_installed"
+    assert "CodeFormer" in result.error
+
+
+def test_face_restore_without_the_loaded_node_fails_the_clip_and_queues_nothing(comfy, monkeypatch):
+    from backend.services import video_model_registry
+
+    monkeypatch.setattr(video_model_registry, "face_restore_refusal", lambda wanted: None)
+    loaded = comfy.gen.comfy_node_available
+    monkeypatch.setattr(comfy.gen, "comfy_node_available",
+                        lambda cls: False if cls.startswith("FaceRestore") else loaded(cls))
+    result, wf, req = comfy.render(model="wan22-5b", fps=24, width=832, height=480, duration_frames=49,
+                                   face_restore=True)
+    assert wf is None
+    assert result.success is False and result.error_kind == "node_missing"
+    assert "facerestore_cf" in result.error
+
+
 @pytest.mark.parametrize("model", MODELS)
 def test_rendered_loaders_name_registry_files(comfy, model):
     result, wf, req = _request(comfy, model, width=832, height=480, duration_frames=49)

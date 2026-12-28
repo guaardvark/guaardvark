@@ -22,6 +22,18 @@ export const getModels = async () => {
   return handleResponse(response);
 };
 
+// The Python packages Face Enhancement runs on: { installed, missing, is_installing, status, error }.
+export const getFaceEnhancePackages = async () => {
+  const response = await fetch(`${BASE_URL}/face-enhance/packages/status`);
+  return handleResponse(response);
+};
+
+// Start installing them; follow the install with getFaceEnhancePackages.
+export const installFaceEnhancePackages = async () => {
+  const response = await fetch(`${BASE_URL}/face-enhance/packages/install`, { method: "POST" });
+  return handleResponse(response);
+};
+
 export const downloadModel = async (modelName) => {
   const response = await fetch(`${BASE_URL}/models/download`, {
     method: "POST",

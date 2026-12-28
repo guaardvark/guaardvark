@@ -1,7 +1,18 @@
 {
   "title": "VarkVid",
-  "needsMelt": "VarkVid rendert met melt, wat hier niet is geïnstalleerd. Installeer Shotcut of het melt-pakket en herlaad dan deze pagina.",
-  "needsVoice": "Er is geen Stem beschikbaar. Start Audio Foundry op de Plugins-pagina of installeer een Piper-stem in Instellingen.",
+  "needsMelt": "VarkVid rendert met melt, wat hier niet is geïnstalleerd. Installeer het hier, of druk op Goedkeuren en renderen: het installeert melt eerst.",
+  "needsVoice": "Er is geen Stem beschikbaar om het script voor te lezen. Installeer er een hier, of druk op Goedkeuren en renderen: het installeert eerst een Stem. Het starten van Audio Foundry op de Plugins-pagina geeft meer Stemmen.",
+  "install": {
+    "meltButton": "Installeer melt",
+    "voiceButton": "Installeer een Stem",
+    "voiceName": "LibriTTS Stem",
+    "short": "Installeren",
+    "melt": "Melt installeren. Als er een wachtwoordprompt op je bureaublad verschijnt, keur deze dan goed.",
+    "voice": "De LibriTTS Stem installeren ({{percent}}%).",
+    "meltStillMissing": "De installatie is voltooid, maar melt werd nog steeds niet gevonden op deze machine. Installeer het melt-pakket of Shotcut zelf, druk dan opnieuw op Goedkeuren en renderen.",
+    "voiceFailed": "De Stem kon niet worden geïnstalleerd: {{error}}",
+    "voiceNotReady": "De Stem is gedownload maar kan nog niet spreken. Open Instellingen, Stem, om de status te bekijken."
+  },
   "planning": "Het plan wordt geschreven. Op een CPU duurt dit meestal minder dan een minuut.",
   "rendering": "Rendert",
   "stop": "Stop",
@@ -180,8 +191,8 @@
   "why": {
     "noModel": "Kies eerst een chatmodel in Instellingen.",
     "brief": "Zeg eerst waar de video over gaat.",
-    "noMelt": "melt is niet geïnstalleerd, dus kan er niets worden gerenderd.",
-    "noVoice": "Er is geen stem beschikbaar om het script voor te lezen."
+    "noMelt": "melt is niet geïnstalleerd. Door hierop te drukken wordt het geïnstalleerd en daarna gerenderd.",
+    "noVoice": "Er is geen Stem geïnstalleerd. Door hierop te drukken wordt er een geïnstalleerd en daarna gerenderd."
   },
   "lengths": {
     "30": "30 seconden",
