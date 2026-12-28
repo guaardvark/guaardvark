@@ -41,7 +41,8 @@ def _video_gen_resume_refusal(native_id: str) -> Optional[str]:
         return None
     ready, why = prepare_video_model(
         model_id, interpolation=params.get("interpolation_multiplier", 2),
-        upscale=bool((params.get("metadata") or {}).get("upscale")))
+        upscale=bool((params.get("metadata") or {}).get("upscale")),
+        face_restore=bool(params.get("face_restore")))
     if not ready:
         return str(why)
     if saved.get("mode") == "text":
