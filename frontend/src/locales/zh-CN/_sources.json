@@ -25521,6 +25521,22 @@
       "en": "bcb756107be4",
       "out": "58b1e63c03e6"
     },
+    "keyframeModel.standsIn": {
+      "en": "03cb7032d856",
+      "out": "77daf91d475e"
+    },
+    "needsModel.install": {
+      "en": "2f13ff012139",
+      "out": "f322b799d541"
+    },
+    "needsModel.installing": {
+      "en": "8d27882331d1",
+      "out": "e0ce99ef5bf4"
+    },
+    "needsModel.thenContinues": {
+      "en": "ea02f9753c6e",
+      "out": "eff8f66492d6"
+    },
     "cast.label": {
       "en": "60745aef336b",
       "out": "6b26695e4dce"
@@ -26513,6 +26529,10 @@
       "en": "e292e69e5f78",
       "out": "aceec98aa667"
     },
+    "clips.mouthSkipped": {
+      "en": "184a12844e7b",
+      "out": "610180d9e29e"
+    },
     "clips.finishedAll": {
       "en": "b1bd0ce74685",
       "out": "73bfd1eebe8c"
@@ -26658,8 +26678,8 @@
       "out": "a5b17f7ef6a5"
     },
     "clips.newHelp": {
-      "en": "25c800d77a38",
-      "out": "91de9429610c"
+      "en": "d21f576c33a9",
+      "out": "05309c3a1e27"
     },
     "clips.newHelpSong": {
       "en": "541fce50cc42",
@@ -27442,16 +27462,16 @@
       "out": "48416fecde57"
     },
     "drop.hintNew": {
-      "en": "8fb5b349b270",
-      "out": "a35079d89584"
+      "en": "3bbe6dac6ee4",
+      "out": "1492dfe2adb9"
     },
     "drop.hintBrief": {
       "en": "a20f5766bb1b",
       "out": "7062dd95eb45"
     },
     "drop.hintEnd": {
-      "en": "ee9d2711431b",
-      "out": "af4c547c4552"
+      "en": "7270322ce339",
+      "out": "6d9e8cc096be"
     },
     "drop.hintSmoothEnd": {
       "en": "49266eed649e",
@@ -27465,6 +27485,10 @@
       "en": "121b30046059",
       "out": "e667ba0e0338"
     },
+    "drop.fitting": {
+      "en": "ab0ff638b441",
+      "out": "1e0f41cc21ed"
+    },
     "drop.notMedia": {
       "en": "9b0d9d120f5c",
       "out": "259134c350de"
@@ -27472,14 +27496,6 @@
     "drop.oneSong": {
       "en": "c43619330c43",
       "out": "1a2a0a3d4b83"
-    },
-    "drop.oneVideo": {
-      "en": "66a97d058555",
-      "out": "c8a6890f8499"
-    },
-    "drop.videoNeedsTake": {
-      "en": "fe947ddf7ce2",
-      "out": "1e5b33a7b7b3"
     },
     "drop.clipsOnly": {
       "en": "1000fdb2f101",

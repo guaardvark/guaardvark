@@ -114,7 +114,13 @@
   "keyframeModel": {
     "label": "Modèle d'image clé",
     "noLora": "Le casting choisi n'a pas de LoRA pour ce modèle",
-    "nestNote": "Ce mouvement de caméra construit ses images clés vers l'extérieur à partir d'une image : {{model}} génère cette image, et {{painter}} peint les environs dans les autres."
+    "nestNote": "Ce mouvement de caméra construit ses images clés vers l'extérieur à partir d'une image : {{model}} génère cette image, et {{painter}} peint les environs dans les autres.",
+    "standsIn": "{{wanted}} n'est pas installé, les images sont donc dessinées avec {{model}}."
+  },
+  "needsModel": {
+    "install": "Installer {{model}}",
+    "installing": "Installation en cours…",
+    "thenContinues": "La suite se fera automatiquement une fois le téléchargement terminé."
   },
   "cast": {
     "label": "Casting",
@@ -449,6 +455,7 @@
     "finishing": "Jonction en cours…",
     "finishedPart": "{{clips}} de {{of}} clips joints, jusqu'au premier qui n'est pas fait.",
     "unsmoothed": "Cette vidéo a été jointe sans lissage, le mouvement peut donc paraître saccadé. {{reason}}",
+    "mouthSkipped": "Les bouches dans cette vidéo n'ont pas été modifiées pour chanter. {{reason}}",
     "finishedAll": "Tous les {{of}} clips sont joints.",
     "finishFailed": "Échec de la jonction : {{error}}",
     "openInEditor": "Ajouter les clips au montage",
@@ -487,7 +494,7 @@
     "playerEmpty": "Créez les clips, puis appuyez sur Joindre la vidéo pour lire la prise ici.",
     "playerStale": "La prise a changé depuis qu'elle a été jointe. Appuyez sur Joindre la vidéo pour la joindre à nouveau.",
     "newTitle": "Commencez avec vos images",
-    "newHelp": "Mettez les images dans l'ordre. Chacune ouvre un clip de {{seconds}} secondes qui aboutit à l'image suivante ; la dernière continue en boucle.",
+    "newHelp": "Rangez les images dans l'ordre. Chacune ouvre un clip de {{seconds}} secondes qui s'arrête sur l'image suivante ; la dernière continue en boucle. Une vidéo déposée ici devient son propre clip.",
     "newHelpSong": "Mettez les images dans l'ordre. Avec une chanson, chaque clip chante sa partie de la chanson (synchronisation labiale).",
     "newPick": "Choisir ou télécharger des images",
     "newCreate": "Démarrer la prise",
@@ -712,16 +719,15 @@
     "bridgeConfirm": "Point de transition depuis le clip {{before}} vers le clip {{number}} : {{name}}. Le modèle vidéo est informé de cela avec les notes des clips qu'il dirige."
   },
   "drop": {
-    "hintNew": "Déposez des images pour commencer une prise, et une chanson pour qu'ils la chantent",
+    "hintNew": "Déposez des images ou des vidéos pour lancer une prise, et une chanson pour que les images chantent",
     "hintBrief": "Déposez une image : la première est là où la prise commence, la seconde là où elle finit",
-    "hintEnd": "Déposez des images, une chanson ou une vidéo. Les images vont à la fin de la rangée",
+    "hintEnd": "Déposez des images, des vidéos ou une chanson. Les images et vidéos s'ajoutent à la fin de la rangée",
     "hintSmoothEnd": "Déposez des images. Elles vont à la fin de la rangée",
     "hintAt": "Déposez pour placer avant l'image {{number}}",
     "uploading": "Importation de vos Fichiers…",
+    "fitting": "Adaptation de votre vidéo à la prise…",
     "notMedia": "Exclu, n'est pas un fichier image, vidéo ou son : {{names}}.",
     "oneSong": "Une prise a une seule chanson, donc {{name}} a été utilisée.",
-    "oneVideo": "Les vidéos arrivent une par une : {{name}} est la première. Déposez les autres après.",
-    "videoNeedsTake": "Une vidéo est placée dans un plan qui contient déjà des images. Créez le plan, puis déposez la vidéo sur sa ligne.",
     "clipsOnly": "Une chanson ou une vidéo est placée dans un plan composé d'images. Celle-ci est décrite, elle a donc été exclue.",
     "briefPictures": "Un plan décrit possède deux images, une pour l'ouverture et une pour la fin. Les autres ont été exclues ; effacez-en une pour la modifier.",
     "busy": "Le plan est occupé. Déposez à nouveau lorsqu'il sera terminé.",

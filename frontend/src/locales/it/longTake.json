@@ -114,7 +114,13 @@
   "keyframeModel": {
     "label": "Modello keyframe",
     "noLora": "Il cast scelto non ha un LoRA per questo modello",
-    "nestNote": "Questo movimento di camera costruisce i suoi keyframe verso l'esterno da un'immagine: {{model}} renderizza quell'immagine, e {{painter}} dipinge i dintorni nelle altre."
+    "nestNote": "Questo movimento di camera costruisce i suoi keyframe verso l'esterno da un'immagine: {{model}} renderizza quell'immagine, e {{painter}} dipinge i dintorni nelle altre.",
+    "standsIn": "{{wanted}} non è installato, quindi le immagini vengono disegnate con {{model}}."
+  },
+  "needsModel": {
+    "install": "Installa {{model}}",
+    "installing": "Installazione in corso…",
+    "thenContinues": "Continuerà da solo quando il download sarà terminato."
   },
   "cast": {
     "label": "Cast",
@@ -449,6 +455,7 @@
     "finishing": "Unione in corso…",
     "finishedPart": "Unite {{clips}} di {{of}} clip, fino alla prima non creata.",
     "unsmoothed": "Questo video è stato unito senza smoothing, quindi il movimento potrebbe sembrare scattoso. {{reason}}",
+    "mouthSkipped": "Le bocche in questo video non sono state modificate per cantare. {{reason}}",
     "finishedAll": "Tutte le {{of}} clip sono unite.",
     "finishFailed": "Unione fallita: {{error}}",
     "openInEditor": "Aggiungi le clip al taglio",
@@ -487,7 +494,7 @@
     "playerEmpty": "Crea i clip, poi premi Unisci video per riprodurre la ripresa qui.",
     "playerStale": "La ripresa è cambiata da quando è stata unita. Premi Unisci video per unirla di nuovo.",
     "newTitle": "Inizia con le tue immagini",
-    "newHelp": "Metti le immagini in ordine. Ognuna apre un clip di {{seconds}} secondi che termina sulla successiva immagine; l'ultima continua a scorrere.",
+    "newHelp": "Metti le immagini in ordine. Ognuna apre un clip di {{seconds}} secondi che termina sulla successiva immagine; l'ultima continua a scorrere. Un video trascinato qui apparirà come un clip a sé stante.",
     "newHelpSong": "Metti le immagini in ordine. Con una canzone, ogni clip canta la sua parte (lip sync).",
     "newPick": "Scegli o carica le immagini",
     "newCreate": "Inizia la ripresa",
@@ -712,16 +719,15 @@
     "bridgeConfirm": "Punto di transizione dal clip {{before}} al clip {{number}}: {{name}}. Il modello video viene istruito con le Note dei clip che dirige."
   },
   "drop": {
-    "hintNew": "Trascina le immagini per iniziare una ripresa e una canzone per farle cantare",
+    "hintNew": "Trascina immagini o video per iniziare una ripresa, e una canzone per far cantare le immagini",
     "hintBrief": "Trascina un'immagine: la prima è dove la ripresa inizia, la seconda dove finisce",
-    "hintEnd": "Trascina immagini, una canzone o un video. Le immagini vanno alla fine della riga",
+    "hintEnd": "Trascina immagini, video o una canzone. Immagini e video verranno aggiunti alla fine della riga",
     "hintSmoothEnd": "Trascina le immagini. Vanno alla fine della riga",
     "hintAt": "Trascina per metterlo prima dell'immagine {{number}}",
     "uploading": "Importazione dei tuoi File…",
+    "fitting": "Adattamento del video alla ripresa in corso…",
     "notMedia": "Escluso, non è un file immagine, video o audio: {{names}}.",
     "oneSong": "Una ripresa ha una sola canzone, quindi è stata usata {{name}}.",
-    "oneVideo": "I video arrivano uno alla volta: {{name}} è il primo. Trascina gli altri dopo di esso.",
-    "videoNeedsTake": "Un video va inserito in una clip che ha già delle immagini. Crea la clip, poi trascina il video sulla sua riga.",
     "clipsOnly": "Una canzone o un video vanno inseriti in una clip fatta di immagini. Questo è descritto, quindi è stato escluso.",
     "briefPictures": "Una clip descritta ha due immagini, dove inizia e dove finisce. Le altre sono state escluse; liberane una per cambiarla.",
     "busy": "La clip è occupata. Riprova quando sarà finita.",

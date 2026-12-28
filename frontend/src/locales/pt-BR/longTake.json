@@ -114,7 +114,13 @@
   "keyframeModel": {
     "label": "Modelo de keyframe",
     "noLora": "O elenco escolhido não possui LoRA para este modelo",
-    "nestNote": "Este movimento de câmera constrói seus keyframes a partir de uma imagem: {{model}} renderiza essa imagem, e {{painter}} pinta os arredores nas outras."
+    "nestNote": "Este movimento de câmera constrói seus keyframes a partir de uma imagem: {{model}} renderiza essa imagem, e {{painter}} pinta os arredores nas outras.",
+    "standsIn": "{{wanted}} não está instalado, então as imagens são desenhadas com {{model}}."
+  },
+  "needsModel": {
+    "install": "Instalar {{model}}",
+    "installing": "Instalando…",
+    "thenContinues": "Ele continua sozinho quando o download termina."
   },
   "cast": {
     "label": "Elenco",
@@ -449,6 +455,7 @@
     "finishing": "Unindo…",
     "finishedPart": "Unidos {{clips}} de {{of}} clipes, até o primeiro que não foi feito.",
     "unsmoothed": "Este vídeo foi unido sem suavização, então o movimento pode parecer truncado. {{reason}}",
+    "mouthSkipped": "As bocas neste vídeo não foram alteradas para cantar. {{reason}}",
     "finishedAll": "Todos os {{of}} clipes foram unidos.",
     "finishFailed": "Falha ao unir: {{error}}",
     "openInEditor": "Adicionar os clipes ao corte",
@@ -487,7 +494,7 @@
     "playerEmpty": "Crie os clipes e depois pressione Juntar vídeo para reproduzir a tomada aqui.",
     "playerStale": "A tomada mudou desde que foi juntada. Pressione Juntar vídeo para juntá-la novamente.",
     "newTitle": "Comece com suas imagens",
-    "newHelp": "Coloque as imagens em ordem. Cada uma abre um clipe de {{seconds}} segundos que termina na próxima imagem; a última continua rodando.",
+    "newHelp": "Coloque as imagens em ordem. Cada uma abre um clipe de {{seconds}} segundos que termina na próxima imagem; a última continua rodando. Um vídeo solto aqui entra como um clipe próprio.",
     "newHelpSong": "Coloque as imagens em ordem. Com uma música, cada clipe canta seu trecho da canção (lip sync).",
     "newPick": "Escolha ou envie imagens",
     "newCreate": "Iniciar a tomada",
@@ -712,16 +719,15 @@
     "bridgeConfirm": "Ponto de transição do clipe {{before}} para o clipe {{number}}: {{name}}. O modelo de vídeo é informado disso com as notas dos clipes que ele direciona."
   },
   "drop": {
-    "hintNew": "Arraste imagens para iniciar uma cena e uma música para elas cantarem",
+    "hintNew": "Solte imagens ou vídeos para iniciar uma cena, e uma música para as imagens cantarem",
     "hintBrief": "Arraste uma imagem: a primeira é onde a cena abre, a segunda onde termina",
-    "hintEnd": "Arraste imagens, uma música ou um vídeo. As imagens vão para o final da linha",
+    "hintEnd": "Solte imagens, vídeos ou uma música. Imagens e vídeos vão para o final da fila",
     "hintSmoothEnd": "Arraste imagens. Elas vão para o final da linha",
     "hintAt": "Arraste para colocar antes da imagem {{number}}",
     "uploading": "Importando seus Arquivos…",
+    "fitting": "Ajustando seu vídeo à cena…",
     "notMedia": "Excluído, não é um arquivo de imagem, vídeo ou som: {{names}}.",
     "oneSong": "Uma cena tem uma música, então {{name}} foi usada.",
-    "oneVideo": "Os vídeos entram um por vez: {{name}} é o primeiro. Solte os outros depois dele.",
-    "videoNeedsTake": "Um vídeo está indo para um take que já tem imagens. Crie o take e depois solte o vídeo na linha dele.",
     "clipsOnly": "Uma música ou vídeo está indo para um take feito de imagens. Este foi descrito, então foi deixado de fora.",
     "briefPictures": "Um take descrito tem duas imagens, onde abre e onde termina. Os outros foram deixados de fora; limpe um para alterá-lo.",
     "busy": "O take está ocupado. Solte novamente quando estiver pronto.",

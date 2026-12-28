@@ -74,10 +74,12 @@ export const insertLongTakeKeyframe = async (id, { at, frame, image, video, then
 // A take made clip by clip, straight from its pictures (library document ids, in order): nothing is planned.
 // song: a library document id. Every clip sings its stretch of the song; there are as many clips as the
 // pictures or the song's stretches, whichever is more, and clips past the last picture open on that picture.
-export const createLongTakeFromPictures = async ({ title, pictures, song, style, speedProfile, keyframeModel, subjectIds, pictureEditor, aspectRatio, size, loras }) =>
+// media, in place of pictures: the row in order, each { image: id } or { video: id }. A video comes in as a clip
+// of its own; with a video first and no aspectRatio the take has the offered shape nearest that video's.
+export const createLongTakeFromPictures = async ({ title, pictures, media, song, style, speedProfile, keyframeModel, subjectIds, pictureEditor, aspectRatio, size, loras }) =>
   (await axios.post(BASE, {
     ...(title ? { title } : {}),
-    pictures,
+    ...(media ? { media } : { pictures }),
     ...(song ? { song } : {}),
     style: style || undefined,
     settings: {

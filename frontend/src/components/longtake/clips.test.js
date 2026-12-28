@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { clipLabelKey, dropPlace, lengthText, makeCount, needsConfirm, parseSongTime, sizeText, songClipCount, sortDropped } from "./clips";
+import {
+  clipLabelKey, dropPlace, droppedRow, lengthText, makeCount, needsConfirm, parseSongTime, rowDocuments, rowInserts, sizeText, songClipCount,
+  sortDropped, takeNameFrom,
+} from "./clips";
+import { kindForFile } from "../videoeditor/useExternalDrop";
 
 describe("clip-by-clip take helpers", () => {
   it("counts the clips Make clips would make", () => {
@@ -65,6 +69,43 @@ describe("clip-by-clip take helpers", () => {
     expect(sorted.audio.map((f) => f.name)).toEqual(["song.mp3", "take.wav"]);
     expect(sorted.video.map((f) => f.name)).toEqual(["intro.mp4"]);
     expect(sorted.other.map((f) => f.name)).toEqual(["notes.pdf", "noext"]);
+  });
+
+  it("keeps dropped pictures and videos in the order they were dropped in", () => {
+    const files = ["pier.mp4", "gull.png", "song.mp3", "tide.mov", "notes.pdf"].map((name) => new File(["x"], name));
+    const sorted = { ...sortDropped(files), ordered: files };
+    const row = droppedRow(sorted, [...sorted.image, ...sorted.video]);
+    expect(row.map((f) => f.name)).toEqual(["pier.mp4", "gull.png", "tide.mov"]);
+    // What the take cannot take now is left out; without the dropped order, pictures come before videos.
+    expect(droppedRow(sorted, sorted.image).map((f) => f.name)).toEqual(["gull.png"]);
+    expect(droppedRow({ image: sorted.image, video: sorted.video }, files).map((f) => f.name)).toEqual(["gull.png", "pier.mp4", "tide.mov"]);
+  });
+
+  it("matches dropped files with their stored documents, library items as they are", () => {
+    const pier = new File(["x"], "pier.mp4");
+    const gull = new File(["x"], "gull.png");
+    const cut = { id: 7, kind: "video", filename: "harbor cut.mp4" };
+    const uploaded = [{ id: 21, kind: "image" }, { id: 22, kind: "video" }, { id: 23, kind: "audio" }];
+    expect(rowDocuments([pier, cut, gull], uploaded, kindForFile).map((d) => d.id)).toEqual([22, 7, 21]);
+    // A file that was not stored is left out, and the rest keep their order.
+    expect(rowDocuments([pier, gull], [{ id: 21, kind: "image" }], kindForFile).map((d) => d.id)).toEqual([21]);
+  });
+
+  it("lands several dropped files in order from the drop point, a video with its last frame after it", () => {
+    const docs = [{ id: 4, kind: "video" }, { id: 5, kind: "image" }, { id: 6, kind: "video" }];
+    expect(rowInserts(docs, 2)).toEqual([
+      { at: 2, video: "4", thenLastFrame: true },
+      { at: 4, image: "5" },
+      { at: 5, video: "6", thenLastFrame: true },
+    ]);
+    expect(rowInserts([], 0)).toEqual([]);
+  });
+
+  it("names a take after the first file it was started with", () => {
+    expect(takeNameFrom("Harbor walk.final.mp4")).toBe("Harbor walk.final");
+    expect(takeNameFrom("pier at dusk.JPEG")).toBe("pier at dusk");
+    expect(takeNameFrom("no ending")).toBe("no ending");
+    expect(takeNameFrom(undefined)).toBe("");
   });
 
   it("places a drop before the card under its left half and after it under its right half", () => {

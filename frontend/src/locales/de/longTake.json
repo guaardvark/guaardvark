@@ -114,7 +114,13 @@
   "keyframeModel": {
     "label": "Keyframe-Modell",
     "noLora": "Die gewählte Besetzung hat kein LoRA für dieses Modell",
-    "nestNote": "Diese Kamerabewegung baut ihre Keyframes von einem Bild aus nach außen auf: {{model}} rendert dieses Bild, und {{painter}} malt die Umgebung in den anderen."
+    "nestNote": "Diese Kamerabewegung baut ihre Keyframes von einem Bild aus nach außen auf: {{model}} rendert dieses Bild, und {{painter}} malt die Umgebung in den anderen.",
+    "standsIn": "{{wanted}} ist nicht installiert, daher werden Bilder mit {{model}} erstellt."
+  },
+  "needsModel": {
+    "install": "{{model}} installieren",
+    "installing": "Wird installiert…",
+    "thenContinues": "Es läuft automatisch weiter, sobald der Download beendet ist."
   },
   "cast": {
     "label": "Besetzung",
@@ -449,6 +455,7 @@
     "finishing": "Zusammenfügen…",
     "finishedPart": "{{clips}} von {{of}} Clips wurden zusammengefügt, bis zum ersten, der noch nicht erstellt wurde.",
     "unsmoothed": "Dieses Video wurde ohne Glättung zusammengefügt, daher können Bewegungen ruckelig wirken. {{reason}}",
+    "mouthSkipped": "Die Münder in diesem Video wurden nicht zum Singen verändert. {{reason}}",
     "finishedAll": "Alle {{of}} Clips wurden zusammengefügt.",
     "finishFailed": "Zusammenfügen fehlgeschlagen: {{error}}",
     "openInEditor": "Clips zum Schnitt hinzufügen",
@@ -487,7 +494,7 @@
     "playerEmpty": "Erstelle die Clips und drücke dann auf „Video zusammenfügen“, um den Take hier abzuspielen.",
     "playerStale": "Der Take hat sich seit dem Zusammenfügen geändert. Drücke auf „Video zusammenfügen“, um ihn erneut zu verbinden.",
     "newTitle": "Starte mit deinen Bildern",
-    "newHelp": "Ordne die Bilder an. Jedes öffnet einen {{seconds}}-sekündigen Clip, der beim nächsten Bild landet; das letzte läuft weiter.",
+    "newHelp": "Ordne die Bilder an. Jedes Bild öffnet einen {{seconds}}-sekündigen Clip, der beim nächsten Bild ankommt; das letzte läuft weiter. Ein hier hineingezogenes Video erscheint als eigener Clip.",
     "newHelpSong": "Ordne die Bilder an. Mit einem Song singt jeder Clip seinen Teil des Liedes (Lippensynchronisation).",
     "newPick": "Bilder auswählen oder hochladen",
     "newCreate": "Take starten",
@@ -712,16 +719,15 @@
     "bridgeConfirm": "Übergangspunkt von Clip {{before}} in Clip {{number}}: {{name}}. Das Videomodell wird dies mit den Notizen der Clips, die es ansteuert, mitgeteilt."
   },
   "drop": {
-    "hintNew": "Bilder ablegen, um eine Aufnahme zu starten, und ein Lied, das sie singen sollen",
+    "hintNew": "Ziehe Bilder oder Videos hierher, um eine Szene zu starten, und ein Lied, das die Bilder singen sollen",
     "hintBrief": "Ein Bild ablegen: das erste ist dort, wo die Aufnahme beginnt, das zweite, wo sie endet",
-    "hintEnd": "Bilder, ein Lied oder ein Video ablegen. Bilder werden am Ende der Reihe platziert",
+    "hintEnd": "Ziehe Bilder, Videos oder ein Lied hierher. Bilder und Videos werden am Ende der Reihe platziert",
     "hintSmoothEnd": "Bilder ablegen. Sie werden am Ende der Reihe platziert",
     "hintAt": "Ablegen, um es vor Bild {{number}} zu platzieren",
     "uploading": "Deine Dateien werden geladen…",
+    "fitting": "Video wird an die Szene angepasst…",
     "notMedia": "Ausgelassen, keine Bild-, Video- oder Sounddatei: {{names}}.",
     "oneSong": "Eine Aufnahme hat ein Lied, daher wurde {{name}} verwendet.",
-    "oneVideo": "Videos kommen nacheinander: {{name}} ist zuerst. Ziehe die anderen danach hinein.",
-    "videoNeedsTake": "Ein Video wird in einen Take verschoben, der bereits Bilder enthält. Erstelle den Take und ziehe das Video dann in seine Zeile.",
     "clipsOnly": "Ein Song oder Video wird in einen aus Bildern bestehenden Take verschoben. Dieses hier ist beschrieben, daher wurde es weggelassen.",
     "briefPictures": "Ein beschriebener Take hat zwei Bilder, eines für den Anfang und eines für das Ende. Die anderen wurden weggelassen; lösche eines, um es zu ändern.",
     "busy": "Der Take ist belegt. Ziehe ihn erneut hinein, wenn er fertig ist.",

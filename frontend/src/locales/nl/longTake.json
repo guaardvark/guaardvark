@@ -114,7 +114,13 @@
   "keyframeModel": {
     "label": "Keyframe-model",
     "noLora": "De gekozen cast heeft geen LoRA voor dit model",
-    "nestNote": "Deze camerabeweging bouwt zijn keyframes naar buiten vanaf één afbeelding: {{model}} rendert die afbeelding, en {{painter}} schildert de omgeving in de andere."
+    "nestNote": "Deze camerabeweging bouwt zijn keyframes naar buiten vanaf één afbeelding: {{model}} rendert die afbeelding, en {{painter}} schildert de omgeving in de andere.",
+    "standsIn": "{{wanted}} is niet geïnstalleerd, dus worden afbeeldingen getekend met {{model}}."
+  },
+  "needsModel": {
+    "install": "{{model}} installeren",
+    "installing": "Installeren…",
+    "thenContinues": "Het gaat vanzelf verder zodra de download klaar is."
   },
   "cast": {
     "label": "Cast",
@@ -449,6 +455,7 @@
     "finishing": "Samenvoegen…",
     "finishedPart": "{{clips}} van de {{of}} clips zijn samengevoegd, tot aan de eerste die nog niet is gemaakt.",
     "unsmoothed": "Deze video is samengevoegd zonder smoothing, dus bewegingen kunnen schokkerig zijn. {{reason}}",
+    "mouthSkipped": "De monden in deze video zijn niet aangepast om te zingen. {{reason}}",
     "finishedAll": "Alle {{of}} clips zijn samengevoegd.",
     "finishFailed": "Samenvoegen mislukte: {{error}}",
     "openInEditor": "Voeg de clips toe aan de cut",
@@ -487,7 +494,7 @@
     "playerEmpty": "Maak de clips en druk dan op Join video om de take hier af te spelen.",
     "playerStale": "De take is veranderd sinds het werd samengevoegd. Druk op Join video om het opnieuw samen te voegen.",
     "newTitle": "Begin met je afbeeldingen",
-    "newHelp": "Zet de afbeeldingen in de juiste volgorde. Elke afbeelding opent een {{seconds}}-seconden clip die eindigt op de volgende afbeelding; de laatste blijft aanstaan.",
+    "newHelp": "Zet de afbeeldingen in de juiste volgorde. Elke afbeelding opent een {{seconds}}-seconden clip die eindigt bij de volgende afbeelding; de laatste loopt door. Een video die hier wordt geplaatst, komt aan als een eigen clip.",
     "newHelpSong": "Zet de afbeeldingen in de juiste volgorde. Met een liedje zingt elke clip zijn deel van het lied (lip sync).",
     "newPick": "Kies of upload afbeeldingen",
     "newCreate": "Start de take",
@@ -712,16 +719,15 @@
     "bridgeConfirm": "Overgangspunt van clip {{before}} naar clip {{number}}: {{name}}. Het videomodel krijgt dit verteld met de notities van de clips die het aanstuurt."
   },
   "drop": {
-    "hintNew": "Sleep afbeeldingen naar binnen om een take te starten, en een liedje om te zingen",
+    "hintNew": "Sleep afbeeldingen of video's naar binnen om een take te starten, en een liedje voor de afbeeldingen om te zingen",
     "hintBrief": "Sleep een afbeelding: de eerste is waar de take begint, de tweede waar hij eindigt",
-    "hintEnd": "Sleep afbeeldingen, een liedje of een video. Afbeeldingen gaan aan het einde van de rij",
+    "hintEnd": "Sleep afbeeldingen, video's of een liedje naar binnen. Afbeeldingen en video's komen aan het einde van de rij",
     "hintSmoothEnd": "Sleep afbeeldingen. Ze gaan aan het einde van de rij",
     "hintAt": "Sleep om het voor afbeelding {{number}} te plaatsen",
     "uploading": "Je Bestanden worden binnengehaald…",
+    "fitting": "Video wordt aangepast aan de take…",
     "notMedia": "Overgeslagen, geen afbeelding, video of geluidsbestand: {{names}}.",
     "oneSong": "Een take heeft één liedje, dus werd {{name}} gebruikt.",
-    "oneVideo": "Video's komen één voor één: {{name}} is eerst. Sleep de rest daarna naar binnen.",
-    "videoNeedsTake": "Een video gaat in een take die al afbeeldingen bevat. Maak eerst de take, en sleep de video dan naar de juiste rij.",
     "clipsOnly": "Een lied of video gaat in een take die uit afbeeldingen bestaat. Deze is beschreven, dus zijn ze overgeslagen.",
     "briefPictures": "Een beschreven take heeft twee afbeeldingen, waar het begint en waar het eindigt. De rest is overgeslagen; verwijder er één om het te wijzigen.",
     "busy": "De take is bezet. Sleep het opnieuw zodra het klaar is.",

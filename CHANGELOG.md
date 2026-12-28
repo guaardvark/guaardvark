@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Drop videos onto a take.** In the Video Editor, drag videos from the Library, a finished cut from the Cut card, or files from your computer onto a take's clips or its timeline. Each video lands as a clip of its own where you dropped it, and several land in the order you dropped them. With no take open, what you drop starts one, named after its first file and in that video's shape. A video is fitted to the take's size and frame rate, filled and cropped and never stretched, and its first and last frames become the pictures on either side, so the clips around it can join to it. It comes in without its sound.
 - **Slow 3D models and pictures get to finish.** A 3D model, picture edit or still that needs longer than usual, on a smaller card or beside a chat, now carries on while it is still working instead of stopping at a fixed 10 or 15 minutes. One that is really stuck still ends.
 - **See what an answer read.** When a reply used your files, each document is named under it. Press one to read the passages the reply was given, with their section or page and how they scored. It is there after a refresh too.
 - **Videos finish on a new install.** The first start now installs melt, which puts the finished video together for the Video Editor, music videos and VarkVid, along with the effects behind the glow and pixelate filters. The Install melt button brings both as well, and Fedora's melt, which goes by another name, is found.

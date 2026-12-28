@@ -8,6 +8,35 @@ export const sortDropped = (files) => {
   return sorted;
 };
 
+// The pictures and videos among what was dropped, in the order they were dropped in. `sorted` is what
+// sortDropped gave (or the same shape for library items), `kept` the ones the take can take now.
+export const droppedRow = (sorted, kept) => {
+  const wanted = new Set(kept);
+  return (sorted.ordered || [...sorted.image, ...sorted.video]).filter((entry) => wanted.has(entry));
+};
+
+// The stored documents for a dropped row, in its order: an entry already in the library is itself, a
+// file from the computer is the next uploaded document of its kind.
+export const rowDocuments = (row, uploaded, kindOf) => {
+  const waiting = { image: uploaded.filter((d) => d.kind === "image"), video: uploaded.filter((d) => d.kind === "video") };
+  return row.map((entry) => (entry instanceof File ? waiting[kindOf(entry.name)]?.shift() : entry)).filter(Boolean);
+};
+
+// One insert for each dropped document, from place `at` on. A video takes two places in the row:
+// its own, opening on its first frame, and its last frame as the picture after it.
+export const rowInserts = (docs, at) => {
+  let place = at;
+  return docs.map((doc) => {
+    const video = doc.kind === "video";
+    const insert = video ? { at: place, video: String(doc.id), thenLastFrame: true } : { at: place, image: String(doc.id) };
+    place += video ? 2 : 1;
+    return insert;
+  });
+};
+
+// A take's name from the first file it was started with: the file's name without its ending.
+export const takeNameFrom = (filename) => String(filename || "").replace(/\.[A-Za-z0-9]{1,5}$/, "").trim().slice(0, 120);
+
 // The place in the row a file dropped at this point lands at. Cards and timeline clips carry their
 // place in data-drop-at: the left half of one is before it, the right half after it. null away from them.
 export const dropPlace = (event) => {

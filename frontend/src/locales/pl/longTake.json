@@ -114,7 +114,13 @@
   "keyframeModel": {
     "label": "Model kluczowych klatek",
     "noLora": "Wybrany obsada nie posiada LoRA dla tego modelu",
-    "nestNote": "Ten ruch kamery buduje kluczowe klatki na zewnątrz od jednego obrazu: {{model}} renderuje ten obraz, a {{painter}} maluje otoczenie na pozostałych."
+    "nestNote": "Ten ruch kamery buduje kluczowe klatki na zewnątrz od jednego obrazu: {{model}} renderuje ten obraz, a {{painter}} maluje otoczenie na pozostałych.",
+    "standsIn": "{{wanted}} nie jest zainstalowane, więc obrazy są generowane przy użyciu {{model}}."
+  },
+  "needsModel": {
+    "install": "Zainstaluj {{model}}",
+    "installing": "Instalowanie…",
+    "thenContinues": "Ciągnie się automatycznie po zakończeniu pobierania."
   },
   "cast": {
     "label": "Obsada",
@@ -453,6 +459,7 @@
     "finishing": "Łączenie…",
     "finishedPart": "Połączono {{clips}} z {{of}} klipów, do pierwszego, który nie został wykonany.",
     "unsmoothed": "To wideo zostało połączone bez wygładzania, więc ruch może wydawać się szarpany. {{reason}}",
+    "mouthSkipped": "Usta w tym wideo nie zostały zmienione tak, aby śpiewały. {{reason}}",
     "finishedAll": "Wszystkie {{of}} klipy zostały połączone.",
     "finishFailed": "Błąd łączenia: {{error}}",
     "openInEditor": "Dodaj klipy do cięcia",
@@ -493,7 +500,7 @@
     "playerEmpty": "Wygeneruj klipy, a następnie naciśnij „Połącz wideo”, aby odtworzyć ujęcie tutaj.",
     "playerStale": "Ujęcie zmieniło się od czasu połączenia. Naciśnij „Połącz wideo”, aby połączyć je ponownie.",
     "newTitle": "Zacznij od swoich zdjęć",
-    "newHelp": "Ułóż zdjęcia w kolejności. Każde otwiera {{seconds}}-sekundowy klip, który kończy się na następnym zdjęciu; ostatni trwa dalej.",
+    "newHelp": "Ułóż obrazy w kolejności. Każdy otwiera {{seconds}}-sekundowy klip, który kończy się na następnym obrazie; ostatni trwa dalej. Wideo wrzucone tutaj pojawi się jako osobny klip.",
     "newHelpSong": "Ułóż zdjęcia w kolejności. Z piosenką każdy klip śpiewa swój fragment utworu (lip sync).",
     "newPick": "Wybierz lub prześlij zdjęcia",
     "newCreate": "Rozpocznij ujęcie",
@@ -720,16 +727,15 @@
     "bridgeConfirm": "Punkt przejścia z klipu {{before}} do klipu {{number}}: {{name}}. Model wideo otrzymuje tę informację wraz z notatkami klipów, do których się odnosi."
   },
   "drop": {
-    "hintNew": "Przeciągnij obrazy, aby rozpocząć ujęcie, oraz utwór, który mają zaśpiewać",
+    "hintNew": "Przeciągnij obrazy lub filmy, aby rozpocząć ujęcie, oraz utwór, który obrazy mają zaśpiewać",
     "hintBrief": "Przeciągnij obraz: pierwszy to miejsce rozpoczęcia ujęcia, drugi to miejsce jego zakończenia",
-    "hintEnd": "Przeciągnij obrazy, utwór lub wideo. Obrazy zostaną dodane na końcu wiersza",
+    "hintEnd": "Przeciągnij obrazy, filmy lub utwór. Obrazy i filmy zostaną dodane na końcu rzędu",
     "hintSmoothEnd": "Przeciągnij obrazy. Zostaną dodane na końcu wiersza",
     "hintAt": "Przeciągnij, aby umieścić przed obrazem {{number}}",
     "uploading": "Importowanie Twoich plików…",
+    "fitting": "Dopasowywanie wideo do ujęcia…",
     "notMedia": "Pominięto, to nie jest plik obrazu, wideo ani dźwięku: {{names}}.",
     "oneSong": "Ujęcie ma jeden utwór, więc użyto {{name}}.",
-    "oneVideo": "Wideo dodaje się pojedynczo: {{name}} jest pierwsze. Przeciągnij pozostałe po nim.",
-    "videoNeedsTake": "Wideo trafia do ujęcia, które już zawiera obrazy. Stwórz ujęcie, a następnie przeciągnij wideo na jego wiersz.",
     "clipsOnly": "Utwór lub wideo trafia do ujęcia stworzonego z obrazów. Ten został opisany, więc został pominięty.",
     "briefPictures": "Opisane ujęcie ma dwa obrazy – początkowy i końcowy. Pozostałe zostały pominięte; usuń jeden, aby go zmienić.",
     "busy": "Ujęcie jest zajęte. Przeciągnij ponownie, gdy zostanie zakończone.",
