@@ -45,7 +45,6 @@
   "movesInstalling": "Installation du modèle squelettique. Les mouvements seront ajoutés une fois terminé.",
   "movesRunning": "Ajout des mouvements : {{s}} s",
   "movesFailed": "Les mouvements n'ont pas pu être ajoutés.",
-  "movesNotReady": "L'installation du modèle squelettique n'est pas terminée. Appuyez sur le bouton pour réessayer.",
   "move": "Mouvement",
   "moveNone": "Immobile",
   "downloadMoves": "Télécharger le .glb avec mouvements",

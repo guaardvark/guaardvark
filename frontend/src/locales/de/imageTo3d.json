@@ -45,7 +45,6 @@
   "movesInstalling": "Skelettmodell wird installiert. Die Bewegungen werden hinzugefügt, sobald es fertig ist.",
   "movesRunning": "Bewegungen werden hinzugefügt: {{s}} s",
   "movesFailed": "Die Bewegungen konnten nicht hinzugefügt werden.",
-  "movesNotReady": "Das Skelettmodell wurde nicht fertig installiert. Drücke die Taste, um es erneut zu versuchen.",
   "move": "Bewegung",
   "moveNone": "Stillstehen",
   "downloadMoves": ".glb mit Bewegungen herunterladen",

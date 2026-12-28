@@ -43,7 +43,6 @@ import {
   uploadPhoto,
 } from "../api/imageTo3dService";
 import { loadRecentMedia, thumbnailUrl } from "../components/dashboard/recentMedia";
-import { useInstallThen } from "../stores/useModelDownloadsStore";
 import lazyWithReload from "../utils/lazyWithReload";
 import { useUiTranslation } from "../i18n";
 import { fullDateTime } from "../utils/relativeAge";
@@ -54,10 +53,9 @@ import { usePageHasHeader } from "../components/layout/pageHeaderSlot";
 const GlbViewer = lazyWithReload(() => import("../components/viewer/GlbViewer"));
 const ImageModelsModal = lazyWithReload(() => import("../components/modals/ImageModelsModal"));
 
-const POLL_WAIT_S = 20;
+const POLL_WAIT_S = 5;
 const PENDING_KEY = "imageTo3d.pendingJob.v1";
 const MAX_SEED = 2 ** 31 - 1;
-const MOVES_PACK = "figure-skeleton";
 // What a figure does the moment its moves are ready.
 const FIRST_MOVE = "Walk";
 
@@ -115,14 +113,11 @@ const ImageTo3DPage = () => {
   const [viewKey, setViewKey] = useState(0);
   const [uploading, setUploading] = useState(false);
   const pollingRef = useRef(null);
-  // The newest answer, for an install that ends between two renders.
-  const capsRef = useRef(null);
   const fileRef = useRef(null);
 
   const loadCaps = useCallback(async () => {
     try {
       const res = await getCapabilities();
-      capsRef.current = res.data;
       setCaps(res.data);
       setCapsError(null);
     } catch (err) {
@@ -163,6 +158,7 @@ const ImageTo3DPage = () => {
     setRunning(null);
     setJob(null);
     const result = snapshot.result || {};
+    if (kind === "moves") loadCaps();
     if (snapshot.status === "done" && result.success) {
       const rows = await loadModels();
       const stem = result.metadata?.stem;
@@ -173,7 +169,7 @@ const ImageTo3DPage = () => {
     } else {
       setError(result.error || t("imageTo3d.failed"));
     }
-  }, [loadModels, show, t]);
+  }, [loadCaps, loadModels, show, t]);
 
   // Each poll loop owns a token; starting another (or leaving) ends the old one.
   const poll = useCallback(async (jobId, kind) => {
@@ -266,12 +262,9 @@ const ImageTo3DPage = () => {
     }
   };
 
-  const movesInstall = useInstallThen({
-    isReady: () => Boolean(capsRef.current?.moves?.installed),
-    reload: loadCaps,
-  });
-
-  const makeMoves = async (stem) => {
+  // A press that lacks the skeleton model is one job too: it installs, then adds the moves, whoever is still here.
+  const addMoves = async () => {
+    const { stem } = current;
     setMovesError(null);
     setRunning("moves");
     try {
@@ -284,23 +277,6 @@ const ImageTo3DPage = () => {
       setMovesError(t("imageTo3d.startFailed", { message: err.message }));
       loadCaps();
     }
-  };
-
-  // The skeleton model is its own small download: the press fetches it, then goes on.
-  const addMoves = () => {
-    const { stem } = current;
-    setMovesError(null);
-    if (caps?.moves?.installed) {
-      makeMoves(stem);
-      return;
-    }
-    movesInstall.start(
-      { kind: "image", name: caps?.moves?.install?.name || MOVES_PACK, body: { model_path: `comfy:${MOVES_PACK}` } },
-      {
-        then: () => makeMoves(stem),
-        failed: (message) => setMovesError(message || t("imageTo3d.movesNotReady")),
-      },
-    );
   };
 
   const remove = async (row) => {
@@ -462,7 +438,7 @@ const ImageTo3DPage = () => {
                         size="small"
                         variant="outlined"
                         startIcon={<DirectionsRunIcon />}
-                        disabled={Boolean(running || movesInstall.waiting) || !caps}
+                        disabled={Boolean(running) || !caps}
                         onClick={addMoves}
                       >
                         {caps && !caps.moves?.installed
@@ -473,11 +449,14 @@ const ImageTo3DPage = () => {
                   </Tooltip>
                 )}
               </Stack>
-              {(movesInstall.waiting || running === "moves") && (
+              {running === "moves" && (
                 <Box>
-                  <LinearProgress />
+                  <LinearProgress
+                    variant={job?.stage === "installing" && job.progress ? "determinate" : "indeterminate"}
+                    value={job?.progress || 0}
+                  />
                   <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                    {movesInstall.waiting
+                    {job?.stage === "installing"
                       ? t("imageTo3d.movesInstalling")
                       : job?.status === "queued"
                         ? t("imageTo3d.queued")
