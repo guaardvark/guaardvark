@@ -2648,7 +2648,14 @@ if [ "${GUAARDVARK_OLLAMA_TUNING:-1}" != "0" ] && command_exists systemctl && [ 
         elif sudo -n true 2>/dev/null; then
             if sudo -n install -D -m 0644 "$DROPIN_SRC" "$OLLAMA_DROPIN_DST" 2>/dev/null \
                && sudo -n systemctl daemon-reload 2>/dev/null; then
-                vader_success "Ollama systemd tuning drop-in installed (applies on next ollama restart; not force-restarting)"
+                if gv_chat_install && ! ollama_flag_on "${GUAARDVARK_OLLAMA_EXTERNAL:-}" && sudo -n systemctl restart ollama 2>/dev/null; then
+                    # The installer started Ollama before these settings existed, and without a
+                    # graphics card the first answers depend on them. The backend is not up yet.
+                    for _ in $(seq 1 30); do curl -sf --max-time 1 http://127.0.0.1:11434/ >/dev/null 2>&1 && break; sleep 0.5; done
+                    vader_success "Ollama set up for this computer"
+                else
+                    vader_success "Ollama systemd tuning drop-in installed (applies on next ollama restart; not force-restarting)"
+                fi
             else
                 vader_info "Could not install Ollama systemd drop-in (non-critical); manual: sudo install -D -m 0644 '$DROPIN_SRC' '$OLLAMA_DROPIN_DST' && sudo systemctl daemon-reload && sudo systemctl restart ollama"
             fi
