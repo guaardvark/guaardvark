@@ -2783,7 +2783,7 @@ const ChatPage = () => {
         </Alert>
       )}
 
-      {!llmReady && (
+      {!llmReady && !turnRecovery && (
         <Alert severity="info" sx={{ mx: 2, mb: 1 }}>
           {t("chatPage.status.modelWarmingUp")}
         </Alert>

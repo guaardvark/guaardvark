@@ -3325,6 +3325,8 @@ def chat_model_blocker(model: Optional[str], emit_fn: Callable) -> Optional[Dict
             started, why = False, str(exc)
         if not started:
             logger.warning("Chat turn refused: Ollama is not running (%s)", why)
+            if "user-disabled" in why:
+                why = "it is switched off"
             return {
                 "error": ollama_down_user_message(why, external=False),
                 "code": "ollama_down",
