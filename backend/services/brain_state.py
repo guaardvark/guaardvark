@@ -811,6 +811,8 @@ class BrainState:
                 if generation == self._warm_up_generation:
                     self.health.warm_up_status = WarmUpStatus.READY
                 logger.info(f"Model warm-up complete: {model} is hot")
+                from backend.services import steady_prompt
+                steady_prompt.opening_pass()
             except Exception as e:
                 if generation == self._warm_up_generation:
                     self.health.warm_up_status = WarmUpStatus.FAILED
