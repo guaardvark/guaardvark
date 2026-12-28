@@ -344,6 +344,54 @@ def template_of(take):
     }
 
 
+def template_settings_problem(settings):
+    """Why a template's settings cannot be used, in a sentence, or None: a
+    number, a switch or a text setting that holds something else, or a value
+    outside what a take accepts. Asked when the file is loaded, so Create is
+    not the first to say so."""
+    from backend.services import long_shot as shot
+
+    defaults = shot.default_settings()
+    # Settings with no default value, and the kind each one holds.
+    numbers = ("shift_step", "pin_strength_low")
+    given = {k: v for k, v in (settings or {}).items() if k in _template_setting_keys(shot) and v is not None}
+    wrong = []
+    for key, value in given.items():
+        default = defaults[key]
+        if isinstance(default, bool):
+            ok, want = isinstance(value, bool), "true or false"
+        elif isinstance(default, (int, float)) or key in numbers:
+            ok, want = isinstance(value, (int, float)) and not isinstance(value, bool), "a number"
+        elif isinstance(default, str):
+            ok, want = isinstance(value, str), "text"
+        elif isinstance(default, list):
+            ok = isinstance(value, list) and all(
+                isinstance(x, (int, float)) and not isinstance(x, bool) for x in value)
+            want = "a list of numbers"
+        else:
+            continue
+        if not ok:
+            wrong.append(f"settings.{key} should be {want}")
+    if wrong:
+        return "This Long Take template cannot be used: " + "; ".join(wrong[:6]) + "."
+    try:
+        for key, check in (("nest_zoom", shot._nest_zoom), ("nest_anchor", shot._nest_anchor),
+                           ("shift_step", shot._shift_step), ("lip_sync_max_tries", shot._lip_sync_limit),
+                           ("lead_in_pace", shot._lead_in_pace)):
+            if key in given:
+                check(given[key])
+        for key, allowed in (("prompt_schedule", shot.PROMPT_SCHEDULES), ("keyframe_chain", shot.KEYFRAME_CHAINS)):
+            if key in given and given[key] not in allowed:
+                raise shot.LongShotError(f"{key} is one of {', '.join(allowed)}")
+        for key in ("width", "height", "keyframe_width", "keyframe_height", "interpolation_multiplier"):
+            if key in given and given[key] <= 0:
+                raise shot.LongShotError(f"{key} must be above zero")
+        shot._store_join_settings({}, {k: given[k] for k in shot.JOIN_SETTINGS if k in given})
+    except shot.LongShotError as e:
+        return f"This Long Take template cannot be used: {e}."
+    return None
+
+
 def template_for_this_machine(template):
     """A checked template with the settings this version knows and the models
     this machine lacks replaced, and a sentence for each replacement:
@@ -362,9 +410,13 @@ def template_for_this_machine(template):
     if model and model != shot.SEGMENT_MODEL and not (model in VIDEO_MODEL_REGISTRY and is_plan_installed(model)):
         for key in ("segment_model", *TEMPLATE_MODEL_SIZED):
             settings.pop(key, None)
-        notices.append(f"The template's video model, {video_name(model)}, is not installed here. "
-                       f"{video_name(shot.SEGMENT_MODEL)} will be used instead; install {video_name(model)} in "
-                       "Manage Video Models and load the template again to use it.")
+        if model in VIDEO_MODEL_REGISTRY:
+            notices.append(f"The template's video model, {video_name(model)}, is not installed here. "
+                           f"{video_name(shot.SEGMENT_MODEL)} will be used instead; install {video_name(model)} in "
+                           "Manage Video Models and load the template again to use it.")
+        else:
+            notices.append(f"The template's video model, {model}, is not one this Guaardvark has. "
+                           f"{video_name(shot.SEGMENT_MODEL)} will be used instead.")
     if not is_plan_installed(settings.get("segment_model") or shot.SEGMENT_MODEL):
         notices.append(f"{video_name(shot.SEGMENT_MODEL)}, which renders the clips, is not installed here. "
                        "The take can be planned and its pictures made; Render will offer to install it.")

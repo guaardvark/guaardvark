@@ -194,22 +194,34 @@ _PRIVATE_KEY = re.compile(
     r"video_text_encoder|source_photos|path|url|host|hostname|user|username)$|"
     r"(api_?key|token|secret|password|credential)", re.I)
 # A model weight named in text: a weight file, or a prompt tag that loads one.
-_WEIGHT_FILE = re.compile(r"[^\s\"'<>|,;]*\.(?:safetensors|ckpt|pth?|gguf|onnx)\b|<(?:lora|lyco|hypernet)\b[^>]*>", re.I)
+_WEIGHT_FILE = re.compile(r"[^\s\"'<>|,;]*\.(?:safetensors|ckpt|pth?|gguf|onnx)\b|<(?:lora|lyco|hypernet)\b[^>]*>|"
+                          r"\b(?:lora|lyco|hypernet):[\w.-]+(?::[\d.]+)?", re.I)
 _SECRET_TEXT = re.compile(
     r"\b(?:sk[-_][A-Za-z0-9_-]{16,}|hf_[A-Za-z0-9]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|"
     r"AKIA[0-9A-Z]{16}|AIza[A-Za-z0-9_-]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|Bearer\s+[A-Za-z0-9._-]{20,}|"
-    r"eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|"
+    r"eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|[0-9a-f]{32,}|"
     r"(?:api[_-]?key|token|secret|password|passwd)\s*[=:]\s*\S+)", re.I)
 # A path on some machine: a home shorthand, a variable, a drive letter or a
 # network share (to the end of the line, since their folders hold spaces), a
-# path that climbs with "..", or a rooted path of two or more parts.
+# path that climbs with "..", a rooted path of two or more parts (with either
+# slash), a path under one of the app's own folders, or an unrooted path that
+# ends in a file of a kind the app reads or writes.
 _PATH_PART = r"[\w.@+-]+(?: [\w.@+-]+){0,2}"
+_FILE_KIND = (r"(?:png|jpe?g|webp|gif|bmp|tiff?|mp4|mov|mkv|webm|avi|wav|mp3|flac|m4a|ogg|json|ya?ml|txt|csv|"
+              r"py|sh|log|db|sqlite|zip|env)")
 _PATH_TEXT = re.compile(
-    r"(?<![\w/.])(?:~[\w.-]*[/\\][^\s\"'<>|]*|(?:\$\{?\w+\}?|%\w+%)[/\\][^\s\"'<>|]*|"
-    r"[A-Za-z]:\\[^\n\"'<>|]*|\\\\[\w.-]+\\[^\n\"'<>|]*|//[\w.-]+/[^\s\"'<>|]*|"
-    r"(?:\.\.[/\\])+[^\s\"'<>|]*|/(?:" + _PATH_PART + r"/)+[\w.@+-]*)")
-_URL_TEXT = re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s\"'<>]+", re.I)
-_ADDRESS_TEXT = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?::\d{2,5})?(?![\w.])|\blocalhost:\d{2,5}\b", re.I)
+    r"(?<![\w/.\\])(?:~[\w.-]*[/\\][^\s\"'<>|]*|(?:\$\{?\w+\}?|%\w+%)[/\\][^\s\"'<>|]*|"
+    r"[A-Za-z]:\\[^\n\"'<>|]*|[A-Za-z]:/[^\s\"'<>|]*|\\\\[\w.-]+\\[^\n\"'<>|]*|//[\w.-]+/[^\s\"'<>|]*|"
+    r"(?:\.\.[/\\])+[^\s\"'<>|]*|/(?:" + _PATH_PART + r"/)+[\w.@+-]*|\\(?:[\w.@+-]+\\)+[\w.@+-]*|"
+    r"(?:data|outputs?|uploads?|models|logs|backups?)[/\\](?:[\w.@+-]+[/\\])+[\w.@+-]*|"
+    r"(?:[\w.@+-]+[/\\])+[\w.@+-]*\." + _FILE_KIND + r"\b)", re.I)
+_URL_TEXT = re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s\"'<>]+|\bwww\.[\w-]+\.[^\s\"'<>]+", re.I)
+_ADDRESS_TEXT = re.compile(
+    r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?::\d{2,5})?(?![\w.])|\blocalhost:\d{2,5}\b|"
+    r"\[[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}\](?::\d{2,5})?", re.I)
+_EMAIL_TEXT = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+# A row this app made on one machine, named by its id: a take.
+_ROW_ID_TEXT = re.compile(r"\bls_[0-9a-f]{12}\b")
 
 
 def _machine_names() -> list[str]:
@@ -235,16 +247,23 @@ def _identity_text() -> re.Pattern | None:
     if not names:
         return None
     return re.compile(rf"(?<![\w.-])(?:[\w.-]+@(?:{names})|(?:{names})@[\w.-]+|"
-                      rf"(?:{names})(?:(?:\.[a-z0-9-]+)+(?::\d{{2,5}})?|:\d{{2,5}}))(?![\w-])", re.I)
+                      rf"(?:{names})(?:(?:\.[a-z0-9-]+)+(?::\d{{2,5}})?|:\d{{2,5}})|(?:{names}):(?=[/\\~])|"
+                      rf"(?:{names})(?:[/\\][\w.@+-]+){{2,}}|(?:[\w.@+-]+[/\\])+(?:{names})(?:[/\\][\w.@+-]+)+)"
+                      rf"(?![\w-])", re.I)
 
 
 def _scrub_text(text: str) -> str:
     out = _URL_TEXT.sub("", text)
     out = _WEIGHT_FILE.sub("", out)
+    # Before paths: "host:/folder" loses its host with its path, not after it.
+    identity = _identity_text()
+    if identity:
+        out = identity.sub("", out)
     out = _PATH_TEXT.sub("", out)
+    out = _EMAIL_TEXT.sub("", out)
     out = _SECRET_TEXT.sub("", out)
     out = _ADDRESS_TEXT.sub("", out)
-    identity = _identity_text()
+    out = _ROW_ID_TEXT.sub("", out)
     if identity:
         out = identity.sub("", out)
     return out if out == text else re.sub(r"[ \t]{2,}", " ", out).strip()
@@ -281,6 +300,7 @@ def template_private_data(template) -> list[str]:
         elif isinstance(value, str):
             for what, pattern in (("a model weight", _WEIGHT_FILE), ("a file path", _PATH_TEXT), ("a link", _URL_TEXT),
                                   ("a key", _SECRET_TEXT), ("a network address", _ADDRESS_TEXT),
+                                  ("an email address", _EMAIL_TEXT), ("a project id", _ROW_ID_TEXT),
                                   ("a host or account name", identity)):
                 if pattern is not None and pattern.search(value):
                     found.append(f"{where}: {what}")

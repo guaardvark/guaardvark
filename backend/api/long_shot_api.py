@@ -346,8 +346,9 @@ def _checked_template(raw):
     """(template fit for this machine, notices, None), or (None, [], a 400
     saying what is wrong with the file)."""
     from backend.services import video_project_registry as registry
-    from backend.services.long_take_timeline import template_for_this_machine
+    from backend.services.long_take_timeline import template_for_this_machine, template_settings_problem
     template, problem = registry.check_template(raw, expect=registry.LONG_TAKE_KIND)
+    problem = problem or template_settings_problem(template["settings"])
     if problem:
         return None, [], (jsonify({"error": problem}), 400)
     template, notices = template_for_this_machine(template)
@@ -392,10 +393,8 @@ def _create_from_template(body: Dict[str, Any]):
         return refusal
     try:
         p = from_template(template, title=body.get("title") if isinstance(body.get("title"), str) else None)
-    except long_shot.LongShotError as e:
-        return _error(e)
-    except (ValueError, TypeError) as e:
-        return jsonify({"error": f"This Long Take template's settings cannot be used: {e}"}), 400
+    except (long_shot.LongShotError, ValueError, TypeError) as e:
+        return jsonify({"error": f"This Long Take template cannot be used: {e}"}), 400
     if p.get("plan"):
         return jsonify({**_view(p), "template_notices": notices}), 201
     return _dispatch(p["id"], "plan", "long_shot.plan", p["id"])

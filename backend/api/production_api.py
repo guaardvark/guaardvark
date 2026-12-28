@@ -176,7 +176,10 @@ def check_template():
                 return (VIDEO_MODEL_REGISTRY.get(model) or {}).get("name") or model
             stand_in = film_video_model({})
             template["video_model"] = ""
-            if stand_in:
+            if stand_in and named not in VIDEO_MODEL_REGISTRY:
+                notices.append(f"The template's video model, {named}, is not one this Guaardvark has. "
+                               f"{label(stand_in)} will be used instead.")
+            elif stand_in:
                 notices.append(f"The template's video model, {label(named)}, is not ready on this machine. "
                                f"{label(stand_in)} will be used instead; install {label(named)} in Manage Video "
                                "Models and load the template again to use it.")

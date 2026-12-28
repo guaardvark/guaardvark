@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import math
 import os
+import re
 import subprocess
 from fractions import Fraction
 from math import gcd
@@ -1022,8 +1023,8 @@ TEMPLATE_SETTING_KEYS = (
     "performance_enabled", "performance_share", "performance_long_takes", "performance_model",
     "performance_steps", "performance_width", "performance_height", "singer_pronoun", "lip_sync_check",
 )
-# Where a template's cuts and continuity sheet wait on a new video until its
-# song has been read: ``{"cuts": [...], "continuity": {...} | None}``.
+# Where a template's cuts, continuity sheet and style line wait on a new video until its
+# song has been read: ``{"cuts": [...], "continuity": {...} | None, "style_prompt": str}``.
 PENDING_TEMPLATE_KEY = "pending_template"
 # The template's own song: this close in length, and every cut of the template
 # falling on one of its beats within TEMPLATE_BEAT_TOLERANCE_S.
@@ -1118,6 +1119,23 @@ def template_plan(template_cuts: list | None, duration: float, beat_times: list 
     return plan
 
 
+def template_prompts_in_style(prompts: list[str], template_style: str | None, style: str | None) -> list[str]:
+    """A template's prompts in the look the new video was given: a prompt that
+    ends with the template's own style line ends with the video's instead.
+    Unchanged when the two looks are the same or the template names none."""
+    old, new = (template_style or "").strip(), (style or "").strip()
+    if not old or not new or old == new:
+        return prompts
+    out = []
+    for prompt in prompts:
+        text = (prompt or "").rstrip()
+        if text.endswith(old):
+            head = text[: -len(old)].rstrip(", ")
+            text = f"{head}, {new}" if head else new
+        out.append(text if text != (prompt or "").rstrip() else prompt)
+    return out
+
+
 def template_is_one_to_one(plan: list[dict], template_cuts: list | None) -> bool:
     """Whether ``plan`` has the template's own cuts, cut for cut."""
     whole = [c for c in (template_cuts or []) if isinstance(c, dict)]
@@ -1129,7 +1147,8 @@ def map_template_cuts(plan: list[dict], template_cuts: list | None) -> list[dict
     """The template cut each cut of ``plan`` takes its prompt from.
 
     A plan with the template's own timing maps one to one. For another song,
-    a cut takes a template cut of its section (same label, and singing for
+    a cut takes a template cut of its section (same label, else the same kind
+    of section: "verse" takes from "verse 1" and "verse 2"; and singing for
     singing where the template has one), and the cuts of a section walk the
     template's in order, spread over them when the counts differ. A section
     the template does not have draws from the whole template the same way."""
@@ -1143,12 +1162,20 @@ def map_template_cuts(plan: list[dict], template_cuts: list | None) -> list[dict
     def sings(cut: dict) -> bool:
         return bool(cut.get("sings")) or cut.get("kind") == PERFORMANCE_KIND
 
+    def kind_of(label: str) -> str:
+        # "verse 2" and "verse" are the same kind of section.
+        return re.sub(r"\s*\d+$", "", label).strip().lower()
+
     def pool_for(cut: dict) -> tuple[tuple, list]:
         label = str(cut.get("section_label") or "")
         same = [t for t in cuts if str(t.get("section_label") or "") == label]
+        where = label
+        if not same and kind_of(label):
+            same = [t for t in cuts if kind_of(str(t.get("section_label") or "")) == kind_of(label)]
+            where = ("kind", kind_of(label))
         base = same or cuts
         matched = [t for t in base if sings(t) == sings(cut)]
-        return (label if same else None, sings(cut) if matched else None), matched or base
+        return (where if same else None, sings(cut) if matched else None), matched or base
 
     groups: dict[tuple, list[int]] = {}
     pools: dict[tuple, list] = {}

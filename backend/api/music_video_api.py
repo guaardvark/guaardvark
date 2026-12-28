@@ -588,7 +588,11 @@ def _template_for_this_machine(template: dict) -> tuple[dict, list[str]]:
             for key in ("i2v_model", "i2v_engine", "i2v_steps", "i2v_width", "i2v_height"):
                 settings.pop(key, None)
             other, _ = resolve_active_video_model("i2v", None, surface="music-video", comfyui_down_ok=True)
-            if other:
+            if other and named not in VIDEO_MODEL_REGISTRY:
+                settings["i2v_model"] = other
+                notices.append(f"The template's video model, {named}, is not one this Guaardvark has. "
+                               f"{video_name(other)} will be used instead.")
+            elif other:
                 settings["i2v_model"] = other
                 notices.append(f"The template's video model, {video_name(named)}, is not ready on this machine. "
                                f"{video_name(other)} will be used instead; install {video_name(named)} in "
@@ -698,7 +702,8 @@ def create():
     if template:
         settings = {**template["settings"], **settings}
         if template["cuts"]:
-            settings[PENDING_TEMPLATE_KEY] = {"cuts": template["cuts"], "continuity": template.get("continuity")}
+            settings[PENDING_TEMPLATE_KEY] = {"cuts": template["cuts"], "continuity": template.get("continuity"),
+                                              "style_prompt": template["style_prompt"]}
     # User-provided treatment / short story takes precedence as the creative source
     if body.get("user_treatment"):
         if not isinstance(body["user_treatment"], str):
