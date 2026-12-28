@@ -251,8 +251,6 @@
       "undo": "Letzte Änderung an diesem Schnitt rückgängig machen (Strg+Z)",
       "arrange": "Für mich anordnen",
       "arrangeAgain": "Erneut anordnen",
-      "quickRender": "Schneller Render",
-      "quickRenderHelp": "Ordnet die Clips dem Song zu und erstellt das Video in einem Schritt.",
       "arrangeHelp": "Der Art Director schaut sich jeden Clip an und ordnet sie dem Song an.",
       "arrangeNeedsSong": "Mit Clips und einem Song im Schnitt kann der Art Director die Clips ansehen und sie dem Song anordnen.",
       "arrangeChanged": "Der Schnitt hat sich während der Anordnung geändert, daher wurde diese Anordnung nicht beibehalten. Erneut anordnen.",

@@ -251,8 +251,6 @@
       "undo": "Ongedaan maken van de laatste wijziging aan deze cut (Ctrl+Z)",
       "arrange": "Arrange voor mij",
       "arrangeAgain": "Opnieuw arrange",
-      "quickRender": "Snelle render",
-      "quickRenderHelp": "Plaats de clips op de muziek en maak de video in één keer.",
       "arrangeHelp": "De Art Director bekijkt elke clip en arrangeert deze op de muziek.",
       "arrangeNeedsSong": "Met clips en een nummer in de cut kan de Art Director de clips bekijken en arrangeeren op de muziek.",
       "arrangeChanged": "De cut is gewijzigd tijdens het arrangeren, dus die arrangement is niet behouden. Arrange opnieuw.",

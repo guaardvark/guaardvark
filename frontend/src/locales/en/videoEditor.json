@@ -251,8 +251,6 @@
       "undo": "Undo the last change to this cut (Ctrl+Z)",
       "arrange": "Arrange for me",
       "arrangeAgain": "Arrange again",
-      "quickRender": "Quick render",
-      "quickRenderHelp": "Arranges the clips to the song and makes the video in one go.",
       "arrangeHelp": "The Art Director watches each clip and arranges them to the song.",
       "arrangeNeedsSong": "With clips and a song on the cut, the Art Director can watch the clips and arrange them to the song.",
       "arrangeChanged": "The cut changed while it was being arranged, so that arrangement was not kept. Arrange again.",

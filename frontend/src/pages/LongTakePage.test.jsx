@@ -37,7 +37,7 @@ const settingsOf = async (installed) => {
   getLongTake.mockResolvedValue(take);
   patchLongTakePlan.mockResolvedValue(take);
   previewLongTakePlan.mockResolvedValue({ takes: [] });
-  render(<MemoryRouter initialEntries={["/video-editor?take=ls_000000000001"]}><LongTakePage /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={["/long-take?take=ls_000000000001"]}><LongTakePage /></MemoryRouter>);
   fireEvent.click((await screen.findAllByRole("button", { name: "Take settings" }))[0]);
   return within(await screen.findByRole("dialog"));
 };
@@ -102,7 +102,7 @@ describe("Files dropped on the page", () => {
     insertLongTakeKeyframe.mockResolvedValue(take);
     previewLongTakeRow.mockResolvedValue({ clips_to_remake: [], pictures_to_remake: [] });
     uploadDroppedMedia.mockImplementation(async (files) => files.map((file, n) => ({ id: 30 + n, filename: file.name, kind: "image" })));
-    render(<MemoryRouter initialEntries={["/video-editor?take=ls_000000000001"]}><LongTakePage /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/long-take?take=ls_000000000001"]}><LongTakePage /></MemoryRouter>);
     return screen.findAllByTestId("clip-card");
   };
 

@@ -246,8 +246,6 @@
       "undo": "이 컷에 대한 마지막 변경 사항 취소 (Ctrl+Z)",
       "arrange": "자동 배치",
       "arrangeAgain": "다시 배치",
-      "quickRender": "빠른 렌더링",
-      "quickRenderHelp": "클립을 노래에 맞춰 배열하고 한 번에 영상을 제작합니다.",
       "arrangeHelp": "아트 디렉터가 각 클립을 확인하고 노래에 맞춰 배치합니다.",
       "arrangeNeedsSong": "컷에 클립과 노래가 포함되어야 아트 디렉터가 클립을 확인하고 노래에 맞춰 배치할 수 있습니다.",
       "arrangeChanged": "배치 중에 컷이 변경되어 해당 배치가 유지되지 않았습니다. 다시 배치해 주세요.",

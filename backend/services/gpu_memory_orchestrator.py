@@ -110,6 +110,7 @@ ROUTE_MODEL_MAP: Dict[str, List[ModelNeed]] = {
     "/images":          [ModelNeed("sd:pipeline", priority=85)],
     "/batch-images":    [ModelNeed("sd:pipeline", priority=85)],
     "/video":           [ModelNeed("video:pipeline", priority=95, exclusive=True)],
+    "/video-editor":    [ModelNeed("video:pipeline", priority=80)],
     "/music-video":     [ModelNeed("video:pipeline", priority=95, exclusive=True)],
     "/film-crew":       [ModelNeed("video:pipeline", priority=90, exclusive=True)],
     "/documents":       [ModelNeed("ollama:embedding", priority=60, required=False)],

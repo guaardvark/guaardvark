@@ -88,7 +88,7 @@ def _show(take: dict) -> None:
     if take.get("final_path"):
         stale = " (rendered before the plan last changed)" if take.get("final_stale") else ""
         console.print(f"[bold]Video[/bold]{stale} {take['final_path']}")
-    console.print(f"[llx.dim]Open: /video-editor?take={take.get('id', '')}[/llx.dim]")
+    console.print(f"[llx.dim]Open: /long-take?take={take.get('id', '')}[/llx.dim]")
 
 
 def _run(json_out: bool, call) -> None:

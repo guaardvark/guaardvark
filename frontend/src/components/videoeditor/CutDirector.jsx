@@ -140,7 +140,7 @@ export function useCutDirector({ cut, setCut, cutNow }) {
   };
 }
 
-const CutDirector = ({ cut, change, director, disabled, onQuickRender }) => {
+const CutDirector = ({ cut, change, director, disabled }) => {
   const { t } = useUiTranslation();
   const { gpuBlocked, blockReason, blockDetail } = useJobsGate();
   const [recipes, setRecipes] = useState([]);
@@ -210,13 +210,6 @@ const CutDirector = ({ cut, change, director, disabled, onQuickRender }) => {
           <span>
             <Button size="small" variant="outlined" disabled={!ready || working || disabled || gpuBlocked} onClick={director.arrange} sx={{ textTransform: "none" }}>
               {t(directed ? "videoEditor.tools.cut.arrangeAgain" : "videoEditor.tools.cut.arrange")}
-            </Button>
-          </span>
-        </Tooltip>
-        <Tooltip title={ready ? t("videoEditor.tools.cut.quickRenderHelp") : t("videoEditor.tools.cut.arrangeNeedsSong")}>
-          <span>
-            <Button size="small" variant="outlined" disabled={!ready || working || disabled || gpuBlocked} onClick={onQuickRender} sx={{ textTransform: "none" }} data-testid="cut-quick-render">
-              {t("videoEditor.tools.cut.quickRender")}
             </Button>
           </span>
         </Tooltip>

@@ -25642,12 +25642,12 @@
   },
   "longTake": {
     "title": {
-      "en": "58704582aa05",
-      "out": "c0d453c95abd"
+      "en": "e1c4607056f8",
+      "out": "f3cc6fd87d2b"
     },
     "subtitle": {
-      "en": "1ade25082ba6",
-      "out": "98180932e8ff"
+      "en": "802b9bd1f5fb",
+      "out": "f9deec0d06ef"
     },
     "tools.fork": {
       "en": "f17e400ff5ed",
@@ -25846,12 +25846,8 @@
       "out": "002fcc6463ee"
     },
     "tools.editor": {
-      "en": "3f75c5194911",
-      "out": "16cb6b1909b2"
-    },
-    "tools.editorDone": {
-      "en": "3c5a31047692",
-      "out": "e81ff7ef98fc"
+      "en": "dfc746b83b27",
+      "out": "2859a77a9af3"
     },
     "tools.audio": {
       "en": "34050046afe7",
@@ -27078,16 +27074,12 @@
       "out": "c0c1523d475e"
     },
     "clips.openInEditor": {
-      "en": "76fb95abc58c",
-      "out": "456b126344b5"
+      "en": "c319d1fb9e9b",
+      "out": "fed407feaafc"
     },
     "clips.openInEditorHelp": {
-      "en": "343bcc3f28be",
-      "out": "08beab102863"
-    },
-    "clips.openInEditorDone": {
-      "en": "1113ea21310d",
-      "out": "47b47d4db2bd"
+      "en": "3fa1256881d6",
+      "out": "f6e9d4f24b2e"
     },
     "clips.openInEditorNeedClip": {
       "en": "f525c16d5eef",
@@ -50835,14 +50827,6 @@
     "tools.cut.arrangeAgain": {
       "en": "a810788a39fa",
       "out": "c7c414f6173c"
-    },
-    "tools.cut.quickRender": {
-      "en": "4c0daca93980",
-      "out": "437114e1111d"
-    },
-    "tools.cut.quickRenderHelp": {
-      "en": "9e11baf62e8f",
-      "out": "510c1d2c084d"
     },
     "tools.cut.arrangeHelp": {
       "en": "5a67089b926e",

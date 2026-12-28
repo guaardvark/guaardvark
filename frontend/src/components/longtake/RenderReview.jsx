@@ -6,12 +6,11 @@ import { longTakeFileUrl } from "../../api/longTakeService";
 import { uploadFile } from "../../api/documentService";
 import { issues } from "./timeline";
 
-function Handoff({ take, onToCut }) {
+function Handoff({ take }) {
   const { t } = useUiTranslation();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [added, setAdded] = useState(null);
   const send = async () => {
     setBusy(true);
     try {
@@ -21,12 +20,9 @@ function Handoff({ take, onToCut }) {
       const result = await uploadFile(new File([await response.blob()], filename, { type: "video/mp4" }), null, "long-take");
       const id = result?.document_id ?? result?.data?.id ?? result?.id;
       if (!id) throw new Error("Missing document id");
-      onToCut?.({ id, filename });
-      setAdded(filename);
-      setFailed(false);
+      navigate("/video-editor", { state: { longTakeClip: { id, filename } } });
     } catch {
       setFailed(true);
-    } finally {
       setBusy(false);
     }
   };
@@ -37,11 +33,10 @@ function Handoff({ take, onToCut }) {
     <Button onClick={() => navigate("/film-crew", { state: { longTakeDraft: draft } })}>{t("longTake.tools.crew")}</Button>
     <Button onClick={() => navigate("/audio", { state: { longTakeDraft: draft } })}>{t("longTake.tools.audio")}</Button>
     {failed && <Alert severity="error">{t("longTake.tools.importFailed")}</Alert>}
-    {added && <Alert severity="success" onClose={() => setAdded(null)}>{t("longTake.tools.editorDone", { name: added })}</Alert>}
   </Stack>;
 }
 
-export default function RenderReview({ take, locked, history, onToCut }) {
+export default function RenderReview({ take, locked, history }) {
   const { t } = useUiTranslation();
   const main = useRef(null);
   const other = useRef(null);
@@ -124,7 +119,7 @@ export default function RenderReview({ take, locked, history, onToCut }) {
         onClick={() => play(at)} label={[at.toFixed(2) + " s", ...flags.map((flag) => t("longTake.tools." + flag)),
           planned && t("longTake.tools.planned")].filter(Boolean).join(" · ")} />)}
     </Stack>
-    {!take.final_stale && <Handoff take={take} onToCut={onToCut} />}
+    {!take.final_stale && <Handoff take={take} />}
     </>}
     {(take.versions || []).map((v, i) => <Stack key={v.id} direction="row" alignItems="center" gap={1} flexWrap="wrap"
       sx={{ p: 1, borderRadius: 1, bgcolor: "action.hover" }}>

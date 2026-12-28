@@ -251,8 +251,6 @@
       "undo": "Desfazer a última alteração neste corte (Ctrl+Z)",
       "arrange": "Organizar para mim",
       "arrangeAgain": "Organizar novamente",
-      "quickRender": "Renderização rápida",
-      "quickRenderHelp": "Ajusta os clipes à música e cria o vídeo de uma só vez.",
       "arrangeHelp": "O Diretor de Arte assiste a cada clipe e os organiza de acordo com a música.",
       "arrangeNeedsSong": "Com clipes e uma música no corte, o Diretor de Arte pode assistir aos clipes e organizá-los de acordo com a música.",
       "arrangeChanged": "O corte mudou enquanto estava sendo organizado, então essa organização não foi mantida. Organize novamente.",
