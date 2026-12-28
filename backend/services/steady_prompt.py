@@ -32,6 +32,7 @@ import hashlib
 import logging
 import os
 import threading
+import time
 from collections import OrderedDict
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
@@ -98,6 +99,11 @@ _PINNED_MAX = 200
 _pinned_lock = threading.Lock()
 # What a new chat starts with, with a fixed tool list: {project: (memory stamp, memories)}.
 _OPENING: Dict[Any, Tuple[Dict[Any, str], str]] = {}
+# Set while opening_pass lays out an opening with the memories added since: {project: (memory stamp, memories)}.
+_refreshing = threading.local()
+# When a message last came in, and how long the chat is left alone before added memories are read into the opening.
+_last_message = 0.0
+_QUIET_S = 60
 
 
 def _memory_stamp() -> Dict[Any, str]:
@@ -120,13 +126,21 @@ def _still_true(held: Dict[Any, str], now: Dict[Any, str]) -> bool:
 
 def opening_memories(project_id: Any, fetch: Callable[[], str]) -> str:
     """The memories a new chat starts with, whatever its first message says. ``fetch`` runs again only when
-    the stored memories changed, so a new order alone never changes the prompt. Call inside an app context."""
+    the stored memories changed, so a new order alone never changes the prompt. Call inside an app context.
+
+    A memory only added since then does not change the opening either: until opening_pass has read the newer
+    one in a quiet moment, it goes with the messages it concerns (pin_memories). An edited or deleted memory
+    changes it at once."""
     stamp = _memory_stamp()
+    newer = getattr(_refreshing, "found", None)
     with _pinned_lock:
         held = _OPENING.get(project_id)
-        if held is not None and held[0] == stamp:
+        if held is not None and (held[0] == stamp or (newer is None and _still_true(held[0], stamp))):
             return held[1]
     text = fetch() or ""
+    if newer is not None:
+        newer[project_id] = (stamp, text)
+        return text
     with _pinned_lock:
         _OPENING[project_id] = (stamp, text)
     return text
@@ -163,8 +177,10 @@ def pin_memories(session_id: Optional[str], project_id: Any, text: str,
     A chat keeps the memories its first message brought at the top, so the prompt does not change; one only
     a later message brings goes with that message. Any change to the stored memories starts over, so an
     edited or deleted memory is never repeated from here. Call inside an app context."""
+    global _last_message
     if not session_id:
         return (text, "") if opening is None else (opening, _not_in(opening, text))
+    _last_message = time.monotonic()
     try:
         stamp = _memory_stamp()
     except Exception as e:
@@ -281,16 +297,32 @@ def opening_pass() -> bool:
         if not entry or entry.get("context_length") != num_ctx:
             _opening_read = None
             return False
+
+        def _key(messages, think):
+            return hashlib.sha1(repr((model, entry.get("digest"), num_ctx, think, messages)).encode(
+                "utf-8", "replace")).hexdigest()
+
+        newer: Dict[Any, Tuple[Dict[Any, str], str]] = {}
         messages, think = state.opening_messages()
         if not messages:
             return False
-        key = hashlib.sha1(repr((model, entry.get("digest"), num_ctx, think, messages)).encode(
-            "utf-8", "replace")).hexdigest()
+        key = _key(messages, think)
         if key == _opening_read:
-            return False
-        if not read_opening(model, messages, num_ctx, get_chat_keep_alive(), think):
+            if time.monotonic() - _last_message < _QUIET_S:
+                return False
+            _refreshing.found = newer
+            try:
+                messages, think = state.opening_messages()
+            finally:
+                _refreshing.found = None
+            key = _key(messages, think)
+        if key != _opening_read and not read_opening(model, messages, num_ctx, get_chat_keep_alive(), think):
             logger.info("chat opening not read ahead: this Ollama does not show its prompt layout")
             _opening_read = key
+            return False
+        with _pinned_lock:
+            _OPENING.update(newer)
+        if key == _opening_read:
             return False
         _opening_read = key
         return True

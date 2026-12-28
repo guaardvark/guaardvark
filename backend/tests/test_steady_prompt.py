@@ -249,7 +249,89 @@ def test_an_upload_note_reaches_the_model_only_without_a_fixed_tool_list(monkeyp
     saved, sent = [], []
     monkeypatch.setattr(steady_prompt, "fixed_tools_on", lambda: fixed)
     monkeypatch.setattr(engine, "_save_message", lambda *a, **k: saved.append(a))
-    out = engine._answer_upload_notice(_notice("lease.pdf"), "s1", options, lambda e, d: sent.append(e), "r1")
+    out = engine._answer_at_once(_notice("lease.pdf"), "s1", options, lambda e, d: sent.append(e), "r1")
     assert (out is not None) is answered
     assert sent == (["chat:token", "chat:complete"] if answered else [])
     assert len(saved) == (1 if answered else 0)
+
+
+@pytest.mark.parametrize("message, fact", [
+    ("Remember that my sister Joan is allergic to walnuts.", "my sister Joan is allergic to walnuts."),
+    ("Remember that I park in space 27. Then list my files.", None),
+    ("My sister is allergic to walnuts", None),
+    ("What do you remember about my sister?", None),
+])
+def test_a_message_that_only_asks_to_remember(message, fact):
+    from backend.services.memory_capture import only_a_remember
+    assert only_a_remember(message) == fact
+
+
+@pytest.mark.parametrize("fixed, kept, said", [
+    (True, "m1", "I'll remember: my dentist is on Elm Street"), (True, None, None), (False, "m1", None)])
+def test_the_app_confirms_a_fact_only_when_it_stored_it(monkeypatch, fixed, kept, said):
+    from backend.services import memory_capture
+    from backend.services.unified_chat_engine import UnifiedChatEngine
+    engine = UnifiedChatEngine.__new__(UnifiedChatEngine)
+    monkeypatch.setattr(steady_prompt, "fixed_tools_on", lambda: fixed)
+    monkeypatch.setattr(memory_capture, "capture_from_message", lambda *a, **k: kept)
+    monkeypatch.setattr(engine, "_save_message", lambda *a, **k: None)
+    out = engine._answer_at_once("Remember that my dentist is on Elm Street", "s1", {}, lambda e, d: None, "r1")
+    assert (out or {}).get("response") == said
+
+
+class TestTheOpeningWhenAMemoryIsAdded:
+    @pytest.fixture(autouse=True)
+    def _fresh(self, monkeypatch):
+        self.stored = {1: "a"}
+        monkeypatch.setattr(steady_prompt, "_memory_stamp", lambda: dict(self.stored))
+        monkeypatch.setattr(steady_prompt, "fixed_tools_on", lambda: True)
+        steady_prompt._OPENING.clear()
+        yield
+        steady_prompt._OPENING.clear()
+        steady_prompt._refreshing.found = None
+
+    def _opening(self):
+        return steady_prompt.opening_memories(None, lambda: " ".join(sorted(self.stored.values())))
+
+    def test_new_chats_keep_it_until_it_was_read_again(self):
+        assert self._opening() == "a"
+        self.stored[2] = "b"
+        assert self._opening() == "a"
+        steady_prompt._refreshing.found = newer = {}
+        assert self._opening() == "a b"
+        steady_prompt._refreshing.found = None
+        assert self._opening() == "a"
+        steady_prompt._OPENING.update(newer)
+        assert self._opening() == "a b"
+
+    def test_an_edited_or_deleted_memory_leaves_at_once(self):
+        self.stored[2] = "b"
+        assert self._opening() == "a b"
+        self.stored[2] = "c"
+        assert self._opening() == "a c"
+        del self.stored[2]
+        assert self._opening() == "a"
+
+    def test_the_pass_reads_an_added_memory_only_when_the_chat_is_quiet(self, monkeypatch):
+        from unittest.mock import MagicMock
+        from backend.services import brain_state, chat_decisions, chat_keep_ready
+        from backend.utils import ollama_resource_manager as orm
+        state = MagicMock()
+        state.llm.model = "m"
+        state.opening_messages.side_effect = lambda: ([{"role": "system", "content": self._opening()}], None)
+        monkeypatch.setattr(brain_state.BrainState, "existing", staticmethod(lambda: state))
+        monkeypatch.setattr(chat_decisions, "turns_running", lambda: False)
+        monkeypatch.setattr(chat_keep_ready, "_loaded_entry", lambda m: {"digest": "d", "context_length": 100})
+        monkeypatch.setattr(orm, "gpu_job_running", lambda: False)
+        monkeypatch.setattr(orm, "chat_num_ctx", lambda llm: 100)
+        read = []
+        monkeypatch.setattr(steady_prompt, "read_opening", lambda m, messages, *a: read.append(messages[0]["content"]) or True)
+        monkeypatch.setattr(steady_prompt, "_opening_read", None)
+        monkeypatch.setattr(steady_prompt, "_last_message", steady_prompt.time.monotonic())
+        assert steady_prompt.opening_pass() is True and read == ["a"]
+        self.stored[2] = "b"
+        assert steady_prompt.opening_pass() is False and read == ["a"]
+        monkeypatch.setattr(steady_prompt, "_last_message", steady_prompt.time.monotonic() - 1000)
+        assert steady_prompt.opening_pass() is True and read == ["a", "a b"]
+        assert self._opening() == "a b"
+        assert steady_prompt.opening_pass() is False and len(read) == 2

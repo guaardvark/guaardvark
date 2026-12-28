@@ -3561,15 +3561,30 @@ class UnifiedChatEngine:
         """chat_model_blocker for this engine's model."""
         return chat_model_blocker(getattr(self.llm, "model", None), emit_fn)
 
-    def _answer_upload_notice(self, message: str, session_id: str, options: Dict[str, Any],
-                              emit_fn: Callable, request_id: str) -> Optional[Dict[str, Any]]:
-        """The answer to the interface's own note about an uploaded document, at once and without the chat
-        model, in a chat that runs on a fixed tool list; None for any other turn."""
+    def _answer_at_once(self, message: str, session_id: str, options: Dict[str, Any],
+                        emit_fn: Callable, request_id: str) -> Optional[Dict[str, Any]]:
+        """The answer the app can give itself in a chat that runs on a fixed tool list, None for any other turn.
+
+        That is the interface's own note about an uploaded document, and a message that only asks to remember
+        a fact: the app stores it, and a small model told so has answered that it cannot remember things."""
         from backend.services import steady_prompt
-        if not options.get("document_notice") or not steady_prompt.fixed_tools_on():
+        if not steady_prompt.fixed_tools_on():
             return None
-        from backend.services.chat_prompt_blocks import upload_reply
-        reply = upload_reply(message)
+        reply = ""
+        if options.get("document_notice"):
+            from backend.services.chat_prompt_blocks import upload_reply
+            reply = upload_reply(message)
+        elif options.get("persist", True) and not options.get("skip_memory_capture"):
+            from backend.services.memory_capture import capture_from_message, only_a_remember
+            fact = only_a_remember(message)
+            if fact:
+                try:
+                    kept = capture_from_message(message, session_id=session_id,
+                                                project_id=getattr(self, "_project_id", None))
+                except Exception as e:  # noqa: BLE001 - the usual turn stores it, or says it could not
+                    logger.warning("fact not stored ahead of the turn: %s", e)
+                    kept = None
+                reply = f"I'll remember: {fact}" if kept else ""
         if not reply:
             return None
         emit_fn("chat:token", {"content": reply, "session_id": session_id})
@@ -3586,9 +3601,9 @@ class UnifiedChatEngine:
         from backend.utils.agent_output_parser import parse_tool_calls_xml, format_tool_result_for_llm, failure_text
         _t = getattr(self, "_turn_t0", None) or time.perf_counter()
 
-        upload_result = self._answer_upload_notice(message, session_id, options, emit_fn, request_id)
-        if upload_result is not None:
-            return upload_result
+        at_once = self._answer_at_once(message, session_id, options, emit_fn, request_id)
+        if at_once is not None:
+            return at_once
 
         # A shortcut takes the turn without the chat model when the turn's
         # decision names one (a slash command, "pause", "draw a cat").
