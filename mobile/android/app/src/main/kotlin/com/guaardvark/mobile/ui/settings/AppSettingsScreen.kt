@@ -169,6 +169,7 @@ fun AppSettingsScreen(vm: AppSettingsViewModel = hiltViewModel()) {
         HorizontalDivider()
         Text(stringResource(R.string.privacy_title), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.privacy_text), style = MaterialTheme.typography.bodySmall)
+        com.guaardvark.mobile.ui.model3d.ArLinks(MaterialTheme.colorScheme.primary)
         HorizontalDivider()
         SupportProject()
         HorizontalDivider()

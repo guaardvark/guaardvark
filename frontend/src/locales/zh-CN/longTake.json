@@ -114,7 +114,13 @@
   "keyframeModel": {
     "label": "关键帧模型",
     "noLora": "所选角色在此模型中没有 LoRA",
-    "nestNote": "此摄像机移动从一张图片向外构建其关键帧：{{model}} 渲染该图片，而 {{painter}} 在其他图片中绘制周围环境。"
+    "nestNote": "此摄像机移动从一张图片向外构建其关键帧：{{model}} 渲染该图片，而 {{painter}} 在其他图片中绘制周围环境。",
+    "standsIn": "{{wanted}} 未安装，因此使用 {{model}} 生成图片。"
+  },
+  "needsModel": {
+    "install": "安装 {{model}}",
+    "installing": "正在安装…",
+    "thenContinues": "下载完成后将自动继续。"
   },
   "cast": {
     "label": "角色",
@@ -445,6 +451,7 @@
     "finishing": "正在合并…",
     "finishedPart": "已合并 {{clips}} / {{of}} 个片段，直到第一个未制作的片段为止。",
     "unsmoothed": "此视频在未平滑处理的情况下合并，因此动作可能看起来很卡顿。{{reason}}",
+    "mouthSkipped": "此视频中的嘴型未更改为唱歌状态。{{reason}}",
     "finishedAll": "所有 {{of}} 个片段均已合并。",
     "finishFailed": "合并失败：{{error}}",
     "openInEditor": "将片段添加到剪辑中",
@@ -654,7 +661,8 @@
     "detail": "此片段是您的视频 {{name}}。它按原样播放；其注释不会被使用。"
   },
   "timeline": {
-    "label": "时间轴片段",
+    "title": "时间轴",
+    "label": "时间轴",
     "plain": "片段 {{number}}: {{from}} 至 {{to}}",
     "sings": "片段 {{number}}: {{from}} 至 {{to}}, 演唱",
     "own": "片段 {{number}}: {{from}} 至 {{to}}, 您的视频 {{name}}",
@@ -706,8 +714,8 @@
   "drop": {
     "hintNew": "拖入图片开始拍摄，并拖入一首歌曲供它们演唱",
     "hintBrief": "拖入图片：第一张是拍摄开始处，第二张是结束处",
-    "hintEnd": "拖入图片、歌曲或视频。图片将添加到行末",
-    "hintSmoothEnd": "拖入图片。它们将添加到行末",
+    "hintEnd": "拖入图片、歌曲或视频。图片将添加到时间轴末尾",
+    "hintSmoothEnd": "拖入图片。它们将添加到时间轴末尾",
     "hintAt": "拖入以将其置于图片 {{number}} 之前",
     "uploading": "正在导入您的文件……",
     "notMedia": "已排除，不是图片、视频或音频文件：{{names}}。",

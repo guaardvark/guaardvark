@@ -114,7 +114,13 @@
   "keyframeModel": {
     "label": "Modèle d'image clé",
     "noLora": "Le casting choisi n'a pas de LoRA pour ce modèle",
-    "nestNote": "Ce mouvement de caméra construit ses images clés vers l'extérieur à partir d'une image : {{model}} génère cette image, et {{painter}} peint les environs dans les autres."
+    "nestNote": "Ce mouvement de caméra construit ses images clés vers l'extérieur à partir d'une image : {{model}} génère cette image, et {{painter}} peint les environs dans les autres.",
+    "standsIn": "{{wanted}} n'est pas installé, les images sont donc dessinées avec {{model}}."
+  },
+  "needsModel": {
+    "install": "Installer {{model}}",
+    "installing": "Installation en cours…",
+    "thenContinues": "La suite se fera automatiquement une fois le téléchargement terminé."
   },
   "cast": {
     "label": "Casting",
@@ -449,6 +455,7 @@
     "finishing": "Jonction en cours…",
     "finishedPart": "{{clips}} de {{of}} clips joints, jusqu'au premier qui n'est pas fait.",
     "unsmoothed": "Cette vidéo a été jointe sans lissage, le mouvement peut donc paraître saccadé. {{reason}}",
+    "mouthSkipped": "Les bouches dans cette vidéo n'ont pas été modifiées pour chanter. {{reason}}",
     "finishedAll": "Tous les {{of}} clips sont joints.",
     "finishFailed": "Échec de la jonction : {{error}}",
     "openInEditor": "Ajouter les clips au montage",
@@ -662,7 +669,8 @@
     "detail": "Ce clip est votre vidéo {{name}}. Il est joué tel quel ; sa note n'est pas utilisée."
   },
   "timeline": {
-    "label": "Les clips dans le temps",
+    "title": "Timeline",
+    "label": "Timeline",
     "plain": "Clip {{number}} : de {{from}} à {{to}}",
     "sings": "Clip {{number}} : de {{from}} à {{to}}, chante",
     "own": "Clip {{number}} : de {{from}} à {{to}}, votre vidéo {{name}}",
@@ -714,8 +722,8 @@
   "drop": {
     "hintNew": "Déposez des images pour commencer une prise, et une chanson pour qu'ils la chantent",
     "hintBrief": "Déposez une image : la première est là où la prise commence, la seconde là où elle finit",
-    "hintEnd": "Déposez des images, une chanson ou une vidéo. Les images vont à la fin de la rangée",
-    "hintSmoothEnd": "Déposez des images. Elles vont à la fin de la rangée",
+    "hintEnd": "Déposez des images, une chanson ou une vidéo. Les images s'ajouteront à la fin de la timeline",
+    "hintSmoothEnd": "Déposez des images. Elles s'ajouteront à la fin de la timeline",
     "hintAt": "Déposez pour placer avant l'image {{number}}",
     "uploading": "Importation de vos Fichiers…",
     "notMedia": "Exclu, n'est pas un fichier image, vidéo ou son : {{names}}.",

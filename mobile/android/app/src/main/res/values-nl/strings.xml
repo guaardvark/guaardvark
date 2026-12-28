@@ -106,7 +106,7 @@
     <string name="report_subject">Guaardvark Mobile %1$s</string>
     <string name="report_no_mail_app">Geen mailapp reageerde. Het adres is %1$s.</string>
     <string name="privacy_title">Privacybeleid</string>
-    <string name="privacy_text">Guaardvark Mobile maakt alleen verbinding met de Guaardvark-machines die je toevoegt, in je thuisnetwerk of via je eigen VPN. Wat je typt, zegt, bijvoegt of deelt, gaat naar die machine en nergens anders heen. De app heeft geen account, geen advertenties, geen analytics en geen crashrapportage, en de ontwikkelaar ontvangt er niets van. De link naar guaardvark.com op het eerste scherm opent je browser, en Probleem melden opent je mailapp: als je die e-mail verzendt, ontvangt de ontwikkelaar de e-mail en verder niets.\n\nDe microfoon staat alleen open zolang een microfoonknop of handsfree spraak aan staat; het geluid gaat naar je machine, die het omzet in tekst. De camera staat alleen open op het scherm dat de koppelcode scant die je machine toont; het beeld wordt op deze telefoon gelezen en wordt niet opgeslagen of verzonden.\n\nOp deze telefoon bewaart de app de adressen en namen van je machines, elke API-sleutel of koppelsleutel (versleuteld), je instellingen en kopieën van dingen die je hebt geopend. Wissen onder Opslag verwijdert de kopieën; de app verwijderen verwijdert alles. Als Android-back-up aan staat voor deze telefoon, maken je instellingen en je lijst met machines deel uit van die back-up; API-sleutels, koppelsleutels en de kopieën niet.\n\nVragen: support@guaardvark.com</string>
+    <string name="privacy_text">Guaardvark Mobile maakt alleen verbinding met de Guaardvark-machines die je toevoegt, in je thuisnetwerk of via je eigen VPN. Wat je typt, zegt, bijvoegt of deelt, gaat naar die machine en nergens anders heen. De app heeft geen account, geen advertenties, geen analytics en geen crashrapportage, en de ontwikkelaar ontvangt er niets van. De link naar guaardvark.com op het eerste scherm opent je browser, en Probleem melden opent je mailapp: als je die e-mail verzendt, ontvangt de ontwikkelaar de e-mail en verder niets.\n\nDe microfoon staat alleen open zolang een microfoonknop of handsfree spraak aan staat; het geluid gaat naar je machine, die het omzet in tekst. De camera staat alleen open op het scherm dat de koppelcode scant die je machine toont en terwijl je een 3D-model in de kamer zet; de app bewaart of verstuurt het beeld niet. Een model in de kamer zetten werkt met Google Play-services voor AR (ARCore), een aparte app die wordt geleverd door Google, onder het Privacybeleid van Google valt en gebruiksgegevens naar Google kan sturen.\n\nOp deze telefoon bewaart de app de adressen en namen van je machines, elke API-sleutel of koppelsleutel (versleuteld), je instellingen en kopieën van dingen die je hebt geopend. Wissen onder Opslag verwijdert de kopieën; de app verwijderen verwijdert alles. Als Android-back-up aan staat voor deze telefoon, maken je instellingen en je lijst met machines deel uit van die back-up; API-sleutels, koppelsleutels en de kopieën niet.\n\nVragen: support@guaardvark.com</string>
 
     <string name="dismiss">Sluiten</string>
     <string name="remove">Verwijderen</string>
@@ -542,7 +542,7 @@
     <string name="pair_scan">Scan de QR-code op je machine</string>
     <string name="pair_or_type">Of typ het adres</string>
     <string name="pair_scan_intro">Open Guaardvark op je computer, ga naar Instellingen, zet Remote toegang aan, druk op Koppel een telefoon en dan op Show QR code. Richt daarna deze telefoon op de code.</string>
-    <string name="pair_camera_reason">Guaardvark gebruikt de camera alleen op dit scherm, om de QR-code op je machine te lezen. Het beeld wordt op de telefoon gelezen en wordt niet opgeslagen of ergens heen verzonden.</string>
+    <string name="pair_camera_reason">Op dit scherm gebruikt Guaardvark de camera alleen om de QR-code op je machine te lezen. Het beeld wordt op de telefoon gelezen en wordt niet opgeslagen of ergens heen verzonden.</string>
     <string name="pair_camera_allow">Camera toestaan</string>
     <string name="pair_camera_refused">Cameratoegang staat uit voor Guaardvark. Sta die toe in de instellingen van de telefoon, of typ in plaats daarvan het adres van de machine.</string>
     <string name="pair_type_instead">Typ in plaats daarvan het adres</string>
@@ -659,4 +659,21 @@
     <string name="model3d_lost">De computer is opnieuw gestart en kent deze taak niet meer. Er is geen model uit gekomen; maak het opnieuw.</string>
     <string name="model3d_unknown">De computer antwoordde niet nadat de afbeelding was verstuurd. Het model kan nog onderweg zijn: kijk bij je 3D-modellen voordat je het opnieuw maakt.</string>
     <string name="model3d_phone_full">Deze telefoon kon het model niet opslaan. Maak ruimte vrij en probeer het opnieuw.</string>
+    <string name="ar_open">In de kamer zetten</string>
+    <string name="ar_notice">Je camera toont de kamer en het model staat erin. Dit werkt op telefoons die de AR-service van Google ondersteunt; de volgende stap controleert de jouwe.\n\nDeze app werkt met Google Play-services voor AR (ARCore), dat wordt geleverd door Google en valt onder het Privacybeleid van Google. Guaardvark bewaart of verstuurt het camerabeeld niet. De service van Google kan gebruiksgegevens naar Google sturen.</string>
+    <string name="ar_google_privacy">Privacybeleid van Google</string>
+    <string name="ar_look">Richt op de vloer of een tafel en beweeg de telefoon langzaam</string>
+    <string name="ar_dark">Het is te donker om de vloer te vinden. Doe een lamp aan.</string>
+    <string name="ar_fast">Beweeg de telefoon langzamer</string>
+    <string name="ar_plain">Richt op iets met een patroon, zoals een kleed of een houten vloer</string>
+    <string name="ar_camera_busy">De camera ging niet open. Sluit andere apps die hem gebruiken en kom hier terug.</string>
+    <string name="ar_hint">Sleep om te verplaatsen, knijp voor de grootte, draai twee vingers om te draaien</string>
+    <string name="ar_small">Klein</string>
+    <string name="ar_big">Groot</string>
+    <string name="ar_tall">%1$s hoog</string>
+    <string name="ar_camera_refused">Guaardvark heeft geen toegang tot de camera. Sta dit toe in de instellingen van de telefoon om het model in je kamer te zien.</string>
+    <string name="ar_declined">Hiervoor is Google Play-services voor AR nodig, een gratis app van Google. Installeer, update of schakel die in om verder te gaan.</string>
+    <string name="ar_unsupported">De AR-service van Google ondersteunt deze telefoon niet, dus het model kan hier niet in de kamer staan. De 3D-weergave werkt nog wel.</string>
+    <string name="ar_unknown">Google Play kon niet worden gevraagd of deze telefoon AR aankan. Controleer de internetverbinding en probeer het opnieuw.</string>
+    <string name="ar_failed">De kamerweergave kon op deze telefoon niet starten. Probeer het opnieuw, of start de telefoon opnieuw op als het blijft gebeuren.</string>
 </resources>

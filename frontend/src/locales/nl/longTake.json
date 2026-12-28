@@ -114,7 +114,13 @@
   "keyframeModel": {
     "label": "Keyframe-model",
     "noLora": "De gekozen cast heeft geen LoRA voor dit model",
-    "nestNote": "Deze camerabeweging bouwt zijn keyframes naar buiten vanaf één afbeelding: {{model}} rendert die afbeelding, en {{painter}} schildert de omgeving in de andere."
+    "nestNote": "Deze camerabeweging bouwt zijn keyframes naar buiten vanaf één afbeelding: {{model}} rendert die afbeelding, en {{painter}} schildert de omgeving in de andere.",
+    "standsIn": "{{wanted}} is niet geïnstalleerd, dus worden afbeeldingen getekend met {{model}}."
+  },
+  "needsModel": {
+    "install": "{{model}} installeren",
+    "installing": "Installeren…",
+    "thenContinues": "Het gaat vanzelf verder zodra de download klaar is."
   },
   "cast": {
     "label": "Cast",
@@ -449,6 +455,7 @@
     "finishing": "Samenvoegen…",
     "finishedPart": "{{clips}} van de {{of}} clips zijn samengevoegd, tot aan de eerste die nog niet is gemaakt.",
     "unsmoothed": "Deze video is samengevoegd zonder smoothing, dus bewegingen kunnen schokkerig zijn. {{reason}}",
+    "mouthSkipped": "De monden in deze video zijn niet aangepast om te zingen. {{reason}}",
     "finishedAll": "Alle {{of}} clips zijn samengevoegd.",
     "finishFailed": "Samenvoegen mislukte: {{error}}",
     "openInEditor": "Voeg de clips toe aan de cut",
@@ -662,7 +669,8 @@
     "detail": "Deze clip is jouw video {{name}}. Het wordt afgespeeld zoals het is; de noot wordt niet gebruikt."
   },
   "timeline": {
-    "label": "De clips in tijd",
+    "title": "Tijdlijn",
+    "label": "Tijdlijn",
     "plain": "Clip {{number}}: {{from}} tot {{to}}",
     "sings": "Clip {{number}}: {{from}} tot {{to}}, zingt",
     "own": "Clip {{number}}: {{from}} tot {{to}}, jouw video {{name}}",
@@ -714,8 +722,8 @@
   "drop": {
     "hintNew": "Sleep afbeeldingen naar binnen om een take te starten, en een liedje om te zingen",
     "hintBrief": "Sleep een afbeelding: de eerste is waar de take begint, de tweede waar hij eindigt",
-    "hintEnd": "Sleep afbeeldingen, een liedje of een video. Afbeeldingen gaan aan het einde van de rij",
-    "hintSmoothEnd": "Sleep afbeeldingen. Ze gaan aan het einde van de rij",
+    "hintEnd": "Sleep afbeeldingen, een lied of een video. Afbeeldingen komen aan het einde van de tijdlijn.",
+    "hintSmoothEnd": "Sleep afbeeldingen. Ze komen aan het einde van de tijdlijn.",
     "hintAt": "Sleep om het voor afbeelding {{number}} te plaatsen",
     "uploading": "Je Bestanden worden binnengehaald…",
     "notMedia": "Overgeslagen, geen afbeelding, video of geluidsbestand: {{names}}.",

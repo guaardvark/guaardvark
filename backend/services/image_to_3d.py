@@ -2,7 +2,8 @@
 
 A result is a set of files in ``<OUTPUT_DIR>/generated_3d/`` sharing one stem:
 ``<stem>.glb`` (UV-textured), ``<stem>_vc.glb`` (vertex colours),
-``<stem>_preview.png``, ``<stem>_clay.png``, ``<stem>_cutout.png`` and the
+``<stem>_preview.png``, ``<stem>_clay.png``, ``<stem>_cutout.png``, for a figure
+that was given moves ``<stem>_moves.glb`` (a skeleton and animations), and the
 sidecar ``<stem>.json``. The sidecar is the record: nothing about a result is
 kept in the database.
 
@@ -26,8 +27,10 @@ logger = logging.getLogger(__name__)
 
 SUBDIR = "generated_3d"
 URL_PREFIX = "/api/outputs/generated_3d"
-# Suffixes of the files one result owns, the sidecar last.
-SUFFIXES = (".glb", "_vc.glb", "_preview.png", "_clay.png", "_cutout.png", ".json")
+# The files one result can own, by the key its sidecar and URLs give each.
+FILES = {"glb": ".glb", "glb_vertexcolor": "_vc.glb", "preview_png": "_preview.png",
+         "clay_png": "_clay.png", "cutout_png": "_cutout.png", "glb_moves": "_moves.glb"}
+SUFFIXES = (*FILES.values(), ".json")
 _STEM_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
 
 _GLB_MAGIC = b"glTF"
@@ -148,8 +151,7 @@ def file_url(name: str) -> str:
 
 
 def _files_of(stem: str, root: Path) -> dict:
-    keys = ("glb", "glb_vertexcolor", "preview_png", "clay_png", "cutout_png")
-    return {key: f"{stem}{suffix}" for key, suffix in zip(keys, SUFFIXES[:-1])
+    return {key: f"{stem}{suffix}" for key, suffix in FILES.items()
             if (root / f"{stem}{suffix}").is_file()}
 
 
@@ -320,4 +322,46 @@ def make_model(src_path: str, *, seed: Optional[int] = None, source: Optional[di
         seconds=time.monotonic() - started,
         vram_booked_mb=_registry_vram("trellis2-int8", default=9500), cast=cast, root=root,
     )
+    return public_record(sidecar)
+
+
+def add_moves(stem: str, *, gpu_wait: Optional[dict] = None, should_stop=None,
+              root: Optional[Path] = None) -> dict:
+    """Give a finished model a skeleton and the shipped moves, as
+    ``<stem>_moves.glb`` beside it. Returns the public record. Raises
+    NotAFigure when the model is not a standing figure with free arms."""
+    from backend.services.comfyui_image_generator import ComfyUIImageGenerator, _registry_vram
+    from backend.services.figure_moves import runner
+    from backend.services.job_operation_gate import GpuCapacityError
+    root = Path(root) if root else output_dir()
+    if get_result(stem, root) is None:
+        raise FileNotFoundError("That 3D model is no longer on this machine.")
+    part = root / f"{stem}{FILES['glb_moves']}.part"
+
+    def make(device: str) -> dict:
+        return runner.add_moves(root / f"{stem}.glb", part, device=device, should_stop=should_stop)
+
+    try:
+        try:
+            with ComfyUIImageGenerator._edit_gpu_session(
+                f"figure_moves_{os.urandom(4).hex()}", gpu_wait, evict_ollama=True, free_comfyui=True,
+                vram_estimate_mb=_registry_vram(runner.MODEL_ID, default=2800),
+                require_fit=True, cross_process=True,
+            ):
+                made = make("cuda")
+        except GpuCapacityError as e:
+            logger.info("moves for %s are made on the processor: %s", stem, e)
+            made = make("cpu")
+        path = root / f"{stem}.json"
+        if not path.is_file():
+            raise FileNotFoundError("That 3D model was deleted while its moves were being made.")
+        os.replace(part, root / f"{stem}{FILES['glb_moves']}")
+    finally:
+        part.unlink(missing_ok=True)
+    sidecar = json.loads(path.read_text())
+    sidecar["files"] = _files_of(stem, root)
+    sidecar["sizes"] = {key: (root / name).stat().st_size for key, name in sidecar["files"].items()}
+    sidecar["moves"] = made["moves"]
+    sidecar["moves_made"] = {k: made.get(k) for k in ("seconds", "device", "peak_vram_mib")}
+    _write_json(path, sidecar)
     return public_record(sidecar)

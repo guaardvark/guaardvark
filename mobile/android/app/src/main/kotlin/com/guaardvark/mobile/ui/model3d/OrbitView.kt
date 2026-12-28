@@ -186,8 +186,9 @@ class OrbitView {
         private const val EASE = 5f
         private const val NEAREST = 0.35f
         private const val FARTHEST = 3f
-        private const val LONG = 1.5f
-        private const val CORNER_YAW = -35f
+        /** Deeper than wide by this much is a long thing. */
+        const val LONG = 1.5f
+        const val CORNER_YAW = -35f
         private const val ARRIVE_YAW = -75f
         private const val ARRIVE_BACK = 1.25f
         /** GlbViewer.jsx TURNTABLE_DEG_PER_S. */

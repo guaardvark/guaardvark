@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **3D figures that move.** On the Studio's 3D page, press Add moves on a model of a standing person or robot: it gets a skeleton and 17 moves, from walk, jog and sprint to dance, jump, roll and taking cover against a wall. Pick one and it plays in the viewer, or download the .glb with every move in it. The first press installs the model behind it (about 1.1 GB) and then carries on. It works best when both arms are held away from the body, and says so when they are not.
 - **Slow 3D models and pictures get to finish.** A 3D model, picture edit or still that needs longer than usual, on a smaller card or beside a chat, now carries on while it is still working instead of stopping at a fixed 10 or 15 minutes. One that is really stuck still ends.
 - **See what an answer read.** When a reply used your files, each document is named under it. Press one to read the passages the reply was given, with their section or page and how they scored. It is there after a refresh too.
 - **Videos finish on a new install.** The first start now installs melt, which puts the finished video together for the Video Editor, music videos and VarkVid, along with the effects behind the glow and pixelate filters. The Install melt button brings both as well, and Fedora's melt, which goes by another name, is found.
@@ -32,6 +33,7 @@
 - **Preset arguments for connected MCP servers work.** When a server's configuration fills in an argument the tool requires, the chat model is no longer asked for it and its call is no longer refused as incomplete.
 - **Use your own PostgreSQL address.** `DATABASE_URL` can now leave out the password or the port, name a socket folder, carry options such as `sslmode`, and hold a password with special characters written percent-encoded. Before, documents could not be indexed with such an address, `start.sh` refused it or tried to reset the database user, and backups failed on an encoded password.
 - **3D models in the Android app.** Studio has a 3D page of its own: take or pick a picture, make a textured 3D model on your computer, and turn it with a finger when it is done. Pinch to go close, look at the front, side or back, let it turn by itself, or see the bare shape in clay. Save or share the .glb. Leaving the page or closing the app keeps the run. Image Edit is in the Studio menu too. (Arrives with the next app version.)
+- **Stand a 3D model in the room.** In the Android app, open a 3D model and press Stand it in the room: it appears on your floor or table through the camera, with a shadow and the light of the room. Drag to move it, pinch to resize, twist to turn, or choose Small or Big; its height is shown. It needs a phone that supports Google Play Services for AR, which the app explains before it starts. (Arrives with the next app version.)
 
 ## 3.11.0 — Long takes you can direct, LoRAs on every render, search everywhere, and the Android app
 

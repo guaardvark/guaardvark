@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 vi.mock("../../contexts/LayoutContext", () => {
@@ -23,6 +23,7 @@ vi.mock("../../api/imageTo3dService", () => ({
   getCapabilities: vi.fn(async () => ({ data: { installed: true, available: true, comfyui_up: true } })),
   getJob: vi.fn(),
   listModels: vi.fn(async () => ({ data: { models: [] } })),
+  startMoves: vi.fn(),
   startRun: vi.fn(),
   uploadPhoto: vi.fn(),
 }));
@@ -32,6 +33,12 @@ vi.mock("../../components/dashboard/recentMedia", () => ({
   thumbnailUrl: vi.fn(() => ""),
 }));
 
+vi.mock("../../components/viewer/GlbViewer", () => ({
+  default: ({ url, move }) => <div data-testid="viewer" data-url={url} data-move={move} />,
+}));
+
+import { getCapabilities, getJob, listModels, startMoves } from "../../api/imageTo3dService";
+import { resetModelDownloads, useModelDownloadsStore } from "../../stores/useModelDownloadsStore";
 import ImageTo3DPage from "../ImageTo3DPage";
 import PageLayout from "../../components/layout/PageLayout";
 
@@ -74,5 +81,65 @@ describe("ImageTo3DPage on the card board", () => {
     await waitFor(() => expect(screen.getAllByRole("button", { name: "Make 3D model" })).toHaveLength(1));
     expect(make.closest(".card-header-buttons")).toBeNull();
     expect(make.closest(".react-grid-item")).toBeNull();
+  });
+
+  const FIGURE = { stem: "m1", created_at: "2026-01-01T00:00:00", triangles: 10, seconds: 1, seed: 1, urls: { glb: "/m1.glb" } };
+  const MOVING = {
+    ...FIGURE,
+    urls: { ...FIGURE.urls, glb_moves: "/m1_moves.glb" },
+    moves: [{ name: "Walk", seconds: 1.3 }, { name: "CoverLeft", seconds: 2 }],
+  };
+  const caps = (installed) => ({
+    data: {
+      installed: true, available: true, comfyui_up: true,
+      moves: { installed, install: { id: "figure-skeleton", name: "Moves", download_gb: 1.05 } },
+    },
+  });
+
+  it("adds moves to the figure shown and plays the first one", async () => {
+    window.localStorage.clear();
+    getCapabilities.mockResolvedValue(caps(true));
+    listModels.mockResolvedValueOnce({ data: { models: [FIGURE] } }).mockResolvedValue({ data: { models: [MOVING] } });
+    startMoves.mockResolvedValue({ data: { job_id: "tooljob_1", status: "queued" } });
+    getJob.mockResolvedValue({ data: { job_id: "tooljob_1", status: "done", result: { success: true, metadata: { stem: "m1" } } } });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Add moves" }));
+    await waitFor(() => expect(screen.getByTestId("viewer")).toHaveAttribute("data-move", "Walk"));
+    expect(startMoves).toHaveBeenCalledWith("m1");
+    expect(screen.getByTestId("viewer")).toHaveAttribute("data-url", "/m1_moves.glb");
+    expect(screen.queryByRole("button", { name: /add moves/i })).toBeNull();
+    fireEvent.mouseDown(screen.getByRole("combobox"));
+    fireEvent.click(await screen.findByRole("option", { name: "Back to the wall, look left" }));
+    expect(screen.getByTestId("viewer")).toHaveAttribute("data-move", "CoverLeft");
+  });
+
+  it("says why a model cannot be given moves", async () => {
+    window.localStorage.clear();
+    getCapabilities.mockResolvedValue(caps(true));
+    listModels.mockResolvedValue({ data: { models: [FIGURE] } });
+    startMoves.mockResolvedValue({ data: { job_id: "tooljob_2", status: "queued" } });
+    getJob.mockResolvedValue({ data: { job_id: "tooljob_2", status: "failed", result: { success: false, error: "The left arm is joined." } } });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Add moves" }));
+    expect(await screen.findByText("The left arm is joined.")).toBeInTheDocument();
+  });
+
+  it("installs the skeleton model on the press, then adds the moves", async () => {
+    window.localStorage.clear();
+    resetModelDownloads();
+    startMoves.mockReset();
+    getCapabilities.mockResolvedValue(caps(false));
+    listModels.mockResolvedValue({ data: { models: [FIGURE] } });
+    startMoves.mockResolvedValue({ data: { job_id: "tooljob_3", status: "queued" } });
+    getJob.mockReturnValue(new Promise(() => {}));
+    const installAll = vi.fn();
+    useModelDownloadsStore.setState({ installAll });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Install and add moves (1.05 GB)" }));
+    expect(installAll).toHaveBeenCalledWith("image", [expect.objectContaining({ body: { model_path: "comfy:figure-skeleton" } })]);
+    expect(startMoves).not.toHaveBeenCalled();
+    getCapabilities.mockResolvedValue(caps(true));
+    useModelDownloadsStore.setState((s) => ({ versions: { ...s.versions, image: s.versions.image + 1 } }));
+    await waitFor(() => expect(startMoves).toHaveBeenCalledWith("m1"));
   });
 });

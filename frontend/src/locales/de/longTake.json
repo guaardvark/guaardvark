@@ -114,7 +114,13 @@
   "keyframeModel": {
     "label": "Keyframe-Modell",
     "noLora": "Die gewählte Besetzung hat kein LoRA für dieses Modell",
-    "nestNote": "Diese Kamerabewegung baut ihre Keyframes von einem Bild aus nach außen auf: {{model}} rendert dieses Bild, und {{painter}} malt die Umgebung in den anderen."
+    "nestNote": "Diese Kamerabewegung baut ihre Keyframes von einem Bild aus nach außen auf: {{model}} rendert dieses Bild, und {{painter}} malt die Umgebung in den anderen.",
+    "standsIn": "{{wanted}} ist nicht installiert, daher werden Bilder mit {{model}} erstellt."
+  },
+  "needsModel": {
+    "install": "{{model}} installieren",
+    "installing": "Wird installiert…",
+    "thenContinues": "Es wird automatisch fortgesetzt, wenn der Download abgeschlossen ist."
   },
   "cast": {
     "label": "Besetzung",
@@ -449,6 +455,7 @@
     "finishing": "Zusammenfügen…",
     "finishedPart": "{{clips}} von {{of}} Clips wurden zusammengefügt, bis zum ersten, der noch nicht erstellt wurde.",
     "unsmoothed": "Dieses Video wurde ohne Glättung zusammengefügt, daher können Bewegungen ruckelig wirken. {{reason}}",
+    "mouthSkipped": "Die Münder in diesem Video wurden nicht zum Singen verändert. {{reason}}",
     "finishedAll": "Alle {{of}} Clips wurden zusammengefügt.",
     "finishFailed": "Zusammenfügen fehlgeschlagen: {{error}}",
     "openInEditor": "Clips zum Schnitt hinzufügen",
@@ -662,7 +669,8 @@
     "detail": "Dieser Clip ist dein Video {{name}}. Er wird so abgespielt, wie er ist; seine Note wird nicht verwendet."
   },
   "timeline": {
-    "label": "Die Clips in der Zeit",
+    "title": "Timeline",
+    "label": "Timeline",
     "plain": "Clip {{number}}: {{from}} bis {{to}}",
     "sings": "Clip {{number}}: {{from}} bis {{to}}, singt",
     "own": "Clip {{number}}: {{from}} bis {{to}}, dein Video {{name}}",
@@ -714,8 +722,8 @@
   "drop": {
     "hintNew": "Bilder ablegen, um eine Aufnahme zu starten, und ein Lied, das sie singen sollen",
     "hintBrief": "Ein Bild ablegen: das erste ist dort, wo die Aufnahme beginnt, das zweite, wo sie endet",
-    "hintEnd": "Bilder, ein Lied oder ein Video ablegen. Bilder werden am Ende der Reihe platziert",
-    "hintSmoothEnd": "Bilder ablegen. Sie werden am Ende der Reihe platziert",
+    "hintEnd": "Bilder, ein Lied oder ein Video ablegen. Bilder werden am Ende der Timeline platziert.",
+    "hintSmoothEnd": "Bilder ablegen. Sie werden am Ende der Timeline platziert.",
     "hintAt": "Ablegen, um es vor Bild {{number}} zu platzieren",
     "uploading": "Deine Dateien werden geladen…",
     "notMedia": "Ausgelassen, keine Bild-, Video- oder Sounddatei: {{names}}.",

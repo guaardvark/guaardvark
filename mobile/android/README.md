@@ -44,7 +44,7 @@ everything stays on the machine. Every page of the web UI is reachable from the 
 | Film Crew: follow a production, confirm casting, approve the storyboard (with the curator's flagged shots), redraw a shot, retry | Native; casting choices and new productions open the web UI |
 | Music Video: follow a video live (stages, ETA, each cut), approve the plan's cost, cancel, keep or re-render a held cut, watch the finished video and any cut full screen, read the plan, revise, re-render, assemble again, rename, remove | Native; new videos, plan edits and storyboards open the web UI |
 | Cast & LoRA: the cast library, new members with photos from the phone, a member's overview, voice, identity bible, training data, sample sheet, LoRA training and versions, LoRA import | Native; scheduling a training run opens the web UI |
-| 3D: a textured 3D model from one picture (camera, phone or Media library) or a cast sample, followed while it is made; every model full screen to turn, zoom and see in clay; the .glb saved or shared | Native |
+| 3D: a textured 3D model from one picture (camera, phone or Media library) or a cast sample, followed while it is made; every model full screen to turn, zoom and see in clay, or stood in the room through the camera on phones with ARCore; the .glb saved or shared | Native |
 | Swarm and Training: follow progress, cancel a running swarm or training job | Native; launching and datasets open the web UI |
 | Quick-settings tiles and a home-screen widget for New chat, Voice and Create; an optional app lock | Native |
 | Video Editor: projects, the media library, the bin, the master soundtrack, Plan with the Art Director and Director's Notes, Render and Quick Render, preview, save and share of the result; Video Text: pick a video, text, style, nine positions, render | Native |
@@ -188,11 +188,12 @@ sentence and the app sends it to `/api/voice/speech-to-text` to be transcribed).
 | [PARITY.md](PARITY.md) | Every web UI page, settings section and global component, and the native screen or WebView that covers it. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Modules, network layer, storage, navigation, notifications, translations, risks. |
 | `tools/make_fixtures.py` | Rewrites the refusal fixtures of the contract tests from the backend's own message strings. |
+| `tools/make_materials.sh` | Compiles the two Filament materials of the room view with the `matc` of the pinned Filament version. |
 
 ## Dependencies
 
 All pinned in `gradle/libs.versions.toml`. Licences: Apache-2.0 for AndroidX (Compose, Material 3,
 Activity, AppCompat, Core, SplashScreen, Lifecycle, Navigation, Hilt Navigation, DataStore, Room, WebKit, Work,
 Biometric, Media3, CameraX, androidx.test), Dagger/Hilt, Kotlin and kotlinx (coroutines, serialization), OkHttp,
-Retrofit, Tink, Coil, Filament (with its glTF loader and utilities), ZXing core and Robolectric; MIT for socket.io-client-java and its engine.io-client; EPL-1.0 for
+Retrofit, Tink, Coil, Filament (with its glTF loader and utilities), ZXing core and Robolectric; the ARCore SDK under Google's own [terms](https://developers.google.com/ar/develop/terms); MIT for socket.io-client-java and its engine.io-client; EPL-1.0 for
 JUnit 4 (tests only, not shipped); org.json comes with Android.

@@ -114,7 +114,13 @@
   "keyframeModel": {
     "label": "Modello keyframe",
     "noLora": "Il cast scelto non ha un LoRA per questo modello",
-    "nestNote": "Questo movimento di camera costruisce i suoi keyframe verso l'esterno da un'immagine: {{model}} renderizza quell'immagine, e {{painter}} dipinge i dintorni nelle altre."
+    "nestNote": "Questo movimento di camera costruisce i suoi keyframe verso l'esterno da un'immagine: {{model}} renderizza quell'immagine, e {{painter}} dipinge i dintorni nelle altre.",
+    "standsIn": "{{wanted}} non è installato, quindi le immagini sono disegnate con {{model}}."
+  },
+  "needsModel": {
+    "install": "Installa {{model}}",
+    "installing": "Installazione in corso…",
+    "thenContinues": "Continuerà da solo quando il download sarà terminato."
   },
   "cast": {
     "label": "Cast",
@@ -449,6 +455,7 @@
     "finishing": "Unione in corso…",
     "finishedPart": "Unite {{clips}} di {{of}} clip, fino alla prima non creata.",
     "unsmoothed": "Questo video è stato unito senza smoothing, quindi il movimento potrebbe sembrare scattoso. {{reason}}",
+    "mouthSkipped": "Le bocche in questo video non sono state modificate per cantare. {{reason}}",
     "finishedAll": "Tutte le {{of}} clip sono unite.",
     "finishFailed": "Unione fallita: {{error}}",
     "openInEditor": "Aggiungi le clip al taglio",
@@ -662,7 +669,8 @@
     "detail": "Questa clip è il tuo video {{name}}. Viene riprodotto così com'è; la sua nota non viene utilizzata."
   },
   "timeline": {
-    "label": "Le clip nel tempo",
+    "title": "Timeline",
+    "label": "Timeline",
     "plain": "Clip {{number}}: da {{from}} a {{to}}",
     "sings": "Clip {{number}}: da {{from}} a {{to}}, canta",
     "own": "Clip {{number}}: da {{from}} a {{to}}, il tuo video {{name}}",
@@ -714,8 +722,8 @@
   "drop": {
     "hintNew": "Trascina le immagini per iniziare una ripresa e una canzone per farle cantare",
     "hintBrief": "Trascina un'immagine: la prima è dove la ripresa inizia, la seconda dove finisce",
-    "hintEnd": "Trascina immagini, una canzone o un video. Le immagini vanno alla fine della riga",
-    "hintSmoothEnd": "Trascina le immagini. Vanno alla fine della riga",
+    "hintEnd": "Trascina immagini, una canzone o un video. Le immagini verranno aggiunte alla fine della timeline",
+    "hintSmoothEnd": "Trascina le immagini. Verranno aggiunte alla fine della timeline",
     "hintAt": "Trascina per metterlo prima dell'immagine {{number}}",
     "uploading": "Importazione dei tuoi File…",
     "notMedia": "Escluso, non è un file immagine, video o audio: {{names}}.",
