@@ -7,7 +7,7 @@
 - **Files written in chat open.** Download and Open on the card of a PDF, Word, CSV or code file written in chat now give you the file; before, they answered that it was not found.
 - **Install carries on after you turn on Network Access.** For better document search, the PDF layout models, a plugin or the training libraries, pressing Turn on Network Access now goes straight on with the install you asked for, instead of asking you to press it again.
 - **Tables in your documents are read.** With the PDF layout models installed, tables in PDF, Word and PowerPoint files were left out of the knowledge base, along with any page the layout models took for a picture. Tables are now kept row by row and such pages are read from the PDF's own text. Index a document again to pick up its tables.
-- **Long files get finished.** Writing a file from a description no longer stops at three minutes, and Stop ends it, also while the model is still loading.
+- **Long files get finished.** Writing a file from a description no longer stops at three minutes, and Stop ends it, also while the model is still loading. With the smaller Qwen models a long file could also dissolve into thousands of loose words; it now reads to the end, and a file the model could not finish says so.
 - **Stop works sooner.** Stop now ends a reply while the model is still loading or still reading your message.
 - **Faster document search.** Looking for repeated passages takes far less time: only passages that share wording are compared.
 - **Chat starts Ollama again.** A message sent after Ollama was stopped outside Guaardvark now starts it; before, it waited 30 seconds and gave up.
