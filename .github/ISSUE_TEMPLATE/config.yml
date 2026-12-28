@@ -1,5 +1,11 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Guaardvark Website
-    url: https://guaardvark.com
-    about: Visit the official Guaardvark website
+  - name: Ask a question
+    url: https://github.com/guaardvark/guaardvark/discussions/new?category=q-a
+    about: Setup, settings, "how do I..." and "can it...". Answers stay searchable for the next person.
+  - name: Get help on Discord
+    url: https://discord.gg/nkH54XPTnh
+    about: Talk to us and to other people running Guaardvark, or try the image bot before you install.
+  - name: Find something to work on
+    url: https://github.com/guaardvark/guaardvark/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22
+    about: Starter tasks with the files to open and how to tell when you are done.

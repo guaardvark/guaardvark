@@ -1,0 +1,15 @@
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What are you trying to do, and where did you get stuck?
+    validations:
+      required: true
+
+  - type: input
+    id: setup
+    attributes:
+      label: Your setup
+      description: Only if it matters for the question. Version, system and graphics card are enough.
+      placeholder: "3.11.0, Ubuntu 26.04, RTX 4060 Ti 16 GB"
