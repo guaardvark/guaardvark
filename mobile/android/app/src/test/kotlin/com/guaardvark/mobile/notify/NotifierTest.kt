@@ -114,6 +114,15 @@ class NotifierTest {
         assertEquals("an id that is no longer saved is ignored", other.id, store.selectedId.first())
     }
 
+    @Test fun aToolJobIsCalledByItsNameNotByItsLastStep() {
+        val job = done.copy(id = "unified:image_generation_1", kind = "unified", label = "3D model: done")
+        Notifier.post(context, machine, NotificationRequest.JobDone(job), AppSettings(), followed = true)
+        val n = shadowOf(nm).allNotifications.single { it.flags and android.app.Notification.FLAG_GROUP_SUMMARY == 0 }
+        assertEquals("Finished: 3D model", n.extras.getString("android.title"))
+        assertEquals("3D model", job.copy(label = "3D model: denoising (low noise) 4/12").name)
+        assertEquals("a prompt with a colon keeps all of it", "3D model: a chair", job.copy(kind = "image_batch", label = "3D model: a chair").name)
+    }
+
     @Test fun aChannelTurnedOffPostsNothing() {
         Notifier.post(context, machine, NotificationRequest.JobDone(done), AppSettings(notifyJobs = false))
         Notifier.post(context, machine, NotificationRequest.ApprovalsWaiting(2, 1), AppSettings(notifyApprovals = false))

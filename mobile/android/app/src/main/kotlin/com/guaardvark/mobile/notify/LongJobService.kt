@@ -143,7 +143,7 @@ class LongJobService : Service() {
         fun follow(context: Context, machine: SavedMachine, job: JobDto) {
             val i = Intent(context, LongJobService::class.java)
                 .putExtra(EXTRA_MACHINE, machine.id).putExtra(EXTRA_JOB, job.id).putExtra(EXTRA_KIND, job.kind)
-                .putExtra(EXTRA_NAME, job.title.takeIf { it != job.id }?.take(120))
+                .putExtra(EXTRA_NAME, job.name.takeIf { it != job.id }?.take(120))
             ContextCompat.startForegroundService(context, i)
         }
     }

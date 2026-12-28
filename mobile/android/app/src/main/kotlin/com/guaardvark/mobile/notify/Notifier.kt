@@ -131,7 +131,7 @@ object Notifier {
     private fun postJob(context: Context, machine: SavedMachine, job: JobDto, failed: Boolean, settings: AppSettings, quiet: Boolean, followed: Boolean) {
         if (!settings.notifyJobs || !shouldNotifyJob(job, failed, settings.jobAlerts, followed)) return
         val kind = kindName(context, job.kind)
-        val label = job.title.let { if (it.length > MAX_LABEL) it.take(MAX_LABEL - 1).trimEnd() + "…" else it }.ifBlank { kind }
+        val label = job.name.let { if (it.length > MAX_LABEL) it.take(MAX_LABEL - 1).trimEnd() + "…" else it }.ifBlank { kind }
         val titleRes = if (failed) R.string.notify_job_failed else R.string.notify_job_done
         val cause = if (failed) failureCause(job.errorMessage)?.let { causeText(context, it) } else null
         val group = "jobs:${machine.id}"
