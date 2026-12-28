@@ -152,3 +152,55 @@ def test_a_reflex_reply_is_persisted_under_the_turn_id(app):
         assert complete["request_id"] == "req-http", "the ack, chat:complete and the row agree"
     finally:
         BrainState.reset()
+
+
+def _passages():
+    return {"passages": [
+        {"label": "lease.pdf", "source": "lease.pdf", "text": "Rent is due on the first.", "score": 0.91234,
+         "page": "4", "section": None, "similarity": 0.7},
+        {"label": "Handbook", "source": "ks:Handbook", "text": "Quiet hours start at ten.", "score": None}],
+        "notes": {"rag_legs": ["vector", "bm25"]}, "error": None, "failed": False}
+
+
+def test_a_reply_keeps_the_passages_it_was_given_and_the_page_gets_them(app):
+    eng = _engine(app)
+    prompt = eng._format_passages(_passages())
+    assert "Rent is due on the first." in prompt
+    new_id = eng._save_message("s1", "assistant", "On the first.")
+    kept = db.session.get(LLMMessage, new_id).extra_data["provenance"]["rag_passages"]
+    assert kept == [
+        {"source": "lease.pdf", "text": "Rent is due on the first.", "page": "4", "score": 0.912, "similarity": 0.7},
+        {"source": "Handbook", "text": "Quiet hours start at ten."}]
+    _, payload = eng._emit_fn.call_args.args
+    assert payload["passages"] == {"items": kept, "legs": ["vector", "bm25"]}
+
+
+def test_a_reply_given_no_passages_announces_none(app):
+    eng = _engine(app)
+    eng._format_passages({"passages": [], "notes": {}, "error": None, "failed": False})
+    eng._save_message("s1", "assistant", "hello")
+    assert "passages" not in eng._emit_fn.call_args.args[1]
+
+
+def test_the_search_says_where_each_passage_is(monkeypatch):
+    from backend.services.unified_chat_engine import UnifiedChatEngine
+    eng = UnifiedChatEngine.__new__(UnifiedChatEngine)
+    eng._project_id = None
+    monkeypatch.setattr("backend.services.knowledge_sources.retrieve_from_sources", lambda q: [])
+    monkeypatch.setattr("backend.services.indexing_service.search_with_llamaindex", lambda *a, **k: {
+        "results": [{"text": "Rent is due.", "score": 0.4, "rerank_score": 0.9, "vector_score": 0.7,
+                     "metadata": {"source_filename": "lease.pdf", "page_label": "4", "heading_path": "Payment > Rent"}}],
+        "trace": {"legs": ["vector", "bm25"], "error": None}})
+    found = eng._find_passages("when is rent due")
+    assert found["notes"]["rag_legs"] == ["vector", "bm25"]
+    assert found["passages"] == [{"label": "lease.pdf", "source": "lease.pdf", "text": "Rent is due.", "score": 0.9,
+                                  "page": "4", "section": "Payment > Rent", "similarity": 0.7}]
+
+
+def test_feedback_keeps_the_scores_and_leaves_the_text_on_the_message():
+    from types import SimpleNamespace
+    from backend.services.feedback_teacher import _provenance_of
+    row = SimpleNamespace(extra_data={"provenance": {"rag_sources": ["a.pdf"], "rag_scores": [0.9],
+                                                     "rag_passages": [{"source": "a.pdf", "text": "long"}]}})
+    assert _provenance_of(row) == {"rag_sources": ["a.pdf"], "rag_scores": [0.9]}
+    assert "rag_passages" in row.extra_data["provenance"], "the message keeps them"

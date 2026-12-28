@@ -452,6 +452,20 @@
       "project": "프로젝트",
       "client": "클라이언트",
       "other": "항목"
+    },
+    "passages": {
+      "label": "파일에서 추출된 내용:",
+      "chip_other": "{{name}} · {{count}}개 구절",
+      "show": "{{name}}의 답변 출처 표시",
+      "hide": "{{name}}의 구절 숨기기",
+      "page": "{{page}} 페이지",
+      "relevance": "관련성 {{score}}",
+      "similarity": "유사도 {{score}}",
+      "legs": {
+        "both": "의미 및 키워드로 검색됨",
+        "meaning": "의미로 검색됨",
+        "keyword": "키워드로 검색됨"
+      }
     }
   }
 }

@@ -80,6 +80,14 @@ def test_missing_melt_is_said_plainly(monkeypatch):
     assert "sudo apt-get install -y melt" in message and "$PATH" not in message
 
 
+def test_a_melt_with_fedora_s_name_is_found(tmp_path, monkeypatch):
+    program = _program(tmp_path, "mlt-melt", "exit 0")
+    for key in ("VIDEO_EDITOR_MELT_PATH", "MELT_PATH"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setattr(config_loader.shutil, "which", lambda name: str(program) if name == "mlt-melt" else None)
+    assert config_loader.resolve_melt_path("") == Path(program)
+
+
 def test_the_render_module_gets_the_shared_resolvers_the_way_the_plugin_runs():
     # Without them a melt outside PATH (the Shotcut snap's) is found by the
     # backend's check and then not by the render.

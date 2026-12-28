@@ -189,6 +189,34 @@ class TestCodeQuestion:
         assert KB not in _text(e.calls["llm_messages"][0])
 
 
+class TestThePassagesListedUnderTheReply:
+    """Held passages count as given only once they are attached."""
+
+    def _kept(self, monkeypatch, replies, question=CODE_QUESTION):
+        e = _engine(monkeypatch, replies)
+        e._prov = {}
+
+        def retrieve(message):
+            e._prov["rag_passages"] = [{"source": "a.md", "text": KB}]
+            return KB
+        e._retrieve_rag_context = retrieve
+        kept = []
+        e._save_message = lambda session_id, role, content, extra_data=None: (
+            kept.append((e._prov or {}).get("rag_passages")) if role == "assistant" else None)
+        _run(e, question)
+        return kept[-1]
+
+    def test_a_direct_answer_lists_none(self, monkeypatch):
+        assert self._kept(monkeypatch, ["Final answer without searching."]) is None
+
+    def test_attached_after_a_code_search_they_are_listed(self, monkeypatch):
+        replies = [_tool_call("search_codebase", "route handler"), "Final answer."]
+        assert self._kept(monkeypatch, replies) == [{"source": "a.md", "text": KB}]
+
+    def test_a_question_about_the_documents_lists_them(self, monkeypatch):
+        assert self._kept(monkeypatch, ["It is covered."], DOC_QUESTION) == [{"source": "a.md", "text": KB}]
+
+
 class TestNonCodeQuestion:
     def test_kb_block_stays_in_the_first_prompt(self, monkeypatch):
         e = _engine(monkeypatch, ["Final answer."])

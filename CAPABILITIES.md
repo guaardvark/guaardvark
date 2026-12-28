@@ -50,6 +50,7 @@ Guaardvark's chat system is the primary interface for interacting with your AI. 
 - **Intent routing** — automatically detects whether a message needs RAG retrieval, tool use, or a direct conversational response
 - **Per-project sessions** — chat context is isolated by project; switching projects gives you a clean context with that project's documents
 - **Session persistence** — conversation history persists across page reloads and browser sessions; sessions also have a `mode` field stored server-side
+- **What an answer read** — a reply that used your documents names them underneath; press one for the passages it was given, their section or page, and their relevance and similarity scores
 - **System prompts (Rules)** — customizable system prompts that shape AI behavior, manageable via the Rules page
 - **Multi-model support** — switch between any Ollama model at runtime without restarting
 
@@ -435,7 +436,7 @@ Long takes and cuts on one page (`/video-editor`; `/long-take` opens the same pa
 ### Film Crew
 - The Production Pipeline (Film Crew) can drive the editor, dropping generated clips into a project on its own
 
-**Linux & macOS:** `melt` (from Shotcut) is required for renders and is detected at runtime (supports Homebrew on macOS, apt/flatpak/snap on Linux). ffmpeg is installed by the platform bootstrap. See the plugin README for setup commands.
+**Linux & macOS:** `melt` renders the finished video. `./start.sh` installs it on Linux with the frei0r effects, an Install button on the Video Editor, Music Video and VarkVid pages covers a machine without it, and a melt you already have (apt, dnf, snap, flatpak, Homebrew) is found. ffmpeg is installed by the platform bootstrap. See the plugin README for setup commands.
 
 ---
 

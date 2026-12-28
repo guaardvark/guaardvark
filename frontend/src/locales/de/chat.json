@@ -460,6 +460,21 @@
       "project": "Projekt",
       "client": "Client",
       "other": "Element"
+    },
+    "passages": {
+      "label": "Aus deinen Dateien:",
+      "chip_one": "{{name}} · {{count}} Passage",
+      "chip_other": "{{name}} · {{count}} Passagen",
+      "show": "Zeige an, aus welcher Passage von {{name}} die Antwort stammt",
+      "hide": "Verstecke die Passagen von {{name}}",
+      "page": "Seite {{page}}",
+      "relevance": "Relevanz {{score}}",
+      "similarity": "Ähnlichkeit {{score}}",
+      "legs": {
+        "both": "Durch Bedeutung und Schlüsselwort gefunden.",
+        "meaning": "Durch Bedeutung gefunden.",
+        "keyword": "Durch Schlüsselwort gefunden."
+      }
     }
   }
 }

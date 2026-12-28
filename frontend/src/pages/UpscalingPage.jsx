@@ -396,8 +396,8 @@ const UpscalingPage = ({ embedded = false }) => {
       { body: { model: info.name }, name: info.name, status: { current_model: info.name } },
     ]);
   };
-  const turnOnFaceEnhance = async () => {
-    if (faceEnhanceWork) return;
+  const turnOnFaceEnhance = async ({ afterStart = false } = {}) => {
+    if (faceEnhanceWork && !afterStart) return;
     setError("");
     let info = faceEnhanceInfo;
     if (faceEnhanceUnsupported) {
@@ -430,6 +430,31 @@ const UpscalingPage = ({ embedded = false }) => {
     setFaceEnhanceWork(null);
     setFaceEnhance(true);
   };
+
+  // What Face Enhancement needs is only known once the service answers, so a
+  // press while it is stopped starts it and then carries on from there.
+  const faceEnhanceAfterStart = useRef(false);
+  const startThenFaceEnhance = async () => {
+    if (faceEnhanceWork) return;
+    faceEnhanceAfterStart.current = true;
+    setFaceEnhanceWork("service");
+    await handleStartService();
+    if (!(await checkService())) {
+      // handleStartService has said why it did not start.
+      faceEnhanceAfterStart.current = false;
+      setFaceEnhanceWork(null);
+    }
+  };
+  useEffect(() => {
+    if (!faceEnhanceAfterStart.current || !serviceAvailable || !modelsLoaded) return;
+    faceEnhanceAfterStart.current = false;
+    if (faceEnhanceBlocked) {
+      turnOnFaceEnhance({ afterStart: true });
+    } else {
+      setFaceEnhanceWork(null);
+      setFaceEnhance(true);
+    }
+  }, [serviceAvailable, modelsLoaded, faceEnhanceBlocked]);
 
   // Upscaling never downloads a model. With none installed a request would use
   // the service's default and be refused, so the page offers Install for it.
@@ -1193,7 +1218,8 @@ const UpscalingPage = ({ embedded = false }) => {
                       <Switch
                         checked={faceEnhance}
                         onChange={(e) => {
-                          if (e.target.checked && faceEnhanceBlocked) turnOnFaceEnhance();
+                          if (e.target.checked && serviceAvailable === false) startThenFaceEnhance();
+                          else if (e.target.checked && faceEnhanceBlocked) turnOnFaceEnhance();
                           else setFaceEnhance(e.target.checked);
                         }}
                         disabled={Boolean(faceEnhanceWork)}
@@ -1204,7 +1230,9 @@ const UpscalingPage = ({ embedded = false }) => {
                       <Stack>
                         <Typography variant="body2">{t("upscaling.settings.faceEnhance")}</Typography>
                         <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                          {faceEnhanceWork === "packages"
+                          {faceEnhanceWork === "service"
+                            ? t("upscaling.service.starting")
+                            : faceEnhanceWork === "packages"
                             ? t("upscaling.settings.faceEnhanceInstallingPackages")
                             : faceEnhanceWork === "weights"
                               ? t("upscaling.settings.faceEnhanceInstallingWeights")

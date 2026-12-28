@@ -468,6 +468,22 @@
       "project": "Projekt",
       "client": "Klient",
       "other": "Element"
+    },
+    "passages": {
+      "label": "Z Twoich plików:",
+      "chip_one": "{{name}} · {{count}} fragment",
+      "chip_few": "{{name}} · {{count}} fragmentów",
+      "chip_many": "{{name}} · {{count}} fragmentów",
+      "show": "Pokaż, z czego pochodzi odpowiedź z {{name}}",
+      "hide": "Ukryj fragmenty z {{name}}",
+      "page": "strona {{page}}",
+      "relevance": "relewantność {{score}}",
+      "similarity": "podobieństwo {{score}}",
+      "legs": {
+        "both": "Znalezione po znaczeniu i słowie kluczowym.",
+        "meaning": "Znalezione po znaczeniu.",
+        "keyword": "Znalezione po słowie kluczowym."
+      }
     }
   }
 }

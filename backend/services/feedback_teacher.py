@@ -230,7 +230,10 @@ def _provenance_of(row) -> Dict[str, Any]:
     if row is None or not isinstance(row.extra_data, dict):
         return {}
     prov = row.extra_data.get("provenance") or {}
-    return dict(prov) if isinstance(prov, dict) else {}
+    if not isinstance(prov, dict):
+        return {}
+    # The passages' text stays on the message; the feedback keeps their sources and scores.
+    return {k: v for k, v in prov.items() if k != "rag_passages"}
 
 
 def stamp_message(row, verdict: str, feedback_id: Optional[int]) -> None:

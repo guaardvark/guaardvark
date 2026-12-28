@@ -71,7 +71,7 @@ if [ -z "${VIDEO_EDITOR_MELT_PATH:-}" ]; then
     fi
     # 2. PATH
     if [ -z "$MELT_CANDIDATE" ] || [ ! -x "$MELT_CANDIDATE" ]; then
-        MELT_CANDIDATE=$(command -v melt 2>/dev/null || true)
+        MELT_CANDIDATE=$(command -v melt 2>/dev/null || command -v mlt-melt 2>/dev/null || true)  # mlt-melt: Fedora
     fi
     # 3. macOS common locations (Homebrew / Applications)
     if [ -z "$MELT_CANDIDATE" ] || [ ! -x "$MELT_CANDIDATE" ]; then

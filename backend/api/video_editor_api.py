@@ -401,7 +401,7 @@ def open_in_shotcut():
 _EDITOR_TOOLS = {
     "melt": {
         "name": "melt",
-        "packages": frozenset({"melt"}),
+        "packages": frozenset({"melt", "frei0r-plugins"}),  # frei0r: the glow and pixelate filters
         "button": "Install melt",
         "brew": "brew install mlt",
         "other": "Install melt or Shotcut with this system's package manager, then try again.",

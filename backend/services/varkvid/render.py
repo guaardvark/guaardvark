@@ -65,7 +65,7 @@ def resolve_melt() -> Optional[str]:
         value = os.environ.get(key)
         if value and os.access(value, os.X_OK):
             return value
-    found = shutil.which("melt")
+    found = shutil.which("melt") or shutil.which("mlt-melt")  # mlt-melt: Fedora's name for it
     if found:
         return found
     for candidate in ("/snap/shotcut/current/melt", "/usr/local/bin/melt", "/opt/homebrew/bin/melt",

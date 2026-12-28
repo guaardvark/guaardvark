@@ -2150,6 +2150,25 @@ if ! command_exists ffmpeg || _ffmpeg_libs_missing; then
     fi
 fi
 
+# melt puts finished videos together: the Video Editor, music videos and
+# VarkVid all render with it. Same password prompt as FFmpeg above. Without it
+# everything else works, and those pages offer an Install button.
+if [ "$(gv_pkg_manager)" = apt ] || [ "$(gv_pkg_manager)" = dnf ]; then
+    _MELT_PKGS="$(gv_melt_missing)"
+    if [ -n "$_MELT_PKGS" ] && [ "$FAST_START" -ne 1 ] && gv_may_download "the video renderer ($_MELT_PKGS)"; then
+        vader_info "Installing the video renderer ($_MELT_PKGS)"
+        progress_info "Installing the video renderer"
+        _vader_sudo_v "install the video renderer" || true
+        # shellcheck disable=SC2086  # one word per package
+        if _vader_run "$SETUP_LOG" -- gv_sys_install $_MELT_PKGS; then
+            vader_success "Video renderer installed"
+        else
+            # shellcheck disable=SC2086
+            vader_warn "The video renderer was not installed (see $SETUP_LOG). Install it from the Video Editor page, or with: $(gv_pkg_hint $_MELT_PKGS)"
+        fi
+    fi
+fi
+
 # System packages extensions declare in extension.json "system_deps" (Mr. McBeak:
 # libportaudio2 for its microphone), installed with the same one password
 # prompt as FFmpeg. An extension added after the first install (the Plugins

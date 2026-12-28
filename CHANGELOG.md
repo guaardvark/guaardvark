@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **See what an answer read.** When a reply used your files, each document is named under it. Press one to read the passages the reply was given, with their section or page and how they scored. It is there after a refresh too.
+- **Videos finish on a new install.** The first start now installs melt, which puts the finished video together for the Video Editor, music videos and VarkVid, along with the effects behind the glow and pixelate filters. The Install melt button brings both as well, and Fedora's melt, which goes by another name, is found.
 - **Black Tie theme.** Tuxedo black, ivory and old gold, with red kept for alerts. Choose it in Settings, or run the terminal with `--theme blacktie`.
 - **Long Take and the Video Editor are one page.** The Studio menu now has a single Video Editor: build a long take clip by clip, then cut clips to a song, caption and export without leaving the page. Old links to the Long Take page open it. A project saved in the earlier editor can be brought onto a cut from the Cut card.
 - **Arrange for me.** On the Cut card, the Art Director watches your clips and lays them over the song. Adjust any clip with director's notes, where energy, motion and mood now place a clip on the louder or quieter parts of the song, then Make the video, or use Quick render to do both in one press. Ctrl+Z undoes changes to a cut, and Space plays or pauses.
