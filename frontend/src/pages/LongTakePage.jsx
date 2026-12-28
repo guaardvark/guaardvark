@@ -1220,6 +1220,19 @@ const LongTakePage = () => {
     }
   };
   const fileDrop = useFileDropZone({ onFiles: dropFiles });
+  // The landing place is forgotten when a drag ends anywhere, dropped or not.
+  useEffect(() => {
+    const clear = () => setDropHover(null);
+    window.addEventListener("dragend", clear, true);
+    window.addEventListener("drop", clear, true);
+    return () => {
+      window.removeEventListener("dragend", clear, true);
+      window.removeEventListener("drop", clear, true);
+    };
+  }, []);
+  useEffect(() => {
+    if (!fileDrop.isDragActive) setDropHover(null);
+  }, [fileDrop.isDragActive]);
   // A dialog opened from a card is the cards' child to React, so a drag over it bubbles here; it is not the page's.
   const onPage = (handler, also) => (e) => {
     if (e.target?.closest?.(".MuiModal-root")) return;
@@ -1242,7 +1255,11 @@ const LongTakePage = () => {
   const dropProps = {
     onDragEnter: onPage(fileDrop.dropProps.onDragEnter),
     onDragLeave: onPage(fileDrop.dropProps.onDragLeave),
-    onDragOver: onPage(fileDrop.dropProps.onDragOver, (e) => { overLibraryItem(e); setDropHover(dropPlace(e)); }),
+    onDragOver: onPage(fileDrop.dropProps.onDragOver, (e) => {
+      overLibraryItem(e);
+      const taken = carriesLibraryItem(e) || Array.from(e.dataTransfer?.types || []).includes("Files");
+      setDropHover(taken ? dropPlace(e) : null);
+    }),
     onDrop: onPage(fileDrop.dropProps.onDrop, dropLibrary),
   };
   let dropHint;
@@ -2725,6 +2742,7 @@ const LongTakePage = () => {
         onSelect={pickClip}
         onMenu={(e, index) => menu.open(e, index)}
         player={takePlayer}
+        dropAt={locked && !growsOnly ? null : dropHover != null && growsOnly ? keyframes.length : dropHover}
       />
     </Box>
   );

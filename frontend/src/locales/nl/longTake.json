@@ -669,7 +669,7 @@
     "detail": "Deze clip is jouw video {{name}}. Het wordt afgespeeld zoals het is; de noot wordt niet gebruikt."
   },
   "timeline": {
-    "label": "De clips in tijd",
+    "label": "Tijdlijn",
     "plain": "Clip {{number}}: {{from}} tot {{to}}",
     "sings": "Clip {{number}}: {{from}} tot {{to}}, zingt",
     "own": "Clip {{number}}: {{from}} tot {{to}}, jouw video {{name}}",
@@ -681,7 +681,8 @@
     "zoomHelp": "Houd Ctrl ingedrukt en draai het muiswiel om in te zoomen op de clips",
     "scrubHelp": "Klik of sleep hier om door de take te bewegen; de speler toont dat moment. Houd Ctrl ingedrukt en draai het muiswiel om in te zoomen.",
     "heightHelp": "Sleep omhoog of omlaag om de clips korter of hoger te maken",
-    "zoomReset": "{{zoom}}x · Toon de hele take"
+    "zoomReset": "{{zoom}}x · Toon de hele take",
+    "title": "Tijdlijn"
   },
   "directions": {
     "palette": "Richting",
@@ -722,7 +723,7 @@
     "hintNew": "Sleep afbeeldingen of video's naar binnen om een take te starten, en een liedje voor de afbeeldingen om te zingen",
     "hintBrief": "Sleep een afbeelding: de eerste is waar de take begint, de tweede waar hij eindigt",
     "hintEnd": "Sleep afbeeldingen, video's of een liedje naar binnen. Afbeeldingen en video's komen aan het einde van de rij",
-    "hintSmoothEnd": "Sleep afbeeldingen. Ze gaan aan het einde van de rij",
+    "hintSmoothEnd": "Sleep afbeeldingen. Ze komen aan het einde van de tijdlijn.",
     "hintAt": "Sleep om het voor afbeelding {{number}} te plaatsen",
     "uploading": "Je Bestanden worden binnengehaald…",
     "fitting": "Video wordt aangepast aan de take…",

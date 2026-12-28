@@ -106,7 +106,7 @@
     <string name="report_subject">Guaardvark Mobile %1$s</string>
     <string name="report_no_mail_app">没有邮件应用响应。地址是 %1$s。</string>
     <string name="privacy_title">隐私政策</string>
-    <string name="privacy_text">Guaardvark Mobile 只连接您添加的 Guaardvark 机器，通过您的家庭网络或您自己的 VPN。您输入、说出、附加或分享的内容只发送到该机器，不会发送到其他任何地方。此应用没有账号、没有广告、没有分析统计，也没有崩溃报告，开发者不会从中收到任何信息。首屏上指向 guaardvark.com 的链接会打开您的浏览器，“报告问题”会打开您的邮件应用：如果您发送了那封邮件，开发者只会收到这封邮件，别无其他。\n\n只有在麦克风按钮或免提语音开启时，麦克风才会打开；声音会发送到您的机器，由机器转成文字。只有在扫描机器所显示配对码的界面上，相机才会打开；画面在此手机上读取，不会保存或发送。\n\n此应用在这部手机上保存您各台机器的地址和名称、每个 API 密钥或配对密钥（已加密）、您的设置，以及您打开过的内容的副本。“存储”下的“清除”会移除这些副本；卸载应用会移除全部内容。如果此手机开启了 Android 备份，您的设置和机器列表会包含在备份中；API 密钥、配对密钥和副本不会。\n\n如有疑问：support@guaardvark.com</string>
+    <string name="privacy_text">Guaardvark Mobile 只连接您添加的 Guaardvark 机器，通过您的家庭网络或您自己的 VPN。您输入、说出、附加或分享的内容只发送到该机器，不会发送到其他任何地方。此应用没有账号、没有广告、没有分析统计，也没有崩溃报告，开发者不会从中收到任何信息。首屏上指向 guaardvark.com 的链接会打开您的浏览器，“报告问题”会打开您的邮件应用：如果您发送了那封邮件，开发者只会收到这封邮件，别无其他。\n\n只有在麦克风按钮或免提语音开启时，麦克风才会打开；声音会发送到您的机器，由机器转成文字。只有在扫描机器所显示配对码的界面上，以及把 3D 模型放到房间里时，相机才会打开；应用不会保存或发送画面。把模型放到房间里依托 Google Play Services for AR (ARCore) 运行，这是由 Google 提供的独立应用，受 Google 隐私权政策约束，可能会向 Google 发送使用数据。\n\n此应用在这部手机上保存您各台机器的地址和名称、每个 API 密钥或配对密钥（已加密）、您的设置，以及您打开过的内容的副本。“存储”下的“清除”会移除这些副本；卸载应用会移除全部内容。如果此手机开启了 Android 备份，您的设置和机器列表会包含在备份中；API 密钥、配对密钥和副本不会。\n\n如有疑问：support@guaardvark.com</string>
 
     <string name="dismiss">忽略</string>
     <string name="remove">移除</string>
@@ -526,7 +526,7 @@
     <string name="pair_scan">扫描机器上的 QR 码</string>
     <string name="pair_or_type">或输入地址</string>
     <string name="pair_scan_intro">在电脑上打开 Guaardvark，进入“设置”，开启“远程访问”，点击“配对手机”，再点击 Show QR code（显示 QR 码）。然后将此手机对准该 QR 码。</string>
-    <string name="pair_camera_reason">Guaardvark 只在此界面使用相机，用来读取您机器上的 QR 码。画面在手机上读取，不会保存，也不会发送到任何地方。</string>
+    <string name="pair_camera_reason">在此界面，Guaardvark 仅使用相机读取您机器上的 QR 码。画面在手机上读取，不会保存，也不会发送到任何地方。</string>
     <string name="pair_camera_allow">允许使用相机</string>
     <string name="pair_camera_refused">Guaardvark 的相机权限已关闭。请在手机设置中允许，或改为输入机器的地址。</string>
     <string name="pair_type_instead">改为输入地址</string>
@@ -641,4 +641,21 @@
     <string name="model3d_lost">电脑已重启，找不到这次任务了。模型没有生成，请重新制作。</string>
     <string name="model3d_unknown">图片发送后电脑没有回应。模型可能仍在制作：请先查看你的 3D 模型，再决定是否重新制作。</string>
     <string name="model3d_phone_full">这部手机无法保存模型。请腾出一些空间后重试。</string>
+    <string name="ar_open">放到房间里</string>
+    <string name="ar_notice">相机显示房间，模型就站在其中。此功能适用于 Google AR 服务支持的手机；下一步会检查您的手机。\n\n本应用依托 Google Play Services for AR (ARCore) 运行，该服务由 Google 提供，并受 Google 隐私权政策约束。Guaardvark 不会保存或发送相机画面。Google 的服务可能会向 Google 发送使用数据。</string>
+    <string name="ar_google_privacy">Google 隐私权政策</string>
+    <string name="ar_look">对准地面或桌面，慢慢移动手机</string>
+    <string name="ar_dark">光线太暗，找不到地面。请开灯。</string>
+    <string name="ar_fast">请更慢地移动手机</string>
+    <string name="ar_plain">对准有花纹的地方，例如地毯或木地板</string>
+    <string name="ar_camera_busy">相机没有打开。请关闭其他正在使用相机的应用，然后回到这里。</string>
+    <string name="ar_hint">拖动可移动，双指捏合可调大小，双指扭转可旋转</string>
+    <string name="ar_small">小</string>
+    <string name="ar_big">大</string>
+    <string name="ar_tall">高 %1$s</string>
+    <string name="ar_camera_refused">Guaardvark 没有相机权限。请在手机设置中允许，以便在房间里查看模型。</string>
+    <string name="ar_declined">这需要 Google 的免费应用 Google Play Services for AR。请安装、更新或启用后继续。</string>
+    <string name="ar_unsupported">Google 的 AR 服务不支持这部手机，因此无法把模型放到房间里。3D 查看器仍可使用。</string>
+    <string name="ar_unknown">无法向 Google Play 查询这部手机是否支持 AR。请检查网络连接后重试。</string>
+    <string name="ar_failed">房间视图无法在这部手机上启动。请重试；如果一直这样，请重启手机。</string>
 </resources>

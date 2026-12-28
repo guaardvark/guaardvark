@@ -669,7 +669,7 @@
     "detail": "Este clip es tu video {{name}}. Se reproduce tal cual; su nota no se utiliza."
   },
   "timeline": {
-    "label": "Los clips en el tiempo",
+    "label": "Línea de tiempo",
     "plain": "Clip {{number}}: {{from}} a {{to}}",
     "sings": "Clip {{number}}: {{from}} a {{to}}, canta",
     "own": "Clip {{number}}: {{from}} a {{to}}, tu video {{name}}",
@@ -681,7 +681,8 @@
     "zoomHelp": "Mantén Ctrl y gira la rueda del ratón para acercar los clips",
     "scrubHelp": "Haz clic o arrastra aquí para desplazarte por la toma; el reproductor muestra ese momento. Mantén Ctrl y gira la rueda del ratón para acercar.",
     "heightHelp": "Arrastra hacia arriba o hacia abajo para hacer los clips más cortos o más altos",
-    "zoomReset": "{{zoom}}x · Mostrar la toma completa"
+    "zoomReset": "{{zoom}}x · Mostrar la toma completa",
+    "title": "Línea de tiempo"
   },
   "directions": {
     "palette": "Direcciones",
@@ -722,7 +723,7 @@
     "hintNew": "Arrastra imágenes o videos para empezar una toma, y una canción para que las imágenes canten",
     "hintBrief": "Arrastra una imagen: la primera es donde abre la toma, la segunda donde termina",
     "hintEnd": "Arrastra imágenes, videos o una canción. Las imágenes y videos se añaden al final de la fila",
-    "hintSmoothEnd": "Arrastra imágenes. Van al final de la fila",
+    "hintSmoothEnd": "Arrastra imágenes. Se añadirán al final de la línea de tiempo",
     "hintAt": "Arrastra para ponerlo antes de la imagen {{number}}",
     "uploading": "Importando tus Archivos…",
     "fitting": "Ajustando tu video a la toma…",

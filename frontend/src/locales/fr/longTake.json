@@ -669,7 +669,7 @@
     "detail": "Ce clip est votre vidéo {{name}}. Il est joué tel quel ; sa note n'est pas utilisée."
   },
   "timeline": {
-    "label": "Les clips dans le temps",
+    "label": "Timeline",
     "plain": "Clip {{number}} : de {{from}} à {{to}}",
     "sings": "Clip {{number}} : de {{from}} à {{to}}, chante",
     "own": "Clip {{number}} : de {{from}} à {{to}}, votre vidéo {{name}}",
@@ -681,7 +681,8 @@
     "zoomHelp": "Maintenez Ctrl et faites tourner la molette de la souris pour zoomer sur les clips",
     "scrubHelp": "Cliquez ou faites glisser ici pour parcourir la prise ; le lecteur affiche ce moment. Maintenez Ctrl et faites tourner la molette de la souris pour zoomer.",
     "heightHelp": "Faites glisser vers le haut ou vers le bas pour raccourcir ou agrandir les clips",
-    "zoomReset": "{{zoom}}x · Afficher la prise entière"
+    "zoomReset": "{{zoom}}x · Afficher la prise entière",
+    "title": "Timeline"
   },
   "directions": {
     "palette": "Directions",
@@ -722,7 +723,7 @@
     "hintNew": "Déposez des images ou des vidéos pour lancer une prise, et une chanson pour que les images chantent",
     "hintBrief": "Déposez une image : la première est là où la prise commence, la seconde là où elle finit",
     "hintEnd": "Déposez des images, des vidéos ou une chanson. Les images et vidéos s'ajoutent à la fin de la rangée",
-    "hintSmoothEnd": "Déposez des images. Elles vont à la fin de la rangée",
+    "hintSmoothEnd": "Déposez des images. Elles s'ajouteront à la fin de la timeline",
     "hintAt": "Déposez pour placer avant l'image {{number}}",
     "uploading": "Importation de vos Fichiers…",
     "fitting": "Adaptation de votre vidéo à la prise…",

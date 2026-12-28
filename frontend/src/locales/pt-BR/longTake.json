@@ -669,7 +669,7 @@
     "detail": "Este clipe é o seu vídeo {{name}}. Ele toca como está; sua nota não é usada."
   },
   "timeline": {
-    "label": "Clipes no tempo",
+    "label": "Linha do tempo",
     "plain": "Clipe {{number}}: {{from}} até {{to}}",
     "sings": "Clipe {{number}}: {{from}} até {{to}}, canta",
     "own": "Clipe {{number}}: {{from}} até {{to}}, seu vídeo {{name}}",
@@ -681,7 +681,8 @@
     "zoomHelp": "Segure Ctrl e gire a roda do mouse para dar zoom nos clipes",
     "scrubHelp": "Clique ou arraste aqui para percorrer a tomada; o player mostra aquele momento. Segure Ctrl e gire a roda do mouse para dar zoom.",
     "heightHelp": "Arraste para cima ou para baixo para tornar os clipes mais curtos ou mais altos",
-    "zoomReset": "{{zoom}}x · Mostrar a tomada inteira"
+    "zoomReset": "{{zoom}}x · Mostrar a tomada inteira",
+    "title": "Linha do tempo"
   },
   "directions": {
     "palette": "Direções",
@@ -722,7 +723,7 @@
     "hintNew": "Solte imagens ou vídeos para iniciar uma cena, e uma música para as imagens cantarem",
     "hintBrief": "Arraste uma imagem: a primeira é onde a cena abre, a segunda onde termina",
     "hintEnd": "Solte imagens, vídeos ou uma música. Imagens e vídeos vão para o final da fila",
-    "hintSmoothEnd": "Arraste imagens. Elas vão para o final da linha",
+    "hintSmoothEnd": "Arraste imagens. Elas vão para o final da linha do tempo",
     "hintAt": "Arraste para colocar antes da imagem {{number}}",
     "uploading": "Importando seus Arquivos…",
     "fitting": "Ajustando seu vídeo à cena…",

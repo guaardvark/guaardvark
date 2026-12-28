@@ -669,7 +669,7 @@
     "detail": "Questa clip è il tuo video {{name}}. Viene riprodotto così com'è; la sua nota non viene utilizzata."
   },
   "timeline": {
-    "label": "Le clip nel tempo",
+    "label": "Timeline",
     "plain": "Clip {{number}}: da {{from}} a {{to}}",
     "sings": "Clip {{number}}: da {{from}} a {{to}}, canta",
     "own": "Clip {{number}}: da {{from}} a {{to}}, il tuo video {{name}}",
@@ -681,7 +681,8 @@
     "zoomHelp": "Tieni premuto Ctrl e ruota la rotella del mouse per zoomare sulle clip",
     "scrubHelp": "Clicca o trascina qui per scorrere la ripresa; il player mostra quel momento. Tieni premuto Ctrl e ruota la rotella del mouse per zoomare.",
     "heightHelp": "Trascina verso l'alto o verso il basso per rendere le clip più corte o più alte",
-    "zoomReset": "{{zoom}}x · Mostra l'intera ripresa"
+    "zoomReset": "{{zoom}}x · Mostra l'intera ripresa",
+    "title": "Timeline"
   },
   "directions": {
     "palette": "Direzioni",
@@ -722,7 +723,7 @@
     "hintNew": "Trascina immagini o video per iniziare una ripresa, e una canzone per far cantare le immagini",
     "hintBrief": "Trascina un'immagine: la prima è dove la ripresa inizia, la seconda dove finisce",
     "hintEnd": "Trascina immagini, video o una canzone. Immagini e video verranno aggiunti alla fine della riga",
-    "hintSmoothEnd": "Trascina le immagini. Vanno alla fine della riga",
+    "hintSmoothEnd": "Trascina le immagini. Verranno aggiunte alla fine della timeline",
     "hintAt": "Trascina per metterlo prima dell'immagine {{number}}",
     "uploading": "Importazione dei tuoi File…",
     "fitting": "Adattamento del video alla ripresa in corso…",

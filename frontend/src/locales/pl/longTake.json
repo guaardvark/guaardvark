@@ -677,7 +677,7 @@
     "detail": "Ten klip to Twój film {{name}}. Odtwarzany jest w oryginalnej formie; jego notacja nie jest używana."
   },
   "timeline": {
-    "label": "Klipy w czasie",
+    "label": "Oś czasu",
     "plain": "Klip {{number}}: {{from}} do {{to}}",
     "sings": "Klip {{number}}: {{from}} do {{to}}, śpiewa",
     "own": "Klip {{number}}: {{from}} do {{to}}, Twój film {{name}}",
@@ -689,7 +689,8 @@
     "zoomHelp": "Przytrzymaj Ctrl i użyj kółka myszy, aby przybliżyć klipy",
     "scrubHelp": "Kliknij lub przeciągnij tutaj, aby przesuwać się po nagraniu; odtwarzacz pokaże ten moment. Przytrzymaj Ctrl i użyj kółka myszy, aby przybliżyć.",
     "heightHelp": "Przeciągnij w górę lub w dół, aby skrócić lub wydłużyć klipy",
-    "zoomReset": "{{zoom}}x · Pokaż całe nagranie"
+    "zoomReset": "{{zoom}}x · Pokaż całe nagranie",
+    "title": "Oś czasu"
   },
   "directions": {
     "palette": "Kierunki",
@@ -730,7 +731,7 @@
     "hintNew": "Przeciągnij obrazy lub filmy, aby rozpocząć ujęcie, oraz utwór, który obrazy mają zaśpiewać",
     "hintBrief": "Przeciągnij obraz: pierwszy to miejsce rozpoczęcia ujęcia, drugi to miejsce jego zakończenia",
     "hintEnd": "Przeciągnij obrazy, filmy lub utwór. Obrazy i filmy zostaną dodane na końcu rzędu",
-    "hintSmoothEnd": "Przeciągnij obrazy. Zostaną dodane na końcu wiersza",
+    "hintSmoothEnd": "Przeciągnij obrazy. Zostaną dodane na końcu osi czasu",
     "hintAt": "Przeciągnij, aby umieścić przed obrazem {{number}}",
     "uploading": "Importowanie Twoich plików…",
     "fitting": "Dopasowywanie wideo do ujęcia…",

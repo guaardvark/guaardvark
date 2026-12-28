@@ -661,7 +661,7 @@
     "detail": "此片段是您的视频 {{name}}。它按原样播放；其注释不会被使用。"
   },
   "timeline": {
-    "label": "时间轴片段",
+    "label": "时间轴",
     "plain": "片段 {{number}}: {{from}} 至 {{to}}",
     "sings": "片段 {{number}}: {{from}} 至 {{to}}, 演唱",
     "own": "片段 {{number}}: {{from}} 至 {{to}}, 您的视频 {{name}}",
@@ -673,7 +673,8 @@
     "zoomHelp": "按住 Ctrl 并滚动鼠标滚轮以放大片段",
     "scrubHelp": "点击或拖动此处以移动片段；播放器将显示对应时刻。按住 Ctrl 并滚动鼠标滚轮可放大。",
     "heightHelp": "向上或向下拖动以调整片段的高度",
-    "zoomReset": "{{zoom}}x · 显示完整片段"
+    "zoomReset": "{{zoom}}x · 显示完整片段",
+    "title": "时间轴"
   },
   "directions": {
     "palette": "方向",
@@ -714,7 +715,7 @@
     "hintNew": "拖入图片或视频以开始拍摄，并拖入一首歌曲供图片演唱",
     "hintBrief": "拖入图片：第一张是拍摄开始处，第二张是结束处",
     "hintEnd": "拖入图片、视频或歌曲。图片和视频将添加到行末",
-    "hintSmoothEnd": "拖入图片。它们将添加到行末",
+    "hintSmoothEnd": "拖入图片。它们将添加到时间轴末尾",
     "hintAt": "拖入以将其置于图片 {{number}} 之前",
     "uploading": "正在导入您的文件……",
     "fitting": "正在将您的视频适配到片段中…",

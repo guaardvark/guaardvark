@@ -1,0 +1,31 @@
+// The phone's camera picture behind the model. The renderer's tone curve (Khronos PBR Neutral)
+// runs over everything in the view, so this undoes it first and the picture comes out as it went in.
+material {
+    name : camera_feed,
+    shadingModel : unlit,
+    vertexDomain : device,
+    depthWrite : false,
+    culling : none,
+    requires : [ uv0 ],
+    flipUV : false,
+    variantFilter : [ skinning, shadowReceiver, vsm, fog ],
+    parameters : [ { type : samplerExternal, name : feed } ]
+}
+
+fragment {
+    vec3 beforeToneCurve(vec3 c) {
+        float peak = max(c.r, max(c.g, c.b));
+        if (peak > 0.76) {
+            float top = min(peak, 0.985);
+            c *= ((0.24 * 0.24) / (1.0 - top) + 0.52) / peak;
+        }
+        float low = min(c.r, min(c.g, c.b));
+        return c + (low < 0.04 ? sqrt(max(low, 0.0) / 6.25) - low : 0.04);
+    }
+
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        vec3 seen = inverseTonemapSRGB(texture(materialParams_feed, getUV0()).rgb);
+        material.baseColor = vec4(beforeToneCurve(seen), 1.0);
+    }
+}

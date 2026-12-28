@@ -15,7 +15,7 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Hands-free voice with the screen off (VoiceService), only when the person turns it on. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
-    <!-- Pairing: the camera is opened only on the "Scan the QR code on your machine" screen, after a request with its reason. -->
+    <!-- The camera is opened only to scan a machine's pairing code and to stand a 3D model in the room, each after a request with its reason. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature
         android:name="android.hardware.camera.any"
@@ -53,6 +53,11 @@
         <meta-data
             android:name="android.webkit.WebView.EnableSafeBrowsing"
             android:value="false" />
+
+        <!-- Optional: the app installs and works on phones without Google Play Services for AR. -->
+        <meta-data
+            android:name="com.google.ar.core"
+            android:value="optional" />
 
         <activity
             android:name=".MainActivity"

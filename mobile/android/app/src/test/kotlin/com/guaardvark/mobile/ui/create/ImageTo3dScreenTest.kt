@@ -132,6 +132,40 @@ class ImageTo3dScreenTest {
         rule.onNodeWithTag("modelTurntable").assertDoesNotExist()
     }
 
+    @Test fun theRoomTakesTheViewersPlaceAndGivesItBack() {
+        var clay: Boolean? = null
+        var leave = {}
+        rule.setContent {
+            WithWebStrings {
+                ModelViewerContent(
+                    Open3d(models.first(), file = File("model.glb")), "Roadster", ViewerActions(), roomOffered = true,
+                    room = { _, c, back -> clay = c; leave = back; Box(Modifier.size(200.dp).testTag("theRoom")) },
+                ) { _, _, onReady, _, _ -> androidx.compose.runtime.LaunchedEffect(Unit) { onReady() }; Box(Modifier.size(200.dp).testTag("stage")) }
+            }
+        }
+        rule.onNodeWithTag("modelClay").performClick()
+        rule.onNodeWithTag("modelRoom").performClick()
+        rule.waitForIdle()
+        assertEquals("clay stays clay", true, clay)
+        rule.onNodeWithTag("stage").assertDoesNotExist()
+        rule.runOnIdle { leave() }
+        rule.waitForIdle()
+        rule.onNodeWithTag("theRoom").assertDoesNotExist()
+        rule.onNodeWithTag("modelRoom").assertExists()
+    }
+
+    @Test fun aPhoneThatCannotDoItIsNotOfferedTheRoom() {
+        rule.setContent {
+            WithWebStrings {
+                ModelViewerContent(Open3d(models.first(), file = File("model.glb")), "Roadster", ViewerActions(), roomOffered = false) { _, _, onReady, _, _ ->
+                    androidx.compose.runtime.LaunchedEffect(Unit) { onReady() }
+                }
+            }
+        }
+        rule.onNodeWithTag("modelClay").assertExists()
+        rule.onNodeWithTag("modelRoom").assertDoesNotExist()
+    }
+
     @Test fun aModelThatDidNotComeDownCanBeAskedForAgain() {
         var retries = 0
         rule.setContent {

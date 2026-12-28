@@ -106,7 +106,7 @@
     <string name="report_subject">Guaardvark Mobile %1$s</string>
     <string name="report_no_mail_app">Żadna aplikacja pocztowa nie odpowiedziała. Adres to %1$s.</string>
     <string name="privacy_title">Polityka prywatności</string>
-    <string name="privacy_text">Guaardvark Mobile łączy się wyłącznie z maszynami Guaardvark, które dodasz, w Twojej sieci domowej albo przez Twój własny VPN. To, co piszesz, mówisz, załączasz lub udostępniasz, trafia na tę maszynę i nigdzie indziej. Aplikacja nie ma konta, reklam, analityki ani raportowania awarii, a jej twórca niczego od niej nie otrzymuje. Link do guaardvark.com na pierwszym ekranie otwiera przeglądarkę, a Zgłoś problem otwiera aplikację pocztową: jeśli wyślesz tę wiadomość, twórca otrzyma tylko ją i nic więcej.\n\nMikrofon jest otwarty tylko wtedy, gdy włączony jest przycisk mikrofonu lub głos w trybie bezobsługowym; dźwięk trafia na Twoją maszynę, która zamienia go na tekst. Aparat jest otwarty tylko na ekranie skanowania kodu parowania pokazanego przez Twoją maszynę; obraz jest odczytywany na tym telefonie i nie jest zapisywany ani wysyłany.\n\nNa tym telefonie aplikacja przechowuje adresy i nazwy Twoich maszyn, każdy klucz API lub klucz parowania (zaszyfrowany), Twoje ustawienia oraz kopie tego, co otwierasz. Przycisk Wyczyść w sekcji Pamięć usuwa te kopie; odinstalowanie aplikacji usuwa wszystko. Jeśli na tym telefonie włączona jest kopia zapasowa Androida, ustawienia i lista maszyn są jej częścią; klucze API, klucze parowania i kopie nie są.\n\nPytania: support@guaardvark.com</string>
+    <string name="privacy_text">Guaardvark Mobile łączy się wyłącznie z maszynami Guaardvark, które dodasz, w Twojej sieci domowej albo przez Twój własny VPN. To, co piszesz, mówisz, załączasz lub udostępniasz, trafia na tę maszynę i nigdzie indziej. Aplikacja nie ma konta, reklam, analityki ani raportowania awarii, a jej twórca niczego od niej nie otrzymuje. Link do guaardvark.com na pierwszym ekranie otwiera przeglądarkę, a Zgłoś problem otwiera aplikację pocztową: jeśli wyślesz tę wiadomość, twórca otrzyma tylko ją i nic więcej.\n\nMikrofon jest otwarty tylko wtedy, gdy włączony jest przycisk mikrofonu lub głos w trybie bezobsługowym; dźwięk trafia na Twoją maszynę, która zamienia go na tekst. Aparat jest otwarty tylko na ekranie skanowania kodu parowania pokazanego przez Twoją maszynę oraz gdy stawiasz model 3D w pokoju; aplikacja nie zapisuje ani nie wysyła obrazu. Stawianie modelu w pokoju działa dzięki Usługom Google Play dla AR (ARCore), osobnej aplikacji, którą dostarcza Google, która podlega Polityce prywatności Google i może wysyłać do Google dane o użytkowaniu.\n\nNa tym telefonie aplikacja przechowuje adresy i nazwy Twoich maszyn, każdy klucz API lub klucz parowania (zaszyfrowany), Twoje ustawienia oraz kopie tego, co otwierasz. Przycisk Wyczyść w sekcji Pamięć usuwa te kopie; odinstalowanie aplikacji usuwa wszystko. Jeśli na tym telefonie włączona jest kopia zapasowa Androida, ustawienia i lista maszyn są jej częścią; klucze API, klucze parowania i kopie nie są.\n\nPytania: support@guaardvark.com</string>
 
     <string name="dismiss">Zamknij</string>
     <string name="remove">Usuń</string>
@@ -574,7 +574,7 @@
     <string name="pair_scan">Zeskanuj kod QR na swojej maszynie</string>
     <string name="pair_or_type">Albo wpisz adres</string>
     <string name="pair_scan_intro">Na komputerze otwórz Guaardvark, przejdź do Ustawienia, włącz Zdalny dostęp, naciśnij Sparuj telefon, a potem Show QR code (pokaż kod QR). Potem skieruj ten telefon na kod.</string>
-    <string name="pair_camera_reason">Guaardvark używa aparatu tylko na tym ekranie, aby odczytać kod QR na Twojej maszynie. Obraz jest odczytywany na telefonie i nie jest zapisywany ani nigdzie wysyłany.</string>
+    <string name="pair_camera_reason">Na tym ekranie Guaardvark używa aparatu tylko do odczytania kodu QR na Twojej maszynie. Obraz jest odczytywany na telefonie i nie jest zapisywany ani nigdzie wysyłany.</string>
     <string name="pair_camera_allow">Zezwól na aparat</string>
     <string name="pair_camera_refused">Dostęp do aparatu jest wyłączony dla Guaardvark. Zezwól na niego w ustawieniach telefonu albo wpisz adres maszyny.</string>
     <string name="pair_type_instead">Wpisz adres</string>
@@ -695,4 +695,21 @@
     <string name="model3d_lost">Komputer uruchomił się ponownie i nie zna już tego zadania. Model nie powstał; utwórz go jeszcze raz.</string>
     <string name="model3d_unknown">Komputer nie odpowiedział po wysłaniu obrazu. Model może być w drodze: sprawdź swoje modele 3D, zanim utworzysz go ponownie.</string>
     <string name="model3d_phone_full">Ten telefon nie mógł zapisać modelu. Zwolnij miejsce i spróbuj ponownie.</string>
+    <string name="ar_open">Postaw w pokoju</string>
+    <string name="ar_notice">Aparat pokazuje pokój, a model w nim stoi. Działa na telefonach obsługiwanych przez usługę AR Google; następny krok sprawdzi Twój.\n\nTa aplikacja działa dzięki Usługom Google Play dla AR (ARCore), które dostarcza Google i które podlegają Polityce prywatności Google. Guaardvark nie zapisuje ani nie wysyła obrazu z aparatu. Usługa Google może wysyłać do Google dane o użytkowaniu.</string>
+    <string name="ar_google_privacy">Polityka prywatności Google</string>
+    <string name="ar_look">Skieruj telefon na podłogę lub stół i poruszaj nim powoli</string>
+    <string name="ar_dark">Jest za ciemno, by znaleźć podłogę. Włącz światło.</string>
+    <string name="ar_fast">Poruszaj telefonem wolniej</string>
+    <string name="ar_plain">Skieruj na coś ze wzorem, na przykład dywan lub drewnianą podłogę</string>
+    <string name="ar_camera_busy">Aparat się nie otworzył. Zamknij inne aplikacje, które go używają, i wróć tutaj.</string>
+    <string name="ar_hint">Przeciągnij, by przesunąć, uszczypnij, by zmienić rozmiar, skręć dwoma palcami, by obrócić</string>
+    <string name="ar_small">Mały</string>
+    <string name="ar_big">Duży</string>
+    <string name="ar_tall">Wysokość: %1$s</string>
+    <string name="ar_camera_refused">Guaardvark nie ma dostępu do aparatu. Zezwól na to w ustawieniach telefonu, aby zobaczyć model w swoim pokoju.</string>
+    <string name="ar_declined">Potrzebne są Usługi Google Play dla AR, bezpłatna aplikacja Google. Zainstaluj ją, zaktualizuj lub włącz, aby przejść dalej.</string>
+    <string name="ar_unsupported">Usługa AR od Google nie obsługuje tego telefonu, więc model nie może tu stanąć w pokoju. Podgląd 3D nadal działa.</string>
+    <string name="ar_unknown">Nie udało się zapytać Google Play, czy ten telefon obsługuje AR. Sprawdź połączenie z internetem i spróbuj ponownie.</string>
+    <string name="ar_failed">Widok pokoju nie uruchomił się na tym telefonie. Spróbuj ponownie, a jeśli to się powtarza, uruchom telefon ponownie.</string>
 </resources>

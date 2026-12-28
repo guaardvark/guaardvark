@@ -669,7 +669,7 @@
     "detail": "This clip is your video {{name}}. It plays as it is; its note is not used."
   },
   "timeline": {
-    "label": "The clips in time",
+    "label": "Timeline",
     "plain": "Clip {{number}}: {{from}} to {{to}}",
     "sings": "Clip {{number}}: {{from}} to {{to}}, sings",
     "own": "Clip {{number}}: {{from}} to {{to}}, your video {{name}}",
@@ -681,7 +681,8 @@
     "zoomHelp": "Hold Ctrl and turn the mouse wheel to zoom in on the clips",
     "scrubHelp": "Click or drag here to move through the take; the player shows that moment. Hold Ctrl and turn the mouse wheel to zoom in.",
     "heightHelp": "Drag up or down to make the clips shorter or taller",
-    "zoomReset": "{{zoom}}x · Show the whole take"
+    "zoomReset": "{{zoom}}x · Show the whole take",
+    "title": "Timeline"
   },
   "directions": {
     "palette": "Directions",
@@ -721,8 +722,8 @@
   "drop": {
     "hintNew": "Drop pictures or videos to start a take, and a song for the pictures to sing",
     "hintBrief": "Drop a picture: the first is where the take opens, the second where it ends",
-    "hintEnd": "Drop pictures, videos or a song. Pictures and videos go at the end of the row",
-    "hintSmoothEnd": "Drop pictures. They go at the end of the row",
+    "hintEnd": "Drop pictures, videos or a song. Pictures and videos go at the end of the timeline",
+    "hintSmoothEnd": "Drop pictures. They go at the end of the timeline",
     "hintAt": "Drop to put it before picture {{number}}",
     "uploading": "Bringing in your files…",
     "fitting": "Fitting your video to the take…",
