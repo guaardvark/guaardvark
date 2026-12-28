@@ -19,7 +19,7 @@ import { useFloatingChatStore } from "../../stores/useFloatingChatStore";
 import { isFloatingChatHiddenRoute } from "../../config/floatingChat";
 import { BrandLogo } from "../branding";
 import brand from "../../config/brand";
-import { chatSurfacesFor, landingRouteFor } from "../../config/profile";
+import { chatSurfacesFor, hasStudio, landingRouteFor } from "../../config/profile";
 import { extensionNavGroups } from "../../extensions";
 import {
   buildNavCatalog,
@@ -99,6 +99,7 @@ const SoftwareNav = () => {
       filterCatalog(
         buildNavCatalog(extensionNavGroups(), brand.navCatalog, brand.workspaces),
         profile?.hidden_routes,
+        hasStudio(profile),
       ),
     [profile],
   );

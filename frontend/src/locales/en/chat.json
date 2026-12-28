@@ -71,6 +71,7 @@
     "placeholderAgent": "Describe a screen action — every message is a task while in agent mode",
     "placeholderImage": "Ask about this image...",
     "placeholder": "Type your message, paste an image, or use voice...",
+    "placeholderNoVoice": "Type your message or paste an image...",
     "sendNote": "Send note to the agent (it keeps working)",
     "stop": "Stop (Esc)",
     "preparingImage": "Preparing image...",

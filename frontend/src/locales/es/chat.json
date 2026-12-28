@@ -71,6 +71,7 @@
     "placeholderAgent": "Describe una acción de pantalla — cada mensaje es una tarea mientras estés en modo agente",
     "placeholderImage": "Pregunta sobre esta imagen...",
     "placeholder": "Escribe tu mensaje, pega una imagen o usa la voz...",
+    "placeholderNoVoice": "Escribe tu mensaje o pega una imagen...",
     "sendNote": "Enviar nota al agente (seguirá trabajando)",
     "stop": "Detener (Esc)",
     "preparingImage": "Preparando imagen...",

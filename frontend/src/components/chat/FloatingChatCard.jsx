@@ -30,6 +30,7 @@ import { useUnifiedProgressActions } from "../../contexts/UnifiedProgressContext
 import GlobalMicButton from "../voice/GlobalMicButton";
 import GlobalCameraButton from "../voice/GlobalCameraButton";
 import { useAppStore } from "../../stores/useAppStore";
+import { hasStudio } from "../../config/profile";
 import { answerInReview, resumeReview, reviewOpen } from "./outreachReview";
 import { useVoice } from "../../contexts/VoiceContext";
 import VoiceSubstitutionNotice from "../voice/VoiceSubstitutionNotice";
@@ -256,6 +257,7 @@ const FloatingChatCard = () => {
   // survives reloads / re-mounts. Without this, the floating card's
   // `inAgentMode` is always false and `agent_screen_active` falls back to
   // viewer-open alone.
+  const studio = useAppStore((s) => hasStudio(s.profile));
   const setSessionMode = useAppStore((s) => s.setSessionMode);
   useEffect(() => {
     if (!sessionId) return;
@@ -1326,7 +1328,7 @@ const FloatingChatCard = () => {
                 placeholder={
                   noteMode
                     ? t("chat.floating.placeholderNote")
-                    : t("chat.input.placeholder")
+                    : t(studio ? "chat.input.placeholder" : "chat.input.placeholderNoVoice")
                 }
                 value={inputText}
                 onChange={(e) => {

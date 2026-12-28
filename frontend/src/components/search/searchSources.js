@@ -5,6 +5,7 @@ import axios from "axios";
 import { create } from "zustand";
 import brand from "../../config/brand";
 import { buildNavCatalog, filterCatalog, hrefForItem, NAV_CHROME } from "../../config/navCatalog";
+import { hasStudio } from "../../config/profile";
 import { extensionNavGroups } from "../../extensions";
 import { translate } from "../../i18n";
 import { navigationLabel } from "../../i18n/navigation";
@@ -68,6 +69,7 @@ export function visibleSearchCatalog(profile, navChrome = NAV_CHROME.SOFTWARE) {
   const catalog = filterCatalog(
     buildNavCatalog(extensionNavGroups(), brand.navCatalog, brand.workspaces),
     profile?.hidden_routes,
+    hasStudio(profile),
   );
   return navChrome === NAV_CHROME.SIDEBAR ? catalog.filter((item) => item.listed !== false) : catalog;
 }
@@ -123,9 +125,9 @@ export function searchPages(q, catalog = []) {
 }
 
 /** Settings panels whose label or keywords match `q`. */
-export function searchSettings(q) {
+export function searchSettings(q, studio = true) {
   return ranked(
-    SETTINGS_INDEX.map((entry) => {
+    SETTINGS_INDEX.filter((entry) => studio || !/^settings-(generation|voice)/.test(entry.anchor)).map((entry) => {
       const label = translate(entry.label);
       return {
         score: matchScore(q, label, entry.keywords),

@@ -540,6 +540,7 @@ export const CORE_NAV_CATALOG = Object.freeze([
   }),
   action({
     id: "agent-screen",
+    studio: true,
     label: "Agent Screen",
     icon: <DesktopWindowsIcon />,
     menu: "View",
@@ -547,6 +548,7 @@ export const CORE_NAV_CATALOG = Object.freeze([
   // The global microphone, just left of the floating chat it talks to.
   action({
     id: "voice-mic",
+    studio: true,
     label: "Voice",
     icon: <MicNoneIcon />,
     menu: "View",
@@ -654,11 +656,14 @@ export function buildNavCatalog(
   return extras.length ? [...extras, ...core] : core;
 }
 
-/** Drop catalog entries whose path the profile hides. Actions have no path. */
-export function filterCatalog(catalog, hiddenRoutes = []) {
-  if (!hiddenRoutes || hiddenRoutes.length === 0) return catalog;
-  const hidden = new Set(hiddenRoutes);
-  return catalog.filter((item) => !item.path || !hidden.has(item.path));
+/**
+ * Drop catalog entries whose path the profile hides (actions have no path) and,
+ * on an install without the media studio, the actions marked `studio`.
+ */
+export function filterCatalog(catalog, hiddenRoutes = [], studio = true) {
+  const hidden = new Set(hiddenRoutes || []);
+  if (hidden.size === 0 && studio) return catalog;
+  return catalog.filter((item) => (!item.path || !hidden.has(item.path)) && (studio || !item.studio));
 }
 
 /**
