@@ -9,6 +9,7 @@ from __future__ import annotations
 import functools
 import hashlib
 import os
+from pathlib import Path
 from typing import Any
 
 # Matches scripts/install_pytorch.sh: GUAARDVARK_ROCM_WHL when it names a rocm*
@@ -117,6 +118,39 @@ def unified_pool_mb() -> int:
     except Exception:
         return 0
     return gpu_memory_mb(gpu) if shares_system_memory(gpu) else 0
+
+
+def _cpu_list(text: str) -> list[int]:
+    """The CPU numbers in a kernel list such as "0-3,8"."""
+    cpus: list[int] = []
+    for part in text.strip().split(","):
+        first, _, last = part.partition("-")
+        if first.strip().isdigit():
+            cpus.extend(range(int(first), int(last or first) + 1))
+    return cpus
+
+
+def work_cores(sysfs: str = "/sys/devices") -> int:
+    """Physical cores the model server computes on when no thread count is given: one thread per core, on an
+    Intel processor with two kinds of cores only the fast ones. 0 where the kernel does not say."""
+    root = Path(sysfs)
+    fast = root / "cpu_core" / "cpus"
+    try:
+        cpus = _cpu_list((fast if fast.exists() else root / "system/cpu/online").read_text())
+        return len({(root / f"system/cpu/cpu{n}/topology/thread_siblings_list").read_text().strip() for n in cpus})
+    except OSError:
+        return 0
+
+
+def cpu_threads(cores: int) -> int:
+    """Threads for a chat model that runs on the processor; 0 leaves the choice to the model server.
+
+    One core stays free. The model's threads wait for each other at every step, so with one on each core any
+    other busy program holds all of them up. Measured 2026-12-28 with qwen3.5:4b on an i5-9600K (6 cores)
+    beside other running programs: 1.3 and 2.0 tokens/s written on 6 threads, 8.1 to 9.6 on 5; with the
+    machine quiet 6 threads wrote 8.9.
+    """
+    return cores - 1 if cores >= 3 else 0
 
 
 def ollama_tuning(gpu: dict[str, Any], igpu: bool = True, ram_gb: float = 0,
@@ -348,6 +382,11 @@ def main(argv: list[str] | None = None) -> int:
         ram_gb = (hw.get("ram", {}) or {}).get("total_gb", 0)
         for k, v in ollama_tuning(gpu, igpu=igpu, ram_gb=ram_gb, chat_install=chat_install()).items():
             print(f'Environment="OLLAMA_{k}={v}"')
+        # Read by Ollama's llama-server when a request names no thread count.
+        on_cpu = gpu.get("vendor", "none") in ("none", "intel")
+        threads = cpu_threads(work_cores()) if chat_install() and on_cpu else 0
+        if threads:
+            print(f'Environment="LLAMA_ARG_THREADS={threads}"')
     elif key == "model_tier":
         ram_gb = (hw.get("ram", {}) or {}).get("total_gb", 0)
         t = model_tier(ram_gb, gpu, hw.get("arch", ""))
