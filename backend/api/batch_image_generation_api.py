@@ -2247,6 +2247,25 @@ class BatchRequestError(ValueError):
         self.failure = failure
 
 
+def _refuse_unavailable_finish(params: dict) -> None:
+    """Raise when the batch asks for face restoration or background removal
+    that cannot run on this machine, naming what to install."""
+    if not (params.get("restore_faces") or params.get("remove_background")):
+        return
+    try:
+        from backend.services.offline_image_generator import post_process_refusal
+        refusal = post_process_refusal(bool(params.get("restore_faces")), bool(params.get("remove_background")))
+    except Exception as e:  # noqa: BLE001 - the batch worker asks again
+        logger.debug("finish preflight skipped: %s", e)
+        return
+    if refusal:
+        from backend.services.job_types import RenderErrorKind
+        raise BatchRequestError(
+            str(refusal), 409,
+            failure=describe_failure(RenderErrorKind.MODEL_NOT_INSTALLED, refusal, "image"),
+        )
+
+
 def _refuse_uninstalled_model(prompt: str, params: dict) -> None:
     """Raise when the batch's model is not installed, so nothing is queued.
 
@@ -2254,6 +2273,7 @@ def _refuse_uninstalled_model(prompt: str, params: dict) -> None:
     all of them. A probe that cannot run leaves the decision to the batch
     worker, which asks again before its GPU session.
     """
+    _refuse_unavailable_finish(params)
     if params.get("allow_model_download"):
         return
     try:

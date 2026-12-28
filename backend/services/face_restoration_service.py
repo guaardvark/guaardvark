@@ -21,6 +21,15 @@ ESRGAN_FILE = "RealESRGAN_x2plus.pth"
 WEIGHTS_ENTRY = "gfpgan-face-restore"
 
 
+# The step for an install without the optional extra (backend/requirements-cv.txt).
+PACKAGES_MISSING_MESSAGE = (
+    "Face restoration needs the gfpgan, realesrgan and basicsr Python packages, which this "
+    "install does not have. Add them with 'pip install -r backend/requirements-cv.txt' in the "
+    "backend's environment (or start Guaardvark once with GUAARDVARK_INSTALL_CV=1), restart, "
+    "then ask again; or send the request without restore_faces."
+)
+
+
 def _weights_entry() -> dict:
     from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
     return VIDEO_MODEL_REGISTRY[WEIGHTS_ENTRY]
@@ -191,6 +200,13 @@ class FaceRestorationService:
             f"'{install_name}' in Manage Video Models; it brings the face detector and "
             "parser too. Face restoration never downloads weights on its own."
         )
+
+    def problem(self) -> Optional[str]:
+        """Why face restoration cannot run on this machine, or None: asked
+        before a request that wants it is accepted."""
+        if not self.service_available:
+            return PACKAGES_MISSING_MESSAGE
+        return self._weights_problem()
 
     def _load_gfpgan(self) -> bool:
         if not self.service_available:
