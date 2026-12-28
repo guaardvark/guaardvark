@@ -281,12 +281,24 @@ _BLOCKS = (
 )
 
 
-def _text_blocks(content: str) -> List[Tuple[str, str, str]]:
+_TABLE_ROW = re.compile(r"\s*\|.*\|\s*")
+_TABLE_RULE = re.compile(r"\s*\|?(?:\s*:?-{2,}:?\s*\|)*\s*:?-{2,}:?\s*\|?\s*")
+
+
+def _text_blocks(content: str) -> List[Tuple[str, str, Any]]:
     """Text with Markdown marks as (kind, mark, words), one per line. Kinds: heading (mark is its level), check
-    (x or a space), bullet, number (the number), rule and text."""
+    (x or a space), bullet, number (the number), rule, text, and table, whose words are its rows of cells."""
     blocks = []
     for line in content.split("\n"):
         if not line.strip():
+            blocks.append(("", "", ""))
+            continue
+        if _TABLE_ROW.fullmatch(line):
+            if blocks and blocks[-1][0] == "table":
+                if not _TABLE_RULE.fullmatch(line):
+                    blocks[-1][2].append(_cells(line))
+            else:
+                blocks.append(("table", "", [_cells(line)]))
             continue
         if re.fullmatch(r"\s*([-*_])(?:\s*\1){2,}\s*", line):
             blocks.append(("rule", "", ""))
@@ -299,13 +311,36 @@ def _text_blocks(content: str) -> List[Tuple[str, str, str]]:
                 break
         else:
             blocks.append(("text", "", line.strip()))
-    return blocks
+    return [block for block in blocks if block[0]]
+
+
+def _cells(line: str) -> List[str]:
+    return [cell.strip().replace("\\|", "|") for cell in re.split(r"(?<!\\)\|", line.strip()[1:-1])]
+
+
+def _link_words(m) -> str:
+    """A link as its words and address, a picture as its description."""
+    shown, address = m.group(2), m.group(3)
+    return shown if m.group(1) or not shown or shown in address else f"{shown} ({address})"
 
 
 def _bold_runs(words: str) -> List[Tuple[str, bool]]:
-    """(text, bold) pieces of a line; the other inline marks are left out."""
-    pieces = re.split(r"\*\*(.+?)\*\*", words)
-    return [(re.sub(r"`([^`]*)`", r"\1", piece), i % 2 == 1) for i, piece in enumerate(pieces) if piece]
+    """(text, bold) pieces of a line; links keep their address and the other inline marks are left out."""
+    words = re.sub(r"(!?)\[([^\]]*)\]\(([^)\s]+)[^)]*\)", _link_words, words)
+    runs = []
+    for i, piece in enumerate(re.split(r"\*\*(.+?)\*\*", words)):
+        piece = re.sub(r"`([^`]*)`", r"\1", piece)
+        piece = re.sub(r"(?<![\w*])\*(?=\S)([^*]+?)(?<=\S)\*(?![\w*])", r"\1", piece)
+        piece = re.sub(r"(?<!\w)_(?=\S)([^_]+?)(?<=\S)_(?!\w)", r"\1", piece)
+        if piece:
+            runs.append((piece, i % 2 == 1))
+    return runs
+
+
+def _letter_paper() -> bool:
+    """Whether this computer's region prints on US Letter; the rest of the world prints on A4."""
+    region = next((os.environ[k] for k in ("LC_ALL", "LC_PAPER", "LANG") if os.environ.get(k)), "")
+    return region.split(".")[0].rpartition("_")[2] in {"US", "CA", "MX", "PH", "CL", "CO", "VE", "GT", "PR"}
 
 
 # (regular, bold) fonts with the letters of most alphabets, by where Linux, macOS and Windows keep them.
@@ -389,13 +424,14 @@ class PDFProcessor(FileProcessor):
             raise
     
     def generate(self, content: str, output_path: str, **kwargs) -> bool:
-        """Write text with Markdown marks as an A4 PDF: headings, lists, check boxes, bold and paragraphs."""
+        """Write text with Markdown marks as a PDF: headings, lists, check boxes, tables, bold and paragraphs."""
         try:
             from xml.sax.saxutils import escape
-            from reportlab.lib.pagesizes import A4
+            from reportlab.lib import colors
+            from reportlab.lib.pagesizes import A4, LETTER
             from reportlab.lib.styles import ParagraphStyle
             from reportlab.lib.units import mm
-            from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate
+            from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
             regular, bold, has = _pdf_fonts(content)
 
@@ -408,6 +444,9 @@ class PDFProcessor(FileProcessor):
             text = ParagraphStyle("text", fontName=regular, fontSize=10.5, leading=15, spaceAfter=6)
             item = ParagraphStyle("item", parent=text, leftIndent=7 * mm, bulletIndent=1.5 * mm, spaceAfter=3,
                                   bulletFontName=regular)
+            cell = ParagraphStyle("cell", parent=text, fontSize=9.5, leading=12.5, spaceAfter=0)
+            page = LETTER if _letter_paper() else A4
+            width = page[0] - 44 * mm
             story = []
             for kind, mark, line in _text_blocks(content):
                 if kind == "rule":
@@ -417,6 +456,13 @@ class PDFProcessor(FileProcessor):
                     story.append(Paragraph(words(line), ParagraphStyle(
                         f"h{mark}", parent=text, fontName=bold, fontSize=size, leading=size * 1.25,
                         spaceBefore=size * 0.5, spaceAfter=size * 0.4, keepWithNext=1)))
+                elif kind == "table":
+                    columns = max(map(len, line))
+                    rows = [[Paragraph(words(f"**{c}**" if n == 0 and c and "**" not in c else c), cell)
+                             for c in row + [""] * (columns - len(row))] for n, row in enumerate(line)]
+                    story += [Table(rows, colWidths=[width / columns] * columns, repeatRows=1, style=TableStyle([
+                        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey), ("VALIGN", (0, 0), (-1, -1), "TOP")])),
+                        Spacer(1, 8)]
                 elif kind == "text":
                     story.append(Paragraph(words(line), text))
                 else:
@@ -427,7 +473,7 @@ class PDFProcessor(FileProcessor):
                 logger.error(f"No text for PDF file {output_path}")
                 return False
             title = os.path.splitext(os.path.basename(output_path))[0].replace("_", " ")
-            SimpleDocTemplate(output_path, pagesize=A4, title=title, leftMargin=22 * mm, rightMargin=22 * mm,
+            SimpleDocTemplate(output_path, pagesize=page, title=title, leftMargin=22 * mm, rightMargin=22 * mm,
                               topMargin=20 * mm, bottomMargin=20 * mm).build(story)
             logger.info(f"Generated PDF file: {output_path}")
             return True
@@ -499,22 +545,38 @@ class DOCXProcessor(FileProcessor):
             raise
     
     def generate(self, content: str, output_path: str, **kwargs) -> bool:
-        """Write text with Markdown marks as a Word file: headings, lists, check boxes, bold and paragraphs."""
+        """Write text with Markdown marks as a Word file: headings, lists, check boxes, tables, bold and paragraphs."""
         try:
             import docx
-            
+            from docx.shared import Cm
+
+            def write(paragraph, words, strong_all=False):
+                for piece, strong in _bold_runs(words):
+                    paragraph.add_run(piece).bold = strong or strong_all or None
+
             doc = docx.Document()
-            styles = {"bullet": "List Bullet", "number": "List Number"}
             for kind, mark, line in _text_blocks(content):
+                if kind == "table":
+                    table = doc.add_table(rows=len(line), cols=max(map(len, line)), style="Table Grid")
+                    for n, row in enumerate(line):
+                        for column, words in enumerate(row):
+                            write(table.cell(n, column).paragraphs[0], words, strong_all=n == 0)
+                    doc.add_paragraph()
+                    continue
                 if kind == "heading":
                     paragraph = doc.add_heading(level=int(mark))
                 else:
-                    paragraph = doc.add_paragraph(style=styles.get(kind))
+                    paragraph = doc.add_paragraph(style="List Bullet" if kind == "bullet" else None)
                 if kind == "check":
                     paragraph.add_run("\u2610 " if mark == " " else "\u2611 ")
-                for piece, strong in _bold_runs(line):
-                    paragraph.add_run(piece).bold = strong or None
-            
+                if kind == "number":
+                    # The number as written: Word's own numbering would carry on from the list before.
+                    paragraph.paragraph_format.left_indent = Cm(1.0)
+                    paragraph.paragraph_format.first_line_indent = Cm(-0.7)
+                    paragraph.paragraph_format.tab_stops.add_tab_stop(Cm(1.0))
+                    paragraph.add_run(f"{mark}.\t")
+                write(paragraph, line)
+
             doc.save(output_path)
             logger.info(f"Generated DOCX file: {output_path}")
             return True

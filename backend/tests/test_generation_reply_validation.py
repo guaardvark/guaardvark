@@ -318,3 +318,44 @@ def test_a_missing_document_part_is_said_before_the_model_runs(outputs, monkeypa
     tool, result = _file("words", filename="letter.pdf")
     assert not result.success and "./start.sh" in result.error
     assert tool._llm.calls == 0
+
+
+SHEET = ("1. Pack\n2. Clean\n\nCosts:\n\n1. Van\n\n| Item | Price |\n|---|---:|\n| Van | $40 |\n\n"
+         "See [the lease](https://example.com/lease), *page 4*, for snake_case_name.")
+
+
+def test_tables_links_and_numbers_in_a_word_file(outputs):
+    import docx
+    _, result = _file(SHEET, filename="sheet.docx")
+    assert result.success, result.error
+    document = docx.Document(str(outputs / "files" / "sheet.docx"))
+    assert [p.text for p in document.paragraphs[:4]] == ["1.\tPack", "2.\tClean", "Costs:", "1.\tVan"]
+    assert [[c.text for c in row.cells] for row in document.tables[0].rows] == [["Item", "Price"], ["Van", "$40"]]
+    assert document.paragraphs[-1].text == ("See the lease (https://example.com/lease), page 4, for snake_case_name.")
+
+
+def test_tables_and_links_in_a_pdf(outputs):
+    pytest.importorskip("reportlab")
+    import pypdf
+    _, result = _file(SHEET, filename="sheet.pdf")
+    assert result.success, result.error
+    text = "\n".join(p.extract_text() for p in pypdf.PdfReader(str(outputs / "files" / "sheet.pdf")).pages)
+    assert "Price" in text and "$40" in text and "(https://example.com/lease)" in text
+    assert "|" not in text and "](" not in text
+
+
+def test_stop_ends_a_file_before_the_models_first_word():
+    import threading
+    import time
+    from backend.tools.generation_tools import _streamed
+    loading = threading.Event()
+
+    class Loading:
+        def stream_chat(self, messages):
+            loading.wait(20)
+            yield SimpleNamespace(delta="late")
+
+    began = time.monotonic()
+    assert _streamed(Loading(), [], 1000, lambda: True) == ""
+    assert time.monotonic() - began < 5
+    loading.set()

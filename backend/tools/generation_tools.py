@@ -30,7 +30,7 @@ _PROSE_EXTENSIONS = {"", ".md", ".markdown", ".mdx", ".txt", ".rst", ".pdf", ".d
 _DOCUMENT_PACKAGES = {".pdf": "reportlab", ".docx": "docx"}
 # Files that are not text: words saved under these names would not open. Each with what does make one.
 _NOT_TEXT = {
-    **dict.fromkeys((".xlsx", ".xls", ".ods"), "Use generate_csv for a table a spreadsheet opens."),
+    **dict.fromkeys((".xlsx", ".xls", ".ods"), "A spreadsheet opens a .csv: use that name here, or generate_csv where chat has it."),
     **dict.fromkeys((".png", ".jpg", ".jpeg", ".webp", ".gif"), "Use generate_image for a picture."),
     **dict.fromkeys((".mp3", ".wav", ".flac", ".mp4", ".mov", ".webm", ".zip", ".pptx", ".ppt", ".doc", ".odt",
                      ".epub"), "Ask for a .pdf, .docx, .md or .txt file."),
@@ -55,8 +55,9 @@ def _streamed(llm, messages, most_chars: int, stopped) -> str:
     work is stopped; its last, unfinished line is then left out."""
     if not hasattr(llm, "stream_chat"):
         return _reply_text(llm.chat(messages))
+    from backend.services.unified_chat_engine import _until_stopped
     parts, length = [], 0
-    stream = llm.stream_chat(messages)
+    stream = _until_stopped(llm.stream_chat(messages), stopped)
     try:
         for chunk in stream:
             parts.append(chunk.delta or "")
