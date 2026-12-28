@@ -17,7 +17,11 @@ MAX_SECTION_CHARS = 60_000
 # The whole file is read from a release that was verified, but is still input.
 MAX_CHANGELOG_BYTES = 4 * 1024 * 1024
 
-_HEADING = re.compile(r"^##[ \t]+v?(?P<version>\d+\.\d+\.\d+)\b[ \t]*(?:[—–:-]+[ \t]*(?P<title>.*))?$")
+# A hyphen, dot or plus joined straight onto the version is part of the version
+# ("3.9.0-rc1", "3.9.0.post1"), so that heading belongs to another release; a
+# title's dash stands apart from the number or is not a plain hyphen.
+_HEADING = re.compile(
+    r"^##[ \t]+v?(?P<version>\d+\.\d+\.\d+)(?![.\w+]|-[0-9A-Za-z])[ \t]*(?:[—–:-]+[ \t]*(?P<title>.*))?$")
 _ANY_SECTION = re.compile(r"^##[ \t]+\S")
 
 
