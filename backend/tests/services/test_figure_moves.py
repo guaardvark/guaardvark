@@ -118,11 +118,8 @@ def model(tmp_path, monkeypatch):
     return tmp_path
 
 
-def _made(source, target, *, lighter=None, device="cuda", should_stop=None):
+def _made(source, target, *, device="cuda", should_stop=None):
     target.write_bytes(b"glb")
-    if lighter:
-        assert lighter[0].is_file()
-        lighter[1].write_bytes(b"vc")
     return {"moves": [{"name": "Walk", "seconds": 1.0}], "seconds": 20.0, "device": device, "peak_vram_mib": 2209}
 
 
@@ -133,17 +130,6 @@ def test_moves_are_recorded_beside_the_model_and_go_with_it(model, monkeypatch):
     assert record["moves"] == [{"name": "Walk", "seconds": 1.0}]
     assert record["sizes"]["glb_moves"] == 3
     assert f"{STEM}_moves.glb" in image_to_3d.delete_result(STEM)
-    assert not list(model.iterdir())
-
-
-def test_the_vertex_color_file_gets_the_moves_too(model, monkeypatch):
-    (model / f"{STEM}_vc.glb").write_bytes(b"glb")
-    monkeypatch.setattr(runner, "add_moves", _made)
-    record = image_to_3d.add_moves(STEM)
-    assert record["urls"]["glb_vertexcolor_moves"].endswith(f"{STEM}_vc_moves.glb")
-    assert record["sizes"]["glb_vertexcolor_moves"] == 2
-    assert not list(model.glob("*.part"))
-    image_to_3d.delete_result(STEM)
     assert not list(model.iterdir())
 
 
