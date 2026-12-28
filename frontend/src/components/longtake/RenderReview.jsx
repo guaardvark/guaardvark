@@ -4,28 +4,30 @@ import { useNavigate } from "react-router-dom";
 import { useUiTranslation } from "../../i18n";
 import { longTakeFileUrl } from "../../api/longTakeService";
 import { uploadFile } from "../../api/documentService";
+import { formatUiError } from "../../utils/uiError";
 import { issues } from "./timeline";
 
 function Handoff({ take, onToCut }) {
   const { t } = useUiTranslation();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  // What went wrong, in the words of whatever refused: the reason decides what the person does next.
+  const [failed, setFailed] = useState(null);
   const [added, setAdded] = useState(null);
   const send = async () => {
     setBusy(true);
     try {
       const response = await fetch(longTakeFileUrl(take.final_url));
-      if (!response.ok) throw new Error(response.statusText);
+      if (!response.ok) throw new Error(response.statusText || `HTTP ${response.status}`);
       const filename = take.id + "-" + take.final_url.split("/").at(-1);
       const result = await uploadFile(new File([await response.blob()], filename, { type: "video/mp4" }), null, "long-take");
       const id = result?.document_id ?? result?.data?.id ?? result?.id;
       if (!id) throw new Error("Missing document id");
       onToCut?.({ id, filename });
       setAdded(filename);
-      setFailed(false);
-    } catch {
-      setFailed(true);
+      setFailed(null);
+    } catch (e) {
+      setFailed(formatUiError(e?.response?.data || e) || " ");
     } finally {
       setBusy(false);
     }
@@ -36,7 +38,7 @@ function Handoff({ take, onToCut }) {
     <Button disabled={busy} onClick={send}>{t("longTake.tools.editor")}</Button>
     <Button onClick={() => navigate("/film-crew", { state: { longTakeDraft: draft } })}>{t("longTake.tools.crew")}</Button>
     <Button onClick={() => navigate("/audio", { state: { longTakeDraft: draft } })}>{t("longTake.tools.audio")}</Button>
-    {failed && <Alert severity="error">{t("longTake.tools.importFailed")}</Alert>}
+    {failed && <Alert severity="error">{[t("longTake.tools.importFailed"), failed.trim()].filter(Boolean).join(" ")}</Alert>}
     {added && <Alert severity="success" onClose={() => setAdded(null)}>{t("longTake.tools.editorDone", { name: added })}</Alert>}
   </Stack>;
 }
