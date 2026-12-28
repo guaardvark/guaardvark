@@ -688,6 +688,12 @@
     <string name="ar_small">Piccolo</string>
     <string name="ar_big">Grande</string>
     <string name="ar_tall">Alto %1$s</string>
+    <string name="ar_doorway">A una porta</string>
+    <string name="ar_doorway_edge">Tocca il pavimento dove la parete finisce, al vano della porta</string>
+    <string name="ar_doorway_wall">Ora tocca il pavimento più indietro, lungo la stessa parete</string>
+    <string name="ar_doorway_no_floor">Lì non c\'è pavimento. Tocca più in basso, sul pavimento vicino alla parete</string>
+    <string name="ar_doorway_too_near">È troppo vicino all\'anello. Tocca più indietro, lungo la parete</string>
+    <string name="ar_doorway_again">Ancora</string>
     <string name="ar_camera_refused">Guaardvark non ha accesso alla fotocamera. Consentilo nelle impostazioni del telefono per vedere il modello nella tua stanza.</string>
     <string name="ar_declined">Serve Google Play Services per AR, un\'app gratuita di Google. Installala, aggiornala o attivala per continuare.</string>
     <string name="ar_unsupported">Il servizio AR di Google non supporta questo telefono, quindi qui il modello non può stare nella stanza. Il visualizzatore 3D funziona comunque.</string>

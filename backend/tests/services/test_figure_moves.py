@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import types
 
 import numpy as np
 import pytest
@@ -118,8 +119,11 @@ def model(tmp_path, monkeypatch):
     return tmp_path
 
 
-def _made(source, target, *, device="cuda", should_stop=None):
+def _made(source, target, *, lighter=None, device="cuda", should_stop=None):
     target.write_bytes(b"glb")
+    if lighter:
+        assert lighter[0].is_file()
+        lighter[1].write_bytes(b"vc")
     return {"moves": [{"name": "Walk", "seconds": 1.0}], "seconds": 20.0, "device": device, "peak_vram_mib": 2209}
 
 
@@ -130,6 +134,17 @@ def test_moves_are_recorded_beside_the_model_and_go_with_it(model, monkeypatch):
     assert record["moves"] == [{"name": "Walk", "seconds": 1.0}]
     assert record["sizes"]["glb_moves"] == 3
     assert f"{STEM}_moves.glb" in image_to_3d.delete_result(STEM)
+    assert not list(model.iterdir())
+
+
+def test_the_vertex_color_file_gets_the_moves_too(model, monkeypatch):
+    (model / f"{STEM}_vc.glb").write_bytes(b"glb")
+    monkeypatch.setattr(runner, "add_moves", _made)
+    record = image_to_3d.add_moves(STEM)
+    assert record["urls"]["glb_vertexcolor_moves"].endswith(f"{STEM}_vc_moves.glb")
+    assert record["sizes"]["glb_vertexcolor_moves"] == 2
+    assert not list(model.glob("*.part"))
+    image_to_3d.delete_result(STEM)
     assert not list(model.iterdir())
 
 
@@ -194,3 +209,47 @@ def test_the_route_starts_a_job_that_ends_with_the_file(client, model, monkeypat
     assert snapshot["result"]["metadata"]["glb_moves_url"].endswith("_moves.glb")
     listed = client.get(f"/api/image-to-3d/models/{STEM}").get_json()["data"]
     assert listed["moves"][0]["name"] == "Walk"
+
+
+def test_the_job_installs_the_model_first_when_asked(client, model, monkeypatch):
+    """The download, its progress and the moves are one job, so nobody has to stay for the second half."""
+    from backend.api import batch_image_generation_api, batch_video_generation_api, image_to_3d_api
+    from backend.services import image_editing_packs as packs
+    monkeypatch.setattr(image_to_3d_api, "_pack_rows", _rows(False))
+    monkeypatch.setattr(packs, "require_pack_network", lambda pack_id: None)
+    monkeypatch.setattr(runner, "add_moves", _made)
+    # Another model is coming down first; then this one, in two reads; then it is there.
+    other = {"is_downloading": True, "current_model": "other", "progress": 90}
+    ours = {"is_downloading": True, "current_model": "figure-skeleton", "progress": 40}
+    states = [other, {"is_downloading": False, "error": "an older download failed"}, ours, ours]
+    started, stages = [], []
+    monkeypatch.setattr(batch_video_generation_api, "get_video_model_download_state", lambda: states.pop(0))
+    monkeypatch.setattr(packs, "pack_installed", lambda pack: not states)
+    monkeypatch.setattr(packs, "time", types.SimpleNamespace(
+        sleep=lambda s: stages.append([(j.stage, j.progress) for j in tool_jobs._jobs.values()][-1])))
+
+    def start(pack_id):
+        started.append(pack_id)
+        return types.SimpleNamespace(status_code=200)
+    monkeypatch.setattr(batch_image_generation_api, "_start_image_model_download", start)
+    resp = client.post(f"/api/image-to-3d/models/{STEM}/moves", json={"install": True})
+    assert resp.status_code == 202
+    snapshot = tool_jobs.wait(resp.get_json()["data"]["job_id"], 60)
+    assert snapshot["status"] == "done", snapshot
+    assert started == ["figure-skeleton"]
+    assert stages[0] == ("installing", None) and stages[-1] == ("installing", 40.0)
+    assert snapshot["stage"] is None and snapshot["progress"] is None
+
+
+def test_a_download_that_fails_ends_the_job_with_its_reason(model, monkeypatch):
+    from backend.api import batch_video_generation_api
+    from backend.services import image_editing_packs as packs
+    from backend.tools.image_tools import run_add_moves
+    states = [{"is_downloading": True, "current_model": "figure-skeleton", "progress": 3},
+              {"is_downloading": False, "error": "No room on this disk."}]
+    monkeypatch.setattr(batch_video_generation_api, "get_video_model_download_state", lambda: states.pop(0))
+    monkeypatch.setattr(packs, "pack_installed", lambda pack: False)
+    monkeypatch.setattr(packs, "time", types.SimpleNamespace(sleep=lambda s: None))
+    result = run_add_moves(STEM, install="figure-skeleton")
+    assert not result.success and result.error == "No room on this disk."
+    assert result.metadata["error_kind"] == "model_not_installed"

@@ -45,7 +45,6 @@
   "movesInstalling": "Instalowanie modelu szkieletu. Ruchy zostaną dodane po zakończeniu.",
   "movesRunning": "Dodawanie ruchów: {{s}} s",
   "movesFailed": "Nie udało się dodać ruchów.",
-  "movesNotReady": "Instalacja modelu szkieletu nie została zakończona. Naciśnij przycisk, aby spróbować ponownie.",
   "move": "Ruch",
   "moveNone": "Bez ruchu",
   "downloadMoves": "Pobierz .glb z ruchami",

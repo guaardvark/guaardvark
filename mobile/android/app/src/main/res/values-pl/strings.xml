@@ -707,6 +707,12 @@
     <string name="ar_small">Mały</string>
     <string name="ar_big">Duży</string>
     <string name="ar_tall">Wysokość: %1$s</string>
+    <string name="ar_doorway">Przy drzwiach</string>
+    <string name="ar_doorway_edge">Dotknij podłogi tam, gdzie ściana kończy się przy przejściu</string>
+    <string name="ar_doorway_wall">Teraz dotknij podłogi dalej z tyłu, przy tej samej ścianie</string>
+    <string name="ar_doorway_no_floor">Tam nie ma podłogi. Dotknij niżej, podłogi przy ścianie</string>
+    <string name="ar_doorway_too_near">To za blisko pierścienia. Dotknij dalej z tyłu, przy ścianie</string>
+    <string name="ar_doorway_again">Jeszcze raz</string>
     <string name="ar_camera_refused">Guaardvark nie ma dostępu do aparatu. Zezwól na to w ustawieniach telefonu, aby zobaczyć model w swoim pokoju.</string>
     <string name="ar_declined">Potrzebne są Usługi Google Play dla AR, bezpłatna aplikacja Google. Zainstaluj ją, zaktualizuj lub włącz, aby przejść dalej.</string>
     <string name="ar_unsupported">Usługa AR od Google nie obsługuje tego telefonu, więc model nie może tu stanąć w pokoju. Podgląd 3D nadal działa.</string>

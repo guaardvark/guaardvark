@@ -45,7 +45,6 @@
   "movesInstalling": "スケルトンモデルをインストール中。完了すると動作が追加されます。",
   "movesRunning": "動作を追加中: {{s}} 秒",
   "movesFailed": "動作を追加できませんでした。",
-  "movesNotReady": "スケルトンモデルのインストールが完了していません。ボタンを押して再試行してください。",
   "move": "動作",
   "moveNone": "静止",
   "downloadMoves": "動作付きの.glbをダウンロード",

@@ -3,7 +3,7 @@
 A result is a set of files in ``<OUTPUT_DIR>/generated_3d/`` sharing one stem:
 ``<stem>.glb`` (UV-textured), ``<stem>_vc.glb`` (vertex colours),
 ``<stem>_preview.png``, ``<stem>_clay.png``, ``<stem>_cutout.png``, for a figure
-that was given moves ``<stem>_moves.glb`` (a skeleton and animations), and the
+that was given moves ``<stem>_moves.glb`` and ``<stem>_vc_moves.glb`` (a skeleton and animations), and the
 sidecar ``<stem>.json``. The sidecar is the record: nothing about a result is
 kept in the database.
 
@@ -29,7 +29,8 @@ SUBDIR = "generated_3d"
 URL_PREFIX = "/api/outputs/generated_3d"
 # The files one result can own, by the key its sidecar and URLs give each.
 FILES = {"glb": ".glb", "glb_vertexcolor": "_vc.glb", "preview_png": "_preview.png",
-         "clay_png": "_clay.png", "cutout_png": "_cutout.png", "glb_moves": "_moves.glb"}
+         "clay_png": "_clay.png", "cutout_png": "_cutout.png", "glb_moves": "_moves.glb",
+         "glb_vertexcolor_moves": "_vc_moves.glb"}
 SUFFIXES = (*FILES.values(), ".json")
 _STEM_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
 
@@ -336,10 +337,15 @@ def add_moves(stem: str, *, gpu_wait: Optional[dict] = None, should_stop=None,
     root = Path(root) if root else output_dir()
     if get_result(stem, root) is None:
         raise FileNotFoundError("That 3D model is no longer on this machine.")
-    part = root / f"{stem}{FILES['glb_moves']}.part"
+    # Each file with moves, from the one it is made of; the vertex-color one is not always there.
+    pairs = [(root / f"{stem}{FILES[key]}", root / f"{stem}{FILES[made]}")
+             for key, made in (("glb", "glb_moves"), ("glb_vertexcolor", "glb_vertexcolor_moves"))]
+    pairs = pairs[:1] + [p for p in pairs[1:] if p[0].is_file()]
+    parts = [target.with_name(f"{target.name}.part") for _, target in pairs]
 
     def make(device: str) -> dict:
-        return runner.add_moves(root / f"{stem}.glb", part, device=device, should_stop=should_stop)
+        return runner.add_moves(pairs[0][0], parts[0], device=device, should_stop=should_stop,
+                                lighter=(pairs[1][0], parts[1]) if len(pairs) > 1 else None)
 
     try:
         try:
@@ -355,9 +361,11 @@ def add_moves(stem: str, *, gpu_wait: Optional[dict] = None, should_stop=None,
         path = root / f"{stem}.json"
         if not path.is_file():
             raise FileNotFoundError("That 3D model was deleted while its moves were being made.")
-        os.replace(part, root / f"{stem}{FILES['glb_moves']}")
+        for part, (_, target) in zip(parts, pairs):
+            os.replace(part, target)
     finally:
-        part.unlink(missing_ok=True)
+        for part in parts:
+            part.unlink(missing_ok=True)
     sidecar = json.loads(path.read_text())
     sidecar["files"] = _files_of(stem, root)
     sidecar["sizes"] = {key: (root / name).stat().st_size for key, name in sidecar["files"].items()}

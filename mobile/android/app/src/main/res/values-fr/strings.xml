@@ -688,6 +688,12 @@
     <string name="ar_small">Petit</string>
     <string name="ar_big">Grand</string>
     <string name="ar_tall">%1$s de haut</string>
+    <string name="ar_doorway">Près d\'une porte</string>
+    <string name="ar_doorway_edge">Touchez le sol là où le mur s\'arrête, à l\'ouverture de la porte</string>
+    <string name="ar_doorway_wall">Touchez maintenant le sol plus loin en arrière, le long du même mur</string>
+    <string name="ar_doorway_no_floor">Il n\'y a pas de sol à cet endroit. Touchez plus bas, sur le sol près du mur</string>
+    <string name="ar_doorway_too_near">C\'est trop près de l\'anneau. Touchez plus loin en arrière, le long du mur</string>
+    <string name="ar_doorway_again">Encore</string>
     <string name="ar_camera_refused">Guaardvark n\'a pas accès à l\'appareil photo. Autorisez-le dans les réglages du téléphone pour voir le modèle dans votre pièce.</string>
     <string name="ar_declined">Il faut pour cela les services Google Play pour la RA, une appli gratuite de Google. Installez-la, mettez-la à jour ou activez-la pour continuer.</string>
     <string name="ar_unsupported">Le service de RA de Google ne prend pas en charge ce téléphone : le modèle ne peut pas être posé dans la pièce ici. La visionneuse 3D fonctionne toujours.</string>

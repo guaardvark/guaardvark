@@ -39,6 +39,17 @@ class Model3dRuns @Inject constructor(@ApplicationContext context: Context) {
 
     fun forget(machine: String) = prefs.edit().remove("run:$machine").apply()
 
+    /** The jobs giving figures moves, by the figure's stem. */
+    fun keptMoves(machine: String): Map<String, String> =
+        prefs.getStringSet("moves:$machine", null).orEmpty().mapNotNull { it.split(' ').takeIf { p -> p.size == 2 }?.let { p -> p[0] to p[1] } }.toMap()
+
+    fun keepMoves(machine: String, stem: String, job: String) = putMoves(machine, keptMoves(machine) + (stem to job))
+
+    fun forgetMoves(machine: String, stem: String) = putMoves(machine, keptMoves(machine) - stem)
+
+    private fun putMoves(machine: String, jobs: Map<String, String>) =
+        prefs.edit().putStringSet("moves:$machine", jobs.map { "${it.key} ${it.value}" }.toSet()).apply()
+
     /** A picture still on its way to [machine], sent before this page was opened. */
     fun inFlight(machine: String): Deferred<ToolJobDto>? = sending[machine]?.takeIf { it.isActive }
 

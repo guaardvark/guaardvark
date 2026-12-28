@@ -45,7 +45,6 @@
   "movesInstalling": "Instalando o modelo de esqueleto. Os movimentos serão adicionados quando terminar.",
   "movesRunning": "Adicionando movimentos: {{s}} s",
   "movesFailed": "Não foi possível adicionar os movimentos.",
-  "movesNotReady": "O modelo de esqueleto não terminou de ser instalado. Pressione o botão para tentar novamente.",
   "move": "Movimento",
   "moveNone": "Parado",
   "downloadMoves": "Baixar .glb com movimentos",

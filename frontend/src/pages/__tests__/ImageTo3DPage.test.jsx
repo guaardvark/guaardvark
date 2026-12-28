@@ -38,7 +38,6 @@ vi.mock("../../components/viewer/GlbViewer", () => ({
 }));
 
 import { getCapabilities, getJob, listModels, startMoves } from "../../api/imageTo3dService";
-import { resetModelDownloads, useModelDownloadsStore } from "../../stores/useModelDownloadsStore";
 import ImageTo3DPage from "../ImageTo3DPage";
 import PageLayout from "../../components/layout/PageLayout";
 
@@ -124,22 +123,23 @@ describe("ImageTo3DPage on the card board", () => {
     expect(await screen.findByText("The left arm is joined.")).toBeInTheDocument();
   });
 
-  it("installs the skeleton model on the press, then adds the moves", async () => {
+  it("installs the skeleton model on the press, in the same job", async () => {
     window.localStorage.clear();
-    resetModelDownloads();
     startMoves.mockReset();
     getCapabilities.mockResolvedValue(caps(false));
-    listModels.mockResolvedValue({ data: { models: [FIGURE] } });
+    listModels.mockResolvedValueOnce({ data: { models: [FIGURE] } }).mockResolvedValue({ data: { models: [MOVING] } });
     startMoves.mockResolvedValue({ data: { job_id: "tooljob_3", status: "queued" } });
-    getJob.mockReturnValue(new Promise(() => {}));
-    const installAll = vi.fn();
-    useModelDownloadsStore.setState({ installAll });
+    let end;
+    getJob
+      .mockResolvedValueOnce({ data: { job_id: "tooljob_3", status: "running", stage: "installing", progress: 40 } })
+      .mockReturnValue(new Promise((resolve) => { end = resolve; }));
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Install and add moves (1.05 GB)" }));
-    expect(installAll).toHaveBeenCalledWith("image", [expect.objectContaining({ body: { model_path: "comfy:figure-skeleton" } })]);
-    expect(startMoves).not.toHaveBeenCalled();
-    getCapabilities.mockResolvedValue(caps(true));
-    useModelDownloadsStore.setState((s) => ({ versions: { ...s.versions, image: s.versions.image + 1 } }));
-    await waitFor(() => expect(startMoves).toHaveBeenCalledWith("m1"));
+    expect(await screen.findByText(/Installing the skeleton model/)).toBeInTheDocument();
+    expect(startMoves).toHaveBeenCalledTimes(1);
+    // Kept, so a page left or reloaded meanwhile picks the job up again.
+    expect(JSON.stringify({ ...window.localStorage })).toContain("tooljob_3");
+    end({ data: { job_id: "tooljob_3", status: "done", result: { success: true, metadata: { stem: "m1" } } } });
+    await waitFor(() => expect(screen.getByTestId("viewer")).toHaveAttribute("data-move", "Walk"));
   });
 });
