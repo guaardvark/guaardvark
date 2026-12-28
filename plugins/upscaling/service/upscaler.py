@@ -53,6 +53,11 @@ def _gfpganer_class():
     if _gfpgan_import_error is not None and not (_gfpgan_was_absent and _gfpgan_on_disk()):
         return None
     try:
+        # basicsr 1.4.2 still imports torchvision.transforms.functional_tensor, which
+        # torchvision 0.17+ removed. Alias it back to functional so the old API resolves.
+        import sys
+        from torchvision.transforms import functional as tv_functional
+        sys.modules.setdefault("torchvision.transforms.functional_tensor", tv_functional)
         from gfpgan import GFPGANer
     except Exception as e:  # noqa: BLE001 - a broken CV stack fails in many ways
         _gfpgan_was_absent = isinstance(e, ModuleNotFoundError) and not _gfpgan_on_disk()

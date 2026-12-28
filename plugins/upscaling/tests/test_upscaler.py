@@ -119,3 +119,22 @@ def test_gfpgan_installed_while_the_service_runs_is_found_without_a_restart(monk
     monkeypatch.setattr(upscaler, "_gfpgan_on_disk", lambda: True)
     assert upscaler.face_enhance_supported() is True
     assert upscaler.face_enhance_unavailable_message() is None or "gfpgan" not in upscaler.face_enhance_unavailable_message()
+
+
+def test_gfpgan_import_gets_the_torchvision_name_basicsr_expects(monkeypatch):
+    # basicsr imports torchvision.transforms.functional_tensor, which current
+    # torchvision no longer has; without the alias gfpgan never loads here.
+    import sys
+    import types
+
+    from service import upscaler
+
+    monkeypatch.setattr(upscaler, "_gfpgan_import_error", None)
+    monkeypatch.setattr(upscaler, "_gfpgan_was_absent", False)
+    monkeypatch.delitem(sys.modules, "torchvision.transforms.functional_tensor", raising=False)
+    installed = types.ModuleType("gfpgan")
+    installed.GFPGANer = object
+    monkeypatch.setitem(sys.modules, "gfpgan", installed)
+
+    assert upscaler._gfpganer_class() is object
+    assert "torchvision.transforms.functional_tensor" in sys.modules
