@@ -2515,6 +2515,12 @@ const LongTakePage = () => {
                 {t("longTake.clips.unsmoothed", { reason: take.finish.unsmoothed })}
               </Alert>
             )}
+            {!clipUrl && isClips && take?.finish?.status === "done" && take.finish.mouth?.reason
+              && !take.finish.mouth.kept && (take.finish.mouth.waits_on || take.finish.mouth.ran) && (
+              <Alert severity="warning" sx={{ py: 0 }}>
+                {t("longTake.clips.mouthSkipped", { reason: take.finish.mouth.reason })}
+              </Alert>
+            )}
             {!clipUrl && take?.final_stale && (
               <>
                 <Chip size="small" color="warning" label={t("longTake.player.staleChip")} />

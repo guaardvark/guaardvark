@@ -64,6 +64,30 @@ describe("Take settings of a clip-by-clip take", () => {
   });
 });
 
+describe("The joined video of a take with a song", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const open = async (mouth) => {
+    const joined = { ...take, final_url: "/api/long-shot/ls_000000000001/file/final.mp4",
+      finish: { status: "done", clips: 2, of: 2, mouth } };
+    listLongTakes.mockResolvedValue({ takes: [joined], limits: { segment_s: 5, min_s: 5, max_s: 60, lengths: [] },
+      edit: { moves: ["follow", "static", "other"], installed: true, editors: [] } });
+    getLongTake.mockResolvedValue(joined);
+    render(<MemoryRouter initialEntries={["/video-editor?take=ls_000000000001"]}><LongTakePage /></MemoryRouter>);
+    await screen.findAllByText("All 2 clips are joined.");
+  };
+
+  it("says when the mouths were left as they were, and why", async () => {
+    await open({ setting: "auto", ran: false, kept: false, waits_on: "faces", reason: "The face reader is not installed." });
+    expect(screen.getAllByText("The mouths in this video were not changed to sing. The face reader is not installed.").length).toBeGreaterThan(0);
+  });
+
+  it("says nothing about mouths that were painted, or a pass the take does not need", async () => {
+    await open({ setting: "auto", ran: true, kept: true, waits_on: null, reason: null });
+    expect(screen.queryByText(/were not changed to sing/)).toBeNull();
+  });
+});
+
 describe("Files dropped on the page", () => {
   beforeEach(() => vi.clearAllMocks());
 

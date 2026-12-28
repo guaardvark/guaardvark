@@ -449,6 +449,7 @@
     "finishing": "Joining…",
     "finishedPart": "Joined {{clips}} of {{of}} clips, up to the first one that is not made.",
     "unsmoothed": "This video was joined without smoothing, so movement may look choppy. {{reason}}",
+    "mouthSkipped": "The mouths in this video were not changed to sing. {{reason}}",
     "finishedAll": "All {{of}} clips are joined.",
     "finishFailed": "Joining failed: {{error}}",
     "openInEditor": "Add the clips to the cut",
