@@ -221,3 +221,35 @@ def test_excerpts_are_short_only_off_the_graphics_card(one_tool_list, monkeypatc
     assert (steady_prompt.excerpt_chars("m") is not None) is limited
     monkeypatch.delenv("GUAARDVARK_CHAT_TOOLS")
     assert steady_prompt.excerpt_chars("m") is None
+
+
+def _notice(name, status="Uploaded and indexed. It is available for search and context retrieval now."):
+    return (f"**Document Uploaded Successfully**\n\n**File Details:**\n- **Name:** {name}\n- **Type:** PDF\n"
+            f"- **Document ID:** 1\n\n**Status:** {status}")
+
+
+@pytest.mark.parametrize("notice, reply", [
+    (_notice("lease.pdf"), "I have lease.pdf now. What would you like to know?"),
+    (_notice("lease.pdf") + "\n\n" + _notice("policy.pdf"), "I have lease.pdf and policy.pdf now. What would you like to know?"),
+    (_notice("big.pdf", "Uploaded; indexing queued. It becomes searchable once indexing finishes."),
+     "big.pdf is still being read. You can ask about it in a moment."),
+    ("**Unsupported File Type**\n\n**File:** tool.exe\n**Type:** .exe", "I could not take in tool.exe. The note above says why."),
+    ("Tell me about my lease", ""),
+])
+def test_the_answer_to_an_upload_note(notice, reply):
+    from backend.services.chat_prompt_blocks import upload_reply
+    assert upload_reply(notice) == reply
+
+
+@pytest.mark.parametrize("fixed, options, answered", [
+    (True, {"document_notice": True}, True), (False, {"document_notice": True}, False), (True, {}, False)])
+def test_an_upload_note_reaches_the_model_only_without_a_fixed_tool_list(monkeypatch, fixed, options, answered):
+    from backend.services.unified_chat_engine import UnifiedChatEngine
+    engine = UnifiedChatEngine.__new__(UnifiedChatEngine)
+    saved, sent = [], []
+    monkeypatch.setattr(steady_prompt, "fixed_tools_on", lambda: fixed)
+    monkeypatch.setattr(engine, "_save_message", lambda *a, **k: saved.append(a))
+    out = engine._answer_upload_notice(_notice("lease.pdf"), "s1", options, lambda e, d: sent.append(e), "r1")
+    assert (out is not None) is answered
+    assert sent == (["chat:token", "chat:complete"] if answered else [])
+    assert len(saved) == (1 if answered else 0)

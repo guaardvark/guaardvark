@@ -4,6 +4,8 @@ Single source of truth — do not duplicate rules in brain_state.py and
 unified_chat_engine.py separately.
 """
 
+import re
+
 CHAT_TOOL_XML_FORMAT = """TO USE A TOOL, output this exact format:
 <tool_call>
 <tool>tool_name</tool>
@@ -205,3 +207,36 @@ def _library_block() -> str:
         text = ""
     _library_block_cache = (time.monotonic(), text)
     return text
+
+
+_NOTICE_PARTS = re.compile(r"\n(?=\*\*[^*:\n]+\*\*\n)")
+_NOTICE_FILE = re.compile(r"\*\*(?:Name|File):\*\* (.+)")
+_NOTICE_STATUS = re.compile(r"\*\*Status:\*\* (.+)")
+
+
+def upload_reply(notice: str) -> str:
+    """The answer to the chat's own note about uploaded documents (frontend utils/chatDocumentUpload.js),
+    for a chat that does not put that note to the model: on the processor its remark about a file name
+    takes a minute, and the person cannot send a question until it is done."""
+    ready, waiting, refused = [], [], []
+    for part in _NOTICE_PARTS.split(notice or ""):
+        name, status = _NOTICE_FILE.search(part), _NOTICE_STATUS.search(part)
+        if not name:
+            continue
+        status = status.group(1) if status else "failed"
+        pile = refused if "failed" in status else ready if "and indexed" in status else waiting
+        pile.append(name.group(1).strip())
+
+    def listed(names):
+        return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+    said = []
+    if ready:
+        said.append(f"I have {listed(ready)} now. What would you like to know?")
+    if waiting:
+        one = len(waiting) == 1
+        said.append(f"{listed(waiting)} {'is' if one else 'are'} still being read. "
+                    f"You can ask about {'it' if one else 'them'} in a moment.")
+    if refused:
+        said.append(f"I could not take in {listed(refused)}. The note above says why.")
+    return " ".join(said)

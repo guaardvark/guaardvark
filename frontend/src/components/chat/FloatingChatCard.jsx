@@ -525,7 +525,7 @@ const FloatingChatCard = () => {
           use_rag: true,
           page_context: pageContext,
           ...directToolOptions(sendOptions),
-          ...(isNotice ? { skip_nudges: true } : {}),
+          ...(isNotice ? { skip_nudges: true, document_notice: true } : {}),
         };
         lastTurnRef.current = { sessionId, text: content, options: turnOptions, images: imageBase64, isVoice };
         await unifiedChatService.sendMessage(sessionId, content, turnOptions, imageBase64, isVoice);

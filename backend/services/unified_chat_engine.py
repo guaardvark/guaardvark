@@ -3520,11 +3520,34 @@ class UnifiedChatEngine:
         """chat_model_blocker for this engine's model."""
         return chat_model_blocker(getattr(self.llm, "model", None), emit_fn)
 
+    def _answer_upload_notice(self, message: str, session_id: str, options: Dict[str, Any],
+                              emit_fn: Callable, request_id: str) -> Optional[Dict[str, Any]]:
+        """The answer to the interface's own note about an uploaded document, at once and without the chat
+        model, in a chat that runs on a fixed tool list; None for any other turn."""
+        from backend.services import steady_prompt
+        if not options.get("document_notice") or not steady_prompt.fixed_tools_on():
+            return None
+        from backend.services.chat_prompt_blocks import upload_reply
+        reply = upload_reply(message)
+        if not reply:
+            return None
+        emit_fn("chat:token", {"content": reply, "session_id": session_id})
+        emit_fn("chat:complete", {
+            "response": reply, "iterations": 0, "steps": [],
+            "session_id": session_id, "request_id": request_id,
+        })
+        self._save_message(session_id, "assistant", reply)
+        return {"success": True, "response": reply, "request_id": request_id, "session_id": session_id}
+
     def _run_chat(self, session_id: str, message: str, options: Dict[str, Any],
                   emit_fn: Callable, request_id: str, steps: List) -> Dict[str, Any]:
         """Internal chat execution with app context assumed."""
         from backend.utils.agent_output_parser import parse_tool_calls_xml, format_tool_result_for_llm, failure_text
         _t = getattr(self, "_turn_t0", None) or time.perf_counter()
+
+        upload_result = self._answer_upload_notice(message, session_id, options, emit_fn, request_id)
+        if upload_result is not None:
+            return upload_result
 
         # A shortcut takes the turn without the chat model when the turn's
         # decision names one (a slash command, "pause", "draw a cat").
@@ -4170,7 +4193,7 @@ class UnifiedChatEngine:
             if _render_time:
                 _status = _render_time.status
             else:
-                _status = "Calling LLM..."
+                _status = "Thinking..."
                 if iteration == 1:
                     _chat_model = getattr(self.llm, "model", None)
                     if _chat_model_resident(_chat_model) is False:
