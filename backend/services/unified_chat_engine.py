@@ -9,6 +9,7 @@ import os
 import hashlib
 import json
 import logging
+import queue
 import re
 import time
 import uuid
@@ -772,6 +773,46 @@ def is_aborted(session_id: str) -> bool:
         if mark is None:
             mark = _newest_turn_marks.get(session_id, 0)
         return stops > mark
+
+
+def _until_stopped(chunks, stopped: Callable[[], bool]):
+    """``chunks``, given up as soon as ``stopped()`` is true, also before the first one arrives.
+
+    A model that is loading or reading a long prompt sends nothing, on the processor for a minute or more,
+    so the first chunk is waited for on another thread. When it comes too late that thread closes the
+    stream, which ends the request."""
+    source = iter(chunks)
+    first: queue.Queue = queue.Queue()
+    given_up = threading.Event()
+
+    def _wait():
+        try:
+            got = ("chunk", next(source))
+        except StopIteration:
+            got = ("end", None)
+        except BaseException as e:  # noqa: BLE001 - raised again on the turn's own thread
+            got = ("error", e)
+        first.put(got)
+        if given_up.is_set():
+            getattr(chunks, "close", lambda: None)()
+
+    threading.Thread(target=_wait, daemon=True, name="chat-first-chunk").start()
+    while True:
+        try:
+            kind, value = first.get(timeout=0.2)
+            break
+        except queue.Empty:
+            if stopped():
+                given_up.set()
+                if not first.empty():
+                    getattr(chunks, "close", lambda: None)()
+                return
+    if kind == "error":
+        raise value
+    if kind == "end":
+        return
+    yield value
+    yield from source
 
 
 def turn_replaced(session_id: str, mark: int) -> bool:
@@ -4217,6 +4258,8 @@ class UnifiedChatEngine:
                 token_usage["input_tokens"] += in_tok
                 token_usage["output_tokens"] += out_tok
                 log_llm_response("unified_chat", llm_response, session_id=session_id, iteration=iteration)
+                if is_aborted(session_id) and not (llm_response or "").strip():
+                    continue  # stopped before a word was written; the top of the loop ends the turn
             except Exception as e:
                 error_str = str(e)
                 logger.error(f"LLM call failed at iteration {iteration}: {error_str}")
@@ -6890,7 +6933,7 @@ class UnifiedChatEngine:
                 # Held visible text goes out on time even while the model
                 # writes something that is not shown (tool markup).
                 _tick = getattr(emit_fn, "tick", None)
-                for chunk in chunks:
+                for chunk in _until_stopped(chunks, lambda: is_aborted(session_id)):
                     if _tick is not None:
                         _tick()
                     if not getattr(self, "_turn_first_chunk", True):
