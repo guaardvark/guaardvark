@@ -40,26 +40,6 @@ import { lipSyncChip } from "../../utils/lipSync";
 const STATE_COLOR = { ready: "success", out_of_date: "warning", making: "info", failed: "error" };
 const CARD_WIDTH = 168;
 const NOTE_MIN_H = 54;
-const NOTE_W = 14;
-
-// What a note's chip stands for, as its color and the words in its tooltip. A
-// problem outranks a purpose, and a purpose outranks "ready". The warning about
-// two unlike pictures is for a clip not made yet; the note itself still carries it. The chip is
-// filled when the note has text and hollow when it has none.
-const notePurpose = (seg, position, warn, t) => {
-  const state = `${t("longTake.clips.clipNumber", { number: position + 1 })}: ${t(clipLabelKey(seg.state))}`;
-  if (seg.state === "failed") return { kind: "failed", color: "error.main", label: state };
-  if (seg.state === "out_of_date") return { kind: "out_of_date", color: "warning.main", label: state };
-  if (seg.state === "making") return { kind: "making", color: "info.main", label: state };
-  if (seg.own) return { kind: "own", color: "secondary.main", label: t("longTake.video.mark", { name: seg.own.name || "" }) };
-  if (position > 0 && seg.bridge_point) {
-    return { kind: "bridge", color: "primary.main",
-      label: t("longTake.directions.bridgeOn", { before: position, number: position + 1, name: t(`longTake.directions.bridge.${seg.bridge_point}`) }) };
-  }
-  if (seg.state === "ready") return { kind: "ready", color: "success.main", label: state };
-  if (warn) return { kind: "warn", color: "warning.main", label: t("longTake.clips.sharesLittle") };
-  return { kind: "plain", color: "text.disabled", label: state };
-};
 
 // What to say when a picture, or the clip it opens, no longer shows the first picture's character; null when it does.
 const faceChangedKey = (keyframe, segment) => {
@@ -261,7 +241,6 @@ const ClipRow = ({
         const text = seg.motion || "";
         const segSings = sings(seg);
         const warn = !last && (!segSings || seg.travels) && seg.shares_little;
-        const purpose = notePurpose(seg, position, warn, t);
         return (
           <React.Fragment key={k.id || k.index}>
             <Box data-testid="clip-card" data-drop-at={position} sx={{ width: CARD_WIDTH, flexShrink: 0 }}>
@@ -321,23 +300,33 @@ const ClipRow = ({
                 </Typography>
               )}
             </Box>
-            <Tooltip placement="top" title={(
-              <>
-                <Box component="span" sx={{ display: "block", fontWeight: 600 }}>{purpose.label}</Box>
-                <Box component="span" sx={{ display: "block" }}>{text || t("longTake.clips.noNote")}</Box>
-              </>
-            )}>
+            <Tooltip title={text || (warn ? t("longTake.clips.sharesLittle") : t("longTake.clips.noNote"))} placement="top">
               <ButtonBase
                 data-testid="note-square"
-                data-filled={text ? "yes" : "no"}
-                data-purpose={purpose.kind}
                 aria-label={noteTitle(position)}
                 onClick={() => setNote({ position, draft: text, prevDraft: null })}
                 style={{ marginTop: noteTop }}
-                sx={{ width: NOTE_W, height: NOTE_MIN_H, flexShrink: 0, borderRadius: 1, border: 2,
-                  borderColor: purpose.color, bgcolor: text ? purpose.color : "transparent",
-                  opacity: 0.85, "&:hover": { opacity: 1 } }}
-              />
+                sx={{ minWidth: 104, maxWidth: 140, minHeight: NOTE_MIN_H, px: 1, py: 0.5, flexShrink: 0,
+                  flexDirection: "column", alignItems: "flex-start", justifyContent: "center", gap: 0.25,
+                  textAlign: "left", border: 1, borderRadius: 1.5,
+                  borderColor: warn ? "warning.main" : text ? "primary.main" : "divider",
+                  bgcolor: "background.paper", "&:hover": { bgcolor: "action.hover" } }}
+              >
+                <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, width: "100%" }}>
+                  <Box component="span" data-filled={text ? "yes" : "no"}
+                    sx={{ width: 6, height: 6, flexShrink: 0, borderRadius: "50%", border: 1,
+                      borderColor: warn ? "warning.main" : text ? "primary.main" : "text.disabled",
+                      bgcolor: warn ? "warning.main" : text ? "primary.main" : "transparent" }} />
+                  <Typography component="span" sx={{ fontSize: 10, fontWeight: 600, opacity: 0.75, lineHeight: 1.2 }}>
+                    {last && !segSings ? t("longTake.clips.endShort") : text ? t("longTake.clips.clipNumber", { number: position + 1 }) : t("longTake.clips.addNote")}
+                  </Typography>
+                </Box>
+                {text && (
+                  <Typography component="span" variant="caption" sx={{ fontSize: 11, lineHeight: 1.25, opacity: 0.9, ...clamp(2) }}>
+                    {text}
+                  </Typography>
+                )}
+              </ButtonBase>
             </Tooltip>
             {proposals.filter((x) => x.after_index === position).map((x) => (
               <Box key={x.id} sx={{ width: CARD_WIDTH, flexShrink: 0, p: 0.75, borderRadius: 1.5, border: "1px dashed", borderColor: "divider" }}>
