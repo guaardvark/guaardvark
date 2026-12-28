@@ -88,7 +88,7 @@ def resolve_melt_path(configured: str) -> Path | None:
     Order of precedence:
     1. VIDEO_EDITOR_MELT_PATH (or MELT_PATH) env var (set by start.sh or user)
     2. Explicit value from config.yaml
-    3. shutil.which("melt")
+    3. melt on PATH (mlt-melt on Fedora)
     4. Common platform-specific locations (snap, Homebrew, /Applications, apt paths, etc.)
 
     Returns the first executable file found (resolved for symlinks) or None.
@@ -105,7 +105,7 @@ def resolve_melt_path(configured: str) -> Path | None:
         candidates.append(configured)
 
     # 3. PATH
-    if found := shutil.which("melt"):
+    if found := shutil.which("melt") or shutil.which("mlt-melt"):  # mlt-melt: Fedora's name for it
         candidates.append(found)
 
     # 4. Platform-specific common locations

@@ -460,6 +460,21 @@
       "project": "Projeto",
       "client": "Cliente",
       "other": "Item"
+    },
+    "passages": {
+      "label": "Dos seus Arquivos:",
+      "chip_one": "{{name}} · {{count}} trecho",
+      "chip_other": "{{name}} · {{count}} trechos",
+      "show": "Mostrar de onde veio a resposta em {{name}}",
+      "hide": "Ocultar os trechos de {{name}}",
+      "page": "página {{page}}",
+      "relevance": "relevância {{score}}",
+      "similarity": "similaridade {{score}}",
+      "legs": {
+        "both": "Encontrado por significado e por palavra-chave.",
+        "meaning": "Encontrado por significado.",
+        "keyword": "Encontrado por palavra-chave."
+      }
     }
   }
 }

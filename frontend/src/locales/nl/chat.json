@@ -460,6 +460,21 @@
       "project": "Project",
       "client": "Client",
       "other": "Item"
+    },
+    "passages": {
+      "label": "Uit je Bestanden:",
+      "chip_one": "{{name}} · {{count}} passage",
+      "chip_other": "{{name}} · {{count}} passages",
+      "show": "Toon waarop het antwoord gebaseerd is uit {{name}}",
+      "hide": "Verberg de passages uit {{name}}",
+      "page": "pagina {{page}}",
+      "relevance": "relevantie {{score}}",
+      "similarity": "gelijkenis {{score}}",
+      "legs": {
+        "both": "Gevonden op betekenis en op trefwoord.",
+        "meaning": "Gevonden op betekenis.",
+        "keyword": "Gevonden op trefwoord."
+      }
     }
   }
 }

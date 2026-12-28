@@ -460,6 +460,21 @@
       "project": "Project",
       "client": "Client",
       "other": "Item"
+    },
+    "passages": {
+      "label": "From your files:",
+      "chip_one": "{{name}} · {{count}} passage",
+      "chip_other": "{{name}} · {{count}} passages",
+      "show": "Show what the reply was given from {{name}}",
+      "hide": "Hide the passages from {{name}}",
+      "page": "page {{page}}",
+      "relevance": "relevance {{score}}",
+      "similarity": "similarity {{score}}",
+      "legs": {
+        "both": "Found by meaning and by keyword.",
+        "meaning": "Found by meaning.",
+        "keyword": "Found by keyword."
+      }
     }
   }
 }

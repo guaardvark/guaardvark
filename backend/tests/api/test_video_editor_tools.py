@@ -6,6 +6,9 @@ privileged-apt helper. No package is installed and no service is reached here.
 """
 from __future__ import annotations
 
+import subprocess
+from pathlib import Path
+
 import pytest
 from flask import Flask
 
@@ -71,14 +74,14 @@ def test_a_render_without_melt_is_refused_before_the_editor_service_is_asked(cli
     assert machine["posted"] == [path, path]
 
 
-@pytest.mark.parametrize("tool, package", [("melt", "melt"), ("shotcut", "shotcut")])
-def test_install_installs_only_its_own_package(client, machine, tool, package):
+@pytest.mark.parametrize("tool, packages", [("melt", ["frei0r-plugins", "melt"]), ("shotcut", ["shotcut"])])
+def test_install_installs_only_its_own_packages(client, machine, tool, packages):
     resp = client.post(f"/api/video-editor/install-{tool}")
     assert resp.status_code == 200 and resp.get_json() == {"success": True, "method": "sudo"}
-    assert machine["installs"] == [[package]]
+    assert machine["installs"] == [packages]
     # Already there: nothing is installed again.
     assert client.post(f"/api/video-editor/install-{tool}").get_json() == {"success": True, "already_installed": True}
-    assert machine["installs"] == [[package]]
+    assert machine["installs"] == [packages]
 
 
 def test_install_shotcut_without_a_way_to_ask_for_the_password_gives_the_command(client, machine):
@@ -127,3 +130,54 @@ def test_shotcut_is_read_from_the_running_editor_service_else_from_path(monkeypa
     assert vea._shotcut_found() is False
     monkeypatch.setattr("shutil.which", lambda name: "/usr/bin/shotcut")
     assert vea._shotcut_found() is True
+
+
+# ---------- What ./start.sh installs for the same programs -------------------
+PKG_INSTALL = Path(__file__).resolve().parents[3] / "scripts" / "lib" / "pkg_install.sh"
+
+
+def _needs(root, *programs, frei0r=None, env=None):
+    """gv_melt_missing on a machine holding only ``programs`` on PATH."""
+    bin_dir = root / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    for name in programs:
+        (bin_dir / name).write_text("#!/bin/sh\n")
+        (bin_dir / name).chmod(0o755)
+    if frei0r:
+        (root / frei0r).mkdir(parents=True, exist_ok=True)
+    out = subprocess.run(["/bin/bash", "-c", f". '{PKG_INSTALL}'; PATH='{bin_dir}'; gv_melt_missing"],
+                         capture_output=True, text=True, env={"PATH": "/usr/bin:/bin", "GV_ROOT": str(root), **(env or {})})
+    assert out.returncode == 0, out.stderr
+    return out.stdout.split()
+
+
+def test_start_installs_what_a_render_lacks(tmp_path):
+    fresh, no_effects, ready, fedora, snap = (tmp_path / n for n in ("fresh", "no_effects", "ready", "fedora", "snap"))
+    for root in (fresh, no_effects, ready, fedora, snap):
+        root.mkdir()
+    assert _needs(fresh) == ["melt", "frei0r-plugins"]
+    assert _needs(no_effects, "melt") == ["frei0r-plugins"]
+    assert _needs(ready, "melt", frei0r="usr/lib/x86_64-linux-gnu/frei0r-1") == []
+    # Fedora's melt is called mlt-melt.
+    assert _needs(fedora, "mlt-melt", frei0r="usr/lib64/frei0r-1") == []
+    # Shotcut's snap has its own melt and effects, and a melt someone named is used as it is.
+    shotcut = snap / "snap/shotcut/current"
+    shotcut.mkdir(parents=True)
+    (shotcut / "melt").write_text("#!/bin/sh\n")
+    (shotcut / "melt").chmod(0o755)
+    assert _needs(snap) == []
+    assert _needs(fresh, env={"VIDEO_EDITOR_MELT_PATH": "/opt/melt"}) == []
+
+
+def test_fedora_names_the_melt_package_mlt():
+    out = subprocess.run(["bash", "-c", f". '{PKG_INSTALL}'; gv_dnf_names melt frei0r-plugins"],
+                         capture_output=True, text=True, check=True)
+    assert out.stdout == "mlt frei0r-plugins"
+
+
+def test_a_melt_with_fedora_s_name_is_found(monkeypatch):
+    from backend.services.varkvid import render
+    for key in ("VIDEO_EDITOR_MELT_PATH", "MELT_PATH"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setattr(render.shutil, "which", lambda name: "/usr/bin/mlt-melt" if name == "mlt-melt" else None)
+    assert render.resolve_melt() == "/usr/bin/mlt-melt"

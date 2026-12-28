@@ -235,7 +235,7 @@ Tested on AMD (RX 7900 XTX, ROCm, rootless Podman) with an image built with
 | Swarm Orchestrator, Upscaling | start (no job was run in the container) |
 | LoRA Trainer | starts (no training was run) |
 | Code Search | needs its in-app Install step first, then starts |
-| Video Editor | starts; `melt` is not in the image, so rendering to MP4 returns an error |
+| Video Editor | starts (tested before `melt` was in the image; it is now, and no render has been run on it) |
 | Audio Foundry | times out after 150 s on the first start; it builds its own environments |
 | GPU Embedding | does not start: it inherits `FLASK_RUN_FROM_CLI` from the backend (`flask run`), so its `app.run()` is skipped and port 8204 never opens. Started by hand without that variable it answers HTTP 503 ("degraded", `gpu_available: false`): its GPU check only runs `nvidia-smi`, and the plugin manager accepts only HTTP 200 |
 | Vision Pipeline | does not start: "Required dependency 'ollama' is not running" although Ollama runs outside the container (the plugin manager builds service URLs as `http://localhost:<port>`, which inside the container is not the host) |

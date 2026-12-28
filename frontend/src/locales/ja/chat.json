@@ -452,6 +452,20 @@
       "project": "プロジェクト",
       "client": "クライアント",
       "other": "アイテム"
+    },
+    "passages": {
+      "label": "ファイルから:",
+      "chip_other": "{{name}} · {{count}} 個の文章",
+      "show": "{{name}} からの回答元を表示",
+      "hide": "{{name}} の文章を非表示",
+      "page": "ページ {{page}}",
+      "relevance": "関連度 {{score}}",
+      "similarity": "類似度 {{score}}",
+      "legs": {
+        "both": "意味とキーワードの両方で検出",
+        "meaning": "意味で検出",
+        "keyword": "キーワードで検出"
+      }
     }
   }
 }
