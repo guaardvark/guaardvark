@@ -4,6 +4,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Line, Hint, StatusPill, ActionButton } from "./ui";
 import { getDoclingModelsStatus, installDoclingModels } from "../../api/settingsService";
+import { offerNetworkAccess } from "../../api/networkAccess";
 import { useUiTranslation } from "../../i18n";
 import { useOwnInstall } from "../../stores/useModelDownloadsStore";
 
@@ -37,6 +38,7 @@ const DoclingModelsControl = ({ showMessage }) => {
     try {
       setStatus(await installDoclingModels());
     } catch (e) {
+      if (offerNetworkAccess(e, install)) return;
       showMessage?.(t("settingsSections.doclingModels.installStartFailed", { error: e.message || e }), "error");
     }
   };
