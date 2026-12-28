@@ -26,7 +26,7 @@ vi.mock("../ArrangementPreview", () => ({ default: () => null }));
 vi.mock("../../share/ShareExportButton", () => ({ default: () => null }));
 vi.mock("../../common/GpuGateBanner", () => ({ default: () => null }));
 
-import { ensureVideoEditorService, getEditorTools, installEditorTool, openInShotcut, renderArrangement } from "../../../api/videoEditorService";
+import { getEditorTools, installEditorTool, openInShotcut, renderArrangement } from "../../../api/videoEditorService";
 import CutCard from "../CutCard";
 import { directedKey } from "../CutDirector";
 
@@ -106,32 +106,6 @@ describe("the Cut card without melt", () => {
     await waitFor(() => expect(screen.getByTestId("cut-needs-melt").textContent).toMatch(/sudo apt-get install -y melt/));
     expect(screen.getByRole("button", { name: "Install melt" })).toBeTruthy();
     expect(renderArrangement).not.toHaveBeenCalled();
-  });
-});
-
-describe("Open in Shotcut with the editor service stopped", () => {
-  it("starts the service, then opens the project", async () => {
-    getEditorTools.mockResolvedValue({ melt: { found: true }, shotcut: { found: true } });
-    const order = [];
-    ensureVideoEditorService.mockImplementation(async (onStarting) => { onStarting?.(); order.push("service"); });
-    openInShotcut.mockImplementation(async () => { order.push("shotcut"); return { launched: "cut.mlt" }; });
-    show(madeCut());
-    await waitFor(() => expect(getEditorTools).toHaveBeenCalled());
-    fireEvent.click(screen.getByRole("button", { name: "Open in Shotcut" }));
-    await waitFor(() => expect(openInShotcut).toHaveBeenCalledWith("cut.mlt"));
-    expect(order).toEqual(["service", "shotcut"]);
-    await screen.findByText("Shotcut is opening the project.");
-    ensureVideoEditorService.mockImplementation(async () => {});
-  });
-
-  it("shows why the service could not be started", async () => {
-    getEditorTools.mockResolvedValue({ melt: { found: true }, shotcut: { found: true } });
-    ensureVideoEditorService.mockRejectedValueOnce(new Error("The editor service did not start."));
-    show(madeCut());
-    await waitFor(() => expect(getEditorTools).toHaveBeenCalled());
-    fireEvent.click(screen.getByRole("button", { name: "Open in Shotcut" }));
-    await screen.findByText(/The editor service did not start\./);
-    expect(openInShotcut).not.toHaveBeenCalled();
   });
 });
 

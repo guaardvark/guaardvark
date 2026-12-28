@@ -36,7 +36,6 @@ import {
   renderArrangement,
   rescanClip,
 } from "../../api/videoEditorService";
-import { offerNetworkAccess } from "../../api/networkAccess";
 import { useUiTranslation } from "../../i18n";
 
 const RECIPE = "Default";
@@ -85,13 +84,12 @@ export function useCutDirector({ cut, setCut, cutNow }) {
   const asked = useRef(null);
   const directed = directedFor(cut);
 
-  const arrangeNow = useRef(null);
   const arrange = async () => {
     setError(null);
     try {
       await ensureVideoEditorService(() => setStarting(true));
     } catch (e) {
-      if (!offerNetworkAccess(e, () => arrangeNow.current())) setError(errorText(e));
+      setError(errorText(e));
       return;
     } finally {
       setStarting(false);
@@ -99,7 +97,6 @@ export function useCutDirector({ cut, setCut, cutNow }) {
     asked.current = { key: directedKey(cutNow.current), notes: notesKey(cutNow.current) };
     planJob.start(planRequest(cutNow.current));
   };
-  arrangeNow.current = arrange;
 
   // The finished arrangement is kept with the cut it was asked for.
   const { result, job, status } = planJob;
