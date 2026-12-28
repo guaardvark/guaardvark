@@ -3164,8 +3164,30 @@ def _artifact_for_result(res) -> Optional[Dict[str, Any]]:
     return artifact
 
 
+def _passage_record(passage: Dict[str, Any]) -> Dict[str, Any]:
+    """One knowledge-base passage as the reply's record keeps it: the text the
+    model was given, where it came from, and its scores. Missing facts are absent."""
+    record = {"source": str(passage["label"]), "text": passage["text"]}
+    for key in ("page", "section"):
+        if passage.get(key):
+            record[key] = str(passage[key])
+    for key in ("score", "similarity"):
+        if isinstance(passage.get(key), (int, float)):
+            record[key] = round(float(passage[key]), 3)
+    return record
+
+
+def passages_shown(provenance: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """What the chat shows of a reply's document search: its passages and the
+    search legs that ran, or None when it was given no passages."""
+    prov = provenance or {}
+    if not prov.get("rag_passages"):
+        return None
+    return {"items": prov["rag_passages"], "legs": prov.get("rag_legs") or []}
+
+
 def emit_message_saved(emit_fn, session_id: str, request_id, message_id, role: str = "assistant",
-                       context_used: Optional[List[dict]] = None) -> None:
+                       context_used: Optional[List[dict]] = None, passages: Optional[dict] = None) -> None:
     """Tell the client which database row a reply became.
 
     `chat:complete` is emitted before the assistant row is written, so it
@@ -3183,6 +3205,9 @@ def emit_message_saved(emit_fn, session_id: str, request_id, message_id, role: s
         if context_used:
             # What the reply looked up (search_context, read_context): the chat shows it under the reply.
             payload["context_used"] = context_used
+        if passages:
+            # The document passages the reply was given: the chat opens them from under it.
+            payload["passages"] = passages
         emit_fn("chat:message_saved", payload)
     except Exception as e:  # noqa: BLE001
         logger.debug(f"chat:message_saved emit failed (non-fatal): {e}")
@@ -3840,6 +3865,9 @@ class UnifiedChatEngine:
         # Held back for a code question's first prompt; attached after a code
         # search has run (see _KB_SECONDARY_LABEL).
         held_rag_context = rag_context if hold_rag_for_code else ""
+        # The reply lists only passages the model was given, so held ones leave
+        # its record until they are attached.
+        held_passages = (getattr(self, "_prov", None) or {}).pop("rag_passages", None) if hold_rag_for_code else None
 
         # History messages
         for msg in history:
@@ -4949,6 +4977,8 @@ class UnifiedChatEngine:
             if held_rag_context and _held_rag_ready(step_info):
                 kb_block = f"{_KB_SECONDARY_LABEL}\n{held_rag_context}\n\n"
                 held_rag_context = ""
+                if held_passages:
+                    self._prov_note("rag_passages", held_passages)
 
             searched_web = any(
                 (tc.get("tool_name") if isinstance(tc, dict) else getattr(tc, "tool_name", None)) == "web_search"
@@ -7428,8 +7458,11 @@ class UnifiedChatEngine:
     def _find_passages(self, query: str) -> Dict[str, Any]:
         """The knowledge-base search for ``query``, with no effect on the turn,
         so it can run on another thread: {"passages": [{"label", "source",
-        "text", "score"}], "notes": {provenance key: value}, "error": reason
-        the search could not run or None, "failed": True when it raised}."""
+        "text", "score", "page", "section", "similarity"}], "notes": {provenance
+        key: value}, "error": reason the search could not run or None,
+        "failed": True when it raised}. ``score`` is the reranker's, None when
+        it did not run; ``similarity`` is the vector leg's, None for a passage
+        only the keyword leg found."""
         found: Dict[str, Any] = {"passages": [], "notes": {}, "error": None, "failed": False}
         try:
             from backend.services.indexing_service import search_with_llamaindex
@@ -7453,11 +7486,16 @@ class UnifiedChatEngine:
                 found["notes"]["rag_dropped_unrelated"] = dropped
             from backend.services.chat_prompt_blocks import CHAT_KB_EXCERPT_CHARS
             for r in results:
-                source = r.get("metadata", {}).get("source_filename", "Unknown")
+                meta = r.get("metadata") or {}
+                source = meta.get("source_filename", "Unknown")
                 found["passages"].append({
                     "label": source, "source": str(source), "score": r.get("rerank_score"),
                     "text": cut_on_whitespace(r.get("text", ""), CHAT_KB_EXCERPT_CHARS),
+                    "page": meta.get("page_label"), "section": meta.get("heading_path"),
+                    "similarity": r.get("vector_score"),
                 })
+            if found["passages"] and trace.get("legs"):
+                found["notes"]["rag_legs"] = list(trace["legs"])
             try:
                 from backend.services.knowledge_sources import retrieve_from_sources
                 for hit in retrieve_from_sources(query):
@@ -7486,6 +7524,9 @@ class UnifiedChatEngine:
         scores = [round(p["score"], 3) for p in found.get("passages") or [] if isinstance(p.get("score"), (int, float))]
         if scores:
             self._prov_note("rag_scores", scores[:10])
+        read = [_passage_record(p) for p in found.get("passages") or [] if p.get("text")]
+        if read:
+            self._prov_note("rag_passages", read[:10])
         return "\n\n".join(chunks)
 
     def _rag_for_turn(self, message: str, history: List[Dict[str, str]], options: Dict[str, Any],
@@ -8280,9 +8321,10 @@ You are a private, local AI assistant running on the user's own hardware. There 
             except Exception:
                 pass
         if new_id is not None and role == "assistant":
+            prov = (extra_data or {}).get("provenance") or {}
             emit_message_saved(getattr(self, "_emit_fn", None), session_id,
                                getattr(self, "_request_id", None), new_id, role,
-                               context_used=((extra_data or {}).get("provenance") or {}).get("context_used"))
+                               context_used=prov.get("context_used"), passages=passages_shown(prov))
         return new_id
 
     def _maybe_summarize_session(self, session_id: str, keep_recent: int = 24, chunk_size: int = 24):

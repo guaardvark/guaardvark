@@ -452,6 +452,20 @@
       "project": "项目",
       "client": "客户端",
       "other": "项目"
+    },
+    "passages": {
+      "label": "来自您的文件：",
+      "chip_other": "{{name}} · {{count}} 段内容",
+      "show": "显示回复来源自 {{name}}",
+      "hide": "隐藏来自 {{name}} 的内容",
+      "page": "第 {{page}} 页",
+      "relevance": "相关度 {{score}}",
+      "similarity": "相似度 {{score}}",
+      "legs": {
+        "both": "通过语义和关键词找到",
+        "meaning": "通过语义找到",
+        "keyword": "通过关键词找到"
+      }
     }
   }
 }

@@ -803,8 +803,8 @@ const MessageItem = ({ message, sessionId: sessionIdProp, onOrchestratorUpdate }
             {t("chat.message.unverified")}
           </Typography>
         )}
-        {/* What the reply looked up in earlier chats, outputs, memories and rules */}
-        {message.role === "assistant" && <ContextUsedChips items={message.contextUsed} />}
+        {/* What the reply looked up in earlier chats, outputs, memories and rules, and the document passages it was given */}
+        {message.role === "assistant" && <ContextUsedChips items={message.contextUsed} passages={message.passages} />}
         {/* Feedback + narrate for assistant replies (not system/command rows) */}
         {message.role === "assistant" && !isCommand && !isProgress && message.content && typeof message.content === 'string' && message.content.length > 10 && (
           <>
@@ -962,6 +962,7 @@ MessageItem.propTypes = {
     verified: PropTypes.bool,
     extra_data: PropTypes.object,
     contextUsed: PropTypes.array,
+    passages: PropTypes.object,
     message_id: PropTypes.number,
     request_id: PropTypes.string,
   }).isRequired,

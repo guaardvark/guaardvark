@@ -390,6 +390,7 @@ const ChatPage = () => {
   // and let the append pick it up.
   const pendingSavedIdsRef = useRef({});
   const pendingContextUsedRef = useRef({});
+  const pendingPassagesRef = useRef({});
   useEffect(() => {
     const socket = socketRef?.current;
     if (!socket || !sessionId) return;
@@ -400,9 +401,11 @@ const ChatPage = () => {
       // What the reply looked up arrives with its row id (the reply is saved after chat:complete).
       const used = Array.isArray(data.context_used) && data.context_used.length ? data.context_used : null;
       if (used) pendingContextUsedRef.current[data.request_id] = used;
+      const passages = data.passages?.items?.length ? data.passages : null;
+      if (passages) pendingPassagesRef.current[data.request_id] = passages;
       setMessages((prev) => prev.map((m) => (
         m.role === "assistant" && m.request_id === data.request_id && m.message_id == null
-          ? { ...m, message_id: data.message_id, ...(used ? { contextUsed: used } : {}) }
+          ? { ...m, message_id: data.message_id, ...(used ? { contextUsed: used } : {}), ...(passages ? { passages } : {}) }
           : m
       )));
     };
@@ -877,6 +880,9 @@ const ChatPage = () => {
                   agentNote: msg.agentNote ?? msg.extra_data?.agentNote,
                   generatedImages: msg.generatedImages ?? msg.extra_data?.generatedImages,
                   contextUsed: msg.contextUsed ?? msg.extra_data?.provenance?.context_used,
+                  passages: msg.passages ?? (msg.extra_data?.provenance?.rag_passages?.length
+                    ? { items: msg.extra_data.provenance.rag_passages, legs: msg.extra_data.provenance.rag_legs || [] }
+                    : undefined),
                   pendingMedia: msg.pendingMedia ?? msg.extra_data?.pendingMedia,
                   // The pictures the user attached, saved by the HTTP route.
                   imageUrl: msg.imageUrl ?? msg.extra_data?.imageUrl,
@@ -2840,6 +2846,7 @@ const ChatPage = () => {
                   request_id: result.requestId || null,
                   message_id: result.requestId ? (pendingSavedIdsRef.current[result.requestId] ?? null) : null,
                   contextUsed: result.requestId ? (pendingContextUsedRef.current[result.requestId] ?? undefined) : undefined,
+                  passages: result.requestId ? (pendingPassagesRef.current[result.requestId] ?? undefined) : undefined,
                   content: result.content || "",
                   toolCalls: result.toolCalls || [],
                   isUnifiedChat: true,
