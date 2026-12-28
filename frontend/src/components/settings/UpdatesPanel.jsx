@@ -24,6 +24,10 @@ const WEB_ACCESS_OFF = "web_access_off";
  * "What's new" shows the changelog section the backend read from that
  * verified release, or from the installed files for the running version.
  */
+// Hundreds of paths would bury the rest of the panel; data/updater/journal.json has them all.
+const shortList = (files, shown = 8) =>
+  files.slice(0, shown).join(", ") + (files.length > shown ? ` … (+${files.length - shown})` : "");
+
 const UpdatesPanel = ({ showMessage }) => {
   const { t } = useUiTranslation();
   const [status, setStatus] = useState(null);
@@ -225,7 +229,7 @@ const UpdatesPanel = ({ showMessage }) => {
             </Line>
             {apply.message && <Typography variant="body2">{apply.message}</Typography>}
             {apply.stashed_files?.length > 0 && (
-              <Hint>{t(`${K}.stashed`, { files: apply.stashed_files.join(", ") })}</Hint>
+              <Hint>{t(`${K}.stashed`, { files: shortList(apply.stashed_files) })}</Hint>
             )}
             {apply.backup_path && <Hint>{t(`${K}.backup`, { path: apply.backup_path })}</Hint>}
           </>

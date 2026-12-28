@@ -12,14 +12,16 @@ starts:
     verify    the fetched tag again, against the installed release keys
     backup    pg_dump of the database into data/updater/backups/
     idle      ask the running backend once more that no job is in flight
-    stash     set tracked-file edits aside in a git stash, and list them
+    stash     set tracked-file edits aside in a git stash, and move files git
+              does not track out of the way where the release has the same path
+              (data/updater/set-aside/), and list both
     switch    git checkout --detach <release commit>
     restart   start.sh (it stops the running services, installs changed
               dependencies, syncs the schema and rebuilds the interface)
     health    wait for /api/health to report the new version
 
 A failure before ``switch`` leaves the install as it was. A failure after it
-switches back to the recorded commit or branch, restores the stash and runs
+switches back to the recorded commit or branch, puts both back and runs
 start.sh again; the journal then says ``rolled_back`` and why. The database
 dump is kept for a manual restore and is never restored automatically: the
 schema sync only adds, so the previous version runs on the newer schema.
@@ -33,6 +35,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -199,7 +202,113 @@ def restore_stash(root: Path, stash_sha: str) -> bool:
     return _git(root, "stash", "apply", stash_sha).returncode == 0
 
 
-def roll_back(root: Path, job: dict, journal: Journal, stash_sha, log_path: Path, reason: str) -> None:
+def files_in_the_way(root: Path, commit: str) -> list:
+    """Paths on disk that git does not track and the release needs for its own files.
+
+    git refuses to switch over an untracked file and silently overwrites an
+    ignored one. Both happen on an install whose files are newer than its
+    commit, as after a release zip was unpacked over it.
+    """
+    tracked = {path for path in _git(root, "ls-files", "-z").stdout.split("\0") if path}
+    # On a disk that ignores case, a renamed file is found under its old name.
+    folded = {path.casefold() for path in tracked}
+    listed = _git(root, "ls-tree", "-r", "-z", "--name-only", commit)
+    if listed.returncode != 0:
+        raise StepFailed("the files of the release could not be listed")
+    found = set()
+    for path in listed.stdout.split("\0"):
+        if not path or path.casefold() in folded:
+            continue
+        parts = path.split("/")
+        for depth in range(1, len(parts) + 1):
+            part = "/".join(parts[:depth])
+            here = root / part
+            if not os.path.lexists(here):
+                break
+            if depth < len(parts) and here.is_dir() and not here.is_symlink():
+                continue
+            holds_tracked = any(name.startswith(part + "/") for name in tracked) if here.is_dir() else False
+            if part.casefold() not in folded and not holds_tracked:
+                found.add(part)
+            break
+    return sorted(found)
+
+
+def move_files(paths: list, source: Path, dest: Path) -> list:
+    """Move ``paths`` from one root to another; returns those that stayed because the place is taken."""
+    left = []
+    for path in paths:
+        target = dest / path
+        if os.path.lexists(target) or not os.path.lexists(source / path):
+            left.append(path)
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(source / path), str(target))
+    return left
+
+
+def _names(files: list, shown: int = 8) -> str:
+    more = len(files) - shown
+    return ", ".join(files[:shown]) + (f" and {more} more" if more > 0 else "")
+
+
+class SetAside:
+    """What was taken out of the way of the switch, and how to put it back."""
+
+    def __init__(self, root: Path, journal: Journal, folder: Path):
+        self.root, self.journal, self.folder = root, journal, folder
+        self.stash_sha, self.edited, self.moved = None, [], []
+
+    def take(self, label: str, commit: str) -> None:
+        self.stash_sha, self.edited = stash_edits(self.root, label)
+        self.journal.write(stashed_files=self.edited, stash=self.stash_sha)
+        self.moved = files_in_the_way(self.root, commit)
+        if self.moved:
+            # Written first, so that an update cut off in the middle names the folder.
+            self.journal.write(moved_files=self.moved, moved_to=str(self.folder))
+            move_files(self.moved, self.root, self.folder)
+
+    def put_back(self) -> str:
+        """Restore everything; returns what the person has to do about the rest, or ''."""
+        note = ""
+        if self.stash_sha and not restore_stash(self.root, self.stash_sha):
+            note += (
+                " Your own edits are still set aside: run git stash apply "
+                f"{self.stash_sha[:12]} in {self.root} to get them back."
+            )
+        elif self.stash_sha:
+            self.edited = []
+        # A file whose move never happened is still in its place.
+        taken = [path for path in self.moved if os.path.lexists(self.folder / path)]
+        self.moved = move_files(taken, self.folder, self.root)
+        if self.moved:
+            note += f" These files are still in {self.folder}: {_names(self.moved)}."
+        self.journal.write(stashed_files=self.edited, moved_files=self.moved)
+        return note
+
+    def after_update(self) -> str:
+        """What to tell the person once the new version runs."""
+        if "VERSION" in self.edited:
+            # Nobody edits VERSION by hand: another version's files were copied
+            # over this checkout, and popping the stash would copy them back.
+            self.journal.write(stashed_files=[])
+            return (
+                " This install's files had been copied over an older checkout. The earlier copies were set aside "
+                "and are not needed, unless you changed one yourself: git checkout "
+                f"{self.stash_sha[:12]} -- <file> brings that one back"
+                + (f", and files that are new since then are in {self.folder}." if self.moved else ".")
+            )
+        note = ""
+        if self.stash_sha:
+            note += " Edits you had made to its files were set aside; run git stash pop to bring them back."
+        if self.moved:
+            note += (
+                f" Files of yours that the release has too were moved to {self.folder}: {_names(self.moved)}."
+            )
+        return note
+
+
+def roll_back(root: Path, job: dict, journal: Journal, aside: SetAside, log_path: Path, reason: str) -> None:
     journal.step("rollback")
     target = job.get("from_branch") or job["from_sha"]
     back = _git(root, "checkout", *([] if job.get("from_branch") else ["--detach"]), target)
@@ -208,17 +317,16 @@ def roll_back(root: Path, job: dict, journal: Journal, stash_sha, log_path: Path
             f"The update to {job['version']} did not start ({reason}), and going back to "
             f"{job['from_version']} failed too. In a terminal in {root} run: "
             f"git checkout {target} && ./start.sh"
+            + (f" Files moved out of the way are in {aside.folder}." if aside.moved else "")
         ))
         return
-    restored = restore_stash(root, stash_sha) if stash_sha else True
+    note = aside.put_back()
     code = run_start(root, log_path)
     healthy = code == 0 and wait_for_version(job["port"], str(job["from_version"]), HEALTH_TIMEOUT_S)
     message = (
         f"The update to {job['version']} did not start ({reason}), so Guaardvark went back to "
-        f"{job['from_version']}. Your data was not changed."
+        f"{job['from_version']}. Your data was not changed.{note}"
     )
-    if not restored:
-        message += " Your own edits are still set aside: run git stash pop to get them back."
     if not healthy:
         message += f" It has not answered yet after going back; run ./start.sh in {root} and see {log_path}."
     journal.write(outcome="rolled_back" if healthy else "failed", message=message)
@@ -232,7 +340,7 @@ def apply(root: Path) -> int:
     journal.write(log_path=str(log_path), from_version=job.get("from_version"), to_version=job.get("version"))
 
     switched = False
-    stash_sha = None
+    aside = SetAside(root, journal, state_dir / "set-aside" / time.strftime("%Y%m%d-%H%M%S"))
     try:
         journal.step("verify")
         verifier = _load_release_verify(root)
@@ -260,8 +368,7 @@ def apply(root: Path) -> int:
             raise StepFailed("work started while the update was preparing: " + "; ".join(running))
 
         journal.step("stash")
-        stash_sha, files = stash_edits(root, f"guaardvark update {job.get('from_version')} to {job['version']}")
-        journal.write(stashed_files=files, stash=stash_sha)
+        aside.take(f"guaardvark update {job.get('from_version')} to {job['version']}", release.commit)
 
         journal.step("switch")
         _must_git(root, "checkout", "--detach", release.commit)
@@ -280,19 +387,17 @@ def apply(root: Path) -> int:
     except Exception as exc:  # noqa: BLE001 - every failure ends in a written outcome
         reason = str(exc) or exc.__class__.__name__
         if switched:
-            roll_back(root, job, journal, stash_sha, log_path, reason)
+            roll_back(root, job, journal, aside, log_path, reason)
         else:
-            if stash_sha:
-                restore_stash(root, stash_sha)
+            note = aside.put_back()
             journal.write(outcome="failed", message=(
-                f"The update to {job.get('version')} was not installed: {reason}. Nothing was changed."
+                f"The update to {job.get('version')} was not installed: {reason}."
+                + (note or " Nothing was changed.")
             ))
         return 1
 
     _git(root, "update-ref", "-d", job["candidate_ref"])
-    message = f"Guaardvark is now on version {release.version}."
-    if stash_sha:
-        message += " Edits you had made to its files were set aside; run git stash pop to bring them back."
+    message = f"Guaardvark is now on version {release.version}.{aside.after_update()}"
     journal.step("done")
     journal.write(outcome="updated", message=message)
     return 0
