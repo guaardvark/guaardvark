@@ -61,7 +61,7 @@ def test_an_action_named_anyway_is_refused_and_kept_for_the_plan(registry):
 
 
 def test_client_options_cannot_switch_plan_mode():
-    for key in ("plan_mode", "plan_step", "plan_mode_research", "complete_extra", "finalize_fn"):
+    for key in ("plan_mode", "plan_step", "plan_mode_research", "complete_extra", "finalize_fn", "plan_first_fn"):
         assert key in pm.SERVER_ONLY_OPTIONS
 
 
@@ -322,3 +322,80 @@ def test_a_second_compose_is_told_what_the_research_reply_got_wrong(registry, mo
     assert "Not possible here:" in system and "web access is off" in system
     assert "nothing is done yet" not in first
     assert "nothing is done yet" in second and "the agent's screen" in second
+
+
+def test_a_price_per_month_is_not_a_path():
+    assert not pm._invented("715/month", "", [])
+    assert pm._invented("src/month", "", [])
+
+
+def _run_options(registry, monkeypatch, message, composed, fixed=True):
+    """The options a plan-mode turn hands the chat engine, with what the compose call was given."""
+    from backend.services import steady_prompt, unified_chat_engine
+    given, asked = {}, []
+
+    class Engine:
+        def __init__(self, **kw):
+            pass
+
+        def chat(self, **kw):
+            given.update(kw["options"])
+
+    monkeypatch.setattr(unified_chat_engine, "UnifiedChatEngine", Engine)
+    monkeypatch.setattr(steady_prompt, "fixed_tools_on", lambda: fixed)
+    monkeypatch.setattr(pm, "latest_open_plan", lambda session_id: None)
+    runner = pm.PlanModeRunner(registry, llm=types.SimpleNamespace(model="m"))
+    monkeypatch.setattr(runner, "compose", lambda **kw: asked.append(kw) or composed)
+    monkeypatch.setattr(runner, "save", lambda result, **kw: types.SimpleNamespace(to_dict=lambda: {"id": "p1"}))
+    monkeypatch.setattr(pm, "render_reply", lambda plan: "Here is the plan.")
+    statuses = []
+    runner.run(session_id="s", message=message, options={}, app=None,
+               emit_fn=lambda event, data: statuses.append(data.get("status")))
+    return given, asked, statuses
+
+
+def test_with_a_fixed_tool_list_the_plan_is_written_before_any_reply(registry, monkeypatch):
+    plan = pm.ComposeResult("plan", {"steps": []}, "schema")
+    given, asked, statuses = _run_options(registry, monkeypatch, "Can you save a packing list as a file?", plan)
+    assert given["plan_first_fn"]("[Source: trip.pdf]\nWarm coat") == "Here is the plan."
+    assert asked[0]["reply"] == "" and asked[0]["note"] == pmd.COMPOSE_FIRST
+    assert "Warm coat" in pm.research_digest(asked[0]["steps"])
+    assert given["complete_extra"]["plan"] == {"id": "p1"}
+    assert statuses == ["Writing the plan..."]
+
+
+def test_a_question_is_answered_without_writing_a_plan(registry, monkeypatch):
+    given, asked, _ = _run_options(registry, monkeypatch, "What is the notice period?", None)
+    assert given["plan_first_fn"]("passages") is None
+    assert given["finalize_fn"]("60 days.", []) is None
+    assert asked == [] and given["complete_extra"]["plan_kind"] == "answer"
+
+
+def test_a_request_for_words_is_not_planned_twice(registry, monkeypatch):
+    answer = pm.ComposeResult("answer", {}, "schema")
+    given, asked, _ = _run_options(registry, monkeypatch, "Tell me about the notice period", answer)
+    assert given["plan_first_fn"]("") is None
+    assert given["finalize_fn"]("60 days.", []) is None
+    assert len(asked) == 1
+
+
+def test_without_a_fixed_tool_list_the_research_reply_comes_first(registry, monkeypatch):
+    given, _, _ = _run_options(registry, monkeypatch, "Save a packing list as a file", None, fixed=False)
+    assert "plan_first_fn" not in given
+
+
+def _stream(parts, closed):
+    try:
+        for p in parts:
+            yield {"message": {"content": p}}
+    finally:
+        closed.append(True)
+
+
+def test_a_plan_being_written_reports_its_steps_and_can_be_stopped():
+    steps, closed = [], []
+    parts = ['{"kind": "plan", "steps": [{"title": "a"}', ', {"title": "b"}', ']}']
+    assert pm._whole_answer(_stream(parts, closed), lambda: False, steps.append) == "".join(parts)
+    assert steps == [1, 2]
+    assert pm._whole_answer(_stream(parts, closed), lambda: bool(steps), steps.append) is None
+    assert closed

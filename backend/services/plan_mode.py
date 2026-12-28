@@ -13,6 +13,7 @@ import logging
 import re
 import uuid
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from backend.services.agent_tools import ToolRegistry, ToolResult, is_plan_research_tool
@@ -21,7 +22,8 @@ from backend.services import plan_mode_data as pmd
 logger = logging.getLogger(__name__)
 
 # Options a client may never set: the server decides them each turn.
-SERVER_ONLY_OPTIONS = ("plan_mode", "plan_step", "plan_mode_research", "complete_extra", "finalize_fn")
+SERVER_ONLY_OPTIONS = ("plan_mode", "plan_step", "plan_mode_research", "complete_extra", "finalize_fn",
+                       "plan_first_fn")
 
 # Tools whose output can carry someone else's words into a plan.
 _WEB_TOOLS = frozenset({"web_search", "fetch_url", "analyze_website", "browser_extract", "browser_get_html"})
@@ -288,7 +290,42 @@ class PlanModeRunner:
         extra: Dict[str, Any] = {}
         social = bool(SOCIAL_TIER2_PATTERNS.fullmatch((message or "").strip()))
 
+        from backend.services import steady_prompt
+        first = steady_prompt.fixed_tools_on() and not social and not image_data
+        asked = bool(_QUESTION.search(message or "")) and not _ASKS_TO_DO.search(message or "")
+
+        def plan_first(passages: str) -> Optional[str]:
+            """The plan written straight from the request and what the documents say, None when a reply in words
+            is what it needs. On the processor a research reply before it took three minutes, and with the action
+            tools hidden a small model wrote there that it cannot do the work."""
+            if asked:
+                return None
+            steps = [{"tool_calls": [{"tool_name": "search_knowledge_base", "params": {"query": message},
+                                      "success": True, "output_preview": passages}]}] if passages else []
+            current = latest_open_plan(session_id)
+            emit_fn("chat:thinking", {"iteration": 0, "status": "Writing the plan..."})
+            result = self.compose(
+                objective=message, reply="", steps=steps, attempted=[], current=current, session_id=session_id,
+                note=pmd.COMPOSE_FIRST, stopped=lambda: is_aborted(session_id),
+                on_step=lambda n: emit_fn("chat:thinking", {"iteration": 0, "status": f"Writing the plan, step {n}..."}),
+            )
+            if is_aborted(session_id):
+                return ""
+            extra["plan_kind"] = result.kind or "none"
+            if result.kind == "question" and str(result.data.get("question") or "").strip():
+                return str(result.data["question"]).strip()
+            if result.kind != "plan":
+                return None
+            plan = self.save(result, session_id=session_id, project_id=project_id, objective=message,
+                             current=current, research=research, steps=steps, options=options, image_url=image_url)
+            payload = plan.to_dict()
+            extra.update({"messageType": "plan", "planId": payload["id"], "plan": payload, "findings": ""})
+            return render_reply(plan)
+
         def finalize(reply: str, steps: List[Dict[str, Any]]) -> Optional[str]:
+            if first and not research.attempted and (asked or extra.get("plan_kind") == "answer"):
+                extra["plan_kind"] = "answer"
+                return (reply or "").strip() + "\n\n" + NOTHING_CHANGED if _CLAIMS_DONE.search(reply or "") else None
             if social or is_aborted(session_id):
                 extra["plan_kind"] = "answer"
                 return None
@@ -351,6 +388,8 @@ class PlanModeRunner:
             "finalize_fn": finalize,
             "complete_extra": extra,
         })
+        if first:
+            opts["plan_first_fn"] = plan_first
         engine = UnifiedChatEngine(tool_registry=research, llm_instance=self.llm,
                                    max_iterations=pmd.PLAN_RESEARCH_MAX_ITERATIONS)
         engine.chat(
@@ -363,7 +402,8 @@ class PlanModeRunner:
     # -- compose ------------------------------------------------------------
 
     def compose(self, *, objective, reply, steps, attempted, current, session_id,
-                correction: bool = False) -> ComposeResult:
+                correction: bool = False, note: str = "", stopped: Optional[Callable[[], bool]] = None,
+                on_step: Optional[Callable[[int], None]] = None) -> ComposeResult:
         model = getattr(self.llm, "model", None) or ""
         try:
             from backend.utils.ollama_resource_manager import refresh_context_window
@@ -378,8 +418,11 @@ class PlanModeRunner:
                              current=current, history=_history_text(session_id), session_id=session_id)
         if correction:
             user += "\n\n" + pmd.COMPOSE_CORRECTION.format(abilities=pmd.abilities(available))
+        if note:
+            user += "\n\n" + note
+        watch = {"ask": partial(_chat_json, stopped=stopped, on_step=on_step)} if stopped else {}
         return compose_plan(model, system, user, num_ctx=num_ctx, reply=reply,
-                            schema=pmd.compose_schema(available))
+                            schema=pmd.compose_schema(available), **watch)
 
     # -- save ---------------------------------------------------------------
 
@@ -414,6 +457,8 @@ class PlanModeRunner:
         )
 
 
+# "Can you save this as a file?" asks for work, not for an answer.
+_ASKS_TO_DO = re.compile(r"^\s*(can|could|would|will)\s+you\b", re.I)
 _QUESTION = re.compile(r"^\s*(where|which|how|why|what|who|when|is|are|does|do|can|could)\b|\?\s*$", re.I)
 
 # A research reply that says the work cannot be done ("I am unable to create
@@ -555,21 +600,22 @@ def _history_text(session_id: str) -> str:
 
 
 def compose_plan(model: str, system: str, user: str, *, num_ctx=None, reply: str = "",
-                 schema: Optional[Dict[str, Any]] = None) -> ComposeResult:
+                 schema: Optional[Dict[str, Any]] = None, ask: Optional[Callable] = None) -> ComposeResult:
     """Ask for the plan as JSON, falling back step by step; never raises."""
+    ask = ask or _chat_json
     schema = schema or pmd.COMPOSE_SCHEMA
-    data, err = _chat_json(model, system, user, schema, num_ctx)
+    data, err = ask(model, system, user, schema, num_ctx)
     path = "schema"
     # A call that failed or timed out would fail the same way again; only the
     # reply's own numbered list is left to try.
     if data is None and not err.startswith(_CALL_FAILED):
-        data, err = _chat_json(model, system, user, "json", num_ctx)
+        data, err = ask(model, system, user, "json", num_ctx)
         path = "json"
     problem = shape_problem(data) if data is not None else err
     if data is not None and problem:
         repair = (f"{user}\n\nYour last answer was not usable: {problem}. "
                   f"Answer again with JSON that fits the schema.")
-        fixed, err2 = _chat_json(model, system, repair, schema, num_ctx)
+        fixed, err2 = ask(model, system, repair, schema, num_ctx)
         if fixed is not None and not shape_problem(fixed):
             return ComposeResult(fixed.get("kind"), fixed, "repair")
         problem = shape_problem(fixed) if fixed is not None else err2
@@ -654,7 +700,28 @@ def _tool_call(action: str) -> Optional[Tuple[str, Dict[str, Any]]]:
 _CALL_FAILED = "the model call failed"
 
 
-def _chat_json(model, system, user, fmt, num_ctx) -> Tuple[Optional[dict], str]:
+def _whole_answer(chunks, stopped: Callable[[], bool], on_step: Optional[Callable[[int], None]]) -> Optional[str]:
+    """The text of a streamed answer, None when it was stopped; ``on_step`` hears the number of each step begun."""
+    from backend.services.unified_chat_engine import _until_stopped
+
+    text, told = "", 0
+    try:
+        for chunk in _until_stopped(chunks, stopped):
+            message = getattr(chunk, "message", None) or chunk.get("message") or {}
+            text += (message.get("content") if isinstance(message, dict) else message.content) or ""
+            begun = text.count('"title"')
+            if begun > told and on_step:
+                told = begun
+                on_step(begun)
+            if stopped():
+                break
+    finally:
+        getattr(chunks, "close", lambda: None)()
+    return None if stopped() else text
+
+
+def _chat_json(model, system, user, fmt, num_ctx, stopped: Optional[Callable[[], bool]] = None,
+               on_step: Optional[Callable[[int], None]] = None) -> Tuple[Optional[dict], str]:
     try:
         from backend.config import get_chat_keep_alive
         from backend.services.nl_control_plane import _client_for, parse_json_reply
@@ -668,7 +735,13 @@ def _chat_json(model, system, user, fmt, num_ctx) -> Tuple[Optional[dict], str]:
                                     num_predict=pmd.COMPOSE_MAX_TOKENS),
             keep_alive=get_chat_keep_alive(),
             **think_payload(model),
+            **({"stream": True} if stopped else {}),
         )
+        if stopped:
+            text = _whole_answer(response, stopped, on_step)
+            if text is None:
+                return None, f"{_CALL_FAILED}: stopped"
+            response = {"message": {"content": text}}
     except Exception as e:  # noqa: BLE001 - a failed call ends the compose
         logger.warning("plan compose call failed (%s): %s", fmt if isinstance(fmt, str) else "schema", e)
         return None, f"{_CALL_FAILED}: {e}"
@@ -791,8 +864,8 @@ def _invented(target: str, lowered_haystack: str, roots: List[str]) -> bool:
     conversation or the research, and is not on disk. A bare file name is
     usually one the plan will create, so it is never flagged."""
     import os
-    if target.lower() in lowered_haystack:
-        return False
+    if target.lower() in lowered_haystack or re.fullmatch(r"\d[\d.]*/[a-z]+", target, re.I):
+        return False  # "715/month" is a rate, not a path
     if target.startswith(("http://", "https://")):
         bare = target.split("://", 1)[1].rstrip("/").lower()
         return bare not in lowered_haystack and bare.removeprefix("www.") not in lowered_haystack

@@ -3588,11 +3588,19 @@ class UnifiedChatEngine:
         if not reply:
             return None
         emit_fn("chat:token", {"content": reply, "session_id": session_id})
+        return self._send_ready(reply, session_id, emit_fn, request_id)
+
+    def _send_ready(self, reply: str, session_id: str, emit_fn: Callable, request_id: str,
+                    extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """End the turn with a reply the chat model did not write; an empty one (a stopped turn) is not saved."""
+        extra = dict(extra or {})
         emit_fn("chat:complete", {
             "response": reply, "iterations": 0, "steps": [],
             "session_id": session_id, "request_id": request_id,
+            **{k: v for k, v in extra.items() if k in ("plan", "findings", "plan_kind")},
         })
-        self._save_message(session_id, "assistant", reply)
+        if reply:
+            self._save_message(session_id, "assistant", reply, extra_data=extra or None)
         return {"success": True, "response": reply, "request_id": request_id, "session_id": session_id}
 
     def _run_chat(self, session_id: str, message: str, options: Dict[str, Any],
@@ -3667,6 +3675,17 @@ class UnifiedChatEngine:
         _t = self._stage_done("retrieval", _t)
         if rag_context:
             run_taint.note_source(session_id, "your indexed documents")
+
+        # Plan mode may have its plan before the chat model writes anything.
+        plan_first = options.get("plan_first_fn")
+        if callable(plan_first):
+            try:
+                ready = plan_first(rag_context)
+            except Exception:  # noqa: BLE001 - the usual turn still answers
+                logger.exception("[UNIFIED_ENGINE] plan_first_fn failed; running the usual turn")
+                ready = None
+            if ready is not None:
+                return self._send_ready(ready, session_id, emit_fn, request_id, options.get("complete_extra"))
 
         # 3. Route-aware tool selection (skipped for social / skip_tools path)
         # A "yes" to the assistant's own offer is selected for by what was

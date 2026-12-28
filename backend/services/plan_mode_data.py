@@ -316,6 +316,15 @@ COMPOSE_CORRECTION = (
     "Unless the request needs something listed as not possible here, write the plan."
 )
 
+# Added to the compose input when the plan is written with no research reply
+# before it (a chat with a fixed tool list). Without it qwen3.5:4b put the
+# whole finished text in a step, 500 tokens at 5 a second (2026-12-28).
+COMPOSE_FIRST = (
+    "Write short plans: as few steps as the work needs, one step when one tool does it all, and one or two "
+    "sentences for each action. Say what to write or make, not the finished text itself. At most two checks and "
+    "one risk. If only a reply in words is asked for, the kind is \"answer\"."
+)
+
 
 def compose_unavailable(available: Optional[Iterable[str]] = None, *, web: bool = True) -> str:
     missing = unavailable(available, web=web)
