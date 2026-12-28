@@ -40,6 +40,7 @@ const PAGES = [
   "OutreachPage.jsx",
   "ConnectionsPage.jsx",
   "StickyNotesPage.jsx",
+  "VideoEditorPage.jsx",
   "CastMemberPage.jsx",
   "ImageTo3DPage.jsx",
   "FilmCrewPage.jsx",

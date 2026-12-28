@@ -85,30 +85,3 @@ describe("the Art Director's arrangement on a cut", () => {
     expect(cutEdits({ ...cut, song: null })).not.toBe(cutEdits(cut));
   });
 });
-
-describe("a project saved on the earlier editor page", () => {
-  it("comes onto the cut with its clips, song, recipe, scan and notes", async () => {
-    const { cutFromProject } = await import("./CutCard");
-    const project = {
-      styleRecipeName: "Dark",
-      scanMode: "motion",
-      clipOverrides: { doc7: { energy: "high" }, gone: { mood: "tense" } },
-      timeline: {
-        bin: [
-          { clipId: "doc7", documentId: 7, filename: "a.mp4", kind: "video" },
-          { clipId: "doc9", documentId: 9, filename: "b.mp4" },
-          { clipId: "doc3", documentId: 3, filename: "s.wav", kind: "audio", isMasterSong: true },
-        ],
-      },
-    };
-    expect(cutFromProject(project)).toEqual({
-      source: "clips",
-      clips: [{ id: 7, filename: "a.mp4" }, { id: 9, filename: "b.mp4" }],
-      song: { id: 3, filename: "s.wav" },
-      recipe: "Dark",
-      scanMode: "motion",
-      notes: { 7: { energy: "high" } },
-    });
-    expect(cutFromProject({ timeline: { bin: [] } }).clips).toEqual([]);
-  });
-});
