@@ -12,7 +12,7 @@
   "usingCuts_other": "Template: {{name}} · {{count}} cuts",
   "usingPictures_one": "Template: {{name}} · {{count}} picture",
   "usingPictures_other": "Template: {{name}} · {{count}} pictures",
-  "musicVideoHelp": "The template's prompts are laid over your song's cuts, section by section, and wait for your approval before anything renders. Style and story are kept with the video: the Director uses them if you ask for new prompts later.",
+  "musicVideoHelp": "The template's prompts are laid over your song's cuts, section by section, and wait for your approval before anything renders. A style you change here replaces the template's own on every cut. The story is kept with the video: the Director uses it if you ask for new prompts later.",
   "longTakeHelp": "The take is made with the template's brief, look, picture lines and clip notes. Nothing is drawn or rendered until you ask.",
   "longTakeCreate": "Create take from template",
   "filmCrewLoaded": "Loaded {{name}}. Check the fields, then create the production.",
