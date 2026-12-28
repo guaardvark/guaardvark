@@ -3608,41 +3608,43 @@ const SettingsPage = () => {
       >
         <DoclingModelsControl showMessage={showMessage} />
       </Cluster>
-      <Cluster
-        label={t("settings.knowledgePanel.autoresearch")}
-        help={t("settings.knowledgePanel.autoresearchHelp")}
-      >
-        <Line>
-          <SettingChip
-            label={t("settings.knowledgePanel.nightly")}
-            on={autoresearchSettings?.rag_autoresearch_auto_enabled === "true"}
-            onToggle={(next) =>
-              handleAutoresearchSettingChange(
-                "rag_autoresearch_auto_enabled",
-                next,
-              )
-            }
-            note={
-              autoresearchSettings?.autoresearch_nightly_window || undefined
-            }
-            tooltip={t("settings.knowledgePanel.nightlyTooltip")}
-          />
-          <ActionButton
-            kind="link"
-            startIcon={<OpenInNewIcon sx={{ fontSize: 14 }} />}
-            onClick={() => navigate("/autoresearch")}
-          >
-            {t("settings.knowledgePanel.autoresearchLink")}
-          </ActionButton>
-          <ActionButton
-            kind="link"
-            startIcon={<OpenInNewIcon sx={{ fontSize: 14 }} />}
-            onClick={() => navigate("/dev-tools")}
-          >
-            {t("settings.knowledgePanel.retrievalHealth")}
-          </ActionButton>
-        </Line>
-      </Cluster>
+      {studio && (
+        <Cluster
+          label={t("settings.knowledgePanel.autoresearch")}
+          help={t("settings.knowledgePanel.autoresearchHelp")}
+        >
+          <Line>
+            <SettingChip
+              label={t("settings.knowledgePanel.nightly")}
+              on={autoresearchSettings?.rag_autoresearch_auto_enabled === "true"}
+              onToggle={(next) =>
+                handleAutoresearchSettingChange(
+                  "rag_autoresearch_auto_enabled",
+                  next,
+                )
+              }
+              note={
+                autoresearchSettings?.autoresearch_nightly_window || undefined
+              }
+              tooltip={t("settings.knowledgePanel.nightlyTooltip")}
+            />
+            <ActionButton
+              kind="link"
+              startIcon={<OpenInNewIcon sx={{ fontSize: 14 }} />}
+              onClick={() => navigate("/autoresearch")}
+            >
+              {t("settings.knowledgePanel.autoresearchLink")}
+            </ActionButton>
+            <ActionButton
+              kind="link"
+              startIcon={<OpenInNewIcon sx={{ fontSize: 14 }} />}
+              onClick={() => navigate("/dev-tools")}
+            >
+              {t("settings.knowledgePanel.retrievalHealth")}
+            </ActionButton>
+          </Line>
+        </Cluster>
+      )}
     </SettingsPanel>
   );
 
@@ -3996,13 +3998,15 @@ const SettingsPage = () => {
         >
           {t("settings.developerPanel.clearCache")}
         </ActionButton>
-        <ActionButton
-          kind="link"
-          startIcon={<OpenInNewIcon sx={{ fontSize: 14 }} />}
-          onClick={() => navigate("/dev-tools")}
-        >
-          {t("settings.developerPanel.diagnostics")}
-        </ActionButton>
+        {studio && (
+          <ActionButton
+            kind="link"
+            startIcon={<OpenInNewIcon sx={{ fontSize: 14 }} />}
+            onClick={() => navigate("/dev-tools")}
+          >
+            {t("settings.developerPanel.diagnostics")}
+          </ActionButton>
+        )}
       </Line>
     </SettingsPanel>
   );

@@ -13,6 +13,8 @@ import { getDocumentRecipe, regenerateMedia } from "../../api/mediaRecipeService
 import { failureText } from "../../utils/renderFailure";
 import { getJob, upscaleDocument } from "../../api/upscalingService";
 import { useSnackbar } from "../common/SnackbarProvider";
+import { hasStudio } from "../../config/profile";
+import { useAppStore } from "../../stores/useAppStore";
 import { useUiTranslation } from "../../i18n";
 
 const API_BASE = "/api/files";
@@ -50,6 +52,7 @@ const useMediaActions = ({ onEdited } = {}) => {
   const { t } = useUiTranslation();
   const { showMessage } = useSnackbar();
   const navigate = useNavigate();
+  const studio = useAppStore((state) => hasStudio(state.profile));
   // {list, index}: the media files of the folder or view it was opened from.
   const [details, setDetails] = useState(null);
   const [lightbox, setLightbox] = useState(null); // {list, index}
@@ -113,8 +116,11 @@ const useMediaActions = ({ onEdited } = {}) => {
 
   const fileMenuActions = useCallback((file) => {
     if (!isMediaFile(file)) return [];
+    const own = [{ label: t("images.contextMenu.details"), onClick: () => openDetails(file) }];
+    // Making it again, enlarging, GIFs and posting are the studio's.
+    if (!studio) return own;
     return [
-      { label: t("images.contextMenu.details"), onClick: () => openDetails(file) },
+      ...own,
       {
         label: t("images.details.regenerate"),
         onClick: async () => {
@@ -148,7 +154,7 @@ const useMediaActions = ({ onEdited } = {}) => {
         : []),
       { label: t("images.contextMenu.publish"), onClick: () => setPublishDocuments([file]) },
     ];
-  }, [t, openDetails, showMessage, queuedMessage, navigate, upscale]);
+  }, [t, studio, openDetails, showMessage, queuedMessage, navigate, upscale]);
 
   const step = (setter, delta) => setter((prev) => {
     if (!prev) return prev;

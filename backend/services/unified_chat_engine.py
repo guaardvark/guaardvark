@@ -5448,7 +5448,16 @@ class UnifiedChatEngine:
     def _shortcut(self, route, args: Dict[str, Any], message: str, session_id: str,
                   options: Dict[str, Any], emit_fn: Callable, request_id: str) -> Optional[Dict[str, Any]]:
         """Run the shortcut for ``route``."""
+        from backend.profiles import active_profile, chat_install
         from backend.services.turn_router import Route
+
+        if chat_install() and route in (
+                Route.IMAGE_RETRY, Route.EDIT_RETRY, Route.NAMED_IMAGE, Route.EDIT_IMAGE,
+                Route.MUSIC_VIDEO, Route.FILM_CREW, Route.VIDEO, Route.NEW_IMAGE):
+            return self._pipeline_usage_notice(
+                session_id, emit_fn, request_id, message,
+                f"Making or changing pictures and video isn't part of {active_profile().label}. "
+                "I can write it out in words instead, or help with your documents, notes and plans.")
 
         if route in (Route.WORKSTATION, Route.DIRECT_TOOL):
             if args.get("command") == "schedule":

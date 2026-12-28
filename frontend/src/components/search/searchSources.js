@@ -5,7 +5,8 @@ import axios from "axios";
 import { create } from "zustand";
 import brand from "../../config/brand";
 import { buildNavCatalog, filterCatalog, hrefForItem, NAV_CHROME } from "../../config/navCatalog";
-import { hasStudio } from "../../config/profile";
+import { hasStudio, pageOffered } from "../../config/profile";
+import { useAppStore } from "../../stores/useAppStore";
 import { extensionNavGroups } from "../../extensions";
 import { translate } from "../../i18n";
 import { navigationLabel } from "../../i18n/navigation";
@@ -165,7 +166,7 @@ export async function searchFiles(q, { mediaOnly = false, limit = 20 } = {}) {
   else params.kinds = "other";
   const response = await axios.get("/api/files/browse", { params });
   const documents = response?.data?.data?.documents || [];
-  const page = mediaOnly ? "/images" : "/documents";
+  const page = mediaOnly && pageOffered(useAppStore.getState().profile, "/images") ? "/images" : "/documents";
   const group = mediaOnly ? "media" : "files";
   return documents.map((doc) => {
     const folder = folderOfDoc(doc);

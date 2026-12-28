@@ -54,6 +54,10 @@ export const chatHasTools = (profile, names = []) => {
 /** Whether the media studio, voice and camera belong to this install. */
 export const hasStudio = (profile) => profile?.studio !== false;
 
+/** Whether a link to ``path`` belongs on this install. Elsewhere a hidden page is only unlisted and still works. */
+export const pageOffered = (profile, path) =>
+  hasStudio(profile) || !(profile.hidden_routes || []).includes(path.split(/[?#]/)[0]);
+
 /** The page each Home card belongs to; "studio" cards have no page of their own. */
 const HOME_CARD_PAGES = {
   imggen: "/batch-images",
@@ -63,6 +67,7 @@ const HOME_CARD_PAGES = {
   codegen: "/code-editor",
   family: "/self-improvement",
   autoresearch: "/autoresearch",
+  approvals: "/outreach",
   gpu: "studio",
 };
 

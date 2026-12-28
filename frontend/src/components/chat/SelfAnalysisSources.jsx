@@ -11,6 +11,7 @@ import { useNavigate } from "react-router-dom";
 import { ActionButton } from "../settings/ui";
 import { usePlanActions } from "./planActions";
 import { setPlanMode } from "../../api/planModeService";
+import { pageOffered } from "../../config/profile";
 import { useAppStore } from "../../stores/useAppStore";
 import { useUiTranslation } from "../../i18n";
 
@@ -18,6 +19,7 @@ const SelfAnalysisSources = ({ analysis, sessionId }) => {
   const { t } = useUiTranslation();
   const navigate = useNavigate();
   const planActions = usePlanActions();
+  const editor = useAppStore((state) => pageOffered(state.profile, "/code-editor"));
   if (!analysis) return null;
   const valid = analysis.valid || [];
   const invalid = analysis.invalid || [];
@@ -52,7 +54,7 @@ const SelfAnalysisSources = ({ analysis, sessionId }) => {
         {t("chat.selfAnalysis.checked")}
       </Typography>
       {valid.map((ref) => (
-        <Chip key={ref.ref} size="small" variant="outlined" label={ref.ref} onClick={() => open(ref)}
+        <Chip key={ref.ref} size="small" variant="outlined" label={ref.ref} onClick={editor ? () => open(ref) : undefined}
           sx={{ fontFamily: "monospace", fontSize: "0.7rem", height: 20 }} />
       ))}
       {invalid.map((ref) => (

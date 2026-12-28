@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DEFAULT_PROFILE, chatHasTools, chatSurfacesFor, commandOffered, filterNavGroups, homeCardsLeftOut, landingRouteFor } from "../profile";
+import { DEFAULT_PROFILE, chatHasTools, chatSurfacesFor, commandOffered, filterNavGroups, homeCardsLeftOut, landingRouteFor, pageOffered } from "../profile";
 import { getBuiltInCommands } from "../../utils/slashCommandRegistry";
 import { FLOATING_CHAT_HIDDEN_ROUTES } from "../floatingChat";
 
@@ -63,5 +63,14 @@ describe("Home cards", () => {
   it("a full install keeps every card, whatever its menu hides", () => {
     expect(homeCardsLeftOut({ studio: true, hidden_routes })).toEqual({});
     expect(homeCardsLeftOut(undefined)).toEqual({});
+  });
+});
+
+describe("pageOffered", () => {
+  it("leaves out hidden pages only without the studio", () => {
+    const hidden = { hidden_routes: ["/image-edit"] };
+    expect(pageOffered({ ...hidden, studio: false }, "/image-edit?image=a.png")).toBe(false);
+    expect(pageOffered({ ...hidden, studio: false }, "/documents")).toBe(true);
+    expect(pageOffered(hidden, "/image-edit")).toBe(true);
   });
 });

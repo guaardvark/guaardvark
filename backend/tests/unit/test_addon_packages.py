@@ -18,7 +18,7 @@ def machine(monkeypatch):
         commands.append(command)
         if "install_pytorch.sh" in command[1]:
             present.add("torch")
-        else:
+        elif command[1] == "-m":
             present.update(["sentence_transformers", "docling", "rapidocr"])
         return subprocess.CompletedProcess(command, 0, "", "")
 
@@ -39,6 +39,7 @@ def test_install_gets_pytorch_first_and_then_the_libraries(machine):
     addon_packages.install("reranker")
     assert "install_pytorch.sh" in commands[0][1]
     assert any(part.startswith("sentence-transformers>=") for part in commands[1])
+    assert commands[2][1] == "-c"  # loaded once, to see that it works
     assert addon_packages.missing("reranker") == [] and addon_packages.size_gb("reranker") == 0
 
 
@@ -54,6 +55,26 @@ def test_a_failed_download_says_why(machine, monkeypatch):
         command, 1, "", "ERROR: No space left on device\n"))
     with pytest.raises(RuntimeError, match="PyTorch: ERROR: No space left on device"):
         addon_packages.install("docling")
+
+
+def test_a_part_that_does_not_load_is_not_called_installed(machine, monkeypatch):
+    run = addon_packages.subprocess.run
+
+    def no_gl(command, **kwargs):
+        if command[1] == "-c":
+            return subprocess.CompletedProcess(command, 1, "", "ImportError: libGL.so.1: cannot open shared object file")
+        return run(command, **kwargs)
+
+    monkeypatch.setattr(addon_packages.subprocess, "run", no_gl)
+    with pytest.raises(RuntimeError, match="libGL.so.1"):
+        addon_packages.install("docling")
+
+
+def test_a_graphics_card_makes_the_download_larger(machine, monkeypatch):
+    monkeypatch.setattr(addon_packages.shutil, "which", lambda name: None)
+    small = addon_packages.size_gb("reranker")
+    monkeypatch.setattr(addon_packages.shutil, "which", lambda name: "/usr/bin/" + name)
+    assert addon_packages.size_gb("reranker") > small + 2
 
 
 def test_a_model_without_its_libraries_is_not_installed(machine, monkeypatch):

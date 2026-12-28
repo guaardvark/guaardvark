@@ -216,6 +216,7 @@ def start_install() -> Dict[str, Any]:
         from backend.utils import network_access as na
 
         na.require(na.hugging_face_url(), "model-install")
+        addon_packages.require_network("docling")
     with _install_lock:
         if _install["state"] != "running":
             if blocked:

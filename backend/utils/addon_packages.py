@@ -10,6 +10,7 @@ import importlib.util
 import logging
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -25,12 +26,17 @@ class Addon(NamedTuple):
     modules: tuple       # what the part imports
     requirements: tuple  # the names of its lines in requirements-base.txt
     size_gb: float       # about what they download, PyTorch for the processor included
+    loads: str           # an import that needs all of it to work, system libraries too
 
 
 ADDONS: Dict[str, Addon] = {
-    "reranker": Addon(("torch", "sentence_transformers"), ("transformers", "sentence-transformers"), 0.4),
-    "docling": Addon(("torch", "docling", "rapidocr"), ("transformers", "docling", "rapidocr"), 0.6),
+    "reranker": Addon(("torch", "sentence_transformers"), ("transformers", "sentence-transformers"), 0.4,
+                      "from sentence_transformers import CrossEncoder"),
+    "docling": Addon(("torch", "docling", "rapidocr"), ("transformers", "docling", "rapidocr"), 0.6,
+                     "import cv2, rapidocr; from docling.document_converter import DocumentConverter"),
 }
+# What PyTorch for an NVIDIA card downloads on top (torch 2.14 for CUDA 13 is 3.05 GB, for the processor 0.26).
+_CUDA_GB = 2.8
 
 
 def missing(addon: str) -> List[str]:
@@ -49,7 +55,17 @@ def missing(addon: str) -> List[str]:
 
 def size_gb(addon: str) -> float:
     """What the part's libraries still have to download, 0 when they are here."""
-    return ADDONS[addon].size_gb if missing(addon) else 0.0
+    lacking = missing(addon)
+    if not lacking:
+        return 0.0
+    return ADDONS[addon].size_gb + (_CUDA_GB if "torch" in lacking and shutil.which("nvidia-smi") else 0.0)
+
+
+def require_network(addon: str) -> None:
+    """Raise NetworkAccessBlocked while the libraries this part lacks cannot be downloaded."""
+    if missing(addon):
+        from backend.utils import network_access
+        network_access.require_mode("internet", "model-install")
 
 
 def _specs(names) -> List[str]:
@@ -90,3 +106,5 @@ def install(addon: str) -> None:
     left = missing(addon)
     if left:
         raise RuntimeError(f"the libraries were installed but {', '.join(left)} cannot be found")
+    # In a Python of its own: a system library that is not there shows only when the part is loaded.
+    _run([sys.executable, "-c", ADDONS[addon].loads], "a library this computer needs for it")

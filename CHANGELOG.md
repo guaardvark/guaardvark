@@ -2,11 +2,13 @@
 
 ## Unreleased
 
-- **Guaardvark Chat, for computers without a graphics card.** The same Guaardvark with the studio left out: chat, memory, your documents and Plan mode, in a small install that skips PyTorch and the media libraries. Start it with `GUAARDVARK_INSTALL_SET=chat ./start.sh`. The chat model is picked for the computer it finds, and instructions are read ahead of time so a reply starts sooner. Better document search and the better PDF reader can be added from Settings.
-- **Real PDF and Word files.** Ask for a PDF or a Word document and that is what you get, with headings, lists, check boxes and bold text. Before, a file named .pdf held plain text.
-- **Long files get finished.** Writing a file from a description no longer stops at three minutes, and Stop ends it at once.
+- **Guaardvark Chat, for computers without a graphics card.** The same Guaardvark with the studio left out: chat, memory, your documents and Plan mode, in a small install that skips PyTorch and the media libraries. Start it with `./start.sh --profile chat`. The chat model is picked for the computer it finds, and instructions are read ahead of time so a reply starts sooner. Better document search and the better PDF reader can be added from Settings.
+- **Real PDF and Word files.** Ask for a PDF or a Word document and that is what you get, with headings, lists, check boxes, tables and bold text. Before, a file named .pdf held plain text. A name whose format cannot be written from text, such as .xlsx or .zip, is now refused with what to ask for instead.
+- **Long files get finished.** Writing a file from a description no longer stops at three minutes, and Stop ends it, also while the model is still loading.
 - **Stop works sooner.** Stop now ends a reply while the model is still loading or still reading your message.
-- **Faster document search.** Only passages that share wording with each other are compared for repeats, with the same results.
+- **Faster document search.** Looking for repeated passages takes far less time: only passages that share wording are compared.
+- **Chat starts Ollama again.** A message sent after Ollama was stopped outside Guaardvark now starts it; before, it waited 30 seconds and gave up.
+- **Switching profiles takes full effect.** After choosing another profile in Settings and rebooting, settings of the earlier profile no longer stay behind.
 - **3D figures that move.** On the Studio's 3D page, press Add moves on a model of a standing person or robot: it gets a skeleton and 17 moves, from walk, jog and sprint to dance, jump, roll and taking cover against a wall. Pick one and it plays in the viewer, or download the .glb with every move in it. The first press installs the model behind it (about 1.1 GB) and then carries on. It works best when both arms are held away from the body, and says so when they are not.
 - **Slow 3D models and pictures get to finish.** A 3D model, picture edit or still that needs longer than usual, on a smaller card or beside a chat, now carries on while it is still working instead of stopping at a fixed 10 or 15 minutes. One that is really stuck still ends.
 - **See what an answer read.** When a reply used your files, each document is named under it. Press one to read the passages the reply was given, with their section or page and how they scored. It is there after a refresh too.

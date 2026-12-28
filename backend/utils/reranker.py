@@ -547,6 +547,7 @@ def start_install() -> Dict[str, Any]:
     from backend.utils import network_access as na
 
     na.require(na.hugging_face_url(), "model-install")
+    addon_packages.require_network("reranker")
     with _install_lock:
         # install_status() takes _install_lock too, so it is called only
         # after the lock is released: a second Install used to hang here.

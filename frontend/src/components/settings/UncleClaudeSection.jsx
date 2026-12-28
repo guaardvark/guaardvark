@@ -15,12 +15,15 @@ import { UNCLE_GOLD } from "../../utils/familyColors";
 import { ActionButton, Cluster, Hint, Line, Sep, SettingChip, StatusPill } from "./ui";
 import { claudeAdvisorService } from "../../api/claudeAdvisorService";
 import { offerNetworkAccess } from "../../api/networkAccess";
+import { pageOffered } from "../../config/profile";
+import { useAppStore } from "../../stores/useAppStore";
 import { formatUiError } from "../../utils/uiError";
 import { uiLocale, useUiTranslation } from "../../i18n";
 
 export default function UncleClaudeSection() {
   const { t } = useUiTranslation();
   const navigate = useNavigate();
+  const selfImprovement = useAppStore((state) => pageOffered(state.profile, "/self-improvement"));
   const [status, setStatus] = useState(null);
   const [loading, setLoading] = useState(true);
   const [testResult, setTestResult] = useState(null);
@@ -174,16 +177,18 @@ export default function UncleClaudeSection() {
         </Line>
       </Cluster>
 
-      <Cluster
-        label={t("settingsAccess.uncleClaude.selfImprovement")}
-        help={t("settingsAccess.uncleClaude.selfImprovementHelp")}
-      >
-        <Line>
-          <ActionButton onClick={() => navigate("/self-improvement")}>
-            {t("settingsAccess.uncleClaude.openSelfImprovement")}
-          </ActionButton>
-        </Line>
-      </Cluster>
+      {selfImprovement && (
+        <Cluster
+          label={t("settingsAccess.uncleClaude.selfImprovement")}
+          help={t("settingsAccess.uncleClaude.selfImprovementHelp")}
+        >
+          <Line>
+            <ActionButton onClick={() => navigate("/self-improvement")}>
+              {t("settingsAccess.uncleClaude.openSelfImprovement")}
+            </ActionButton>
+          </Line>
+        </Cluster>
+      )}
     </Box>
   );
 }

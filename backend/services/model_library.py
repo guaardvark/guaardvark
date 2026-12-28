@@ -466,12 +466,14 @@ def _collect() -> Tuple[List[Dict[str, Any]], Dict[str, str]]:
             logger.warning("Model library: the %s list failed: %s", studio, e, exc_info=True)
             problems[studio] = str(e) or type(e).__name__
 
-    add("image", _image_rows)
-    add("audio", _audio_rows)
-    add("video", lambda: _video_rows({r["id"] for r in rows}))
-    add("voice", _voice_rows)
-    add("upscaling", _upscaling_rows)
-    add("training", _training_rows)
+    from backend.profiles import chat_install
+    if not chat_install():  # the small install has no studio to run them
+        add("image", _image_rows)
+        add("audio", _audio_rows)
+        add("video", lambda: _video_rows({r["id"] for r in rows}))
+        add("voice", _voice_rows)
+        add("upscaling", _upscaling_rows)
+        add("training", _training_rows)
     add("documents", _settings_rows)
     add("chat", _ollama_rows)
     return rows, problems
