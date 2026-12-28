@@ -43,7 +43,7 @@ On Linux with an NVIDIA card, paste this in a terminal:
 curl -fsSL https://guaardvark.com/install.sh | bash
 ```
 
-When it finishes, open **http://localhost:5173**. The installer fetches a chat model that suits your machine, so you can start typing straight away. Your first picture or video downloads its own model once and keeps it.
+When it finishes, open **http://localhost:5173**. The installer fetches a chat model that suits your machine, so you can start typing straight away. For pictures and video, pick a model and press Install; it downloads once and stays on your disk.
 
 A brand-new Ubuntu needs `sudo apt install -y curl git` before that line. If you'd like to read the script first, it's [install.sh](install.sh) in this repository.
 
@@ -55,8 +55,8 @@ On something else? There are steps for [Windows 11](INSTALL.md#install-windows-1
 |---|---|
 | **16 GB NVIDIA** | The whole studio on one card: pictures, video, songs, voices, LoRA training, Film Crew, chat and agents |
 | **8 to 12 GB NVIDIA** | Chat with your files, screen agents, SDXL pictures, upscaling and Wan 2.2 video, plus songs at 12 GB |
-| **24 GB and up** | Two chat models loaded at once, bigger picture models, and the largest MiniMax H3 builds (24 and 48 GB) |
-| **AMD Radeon on Linux** | The `latest-rocm` Docker image. An RX 7900 XTX has run a 27B chat model, document search, SDXL Turbo and Wan 2.2 14B video on it |
+| **24 GB and up** | Everything above with room to spare, and the largest MiniMax H3 builds (24 and 48 GB) |
+| **AMD Radeon on Linux** | The `latest-rocm` Docker image. An RX 7900 XTX has run a 27B chat model, document search and SDXL Turbo with it, and Wan 2.2 14B video through ComfyUI in a second container |
 | **No graphics card** | Chat with your files, voice in and out, coding swarms, the video editor and the MCP server |
 
 [docs/HARDWARE.md](docs/HARDWARE.md) has the numbers model by model.
@@ -67,7 +67,7 @@ On something else? There are steps for [Windows 11](INSTALL.md#install-windows-1
 
 <p align="center"><img src="docs/media/readme/video.gif" width="100%" alt="A prompt typed into Video Gen, then finished dance clips opened one after another with their model, seed and settings"></p>
 
-There are 15 video models in here, Wan 2.2, LTX-2.5 and HunyuanVideo among them, and MiniMax H3 records dialogue and sound along with the picture. Any clip you open shows the prompt, model, seed and settings that made it.
+There are 15 video models in here, Wan 2.2, LTX-2.5 and HunyuanVideo among them, and MiniMax H3 records dialogue and sound along with the picture. Open a clip you made and it shows you the prompt, model and seed.
 
 Drop in a song and the music video director finds the beat, draws a storyboard for you to approve, then cuts the clips to it. Hand Film Crew a one-line idea and it writes the script, picks the cast, draws the storyboard and edits the short. For something longer, a long take is directed clip by clip with your notes between the pictures.
 
@@ -77,7 +77,7 @@ Five photos are enough to train a character LoRA on your own card, and that char
 
 <p align="center"><img src="docs/media/readme/chat.gif" width="100%" alt="A question about a film's score agreement answered in Guaardvark chat, naming the document it came from"></p>
 
-Drop in PDFs, Word files, spreadsheets or code and ask about them. Answers name the document they came from, and you can open up any answer to see which passages it read and how they scored. [How retrieval works](docs/guide.md#chat-with-your-own-files-local-rag)
+Drop in PDFs, Word files, spreadsheets or code and ask about them. Answers name the document they came from, and `guaardvark search` shows you the matching passages with their scores. [How retrieval works](docs/guide.md#chat-with-your-own-files-local-rag)
 
 ### <a id="agents-that-use-a-real-desktop-and-browser"></a><a id="parallel-coding-agents-swarm"></a>Agents with a desktop of their own
 
@@ -97,7 +97,7 @@ Away from home it connects over your own Tailscale network: turn on Remote Acces
 
 ## Connect your coding agent
 
-Claude Code, Codex, Cursor, Grok, Gemini CLI and others can use your Guaardvark over MCP, so you can ask for "a music video from this song" in the same window you write code in. From your Guaardvark folder:
+Claude Code, Codex, Cursor, Grok, Gemini CLI and others can use your Guaardvark over MCP, so you can ask for "a music video from this song" in the same window you write code in. Open a new terminal in your Guaardvark folder:
 
 ```bash
 guaardvark mcp install
@@ -109,7 +109,7 @@ It finds the agents on your machine and sets each one up. There are more than 50
 
 Your files, chats and models stay on your computer. Guaardvark has no account to make and no cloud key to buy, and with your models downloaded it works with the network unplugged.
 
-Web search, posting and every other way out are listed in one file, [`egress.json`](scripts/inbound_guard/egress.json), and each waits until you turn it on or start it. A post needs your yes every time, and so does cloning a voice. [The details](docs/guide.md#privacy-and-safety) · [Report a vulnerability](SECURITY.md)
+Web search, posting and every other way out are listed in one file, [`egress.json`](scripts/inbound_guard/egress.json), and each waits until you turn it on or start it. Posts wait for your yes, and a voice is cloned only after you confirm you have the right to use it. [The details](docs/guide.md#privacy-and-safety) · [Report a vulnerability](SECURITY.md)
 
 ## Get involved
 
