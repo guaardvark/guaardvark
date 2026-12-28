@@ -35,3 +35,14 @@ def download_output(filename):
     return send_from_directory(
         outputs_dir, rel_path, as_attachment=not inline, mimetype=mimetype
     )
+
+
+@download_bp.route("/api/outputs/<path:filename>", methods=["GET"])
+def download_chat_file(filename):
+    """The address a file card in the chat links to. The page's proxy passes /api only, so /outputs/ cannot be used
+    there; pictures and animations have open routes of their own in output_api, everything else follows the rule
+    /outputs/ is under."""
+    from backend.utils.auth_guard import caller_is_authorized
+    if not caller_is_authorized():
+        abort(403, description="This device may not open files from here.")
+    return download_output(filename)

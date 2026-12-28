@@ -4,6 +4,7 @@
 
 - **Guaardvark Chat, for computers without a graphics card.** The same Guaardvark with the studio left out: chat, memory, your documents and Plan mode, in a small install that skips PyTorch and the media libraries. Start it with `./start.sh --profile chat`. The chat model is picked for the computer it finds, and instructions are read ahead of time so a reply starts sooner. Better document search and the better PDF reader can be added from Settings.
 - **Real PDF and Word files.** Ask for a PDF or a Word document and that is what you get, with headings, lists, check boxes, tables and bold text. Before, a file named .pdf held plain text. A name whose format cannot be written from text, such as .xlsx or .zip, is now refused with what to ask for instead.
+- **Files written in chat open.** Download and Open on the card of a PDF, Word, CSV or code file written in chat now give you the file; before, they answered that it was not found.
 - **Long files get finished.** Writing a file from a description no longer stops at three minutes, and Stop ends it, also while the model is still loading.
 - **Stop works sooner.** Stop now ends a reply while the model is still loading or still reading your message.
 - **Faster document search.** Looking for repeated passages takes far less time: only passages that share wording are compared.
