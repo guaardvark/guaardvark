@@ -222,6 +222,7 @@
       "renderFailed": "The video was not made.",
       "download": "Download",
       "shotcut": "Open in Shotcut",
+      "startingEditor": "Starting the editor service, then opening Shotcut.",
       "shotcutOpened": "Shotcut is opening the project.",
       "notInstalled": "The cut engine is not installed on this machine, so clips cannot be cut together here yet.",
       "stopped": "Stopped. No video was made.",

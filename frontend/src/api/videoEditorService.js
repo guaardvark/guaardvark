@@ -3,6 +3,7 @@
 // to plugins/video_editor/ on port 8207.
 
 import axios from "axios";
+import { networkAccessBlockOf } from "./networkAccess";
 import { translate } from "../i18n";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
@@ -71,6 +72,9 @@ export const ensureVideoEditorService = async (onStarting) => {
     try {
       await axios.post(`${API_BASE}/plugins/${PLUGIN}/start`, {});
     } catch (e) {
+      // Network Access stands in the way (the first start builds the service's environment): waiting
+      // changes nothing, so the refusal goes back at once for the caller to offer the way through.
+      if (networkAccessBlockOf(e)) throw e;
       // Starts are held back for a few seconds after another service started; the answer says how long.
       refusal = e?.response?.data?.error?.message || e?.message;
       const wait = Number(e?.response?.data?.error?.context?.cooldown_remaining) || 0;

@@ -35,7 +35,7 @@ import MusicNoteIcon from "@mui/icons-material/MusicNote";
 import ContentCutIcon from "@mui/icons-material/ContentCut";
 import UndoIcon from "@mui/icons-material/Undo";
 import CutDirector, { directedFor, useCutDirector } from "./CutDirector";
-import { getEditorTools, installEditorTool, listProjects, missingToolOf, openInShotcut, openProject } from "../../api/videoEditorService";
+import { ensureVideoEditorService, getEditorTools, installEditorTool, listProjects, missingToolOf, openInShotcut, openProject } from "../../api/videoEditorService";
 import { offerNetworkAccess } from "../../api/networkAccess";
 import ClipTrim, { trimSeconds } from "./ClipTrim";
 import ShareExportButton from "../share/ShareExportButton";
@@ -432,11 +432,15 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
       return;
     }
     try {
-      if (made?.mlt) await openInShotcut(made.mlt);
-      else await openCutInShotcut(made?.job || rendered.id);
-      setNote(t("videoEditor.tools.cut.shotcutOpened"));
+      if (made?.mlt) {
+        // The Art Director's project is opened by the editor service, which is stopped until something asks for it.
+        await ensureVideoEditorService(() => alive.current && setNote(t("videoEditor.tools.cut.startingEditor")));
+        await openInShotcut(made.mlt);
+      } else await openCutInShotcut(made?.job || rendered.id);
+      if (alive.current) setNote(t("videoEditor.tools.cut.shotcutOpened"));
     } catch (e) {
-      if (alive.current && !heldForTool(e, () => shotcutNow.current())) setNote(e.videoEditorMessage || cutError(e));
+      if (!alive.current || heldForTool(e, () => shotcutNow.current())) return;
+      if (!offerNetworkAccess(e, () => shotcutNow.current())) setNote(e.videoEditorMessage || cutError(e));
     }
   };
   const shotcutNow = useRef(shotcut);
