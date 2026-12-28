@@ -61,10 +61,7 @@
     "take": "Take",
     "player": "Finished take",
     "filmstrip": "Keyframes",
-    "pictures": "Pictures and clips",
-    "library": "Library",
-    "cut": "Cut",
-    "captions": "Captions"
+    "pictures": "Pictures and clips"
   },
   "picker": {
     "label": "Take",

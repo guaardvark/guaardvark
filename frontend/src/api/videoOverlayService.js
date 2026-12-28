@@ -57,16 +57,6 @@ export const listImageDocuments = async () => {
   return res.data?.data?.images || res.data?.images || [];
 };
 
-// One page of the library's files of a kind ("video", "audio", "image"), newest
-// first: { items, total, hasMore }. `q` keeps the files whose name contains it.
-const LIBRARY_ROUTES = { video: ["videos", "videos"], audio: ["audio-library", "audio"], image: ["image-library", "images"] };
-export const listLibraryPage = async (kind, { limit = 60, offset = 0, q = "" } = {}) => {
-  const [route, key] = LIBRARY_ROUTES[kind];
-  const res = await axios.get(`${API_BASE}/video-overlay/${route}`, { params: { limit, offset, ...(q ? { q } : {}) } });
-  const body = res.data?.data || res.data || {};
-  return { items: body[key] || [], total: body.total || 0, hasMore: Boolean(body.has_more) };
-};
-
 // Phase 7 — render a Video Editor timeline to a final mp4.
 export const renderTimeline = async (timeline) => {
   // timeline shape mirrors the backend endpoint's expected payload.

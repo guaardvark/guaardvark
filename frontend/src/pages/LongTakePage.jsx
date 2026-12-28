@@ -64,7 +64,6 @@ import TakeSong from "../components/longtake/TakeSong";
 import TakeTimeline, { clipTimes } from "../components/longtake/TakeTimeline";
 import { canMakeClip, dropPlace, lengthText, makeCount, needsConfirm, sizeText, songClipCount, songTime, sortDropped } from "../components/longtake/clips";
 import { uploadDroppedMedia } from "../components/videoeditor/useExternalDrop";
-import useEditorTools from "../components/videoeditor/useEditorTools";
 import ScheduleRequestButton from "../components/jobs/ScheduleRequestButton";
 import { orderAfterMove } from "../components/longtake/keyframeOrder";
 import VideoLoraPanel, { loraChoicePayload, offeredFor, useVideoModelRows } from "../components/videogen/VideoLoraPanel";
@@ -2724,15 +2723,6 @@ const LongTakePage = () => {
     </Typography>
   ));
 
-  // A picture clicked in the Library card goes where "Add picture" from the library puts it.
-  const editorTools = useEditorTools({
-    take,
-    onPickImage: (doc) => {
-      if (!take) setNewPictures((rows) => (rows.some((row) => row.id === doc.id) ? rows : [...rows, doc]));
-      else addPicture(() => insertLongTakeKeyframe(take.id, { at: keyframes.length, image: String(doc.id) }));
-    },
-  });
-
   let pickerTitle;
   if (pickerFor === "add" || pickerFor === "new") pickerTitle = t("longTake.clips.newPick");
   else if (pickerFor === "start") pickerTitle = t("longTake.form.pickOpening");
@@ -2758,15 +2748,10 @@ const LongTakePage = () => {
         )}
         <CardWorkspace
           boardKey="long-take"
-          version={4}
-          minCardPx={320}
-          defaultTabGroups={{ library: ["cut", "captions"] }}
+          version={3}
           cards={[
-            { id: "take", title: t("longTake.cards.take"), layout: { x: 0, y: 0, w: 57, h: 42, minW: 45, minH: 24 }, body: takeCard },
-            { id: "library", title: t("longTake.cards.library"), layout: { x: 57, y: 0, w: 50, h: 42, minW: 36, minH: 24 }, body: editorTools.libraryCard },
-            { id: "cut", title: t("longTake.cards.cut"), layout: { x: 57, y: 0, w: 50, h: 42, minW: 36, minH: 24 }, body: editorTools.cutCard },
-            { id: "captions", title: t("longTake.cards.captions"), layout: { x: 57, y: 0, w: 50, h: 42, minW: 36, minH: 24 }, body: editorTools.captionsCard },
-            { id: "player", title: t("longTake.cards.player"), layout: { x: 107, y: 0, w: 68, h: 42, minW: 45, minH: 24 }, body: playerCard },
+            { id: "take", title: t("longTake.cards.take"), layout: { x: 0, y: 0, w: 78, h: 42, minW: 45, minH: 24 }, body: takeCard },
+            { id: "player", title: t("longTake.cards.player"), layout: { x: 78, y: 0, w: 97, h: 42, minW: 45, minH: 24 }, body: playerCard },
             { id: "filmstrip", title: t(isClips || (!take && !fromBrief) ? "longTake.cards.pictures" : "longTake.cards.filmstrip"),
               layout: { x: 0, y: 42, w: 175, h: 46, minW: 60, minH: 28 }, body: stripCard },
           ]}

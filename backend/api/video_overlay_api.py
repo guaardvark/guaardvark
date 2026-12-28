@@ -125,66 +125,75 @@ def _decorate_with_thumbnail(doc: DBDocument, kind: str) -> dict:
     return row
 
 
-_LIBRARY_KINDS = {
-    "video": (".mp4", ".webm", ".mov", ".mkv", ".avi"),
-    "audio": (".wav", ".mp3", ".ogg", ".flac", ".m4a", ".aac", ".opus"),
-    "image": (".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tiff"),
-}
+@video_overlay_bp.route("/videos", methods=["GET"])
+def list_videos():
+    """List video Documents the user could overlay text onto.
 
-
-def _library_page(kind: str, key: str, default_limit: int):
-    """One page of the library's files of a kind, newest first.
-
-    ``limit`` (at most 500) and ``offset`` page through all of them; ``q`` keeps
-    the files whose name contains it. ``total`` counts every match, so the page
-    knows whether there is more to fetch.
+    The shared /api/files/search endpoint requires a non-empty query, so we
+    can't lean on it to populate a "pick a video" dropdown. This is a
+    minimal, paginated-by-default list keyed off the filename extension.
     """
-    limit, err = _parse_int(request.args.get("limit"), default_limit, "limit")
+    limit, err = _parse_int(request.args.get("limit"), 100, "limit")
     if err:
         return err
-    offset, err = _parse_int(request.args.get("offset"), 0, "offset")
-    if err:
-        return err
-    limit, offset = max(1, min(limit, 500)), max(0, offset)
-    query = DBDocument.query.filter(
-        db.or_(*[DBDocument.filename.ilike(f"%{ext}") for ext in _LIBRARY_KINDS[kind]])
-    )
-    words = (request.args.get("q") or "").strip()
-    if words:
-        escaped = words.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        query = query.filter(DBDocument.filename.ilike(f"%{escaped}%", escape="\\"))
-    total = query.count()
+    limit = min(limit, 500)
+    extensions = (".mp4", ".webm", ".mov", ".mkv", ".avi")
     rows = (
-        query.options(db.joinedload(DBDocument.folder))
+        DBDocument.query
+        .options(db.joinedload(DBDocument.folder))
+        .filter(db.or_(*[DBDocument.filename.ilike(f"%{ext}") for ext in extensions]))
         .order_by(DBDocument.id.desc())
-        .offset(offset)
         .limit(limit)
         .all()
     )
     return success_response({
-        key: [_decorate_with_thumbnail(d, kind) for d in rows],
-        "total": total,
-        "offset": offset,
-        "has_more": offset + len(rows) < total,
+        "videos": [_decorate_with_thumbnail(d, "video") for d in rows],
+        "total": len(rows),
     })
-
-
-@video_overlay_bp.route("/videos", methods=["GET"])
-def list_videos():
-    """The library's videos, a page at a time (see _library_page)."""
-    return _library_page("video", "videos", 100)
 
 
 @video_overlay_bp.route("/audio-library", methods=["GET"])
 def list_audio_library():
-    """The library's songs and sounds, a page at a time."""
-    return _library_page("audio", "audio", 200)
+    """List audio Documents for the editor's media library audio rail."""
+    limit, err = _parse_int(request.args.get("limit"), 200, "limit")
+    if err:
+        return err
+    limit = min(limit, 500)
+    extensions = (".wav", ".mp3", ".ogg", ".flac", ".m4a", ".aac", ".opus")
+    rows = (
+        DBDocument.query
+        .options(db.joinedload(DBDocument.folder))
+        .filter(db.or_(*[DBDocument.filename.ilike(f"%{ext}") for ext in extensions]))
+        .order_by(DBDocument.id.desc())
+        .limit(limit)
+        .all()
+    )
+    return success_response({
+        "audio": [_decorate_with_thumbnail(d, "audio") for d in rows],
+        "total": len(rows),
+    })
 
 
 @video_overlay_bp.route("/image-library", methods=["GET"])
 def list_image_library():
-    """The library's pictures, a page at a time."""
-    return _library_page("image", "images", 200)
+    """List image Documents for the editor's media library image rail."""
+    limit, err = _parse_int(request.args.get("limit"), 200, "limit")
+    if err:
+        return err
+    limit = min(limit, 500)
+    extensions = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tiff")
+    rows = (
+        DBDocument.query
+        .options(db.joinedload(DBDocument.folder))
+        .filter(db.or_(*[DBDocument.filename.ilike(f"%{ext}") for ext in extensions]))
+        .order_by(DBDocument.id.desc())
+        .limit(limit)
+        .all()
+    )
+    return success_response({
+        "images": [_decorate_with_thumbnail(d, "image") for d in rows],
+        "total": len(rows),
+    })
 
 
 @video_overlay_bp.route("/render-timeline", methods=["POST"])

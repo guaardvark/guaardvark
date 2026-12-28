@@ -757,15 +757,6 @@ def settle_between(pid, prop_id):
         return _error(e, 404 if str(e) == "unknown long shot" else 409 if "running" in str(e) else 400)
 
 
-@bp.post("/<pid>/library-clips")
-def library_clips(pid):
-    """The take's ready clips as library files, so they can be cut with other footage."""
-    try:
-        return jsonify({"clips": long_shot.library_clips(pid)})
-    except long_shot.LongShotError as e:
-        return _error(e, 404 if str(e) == "unknown long shot" else 400)
-
-
 @bp.post("/<pid>/editor")
 def open_in_editor(pid):
     """A Video Editor project holding the take's ready clips; it becomes the editor's current project."""

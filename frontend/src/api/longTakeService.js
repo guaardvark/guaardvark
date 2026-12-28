@@ -135,9 +135,6 @@ export const settleLongTakeBetween = async (id, proposalId, accept) =>
 // A Video Editor project holding the take's ready clips: { project_id, name, clips }. It opens as the editor's current project.
 export const openLongTakeInEditor = async (id) => (await axios.post(`${BASE}/${id}/editor`, {})).data;
 
-// The take's ready clips as library files, in order: [{ id, filename }]. Asking again answers the same files.
-export const longTakeLibraryClips = async (id) => (await axios.post(`${BASE}/${id}/library-clips`, {})).data.clips;
-
 // Whether the Video Editor answers on this install.
 export const videoEditorAvailable = async () => {
   try {
