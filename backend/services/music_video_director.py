@@ -1238,7 +1238,8 @@ def _cue_candidates(band: tuple[str, ...], i: int, base: str):
 
 
 def _ensure_distinct_and_energy_aware(
-    prompts: list[str], cut_plan: list[dict[str, Any]], style_prompt: str, *, max_stretch: float | None = None
+    prompts: list[str], cut_plan: list[dict[str, Any]], style_prompt: str, *, max_stretch: float | None = None,
+    keep_text: bool = False,
 ) -> list[str]:
     """P0 post-processing guard (story-arc plan): ensure per-cut prompts are textually distinct,
     carry an energy/section-appropriate visual cue, and consistently include the global style suffix.
@@ -1256,6 +1257,8 @@ def _ensure_distinct_and_energy_aware(
     - Style suffix: every entry ends with ", {style_prompt}" (the UI and i2v expect the global look).
     - max_stretch (optional): currently only for future-proofing / diagnostics; not required for the
       core distinctness logic.
+    - keep_text: the prompts were written by a person (a template's shots), so a repeat keeps its
+      text and takes the cue after it, even when the text shares most of its words with the style.
 
     Returns the (possibly lightly rewritten) list of ready-to-use prompts, in cut order.
     """
@@ -1281,7 +1284,7 @@ def _ensure_distinct_and_energy_aware(
             # A base that is (mostly) the global style itself (LLM echo, or the plain-style
             # list from the no-usable director path) is replaced by the cue alone, so the
             # suffix below yields "cue, style" rather than "style, cue, style".
-            bare = not base or _is_mostly_style(base, style_prompt)
+            bare = not base or (not keep_text and _is_mostly_style(base, style_prompt))
             for cue in _cue_candidates(_energy_band_cues(cut), i, "" if bare else base):
                 candidate = cue if bare else f"{base.rstrip(', ')}, {cue}"
                 if _key(candidate) not in seen:

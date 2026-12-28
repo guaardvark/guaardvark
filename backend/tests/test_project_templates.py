@@ -167,17 +167,24 @@ def test_a_file_that_would_still_carry_private_data_is_not_saved(monkeypatch):
     "sk_live_abcdefghijklmnop1234", "github_pat_ABCDEFGHIJKLMNOPQRSTUV12", "AIzaSyA-abcdefghijklmnopqrstu",
     "eyJhbGciOiJI.eyJzdWIiOiIx.SflKxwRJSMeKKF2QT4", "api_key=abc123", "<lora:hero_v2:0.8>",
     "C:\\Users\\Dana Smith\\Videos\\a.png", "hero_v2.safetensors",
+    f"outputs/{USER}/long_shots/ls_0123456789ab/keyframe_00.png", "plates/harbor_night.png", f"\\home\\{USER}\\plates\\a.png",
+    f"{HOST}/Share/plates", f"{HOST}:/srv/plates/a.png", "D:/renders/final.mp4", "someone@example.com",
+    "www.example.com/private/plates", "[fe80::1ff:fe23:4567:890a]:5000", "lora:hero_v2:0.8", "ls_0123456789ab",
+    "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
 ])
 def test_private_forms_in_free_text_are_taken_out(private):
     t = reg.build_template("film", {"name": "N", "frame": "16:9", "video_model": "",
                                     "script_text": f"INT. ROOM. She waits.\nNote: {private}\nShe leaves."})
     assert t["script_text"].startswith("INT. ROOM. She waits.") and t["script_text"].endswith("She leaves.")
     assert private not in t["script_text"] and USER not in t["script_text"] and "Smith" not in t["script_text"]
+    assert HOST not in t["script_text"]
     assert reg.template_private_data(t) == []
 
 
 def test_ordinary_words_and_file_names_in_a_script_are_kept():
-    script = "INT. LAB. firmware.bin on the desk, black/white/grey, f/2.8, he and/or she, shot at 1/50 s, v2.1 look."
+    script = ("INT. LAB. firmware.bin on the desk, black/white/grey, f/2.8, he and/or she, shot at 1/50 s, v2.1 look. "
+              f"Timecode 01:02:03:04, clock 10:10:10, a {USER}/llama pair, outputs of the factory, data on a screen, "
+              "left/right/left, notes.txt, deadbeef.")
     assert reg.build_template("film", {"name": "N", "frame": "16:9", "video_model": "",
                                        "script_text": script})["script_text"] == script
 
@@ -281,7 +288,7 @@ def test_check_reports_a_model_that_is_not_installed_and_what_is_used(client):
     assert data["cuts"] == 1
     assert data["template"]["settings"] == {"i2v_model": "wan22-5b", "keyframe_model": "flux-schnell", "max_stretch": 3.0}
     assert len(data["notices"]) == 2
-    assert "not-here, is not ready on this machine" in data["notices"][0] and "will be used instead" in data["notices"][0]
+    assert "not-here, is not one this Guaardvark has" in data["notices"][0] and "will be used instead" in data["notices"][0]
     assert "Z-Image, is not installed here. FLUX schnell will draw the keyframes instead." in data["notices"][1]
     bad = client.post("/api/music-video/template/check", json={"format": "x"})
     assert bad.status_code == 400 and bad.get_json()["error"] == "This file is not a Guaardvark project template."
@@ -381,6 +388,62 @@ def test_the_analyzer_lays_the_template_over_a_new_song_without_the_director(cli
     assert made.cut_plan[-1]["end_s"] == 20.0
 
 
+def test_a_section_without_its_number_takes_from_the_numbered_ones():
+    cuts = [{"section_label": label, "prompt": prompt} for label, prompt in (
+        ("intro", "i"), ("verse 1", "v1a"), ("verse 1", "v1b"), ("chorus 1", "c1"), ("verse 2", "v2"), ("chorus 2", "c2"))]
+    plan = [{"index": i, "start_s": float(i), "end_s": i + 1.0, "section_label": label}
+            for i, label in enumerate(("verse", "verse", "verse", "chorus", "chorus 3", "bridge"))]
+    got = [t["prompt"] for t in mvs.map_template_cuts(plan, cuts)]
+    assert got[:3] == ["v1a", "v1b", "v2"] and got[3] in ("c1", "c2") and got[4] in ("c1", "c2")
+    assert got[5] in ("i", "v1a", "v1b", "c1", "v2", "c2")
+
+
+def test_a_repeated_template_prompt_keeps_its_shot_when_it_shares_words_with_the_look():
+    from backend.services.music_video_director import _ensure_distinct_and_energy_aware
+    style = "night in a harbor city, magenta and teal neon, cinematic 35mm film look"
+    shot_text = "Close-up of a red roadster at the curb, night in a harbor city, magenta and teal neon, cinematic 35mm film look, crisp"
+    plan = [{"index": i, "start_s": i * 2.0, "end_s": i * 2.0 + 2.0, "energy": 0.2, "section_label": "verse"} for i in range(3)]
+    out = _ensure_distinct_and_energy_aware([shot_text] * 3, plan, style, keep_text=True)
+    assert len(set(out)) == 3 and all(p.startswith("Close-up of a red roadster at the curb") for p in out)
+    # Without it the guard treats the repeat as an echo of the style and writes a cue in its place.
+    assert not all(p.startswith("Close-up") for p in _ensure_distinct_and_energy_aware([shot_text] * 3, plan, style))
+
+
+def test_a_look_changed_on_the_form_replaces_the_templates_own():
+    prompts = ["a courier waits, grey rain, film grain", "a tram passes", "grey rain, film grain"]
+    assert mvs.template_prompts_in_style(prompts, "grey rain, film grain", "red dusk, anamorphic") == [
+        "a courier waits, red dusk, anamorphic", "a tram passes", "red dusk, anamorphic"]
+    assert mvs.template_prompts_in_style(prompts, "grey rain, film grain", "grey rain, film grain") == prompts
+    assert mvs.template_prompts_in_style(prompts, None, "red dusk") == prompts
+
+
+def test_the_analyzer_gives_template_prompts_the_look_typed_on_the_form(client, app, tmp_path, monkeypatch):
+    mv, doc = _finished_video(tmp_path)
+    mv.style_prompt = "grey rain, film grain"
+    mv.clips = [dict(c, prompt=f"{c['prompt']}, grey rain, film grain", locked=False) for c in mv.clips]
+    db.session.commit()
+    template = client.get(f"/api/music-video/{mv.id}/template").get_json()
+    structure = {"tempo_bpm": 120.0, "duration_seconds": 20.0, "beat_times": [float(i) for i in range(1, 20)],
+                 "sections": [{"label": "intro", "start": 0.0, "end": 8.0, "mean_energy": 0.2},
+                              {"label": "chorus", "start": 8.0, "end": 20.0, "mean_energy": 0.9}]}
+
+    class _Resp:
+        status_code, text = 200, ""
+
+        def json(self):
+            return structure
+
+    monkeypatch.setattr(mvt.requests, "post", lambda *a, **k: _Resp(), raising=False)
+    made_id = client.post("/api/music-video", json={"song_document_id": doc.id, "template": template,
+                                                    "style_prompt": "red dusk, anamorphic"}).get_json()["id"]
+    mvt.run_analyzer(made_id)
+    made = db.session.get(MusicVideo, made_id)
+    assert made.current_stage == "awaiting_approval", made.error_blob
+    prompts = [c["prompt"] for c in made.clips]
+    assert prompts and all(p.endswith("red dusk, anamorphic") and "grey rain" not in p for p in prompts)
+    assert all(p.startswith(("the courier waits", "she sings", "the tram doors")) for p in prompts)
+
+
 def test_a_template_whose_cuts_cannot_be_timed_still_gives_a_video(client, app, tmp_path, monkeypatch):
     doc = _song(tmp_path)
     svc = MusicVideoService(db.session)
@@ -472,7 +535,8 @@ def test_long_take_check_reports_models_that_are_not_installed(client, takes):
     data = client.post("/api/long-shot/template/check", json=t).get_json()
     assert data["template"]["settings"] == {"tone_sigma": 8}
     assert len(data["notices"]) == 3
-    assert "some-other-video-model, is not installed here" in data["notices"][0]
+    assert "some-other-video-model, is not one this Guaardvark has" in data["notices"][0]
+    assert "install some-other-video-model" not in data["notices"][0]
     assert "not-a-picture-model, is not installed here. MOSS-Image will draw the pictures instead." in data["notices"][1]
     assert "picture editor" in data["notices"][2]
 
@@ -507,6 +571,25 @@ def test_long_take_settings_of_the_wrong_kind_are_refused_in_a_sentence(client, 
     t["settings"] = {"lip_sync_max_tries": "many", "nest_zoom": "wide"}
     resp = client.post("/api/long-shot", json={"template": t})
     assert resp.status_code == 400 and resp.get_json()["error"]
+
+
+@pytest.mark.parametrize("settings, says", [
+    ({"nest_zoom": "wide"}, "settings.nest_zoom should be a number"),
+    ({"width": "wide", "post_rife": "yes"}, "settings.post_rife should be true or false; settings.width should be a number"),
+    ({"nest_anchor": "middle"}, "settings.nest_anchor should be a list of numbers"),
+    ({"nest_zoom": 99}, "the zoom per keyframe runs from"),
+    ({"keyframe_chain": "sideways"}, "keyframe_chain is one of"),
+    ({"pin_strength": 7}, "pin_strength runs from"),
+])
+def test_long_take_settings_are_checked_when_the_file_is_loaded(client, takes, settings, says):
+    t = _good("long_take")
+    t["settings"] = settings
+    resp = client.post("/api/long-shot/template/check", json=t)
+    assert resp.status_code == 400
+    assert resp.get_json()["error"].startswith("This Long Take template cannot be used: ") and says in resp.get_json()["error"]
+    made = client.post("/api/long-shot", json={"template": t})
+    assert made.status_code == 400 and says in made.get_json()["error"]
+    assert shot.list_projects() == []
 
 
 def test_a_take_with_no_text_is_not_saved_as_a_template(client, takes):
@@ -556,7 +639,7 @@ def test_film_crew_round_trip(client, app):
     data = client.post("/api/production/template/check", json=missing).get_json()
     assert data["template"]["video_model"] == "" and data["template"]["frame"] == "16:9"
     assert len(data["notices"]) == 2 and "4:3" in data["notices"][0]
-    assert "not-here, is not ready on this machine" in data["notices"][1] and "will be used instead" in data["notices"][1]
+    assert "not-here, is not one this Guaardvark has" in data["notices"][1] and "will be used instead" in data["notices"][1]
     wrong = client.post("/api/production/template/check", json=_good("music_video"))
     assert wrong.status_code == 400 and wrong.get_json()["error"].startswith("This is a Music Video template.")
 

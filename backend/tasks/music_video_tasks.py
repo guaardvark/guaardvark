@@ -40,6 +40,7 @@ from backend.services.music_video_service import (
     map_template_cuts,
     probe_duration,
     template_is_one_to_one,
+    template_prompts_in_style,
     stills_keyframe_model,
     stored_keyframe_model,
     template_plan,
@@ -1234,12 +1235,17 @@ def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
     if any(template_cuts):
         # The template's prompts are the shots; no chat model writes any.
         stage_job.step("director", message="Laying the template over the song")
-        prompts = [(t or {}).get("prompt") or "" for t in template_cuts]
+        # A look changed on the form replaces the template's own at the end of each prompt.
+        template_style = pending_template.get("style_prompt")
+        prompts = template_prompts_in_style(
+            [(t or {}).get("prompt") or "" for t in template_cuts],
+            template_style if isinstance(template_style, str) else None, mv.style_prompt)
         if not template_is_one_to_one(plan, pending_template.get("cuts")):
-            # Laid over another song a prompt serves several cuts; each repeat takes a cue of its own.
+            # Laid over another song a prompt serves several cuts; each repeat keeps its shot and takes a cue of its own.
             from backend.services.music_video_director import _ensure_distinct_and_energy_aware
             prompts = _ensure_distinct_and_energy_aware(
-                prompts, plan, mv.style_prompt, max_stretch=float(s.get("max_stretch", 2.0))) or prompts
+                prompts, plan, mv.style_prompt, max_stretch=float(s.get("max_stretch", 2.0)),
+                keep_text=True) or prompts
         shot_plans = {i: {k: t[k] for k in ("subject", "location", "face") if k in t}
                       for i, t in enumerate(template_cuts) if t}
         # A locked template cut locks the first cut it lands on, not every cut that shares its prompt.
