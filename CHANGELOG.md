@@ -2,7 +2,6 @@
 
 ## Unreleased
 
-- **Update now works on installs with copied files.** An install whose files came from a release zip or another machine stopped with "untracked working tree files would be overwritten". Those files are now moved aside first, and put back if the new version does not start. The message after a failed update also no longer tells you to run `git stash pop` when your edits are already back.
 - **Guaardvark Chat, for computers without a graphics card.** The same Guaardvark with the studio left out: chat, memory, your documents and Plan mode, in a small install that skips PyTorch and the media libraries. Start it with `./start.sh --profile chat`. The chat model is picked for the computer it finds, and instructions are read ahead of time so a reply starts sooner. The better PDF reader can be added from Settings.
 - **Real PDF and Word files.** Ask for a PDF or a Word document and that is what you get, with headings, lists, check boxes, tables and bold text. Before, a file named .pdf held plain text. A name whose format cannot be written from text, such as .xlsx or .zip, is now refused with what to ask for instead.
 - **Files written in chat open.** Download and Open on the card of a PDF, Word, CSV or code file written in chat now give you the file; before, they answered that it was not found.
@@ -47,6 +46,12 @@
 - **Stand a 3D model in the room.** In the Android app, open a 3D model and press Stand it in the room: it appears on your floor or table through the camera, with a shadow and the light of the room. Drag to move it, pinch to resize, twist to turn, or choose Small or Big; its height is shown. It needs a phone that supports Google Play Services for AR, which the app explains before it starts. (Arrives with the next app version.)
 - **3D figures move in the Android app.** Add moves works from the phone too: the computer gives the figure its skeleton, and it walks in the app's viewer as soon as it is done. Pick any of its moves there or while it stands in the room. (Arrives with the next app version.)
 - **At a doorway.** With a moving figure in the room, press At a doorway and tap the floor where the wall ends, then once more along the wall if the phone asks. The figure walks up, puts its back to the wall, looks round the edge and swings out with the pistol raised, its shadow on the wall beside it. (Arrives with the next app version.)
+
+## 3.12.1 — Updates install when files were copied over an older checkout
+
+- **Update now works on installs with copied files.** An install whose files came from a release zip or another machine stopped with "untracked working tree files would be overwritten". Those files are now moved aside first, and put back if the new version does not start. The message after a failed update also no longer tells you to run `git stash pop` when your edits are already back.
+- **If Update now has already stopped this way**, your install is unchanged, but its updater needs replacing once. Press Check for updates, run `git checkout refs/guaardvark-update/candidate -- scripts/apply_update.py` in the Guaardvark folder, then press Update now. Your own files are kept, as above.
+- **An update that cannot finish leaves things as they were.** It now checks first that it may write in every folder the release changes, and going back to the earlier version no longer stops on files the restart had changed.
 
 ## 3.11.0 — Long takes you can direct, LoRAs on every render, search everywhere, and the Android app
 

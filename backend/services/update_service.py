@@ -577,7 +577,7 @@ class UpdateService:
         outcome = journal.get("outcome")
         apply = {**(state.get("apply") or {}), **{
             key: journal.get(key) for key in
-            ("step", "stashed_files", "backup_path", "message", "log_path") if journal.get(key) is not None
+            ("step", "stash", "stashed_files", "moved_files", "moved_to", "backup_path", "message", "log_path") if journal.get(key) is not None
         }}
         if outcome in ("updated", "rolled_back", "failed"):
             return self._save(phase=outcome, apply=apply, candidate=None)
@@ -588,6 +588,10 @@ class UpdateService:
                 f"In a terminal, run ./start.sh in {self.root}. To go back to the version before, "
                 f"run: git checkout {(state.get('apply') or {}).get('from_ref') or 'main'}"
             )
+            if apply.get("stash"):
+                apply["message"] += f"  Edits set aside before that are in the git stash {apply['stash'][:12]}."
+            if apply.get("moved_files"):
+                apply["message"] += f"  Files it was moving out of the way are in {apply.get('moved_to')}."
             return self._save(phase="failed", apply=apply, candidate=None)
         return {**state, "apply": apply}
 
