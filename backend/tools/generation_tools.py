@@ -86,13 +86,19 @@ def _where_it_rambles(text: str, _prose: bool = True) -> Optional[int]:
     return start if len(since.split()) >= _RAMBLE_WORDS else None
 
 
+# A long text or a table needs its words again, so nothing marks down the ones already used. Measured on a
+# 3,000-word handbook by qwen3.5:4b, six files each: with the chat settings (repeat 1.1, and the presence penalty
+# of 1.5 the model ships with) all six fell apart into loose words; with neither, none did. gemma4:12b writes
+# whole files both ways, and chat replies of 1,500 words are fine with both.
+_NO_WORD_PENALTIES = {"repeat_penalty": 1.0, "presence_penalty": 0.0, "frequency_penalty": 0.0}
+
+
 def _for_long_text(llm):
-    """``llm`` without a presence penalty. Some models ship with one (qwen3.5: 1.5), which marks down every word
-    already used: good for a chat reply, but a long text or a table needs its words again."""
+    """``llm`` with the penalties on used words off. The one given keeps its settings."""
     settings = getattr(llm, "additional_kwargs", None)
     if not isinstance(settings, dict) or not hasattr(llm, "model_copy"):
         return llm
-    return llm.model_copy(update={"additional_kwargs": {**settings, "presence_penalty": 0.0}})
+    return llm.model_copy(update={"additional_kwargs": {**settings, **_NO_WORD_PENALTIES}})
 
 
 def _streamed(llm, messages, most_chars: int, stopped, goes_wrong=None, ended=None) -> str:

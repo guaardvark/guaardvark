@@ -430,11 +430,11 @@ def _file_from(model, tmp_path, monkeypatch, name="handbook.md"):
     return tool.execute(filename=name, content_description="A handbook for new volunteers")
 
 
-def test_a_long_file_is_written_without_the_models_own_word_penalty(tmp_path, monkeypatch):
-    model = _Model([_chapter(1, "tools")], num_ctx=16384)
+def test_a_long_file_is_written_without_penalties_on_used_words(tmp_path, monkeypatch):
+    model = _Model([_chapter(1, "tools")], num_ctx=16384, repeat_penalty=1.1)
     assert _file_from(model, tmp_path, monkeypatch).success
-    assert model.asked == [{"num_ctx": 16384, "presence_penalty": 0.0}]
-    assert model.additional_kwargs == {"num_ctx": 16384}, "the shared model keeps its settings"
+    assert model.asked == [{"num_ctx": 16384, "repeat_penalty": 1.0, "presence_penalty": 0.0, "frequency_penalty": 0.0}]
+    assert model.additional_kwargs == {"num_ctx": 16384, "repeat_penalty": 1.1}, "the shared model keeps its settings"
 
 
 def test_loose_words_without_a_line_end_stop_the_file(tmp_path, monkeypatch):
