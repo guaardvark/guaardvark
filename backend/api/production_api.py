@@ -147,6 +147,70 @@ def _store_lip_sync(settings: dict, asked: dict) -> str | None:
     return None
 
 
+@bp.post("/template/check")
+def check_template():
+    """Read a template file for the New Production dialog; nothing is created.
+
+    Body: the template. Answers ``{"template", "notices"}``: name, frame,
+    video_model and script_text to fill the dialog with, a model or frame this
+    machine cannot use set back to the default, and a sentence for each such
+    change; 400 with ``error`` when the file cannot be used."""
+    from backend.services import video_project_registry as registry
+    from backend.services.film_render_plan import film_video_model
+    from backend.services.production_service import FILM_ASPECT_RATIOS, FILM_DEFAULT_ASPECT
+    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY, resolve_active_video_model
+    template, problem = registry.check_template(request.get_json(silent=True), expect=Production.KIND)
+    if problem:
+        return jsonify({"error": problem}), 400
+    notices = []
+    if template["frame"] not in FILM_ASPECT_RATIOS:
+        if template["frame"]:
+            notices.append(f"The template's frame, {template['frame']}, is not one Film Crew makes; "
+                           f"{FILM_DEFAULT_ASPECT} will be used.")
+        template["frame"] = FILM_DEFAULT_ASPECT
+    named = template["video_model"].strip()
+    if named:
+        _, refusal = resolve_active_video_model("i2v", named, surface="film-crew", comfyui_down_ok=True)
+        if refusal:
+            def label(model):
+                return (VIDEO_MODEL_REGISTRY.get(model) or {}).get("name") or model
+            stand_in = film_video_model({})
+            template["video_model"] = ""
+            if stand_in:
+                notices.append(f"The template's video model, {label(named)}, is not ready on this machine. "
+                               f"{label(stand_in)} will be used instead; install {label(named)} in Manage Video "
+                               "Models and load the template again to use it.")
+            else:
+                notices.append(f"The template's video model, {label(named)}, is not ready on this machine and no "
+                               "other video model is installed. Install one in Manage Video Models before the "
+                               "production reaches its clips.")
+    return jsonify({"template": template, "notices": notices})
+
+
+@bp.get("/<int:prod_id>/template")
+def production_template(prod_id):
+    """The production as a template file: its name, frame, video model and
+    script, without its cast, shots or anything that names this machine."""
+    from backend.services import video_project_registry as registry
+    from backend.services.production_service import FILM_DEFAULT_ASPECT
+    p = db.session.get(Production, prod_id)
+    if p is None:
+        return jsonify({"error": "not_found"}), 404
+    settings = p.settings_json or {}
+    try:
+        template = registry.build_template(Production.KIND, {
+            "name": p.name,
+            "frame": str(settings.get("aspect_ratio") or FILM_DEFAULT_ASPECT),
+            "video_model": str(settings.get("video_model") or ""),
+            "script_text": p.script_text or "",
+        })
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 409
+    response = jsonify(template)
+    response.headers["Content-Disposition"] = f'attachment; filename="{registry.template_file_name(p.name)}"'
+    return response
+
+
 @bp.post("")
 def create():
     body = request.get_json(silent=True) or {}

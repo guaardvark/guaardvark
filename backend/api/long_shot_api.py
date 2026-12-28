@@ -342,9 +342,69 @@ def _only(body: Dict[str, Any]):
     return [int(i) for i in only]
 
 
+def _checked_template(raw):
+    """(template fit for this machine, notices, None), or (None, [], a 400
+    saying what is wrong with the file)."""
+    from backend.services import video_project_registry as registry
+    from backend.services.long_take_timeline import template_for_this_machine
+    template, problem = registry.check_template(raw, expect=registry.LONG_TAKE_KIND)
+    if problem:
+        return None, [], (jsonify({"error": problem}), 400)
+    template, notices = template_for_this_machine(template)
+    return template, notices, None
+
+
+@bp.post("/template/check")
+def check_template():
+    """Read a template file before a take is made from it.
+
+    Body: the template. Answers ``{"template", "notices", "pictures"}``: the
+    template with models this machine lacks replaced, and a sentence for each
+    replacement; 400 with ``error`` when the file cannot be used."""
+    template, notices, refusal = _checked_template(request.get_json(silent=True))
+    if refusal:
+        return refusal
+    return jsonify({"template": template, "notices": notices, "pictures": len(template["plan"]["keyframes"])})
+
+
+@bp.get("/<pid>/template")
+def take_template(pid):
+    """The take as a template file: its brief, look, settings, picture lines
+    and clip notes, without pictures, clips or anything that names this machine."""
+    from backend.services import video_project_registry as registry
+    from backend.services.long_take_timeline import template_of
+    try:
+        fields = template_of(long_shot.load(pid))
+        template = registry.build_template(registry.LONG_TAKE_KIND, fields)
+    except long_shot.LongShotError as e:
+        return _error(e, 404 if str(e) == "unknown long shot" else 409)
+    except ValueError as e:
+        return _error(e, 409)
+    response = jsonify(template)
+    response.headers["Content-Disposition"] = f'attachment; filename="{registry.template_file_name(fields["name"])}"'
+    return response
+
+
+def _create_from_template(body: Dict[str, Any]):
+    from backend.services.long_take_timeline import from_template
+    template, notices, refusal = _checked_template(body["template"])
+    if refusal:
+        return refusal
+    try:
+        p = from_template(template, title=body.get("title") if isinstance(body.get("title"), str) else None)
+    except (long_shot.LongShotError, ValueError) as e:
+        return _error(e)
+    if p.get("plan"):
+        return jsonify({**_view(p), "template_notices": notices}), 201
+    return _dispatch(p["id"], "plan", "long_shot.plan", p["id"])
+
+
 @bp.post("")
 def create():
     body = request.get_json(silent=True) or {}
+    # template: a loaded template file; the take is made from it and nothing else in the request but ``title``.
+    if body.get("template") is not None:
+        return _create_from_template(body)
     start, err = _resolve_image(body.get("start_image"))
     if err:
         return jsonify({"error": err}), 400

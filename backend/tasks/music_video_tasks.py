@@ -26,6 +26,7 @@ from flask import current_app
 
 from backend.models import db, MusicVideo, Document
 from backend.services.music_video_service import (
+    PENDING_TEMPLATE_KEY,
     MusicVideoService,
     attach_outputs_to_project,
     clip_file_name,
@@ -36,9 +37,11 @@ from backend.services.music_video_service import (
     fill_clip_to_duration,
     plan_cadence,
     held_cuts,
+    map_template_cuts,
     probe_duration,
     stills_keyframe_model,
     stored_keyframe_model,
+    template_plan,
 )
 from backend.services.music_video_performance import keyframe_prompt as perf_keyframe_prompt
 from backend.services import music_video_photos as mv_photos
@@ -1193,6 +1196,12 @@ def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
             slow_pace=True,
         )
 
+    # A video made from a template keeps the template's cut timing on the
+    # template's own song; on another song the cuts are this song's.
+    pending_template = s.get(PENDING_TEMPLATE_KEY) if isinstance(s.get(PENDING_TEMPLATE_KEY), dict) else None
+    if pending_template:
+        plan = template_plan(pending_template.get("cuts"), structure["duration_seconds"]) or plan
+
     # A video from a photo: have the vision model say who is in it, once, so
     # the Director and the singer prompt name them correctly.
     photo_record = None
@@ -1213,7 +1222,22 @@ def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
     # that storyline. This prevents the "every cut is just the global style repeated"
     # problem. Still degrades gracefully to the old behavior on any LLM failure.
     shot_plans = {}
-    if s.get("director_enabled", True):
+    template_cuts = map_template_cuts(plan, pending_template.get("cuts")) if pending_template else []
+    if any(template_cuts):
+        # The template's prompts are the shots; no chat model writes any.
+        stage_job.step("director", message="Laying the template over the song")
+        prompts = [(t or {}).get("prompt") or "" for t in template_cuts]
+        shot_plans = {i: {k: t[k] for k in ("subject", "location", "face") if k in t}
+                      for i, t in enumerate(template_cuts) if t}
+        ss = dict(mv.settings_json or {})
+        from backend.services.music_video_director import clean_continuity_sheet
+        sheet = clean_continuity_sheet(pending_template.get("continuity"))
+        if sheet:
+            ss["continuity"] = sheet
+        else:
+            ss.pop("continuity", None)
+        mv.settings_json = ss
+    elif s.get("director_enabled", True):
         stage_job.step("director")
         from backend.services.music_video_director import DIRECTOR_MODEL, _is_embedding_model
         director_model = s.get("director_model") or DIRECTOR_MODEL
@@ -1327,6 +1351,7 @@ def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
         stored["vocal_spans"] = perf_record["spans"]
         if perf_record.get("sung"):
             stored["sung_words"] = perf_record["sung"]
+    stored.pop(PENDING_TEMPLATE_KEY, None)
     mv.settings_json = stored
     mv.cut_plan = plan
     mv.clips = []
@@ -1363,6 +1388,8 @@ def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
             clip["vocal_coverage"] = c["vocal_coverage"]
         if c.get("kind"):
             clip["kind"] = c["kind"]
+        if idx < len(template_cuts) and (template_cuts[idx] or {}).get("locked"):
+            clip["locked"] = True
         mv.clips.append(clip)
     db.session.commit()
     log.info("music_video %s analyzed: %d cuts over %.1fs (director=%s, has_treatment=%s)",
