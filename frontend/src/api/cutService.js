@@ -3,6 +3,7 @@
 // then an MP4 and an editable Shotcut project. Arranging and rendering are
 // jobs of a local service that the Plugins page starts and stops.
 import axios from "axios";
+import { networkAccessBlockOf } from "./networkAccess";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
 const BASE = `${API_BASE}/cane`;
@@ -45,8 +46,9 @@ export class CutNotInstalled extends Error {
 /** Run the Install step and wait for it to end; `onUpdate` sees each status on the way. */
 export const installCutEngine = async (onUpdate) => {
   await axios.post(`${API_BASE}/plugins/${PLUGIN}/install`, {}).catch((e) => {
-    // An install already under way is followed, not started twice.
-    if (e?.response?.status !== 409) throw e;
+    // An install already under way is followed, not started twice. A 409 that
+    // Network Access sent is a refusal, and goes back for the way through.
+    if (e?.response?.status !== 409 || networkAccessBlockOf(e)) throw e;
   });
   for (;;) {
     const status = await cutInstallStatus();
