@@ -194,6 +194,18 @@ class LongShotError(RuntimeError):
     pass
 
 
+class LongShotNeedsModel(LongShotError):
+    """A stage refused before it was claimed because a model it would use is
+    not installed. ``model`` is the catalog key; ``install`` is how a page
+    installs it (``{"kind", "body"}`` as frontend/src/stores/useModelDownloadsStore.js
+    names the downloaders), or None when installing from the page would not help."""
+
+    def __init__(self, message: str, model: str, install: Optional[Dict[str, Any]] = None):
+        super().__init__(message)
+        self.model = model
+        self.install = install
+
+
 class LongShotStopped(LongShotError):
     """The stage was stopped, or lost its claim on the take, while it ran."""
 
@@ -1132,6 +1144,19 @@ def _store_join_settings(settings: Dict[str, Any], asked: Dict[str, Any]) -> boo
     return changed
 
 
+def installed_picture_models() -> List[Dict[str, str]]:
+    """The installed image models a take's pictures can be drawn with, in the
+    catalog's order: ``[{"id", "label"}]``. Reads the disk only."""
+    from backend.services.cast_lora_selection import AUTO_MODELS
+    from backend.services.offline_image_generator import get_image_generator
+    meta = get_image_generator().get_available_models() or {}
+    return [
+        {"id": mid, "label": info.get("label") or mid}
+        for mid, info in sorted(meta.items(), key=lambda kv: kv[1].get("order", 99))
+        if info.get("availability") == "ready" and mid not in AUTO_MODELS
+    ]
+
+
 def keyframe_choices() -> Dict[str, Any]:
     """What a take's keyframes can be rendered with: the installed image models
     and the Cast Library members that hold a LoRA, each with the models it has
@@ -1141,12 +1166,7 @@ def keyframe_choices() -> Dict[str, Any]:
     from backend.services.media_model_registry import lora_compatible_with_inference
     from backend.services.offline_image_generator import get_image_generator
 
-    meta = get_image_generator().get_available_models() or {}
-    models = [
-        {"id": mid, "label": info.get("label") or mid}
-        for mid, info in sorted(meta.items(), key=lambda kv: kv[1].get("order", 99))
-        if info.get("availability") == "ready" and mid not in AUTO_MODELS
-    ]
+    models = installed_picture_models()
     subjects = Subject.query.order_by(Subject.name).all()
     rows = load_subject_lora_rows([s.id for s in subjects])
     cast = []
@@ -1159,6 +1179,86 @@ def keyframe_choices() -> Dict[str, Any]:
             "models": [m["id"] for m in models if any(lora_compatible_with_inference(b, m["id"]) for b in bases)],
         })
     return {"models": models, "cast": cast}
+
+
+def default_keyframe_model(choices: Optional[Dict[str, Any]] = None) -> str:
+    """The picture model a new take draws with unless it names one:
+    KEYFRAME_MODEL when that is installed, else the first installed image
+    model, else KEYFRAME_MODEL again (nothing here can stand in for it, and
+    the first picture drawn is refused with its install)."""
+    try:
+        installed = [m["id"] for m in (choices["models"] if choices else installed_picture_models())]
+    except Exception as e:  # noqa: BLE001 — the catalog could not be read; the stage's own check still names what is missing
+        logger.debug("long shot: installed picture models not read: %s", e)
+        return KEYFRAME_MODEL
+    if KEYFRAME_MODEL in installed or not installed:
+        return KEYFRAME_MODEL
+    return installed[0]
+
+
+def keyframe_model_wanted(choices: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, str]]:
+    """``{"id", "label"}`` of KEYFRAME_MODEL when it is not installed, else None."""
+    try:
+        installed = [m["id"] for m in (choices["models"] if choices else installed_picture_models())]
+        if KEYFRAME_MODEL in installed:
+            return None
+        from backend.services.offline_image_generator import get_image_generator
+        label = (get_image_generator().model_meta.get(KEYFRAME_MODEL) or {}).get("label") or KEYFRAME_MODEL
+    except Exception as e:  # noqa: BLE001 — unknown is not "missing"
+        logger.debug("long shot: stock picture model not checked: %s", e)
+        return None
+    return {"id": KEYFRAME_MODEL, "label": label}
+
+
+def picture_model_need(model: str) -> Optional[Dict[str, Any]]:
+    """Why ``model`` cannot draw a picture on this machine, or None:
+    ``{"message", "model", "install"}`` as character_still_pipeline.still_base_need gives it."""
+    from backend.services.character_still_pipeline import still_base_need
+    from backend.services.offline_image_generator import get_image_generator
+    if get_image_generator().is_comfy_only_model(model):
+        return still_base_need(comfy_tag=model)
+    return still_base_need(offline_key=model)
+
+
+def _editor_need(editor: str) -> Optional[Dict[str, Any]]:
+    if _editor_installed(editor):
+        return None
+    label = PICTURE_EDITORS.get(editor, {}).get("label") or editor
+    return {"message": f"{label} is not installed. Install it in Manage Image Models, then try again.",
+            "model": editor, "install": None}
+
+
+def picture_need(project_id: str, task: str, *args) -> Optional[Dict[str, Any]]:
+    """What the pictures a keyframes-stage task is about to make need and do
+    not have, or None: the first of the take's picture model (pictures drawn
+    from words), MOSS-Image (pictures painted into the one before, and a
+    picture painted between two) and the take's picture editor (pictures made
+    from the one before, and a picture redrawn in the take's look). Pictures
+    that are files, carried from a clip or already done ask for nothing."""
+    p = load(project_id)
+    settings = p.get("settings") or {}
+    editor = settings.get("picture_editor") or next(iter(PICTURE_EDITORS))
+    if task == "long_shot.between":
+        return picture_model_need(NEST_MODEL)
+    if task == "long_shot.restyle":
+        return _editor_need(next(iter(PICTURE_EDITORS)))
+    if task != "long_shot.keyframes":
+        return None
+    only = args[1] if len(args) > 1 else None
+    rows = (p.get("plan") or {}).get("keyframes") or []
+    todo = [k for i, k in enumerate(rows) if (i in only if only is not None else k.get("status") != "done")]
+    sources = {k.get("source") for k in todo}
+    if "render" in sources:
+        need = picture_model_need(settings.get("keyframe_model") or KEYFRAME_MODEL)
+        if need:
+            return need
+    if "nest" in sources:
+        need = picture_model_need(NEST_MODEL)
+        if need:
+            return need
+    if "edit" in sources:
+        return _editor_need(editor)
+    return None
 
 
 def check_keyframe_choice(model: str, subject_ids: List[int]) -> None:
@@ -1351,6 +1451,9 @@ def create(brief: str = "", duration_s: Optional[float] = None, *, style: Option
     for k, v in given.items():
         if k in s and v is not None:
             s[k] = v
+    if not given.get("keyframe_model"):
+        # A take that names no picture model draws with one that is installed.
+        s["keyframe_model"] = default_keyframe_model()
     _lip_sync_limit(s["lip_sync_max_tries"])
     s["lead_in_pace"] = _lead_in_pace(s["lead_in_pace"])
     if s["engine"] not in ENGINES:
@@ -1786,12 +1889,17 @@ def start_stage(project_id: str, stage: str, task: str, *args) -> str:
     is chosen here so the claim records it before a worker can start.
 
     A render is refused here, before the take is claimed, when its video model
-    cannot run (render_refusal)."""
+    cannot run (render_refusal), and so is a pictures stage whose picture model
+    or editor is not installed (picture_need), with what to install."""
     from backend.celery_app import celery
     if stage == "segments":
         refused = render_refusal(project_id)
         if refused:
             raise LongShotError(refused)
+    elif stage == "keyframes":
+        need = picture_need(project_id, task, *args)
+        if need:
+            raise LongShotNeedsModel(str(need["message"]), need["model"], need.get("install"))
     task_id = uuid.uuid4().hex
     mark_running(project_id, stage, task_id)
     try:

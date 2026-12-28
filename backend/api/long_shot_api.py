@@ -321,6 +321,9 @@ def _error(e: Exception, status: int = 400):
 def _dispatch(pid: str, stage: str, task: str, *args):
     try:
         task_id = long_shot.start_stage(pid, stage, task, *args)
+    except long_shot.LongShotNeedsModel as e:
+        # Nothing was claimed or queued: the page offers the install and sends the press again.
+        return jsonify({"error": str(e), "missing_model": e.model, "install": e.install}), 409
     except long_shot.LongShotError as e:
         return _error(e, 404 if str(e) == "unknown long shot" else 409)
     return jsonify({"task_id": task_id, **_view(long_shot.load(pid))}), 202
@@ -425,7 +428,11 @@ def list_all():
                     "canvases": long_shot.canvases(),
                     # The settings that work on a take's joins: {setting: {min, max, off, whole}}.
                     "joins": long_shot.join_setting_ranges(),
-                    "default_keyframe_model": long_shot.KEYFRAME_MODEL,
+                    # The picture model a new take draws with: the stock one, or an installed one
+                    # standing in for it. keyframe_model_wanted names the stock one when it is not
+                    # installed ({id, label}), so the page can say which model it uses instead.
+                    "default_keyframe_model": long_shot.default_keyframe_model(choices),
+                    "keyframe_model_wanted": long_shot.keyframe_model_wanted(choices),
                     "segment_model": long_shot.SEGMENT_MODEL,
                     "keyframe_models": choices["models"], "cast": choices["cast"]})
 

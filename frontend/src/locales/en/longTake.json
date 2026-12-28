@@ -114,7 +114,13 @@
   "keyframeModel": {
     "label": "Keyframe model",
     "noLora": "The chosen cast has no LoRA for this model",
-    "nestNote": "This camera move builds its keyframes outward from one picture: {{model}} renders that picture, and {{painter}} paints the surroundings in the others."
+    "nestNote": "This camera move builds its keyframes outward from one picture: {{model}} renders that picture, and {{painter}} paints the surroundings in the others.",
+    "standsIn": "{{wanted}} is not installed, so pictures are drawn with {{model}}."
+  },
+  "needsModel": {
+    "install": "Install {{model}}",
+    "installing": "Installing…",
+    "thenContinues": "It carries on by itself when the download ends."
   },
   "cast": {
     "label": "Cast",

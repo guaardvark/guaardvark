@@ -104,6 +104,7 @@ import {
   writeLongTakeNotes,
 } from "../api/longTakeService";
 import { formatUiError } from "../utils/uiError";
+import MissingModelAlert, { missingModelOf } from "../components/longtake/MissingModelAlert";
 import { useUiTranslation } from "../i18n";
 
 const LIGHTNING = "lightx2v-4";
@@ -365,6 +366,10 @@ const LongTakePage = () => {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  // A press held for a model that is not installed: {message, model, install, again}.
+  const [needModel, setNeedModel] = useState(null);
+  // The stock picture model when it is not installed ({id, label}); another installed one stands in.
+  const [modelWanted, setModelWanted] = useState(null);
 
   const [brief, setBrief] = useState("");
   // The name typed for a take not made yet; it goes with the take when it is planned.
@@ -497,6 +502,7 @@ const LongTakePage = () => {
       setCast(data.cast || []);
       setSingerModels(data.singer_models || []);
       if (data.default_keyframe_model) setNewModel((current) => current || data.default_keyframe_model);
+      setModelWanted(data.keyframe_model_wanted || null);
       if (data.segment_model) setSegmentModel(data.segment_model);
     } catch (e) {
       setError(apiError(e) || t("longTake.errors.list"));
@@ -645,9 +651,14 @@ const LongTakePage = () => {
       } else await Promise.all([...pendingSaves.current.values()]);
       const data = await call();
       showTake(data);
+      setNeedModel(null);
       return data;
     } catch (e) {
-      setError(apiError(e));
+      // A model the press needs is not installed: nothing was started, so the
+      // page offers the install and sends the same press again when it ends.
+      const need = missingModelOf(e);
+      if (need) setNeedModel({ ...need, again: () => apply(call, { flush }) });
+      else setError(apiError(e));
       return null;
     } finally {
       setSaving(false);
@@ -1490,6 +1501,11 @@ const LongTakePage = () => {
           </Select>
         </FormControl>
       </Box>
+      {modelWanted && keyframeModel && keyframeModel !== modelWanted.id && (
+        <Typography variant="caption" data-testid="take-model-stands-in" sx={{ display: "block", mt: 0.5, opacity: 0.7 }}>
+          {t("longTake.keyframeModel.standsIn", { wanted: modelWanted.label, model: modelLabel(keyframeModel) })}
+        </Typography>
+      )}
       {take?.nest_model && (
         <Typography variant="caption" sx={{ display: "block", mt: 0.5, opacity: 0.7 }}>
           {t("longTake.keyframeModel.nestNote", { model: modelLabel(keyframeModel), painter: modelLabel(take.nest_model) })}
@@ -1904,6 +1920,18 @@ const LongTakePage = () => {
         />
 
         {error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>}
+        {needModel && (
+          <MissingModelAlert
+            need={needModel}
+            onClose={() => setNeedModel(null)}
+            onInstalled={() => {
+              const { again } = needModel;
+              setNeedModel(null);
+              refreshList();
+              again?.();
+            }}
+          />
+        )}
 
         {!takeId && !fromBrief && (
           <Stack spacing={1.25}>
