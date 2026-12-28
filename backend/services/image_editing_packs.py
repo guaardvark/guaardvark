@@ -84,6 +84,15 @@ PACKS = (
         "tools": ("generate_3d_model",),
         "group": "3d",
     },
+    {
+        "id": "figure-skeleton",
+        "name": "Moves for 3D figures (SkinTokens)",
+        "short": "the skeleton model",
+        "description": "Gives a 3D model of a standing person or robot a skeleton and a set of moves: "
+                       "walk, run, dance, take cover and more. Under a minute on a graphics card. MIT.",
+        "tools": ("add_3d_moves",),
+        "group": "3d",
+    },
 )
 
 TOOL_LABELS = {
@@ -93,6 +102,7 @@ TOOL_LABELS = {
     "generate_identity": "Identity generation",
     "remove_background": "Background removal",
     "generate_3d_model": "Image-to-3D",
+    "add_3d_moves": "Adding moves",
 }
 
 
