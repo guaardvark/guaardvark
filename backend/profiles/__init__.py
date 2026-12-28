@@ -96,11 +96,19 @@ class Profile:
             "hidden_routes": list(self.hidden_routes),
             "landing_route": self.landing_route,
             "chat_surfaces": list(self.chat_surfaces) if self.chat_surfaces is not None else None,
+            "chat_tools": list(self.chat_tools) or None,
             "brand": {k: v for k, v in self.brand.items() if v},
         }
         if self.fallback_reason:
             out["fallback_reason"] = self.fallback_reason
         return out
+
+
+def chat_install(environ: Optional[MutableMapping[str, str]] = None) -> bool:
+    """Whether this is Guaardvark Chat's small install. Plugins and extensions
+    whose manifest says ``studio_only`` are left out of it: the libraries and
+    system packages they need are not there."""
+    return (os.environ if environ is None else environ).get("GUAARDVARK_INSTALL_SET") == "chat"
 
 
 # ─── locating profiles ────────────────────────────────────────────────────────

@@ -468,6 +468,7 @@
       "exitFailed": "Mislukt om agentmodus te verlaten: {{reason}}"
     },
     "commandFailed": "Opdracht mislukt: {{reason}}",
+    "notInProfile": "{{command}} hoort niet bij {{profile}}.",
     "plan": {
       "needsSession": "/plan heeft een chat nodig; open er eerst een.",
       "switchFailed": "Kon niet overschakelen naar plan-modus: {{reason}}",

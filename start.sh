@@ -2199,15 +2199,18 @@ _extension_apt_missing() {
         *)   return 0 ;;
     esac
     python3 - "$SCRIPT_DIR/extensions" "${GUAARDVARK_EXTENSIONS:-}" <<'PY' | while read -r pkg; do
-import json, pathlib, re, sys
+import json, os, pathlib, re, sys
 root, only = pathlib.Path(sys.argv[1]), {x.strip() for x in sys.argv[2].split(",") if x.strip()}
 seen = set()
 for manifest in sorted(root.glob("[!_]*/extension.json")):
     if only and manifest.parent.name not in only:
         continue
     try:
-        deps = json.loads(manifest.read_text()).get("system_deps") or {}
+        data = json.loads(manifest.read_text())
+        deps = data.get("system_deps") or {}
     except (OSError, ValueError):
+        continue
+    if data.get("studio_only") and os.environ.get("GUAARDVARK_INSTALL_SET") == "chat":
         continue
     for pkg in deps.get("apt") or []:
         # A package name, never an apt option or anything a shell would read.

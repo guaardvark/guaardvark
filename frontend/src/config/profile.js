@@ -18,6 +18,7 @@ export const DEFAULT_PROFILE = Object.freeze({
   hidden_routes: [],
   landing_route: null,
   chat_surfaces: null,
+  chat_tools: null,
   brand: {},
 });
 
@@ -41,4 +42,10 @@ export const chatSurfacesFor = (profile) => {
   const base = Array.isArray(profile?.chat_surfaces) ? profile.chat_surfaces : FLOATING_CHAT_HIDDEN_ROUTES;
   const extra = extensionChatSurfaces();
   return extra.length ? [...base, ...extra] : base;
+};
+
+/** Whether chat has every tool named. A profile without a tool list has them all. */
+export const chatHasTools = (profile, names = []) => {
+  const tools = profile?.chat_tools;
+  return !Array.isArray(tools) || names.every((name) => tools.includes(name));
 };

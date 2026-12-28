@@ -9,6 +9,7 @@ import { translate } from "../i18n";
 const BUILT_IN_COMMANDS = [
     {
     name: "/imagine",
+    needs: ["generate_image"],
     get description() {
       return translate("options.slashCommands.imagine");
     },
@@ -20,6 +21,7 @@ const BUILT_IN_COMMANDS = [
   },
   {
     name: "/removebg",
+    needs: ["remove_background"],
     get description() {
       return translate("options.slashCommands.removebg");
     },
@@ -31,6 +33,7 @@ const BUILT_IN_COMMANDS = [
   },
   {
     name: "/3d",
+    needs: ["generate_3d_model"],
     get description() {
       return translate("options.slashCommands.model3d");
     },
@@ -42,6 +45,7 @@ const BUILT_IN_COMMANDS = [
   },
   {
     name: "/inpaint",
+    needs: ["edit_image"],
     get description() {
       return translate("options.slashCommands.inpaint");
     },
@@ -53,6 +57,7 @@ const BUILT_IN_COMMANDS = [
   },
   {
     name: "/outpaint",
+    needs: ["outpaint_image"],
     get description() {
       return translate("options.slashCommands.outpaint");
     },
@@ -64,6 +69,7 @@ const BUILT_IN_COMMANDS = [
   },
   {
     name: "/video",
+    needs: ["generate_video"],
     get description() {
       return translate("options.slashCommands.video");
     },
@@ -75,6 +81,7 @@ const BUILT_IN_COMMANDS = [
   },
   {
     name: "/schedule",
+    needs: ["schedule_job"],
     get description() {
       return translate("options.slashCommands.schedule");
     },
@@ -86,6 +93,7 @@ const BUILT_IN_COMMANDS = [
   },
   {
     name: "/music-video",
+    needs: ["generate_music_video"],
     get description() {
       return translate("options.slashCommands.musicVideo");
     },
@@ -97,6 +105,7 @@ const BUILT_IN_COMMANDS = [
   },
   {
     name: "/film-crew",
+    needs: ["start_film_crew"],
     get description() {
       return translate("options.slashCommands.filmCrew");
     },
@@ -108,6 +117,7 @@ const BUILT_IN_COMMANDS = [
   },
   {
     name: "/varkvid",
+    needs: ["generate_varkvid"],
     get description() {
       return translate("options.slashCommands.varkvid");
     },
@@ -119,6 +129,7 @@ const BUILT_IN_COMMANDS = [
   },
   {
     name: "/imagemodel",
+    needs: ["generate_image"],
     get description() {
       return translate("options.slashCommands.imagemodel");
     },
@@ -141,6 +152,7 @@ const BUILT_IN_COMMANDS = [
   },
   {
     name: "/websearch",
+    needs: ["web_search"],
     get description() {
       return translate("options.slashCommands.websearch");
     },
@@ -152,6 +164,7 @@ const BUILT_IN_COMMANDS = [
   },
   {
     name: "/gpu",
+    needs: ["inspect_gpu"],
     get description() {
       return translate("options.slashCommands.gpu");
     },
@@ -163,6 +176,7 @@ const BUILT_IN_COMMANDS = [
   },
   {
     name: "/logs",
+    needs: ["read_logs"],
     get description() {
       return translate("options.slashCommands.logs");
     },
@@ -174,6 +188,7 @@ const BUILT_IN_COMMANDS = [
   },
   {
     name: "/sysmap",
+    needs: ["system_map_query"],
     get description() {
       return translate("options.slashCommands.sysmap");
     },
@@ -185,6 +200,7 @@ const BUILT_IN_COMMANDS = [
   },
   {
     name: "/swarm",
+    needs: ["launch_swarm"],
     get description() {
       return translate("options.slashCommands.swarm");
     },
@@ -196,6 +212,7 @@ const BUILT_IN_COMMANDS = [
   },
   {
     name: "/outreach",
+    needs: ["outreach_status"],
     get description() {
       return translate("options.slashCommands.outreach");
     },
@@ -229,6 +246,7 @@ const BUILT_IN_COMMANDS = [
   },
   {
     name: "/training",
+    needs: ["agent_task_execute"],
     get description() {
       return translate("options.slashCommands.training");
     },
@@ -240,6 +258,7 @@ const BUILT_IN_COMMANDS = [
   },
   {
     name: "/agent",
+    needs: ["agent_task_execute"],
     get description() {
       return translate("options.slashCommands.agent");
     },
@@ -251,6 +270,7 @@ const BUILT_IN_COMMANDS = [
   },
   {
     name: "/chat",
+    needs: ["agent_task_execute"],
     get description() {
       return translate("options.slashCommands.chat");
     },
@@ -273,6 +293,7 @@ const BUILT_IN_COMMANDS = [
   },
   {
     name: "/exit",
+    needs: ["agent_task_execute"],
     get description() {
       return translate("options.slashCommands.exit");
     },

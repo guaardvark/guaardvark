@@ -6,6 +6,7 @@
   "author": "Guaardvark",
   "type": "tool",
   "category": "training",
+  "studio_only": true,
   "port": 8203,
   "vram_estimate_mb": 0,
   "core": false,

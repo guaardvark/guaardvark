@@ -40,3 +40,23 @@ def test_the_graphics_card_modules_load_without_pytorch(monkeypatch):
     assert cuda_config.configure_cuda_optimizations(verbose=False) == {"cuda_available": False}
     assert cuda_config.get_gpu_memory_info() is None
     assert hardware.HardwareService.get_system_capabilities()["device_type"] == "cpu"
+
+
+def test_studio_plugins_and_extensions_are_left_out(monkeypatch):
+    from backend import extensions
+    from backend.plugins.plugin_registry import PluginRegistry
+
+    plugins_dir = BACKEND.parent / "plugins"
+
+    def offered():
+        found = {e.id for e in extensions.discover()}
+        return found, set(PluginRegistry(plugins_dir)._plugins)
+
+    monkeypatch.delenv("GUAARDVARK_INSTALL_SET", raising=False)
+    exts, plugins = offered()
+    assert "citizen_cane" in exts and {"comfyui", "ollama"} <= plugins
+
+    monkeypatch.setenv("GUAARDVARK_INSTALL_SET", "chat")
+    exts, plugins = offered()
+    assert "citizen_cane" not in exts
+    assert plugins == {"discord", "ollama", "remote_access"}

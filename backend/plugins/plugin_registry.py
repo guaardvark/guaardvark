@@ -7,6 +7,7 @@ import logging
 from pathlib import Path
 from typing import Dict, List, Optional, Any
 
+from backend.profiles import chat_install
 from backend.utils.display_paths import display_path
 
 from .plugin_base import PluginMetadata, PluginStatus, PluginType
@@ -85,6 +86,8 @@ class PluginRegistry:
             if plugin_json.exists():
                 try:
                     metadata = PluginMetadata.from_json_file(plugin_json)
+                    if metadata.studio_only and chat_install():
+                        continue
                     self._apply_overrides(metadata)
                     self._plugins[metadata.id] = metadata
                     self._plugin_dirs[metadata.id] = item

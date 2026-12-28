@@ -6,6 +6,7 @@
   "author": "Guaardvark",
   "type": "service",
   "category": "editing",
+  "studio_only": true,
   "port": 8207,
   "vram_estimate_mb": 0,
   "core": false,

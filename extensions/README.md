@@ -8,7 +8,7 @@ Copy `_template/` to start. The folder name is the extension id (lowercase, digi
 
 ```
 extensions/<id>/
-  extension.json      name, version, beat entries, url_prefixes, system_deps, phone_safe_writes
+  extension.json      name, version, beat entries, url_prefixes, system_deps, phone_safe_writes, studio_only (left out of the Chat install)
   api/*.py            Flask blueprints, auto-discovered (package extensions.<id>.api)
   models.py           SQLAlchemy models on the core db, imported before create_all()
   tasks/*.py          Celery tasks, imported for registration; beat comes from the manifest
