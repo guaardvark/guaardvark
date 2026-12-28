@@ -16,6 +16,7 @@ import StoryboardGrid from './StoryboardGrid';
 import VoiceFallbackNotice from './VoiceFallbackNotice';
 import RenderSettings from './RenderSettings';
 import ShareExportButton from '../share/ShareExportButton';
+import { SaveTemplateButton } from '../common/ProjectTemplateButtons';
 import { useUiTranslation, uiLocale } from '../../i18n';
 
 const ProductionDetail = ({
@@ -99,6 +100,7 @@ const ProductionDetail = ({
               </span>
             </Tooltip>
           )}
+          <SaveTemplateButton kind="film" id={production.id} label />
           <Button
             size="small"
             variant="outlined"

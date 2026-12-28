@@ -54,6 +54,7 @@ import MediaPickerDialog from "../components/common/MediaPickerDialog";
 import CameraPreview from "../components/longtake/CameraPreview";
 import FollowBuilder from "../components/longtake/FollowBuilder";
 import ForkTake from "../components/longtake/ForkTake";
+import { LoadTemplateButton, SaveTemplateButton } from "../components/common/ProjectTemplateButtons";
 import RenderReview from "../components/longtake/RenderReview";
 import RenderQueue from "../components/longtake/RenderQueue";
 import LongTakeFilmstrip from "../components/longtake/LongTakeFilmstrip";
@@ -76,6 +77,7 @@ import {
   changeLongTakeHistory,
   createLongTake,
   createLongTakeFromPictures,
+  createLongTakeFromTemplate,
   deleteLongTakeClipVersion,
   finishLongTake,
   makeLongTakeClips,
@@ -374,6 +376,8 @@ const LongTakePage = () => {
   const [brief, setBrief] = useState("");
   // The name typed for a take not made yet; it goes with the take when it is planned.
   const [newTitle, setNewTitle] = useState("");
+  // A template file in use for the next take (checked by the backend), or null.
+  const [loadedTemplate, setLoadedTemplate] = useState(null);
   const [duration, setDuration] = useState("30");
   const [look, setLook] = useState("");
   const [newSpeed, setNewSpeed] = useState(LIGHTNING);
@@ -739,6 +743,16 @@ const LongTakePage = () => {
       },
     }));
     if (data?.id) {
+      setNewTitle("");
+      openTake(data.id);
+      refreshList();
+    }
+  };
+
+  const handleCreateFromTemplate = async () => {
+    const data = await apply(() => createLongTakeFromTemplate(loadedTemplate, newTitle.trim()));
+    if (data?.id) {
+      setLoadedTemplate(null);
       setNewTitle("");
       openTake(data.id);
       refreshList();
@@ -1950,6 +1964,31 @@ const LongTakePage = () => {
           />
         )}
 
+        {!takeId && (
+          <Stack spacing={0.75}>
+            <LoadTemplateButton
+              kind="long_take" loaded={loadedTemplate} onLoaded={setLoadedTemplate} disabled={saving}
+              summary={loadedTemplate && t("projectTemplates.usingPictures", {
+                name: loadedTemplate.name, count: (loadedTemplate.plan?.keyframes || []).length,
+              })}
+            />
+            {loadedTemplate && (
+              <Stack direction="row" spacing={1.5} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
+                <Typography variant="caption" sx={{ opacity: 0.8, flex: 1, minWidth: 220 }}>
+                  {t("projectTemplates.longTakeHelp")}
+                </Typography>
+                <Button
+                  variant="contained" disabled={saving} onClick={handleCreateFromTemplate}
+                  startIcon={saving ? <CircularProgress size={16} color="inherit" /> : null}
+                  data-testid="create-from-template"
+                >
+                  {t("projectTemplates.longTakeCreate")}
+                </Button>
+              </Stack>
+            )}
+          </Stack>
+        )}
+
         {!takeId && !fromBrief && (
           <Stack spacing={1.25}>
             <Typography variant="subtitle2">{t("longTake.clips.newTitle")}</Typography>
@@ -2489,6 +2528,7 @@ const LongTakePage = () => {
     <Box sx={{ p: 1.5, height: "100%", display: "flex", flexDirection: "column", gap: 1, boxSizing: "border-box" }}>
       {plan && <Stack direction="row" gap={0.5} flexWrap="wrap" alignItems="center"
         sx={{ "& .MuiButton-root": { whiteSpace: "nowrap", flexShrink: 0 } }}>
+        <SaveTemplateButton kind="long_take" id={take.id} label beforeSave={async () => !(await flushSaves())} />
         {!isClips && <Button size="small" onClick={() => setTool("preview")}>{t("longTake.tools.preview")}</Button>}
         {!isClips && (!notesArePrompts || (finalUrl && !take.final_stale)) &&
           <Button size="small" disabled={locked} onClick={() => setTool("fork")}>{t("longTake.tools.fork")}</Button>}

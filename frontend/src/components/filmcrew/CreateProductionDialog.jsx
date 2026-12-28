@@ -21,6 +21,7 @@ import ScheduleRequestButton from '../jobs/ScheduleRequestButton';
 import { useUiTranslation } from '../../i18n';
 import VideoLoraPanel, { loraChoicePayload, offeredFor } from '../videogen/VideoLoraPanel';
 import LipSyncSwitch, { TALKING_MODEL_ID, lipSyncBlock } from './LipSyncSwitch';
+import { LoadTemplateButton } from '../common/ProjectTemplateButtons';
 import ImageLoraPanel, { imageLoraPayload, useImageLoraRows, useKeyframeLoraFamilies } from '../images/ImageLoraPanel';
 import {
   SCRIPT_TEMPLATES,
@@ -84,6 +85,19 @@ const CreateProductionDialog = ({ open, onClose, onCreated, initialDraft }) => {
     setTemplateValues(next);
     setScriptText(renderTemplate(t, templateId, next));
     if (!nameEdited) setName(suggestedName(t, templateId, next));
+  };
+
+  // A template file fills the dialog; the fields stay editable and Create sends what they hold.
+  const [loadedFile, setLoadedFile] = useState(null);
+  const applyFile = (file) => {
+    setLoadedFile(file);
+    if (!file) return;
+    resetTemplate();
+    setName(file.name || '');
+    setNameEdited(true);
+    setScriptText(file.script_text || '');
+    setAspectRatio(['9:16', '1:1'].includes(file.frame) ? file.frame : '');
+    setVideoModel(videoModels.some((m) => m.id === file.video_model && m.is_ready) ? file.video_model : '');
   };
 
   const resetTemplate = () => {
@@ -171,6 +185,7 @@ const CreateProductionDialog = ({ open, onClose, onCreated, initialDraft }) => {
       setLipSync(false);
       setImageLoras([]);
       resetTemplate();
+      setLoadedFile(null);
     } catch (err) {
       setError(err.response?.data?.error || err.message || t('filmCrew.create.failed'));
     } finally {
@@ -184,6 +199,12 @@ const CreateProductionDialog = ({ open, onClose, onCreated, initialDraft }) => {
       <DialogContent>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
           {error && <Alert severity="error">{error}</Alert>}
+          <LoadTemplateButton kind="film" loaded={loadedFile} onLoaded={applyFile} disabled={loading} />
+          {loadedFile && (
+            <Typography variant="caption" sx={{ color: 'text.secondary', mt: -1 }}>
+              {t('projectTemplates.filmCrewLoaded', { name: loadedFile.name })}
+            </Typography>
+          )}
           <TextField
             label={t('filmCrew.create.name')}
             fullWidth
