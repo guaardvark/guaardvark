@@ -242,7 +242,18 @@ def test_while_a_job_holds_the_gpu_a_supplied_picture_is_not_described_by_the_pl
     assert "planner text of keyframe 2" not in user
     assert "Keyframe 1: its picture was not looked at; it was drawn from this text: planner text of keyframe 0" in user
     assert "continues keyframe 1 to the right" in user  # measured on the CPU all the same
-    assert p["wand"]["pictures_read"] is False and "not looked at" in p["wand"]["status"]
+    assert p["wand"]["pictures_read"] is False and "not looked at (a job holds the GPU)" in p["wand"]["status"]
+
+
+def test_pictures_no_model_could_read_are_not_blamed_on_a_gpu_job(take):
+    mp = take["monkeypatch"]
+    mp.setattr(wand, "_gpu_held", lambda: False)
+    mp.setattr(wand, "takes_several_images", lambda model: False)
+    mp.setattr(wand, "_see", lambda path: None)
+    writer_at(mp, [notes("a", "b", "c")])
+    status = shot.write_notes(take["id"])["wand"]["status"]
+    assert "not looked at (no installed chat model that reads pictures answered)" in status
+    assert "holds the GPU" not in status
 
 
 def test_the_single_wand_counts_the_unsaved_draft_and_saves_nothing(take):

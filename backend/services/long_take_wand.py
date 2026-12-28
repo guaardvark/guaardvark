@@ -576,7 +576,10 @@ def write_notes(plan: Dict[str, Any], *, brief: str = "", motion_whole: bool = F
         status = " ".join(x for x in [status, "Some keyframes are not drawn yet; their stretches come from the "
                                       "keyframe text and your words."] if x)
     if not all(d["read"] for d, ok in zip(described, current) if ok):
-        status = " ".join(x for x in [status, "Some pictures were not looked at (a job holds the GPU); "
+        # Only a held card is known to be the cause; otherwise the model that reads pictures did not answer.
+        why = ("a job holds the GPU" if not may_read
+               else "no installed chat model that reads pictures answered")
+        status = " ".join(x for x in [status, f"Some pictures were not looked at ({why}); "
                                       "those notes come from the measurements and your words."] if x)
     logger.info("long take wand: %d notes written (%s, every picture read: %s)", count, writer["model"], read_all)
     return {"notes": notes, "pictures_read": read_all, "status": status, "method": "descriptions",
