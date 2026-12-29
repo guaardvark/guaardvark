@@ -11,6 +11,7 @@ import base64
 import logging
 import os
 import re
+import time
 from dataclasses import dataclass, field
 from io import BytesIO
 from typing import Optional, Tuple
@@ -326,6 +327,34 @@ class VisionAnalyzer:
             return seeing[0], "no text-only model is installed"
         return None, ("no installed Ollama model can write a text reply (embedding and "
                       "decision models cannot); install a chat model")
+
+    def preload(self, model: Optional[str] = None, timeout: float = 300) -> Optional[float]:
+        """Have Ollama load ``model`` now, outside the per-call ``timeout``.
+
+        A model that is not in memory loads on its first call, and on a slow
+        disk that alone can take longer than the 45 s a call may take: the
+        first agent steps then fail with "Ollama timed out" before the model
+        has seen a screenshot. Seconds it took, 0.0 when it was already
+        loaded, None when Ollama could not load it (the steps then try as
+        before). The model's own keep_alive is left alone.
+        """
+        model = model or self.default_model
+        if not model:
+            return None
+        if any(same_model(model, loaded) for loaded in self._loaded_models()):
+            return 0.0
+        started = time.time()
+        try:
+            # A generate request without a prompt only loads the model.
+            response = requests.post(f"{self.ollama_url}/api/generate",
+                                     json={"model": model}, timeout=timeout)
+        except Exception as e:  # noqa: BLE001
+            logger.warning("Preloading %s failed: %s", model, e)
+            return None
+        if response.status_code != 200:
+            logger.warning("Preloading %s failed: HTTP %s", model, response.status_code)
+            return None
+        return time.time() - started
 
     def _loaded_models(self) -> list:
         """Names of the models Ollama has loaded (/api/ps); [] when it cannot say."""
