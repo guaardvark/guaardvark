@@ -233,3 +233,17 @@ def test_every_video_model_install_brings_the_upscaler():
         if entry.get("type") in vmr.GENERATION_TYPES:
             assert vmr.UPSCALER_ENTRY in vmr.download_plan(model_id), model_id
             assert vmr.UPSCALER_ENTRY not in vmr.install_plan(model_id), model_id
+
+
+def test_a_missing_comfyui_keeps_its_own_failure_through_the_stopped_service_wording():
+    """comfyui_down_failure rewrites a stopped ComfyUI's sentence; the failure
+    for a ComfyUI that is not installed already names the Install and carries
+    the code a page acts on, so it passes through as it is."""
+    from backend.services import video_model_registry as vmr
+    missing = {"code": "COMFYUI_NOT_INSTALLED", "installable": True, "installing": False,
+               "message": "ComfyUI is not installed yet. Install it with the Install button."}
+    failure = vmr.comfyui_not_installed_failure(missing)
+    out = vmr.comfyui_down_failure(failure, "audio")
+    assert out is failure
+    assert str(out) == missing["message"]
+    assert out.comfyui["code"] == "COMFYUI_NOT_INSTALLED"

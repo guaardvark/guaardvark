@@ -63,7 +63,10 @@ def capabilities():
     if not installed:
         reason = missing_message(TOOL_NAME)
     elif not comfyui_up:
-        reason = "ComfyUI is not running. Start it from Plugins, then try again."
+        from backend.api.image_edit_api import _comfyui_missing
+        # Not installed is not the same step as stopped: name the Install, not a start.
+        reason = ((_comfyui_missing() or {}).get("message")
+                  or "ComfyUI is not running. Start it from Plugins, then try again.")
     else:
         reason = None
     if row and row.get("commercial_blocked"):
@@ -131,6 +134,11 @@ def run():
         registry = initialize_all_tools()
     if registry is None or not registry.get_tool(TOOL_NAME):
         return error_response(f"The {TOOL_NAME} tool is not available on this install.", 503)
+    # The model is made on ComfyUI, and the pack's files can be here before ComfyUI is.
+    from backend.api.image_edit_api import _comfyui_missing
+    missing = _comfyui_missing()
+    if missing:
+        return error_response(missing["message"], 409, missing["code"])
 
     from backend.services import tool_jobs
     from backend.services.tool_confirmation import trusted_caller

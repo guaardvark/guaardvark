@@ -3894,9 +3894,13 @@ def comfyui_down_failure(err, context: Optional[str] = "video", why: str = ""):
     """A COMFYUI_DOWN preflight error with the sentence every tool gives for a
     stopped service (plugin_bridge.service_down_message for ``context``) in
     place of its own "Start the ComfyUI plugin, then retry.". Any other error,
-    or one that already has the sentence, is returned unchanged."""
+    one that already has the sentence, or one for a ComfyUI that is not
+    installed (comfyui_not_installed_failure, which names the Install and
+    carries the code) is returned unchanged."""
     from backend.services.job_types import failure_kind
     if failure_kind(err) != RenderErrorKind.COMFYUI_DOWN or "/api/plugins/comfyui/start" in str(err):
+        return err
+    if getattr(err, "comfyui", None):
         return err
     from backend.services.plugin_bridge import service_down_message
     requirement = _START_COMFYUI_TAIL.sub("", str(err)).rstrip()
