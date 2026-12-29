@@ -44,6 +44,8 @@
     "offerBodyRetry": "This runs on ComfyUI, which is not on this machine yet. Install it now and your request is sent again as soon as ComfyUI is running.",
     "offerBody": "This runs on ComfyUI, which is not on this machine yet. Install it now, then press the button again.",
     "offerChecking": "Checking what the install needs…",
+    "offerCheckFailed": "What the install needs could not be read: {{reason}}",
+    "offerCheckAgain": "Check again",
     "offerThenRetry": "Your request is sent again when this finishes.",
     "offerThenAgain": "Press the button again when this finishes.",
     "offerDone": "ComfyUI is installed and running.",

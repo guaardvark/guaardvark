@@ -44,6 +44,8 @@
     "offerBodyRetry": "此操作在 ComfyUI 上运行，而这台机器上还没有 ComfyUI。现在安装，ComfyUI 启动后会立即重新发送您的请求。",
     "offerBody": "此操作在 ComfyUI 上运行，而这台机器上还没有 ComfyUI。现在安装，然后再按一次按钮。",
     "offerChecking": "正在检查安装所需的条件…",
+    "offerCheckFailed": "无法读取安装所需的内容：{{reason}}",
+    "offerCheckAgain": "重新检查",
     "offerThenRetry": "完成后会重新发送您的请求。",
     "offerThenAgain": "完成后请再按一次按钮。",
     "offerDone": "ComfyUI 已安装并正在运行。",

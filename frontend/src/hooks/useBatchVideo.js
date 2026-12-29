@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { openSocket } from "../api/sharedSocket";
 import { handleResponse } from "../api/apiClient";
+import { offerComfyInstall } from "../api/pluginsService";
 import { formatUiError } from "../utils/uiError";
 import { translate } from "../i18n";
 import { createGalleryRefresher, diffVideoQueue } from "../utils/batchImageQueueWatch";
@@ -289,6 +290,8 @@ export function useBatchVideo({ setError, setSuccess, computedParams } = {}) {
       await fetchQueue();
       if (activeBatchId === batchId) startPollingStatus(batchId);
     } catch (e) {
+      // Resume renders again: with no ComfyUI on this machine, install it here and resume after.
+      if (!paused && offerComfyInstall(e, () => setBatchPaused(batchId, false))) return;
       setError?.(translate(paused ? "messages.batchVideo.pauseFailed" : "messages.batchVideo.resumeFailed",
         { reason: formatUiError(e) || translate("messages.batchVideo.requestFailed") }));
     }
@@ -302,7 +305,9 @@ export function useBatchVideo({ setError, setSuccess, computedParams } = {}) {
       const res = await fetch(`${API_BASE}/batch-video/retry/${batchId}`, { method: "POST" });
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
-        setError?.(errData.error || translate("messages.batchVideo.retryFailedStatus", { status: res.status }));
+        // ComfyUI is not on this machine: install it here, then retry the batch.
+        if (offerComfyInstall(errData, () => handleRetryBatch(batchId))) return;
+        setError?.(formatUiError(errData.error) || translate("messages.batchVideo.retryFailedStatus", { status: res.status }));
         return;
       }
       const data = await res.json();
@@ -352,7 +357,8 @@ export function useBatchVideo({ setError, setSuccess, computedParams } = {}) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success || !data.data?.batch_id) {
-        setError?.(data.error || translate("messages.batchVideo.rerenderFailedStatus", { status: res.status }));
+        if (offerComfyInstall(data, () => handleRerenderClip(batchId, itemId, { better }))) return;
+        setError?.(formatUiError(data.error) || translate("messages.batchVideo.rerenderFailedStatus", { status: res.status }));
         return;
       }
       const newBatchId = data.data.batch_id;

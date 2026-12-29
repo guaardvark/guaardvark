@@ -19,6 +19,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { ActionButton, ConfirmActionDialog, Hint, Line, StatusPill } from '../settings/ui';
 import { useSnackbar } from '../common/SnackbarProvider';
+import { offerNetworkAccess } from '../../api/networkAccess';
 import {
   COMFY_INSTALL_OFFER_EVENT,
   checkComfyUpdate,
@@ -65,6 +66,8 @@ const resultKey = (status) => `${status.state}:${status.finished_at || status.st
 export const useComfyUpdate = (plugin, showMessage) => {
   const active = plugin?.id === 'comfyui';
   const [check, setCheck] = useState(null);
+  // Why the last check could not be read, or null: "not installable" is only known from a check that answered.
+  const [checkError, setCheckError] = useState(null);
   const [status, setStatus] = useState(null);
   const [dialog, setDialog] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -75,8 +78,10 @@ export const useComfyUpdate = (plugin, showMessage) => {
     if (!active) return;
     try {
       setCheck(await checkComfyUpdate());
-    } catch {
+      setCheckError(null);
+    } catch (err) {
       setCheck(null);
+      setCheckError(err?.message || String(err));
     }
   }, [active]);
 
@@ -118,8 +123,9 @@ export const useComfyUpdate = (plugin, showMessage) => {
     }
   }, [running, refreshCheck]);
 
-  // Start one of the jobs; resolves to whether it started.
-  const launch = useCallback(async (kind) => {
+  // Start one of the jobs; resolves to whether it started. `onRefused(err)`
+  // may take a refusal over (return true) instead of the snackbar.
+  const launch = useCallback(async (kind, onRefused) => {
     const start = {
       install: installComfy,
       update: startComfyUpdate,
@@ -138,7 +144,9 @@ export const useComfyUpdate = (plugin, showMessage) => {
       setDialog(null);
       return true;
     } catch (err) {
-      showMessage?.(err?.message || translate('plugins.comfyUpdate.couldNotStart'), 'error');
+      if (!onRefused?.(err)) {
+        showMessage?.(err?.message || translate('plugins.comfyUpdate.couldNotStart'), 'error');
+      }
       setDialog(null);
       refreshCheck();
       return false;
@@ -149,7 +157,7 @@ export const useComfyUpdate = (plugin, showMessage) => {
 
   const confirm = useCallback(() => launch(dialog), [dialog, launch]);
   // The install without the card's confirmation, for a caller that asked the person itself.
-  const install = useCallback(() => launch('install'), [launch]);
+  const install = useCallback((onRefused) => launch('install', onRefused), [launch]);
 
   const result = status && RESULT[status.state] && resultKey(status) !== dismissed ? status : null;
 
@@ -171,6 +179,7 @@ export const useComfyUpdate = (plugin, showMessage) => {
   return {
     active,
     check,
+    checkError,
     status,
     running,
     result,
@@ -417,26 +426,24 @@ export const ComfyUpdateSection = ({ comfy }) => {
 const OFFER_PLUGIN = { id: 'comfyui' };
 
 /**
- * One offer on screen: what ComfyUI is needed for was asked on a machine
+ * The offer on screen: what ComfyUI is needed for was asked on a machine
  * without it. Shows what Install downloads, runs it with its progress, and
- * calls `offer.retry` once ComfyUI is installed and started. When Install
+ * calls `onInstalled` once ComfyUI is installed and started. When Install
  * would be refused (an unfinished update, a kept older copy, a job already
- * running) it shows the backend's sentence and the way to the ComfyUI card.
+ * running) it shows the backend's sentence and the way to the ComfyUI card;
+ * when what the install needs cannot be read, the reason and a retry.
+ * `offer` is the first request waiting; `retries` is whether any of them is
+ * sent again by itself.
  */
-const ComfyInstallOfferDialog = ({ offer, onClose }) => {
+const ComfyInstallOfferDialog = ({ offer, retries, onInstalled, onClose }) => {
   const { t } = useUiTranslation();
   const navigate = useNavigate();
   const { showMessage } = useSnackbar();
   const comfy = useComfyUpdate(OFFER_PLUGIN, showMessage);
-  const { check, status, running, busy, installable } = comfy;
+  const { check, checkError, status, running, busy, installable } = comfy;
   const started = useRef(false);
   const finished = useRef(false);
-  const [checked, setChecked] = useState(false);
-
-  // The check reads disk and versions; "not installable" is only known once it has answered.
-  useEffect(() => {
-    if (check) setChecked(true);
-  }, [check]);
+  const [rechecking, setRechecking] = useState(false);
 
   // A job that was already running when the offer opened is waited for too.
   useEffect(() => {
@@ -447,19 +454,31 @@ const ComfyInstallOfferDialog = ({ offer, onClose }) => {
   useEffect(() => {
     if (!started.current || finished.current || running || state !== 'succeeded') return;
     finished.current = true;
-    showMessage?.(t(offer.retry ? 'plugins.comfyUpdate.offerDoneRetrying' : 'plugins.comfyUpdate.offerDone'), 'success');
-    onClose();
-    offer.retry?.();
-  }, [running, state, offer, onClose, showMessage, t]);
+    showMessage?.(t(retries ? 'plugins.comfyUpdate.offerDoneRetrying' : 'plugins.comfyUpdate.offerDone'), 'success');
+    onInstalled();
+  }, [running, state, retries, onInstalled, showMessage, t]);
 
   const start = async () => {
-    started.current = (await comfy.install()) || started.current;
+    // Network Access is off: its own notice turns it on and presses Install again.
+    started.current = (await comfy.install((err) => offerNetworkAccess(err, start))) || started.current;
+  };
+
+  const recheck = async () => {
+    setRechecking(true);
+    try {
+      await comfy.refresh();
+    } finally {
+      setRechecking(false);
+    }
   };
 
   const failed = started.current && !running && RESULT[state] && state !== 'succeeded';
   const percent = Math.max(0, Math.min(100, Number(status?.percent) || 0));
   const canInstall = installable && !failed;
   const blocked = check?.busy || null;
+  // The check has not answered: failed (say why, offer to ask again) or still on its way.
+  const unread = !check && !running && !failed;
+  const checkFailed = unread && Boolean(checkError);
 
   return (
     <Dialog open onClose={running || busy ? undefined : onClose} maxWidth="sm" fullWidth data-testid="comfyui-install-offer">
@@ -475,7 +494,7 @@ const ComfyInstallOfferDialog = ({ offer, onClose }) => {
               })}
             </Typography>
             <LinearProgress variant={percent > 0 ? 'determinate' : 'indeterminate'} value={percent} />
-            <Hint>{t(offer.retry ? 'plugins.comfyUpdate.offerThenRetry' : 'plugins.comfyUpdate.offerThenAgain')}</Hint>
+            <Hint>{t(retries ? 'plugins.comfyUpdate.offerThenRetry' : 'plugins.comfyUpdate.offerThenAgain')}</Hint>
             <LogTail lines={status.log_tail} />
           </Box>
         ) : failed ? (
@@ -489,7 +508,7 @@ const ComfyInstallOfferDialog = ({ offer, onClose }) => {
         ) : canInstall ? (
           <>
             <Typography variant="body2">
-              {t(offer.retry ? 'plugins.comfyUpdate.offerBodyRetry' : 'plugins.comfyUpdate.offerBody')}
+              {t(retries ? 'plugins.comfyUpdate.offerBodyRetry' : 'plugins.comfyUpdate.offerBody')}
             </Typography>
             <Hint>{t('plugins.comfyUpdate.installDescription', { target: check.target })}</Hint>
             {typeof check.disk_free_gb === 'number' && (
@@ -499,9 +518,14 @@ const ComfyInstallOfferDialog = ({ offer, onClose }) => {
             )}
             {blocked && <Hint sx={{ color: 'warning.main' }}>{blocked}</Hint>}
           </>
+        ) : checkFailed ? (
+          <Box data-testid="comfyui-install-offer-check-failed" sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+            <Typography variant="body2">{offer.message || t('plugins.comfyUpdate.notInstalled')}</Typography>
+            <Hint sx={{ color: 'warning.main' }}>{t('plugins.comfyUpdate.offerCheckFailed', { reason: checkError })}</Hint>
+          </Box>
         ) : (
           <Typography variant="body2">
-            {checked || !offer.installable ? offer.message || t('plugins.comfyUpdate.notInstalled') : t('plugins.comfyUpdate.offerChecking')}
+            {unread && offer.installable ? t('plugins.comfyUpdate.offerChecking') : offer.message || t('plugins.comfyUpdate.notInstalled')}
           </Typography>
         )}
       </DialogContent>
@@ -511,14 +535,20 @@ const ComfyInstallOfferDialog = ({ offer, onClose }) => {
             {t('plugins.comfyUpdate.offerClose')}
           </ActionButton>
         )}
-        {!running && !canInstall && (checked || failed) && (
+        {!running && !canInstall && (!unread || checkFailed) && (
           <ActionButton
+            kind={checkFailed ? 'link' : undefined}
             onClick={() => {
               onClose();
               navigate('/plugins');
             }}
           >
             {t('plugins.comfyUpdate.offerOpenPlugins')}
+          </ActionButton>
+        )}
+        {checkFailed && (
+          <ActionButton onClick={recheck} disabled={rechecking}>
+            {t('plugins.comfyUpdate.offerCheckAgain')}
           </ActionButton>
         )}
         {!running && canInstall && (
@@ -535,17 +565,39 @@ const ComfyInstallOfferDialog = ({ offer, onClose }) => {
  * Mounted once in App. Answers offerComfyInstall (api/pluginsService.js): a
  * page whose request was refused because ComfyUI is not installed hands the
  * refusal and a way to repeat the request, and the person gets the install
- * where they pressed. Nothing is fetched until an offer arrives.
+ * where they pressed. An offer made while one is open waits with it: the one
+ * install sends every waiting request again, and closing it tells each caller
+ * (`onDismiss`). Nothing is fetched until an offer arrives.
  */
 export const ComfyInstallOffer = () => {
-  const [offer, setOffer] = useState(null);
+  const [offers, setOffers] = useState([]);
   useEffect(() => {
-    const listener = (event) => setOffer((current) => current || event.detail || null);
+    const listener = (event) => {
+      if (event.detail) setOffers((waiting) => [...waiting, event.detail]);
+    };
     window.addEventListener(COMFY_INSTALL_OFFER_EVENT, listener);
     return () => window.removeEventListener(COMFY_INSTALL_OFFER_EVENT, listener);
   }, []);
-  const close = useCallback(() => setOffer(null), []);
-  return offer ? <ComfyInstallOfferDialog offer={offer} onClose={close} /> : null;
+  // Each ends the offer once: the waiting list is emptied before its callers are told.
+  const settle = useCallback(
+    (key) => {
+      const waiting = offers;
+      setOffers([]);
+      waiting.forEach((offer) => offer[key]?.());
+    },
+    [offers],
+  );
+  const installed = useCallback(() => settle('retry'), [settle]);
+  const close = useCallback(() => settle('onDismiss'), [settle]);
+  if (!offers.length) return null;
+  return (
+    <ComfyInstallOfferDialog
+      offer={offers[0]}
+      retries={offers.some((offer) => typeof offer.retry === 'function')}
+      onInstalled={installed}
+      onClose={close}
+    />
+  );
 };
 
 export default ComfyUpdateSection;

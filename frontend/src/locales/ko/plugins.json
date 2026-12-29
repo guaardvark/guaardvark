@@ -44,6 +44,8 @@
     "offerBodyRetry": "이 작업은 ComfyUI에서 실행되는데, 이 컴퓨터에는 아직 없습니다. 지금 설치하면 ComfyUI가 실행되는 즉시 요청을 다시 보냅니다.",
     "offerBody": "이 작업은 ComfyUI에서 실행되는데, 이 컴퓨터에는 아직 없습니다. 지금 설치한 다음 버튼을 다시 누르세요.",
     "offerChecking": "설치에 필요한 것을 확인하는 중…",
+    "offerCheckFailed": "설치에 필요한 항목을 읽지 못했습니다: {{reason}}",
+    "offerCheckAgain": "다시 확인",
     "offerThenRetry": "완료되면 요청을 다시 보냅니다.",
     "offerThenAgain": "완료되면 버튼을 다시 누르세요.",
     "offerDone": "ComfyUI가 설치되어 실행 중입니다.",

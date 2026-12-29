@@ -1,4 +1,5 @@
 import axios from "axios";
+import { withComfyInstallOffer } from "./pluginsService";
 
 /**
  * Production Service for Film Crew page.
@@ -6,6 +7,12 @@ import axios from "axios";
  */
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
+
+// Every clip of a film renders on ComfyUI, and so does a Cast sheet drawn by a
+// ComfyUI model, so the routes that start them refuse on a machine without it
+// (COMFYUI_NOT_INSTALLED). The install is offered where the button was pressed
+// and the request sent again.
+const post = (...args) => withComfyInstallOffer(() => axios.post(...args));
 
 export const listProductions = async () => {
   const response = await axios.get(`${API_BASE}/production`);
@@ -23,7 +30,7 @@ export const listProductionSubjects = async (id) => {
 };
 
 export const createProduction = async (data) => {
-  const response = await axios.post(`${API_BASE}/production`, data);
+  const response = await post(`${API_BASE}/production`, data);
   return response.data;
 };
 
@@ -33,7 +40,7 @@ export const deleteProduction = async (id) => {
 };
 
 export const retryProduction = async (id) => {
-  const response = await axios.post(`${API_BASE}/production/${id}/retry`);
+  const response = await post(`${API_BASE}/production/${id}/retry`);
   return response.data;
 };
 
@@ -43,7 +50,7 @@ export const castSubject = async (productionId, subjectId, data) => {
 };
 
 export const confirmCasting = async (productionId) => {
-  const response = await axios.post(`${API_BASE}/production/${productionId}/casting/confirm`);
+  const response = await post(`${API_BASE}/production/${productionId}/casting/confirm`);
   return response.data;
 };
 
@@ -51,9 +58,7 @@ export const confirmCasting = async (productionId) => {
 // them rendered anyway. Without it the server refuses while any are flagged.
 export const approveStoryboard = async (productionId, { confirmFlagged = false } = {}) => {
   const url = `${API_BASE}/production/${productionId}/storyboard/approve`;
-  const response = confirmFlagged
-    ? await axios.post(url, { confirm_flagged: true })
-    : await axios.post(url);
+  const response = confirmFlagged ? await post(url, { confirm_flagged: true }) : await post(url);
   return response.data;
 };
 
@@ -152,7 +157,7 @@ export const rebuildBibleFromRefs = async (id, body = {}) => {
 // images that are consistent with the trained LoRA (per user vision for the
 // Generate Character tab).
 export const generateSamples = async (id, options = {}) => {
-  const response = await axios.post(`${API_BASE}/cast-library/subjects/${id}/generate`, options);
+  const response = await post(`${API_BASE}/cast-library/subjects/${id}/generate`, options);
   return response.data;
 };
 
@@ -169,7 +174,7 @@ export const listSamples = async (id) => {
 
 // Regenerate one sample (ASYNC). body: { prompt_override?, seed? }.
 export const regenerateSample = async (id, sampleId, body = {}) => {
-  const response = await axios.post(
+  const response = await post(
     `${API_BASE}/cast-library/subjects/${id}/samples/${sampleId}/regenerate`,
     body,
   );

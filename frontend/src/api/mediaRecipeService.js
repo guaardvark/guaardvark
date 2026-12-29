@@ -2,6 +2,8 @@
 // What a generated file was made with, and making it again
 // (backend/api/media_recipe_api.py).
 
+import { withComfyInstallOffer } from './pluginsService';
+
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
 
 const call = async (url, options) => {
@@ -35,9 +37,13 @@ export async function getClipRecipe(batchId, itemId) {
  * @throws {Error} with `failure` (the failure record) and `install` ({queue, page}) when the backend gave them
  */
 export async function regenerateMedia(target) {
-  return call(`${API_BASE}/media/regenerate`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(target),
-  });
+  // Refused because ComfyUI is not on this machine: the install is offered
+  // where Regenerate was pressed, and the same request is sent after it.
+  return withComfyInstallOffer(() =>
+    call(`${API_BASE}/media/regenerate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(target),
+    }),
+  );
 }

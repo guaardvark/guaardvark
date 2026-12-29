@@ -34707,6 +34707,42 @@
       "en": "8607e4bae1d0",
       "out": "0ae50c048ae6"
     },
+    "comfyUpdate.offerTitle": {
+      "en": "a1246489faeb"
+    },
+    "comfyUpdate.offerBodyRetry": {
+      "en": "d61dfd5ec0b3"
+    },
+    "comfyUpdate.offerBody": {
+      "en": "0c049609c046"
+    },
+    "comfyUpdate.offerChecking": {
+      "en": "28bcc32a3721"
+    },
+    "comfyUpdate.offerCheckFailed": {
+      "en": "e82ff5c1676f"
+    },
+    "comfyUpdate.offerCheckAgain": {
+      "en": "e185048ce3c0"
+    },
+    "comfyUpdate.offerThenRetry": {
+      "en": "043f3c1440c5"
+    },
+    "comfyUpdate.offerThenAgain": {
+      "en": "2b86104d1e43"
+    },
+    "comfyUpdate.offerDone": {
+      "en": "1b5053b6fe70"
+    },
+    "comfyUpdate.offerDoneRetrying": {
+      "en": "7c717c445a35"
+    },
+    "comfyUpdate.offerClose": {
+      "en": "bbfa773e5a63"
+    },
+    "comfyUpdate.offerOpenPlugins": {
+      "en": "2e86ed994ecd"
+    },
     "status.running": {
       "en": "73989d9c5926",
       "out": "90832cf1606d"

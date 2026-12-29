@@ -44,6 +44,8 @@
     "offerBodyRetry": "Dit draait op ComfyUI, dat nog niet op deze machine staat. Installeer het nu en je verzoek wordt opnieuw verstuurd zodra ComfyUI draait.",
     "offerBody": "Dit draait op ComfyUI, dat nog niet op deze machine staat. Installeer het nu en druk daarna opnieuw op de knop.",
     "offerChecking": "Controleren wat de installatie nodig heeft…",
+    "offerCheckFailed": "Wat de installatie nodig heeft, kon niet worden gelezen: {{reason}}",
+    "offerCheckAgain": "Opnieuw controleren",
     "offerThenRetry": "Je verzoek wordt opnieuw verstuurd zodra dit klaar is.",
     "offerThenAgain": "Druk opnieuw op de knop zodra dit klaar is.",
     "offerDone": "ComfyUI is geïnstalleerd en draait.",

@@ -49,6 +49,7 @@ import { useLocation, useSearchParams } from "react-router-dom";
 import Ace15TextCounter from "../components/audio/Ace15TextCounter";
 import ScheduleRequestButton from "../components/jobs/ScheduleRequestButton";
 import PromptWandButton from "../components/common/PromptWandButton";
+import { offerComfyInstall } from "../api/pluginsService";
 import { rewriteMusicPrompts } from "../api/promptWandService";
 import PageLayout from "../components/layout/PageLayout";
 import { PagePrimaryAction } from "../components/layout/PageStatus";
@@ -1740,6 +1741,11 @@ const AudioFoundryPage = () => {
       }
       finishWithResult(res.data);  // inline (short song) — unchanged behavior
     } catch (err) {
+      // A ComfyUI music model on a machine without ComfyUI: install it here, then send this request again.
+      if (offerComfyInstall(err, generateMusic)) {
+        setLoading(false);
+        return;
+      }
       console.error("Music generation failed:", err);
       // `detail` can be a validation list; an object here would crash the alert.
       setError(

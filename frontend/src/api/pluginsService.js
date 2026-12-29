@@ -279,7 +279,9 @@ export function comfyNotInstalledOf(source) {
       const message = [nested?.message, body.error, body.message, failure?.message, source.message].find(
         (text) => typeof text === "string" && text,
       );
-      const installable = [body.installable, failure?.installable].find((flag) => typeof flag === "boolean");
+      const installable = [body.installable, failure?.installable, nested?.details?.installable].find(
+        (flag) => typeof flag === "boolean",
+      );
       return { message: message || "", installable: installable !== false };
     }
   }
@@ -289,16 +291,38 @@ export function comfyNotInstalledOf(source) {
 /**
  * When `source` says ComfyUI is not installed: offer the install, run `retry`
  * once ComfyUI is installed and started, and return true. Otherwise false.
+ * `onDismiss` runs instead when the person closes the offer without a finished
+ * install. Offers made while one is open join it: one install answers them all.
  */
-export function offerComfyInstall(source, retry) {
+export function offerComfyInstall(source, retry, { onDismiss } = {}) {
   const refusal = comfyNotInstalledOf(source);
   if (!refusal) return false;
   try {
-    window.dispatchEvent(new CustomEvent(COMFY_INSTALL_OFFER_EVENT, { detail: { ...refusal, retry } }));
+    window.dispatchEvent(
+      new CustomEvent(COMFY_INSTALL_OFFER_EVENT, { detail: { ...refusal, retry, onDismiss } }),
+    );
   } catch {
     return false; // No window to show the offer in: the caller shows the sentence.
   }
   return true;
+}
+
+/**
+ * Run `send` (a request that returns a promise). When it is refused because
+ * ComfyUI is not installed, offer the install and resolve with the answer of
+ * the same request sent again after it; a closed offer rejects with the
+ * refusal. For a call whose caller only awaits it (a schedule save).
+ */
+export function withComfyInstallOffer(send) {
+  return send().catch(
+    (refused) =>
+      new Promise((resolve, reject) => {
+        const offered = offerComfyInstall(refused, () => send().then(resolve, reject), {
+          onDismiss: () => reject(refused),
+        });
+        if (!offered) reject(refused);
+      }),
+  );
 }
 
 export default {

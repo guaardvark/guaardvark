@@ -38,6 +38,7 @@ import {
   stopBridge,
   writeBridgePrompt,
 } from "../../api/clipBridgeService";
+import { offerComfyInstall } from "../../api/pluginsService";
 import { useUiTranslation } from "../../i18n";
 
 const SIZE_ORDER = ["quick", "draft", "full"];
@@ -153,7 +154,8 @@ const BridgeClipsDialog = ({ open, onClose }) => {
         loras: loraChoicePayload(loraChoice, offeredFor(videoModelRows, loraModels)),
       }));
     } catch (e) {
-      setError(errorText(e));
+      // ComfyUI is not on this machine: install it here, then make the same bridge.
+      if (!offerComfyInstall(e, make)) setError(errorText(e));
     } finally {
       setBusy(false);
     }

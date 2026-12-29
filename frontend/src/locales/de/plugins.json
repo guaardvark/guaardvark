@@ -44,6 +44,8 @@
     "offerBodyRetry": "Das läuft auf ComfyUI, das auf diesem Rechner noch nicht vorhanden ist. Installieren Sie es jetzt; Ihre Anfrage wird erneut gesendet, sobald ComfyUI läuft.",
     "offerBody": "Das läuft auf ComfyUI, das auf diesem Rechner noch nicht vorhanden ist. Installieren Sie es jetzt und drücken Sie die Schaltfläche danach erneut.",
     "offerChecking": "Es wird geprüft, was die Installation braucht…",
+    "offerCheckFailed": "Was die Installation braucht, konnte nicht gelesen werden: {{reason}}",
+    "offerCheckAgain": "Erneut prüfen",
     "offerThenRetry": "Ihre Anfrage wird erneut gesendet, sobald dies abgeschlossen ist.",
     "offerThenAgain": "Drücken Sie die Schaltfläche erneut, sobald dies abgeschlossen ist.",
     "offerDone": "ComfyUI ist installiert und läuft.",

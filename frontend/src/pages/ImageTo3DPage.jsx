@@ -42,6 +42,7 @@ import {
   startRun,
   uploadPhoto,
 } from "../api/imageTo3dService";
+import { offerComfyInstall } from "../api/pluginsService";
 import { loadRecentMedia, thumbnailUrl } from "../components/dashboard/recentMedia";
 import lazyWithReload from "../utils/lazyWithReload";
 import { useUiTranslation } from "../i18n";
@@ -258,7 +259,10 @@ const ImageTo3DPage = () => {
       poll(snapshot.job_id, "model");
     } catch (err) {
       setRunning(null);
-      setError(t("imageTo3d.startFailed", { message: err.message }));
+      // ComfyUI is not on this machine: install it here, then send the same request.
+      if (!offerComfyInstall(err, () => run(false))) {
+        setError(t("imageTo3d.startFailed", { message: err.message }));
+      }
     }
   };
 
@@ -291,7 +295,8 @@ const ImageTo3DPage = () => {
   };
 
   const measured = caps?.measured;
-  const blocked = !caps?.available;
+  // Without ComfyUI the model's own files can still be here: Make stays pressable, and the press offers the install.
+  const blocked = !caps?.available && !(caps?.installed && caps?.comfyui_missing);
   const moves = (current?.urls?.glb_moves && current.moves) || [];
 
   // Make sits in the page header; a page shown without a header keeps it in the Picture card.

@@ -44,6 +44,8 @@
     "offerBodyRetry": "この処理は ComfyUI で実行されますが、このマシンにはまだありません。今インストールすると、ComfyUI が起動し次第リクエストを再送信します。",
     "offerBody": "この処理は ComfyUI で実行されますが、このマシンにはまだありません。今インストールしてから、もう一度ボタンを押してください。",
     "offerChecking": "インストールに必要なものを確認しています…",
+    "offerCheckFailed": "インストールに必要なものを読み取れませんでした: {{reason}}",
+    "offerCheckAgain": "もう一度確認",
     "offerThenRetry": "完了するとリクエストを再送信します。",
     "offerThenAgain": "完了したら、もう一度ボタンを押してください。",
     "offerDone": "ComfyUI をインストールし、起動しました。",
