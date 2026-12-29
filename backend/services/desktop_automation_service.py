@@ -16,6 +16,7 @@ from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
+from backend.config import ALLOWED_APPS
 from backend.utils.clock import now_iso
 
 logger = logging.getLogger(__name__)
@@ -61,18 +62,6 @@ ALLOWED_PATHS = [
 ]
 if os.getenv("GUAARDVARK_ALLOWED_PATHS"):
     ALLOWED_PATHS.extend(os.getenv("GUAARDVARK_ALLOWED_PATHS").split(":"))
-
-ALLOWED_APPS = [
-    "code", "code-insiders",
-    "firefox", "firefox-esr", "chrome", "chromium", "chromium-browser",
-    "gnome-terminal", "konsole", "xterm", "alacritty", "kitty",
-    "nautilus", "dolphin", "thunar", "nemo",
-    "gedit", "kate", "nano", "vim",
-    "libreoffice", "gimp", "inkscape",
-    "vlc",
-]
-if os.getenv("GUAARDVARK_ALLOWED_APPS"):
-    ALLOWED_APPS.extend(os.getenv("GUAARDVARK_ALLOWED_APPS").split(":"))
 
 RATE_LIMIT_WINDOW = 60
 MAX_OPS_PER_WINDOW = 100
