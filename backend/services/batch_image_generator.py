@@ -323,7 +323,66 @@ class BatchImageGenerator:
         self._worker_thread.start()
         logger.info("BatchImageGenerator queue worker started")
 
+        # Only the API process settles batches a previous process left behind.
+        # Celery workers and the MCP server build this class too, each with an
+        # empty active_batches, and must not mark a batch the API is running.
+        if self._owns_batches():
+            self._mark_interrupted_batches()
+
         logger.info(f"BatchImageGenerator initialized - Service available: {self.service_available}")
+
+    INTERRUPTED_MESSAGE = "The backend restarted before this batch finished"
+
+    @staticmethod
+    def _owns_batches() -> bool:
+        if os.environ.get("CELERY_WORKER_MODE", "").lower() == "true":
+            return False
+        if os.environ.get("GUAARDVARK_MCP_PROCESS") == "1":
+            return False
+        return True
+
+    def _mark_interrupted_batches(self) -> int:
+        """Once at start: a batch on disk still marked queued, pending or running
+        belongs to a process that is gone. Without this it kept that status for
+        good, Cancel could not find it and Settings > Manage models refused every
+        Remove while it "waited" (#695). It becomes an error with Retry, the
+        pictures it finished stay in its results, and the record is written once.
+        """
+        from backend.services.output_registration import iter_batch_dirs
+        marked = 0
+        try:
+            dirs = list(iter_batch_dirs(self.base_output_dir))
+        except Exception as e:  # noqa: BLE001 - the API starts without it
+            logger.warning("Could not scan image batches after restart: %s", e)
+            return 0
+        for batch_dir in dirs:
+            metadata_file = batch_dir / "batch_metadata.json"
+            try:
+                with open(metadata_file, "r") as f:
+                    data = json.load(f)
+            except (OSError, ValueError):
+                continue
+            if data.get("status") not in self._ACTIVE_STATUSES:
+                continue
+            batch_id = data.get("batch_id") or batch_dir.name
+            with self.batch_lock:
+                if batch_id in self.active_batches:
+                    continue
+            data["status"] = "error"
+            data["error"] = self.INTERRUPTED_MESSAGE
+            data["end_time"] = datetime.now().isoformat()
+            tmp = metadata_file.with_name(metadata_file.name + ".tmp")
+            try:
+                with open(tmp, "w") as f:
+                    json.dump(data, f, indent=2 if len(data.get("results") or []) <= 200 else None)
+                os.replace(tmp, metadata_file)
+            except OSError as e:
+                logger.warning("Could not mark batch %s as interrupted: %s", batch_id, e)
+                continue
+            marked += 1
+        if marked:
+            logger.warning("Marked %d image batch(es) left unfinished by the previous process as interrupted", marked)
+        return marked
 
     def _generate_batch_id(self, kind: str = "image") -> str:
         from backend.services.output_registration import bates_name

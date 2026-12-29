@@ -586,6 +586,7 @@ jobs:
             backend/tests/unit/test_mcp_search_in_backend.py \
             backend/tests/services/test_chat_image_tools.py \
             backend/tests/services/test_ollama_booking_keeps_model.py \
+            backend/tests/services/test_image_batch_interrupted_on_restart.py \
             backend/tests/tasks/test_production_swarm_tasks.py \
             plugins/discord/tests/test_api_client.py \
             plugins/discord/tests/test_chat_streamer.py \
