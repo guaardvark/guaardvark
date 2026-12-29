@@ -63,6 +63,16 @@ class ImageTo3dViewModelTest {
     private val movesAsked = AtomicInteger()
     @Volatile private var movesCaps = false
     @Volatile private var movesBody = ""
+    /** The machine has no ComfyUI: a run is refused with the code until an install succeeds. */
+    @Volatile private var noComfyui = false
+    private val refused = AtomicInteger()
+    private val installs = AtomicInteger()
+    private val statusReads = AtomicInteger()
+    @Volatile private var installEnds = "succeeded"
+    @Volatile private var installMessage = "ComfyUI 0.47.0 is installed and running."
+    @Volatile private var installAnswer: () -> MockResponse = {
+        json("""{"success":true,"message":"ComfyUI install started","data":{"state":"running","kind":"install","phase_label":"Downloading the new ComfyUI","percent":5}}""", 202)
+    }
 
     private fun json(body: String, code: Int = 200) = MockResponse().setHeader("Content-Type", "application/json").setResponseCode(code).setBody(body)
 
@@ -73,6 +83,20 @@ class ImageTo3dViewModelTest {
                 return when {
                     path == "/api/image-to-3d/capabilities" -> json(if (movesCaps) fixture("studio/image3d_capabilities_moves.json") else caps)
                     path == "/api/image-to-3d/models" -> json("""{"success":true,"data":{"models":[${stems.joinToString { """{"stem":"$it"$files}""" }}]}}""")
+                    path == "/api/image-to-3d/run" && noComfyui -> {
+                        refused.incrementAndGet()
+                        json("""{"success":false,"status_code":409,"error":{"code":"COMFYUI_NOT_INSTALLED","message":"ComfyUI is not installed yet."}}""", 409)
+                    }
+                    path == "/api/plugins/comfyui/install" -> {
+                        installs.incrementAndGet()
+                        installAnswer()
+                    }
+                    path == "/api/plugins/comfyui/update/status" -> {
+                        // The second read finds the job done; the machine has ComfyUI from then on.
+                        if (statusReads.incrementAndGet() >= 2 && installEnds == "succeeded") noComfyui = false
+                        if (statusReads.get() >= 2) json("""{"success":true,"data":{"state":"$installEnds","kind":"install","percent":100,"message":"$installMessage"}}""")
+                        else json("""{"success":true,"data":{"state":"running","kind":"install","phase_label":"Installing its Python packages","percent":60}}""")
+                    }
                     path == "/api/image-to-3d/run" -> {
                         sent.incrementAndGet()
                         json("""{"success":true,"data":{"job_id":"tooljob_a","status":"queued"}}""", 202).setHeadersDelay(runDelayMs, TimeUnit.MILLISECONDS)
@@ -258,5 +282,50 @@ class ImageTo3dViewModelTest {
         val e = runCatching { full.guarded().use { it.write(ByteArray(3)) } }.exceptionOrNull()!!
         assertTrue(PhoneStorageException.within(com.guaardvark.mobile.net.GxError.from(e)))
         assertFalse(PhoneStorageException.within(IOException("timeout")))
+    }
+
+    @Test fun aMachineWithoutComfyuiIsInstalledFromTheRefusalAndTheRunIsSentAgain() {
+        noComfyui = true
+        val vm = started()
+        until("the refusal") { vm.commonState.value.failure != null }
+        val f = vm.commonState.value.failure!!
+        assertTrue(f.installComfyui)
+        assertNull(f.startPlugin)
+        assertEquals(0, sent.get())
+
+        vm.installComfyui(everyMs = 50) { vm.make() }
+        until("the install's progress") { vm.commonState.value.installingComfyui?.contains("%") == true }
+        until("the run sent again") { sent.get() == 1 }
+        assertEquals(1, installs.get())
+        assertEquals(1, refused.get())
+        assertNull(vm.commonState.value.installingComfyui)
+        assertNull(vm.commonState.value.failure)
+    }
+
+    @Test fun anInstallThatFailsSaysSoInTheMachinesWordsAndSendsNothing() {
+        noComfyui = true
+        installEnds = "failed"
+        installMessage = "git clone failed: no route to host"
+        val vm = started()
+        until("the refusal") { vm.commonState.value.failure != null }
+        var again = 0
+        vm.installComfyui(everyMs = 50) { again++ }
+        until("the install ended") { vm.commonState.value.failure?.message == "git clone failed: no route to host" }
+        assertFalse(vm.commonState.value.failure!!.installComfyui)
+        assertNull(vm.commonState.value.installingComfyui)
+        assertEquals(0, again)
+        assertEquals(0, sent.get())
+    }
+
+    @Test fun anInstallTheMachineRefusesIsShownAsItsRefusal() {
+        noComfyui = true
+        installAnswer = { json("""{"success":false,"status_code":409,"error":{"code":"COMFYUI_INSTALL_REFUSED","message":"An install is already running."}}""", 409) }
+        val vm = started()
+        until("the refusal") { vm.commonState.value.failure != null }
+        var again = 0
+        vm.installComfyui(everyMs = 50) { again++ }
+        until("the install refused") { vm.commonState.value.failure?.message == "An install is already running." && vm.commonState.value.installingComfyui == null }
+        assertEquals(0, again)
+        assertEquals(0, statusReads.get())
     }
 }

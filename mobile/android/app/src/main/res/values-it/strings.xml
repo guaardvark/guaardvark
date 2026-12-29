@@ -300,6 +300,8 @@
     <string name="create_open_manage_models">Apri Gestisci modelli</string>
     <string name="create_start_plugin">Avvia %1$s</string>
     <string name="create_starting">Avvio…</string>
+    <string name="create_install_comfyui">Installa ComfyUI</string>
+    <string name="create_installing_comfyui">Installazione di ComfyUI… %1$s</string>
     <string name="create_style">Stile</string>
     <string name="create_content_type">Tipo di contenuto</string>
     <string name="create_content_auto">Automatico</string>

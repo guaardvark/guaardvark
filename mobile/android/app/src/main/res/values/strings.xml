@@ -294,6 +294,8 @@
     <string name="create_open_manage_models">Open Manage models</string>
     <string name="create_start_plugin">Start %1$s</string>
     <string name="create_starting">Starting…</string>
+    <string name="create_install_comfyui">Install ComfyUI</string>
+    <string name="create_installing_comfyui">Installing ComfyUI… %1$s</string>
     <string name="create_style">Style</string>
     <string name="create_content_type">Content type</string>
     <string name="create_content_auto">Auto-detect</string>

@@ -55,6 +55,8 @@ data class ImageTo3dCapsDto(
     val available: Boolean = false,
     val installed: Boolean = false,
     @SerialName("comfyui_up") val comfyuiUp: Boolean = false,
+    /** Set when ComfyUI is not installed on the machine (not merely stopped); absent on an older machine. */
+    @SerialName("comfyui_missing") val comfyuiMissing: ComfyuiMissingDto? = null,
     val reason: String? = null,
     /** The model pack's row (services/image_editing_packs.py:pack_rows). */
     val install: ModelPackDto? = null,
@@ -65,6 +67,10 @@ data class ImageTo3dCapsDto(
 ) {
     @Serializable
     data class MovesDto(val installed: Boolean = false, val install: ModelPackDto? = null)
+
+    /** comfyui_update_service.not_installed's code and whether an Install would be taken now. */
+    @Serializable
+    data class ComfyuiMissingDto(val code: String? = null, val installable: Boolean = false)
 
     @Serializable
     data class MeasuredDto(val seconds: List<Double> = emptyList(), val card: String? = null)

@@ -1,0 +1,1 @@
+{"success": false, "error": "ComfyUI is not installed yet. Install it with the Install button on the ComfyUI card (Plugins page).", "error_kind": "comfyui_down", "error_code": "COMFYUI_NOT_INSTALLED", "installable": true}

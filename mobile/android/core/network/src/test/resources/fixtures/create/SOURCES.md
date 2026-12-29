@@ -29,3 +29,8 @@ Each file is the body the named function returns, with values filled in.
 | upscale_models.json | backend/api/upscaling_api.py:list_models (plugins/upscaling/service/model_manager.py:list_models) |
 | audio_voices.json | backend/api/audio_foundry_api.py:voices (the stopped-plugin answer, from audio_foundry_models.kokoro_voice_groups) |
 | song_document_ace15.json | backend/api/files_api.py:get_document (Document.to_dict; metadata filed by the Audio Foundry song job), live answer for an ACE-Step 1.5 song made from the phone, path shortened |
+| video_comfyui_not_installed_409.json | backend/api/batch_video_generation_api.py:_failure_response, failure from backend/services/job_types.py:describe_failure for video_model_registry.comfyui_not_installed_failure |
+| audio_comfyui_not_installed_409.json | backend/api/audio_foundry_api.py:start_music (a MiniMax Music 3 model on a machine without ComfyUI) |
+| comfyui_not_installable_409.json | backend/services/comfyui_update_service.py:refusal_body, with not_installed's answer for a kept older copy |
+| comfyui_install_202.json | backend/api/plugins_api.py:comfyui_install_start (comfyui_update_service.get_status) |
+| comfyui_install_status_succeeded.json | backend/api/plugins_api.py:comfyui_update_status (comfyui_update_service.get_status) |

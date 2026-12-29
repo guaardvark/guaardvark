@@ -1,0 +1,1 @@
+{"error": "ComfyUI is not in place on this machine, and an earlier copy or an unfinished update is. Open the ComfyUI card on the Plugins page and press the Repair or Restore button it shows.", "error_code": "COMFYUI_NOT_INSTALLED", "error_kind": "comfyui_down", "installable": false, "missing": "comfyui"}

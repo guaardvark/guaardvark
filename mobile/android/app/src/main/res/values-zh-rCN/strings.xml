@@ -288,6 +288,8 @@
     <string name="create_open_manage_models">打开“管理模型”</string>
     <string name="create_start_plugin">启动 %1$s</string>
     <string name="create_starting">正在启动…</string>
+    <string name="create_install_comfyui">安装 ComfyUI</string>
+    <string name="create_installing_comfyui">正在安装 ComfyUI… %1$s</string>
     <string name="create_style">风格</string>
     <string name="create_content_type">内容类型</string>
     <string name="create_content_auto">自动检测</string>

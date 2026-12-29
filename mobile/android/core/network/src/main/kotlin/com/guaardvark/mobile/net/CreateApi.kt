@@ -114,9 +114,35 @@ interface CreateApi {
     @POST("api/plugins/{id}/start")
     suspend fun startPlugin(@Path("id") id: String, @Body body: JsonObject = JsonObject(emptyMap())): Response<Envelope<JsonObject>>
 
+    /**
+     * backend/api/plugins_api.py:comfyui_install_start: ComfyUI where there is none yet. 202 with the
+     * job's status; 409 (COMFYUI_INSTALL_REFUSED, or a Network Access refusal) when it is not taken.
+     */
+    @POST("api/plugins/comfyui/install")
+    suspend fun installComfyui(@Body body: JsonObject = JsonObject(emptyMap())): Response<Envelope<ComfyInstallDto>>
+
+    /** backend/api/plugins_api.py:comfyui_update_status: the install job as it goes, and how it ended. */
+    @GET("api/plugins/comfyui/update/status")
+    suspend fun comfyuiInstallStatus(): Response<Envelope<ComfyInstallDto>>
+
     /** backend/api/upscaling_api.py:list_models (proxied from the plugin) */
     @GET("api/upscaling/models")
     suspend fun upscaleModels(): Response<Envelope<JsonElement>>
+}
+
+/**
+ * comfyui_update_service.get_status: `state` is idle, running, succeeded, failed, rolled_back or
+ * needs_repair; an unknown word reads as ended without success.
+ */
+@Serializable
+data class ComfyInstallDto(
+    val state: String? = null,
+    val percent: Double? = null,
+    @SerialName("phase_label") val phaseLabel: String? = null,
+    val message: String? = null,
+) {
+    val running: Boolean get() = state == "running"
+    val succeeded: Boolean get() = state == "succeeded"
 }
 
 // ---------------------------------------------------------------------------
@@ -187,6 +213,10 @@ data class FailureDto(
     @SerialName("retry_after_s") val retryAfterS: List<Double> = emptyList(),
     /** What a license refusal asks the person to acknowledge; shaped by the machine, shown on the web UI page. */
     val license: JsonElement? = null,
+    /** COMFYUI_NOT_INSTALLED on a comfyui_down failure: there is no ComfyUI to start. */
+    val code: String? = null,
+    /** With [code]: whether the machine would take an Install now. */
+    val installable: Boolean? = null,
 )
 
 @Serializable
@@ -647,8 +677,9 @@ enum class CreateSurface(val webPath: String, val plugin: String) {
 
 /**
  * Why a generator refused, in the backend's words, and the one action the web
- * UI offers for it: start the stopped service (the Plugins page's Start), or
- * install the model (Manage models, on the web UI page). Never a retry another way.
+ * UI offers for it: start the stopped service (the Plugins page's Start),
+ * install ComfyUI where the machine has none, or install the model (Manage
+ * models, on the web UI page). Never a retry another way.
  */
 data class CreateFailure(
     val message: String,
@@ -659,9 +690,18 @@ data class CreateFailure(
     val startPlugin: String? = null,
     /** The model is not installed; Manage models on this web UI page installs it. */
     val installAt: String? = null,
+    /**
+     * ComfyUI is not on the machine and it would take an Install now. When the machine has none
+     * and would not (a kept older copy, an install already running) this is false and so is
+     * [startPlugin]: the message alone says what to do.
+     */
+    val installComfyui: Boolean = false,
 ) {
     companion object {
         private val NOT_INSTALLED = setOf("model_not_installed", "companion_missing")
+
+        /** The code a refusal carries when the machine has no ComfyUI (comfyui_update_service.not_installed). */
+        const val COMFYUI_NOT_INSTALLED = "COMFYUI_NOT_INSTALLED"
 
         /** [e] as a [CreateFailure], or null when it is a refusal [GxError.Refused] explains (key, network). */
         fun from(e: GxError, surface: CreateSurface): CreateFailure? {
@@ -684,13 +724,18 @@ data class CreateFailure(
                 else -> surface.plugin
             }
             val needsInstall = kind in NOT_INSTALLED || b?.s("needs_install") != null
+            // Under error.code (the standard body), error_code (the flat one) or in the failure record.
+            val noComfyui = COMFYUI_NOT_INSTALLED in listOf((err as? JsonObject)?.s("code"), b?.s("error_code"), failure?.s("code"))
+            val installable = listOf(failure?.b("installable"), b?.b("installable"), details?.b("installable")).firstOrNull { it != null }
             return CreateFailure(
                 message = message,
                 label = failure?.s("label"),
                 action = failure?.s("action")?.ifEmpty { null },
-                kind = kind ?: if (e.status == 409) "vram_busy" else null,
-                startPlugin = plugin,
+                kind = kind ?: if (noComfyui) "comfyui_down" else if (e.status == 409) "vram_busy" else null,
+                // Nothing to start when there is no ComfyUI: Start could only fail.
+                startPlugin = if (noComfyui) null else plugin,
                 installAt = if (needsInstall) surface.webPath else null,
+                installComfyui = noComfyui && installable != false,
             )
         }
 
@@ -698,16 +743,24 @@ data class CreateFailure(
         fun of(f: FailureDto?, fallback: String?, surface: CreateSurface): CreateFailure? {
             if (f == null && fallback.isNullOrBlank()) return null
             val kind = f?.kind
+            val noComfyui = f?.code == COMFYUI_NOT_INSTALLED
             return CreateFailure(
                 message = f?.message?.ifEmpty { null } ?: fallback ?: "",
                 label = f?.label, action = f?.action?.ifEmpty { null }, kind = kind,
-                startPlugin = when (kind) { "comfyui_down" -> "comfyui"; "service_down" -> surface.plugin; else -> null },
+                startPlugin = when {
+                    noComfyui -> null
+                    kind == "comfyui_down" -> "comfyui"
+                    kind == "service_down" -> surface.plugin
+                    else -> null
+                },
                 installAt = if (kind in NOT_INSTALLED) surface.webPath else null,
+                installComfyui = f?.code == COMFYUI_NOT_INSTALLED && f.installable != false,
             )
         }
 
         private fun JsonElement.asObj(): JsonObject? = runCatching { jsonObject }.getOrNull()
         private fun JsonObject.s(k: String): String? = runCatching { this[k]?.jsonPrimitive?.contentOrNull }.getOrNull()
+        private fun JsonObject.b(k: String): Boolean? = runCatching { this[k]?.jsonPrimitive?.booleanOrNull }.getOrNull()
     }
 }
 

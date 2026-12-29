@@ -306,6 +306,8 @@
     <string name="create_open_manage_models">Управление моделями</string>
     <string name="create_start_plugin">Запустить %1$s</string>
     <string name="create_starting">Запуск…</string>
+    <string name="create_install_comfyui">Установить ComfyUI</string>
+    <string name="create_installing_comfyui">Установка ComfyUI… %1$s</string>
     <string name="create_style">Стиль</string>
     <string name="create_content_type">Тип контента</string>
     <string name="create_content_auto">Автоопределение</string>

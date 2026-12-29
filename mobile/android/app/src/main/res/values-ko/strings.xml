@@ -288,6 +288,8 @@
     <string name="create_open_manage_models">모델 관리 열기</string>
     <string name="create_start_plugin">%1$s 시작</string>
     <string name="create_starting">시작 중…</string>
+    <string name="create_install_comfyui">ComfyUI 설치</string>
+    <string name="create_installing_comfyui">ComfyUI 설치 중… %1$s</string>
     <string name="create_style">스타일</string>
     <string name="create_content_type">콘텐츠 유형</string>
     <string name="create_content_auto">자동 감지</string>

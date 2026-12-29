@@ -294,6 +294,8 @@
     <string name="create_open_manage_models">„Modelle verwalten“ öffnen</string>
     <string name="create_start_plugin">%1$s starten</string>
     <string name="create_starting">Startet…</string>
+    <string name="create_install_comfyui">ComfyUI installieren</string>
+    <string name="create_installing_comfyui">ComfyUI wird installiert… %1$s</string>
     <string name="create_style">Stil</string>
     <string name="create_content_type">Inhaltstyp</string>
     <string name="create_content_auto">Auto-Erkennung</string>
