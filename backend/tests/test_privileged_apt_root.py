@@ -5,10 +5,17 @@ nor pkexec, so the Settings › Agents Install button used to report "no way to
 escalate" and hand back a `sudo apt-get …` line that the container cannot run.
 As root, apt runs directly, and the hint names no sudo. A machine that is not
 root keeps the sudo -> pkexec -> manual order.
+
+Debian, the images' base, has no `firefox` package, only `firefox-esr`. Its apt
+lists are empty until `apt-get update`, so the choice is made in the install
+script after the refresh, not by asking apt beforehand.
 """
 
 import os
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 import unittest.mock
 from unittest.mock import patch
@@ -21,7 +28,7 @@ from flask import Flask  # noqa: E402
 import backend.api.agent_control_api as api  # noqa: E402
 from backend.utils import privileged_apt as pa  # noqa: E402
 
-ALLOWED = frozenset({"xvfb"})
+ALLOWED = frozenset({"xvfb", "firefox", "firefox-esr"})
 
 
 class _Result:
@@ -78,6 +85,46 @@ class TestRootMethod(unittest.TestCase):
             self.assertFalse(pa.running_as_root())
 
 
+class TestNoCandidateFallback(unittest.TestCase):
+
+    def test_choice_comes_after_the_index_refresh(self):
+        script = pa.apt_install_script(["xvfb", "firefox"], allowed=ALLOWED,
+                                       no_candidate_fallbacks={"firefox": "firefox-esr"})
+        self.assertLess(script.index("apt-get update"), script.index("apt-cache policy firefox"))
+        self.assertLess(script.index("apt-cache policy firefox"), script.index("apt-get install"))
+
+    def test_fallback_must_be_allowlisted(self):
+        with self.assertRaises(ValueError):
+            pa.apt_install_script(["firefox"], allowed=frozenset({"firefox"}),
+                                  no_candidate_fallbacks={"firefox": "curl"})
+
+    def test_without_fallbacks_the_script_is_unchanged(self):
+        self.assertEqual(
+            pa.apt_install_script(["xvfb"], allowed=ALLOWED),
+            "apt-get update -qq || true; DEBIAN_FRONTEND=noninteractive apt-get install -y xvfb",
+        )
+
+    @unittest.skipUnless(shutil.which("sh"), "needs a POSIX shell")
+    def test_script_picks_the_package_apt_has(self):
+        """Run the generated script with stand-in apt-get/apt-cache on PATH."""
+        script = pa.apt_install_script(["xvfb", "firefox"], allowed=ALLOWED,
+                                       no_candidate_fallbacks={"firefox": "firefox-esr"})
+        for candidate, expected in (("(none)", "firefox-esr"), ("128.0-1", "firefox")):
+            with tempfile.TemporaryDirectory() as bindir:
+                log = os.path.join(bindir, "log")
+                with open(os.path.join(bindir, "apt-get"), "w") as fh:
+                    fh.write(f'#!/bin/sh\necho "$@" >> {log}\n')
+                with open(os.path.join(bindir, "apt-cache"), "w") as fh:
+                    fh.write(f'#!/bin/sh\necho "$2:"; echo "  Installed: (none)"; echo "  Candidate: {candidate}"\n')
+                for name in ("apt-get", "apt-cache"):
+                    os.chmod(os.path.join(bindir, name), 0o755)
+                env = dict(os.environ, PATH=bindir + os.pathsep + os.environ.get("PATH", ""))
+                subprocess.run(["sh", "-c", script], env=env, check=True)
+                with open(log) as fh:
+                    install = [line.split() for line in fh if line.startswith("install")][0]
+                self.assertEqual(install[-2:], ["xvfb", expected], candidate)
+
+
 class TestAgentDisplayAsRoot(unittest.TestCase):
 
     def _client(self):
@@ -97,13 +144,19 @@ class TestAgentDisplayAsRoot(unittest.TestCase):
         self.assertEqual(body["install_method"], "root")
         self.assertIsNone(body["manual_command"])
 
+    def test_install_script_falls_back_to_firefox_esr(self):
+        script = api._apt_install_script(["xvfb", "firefox"])
+        self.assertIn("firefox-esr", script)
+        self.assertIn("firefox-esr", api._ALLOWED_APT_PACKAGES)
+
     def test_install_runs_as_root(self):
         seen = []
         with patch.object(api, "_running_as_root", return_value=True), \
              patch("subprocess.run", side_effect=lambda cmd, *a, **k: seen.append(cmd) or _Result()):
-            out = api._run_privileged_apt(["xvfb"])
+            out = api._run_privileged_apt(["xvfb", "firefox"])
         self.assertEqual(out["method"], "root")
         self.assertEqual(seen[0][:2], ["/bin/sh", "-c"])
+        self.assertIn("firefox-esr", seen[0][2])
 
 
 if __name__ == "__main__":

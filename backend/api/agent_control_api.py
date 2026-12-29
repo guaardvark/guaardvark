@@ -1806,15 +1806,24 @@ def _desktop_session_available() -> bool:
 # Everything this endpoint is ever allowed to install. Package names come from the
 # module constants above, never from the request, but this is interpolated into a
 # shell line for pkexec — so gate it explicitly rather than relying on that.
+# Debian (the container images' base) has no `firefox` package, only firefox-esr,
+# which also installs /usr/bin/firefox, so the browser probe finds it as `firefox`.
+_BROWSER_NO_CANDIDATE_FALLBACK = {"firefox": "firefox-esr"}
+
 _ALLOWED_APT_PACKAGES = frozenset(
     [pkg for pkg, _ in _DISPLAY_SYSTEM_DEPS]
     + [pkg for pkg, _ in _DISPLAY_BROWSER_CHOICES]
+    + list(_BROWSER_NO_CANDIDATE_FALLBACK.values())
 )
 
 
 def _apt_install_script(packages: list) -> str:
     """One shell line that refreshes the index then installs `packages`."""
-    return apt_install_script(packages, allowed=_ALLOWED_APT_PACKAGES)
+    return apt_install_script(
+        packages,
+        allowed=_ALLOWED_APT_PACKAGES,
+        no_candidate_fallbacks=_BROWSER_NO_CANDIDATE_FALLBACK,
+    )
 
 
 def _run_privileged_apt(packages: list, timeout: int = 600) -> dict:
@@ -1832,6 +1841,7 @@ def _run_privileged_apt(packages: list, timeout: int = 600) -> dict:
         sudo_probe=_passwordless_sudo_available,
         desktop_probe=_desktop_session_available,
         root_probe=_running_as_root,
+        no_candidate_fallbacks=_BROWSER_NO_CANDIDATE_FALLBACK,
     )
 
 

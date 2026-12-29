@@ -21,7 +21,7 @@ import os
 import shlex
 import shutil
 import subprocess
-from typing import Callable, FrozenSet, Iterable, Optional
+from typing import Callable, Dict, FrozenSet, Iterable, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -75,22 +75,46 @@ def manual_apt_command(packages: Iterable[str], *, root_probe: Optional[RootProb
     return "sudo apt-get update && sudo apt-get install -y " + names
 
 
-def apt_install_script(packages: list, *, allowed: FrozenSet[str]) -> str:
+def apt_install_script(
+    packages: list,
+    *,
+    allowed: FrozenSet[str],
+    no_candidate_fallbacks: Optional[Dict[str, str]] = None,
+) -> str:
     """One shell line that refreshes the index then installs ``packages``.
 
     Combined on purpose: pkexec authenticates per invocation, so splitting
     update and install would ask for a password twice. The index refresh is
     best-effort — a warm cache can still satisfy the install.
 
+    ``no_candidate_fallbacks`` maps a package to the one installed instead when
+    apt has no candidate for it (Debian has ``firefox-esr`` and no ``firefox``).
+    The choice is made in the script, after the index refresh: a container's
+    apt lists are empty until then, so asking apt earlier says nothing.
     """
+    fallbacks = no_candidate_fallbacks or {}
     unknown = [p for p in packages if p not in allowed]
+    unknown += [fallbacks[p] for p in packages if p in fallbacks and fallbacks[p] not in allowed]
     if unknown:
         raise ValueError(f"Refusing to install unexpected packages: {unknown}")
-    quoted = " ".join(shlex.quote(p) for p in packages)
+    picks, words = [], []
+    for i, pkg in enumerate(packages):
+        if pkg not in fallbacks:
+            words.append(shlex.quote(pkg))
+            continue
+        var = f"GV_PKG_{i}"
+        picks.append(
+            f"{var}={shlex.quote(pkg)}; "
+            f"LC_ALL=C apt-cache policy {shlex.quote(pkg)} 2>/dev/null "
+            f"| grep -q 'Candidate: [^(]' || {var}={shlex.quote(fallbacks[pkg])}; "
+        )
+        words.append(f'"${var}"')
     return (
         "apt-get update -qq || true; "
-        f"DEBIAN_FRONTEND=noninteractive apt-get install -y {quoted}"
+        + "".join(picks)
+        + f"DEBIAN_FRONTEND=noninteractive apt-get install -y {' '.join(words)}"
     )
+
 
 def escalation_method(
     *,
@@ -117,13 +141,16 @@ def run_privileged_apt(
     sudo_probe: Optional[SudoProbe] = None,
     desktop_probe: Optional[DesktopProbe] = None,
     root_probe: Optional[RootProbe] = None,
+    no_candidate_fallbacks: Optional[Dict[str, str]] = None,
 ) -> dict:
     """Install apt packages as root, without a terminal.
 
     Returns method=``none`` when neither escalation route exists, so the
     caller can fall back to telling the user what to run by hand.
     """
-    script = apt_install_script(packages, allowed=allowed)
+    script = apt_install_script(
+        packages, allowed=allowed, no_candidate_fallbacks=no_candidate_fallbacks
+    )
     if (root_probe or running_as_root)():
         cmd, method = ["/bin/sh", "-c", script], "root"
     elif (sudo_probe or passwordless_sudo_available)():
