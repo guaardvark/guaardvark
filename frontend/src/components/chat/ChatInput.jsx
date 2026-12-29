@@ -881,6 +881,7 @@ Please try a different image or check if the vision model is properly loaded.`;
               />
               <IconButton
                 size="small"
+                aria-label={t("chat.input.clearImages")}
                 onClick={() => clearImage()}
                 disabled={imageState.analyzing}
               >
