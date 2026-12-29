@@ -21,7 +21,7 @@ from PIL import Image
 
 from backend.config import OLLAMA_BASE_URL
 from backend.services.model_capability_data import NON_TEXT_NAME_PATTERNS
-from backend.utils.ollama_resource_manager import request_options, same_model
+from backend.utils.ollama_resource_manager import load_in_flight, request_options, same_model
 
 logger = logging.getLogger(__name__)
 
@@ -336,7 +336,9 @@ class VisionAnalyzer:
         first agent steps then fail with "Ollama timed out" before the model
         has seen a screenshot. Seconds it took, 0.0 when it was already
         loaded, None when Ollama could not load it (the steps then try as
-        before). The model's own keep_alive is left alone.
+        before). The model's own keep_alive is left alone. It loads with the
+        num_ctx the steps ask for: at another size Ollama loads it again on
+        the first step.
         """
         model = model or self.default_model
         if not model:
@@ -345,9 +347,11 @@ class VisionAnalyzer:
             return 0.0
         started = time.time()
         try:
+            options = request_options(model)
             # A generate request without a prompt only loads the model.
-            response = requests.post(f"{self.ollama_url}/api/generate",
-                                     json={"model": model}, timeout=timeout)
+            with load_in_flight(model, options["num_ctx"]):
+                response = requests.post(f"{self.ollama_url}/api/generate",
+                                         json={"model": model, "options": options}, timeout=timeout)
         except Exception as e:  # noqa: BLE001
             logger.warning("Preloading %s failed: %s", model, e)
             return None

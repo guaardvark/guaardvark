@@ -36,24 +36,29 @@ def test_a_model_already_in_memory_is_not_loaded_again():
     post.assert_not_called()
 
 
-def test_a_model_not_in_memory_is_loaded_with_its_own_limit():
+def test_a_model_not_in_memory_is_loaded_at_the_steps_window_with_its_own_limit():
+    """Ollama loads a model again when a request asks for another num_ctx, so a
+    load without one would leave the real load to step 1."""
     seen = {}
 
     def post(url, json=None, timeout=None):
         seen.update(url=url, json=json, timeout=timeout)
         return _Resp()
 
-    with patch("requests.post", side_effect=post):
+    with patch("backend.utils.vision_analyzer.request_options", lambda model: {"num_ctx": 16384}), \
+         patch("requests.post", side_effect=post):
         took = _analyzer().preload("seer:9b", timeout=300)
     assert took is not None and took >= 0
-    assert seen == {"url": "http://ollama.test/api/generate", "json": {"model": "seer:9b"}, "timeout": 300}
+    assert seen == {"url": "http://ollama.test/api/generate", "timeout": 300,
+                    "json": {"model": "seer:9b", "options": {"num_ctx": 16384}}}
 
 
 def test_a_load_that_fails_leaves_it_to_the_steps():
-    with patch("requests.post", return_value=_Resp(404)):
-        assert _analyzer().preload("missing:1b") is None
-    with patch("requests.post", side_effect=TimeoutError("slow")):
-        assert _analyzer().preload("seer:9b") is None
+    with patch("backend.utils.vision_analyzer.request_options", lambda model: {"num_ctx": 16384}):
+        with patch("requests.post", return_value=_Resp(404)):
+            assert _analyzer().preload("missing:1b") is None
+        with patch("requests.post", side_effect=TimeoutError("slow")):
+            assert _analyzer().preload("seer:9b") is None
 
 
 def test_the_run_loads_brain_and_eye_once_each():
