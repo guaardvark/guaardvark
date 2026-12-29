@@ -505,9 +505,11 @@ IMAGE_FAMILY_SPECS: dict[str, dict[str, Any]] = {
         # 28 GB RAM, ComfyUI 0.50.0 in its own container with --cache-none,
         # flux3-image-klein-int8-convrot, 1024², default steps: the container's
         # anonymous memory went from 1.9 GB idle to 8.5 GB for about 5 s while
-        # loading (+6.6 GB); system MemAvailable fell to 13.9 GB. The flat 16.0
-        # kept a 28 GB machine with 17.2 GB free waiting (#682). Other canvases
-        # and a ComfyUI with its RAM cache on not measured.
+        # loading (+6.6 GB); system MemAvailable fell to 13.9 GB. At 2048x1024,
+        # the largest canvas the row allows, sampled the same way: 1.9 GB idle to
+        # 7.6 GB (+5.7 GB), MemAvailable fell to 15.9 GB, 54 s in ComfyUI. The
+        # flat 16.0 kept a 28 GB machine with 17.2 GB free waiting (#682). A
+        # ComfyUI with its RAM cache on not measured.
         "vram_mb": _registry_vram_mb("flux3-klein", 9500), "ram_gb": 8.0,
     },
     # Ideogram 4 through ComfyUI. Steps and cfg are the official template's
