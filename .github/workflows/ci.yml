@@ -515,6 +515,7 @@ jobs:
             backend/tests/services/test_ltx25_gguf.py \
             backend/tests/services/test_pulid_backend_packages.py \
             backend/tests/services/test_also_link_readiness.py \
+            backend/tests/services/test_model_library_hf_cache_paths.py \
             backend/tests/tasks/test_lora_usable_once_saved.py \
             backend/tests/tasks/test_cast_sheet_db_outage.py \
             backend/tests/services/test_lora_move_external_comfyui.py \
