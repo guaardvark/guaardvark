@@ -27,6 +27,7 @@ def _file(path, size=2 * MB):
 def comfy(monkeypatch, tmp_path):
     root = tmp_path / "comfy" / "models"
     monkeypatch.setattr(ml._registry(), "comfyui_models_dir", lambda: root)
+    monkeypatch.setenv("GUAARDVARK_ZIMAGE_USE_COMFYUI", "1")
     return root
 
 
@@ -56,6 +57,17 @@ def test_finds_the_files_in_the_new_and_the_old_folder_names(comfy):
 
 def test_nothing_when_comfyui_has_no_zimage(comfy):
     assert ml._zimage_comfy_paths() == []
+
+
+def test_with_the_switch_off_the_files_are_left_alone(image_page, comfy, monkeypatch):
+    monkeypatch.delenv("GUAARDVARK_ZIMAGE_USE_COMFYUI")
+    unet = _file(comfy / "diffusion_models" / cig.ZIMAGE_UNET)
+    clip = _file(comfy / "text_encoders" / cig.ZIMAGE_CLIP)
+
+    row = next(r for r in ml._image_rows() if r["id"] == ml.ZIMAGE_ROW)
+
+    assert ml._delete_targets(row, [])["paths"] == [image_page]
+    assert unet.exists() and clip.exists()
 
 
 def test_the_zimage_row_reads_them_but_does_not_own_them(image_page, comfy):

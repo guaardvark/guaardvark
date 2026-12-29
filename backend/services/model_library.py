@@ -137,9 +137,14 @@ def _zimage_comfy_paths() -> List[Path]:
     sends it there (ZIMAGE_UNET, ZIMAGE_CLIP), where they are on disk. They go
     in the Z-Image row's size and Remove, not in its own files: the VAE
     (ae.safetensors) is FLUX's too and is left out, and a file another
-    installed model reads stays on disk, as for every shared file."""
+    installed model reads stays on disk, as for every shared file. With the
+    switch off Guaardvark neither installed nor reads them, so they are the
+    person's own and Remove leaves them."""
     from backend.services.comfyui_image_generator import ZIMAGE_CLIP, ZIMAGE_UNET
+    from backend.services.stills_pipeline import zimage_via_comfyui_enabled
 
+    if not zimage_via_comfyui_enabled():
+        return []
     root = _registry().comfyui_models_dir()
     found = []
     for kind, name in (("unet", ZIMAGE_UNET), ("clip", ZIMAGE_CLIP)):
