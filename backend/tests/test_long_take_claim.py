@@ -136,3 +136,47 @@ def test_a_new_take_draws_with_an_installed_model_when_the_stock_one_is_missing(
     assert shot.default_keyframe_model({"models": rows + [{"id": shot.KEYFRAME_MODEL, "label": "MOSS"}]}) == shot.KEYFRAME_MODEL
     assert shot.default_keyframe_model({"models": []}) == shot.KEYFRAME_MODEL
     assert shot.keyframe_model_wanted({"models": [{"id": shot.KEYFRAME_MODEL, "label": "MOSS"}]}) is None
+
+
+# ── a stage that renders on ComfyUI is refused, and claims nothing, when ComfyUI is not installed ──
+
+def _no_comfyui(monkeypatch):
+    from backend.services import comfyui_update_service as cus
+    missing = {"code": cus.NOT_INSTALLED_CODE, "message": cus.NOT_INSTALLED_MESSAGE,
+               "installable": True, "installing": False}
+    monkeypatch.setattr(cus, "not_installed", lambda **kw: missing)
+    return missing
+
+
+def test_pictures_that_render_on_comfyui_are_refused_without_it(take, monkeypatch):
+    missing = _no_comfyui(monkeypatch)
+    monkeypatch.setattr(shot, "picture_model_need", lambda model: None)
+    monkeypatch.setattr(shot, "_editor_installed", lambda editor: True)
+    _pictures(take["id"], ["file", "nest"])
+    with pytest.raises(shot.LongShotNeedsComfyUI) as refused:
+        shot.start_stage(take["id"], "keyframes", "long_shot.keyframes", take["id"], None)
+    assert refused.value.missing == missing and str(refused.value) == missing["message"]
+    assert shot.load(take["id"]).get("status") != "running"
+    for task, args in (("long_shot.between", (0, "after")), ("long_shot.restyle", (0,))):
+        with pytest.raises(shot.LongShotNeedsComfyUI):
+            shot.start_stage(take["id"], "keyframes", task, take["id"], *args)
+
+
+def test_pictures_that_are_files_start_without_comfyui(take, monkeypatch):
+    _no_comfyui(monkeypatch)
+    _pictures(take["id"], ["file", "carry"])
+    assert shot.pictures_need_comfyui(take["id"], "long_shot.keyframes", take["id"], None) is None
+    _pictures(take["id"], ["nest", "file"])
+    assert shot.pictures_need_comfyui(take["id"], "long_shot.keyframes", take["id"], [1]) is None
+
+
+@pytest.mark.real_render_check
+def test_clips_are_refused_with_the_install_offer_when_comfyui_is_not_installed(take, monkeypatch):
+    from backend.services import video_model_registry as vmr
+    missing = _no_comfyui(monkeypatch)
+    monkeypatch.setattr(vmr, "prepare_video_model",
+                        lambda model_id, **kw: (False, vmr.comfyui_not_installed_failure(missing)))
+    with pytest.raises(shot.LongShotNeedsComfyUI) as refused:
+        _start(take["id"], "segments", "long_shot.segments")
+    assert refused.value.missing["code"] == missing["code"]
+    assert shot.load(take["id"]).get("status") != "running"

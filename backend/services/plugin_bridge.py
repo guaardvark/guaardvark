@@ -618,7 +618,9 @@ def service_down_message(plugin_id: str, context: Optional[str] = None, why: str
     this kind of job (``context``, see _start_switches) it names the setting
     that turns it on; when automatic start is on and did not help, ``why``.
     For a ComfyUI the user runs themselves (the card's switch) it names the
-    address and the switch instead, since nothing here may start it.
+    address and the switch instead, since nothing here may start it; for a
+    ComfyUI that is not installed it names the Install button
+    (comfyui_update_service.not_installed).
     Changes no default.
     """
     if plugin_id == "comfyui" and _is_external(plugin_id):
@@ -628,6 +630,15 @@ def service_down_message(plugin_id: str, context: Optional[str] = None, why: str
         except Exception:  # noqa: BLE001 - the sentence still names the switch
             url = "ComfyUI's address"
         return external_down_message(plugin_id, url)
+    if plugin_id == "comfyui":
+        # Not on this machine at all: starting it is not the step to name.
+        try:
+            from backend.services.comfyui_update_service import not_installed
+            missing = not_installed(probe_server=False)
+        except Exception:  # noqa: BLE001 - the stopped-service sentence still holds
+            missing = None
+        if missing:
+            return missing["message"]
     label = SERVICE_LABELS.get(plugin_id, plugin_id)
     text = (f"{label} is not running. Start the {label} plugin on the Plugins page "
             f"(or POST /api/plugins/{plugin_id}/start)")

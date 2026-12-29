@@ -248,6 +248,59 @@ export const repairComfyUpdate = async () => {
   return unwrapData(await handleResponse(response));
 };
 
+// --- ComfyUI is not installed ---
+// A render asked for on a machine without ComfyUI is refused before anything
+// is queued (backend comfyui_update_service.not_installed) with the code below:
+// under error.code in the standard error body, error_code in the older flat
+// one, and in a failure record (error.details.failure.code). ComfyInstallOffer
+// (components/plugins/ComfyUpdate.jsx, mounted once in App) answers
+// COMFY_INSTALL_OFFER_EVENT with the install and repeats the request.
+
+export const COMFY_NOT_INSTALLED_CODE = "COMFYUI_NOT_INSTALLED";
+export const COMFY_INSTALL_OFFER_EVENT = "guaardvark:comfyui-install-offer";
+
+const isObject = (value) => Boolean(value) && typeof value === "object";
+
+/**
+ * The refusal `source` carries (an Error from handleResponse or axios, or a
+ * response body) as {message, installable}, or null when it is not one.
+ */
+export function comfyNotInstalledOf(source) {
+  if (!isObject(source)) return null;
+  const bodies = [source, source.data, source.response?.data].filter(isObject);
+  for (const body of bodies) {
+    const nested = isObject(body.error) ? body.error : null;
+    const failure = [nested?.details?.failure, body.details?.failure, body.failure].find(isObject);
+    const coded =
+      nested?.code === COMFY_NOT_INSTALLED_CODE ||
+      body.error_code === COMFY_NOT_INSTALLED_CODE ||
+      failure?.code === COMFY_NOT_INSTALLED_CODE;
+    if (coded) {
+      const message = [nested?.message, body.error, body.message, failure?.message, source.message].find(
+        (text) => typeof text === "string" && text,
+      );
+      const installable = [body.installable, failure?.installable].find((flag) => typeof flag === "boolean");
+      return { message: message || "", installable: installable !== false };
+    }
+  }
+  return null;
+}
+
+/**
+ * When `source` says ComfyUI is not installed: offer the install, run `retry`
+ * once ComfyUI is installed and started, and return true. Otherwise false.
+ */
+export function offerComfyInstall(source, retry) {
+  const refusal = comfyNotInstalledOf(source);
+  if (!refusal) return false;
+  try {
+    window.dispatchEvent(new CustomEvent(COMFY_INSTALL_OFFER_EVENT, { detail: { ...refusal, retry } }));
+  } catch {
+    return false; // No window to show the offer in: the caller shows the sentence.
+  }
+  return true;
+}
+
 export default {
   listPlugins,
   getPlugin,

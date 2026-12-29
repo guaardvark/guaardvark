@@ -39,7 +39,17 @@
     "installTooltip": "Baixar e iniciar o ComfyUI {{version}}",
     "installTitle": "Instalar ComfyUI {{target}}",
     "installDescription": "Baixa o ComfyUI {{target}} do GitHub e seus pacotes Python do PyPI, e então o inicia. Os modelos não fazem parte dele: cada um é baixado quando você pressiona seu próprio botão de Instalar.",
-    "installNow": "Instalar agora"
+    "installNow": "Instalar agora",
+    "offerTitle": "Isto precisa do ComfyUI",
+    "offerBodyRetry": "Isto roda no ComfyUI, que ainda não está nesta máquina. Instale agora e seu pedido será enviado de novo assim que o ComfyUI estiver em execução.",
+    "offerBody": "Isto roda no ComfyUI, que ainda não está nesta máquina. Instale agora e depois pressione o botão de novo.",
+    "offerChecking": "Verificando o que a instalação precisa…",
+    "offerThenRetry": "Seu pedido será enviado de novo quando isto terminar.",
+    "offerThenAgain": "Pressione o botão de novo quando isto terminar.",
+    "offerDone": "O ComfyUI está instalado e em execução.",
+    "offerDoneRetrying": "O ComfyUI está instalado e em execução. Enviando seu pedido de novo.",
+    "offerClose": "Fechar",
+    "offerOpenPlugins": "Abrir Plugins"
   },
   "status": {
     "running": "Executando",

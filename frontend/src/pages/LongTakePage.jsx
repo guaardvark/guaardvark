@@ -106,6 +106,7 @@ import {
   writeLongTakeNotes,
 } from "../api/longTakeService";
 import { formatUiError } from "../utils/uiError";
+import { offerComfyInstall } from "../api/pluginsService";
 import MissingModelAlert, { missingModelOf } from "../components/longtake/MissingModelAlert";
 import { useUiTranslation } from "../i18n";
 
@@ -662,7 +663,8 @@ const LongTakePage = () => {
       // page offers the install and sends the same press again when it ends.
       const need = missingModelOf(e);
       if (need) setNeedModel({ ...need, again: () => apply(call, { flush }) });
-      else setError(apiError(e));
+      // The same for ComfyUI itself, which the pictures and clips render on.
+      else if (!offerComfyInstall(e, () => apply(call, { flush }))) setError(apiError(e));
       return null;
     } finally {
       setSaving(false);

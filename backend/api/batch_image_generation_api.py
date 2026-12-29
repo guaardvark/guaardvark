@@ -2241,10 +2241,13 @@ class BatchRequestError(ValueError):
     """A prompts batch the caller has to change; ``status`` is the HTTP code and
     ``failure`` the describe_failure record when the refusal has a kind."""
 
-    def __init__(self, message: str, status: int = 400, failure: Optional[dict] = None):
+    def __init__(self, message: str, status: int = 400, failure: Optional[dict] = None,
+                 code: Optional[str] = None):
         super().__init__(message)
         self.status = status
         self.failure = failure
+        # The error code to answer with when the failure's kind is too coarse for the page to act on.
+        self.code = code
 
 
 def _refuse_unavailable_finish(params: dict) -> None:
@@ -2299,6 +2302,33 @@ def _refuse_uninstalled_model(prompt: str, params: dict) -> None:
             kind = RenderErrorKind.LICENSE_NOT_COMMERCIAL
         raise BatchRequestError(
             str(refusal), 409, failure=describe_failure(kind, refusal, "image"),
+        )
+    _refuse_without_comfyui(probe)
+
+
+def _refuse_without_comfyui(probe) -> None:
+    """Raise when the batch renders on ComfyUI and ComfyUI is not installed
+    (comfyui_update_service.not_installed), so nothing is queued. Model files
+    can be on disk before ComfyUI is. A check that cannot run leaves the
+    answer to the render."""
+    try:
+        if (probe.metadata or {}).get("render") == "infographic":
+            return
+        gen = get_batch_image_generator()
+        if gen.image_generator is None or gen._prompt_offline_model(probe) is not None:
+            return
+        from backend.services.comfyui_update_service import not_installed
+        missing = not_installed()
+    except Exception as e:  # noqa: BLE001
+        logger.debug("ComfyUI install check skipped: %s", e)
+        return
+    if missing:
+        from backend.services.job_types import RenderErrorKind
+        from backend.services.video_model_registry import comfyui_not_installed_failure
+        failure = comfyui_not_installed_failure(missing)
+        raise BatchRequestError(
+            str(failure), 409, code=missing["code"],
+            failure=describe_failure(RenderErrorKind.COMFYUI_DOWN, failure, "image"),
         )
 
 
@@ -2486,7 +2516,7 @@ def generate_from_prompts():
             # under error.context where this route has always put it.
             return error_response(
                 str(e), e.status,
-                error_code=str(e.failure.get("kind") or "model_not_installed").upper(),
+                error_code=e.code or str(e.failure.get("kind") or "model_not_installed").upper(),
                 data={"failure": e.failure}, details={"failure": e.failure})
         return error_response(str(e), e.status)
     except ValueError as e:

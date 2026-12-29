@@ -80,7 +80,7 @@ import {
 } from "../api/musicVideoService";
 import { getProjects } from "../api/projectService";
 import MusicVideoProgress from "../components/videogen/MusicVideoProgress";
-import { getAllPluginStatus } from "../api/pluginsService";
+import { getAllPluginStatus, offerComfyInstall } from "../api/pluginsService";
 import { getAvailableModels } from "../api/modelService";
 import GpuGateBanner from "../components/common/GpuGateBanner";
 import ScheduleRequestButton from "../components/jobs/ScheduleRequestButton";
@@ -1780,9 +1780,11 @@ const MusicVideoPage = () => {
       setMeltInstalling(false);
     }
   };
-  /** A request the backend refused for a keyframe model that is not installed:
-   *  install it and send the request again. False when the refusal is another. */
+  /** A request the backend refused for a keyframe model, or ComfyUI itself, that
+   *  is not installed: install it and send the request again. False when the refusal is another. */
   const installForRefusal = (e, again) => {
+    // ComfyUI itself is not on this machine: install it here, then send the request again.
+    if (offerComfyInstall(e, again)) return true;
     const data = e?.response?.data;
     if (!data?.install?.kind || !data?.keyframe_model) return false;
     const row = keyframeRows?.find((r) => r.id === data.keyframe_model);
@@ -2048,7 +2050,8 @@ const MusicVideoPage = () => {
       noteDispatch(detail.id, updated);
       showDetail(updated);
     } catch (e) {
-      if (meltRefusal(e, () => heldCutRef.current?.(index, action))) return;
+      if (offerComfyInstall(e, () => heldCutRef.current?.(index, action))
+        || meltRefusal(e, () => heldCutRef.current?.(index, action))) return;
       setError(formatUiError(e?.response?.data?.error) || e.message
         || (action === "approve" ? t("musicVideo.page.approveFailed") : t("musicVideo.page.rerenderFailed")));
     } finally {

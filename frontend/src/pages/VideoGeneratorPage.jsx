@@ -105,7 +105,7 @@ import PageStatus, { PagePrimaryAction, StatusChip } from "../components/layout/
 import { usePageHasHeader } from "../components/layout/pageHeaderSlot";
 import { useSnackbar } from "../components/common/SnackbarProvider";
 import { useModelsChanged, useDownloadStatus, useModelDownloadsStore, useInstallThen } from "../stores/useModelDownloadsStore";
-import { restartPlugin, startPlugin } from "../api/pluginsService";
+import { offerComfyInstall, restartPlugin, startPlugin } from "../api/pluginsService";
 import { offerNetworkAccess } from "../api/networkAccess";
 import { useUiTranslation, uiLocale, Trans } from "../i18n";
 import ResetSettingsButton from "../components/layout/ResetSettingsButton";
@@ -2012,6 +2012,8 @@ const VideoGeneratorPage = ({ embedded = false }) => {
 
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
+        // ComfyUI is not on this machine: install it here, then send this request again.
+        if (offerComfyInstall(errorData, () => submitBatch(schedule))) return;
         const refusal = refusalText(errorData) || t("videoGenerator.errors.queueFailedHttp", { status: res.status });
         // Refused for a model the keyframe still needs (a Cast's base, the model
         // that animates the still): install it and send this request again.

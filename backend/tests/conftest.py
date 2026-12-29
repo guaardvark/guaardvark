@@ -213,6 +213,38 @@ def _isolate_servo_archive(tmp_path_factory):
 
 
 @pytest.fixture(scope="session", autouse=True)
+def _comfyui_installed_in_this_checkout():
+    """Give the test session a checkout that has ComfyUI installed.
+
+    plugins/comfyui/ComfyUI is machine-local: present on a box that pressed
+    Install, absent in a fresh clone or a worktree. Without it every request
+    for a ComfyUI render is refused before it is queued
+    (comfyui_update_service.not_installed), so tests of a stopped ComfyUI
+    would pass or fail by machine. The checkout's own tree counts as
+    installed for the session; a test of the missing-ComfyUI path builds its
+    own plugin folder under tmp_path, which is read as it is.
+    """
+    from pathlib import Path
+
+    try:
+        from backend.services import comfyui_update_service as cus
+    except Exception:
+        yield
+        return
+    original = cus.tree_is_installed
+    own_tree = cus.DEFAULT_PLUGIN_ROOT / cus.LIVE_DIR
+
+    def tree_is_installed(tree):
+        return True if Path(tree) == own_tree else original(tree)
+
+    cus.tree_is_installed = tree_is_installed
+    try:
+        yield
+    finally:
+        cus.tree_is_installed = original
+
+
+@pytest.fixture(scope="session", autouse=True)
 def _no_amd_gpu(tmp_path_factory):
     """Keep the test session off this machine's AMD GPU.
 

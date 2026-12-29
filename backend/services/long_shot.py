@@ -206,6 +206,17 @@ class LongShotNeedsModel(LongShotError):
         self.install = install
 
 
+class LongShotNeedsComfyUI(LongShotError):
+    """A stage refused before it was claimed because its renders run on ComfyUI
+    and ComfyUI is not installed. ``missing`` is
+    comfyui_update_service.not_installed's answer, so a page can offer the
+    install and send the press again."""
+
+    def __init__(self, missing: Dict[str, Any]):
+        super().__init__(str(missing.get("message") or ""))
+        self.missing = dict(missing)
+
+
 class LongShotStopped(LongShotError):
     """The stage was stopped, or lost its claim on the take, while it ran."""
 
@@ -1261,6 +1272,36 @@ def picture_need(project_id: str, task: str, *args) -> Optional[Dict[str, Any]]:
     return None
 
 
+def pictures_need_comfyui(project_id: str, task: str, *args) -> Optional[Dict[str, Any]]:
+    """comfyui_update_service.not_installed's answer when the pictures a
+    keyframes-stage task is about to make render on ComfyUI and ComfyUI is not
+    installed, else None. Nested, edited, restyled and in-between pictures
+    always render there; pictures drawn from words do when the take's picture
+    model is a ComfyUI one. A check that cannot run refuses nothing."""
+    try:
+        p = load(project_id)
+        on_comfyui = task in ("long_shot.between", "long_shot.restyle")
+        if task == "long_shot.keyframes":
+            only = args[1] if len(args) > 1 else None
+            rows = (p.get("plan") or {}).get("keyframes") or []
+            sources = {k.get("source") for i, k in enumerate(rows)
+                       if (i in only if only is not None else k.get("status") != "done")}
+            on_comfyui = bool(sources & {"nest", "edit"})
+            if not on_comfyui and "render" in sources:
+                from backend.services.offline_image_generator import get_image_generator
+                model = (p.get("settings") or {}).get("keyframe_model") or KEYFRAME_MODEL
+                on_comfyui = get_image_generator().is_comfy_only_model(model)
+        if not on_comfyui:
+            return None
+        from backend.services.comfyui_update_service import not_installed
+        return not_installed()
+    except LongShotError:
+        raise
+    except Exception as e:  # noqa: BLE001 - the render says what is missing
+        logger.debug("long shot: ComfyUI install state not checked: %s", e)
+        return None
+
+
 def check_keyframe_choice(model: str, subject_ids: List[int]) -> None:
     """Refuse a keyframe model that is not installed, a cast member without a
     LoRA, and a member whose LoRAs do not fit the model, before any render."""
@@ -1881,7 +1922,9 @@ def render_refusal_for(model: str) -> Optional[str]:
     """render_refusal for a named video model (a bridge between two clips has no take)."""
     from backend.services.video_model_registry import prepare_video_model
     ready, why = prepare_video_model(model)
-    return None if ready else str(why)
+    # ``why`` is returned as it came: it is a str, and a ComfyUI that is not
+    # installed rides on it (video_model_registry.comfyui_not_installed_failure).
+    return None if ready else (why or "the video model is not ready")
 
 
 def start_stage(project_id: str, stage: str, task: str, *args) -> str:
@@ -1890,16 +1933,23 @@ def start_stage(project_id: str, stage: str, task: str, *args) -> str:
 
     A render is refused here, before the take is claimed, when its video model
     cannot run (render_refusal), and so is a pictures stage whose picture model
-    or editor is not installed (picture_need), with what to install."""
+    or editor is not installed (picture_need), with what to install. Either
+    stage is refused when it renders on a ComfyUI that is not installed."""
     from backend.celery_app import celery
     if stage == "segments":
         refused = render_refusal(project_id)
         if refused:
-            raise LongShotError(refused)
+            missing = getattr(refused, "comfyui", None)
+            if missing:
+                raise LongShotNeedsComfyUI(missing)
+            raise LongShotError(str(refused))
     elif stage == "keyframes":
         need = picture_need(project_id, task, *args)
         if need:
             raise LongShotNeedsModel(str(need["message"]), need["model"], need.get("install"))
+        missing = pictures_need_comfyui(project_id, task, *args)
+        if missing:
+            raise LongShotNeedsComfyUI(missing)
     task_id = uuid.uuid4().hex
     mark_running(project_id, stage, task_id)
     try:

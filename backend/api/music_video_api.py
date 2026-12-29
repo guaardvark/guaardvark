@@ -322,6 +322,23 @@ def _assembly_blocked(then: str) -> tuple | None:
     return None
 
 
+def _comfyui_blocked() -> tuple | None:
+    """A 409 when ComfyUI is not installed, else None. Every clip of a music
+    video renders on it, and the storyboard stage starts it, so the request is
+    refused before analysis or a plan is spent on a video that cannot render.
+    ``error_code`` lets the page offer the install and send the request again."""
+    try:
+        from backend.services.comfyui_update_service import not_installed
+        missing = not_installed()
+    except Exception as e:  # noqa: BLE001 - the stage that renders reports what it finds
+        log.debug("ComfyUI install state not read: %s", e)
+        return None
+    if not missing:
+        return None
+    return jsonify({"error": missing["message"], "error_code": missing["code"],
+                    "installable": bool(missing["installable"]), "missing": "comfyui"}), 409
+
+
 def _keyframes_blocked(settings: dict, status: int = 409) -> tuple | None:
     """A refusal when the video's keyframe model is not installed here, else
     None. The body carries ``install`` (the model downloader and the body it
@@ -737,7 +754,8 @@ def create():
         return jsonify({"error": f"singer_pronoun must be one of {', '.join(SINGER_PRONOUNS)}"}), 400
     if not settings.get("keyframe_model"):
         settings["keyframe_model"] = default_keyframe_model()
-    blocked = _keyframes_blocked(settings, 400) or _assembly_blocked("create the video again")
+    blocked = (_comfyui_blocked() or _keyframes_blocked(settings, 400)
+               or _assembly_blocked("create the video again"))
     if blocked:
         return blocked
 
@@ -872,7 +890,7 @@ def approve(mv_id):
         return jsonify({
             "error": "Song analysis is not complete yet — use Continue & Analyze first."
         }), 409
-    blocked = _assembly_blocked("approve again")
+    blocked = _comfyui_blocked() or _assembly_blocked("approve again")
     if blocked:
         return blocked
     needs_keyframe = any(
@@ -1004,6 +1022,9 @@ def rerender_held_cut(mv_id, idx):
         return jsonify({"error": f"music_video is at stage '{mv.current_stage}', not generating or complete"}), 409
     if (mv.status or "").startswith("failed"):
         return jsonify({"error": "this video's render failed; use Edit & Re-render Changes to pick it up again"}), 409
+    blocked = _comfyui_blocked()
+    if blocked:
+        return blocked
     if finished:
         blocked = _assembly_blocked("render the cut again")
         if blocked:
@@ -1381,7 +1402,7 @@ def generate_storyboards(mv_id):
     )
 
     settings = dict(mv.settings_json or {})
-    blocked = _keyframes_blocked(settings)
+    blocked = _comfyui_blocked() or _keyframes_blocked(settings)
     if blocked:
         return blocked
     if settings.get("storyboard_generating"):
@@ -1426,7 +1447,7 @@ def regen_mv_storyboard(mv_id, idx):
     mv = db.session.get(MusicVideo, mv_id)
     if mv is None or mv.current_stage != "awaiting_approval":
         return jsonify({"error": "only allowed during plan/storyboard review"}), 409
-    blocked = _keyframes_blocked(mv.settings_json)
+    blocked = _comfyui_blocked() or _keyframes_blocked(mv.settings_json)
     if blocked:
         return blocked
 

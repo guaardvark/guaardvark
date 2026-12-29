@@ -319,3 +319,62 @@ def test_area_masks_match_the_photo_and_grow_past_the_strokes(tmp_path, monkeypa
     assert noise.getpixel((400, 200)) == 255 and noise.getpixel((350, 200)) == 255
     assert noise.getpixel((330, 200)) == 0 and blend.getpixel((100, 100)) == 0
     assert 0 < blend.getpixel((347, 200)) < 255
+
+
+def _edit_request(tmp_path, monkeypatch, missing):
+    """POST /api/image-edit/run for one edit of a real photo, with ComfyUI's
+    install state as ``missing`` and a run list that records what is queued."""
+    from types import SimpleNamespace
+    from flask import Flask
+    from backend.api import image_edit_api as api
+    from backend.services import image_edit_runs
+    monkeypatch.setattr(api, "_outputs_dir", lambda: str(tmp_path))
+    (tmp_path / "edit_inputs").mkdir()
+    Image.new("RGB", (64, 64), "white").save(tmp_path / "edit_inputs" / "page_src_a.png")
+    monkeypatch.setattr(api, "_comfyui_missing", lambda: missing)
+    queued = []
+    monkeypatch.setattr(image_edit_runs, "create", lambda **kw: queued.append(kw) or {"id": "r1", "status": "queued"})
+    app = Flask(__name__)
+    app.register_blueprint(api.image_edit_bp)
+    app.tool_registry = SimpleNamespace(get_tool=lambda name: object())
+    return app.test_client(), queued
+
+
+def test_an_edit_is_refused_before_it_is_queued_when_comfyui_is_not_installed(tmp_path, monkeypatch):
+    from backend.services import comfyui_update_service as cus
+    missing = {"code": cus.NOT_INSTALLED_CODE, "message": cus.NOT_INSTALLED_MESSAGE,
+               "installable": True, "installing": False}
+    client, queued = _edit_request(tmp_path, monkeypatch, missing)
+
+    res = client.post("/api/image-edit/run", json={
+        "mode": "edit", "image": "/api/outputs/edit_inputs/page_src_a.png", "prompt": "make the sky green",
+        "settings": {"engine": "qwen-image-edit"}})
+
+    assert res.status_code == 409, res.get_json()
+    assert res.get_json()["error"]["code"] == cus.NOT_INSTALLED_CODE
+    assert res.get_json()["error"]["message"] == cus.NOT_INSTALLED_MESSAGE
+    assert queued == []
+
+
+def test_the_same_edit_is_queued_once_comfyui_is_there(tmp_path, monkeypatch):
+    client, queued = _edit_request(tmp_path, monkeypatch, None)
+
+    res = client.post("/api/image-edit/run", json={
+        "mode": "edit", "image": "/api/outputs/edit_inputs/page_src_a.png", "prompt": "make the sky green",
+        "settings": {"engine": "qwen-image-edit"}})
+
+    assert res.status_code == 202, res.get_json()
+    assert len(queued) == 1 and queued[0]["tool"] == "edit_image"
+
+
+def test_a_cut_out_needs_no_comfyui(tmp_path, monkeypatch):
+    from backend.services import comfyui_update_service as cus
+    missing = {"code": cus.NOT_INSTALLED_CODE, "message": cus.NOT_INSTALLED_MESSAGE,
+               "installable": True, "installing": False}
+    client, queued = _edit_request(tmp_path, monkeypatch, missing)
+
+    res = client.post("/api/image-edit/run", json={
+        "mode": "background", "image": "/api/outputs/edit_inputs/page_src_a.png", "settings": {}})
+
+    assert res.status_code == 202, res.get_json()
+    assert len(queued) == 1 and queued[0]["tool"] == "remove_background"

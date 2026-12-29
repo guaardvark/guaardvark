@@ -3904,6 +3904,16 @@ def comfyui_down_failure(err, context: Optional[str] = "video", why: str = ""):
         f"{requirement} {service_down_message('comfyui', context=context, why=why)}").strip())
 
 
+def comfyui_not_installed_failure(missing: dict):
+    """The COMFYUI_DOWN failure for a render refused because ComfyUI is not on
+    this machine (``missing`` from comfyui_update_service.not_installed). It
+    carries the ``code`` and whether an Install would be taken, so a page can
+    offer the install and send the request again."""
+    failure = RenderFailure(RenderErrorKind.COMFYUI_DOWN, missing["message"])
+    failure.comfyui = dict(missing)
+    return failure
+
+
 def prepare_video_model(model_id: str, interpolation: int = 1, upscale: bool = False,
                         face_restore: bool = False) -> tuple[bool, str]:
     """preflight_video_model, starting ComfyUI first when that is all that is missing.
@@ -3938,6 +3948,14 @@ def prepare_video_model(model_id: str, interpolation: int = 1, upscale: bool = F
         return False, refused
     if ready:
         return ready, err
+    # No ComfyUI to start: say so now instead of after a start that cannot work.
+    try:
+        from backend.services.comfyui_update_service import not_installed
+        missing = not_installed()
+    except Exception:  # noqa: BLE001 - the start below reports what it finds
+        missing = None
+    if missing:
+        return False, comfyui_not_installed_failure(missing)
     try:
         from backend.services import plugin_bridge
         from backend.plugins.plugin_manager import comfyui_is_external

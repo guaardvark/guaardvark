@@ -102,6 +102,7 @@ import BackendOfflineBanner from "./components/common/BackendOfflineBanner";
 import UpdateAppliedBanner from "./components/common/UpdateAppliedBanner";
 import ApiKeyRefusalNotice from "./components/common/ApiKeyRefusalNotice";
 import NetworkAccessNotice from "./components/common/NetworkAccessNotice";
+import { ComfyInstallOffer } from "./components/plugins/ComfyUpdate";
 import UpdateNotice from "./components/common/UpdateNotice";
 import { SnackbarProvider } from "./components/common/SnackbarProvider";
 import { ErrorProvider } from "./components/common/ErrorProvider";
@@ -350,6 +351,7 @@ const AppContainer = () => {
                   <ModelDownloadTracker />
                   <ApiKeyRefusalNotice />
                   <NetworkAccessNotice />
+                  <ComfyInstallOffer />
                   <UpdateNotice />
                   <ErrorProvider>
                     <FirstRunProfileDialog />

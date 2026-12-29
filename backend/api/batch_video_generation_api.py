@@ -196,7 +196,11 @@ def _failure_response(message, default_kind=RenderErrorKind.INVALID_REQUEST, sta
     """A refused request, with its failure record (job_types.describe_failure)
     under error.details so every caller reads the same kind."""
     kind = failure_kind(message, default_kind)
-    return error_response(str(message), status_code, details={"failure": describe_failure(kind, message)})
+    # ComfyUI is not installed (video_model_registry.comfyui_not_installed_failure):
+    # the code lets the page offer the install and send the request again.
+    missing = getattr(message, "comfyui", None) or {}
+    return error_response(str(message), status_code, missing.get("code"),
+                          details={"failure": describe_failure(kind, message)})
 
 
 def _enhance_prompt_on(data) -> bool:

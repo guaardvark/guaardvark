@@ -39,7 +39,17 @@
     "installTooltip": "Lade ComfyUI {{version}} herunter und starte es",
     "installTitle": "Installiere ComfyUI {{target}}",
     "installDescription": "Lädt ComfyUI {{target}} von GitHub und die Python-Pakete von PyPI herunter und startet es dann. Modelle sind nicht enthalten: Jedes wird heruntergeladen, wenn du auf seinen eigenen Button „Installieren“ drückst.",
-    "installNow": "Jetzt installieren"
+    "installNow": "Jetzt installieren",
+    "offerTitle": "Dafür wird ComfyUI benötigt",
+    "offerBodyRetry": "Das läuft auf ComfyUI, das auf diesem Rechner noch nicht vorhanden ist. Installieren Sie es jetzt; Ihre Anfrage wird erneut gesendet, sobald ComfyUI läuft.",
+    "offerBody": "Das läuft auf ComfyUI, das auf diesem Rechner noch nicht vorhanden ist. Installieren Sie es jetzt und drücken Sie die Schaltfläche danach erneut.",
+    "offerChecking": "Es wird geprüft, was die Installation braucht…",
+    "offerThenRetry": "Ihre Anfrage wird erneut gesendet, sobald dies abgeschlossen ist.",
+    "offerThenAgain": "Drücken Sie die Schaltfläche erneut, sobald dies abgeschlossen ist.",
+    "offerDone": "ComfyUI ist installiert und läuft.",
+    "offerDoneRetrying": "ComfyUI ist installiert und läuft. Ihre Anfrage wird erneut gesendet.",
+    "offerClose": "Schließen",
+    "offerOpenPlugins": "Plugins öffnen"
   },
   "status": {
     "running": "Läuft",

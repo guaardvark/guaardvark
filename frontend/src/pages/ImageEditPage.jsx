@@ -77,6 +77,7 @@ import {
   uploadMask,
   uploadPhoto,
 } from "../api/imageEditService";
+import { offerComfyInstall } from "../api/pluginsService";
 import { useUiTranslation } from "../i18n";
 import ResetSettingsButton from "../components/layout/ResetSettingsButton";
 import { useOpeningSettings, useSaveSettings } from "../hooks/useSavedSettings";
@@ -816,7 +817,10 @@ const ImageEditPage = () => {
       started.forEach((r) => watchedRef.current.add(r.id));
       await refreshRuns();
     } catch (err) {
-      setError(t("imageEdit.run.startFailed", { message: err.message }));
+      // ComfyUI is not on this machine: install it here, then send the same request.
+      if (!offerComfyInstall(err, () => enqueue(request))) {
+        setError(t("imageEdit.run.startFailed", { message: err.message }));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -841,7 +845,9 @@ const ImageEditPage = () => {
       if (r.status !== "done") await deleteRun(r.id).catch(() => {});
       await refreshRuns();
     } catch (err) {
-      setError(t("imageEdit.run.startFailed", { message: err.message }));
+      if (!offerComfyInstall(err, () => retry(r))) {
+        setError(t("imageEdit.run.startFailed", { message: err.message }));
+      }
     }
   };
 

@@ -190,6 +190,18 @@ def test_image_start_refused_says_why(comfy, services, monkeypatch):
         comfy._require_up("ComfyUI not reachable")
 
 
+def test_a_comfyui_that_is_not_installed_is_not_started_and_the_error_names_the_install(comfy, services, monkeypatch):
+    from backend.services import comfyui_update_service as cus
+    _on(monkeypatch)
+    monkeypatch.setattr(cus, "not_installed", lambda **kw: {
+        "code": cus.NOT_INSTALLED_CODE, "message": cus.NOT_INSTALLED_MESSAGE,
+        "installable": True, "installing": False})
+    with pytest.raises(RuntimeError) as refused:
+        comfy._require_up("ComfyUI not reachable")
+    assert str(refused.value) == f"ComfyUI not reachable. {cus.NOT_INSTALLED_MESSAGE}"
+    assert services.started == []
+
+
 def test_an_edit_model_that_is_not_installed_never_starts_comfyui(comfy, services, monkeypatch, tmp_path):
     _on(monkeypatch)
     monkeypatch.setattr(cig.ComfyUIImageGenerator, "qwen_edit_installed", lambda self: False)

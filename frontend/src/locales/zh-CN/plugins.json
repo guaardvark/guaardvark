@@ -39,7 +39,17 @@
     "installTooltip": "下载并启动 ComfyUI {{version}}",
     "installTitle": "安装 ComfyUI {{target}}",
     "installDescription": "从 GitHub 下载 ComfyUI {{target}} 及其 PyPI Python 软件包，然后启动。模型不包含在内：每种模型在您点击其对应的安装按钮时才会下载。",
-    "installNow": "立即安装"
+    "installNow": "立即安装",
+    "offerTitle": "此操作需要 ComfyUI",
+    "offerBodyRetry": "此操作在 ComfyUI 上运行，而这台机器上还没有 ComfyUI。现在安装，ComfyUI 启动后会立即重新发送您的请求。",
+    "offerBody": "此操作在 ComfyUI 上运行，而这台机器上还没有 ComfyUI。现在安装，然后再按一次按钮。",
+    "offerChecking": "正在检查安装所需的条件…",
+    "offerThenRetry": "完成后会重新发送您的请求。",
+    "offerThenAgain": "完成后请再按一次按钮。",
+    "offerDone": "ComfyUI 已安装并正在运行。",
+    "offerDoneRetrying": "ComfyUI 已安装并正在运行。正在重新发送您的请求。",
+    "offerClose": "关闭",
+    "offerOpenPlugins": "打开插件"
   },
   "status": {
     "running": "运行中",

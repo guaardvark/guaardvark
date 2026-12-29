@@ -53,6 +53,8 @@ MODE_TOOLS = {
     "expand": "outpaint_image",
     "background": "remove_background",
 }
+# The modes whose tool queues a ComfyUI graph. A cut-out runs in the backend (background_removal).
+COMFYUI_MODES = frozenset({"identity", "edit", "expand"})
 EDIT_ENGINES = (
     ("qwen-image-edit", "qwen-image-edit"),
     ("flux-kontext-dev", "flux-kontext-dev"),
@@ -308,6 +310,18 @@ def _pack_state(pack_id: str) -> Dict[str, Any]:
             "short": pack.get("short"), "enabled": True}
 
 
+def _comfyui_missing() -> Optional[Dict[str, Any]]:
+    """Why no edit can render here for want of ComfyUI, or None
+    (comfyui_update_service.not_installed). A pack's files can be installed
+    before ComfyUI is; COMFYUI_MODES render on it."""
+    try:
+        from backend.services.comfyui_update_service import not_installed
+        return not_installed()
+    except Exception as e:  # noqa: BLE001 - the run reports what it finds
+        logger.debug("ComfyUI install state not read: %s", e)
+        return None
+
+
 @image_edit_bp.route("/capabilities", methods=["GET"])
 def capabilities():
     """What each mode can do on this machine, and the pack that unlocks it."""
@@ -333,7 +347,11 @@ def capabilities():
 
         expand_family = (ENGINE_LORA_FAMILY["qwen-image-edit"] if qwen["installed"]
                          else ENGINE_LORA_FAMILY["flux-kontext-dev"] if expand_ready else None)
+        missing = _comfyui_missing()
         data = {
+            # ComfyUI itself may be absent while a pack's files are here; the
+            # page then installs it when Apply is pressed in one of ``modes``.
+            "comfyui": {"installed": missing is None, "modes": sorted(COMFYUI_MODES), **(missing or {})},
             "loras": _lora_rows(),
             "lora_families": _lora_family_labels(),
             "max_loras": MAX_LORAS,
@@ -659,11 +677,12 @@ def _score_restage(result, photos: List[str]) -> None:
 
 
 class _Refused(Exception):
-    """A run the page asked for is turned away: ``message`` and the HTTP ``status``."""
+    """A run the page asked for is turned away: ``message``, the HTTP ``status``
+    and, where the page can act on it, a machine-readable ``code``."""
 
-    def __init__(self, message: str, status: int = 400):
+    def __init__(self, message: str, status: int = 400, code: Optional[str] = None):
         super().__init__(message)
-        self.message, self.status = message, status
+        self.message, self.status, self.code = message, status, code
 
 
 def _checked(found):
@@ -718,6 +737,9 @@ def _enqueue(body: Dict[str, Any], takes: int = 1) -> List[Dict[str, Any]]:
         registry = initialize_all_tools()
     if registry is None or not registry.get_tool(tool_name):
         raise _Refused(f"The {tool_name} tool is not available on this install.", 503)
+    missing = _comfyui_missing() if mode in COMFYUI_MODES else None
+    if missing:
+        raise _Refused(missing["message"], 409, missing["code"])
 
     from backend.services import image_edit_runs
     from backend.services.tool_confirmation import trusted_caller
@@ -773,7 +795,7 @@ def run():
         takes = _int(body.get("takes"), 1, low=1, high=MAX_TAKES)
         records = _enqueue(body, takes)
     except _Refused as e:
-        return error_response(e.message, e.status)
+        return error_response(e.message, e.status, e.code)
     except (TypeError, ValueError):
         return error_response("Takes must be a number.", 400)
     return success_response(data={"runs": records}, message="Queued", status_code=202)
@@ -810,7 +832,7 @@ def retry_run(run_id: str):
     try:
         records = _enqueue(dict(record.get("request") or {}))
     except _Refused as e:
-        return error_response(e.message, e.status)
+        return error_response(e.message, e.status, e.code)
     return success_response(data={"runs": records}, message="Queued", status_code=202)
 
 

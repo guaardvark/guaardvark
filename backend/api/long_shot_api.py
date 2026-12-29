@@ -324,6 +324,10 @@ def _dispatch(pid: str, stage: str, task: str, *args):
     except long_shot.LongShotNeedsModel as e:
         # Nothing was claimed or queued: the page offers the install and sends the press again.
         return jsonify({"error": str(e), "missing_model": e.model, "install": e.install}), 409
+    except long_shot.LongShotNeedsComfyUI as e:
+        # Nothing was claimed or queued: the page offers to install ComfyUI and sends the press again.
+        return jsonify({"error": str(e), "error_code": e.missing.get("code"),
+                        "installable": bool(e.missing.get("installable"))}), 409
     except long_shot.LongShotError as e:
         return _error(e, 404 if str(e) == "unknown long shot" else 409)
     return jsonify({"task_id": task_id, **_view(long_shot.load(pid))}), 202
@@ -423,6 +427,16 @@ def create():
     song, err = _resolve_audio(body.get("song"))
     if err:
         return jsonify({"error": f"song: {err}"}), 400
+    if body.get("run_through"):
+        # One request through to the finished take: its clips render on ComfyUI, so ask before a take is made.
+        try:
+            from backend.services.comfyui_update_service import not_installed
+            missing = not_installed()
+        except Exception:  # noqa: BLE001 - the stage that renders reports what it finds
+            missing = None
+        if missing:
+            return jsonify({"error": missing["message"], "error_code": missing["code"],
+                            "installable": bool(missing["installable"])}), 409
     try:
         duration = float(body.get("duration_s") or 30)
         p = long_shot.create(

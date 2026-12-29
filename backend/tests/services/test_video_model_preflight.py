@@ -141,6 +141,31 @@ def test_prepare_reports_a_refused_start(bridge, monkeypatch):
     assert ok is False and "user-disabled" in err
 
 
+def test_prepare_refuses_without_a_start_when_comfyui_is_not_installed(bridge, monkeypatch):
+    from backend.services import comfyui_update_service as cus
+    from backend.services.job_types import RenderErrorKind, describe_failure, failure_kind
+    _, calls, _ = bridge
+    missing = {"code": cus.NOT_INSTALLED_CODE, "message": cus.NOT_INSTALLED_MESSAGE,
+               "installable": True, "installing": False}
+    monkeypatch.setattr(cus, "not_installed", lambda **kw: missing)
+
+    ok, err = vmr.prepare_video_model("wan22-14b")
+
+    assert ok is False and str(err) == cus.NOT_INSTALLED_MESSAGE
+    assert calls == []
+    # Still COMFYUI_DOWN for every reader of the kind; the record says a start or a wait cannot help.
+    assert failure_kind(err) == RenderErrorKind.COMFYUI_DOWN
+    record = describe_failure(failure_kind(err), err)
+    assert (record["label"], record["action"], record["retryable"]) == ("ComfyUI not installed", "", False)
+    assert record["code"] == cus.NOT_INSTALLED_CODE and record["installable"] is True
+
+
+def test_a_stopped_comfyui_keeps_its_own_record():
+    from backend.services.job_types import RenderErrorKind, RenderFailure, describe_failure
+    record = describe_failure(RenderErrorKind.COMFYUI_DOWN, RenderFailure(RenderErrorKind.COMFYUI_DOWN, "down"))
+    assert record["label"] == "ComfyUI not running" and record["retryable"] is True and "code" not in record
+
+
 # ---- frame interpolation needs the RIFE weights, a plain render does not ----
 @pytest.mark.real_rife_check
 def test_interpolation_without_rife_is_refused_before_the_render(monkeypatch):
