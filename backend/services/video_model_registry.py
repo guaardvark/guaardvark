@@ -179,13 +179,19 @@ def _entry_check_dirs(entry: dict) -> list:
     return [resolve_entry_dir(entry)]
 
 
+def _as_path(value) -> Optional[Path]:
+    return Path(value) if value else None
+
+
 def _entry_file_paths(entry: dict) -> list:
     """``(name, path)`` for every file an entry needs; path is None for a
     Hugging Face cache file that is not cached."""
     if entry.get("dest") == "hf_cache":
         from backend.services.local_weights import cached_path
+        # cached_path gives a str; every other entry gives a Path, and the
+        # callers (model_library's file walk among them) read it as one.
         cached = [
-            (f["src"], cached_path(entry["hf_repo"], f["src"]))
+            (f["src"], _as_path(cached_path(entry["hf_repo"], f["src"])))
             for f in entry.get("files", [])
         ]
         for name, path in cached:
