@@ -5,6 +5,8 @@ grant passwordless sudo, so `sudo apt-get install` from an API route fails (or
 hangs until timeout) on the machine a person actually uses. Two ways in, tried
 in order:
 
+  0. already root (``os.geteuid() == 0``) — the published container images run
+     the backend as root and have neither sudo nor pkexec, so apt runs directly
   1. ``sudo -n`` — silent when the host is configured for it
   2. ``pkexec`` — raises a password dialog on the user's desktop
 
@@ -25,6 +27,13 @@ logger = logging.getLogger(__name__)
 
 SudoProbe = Callable[[], bool]
 DesktopProbe = Callable[[], bool]
+RootProbe = Callable[[], bool]
+
+
+def running_as_root() -> bool:
+    """True when this process is root, as the backend is in the container images."""
+    geteuid = getattr(os, "geteuid", None)
+    return bool(geteuid) and geteuid() == 0
 
 
 def passwordless_sudo_available() -> bool:
@@ -55,9 +64,15 @@ def desktop_session_available() -> bool:
     )
 
 
-def manual_apt_command(packages: Iterable[str]) -> str:
-    """The exact line a user should paste to install ``packages`` themselves."""
-    return "sudo apt-get update && sudo apt-get install -y " + " ".join(packages)
+def manual_apt_command(packages: Iterable[str], *, root_probe: Optional[RootProbe] = None) -> str:
+    """The exact line a user should paste to install ``packages`` themselves.
+
+    Without ``sudo`` when the backend is root: a container has no sudo, and the
+    line is meant for a shell like the backend's (``podman exec``)."""
+    names = " ".join(packages)
+    if (root_probe or running_as_root)():
+        return "apt-get update && apt-get install -y " + names
+    return "sudo apt-get update && sudo apt-get install -y " + names
 
 
 def apt_install_script(packages: list, *, allowed: FrozenSet[str]) -> str:
@@ -66,6 +81,7 @@ def apt_install_script(packages: list, *, allowed: FrozenSet[str]) -> str:
     Combined on purpose: pkexec authenticates per invocation, so splitting
     update and install would ask for a password twice. The index refresh is
     best-effort — a warm cache can still satisfy the install.
+
     """
     unknown = [p for p in packages if p not in allowed]
     if unknown:
@@ -76,13 +92,15 @@ def apt_install_script(packages: list, *, allowed: FrozenSet[str]) -> str:
         f"DEBIAN_FRONTEND=noninteractive apt-get install -y {quoted}"
     )
 
-
 def escalation_method(
     *,
     sudo_probe: Optional[SudoProbe] = None,
     desktop_probe: Optional[DesktopProbe] = None,
+    root_probe: Optional[RootProbe] = None,
 ) -> str:
-    """``sudo``, ``pkexec``, or ``none`` — what a later install would use."""
+    """``root``, ``sudo``, ``pkexec``, or ``none`` — what a later install would use."""
+    if (root_probe or running_as_root)():
+        return "root"
     if (sudo_probe or passwordless_sudo_available)():
         return "sudo"
     if (desktop_probe or desktop_session_available)():
@@ -98,6 +116,7 @@ def run_privileged_apt(
     log_label: str = "apt",
     sudo_probe: Optional[SudoProbe] = None,
     desktop_probe: Optional[DesktopProbe] = None,
+    root_probe: Optional[RootProbe] = None,
 ) -> dict:
     """Install apt packages as root, without a terminal.
 
@@ -105,12 +124,11 @@ def run_privileged_apt(
     caller can fall back to telling the user what to run by hand.
     """
     script = apt_install_script(packages, allowed=allowed)
-    sudo_ok = (sudo_probe or passwordless_sudo_available)()
-    desktop_ok = (desktop_probe or desktop_session_available)()
-
-    if sudo_ok:
+    if (root_probe or running_as_root)():
+        cmd, method = ["/bin/sh", "-c", script], "root"
+    elif (sudo_probe or passwordless_sudo_available)():
         cmd, method = ["sudo", "-n", "/bin/sh", "-c", script], "sudo"
-    elif desktop_ok:
+    elif (desktop_probe or desktop_session_available)():
         cmd, method = ["pkexec", "/bin/sh", "-c", script], "pkexec"
     else:
         return {"ok": False, "method": "none", "returncode": None, "stderr": ""}

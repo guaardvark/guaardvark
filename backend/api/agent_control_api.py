@@ -19,6 +19,7 @@ from backend.utils.privileged_apt import (
     manual_apt_command,
     passwordless_sudo_available,
     run_privileged_apt,
+    running_as_root,
 )
 
 logger = logging.getLogger(__name__)
@@ -1787,9 +1788,14 @@ def _passwordless_sudo_available() -> bool:
     return passwordless_sudo_available()
 
 
+def _running_as_root() -> bool:
+    """True when the backend runs as root, as it does in the container images."""
+    return running_as_root()
+
+
 def _manual_apt_command(packages: list) -> str:
     """The exact line a user should paste to install `packages` themselves."""
-    return manual_apt_command(packages)
+    return manual_apt_command(packages, root_probe=_running_as_root)
 
 
 def _desktop_session_available() -> bool:
@@ -1825,6 +1831,7 @@ def _run_privileged_apt(packages: list, timeout: int = 600) -> dict:
         log_label="Agent display install",
         sudo_probe=_passwordless_sudo_available,
         desktop_probe=_desktop_session_available,
+        root_probe=_running_as_root,
     )
 
 
@@ -1901,7 +1908,9 @@ def display_install_need():
     install_method = None
     manual_command = None
     if missing_apt:
-        if _passwordless_sudo_available():
+        if _running_as_root():
+            install_method = "root"
+        elif _passwordless_sudo_available():
             install_method = "sudo"
         elif _desktop_session_available():
             install_method = "pkexec"
@@ -2012,7 +2021,9 @@ def display_status():
     install_method = None
     manual_command = None
     if missing_apt:
-        if _passwordless_sudo_available():
+        if _running_as_root():
+            install_method = "root"
+        elif _passwordless_sudo_available():
             install_method = "sudo"
         elif _desktop_session_available():
             install_method = "pkexec"
