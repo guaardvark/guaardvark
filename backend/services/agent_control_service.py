@@ -1297,6 +1297,12 @@ class AgentControlService:
             effective_budget.charge(1, 3, "entered ACS execute_task")
         self._current_budget = effective_budget
         task_timeout = 3600 if training_mode else self.config.task_timeout_seconds  # 1 hour for training
+        # Load the models before step 1, outside the 45 s a vision call may take
+        # (#681): a model that is not in memory loads on its first call, and on a
+        # slow disk that alone ran past the limit, so the first steps failed with
+        # "Ollama timed out" and the task stopped before the model saw the screen.
+        # The load does not count against the task's own timeout.
+        start_time += self._preload_models(analyzer)
         self._stall_steps = 0
         # User notes read this iteration, recorded on the step it produces.
         notes_for_step: List[str] = []
@@ -4683,6 +4689,26 @@ Reply ONLY with JSON:
             if re.search(rf"\b{w}\w*\s+(?:\w+\s+){{0,2}}(?:is|was|are|were)\s+not\b", proof, re.IGNORECASE):
                 return True
         return False
+
+    # How long the load before step 1 may take. A model that does not load in
+    # this time is left to the steps, which try as before.
+    MODEL_PRELOAD_TIMEOUT_S = 300
+
+    def _preload_models(self, analyzer) -> float:
+        """Load the brain and the eye of this run (one model when they are the
+        same) before step 1; the seconds it took."""
+        brain_eye = getattr(self, "_brain_eye", None)
+        models = [m for m in dict.fromkeys(
+            [getattr(brain_eye, "brain", ""), getattr(brain_eye, "eye", "")]) if m]
+        spent = 0.0
+        for model in models:
+            took = analyzer.preload(model, timeout=self.MODEL_PRELOAD_TIMEOUT_S)
+            if took is None:
+                logger.warning("[AGENT] could not load %s before step 1; the steps will load it", model)
+            elif took:
+                logger.info("[AGENT] loaded %s before step 1 in %.1f s", model, took)
+                spent += took
+        return spent
 
     @staticmethod
     def _get_unified_model(active: str = "", screen=None) -> str:
