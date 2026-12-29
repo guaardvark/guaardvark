@@ -3896,12 +3896,21 @@ def comfyui_down_failure(err, context: Optional[str] = "video", why: str = ""):
     place of its own "Start the ComfyUI plugin, then retry.". Any other error,
     one that already has the sentence, or one for a ComfyUI that is not
     installed (comfyui_not_installed_failure, which names the Install and
-    carries the code) is returned unchanged."""
+    carries the code) is returned unchanged. A stopped-ComfyUI error on a
+    machine that has no ComfyUI comes back as that not-installed failure."""
     from backend.services.job_types import failure_kind
     if failure_kind(err) != RenderErrorKind.COMFYUI_DOWN or "/api/plugins/comfyui/start" in str(err):
         return err
     if getattr(err, "comfyui", None):
         return err
+    # No ComfyUI to start: the failure that carries the code, so the caller can offer the install.
+    try:
+        from backend.services.comfyui_update_service import not_installed
+        missing = not_installed(probe_server=False)
+    except Exception:  # noqa: BLE001 - the stopped-service sentence still holds
+        missing = None
+    if missing:
+        return comfyui_not_installed_failure(missing)
     from backend.services.plugin_bridge import service_down_message
     requirement = _START_COMFYUI_TAIL.sub("", str(err)).rstrip()
     return RenderFailure(RenderErrorKind.COMFYUI_DOWN, (
@@ -3916,6 +3925,24 @@ def comfyui_not_installed_failure(missing: dict):
     failure = RenderFailure(RenderErrorKind.COMFYUI_DOWN, missing["message"])
     failure.comfyui = dict(missing)
     return failure
+
+
+def comfyui_missing_for(model_id: Optional[str]) -> Optional[dict]:
+    """comfyui_update_service.not_installed's answer when ``model_id`` is ready
+    but for ComfyUI and ComfyUI is not on this machine, else None. For a route
+    that only saves or plans work whose render comes later (a Film Crew
+    production, a scheduled batch): nothing is started, and a model that is
+    not installed or renders in the backend is not this function's to refuse.
+    A check that cannot run refuses nothing."""
+    try:
+        ready, err = preflight_video_model(model_id or "")
+        if ready or getattr(err, "kind", None) != RenderErrorKind.COMFYUI_DOWN:
+            return None
+        from backend.services.comfyui_update_service import not_installed
+        return not_installed()
+    except Exception as e:  # noqa: BLE001 - the stage that renders reports what it finds
+        logger.debug("ComfyUI install state not read for %s: %s", model_id, e)
+        return None
 
 
 def prepare_video_model(model_id: str, interpolation: int = 1, upscale: bool = False,

@@ -684,3 +684,75 @@ def test_storyboard_approve_is_one_click_when_nothing_is_flagged(client, app, mo
     resp = client.post(f"/api/production/{prod_id}/storyboard/approve")
     assert resp.status_code == 200
     assert resp.get_json()["flagged_approved"] == []
+
+
+def _no_comfyui(monkeypatch):
+    """This machine has no ComfyUI (comfyui_update_service.not_installed)."""
+    from backend.services import comfyui_update_service as cus
+    monkeypatch.setattr(cus, "not_installed", lambda **kw: {
+        "code": cus.NOT_INSTALLED_CODE, "message": cus.NOT_INSTALLED_MESSAGE,
+        "installable": True, "installing": False})
+    return cus
+
+
+def _refused_for_comfyui(resp, cus):
+    assert resp.status_code == 409
+    assert resp.get_json() == {"error": cus.NOT_INSTALLED_MESSAGE, "error_code": cus.NOT_INSTALLED_CODE,
+                               "error_kind": "comfyui_down", "installable": True, "missing": "comfyui"}
+
+
+def test_no_production_is_made_on_a_machine_without_comfyui(client, app, monkeypatch):
+    """Every clip of a film renders on ComfyUI: refused before a screenplay is spent on it."""
+    cus = _no_comfyui(monkeypatch)
+    from backend.services.production_service import ProductionService
+    monkeypatch.setattr(ProductionService, "dispatch_agent",
+                        lambda self, pid, agent: pytest.fail("no agent may be dispatched"))
+    _refused_for_comfyui(client.post("/api/production", json={"name": "N", "script_text": "INT. ROOM."}), cus)
+    with app.app_context():
+        assert Production.query.count() == 0
+
+
+def test_a_retry_without_comfyui_keeps_the_failure_it_would_have_cleared(client, app, monkeypatch):
+    cus = _no_comfyui(monkeypatch)
+    from backend.services.production_service import ProductionService
+    monkeypatch.setattr(ProductionService, "dispatch_agent",
+                        lambda self, pid, agent: pytest.fail("no agent may be dispatched"))
+    with app.app_context():
+        prod = Production(name="P", script_text="x", status="failed_screenwriting",
+                          current_stage="screenwriting", error_blob={"error": "boom"}, settings_json={})
+        db.session.add(prod); db.session.commit()
+        prod_id = prod.id
+    _refused_for_comfyui(client.post(f"/api/production/{prod_id}/retry"), cus)
+    with app.app_context():
+        prod = db.session.get(Production, prod_id)
+        assert prod.status == "failed_screenwriting" and prod.error_blob == {"error": "boom"}
+
+
+def test_casting_is_not_confirmed_without_comfyui(client, app, monkeypatch):
+    cus = _no_comfyui(monkeypatch)
+    from backend.models import ProductionSubject, Subject
+    from backend.services.production_service import ProductionService
+    monkeypatch.setattr(ProductionService, "dispatch_agent",
+                        lambda self, pid, agent: pytest.fail("no agent may be dispatched"))
+    with app.app_context():
+        prod = Production(name="P", script_text="x", status="casting", current_stage="casting", settings_json={})
+        prop = Subject(name="Coin tray", kind="prop")
+        db.session.add_all([prod, prop]); db.session.commit()
+        db.session.add(ProductionSubject(production_id=prod.id, subject_id=prop.id)); db.session.commit()
+        prod_id = prod.id
+    _refused_for_comfyui(client.post(f"/api/production/{prod_id}/casting/confirm"), cus)
+    with app.app_context():
+        assert db.session.get(Production, prod_id).current_stage == "casting"
+
+
+def test_a_storyboard_is_not_approved_without_comfyui(client, app, monkeypatch):
+    cus = _no_comfyui(monkeypatch)
+    from backend.services.production_service import ProductionService
+    monkeypatch.setattr(ProductionService, "dispatch_agent",
+                        lambda self, pid, agent: pytest.fail("no agent may be dispatched"))
+    prod_id, (shot_id,) = _awaiting_storyboard(app, [{"approved": False}])
+    _refused_for_comfyui(client.post(f"/api/production/{prod_id}/storyboard/approve"), cus)
+    with app.app_context():
+        from backend.models import ProductionShot
+        assert db.session.get(ProductionShot, shot_id).approved is False
+        assert db.session.get(Production, prod_id).current_stage == "awaiting_approval"

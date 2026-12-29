@@ -198,8 +198,9 @@ def _failure_response(message, default_kind=RenderErrorKind.INVALID_REQUEST, sta
     kind = failure_kind(message, default_kind)
     # ComfyUI is not installed (video_model_registry.comfyui_not_installed_failure):
     # the code lets the page offer the install and send the request again.
+    # It is the machine that is not ready, not the request that is wrong: 409, as every other route answers it.
     missing = getattr(message, "comfyui", None) or {}
-    return error_response(str(message), status_code, missing.get("code"),
+    return error_response(str(message), 409 if missing.get("code") else status_code, missing.get("code"),
                           details={"failure": describe_failure(kind, message)})
 
 

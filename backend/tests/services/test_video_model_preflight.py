@@ -247,3 +247,45 @@ def test_a_missing_comfyui_keeps_its_own_failure_through_the_stopped_service_wor
     assert out is failure
     assert str(out) == missing["message"]
     assert out.comfyui["code"] == "COMFYUI_NOT_INSTALLED"
+
+
+_MISSING = {"code": "COMFYUI_NOT_INSTALLED", "installable": True, "installing": False,
+            "message": "ComfyUI is not installed yet. Install it with the Install button."}
+
+
+def test_a_stopped_comfyui_error_names_the_install_and_carries_the_code_when_there_is_no_comfyui(monkeypatch):
+    """A route that only preflights (job-service start off) gets the plain
+    "Start the ComfyUI plugin" error; with no ComfyUI to start, the sentence
+    every tool gives becomes the not-installed failure a page can act on."""
+    from backend.services import comfyui_update_service as cus
+    from backend.services.job_types import RenderErrorKind, RenderFailure
+    monkeypatch.setattr(cus, "not_installed", lambda **kw: dict(_MISSING))
+    stopped = RenderFailure(RenderErrorKind.COMFYUI_DOWN, "Wan 2.2 5B requires ComfyUI. Start the ComfyUI plugin, then retry.")
+    out = vmr.comfyui_down_failure(stopped, "audio")
+    assert str(out) == _MISSING["message"]
+    assert out.comfyui["code"] == "COMFYUI_NOT_INSTALLED" and out.kind == RenderErrorKind.COMFYUI_DOWN
+
+
+def test_comfyui_missing_for_asks_only_for_a_model_that_is_ready_but_for_comfyui(monkeypatch):
+    from backend.services import comfyui_update_service as cus
+    monkeypatch.setattr(cus, "not_installed", lambda **kw: dict(_MISSING))
+    monkeypatch.setattr(vmr, "_comfyui_reachable", lambda: False)
+    monkeypatch.setattr(vmr, "is_model_installed", lambda _m: True)
+    assert vmr.comfyui_missing_for("wan22-5b")["code"] == "COMFYUI_NOT_INSTALLED"
+    # A model that is not installed is refused by its own install hint, not by this.
+    monkeypatch.setattr(vmr, "is_model_installed", lambda _m: False)
+    assert vmr.comfyui_missing_for("wan22-5b") is None
+    # ComfyUI is here and only stopped: nothing is missing.
+    monkeypatch.setattr(vmr, "is_model_installed", lambda _m: True)
+    monkeypatch.setattr(cus, "not_installed", lambda **kw: None)
+    assert vmr.comfyui_missing_for("wan22-5b") is None
+
+
+def test_the_video_routes_answer_a_missing_comfyui_with_409_and_other_refusals_with_400():
+    from flask import Flask
+    from backend.api.batch_video_generation_api import _failure_response
+    with Flask(__name__).app_context():
+        response, status = _failure_response(vmr.comfyui_not_installed_failure(_MISSING))
+        assert status == 409 and response.get_json()["error"]["code"] == "COMFYUI_NOT_INSTALLED"
+        assert response.get_json()["error"]["details"]["failure"]["installable"] is True
+        assert _failure_response("The clip needs a prompt.")[1] == 400

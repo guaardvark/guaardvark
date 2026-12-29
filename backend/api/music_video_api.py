@@ -328,15 +328,12 @@ def _comfyui_blocked() -> tuple | None:
     refused before analysis or a plan is spent on a video that cannot render.
     ``error_code`` lets the page offer the install and send the request again."""
     try:
-        from backend.services.comfyui_update_service import not_installed
+        from backend.services.comfyui_update_service import not_installed, refusal_body
         missing = not_installed()
     except Exception as e:  # noqa: BLE001 - the stage that renders reports what it finds
         log.debug("ComfyUI install state not read: %s", e)
         return None
-    if not missing:
-        return None
-    return jsonify({"error": missing["message"], "error_code": missing["code"],
-                    "installable": bool(missing["installable"]), "missing": "comfyui"}), 409
+    return (jsonify(refusal_body(missing)), 409) if missing else None
 
 
 def _keyframes_blocked(settings: dict, status: int = 409) -> tuple | None:

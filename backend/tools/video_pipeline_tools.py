@@ -726,6 +726,12 @@ class FilmCrewTool(BaseTool):
                     asked_err = store_image_loras(settings, {"image_loras": still_loras}, {})
             if asked_err:
                 return ToolResult(success=False, error=asked_err)
+            # Every clip renders on ComfyUI: refused before a production is made, as POST /api/production does.
+            missing = _comfyui_not_installed()
+            if missing:
+                return ToolResult(success=False, error=missing["message"],
+                                  metadata={"error_code": missing["code"],
+                                            "installable": bool(missing.get("installable"))})
             comfyui_note = _comfyui_note(picked)
 
             first = next((ln.strip() for ln in script_text.splitlines() if ln.strip()), "Film Crew")

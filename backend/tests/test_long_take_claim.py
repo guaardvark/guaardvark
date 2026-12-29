@@ -180,3 +180,35 @@ def test_clips_are_refused_with_the_install_offer_when_comfyui_is_not_installed(
         _start(take["id"], "segments", "long_shot.segments")
     assert refused.value.missing["code"] == missing["code"]
     assert shot.load(take["id"]).get("status") != "running"
+
+
+@pytest.mark.real_render_check
+def test_a_bridge_is_refused_with_the_install_offer_before_it_is_recorded(monkeypatch):
+    """A bridge renders on the long take's video model: with no ComfyUI the
+    request is refused before a bridge row is made, with the code the page
+    answers with the install."""
+    from flask import Flask
+    from backend.api import clip_bridge_api
+    from backend.services import clip_bridge, video_model_registry as vmr
+    missing = _no_comfyui(monkeypatch)
+    monkeypatch.setattr(vmr, "prepare_video_model",
+                        lambda model_id, **kw: (False, vmr.comfyui_not_installed_failure(missing)))
+    monkeypatch.setattr(clip_bridge_api, "resolve_video",
+                        lambda ref, mcp=False: (f"/clips/{ref}.mp4", {"name": f"{ref}.mp4", "document_id": None}, None))
+    monkeypatch.setattr(clip_bridge, "create", lambda *a, **kw: pytest.fail("no bridge may be recorded"))
+    app = Flask(__name__)
+    app.register_blueprint(clip_bridge_api.bp)
+    resp = app.test_client().post("/api/clip-bridge", json={"clip_a": "a", "clip_b": "b"})
+    assert resp.status_code == 409
+    assert resp.get_json() == {"error": missing["message"], "error_code": missing["code"],
+                               "error_kind": "comfyui_down", "installable": True, "missing": "comfyui"}
+
+
+@pytest.mark.real_render_check
+def test_a_bridge_refused_for_another_reason_keeps_its_sentence(monkeypatch):
+    from backend.services import clip_bridge, video_model_registry as vmr
+    monkeypatch.setattr(vmr, "prepare_video_model", lambda model_id, **kw: (False, "Wan 2.2 14B I2V is not installed."))
+    with pytest.raises(clip_bridge.BridgeError) as refused:
+        clip_bridge.refuse_unready()
+    assert not isinstance(refused.value, clip_bridge.BridgeNeedsComfyUI)
+    assert str(refused.value) == "Wan 2.2 14B I2V is not installed."

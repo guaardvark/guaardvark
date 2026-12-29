@@ -2209,7 +2209,9 @@ def generate_from_csv():
         form_data = request.form.to_dict()
         params, validation_info = _parse_generation_params(form_data)
 
-        # Start batch generation
+        # The rows are read first, so the models they name are checked before
+        # a batch folder is made or anything is queued, as a prompts batch is.
+        refuse_unrenderable(get_batch_image_generator().csv_prompts(csv_content, **params), params)
         batch_id = start_batch_from_csv(csv_content, **params)
 
         response_data = {
@@ -2230,6 +2232,8 @@ def generate_from_csv():
 
     except UnknownImageModel as e:
         return error_response(str(e), 400)
+    except BatchRequestError as e:
+        return _batch_refusal_response(e)
     except ValueError as e:
         logger.warning(f"Invalid CSV data: {e}")
         return error_response(f"Invalid CSV: {str(e)}", 400)
@@ -2273,15 +2277,12 @@ def _refuse_unavailable_finish(params: dict) -> None:
 
 
 def _refuse_uninstalled_model(prompt: str, params: dict) -> None:
-    """Raise when the batch's model is not installed, so nothing is queued.
+    """Raise when a prompts batch cannot render here, so nothing is queued.
 
     Every prompt of a prompts batch shares ``params``, so one probe answers for
-    all of them. A probe that cannot run leaves the decision to the batch
+    all of them. A probe that cannot be built leaves the decision to the batch
     worker, which asks again before its GPU session.
     """
-    _refuse_unavailable_finish(params)
-    if params.get("allow_model_download"):
-        return
     try:
         from backend.services.batch_image_generator import BatchPrompt
         probe = BatchPrompt(
@@ -2291,37 +2292,65 @@ def _refuse_uninstalled_model(prompt: str, params: dict) -> None:
             subject_ids=list(params.get("subject_ids") or []),
             adapter_loras=list(params.get("adapter_loras") or []),
         )
-        refusal = get_batch_image_generator().refusal_before_start([probe])
     except Exception as e:  # noqa: BLE001
         logger.debug("model preflight skipped: %s", e)
+        _refuse_unavailable_finish(params)
         return
-    if refusal:
-        from backend.services.job_types import RenderErrorKind, failure_kind
-        kind = RenderErrorKind.MODEL_NOT_INSTALLED
-        if failure_kind(refusal) == RenderErrorKind.LICENSE_NOT_COMMERCIAL:
-            kind = RenderErrorKind.LICENSE_NOT_COMMERCIAL
-        raise BatchRequestError(
-            str(refusal), 409, failure=describe_failure(kind, refusal, "image"),
-        )
-    _refuse_without_comfyui(probe)
+    refuse_unrenderable([probe], params)
 
 
-def _refuse_without_comfyui(probe) -> None:
-    """Raise when the batch renders on ComfyUI and ComfyUI is not installed
-    (comfyui_update_service.not_installed), so nothing is queued. Model files
-    can be on disk before ComfyUI is. A check that cannot run leaves the
-    answer to the render."""
+def refuse_unrenderable(prompts: list, params: dict) -> None:
+    """Raise BatchRequestError when the batch these ``prompts`` (BatchPrompt)
+    make cannot render on this machine, so nothing is queued: a finishing step
+    that is not installed, a model that is not installed (unless the request
+    allows its download), or a ComfyUI render with no ComfyUI. Asked by every
+    way a picture batch is started: the prompts and CSV routes, the Media
+    page's Regenerate and the generate_image tool."""
+    _refuse_unavailable_finish(params)
+    if not params.get("allow_model_download"):
+        try:
+            refusal = get_batch_image_generator().refusal_before_start(list(prompts))
+        except Exception as e:  # noqa: BLE001
+            logger.debug("model preflight skipped: %s", e)
+            return
+        if refusal:
+            from backend.services.job_types import RenderErrorKind, failure_kind
+            kind = RenderErrorKind.MODEL_NOT_INSTALLED
+            if failure_kind(refusal) == RenderErrorKind.LICENSE_NOT_COMMERCIAL:
+                kind = RenderErrorKind.LICENSE_NOT_COMMERCIAL
+            raise BatchRequestError(
+                str(refusal), 409, failure=describe_failure(kind, refusal, "image"),
+            )
+    # A model about to be downloaded still renders on ComfyUI, and its download does not install ComfyUI.
+    _refuse_without_comfyui(prompts)
+
+
+def comfyui_missing(prompts: list) -> Optional[dict]:
+    """comfyui_update_service.not_installed's answer when any of ``prompts``
+    (BatchPrompt) renders on ComfyUI and ComfyUI is not installed, else None.
+    Model files can be on disk before ComfyUI is. A check that cannot run
+    leaves the answer to the render."""
     try:
-        if (probe.metadata or {}).get("render") == "infographic":
-            return
         gen = get_batch_image_generator()
-        if gen.image_generator is None or gen._prompt_offline_model(probe) is not None:
-            return
+        if gen.image_generator is None:
+            return None
+        on_comfyui = any(
+            (p.metadata or {}).get("render") != "infographic" and gen._prompt_offline_model(p) is None
+            for p in prompts
+        )
+        if not on_comfyui:
+            return None
         from backend.services.comfyui_update_service import not_installed
-        missing = not_installed()
+        return not_installed()
     except Exception as e:  # noqa: BLE001
         logger.debug("ComfyUI install check skipped: %s", e)
-        return
+        return None
+
+
+def _refuse_without_comfyui(prompts: list) -> None:
+    """Raise when the batch renders on ComfyUI and ComfyUI is not installed
+    (comfyui_missing), so nothing is queued."""
+    missing = comfyui_missing(prompts)
     if missing:
         from backend.services.job_types import RenderErrorKind
         from backend.services.video_model_registry import comfyui_not_installed_failure
@@ -2330,6 +2359,18 @@ def _refuse_without_comfyui(probe) -> None:
             str(failure), 409, code=missing["code"],
             failure=describe_failure(RenderErrorKind.COMFYUI_DOWN, failure, "image"),
         )
+
+
+def _batch_refusal_response(e: "BatchRequestError"):
+    """The response for a batch request that was refused. A refusal with a
+    failure record files it under error.details as the video routes do, and
+    under error.context where the prompts route has always put it."""
+    if e.failure:
+        return error_response(
+            str(e), e.status,
+            error_code=e.code or str(e.failure.get("kind") or "model_not_installed").upper(),
+            data={"failure": e.failure}, details={"failure": e.failure})
+    return error_response(str(e), e.status)
 
 
 def _recorded_adapters(gen, adapters: list) -> list:
@@ -2511,14 +2552,7 @@ def generate_from_prompts():
         return success_response(queue_prompts_batch(data), status_code=201)
 
     except BatchRequestError as e:
-        if e.failure:
-            # The record is under error.details as the video routes file it, and
-            # under error.context where this route has always put it.
-            return error_response(
-                str(e), e.status,
-                error_code=e.code or str(e.failure.get("kind") or "model_not_installed").upper(),
-                data={"failure": e.failure}, details={"failure": e.failure})
-        return error_response(str(e), e.status)
+        return _batch_refusal_response(e)
     except ValueError as e:
         logger.warning(f"Invalid batch image request: {e}")
         return error_response(str(e), 400)

@@ -259,3 +259,37 @@ def test_migration_runs_the_same_statement():
     spec.loader.exec_module(mod)
     assert mod.SQL == CAST_PLANNED_SAMPLES_SQL
     assert mod.down_revision == "v3_7_0_night_shift"
+
+
+def _comfy_sheet_without_comfyui(monkeypatch, engine="comfy"):
+    """The sheet's model is on disk, its route is ``engine``, and ComfyUI is not installed."""
+    from backend.services import comfyui_update_service as cus
+    monkeypatch.setattr(cg, "sheet_model_need", lambda subject, use_lora=False: None)
+    monkeypatch.setattr(cg, "_resolve_cast_still_route",
+                        lambda subject, loras=None: {"engine": engine, "comfy_model": "flux-dev", "model_key": "zimage-turbo"})
+    monkeypatch.setattr(cus, "not_installed", lambda **kw: {
+        "code": cus.NOT_INSTALLED_CODE, "message": cus.NOT_INSTALLED_MESSAGE,
+        "installable": True, "installing": False})
+    return cus
+
+
+def test_a_comfyui_sheet_is_refused_before_the_job_when_comfyui_is_not_installed(client, app, monkeypatch):
+    """A model's files can be on disk before ComfyUI is: no progress row, no task, no GPU session."""
+    sid = _subject(app)
+    sample = _seed(app, sid, index=0, status="done", approved=False, image_path="/x/s0.png")
+    cus = _comfy_sheet_without_comfyui(monkeypatch)
+    monkeypatch.setattr("backend.utils.unified_progress_system.get_unified_progress",
+                        lambda: pytest.fail("no job may be created"))
+    for url in (f"/api/cast-library/subjects/{sid}/generate",
+                f"/api/cast-library/subjects/{sid}/samples/{sample}/regenerate"):
+        resp = client.post(url, json={})
+        assert resp.status_code == 409
+        assert resp.get_json() == {"error": cus.NOT_INSTALLED_MESSAGE, "error_code": cus.NOT_INSTALLED_CODE,
+                                   "error_kind": "comfyui_down", "installable": True, "missing": "comfyui"}
+
+
+def test_a_sheet_drawn_in_the_backend_does_not_ask_for_comfyui(app, monkeypatch):
+    sid = _subject(app)
+    _comfy_sheet_without_comfyui(monkeypatch, engine="offline")
+    with app.app_context():
+        assert cg.sheet_needs_comfyui(db.session.get(Subject, sid)) is None

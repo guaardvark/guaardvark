@@ -142,3 +142,55 @@ def test_the_small_install_offers_only_what_it_can_run(monkeypatch):
     assert {k["id"] for k in schedulable.catalog()} == {"file", "csv", "code", "research"}
     monkeypatch.delenv("GUAARDVARK_INSTALL_SET")
     assert {"image", "video"} <= {k["id"] for k in schedulable.catalog()}
+
+
+def _no_comfyui(monkeypatch):
+    from backend.services import comfyui_update_service as cus
+    monkeypatch.setattr(cus, "not_installed", lambda **kw: {
+        "code": cus.NOT_INSTALLED_CODE, "message": cus.NOT_INSTALLED_MESSAGE,
+        "installable": True, "installing": False})
+    return cus
+
+
+@pytest.mark.parametrize("task_type, request_body, path", [
+    ("film_crew", {"name": "N", "script_text": "INT. ROOM."}, None),
+    ("music_video", {}, {"mv_id": 3}),
+    ("long_take", {}, {"take_id": "lt_1"}),
+    ("tool_call", {"tool_name": "generate_music_video", "parameters": {"song": "a.mp3"}}, None),
+])
+def test_a_job_that_renders_on_comfyui_is_not_saved_on_a_machine_without_it(monkeypatch, task_type, request_body, path):
+    """Refused at the Schedule button, with what the page offers the install on,
+    and before a row is written: the job could only fail overnight."""
+    from backend.services import job_handoff
+    cus = _no_comfyui(monkeypatch)
+    monkeypatch.setattr(ns, "_session", lambda: pytest.fail("no job may be saved"))
+    with pytest.raises(job_handoff.NeedsComfyUI) as refused:
+        ns.create_handoff_job(task_type, "proof", request_body, None, ns.NIGHT_SHIFT, path=path)
+    assert str(refused.value) == cus.NOT_INSTALLED_MESSAGE
+    assert refused.value.missing["code"] == cus.NOT_INSTALLED_CODE
+
+
+def test_kinds_that_never_render_on_comfyui_are_not_asked(monkeypatch):
+    from backend.services import job_handoff
+    _no_comfyui(monkeypatch)
+    assert job_handoff.comfyui_missing("infographic", {"scene": "x"}, None, None) is None
+    assert job_handoff.comfyui_missing("cast_lora", {}, None, {"subject_id": "1"}) is None
+    assert job_handoff.comfyui_missing("swarm", {"goal": "x"}, None, None) is None
+    # A song on the default model renders in the audio plugin; MiniMax Music 3 is the ComfyUI one.
+    assert job_handoff.comfyui_missing("music", {"style_prompt": "slow brass"}, None, None) is None
+    assert job_handoff.comfyui_missing("tool_call", {"tool_name": "generate_file", "parameters": {}}, None, None) is None
+
+
+def test_the_schedule_route_answers_a_missing_comfyui_with_the_install_code(monkeypatch):
+    from flask import Flask
+    from backend.api.night_shift_api import night_shift_bp
+    cus = _no_comfyui(monkeypatch)
+    monkeypatch.setattr(ns, "_session", lambda: pytest.fail("no job may be saved"))
+    app = Flask(__name__)
+    app.register_blueprint(night_shift_bp)
+    resp = app.test_client().post("/api/night-shift/jobs", json={
+        "type": "music_video", "request": {}, "path": {"mv_id": 3}, "when": "night_shift"})
+    assert resp.status_code == 409
+    error = resp.get_json()["error"]
+    assert error["code"] == cus.NOT_INSTALLED_CODE and error["message"] == cus.NOT_INSTALLED_MESSAGE
+    assert error["details"] == {"installable": True}

@@ -1530,3 +1530,14 @@ def not_installed(*, probe_server: bool = True) -> Optional[Dict[str, Any]]:
         }
     return {"code": NOT_INSTALLED_CODE, "installable": True, "installing": False,
             "message": NOT_INSTALLED_MESSAGE}
+
+
+def refusal_body(missing: Dict[str, Any]) -> Dict[str, Any]:
+    """The JSON a route answers a request with when it refuses it for
+    :func:`not_installed`'s ``missing``, sent with 409. ``error_code`` is what
+    the Studio's install offer reads (pluginsService.offerComfyInstall);
+    ``error_kind`` is the failure kind for a client that reads only kinds, so
+    a 409 without one is not taken for a busy GPU."""
+    return {"error": str(missing.get("message") or NOT_INSTALLED_MESSAGE),
+            "error_code": missing.get("code") or NOT_INSTALLED_CODE, "error_kind": "comfyui_down",
+            "installable": bool(missing.get("installable")), "missing": "comfyui"}

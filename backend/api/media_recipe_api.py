@@ -174,8 +174,15 @@ def _regenerate_audio(meta: Dict[str, Any], same_seed: bool) -> Dict[str, Any]:
         error = body.get("error") or body.get("detail") or body.get("message") or f"HTTP {status}"
         if isinstance(error, dict):
             error = error.get("message") or f"HTTP {status}"
-        raise RegenerateError(str(error), status if status >= 400 else 400,
-                              failure=_failure_of(body), queue="song")
+        failure = _failure_of(body)
+        if failure is None and body.get("error_code"):
+            # ComfyUI is not installed: the record carries the code the page offers the install on.
+            from backend.services.job_types import RenderErrorKind, describe_failure
+            from backend.services.video_model_registry import comfyui_not_installed_failure
+            failure = describe_failure(RenderErrorKind.COMFYUI_DOWN, comfyui_not_installed_failure({
+                "message": str(error), "code": body["error_code"],
+                "installable": bool(body.get("installable"))}), "audio")
+        raise RegenerateError(str(error), status if status >= 400 else 400, failure=failure, queue="song")
     return {"queue": "song", "job_id": body.get("job_id"), "page": "/audio",
             "document_id": (body.get("result") or {}).get("document_id") or body.get("document_id")}
 

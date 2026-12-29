@@ -60,12 +60,14 @@ def capabilities():
     row, moves_row = rows.get(PACK_ID), rows.get(MOVES_PACK_ID)
     installed = bool(row and row.get("installed"))
     comfyui_up = ComfyUIImageGenerator()._available()
+    comfyui_missing = None
     if not installed:
         reason = missing_message(TOOL_NAME)
     elif not comfyui_up:
         from backend.api.image_edit_api import _comfyui_missing
         # Not installed is not the same step as stopped: name the Install, not a start.
-        reason = ((_comfyui_missing() or {}).get("message")
+        comfyui_missing = _comfyui_missing()
+        reason = ((comfyui_missing or {}).get("message")
                   or "ComfyUI is not running. Start it from Plugins, then try again.")
     else:
         reason = None
@@ -75,6 +77,9 @@ def capabilities():
         "available": installed and comfyui_up and not (row or {}).get("commercial_blocked"),
         "installed": installed,
         "comfyui_up": comfyui_up,
+        # ComfyUI is not installed: the page keeps Make pressable and answers the press with the install.
+        "comfyui_missing": ({"code": comfyui_missing["code"], "installable": bool(comfyui_missing.get("installable"))}
+                            if comfyui_missing else None),
         "reason": reason,
         "install": row,
         "notices": (row or {}).get("notices") or [],

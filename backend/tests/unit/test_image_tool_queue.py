@@ -342,3 +342,29 @@ def test_mcp_refusal_keeps_its_failure_kind(monkeypatch):
     assert not result.success
     assert message in result.error
     assert result.metadata.get("error_kind") == "model_not_installed"
+
+
+def test_queued_mode_is_refused_before_a_batch_is_made_when_comfyui_is_not_installed(monkeypatch):
+    """The in-backend queue path asks what the route asks: a ComfyUI model's
+    files can be on disk before ComfyUI is, and that batch could only fail."""
+    from types import SimpleNamespace
+
+    import backend.api.batch_image_generation_api as api
+    import backend.services.batch_image_generator as real_batches
+    from backend.services import comfyui_update_service as cus
+
+    started = []
+    monkeypatch.setattr(real_batches, "start_batch_from_prompts", lambda prompts, **kw: started.append(prompts) or "b1")
+    monkeypatch.setattr(api, "get_batch_image_generator", lambda: SimpleNamespace(
+        image_generator=object(), refusal_before_start=lambda prompts: None,
+        _prompt_offline_model=lambda prompt: None), raising=False)
+    monkeypatch.setattr(cus, "not_installed", lambda **kw: {
+        "code": cus.NOT_INSTALLED_CODE, "message": cus.NOT_INSTALLED_MESSAGE,
+        "installable": True, "installing": False})
+    monkeypatch.setattr("backend.tools.image_tools._resolve_cast_from_prompt", lambda prompt: [])
+
+    result = ImageGeneratorTool().execute(prompt="a brass key", model="flux-dev", wait_for_result=False)
+    assert not result.success and started == []
+    assert result.error == cus.NOT_INSTALLED_MESSAGE
+    assert result.metadata["error_code"] == cus.NOT_INSTALLED_CODE
+    assert result.metadata["failure"]["installable"] is True

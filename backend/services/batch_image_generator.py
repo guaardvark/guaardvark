@@ -3035,7 +3035,9 @@ class BatchImageGenerator:
                 break
         return rows
 
-    def create_batch_from_csv(self, csv_content: str, **kwargs) -> BatchImageRequest:
+    def csv_prompts(self, csv_content: str, **kwargs) -> List[BatchPrompt]:
+        """The prompts a CSV batch with these form values renders, read without
+        making a batch folder; raises ValueError when the file has none."""
         # Form-level knobs fill empty CSV cells (model/size/steps/guidance).
         prompts = self._parse_csv_prompts(
             csv_content,
@@ -3051,6 +3053,10 @@ class BatchImageGenerator:
 
         if not prompts:
             raise ValueError("No valid prompts found in CSV")
+        return prompts
+
+    def create_batch_from_csv(self, csv_content: str, **kwargs) -> BatchImageRequest:
+        prompts = self.csv_prompts(csv_content, **kwargs)
 
         batch_id = self._generate_batch_id()
         output_dir = str(self._create_output_directory(batch_id))

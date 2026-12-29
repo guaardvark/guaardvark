@@ -914,12 +914,20 @@ def plan_character(subject_id: int):
 
 def _sheet_model_refusal(subject, use_lora: bool):
     """A 409 when the model that would draw this member's sheet is not
-    installed here, else None. ``install`` is how the page installs it (the
-    downloader and the body it takes) and ``install_model`` the row Manage
-    Image Models opens on; both are absent when installing would not help."""
-    from backend.tasks.character_generation_tasks import sheet_model_need
+    installed here, or the sheet renders on a ComfyUI that is not installed,
+    else None. ``install`` is how the page installs the model (the downloader
+    and the body it takes) and ``install_model`` the row Manage Image Models
+    opens on; both are absent when installing would not help. The ComfyUI
+    refusal carries ``error_code`` (comfyui_update_service.refusal_body)."""
+    from backend.tasks.character_generation_tasks import sheet_model_need, sheet_needs_comfyui
     need = sheet_model_need(subject, use_lora)
     if not need:
+        # The model's files can be on disk before ComfyUI is: asked here, before
+        # a progress row is made and the task takes the GPU from the chat model.
+        missing = sheet_needs_comfyui(subject, use_lora)
+        if missing:
+            from backend.services.comfyui_update_service import refusal_body
+            return jsonify(refusal_body(missing)), 409
         return None
     body = {"error": "sheet_model_missing", "message": str(need["message"])}
     if need.get("install"):

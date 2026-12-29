@@ -141,6 +141,10 @@ class BridgeClipsTool(BaseTool):
                                   picks.ADAPTERS_KEY: picks.adapters_from_refs(loras),
                                   picks.ENCODER_KEY: picks.encoder_from_ref(text_encoder)},
                                  mcp=is_mcp_caller(self))
+        except clip_bridge.BridgeNeedsComfyUI as e:
+            return ToolResult(success=False, error=str(e),
+                              metadata={"error_code": e.missing.get("code"),
+                                        "installable": bool(e.missing.get("installable"))})
         except (clip_bridge.BridgeError, ValueError) as e:
             return ToolResult(success=False, error=str(e))
         except Exception as e:  # noqa: BLE001

@@ -643,6 +643,15 @@ class ImageGeneratorTool(BaseTool):
     MAX_WAIT_S = 20 * 60
     POLL_INTERVAL_S = 3.0
 
+    @staticmethod
+    def _refused(e) -> ToolResult:
+        """A batch the intake refused (BatchRequestError), with its failure
+        record and, for a missing ComfyUI, the code a caller offers the install on."""
+        metadata = {"failure": e.failure} if e.failure else {}
+        if getattr(e, "code", None):
+            metadata["error_code"] = e.code
+        return ToolResult(success=False, error=str(e), metadata=metadata)
+
     def _queue(self, prompt: str, *, style: str, width: int, height: int, model: str,
                subject_ids: list, negative_prompt: str, steps=None, guidance=None,
                via_http: bool = False, wait: bool = False,
@@ -689,8 +698,7 @@ class ImageGeneratorTool(BaseTool):
                 try:
                     data = queue_prompts_batch({"prompts": [prompt], **params})
                 except BatchRequestError as e:
-                    return ToolResult(success=False, error=str(e),
-                                      metadata={"failure": e.failure} if e.failure else {})
+                    return self._refused(e)
                 batch_id = data["batch_id"]
                 served = data.get("parameters") or {}
                 sampling.update({k: v for k, v in served.items()
@@ -708,7 +716,14 @@ class ImageGeneratorTool(BaseTool):
                 model = served.get("model") or model
                 notes = [str(w) for w in (data.get("validation") or {}).get("warnings") or []]
             else:
+                from backend.api.batch_image_generation_api import BatchRequestError, _refuse_uninstalled_model
                 from backend.services.batch_image_generator import start_batch_from_prompts
+                # The route's own refusals, before a batch is made: a model that is
+                # not installed, or a ComfyUI render on a machine without ComfyUI.
+                try:
+                    _refuse_uninstalled_model(prompt, params)
+                except BatchRequestError as e:
+                    return self._refused(e)
                 batch_id = start_batch_from_prompts([prompt], **params)
         except ImportError:
             return ToolResult(success=False, error="Batch image generation is not available.")

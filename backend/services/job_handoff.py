@@ -101,6 +101,9 @@ class Handoff:
     # Body fields a scheduled start always sends, whatever the saved request
     # says: a scheduled run has nobody waiting on the reply.
     always: Optional[dict] = None
+    # For a kind whose job may render on ComfyUI: why it cannot, from the
+    # variant, body and path values, asked when the job is saved (comfyui_missing).
+    comfyui: Optional[Callable[[str, dict, dict], Optional[dict]]] = field(default=None, compare=False)
 
 
 def _read_cast_lora(data: dict) -> dict:
@@ -204,6 +207,71 @@ def _read_tool_job(data: dict) -> dict:
             "error": result.get("error"), "metadata": result.get("metadata") or {}, "tool": data.get("tool")}
 
 
+# ComfyUI, per kind: comfyui_update_service.not_installed's answer when the job
+# a request starts renders on ComfyUI and ComfyUI is not on this machine, else
+# None. Each asks what its own start route asks, so a saved job and a pressed
+# button are refused for the same reason.
+
+def _comfyui_always(variant: str, body: dict, path: dict) -> Optional[dict]:
+    from backend.services.comfyui_update_service import not_installed
+
+    return not_installed()
+
+
+def _comfyui_for_image(variant: str, body: dict, path: dict) -> Optional[dict]:
+    from backend.api.batch_image_generation_api import comfyui_missing
+    from backend.services.batch_image_generator import BatchPrompt
+
+    first = (body.get("prompts") or [body.get("prompt") or ""])[0]
+    return comfyui_missing([BatchPrompt(
+        id="preflight", prompt=str((first.get("prompt") if isinstance(first, dict) else first) or ""),
+        model=str(body.get("model") or "auto"),
+        subject_ids=[i for i in (body.get("subject_ids") or []) if isinstance(i, int)])])
+
+
+_VIDEO_ROLE = {"text": "t2v", "image": "i2v", "references": "ref2v"}
+
+
+def _comfyui_for_video_model(model: Any, role: str) -> Optional[dict]:
+    """For the video model a request names, or the one picked for it. A model
+    that is not installed is the start route's to refuse, with its install hint."""
+    from backend.services.video_model_registry import comfyui_missing_for, resolve_active_video_model
+
+    model_id, err = resolve_active_video_model(role, str(model or "").strip() or None, comfyui_down_ok=True)
+    return None if err or not model_id else comfyui_missing_for(model_id)
+
+
+def _comfyui_for_video(variant: str, body: dict, path: dict) -> Optional[dict]:
+    return _comfyui_for_video_model(body.get("model"), _VIDEO_ROLE.get(variant, "t2v"))
+
+
+def _comfyui_for_music(variant: str, body: dict, path: dict) -> Optional[dict]:
+    from backend.services.video_model_registry import comfyui_missing_for
+
+    model = str(body.get("model") or "").strip().lower()
+    return comfyui_missing_for(model) if model.startswith("minimax-music3") else None
+
+
+def _comfyui_for_tool(variant: str, body: dict, path: dict) -> Optional[dict]:
+    tool, arguments = body.get("tool_name"), body.get("parameters")
+    arguments = arguments if isinstance(arguments, dict) else {}
+    if tool == "generate_image":
+        return _comfyui_for_image(variant, arguments, path)
+    if tool == "generate_video":
+        return _comfyui_for_video_model(arguments.get("model"), "i2v" if arguments.get("first_image") else "t2v")
+    return _comfyui_always(variant, arguments, path) if tool == "generate_music_video" else None
+
+
+class NeedsComfyUI(ValueError):
+    """A job that cannot be saved because its render runs on ComfyUI and
+    ComfyUI is not installed. ``missing`` is comfyui_update_service.not_installed's
+    answer, so the page can offer the install and save the job again."""
+
+    def __init__(self, missing: dict):
+        super().__init__(str(missing.get("message") or ""))
+        self.missing = dict(missing)
+
+
 _BATCH_IMAGE = dict(
     status="/api/batch-image/status/{id}", cancel="/api/batch-image/cancel/{id}",
     total="total_images", done="completed_images", failed="failed_images",
@@ -214,6 +282,7 @@ HANDOFFS: dict[str, Handoff] = {
     "image_batch": Handoff(
         label="Image batch", page="/batch-images",
         starts={"prompts": "/api/batch-image/generate/prompts"}, **_BATCH_IMAGE,
+        comfyui=_comfyui_for_image,
     ),
     "video_batch": Handoff(
         label="Video batch", page="/video",
@@ -226,7 +295,7 @@ HANDOFFS: dict[str, Handoff] = {
         cancel="/api/batch-video/batch/{id}/cancel",
         pause="/api/batch-video/batch/{id}/pause", resume="/api/batch-video/batch/{id}/resume",
         total="total_videos", done="completed_videos", failed="failed_videos",
-        percent="progress_pct", noun="clips",
+        percent="progress_pct", noun="clips", comfyui=_comfyui_for_video,
     ),
     "infographic": Handoff(
         label="Infographic", page="/infographic",
@@ -252,7 +321,7 @@ HANDOFFS: dict[str, Handoff] = {
         starts={"render": "/api/music-video/{mv_id}/approve"},
         path_params=("mv_id",), id_from_path="mv_id", empty_body=True,
         status="/api/music-video/{id}", cancel="/api/music-video/{id}/cancel",
-        read=_read_music_video,
+        read=_read_music_video, comfyui=_comfyui_always,
     ),
     "upscale": Handoff(
         label="Video upscale", page="/upscaling",
@@ -266,7 +335,7 @@ HANDOFFS: dict[str, Handoff] = {
         starts={"music": "/api/audio-foundry/generate/music"},
         id_keys=("job_id",), always={"async": True}, done_keys=("path",),
         status="/api/audio-foundry/jobs/{id}", cancel="/api/audio-foundry/jobs/{id}/cancel",
-        noun="songs",
+        noun="songs", comfyui=_comfyui_for_music,
     ),
     # One leg of a production per job: write the screenplay (to casting), draw
     # the storyboards (to approval), or render the film. Each stops where the
@@ -277,7 +346,7 @@ HANDOFFS: dict[str, Handoff] = {
                 "storyboards": "/api/production/{prod_id}/casting/confirm",
                 "render": "/api/production/{prod_id}/storyboard/approve"},
         id_keys=("id", "production_id"), id_from_path="prod_id", empty_body=True,
-        status="/api/production/{id}", read=_read_film_crew,
+        status="/api/production/{id}", read=_read_film_crew, comfyui=_comfyui_always,
     ),
     # The render of a long take whose plan and keyframes are already made: the
     # Render take button's route, so a person approves the plan by day and the
@@ -287,7 +356,7 @@ HANDOFFS: dict[str, Handoff] = {
         starts={"render": "/api/long-shot/{take_id}/segments"},
         path_params=("take_id",), id_from_path="take_id", empty_body=True,
         status="/api/long-shot/{id}", cancel="/api/long-shot/{id}/stop",
-        read=_read_long_take,
+        read=_read_long_take, comfyui=_comfyui_always,
     ),
     # A brief planned and rendered in one job, or the VarkVid page's plan rendered as it is.
     "varkvid": Handoff(
@@ -315,7 +384,7 @@ HANDOFFS: dict[str, Handoff] = {
         starts={"run": "/api/tools/execute"},
         id_keys=("job_id",), always={"as_job": True},
         status="/api/tools/jobs/{id}", cancel="/api/tools/jobs/{id}/stop",
-        read=_read_tool_job,
+        read=_read_tool_job, comfyui=_comfyui_for_tool,
     ),
 }
 
@@ -348,6 +417,23 @@ def check_request(task_type: str, request_body: Any, variant: Optional[str], pat
     except KeyError as e:
         raise ValueError(f"path.{e.args[0]} is required for this job") from e
     return variant, {k: str(v) for k, v in path.items()}
+
+
+def comfyui_missing(task_type: str, request_body: Any, variant: Optional[str], path: Any) -> Optional[dict]:
+    """comfyui_update_service.not_installed's answer when the job this request
+    starts renders on ComfyUI and ComfyUI is not on this machine, else None.
+    Asked when a job is saved, so the person hears it at the Schedule button
+    and not from a job that failed overnight. A check that cannot run refuses
+    nothing: the start route asks again when the job is released."""
+    kind = HANDOFFS.get(task_type)
+    if kind is None or kind.comfyui is None:
+        return None
+    try:
+        return kind.comfyui(variant or next(iter(kind.starts)), request_body if isinstance(request_body, dict) else {},
+                            path if isinstance(path, dict) else {})
+    except Exception as e:  # noqa: BLE001
+        logger.debug("ComfyUI install state not checked for a %s job: %s", task_type, e)
+        return None
 
 
 def start(task: dict) -> dict:

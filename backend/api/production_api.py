@@ -55,6 +55,21 @@ def _cast_required(subject, link) -> bool:
     )
 
 
+def _comfyui_blocked() -> tuple | None:
+    """A 409 when ComfyUI is not installed, else None. Every clip of a film
+    renders on it (film_render_plan.film_clip_generator), so a request that
+    starts or continues a production is refused before a screenplay, a cast or
+    storyboards are spent on a film that cannot render. ``error_code`` lets the
+    page offer the install and send the request again."""
+    try:
+        from backend.services.comfyui_update_service import not_installed, refusal_body
+        missing = not_installed()
+    except Exception as e:  # noqa: BLE001 - the stage that renders reports what it finds
+        log.debug("ComfyUI install state not read: %s", e)
+        return None
+    return (jsonify(refusal_body(missing)), 409) if missing else None
+
+
 VALID_CAST_ACTIONS = {"use_existing_lora", "train_from_uploads", "train_from_generated", "as_described"}
 
 
@@ -245,6 +260,10 @@ def create():
                       or store_image_loras(settings, {"image_loras": settings.get("image_loras")}, {}))
     if choice_problem:
         return jsonify({"error": choice_problem}), 400
+
+    blocked = _comfyui_blocked()
+    if blocked:
+        return blocked
 
     svc = ProductionService(db.session)
     p = svc.create(name=name, script_text=script_text, project_id=project_id, settings=settings)
@@ -516,6 +535,11 @@ def retry_production(prod_id):
     status = p.status or ""
     was_failed = status.startswith("failed")
 
+    # Before the failure is cleared: a retry that can only fail again keeps what it says.
+    blocked = _comfyui_blocked()
+    if blocked:
+        return blocked
+
     # Restore active status for this stage
     p.status = stage
     p.error_blob = None
@@ -680,6 +704,10 @@ def confirm_casting(prod_id):
             "stale_subjects": stale,
         }), 400
 
+    blocked = _comfyui_blocked()
+    if blocked:
+        return blocked
+
     svc = ProductionService(db.session)
     dispatch = {}
     if svc.advance_if_predecessor(prod_id, expected_predecessor="casting"):
@@ -725,6 +753,11 @@ def approve_storyboard(prod_id):
                 for s in flagged
             ],
         }), 409
+
+    # Before the shots are marked approved and the stage moves to rendering.
+    blocked = _comfyui_blocked()
+    if blocked:
+        return blocked
 
     for s in shots:
         s.approved = True
