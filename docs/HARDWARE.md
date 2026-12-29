@@ -215,6 +215,8 @@ Quadlet units in `docker/quadlet/`:
   clips were unusable there, so it is not listed as working.
 - System metrics (temperature, utilisation, VRAM) through `rocm-smi`.
 
+**A source install on the same machine** (Python 3.12, `./start.sh` with PostgreSQL, Ollama and ComfyUI already running outside it): PyTorch 2.14.1+rocm7.2 sees both GPUs and computes on the 7900 XTX, chat answers, and a FLUX 3 Klein picture renders through that ComfyUI.
+
 Not covered by these runs: training, music and voice generation, Film Crew,
 the agent screen on AMD, and any card other than the 7900 XTX.
 
