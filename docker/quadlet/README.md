@@ -202,8 +202,11 @@ TI2V-5B and 14B Q5_K).
 ## Screen agent (optional)
 
 The agent desktop (Settings -> Agents) needs Xvfb, x11vnc, an XFCE session, dbus,
-xdotool, scrot, lsof and a browser. They are not part of the default image. Build
-with the `SCREEN_AGENT` argument to include them (several hundred MB more):
+xdotool, scrot, lsof and a browser. They are not part of the default image. The
+Install button there puts them into the running container (about 1 GB, Firefox ESR
+as the browser); they live in the container's own layer, so a new image or a
+recreated container needs the Install again. Or build with the `SCREEN_AGENT`
+argument to include them (several hundred MB more):
 
 ```
 podman build -f docker/Dockerfile.backend --build-arg TORCH_CHANNEL=rocm6.3 --build-arg SCREEN_AGENT=1 -t guaardvark-backend
