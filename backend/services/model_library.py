@@ -127,12 +127,38 @@ def _row(kind: str, model_id: str, name: str, *, installed: bool, download_gb: A
     }
 
 
+# ComfyUI keeps diffusion models in diffusion_models/ (unet/ before) and text
+# encoders in text_encoders/ (clip/ before); both names are read.
+_COMFY_FOLDERS = {"unet": ("diffusion_models", "unet"), "clip": ("text_encoders", "clip")}
+
+
+def _zimage_comfy_paths() -> List[Path]:
+    """The ComfyUI files Z-Image renders with when GUAARDVARK_ZIMAGE_USE_COMFYUI
+    sends it there (ZIMAGE_UNET, ZIMAGE_CLIP), where they are on disk. They go
+    in the Z-Image row's size and Remove, not in its own files: the VAE
+    (ae.safetensors) is FLUX's too and is left out, and a file another
+    installed model reads stays on disk, as for every shared file."""
+    from backend.services.comfyui_image_generator import ZIMAGE_CLIP, ZIMAGE_UNET
+
+    root = _registry().comfyui_models_dir()
+    found = []
+    for kind, name in (("unet", ZIMAGE_UNET), ("clip", ZIMAGE_CLIP)):
+        for folder in _COMFY_FOLDERS[kind]:
+            path = root / folder / name
+            if path.exists():
+                found.append(path)
+    return found
+
+
 def _image_generator():
     from backend.services.batch_image_generator import get_batch_image_generator
     batch = get_batch_image_generator()
     if not batch.image_generator:
         raise RuntimeError("the image generator is not initialized")
     return batch
+
+
+ZIMAGE_ROW = "zimage-turbo"
 
 
 def _image_rows() -> List[Dict[str, Any]]:
@@ -177,6 +203,8 @@ def _image_rows() -> List[Dict[str, Any]]:
         else:
             entries, own = [], [generator._get_model_path(m["path"])]
             paths = own
+        if m["id"] == ZIMAGE_ROW:
+            paths = paths + _zimage_comfy_paths()
         rows.append(_row("image", m["id"], m["name"], installed=m["is_downloaded"], download_gb=m["size_gb"],
                          tracker="image", install_body={"model_path": m["path"] or m["id"]}, source=m,
                          paths=paths, own=own, entries=entries, description=m["description"]))
