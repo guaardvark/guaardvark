@@ -76,6 +76,17 @@ def is_full_body(angle: str = "", framing: str = "") -> bool:
     return ("full-body" in (angle or "").lower()) or ((framing or "").strip().lower() == "full-body")
 
 
+_ASKS_FULL_BODY_RE = re.compile(
+    r"\b(full|whole|entire)[- ](body|length|figure)\b|\bhead[- ]to[- ](toes?|feet|foot|shoes|boots)\b",
+    re.IGNORECASE,
+)
+
+
+def asks_full_body(text: str) -> bool:
+    """True when a prompt a person wrote asks for a head-to-toe figure."""
+    return bool(_ASKS_FULL_BODY_RE.search(text or ""))
+
+
 # Emphatic full-length directive. For full-body slots this LEADS the prompt (before the bible) so
 # the framing isn't drowned by the ~195-token, face-saturated identity bible that follows.
 _FULL_BODY_LEAD = (
@@ -92,6 +103,8 @@ _FACE_MICRO_RE = re.compile(
     r"wrinkles?|stubble|blemish(?:es)?|birthmarks?|beauty\s+marks?|crow'?s\s+feet)\b",
     re.IGNORECASE,
 )
+# A clause that only says where the clause before it sits.
+_PLACE_ONLY_RE = re.compile(r"(on|in|at|near|below|above|beside|just|under)\b", re.IGNORECASE)
 # A clause survives even if it names a minutia, when it ALSO carries coarse body/hair/wardrobe
 # identity (so we never strip the build/outfit/hair the full-body shot most needs to stay on-model).
 _KEEP_RE = re.compile(
@@ -108,7 +121,12 @@ def _soften_face_detail(bible: str) -> str:
     is dropped only when it matches _FACE_MICRO_RE and NOT _KEEP_RE. Never returns empty (falls
     back to the full bible) so identity is never wiped out."""
     frags = [f.strip() for f in re.split(r"(?<=[.;,])\s+", bible) if f.strip()]
-    kept = [f for f in frags if not (_FACE_MICRO_RE.search(f) and not _KEEP_RE.search(f))]
+    kept, dropped = [], False
+    for f in frags:
+        # "a beauty mark on her cheek, on the right side of the picture": the place goes with its mark.
+        dropped = (bool(_FACE_MICRO_RE.search(f)) or (dropped and bool(_PLACE_ONLY_RE.match(f)))) and not _KEEP_RE.search(f)
+        if not dropped:
+            kept.append(f)
     return " ".join(kept).strip() or bible.strip()
 
 
