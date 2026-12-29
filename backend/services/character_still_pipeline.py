@@ -100,6 +100,7 @@ def _loras_and_lock(
     subject_ids: Sequence[int] | None,
     lora_paths: Sequence[str] | None,
     include_bible: bool,
+    full_body: bool = False,
 ) -> tuple[list[str], str]:
     from backend.services.cast_lock import apply_lock, subjects_to_lock
 
@@ -109,7 +110,7 @@ def _loras_and_lock(
     if subject_ids and not subjs:
         subjs = _subjects_from_ids(subject_ids)
     if subjs:
-        paths, lock = subjects_to_lock(subjs, include_bible=include_bible)
+        paths, lock = subjects_to_lock(subjs, include_bible=include_bible, full_body=full_body)
     if lora_paths:
         for p in lora_paths:
             p = (p or "").strip()
@@ -347,6 +348,7 @@ def render_character_still(
     """
     from backend.services.cast_lock import (
         apply_lock,
+        full_body_lora_strength,
         resolve_lora_strength,
         stacked_lora_strength,
     )
@@ -386,6 +388,8 @@ def render_character_still(
                 if (p or "").strip() not in selection.member_paths
             ]
 
+    from backend.services.character_generator_service import asks_full_body
+    full_body = asks_full_body(base)
     paths: list[str] = []
     lock = ""
     if apply_subject_loras:
@@ -394,6 +398,7 @@ def render_character_still(
             subject_ids=None,
             lora_paths=lora_paths,
             include_bible=include_bible,
+            full_body=full_body,
         )
     elif lora_paths:
         # Explicit paths only when caller forces adapters without subject lock.
@@ -416,7 +421,7 @@ def render_character_still(
             },
         )
 
-    final_prompt = apply_lock(base, lock) if lock else base
+    final_prompt = apply_lock(base, lock, full_body=full_body) if lock else base
     if not final_prompt:
         return StillResult(success=False, error="Empty prompt after sanitize", metadata={"source": source})
 
@@ -454,6 +459,8 @@ def render_character_still(
         # A strength the caller set is used as given; the default is shared out
         # when several LoRAs stack.
         strength = stacked_lora_strength(strength_model, strength, cast_count)
+        if full_body:
+            strength = full_body_lora_strength(strength_model, strength)
 
     from backend.services.image_render_limits import resolve_canvas, strict_limits_enabled
     strict = strict_limits_enabled()

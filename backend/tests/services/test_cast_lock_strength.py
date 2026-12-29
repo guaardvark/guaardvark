@@ -72,6 +72,45 @@ def test_apply_lock_skips_double_prefix():
     assert apply_lock("a photo of tok, different scene", lock) == "a photo of tok, different scene"
 
 
+def test_full_body_shortens_the_lock_and_leaves_face_detail_out():
+    from backend.services.character_generator_service import asks_full_body
+
+    for text in ("full body photo of Hero", "Hero, full-length, in a bar", "head to toe, walking"):
+        assert asks_full_body(text)
+    for text in ("close-up of Hero", "a full bar behind Hero", "upper body, singing", ""):
+        assert not asks_full_body(text)
+
+    class S:
+        lora_path, trigger_word, name = "/tmp/x.safetensors", "tok", "Hero"
+        bible = ("A woman with black hair, one small beauty mark on her cheek, on the right side of the picture. "
+                 "A tattoo sleeve on her arm on the left side of the picture.")
+        training_settings_json = {"class_token": "woman", "bible_identity_marks": "black hair"}
+
+    _, lock = subjects_to_lock([S()], full_body=True)
+    assert "beauty mark" not in lock and "right side of the picture" not in lock
+    assert "tattoo sleeve on her arm on the left side of the picture" in lock
+    assert lock.count("black hair") == 1  # the marks list does not say it twice
+    out = apply_lock("full body photo of Hero", lock, full_body=True)
+    assert out.startswith("a photo of tok, woman, full body shot, head to toe")
+    assert out.index("full body photo of Hero") < out.index("black hair")
+    assert apply_lock("a photo of tok, full body", lock, full_body=True) == "a photo of tok, full body"
+    S.bible = "A woman with black hair, " + "a long green coat with brass buttons, " * 20
+    assert len(subjects_to_lock([S()], full_body=True)[1]) < 320 < len(subjects_to_lock([S()])[1])
+    S.bible = ""
+    assert "black hair" in subjects_to_lock([S()], full_body=True)[1]  # no bible: the marks stay
+
+
+def test_full_body_eases_the_default_strength_only(monkeypatch):
+    from backend.services import cast_lock
+
+    monkeypatch.setattr(cast_lock, "_setting_float", lambda key: None)
+    assert cast_lock.full_body_lora_strength("zimage-turbo", 0.9) == cast_lock.FULL_BODY_ZIMAGE_STRENGTH
+    assert cast_lock.full_body_lora_strength("zimage-turbo", 0.6) == 0.6
+    assert cast_lock.full_body_lora_strength("flux-dev", 0.9) == 0.9
+    monkeypatch.setattr(cast_lock, "_setting_float", lambda key: 1.1)
+    assert cast_lock.full_body_lora_strength("zimage-turbo", 1.1) == 1.1
+
+
 def test_stacked_zimage_loras_share_the_default_strength():
     from backend.services.cast_lock import stacked_lora_strength
 
