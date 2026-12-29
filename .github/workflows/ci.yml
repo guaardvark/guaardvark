@@ -392,6 +392,7 @@ jobs:
           source backend/venv/bin/activate
           python -m pytest --timeout=900 -q \
             backend/tests/test_profiles.py \
+            backend/tests/test_privileged_apt_root.py \
             backend/tests/test_plugin_health_non_json.py \
             backend/tests/test_demo_steps_keep_coordinates.py \
             backend/tests/test_cast_training_settings_keep_identity.py \
@@ -452,6 +453,7 @@ jobs:
             backend/tests/services/test_music3_length_limit.py \
             backend/tests/services/test_song_display_names.py \
             backend/tests/services/test_zimage_comfyui_admission_price.py \
+            backend/tests/services/test_flux3_klein_admission_price.py \
             backend/tests/test_mcp_generate_speech_voices.py \
             backend/tests/test_audit_batch2_security.py \
             backend/tests/utils/test_media_inputs.py \

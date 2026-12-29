@@ -151,6 +151,7 @@ class TestInstallScriptSafety(unittest.TestCase):
     def test_allowlist_covers_exactly_what_the_probe_looks_for(self):
         probed = {pkg for pkg, _ in api._DISPLAY_SYSTEM_DEPS}
         probed |= {pkg for pkg, _ in api._DISPLAY_BROWSER_CHOICES}
+        probed |= set(api._BROWSER_NO_CANDIDATE_FALLBACK.values())
         self.assertEqual(probed, set(api._ALLOWED_APT_PACKAGES))
 
     def test_probes_what_the_start_script_runs(self):
