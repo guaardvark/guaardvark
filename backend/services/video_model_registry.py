@@ -3972,6 +3972,18 @@ def prepare_video_model(model_id: str, interpolation: int = 1, upscale: bool = F
     ready, err = preflight_video_model(model_id)
     if not ready and "ComfyUI" not in (err or ""):
         return ready, err
+    # No ComfyUI to start: say so first. The extras checked next (smoothing,
+    # upscale, face restore) all run in ComfyUI, so installing one of them
+    # before it would not let the render start.
+    missing = None
+    if not ready:
+        try:
+            from backend.services.comfyui_update_service import not_installed
+            missing = not_installed()
+        except Exception:  # noqa: BLE001 - the start below reports what it finds
+            missing = None
+    if missing:
+        return False, comfyui_not_installed_failure(missing)
     # After the model's own check, before ComfyUI is started for nothing.
     refused = (interpolation_refusal(interpolation) or upscale_refusal(upscale)
                or face_restore_refusal(face_restore))
@@ -3979,14 +3991,6 @@ def prepare_video_model(model_id: str, interpolation: int = 1, upscale: bool = F
         return False, refused
     if ready:
         return ready, err
-    # No ComfyUI to start: say so now instead of after a start that cannot work.
-    try:
-        from backend.services.comfyui_update_service import not_installed
-        missing = not_installed()
-    except Exception:  # noqa: BLE001 - the start below reports what it finds
-        missing = None
-    if missing:
-        return False, comfyui_not_installed_failure(missing)
     try:
         from backend.services import plugin_bridge
         from backend.plugins.plugin_manager import comfyui_is_external

@@ -265,6 +265,16 @@ def create():
     if blocked:
         return blocked
 
+    # The clips need a video model this machine can run. One that cannot be
+    # named now (none installed, none that fits the card) is refused here, as
+    # the start_film_crew tool refuses it, not when the editor reaches the clips.
+    from backend.services.video_model_registry import resolve_active_video_model
+    _, no_model = resolve_active_video_model(
+        "i2v", str(video_model or "").strip() or None, surface="film-crew", comfyui_down_ok=True)
+    if no_model:
+        kind = getattr(getattr(no_model, "kind", None), "value", None)
+        return jsonify({"error": str(no_model), **({"error_kind": kind} if kind else {})}), 409
+
     svc = ProductionService(db.session)
     p = svc.create(name=name, script_text=script_text, project_id=project_id, settings=settings)
 

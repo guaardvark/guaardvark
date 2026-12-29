@@ -289,3 +289,25 @@ def test_the_video_routes_answer_a_missing_comfyui_with_409_and_other_refusals_w
         assert status == 409 and response.get_json()["error"]["code"] == "COMFYUI_NOT_INSTALLED"
         assert response.get_json()["error"]["details"]["failure"]["installable"] is True
         assert _failure_response("The clip needs a prompt.")[1] == 400
+
+
+def test_a_missing_comfyui_is_named_before_an_extra_that_runs_in_it(monkeypatch):
+    """On a fresh install both ComfyUI and the RIFE weights are missing: the
+    smoothing weights are no use without ComfyUI, so ComfyUI is the first
+    refusal. With ComfyUI installed and only stopped, the extra is still
+    refused before ComfyUI is started for nothing."""
+    from backend.services import comfyui_update_service as cus
+    monkeypatch.setattr(vmr, "is_model_installed", lambda _m: True)
+    monkeypatch.setattr(vmr, "_comfyui_reachable", lambda: False)
+    monkeypatch.setattr(vmr, "interpolation_refusal", lambda multiplier: "Smoother motion needs the RIFE weights.")
+    monkeypatch.setattr(cus, "not_installed", lambda **kw: dict(_MISSING))
+    ready, err = vmr.prepare_video_model("wan22-5b", interpolation=2)
+    assert ready is False and err.comfyui["code"] == "COMFYUI_NOT_INSTALLED"
+
+    monkeypatch.setattr(cus, "not_installed", lambda **kw: None)
+    assert vmr.prepare_video_model("wan22-5b", interpolation=2) == (False, "Smoother motion needs the RIFE weights.")
+    # ComfyUI running: its install state is not even asked.
+    monkeypatch.setattr(vmr, "_comfyui_reachable", lambda: True)
+    monkeypatch.setattr(cus, "not_installed", lambda **kw: pytest.fail("not asked while ComfyUI answers"))
+    assert vmr.prepare_video_model("wan22-5b", interpolation=2) == (False, "Smoother motion needs the RIFE weights.")
+

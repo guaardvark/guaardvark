@@ -697,3 +697,52 @@ def test_a_failed_process_says_why_in_error_message():
     assert failed["error_message"] == failed["label"] == "Image edit: the model ran out of memory"
     running = adapt_unified_progress({**event, "status": "processing", "message": "Image edit: step 4 of 8"}).to_dict()
     assert running["status"] == "running" and running["error_message"] is None
+
+
+# ---- a machine without ComfyUI ------------------------------------------------------------------
+
+def _no_comfyui(monkeypatch, installable=True):
+    from backend.services import comfyui_update_service as cus
+    monkeypatch.setattr(cus, "not_installed", lambda **kw: {
+        "code": cus.NOT_INSTALLED_CODE, "message": cus.NOT_INSTALLED_MESSAGE,
+        "installable": installable, "installing": False})
+    return cus
+
+
+def test_a_missing_comfyui_is_told_from_a_stopped_one_in_every_refusal_shape(monkeypatch):
+    """A remote client offers an install, not a start, on the code: under
+    error.code with the failure record (the standard body), and as error_code
+    with error_kind (the flat one). Both say whether an install would be taken."""
+    from backend.api.batch_video_generation_api import _failure_response
+    from backend.services import video_model_registry as vmr
+    cus = _no_comfyui(monkeypatch)
+    with Flask(__name__).app_context():
+        response, status = _failure_response(vmr.comfyui_not_installed_failure(cus.not_installed()))
+        error = response.get_json()["error"]
+    assert status == 409 and error["code"] == "COMFYUI_NOT_INSTALLED"
+    failure = error["details"]["failure"]
+    assert (failure["kind"], failure["code"], failure["installable"]) == ("comfyui_down", "COMFYUI_NOT_INSTALLED", True)
+    flat = cus.refusal_body(cus.not_installed())
+    assert set(flat) == {"error", "error_code", "error_kind", "installable", "missing"}
+    assert (flat["error_code"], flat["error_kind"], flat["installable"]) == ("COMFYUI_NOT_INSTALLED", "comfyui_down", True)
+
+
+@pytest.mark.parametrize("installable", [True, False])
+def test_the_3d_capabilities_say_when_comfyui_is_what_is_missing(monkeypatch, installable):
+    import backend.api.image_to_3d_api as api
+    from backend.services.comfyui_image_generator import ComfyUIImageGenerator
+    _no_comfyui(monkeypatch, installable)
+    monkeypatch.setattr(api, "_pack_rows", lambda: {api.PACK_ID: {"id": api.PACK_ID, "installed": True}})
+    monkeypatch.setattr(ComfyUIImageGenerator, "_available", lambda self: False)
+    app = Flask(__name__)
+    app.register_blueprint(api.image_to_3d_bp)
+    prefix = next(r.rule for r in app.url_map.iter_rules() if r.rule.endswith("/capabilities"))
+    data = app.test_client().get(prefix).get_json()["data"]
+    assert data["installed"] is True and data["comfyui_up"] is False and data["available"] is False
+    assert data["comfyui_missing"] == {"code": "COMFYUI_NOT_INSTALLED", "installable": installable}
+    # Stopped, not missing: the key is there and null, and the reason names a start.
+    from backend.services import comfyui_update_service as cus
+    monkeypatch.setattr(cus, "not_installed", lambda **kw: None)
+    data = app.test_client().get(prefix).get_json()["data"]
+    assert data["comfyui_missing"] is None and "Start it from Plugins" in data["reason"]
+

@@ -229,8 +229,12 @@ def test_try_dispatch_reports_why_an_agent_did_not_start():
 
 
 @pytest.fixture
-def production_client():
+def production_client(monkeypatch):
     from flask import Flask
+
+    # A machine with a video model for the clips; the route refuses a production without one.
+    monkeypatch.setattr("backend.services.video_model_registry.resolve_active_video_model",
+                        lambda role, explicit=None, **kw: (explicit or "wan22-5b", None))
 
     from backend.api.production_api import bp as production_bp
     from backend.models import db

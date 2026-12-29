@@ -255,6 +255,25 @@ class BatchImageHandler(BaseTaskHandler):
                     completed_at=datetime.now()
                 )
 
+            # The route's own preflight, before a batch folder is made or anything is
+            # queued: a model that is not installed, or a ComfyUI render on a machine
+            # without ComfyUI, ends the task with the sentence that names the step.
+            try:
+                from backend.api.batch_image_generation_api import BatchRequestError, refuse_unrenderable
+                try:
+                    refuse_unrenderable(batch_prompts, config, generator)
+                except BatchRequestError as refusal:
+                    return TaskResult(
+                        status=TaskResultStatus.FAILED,
+                        message=str(refusal),
+                        error_message=str(refusal),
+                        output_data={"failure": refusal.failure, "error_code": refusal.code},
+                        started_at=started_at,
+                        completed_at=datetime.now()
+                    )
+            except ImportError as e:  # the batch worker asks again before its GPU session
+                logger.debug("batch preflight not available: %s", e)
+
             progress_callback(5, f"Starting generation of {len(batch_prompts)} images", None)
 
             # Create batch request

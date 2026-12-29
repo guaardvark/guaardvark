@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from backend.services.task_handlers.base_handler import TaskResultStatus
 
 
-def _run(monkeypatch, results, failed=0):
+def _run(monkeypatch, results, failed=0, refusal=None, offline_model="repo/z", started=None):
     from backend.services import batch_image_generator as batch
     from backend.services.task_handlers.batch_image_handler import BatchImageHandler
 
@@ -14,10 +14,15 @@ def _run(monkeypatch, results, failed=0):
         status="completed", completed_images=len(results) - failed, failed_images=failed,
         results=results, error=None,
     )
-    monkeypatch.setattr(batch, "get_batch_image_generator", lambda: SimpleNamespace(
-        start_batch_generation=lambda request: request.batch_id,
+    generator = SimpleNamespace(
+        start_batch_generation=lambda request: (started.append(request) if started is not None else None) or request.batch_id,
         get_batch_status=lambda _: status,
-    ))
+        # The preflight the routes run: every model installed and rendered in the backend unless a test says otherwise.
+        image_generator=object(),
+        refusal_before_start=lambda prompts: refusal,
+        _prompt_offline_model=lambda prompt: offline_model,
+    )
+    monkeypatch.setattr(batch, "get_batch_image_generator", lambda: generator)
     return BatchImageHandler().execute(
         SimpleNamespace(id=1), {"prompts": ["a key"] * len(results), "model": "auto"}, lambda *a: None,
     )
@@ -50,3 +55,28 @@ def test_a_partial_batch_carries_its_notices(monkeypatch):
     assert result.status == TaskResultStatus.PARTIAL
     assert result.output_data["steps_notices"] == [note]
     assert result.message.endswith(note)
+
+
+def test_a_task_whose_model_is_not_installed_ends_before_a_batch_is_made(monkeypatch):
+    """The scheduler's picture batch gets the routes' preflight: nothing is queued for a model that is not here."""
+    from backend.services.job_types import RenderErrorKind, RenderFailure
+    started = []
+    message = "No image model is downloaded yet. Open Settings → Image Models and download one."
+    result = _run(monkeypatch, [_image()], started=started,
+                  refusal=RenderFailure(RenderErrorKind.MODEL_NOT_INSTALLED, message))
+    assert result.status == TaskResultStatus.FAILED and started == []
+    assert result.error_message == message
+    assert result.output_data["failure"]["kind"] == "model_not_installed"
+
+
+def test_a_task_that_renders_on_comfyui_ends_before_a_batch_is_made_when_comfyui_is_not_installed(monkeypatch):
+    from backend.services import comfyui_update_service as cus
+    monkeypatch.setattr(cus, "not_installed", lambda **kw: {
+        "code": cus.NOT_INSTALLED_CODE, "message": cus.NOT_INSTALLED_MESSAGE,
+        "installable": True, "installing": False})
+    started = []
+    result = _run(monkeypatch, [_image()], started=started, offline_model=None)
+    assert result.status == TaskResultStatus.FAILED and started == []
+    assert result.error_message == cus.NOT_INSTALLED_MESSAGE
+    assert result.output_data["error_code"] == cus.NOT_INSTALLED_CODE
+

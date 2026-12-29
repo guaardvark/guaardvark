@@ -2299,17 +2299,18 @@ def _refuse_uninstalled_model(prompt: str, params: dict) -> None:
     refuse_unrenderable([probe], params)
 
 
-def refuse_unrenderable(prompts: list, params: dict) -> None:
+def refuse_unrenderable(prompts: list, params: dict, generator=None) -> None:
     """Raise BatchRequestError when the batch these ``prompts`` (BatchPrompt)
     make cannot render on this machine, so nothing is queued: a finishing step
     that is not installed, a model that is not installed (unless the request
     allows its download), or a ComfyUI render with no ComfyUI. Asked by every
     way a picture batch is started: the prompts and CSV routes, the Media
-    page's Regenerate and the generate_image tool."""
+    page's Regenerate, the generate_image tool and the scheduler's batch task,
+    which passes the ``generator`` it is about to start the batch on."""
     _refuse_unavailable_finish(params)
     if not params.get("allow_model_download"):
         try:
-            refusal = get_batch_image_generator().refusal_before_start(list(prompts))
+            refusal = (generator or get_batch_image_generator()).refusal_before_start(list(prompts))
         except Exception as e:  # noqa: BLE001
             logger.debug("model preflight skipped: %s", e)
             return
@@ -2322,16 +2323,16 @@ def refuse_unrenderable(prompts: list, params: dict) -> None:
                 str(refusal), 409, failure=describe_failure(kind, refusal, "image"),
             )
     # A model about to be downloaded still renders on ComfyUI, and its download does not install ComfyUI.
-    _refuse_without_comfyui(prompts)
+    _refuse_without_comfyui(prompts, generator)
 
 
-def comfyui_missing(prompts: list) -> Optional[dict]:
+def comfyui_missing(prompts: list, generator=None) -> Optional[dict]:
     """comfyui_update_service.not_installed's answer when any of ``prompts``
     (BatchPrompt) renders on ComfyUI and ComfyUI is not installed, else None.
     Model files can be on disk before ComfyUI is. A check that cannot run
     leaves the answer to the render."""
     try:
-        gen = get_batch_image_generator()
+        gen = generator or get_batch_image_generator()
         if gen.image_generator is None:
             return None
         on_comfyui = any(
@@ -2347,10 +2348,10 @@ def comfyui_missing(prompts: list) -> Optional[dict]:
         return None
 
 
-def _refuse_without_comfyui(prompts: list) -> None:
+def _refuse_without_comfyui(prompts: list, generator=None) -> None:
     """Raise when the batch renders on ComfyUI and ComfyUI is not installed
     (comfyui_missing), so nothing is queued."""
-    missing = comfyui_missing(prompts)
+    missing = comfyui_missing(prompts, generator)
     if missing:
         from backend.services.job_types import RenderErrorKind
         from backend.services.video_model_registry import comfyui_not_installed_failure
