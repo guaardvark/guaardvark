@@ -24,6 +24,8 @@ def _generator(tmp_path):
         available_models={"zimage-turbo": "Tongyi-MAI/Z-Image-Turbo", "sd-xl": "stabilityai/stable-diffusion-xl-base-1.0"},
         model_meta={},
         hidden_models=set(),
+        license_fields=lambda _model_id: {},
+        commercial_block_reason=lambda _model_id: None,
     )
 
 
