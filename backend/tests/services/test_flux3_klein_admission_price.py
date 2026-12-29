@@ -33,7 +33,7 @@ def test_a_flux3_batch_fits_where_17_gb_are_free():
     batch_gen.image_generator = gen
     request = BatchImageRequest(
         batch_id="b1",
-        prompts=[BatchPrompt(id="p1", prompt="a lighthouse", model="flux3-klein")],
+        prompts=[BatchPrompt(id="p1", prompt="a red bicycle by a brick wall", model="flux3-klein")],
         output_dir="/tmp/test_batch",
     )
     _vram_mb, ram_gb = batch_gen._batch_resource_estimates(request)
