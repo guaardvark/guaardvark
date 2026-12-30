@@ -66,5 +66,64 @@ class TestTypeRefusalAddressBar(unittest.TestCase):
         self.assertEqual(self._type("address bar"), "")
 
 
+class TestRepeatedAddressBarTypeBecomesCtrlL(unittest.TestCase):
+    """The 2026-12-30 container run: the refusal named ctrl+l, the model sent
+    the same type twice more and the loop stop ended the task."""
+
+    def setUp(self):
+        from backend.services.agent_control_service import AgentControlService
+        self.svc = AgentControlService()
+        self.svc._action_history = []
+        self.svc._dom_snapshot = None
+
+    def _step(self, action, result, failed):
+        from backend.services.agent_control_service import ActionStep
+        self.svc._action_history.append(ActionStep(action=action, result=result, failed=failed))
+
+    def _action(self, kind, target="", text="", keys=None, coords=None):
+        from backend.services.agent_control_service import AgentAction
+        a = AgentAction(action_type=kind, target_description=target, text=text, keys=keys or [])
+        a.coordinates = coords
+        return a
+
+    def _refused(self, action):
+        why = self.svc._refusal_for(action)
+        self.assertTrue(why)
+        self._step(action, {"success": False, "refused": True, "refusal": why}, True)
+
+    def test_the_run_reaches_the_address_bar(self):
+        self._step(self._action("click", "Firefox icon", coords=(40, 300)),
+                   {"success": True, "click_issued": True}, False)
+        first = self._action("type", "address bar text field", text="wikipedia.org")
+        self.assertFalse(self.svc._address_bar_repeat_to_focus(first))
+        self._refused(first)
+
+        again = self._action("type", "address bar text field", text="wikipedia.org", coords=(100, 75))
+        self.assertTrue(self.svc._address_bar_repeat_to_focus(again))
+        self.assertEqual((again.action_type, again.keys, again.text, again.coordinates),
+                         ("hotkey", ["ctrl", "l"], "", None))
+        self.assertEqual(self.svc._refusal_for(again), "")
+        self._step(again, {"success": True}, False)
+
+        third = self._action("type", "address bar text field", text="wikipedia.org")
+        self.assertFalse(self.svc._address_bar_repeat_to_focus(third))
+        self.assertEqual(self.svc._refusal_for(third), "")
+
+    def test_a_repeated_type_into_a_page_field_is_not_rewritten(self):
+        self._step(self._action("click", "first video thumbnail", coords=(321, 322)),
+                   {"success": True, "click_issued": True}, False)
+        self._refused(self._action("type", "comment box", text="nice"))
+        again = self._action("type", "comment box", text="nice")
+        self.assertFalse(self.svc._address_bar_repeat_to_focus(again))
+        self.assertEqual(again.action_type, "type")
+
+    def test_training_and_mouse_only_runs_are_left_alone(self):
+        self._refused(self._action("type", "address bar", text="x"))
+        self.assertFalse(self.svc._address_bar_repeat_to_focus(
+            self._action("type", "address bar", text="x"), training_mode=True))
+        self.svc._mouse_only = True
+        self.assertFalse(self.svc._address_bar_repeat_to_focus(self._action("type", "address bar", text="x")))
+
+
 if __name__ == "__main__":
     unittest.main()

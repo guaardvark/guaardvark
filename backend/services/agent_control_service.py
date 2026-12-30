@@ -1497,6 +1497,9 @@ class AgentControlService:
                 # not sent is one entry in the trail, not two with the same number.
                 refusal = ""
                 if not decision.task_complete and not decision.stuck:
+                    if self._address_bar_repeat_to_focus(decision.action, training_mode=training_mode):
+                        logger.info(f"[AGENT][STEP {iteration+1}][FOCUS] repeated type into the "
+                                    f"address bar sent as ctrl+l")
                     refusal = self._refusal_for(decision.action, training_mode=training_mode)
                 label = self._build_action_label(decision.action)
                 reasoning = decision.action.reasoning or ""
@@ -6850,6 +6853,36 @@ Reply ONLY with JSON:
         return False, None, (
             "no text field has been clicked, so the keys would go to the page itself "
             "(pages read single keys as shortcuts); click the field first, then type")
+
+    def _address_bar_repeat_to_focus(self, action: AgentAction, training_mode: bool = False) -> bool:
+        """Send ctrl+l in place of a type into the address bar that was just refused.
+
+        The refusal names ctrl+l, but a model can send the same type again
+        (2026-12-30 container run: three times, then the loop stop). The
+        second try becomes the hotkey, so the type after it goes through.
+        """
+        if training_mode or getattr(self, "_mouse_only", False):
+            return False
+        if (action.action_type or "").strip().lower() != "type":
+            return False
+        if not self._ADDRESS_BAR_WORDS.search(action.target_description or ""):
+            return False
+        last = self._last_acted_step()
+        if last is None or not (last.result or {}).get("refused"):
+            return False
+        if (last.action.action_type != "type"
+                or not self._ADDRESS_BAR_WORDS.search(last.action.target_description or "")):
+            return False
+        if self._type_focus(action)[0]:
+            return False
+        action.action_type = "hotkey"
+        action.keys = ["ctrl", "l"]
+        action.coordinates = None
+        action.reasoning = ((action.reasoning + "\n\n") if action.reasoning else "") + (
+            "Sent ctrl+l instead: the same type into the address bar was refused one step ago; "
+            "type the text on the next step")
+        action.text = ""
+        return True
 
     def _refusal_for(self, action: AgentAction, training_mode: bool = False) -> str:
         """Why this action should not be sent, or "" to send it."""
