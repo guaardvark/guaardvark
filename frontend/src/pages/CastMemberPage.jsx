@@ -568,6 +568,17 @@ const CastMemberPage = () => {
     overview.setField(key, value);
   };
 
+  // A number still at the old base's recipe follows to the new base's; one the
+  // person changed stays.
+  const pickTrainBase = (id) => {
+    const recipe = (baseId) => trainBases.find((b) => b.id === baseId)?.train_defaults || {};
+    const from = recipe(trainingSettings.base_model_id || 'zimage-turbo');
+    const to = recipe(id);
+    ['resolution', 'rank', 'alpha'].forEach((key) => {
+      if (to[key] && Number(trainingSettings[key]) === from[key]) editTraining(key, to[key]);
+    });
+    editTraining('base_model_id', id);
+  };
   const editTraining = (key, value) => {
     setTrainingSettingsSaved(false);
     trainingForm.setField(key, value);
@@ -1069,7 +1080,7 @@ const CastMemberPage = () => {
                 {t('cast.overview.bibleHelp')}
               </Typography>
               {(subject.ref_image_paths || []).length > 0 && !subject.bible_vision_grounded && (
-                <Alert severity="warning" sx={{ mb: 1 }}>
+                <Alert severity={subject.bible_manual_override ? 'info' : 'warning'} sx={{ mb: 1 }}>
                   {subject.bible_manual_override
                     ? <Trans i18nKey="cast.overview.manualEditWarning" components={{ bold: <strong /> }} />
                     : <Trans i18nKey="cast.overview.mismatchWarning" components={{ bold: <strong /> }} />}
@@ -1188,7 +1199,7 @@ const CastMemberPage = () => {
                 size="small"
                 fullWidth
                 value={trainingSettings.base_model_id || 'zimage-turbo'}
-                onChange={(e) => editTraining('base_model_id', e.target.value)}
+                onChange={(e) => pickTrainBase(e.target.value)}
                 helperText={t('cast.trainingData.trainBaseHelp')}
                 slotProps={{
                   select: { native: true }
@@ -1445,7 +1456,7 @@ const CastMemberPage = () => {
             )}
           </Typography>
           {(subject.ref_image_paths || []).length > 0 && !subject.bible_vision_grounded && (
-            <Alert severity="warning" sx={{ mb: 2 }}>
+            <Alert severity={subject.bible_manual_override ? 'info' : 'warning'} sx={{ mb: 2 }}>
               {subject.bible_manual_override
                 ? <Trans i18nKey="cast.generate.manualEditWarning" components={{ bold: <strong /> }} />
                 : <Trans i18nKey="cast.generate.mismatchWarning" components={{ bold: <strong /> }} />}

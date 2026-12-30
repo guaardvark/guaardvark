@@ -289,6 +289,9 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
         # card, 27 pictures, buckets 512/768/1024, rank 32, text embeddings
         # cached: steps 250 to 2,700 in 73 minutes with the load, 1.8 s a step
         # (1.65 s once running). That LoRA scored 0.74 on the identity check.
+        # Measured again 2026-12-30 from the Cast page, same kind of card, 31
+        # pictures: 2,200 steps in 1 h 58 min with the load, 3.2 s a step. The
+        # slower figure is kept, since it sets how long a run may take.
         "train_recipe": {
             "resolution": 1024,
             "rank": 32,
@@ -296,7 +299,7 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
             "steps_per_image": 100,
             "steps_min": 1500,
             "steps_max": 3000,
-            "seconds_per_step": 1.8,
+            "seconds_per_step": 3.2,
             "save_every_steps": 250,
             "scratch_mb": 2000,
         },
@@ -1249,6 +1252,7 @@ def set_character_lora_strength(family: str, value: float) -> float:
 
 def public_settings_payload() -> dict[str, Any]:
     """JSON for Settings / Studio headers."""
+    from backend.services.lora_training_settings import defaults_for_base
     stills = get_stills_model_setting()
     train = get_cast_train_base_setting()
     maxq = get_max_quality_model_setting()
@@ -1266,6 +1270,8 @@ def public_settings_payload() -> dict[str, Any]:
             "max_quality_model": DEFAULT_MAX_QUALITY_MODEL,
         },
         "profiles": list_profiles(include_legacy=True),
-        "train_profiles": list_profiles(role="lora_train", include_legacy=True),
+        # train_defaults: what the Cast page's fields become when the base changes.
+        "train_profiles": [{**p, "train_defaults": defaults_for_base(p["id"])}
+                           for p in list_profiles(role="lora_train", include_legacy=True)],
         "stills_profiles": list_profiles(role="stills_t2i", include_legacy=True),
     }

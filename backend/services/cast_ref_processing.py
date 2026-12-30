@@ -302,6 +302,7 @@ def process_refs(subject_id: int, paths: list[str], job_id: Optional[str] = None
     from backend.services.character_captioner import _analyzer
     from backend.services.character_identity_prompt import resolve_class_token
     from backend.services.cast_identity_manager import (
+        has_own_description,
         subject_is_vision_grounded,
         sync_identity_from_refs,
     )
@@ -316,7 +317,7 @@ def process_refs(subject_id: int, paths: list[str], job_id: Optional[str] = None
         attempted = list(paths)
 
         refs = [p for p in (subject.ref_image_paths or []) if p]
-        if len(refs) >= 3 and not subject_is_vision_grounded(subject):
+        if len(refs) >= 3 and not (subject_is_vision_grounded(subject) or has_own_description(subject)):
             state = _update(subject_id, phase="identity")
             _report(job_id, subject_id, state, "Learning the look from the photos")
             sync = sync_identity_from_refs(subject_id, refresh_captions=False)

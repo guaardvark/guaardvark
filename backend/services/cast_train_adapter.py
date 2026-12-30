@@ -87,6 +87,23 @@ _SETUP_MILESTONES = (
 _SETUP_TIMEOUT_S = 90 * 60
 
 
+def card_too_small_message(base_model_id: str | None, base_storage: str | None = None) -> Optional[str]:
+    """Why this card can never hold a training on the base, or None. The run's own
+    memory check (gpu_resource_policy.fit_verdict) refuses the same cards, but only
+    after the files are downloaded and the job has queued. An unread card passes."""
+    from backend.services.gpu_resource_policy import compositor_vram_reserve_mb, fit_verdict
+    from backend.services.media_model_registry import get_profile, train_vram_mb
+    profile = get_profile(base_model_id)
+    if not profile:
+        return None
+    need = train_vram_mb(profile, base_storage)
+    fit = fit_verdict(need, reserve_mb=compositor_vram_reserve_mb())
+    if not fit.capacity:
+        return None
+    return (f"Training a character on {profile.get('name')} needs about {need / 1024:.1f} GB of graphics "
+            f"memory, and this card has {fit.total_mb / 1024:.1f} GB.")
+
+
 def _trainer_unsupported(base_model_id: str | None) -> Optional[str]:
     """Why this computer cannot run ai-toolkit, or None. Its setup is for Linux
     with an NVIDIA card (plugins/lora_trainer/scripts/setup_ai_toolkit.sh)."""
@@ -94,7 +111,7 @@ def _trainer_unsupported(base_model_id: str | None) -> Optional[str]:
     from backend.utils.gpu_visibility import nvidia_gpu_present
     from backend.utils.platform import os_name
     if os_name() == "Linux" and nvidia_gpu_present():
-        return None
+        return card_too_small_message(base_model_id)
     name = (get_profile(base_model_id) or {}).get("name") or "this base"
     return f"Training on {name} needs Linux and an NVIDIA graphics card, and this computer does not have both."
 

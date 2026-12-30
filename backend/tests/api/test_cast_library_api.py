@@ -187,6 +187,44 @@ def test_an_edited_bible_is_what_the_prompt_says(client):
     assert lock.strip(" ,.") == "a photo of alxtok, woman"
 
 
+@pytest.mark.parametrize("bible, lora, scans", [
+    ("A woman with honey-blonde hair.", None, 0), ("", "/x/Alex_v1.safetensors", 0), ("", None, 1),
+], ids=["written", "emptied after training", "emptied before training"])
+def test_train_and_generate_leave_a_written_description_alone(client, monkeypatch, bible, lora, scans):
+    from backend.models import db, Subject
+    from backend.services import cast_identity_manager as cim
+    sid = client.post("/api/cast-library/subjects", json={
+        "kind": "character", "name": "Alex", "trigger_word": "alxtok", "bible": "A woman with red hair.",
+    }).get_json()["id"]
+    s = db.session.get(Subject, sid)
+    s.bible, s.lora_path, s.ref_image_paths = "A woman with red hair.", lora, ["/x/a.png"]
+    s.training_settings_json = {"bible_vision_grounded": True, "bible_identity_marks": "red hair"}
+    db.session.commit()
+    client.patch(f"/api/cast-library/subjects/{sid}", json={"bible": bible})
+
+    called = []
+    monkeypatch.setattr(cim, "sync_identity_from_refs", lambda i, **k: called.append(i) or {"ok": True})
+    s = db.session.get(Subject, sid)
+    assert cim.ensure_vision_identity(s)["ok"] and len(called) == scans
+    assert (s.bible or "") == bible
+    # Sync identity from photos stays the way back.
+    cim.ensure_vision_identity(s, force=True)
+    assert len(called) == scans + 1
+
+
+def test_a_member_edited_before_the_marks_followed_uses_its_own_words(client):
+    from types import SimpleNamespace
+    from backend.services.cast_lock import subjects_to_lock
+    member = SimpleNamespace(name="Alex", trigger_word="alxtok", lora_path="/x/a.safetensors",
+                             bible="A woman. Honey-blonde hair. Light freckles.", description="", training_settings_json={
+                                 "bible_manual_override": True, "class_token": "woman",
+                                 "bible_identity_marks": "red hair", "bible_vision_tags": ["red hair"]})
+    _, lock = subjects_to_lock([member])
+    assert "red hair" not in lock and lock.count("Honey-blonde") == 1
+    _, short = subjects_to_lock([member], include_bible=False)
+    assert short == "a photo of alxtok, woman, A woman, Honey-blonde hair, Light freckles"
+
+
 # --- upload-refs ---------------------------------------------------------
 
 def _png_bytes() -> bytes:

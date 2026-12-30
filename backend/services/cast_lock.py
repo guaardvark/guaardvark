@@ -255,6 +255,9 @@ def subjects_to_lock(
         # Marks repeat the face and hair; with a full figure they crowd out the body.
         use_marks = include_marks and not (full_body and bible_txt)
         marks = short_marks_from_subject(subj) if use_marks else ""
+        # Marks taken from the description itself would only say it twice.
+        if marks and " ".join(marks.lower().split()) in bible_txt.lower().replace(". ", ", "):
+            marks = ""
         cls = resolve_class_token(subj)
         # Prefer class-anchored core so FilmCrew/chat match Cast generate shape.
         core = compose_identity_core(trigger, cls, marks)

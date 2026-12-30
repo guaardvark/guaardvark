@@ -276,7 +276,7 @@ def consensus_identity_from_descriptions(
 
 
 def marks_from_bible(bible: str, *, max_chars: int = 200) -> str:
-    """Best-effort short marks when consensus omitted them — first clause slice."""
+    """Best-effort short marks when consensus omitted them — the bible's opening clauses."""
     t = (bible or "").strip()
     if not t:
         return ""
@@ -285,10 +285,7 @@ def marks_from_bible(bible: str, *, max_chars: int = 200) -> str:
     # Prefer text after ":" if "Name: …"
     if ":" in t[:48]:
         t = t.split(":", 1)[1].strip()
-    # Comma-join first ~few clauses
-    parts = [p.strip() for p in re.split(r"[.;]", t) if p.strip()]
-    if parts:
-        t = parts[0]
+    t = ", ".join(p.strip() for p in re.split(r"[.;]", t) if p.strip())
     if len(t) > max_chars:
         t = t[:max_chars].rsplit(",", 1)[0].strip()
     return t

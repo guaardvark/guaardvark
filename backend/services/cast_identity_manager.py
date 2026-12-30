@@ -19,6 +19,15 @@ def subject_is_vision_grounded(subject) -> bool:
     return bool(cfg.get("bible_vision_grounded"))
 
 
+def has_own_description(subject) -> bool:
+    """True when the description is the person's own, which only Sync identity from
+    photos may replace. An emptied one counts once a LoRA is trained, as the look
+    then comes from the training; before that the photos have to supply it."""
+    cfg = getattr(subject, "training_settings_json", None) or {}
+    return bool(cfg.get("bible_manual_override")) and bool(
+        (getattr(subject, "bible", None) or "").strip() or getattr(subject, "lora_path", None))
+
+
 def recompose_sample_prompt(
     sample,
     *,
@@ -195,13 +204,16 @@ def ensure_vision_identity(
 ) -> dict[str, Any]:
     """If refs exist and identity is not vision-grounded, run sync.
 
-    Returns {ok, synced, error?, ...}. When already grounded, ok=True synced=False.
+    Returns {ok, synced, error?, ...}. When already grounded, or when the person
+    wrote the description, ok=True synced=False.
     """
     refs = list(getattr(subject, "ref_image_paths", None) or [])
     if not refs:
         return {"ok": True, "synced": False, "skipped": "no_refs"}
     if subject_is_vision_grounded(subject) and not force:
         return {"ok": True, "synced": False, "skipped": "already_grounded"}
+    if has_own_description(subject) and not force:
+        return {"ok": True, "synced": False, "skipped": "own_description"}
 
     out = sync_identity_from_refs(int(subject.id))
     if not out.get("ok"):

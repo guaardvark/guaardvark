@@ -77,7 +77,7 @@ def is_full_body(angle: str = "", framing: str = "") -> bool:
 
 
 _ASKS_FULL_BODY_RE = re.compile(
-    r"\b(full|whole|entire)[- ](body|figure)\b|\bfull[- ]length\b(?! (mirror|gown|dress|skirt|coat|sleeves?|curtains?|windows?)\b)|\bhead[- ]to[- ](toes?|feet|foot|shoes|boots)\b",
+    r"\b(full|whole|entire)[- ](body|figure)\b|\bfull[- ]length\b(?! (?:(?!(?:shot|photo|portrait|picture|image|view|figure|pose|of|in|with|wearing)\b)[\w-]+ ){0,2}(?:mirrors?|gowns?|dress(?:es)?|skirts?|coats?|sleeves?|curtains?|windows?)\b)|\bhead[- ]to[- ](toes?|feet|foot|shoes|boots)\b",
     re.IGNORECASE,
 )
 
@@ -233,6 +233,7 @@ def generate_character_sheet(
     prefer_vision_bible: bool = False,
     include_bible_in_prompts: bool = True,
     invent_bible: bool = True,
+    allow_empty_bible: bool = False,
     class_token: str | None = None,
     identity_marks: str | None = None,
 ) -> dict:
@@ -243,6 +244,8 @@ def generate_character_sheet(
 
     When refs exist and ``prefer_vision_bible`` is set, reuse ``existing_bible`` or
     vision-ground from photos instead of BibleDesigner inventing a look.
+    ``allow_empty_bible`` plans from the trigger and class alone when the bible is
+    empty, instead of describing the photos or inventing a look.
     When ``include_bible_in_prompts`` is False (LoRA generate), prompts are
     identity core (photo of trigger + class + short marks) + variation.
     """
@@ -274,7 +277,7 @@ def generate_character_sheet(
         invent_bible = False
 
     # Prefer vision when refs exist and bible is empty / prefer_vision_bible.
-    if not bible and refs and (prefer_vision_bible or not invent_bible):
+    if not bible and not allow_empty_bible and refs and (prefer_vision_bible or not invent_bible):
         _try_vision_bible()
 
     if invent_bible and not bible:
@@ -296,7 +299,7 @@ def generate_character_sheet(
             }
         bible = binv.output.bible.strip()
         trigger = (trigger_word or binv.output.trigger_word or _fallback_trigger(name)).strip()
-    elif not bible:
+    elif not bible and not allow_empty_bible:
         return {
             "bible": "", "trigger_word": trigger, "n_requested": n, "shots": [],
             "error": (
