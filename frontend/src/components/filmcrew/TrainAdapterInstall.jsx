@@ -40,6 +40,10 @@ export default function TrainAdapterInstall({ baseModelId, onInstalled }) {
   }, [running, load]);
 
   if (!status?.needed) return null;
+  // Nothing to install when this computer cannot run the base's trainer.
+  if (status.trainer?.unsupported) {
+    return <Alert severity="info" sx={{ mb: 1.5, maxWidth: 720 }}>{status.trainer.unsupported}</Alert>;
+  }
   const name = status.name;
   // A base trained by ai-toolkit needs its full training weights, not an adapter.
   const weights = status.kind === 'weights';

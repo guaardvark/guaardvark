@@ -51,3 +51,21 @@ def test_progress_moves_while_single_entry_downloads(tmp_path, monkeypatch):
     assert any(s.get("downloaded_gb", 0) > 0 for s in seen)
     assert cta._installs[repo]["state"] == "done"
     assert cta._installs[repo]["progress"] == 100
+
+
+@pytest.mark.parametrize("system, nvidia", [("Darwin", False), ("Linux", False)])
+def test_a_computer_that_cannot_train_is_told_before_any_download(monkeypatch, system, nvidia):
+    monkeypatch.setattr("backend.utils.platform.os_name", lambda: system)
+    monkeypatch.setattr("backend.utils.gpu_visibility.nvidia_gpu_present", lambda timeout=3: nvidia)
+    monkeypatch.setattr("plugins.lora_trainer.real_trainer.RealLoraTrainer.trainer_missing_message",
+                        classmethod(lambda cls, base: "not installed"))
+    monkeypatch.setattr(cta, "adapter_path", lambda base: None)
+    monkeypatch.setattr(cta.na, "require", lambda *a, **k: pytest.fail("asked for the network"))
+    monkeypatch.setattr(cta, "_install_all", lambda *a, **k: pytest.fail("started a download"))
+
+    reply = cta.start_install("moss-image")
+
+    assert "needs Linux and an NVIDIA graphics card" in reply["error"]
+    assert reply["trainer"]["unsupported"] == reply["error"]
+    # A base the built-in trainer handles is not held to that.
+    assert cta.trainer_status("zimage-turbo") is None
