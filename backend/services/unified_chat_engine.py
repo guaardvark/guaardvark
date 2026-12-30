@@ -2673,6 +2673,7 @@ class SemanticToolSelector:
     # isn't pulled, the selector disables itself and the chat engine falls
     # back to keyword-based tool selection automatically.
     DEFAULT_EMBEDDING_MODEL = "mxbai-embed-large"
+    _embedding = threading.local()   # .message: this thread's call in progress embeds the chat message
 
     def __init__(self):
         self._tool_embeddings: Dict[str, List[float]] = {}
@@ -2752,7 +2753,7 @@ class SemanticToolSelector:
             # MCP-native proxies registered mid-process, plugin tools added
             # at runtime, etc. Cheap no-op when nothing new.
             self._embed_missing_tools(all_tool_names, registry)
-            msg_emb = self._embed(message)
+            msg_emb = self._embed_message(message)
             return self._rank_and_select(msg_emb, all_tool_names, max_tools)
         except Exception as exc:
             if self._is_embedding_dim_mismatch(exc):
@@ -2765,7 +2766,7 @@ class SemanticToolSelector:
                     self._lazy_init(registry)
                     if not self._disabled:
                         self._embed_missing_tools(all_tool_names, registry)
-                        msg_emb = self._embed(message)
+                        msg_emb = self._embed_message(message)
                         return self._rank_and_select(msg_emb, all_tool_names, max_tools)
                 except Exception as retry_exc:
                     logger.warning(
@@ -2928,6 +2929,17 @@ class SemanticToolSelector:
         desc = (tool.description or "")[:200]
         return f"Tool: {name}\nPurpose: {desc}\nParams: {params_str}"
 
+    def _embed_message(self, message: str) -> List[float]:
+        """Embed the chat message itself, where the document search embeds its
+        question (``EmbeddingRouter.query_on_cpu``) when both use one model:
+        Ollama keeps one copy, and a load on the card here would be reloaded
+        onto the CPU by the search a moment later."""
+        self._embedding.message = True
+        try:
+            return self._embed(message)
+        finally:
+            self._embedding.message = False
+
     def _embed(self, text: str, keep_alive="default") -> List[float]:
         """Embed ``text`` with Ollama.
 
@@ -2938,6 +2950,8 @@ class SemanticToolSelector:
         """
         import ollama
         kwargs = {"model": self._embedding_model, "prompt": text}
+        if getattr(self._embedding, "message", False) and self._on_cpu_with_search():
+            kwargs["options"] = {"num_gpu": 0}
         if keep_alive == "default":
             from backend.config import get_embedding_keep_alive
             kwargs["keep_alive"] = get_embedding_keep_alive()
@@ -2945,6 +2959,21 @@ class SemanticToolSelector:
             kwargs["keep_alive"] = keep_alive
         response = ollama.embeddings(**kwargs)
         return response["embedding"]
+
+    def _on_cpu_with_search(self) -> bool:
+        """Whether the search embeds on the CPU now and this selector uses the same model. Never raises."""
+        try:
+            from backend.utils.embedding_router import get_embedding_router
+            from backend.utils.ollama_resource_manager import _full_model_name
+            router = get_embedding_router()
+            if _full_model_name(self._embedding_model) != _full_model_name(router._model_name()) \
+                    or not router.query_on_cpu():
+                return False
+            router.note_query_on_cpu()
+            return True
+        except Exception as e:  # noqa: BLE001 - placement never fails tool selection
+            logger.debug("Tool selector placement not decided: %s", e)
+            return False
 
     def _embed_missing_tools(self, all_tool_names: List[str], registry) -> None:
         """Embed tools that joined the registry after _lazy_init ran.

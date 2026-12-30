@@ -663,15 +663,35 @@ def get_default_llm():
     return saved or _hardware_default_llm()
 
 
+# ``cpu_query_ms`` is one search question embedded on the CPU with the model
+# already loaded there (Ollama, num_gpu 0), measured 2026-12-30 on a six-core
+# i5-9600K: embeddinggemma-2 35 ms (1.6 s to load, against 6 ms on the card;
+# eight 500-character passages 0.15 s). A model without it is never moved to
+# the CPU for a search (qwen3-embedding:4b took 1.2 s a call there); a row gets
+# it only together with a measured ``vram_mb``, since the move is decided on
+# both. embeddinggemma-2's 1,650 MB is what the card's use rose by when it
+# loaded. nomic-embed-text took 19 ms on the same CPU; its card use is not
+# measured yet.
 def get_embedding_vram_estimates() -> dict:
     return {
         "qwen3-embedding:4b-q4_K_M": {"vram_mb": 2400, "dimensions": 2560},
         "qwen3-embedding": {"vram_mb": 2400, "dimensions": 2560},
+        "embeddinggemma-2": {"vram_mb": 1650, "dimensions": 768, "cpu_query_ms": 35},
         "embeddinggemma:latest": {"vram_mb": 800, "dimensions": 768},
         "embeddinggemma": {"vram_mb": 800, "dimensions": 768},
         "nomic-embed-text": {"vram_mb": 400, "dimensions": 768},
         "all-minilm": {"vram_mb": 150, "dimensions": 384},
     }
+
+
+def embedding_estimate(model_name: str) -> dict:
+    """The get_embedding_vram_estimates row for ``model_name``: the row keyed by
+    its full name, else by its name without the tag; {} for a model not listed.
+    Never by a part of the name: another model that shares a prefix has its own
+    size and speed."""
+    name = (model_name or "").strip().lower()
+    estimates = get_embedding_vram_estimates()
+    return estimates.get(name) or estimates.get(name.split(":")[0]) or {}
 
 
 def get_embedding_keep_alive():
