@@ -420,13 +420,20 @@ def update_subject(subject_id):
         s.voice_id = (body["voice_id"] or "").strip() or None
     if "trigger_word" in body:
         s.trigger_word = (body["trigger_word"] or "").strip() or None
+    bible_changed = False
     if "bible" in body:
         # Manual Overview edit: mark as operator override so UI warns to re-sync.
         new_bible = (body["bible"] or "").strip() or None
         old = (s.bible or "").strip() or None
         s.bible = new_bible
         if new_bible != old:
+            bible_changed = True
             cfg = dict(s.training_settings_json or {})
+            # Captions written from the scan still name these; training strips them.
+            scanned = [t.strip() for t in (cfg.get("bible_identity_marks") or "").split(",")]
+            scanned += [str(t).strip() for t in cfg.get("bible_vision_tags") or []]
+            cfg["bible_replaced_marks"] = list(dict.fromkeys(
+                [*(cfg.get("bible_replaced_marks") or []), *(t for t in scanned if t)]))[:64]
             cfg["bible_vision_grounded"] = False
             cfg["bible_manual_override"] = True
             # The short marks go into every prompt ahead of the bible, so marks
@@ -443,6 +450,9 @@ def update_subject(subject_id):
             s.training_settings_json, body["training_settings"],
         )
     db.session.commit()
+    if bible_changed:
+        from backend.services.cast_identity_manager import recompose_sheet_prompts
+        recompose_sheet_prompts(s, include_bible=True)
     return jsonify(_serialize(s))
 
 

@@ -225,6 +225,27 @@ def test_a_member_edited_before_the_marks_followed_uses_its_own_words(client):
     assert short == "a photo of alxtok, woman, A woman, Honey-blonde hair, Light freckles"
 
 
+def test_an_edit_reaches_the_planned_sheet_and_the_training_captions(client):
+    from backend.models import db, Subject, SubjectSample
+    from backend.services.lora_pretrain_gate import caption_without_identity
+    sid = client.post("/api/cast-library/subjects", json={
+        "kind": "character", "name": "Alex", "trigger_word": "alxtok"}).get_json()["id"]
+    s = db.session.get(Subject, sid)
+    s.bible = "A woman with red hair, gold hoop earrings."
+    s.training_settings_json = {"bible_vision_grounded": True, "class_token": "woman",
+                                "bible_identity_marks": "red hair", "bible_vision_tags": ["gold hoop earrings"]}
+    db.session.add(SubjectSample(subject_id=sid, index=0, angle="front", framing="close-up", expression="", lighting="",
+                                 scene="reading", image_prompt="a photo of alxtok, woman, red hair. front.", status="pending"))
+    db.session.commit()
+
+    client.patch(f"/api/cast-library/subjects/{sid}", json={"bible": "A woman with honey-blonde hair."})
+    client.patch(f"/api/cast-library/subjects/{sid}", json={"bible": "A woman with honey-blonde hair, a scar."})
+    prompt = SubjectSample.query.filter_by(subject_id=sid).one().image_prompt
+    assert "honey-blonde" in prompt and "red hair" not in prompt and "reading" in prompt
+    caption = "a photo of alxtok, woman, gold hoop earrings, close-up, reading"
+    assert caption_without_identity(caption, db.session.get(Subject, sid)) == "a photo of alxtok, woman, close-up, reading"
+
+
 # --- upload-refs ---------------------------------------------------------
 
 def _png_bytes() -> bytes:

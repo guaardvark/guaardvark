@@ -97,11 +97,13 @@ def card_too_small_message(base_model_id: str | None, base_storage: str | None =
     if not profile:
         return None
     need = train_vram_mb(profile, base_storage)
-    fit = fit_verdict(need, reserve_mb=compositor_vram_reserve_mb())
+    reserve = compositor_vram_reserve_mb()
+    fit = fit_verdict(need, reserve_mb=reserve)
     if not fit.capacity:
         return None
+    kept = f", {reserve / 1024:.1f} GB of it kept for the desktop" if reserve else ""
     return (f"Training a character on {profile.get('name')} needs about {need / 1024:.1f} GB of graphics "
-            f"memory, and this card has {fit.total_mb / 1024:.1f} GB.")
+            f"memory, and this card has {fit.total_mb / 1024:.1f} GB{kept}.")
 
 
 def _trainer_unsupported(base_model_id: str | None) -> Optional[str]:
@@ -129,7 +131,10 @@ def trainer_status(base_model_id: str | None) -> Optional[dict[str, Any]]:
     return {
         "name": AI_TOOLKIT["name"],
         "installed": installed,
-        "unsupported": None if installed else _trainer_unsupported(base_model_id),
+        # The program is shared by its bases, so the card is checked per base even
+        # once it is installed.
+        "unsupported": (card_too_small_message(base_model_id) if installed
+                        else _trainer_unsupported(base_model_id)),
         "source": AI_TOOLKIT["source"],
         "size_mb": AI_TOOLKIT["size_mb"],
         "license": AI_TOOLKIT["license"]["name"],

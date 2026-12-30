@@ -47,6 +47,9 @@ _thread_lock = threading.Lock()
 def identity_marks_for_captions(subject) -> str:
     """Short vision marks for captions; never dump a long invented bible."""
     cfg = getattr(subject, "training_settings_json", None) or {}
+    if cfg.get("bible_manual_override"):
+        from backend.services.character_bible_from_refs import marks_from_bible
+        return marks_from_bible(getattr(subject, "bible", None) or "")
     marks = (cfg.get("bible_identity_marks") or "").strip()
     if marks:
         return marks[:200]

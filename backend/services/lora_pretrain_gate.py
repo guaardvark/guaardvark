@@ -147,7 +147,7 @@ _PERMANENT_FEATURE_RE = re.compile(
 def _identity_mark_tags(subject: Subject) -> set[str]:
     cfg = getattr(subject, "training_settings_json", None) or {}
     tags = [t for t in (cfg.get("bible_identity_marks") or "").split(",")]
-    tags += [str(t) for t in (cfg.get("bible_vision_tags") or [])]
+    tags += [str(t) for key in ("bible_vision_tags", "bible_replaced_marks") for t in (cfg.get(key) or [])]
     return {t.strip().lower() for t in tags if t and t.strip()}
 
 
