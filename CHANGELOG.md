@@ -13,6 +13,7 @@
 - **The agent's screen installs in Docker.** In the container images, Install in Settings, Agents answered with a sudo command that cannot run there. It now installs directly, with Firefox ESR where Debian has no plain Firefox. Install it again after updating the image.
 - **Agents can open Ubuntu's current terminal.** With desktop automation switched on (`GUAARDVARK_DESKTOP_AUTOMATION=true`), Ptyxis is on the list of apps an agent may start.
 - **Manage models shows Z-Image's full size.** When Z-Image is set to render through ComfyUI, its two ComfyUI files now count in its row and go with Remove.
+- **Security: outside devices can no longer start four installs.** Installing speech recognition, melt, Shotcut or the agent's browser could be started without a key by any device able to reach Guaardvark. It now needs this computer, your API key, or a device on your local network while Trust local network is on. Update if other devices can reach your Guaardvark.
 - **Screen readers name more buttons.** The picture viewer's arrows, Download and Close, the icon buttons on the Upscaling page and the chat box's clear-pictures button now have names.
 
 Thanks to patmansk and zawarudo-coder, who wrote seven of these changes.
