@@ -693,6 +693,19 @@ class BatchImageGenerator:
         p.metadata["steps_notice"] = f"{prior} {note}" if prior else note
         return note
 
+    def _prompt_model_key(self, prompt: BatchPrompt) -> str:
+        """The catalog key this prompt renders with: its own model, or for Auto
+        what the offline router picks. The pick is asked once per prompt and kept
+        on it, so the estimate, the missing-model check and the render route by
+        the same answer (#688)."""
+        if (prompt.model or "").strip().lower() not in ("", "auto"):
+            return prompt.model
+        picked = getattr(prompt, "_auto_model_key", None)
+        if not picked:
+            picked = self._resolve_batch_model_key(prompt.model, prompt.prompt)
+            prompt._auto_model_key = picked
+        return picked
+
     def _resolve_batch_model_key(self, model_key: str, prompt_text: str = "") -> str:
         """Map a batch prompt model key to a catalog key for resource estimates."""
         if not model_key or model_key in ("auto", ""):
@@ -742,7 +755,7 @@ class BatchImageGenerator:
         elif self._comfy_zimage_route(prompt):
             return None
         else:
-            model_key = self._resolve_batch_model_key(prompt.model, prompt.prompt)
+            model_key = self._prompt_model_key(prompt)
         if self._comfy_t2i_family(model_key):
             return None
         return gen.available_models.get(model_key, model_key)
@@ -776,7 +789,7 @@ class BatchImageGenerator:
             if prompt.loras or getattr(prompt, "subject_ids", None):
                 model_key = self._character_model_key(prompt)
             else:
-                model_key = self._resolve_batch_model_key(prompt.model, prompt.prompt)
+                model_key = self._prompt_model_key(prompt)
             if self._is_zimage_model(model_key) and self._zimage_via_comfyui_enabled():
                 # The flag sends Z-Image to ComfyUI (_generate_with_comfyui_zimage),
                 # so the offline pipeline's RAM is never taken here.
@@ -1240,8 +1253,18 @@ class BatchImageGenerator:
     def _comfy_zimage_route(self, prompt: BatchPrompt) -> bool:
         """Whether a Z-Image prompt renders on the ComfyUI Z-Image graph. Its user
         LoRAs go with it: the graph stacks them model-only at the row's strength,
-        and refuses a file ComfyUI would apply only in part (comfyui_zimage_lora)."""
-        return self._zimage_via_comfyui_enabled() and self._is_zimage_model(prompt.model)
+        and refuses a file ComfyUI would apply only in part (comfyui_zimage_lora).
+
+        An Auto prompt goes by the model Auto renders with (_prompt_model_key),
+        the one the estimate priced: before, only a prompt naming Z-Image took
+        this route, and Auto fell through to the offline pipeline in the Flask
+        process (#688). An Auto infographic picks its own model."""
+        if not self._zimage_via_comfyui_enabled():
+            return False
+        if (prompt.model or "").strip().lower() in ("", "auto") \
+                and (prompt.metadata or {}).get("render") == "infographic":
+            return False
+        return self._is_zimage_model(self._prompt_model_key(prompt))
 
     @staticmethod
     def _is_zimage_model(model_key: str | None) -> bool:
