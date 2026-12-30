@@ -57,3 +57,29 @@ def test_a_picture_follows_the_trained_file_not_the_next_training(tmp_path, side
     member = SimpleNamespace(lora_path=str(lora), training_settings_json={"base_model_id": "moss-image"})
     route, error = _cast_route([str(lora)], [member])
     assert error is None and route["base_model_id"] == drawn_on
+    from backend.services.image_lora_choices import cast_family
+    assert cast_family([member]) == {"zimage-turbo": "zimage", "moss-image": "moss-image"}[drawn_on]
+
+
+def test_a_file_without_a_record_is_read_by_its_weight_names(tmp_path, monkeypatch):
+    import json
+    import struct
+    from pathlib import Path
+    from types import SimpleNamespace
+    from backend.services import lora_library_paths
+    from backend.services.cast_lora_selection import default_base
+    from backend.services.character_still_pipeline import _cast_route
+    from backend.services.image_lora_choices import cast_family
+
+    monkeypatch.setattr(lora_library_paths, "library_lora_file", lambda p: Path(p))
+    drawn = {}
+    for name, key in (("sdxl", "lora_unet_down_blocks_1.lora_down.weight"),
+                      ("moss", "diffusion_model.layers.0.proj.ffn_down.lora_A.weight")):
+        header = json.dumps({key: {"dtype": "F32", "shape": [0], "data_offsets": [0, 0]}}).encode()
+        lora = tmp_path / f"{name}.safetensors"
+        lora.write_bytes(struct.pack("<Q", len(header)) + header)
+        member = SimpleNamespace(lora_path=str(lora), training_settings_json={"base_model_id": "moss-image"})
+        route, error = _cast_route([str(lora)], [member])
+        drawn[name] = (error, route["base_model_id"], cast_family([member]), default_base(member, []))
+    assert drawn == {"sdxl": (None, "sdxl-legacy", "sdxl", "sdxl-legacy"),
+                     "moss": (None, "moss-image", "moss-image", "moss-image")}

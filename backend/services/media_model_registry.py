@@ -1155,6 +1155,19 @@ def _base_without_sidecar(lora_path: str) -> str:
     return base
 
 
+def lora_file_base(lora_path: str | None) -> Optional[str]:
+    """The base a LoRA file itself tells: its sidecar's, else the one its weight
+    names match. None when neither says, as for a MOSS-Image or Ideogram 4 file
+    without a sidecar. Only files inside the LoRA library are opened."""
+    recorded = (read_lora_sidecar(lora_path) or {}).get("base_model_id")
+    if recorded:
+        return str(recorded)
+    from backend.services.lora_key_family import base_from_lora_file
+    from backend.services.lora_library_paths import library_lora_file
+    inside = library_lora_file(lora_path) if lora_path else None
+    return base_from_lora_file(inside) if inside is not None else None
+
+
 def resolve_inference_for_loras(lora_paths: list[str]) -> dict[str, Any]:
     """Given LoRA file paths, decide inference engine/model or raise on conflict.
 

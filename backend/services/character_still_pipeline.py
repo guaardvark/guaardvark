@@ -122,11 +122,11 @@ def _loras_and_lock(
 
 def _cast_route(paths: list, subjs: list) -> tuple[dict, Optional[str]]:
     """Family and engine a cast render takes: from the LoRA files, or from the
-    first member's train base when no file names its own. The error is set only
+    first member's train base when no file tells its own. The error is set only
     when the files' family cannot be read and there is no member to fall back on."""
     from backend.services.media_model_registry import (
         get_profile,
-        read_lora_sidecar,
+        lora_file_base,
         resolve_inference_for_loras,
         subject_base_model_id,
     )
@@ -146,11 +146,10 @@ def _cast_route(paths: list, subjs: list) -> tuple[dict, Optional[str]]:
             if not subjs:
                 return route, str(e)
     # Train LoRA on says what the next training uses, which may not be what the
-    # current file was trained on, so a file that names its base is followed.
-    if path_route and any((read_lora_sidecar(p) or {}).get("base_model_id") for p in paths):
+    # current file was trained on, so a file that tells its base is followed.
+    if path_route and any(lora_file_base(p) for p in paths):
         return route, None
-    # Without a sidecar the member's train base wins over the guess (a character
-    # trained on Z-Image was read as sdxl-legacy).
+    # The member's train base wins over a guess (an unreadable file counts as SDXL).
     if subjs:
         try:
             raw = getattr(subjs[0], "training_settings_json", None) or {}

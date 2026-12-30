@@ -147,8 +147,11 @@ _PERMANENT_FEATURE_RE = re.compile(
 def _identity_mark_tags(subject: Subject) -> set[str]:
     cfg = getattr(subject, "training_settings_json", None) or {}
     tags = [t for t in (cfg.get("bible_identity_marks") or "").split(",")]
+    # A description edited before the list followed it left the scan's list behind.
+    from backend.services.cast_ref_processing import identity_marks_for_captions
+    tags += identity_marks_for_captions(subject).split(",")
     tags += [str(t) for key in ("bible_vision_tags", "bible_replaced_marks") for t in (cfg.get(key) or [])]
-    return {t.strip().lower() for t in tags if t and t.strip()}
+    return {t.strip(" .").lower() for t in tags if t and t.strip(" .")}
 
 
 def caption_without_identity(caption: str, subject: Subject) -> str:
@@ -157,17 +160,18 @@ def caption_without_identity(caption: str, subject: Subject) -> str:
     subject pass through unchanged (not measured)."""
     if (getattr(subject, "kind", None) or "character") != "character":
         return caption
-    tags = [t.strip() for t in (caption or "").split(",")]
-    tags = [t for t in tags if t]
+    # A generated picture's caption ends its feature list with a period.
+    parts = re.split(r"(,|\.(?=\s))", caption or "")
+    tags = [(sep, t.strip()) for sep, t in zip([","] + parts[1::2], parts[0::2]) if t.strip()]
     if len(tags) <= 2:
         return caption
     marks = _identity_mark_tags(subject)
     # The first two tags are "a photo of <trigger>" and the class.
     kept = tags[:2] + [
-        t for t in tags[2:]
-        if t.lower() not in marks and not _PERMANENT_FEATURE_RE.search(t)
+        (sep, t) for sep, t in tags[2:]
+        if t.strip(" .").lower() not in marks and not _PERMANENT_FEATURE_RE.search(t)
     ]
-    return ", ".join(kept)
+    return kept[0][1] + "".join(f"{sep} {t}" for sep, t in kept[1:])
 
 
 def build_training_captions(
