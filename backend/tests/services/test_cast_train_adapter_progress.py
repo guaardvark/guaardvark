@@ -69,3 +69,15 @@ def test_a_computer_that_cannot_train_is_told_before_any_download(monkeypatch, s
     assert reply["trainer"]["unsupported"] == reply["error"]
     # A base the built-in trainer handles is not held to that.
     assert cta.trainer_status("zimage-turbo") is None
+
+
+def test_the_trainer_counts_as_installed_only_when_its_setup_has_finished(monkeypatch, tmp_path):
+    from plugins.lora_trainer.real_trainer import RealLoraTrainer
+
+    monkeypatch.setattr(RealLoraTrainer, "_AITK_DIR", tmp_path)
+    monkeypatch.setattr(RealLoraTrainer, "_AITK_PYTHON", tmp_path / "python")
+    (tmp_path / "python").touch()
+    (tmp_path / "run.py").touch()
+    assert "not installed" in RealLoraTrainer.trainer_missing_message("moss-image")
+    (tmp_path / ".installed_commit").write_text("69a2be8")
+    assert RealLoraTrainer.trainer_missing_message("moss-image") is None
