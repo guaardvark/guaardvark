@@ -585,13 +585,20 @@ MUTATION_PROTECTED_PREFIXES = (
     '/api/training/libraries/',
     # Downloading or deleting a training base model; the list stays readable.
     '/api/training/base-models/',
+    # Installing melt or Shotcut runs apt as root.
+    '/api/video-editor/install-',
+    # Installing the agent's browser puts a program on this machine.
+    '/api/agent-browser/install',
 )
 
-# Mutation-only protection for routes whose id sits mid-path: (prefix, suffix).
+# Mutation-only protection matched at both ends of the path: (prefix, suffix).
 # Importing a Cast LoRA writes a file of up to a few GB and replaces the member's
 # LoRA, so it is closed to other hosts; train/generate/upload-refs stay LAN-usable.
 MUTATION_PROTECTED_SUFFIXES = (
     ('/api/cast-library/subjects/', '/import-lora'),
+    # Installs build packages as root, then clones and compiles whisper.cpp. A
+    # suffix, so downloading a speech model (/install-whisper-model) stays open.
+    ('/api/voice', '/install-whisper'),
 )
 
 

@@ -141,3 +141,28 @@ def test_the_always_approved_list_is_read_freely_and_changed_like_running_code(a
 def test_killing_every_llm_process_is_protected_and_stopping_the_agent_is_not(app):
     assert _protected(app, "/api/voice/kill-all-processes", "POST")
     assert not _protected(app, "/api/agent-control/kill", "POST")
+
+
+@pytest.mark.parametrize("path", [
+    "/api/voice/install-whisper",
+    "/api/voice/install-whisper/",
+    "/api/video-editor/install-melt",
+    "/api/video-editor/install-shotcut",
+    "/api/agent-browser/install",
+])
+def test_installing_software_answers_only_this_machine_or_the_key(app, monkeypatch, path):
+    app.add_url_rule(path, "install", lambda: "installed", methods=["POST"], strict_slashes=False)
+    client = app.test_client()
+
+    def post(addr, **headers):
+        return client.post(path, environ_base={"REMOTE_ADDR": addr}, headers=headers).status_code
+
+    assert post(LOCAL) == 200
+    assert post(REMOTE) == 403
+    monkeypatch.setenv("GUAARDVARK_API_KEY", "test-key")
+    assert post(REMOTE) == 401
+    assert post(REMOTE, **{auth_guard.API_KEY_HEADER: "test-key"}) == 200
+
+
+def test_downloading_a_speech_model_stays_open(app):
+    assert not _protected(app, "/api/voice/install-whisper-model", "POST")
