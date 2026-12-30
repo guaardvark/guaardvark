@@ -24,6 +24,7 @@ import {
   deleteSample, trainSubject, cancelTrainSubject, importSubjectLora, makeDefaultSubjectLora,
   setSubjectCover,
 } from '../api/productionService';
+import { getMediaModels } from '../api/settingsService';
 import { SubjectThumb } from '../components/filmcrew/CastLibraryView';
 import DragDropImageUpload from '../components/filmcrew/DragDropImageUpload';
 import RefProcessingStatus, { refProcessingActive, useRefProcessing } from '../components/filmcrew/RefProcessingStatus';
@@ -72,6 +73,15 @@ const BASE_MODEL_LABELS = {
   'zimage-turbo': 'Z-Image Turbo',
   'flux-dev': 'FLUX.1 Dev',
 };
+
+// Wording for the bases that have their own; any other base shows its registry name.
+const TRAIN_BASE_LABELS = {
+  'zimage-turbo': 'cast.trainingData.baseZimage',
+  'flux-dev': 'cast.trainingData.baseFlux',
+  'sdxl-legacy': 'cast.trainingData.baseSdxl',
+};
+// Shown until the server's list arrives, or when it cannot be read.
+const FALLBACK_TRAIN_BASES = Object.keys(TRAIN_BASE_LABELS).map((id) => ({ id }));
 
 const overviewFromSubject = (subject) => ({
   name: subject.name || '',
@@ -208,6 +218,15 @@ const CastMemberPage = () => {
   // Keep the reference photos' face (PuLID) on a FLUX base sheet; not stored (#533).
   const [faceFromPhotos, setFaceFromPhotos] = useState(true);
   const [installPackId, setInstallPackId] = useState(null);
+  const [trainBases, setTrainBases] = useState(FALLBACK_TRAIN_BASES);
+  useEffect(() => {
+    let live = true;
+    getMediaModels().then((result) => {
+      const rows = (result?.data ?? result)?.train_profiles;
+      if (live && rows?.length) setTrainBases(rows);
+    });
+    return () => { live = false; };
+  }, []);
   const pollCount = useRef(0);
   const [regenTarget, setRegenTarget] = useState(null); // sample being regenerated
   const [regenPrompt, setRegenPrompt] = useState('');
@@ -1175,9 +1194,11 @@ const CastMemberPage = () => {
                   select: { native: true }
                 }}
               >
-                <option value="zimage-turbo">{t('cast.trainingData.baseZimage')}</option>
-                <option value="flux-dev">{t('cast.trainingData.baseFlux')}</option>
-                <option value="sdxl-legacy">{t('cast.trainingData.baseSdxl')}</option>
+                {trainBases.map((base) => (
+                  <option key={base.id} value={base.id}>
+                    {TRAIN_BASE_LABELS[base.id] ? t(TRAIN_BASE_LABELS[base.id]) : base.name || base.id}
+                  </option>
+                ))}
               </TextField>
             </Grid>
             <Grid size={{ xs: 12, sm: 8 }}>
