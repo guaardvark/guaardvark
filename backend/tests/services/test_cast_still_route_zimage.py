@@ -43,3 +43,17 @@ def test_cast_route_zimage_uses_comfy_when_opted_in(monkeypatch):
     assert route["engine"] == "comfy"
     assert route["comfy_model"] == "zimage"
     assert route["family"] == "zimage"
+
+
+@pytest.mark.parametrize("sidecar_base, drawn_on", [("zimage-turbo", "zimage-turbo"), (None, "moss-image")])
+def test_a_picture_follows_the_trained_file_not_the_next_training(tmp_path, sidecar_base, drawn_on):
+    import json
+    from types import SimpleNamespace
+    from backend.services.character_still_pipeline import _cast_route
+
+    lora = tmp_path / "Hero_v1.safetensors"
+    if sidecar_base:
+        lora.with_suffix(".json").write_text(json.dumps({"base_model_id": sidecar_base}))
+    member = SimpleNamespace(lora_path=str(lora), training_settings_json={"base_model_id": "moss-image"})
+    route, error = _cast_route([str(lora)], [member])
+    assert error is None and route["base_model_id"] == drawn_on
