@@ -87,6 +87,18 @@ _SETUP_MILESTONES = (
 _SETUP_TIMEOUT_S = 90 * 60
 
 
+def _trainer_unsupported(base_model_id: str | None) -> Optional[str]:
+    """Why this computer cannot run ai-toolkit, or None. Its setup is for Linux
+    with an NVIDIA card (plugins/lora_trainer/scripts/setup_ai_toolkit.sh)."""
+    from backend.services.media_model_registry import get_profile
+    from backend.utils.gpu_visibility import nvidia_gpu_present
+    from backend.utils.platform import os_name
+    if os_name() == "Linux" and nvidia_gpu_present():
+        return None
+    name = (get_profile(base_model_id) or {}).get("name") or "this base"
+    return f"Training on {name} needs Linux and an NVIDIA graphics card, and this computer does not have both."
+
+
 def trainer_status(base_model_id: str | None) -> Optional[dict[str, Any]]:
     """The trainer program a base needs and whether it is installed; None for a
     base the built-in trainers handle."""
@@ -96,9 +108,11 @@ def trainer_status(base_model_id: str | None) -> Optional[dict[str, Any]]:
         return None
     if RealLoraTrainer._resolve_backend(base_model_id) != "ai_toolkit":
         return None
+    installed = RealLoraTrainer.trainer_missing_message(base_model_id) is None
     return {
         "name": AI_TOOLKIT["name"],
-        "installed": RealLoraTrainer.trainer_missing_message(base_model_id) is None,
+        "installed": installed,
+        "unsupported": None if installed else _trainer_unsupported(base_model_id),
         "source": AI_TOOLKIT["source"],
         "size_mb": AI_TOOLKIT["size_mb"],
         "license": AI_TOOLKIT["license"]["name"],
@@ -166,6 +180,8 @@ def start_install(base_model_id: str | None) -> dict[str, Any]:
     if not need_files and not need_trainer:
         return status(base_model_id)
     blocked = model_license.commercial_block_reason(spec, spec.get("name"))
+    # Before the base's files, which are of no use without the trainer.
+    blocked = blocked or (trainer or {}).get("unsupported")
     if blocked:
         return {**status(base_model_id), "error": blocked}
     if need_files:
