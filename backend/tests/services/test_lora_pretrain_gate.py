@@ -234,3 +234,17 @@ def test_training_captions_of_a_prop_keep_their_marks(app):
             db.session.commit()
 
             assert build_training_captions(s, [p]) == [text]
+
+
+def test_an_edited_character_loses_every_old_and_own_feature_from_captions():
+    from types import SimpleNamespace
+    from backend.services.lora_pretrain_gate import caption_without_identity
+
+    member = SimpleNamespace(kind="character", bible="A woman with honey-blonde hair, silver watch", training_settings_json={
+        "bible_manual_override": True, "bible_identity_marks": "", "bible_replaced_marks": ["red hair", "gold hoop earrings"]})
+    drawn = "a photo of alxtok, woman, red hair, gold hoop earrings. front, close-up."
+    assert caption_without_identity(drawn, member) == "a photo of alxtok, woman. front, close-up."
+    # Edited before the list followed the description: the scan's list is still in place.
+    member.training_settings_json = {"bible_manual_override": True, "bible_identity_marks": "red hair"}
+    photo = "a photo of alxtok, woman, close-up, reading, silver watch"
+    assert caption_without_identity(photo, member) == "a photo of alxtok, woman, close-up, reading"

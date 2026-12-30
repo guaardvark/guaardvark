@@ -50,14 +50,16 @@ def model_lora_family(model: Optional[str]) -> Optional[str]:
 
 
 def cast_family(subjects: Iterable | None = None, lora_paths: Iterable[str] | None = None) -> Optional[str]:
-    """The family a cast's LoRAs render on: the first member's train base, as
-    the still pipeline routes, else the base the LoRA files name."""
+    """The family a cast's LoRAs render on, as the still pipeline routes: the
+    base the first member's file was trained on, else that member's train base,
+    else the base the LoRA files name."""
     from backend.services.media_model_registry import (
-        get_profile, resolve_inference_for_loras, subject_base_model_id,
+        get_profile, lora_file_base, resolve_inference_for_loras, subject_base_model_id,
     )
     for subject in subjects or []:
         try:
-            profile = get_profile(subject_base_model_id(subject)) or {}
+            base = lora_file_base(getattr(subject, "lora_path", None)) or subject_base_model_id(subject)
+            profile = get_profile(base) or {}
         except Exception:  # noqa: BLE001 - an unread base falls through to the files
             profile = {}
         if profile.get("family"):
