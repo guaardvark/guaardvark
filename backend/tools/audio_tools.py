@@ -157,6 +157,9 @@ def _file_entry(result: dict) -> dict:
 
 
 MUSIC_MODELS = ("ace-step", "ace-step-1.5")
+
+# The planner writes lyrics within one call; a cold start loads it first.
+MUSIC_PLAN_TIMEOUT_S = 300
 SPEECH_EMOTIONS = (
     "flat", "calm", "sad", "narration", "neutral",
     "warm", "happy", "emphatic", "dramatic", "angry", "yell",
@@ -178,7 +181,8 @@ class GenerateMusicTool(BaseTool):
         "(genre, instruments, mood, tempo, voice) and optional lyrics, up to 240 seconds, sung or "
         "instrumental. Returns at once with a job_id; a 30-second song usually takes one to two "
         "minutes. Poll get_generation_status with that job_id; when it reports complete it gives the "
-        "file name, its library document id and a download link. The song is also listed on the "
+        "file name, its library document id and a download link. For a song with words, pass lyrics, or set "
+        "instrumental=false without lyrics and ACE-Step 1.5 writes them. The song is also listed on the "
         "Studio's Audio page. Needs the Audio Foundry plugin running (it answers that it is not "
         "running otherwise). With no model named it uses the installed one, ACE-Step 1.5 ahead "
         "of v1. A named model that is not installed (Audio Studio → Manage models) is refused, "
@@ -197,15 +201,20 @@ class GenerateMusicTool(BaseTool):
         "lyrics": ToolParameter(
             name="lyrics", type="string", required=False,
             description="Words to sing. Section tags like [verse] and [chorus] on their own lines help. "
-                        "Omit for an instrumental, or set instrumental=true.",
+                        "Omit with instrumental=false and "
+                        "ACE-Step 1.5 writes the lyrics; omit with instrumental left out for an "
+                        "instrumental.",
         ),
         "seconds": ToolParameter(
             name="seconds", type="float", required=False, default=30.0, minimum=5, maximum=240,
             description="Length in seconds, 5-240 (default 30).",
         ),
         "instrumental": ToolParameter(
-            name="instrumental", type="bool", required=False, default=False,
-            description="True for no vocals; lyrics are then ignored.",
+            name="instrumental", type="bool", required=False,
+            description="true: no vocals, lyrics are ignored. false: a sung song; without lyrics "
+                        "ACE-Step 1.5's planner writes them from the style (with ACE-Step v1 or "
+                        "Verbatim Prompts on there is no planner, so lyrics are then needed). "
+                        "Left out: sung when lyrics are given, an instrumental when not.",
         ),
         "seed": ToolParameter(
             name="seed", type="int", required=False,
@@ -238,15 +247,37 @@ class GenerateMusicTool(BaseTool):
         if model and model not in MUSIC_MODELS:
             return ToolResult(success=False, error=f"model must be one of {', '.join(MUSIC_MODELS)}")
 
-        # No lyrics means an instrumental, as the lyrics parameter promises. Sent as
-        # instrumental_only so ACE-Step gets its "[instrumental]" marker; empty lyrics
-        # alone let it sing made-up words.
         lyrics = (lyrics or "").strip()
-        instrumental = bool(instrumental) or not lyrics
+        asked_sung = instrumental is not None and str(instrumental).lower() in ("0", "false", "no")
+        plan: Optional[dict] = None
+        if asked_sung and not lyrics:
+            # instrumental=false and no words: ACE-Step 1.5's planner writes them,
+            # the same /plan-music step Audio Studio's Arrange uses (#698).
+            plan, refusal = self._planned(style, seconds, model)
+            if refusal is not None:
+                return refusal
+            lyrics = (plan.get("lyrics") or "").strip()
+            if not lyrics or lyrics.lower() == "[instrumental]":
+                return ToolResult(success=False, error=(
+                    "ACE-Step 1.5's planner wrote no lyrics for this style. Pass lyrics, or "
+                    "describe the song's subject in the style."))
+        # Otherwise no lyrics means an instrumental, as the lyrics parameter promises.
+        # Sent as instrumental_only so ACE-Step gets its "[instrumental]" marker;
+        # empty lyrics alone let it sing made-up words.
+        instrumental = (not asked_sung and bool(instrumental)) or not lyrics
         payload: dict[str, Any] = {"style_prompt": style, "duration_s": seconds,
                                    "instrumental_only": instrumental, "async": True}
         if not instrumental:
             payload["lyrics"] = lyrics
+        if plan is not None:
+            # The caption, tempo, key and meter the planner chose go with its
+            # lyrics, and the render does not plan the song a second time.
+            model = "ace-step-1.5"
+            payload["style_prompt"] = plan.get("caption") or style
+            payload["arrangement_accepted"] = True
+            for key in ("bpm", "keyscale", "timesignature", "vocal_language"):
+                if plan.get(key):
+                    payload[key] = plan[key]
         if seed is not None:
             payload["seed"] = int(seed)
         # Unnamed, the backend picks the installed default.
@@ -256,6 +287,9 @@ class GenerateMusicTool(BaseTool):
         body, err = _post("/api/audio-foundry/generate/music", payload, read_timeout=60)
         if err:
             return _refused(err)
+        notes: dict[str, Any] = {}
+        if plan is not None:
+            notes["lyrics_written"] = lyrics
         job_id = body.get("job_id")
         if job_id:
             return ToolResult(
@@ -265,14 +299,49 @@ class GenerateMusicTool(BaseTool):
                     "status": body.get("status", "queued"),
                     "estimate_s": body.get("estimate_s"),
                     "studio_url": STUDIO_URL,
+                    **notes,
                     "next": "Poll get_generation_status with this job_id; the song is ready when it reports complete.",
                 },
                 metadata={"style": style, "seconds": seconds, "model": model},
             )
         if body.get("path"):
             # Short requests can finish inline instead of queueing.
-            return ToolResult(success=True, output={"status": "complete", **_file_entry(body)})
+            return ToolResult(success=True, output={"status": "complete", **_file_entry(body), **notes})
         return ToolResult(success=False, error=body.get("error") or "Audio Foundry did not start the song")
+
+    @staticmethod
+    def _planned(style: str, seconds: float, model: str) -> tuple[Optional[dict], Optional[ToolResult]]:
+        """(arrangement, None) from ACE-Step 1.5's planner, or (None, refusal)."""
+        no_planner = ("{why} has no planner to write lyrics, so pass lyrics to sing, or "
+                      "leave instrumental out for an instrumental.")
+        if model == "ace-step":
+            return None, ToolResult(success=False, error=no_planner.format(why="ACE-Step v1"))
+        verbatim, err = _call("GET", "/api/settings/verbatim_prompts", read_timeout=10)
+        if not err:
+            data = verbatim.get("data") if isinstance(verbatim.get("data"), dict) else verbatim
+            if data.get("enabled"):
+                return None, ToolResult(success=False, error=no_planner.format(
+                    why="With Verbatim Prompts on in Settings, ACE-Step 1.5 renders as written and"))
+        from backend.utils.backend_http import BackendError, request_json
+        try:
+            reply = request_json("POST", "/api/audio-foundry/plan-music", payload={
+                "style_prompt": style, "lyrics": "", "instrumental_only": False,
+                "duration_s": seconds, "model": "ace-step-1.5"},
+                read_timeout=MUSIC_PLAN_TIMEOUT_S)
+        except BackendError as e:
+            body = e.body if isinstance(e.body, dict) else {}
+            if body.get("needs_install") and not model:
+                # Unnamed, the song would go to ACE-Step v1 or MiniMax, neither of
+                # which writes words.
+                return None, ToolResult(success=False, error=no_planner.format(
+                    why="ACE-Step 1.5 is not installed (Audio Studio → Manage models), and the "
+                        "installed music model"))
+            return None, _refused(_backend_error_text(e))
+        body = reply.body if isinstance(reply.body, dict) else {}
+        arrangement = body.get("arrangement")
+        if not isinstance(arrangement, dict):
+            return None, ToolResult(success=False, error="ACE-Step 1.5's planner sent no arrangement back")
+        return arrangement, None
 
 
 class GenerateSpeechTool(BaseTool):
