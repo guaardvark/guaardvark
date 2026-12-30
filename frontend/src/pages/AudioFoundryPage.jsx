@@ -16,6 +16,7 @@ import {
   Stack,
   Slider,
   CircularProgress,
+  LinearProgress,
   Card,
   CardContent,
   Chip,
@@ -89,6 +90,10 @@ import { useModelsChanged } from "../stores/useModelDownloadsStore";
 const AudioFoundryModelsModal = lazyWithReload(() => import("../components/modals/AudioFoundryModelsModal"));
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
+// Audio Foundry job statuses before it finishes (plugins/audio_foundry/service/jobs.py).
+const ACTIVE_JOB_STATUSES = ["queued", "running"];
+// What a job of each intent makes, as an audio.monitor.otherJob key; "sing" makes a song.
+const OTHER_JOB_KIND = { music: "music", sing: "music", voice: "voice", fx: "fx" };
 
 // Start goes through the same route path as opening this page, so a plugin it
 // starts is stopped again when the person leaves Audio Studio.
@@ -491,6 +496,11 @@ const AudioFoundryPage = () => {
   const [progress, setProgress] = useState(null);  // {current,total,status} while a job runs
   const [jobId, setJobId] = useState(null);
   const pollRef = useRef(null);
+  const jobIdRef = useRef(null);
+  jobIdRef.current = jobId;
+  // Queued or running Audio Foundry jobs this page did not start (chat, MCP, a schedule).
+  const [otherJobs, setOtherJobs] = useState([]);
+  const [cancellingJobs, setCancellingJobs] = useState([]);
 
   // Form States
   const [voiceText, setVoiceText] = useState(drafts.voiceText);
@@ -1076,6 +1086,55 @@ const AudioFoundryPage = () => {
         }
       }
     }, 3000);
+  };
+
+  // Jobs started elsewhere are read from the plugin's job list while the page is visible.
+  useEffect(() => {
+    let stopped = false;
+    let timer = null;
+    let followed = new Set();
+    const readJobs = async () => {
+      let jobs;
+      try {
+        const { data } = await axios.get(`${API_BASE}/audio-foundry/jobs`);
+        jobs = Array.isArray(data?.jobs) ? data.jobs : [];
+      } catch (_) {
+        // The plugin is stopped or restarting: nothing to show, and no error for it.
+        if (!stopped) setOtherJobs([]);
+        return;
+      }
+      if (stopped) return;
+      const byId = new Map(jobs.map((j) => [j.id, j]));
+      const active = jobs.filter((j) => ACTIVE_JOB_STATUSES.includes(j.status) && j.id !== jobIdRef.current);
+      const filed = [...followed].some((id) => !byId.has(id) || byId.get(id).status === "done");
+      followed = new Set(active.map((j) => j.id));
+      setOtherJobs(active);
+      setCancellingJobs((ids) => ids.filter((id) => followed.has(id)));
+      if (filed) setTracksVersion((v) => v + 1);
+    };
+    const follow = () => {
+      if (document.visibilityState === "visible") {
+        if (timer === null) { readJobs(); timer = setInterval(readJobs, 5000); }
+      } else if (timer !== null) {
+        clearInterval(timer); timer = null;
+      }
+    };
+    follow();
+    document.addEventListener("visibilitychange", follow);
+    return () => {
+      stopped = true;
+      if (timer !== null) clearInterval(timer);
+      document.removeEventListener("visibilitychange", follow);
+    };
+  }, []);
+
+  const cancelOtherJob = async (id) => {
+    setCancellingJobs((ids) => [...ids, id]);
+    try {
+      await axios.post(`${API_BASE}/audio-foundry/jobs/${encodeURIComponent(id)}/cancel`);
+    } catch (_) {
+      setCancellingJobs((ids) => ids.filter((x) => x !== id));
+    }
   };
 
   const handleCancelJob = async () => {
@@ -3015,6 +3074,42 @@ const AudioFoundryPage = () => {
               flexDirection: "column"
             }}>
               
+              {otherJobs.filter((job) => job.id !== jobId).map((job) => {
+                const current = job.progress?.current ?? 0;
+                const total = job.progress?.total ?? 0;
+                const percent = total > 0 ? Math.round((current / total) * 100) : null;
+                return (
+                  <Box key={job.id} data-testid="other-audio-job" sx={{ mb: 2 }}>
+                    <Stack direction="row" spacing={2} alignItems="center">
+                      <Typography sx={{ flexGrow: 1, fontWeight: "bold" }}>
+                        {t(`audio.monitor.otherJob.${OTHER_JOB_KIND[job.intent] || "other"}`)}
+                      </Typography>
+                      <Button
+                        size="small"
+                        color="warning"
+                        variant="outlined"
+                        disabled={cancellingJobs.includes(job.id)}
+                        onClick={() => cancelOtherJob(job.id)}
+                      >
+                        {t("audio.monitor.cancel")}
+                      </Button>
+                    </Stack>
+                    <LinearProgress
+                      sx={{ my: 1 }}
+                      variant={percent === null ? "indeterminate" : "determinate"}
+                      value={percent === null ? undefined : percent}
+                    />
+                    <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                      {percent !== null
+                        ? t("audio.monitor.otherJob.progress", { current, total, percent })
+                        : job.status === "queued"
+                          ? t("audio.monitor.queued")
+                          : t("audio.monitor.generating")}
+                    </Typography>
+                  </Box>
+                );
+              })}
+
               {!result && !loading && (
                 <Box sx={{ flexGrow: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", opacity: 0.3 }}>
                   <PlayIcon sx={{ fontSize: 120, mb: 2 }} />
