@@ -77,7 +77,7 @@ def is_full_body(angle: str = "", framing: str = "") -> bool:
 
 
 _ASKS_FULL_BODY_RE = re.compile(
-    r"\b(full|whole|entire)[- ](body|length|figure)\b|\bhead[- ]to[- ](toes?|feet|foot|shoes|boots)\b",
+    r"\b(full|whole|entire)[- ](body|figure)\b|\bfull[- ]length\b(?! (mirror|gown|dress|skirt|coat|sleeves?|curtains?|windows?)\b)|\bhead[- ]to[- ](toes?|feet|foot|shoes|boots)\b",
     re.IGNORECASE,
 )
 
