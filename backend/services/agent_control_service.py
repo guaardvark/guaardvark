@@ -6762,6 +6762,17 @@ Reply ONLY with JSON:
         re.IGNORECASE,
     )
 
+    # A type aimed at the browser's own address bar. The bar is outside the
+    # page, so the eye's point on it often lands on a toolbar button; the
+    # refusal names ctrl+l, which focuses the bar wherever it is drawn.
+    _ADDRESS_BAR_WORDS = re.compile(
+        r"\b(?:address|url|location|omni)\s*(?:bar|box|field)\b|\bomnibox\b",
+        re.IGNORECASE,
+    )
+    _ADDRESS_BAR_WAY_OUT = (
+        "; for the browser's address bar, press the hotkey ctrl+l (keys [\"ctrl\", \"l\"]) "
+        "to put the focus there, then type")
+
     @staticmethod
     def _target_key(target: str) -> str:
         key = " ".join((target or "").lower().split())
@@ -6804,8 +6815,17 @@ Reply ONLY with JSON:
                 return True
         return False
 
-    def _type_focus(self) -> Tuple[bool, Optional[Tuple[int, int]], str]:
-        """Is there a field for a type to go into: (yes, where it was clicked, why not)."""
+    def _type_focus(self, action: Optional["AgentAction"] = None) -> Tuple[bool, Optional[Tuple[int, int]], str]:
+        """Is there a field for a type to go into: (yes, where it was clicked, why not).
+
+        When the type is aimed at the address bar, a refusal says how to get there.
+        """
+        ok, point, why = self._type_focus_from_history()
+        if not ok and action is not None and self._ADDRESS_BAR_WORDS.search(action.target_description or ""):
+            why += self._ADDRESS_BAR_WAY_OUT
+        return ok, point, why
+
+    def _type_focus_from_history(self) -> Tuple[bool, Optional[Tuple[int, int]], str]:
         last = self._last_acted_step()
         if last is not None and not last.failed:
             a = last.action
@@ -6858,7 +6878,7 @@ Reply ONLY with JSON:
         if getattr(self, "_mouse_only", False):
             return ""
         if kind == "type":
-            ok, point, why = self._type_focus()
+            ok, point, why = self._type_focus(action)
             if not ok:
                 return why
             self._field_point = point
