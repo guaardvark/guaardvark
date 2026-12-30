@@ -79,6 +79,9 @@ def test_full_body_shortens_the_lock_and_leaves_face_detail_out():
         assert asks_full_body(text)
     for text in ("close-up of Hero", "a full bar behind Hero", "upper body, singing", ""):
         assert not asks_full_body(text)
+    for text in ("in a full-length gown at a gala, close-up", "beside a full-length mirror"):
+        assert not asks_full_body(text)
+    assert asks_full_body("a full-length portrait in a red gown")
 
     class S:
         lora_path, trigger_word, name = "/tmp/x.safetensors", "tok", "Hero"
