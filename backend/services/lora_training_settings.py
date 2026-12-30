@@ -106,9 +106,14 @@ def merge_training_settings(existing: dict | None, raw: dict | None) -> dict[str
     before, and leaves every other key as it was.
     """
     merged = dict(existing) if isinstance(existing, dict) else {}
-    # The Cast form does not send these two; a stored choice survives its saves.
-    kept = {k: merged[k] for k in ("lora_targets", "base_storage") if merged.get(k)}
-    merged.update(normalize_training_settings({**kept, **(raw if isinstance(raw, dict) else {})}))
+    sent = raw if isinstance(raw, dict) else {}
+    # The Cast form does not send these two; a stored choice survives its saves
+    # on the same base. Another base has its own recipe: attention and bf16 from
+    # MOSS-Image made a Z-Image run on a 16 GB card fall back to 512 px.
+    same_base = merged.get("base_model_id") in (
+        None, _resolve_base(sent.get("base_model_id") or sent.get("base_model")))
+    kept = {k: merged[k] for k in ("lora_targets", "base_storage") if merged.get(k)} if same_base else {}
+    merged.update(normalize_training_settings({**kept, **sent}))
     # "Draw sheet with" (#583): set when sent, cleared when sent empty, kept
     # when a writer that does not know it leaves it out.
     if isinstance(raw, dict) and "sheet_model_id" in raw:

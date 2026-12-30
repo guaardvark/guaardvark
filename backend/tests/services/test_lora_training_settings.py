@@ -82,3 +82,17 @@ def test_normalize_ignores_none_overrides():
         {"steps": None, "resolution": None, "base_model_id": "sdxl-legacy"})
     assert out["resolution"] == DEFAULTS["resolution"]
     assert out["steps"] is None
+
+def test_changing_the_base_takes_the_new_bases_recipe():
+    from backend.services.lora_training_settings import merge_training_settings
+    moss = merge_training_settings({}, {"base_model_id": "moss-image"})
+    assert (moss["lora_targets"], moss["base_storage"]) == ("attention", "bf16")
+    out = merge_training_settings(moss, {"base_model_id": "zimage-turbo", "resolution": None, "rank": None, "alpha": None})
+    assert (out["lora_targets"], out["base_storage"], out["resolution"]) == ("attention_ffn", "float8", 1024)
+
+
+def test_a_stored_layer_choice_survives_a_save_on_the_same_base():
+    from backend.services.lora_training_settings import merge_training_settings
+    out = merge_training_settings({"base_model_id": "zimage-turbo", "lora_targets": "attention", "base_storage": "bf16"},
+                                  {"base_model_id": "zimage-turbo", "rank": 32})
+    assert (out["lora_targets"], out["base_storage"]) == ("attention", "bf16")
