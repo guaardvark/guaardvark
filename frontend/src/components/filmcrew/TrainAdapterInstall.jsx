@@ -4,6 +4,9 @@ import { getTrainAdapterStatus, installTrainAdapter } from '../../api/production
 import { useUiTranslation } from '../../i18n';
 import { offerNetworkAccess } from '../../api/networkAccess';
 
+// Whole GB, or the fraction when only small files are left to fetch.
+const weightsGb = (mb) => (mb < 1000 ? mb / 1000 : Math.round(mb / 1000));
+
 // The train base's training adapter: says whether it is on this machine and
 // offers the one download that fetches it. Renders nothing for a base that
 // declares no adapter. onInstalled: called when an install ends, done or failed.
@@ -50,7 +53,7 @@ export default function TrainAdapterInstall({ baseModelId, onInstalled }) {
   } : null;
   const filesText = t(weights ? 'cast.trainingData.weightsMissing' : 'cast.trainingData.adapterMissing', {
     name,
-    size: weights ? Math.round((status.size_mb || 0) / 1000) : status.size_mb,
+    size: weights ? weightsGb(status.size_mb || 0) : status.size_mb,
     license: weights ? (status.license_info?.name || '') : status.license,
     source: status.source,
   });
