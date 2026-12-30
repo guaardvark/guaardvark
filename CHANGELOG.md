@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.12.2 — Pick MOSS-Image and Ideogram 4 to train a character, and full-body cast pictures
+
+- **Train on MOSS-Image and Ideogram 4 from the Cast page.** Train LoRA on now lists every base Guaardvark can train. The two arrived in 3.11 but were missing from that list, and could only be reached through the default in Settings.
+- **Full body means full body.** Asking for a full-body, full-length or head-to-toe picture of a trained cast character gave a headshot, because the character's description, mostly face and hair, was placed ahead of your words. For those pictures the framing and your words now come first, and the description is short: hair, eyes and the marks you can see from across a room. The character file is applied a little more gently, which stops small faces from melting, and the default square becomes a portrait so the feet fit. A strength you set yourself is used as it is.
+- **The model list opens again.** Manage models failed with "'str' object has no attribute 'is_dir'" once a small file such as the one PuLID uses was on the computer.
+- **FLUX 3 Klein starts on computers with less memory.** A picture waited for 16 GB of free system memory plus a reserve, although the model needs far less. It now asks for 8 GB, so a 28 GB computer no longer waits.
+- **The agent's first steps no longer time out.** A model that was not in memory yet had to load inside the 45 seconds of the first step, and on a slow disk that ended the task. The models are now loaded before step 1.
+- **The agent's screen installs in Docker.** In the container images, Install in Settings, Agents answered with a sudo command that cannot run there. It now installs directly, with Firefox ESR where Debian has no plain Firefox.
+- **Agents can open Ubuntu's current terminal.** Ptyxis and VLC are on the list of apps an agent may start.
+- **Manage models shows Z-Image's full size.** When Z-Image is set to render through ComfyUI, its two ComfyUI files now count in its row and go with Remove.
+- **Screen readers name more buttons.** The picture viewer's arrows, Download and Close, the icon buttons on the Upscaling page and the chat box's clear-pictures button now have names.
+
+Thanks to patmansk and zawarudo-coder, who wrote seven of these fixes.
+
 ## 3.12.1 — Updates install when files were copied over an older checkout
 
 - **Update now works on installs with copied files.** An install whose files came from a release zip or another machine stopped with "untracked working tree files would be overwritten". Those files are now moved aside first, and put back if the new version does not start. The message after a failed update also no longer tells you to run `git stash pop` when your edits are already back.
