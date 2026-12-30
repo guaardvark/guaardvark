@@ -2,18 +2,18 @@
 
 ## 3.12.2 — Pick MOSS-Image and Ideogram 4 to train a character, and full-body cast pictures
 
-- **Train on MOSS-Image and Ideogram 4 from the Cast page.** Train LoRA on now lists every base Guaardvark can train. The two arrived in 3.11 but were missing from that list, and could only be reached through the default in Settings.
-- **Full body means full body.** Asking for a full-body, full-length or head-to-toe picture of a trained cast character gave a headshot, because the character's description, mostly face and hair, was placed ahead of your words. For those pictures the framing and your words now come first, and the description is short: hair, eyes and the marks you can see from across a room. The character file is applied a little more gently, which stops small faces from melting, and a 1024 x 1024 square, picked or default, becomes an 832 x 1216 portrait so the feet fit. A strength you set yourself is used as it is.
-- **Long character trainings get to finish.** A training was ended after 4 hours with nothing saved, which a slower 16 GB card could reach at the default settings. A Z-Image training now carries on, for up to 8 hours, as long as it is making progress, and one that is stuck for 45 minutes ends and says so.
-- **The model list opens again.** Manage models failed with "'str' object has no attribute 'is_dir'" once a small file such as the one PuLID uses was on the computer.
-- **FLUX 3 Klein starts on computers with less memory.** A picture waited for 16 GB of free system memory plus a reserve, although the model needs far less. It now asks for 8 GB, so a 28 GB computer no longer waits.
-- **The agent's first steps no longer time out.** A model that was not in memory yet had to load inside the 45 seconds of the first step, and on a slow disk that ended the task. The models are now loaded before step 1.
-- **The agent's screen installs in Docker.** In the container images, Install in Settings, Agents answered with a sudo command that cannot run there. It now installs directly, with Firefox ESR where Debian has no plain Firefox.
-- **Agents can open Ubuntu's current terminal.** Ptyxis and VLC are on the list of apps an agent may start.
+- **Train on MOSS-Image and Ideogram 4 from the Cast page.** Train LoRA on now also offers MOSS-Image and Ideogram 4. They arrived in 3.11 but were missing from that list, and could only be reached through the default in Settings. Both need Linux, an NVIDIA graphics card and a download of about 25 and 48 GB; a computer that cannot train on them is told so before anything is downloaded.
+- **Full body means full body.** Asking for a full-body, full-length or head-to-toe picture of a trained cast character gave a headshot, because the character's description, mostly face and hair, was placed ahead of your words. Now the framing and your words come first, and the description is shortened, without freckles, moles and other small detail. A Z-Image character's file is applied more gently, because a small face could melt; a strength you set yourself is used as it is. In Image Gen a 1024 x 1024 square, picked or default, becomes an 832 x 1216 portrait so the feet fit. The same wording works in chat, Film Crew, Music Video and the video pages.
+- **Long character trainings get to finish.** A training was ended after 4 hours with nothing saved, which a slower card or a longer training could reach. It may now run for up to 8 hours. A Z-Image training that stops making progress for 45 minutes is ended and says so.
+- **The model list opens again.** Manage models failed with "'str' object has no attribute 'is_dir'" once PuLID's face encoder or MOSS-Image's training files were on the computer.
+- **FLUX 3 Klein starts on computers with less memory.** A picture waited for 16 GB of free system memory plus a reserve. It now asks for 8 GB plus the reserve, about 11 GB free on a 28 GB computer.
+- **The agent's models load before its first step.** Each has up to 5 minutes to load, instead of having to fit inside that step's 45 seconds.
+- **The agent's screen installs in Docker.** In the container images, Install in Settings, Agents answered with a sudo command that cannot run there. It now installs directly, with Firefox ESR where Debian has no plain Firefox. Install it again after updating the image.
+- **Agents can open Ubuntu's current terminal.** With desktop automation switched on (`GUAARDVARK_DESKTOP_AUTOMATION=true`), Ptyxis is on the list of apps an agent may start.
 - **Manage models shows Z-Image's full size.** When Z-Image is set to render through ComfyUI, its two ComfyUI files now count in its row and go with Remove.
 - **Screen readers name more buttons.** The picture viewer's arrows, Download and Close, the icon buttons on the Upscaling page and the chat box's clear-pictures button now have names.
 
-Thanks to patmansk and zawarudo-coder, who wrote seven of these fixes.
+Thanks to patmansk and zawarudo-coder, who wrote seven of these changes.
 
 ## 3.12.1 — Updates install when files were copied over an older checkout
 
