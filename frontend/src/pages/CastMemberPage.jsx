@@ -947,6 +947,9 @@ const CastMemberPage = () => {
     );
   }
 
+  // Emptied before any training, the description comes from the photos again.
+  const ownDescription = subject.bible_manual_override && Boolean(subject.bible || subject.lora_path);
+
   // Generate Character sheet excludes samples already promoted into Training Data
   // after a successful train. Until promotion, approved gens show on BOTH tabs.
   const sheetSamples = samples.filter(isOnGenerateSheet);
@@ -1080,8 +1083,8 @@ const CastMemberPage = () => {
                 {t('cast.overview.bibleHelp')}
               </Typography>
               {(subject.ref_image_paths || []).length > 0 && !subject.bible_vision_grounded && (
-                <Alert severity={subject.bible_manual_override ? 'info' : 'warning'} sx={{ mb: 1 }}>
-                  {subject.bible_manual_override
+                <Alert severity={ownDescription ? 'info' : 'warning'} sx={{ mb: 1 }}>
+                  {ownDescription
                     ? <Trans i18nKey="cast.overview.manualEditWarning" components={{ bold: <strong /> }} />
                     : <Trans i18nKey="cast.overview.mismatchWarning" components={{ bold: <strong /> }} />}
                 </Alert>
@@ -1096,7 +1099,7 @@ const CastMemberPage = () => {
                 helperText={
                   subject.bible_vision_grounded
                     ? t('cast.overview.bibleGrounded')
-                    : subject.bible_manual_override
+                    : ownDescription
                       ? t('cast.overview.bibleManual')
                       : t('cast.overview.bibleNotSynced')
                 }
@@ -1456,8 +1459,8 @@ const CastMemberPage = () => {
             )}
           </Typography>
           {(subject.ref_image_paths || []).length > 0 && !subject.bible_vision_grounded && (
-            <Alert severity={subject.bible_manual_override ? 'info' : 'warning'} sx={{ mb: 2 }}>
-              {subject.bible_manual_override
+            <Alert severity={ownDescription ? 'info' : 'warning'} sx={{ mb: 2 }}>
+              {ownDescription
                 ? <Trans i18nKey="cast.generate.manualEditWarning" components={{ bold: <strong /> }} />
                 : <Trans i18nKey="cast.generate.mismatchWarning" components={{ bold: <strong /> }} />}
             </Alert>

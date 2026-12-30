@@ -486,6 +486,8 @@ def persist_bible_on_subject(subject, result: dict, *, refresh_captions: bool = 
     cfg = dict(getattr(subject, "training_settings_json", None) or {})
     cfg["bible_vision_grounded"] = True
     cfg["bible_vision_tags"] = list(result.get("tags") or [])[:32]
+    if refresh_captions:
+        cfg.pop("bible_replaced_marks", None)
     cfg["bible_identity_marks"] = result.get("marks") or ""
     cls = sanitize_class_token(result.get("class_token") or "")
     kind = _kind(getattr(subject, "kind", None))

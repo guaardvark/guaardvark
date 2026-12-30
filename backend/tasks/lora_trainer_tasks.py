@@ -153,10 +153,8 @@ def _train_impl(subject_id: int, job_id: str | None = None) -> dict:
         from backend.services.character_captioner import ensure_subject_image_captions
         from backend.services.character_identity_prompt import resolve_class_token
         token = (s.trigger_word or "").strip() or s.name
-        cfg = dict(s.training_settings_json or {})
-        marks = (cfg.get("bible_identity_marks") or "").strip()
-        if not marks and cfg.get("bible_vision_tags"):
-            marks = ", ".join(cfg["bible_vision_tags"][:12])[:200]
+        from backend.services.cast_ref_processing import identity_marks_for_captions
+        marks = identity_marks_for_captions(s)
         # Do NOT dump invented full bible into captions — that fights the pixels.
         # Captions missing "a photo of {token}" or the subject's class are rewritten.
         cap_sum = ensure_subject_image_captions(
