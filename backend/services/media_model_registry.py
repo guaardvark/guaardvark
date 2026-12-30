@@ -844,19 +844,11 @@ def license_entries():
         yield from _license_pairs(profile)
 
 
-# The bases the member page's own "Train base" field offers
-# (frontend/src/pages/CastMemberPage.jsx, Training Data tab).
-MEMBER_TRAIN_BASE_CHOICES = (ZIMAGE_TURBO, FLUX_DEV, SDXL_LEGACY)
-
-
-def trainable_base_names(among: Optional[tuple] = None) -> list[str]:
+def trainable_base_names() -> list[str]:
     """Names of the bases a Cast LoRA can be trained on here, in registry order:
-    a LoRA-base role, a ready trainer and no licence block. ``among`` limits
-    them to those ids (the choices one field offers)."""
+    a LoRA-base role, a ready trainer and no licence block."""
     out = []
     for p in sorted(MEDIA_MODEL_REGISTRY.values(), key=lambda q: q.get("order", 0)):
-        if among is not None and p["id"] not in among:
-            continue
         if "lora_train" not in (p.get("roles") or []) or not p.get("train_ready"):
             continue
         if model_license.first_block_reason(_license_pairs(p)):
@@ -882,16 +874,14 @@ def assert_train_ready(base_model_id: str, *, from_member: bool = False) -> dict
         raise ValueError(blocked)
     if not p.get("train_ready"):
         note = p.get("train_status_note") or "Trainer not ready for this base."
-        def _choices(among=None):
-            return " or ".join(f"'{n}'" for n in trainable_base_names(among)) or "a trainable base"
+        trainable = " or ".join(f"'{n}'" for n in trainable_base_names()) or "a trainable base"
         if from_member:
-            trainable = _choices(MEMBER_TRAIN_BASE_CHOICES)
             where = (
                 f"This member's own Train base (Training Data tab) is set to "
                 f"'{p['name']}' and is used instead of Settings. Set it to {trainable} there."
             )
         else:
-            where = f"Use Settings → Media models → Cast train base → {_choices()}."
+            where = f"Use Settings → Media models → Cast train base → {trainable}."
         raise ValueError(f"Character training for '{p['name']}' is not ready yet. {note} {where}")
     return p
 
