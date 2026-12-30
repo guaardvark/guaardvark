@@ -836,6 +836,7 @@ def plan_character(subject_id: int):
             }), status
         db.session.refresh(s)
 
+    from backend.services.cast_identity_manager import has_own_description
     from backend.services.character_generator_service import generate_character_sheet
     from backend.services.character_identity_prompt import (
         resolve_class_token,
@@ -852,7 +853,8 @@ def plan_character(subject_id: int):
         prefer_vision_bible=bool(refs),
         include_bible_in_prompts=not bool(s.lora_path),
         # Refs present: never invent a look from name/description.
-        invent_bible=not bool(refs),
+        invent_bible=not bool(refs) and not has_own_description(s),
+        allow_empty_bible=has_own_description(s),
         class_token=resolve_class_token(s),
         identity_marks=short_marks_from_subject(s),
     )
@@ -1117,9 +1119,11 @@ def dispatch_train(subject_id: int):
 
     # Refused here, before the member is put in training and a job is queued.
     try:
+        from backend.services.cast_train_adapter import card_too_small_message
         from backend.tasks.lora_trainer_tasks import _output_dir
         from plugins.lora_trainer.real_trainer import RealLoraTrainer
         cannot_start = (RealLoraTrainer.trainer_missing_message(base_id)
+                        or card_too_small_message(base_id, train_cfg.get("base_storage"))
                         or RealLoraTrainer.scratch_space_message(base_id, _output_dir()))
     except Exception:
         log.debug("train pre-check skipped", exc_info=True)

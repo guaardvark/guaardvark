@@ -522,6 +522,7 @@ def _plan_new_batch(subject_id: int, subject, job_id: str | None, use_lora: bool
         resolve_class_token,
         short_marks_from_subject,
     )
+    from backend.services.cast_identity_manager import has_own_description
     class_tok = resolve_class_token(subject)
     id_marks = short_marks_from_subject(subject)
     log.info(
@@ -539,6 +540,7 @@ def _plan_new_batch(subject_id: int, subject, job_id: str | None, use_lora: bool
         prefer_vision_bible=bool(refs),
         include_bible_in_prompts=not bool(use_lora),
         invent_bible=not bool(refs or use_lora),
+        allow_empty_bible=has_own_description(subject),
         class_token=class_tok,
         identity_marks=id_marks,
     )
