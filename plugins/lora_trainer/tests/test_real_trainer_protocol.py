@@ -139,8 +139,13 @@ def test_a_short_run_gets_a_short_budget(monkeypatch):
     monkeypatch.setattr(RealLoraTrainer, "_IS_APPLE_SILICON", False)
     assert RealLoraTrainer._train_budget_s("zimage-turbo", 400, 512) == 1800
     assert RealLoraTrainer._train_budget_s("zimage-turbo", 600, 1024) == 10800
-    assert RealLoraTrainer._train_budget_s("sdxl-legacy", 1500, 1024) == 1800
+    # No pace was measured for SDXL, so only the ceiling and the stall limit end it.
+    assert RealLoraTrainer._train_budget_s("sdxl-legacy", 1500, 1024) == RealLoraTrainer._TRAIN_TIMEOUT_S
 
+
+def test_a_moss_image_run_on_a_card_half_as_fast_fits_its_budget(monkeypatch):
+    monkeypatch.setattr(RealLoraTrainer, "_IS_APPLE_SILICON", False)
+    assert RealLoraTrainer._train_budget_s("moss-image", 2200, 1024) > 2 * 2200 * 3.2
 
 
 def test_step_lines_reach_the_callback_only_while_one_is_set():
@@ -199,13 +204,21 @@ def test_a_run_that_keeps_stepping_outlives_the_stall_limit(monkeypatch):
     assert trainer._send({"op": "train"}, timeout_s=30) == {"ok": True}
 
 
-def test_saving_after_the_last_step_is_not_a_stall(monkeypatch):
-    trainer, _ = _with_daemon(monkeypatch, 0.6, printed=2, total=2, saving=2)
+def test_saving_after_the_last_step_has_the_stall_limit_to_finish(monkeypatch):
+    trainer, _ = _with_daemon(monkeypatch, 2.0, printed=2, total=2, saving=1)
     assert trainer._send({"op": "train"}, timeout_s=30) == {"ok": True}
 
 
-def test_a_run_that_stops_stepping_is_ended_and_says_why(monkeypatch):
-    trainer, proc = _with_daemon(monkeypatch, 1.0, printed=2, total=12)
+def test_loading_the_model_is_not_held_to_the_stall_limit(monkeypatch):
+    trainer, _ = _with_daemon(monkeypatch, 0.5, printed=0, total=0, saving=2)
+    assert trainer._send({"op": "load"}, timeout_s=30) == {"ok": True}
+
+
+@pytest.mark.parametrize("run", [
+    {"printed": 2, "total": 12}, {"printed": 0, "total": 12}, {"printed": 2, "total": 2, "saving": 60},
+], ids=["training", "before the first step", "saving"])
+def test_a_stuck_run_is_ended_and_says_why(monkeypatch, run):
+    trainer, proc = _with_daemon(monkeypatch, 1.0, **run)
     with pytest.raises(RuntimeError, match="made no progress"):
         trainer._send({"op": "train"}, timeout_s=30)
     assert proc.wait(timeout=10) != 0
@@ -216,3 +229,21 @@ def test_the_time_limit_still_holds_and_says_so(monkeypatch):
     with pytest.raises(RuntimeError, match="did not finish within"):
         trainer._send({"op": "train"}, timeout_s=1)
     assert proc.wait(timeout=10) != 0
+
+
+@pytest.mark.parametrize("step", [0, 7])
+def test_a_stuck_ai_toolkit_run_is_ended_and_says_why(monkeypatch, tmp_path, step):
+    import sys
+
+    monkeypatch.setattr(RealLoraTrainer, "_TRAIN_STALL_S", 1.0)
+    monkeypatch.setattr(RealLoraTrainer, "_AITK_DIR", tmp_path)
+    monkeypatch.setattr(RealLoraTrainer, "_AITK_PYTHON", sys.executable)
+    monkeypatch.setattr(RealLoraTrainer, "_gpu_env", staticmethod(lambda: {}))
+    run_py = tmp_path / "run.py"
+    run_py.write_text(f"import time\nprint(' 50%| | {step}/12 [00:01', flush=True)\ntime.sleep(60)\n")
+    result = RealLoraTrainer()._run_ai_toolkit(
+        run_py=run_py, config_path=tmp_path / "c.yaml", job_name="stuck", log_file=tmp_path / "log",
+        steps=12, start_step=0, picture_count=1, budget=30, can_resume=True,
+    )
+    assert "made no progress" in result["error"] and f"step {step} of 12" in result["error"]
+    assert ("continue from the last save" in result["error"]) == bool(step)

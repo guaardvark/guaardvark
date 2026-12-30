@@ -192,7 +192,11 @@ def _do_train(cmd):
                 accelerator.backward(loss)
                 optimizer.step()
                 optimizer.zero_grad()
-                
+
+            # The backend reads these lines for progress, and ends a run without them.
+            if step % 50 == 0 or step == steps - 1:
+                _eprint(f"[run_trainer] step {step + 1}/{steps} loss={loss.item():.5f}")
+
         # Save
         output_path = params.get("output_path")
         unet = accelerator.unwrap_model(unet)
