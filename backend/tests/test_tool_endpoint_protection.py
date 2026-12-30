@@ -148,6 +148,7 @@ def test_killing_every_llm_process_is_protected_and_stopping_the_agent_is_not(ap
     "/api/voice/install-whisper/",
     "/api/video-editor/install-melt",
     "/api/video-editor/install-shotcut",
+    "/api/music-video/install-melt",
     "/api/agent-browser/install",
 ])
 def test_installing_software_answers_only_this_machine_or_the_key(app, monkeypatch, path):

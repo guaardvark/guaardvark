@@ -587,6 +587,7 @@ MUTATION_PROTECTED_PREFIXES = (
     '/api/training/base-models/',
     # Installing melt or Shotcut runs apt as root.
     '/api/video-editor/install-',
+    '/api/music-video/install-melt',
     # Installing the agent's browser puts a program on this machine.
     '/api/agent-browser/install',
 )
