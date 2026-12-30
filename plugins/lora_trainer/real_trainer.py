@@ -248,7 +248,9 @@ class RealLoraTrainer:
         installed. Checked before a run claims the GPU."""
         backend = cls._resolve_backend(base_model_id)
         if backend == "ai_toolkit":
-            if not cls._AITK_PYTHON.exists() or not (cls._AITK_DIR / "run.py").exists():
+            # The setup script writes the marker last; its venv is there minutes earlier.
+            if not (cls._AITK_PYTHON.exists() and (cls._AITK_DIR / "run.py").exists()
+                    and (cls._AITK_DIR / ".installed_commit").exists()):
                 return ("ai-toolkit, the program that trains on this base, is not installed. "
                         "Press Install on the Cast page, then train again.")
         return None
