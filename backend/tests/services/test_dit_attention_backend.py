@@ -78,30 +78,143 @@ def test_cudnn_is_preferred_because_it_takes_both_a_mask_and_gqa():
         assert i < src.index(later), f"_native_cudnn must be tried before {later}"
 
 
-def test_backend_selection_falls_through_and_records_what_took():
+class _Transformer:
+    """Records set/reset calls; ``refuse`` names backends set_attention_backend rejects."""
+
+    dtype = None
+
+    def __init__(self, refuse=()):
+        self.refuse = set(refuse)
+        self.calls = []
+
+    def set_attention_backend(self, backend):
+        self.calls.append(backend)
+        if backend in self.refuse:
+            raise RuntimeError(f"{backend} unavailable on this build")
+
+    def reset_attention_backend(self):
+        self.calls.append("reset")
+
+
+def _pick(transformer, runs, monkeypatch):
+    """Run the real selection with the small call replaced by ``runs`` (backend -> why or None)."""
+    g = _gen(transformer)
+    g._device = "cuda"
+    tried = []
+
+    def _runs(backend, device, dtype):
+        tried.append(backend)
+        return runs.get(backend)
+
+    monkeypatch.setattr(OfflineImageGenerator, "_attention_backend_runs", staticmethod(_runs))
+    return g, g._set_attention_backend(transformer, "zimage"), tried
+
+
+def test_backend_selection_falls_through_and_records_what_took(monkeypatch):
     """A build where cuDNN is unavailable must still land on something efficient,
-    and must record which — the refusal gate keys off that attribute."""
-    tr = MagicMock()
-    attempts = []
+    and must record which: the refusal gate keys off that attribute."""
+    tr = _Transformer(refuse={"_native_cudnn"})
+    g, active, tried = _pick(tr, {}, monkeypatch)
+    assert tr.calls == ["_native_cudnn", "_native_efficient"]
+    assert active == g._attention_backend_active == "_native_efficient"
+    assert tried == ["_native_efficient"]
 
-    def _set(backend):
-        attempts.append(backend)
-        if backend == "_native_cudnn":
-            raise RuntimeError("cuDNN attention unavailable on this build")
 
-    tr.set_attention_backend.side_effect = _set
+def test_cudnn_stays_first_when_it_runs(monkeypatch):
+    """NVIDIA: cuDNN is set and runs, nothing else is tried."""
+    tr = _Transformer()
+    g, active, tried = _pick(tr, {}, monkeypatch)
+    assert (tr.calls, tried, active) == (["_native_cudnn"], ["_native_cudnn"], "_native_cudnn")
 
-    active = None
-    for backend in ("_native_cudnn", "_native_efficient", "_native_flash"):
-        try:
-            tr.set_attention_backend(backend)
-            active = backend
-            break
-        except Exception:
-            continue
 
-    assert attempts == ["_native_cudnn", "_native_efficient"]
-    assert active == "_native_efficient"
+def test_a_backend_that_can_be_set_but_does_not_run_is_skipped(monkeypatch):
+    """Issue #687, ROCm: set_attention_backend("_native_cudnn") does not raise,
+    but the first render fails with "No available kernel". The small call
+    finds that, and the next backend is used."""
+    tr = _Transformer()
+    g, active, tried = _pick(tr, {"_native_cudnn": "RuntimeError: No available kernel. Aborting execution."},
+                             monkeypatch)
+    assert tr.calls == ["_native_cudnn", "_native_efficient"]
+    assert tried == ["_native_cudnn", "_native_efficient"]
+    assert active == g._attention_backend_active == "_native_efficient"
+
+
+def test_a_fallback_is_logged_at_warning_where_the_default_log_shows_it(monkeypatch, caplog):
+    """The backend log keeps WARNING and up. On the 7900 XTX the INFO lines
+    never reached the log, so a fall-through to another kernel was invisible."""
+    import logging
+    tr = _Transformer()
+    with caplog.at_level(logging.INFO, logger="backend.services.offline_image_generator"):
+        _pick(tr, {"_native_cudnn": "RuntimeError: No available kernel"}, monkeypatch)
+    warned = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert any("_native_cudnn can be set but does not run here" in m for m in warned)
+    assert any("set to _native_efficient for zimage" in m for m in warned)
+
+
+def test_the_first_choice_running_stays_at_info(monkeypatch, caplog):
+    """NVIDIA, the normal case: no warning on every model load."""
+    import logging
+    tr = _Transformer()
+    with caplog.at_level(logging.INFO, logger="backend.services.offline_image_generator"):
+        _pick(tr, {}, monkeypatch)
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert any("set to _native_cudnn" in r.getMessage() for r in caplog.records)
+
+
+def test_none_runs_resets_to_the_default_and_records_none(monkeypatch):
+    """Left on the last name set, every call would hit a backend known not to run."""
+    tr = _Transformer()
+    no = "RuntimeError: No available kernel"
+    g, active, tried = _pick(tr, {b: no for b in OfflineImageGenerator._ATTENTION_BACKENDS}, monkeypatch)
+    assert active is None and g._attention_backend_active is None
+    assert tr.calls == ["_native_cudnn", "_native_efficient", "_native_flash", "reset"]
+
+
+def test_a_pipeline_without_the_hook_is_left_alone():
+    g = _gen(SimpleNamespace())
+    assert g._set_attention_backend(SimpleNamespace(), "sdxl") is None
+    assert g._attention_backend_active is None
+    assert g._set_attention_backend(None, "sdxl") is None
+
+
+def test_the_small_call_reports_why_instead_of_raising(monkeypatch):
+    """A probe that throws would take down the model load."""
+    pytest.importorskip("torch")
+    import diffusers.models.attention_dispatch as ad
+
+    def _boom(*a, **k):
+        raise RuntimeError("No available kernel. Aborting execution.")
+
+    monkeypatch.setattr(ad, "dispatch_attention_fn", _boom)
+    why = OfflineImageGenerator._attention_backend_runs("_native_cudnn", "cpu", None)
+    assert "No available kernel" in why
+
+
+def test_the_small_call_sends_a_bool_mask_under_the_named_backend(monkeypatch):
+    torch = pytest.importorskip("torch")
+    import diffusers.models.attention_dispatch as ad
+
+    seen = {}
+
+    def _fake(q, k, v, attn_mask=None, backend=None, **kw):
+        seen.update(shape=tuple(q.shape), mask=attn_mask.dtype, backend=backend)
+        return torch.zeros_like(q)
+
+    monkeypatch.setattr(ad, "dispatch_attention_fn", _fake)
+    assert OfflineImageGenerator._attention_backend_runs("_native_efficient", "cpu", torch.float32) is None
+    assert seen["mask"] is torch.bool
+    assert seen["backend"] == ad.AttentionBackendName("_native_efficient")
+    assert seen["shape"] == (1, 16, 2, 64)
+
+
+def test_a_non_finite_result_counts_as_not_running(monkeypatch):
+    torch = pytest.importorskip("torch")
+    import diffusers.models.attention_dispatch as ad
+
+    monkeypatch.setattr(ad, "dispatch_attention_fn",
+                        lambda q, *a, **k: torch.full_like(q, float("nan")))
+    assert OfflineImageGenerator._attention_backend_runs("_native_flash", "cpu", torch.float32) \
+        == "the result was not finite"
 
 
 # --------------------------------------------------------------------------
