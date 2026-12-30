@@ -433,7 +433,7 @@ def update_subject(subject_id):
             scanned = [t.strip() for t in (cfg.get("bible_identity_marks") or "").split(",")]
             scanned += [str(t).strip() for t in cfg.get("bible_vision_tags") or []]
             cfg["bible_replaced_marks"] = list(dict.fromkeys(
-                [*(cfg.get("bible_replaced_marks") or []), *(t for t in scanned if t)]))[:64]
+                [*(cfg.get("bible_replaced_marks") or []), *(t for t in scanned if t)]))[-64:]
             cfg["bible_vision_grounded"] = False
             cfg["bible_manual_override"] = True
             # The short marks go into every prompt ahead of the bible, so marks

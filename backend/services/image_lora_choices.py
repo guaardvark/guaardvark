@@ -58,8 +58,8 @@ def cast_family(subjects: Iterable | None = None, lora_paths: Iterable[str] | No
     )
     for subject in subjects or []:
         try:
-            base = lora_file_base(getattr(subject, "lora_path", None)) or subject_base_model_id(subject)
-            profile = get_profile(base) or {}
+            base = lora_file_base(getattr(subject, "lora_path", None))
+            profile = (get_profile(base) if base else None) or get_profile(subject_base_model_id(subject)) or {}
         except Exception:  # noqa: BLE001 - an unread base falls through to the files
             profile = {}
         if profile.get("family"):
