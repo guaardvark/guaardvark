@@ -160,6 +160,31 @@ def test_patch_bible_clears_vision_grounded_sets_manual_override(client):
     assert data["bible_vision_grounded"] is False
     assert data["bible_manual_override"] is True
     assert data["bible"] == "manual rewrite with different hair"
+    assert data["bible_identity_marks"] == "manual rewrite with different hair"
+
+
+def test_an_edited_bible_is_what_the_prompt_says(client):
+    from backend.models import db, Subject
+    from backend.services.cast_lock import subjects_to_lock
+    sid = client.post("/api/cast-library/subjects", json={
+        "kind": "character", "name": "Alex", "trigger_word": "alxtok", "bible": "A woman with red hair.",
+    }).get_json()["id"]
+    s = db.session.get(Subject, sid)
+    s.lora_path = "/x/Alex_v1.safetensors"
+    s.training_settings_json = {
+        "bible_vision_grounded": True, "class_token": "woman",
+        "bible_identity_marks": "red hair, heavy freckles", "bible_vision_tags": ["red hair", "heavy freckles"],
+    }
+    db.session.commit()
+
+    client.patch(f"/api/cast-library/subjects/{sid}", json={"bible": "A woman with honey-blonde hair. Light freckles."})
+    _, lock = subjects_to_lock([db.session.get(Subject, sid)])
+    assert "honey-blonde" in lock and "Light freckles" in lock
+    assert "red hair" not in lock and "heavy freckles" not in lock
+
+    client.patch(f"/api/cast-library/subjects/{sid}", json={"bible": ""})
+    _, lock = subjects_to_lock([db.session.get(Subject, sid)])
+    assert lock.strip(" ,.") == "a photo of alxtok, woman"
 
 
 # --- upload-refs ---------------------------------------------------------

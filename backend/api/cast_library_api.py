@@ -429,6 +429,11 @@ def update_subject(subject_id):
             cfg = dict(s.training_settings_json or {})
             cfg["bible_vision_grounded"] = False
             cfg["bible_manual_override"] = True
+            # The short marks go into every prompt ahead of the bible, so marks
+            # left from the photo scan would keep contradicting the edit.
+            from backend.services.character_bible_from_refs import marks_from_bible
+            cfg["bible_identity_marks"] = marks_from_bible(new_bible or "")
+            cfg["bible_vision_tags"] = []
             s.training_settings_json = cfg
     if "training_settings" in body:
         # Merge, not replace: the same JSON holds the identity flags and the
