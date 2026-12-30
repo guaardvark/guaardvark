@@ -158,8 +158,50 @@ def _file_entry(result: dict) -> dict:
 
 MUSIC_MODELS = ("ace-step", "ace-step-1.5")
 
+# generate_music with wait_for_result=true polls its job this often and gives up
+# after MUSIC_MAX_WAIT_S, answering with the job id; tools_adapter._call_timeout
+# keeps the MCP call open that long plus its headroom. 20 minutes covers a
+# 240-second ACE-Step 1.5 song with a cold planner and a first MIOpen pass.
+MUSIC_POLL_S = 5.0
+MUSIC_MAX_WAIT_S = 20 * 60
 # The planner writes lyrics within one call; a cold start loads it first.
 MUSIC_PLAN_TIMEOUT_S = 300
+
+# How many sung lines ACE-Step 1.5 fits into a minute. Measured 2026-12-30 on
+# an RX 7900 XTX: the same 30 lines (8-9 syllables each), 60 s, seed 4242,
+# counted with faster-whisper small. A folk ballad at 70 bpm sang 15 lines, an
+# upbeat pop song at 110 bpm 24, a punk song at 170 bpm 8 (no singing for the
+# first ~20 s, then the vocals stopped at ~49 s). 15 is the middle of those.
+# More than this for the requested length is a warning, not a refusal: the song
+# starts and the answer says how long it would need.
+SUNG_LINES_PER_MINUTE = 15
+MEASURED_LINES_PER_MINUTE = (8, 24)
+
+
+def sung_lines(lyrics: str) -> int:
+    """Lines that are sung: not blank and not a section tag such as [chorus]."""
+    count = 0
+    for line in (lyrics or "").splitlines():
+        line = line.strip()
+        if line and not (line.startswith("[") and line.endswith("]")):
+            count += 1
+    return count
+
+
+def lyrics_fit(lyrics: str, seconds: float) -> Optional[str]:
+    """A warning when the lyrics likely run longer than ``seconds``, else None."""
+    lines = sung_lines(lyrics)
+    fits = int(seconds / 60.0 * SUNG_LINES_PER_MINUTE)
+    if lines <= fits:
+        return None
+    needed = min(240, -(-lines * 60 // SUNG_LINES_PER_MINUTE))
+    tail = (f"about {needed} s would fit them" if needed < 240 or lines * 60 <= 240 * SUNG_LINES_PER_MINUTE
+            else "even 240 s, the longest song, is likely too short; shorten them")
+    return (f"The lyrics have {lines} sung lines; {seconds:.0f} s fits about {fits} "
+            f"(about {SUNG_LINES_PER_MINUTE} a minute; {MEASURED_LINES_PER_MINUTE[0]} to "
+            f"{MEASURED_LINES_PER_MINUTE[1]} measured, depending on the style), so the song will "
+            "probably end before "
+            f"the words do: {tail}. The song was started anyway.")
 SPEECH_EMOTIONS = (
     "flat", "calm", "sad", "narration", "neutral",
     "warm", "happy", "emphatic", "dramatic", "angry", "yell",
@@ -179,9 +221,11 @@ class GenerateMusicTool(BaseTool):
     description = (
         "Make a song on this machine with ACE-Step in Guaardvark's Audio Foundry: a style prompt "
         "(genre, instruments, mood, tempo, voice) and optional lyrics, up to 240 seconds, sung or "
-        "instrumental. Returns at once with a job_id; a 30-second song usually takes one to two "
-        "minutes. Poll get_generation_status with that job_id; when it reports complete it gives the "
-        "file name, its library document id and a download link. For a song with words, pass lyrics, or set "
+        "instrumental. By default it returns at once with a job_id; a 30-second song usually takes "
+        "one to two minutes. Poll get_generation_status with that job_id; when it reports complete it "
+        "gives the file name, its library document id and a download link. With wait_for_result=true "
+        f"it waits for the file itself, up to {MUSIC_MAX_WAIT_S // 60} minutes, and answers with the "
+        "job_id if the song is still running then. For a song with words, pass lyrics, or set "
         "instrumental=false without lyrics and ACE-Step 1.5 writes them. The song is also listed on the "
         "Studio's Audio page. Needs the Audio Foundry plugin running (it answers that it is not "
         "running otherwise). With no model named it uses the installed one, ACE-Step 1.5 ahead "
@@ -201,7 +245,8 @@ class GenerateMusicTool(BaseTool):
         "lyrics": ToolParameter(
             name="lyrics", type="string", required=False,
             description="Words to sing. Section tags like [verse] and [chorus] on their own lines help. "
-                        "Omit with instrumental=false and "
+                        f"About {SUNG_LINES_PER_MINUTE} sung lines fit a minute; longer lyrics are cut "
+                        "off with the song (the answer warns). Omit with instrumental=false and "
                         "ACE-Step 1.5 writes the lyrics; omit with instrumental left out for an "
                         "instrumental.",
         ),
@@ -215,6 +260,12 @@ class GenerateMusicTool(BaseTool):
                         "ACE-Step 1.5's planner writes them from the style (with ACE-Step v1 or "
                         "Verbatim Prompts on there is no planner, so lyrics are then needed). "
                         "Left out: sung when lyrics are given, an instrumental when not.",
+        ),
+        "wait_for_result": ToolParameter(
+            name="wait_for_result", type="bool", required=False, default=False,
+            description=f"true: wait for the song, up to {MUSIC_MAX_WAIT_S // 60} minutes, and return "
+                        "the file; if it is still running then, the answer gives the job_id to poll. "
+                        "false (default): return the job_id at once.",
         ),
         "seed": ToolParameter(
             name="seed", type="int", required=False,
@@ -231,9 +282,11 @@ class GenerateMusicTool(BaseTool):
         ),
     }
 
+    MAX_WAIT_S = MUSIC_MAX_WAIT_S
+
     def execute(self, style: str = "", lyrics: str = None, seconds: float = None,
                 instrumental: bool = None, seed: int = None, model: str = None,
-                **kwargs) -> ToolResult:
+                wait_for_result: bool = False, **kwargs) -> ToolResult:
         style = (style or "").strip()
         if not style:
             return ToolResult(success=False, error="style is required: describe the sound, e.g. 'lo-fi hip hop, soft piano, 80 bpm'")
@@ -247,6 +300,8 @@ class GenerateMusicTool(BaseTool):
         if model and model not in MUSIC_MODELS:
             return ToolResult(success=False, error=f"model must be one of {', '.join(MUSIC_MODELS)}")
 
+        started = time.monotonic()
+        wait = str(wait_for_result).lower() in ("1", "true", "yes")
         lyrics = (lyrics or "").strip()
         asked_sung = instrumental is not None and str(instrumental).lower() in ("0", "false", "no")
         plan: Optional[dict] = None
@@ -290,8 +345,15 @@ class GenerateMusicTool(BaseTool):
         notes: dict[str, Any] = {}
         if plan is not None:
             notes["lyrics_written"] = lyrics
+        if not instrumental and plan is None:
+            # The planner sized its own lyrics for this length.
+            warning = lyrics_fit(lyrics, seconds)
+            if warning:
+                notes["warning"] = warning
         job_id = body.get("job_id")
         if job_id:
+            if wait:
+                return self._waited(job_id, body, started, notes)
             return ToolResult(
                 success=True,
                 output={
@@ -342,6 +404,40 @@ class GenerateMusicTool(BaseTool):
         if not isinstance(arrangement, dict):
             return None, ToolResult(success=False, error="ACE-Step 1.5's planner sent no arrangement back")
         return arrangement, None
+
+    @staticmethod
+    def _waited(job_id: str, body: dict, started: float, notes: dict) -> ToolResult:
+        """Poll the song's job until it is done or MUSIC_MAX_WAIT_S has passed."""
+        deadline = started + MUSIC_MAX_WAIT_S
+        job: dict = {"status": body.get("status") or "queued"}
+        while time.monotonic() + MUSIC_POLL_S <= deadline:
+            time.sleep(MUSIC_POLL_S)
+            polled, poll_err = _call("GET", f"/api/audio-foundry/jobs/{job_id}", read_timeout=10)
+            if poll_err:
+                logger.info("generate_music: reading job %s failed (%s)", job_id, poll_err)
+                continue
+            job = polled
+            status = job.get("status")
+            if status in ("done", "complete", "completed"):
+                result = job.get("result") or {}
+                if not result.get("path"):
+                    return ToolResult(success=False, error="Audio Foundry finished the song without a file",
+                                      metadata={"job_id": job_id, "error_kind": "output_missing"})
+                entry = _file_entry(result)
+                metadata = {"job_id": job_id, **({"audio_url": entry["url"]} if entry.get("url") else {})}
+                return ToolResult(success=True, output={"status": "complete", "job_id": job_id,
+                                                        **entry, **notes}, metadata=metadata)
+            if status in ("error", "failed", "cancelled"):
+                kind = job.get("error_kind") or ("cancelled" if status == "cancelled" else None)
+                return ToolResult(success=False, error=(
+                    f"Song job {job_id} {'was cancelled' if status == 'cancelled' else 'failed'}: "
+                    f"{job.get('error') or 'no reason given'}"),
+                    metadata={"job_id": job_id, **({"error_kind": kind} if kind else {})})
+        return ToolResult(success=True, output={
+            "job_id": job_id, "status": job.get("status") or "running", "studio_url": STUDIO_URL, **notes,
+            "next": (f"Still running after {MUSIC_MAX_WAIT_S // 60} minutes. Poll get_generation_status "
+                     "with this job_id; do not call generate_music again for the same song."),
+        }, metadata={"job_id": job_id})
 
 
 class GenerateSpeechTool(BaseTool):
