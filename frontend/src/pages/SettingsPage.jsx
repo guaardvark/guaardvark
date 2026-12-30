@@ -3300,6 +3300,7 @@ const SettingsPage = () => {
                   {p.name || p.id}
                   {p.recommended ? " ★" : ""}
                   {p.deprecated ? ` ${t("settings.generationPanel.legacy")}` : ""}
+                  {p.installed === false ? ` ${t("settings.generationPanel.notInstalled")}` : ""}
                 </MenuItem>
               ))}
             </Select>

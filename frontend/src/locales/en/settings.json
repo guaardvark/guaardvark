@@ -362,6 +362,7 @@
     "stillsModelFailed": "Failed to save stills model",
     "auto": "Auto (best for this card)",
     "legacy": "(legacy)",
+    "notInstalled": "(not installed)",
     "castLoraBase": "Cast LoRA base",
     "castTrainBase": "Cast train base",
     "castTrainBaseFailed": "Failed to save cast train base",
