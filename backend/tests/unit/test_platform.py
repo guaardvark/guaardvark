@@ -58,11 +58,12 @@ def test_media_player_is_linux_only(monkeypatch):
 
 
 def test_lora_train_time_budgets_cuda_cover_the_default_recipe():
-    """The train ceiling holds the measured 89 minute default run, and the task
+    """The train ceiling holds 2200 steps on a card half as fast as the measured
+    one (6 s a step), and the task
     limits and reaper are derived from it so none can cut a live run short."""
     load, train, task_soft, task_hard, reap = plat.lora_train_time_budgets(False)
-    assert (load, train) == (900, 14400)
-    assert train > 2 * 89 * 60
+    assert (load, train) == (900, 28800)
+    assert train > 2 * 2200 * 6
     assert task_soft == 600 + load + train + 300
     assert task_hard == 600 + load + train + 900
     assert reap == task_hard + 900

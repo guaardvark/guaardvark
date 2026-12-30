@@ -79,7 +79,8 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
         # adapter fused, renders on the trigger word alone (6 prompts x 3 seeds):
         # this recipe held the face, hair streaks, piercings and an arm sleeve;
         # the 512 px / rank 16 / attention-only recipe it replaces held none of
-        # the marks. 1500 steps took 89 minutes (3.6 s a step).
+        # the marks. 1500 steps took 89 minutes (3.6 s a step) then; three runs on
+        # another 16 GB card on 2026-12-28 and 29 took 6.0 to 6.1 s a step.
         "train_recipe": {
             "resolution": 1024,
             "rank": 32,
@@ -89,7 +90,7 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
             "steps_per_image": 80,
             "steps_min": 400,
             "steps_max": 1500,
-            "seconds_per_step": 3.6,
+            "seconds_per_step": 6.0,
         },
         # Z-Image Turbo is distilled; training straight on it erodes the
         # distillation and the LoRA renders soft (same measurement: without the
